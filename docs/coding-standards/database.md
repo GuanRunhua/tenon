@@ -1,0 +1,37 @@
+# Database
+
+Applies to relational schemas, queries and migrations. Examples use PostgreSQL.
+
+## Schema
+
+- Put defaults and constraints in the database (`DEFAULT`, `NOT NULL`, `UNIQUE`, `CHECK`, foreign keys) so every writer obeys them. Defaults that exist only in ORM code never reach migration SQL.
+- Back every relation with a real foreign key. Model many-to-many relations as an explicit join table with two foreign keys.
+- Let the database generate primary keys; prefer time-ordered UUIDs such as UUIDv7.
+- Store every point in time as `timestamp with time zone`.
+- Update statements set `updated_at` explicitly.
+
+## Naming
+
+| Item | Rule | Example |
+| --- | --- | --- |
+| Tables | Plural snake_case | `users`, `user_roles` |
+| Columns | snake_case | `created_at` |
+| Foreign-key columns | `<singular table>_id` | `user_id` |
+| Indexes and constraints | `<table>_<column>_<kind>`, kind `idx`, `key`, `check` or `fkey` | `users_email_key` |
+
+Table names are plural because `user` is a reserved word in PostgreSQL.
+
+## Queries
+
+- Select only the columns an operation needs. Output filtering at the API boundary is the last safeguard, not a reason to over-select.
+- When several writes must succeed or fail together, the caller opens the transaction and passes it to every function that takes part.
+- Pass every value as a query parameter; never concatenate input into SQL.
+- Use `NOT EXISTS` for exclusion subqueries: a NULL in a `NOT IN` list makes the whole predicate NULL.
+- Write filters such as soft-delete conditions explicitly in each query rather than injecting them through a global hook.
+
+## Migrations
+
+- Generate migrations from the schema, review the SQL, and commit it with the code change. A committed migration is never edited; correct it with a new migration.
+- Write a data migration or other hand-written SQL as its own migration.
+- Run migrations as a separate step before releasing the application, over a direct database connection. Application startup and request handling never run migrations.
+- Spread a destructive change over two releases: first add the new structure while old code still works, then remove the old structure after the old version is gone.

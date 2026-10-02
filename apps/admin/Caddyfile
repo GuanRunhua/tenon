@@ -1,0 +1,9 @@
+:80 {
+	root * /srv
+	encode zstd gzip
+	route {
+		try_files {path} /index.html
+		header /index.html Cache-Control "no-cache"
+		file_server
+	}
+}

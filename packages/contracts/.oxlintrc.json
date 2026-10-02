@@ -1,0 +1,35 @@
+{
+  "$schema": "../../node_modules/oxlint/configuration_schema.json",
+  "extends": ["../../.oxlintrc.json"],
+  "plugins": [],
+  "categories": {
+    "correctness": "error"
+  },
+  "env": {
+    "browser": true
+  },
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          "drizzle-orm",
+          "drizzle-orm/**",
+          "better-auth",
+          "better-auth/**",
+          "@better-auth/**",
+          "hono",
+          "hono/**",
+          "pg",
+          "pg/**",
+          "api",
+          "api/**",
+          "admin",
+          "admin/**",
+          "./**/apps/**",
+          "../**/apps/**"
+        ]
+      }
+    ]
+  }
+}

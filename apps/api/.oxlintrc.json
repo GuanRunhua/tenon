@@ -1,0 +1,23 @@
+{
+  "$schema": "../../node_modules/oxlint/configuration_schema.json",
+  "extends": ["../../.oxlintrc.json"],
+  "plugins": ["node", "promise"],
+  "categories": {
+    "correctness": "error"
+  },
+  "env": {
+    "node": true,
+    "worker": true
+  },
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": ["admin", "admin/**", "./**/admin/**", "../**/admin/**"]
+      }
+    ],
+    "node/no-exports-assign": "error",
+    "node/no-new-require": "error",
+    "promise/no-multiple-resolved": "error"
+  }
+}

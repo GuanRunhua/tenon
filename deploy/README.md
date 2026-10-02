@@ -1,0 +1,46 @@
+# Deployment artifacts
+
+The API and Admin are separate release units. These files prepare both deployment targets; no environment has been deployed. Docker and Caddy are not installed on the implementation machine, so image builds, Compose startup and Caddy configuration validation remain unverified.
+
+## VPS images and configuration
+
+Build from the repository root on a machine with Docker. Replace `COMMIT` with the commit used for each image:
+
+```sh
+docker build --file apps/api/Dockerfile --tag tenon-api:COMMIT .
+docker build --file apps/admin/Dockerfile --tag tenon-admin:COMMIT .
+```
+
+Both images use pruned workspaces and frozen dependency installation. The API image installs only production dependencies and keeps pnpm's workspace links so Node 26 can execute the contracts' TypeScript source. It runs as the image's `node` user. The Admin image contains only Caddy and the static client build; its Caddyfile serves existing files and falls back to `index.html`.
+
+Copy `deploy/vps/.env.example` to the ignored `deploy/vps/.env` and replace every placeholder. `ADMIN_IMAGE` and `API_IMAGE` can point to different commits. `APP_VERSION` and `APP_COMMIT` describe the selected API image. `BETTER_AUTH_URL` is the browser's public origin, such as `https://admin.example.com`, without `/api/auth`.
+
+Supply a reachable PostgreSQL 18 database through `DATABASE_URL`; Compose does not create one. Run the reviewed migrations from a checkout of the API release with its development dependencies and the release database configuration before updating the API. The production image deliberately has no migration CLI, and startup never migrates.
+
+Configuration checks, on the Docker host:
+
+```sh
+docker compose --env-file deploy/vps/.env --file deploy/vps/compose.yaml config --quiet
+docker compose --env-file deploy/vps/.env --file deploy/vps/compose.yaml run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+docker run --rm tenon-admin:COMMIT caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+```
+
+Only the entry Caddy publishes ports. `/api` and `/api/*` go exclusively to `api:3000`, preserving the path and the backend's response. Other requests go to Admin. Caddy overwrites `X-Real-IP` from the direct peer address; the API trusts only that configured IP header. This topology assumes Caddy is the public entry point. Adding a CDN or another proxy requires an explicit trusted-proxy configuration.
+
+After an authorized release, verify the public `/api/health` reports the selected API version/commit, anonymous `account.me` returns JSON 401, an unknown `/api/*` path returns API 404 rather than HTML, and a browser page reload receives the SPA shell. Update or roll back the selected app image independently, keeping API/schema compatibility with the other deployed version.
+
+## Cloudflare build validation
+
+From the repository root:
+
+```sh
+pnpm --filter api exec wrangler deploy --dry-run --outdir dist/worker
+pnpm --filter admin build
+pnpm --filter admin exec wrangler deploy --dry-run --outdir dist/worker
+```
+
+Admin is an assets-only Worker with no `main`; its SPA fallback reads the generated `dist/client/index.html`. Before a real release, configure the public hostname and routing so same-origin `/api` and `/api/*` requests reach the separate API Worker before any asset fallback. The assets-only configuration does not forward API requests by itself.
+
+For the API, replace the placeholder Hyperdrive id and explicitly set `BETTER_AUTH_URL`, `APP_VERSION` and `APP_COMMIT` in the release environment's Wrangler bindings (or with deployment-time `--var` values). Provide `BETTER_AUTH_SECRET` as a Worker secret. These required release values have no defaults in the checked-in Wrangler configuration; development values live only in the local `.dev.vars` example. A dry run can build without them, but deployed requests will fail configuration validation until they are supplied.
+
+Hyperdrive authentication-query caching must be disabled. Those environment settings, real deployment, network/TLS behavior and password-hashing CPU measurements remain outside local dry-run validation.

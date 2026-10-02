@@ -1,0 +1,11 @@
+{$ADMIN_HOST} {
+	@api path /api /api/*
+	handle @api {
+		reverse_proxy api:3000 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+	handle {
+		reverse_proxy admin:80
+	}
+}

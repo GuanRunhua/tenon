@@ -1,0 +1,51 @@
+{
+  "$schema": "../../node_modules/oxlint/configuration_schema.json",
+  "extends": ["../../.oxlintrc.json"],
+  "plugins": ["react", "jsx-a11y"],
+  "categories": {
+    "correctness": "error"
+  },
+  "env": {
+    "browser": true
+  },
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          "api",
+          "api/**",
+          "./**/api/**",
+          "../**/api/**",
+          "drizzle-orm",
+          "drizzle-orm/**",
+          "hono",
+          "hono/**",
+          "@hono/**",
+          "pg",
+          "pg/**"
+        ]
+      }
+    ],
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "react/button-has-type": "error",
+    "react/no-array-index-key": "error"
+  },
+  "ignorePatterns": ["src/route-tree.gen.ts"],
+  "overrides": [
+    {
+      "files": ["*.config.ts"],
+      "env": {
+        "node": true,
+        "browser": false
+      }
+    },
+    {
+      "files": ["src/routes/**/*.{ts,tsx}"],
+      "rules": {
+        "unicorn/filename-case": "off"
+      }
+    }
+  ]
+}
