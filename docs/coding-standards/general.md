@@ -1,0 +1,41 @@
+# General Rules
+
+## Dependencies and boundaries
+
+- Before adding a dependency, confirm that the standard library, the platform and existing dependencies cannot do the job, and state the reason in the change description.
+- Use a dependency's public API. Declare dependencies in the consuming package rather than relying on another package to provide them.
+- Validate data at trust boundaries before using it. List accepted input fields and exposed output fields explicitly so internal fields do not become public by accident.
+- Authorization is enforced on the server; client-side visibility controls do not grant access.
+
+## Configuration
+
+- Define configuration in one schema and validate it when the process or request context starts. Missing or malformed configuration fails immediately with a safe diagnostic.
+- Only entry points read the environment; business code reads the validated configuration from its context.
+- Entry points create connections, clients and other runtime resources and pass them in. Module top level holds only constants, types, pure functions and stateless definitions.
+- Example environment files leave secrets empty, so copying an example unchanged fails validation instead of running with a known value.
+- A new setting updates the schema, the example environment files and the deployment configuration in the same change.
+
+## Errors
+
+- Represent expected failures with the declared errors of the public interface. Unexpected failures return a generic public error, with safe diagnostic context recorded internally.
+- A `catch` translates a low-level failure into a declared error, or adds context and rethrows it. Preserve unexpected failures rather than turning them into success or missing data.
+- Public errors carry no stack traces or internal messages.
+
+## Logging
+
+- Write one JSON object per line, always with `level`, `msg` and a request ID.
+- Levels: `error` requires someone to act; `warn` is unusual but handled; `info` records an important state change; `debug` is for local development only.
+- Log identifiers, enum values and known-safe error fields, such as a database error code or constraint name. Keep passwords, tokens, cookies, request bodies, raw URLs, error messages and stacks, SQL text, bound parameters and personal data out of logs.
+- Describe where an error happened with the matched route pattern, operation name or a fixed phase, not the raw request.
+- Share one request ID between the logs and the response, generating it when the incoming value is missing or invalid.
+- Business audit records are data in the database, separate from technical logs.
+
+## Comments
+
+- Explain the business reason, source of a constraint or counterintuitive trade-off.
+- A deliberate simplification states its limit and upgrade path, such as a per-process counter that must move to shared storage before running multiple instances.
+
+## Formatting, linting and suppressions
+
+- Follow the configured formatter and linter. Keep mechanical policy in their configuration rather than maintaining a competing style by hand.
+- A necessary line-level lint suppression states its reason on the same line. Remove unused suppressions.

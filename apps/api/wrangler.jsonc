@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "tenon-api",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    // Configure release origin/version/commit explicitly, and the secret as a Worker secret.
+    // Local development values belong in .dev.vars.
+    "TRUSTED_IP_HEADER": "cf-connecting-ip",
+    "LOG_LEVEL": "info",
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      // Required by Wrangler's schema; replace before a real deployment.
+      "id": "00000000000000000000000000000000",
+      "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:5432/tenon",
+    },
+  ],
+}
