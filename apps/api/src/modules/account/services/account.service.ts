@@ -1,4 +1,5 @@
 import { ORPCError } from "@orpc/server";
+import { sql } from "drizzle-orm";
 
 import type { Auth } from "#/infra/auth/auth.factory.ts";
 import {
@@ -9,8 +10,9 @@ import {
 } from "#/infra/auth/utils/password.util.ts";
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
+import { userPreferences } from "#/infra/db/schema/account.table.ts";
 import type { Actor } from "#/infra/orpc/types/request-context.types.ts";
-import type { CompletePasswordSetupInput } from "@tenon/contracts";
+import type { CompletePasswordSetupInput, UpdateLocaleInput } from "@tenon/contracts";
 
 export async function getCurrentAccount(db: DbExecutor, actor: Actor | null) {
   if (!actor) {
@@ -19,11 +21,30 @@ export async function getCurrentAccount(db: DbExecutor, actor: Actor | null) {
   const account = await db.query.users.findFirst({
     columns: { id: true, email: true, name: true, isPasswordSetupRequired: true },
     where: { id: actor.id },
+    with: { preferences: { columns: { locale: true } } },
   });
   if (!account) {
     throw new ORPCError("UNAUTHORIZED");
   }
-  return account;
+  return {
+    id: account.id,
+    email: account.email,
+    name: account.name,
+    isPasswordSetupRequired: account.isPasswordSetupRequired,
+    locale: account.preferences?.locale ?? "en",
+  };
+}
+
+export async function updateLocale(db: DbExecutor, actor: Actor | null, input: UpdateLocaleInput) {
+  const account = await getCurrentAccount(db, actor);
+  await db
+    .insert(userPreferences)
+    .values({ userId: account.id, locale: input.locale })
+    .onConflictDoUpdate({
+      target: userPreferences.userId,
+      set: { locale: input.locale, updatedAt: sql`now()` },
+    });
+  return { ...account, locale: input.locale };
 }
 
 // The caller already holds a session, so the initial password is not asked for again. Better

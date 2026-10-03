@@ -172,10 +172,25 @@ test("passwords and sessions work from Node to workerd and back after a self-ser
   expect(signIn.status).toBe(200);
   const cookie = getSessionCookie(signIn);
   expect(cookie).not.toBe("");
-  const expectedUser = { id: user.id, email, name: user.name, isPasswordSetupRequired: false };
+  const expectedUser = {
+    id: user.id,
+    email,
+    name: user.name,
+    isPasswordSetupRequired: false,
+    locale: "en",
+  };
   await expect(createRpcClient(requestWorker, { cookie }).account.me()).resolves.toStrictEqual(
     expectedUser,
   );
+
+  const localized = await createRpcClient(requestWorker, { cookie }).account.updateLocale({
+    locale: "zh-CN",
+  });
+  expect(localized).toStrictEqual({ ...expectedUser, locale: "zh-CN" });
+  await expect(createRpcClient(runtime.request, { cookie }).account.me()).resolves.toStrictEqual(
+    localized,
+  );
+  expectedUser.locale = "zh-CN";
 
   const badPassword = await requestWorker(
     createAuthRequest(

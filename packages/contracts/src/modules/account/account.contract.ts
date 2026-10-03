@@ -10,9 +10,14 @@ import {
   signInOptionsInputSchema,
   signInOptionsOutputSchema,
 } from "./schemas/sign-in-options.schema.ts";
+import { updateLocaleInputSchema } from "./schemas/update-locale.schema.ts";
 
 export const accountContract = {
   me: base.meta(access("signed-in")).input(accountMeInputSchema).output(accountMeOutputSchema),
+  updateLocale: base
+    .meta(access("authenticated"))
+    .input(updateLocaleInputSchema)
+    .output(accountMeOutputSchema),
   completePasswordSetup: base
     .meta(access("signed-in"))
     .errors({ PASSWORD_REUSED: {}, PASSWORD_SETUP_NOT_REQUIRED: {} })
