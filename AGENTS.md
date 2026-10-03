@@ -90,6 +90,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | Any code | [general](docs/coding-standards/general.md), [naming](docs/coding-standards/naming.md), [TypeScript](docs/coding-standards/typescript.md), [project conventions](docs/conventions.md) |
 | New or changed behavior, or tests | [testing](docs/coding-standards/testing.md) |
 | RPC procedure, schema, error code, permission or access, as producer or consumer | [contracts rules](packages/contracts/AGENTS.md), [API design](docs/coding-standards/api-design.md) |
+| Exception hierarchy, public error payload or transport error adapters | [Error architecture decision](docs/adr/0001-transport-independent-errors.md) |
 | Tables, queries, migrations, auth schema regeneration | [database standard](docs/coding-standards/database.md), [database workflow](docs/api/database-workflow.md) |
 | API runtime entries, configuration, auth setup, logging | [API runtime](docs/api/runtime.md) |
 | Any API behavior | [API regression checks](docs/api/regression-checks.md) |
