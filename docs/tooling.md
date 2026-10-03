@@ -25,7 +25,7 @@ Read before changing dependencies or TypeScript, lint, format or Turbo configura
 - Run `pnpm lint` from the root. Oxlint discovers each workspace's nearest `.oxlintrc.json`, which `extends` the root config. Adding `--config` or `--disable-nested-config` bypasses that discovery and the workspace import boundaries.
 - `extends` shares only rules, plugins and overrides. Categories, environments and ignore patterns are set in each config that needs them, including `correctness: error` in every workspace.
 - Type-aware linting runs through the pinned `oxlint-tsgolint` and supplements each workspace's `tsc --noEmit`. Validate a change to it with a real unhandled-Promise case; a clean configuration parse proves nothing.
-- Import boundaries keep both package-name and relative-path restrictions. Cross-workspace path globs start with `./` or `../`, so a third-party subpath containing `admin`, `api` or `apps` stays allowed: API imports from `better-auth/plugins/admin/access` must remain valid.
+- Import boundaries keep both package-name and relative-path restrictions. Cross-workspace path globs start with `./`, and a `^\.\./` regex pattern rejects every parent-directory import ([imports](conventions.md#imports)), so a third-party subpath containing `admin`, `api` or `apps` stays allowed: API imports from `better-auth/plugins/admin/access` must remain valid. Each workspace's `no-restricted-imports` sets its own pattern list, so each repeats the `../` pattern.
 - When changing lint policy, probe the root command with a shared-rule violation, a workspace-specific violation and a generated-file case; a clean configuration parse does not prove inheritance.
 
 ## Format

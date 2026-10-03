@@ -9,6 +9,7 @@ it("maps actionable codes to copy keys and never displays diagnostic messages", 
   expect(getRpcErrorKey(new ORPCError("PASSWORD_SETUP_REQUIRED"))).toBe(
     "errors.passwordSetupRequired",
   );
+  expect(getRpcErrorKey(new ORPCError("PASSWORD_REUSED"))).toBe("errors.passwordReused");
   expect(getRpcErrorKey(new ORPCError("UNKNOWN", { message: "private diagnostic" }))).toBe(
     "errors.generic",
   );

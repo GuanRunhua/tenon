@@ -7,7 +7,8 @@ They bind the [API design standard](../../docs/coding-standards/api-design.md), 
 ## Public boundary
 
 - Runtime dependencies are limited to `@orpc/contract`, `zod` and `@casl/ability`, so the package runs in the browser, on Node and on Workers. [package.json](package.json) owns the dependency and export declarations; [the workspace catalog](../../pnpm-workspace.yaml) owns shared versions.
-- Consumers import only the package root or its exported subpaths: `.`, `./errors` and `./permissions`, as declared in `package.json#exports`.
+- Consumers import only the package root or its exported subpaths: `.`, `./errors`, `./permissions` and `./schemas`, as declared in `package.json#exports`.
+- [`./schemas`](src/schemas/index.ts) re-exports only Zod schemas, their inferred types and constants, so forms and non-oRPC clients import them without loading `@orpc/contract`. Schema files keep importing only Zod and other schema or constant files.
 - After an oRPC upgrade ([dependency policy](../../docs/tooling.md#dependencies)), update the template below to match the installed API.
 
 ## Procedures
@@ -42,7 +43,6 @@ export const userContract = {
 
 ## Not implemented yet
 
-- A `./schemas` subpath export that re-exports only Zod schemas, their inferred types and constants, so forms and non-oRPC clients (for example axios against an OpenAPI handler) import them without loading `@orpc/contract`. It arrives with the Admin sign-in pages, which first need form schemas; schema files keep importing only Zod and other schema or constant files.
 - The permission catalog is empty and grants nothing, so the template's `"user.disable"` does not type-check until that key is added. When adding the first key, also remove the temporary lint exception in [access.ts](src/permissions/utils/access.util.ts); unused-suppression checking flags it if left behind.
 
 ## Validation

@@ -1,9 +1,8 @@
 import { APIError } from "better-auth";
 
+import type { Auth } from "#/infra/auth/auth.factory.ts";
 import type { Db } from "#/infra/db/db.factory.ts";
 import { passwordSchema } from "@tenon/contracts";
-
-import type { Auth } from "../auth.factory.ts";
 
 export type SeedSuperAdminInput = { email: string; password: string; name: string };
 

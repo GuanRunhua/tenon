@@ -26,11 +26,11 @@ packages/contracts  <-  apps/admin
 
 ## Business modules
 
-A module is a business capability: who does what to which thing. It keeps one name across contracts, API and Admin ([module layout](../AGENTS.md#files-and-layout)).
+A module is a business capability: who does what to which thing. It keeps one name across contracts and API; Admin organizes code by route rather than by module ([layout](../AGENTS.md#files-and-layout)).
 
 | Module | Owns | Status |
 | --- | --- | --- |
-| `account` | The signed-in person: `me`, personal settings, first-password status | API: `me`, `updateLocale`, `completePasswordSetup` and `signInOptions` exist; Admin has language selection, other account pages planned |
+| `account` | The signed-in person: `me`, personal settings, first-password status | API: `me`, `updateLocale`, `completePasswordSetup` and `signInOptions` exist; Admin has first-password setup and language selection, other account pages planned |
 | `user` | Managing other accounts: create, disable, soft delete, restore | Planned |
 | `role` | Roles and the permissions assigned to them | Planned |
 | `audit-log` | The read-only operation history | Planned |

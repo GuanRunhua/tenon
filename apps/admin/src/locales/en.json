@@ -1,18 +1,81 @@
 {
+  "brand": {
+    "name": "Tenon Admin",
+    "documentTitle": "{{page}} · {{name}}"
+  },
   "language": {
     "label": "Language",
+    "current": "Language: {{language}}",
     "english": "English",
-    "chinese": "简体中文",
+    "chinese": "中文",
     "saving": "Saving language…"
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
     "unauthorized": "Your session has ended. Refresh the page to continue.",
     "accountDisabled": "Your account is disabled. Contact your administrator.",
-    "passwordSetupRequired": "Set your password before changing account preferences."
+    "passwordSetupRequired": "Set your password before changing account preferences.",
+    "invalidCredentials": "Incorrect email or password.",
+    "tooManyAttempts": "Too many attempts. Try again later.",
+    "cannotConnect": "Cannot connect to the server. Try again later.",
+    "resetLinkInvalid": "This reset link is invalid, expired or already used. Request a new one.",
+    "passwordReused": "Choose a password different from your current one.",
+    "resetUnavailable": "Password reset is unavailable. Contact your administrator."
+  },
+  "validation": {
+    "emailRequired": "Enter your email.",
+    "emailInvalid": "Enter a valid email address.",
+    "passwordRequired": "Enter your password.",
+    "passwordLength": "Use {{min}}–{{max}} characters.",
+    "passwordMismatch": "The passwords don't match."
+  },
+  "fields": {
+    "email": "Email",
+    "password": "Password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm new password",
+    "showPassword": "Show password"
+  },
+  "passwordRules": {
+    "minLength": "At least {{min}} characters",
+    "maxLength": "No more than {{max}} characters",
+    "notInitialPassword": "Different from your initial password",
+    "met": "Met",
+    "notMet": "Not met"
   },
   "navigation": {
     "retry": "Try again",
-    "notFound": "Page not found"
+    "notFound": "Page not found",
+    "backToSignIn": "Back to sign in"
+  },
+  "account": {
+    "signOut": "Sign out"
+  },
+  "signIn": {
+    "title": "Sign in",
+    "description": "Enter your email and password to continue.",
+    "submit": "Sign in",
+    "forgotPassword": "Forgot password?",
+    "contactAdministrator": "Forgot your password? Contact your administrator.",
+    "expired": "Your session has expired. Sign in again to continue.",
+    "passwordReset": "Your password has been reset. Sign in with your new password."
+  },
+  "passwordSetup": {
+    "title": "Set your password",
+    "description": "Replace the initial password from your administrator before you continue.",
+    "submit": "Set password"
+  },
+  "forgotPassword": {
+    "title": "Forgot password",
+    "description": "Enter your account email and we'll send you a link to reset your password.",
+    "submit": "Send reset link",
+    "sent": "If an account exists for <email>{{email}}</email>, a password reset link has been sent to it."
+  },
+  "resetPassword": {
+    "title": "Reset password",
+    "description": "Choose a new password for your account.",
+    "invalidDescription": "This link can't be used.",
+    "submit": "Reset password",
+    "requestNewLink": "Request a new link"
   }
 }

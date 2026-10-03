@@ -1,0 +1,20 @@
+import { createFileRoute } from "@tanstack/react-router";
+
+import { GuestLayout } from "#/components/layout/guest-layout/guest-layout.tsx";
+import { loadCurrentAccount } from "#/lib/apis/account/me.api.ts";
+import { applyLocale, readBrowserLocale } from "#/lib/utils/locale.util.ts";
+import { localeSchema } from "@tenon/contracts";
+
+// Child routes decide where a signed-in account goes, so this layout only loads it.
+export const Route = createFileRoute("/_guest")({
+  ssr: false,
+  beforeLoad: async ({ context }) => {
+    const me = await loadCurrentAccount(context.queryClient);
+    await applyLocale(
+      context.i18n,
+      me?.locale ?? readBrowserLocale() ?? localeSchema.parse(context.i18n.language),
+    );
+    return { me };
+  },
+  component: GuestLayout,
+});

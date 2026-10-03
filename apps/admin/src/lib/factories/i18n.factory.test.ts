@@ -5,8 +5,10 @@ import zhCN from "#/locales/zh-cn.json";
 
 import { createI18n } from "./i18n.factory.ts";
 
-it("ships complete, nonempty system catalogs with matching interpolation parameters", () => {
+it("ships complete, nonempty system catalogs with matching interpolation parameters and tags", () => {
   // These catalogs have sections of literal messages; add language-specific plural checks with the first plural message.
+  // Tags such as `<email>` name the elements `Trans` wraps around part of a message.
+  const parameters = /{{\s*\w+\s*}}|<\/?\w+>/g;
   const english = Object.entries(en).flatMap(([section, messages]) =>
     Object.entries(messages).map(([key, value]) => ({ key: `${section}.${key}`, value })),
   );
@@ -19,8 +21,8 @@ it("ships complete, nonempty system catalogs with matching interpolation paramet
     const translated = chinese.find(({ key }) => key === message.key);
     expect(message.value.trim()).not.toBe("");
     expect(translated?.value.trim()).toBeTruthy();
-    expect(translated?.value.match(/{{\s*\w+\s*}}/g) ?? []).toStrictEqual(
-      message.value.match(/{{\s*\w+\s*}}/g) ?? [],
+    expect(translated?.value.match(parameters) ?? []).toStrictEqual(
+      message.value.match(parameters) ?? [],
     );
   }
 });
