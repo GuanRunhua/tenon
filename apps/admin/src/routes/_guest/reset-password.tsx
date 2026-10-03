@@ -37,7 +37,7 @@ export const Route = createFileRoute("/_guest/reset-password")({
 });
 
 function ResetPasswordPage() {
-  const { t } = useTranslation();
+  const { t } = useTranslation(["auth", "common"]);
   const { token, error } = Route.useSearch();
   const navigate = useNavigate();
   const resetPassword = useResetPassword({
@@ -50,7 +50,8 @@ function ResetPasswordPage() {
     onSubmit: ({ value }) => resetPassword.mutate({ newPassword: value.newPassword, token }),
   });
   const errorKey = resetPassword.isError ? getAuthErrorKey(resetPassword.error) : undefined;
-  const isLinkInvalid = !token || error !== undefined || errorKey === "errors.resetLinkInvalid";
+  const isLinkInvalid =
+    !token || error !== undefined || errorKey === "auth:errors.resetLinkInvalid";
 
   return (
     <>
@@ -84,7 +85,7 @@ function ResetPasswordPage() {
             <form.Field name="newPassword">
               {(field) => (
                 <PasswordField
-                  label={t("fields.newPassword")}
+                  label={t("common:fields.newPassword")}
                   value={field.state.value}
                   onValueChange={field.handleChange}
                   onBlur={field.handleBlur}
@@ -92,7 +93,7 @@ function ResetPasswordPage() {
                   enterKeyHint="next"
                   error={
                     field.state.meta.errors.length > 0
-                      ? t("validation.passwordLength", {
+                      ? t("common:validation.passwordLength", {
                           min: PASSWORD_MIN_LENGTH,
                           max: PASSWORD_MAX_LENGTH,
                         })
@@ -106,7 +107,7 @@ function ResetPasswordPage() {
             <form.Field name="confirmPassword">
               {(field) => (
                 <PasswordField
-                  label={t("fields.confirmPassword")}
+                  label={t("common:fields.confirmPassword")}
                   value={field.state.value}
                   onValueChange={field.handleChange}
                   onBlur={field.handleBlur}
@@ -114,7 +115,7 @@ function ResetPasswordPage() {
                   enterKeyHint="go"
                   error={
                     field.state.meta.errors.length > 0
-                      ? t("validation.passwordMismatch")
+                      ? t("common:validation.passwordMismatch")
                       : undefined
                   }
                   disabled={resetPassword.isPending}

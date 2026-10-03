@@ -1,0 +1,48 @@
+{
+  "brand": {
+    "name": "Tenon Admin",
+    "documentTitle": "{{page}} · {{name}}"
+  },
+  "language": {
+    "label": "Language",
+    "current": "Language: {{language}}",
+    "english": "English",
+    "chinese": "中文",
+    "saving": "Saving language…"
+  },
+  "errors": {
+    "generic": "Something went wrong. Please try again.",
+    "unauthorized": "Your session has ended. Refresh the page to continue.",
+    "accountDisabled": "Your account is disabled. Contact your administrator.",
+    "passwordSetupRequired": "Set your password before changing account preferences.",
+    "passwordReused": "Choose a password different from your current one."
+  },
+  "validation": {
+    "emailRequired": "Enter your email.",
+    "emailInvalid": "Enter a valid email address.",
+    "passwordRequired": "Enter your password.",
+    "passwordLength": "Use {{min}}–{{max}} characters.",
+    "passwordMismatch": "The passwords don't match."
+  },
+  "fields": {
+    "email": "Email",
+    "password": "Password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm new password",
+    "showPassword": "Show password"
+  },
+  "passwordRules": {
+    "minLength": "At least {{min}} characters",
+    "maxLength": "No more than {{max}} characters",
+    "notInitialPassword": "Different from your initial password",
+    "met": "Met",
+    "notMet": "Not met"
+  },
+  "navigation": {
+    "retry": "Try again",
+    "notFound": "Page not found"
+  },
+  "account": {
+    "signOut": "Sign out"
+  }
+}

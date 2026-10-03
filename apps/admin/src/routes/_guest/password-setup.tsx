@@ -33,7 +33,7 @@ export const Route = createFileRoute("/_guest/password-setup")({
 });
 
 function PasswordSetupPage() {
-  const { t } = useTranslation();
+  const { t } = useTranslation(["auth", "common"]);
   const { me } = Route.useRouteContext();
   const { redirect: returnTo } = Route.useSearch();
   const navigate = useNavigate();
@@ -57,7 +57,7 @@ function PasswordSetupPage() {
       </CardHeader>
       <CardContent>
         <FormMessage tone="error">
-          {errorKey && errorKey !== "errors.passwordReused" ? t(errorKey) : undefined}
+          {errorKey && errorKey !== "common:errors.passwordReused" ? t(errorKey) : undefined}
         </FormMessage>
         <form
           noValidate
@@ -69,7 +69,7 @@ function PasswordSetupPage() {
         >
           {/* Password managers save the new password under this account name. */}
           <Field.Root className="grid gap-2">
-            <Field.Label className="text-sm font-medium">{t("fields.email")}</Field.Label>
+            <Field.Label className="text-sm font-medium">{t("common:fields.email")}</Field.Label>
             <Input
               type="email"
               autoComplete="username"
@@ -82,20 +82,20 @@ function PasswordSetupPage() {
             {(field) => {
               let error: string | undefined;
               if (field.state.meta.errors.length > 0) {
-                error = t("validation.passwordLength", {
+                error = t("common:validation.passwordLength", {
                   min: PASSWORD_MIN_LENGTH,
                   max: PASSWORD_MAX_LENGTH,
                 });
               } else if (
                 // The server rejects the initial password; show that on this field until it changes.
-                errorKey === "errors.passwordReused" &&
+                errorKey === "common:errors.passwordReused" &&
                 field.state.value === completeSetup.variables?.newPassword
               ) {
-                error = t("errors.passwordReused");
+                error = t("common:errors.passwordReused");
               }
               return (
                 <PasswordField
-                  label={t("fields.newPassword")}
+                  label={t("common:fields.newPassword")}
                   value={field.state.value}
                   onValueChange={field.handleChange}
                   onBlur={field.handleBlur}
@@ -113,14 +113,16 @@ function PasswordSetupPage() {
           <form.Field name="confirmPassword">
             {(field) => (
               <PasswordField
-                label={t("fields.confirmPassword")}
+                label={t("common:fields.confirmPassword")}
                 value={field.state.value}
                 onValueChange={field.handleChange}
                 onBlur={field.handleBlur}
                 autoComplete="new-password"
                 enterKeyHint="go"
                 error={
-                  field.state.meta.errors.length > 0 ? t("validation.passwordMismatch") : undefined
+                  field.state.meta.errors.length > 0
+                    ? t("common:validation.passwordMismatch")
+                    : undefined
                 }
                 disabled={completeSetup.isPending}
               />

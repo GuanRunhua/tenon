@@ -1,0 +1,48 @@
+{
+  "brand": {
+    "name": "Tenon 管理后台",
+    "documentTitle": "{{page}} · {{name}}"
+  },
+  "language": {
+    "label": "语言",
+    "current": "语言：{{language}}",
+    "english": "English",
+    "chinese": "中文",
+    "saving": "正在保存语言…"
+  },
+  "errors": {
+    "generic": "操作失败，请重试。",
+    "unauthorized": "登录已失效，请刷新页面后继续。",
+    "accountDisabled": "账号已停用，请联系管理员。",
+    "passwordSetupRequired": "请先设置密码，再修改账号偏好。",
+    "passwordReused": "新密码不能与当前密码相同。"
+  },
+  "validation": {
+    "emailRequired": "请输入邮箱。",
+    "emailInvalid": "请输入有效的邮箱地址。",
+    "passwordRequired": "请输入密码。",
+    "passwordLength": "密码长度须为 {{min}}–{{max}} 个字符。",
+    "passwordMismatch": "两次输入的密码不一致。"
+  },
+  "fields": {
+    "email": "邮箱",
+    "password": "密码",
+    "newPassword": "新密码",
+    "confirmPassword": "确认新密码",
+    "showPassword": "显示密码"
+  },
+  "passwordRules": {
+    "minLength": "至少 {{min}} 个字符",
+    "maxLength": "不超过 {{max}} 个字符",
+    "notInitialPassword": "不能与初始密码相同",
+    "met": "已满足",
+    "notMet": "未满足"
+  },
+  "navigation": {
+    "retry": "重试",
+    "notFound": "找不到页面"
+  },
+  "account": {
+    "signOut": "退出登录"
+  }
+}

@@ -29,7 +29,7 @@ export const Route = createFileRoute("/_guest/forgot-password")({
 const forgotPasswordFormSchema = z.object({ email: z.email() });
 
 function ForgotPasswordPage() {
-  const { t } = useTranslation();
+  const { t } = useTranslation(["auth", "common"]);
   const requestReset = useRequestPasswordReset();
   const form = useForm({
     defaultValues: { email: "" },
@@ -80,7 +80,11 @@ function ForgotPasswordPage() {
                 onBlur={field.handleBlur}
                 error={
                   field.state.meta.errors.length > 0
-                    ? t(field.state.value ? "validation.emailInvalid" : "validation.emailRequired")
+                    ? t(
+                        field.state.value
+                          ? "common:validation.emailInvalid"
+                          : "common:validation.emailRequired",
+                      )
                     : undefined
                 }
                 disabled={requestReset.isPending}

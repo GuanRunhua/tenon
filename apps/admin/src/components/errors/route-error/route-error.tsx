@@ -6,7 +6,7 @@ import { Button } from "#/components/ui/button.tsx";
 import { getRpcErrorKey } from "#/lib/utils/rpc-error.util.ts";
 
 export function RouteError({ error }: ErrorComponentProps) {
-  const { t } = useTranslation();
+  const { t } = useTranslation(["common"]);
   const router = useRouter();
   return (
     <main className="space-y-4 p-6">

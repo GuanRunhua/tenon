@@ -38,12 +38,12 @@ const signInFormSchema = z.object({ email: z.email(), password: z.string().min(1
 
 const REASON_KEYS = {
   expired: "signIn.expired",
-  disabled: "errors.accountDisabled",
+  disabled: "common:errors.accountDisabled",
   "password-reset": "signIn.passwordReset",
 } as const satisfies Record<(typeof SIGN_IN_REASONS)[number], string>;
 
 function SignInPage() {
-  const { t } = useTranslation();
+  const { t } = useTranslation(["auth", "common"]);
   const { redirect: returnTo, reason } = Route.useSearch();
   const navigate = useNavigate();
   const signInOptions = useSignInOptions();
@@ -82,7 +82,11 @@ function SignInPage() {
                 onBlur={field.handleBlur}
                 error={
                   field.state.meta.errors.length > 0
-                    ? t(field.state.value ? "validation.emailInvalid" : "validation.emailRequired")
+                    ? t(
+                        field.state.value
+                          ? "common:validation.emailInvalid"
+                          : "common:validation.emailRequired",
+                      )
                     : undefined
                 }
                 disabled={signIn.isPending}
@@ -94,7 +98,7 @@ function SignInPage() {
             <form.Field name="password">
               {(field) => (
                 <PasswordField
-                  label={t("fields.password")}
+                  label={t("common:fields.password")}
                   value={field.state.value}
                   onValueChange={field.handleChange}
                   onBlur={field.handleBlur}
@@ -102,7 +106,7 @@ function SignInPage() {
                   enterKeyHint="go"
                   error={
                     field.state.meta.errors.length > 0
-                      ? t("validation.passwordRequired")
+                      ? t("common:validation.passwordRequired")
                       : undefined
                   }
                   disabled={signIn.isPending}

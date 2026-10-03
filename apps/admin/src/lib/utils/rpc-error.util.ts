@@ -4,14 +4,14 @@ export function getRpcErrorKey(error: unknown) {
   if (error instanceof ORPCError) {
     switch (error.code) {
       case "UNAUTHORIZED":
-        return "errors.unauthorized";
+        return "common:errors.unauthorized";
       case "ACCOUNT_DISABLED":
-        return "errors.accountDisabled";
+        return "common:errors.accountDisabled";
       case "PASSWORD_SETUP_REQUIRED":
-        return "errors.passwordSetupRequired";
+        return "common:errors.passwordSetupRequired";
       case "PASSWORD_REUSED":
-        return "errors.passwordReused";
+        return "common:errors.passwordReused";
     }
   }
-  return "errors.generic";
+  return "common:errors.generic";
 }
