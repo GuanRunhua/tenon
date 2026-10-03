@@ -53,3 +53,13 @@ A module is a business capability: who does what to which thing. It keeps one na
 
 - The [Node entry](../apps/api/src/node.ts) and the [Workers entry](../apps/api/src/worker.ts) serve the same [Hono app](../apps/api/src/app.ts), which mounts `/api/rpc`, `/api/auth` and `/api/health`.
 - Admin calls the API same-origin under `/api`: the Vite dev server proxies it locally, and Caddy or Cloudflare routing does in deployment ([deployment guide](../deploy/README.md)).
+
+## Error architecture
+
+The [accepted error architecture decision](adr/0001-transport-independent-errors.md) plans a transport-independent TenonException family, validated public error data and protocol adapters. Business services will throw Tenon exceptions; API catch points will normalize, record and project every failure, adapters will own SDK exceptions, and Admin will convert protocol failures into Tenon client exceptions at its transport link. Better Auth keeps its native protocol, and Admin normalizes its errors. Implementation is pending: the current oRPC services still use ORPCError.
+
+The exception family will live in a new `packages/exceptions` workspace (`@tenon/exceptions`), depending only on Zod; contracts, API and Admin will depend on it. It will also hold the single error registry, `TENON_ERRORS`, and the field rules, `VALIDATION_RULES`. Each error definition carries a string `code`, a five-digit `codeNumber` segmented by domain, a semantic `kind` and a fixed English `message`, plus a public data schema when needed. Codes are written once and referenced through the registry or `.code`, with derived literal types and no separate list of codes or enum. Each operation selects its allowed errors. The backend logger stays in API, its only consumer.
+
+Error responses will expose the code, code number, validated public data and English fallback message. Clients will translate codes and constrained parameters when rendering, including after a language change, and show the code number with the request ID for server failures; codes or rules outside the contract use localized generic feedback. This applies only to error responses. Backend-originated content such as email needs translation using `user_preferences.locale`, with implementation decided separately. Administrator-maintained multilingual business data is returned unchanged.
+
+Request input validation will become TenonValidationException with field paths, rule codes and optional rule-specific parameters; internal configuration, data and output validation failures remain internal faults. Forms will clear previous server field feedback when the field or a cross-field dependency changes, without restoring it when the user changes back to an old value.
