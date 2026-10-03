@@ -1,14 +1,14 @@
 import { ORPCError } from "@orpc/client";
 import { createFileRoute } from "@tanstack/react-router";
 
-import { orpc } from "@/lib/orpc.ts";
+import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
 
 export const Route = createFileRoute("/_app")({
   ssr: false,
   beforeLoad: async ({ context }) => {
     try {
       const me = await context.queryClient.query({
-        ...orpc.account.me.queryOptions(),
+        ...orpcQuery.account.me.queryOptions(),
         staleTime: "static",
       });
       return { me };

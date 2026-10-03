@@ -26,11 +26,11 @@ packages/contracts  <-  apps/admin
 
 ## Business modules
 
-A module is a business capability: who does what to which thing. It keeps one name across contracts, API and Admin ([module layout](conventions.md#module-layout)).
+A module is a business capability: who does what to which thing. It keeps one name across contracts, API and Admin ([module layout](../AGENTS.md#files-and-layout)).
 
 | Module | Owns | Status |
 | --- | --- | --- |
-| `account` | The signed-in person: `me`, personal settings, first-password status | `me` exists |
+| `account` | The signed-in person: `me`, personal settings, first-password status | API: `me`, `completePasswordSetup` and `signInOptions` exist; Admin pages planned |
 | `user` | Managing other accounts: create, disable, soft delete, restore | Planned |
 | `role` | Roles and the permissions assigned to them | Planned |
 | `audit-log` | The read-only operation history | Planned |
@@ -38,6 +38,15 @@ A module is a business capability: who does what to which thing. It keeps one na
 - Sign-in, sign-out and password recovery belong to Better Auth, not to a module.
 - Before creating a module, confirm the capability does not belong to an existing one.
 - A module writes only its own tables and reaches another module's data or operations through that module's services.
+- Planned business roles use a UUID primary key for relationships and a separate unique, human-readable `roles.key` for business identification. Administrators supply the key at creation; it uses lowercase English letters, digits and hyphens and is immutable after saving. Localized names do not replace either identifier.
+
+## Internationalization (planned)
+
+- Developer-maintained system copy lives in version-controlled JSON language files and ships with the application. There is no administrator-facing editor for system copy.
+- Administrator-maintained business translations live in the database and can change without an application release. Custom role names use a language map in a `roles.name` jsonb field, matching their shared edit-and-save workflow without a per-language publishing lifecycle. Other business fields choose storage according to their own requirements.
+- Signed-in language preferences belong to the account and persist across device sign-ins. Guest language uses browser memory with an English default; account language takes precedence after sign-in, and browser memory retains the language after sign-out. New accounts default to English.
+- Planned persistence is an application-owned `user_preferences` table with a unique `user_id` foreign key. It currently contains only `locale`; missing rows resolve to English and the first save creates the row. The `account` module owns it, leaving Better Auth's user schema unchanged.
+- Admin uses i18next with react-i18next and bundled JSON resources; integration is planned. This task adds no translation runtime to API or contracts. Both system-copy catalogs must pass completeness checks, with English as the runtime fallback. Role-name requirements and fallback behavior are recorded in [Product](../PRODUCT.md#capabilities-and-constraints).
 
 ## Runtime topology
 

@@ -6,13 +6,19 @@ Reference for changing API entry points, configuration, authentication setup or 
 
 The [Node entry](../../apps/api/src/node.ts) creates its pool, database and auth context once. The [Worker entry](../../apps/api/src/worker.ts) creates request dependencies using Hyperdrive and schedules connection cleanup with `waitUntil`. Both call the same [Hono app](../../apps/api/src/app.ts); generation tools and tests initialize their own contexts through the same configuration boundary.
 
-The Node entry reads `apps/api/.env`. `PORT` defaults to 3000; `/api/health` reports `APP_VERSION` and `APP_COMMIT`. Stop with SIGINT or SIGTERM to drain HTTP requests before closing the database pool.
+The Node entry reads `apps/api/.env.local`. `PORT` defaults to 3000; `/api/health` reports `APP_VERSION` and `APP_COMMIT`. Stop with SIGINT or SIGTERM to drain HTTP requests before closing the database pool.
+
+The [seed entry](../../apps/api/src/seed-super-admin.ts) is a Node-only command that creates the first super administrator ([database workflow](database-workflow.md#commands)). It also reads `apps/api/.env.local` and takes the API configuration plus `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD` and optional `SUPER_ADMIN_NAME`, which defaults to `Super Admin`.
 
 ## Configuration
 
-[The configuration schema](../../apps/api/src/infra/config/config.schema.ts) validates the PostgreSQL URL, HTTP(S) public origin, authentication secret of at least 32 characters, trusted IP header, version and commit. Log level defaults to `info`. Workers obtain the database URL from the Hyperdrive binding.
+[The configuration schema](../../apps/api/src/infra/config/schemas/config.schema.ts) validates the PostgreSQL URL, HTTP(S) public origin, authentication secret of at least 32 characters, trusted IP header, version and commit. Log level defaults to `info`. Workers obtain the database URL from the Hyperdrive binding.
+
+`APP_ENV` names the environment, `development`, `test` or `production`, and defaults to `production`. `MAIL_PROVIDER` selects the mail provider. The only one, `log`, writes every message, reset links included, to the log, so validation rejects it when `APP_ENV` is `production` or unset. With `MAIL_PROVIDER` unset there is no provider: password reset is unavailable, and `account.signInOptions` reports it.
 
 Keep the trusted IP header aligned with the deployment: `cf-connecting-ip` on Cloudflare, or the header set by Caddy on the VPS. The [deployment guide](../../deploy/README.md) covers proxy and binding setup.
+
+A new setting also goes in `dev.passThroughEnv` in the root [turbo.json](../../turbo.json): Turbo's strict environment mode drops exported variables it does not list, so a value exported in the shell would never reach `pnpm dev`. Values in `apps/api/.env.local` are read by Node itself and are unaffected.
 
 ## HTTP surface
 
@@ -24,7 +30,7 @@ Keep the trusted IP header aligned with the deployment: `cf-connecting-ip` on Cl
 
 ## Request IDs
 
-The [request-ID normalizer](../../apps/api/src/infra/log/get-request-id.ts) preserves incoming IDs of 1–128 ASCII word/hyphen characters and generates a UUID for missing, empty or invalid IDs. The response header and JSON log share that ID, including Worker initialization failures.
+The [request-ID normalizer](../../apps/api/src/infra/log/utils/request-id.util.ts) preserves incoming IDs of 1–128 ASCII word/hyphen characters and generates a UUID for missing, empty or invalid IDs. The response header and JSON log share that ID, including Worker initialization failures.
 
 ## Wrangler
 

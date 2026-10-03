@@ -1,7 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 
-import { createQueryClient } from "@/lib/query-client.ts";
+import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
 
 import { routeTree } from "./route-tree.gen.ts";
 

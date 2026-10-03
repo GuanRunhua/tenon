@@ -4,48 +4,24 @@ dist/
 .wrangler/
 .tanstack/
 .env
+.env.local
 .dev.vars
 .DS_Store
-.claude/worktrees/
 .scratch/
 .code-review-graph/
 .codegraph/
 .zvec-grep/
 
-# Personal Trellis workflow and its local platform integrations
+# Personal tooling: Trellis, agent platform integrations, design skills (impeccable, taste-skill)
+# Patterns without a trailing slash also match the symlinks that linked worktrees use.
 /AGENTS.local.md
 /CLAUDE.local.md
-/.trellis/
-/.agents/skills/trellis-*/
-/.claude/skills/trellis-*/
-/.cursor/skills/trellis-*/
-/.claude/agents/trellis-*
-/.codex/agents/trellis-*
-/.cursor/agents/trellis-*
-/.claude/commands/trellis/
-/.cursor/commands/trellis-*.md
-/.claude/hooks/inject-subagent-context.py
-/.claude/hooks/inject-workflow-state.py
-/.claude/hooks/session-start.py
-/.claude/settings.json
-/.codex/hooks/inject-subagent-context.py
-/.codex/hooks/inject-workflow-state.py
-/.codex/hooks/session-start.py
-/.codex/config.toml
-/.codex/hooks.json
-/.cursor/hooks/inject-shell-session-context.py
-/.cursor/hooks/inject-subagent-context.py
-/.cursor/hooks/session-start.py
-/.cursor/hooks.json
+/.trellis
+/.agents
+/.claude
+/.codex
+/.cursor
 /.gitattributes
-/.claude/hooks/format-lint.sh
-
-# Personal design skills (impeccable, taste-skill)
-/.agents/skills/
-/.claude/agents/
-/.claude/skills/
-/.claude/settings.local.json
-/.cursor/agents/
-/.cursor/skills/
-/skills/
+/skills
 /skills-lock.json
+.impeccable/

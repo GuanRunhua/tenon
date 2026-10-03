@@ -6,39 +6,58 @@ Required coverage for API behavior: read before changing modules or RPC, authent
 
 Export `DATABASE_URL` in the calling shell before running `pnpm check` at the root. It selects a PostgreSQL server: each API test run creates, migrates and drops its own `tenon_test_<random>` database. Tests do not migrate or write application tables in the database named by that URL. Node 26's `--run` does not forward `--env-file` values to the script; use exported environment variables or load the file in a Node process that spawns pnpm with `env: process.env`.
 
-[Global setup](../../apps/api/test/global-setup.ts) owns the temporary database lifecycle, including failure cleanup; the role must be able to create and drop databases. Each test creates unique fixtures and asserts only its own rows. Use the [real test runtime](../../apps/api/test/runtime.ts) to call `app.fetch` and a typed oRPC client through the real HTTP/auth path. The successful session flow creates a user through Better Auth's server API, signs in over HTTP, then calls `account.me` with the returned session.
+[Global setup](../../apps/api/test/global-setup.ts) owns the shared temporary database's lifecycle; the role must be able to create and drop databases. [test/database.ts](../../apps/api/test/database.ts) creates, migrates and drops each temporary database, including after a failed creation. Each test creates unique fixtures and asserts only its own rows; a test file that depends on table-wide state, such as the seed tests, creates its own database on the same server instead. Use the [real test runtime](../../apps/api/test/runtime.ts) to call `app.fetch` and a typed oRPC client through the real HTTP/auth path. The successful session flow creates a user through Better Auth's server API, signs in over HTTP, then calls `account.me` with the returned session.
 
 ## Required behavior
 
 Every new or changed procedure requires integration tests through oRPC against real PostgreSQL, without ORM mocks, covering the API-operation cases in the testing standard.
 
-The current [account contract](../../packages/contracts/src/modules/account/account.contract.ts) accepts no input and returns exactly `{ id, email, name }`; its [service](../../apps/api/src/modules/account/services/account.service.ts) consumes `DbExecutor` and the resolved actor. Preserve the following applicable cases:
+In the current [account contract](../../packages/contracts/src/modules/account/account.contract.ts), `account.me` accepts no input and returns exactly `{ id, email, name, isPasswordSetupRequired }`; its [service](../../apps/api/src/modules/account/services/account.service.ts) consumes `DbExecutor` and the resolved actor. Preserve the following applicable cases:
 
 | Condition | Required result |
 | --- | --- |
 | Signed-in `account.me` | Exactly the contract fields; session middleware runs once and refreshed cookies reach the response |
 | No session | `UNAUTHORIZED`; Admin resolves the absent session to `me: null` |
 | Sign-out completed | The formerly valid cookie is rejected with `UNAUTHORIZED` |
-| Unexpected `me` input | `BAD_REQUEST` |
+| Unexpected `me` or `signInOptions` input | `BAD_REQUEST` |
 | Unexpected backend failure | Generic `INTERNAL_SERVER_ERROR`; correlated safe log without auth data; Admin retains a route error |
 | Missing, empty or invalid request ID | Generated UUID shared by logs and response, including Worker initialization failure; valid IDs preserved |
 | Unconfigured authentication-secret example | Configuration validation fails; malformed-secret diagnostics do not echo secret values |
 | GET RPC | 405 with `Allow: POST` |
 | Better Auth admin HTTP paths, including normalized variants | 404 even with an admin session |
 | Public sign-up attempt | No user is created |
+| Sign-in with an unknown email, or a wrong password in any account state | 401 `INVALID_EMAIL_OR_PASSWORD`; no session |
+| Correct password, active or pending account | Session created; the account reports `isPasswordSetupRequired` |
+| Correct password, disabled account | 403 `ACCOUNT_DISABLED`; no session or cookie |
+| Correct password, soft-deleted account, disabled or not | The wrong-password 401; no session or cookie |
+| Self-service user update | Cannot set or clear `isSuperAdmin`, `isPasswordSetupRequired`, `disabledAt` or `deletedAt` |
+| Existing session after the account is disabled or soft-deleted | Every non-public procedure: 403 `ACCOUNT_DISABLED`, or 401 `UNAUTHORIZED` when soft-deleted, which outranks disabled and pending; public procedures still answer |
+| Access level against account state | Every cell of the `decideAccess` table; a pending account passes `signed-in` and gets `PASSWORD_SETUP_REQUIRED` from `authenticated` and permission keys |
 | Missing or unknown access declaration | Access-coverage failure and runtime denial; no permission granted by the empty catalog |
-| Exhausted auth rate limit | 429 with a finite positive retry delay; timestamps persist, expired windows reset and subsequent requests increment correctly |
+| Declared RPC error code | An HTTP error status in `RPC_ERROR_STATUS_MAP`, never the handler's default 500 |
+| `completePasswordSetup` on a pending account | No longer pending; the calling session stays and other sessions are revoked; the new password signs in and the initial one fails |
+| Concurrent `completePasswordSetup` calls | Exactly one succeeds and its password is stored; a completion after setup ended changes nothing |
+| Rejected `completePasswordSetup` | Account unchanged. Current password: 422 `PASSWORD_REUSED`; not pending: 409 `PASSWORD_SETUP_NOT_REQUIRED`; no session: 401; outside 8–128 characters: 400 `BAD_REQUEST`, with both limits accepted |
+| Password reset with a mail provider | The message carries a working link; using it changes the password, revokes every session and clears pending setup. Disabled and soft-deleted accounts get the same response and no message |
+| No mail provider | Reset request answers `RESET_PASSWORD_DISABLED` and stores no token; `signInOptions` reports `canResetPassword: false`. A link issued while a provider was configured still resets the password, revoking every session and clearing pending setup |
+| Log mail provider while `APP_ENV` is `production` or unset | Configuration validation fails |
+| Super-administrator seed | Exactly one super administrator, pending setup, and exit 0. A second run, a taken email, a password outside 8–128 characters or a missing or invalid variable exits 1 naming the cause, with no changes |
+| Exhausted auth rate limit | 429 with a finite positive retry delay; timestamps persist, expired windows reset and subsequent requests increment correctly. A fourth sign-in within 10 s from one IP is limited even with the right password and creates no session |
 
 ## Existing regression sources
 
 | Test | Coverage to preserve |
 | --- | --- |
-| [account.router.test.ts](../../apps/api/src/modules/account/account.router.test.ts) | Output fields, one session lookup, refreshed cookie, sign-out revocation, input rejection, errors/logging, blocked admin paths and sign-up |
+| [account.router.test.ts](../../apps/api/src/modules/account/account.router.test.ts) | Output fields, one session lookup, refreshed cookie, sign-out revocation, input rejection, errors/logging, blocked admin paths and sign-up; first-password setup, per-request account state with HTTP statuses, and sign-in options |
+| [procedure.base.test.ts](../../apps/api/src/infra/orpc/procedure.base.test.ts) and [error-mapping.interceptor.test.ts](../../apps/api/src/infra/orpc/interceptors/error-mapping.interceptor.test.ts) | The full access decision table; an HTTP status for every declared error code |
 | [app.test.ts](../../apps/api/src/app.test.ts) and [Worker tests](../../apps/api/src/worker.test.ts) | Valid/invalid request IDs, matched routes/fixed phases, safe database/transport causes, generic public failures, excluded private bound values and invalid output data |
-| [describe-error.test.ts](../../apps/api/src/infra/log/describe-error.test.ts) | Bounded cyclic causes, exclusion of unknown text/arbitrary metadata, preservation of known transport codes |
-| [load-config.test.ts](../../apps/api/src/infra/config/load-config.test.ts) | Validated configuration without echoing malformed secret values |
-| [modules/index.test.ts](../../apps/api/src/modules/index.test.ts) | Nonempty router walk and a valid resolved access level for every procedure; remove one declaration once to see it fail, then restore it. The test does not prove metadata was declared exactly once |
-| [create-auth.test.ts](../../apps/api/src/infra/auth/create-auth.test.ts) | Physical schema, database-generated IDs and real rate-limit timestamp comparisons, updates and resets |
+| [describe-error.util.test.ts](../../apps/api/src/infra/log/utils/describe-error.util.test.ts) | Bounded cyclic causes, exclusion of unknown text/arbitrary metadata, preservation of known transport codes |
+| [config.loader.test.ts](../../apps/api/src/infra/config/config.loader.test.ts) | Validated configuration without echoing malformed secret values; production default and the log mail provider's rejection there |
+| [password.util.test.ts](../../apps/api/src/infra/auth/utils/password.util.test.ts) | Only one of two concurrent first-password completions succeeds |
+| [mailer.factory.test.ts](../../apps/api/src/infra/mail/mailer.factory.test.ts) | One JSON log line per message with the log provider; no provider when unset |
+| [orpc.router.test.ts](../../apps/api/src/modules/orpc.router.test.ts) | Nonempty router walk and a valid resolved access level for every procedure; remove one declaration once to see it fail, then restore it. The test does not prove metadata was declared exactly once |
+| [auth.factory.test.ts](../../apps/api/src/infra/auth/auth.factory.test.ts) | Physical schema, database-generated IDs and real rate-limit timestamp comparisons, updates and resets; the sign-in outcome per account state, the sign-in rate limit, protected account-state fields and password reset with and without a provider |
+| [super-admin.seed.test.ts](../../apps/api/src/infra/auth/seeds/super-admin.seed.test.ts) and [the seed entry test](../../apps/api/src/seed-super-admin.test.ts) | Seed creation and each refusal without changes; the command's exit codes and messages, each in its own database |
 | [worker.test.ts](../../apps/api/src/worker.test.ts) | Real Wrangler bundle on workerd, health, sign-in and typed RPC; password hashing and sessions work from Node to Worker and Worker to Node |
 
 ## Worker smoke test
@@ -47,4 +66,4 @@ Keep both the Node integration tests and the real bundled Worker smoke test gree
 
 ## Cross-workspace checks
 
-For browser startup, cached/unauthorized/error/shell behavior and public-client type inference, also follow [Admin validation](../../apps/admin/AGENTS.md#validation). A real browser startup check must observe the initial account RPC before application rendering; shell prerendering must make no API request. Preserve [empty-catalog ability denial](../../packages/contracts/src/permissions/ability.test.ts) when authorization contracts change. Finish code changes with root `pnpm check`; local tests and dry runs do not substitute for deployment verification.
+For browser startup, cached/unauthorized/error/shell behavior and public-client type inference, also follow [Admin validation](../../apps/admin/AGENTS.md#validation). A real browser startup check must observe the initial account RPC before application rendering; shell prerendering must make no API request. Preserve [empty-catalog ability denial](../../packages/contracts/src/permissions/ability.factory.test.ts) when authorization contracts change. Finish code changes with root `pnpm check`; local tests and dry runs do not substitute for deployment verification.

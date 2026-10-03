@@ -38,6 +38,10 @@ export const users = pgTable("users", {
   banned: boolean("banned").default(false),
   banReason: text("ban_reason"),
   banExpires: timestamp("ban_expires", { withTimezone: true }),
+  isSuperAdmin: boolean("is_super_admin").default(false).notNull(),
+  isPasswordSetupRequired: boolean("is_password_setup_required").default(false).notNull(),
+  disabledAt: timestamp("disabled_at", { withTimezone: true }),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }),
 });
 
 export const sessions = pgTable(

@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, expect, it, vi } from "vitest";
 
-import { sessions, users } from "#infra/db/schema/auth.table.ts";
+import { sessions, users } from "#/infra/db/schema/auth.table.ts";
+import { createLogger } from "#/infra/log/logger.factory.ts";
 import {
   createAuthRequest,
   createRpcClient,
@@ -19,22 +20,45 @@ beforeAll(() => {
 
 let signInIp = 1;
 
-async function signIn(role: "admin" | "user" = "user") {
-  const email = `${crypto.randomUUID()}@example.test`;
-  const password = crypto.randomUUID();
-  const { user } = await runtime.auth.api.createUser({
-    body: { email, password, name: "Node test", role },
-  });
-  const response = await runtime.request(
+function requestSignIn(email: string, password: string) {
+  return runtime.request(
     createAuthRequest(
       "/api/auth/sign-in/email",
       { email, password },
       { "x-real-ip": `192.0.2.${signInIp++}` },
     ),
   );
+}
+
+async function signIn({
+  role = "user",
+  isPasswordSetupRequired = false,
+}: { role?: "admin" | "user"; isPasswordSetupRequired?: boolean } = {}) {
+  const email = `${crypto.randomUUID()}@example.test`;
+  const password = crypto.randomUUID();
+  const { user } = await runtime.auth.api.createUser({
+    body: { email, password, name: "Node test", role, data: { isPasswordSetupRequired } },
+  });
+  const response = await requestSignIn(email, password);
   expect(response.status).toBe(200);
   expect(response.headers.getSetCookie().some((cookie) => cookie.includes("HttpOnly"))).toBe(true);
-  return { user, cookie: getSessionCookie(response) };
+  return { user, email, password, cookie: getSessionCookie(response) };
+}
+
+async function countSessions(userId: string) {
+  return (await runtime.db.query.sessions.findMany({ columns: { id: true }, where: { userId } }))
+    .length;
+}
+
+// The client's error carries only the code, so record the HTTP status of each RPC response.
+function createRecordingClient(headers: HeadersInit = {}) {
+  let lastStatus = 0;
+  const client = createRpcClient(async (request) => {
+    const response = await runtime.request(request);
+    lastStatus = response.status;
+    return response;
+  }, headers);
+  return { client, getLastStatus: () => lastStatus };
 }
 
 it("signs in a database-generated user and returns only the account contract fields", async () => {
@@ -46,6 +70,7 @@ it("signs in a database-generated user and returns only the account contract fie
     id: user.id,
     email: user.email,
     name: user.name,
+    isPasswordSetupRequired: false,
   });
   expect(getSession).toHaveBeenCalledTimes(1);
 });
@@ -63,6 +88,7 @@ it("rejects the same previously valid cookie after signing out", async () => {
     id: user.id,
     email: user.email,
     name: user.name,
+    isPasswordSetupRequired: false,
   });
 
   const response = await runtime.request(createAuthRequest("/api/auth/sign-out", {}, { cookie }));
@@ -152,7 +178,7 @@ it("diagnoses output validation failures without logging the invalid account dat
 });
 
 it("rejects GET RPC requests and all admin authentication HTTP paths", async () => {
-  const { cookie } = await signIn("admin");
+  const { cookie } = await signIn({ role: "admin" });
   for (const path of ["/api/rpc", "/api/rpc/account/me"]) {
     const response = await runtime.request(new Request(`${TEST_ORIGIN}${path}`));
     expect(response.status).toBe(405);
@@ -186,4 +212,145 @@ it("keeps public sign-up disabled without inserting a user", async () => {
   expect(response.status).toBe(400);
   await expect(response.json()).resolves.toMatchObject({ code: "EMAIL_PASSWORD_SIGN_UP_DISABLED" });
   expect(await runtime.db.query.users.findFirst({ where: { email } })).toBeUndefined();
+});
+
+it("reports pending first-password setup through account.me", async () => {
+  const { user, cookie } = await signIn({ isPasswordSetupRequired: true });
+  await expect(createRpcClient(runtime.request, { cookie }).account.me()).resolves.toStrictEqual({
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    isPasswordSetupRequired: true,
+  });
+});
+
+it("completes first-password setup, keeps the calling session and revokes the others", async () => {
+  const { user, email, password, cookie } = await signIn({ isPasswordSetupRequired: true });
+  const other = await requestSignIn(email, password);
+  expect(other.status).toBe(200);
+  const otherClient = createRpcClient(runtime.request, { cookie: getSessionCookie(other) });
+  await expect(otherClient.account.me()).resolves.toMatchObject({ isPasswordSetupRequired: true });
+  expect(await countSessions(user.id)).toBe(2);
+
+  const client = createRpcClient(runtime.request, { cookie });
+  const newPassword = crypto.randomUUID();
+  await expect(client.account.completePasswordSetup({ newPassword })).resolves.toBeUndefined();
+
+  await expect(client.account.me()).resolves.toStrictEqual({
+    id: user.id,
+    email,
+    name: user.name,
+    isPasswordSetupRequired: false,
+  });
+  await expect(otherClient.account.me()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  expect(await countSessions(user.id)).toBe(1);
+  expect((await requestSignIn(email, newPassword)).status).toBe(200);
+  const initial = await requestSignIn(email, password);
+  expect(initial.status).toBe(401);
+  await expect(initial.json()).resolves.toMatchObject({ code: "INVALID_EMAIL_OR_PASSWORD" });
+});
+
+it("accepts new passwords at the length limits and rejects passwords outside them", async () => {
+  const rejected = await signIn({ isPasswordSetupRequired: true });
+  const { client: rejectedClient, getLastStatus } = createRecordingClient({
+    cookie: rejected.cookie,
+  });
+  for (const newPassword of ["a".repeat(7), "a".repeat(129)]) {
+    await expect(
+      rejectedClient.account.completePasswordSetup({ newPassword }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(getLastStatus()).toBe(400);
+  }
+  await expect(rejectedClient.account.me()).resolves.toMatchObject({
+    isPasswordSetupRequired: true,
+  });
+
+  for (const newPassword of ["a".repeat(8), "a".repeat(128)]) {
+    const { email, cookie } = await signIn({ isPasswordSetupRequired: true });
+    const client = createRpcClient(runtime.request, { cookie });
+    await expect(client.account.completePasswordSetup({ newPassword })).resolves.toBeUndefined();
+    expect((await requestSignIn(email, newPassword)).status).toBe(200);
+  }
+});
+
+it("rejects reusing the current password and leaves setup pending", async () => {
+  const { password, cookie } = await signIn({ isPasswordSetupRequired: true });
+  const { client, getLastStatus } = createRecordingClient({ cookie });
+  await expect(
+    client.account.completePasswordSetup({ newPassword: password }),
+  ).rejects.toMatchObject({ code: "PASSWORD_REUSED" });
+  expect(getLastStatus()).toBe(422);
+  await expect(client.account.me()).resolves.toMatchObject({ isPasswordSetupRequired: true });
+});
+
+it("rejects first-password setup for an account that is not pending", async () => {
+  const { email, password, cookie } = await signIn();
+  const { client, getLastStatus } = createRecordingClient({ cookie });
+  await expect(
+    client.account.completePasswordSetup({ newPassword: crypto.randomUUID() }),
+  ).rejects.toMatchObject({ code: "PASSWORD_SETUP_NOT_REQUIRED" });
+  expect(getLastStatus()).toBe(409);
+  expect((await requestSignIn(email, password)).status).toBe(200);
+});
+
+it("rejects first-password setup without a session", async () => {
+  const { client, getLastStatus } = createRecordingClient();
+  await expect(
+    client.account.completePasswordSetup({ newPassword: crypto.randomUUID() }),
+  ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  expect(getLastStatus()).toBe(401);
+});
+
+it("re-checks account state on every request of an existing session", async () => {
+  const cases = [
+    { state: { disabledAt: new Date() }, code: "ACCOUNT_DISABLED", status: 403 },
+    { state: { deletedAt: new Date() }, code: "UNAUTHORIZED", status: 401 },
+    {
+      state: { deletedAt: new Date(), disabledAt: new Date() },
+      code: "UNAUTHORIZED",
+      status: 401,
+    },
+  ];
+  expect(cases).toHaveLength(3);
+  for (const { state, code, status } of cases) {
+    // Pending accounts show that the account state outranks first-password setup.
+    const { user, cookie } = await signIn({ isPasswordSetupRequired: true });
+    const { client, getLastStatus } = createRecordingClient({ cookie });
+    await expect(client.account.me()).resolves.toMatchObject({ isPasswordSetupRequired: true });
+
+    await runtime.db.update(users).set(state).where(eq(users.id, user.id));
+    await expect(client.account.me()).rejects.toMatchObject({ code });
+    expect(getLastStatus()).toBe(status);
+    await expect(
+      client.account.completePasswordSetup({ newPassword: crypto.randomUUID() }),
+    ).rejects.toMatchObject({ code });
+    expect(getLastStatus()).toBe(status);
+    await expect(client.account.signInOptions()).resolves.toStrictEqual({
+      canResetPassword: false,
+    });
+    await expect(
+      runtime.db.query.users.findFirst({
+        columns: { isPasswordSetupRequired: true },
+        where: { id: user.id },
+      }),
+    ).resolves.toStrictEqual({ isPasswordSetupRequired: true });
+  }
+});
+
+it("reports password reset as available only with a mail provider, without a session", async () => {
+  const withMail = createTestRuntime({ mailLog: createLogger("mail-test", "error") });
+  try {
+    await expect(createRpcClient(withMail.request).account.signInOptions()).resolves.toStrictEqual({
+      canResetPassword: true,
+    });
+  } finally {
+    await withMail.pool.end();
+  }
+
+  const client = createRpcClient(runtime.request);
+  await expect(client.account.signInOptions()).resolves.toStrictEqual({ canResetPassword: false });
+  // @ts-expect-error account.signInOptions takes no input
+  await expect(client.account.signInOptions({ unexpected: true })).rejects.toMatchObject({
+    code: "BAD_REQUEST",
+  });
 });

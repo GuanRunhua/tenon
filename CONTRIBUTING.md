@@ -2,9 +2,53 @@
 
 ## Branches and worktrees
 
-- Use an isolated feature branch and worktree for each piece of work. `main` is the integration branch.
-- Name branches `<type>/<short-description>`, such as `feat/user-disable`.
+- `main` is the integration branch. Name branches `<type>/<short-description>`, such as `feat/user-disable`. Below, `<slug>` is the branch name with `/` replaced by `-`, and `<db-slug>` is `<slug>` with `-` replaced by `_`.
+- Before a task that will produce commits, ask whether to use a worktree. Without one, branch in the main checkout with `git switch -c <branch>`. Either way, work reaches `main` only through [the merge below](#merge-and-clean-up).
+- One task, one branch, one worktree. Create worktrees beside the repository at `../<repository directory>.worktrees/<slug>`, never inside it, so tools that index the repository see only the main checkout.
+- One agent writes in a worktree at a time; read-only reviewers may share it. Parallel work gets its own worktree.
 - Preserve other contributors' work and the changes in other worktrees.
+
+### Create a worktree
+
+```sh
+# From the main checkout
+wt="../$(basename "$PWD").worktrees/<slug>"
+git worktree add "$wt" -b <branch> main
+cd "$wt"
+
+# From the new worktree
+main="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
+pnpm install --frozen-lockfile
+cp "$main/apps/api/.env.local" apps/api/.env.local
+```
+
+The default ports in the [README](README.md) belong to the main checkout; every checkout running at the same time needs its own unused API port, Admin port and database. In `apps/api/.env.local`, set `PORT`, `BETTER_AUTH_URL` (this worktree's Admin origin) and `DATABASE_URL` (database `tenon_<db-slug>`). In `apps/admin/.env.local`, set `ADMIN_PORT` and `API_PROXY_TARGET` (this worktree's API origin). For local Wrangler development, copy and adjust `apps/api/.dev.vars` the same way. Then prepare the database:
+
+```sh
+createdb --maintenance-db="<main checkout DATABASE_URL>" tenon_<db-slug>
+pnpm --filter api db:migrate
+pnpm --filter api db:seed
+```
+
+### Keep up with main
+
+Rebase the branch onto `main` from its worktree. When both added migrations, delete the branch's unmerged migrations, regenerate them with `pnpm --filter api db:generate`, and recreate the worktree database. Migrations already on `main` stay unchanged.
+
+### Merge and clean up
+
+Until the repository has a remote, merges happen locally; the change that adds a GitHub remote replaces this section with the pull request flow.
+
+1. In the worktree, pass the [local checks](#local-checks).
+2. With explicit authorization for this merge, run `git merge --squash <branch>` in the main checkout and commit.
+3. That authorization covers removing the worktree, its branch and its database. Stop the processes running in the worktree first (dev servers, language servers, index daemons), and ask before stopping any you did not start.
+
+```sh
+git worktree remove "<worktree path>"
+git branch -D <branch>
+dropdb --maintenance-db="<main checkout DATABASE_URL>" tenon_<db-slug>
+```
+
+To abandon a worktree, list its uncommitted changes and unmerged commits, and remove it only after confirmation.
 
 ## Commits
 

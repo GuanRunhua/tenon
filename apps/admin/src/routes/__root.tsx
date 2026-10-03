@@ -1,9 +1,9 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, Outlet } from "@tanstack/react-router";
 
-import { RootDocument } from "@/components/root-document.tsx";
+import { RootDocument } from "#/components/root-document.tsx";
 
-import appCss from "@/styles.css?url";
+import appCss from "#/styles.css?url";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({

@@ -1,0 +1,103 @@
+import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
+import { APIError, BASE_ERROR_CODES, betterAuth } from "better-auth";
+import { admin } from "better-auth/plugins";
+import { eq, sql } from "drizzle-orm";
+
+import type { Config } from "#/infra/config/schemas/config.schema.ts";
+import type { Db } from "#/infra/db/db.factory.ts";
+import * as schema from "#/infra/db/schema/auth.table.ts";
+import type { SendMail } from "#/infra/mail/types/mail.types.ts";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@tenon/contracts";
+
+import { createPasswordResetMessage } from "./templates/password-reset.template.ts";
+import { getAccountState } from "./utils/account-state.util.ts";
+
+async function readAccountState(db: Db, userId: string) {
+  const user = await db.query.users.findFirst({
+    columns: { isPasswordSetupRequired: true, disabledAt: true, deletedAt: true },
+    where: { id: userId },
+  });
+  return user ? getAccountState(user) : "deleted";
+}
+
+// Without sendMail no reset link can be requested; one issued earlier works until it expires.
+export function createAuth(db: Db, config: Config, sendMail: SendMail | undefined) {
+  return betterAuth({
+    baseURL: config.BETTER_AUTH_URL,
+    basePath: "/api/auth",
+    secret: config.BETTER_AUTH_SECRET,
+    database: drizzleAdapter(db, { provider: "pg", schema, usePlural: true }),
+    emailAndPassword: {
+      enabled: true,
+      disableSignUp: true,
+      minPasswordLength: PASSWORD_MIN_LENGTH,
+      maxPasswordLength: PASSWORD_MAX_LENGTH,
+      ...(sendMail && {
+        // Disabled and soft-deleted accounts get the same response as any other request, but
+        // no message. Better Auth still stores a token for them that is never delivered.
+        sendResetPassword: async ({ user, url }) => {
+          const state = await readAccountState(db, user.id);
+          if (state === "deleted" || state === "disabled") {
+            return;
+          }
+          await sendMail(createPasswordResetMessage(user.email, url));
+        },
+      }),
+      // Kept without a provider too: a link issued before the provider was removed still resets
+      // the password, and that reset must still sign out every session and complete setup.
+      onPasswordReset: async ({ user }) => {
+        await db
+          .update(schema.users)
+          .set({ isPasswordSetupRequired: false, updatedAt: sql`now()` })
+          .where(eq(schema.users.id, user.id));
+      },
+      revokeSessionsOnPasswordReset: true,
+    },
+    user: {
+      // Tenon-owned account state. input: false keeps /update-user from setting or clearing it;
+      // the admin plugin's role and ban columns stay unused.
+      additionalFields: {
+        isSuperAdmin: { type: "boolean", required: true, defaultValue: false, input: false },
+        isPasswordSetupRequired: {
+          type: "boolean",
+          required: true,
+          defaultValue: false,
+          input: false,
+        },
+        disabledAt: { type: "date", required: false, input: false },
+        deletedAt: { type: "date", required: false, input: false },
+      },
+    },
+    session: { cookieCache: { enabled: false } },
+    databaseHooks: {
+      session: {
+        create: {
+          // Runs after password verification, so a wrong password still answers 401 first and
+          // the account state is disclosed only to someone who knows the password.
+          before: async (session) => {
+            const state = await readAccountState(db, session.userId);
+            if (state === "deleted") {
+              throw APIError.from("UNAUTHORIZED", BASE_ERROR_CODES.INVALID_EMAIL_OR_PASSWORD);
+            }
+            if (state === "disabled") {
+              throw APIError.from("FORBIDDEN", {
+                code: "ACCOUNT_DISABLED",
+                message: "Account is disabled",
+              });
+            }
+          },
+        },
+      },
+    },
+    rateLimit: { enabled: true, storage: "database" },
+    advanced: {
+      database: { generateId: false },
+      ipAddress: { ipAddressHeaders: [config.TRUSTED_IP_HEADER] },
+    },
+    plugins: [admin()],
+    // The HTTP boundary logs failures with a request id, without auth payloads.
+    logger: { disabled: true },
+  });
+}
+
+export type Auth = ReturnType<typeof createAuth>;

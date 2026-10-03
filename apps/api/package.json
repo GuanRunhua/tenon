@@ -4,17 +4,17 @@
   "private": true,
   "type": "module",
   "imports": {
-    "#infra/*": "./src/infra/*",
-    "#modules/*": "./src/modules/*",
+    "#/*": "./src/*",
     "#test/*": "./test/*"
   },
   "scripts": {
-    "dev": "node --env-file-if-exists=.env --watch src/node.ts",
-    "start": "node --env-file-if-exists=.env src/node.ts",
+    "dev": "node --env-file-if-exists=.env.local --watch src/node.ts",
+    "start": "node --env-file-if-exists=.env.local src/node.ts",
     "build": "wrangler deploy --dry-run --outdir dist/worker",
     "db:auth": "auth generate --config auth.config.ts --output src/infra/db/schema/auth.table.ts --yes",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:seed": "node --env-file-if-exists=.env.local src/seed-super-admin.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

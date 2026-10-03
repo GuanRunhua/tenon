@@ -3,19 +3,23 @@ import { ResponseHeadersPlugin } from "@orpc/server/plugins";
 import { Hono } from "hono";
 import { routePath } from "hono/route";
 
-import { createLogger } from "#infra/log/create-logger.ts";
-import type { Logger } from "#infra/log/create-logger.ts";
-import { describeError } from "#infra/log/describe-error.ts";
-import { getRequestId } from "#infra/log/get-request-id.ts";
-import { mapRpcErrors } from "#infra/orpc/error-mapping.ts";
-import type { RequestContext } from "#infra/orpc/request-context.ts";
-import { router } from "#modules/index.ts";
+import { createLogger } from "#/infra/log/logger.factory.ts";
+import type { Logger } from "#/infra/log/logger.factory.ts";
+import { describeError } from "#/infra/log/utils/describe-error.util.ts";
+import { getRequestId } from "#/infra/log/utils/request-id.util.ts";
+import {
+  mapRpcErrors,
+  RPC_ERROR_STATUS_MAP,
+} from "#/infra/orpc/interceptors/error-mapping.interceptor.ts";
+import type { RequestContext } from "#/infra/orpc/types/request-context.types.ts";
+import { orpcRouter } from "#/modules/orpc.router.ts";
 
 export type AppBindings = Pick<RequestContext, "config" | "db" | "auth">;
 
-const rpcHandler = new RPCHandler(router, {
+const rpcHandler = new RPCHandler(orpcRouter, {
   plugins: [new ResponseHeadersPlugin()],
   clientInterceptors: [mapRpcErrors],
+  errorStatusMap: RPC_ERROR_STATUS_MAP,
 });
 
 export const app = new Hono<{

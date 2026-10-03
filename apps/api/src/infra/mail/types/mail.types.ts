@@ -1,0 +1,4 @@
+export type MailMessage = { to: string; subject: string; text: string };
+
+// One function per provider keeps switching providers to one module plus configuration.
+export type SendMail = (message: MailMessage) => Promise<void>;
