@@ -10,7 +10,7 @@ Read before adding a module or package, or a dependency between workspaces.
 | `apps/api` | Hono, oRPC, Better Auth and Drizzle on Node and Cloudflare Workers | Built and released on its own |
 | `packages/contracts` | oRPC contracts, Zod schemas, errors and the permission catalog | Consumed as source by both apps |
 
-Because Admin and API ship separately, contract changes follow the [compatibility rules](coding-standards/api-design.md#compatibility).
+Admin and API are separate build units. Until the first production release they ship and roll back together from the same commit; afterwards they ship separately and contract changes follow the [compatibility rules](coding-standards/api-design.md#compatibility).
 
 ## Dependency direction
 

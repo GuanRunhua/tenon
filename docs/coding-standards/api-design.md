@@ -32,7 +32,9 @@ Applies to RPC and HTTP contracts and to the clients that consume them.
 
 ## Compatibility
 
-Clients and servers are released independently, so old and new versions run side by side:
+Until the first production release, API and Admin are released and rolled back together from the same commit, and a contract change needs no compatibility with other versions.
+
+From the first production release, clients and servers are released independently, so old and new versions run side by side:
 
 1. Ship a new field or operation on the server before releasing the client that uses it.
 2. Make a new input field optional or give it a default, so requests from older clients stay valid.
