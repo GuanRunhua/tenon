@@ -29,7 +29,7 @@ docker run --rm tenon-admin:COMMIT caddy validate --config /etc/caddy/Caddyfile 
 
 Only the entry Caddy publishes ports. `/api` and `/api/*` go exclusively to `api:3000`, preserving the path and the backend's response. Other requests go to Admin. Caddy overwrites `X-Real-IP` from the direct peer address; the API trusts only that configured IP header. This topology assumes Caddy is the public entry point. Adding a CDN or another proxy requires an explicit trusted-proxy configuration.
 
-After an authorized release, verify the public `/api/health` reports the selected API version/commit, anonymous `account.me` returns JSON 401, an unknown `/api/*` path returns API 404 rather than HTML, and a browser page reload receives the SPA shell. Update or roll back the selected app image independently, keeping API/schema compatibility with the other deployed version.
+After an authorized release, verify the public `/api/health` reports the selected API version/commit, anonymous `account.me` returns JSON 401, an unknown `/api/*` path returns API 404 rather than HTML, and a browser page reload receives the SPA shell. Until the first production release, update or roll back both app images together at the same commit. From then on, update or roll back the selected app image independently, keeping API/schema compatibility with the other deployed version.
 
 ## Cloudflare build validation
 

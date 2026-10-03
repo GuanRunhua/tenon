@@ -59,7 +59,7 @@ To abandon a worktree, list its uncommitted changes and unmerged commits, and re
 
 - Prefer squash merges, so each PR becomes one coherent commit on `main`.
 - Describe what changed, why, how it was verified and what remains unverified.
-- For a public-contract change, state its compatibility impact and release order, following the [compatibility rules](docs/coding-standards/api-design.md#compatibility).
+- For a public-contract change after the first production release, state its compatibility impact and release order, following the [compatibility rules](docs/coding-standards/api-design.md#compatibility).
 - Update the owning document in the same PR as a rule or architecture change. Deployment verification limits live in [deploy/README.md](deploy/README.md).
 
 ## Local checks
