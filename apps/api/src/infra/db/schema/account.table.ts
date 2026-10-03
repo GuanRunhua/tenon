@@ -1,0 +1,29 @@
+import { sql } from "drizzle-orm";
+import { check, foreignKey, pgTableCreator, text, timestamp, uuid } from "drizzle-orm/pg-core";
+
+import { users } from "./auth.table.ts";
+
+const pgTable = pgTableCreator((name) => name, "snake_case");
+
+export const userPreferences = pgTable(
+  "user_preferences",
+  {
+    id: uuid()
+      .primaryKey()
+      .default(sql`uuidv7()`),
+    userId: uuid().notNull().unique("user_preferences_user_id_key"),
+    locale: text({ enum: ["en", "zh-CN"] })
+      .notNull()
+      .default("en"),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: "user_preferences_user_id_fkey",
+      columns: [table.userId],
+      foreignColumns: [users.id],
+    }).onDelete("cascade"),
+    check("user_preferences_locale_check", sql`${table.locale} in ('en', 'zh-CN')`),
+  ],
+);

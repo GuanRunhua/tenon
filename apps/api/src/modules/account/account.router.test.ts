@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, expect, it, vi } from "vitest";
 
+import { userPreferences } from "#/infra/db/schema/account.table.ts";
 import { sessions, users } from "#/infra/db/schema/auth.table.ts";
 import { createLogger } from "#/infra/log/logger.factory.ts";
 import {
@@ -71,6 +72,7 @@ it("signs in a database-generated user and returns only the account contract fie
     email: user.email,
     name: user.name,
     isPasswordSetupRequired: false,
+    locale: "en",
   });
   expect(getSession).toHaveBeenCalledTimes(1);
 });
@@ -89,6 +91,7 @@ it("rejects the same previously valid cookie after signing out", async () => {
     email: user.email,
     name: user.name,
     isPasswordSetupRequired: false,
+    locale: "en",
   });
 
   const response = await runtime.request(createAuthRequest("/api/auth/sign-out", {}, { cookie }));
@@ -221,6 +224,7 @@ it("reports pending first-password setup through account.me", async () => {
     email: user.email,
     name: user.name,
     isPasswordSetupRequired: true,
+    locale: "en",
   });
 });
 
@@ -241,6 +245,7 @@ it("completes first-password setup, keeps the calling session and revokes the ot
     email,
     name: user.name,
     isPasswordSetupRequired: false,
+    locale: "en",
   });
   await expect(otherClient.account.me()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   expect(await countSessions(user.id)).toBe(1);
@@ -353,4 +358,120 @@ it("reports password reset as available only with a mail provider, without a ses
   await expect(client.account.signInOptions({ unexpected: true })).rejects.toMatchObject({
     code: "BAD_REQUEST",
   });
+});
+
+it("creates one preference on concurrent first saves, reuses it and leaves authentication data alone", async () => {
+  const { user, cookie, email, password } = await signIn();
+  const other = await signIn();
+  const client = createRpcClient(runtime.request, { cookie });
+  const original = await runtime.db.query.users.findFirst({ where: { id: user.id } });
+  expect(
+    await runtime.db.query.userPreferences.findMany({ where: { userId: user.id } }),
+  ).toStrictEqual([]);
+  const expected = {
+    id: user.id,
+    email,
+    name: user.name,
+    isPasswordSetupRequired: false,
+    locale: "zh-CN",
+  };
+  const saves = await Promise.all([
+    client.account.updateLocale({ locale: "zh-CN" }),
+    client.account.updateLocale({ locale: "zh-CN" }),
+    client.account.updateLocale({ locale: "zh-CN" }),
+  ]);
+  expect(saves).toStrictEqual([expected, expected, expected]);
+  const preferences = await runtime.db.query.userPreferences.findMany({
+    where: { userId: user.id },
+  });
+  expect(preferences).toHaveLength(1);
+  const preference = preferences[0];
+  expect(preference?.id[14]).toBe("7");
+  await expect(client.account.me()).resolves.toStrictEqual(expected);
+
+  const secondSession = await requestSignIn(email, password);
+  expect(secondSession.status).toBe(200);
+  await expect(
+    createRpcClient(runtime.request, { cookie: getSessionCookie(secondSession) }).account.me(),
+  ).resolves.toStrictEqual(expected);
+  await expect(
+    createRpcClient(runtime.request, { cookie: other.cookie }).account.me(),
+  ).resolves.toMatchObject({ id: other.user.id, locale: "en" });
+  await runtime.db
+    .update(userPreferences)
+    .set({ updatedAt: new Date(0) })
+    .where(eq(userPreferences.userId, user.id));
+  await expect(client.account.updateLocale({ locale: "en" })).resolves.toStrictEqual({
+    ...expected,
+    locale: "en",
+  });
+  const updated = await runtime.db.query.userPreferences.findMany({ where: { userId: user.id } });
+  expect(updated).toHaveLength(1);
+  expect(updated[0]).toMatchObject({
+    id: preference?.id,
+    createdAt: preference?.createdAt,
+    locale: "en",
+  });
+  expect(updated[0]?.updatedAt.getTime()).toBeGreaterThan(0);
+  expect(await runtime.db.query.users.findFirst({ where: { id: user.id } })).toStrictEqual(
+    original,
+  );
+});
+
+it("rejects locale writes without full authentication or with invalid or target-user input", async () => {
+  await expect(
+    createRpcClient(runtime.request).account.updateLocale({ locale: "zh-CN" }),
+  ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  const pending = await signIn({ isPasswordSetupRequired: true });
+  await expect(
+    createRpcClient(runtime.request, { cookie: pending.cookie }).account.updateLocale({
+      locale: "zh-CN",
+    }),
+  ).rejects.toMatchObject({ code: "PASSWORD_SETUP_REQUIRED" });
+  expect(
+    await runtime.db.query.userPreferences.findMany({ where: { userId: pending.user.id } }),
+  ).toStrictEqual([]);
+
+  const { user, cookie } = await signIn();
+  const invalidInputs = [
+    { locale: "fr" },
+    { locale: null },
+    {},
+    { locale: "zh-CN", userId: pending.user.id },
+  ];
+  expect(invalidInputs).toHaveLength(4);
+  for (const input of invalidInputs) {
+    const response = await runtime.request(
+      new Request(`${TEST_ORIGIN}/api/rpc/account/updateLocale`, {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ json: input }),
+      }),
+    );
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ json: { code: "BAD_REQUEST" } });
+  }
+  expect(
+    await runtime.db.query.userPreferences.findMany({ where: { userId: user.id } }),
+  ).toStrictEqual([]);
+});
+
+it("keeps locale writes behind account RPC when generic auth user updates include preference fields", async () => {
+  const { user, cookie } = await signIn();
+  const client = createRpcClient(runtime.request, { cookie });
+  await client.account.updateLocale({ locale: "zh-CN" });
+  const original = await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } });
+  for (const locale of ["en", "invalid", "", null]) {
+    await runtime.request(
+      createAuthRequest(
+        "/api/auth/update-user",
+        { locale, preferences: { locale }, userId: crypto.randomUUID() },
+        { cookie },
+      ),
+    );
+    expect(
+      await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } }),
+    ).toStrictEqual(original);
+  }
+  await expect(client.account.me()).resolves.toMatchObject({ locale: "zh-CN" });
 });

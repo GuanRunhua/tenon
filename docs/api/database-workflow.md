@@ -29,23 +29,9 @@ Run from the repository root.
 
 Committed migrations, data migrations and destructive changes follow the [migration rules](../coding-standards/database.md#migrations).
 
-## Table template
+## Application tables
 
-Until the first non-auth table exists, start from this shape; replace the template with a link to that table once it lands.
-
-```ts
-import { sql } from "drizzle-orm";
-import { pgTableCreator, text, timestamp, uuid } from "drizzle-orm/pg-core";
-
-const pgTable = pgTableCreator((name) => name, "snake_case");
-
-export const roles = pgTable("roles", {
-  id: uuid().primaryKey().default(sql`uuidv7()`),
-  name: text().notNull().unique(),
-  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-});
-```
+Use [user_preferences](../../apps/api/src/infra/db/schema/account.table.ts) as the non-auth table example: database-generated UUIDv7, timezone-aware timestamps, named constraints and a real foreign key. Its optional one-to-one user relationship lives in [relations.ts](../../apps/api/src/infra/db/relations.ts). The account module owns language preferences; Better Auth regeneration does not touch this table. Missing rows use English until the first atomic upsert, so no account-creation hook or backfill is needed.
 
 ## Regenerating the auth schema
 

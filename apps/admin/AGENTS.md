@@ -16,7 +16,15 @@ TanStack Start SPA that consumes the shared contracts. The root [AGENTS.md](../.
 - [The client-only `_app` layout](src/routes/_app.tsx) (`ssr: false`) loads `account.me` before application routes render. It maps only `UNAUTHORIZED` to `me: null`; every other failure stays a route error.
 - Keep user loading out of the root: shell prerendering runs the root on the server, and hydration reuses its successful context without repeating `beforeLoad`, so an anonymous root context would skip the initial browser query. The child layout runs on the first browser load; shell builds neither contact the API nor embed user data.
 - The entry uses `queryClient.query` (the installed Query version's replacement for the deprecated `ensureQueryData`) with oRPC query options and `staleTime: "static"` to reuse cached user data. `invalidateQueries` alone does not refresh this read, so sign-in/out actions must explicitly replace, remove or refetch current-user data; add that lifecycle together with those actions.
-- [The Better Auth client](src/lib/instances/auth.instance.ts) handles sign-in, sign-out, password recovery and password change only, with additional field types declared by hand through `inferAdditionalFields`. Current-user data comes from `account.me`.
+- [The Better Auth client](src/lib/instances/auth.instance.ts) handles sign-in, sign-out, password recovery and password change only, with additional field types declared by hand through `inferAdditionalFields`. Current-user data, including language, comes from `account.me`. Future sign-in/out actions must remove or replace that cached account and await `router.invalidate()` to rerun the layout; sign-out preserves browser language memory.
+
+## Internationalization
+
+- [The router](src/router.tsx) creates an independent i18next instance and `I18nextProvider` for each router. Bundled [English](src/locales/en.json) and [Simplified Chinese](src/locales/zh-cn.json) resources belong to Admin; [localeSchema](../../packages/contracts/src/common/schemas/locale.schema.ts) owns the supported language values.
+- The document shell and first hydration start in English, without reading browser storage or requesting an account. The client-only layout waits for `account.me`, applies its language when signed in, or validated browser memory with an English default when signed out. Only the mounted document updates `html.lang`; keep translated shell content behind the same hydration boundary if adding it later.
+- [The language selector](src/components/language-selector.tsx) saves signed-in changes through `account.updateLocale`. It replaces the static `account.me` cache with the complete response, then reruns the layout before applying language and browser memory. Failed saves retain the old language, and pending saves block further changes. Guest changes stay in the browser; unavailable storage does not block the page or account saves.
+- Route visible copy through `useTranslation`; [the type extension](src/lib/types/i18n.types.ts) constrains keys to the English JSON. Both catalogs must be complete and nonempty; English is the runtime fallback. JSON keys are typed, but JSON does not infer required interpolation arguments. Extend [catalog checks](src/lib/factories/i18n.factory.test.ts) with the actual placeholders and language-specific plural forms when first used.
+- Format actual dates and numbers with native `Intl` and the active language. Business code supplies its currency and time zone; add shared formatting only when consumers need it.
 
 ## State and RPC
 
@@ -47,7 +55,6 @@ Bindings of the [frontend standard](../../docs/coding-standards/frontend.md):
 ## Not implemented yet
 
 - Sign-in pages: sign-in, forgot-password and reset-password go under a sibling pathless `_guest.tsx` layout that sends signed-in users back to the admin area. Sign-in redirects, return locations, account-state handling and permission-based landing pages arrive with them.
-- Internationalization (Chinese and English): choose the approach before adding final user-facing copy, and build structure and logic until then.
 - Release UI: prompt for reload when an old tab cannot load a newer release's chunk, and show the Admin version in the footer for comparison with `/api/health`.
 - Component tests and Playwright end-to-end coverage arrive with the first feature that has UI.
 

@@ -12,11 +12,16 @@ Export `DATABASE_URL` in the calling shell before running `pnpm check` at the ro
 
 Every new or changed procedure requires integration tests through oRPC against real PostgreSQL, without ORM mocks, covering the API-operation cases in the testing standard.
 
-In the current [account contract](../../packages/contracts/src/modules/account/account.contract.ts), `account.me` accepts no input and returns exactly `{ id, email, name, isPasswordSetupRequired }`; its [service](../../apps/api/src/modules/account/services/account.service.ts) consumes `DbExecutor` and the resolved actor. Preserve the following applicable cases:
+In the current [account contract](../../packages/contracts/src/modules/account/account.contract.ts), `account.me` accepts no input and returns exactly `{ id, email, name, isPasswordSetupRequired, locale }`; its [service](../../apps/api/src/modules/account/services/account.service.ts) consumes `DbExecutor` and the resolved actor. `account.updateLocale` requires full authentication, accepts only `{ locale: "en" | "zh-CN" }` and returns the same complete account shape. Preserve the following applicable cases:
 
 | Condition | Required result |
 | --- | --- |
 | Signed-in `account.me` | Exactly the contract fields; session middleware runs once and refreshed cookies reach the response |
+| Account without a preference row | `locale: "en"`; reading does not create a preference row |
+| `updateLocale` | Only the actor's preference changes; first save inserts, repeated or concurrent first saves keep one row, and a second session reads it. Another account and authentication user fields, including `updated_at`, stay unchanged |
+| Rejected `updateLocale` | No session: `UNAUTHORIZED`; pending setup: `PASSWORD_SETUP_REQUIRED`; invalid language, missing language or a target `userId`: `BAD_REQUEST`; no preference is written |
+| Physical preference constraints | UUIDv7 primary key, default English, required supported locale, unique user foreign key and cascading deletion, with timezone-aware timestamps |
+| Self-service update with locale or nested preference fields | Persisted account preference remains unchanged, regardless of whether auth rejects or ignores the unknown fields |
 | No session | `UNAUTHORIZED`; Admin resolves the absent session to `me: null` |
 | Sign-out completed | The formerly valid cookie is rejected with `UNAUTHORIZED` |
 | Unexpected `me` or `signInOptions` input | `BAD_REQUEST` |
@@ -57,8 +62,9 @@ In the current [account contract](../../packages/contracts/src/modules/account/a
 | [mailer.factory.test.ts](../../apps/api/src/infra/mail/mailer.factory.test.ts) | One JSON log line per message with the log provider; no provider when unset |
 | [orpc.router.test.ts](../../apps/api/src/modules/orpc.router.test.ts) | Nonempty router walk and a valid resolved access level for every procedure; remove one declaration once to see it fail, then restore it. The test does not prove metadata was declared exactly once |
 | [auth.factory.test.ts](../../apps/api/src/infra/auth/auth.factory.test.ts) | Physical schema, database-generated IDs and real rate-limit timestamp comparisons, updates and resets; the sign-in outcome per account state, the sign-in rate limit, protected account-state fields and password reset with and without a provider |
+| [account.table.test.ts](../../apps/api/src/infra/db/schema/account.table.test.ts) | Preference defaults, CHECK/NOT NULL/unique/foreign-key constraints and cascading deletion against PostgreSQL |
 | [super-admin.seed.test.ts](../../apps/api/src/infra/auth/seeds/super-admin.seed.test.ts) and [the seed entry test](../../apps/api/src/seed-super-admin.test.ts) | Seed creation and each refusal without changes; the command's exit codes and messages, each in its own database |
-| [worker.test.ts](../../apps/api/src/worker.test.ts) | Real Wrangler bundle on workerd, health, sign-in and typed RPC; password hashing and sessions work from Node to Worker and Worker to Node |
+| [worker.test.ts](../../apps/api/src/worker.test.ts) | Real Wrangler bundle on workerd, health, sign-in and typed RPC; language updates and readback; password hashing and sessions work from Node to Worker and Worker to Node |
 
 ## Worker smoke test
 
@@ -67,3 +73,35 @@ Keep both the Node integration tests and the real bundled Worker smoke test gree
 ## Cross-workspace checks
 
 For browser startup, cached/unauthorized/error/shell behavior and public-client type inference, also follow [Admin validation](../../apps/admin/AGENTS.md#validation). A real browser startup check must observe the initial account RPC before application rendering; shell prerendering must make no API request. Preserve [empty-catalog ability denial](../../packages/contracts/src/permissions/ability.factory.test.ts) when authorization contracts change. Finish code changes with root `pnpm check`; local tests and dry runs do not substitute for deployment verification.
+
+## Account language contract
+
+### Scope
+
+Use these checks when changing account preferences, language selection or the authentication actions that refresh current-user data. The [Admin guide](../../apps/admin/AGENTS.md#internationalization) owns the browser lifecycle.
+
+### Signatures
+
+`account.me()` reads the signed-in account; `account.updateLocale({ locale })` requires full authentication. The account service owns `user_preferences`, with one optional row per user enforced by a unique foreign key.
+
+### Request and response
+
+The only accepted input field is `locale`, either `en` or `zh-CN`. Both operations return exactly `{ id, email, name, isPasswordSetupRequired, locale }`. No new environment variable is required. Release the migration before API, then Admin.
+
+### Validation and errors
+
+The preference rows in [Required behavior](#required-behavior) define input, access and physical database failures. Only `UNAUTHORIZED` becomes an anonymous Admin context; other account-load failures remain route errors. A failed save preserves the previous language and shows a translated error.
+
+### Good, base and bad cases
+
+- Good: save `zh-CN`, then read it from a separate authenticated session.
+- Base: an account without a preference row returns `en` without creating a row.
+- Bad: passing a target `userId` is rejected without changing either account.
+
+### Tests
+
+Keep the account RPC, physical-table, Worker and Admin router tests linked above. Browser checks cover keyboard selection, a delayed or failed save, refresh, a new session, sign-out memory and blocked storage; observe `html.lang` and hydration errors as well as visible text.
+
+### Wrong versus correct
+
+Invalidating the static `account.me` query alone leaves stale language data. After a successful save, replace its data with the complete mutation response, then await `router.invalidate()` so the layout applies that account language. Authentication actions must likewise remove or replace the old account data before rerunning the layout.

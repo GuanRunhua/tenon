@@ -1,0 +1,18 @@
+{
+  "language": {
+    "label": "Language",
+    "english": "English",
+    "chinese": "简体中文",
+    "saving": "Saving language…"
+  },
+  "errors": {
+    "generic": "Something went wrong. Please try again.",
+    "unauthorized": "Your session has ended. Refresh the page to continue.",
+    "accountDisabled": "Your account is disabled. Contact your administrator.",
+    "passwordSetupRequired": "Set your password before changing account preferences."
+  },
+  "navigation": {
+    "retry": "Try again",
+    "notFound": "Page not found"
+  }
+}
