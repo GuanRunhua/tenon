@@ -2,8 +2,7 @@ import { COMMON_ERROR_STATUS_MAP, ORPCError } from "@orpc/server";
 import type { RPCHandlerOptions } from "@orpc/server/fetch";
 
 import { describeError } from "#/infra/log/utils/describe-error.util.ts";
-
-import type { RequestContext } from "../types/request-context.types.ts";
+import type { RequestContext } from "#/infra/orpc/types/request-context.types.ts";
 
 // The RPC handler answers 500 for any code outside oRPC's common map, and contract error maps
 // carry no status, so every other declared error code needs its HTTP status here.

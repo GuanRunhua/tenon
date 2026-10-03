@@ -2,9 +2,8 @@ import type { ErrorComponentProps } from "@tanstack/react-router";
 import { useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
+import { Button } from "#/components/ui/button.tsx";
 import { getRpcErrorKey } from "#/lib/utils/rpc-error.util.ts";
-
-import { Button } from "./ui/button.tsx";
 
 export function RouteError({ error }: ErrorComponentProps) {
   const { t } = useTranslation();

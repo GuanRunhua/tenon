@@ -42,7 +42,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | `service` | Business rules and queries |
 | `schema` | Zod schemas |
 | `table` | Drizzle table definitions |
-| `queries` | Shared TanStack Query compositions |
+| `api` | One Admin API's request, cache handling and query or mutation hooks |
 | `types`, `constants` | Types and constants |
 | `factory` | Creates a configured instance, such as `createAuth`, `createMailer` or the CASL ability from `defineAbilityFor` |
 | `loader` | Reads and validates configuration |
@@ -54,7 +54,8 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | `instance` | A configured instance shared at module level, such as the Admin's Better Auth and oRPC clients |
 | `util` | Helper functions; an infrastructure util may take a `DbExecutor` for tables its area owns |
 
-- A directory's root holds only its main file. Every other file goes in the plural directory for its kind (`services/`, `schemas/`, `types/`, `constants/`, `utils/`, `providers/`, `interceptors/`, `templates/`, `seeds/`, `instances/`, `factories/`, `components/`, `hooks/`, `queries/`), created with its first file.
+- A directory's root holds only its main file. Every other file goes in the plural directory for its kind (`services/`, `schemas/`, `types/`, `constants/`, `utils/`, `providers/`, `interceptors/`, `templates/`, `seeds/`, `instances/`, `factories/`, `components/`, `hooks/`, `apis/`), created with its first file. Under `apps/admin/src/routes/`, kind directories take a `-` prefix, such as `-components/` and `-utils/`, because the route generator treats every other `.ts` or `.tsx` file there as a route.
+- Each Admin component has its own folder, `components/<group>/<component>/<component>.tsx`, named after the component in kebab-case without a kind suffix, such as `components/layout/app-shell/app-shell.tsx`. Its private subcomponents and tests sit beside it, with no `index.ts`. Groups are `layout/`, `brand/`, `locale/` and `errors/`. A route's `-components/` follows the same rule; `components/ui/` stays as the shadcn CLI writes it.
 
 | Directory | Main file at its root |
 | --- | --- |
@@ -63,22 +64,24 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | `apps/api/src/` | `app.ts`, the shared Hono app, beside the runtime entries `node.ts`, `worker.ts` and `seed-super-admin.ts` |
 | `apps/api/src/modules/` | `orpc.router.ts`, composing the module routers into `orpcRouter` |
 | `apps/api/src/modules/<module>/` | `<module>.router.ts`, the only router; a router large enough to split means the module should be split |
-| `apps/admin/src/features/<module>/` | The page component |
+| `apps/admin/src/routes/<group>/` | `route.tsx`, the group's layout route, beside its child route files; each route file holds its page component |
 | `apps/api/src/infra/<area>/` | Its `factory`, `loader` or `base`, such as `mail/mailer.factory.ts` |
 | `packages/contracts/src/errors/`, `permissions/` | `common-errors.base.ts`, `ability.factory.ts` |
 | `packages/contracts/src/common/`, `apps/admin/src/lib/` | None; files go straight into kind directories, such as `lib/instances/orpc.instance.ts` |
 | `apps/api/test/` | None; test fixtures keep plain names, such as `runtime.ts`, `database.ts` and the `global-setup.ts` that `vitest.config.ts` names |
 
-- A directory that a `package.json` exports, such as contracts `src/`, `errors/` and `permissions/`, keeps an `index.ts` that only re-exports. Imports inside a module point at the concrete file.
+- A directory that a `package.json` exports, such as contracts `src/`, `errors/`, `permissions/` and `schemas/`, keeps an `index.ts` that only re-exports. Imports inside a module point at the concrete file.
+- An `.api.ts` file exports its own API's hooks; the `use-<name>.ts` file name in [naming](docs/coding-standards/naming.md) applies to a file that holds only a hook.
 - An exported client, contract or schema value carries its kind in its name, such as `accountContract`, `passwordSchema` and `orpcClient` (the oRPC client, from `orpc.instance.ts`); exported functions start with a verb instead, such as `createQueryClient` ([naming](docs/coding-standards/naming.md)). The oRPC builders keep oRPC's own names, `base` in contracts and `os` and `implementer` in the API.
-- Fixed locations, read by generators or named by other rules: tables in `apps/api/src/infra/db/schema/<group>.table.ts`, relations in `apps/api/src/infra/db/relations.ts`, permission keys in `packages/contracts/src/permissions/constants/permission-catalog.constants.ts`, file routes in `apps/admin/src/routes/`, shadcn-generated components in `apps/admin/src/components/ui/`, Admin-wide layout and navigation in `apps/admin/src/components/`, hooks shared by two or more Admin modules in `apps/admin/src/hooks/`.
-- A business module has the same singular kebab-case name in contracts, API and Admin ([architecture](docs/architecture.md#business-modules)). Infrastructure holds no business rules: a business operation that uses infrastructure, such as sending a notification email, is a module service.
+- Fixed locations, read by generators or named by other rules: tables in `apps/api/src/infra/db/schema/<group>.table.ts`, relations in `apps/api/src/infra/db/relations.ts`, permission keys in `packages/contracts/src/permissions/constants/permission-catalog.constants.ts`, file routes in `apps/admin/src/routes/`, shadcn-generated components in `apps/admin/src/components/ui/`, Admin-wide layout and navigation in `apps/admin/src/components/layout/`, Admin API calls in `apps/admin/src/lib/apis/<owner>/`, even when one route uses them, Admin code shared by two or more route groups in `apps/admin/src/components/`, `hooks/` or `lib/`.
+- A business module has the same singular kebab-case name in contracts and API ([architecture](docs/architecture.md#business-modules)); Admin organizes code by route instead. Infrastructure holds no business rules: a business operation that uses infrastructure, such as sending a notification email, is a module service.
 
 | Correct | Wrong |
 | --- | --- |
 | `apps/api/src/infra/mail/types/mail.types.ts` | `apps/api/src/infra/mail/mail.ts`: no kind, and types at the area root |
 | `apps/api/src/modules/account/services/account.service.ts` | `apps/api/src/modules/account/account.service.ts`: outside `services/` |
 | `packages/contracts/src/common/schemas/password.schema.ts` | `packages/contracts/src/common/password.ts`: no kind, no kind directory |
+| `apps/admin/src/routes/_guest/-utils/return-path.util.ts` | `apps/admin/src/routes/_guest/return-path.util.ts`: generated as a route |
 
 ## Read before changing
 
@@ -90,7 +93,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | Tables, queries, migrations, auth schema regeneration | [database standard](docs/coding-standards/database.md), [database workflow](docs/api/database-workflow.md) |
 | API runtime entries, configuration, auth setup, logging | [API runtime](docs/api/runtime.md) |
 | Any API behavior | [API regression checks](docs/api/regression-checks.md) |
-| UI | [frontend standard](docs/coding-standards/frontend.md), [product context](PRODUCT.md) |
+| UI | [frontend standard](docs/coding-standards/frontend.md), [product context](PRODUCT.md), [Admin design system](apps/admin/DESIGN.md) |
 | New module or package, new cross-workspace dependency | [architecture](docs/architecture.md) |
 | Dependencies; TypeScript, lint, format or Turbo configuration | [tooling](docs/tooling.md) |
 | Branches, worktrees, commits, PRs | [CONTRIBUTING.md](CONTRIBUTING.md) |
@@ -117,7 +120,7 @@ API tests, and therefore `pnpm check`, need `DATABASE_URL` exported in the shell
 
 - Always: stay within the task's scope; update the owning document in the same change as a rule or architecture change, and add any new document to the reading table above.
 - Ask first: adding a dependency; adding Git hooks, CI or dependency automation; destructive schema changes; changing lint, formatter, TypeScript or Turbo policy; resolving a conflict between rules, or between a rule and a requirement.
-- Never: push, publish or deploy without explicit authorization (commit authorization is not push authorization); modify other worktrees or other contributors' changes; commit `.env`, `.env.local`, `.dev.vars` or secrets; bypass a check with suppressions, skipped tests or casts.
+- Never: commit, push, publish or deploy without the user's explicit permission for that specific action. Permission to commit is not permission to push, and approving a plan or a workflow step that includes a commit is not permission to commit; suggest a commit or draft a commit message before the user asks for a commit; modify other worktrees or other contributors' changes; commit `.env`, `.env.local`, `.dev.vars` or secrets; bypass a check with suppressions, skipped tests or casts.
 
 <!-- BEGIN:turborepo-agent-rules -->
 

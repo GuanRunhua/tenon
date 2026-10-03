@@ -13,7 +13,15 @@
     "no-restricted-imports": [
       "error",
       {
-        "patterns": ["admin", "admin/**", "./**/admin/**", "../**/admin/**"]
+        "patterns": [
+          "admin",
+          "admin/**",
+          "./**/admin/**",
+          {
+            "regex": "^\\.\\./",
+            "message": "Import a parent directory through #/, a test fixture through #test/, or another workspace through its package name (docs/conventions.md#imports)."
+          }
+        ]
       }
     ],
     "node/no-exports-assign": "error",

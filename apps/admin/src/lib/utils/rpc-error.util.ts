@@ -9,6 +9,8 @@ export function getRpcErrorKey(error: unknown) {
         return "errors.accountDisabled";
       case "PASSWORD_SETUP_REQUIRED":
         return "errors.passwordSetupRequired";
+      case "PASSWORD_REUSED":
+        return "errors.passwordReused";
     }
   }
   return "errors.generic";

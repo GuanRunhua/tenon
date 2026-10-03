@@ -1,4 +1,5 @@
 import { ORPCError } from "@orpc/client";
+import { MutationObserver } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,8 +8,52 @@ import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
 
 import { getRouter } from "./router.tsx";
 
+const { signOut } = vi.hoisted(() => ({
+  signOut: vi.fn<() => Promise<{ data: { success: boolean }; error: null }>>(async () => ({
+    data: { success: true },
+    error: null,
+  })),
+}));
+vi.mock("#/lib/instances/auth.instance.ts", () => ({ authClient: { signOut } }));
+
 beforeEach(() => vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} }));
 afterEach(() => vi.unstubAllGlobals());
+
+const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
+  id: "019a17e4-3c4b-7000-8000-000000000001",
+  email: "admin@example.com",
+  name: "Admin",
+  isPasswordSetupRequired: false,
+  locale: "zh-CN",
+};
+
+function createClientRouter(path: string) {
+  const router = getRouter();
+  router.update({
+    context: router.options.context,
+    history: createMemoryHistory({ initialEntries: [path] }),
+    origin: "http://localhost",
+    isServer: false,
+    scrollRestoration: false,
+  });
+  return router;
+}
+
+function rejectRpc(code: string, status: number) {
+  return Response.json({ json: { defined: false, code, message: code } }, { status });
+}
+
+// The router parses search into a null-prototype object; copy it so strict equality still
+// distinguishes absent keys.
+function readSearch(router: ReturnType<typeof getRouter>) {
+  return { ...router.state.location.search };
+}
+
+async function waitForPage(router: ReturnType<typeof getRouter>, routeId: string) {
+  await vi.waitFor(() => {
+    expect(router.state.matches.at(-1)).toMatchObject({ routeId, status: "success" });
+  });
+}
 
 describe("current-user route context", () => {
   it("waits for the first account request before resolving application context", async () => {
@@ -73,24 +118,22 @@ describe("current-user route context", () => {
     router.options.context.queryClient.clear();
   });
 
-  it("treats an unauthorized account query as a signed-out session", async () => {
-    const router = getRouter();
-    router.update({
-      context: router.options.context,
-      history: createMemoryHistory({ initialEntries: ["/"] }),
-      origin: "http://localhost",
-      isServer: false,
-      scrollRestoration: false,
-    });
-    vi.spyOn(router.options.context.queryClient, "query").mockRejectedValue(
-      new ORPCError("UNAUTHORIZED"),
-    );
+  it("sends a signed-out visit to sign-in with its location and no expiry notice", async () => {
+    const router = createClientRouter("/?tab=users");
+    const fetchMe = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => rejectRpc("UNAUTHORIZED", 401));
 
     await router.load();
 
-    const appMatch = router.state.matches.find((match) => match.routeId === "/_app");
-    expect(appMatch?.context.me).toBeNull();
-    expect(router.state.matches[1]?.status).toBe("success");
+    await waitForPage(router, "/_guest/sign-in");
+    expect(router.state.location.pathname).toBe("/sign-in");
+    expect(readSearch(router)).toStrictEqual({ redirect: "/?tab=users" });
+    const guestMatch = router.state.matches.find((match) => match.routeId === "/_guest");
+    expect(guestMatch?.context.me).toBeNull();
+    expect(new Set(fetchMe.mock.calls.map(([url]) => url))).toStrictEqual(
+      new Set(["/api/rpc/account/me"]),
+    );
     router.options.context.queryClient.clear();
   });
 
@@ -154,6 +197,7 @@ it("uses validated browser language for guests and keeps router instances isolat
       new ORPCError("UNAUTHORIZED"),
     );
     await router.load();
+    await waitForPage(router, "/_guest/sign-in");
     expect(router.options.context.i18n.language).toBe(remembered === "zh-CN" ? "zh-CN" : "en");
     expect(getRouter().options.context.i18n.language).toBe("en");
     router.options.context.queryClient.clear();
@@ -229,7 +273,144 @@ it("does not read browser memory during prerendering and tolerates blocked brows
     new ORPCError("UNAUTHORIZED"),
   );
   await router.load();
-  expect(router.state.matches.find((match) => match.routeId === "/_app")?.status).toBe("success");
+  await waitForPage(router, "/_guest/sign-in");
   expect(router.options.context.i18n.language).toBe("en");
   router.options.context.queryClient.clear();
+});
+
+describe("sign-in routing", () => {
+  it("sends an account pending password setup from the application to password setup", async () => {
+    const pending = { ...ACCOUNT, isPasswordSetupRequired: true };
+    const router = createClientRouter("/?tab=users");
+    router.options.context.queryClient.setQueryData(orpcQuery.account.me.queryKey(), pending);
+
+    await router.load();
+
+    await waitForPage(router, "/_guest/password-setup");
+    expect(router.state.location.pathname).toBe("/password-setup");
+    expect(readSearch(router)).toStrictEqual({ redirect: "/?tab=users" });
+    const setupMatch = router.state.matches.find(
+      (match) => match.routeId === "/_guest/password-setup",
+    );
+    expect(setupMatch?.context.me).toStrictEqual(pending);
+    expect(router.options.context.i18n.language).toBe("zh-CN");
+    router.options.context.queryClient.clear();
+  });
+
+  it("returns a signed-in account from guest pages to its safe return location", async () => {
+    const cases = [
+      ["/sign-in?redirect=%2F%3Ftab%3Dusers", "/?tab=users"],
+      ["/sign-in?redirect=%2F%2Fevil.example", "/"],
+      ["/sign-in?redirect=https%3A%2F%2Fevil.example", "/"],
+      ["/sign-in?redirect=%2F.%2F%2Fevil.example", "/"],
+      ["/sign-in?redirect=%2Fforgot-password", "/"],
+      ["/forgot-password", "/"],
+      ["/reset-password?token=abc", "/"],
+      ["/password-setup?redirect=%2F%3Ftab%3Dusers", "/?tab=users"],
+    ] as const;
+    expect(cases).toHaveLength(8);
+    for (const [path, destination] of cases) {
+      const router = createClientRouter(path);
+      router.options.context.queryClient.setQueryData(orpcQuery.account.me.queryKey(), ACCOUNT);
+
+      await router.load();
+
+      await waitForPage(router, "/_app/");
+      expect(router.state.location.href).toBe(destination);
+      router.options.context.queryClient.clear();
+    }
+  });
+
+  it("sends an account pending password setup from other guest pages to password setup", async () => {
+    const pending = { ...ACCOUNT, isPasswordSetupRequired: true };
+    const paths = ["/sign-in?redirect=%2F%3Ftab%3Dusers", "/forgot-password", "/reset-password"];
+    expect(paths).toHaveLength(3);
+    for (const path of paths) {
+      const router = createClientRouter(path);
+      router.options.context.queryClient.setQueryData(orpcQuery.account.me.queryKey(), pending);
+
+      await router.load();
+
+      await waitForPage(router, "/_guest/password-setup");
+      expect(readSearch(router)).toStrictEqual(
+        path.includes("redirect") ? { redirect: "/?tab=users" } : {},
+      );
+      router.options.context.queryClient.clear();
+    }
+  });
+
+  it("keeps guests on guest pages and sends them from password setup to sign-in", async () => {
+    const cases = [
+      ["/sign-in?reason=expired", "/_guest/sign-in", { reason: "expired" }],
+      ["/forgot-password", "/_guest/forgot-password", {}],
+      ["/reset-password?token=abc", "/_guest/reset-password", { token: "abc" }],
+      [
+        "/password-setup?redirect=%2F%3Ftab%3Dusers",
+        "/_guest/sign-in",
+        { redirect: "/?tab=users" },
+      ],
+    ] as const;
+    expect(cases).toHaveLength(4);
+    for (const [path, routeId, search] of cases) {
+      const router = createClientRouter(path);
+      vi.spyOn(globalThis, "fetch").mockImplementation(async () => rejectRpc("UNAUTHORIZED", 401));
+
+      await router.load();
+
+      await waitForPage(router, routeId);
+      expect(readSearch(router)).toStrictEqual(search);
+      router.options.context.queryClient.clear();
+    }
+  });
+});
+
+describe("session lifecycle", () => {
+  it("returns an expired session to sign-in with its location and removes the cached account", async () => {
+    const router = createClientRouter("/?tab=users");
+    const { queryClient } = router.options.context;
+    queryClient.setQueryData(orpcQuery.account.me.queryKey(), ACCOUNT);
+    await router.load();
+    await waitForPage(router, "/_app/");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => rejectRpc("UNAUTHORIZED", 401));
+
+    await expect(
+      new MutationObserver(queryClient, orpcQuery.account.updateLocale.mutationOptions()).mutate({
+        locale: "en",
+      }),
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+
+    await waitForPage(router, "/_guest/sign-in");
+    expect(readSearch(router)).toStrictEqual({
+      reason: "expired",
+      redirect: "/?tab=users",
+    });
+    expect(queryClient.getQueryData(orpcQuery.account.me.queryKey())).toBeUndefined();
+    expect(
+      router.state.matches.find((match) => match.routeId === "/_guest")?.context.me,
+    ).toBeNull();
+    queryClient.clear();
+  });
+
+  it("signs out a disabled account, removes the cached account and explains why", async () => {
+    signOut.mockClear();
+    const router = createClientRouter("/");
+    const { queryClient } = router.options.context;
+    queryClient.setQueryData(orpcQuery.account.me.queryKey(), ACCOUNT);
+    await router.load();
+    await waitForPage(router, "/_app/");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => rejectRpc("UNAUTHORIZED", 401));
+
+    await expect(
+      queryClient.fetchQuery({
+        queryKey: ["disabled-probe"],
+        queryFn: () => Promise.reject(new ORPCError("ACCOUNT_DISABLED")),
+      }),
+    ).rejects.toMatchObject({ code: "ACCOUNT_DISABLED" });
+
+    await waitForPage(router, "/_guest/sign-in");
+    expect(signOut).toHaveBeenCalledOnce();
+    expect(readSearch(router)).toStrictEqual({ reason: "disabled" });
+    expect(queryClient.getQueryData(orpcQuery.account.me.queryKey())).toBeUndefined();
+    queryClient.clear();
+  });
 });

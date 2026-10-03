@@ -1,9 +1,8 @@
 import { and, eq, ne, sql } from "drizzle-orm";
 
+import type { Auth } from "#/infra/auth/auth.factory.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { accounts, sessions, users } from "#/infra/db/schema/auth.table.ts";
-
-import type { Auth } from "../auth.factory.ts";
 
 // Better Auth's configured hasher, so a password set outside its endpoints still verifies at
 // sign-in on Node and Workers.

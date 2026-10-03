@@ -1,0 +1,19 @@
+import { createFileRoute, redirect } from "@tanstack/react-router";
+
+import { loadCurrentAccount } from "#/lib/apis/account/me.api.ts";
+import { applyLocale } from "#/lib/utils/locale.util.ts";
+
+export const Route = createFileRoute("/_app")({
+  ssr: false,
+  beforeLoad: async ({ context, location }) => {
+    const me = await loadCurrentAccount(context.queryClient);
+    if (!me) {
+      throw redirect({ to: "/sign-in", search: { redirect: location.href } });
+    }
+    if (me.isPasswordSetupRequired) {
+      throw redirect({ to: "/password-setup", search: { redirect: location.href } });
+    }
+    await applyLocale(context.i18n, me.locale);
+    return { me };
+  },
+});

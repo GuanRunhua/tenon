@@ -31,8 +31,8 @@ Tenon is a reusable admin foundation: the capabilities every business admin need
 
 ## Capabilities and Constraints
 
-- **Exists:** the application shell, which loads the current session, and `account.me`. The API also provides sign-in, first-password setup, password recovery by email, account-state checks and seeding of the first super administrator.
-- **Planned:** the sign-in, first-password setup and password recovery pages; an email provider for production, without which production password recovery is unavailable; the permission catalog and roles; user management (create, disable, soft delete, restore); the operation log.
+- **Exists:** the sign-in, first-password setup and password recovery pages; the application shell, which loads the current session and offers sign-out; and `account.me`. The API also provides account-state checks and seeding of the first super administrator.
+- **Planned:** an email provider for production, without which production password recovery is unavailable; the permission catalog and roles; user management (create, disable, soft delete, restore); the operation log.
 - A user can hold several roles, and their permissions are the union. Roles combine predefined permissions only.
 - Each role also has a unique, human-readable role key separate from its localized display names. Administrators enter it manually at creation using lowercase English letters, digits and hyphens; it cannot be changed after saving.
 - The interface supports Simplified Chinese and English, with English as the default. The application shell uses i18next with react-i18next and includes a language selector; new user-facing copy uses the same catalogs.

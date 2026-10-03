@@ -16,14 +16,17 @@
           "api",
           "api/**",
           "./**/api/**",
-          "../**/api/**",
           "drizzle-orm",
           "drizzle-orm/**",
           "hono",
           "hono/**",
           "@hono/**",
           "pg",
-          "pg/**"
+          "pg/**",
+          {
+            "regex": "^\\.\\./",
+            "message": "Import a parent directory through #/, or another workspace through its package name (docs/conventions.md#imports)."
+          }
         ]
       }
     ],

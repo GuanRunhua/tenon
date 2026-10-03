@@ -6,14 +6,15 @@ How this repository applies the [coding standards](coding-standards/index.md) wh
 
 - Write erasable TypeScript only (`erasableSyntaxOnly` in `tsconfig.base.json`), because Node runs the API's TypeScript directly through type stripping. [TypeScript syntax](coding-standards/typescript.md#syntax) lists what that excludes.
 - Workspaces export TypeScript source and consumers type-check it; there are no Project References or build steps between packages. Each workspace keeps its own `tsc --noEmit` check.
+- Define a set of literal values once. When code beside a Zod schema needs the same values, either export the schema and read them through `.options` or `z.infer`, or keep them in an `as const` tuple passed to `z.enum` and constrain any lookup table with `satisfies Record<(typeof TUPLE)[number], …>`, as in [the sign-in route](../apps/admin/src/routes/_guest/sign-in.tsx).
 
 ## Imports
 
 - Relative imports include the `.ts` or `.tsx` extension.
-- Within a directory and its subdirectories, import relatively. Across top-level `src/` directories, or from outside `src/` into it, use `#/`, such as `#/infra/db/db.factory.ts` or `#/lib/instances/orpc.instance.ts`:
+- Import files in your own directory and its subdirectories relatively, such as `./schemas/account-me.schema.ts`. Reach any other file in the package through `#/`, such as `#/infra/db/db.factory.ts` or `#/lib/instances/orpc.instance.ts`; lint rejects every import that starts with `../`:
   - Every workspace declares `"#/*": "./src/*"` in the `imports` field of its own `package.json`; the API also maps `#test/*` to its `test/` fixtures. `#/` always means the `src/` of the package that holds the importing file, so contracts source resolves correctly inside the API and Admin.
   - Node, TypeScript, Vite, Vitest, Wrangler's esbuild and the `auth` CLI resolve it natively, and shadcn's `components.json` aliases use it. Node ignores tsconfig `paths` when it runs TypeScript directly, and those paths would apply program-wide to contracts source, so workspaces do not declare them.
-  - Drizzle Kit's bundled esbuild rejects `#/`, so `drizzle.config.ts` and `*.table.ts` files keep relative imports.
+  - Drizzle Kit's bundled esbuild rejects `#/`, so `drizzle.config.ts` and `*.table.ts` files keep relative imports. Lint still rejects `../` in them, so they import only package names and files beside or below them.
 - Import another workspace only through its package name and `exports`, and declare it in your own `package.json`. Both apps declare `@tenon/contracts` as `workspace:*`.
 
 ## Files and layout
