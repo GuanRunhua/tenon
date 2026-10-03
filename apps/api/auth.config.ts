@@ -1,8 +1,8 @@
 import { Pool } from "pg";
 
-import { createAuth } from "#infra/auth/create-auth.ts";
-import { loadConfig } from "#infra/config/load-config.ts";
-import { createDb } from "#infra/db/create-db.ts";
+import { createAuth } from "#/infra/auth/auth.factory.ts";
+import { loadConfig } from "#/infra/config/config.loader.ts";
+import { createDb } from "#/infra/db/db.factory.ts";
 
 // Schema generation reads the real auth options without opening a connection.
 const config = loadConfig({
@@ -14,7 +14,9 @@ const config = loadConfig({
   APP_COMMIT: "schema",
 });
 
+// Mail options add no tables, so schema generation runs without a provider.
 export const auth = createAuth(
   createDb(new Pool({ connectionString: config.DATABASE_URL })),
   config,
+  undefined,
 );

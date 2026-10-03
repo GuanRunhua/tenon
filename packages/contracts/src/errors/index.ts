@@ -1,1 +1,1 @@
-export { base } from "./common.ts";
+export { base } from "./common-errors.base.ts";

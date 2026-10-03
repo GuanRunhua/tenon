@@ -8,7 +8,7 @@ web
 
 ## Users
 
-- **Primary:** administrators and operations staff of the one organization a deployment serves. They work in a desktop browser and manage users, roles, permissions and, later, business data as routine work.
+- **Primary:** administrators and operations staff of the one organization a deployment serves. They mostly work in a desktop browser, the interface must also work well on mobile, and they manage users, roles, permissions and, later, business data as routine work.
 - **Super administrators** are a subset of them. In the first phase only they edit role permissions and assign roles.
 - **Secondary:** development teams that copy Tenon to start a business admin and add their own modules to it.
 
@@ -31,16 +31,25 @@ Tenon is a reusable admin foundation: the capabilities every business admin need
 
 ## Capabilities and Constraints
 
-- **Exists:** the application shell, which loads the current session, and `account.me`.
-- **Planned:** sign-in, first-password setup and password recovery; account-state checks; the permission catalog and roles; user management (create, disable, soft delete, restore); the operation log.
+- **Exists:** the application shell, which loads the current session, and `account.me`. The API also provides sign-in, first-password setup, password recovery by email, account-state checks and seeding of the first super administrator.
+- **Planned:** the sign-in, first-password setup and password recovery pages; an email provider for production, without which production password recovery is unavailable; the permission catalog and roles; user management (create, disable, soft delete, restore); the operation log.
 - A user can hold several roles, and their permissions are the union. Roles combine predefined permissions only.
-- The interface is bilingual, Chinese and English. The i18n approach is undecided, and final user-facing copy waits for it.
+- Each role also has a unique, human-readable role key separate from its localized display names. Administrators enter it manually at creation using lowercase English letters, digits and hyphens; it cannot be changed after saving.
+- The interface supports Simplified Chinese and English, with English as the default. i18next with react-i18next has been selected; its integration is planned, and final user-facing copy will use it.
+- Signed-in users' language choices are saved to their accounts and reused when they sign in on another device.
+- Personal preferences are managed separately from authentication details. Language is the only preference in this delivery; future appearance settings are examples of possible extensions, not current features.
+- Guests use the language last used in the current browser, or English on a first visit. Signing in applies the account language, with English as a new account's default. Signing out preserves the language used before sign-out and remembers it in the browser.
+- Custom role names also support Simplified Chinese and English translations. Administrators maintain both in one role form; one save makes the changes effective without a separate translation review or publishing step. English is required, Simplified Chinese is optional, and a missing Chinese translation falls back to the role's English name.
+- Role display names must be unique within each interface language, including names resolved through the English fallback, ignoring surrounding spaces and English letter case.
+- System copy is maintained by developers and released with the application; administrators do not edit it online.
+- Both system-copy catalogs must be complete to pass quality checks. Unexpected missing Chinese copy falls back to English at runtime; optional Chinese role names retain their separate fallback rule.
 - Hard deletion, multi-tenancy, and content management (articles, pages, publishing) are not part of this product.
 - [CONTEXT.md](CONTEXT.md) defines the domain terms, including disable versus soft delete versus restore. "CMS" in conversation means Admin.
 
 ## Brand Commitments
 
 - The interface carries the Tenon name and mark. A tenon is the projecting half of a mortise-and-tenon joint.
+- Visual standard: a conventional, polished enterprise interface held to the craft of the best products in its category, with no decorative theme. Brand identity comes from the Tenon mark and one brand colour.
 - No mark, logo or voice guide exists yet.
 
 ## Evidence on Hand

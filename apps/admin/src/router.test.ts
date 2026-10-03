@@ -2,7 +2,7 @@ import { ORPCError } from "@orpc/client";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vitest";
 
-import { orpc } from "@/lib/orpc.ts";
+import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
 
 import { getRouter } from "./router.tsx";
 
@@ -20,6 +20,7 @@ describe("current-user route context", () => {
       id: "019a17e4-3c4b-7000-8000-000000000001",
       email: "admin@example.com",
       name: "Admin",
+      isPasswordSetupRequired: false,
     };
     const response = Promise.withResolvers<Response>();
     const fetchMe = vi.spyOn(globalThis, "fetch").mockReturnValue(response.promise);
@@ -52,8 +53,9 @@ describe("current-user route context", () => {
       id: "019a17e4-3c4b-7000-8000-000000000001",
       email: "admin@example.com",
       name: "Admin",
+      isPasswordSetupRequired: false,
     };
-    router.options.context.queryClient.setQueryData(orpc.account.me.queryKey(), me);
+    router.options.context.queryClient.setQueryData(orpcQuery.account.me.queryKey(), me);
 
     await router.load();
 

@@ -1,5 +1,5 @@
-export { access, getAccess } from "./access.ts";
-export type { Access } from "./access.ts";
-export { defineAbilityFor } from "./ability.ts";
-export { PERMISSIONS } from "./catalog.ts";
-export type { Permission } from "./catalog.ts";
+export { access, getAccess } from "./utils/access.util.ts";
+export type { Access } from "./utils/access.util.ts";
+export { defineAbilityFor } from "./ability.factory.ts";
+export { PERMISSIONS } from "./constants/permission-catalog.constants.ts";
+export type { Permission } from "./constants/permission-catalog.constants.ts";

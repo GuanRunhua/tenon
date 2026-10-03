@@ -2,6 +2,8 @@
 
 The API and Admin are separate release units. These files prepare both deployment targets; no environment has been deployed. Docker and Caddy are not installed on the implementation machine, so image builds, Compose startup and Caddy configuration validation remain unverified.
 
+Both targets leave `APP_ENV` unset, which means production, and leave `MAIL_PROVIDER` unset until a real mail provider exists, so password reset is unavailable in production for now ([API configuration](../docs/api/runtime.md#configuration)).
+
 ## VPS images and configuration
 
 Build from the repository root on a machine with Docker. Replace `COMMIT` with the commit used for each image:
@@ -15,7 +17,7 @@ Both images use pruned workspaces and frozen dependency installation. The API im
 
 Copy `deploy/vps/.env.example` to the ignored `deploy/vps/.env` and replace every placeholder. `ADMIN_IMAGE` and `API_IMAGE` can point to different commits. `APP_VERSION` and `APP_COMMIT` describe the selected API image. `BETTER_AUTH_URL` is the browser's public origin, such as `https://admin.example.com`, without `/api/auth`.
 
-Supply a reachable PostgreSQL 18 database through `DATABASE_URL`; Compose does not create one. Run the reviewed migrations from a checkout of the API release with its development dependencies and the release database configuration before updating the API. The production image deliberately has no migration CLI, and startup never migrates.
+Supply a reachable PostgreSQL 18 database through `DATABASE_URL`; Compose does not create one. Run the reviewed migrations from a checkout of the API release with its development dependencies and the release database configuration before updating the API. The production image deliberately has no migration CLI, and startup never migrates. Seed the first super administrator once the same way, with `pnpm --filter api db:seed` and the [seed variables](../docs/api/runtime.md#entries).
 
 Configuration checks, on the Docker host:
 

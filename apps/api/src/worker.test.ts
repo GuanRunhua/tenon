@@ -11,7 +11,7 @@ import type { ExecutionContext } from "hono";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 
-import { rateLimits } from "#infra/db/schema/auth.table.ts";
+import { rateLimits } from "#/infra/db/schema/auth.table.ts";
 import {
   createAuthRequest,
   createRpcClient,
@@ -172,7 +172,7 @@ test("passwords and sessions work from Node to workerd and back after a self-ser
   expect(signIn.status).toBe(200);
   const cookie = getSessionCookie(signIn);
   expect(cookie).not.toBe("");
-  const expectedUser = { id: user.id, email, name: user.name };
+  const expectedUser = { id: user.id, email, name: user.name, isPasswordSetupRequired: false };
   await expect(createRpcClient(requestWorker, { cookie }).account.me()).resolves.toStrictEqual(
     expectedUser,
   );

@@ -1,0 +1,6 @@
+import { implementer } from "#/infra/orpc/procedure.base.ts";
+
+import { accountRouter } from "./account/account.router.ts";
+
+// The raw implementer composes the module routers, so session and access middleware run once.
+export const orpcRouter = implementer.router({ account: accountRouter });

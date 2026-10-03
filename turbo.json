@@ -25,6 +25,8 @@
         "TRUSTED_IP_HEADER",
         "APP_VERSION",
         "APP_COMMIT",
+        "APP_ENV",
+        "MAIL_PROVIDER",
         "LOG_LEVEL",
         "PORT",
         "ADMIN_PORT",

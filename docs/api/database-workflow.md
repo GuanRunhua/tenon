@@ -14,8 +14,11 @@ Run from the repository root.
 | Create an empty migration for data or hand-written SQL | `pnpm --filter api db:generate --custom` | No |
 | Apply migrations | `pnpm --filter api db:migrate` | Yes, over a direct connection rather than Hyperdrive |
 | Regenerate the Better Auth schema | `pnpm --filter api db:auth` | No |
+| Seed the first super administrator | `pnpm --filter api db:seed` | Yes, migrated |
 
-The installed Drizzle Kit CLI also reads `apps/api/.env`. Generation reads only the schema and migration snapshots, so it works without `DATABASE_URL` or a running database.
+`drizzle.config.ts` also loads `apps/api/.env.local`; an exported variable takes precedence. It refuses to run while a leftover `apps/api/.env` exists, because Drizzle Kit loads that file first and it would win over `.env.local`. Generation reads only the schema and migration snapshots, so it works without `DATABASE_URL` or a running database.
+
+`db:seed` reads `apps/api/.env.local` and the [seed variables](runtime.md#entries), and creates the account pending first-password setup. It exits non-zero without changes, naming the cause, when a super administrator already exists, the email belongs to an existing account, the password is outside 8–128 characters, or a variable is missing or invalid.
 
 ## Changing the schema
 

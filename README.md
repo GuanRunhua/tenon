@@ -8,17 +8,20 @@ Use the Node version in `.node-version`, the pnpm version in `package.json`, and
 
 ```sh
 pnpm install
-cp apps/api/.env.example apps/api/.env
+cp apps/api/.env.example apps/api/.env.local
 ```
 
-Set the database URL and a random authentication secret in `apps/api/.env`. The default public origin is `http://localhost:5173`. Then:
+Set the database URL and a random authentication secret in `apps/api/.env.local`. The default public origin is `http://localhost:16000`. Then:
 
 ```sh
 pnpm --filter api db:migrate
+pnpm --filter api db:seed
 pnpm dev
 ```
 
-Admin listens on port 5173 and proxies `/api` to the API on port 3000. `/api/health` returns the configured version and commit. The initial application shell loads the current session; account screens belong to subsequent requirements.
+The seed creates the first super administrator from the `SUPER_ADMIN_*` values in `apps/api/.env.local`. Set an initial `SUPER_ADMIN_PASSWORD` of 8 to 128 characters first; the account replaces it at its first sign-in.
+
+Admin listens on port 16000 and proxies `/api` to the API on port 16500. `/api/health` returns the configured version and commit. The initial application shell loads the current session; account screens belong to subsequent requirements.
 
 ## Checks and builds
 

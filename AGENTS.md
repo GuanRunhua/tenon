@@ -25,6 +25,60 @@ Single-tenant admin foundation: a TanStack Start SPA (`apps/admin`), a Hono/oRPC
 5. Pin dependency versions exactly. A new dependency needs a stated reason; API and contracts dependencies must run on workerd.
 6. Regenerate `apps/admin/src/route-tree.gen.ts` through its tooling rather than editing it. Add a new migration under `apps/api/drizzle/` rather than modifying a committed one.
 7. A change is done when root `pnpm check` passes; build, deployment or Worker changes also pass `pnpm build` and the Admin Wrangler dry run in [deploy/README.md](deploy/README.md#cloudflare-build-validation). Report each check you could not run and its missing prerequisite.
+8. Name and place every file as [Files and layout](#files-and-layout) says, matching the files beside it.
+
+## Files and layout
+
+Before creating, moving or renaming a file, look at the files beside it; a new file follows this section and its neighbours.
+
+- Source files and directories use kebab-case (`unicorn/filename-case`). TanStack route files in `apps/admin/src/routes/` follow TanStack's naming instead.
+- In Admin, `.client.*` and `.server.*` are TanStack Start's client-only and server-only markers, enforced by its import protection; never use `client` or `server` as a kind.
+- Files in a module, an infrastructure area or a contracts directory are named `<name>.<kind>.ts`; tests sit beside their file as `<name>.<kind>.test.ts`.
+
+| Kind | Holds |
+| --- | --- |
+| `contract` | A module's oRPC contract, or `orpc.contract.ts` composing them all |
+| `router` | A module's oRPC router |
+| `service` | Business rules and queries |
+| `schema` | Zod schemas |
+| `table` | Drizzle table definitions |
+| `queries` | Shared TanStack Query compositions |
+| `types`, `constants` | Types and constants |
+| `factory` | Creates a configured instance, such as `createAuth`, `createMailer` or the CASL ability from `defineAbilityFor` |
+| `loader` | Reads and validates configuration |
+| `base` | The building blocks an area's consumers start from, such as the guarded oRPC procedure builder |
+| `provider` | One interchangeable implementation of an area's interface, such as a mail provider |
+| `interceptor` | An oRPC interceptor |
+| `template` | Message copy, such as an email |
+| `seed` | Initial data |
+| `instance` | A configured instance shared at module level, such as the Admin's Better Auth and oRPC clients |
+| `util` | Helper functions; an infrastructure util may take a `DbExecutor` for tables its area owns |
+
+- A directory's root holds only its main file. Every other file goes in the plural directory for its kind (`services/`, `schemas/`, `types/`, `constants/`, `utils/`, `providers/`, `interceptors/`, `templates/`, `seeds/`, `instances/`, `factories/`, `components/`, `hooks/`, `queries/`), created with its first file.
+
+| Directory | Main file at its root |
+| --- | --- |
+| `packages/contracts/src/` | `orpc.contract.ts`, beside the `index.ts` entry |
+| `packages/contracts/src/modules/<module>/` | `<module>.contract.ts` |
+| `apps/api/src/` | `app.ts`, the shared Hono app, beside the runtime entries `node.ts`, `worker.ts` and `seed-super-admin.ts` |
+| `apps/api/src/modules/` | `orpc.router.ts`, composing the module routers into `orpcRouter` |
+| `apps/api/src/modules/<module>/` | `<module>.router.ts`, the only router; a router large enough to split means the module should be split |
+| `apps/admin/src/features/<module>/` | The page component |
+| `apps/api/src/infra/<area>/` | Its `factory`, `loader` or `base`, such as `mail/mailer.factory.ts` |
+| `packages/contracts/src/errors/`, `permissions/` | `common-errors.base.ts`, `ability.factory.ts` |
+| `packages/contracts/src/common/`, `apps/admin/src/lib/` | None; files go straight into kind directories, such as `lib/instances/orpc.instance.ts` |
+| `apps/api/test/` | None; test fixtures keep plain names, such as `runtime.ts`, `database.ts` and the `global-setup.ts` that `vitest.config.ts` names |
+
+- A directory that a `package.json` exports, such as contracts `src/`, `errors/` and `permissions/`, keeps an `index.ts` that only re-exports. Imports inside a module point at the concrete file.
+- An exported client, contract or schema value carries its kind in its name, such as `accountContract`, `passwordSchema` and `orpcClient` (the oRPC client, from `orpc.instance.ts`); exported functions start with a verb instead, such as `createQueryClient` ([naming](docs/coding-standards/naming.md)). The oRPC builders keep oRPC's own names, `base` in contracts and `os` and `implementer` in the API.
+- Fixed locations, read by generators or named by other rules: tables in `apps/api/src/infra/db/schema/<group>.table.ts`, relations in `apps/api/src/infra/db/relations.ts`, permission keys in `packages/contracts/src/permissions/constants/permission-catalog.constants.ts`, file routes in `apps/admin/src/routes/`, shadcn-generated components in `apps/admin/src/components/ui/`, Admin-wide layout and navigation in `apps/admin/src/components/`, hooks shared by two or more Admin modules in `apps/admin/src/hooks/`.
+- A business module has the same singular kebab-case name in contracts, API and Admin ([architecture](docs/architecture.md#business-modules)). Infrastructure holds no business rules: a business operation that uses infrastructure, such as sending a notification email, is a module service.
+
+| Correct | Wrong |
+| --- | --- |
+| `apps/api/src/infra/mail/types/mail.types.ts` | `apps/api/src/infra/mail/mail.ts`: no kind, and types at the area root |
+| `apps/api/src/modules/account/services/account.service.ts` | `apps/api/src/modules/account/account.service.ts`: outside `services/` |
+| `packages/contracts/src/common/schemas/password.schema.ts` | `packages/contracts/src/common/password.ts`: no kind, no kind directory |
 
 ## Read before changing
 
@@ -39,7 +93,7 @@ Single-tenant admin foundation: a TanStack Start SPA (`apps/admin`), a Hono/oRPC
 | UI | [frontend standard](docs/coding-standards/frontend.md), [product context](PRODUCT.md) |
 | New module or package, new cross-workspace dependency | [architecture](docs/architecture.md) |
 | Dependencies; TypeScript, lint, format or Turbo configuration | [tooling](docs/tooling.md) |
-| Branches, commits, PRs | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Branches, worktrees, commits, PRs | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Deployment files or deployment behavior | [deploy/README.md](deploy/README.md) |
 | Domain terms | [CONTEXT.md](CONTEXT.md) |
 
@@ -63,7 +117,7 @@ API tests, and therefore `pnpm check`, need `DATABASE_URL` exported in the shell
 
 - Always: stay within the task's scope; update the owning document in the same change as a rule or architecture change, and add any new document to the reading table above.
 - Ask first: adding a dependency; adding Git hooks, CI or dependency automation; destructive schema changes; changing lint, formatter, TypeScript or Turbo policy; resolving a conflict between rules, or between a rule and a requirement.
-- Never: push, publish or deploy without explicit authorization (commit authorization is not push authorization); modify other worktrees or other contributors' changes; commit `.env`, `.dev.vars` or secrets; bypass a check with suppressions, skipped tests or casts.
+- Never: push, publish or deploy without explicit authorization (commit authorization is not push authorization); modify other worktrees or other contributors' changes; commit `.env`, `.env.local`, `.dev.vars` or secrets; bypass a check with suppressions, skipped tests or casts.
 
 <!-- BEGIN:turborepo-agent-rules -->
 

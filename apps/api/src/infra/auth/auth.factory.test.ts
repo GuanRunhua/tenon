@@ -1,0 +1,427 @@
+import { eq } from "drizzle-orm";
+import { beforeAll, expect, it } from "vitest";
+
+import { rateLimits, users } from "#/infra/db/schema/auth.table.ts";
+import type { Logger } from "#/infra/log/logger.factory.ts";
+import {
+  createAuthRequest,
+  createRpcClient,
+  createTestRuntime,
+  getSessionCookie,
+} from "#test/runtime.ts";
+
+let runtime: ReturnType<typeof createTestRuntime>;
+let mailRuntime: ReturnType<typeof createTestRuntime>;
+
+type MailLine = { msg: string; to?: unknown; subject?: unknown; text?: unknown };
+const mailLines: MailLine[] = [];
+const mailLog: Logger = {
+  error: () => {},
+  warn: () => {},
+  info: (msg, fields) => {
+    mailLines.push({ msg, ...fields });
+  },
+  debug: () => {},
+};
+
+beforeAll(() => {
+  runtime = createTestRuntime();
+  mailRuntime = createTestRuntime({ mailLog });
+  return async () => {
+    await runtime.pool.end();
+    await mailRuntime.pool.end();
+  };
+});
+
+it("persists numeric rate-limit windows as timestamptz and enforces resets and increments", async () => {
+  const ip = "192.0.2.201";
+  const key = `${ip}|/get-session`;
+  const request = () =>
+    runtime.request(createAuthRequest("/api/auth/get-session", undefined, { "x-real-ip": ip }));
+  expect((await request()).status).toBe(200);
+  const initial = await runtime.db.query.rateLimits.findFirst({ where: { key } });
+  expect(initial).toBeDefined();
+  expect(typeof initial?.lastRequest).toBe("number");
+  expect(initial?.id[14]).toBe("7");
+
+  await runtime.db
+    .update(rateLimits)
+    .set({ count: 1000, lastRequest: Date.now() })
+    .where(eq(rateLimits.key, key));
+  const denied = await request();
+  expect(denied.status).toBe(429);
+  expect(Number(denied.headers.get("x-retry-after"))).toBeGreaterThan(0);
+
+  await runtime.db
+    .update(rateLimits)
+    .set({ lastRequest: Date.now() - 3600000 })
+    .where(eq(rateLimits.key, key));
+  expect((await request()).status).toBe(200);
+  expect((await runtime.db.query.rateLimits.findFirst({ where: { key } }))?.count).toBe(1);
+  expect((await request()).status).toBe(200);
+  expect((await runtime.db.query.rateLimits.findFirst({ where: { key } }))?.count).toBe(2);
+});
+
+it("migrates UUIDv7 primary keys, real foreign keys and timezone-aware auth dates", async () => {
+  const ids = await runtime.pool.query<{
+    table_name: string;
+    data_type: string;
+    column_default: string;
+  }>(
+    "select table_name, data_type, column_default from information_schema.columns where table_schema='public' and column_name='id' order by table_name",
+  );
+  expect(ids.rows.map((row) => row.table_name)).toStrictEqual([
+    "accounts",
+    "rate_limits",
+    "sessions",
+    "users",
+    "verifications",
+  ]);
+  for (const row of ids.rows) {
+    expect(row.data_type).toBe("uuid");
+    expect(row.column_default).toBe("uuidv7()");
+  }
+  const dates = await runtime.pool.query<{ data_type: string }>(
+    "select data_type from information_schema.columns where table_schema='public' and (column_name like '%_at' or column_name in ('last_request','ban_expires'))",
+  );
+  expect(dates.rows.length).toBeGreaterThan(0);
+  expect(dates.rows.every((row) => row.data_type === "timestamp with time zone")).toBe(true);
+  const foreignKeys = await runtime.pool.query(
+    "select 1 from information_schema.table_constraints where constraint_schema='public' and constraint_type='FOREIGN KEY'",
+  );
+  expect(foreignKeys.rows).toHaveLength(2);
+  const naming = await runtime.pool.query<{ column_name: string }>(
+    "select column_name from information_schema.columns where table_schema='public' and table_name='users' and column_name='email_verified'",
+  );
+  expect(naming.rows).toStrictEqual([{ column_name: "email_verified" }]);
+});
+
+const INVALID_CREDENTIALS = {
+  code: "INVALID_EMAIL_OR_PASSWORD",
+  message: "Invalid email or password",
+};
+
+type AccountStateFields = Partial<
+  Pick<
+    typeof users.$inferInsert,
+    "isSuperAdmin" | "isPasswordSetupRequired" | "disabledAt" | "deletedAt"
+  >
+>;
+
+let nextIpSuffix = 1;
+
+function nextIp() {
+  return `203.0.113.${nextIpSuffix++}`;
+}
+
+async function createAccount(state: AccountStateFields = {}) {
+  const email = `${crypto.randomUUID()}@example.test`;
+  const password = crypto.randomUUID();
+  const { user } = await runtime.auth.api.createUser({
+    body: { email, password, name: "Sign-in test" },
+  });
+  if (Object.keys(state).length > 0) {
+    await runtime.db.update(users).set(state).where(eq(users.id, user.id));
+  }
+  return { id: user.id, email, password };
+}
+
+function signIn(email: string, password: string) {
+  return runtime.request(
+    createAuthRequest("/api/auth/sign-in/email", { email, password }, { "x-real-ip": nextIp() }),
+  );
+}
+
+function requestPasswordReset(email: string, target = mailRuntime) {
+  return target.request(
+    createAuthRequest(
+      "/api/auth/request-password-reset",
+      { email, redirectTo: "/reset-password" },
+      { "x-real-ip": nextIp() },
+    ),
+  );
+}
+
+function getMailTo(email: string) {
+  return mailLines.filter((line) => line.to === email);
+}
+
+async function countSessions(userId: string) {
+  return (await runtime.db.query.sessions.findMany({ columns: { id: true }, where: { userId } }))
+    .length;
+}
+
+it("answers every wrong password, and an unknown email, with the same 401", async () => {
+  const unknown = await signIn(`${crypto.randomUUID()}@example.test`, crypto.randomUUID());
+  expect(unknown.status).toBe(401);
+  await expect(unknown.json()).resolves.toStrictEqual(INVALID_CREDENTIALS);
+
+  const states: AccountStateFields[] = [
+    {},
+    { isPasswordSetupRequired: true },
+    { disabledAt: new Date() },
+    { deletedAt: new Date() },
+    { deletedAt: new Date(), disabledAt: new Date() },
+  ];
+  expect(states).toHaveLength(5);
+  for (const state of states) {
+    const account = await createAccount(state);
+    const response = await signIn(account.email, "incorrect-password");
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toStrictEqual(INVALID_CREDENTIALS);
+    expect(await countSessions(account.id)).toBe(0);
+  }
+});
+
+it("creates a session for active and pending accounts and reports pending setup", async () => {
+  for (const isPasswordSetupRequired of [false, true]) {
+    const account = await createAccount({ isPasswordSetupRequired });
+    const response = await signIn(account.email, account.password);
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      user: { id: account.id, isPasswordSetupRequired },
+    });
+    expect(await countSessions(account.id)).toBe(1);
+  }
+});
+
+it("rejects the correct password of disabled and soft-deleted accounts without a session", async () => {
+  const cases = [
+    {
+      state: { disabledAt: new Date() },
+      status: 403,
+      body: { code: "ACCOUNT_DISABLED", message: "Account is disabled" },
+    },
+    { state: { deletedAt: new Date() }, status: 401, body: INVALID_CREDENTIALS },
+    {
+      state: { deletedAt: new Date(), disabledAt: new Date() },
+      status: 401,
+      body: INVALID_CREDENTIALS,
+    },
+  ];
+  expect(cases).toHaveLength(3);
+  for (const { state, status, body } of cases) {
+    const account = await createAccount(state);
+    const response = await signIn(account.email, account.password);
+    expect(response.status).toBe(status);
+    await expect(response.json()).resolves.toStrictEqual(body);
+    expect(response.headers.getSetCookie()).toStrictEqual([]);
+    expect(await countSessions(account.id)).toBe(0);
+  }
+});
+
+it("answers a fourth sign-in within 10 seconds from one IP with 429, even with the right password", async () => {
+  const account = await createAccount();
+  // No other test signs in from this address, so the window starts empty.
+  const attempt = (password: string) =>
+    runtime.request(
+      createAuthRequest(
+        "/api/auth/sign-in/email",
+        { email: account.email, password },
+        { "x-real-ip": "198.51.100.77" },
+      ),
+    );
+  for (let index = 0; index < 3; index += 1) {
+    expect((await attempt("incorrect-password")).status).toBe(401);
+  }
+  const limited = await attempt(account.password);
+  expect(limited.status).toBe(429);
+  const retryAfter = Number(limited.headers.get("x-retry-after"));
+  expect(retryAfter).toBeGreaterThan(0);
+  expect(retryAfter).toBeLessThanOrEqual(10);
+  expect(limited.headers.getSetCookie()).toStrictEqual([]);
+  expect(await countSessions(account.id)).toBe(0);
+});
+
+it("keeps account-state fields out of self-service user updates", async () => {
+  const account = await createAccount();
+  const signedIn = await signIn(account.email, account.password);
+  expect(signedIn.status).toBe(200);
+  const headers = { cookie: getSessionCookie(signedIn), "x-real-ip": "203.0.113.250" };
+  const readState = () =>
+    runtime.db.query.users.findFirst({
+      columns: {
+        name: true,
+        isSuperAdmin: true,
+        isPasswordSetupRequired: true,
+        disabledAt: true,
+        deletedAt: true,
+      },
+      where: { id: account.id },
+    });
+  const initial = await readState();
+
+  const attempts = [
+    { isSuperAdmin: true },
+    { isPasswordSetupRequired: true },
+    { disabledAt: new Date().toISOString() },
+    { deletedAt: new Date().toISOString() },
+  ];
+  expect(attempts).toHaveLength(4);
+  for (const attempt of attempts) {
+    const response = await runtime.request(
+      createAuthRequest("/api/auth/update-user", attempt, headers),
+    );
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ code: "FIELD_NOT_ALLOWED" });
+  }
+  await expect(readState()).resolves.toStrictEqual(initial);
+
+  // Better Auth's own session check ignores Tenon state, so the session outlives these writes.
+  const state = {
+    isSuperAdmin: true,
+    isPasswordSetupRequired: true,
+    disabledAt: new Date(),
+    deletedAt: new Date(),
+  };
+  await runtime.db.update(users).set(state).where(eq(users.id, account.id));
+  const cleared = await runtime.request(
+    createAuthRequest(
+      "/api/auth/update-user",
+      {
+        name: "Renamed",
+        isSuperAdmin: false,
+        isPasswordSetupRequired: false,
+        disabledAt: null,
+        deletedAt: null,
+      },
+      headers,
+    ),
+  );
+  expect(cleared.status).toBe(200);
+  await expect(readState()).resolves.toStrictEqual({ name: "Renamed", ...state });
+});
+
+const RESET_REQUESTED = {
+  status: true,
+  message: "If this email exists in our system, check your email for the reset link",
+};
+
+it("mails a working reset link that sets the password, revokes sessions and clears setup", async () => {
+  const account = await createAccount({ isPasswordSetupRequired: true });
+  const first = await signIn(account.email, account.password);
+  expect(first.status).toBe(200);
+  expect((await signIn(account.email, account.password)).status).toBe(200);
+  expect(await countSessions(account.id)).toBe(2);
+
+  const requestedFrom = Date.now();
+  const requested = await requestPasswordReset(account.email);
+  const requestedUntil = Date.now();
+  expect(requested.status).toBe(200);
+  await expect(requested.json()).resolves.toStrictEqual(RESET_REQUESTED);
+  // The message promises one hour, which is Better Auth's default token lifetime.
+  const verification = await runtime.db.query.verifications.findFirst({
+    columns: { expiresAt: true },
+    where: { value: account.id },
+  });
+  const expiresAt = verification?.expiresAt.getTime() ?? 0;
+  expect(expiresAt).toBeGreaterThanOrEqual(requestedFrom + 3_600_000);
+  expect(expiresAt).toBeLessThanOrEqual(requestedUntil + 3_600_000);
+  const sent = getMailTo(account.email);
+  expect(sent).toHaveLength(1);
+  const text = sent[0]?.text;
+  if (typeof text !== "string") {
+    throw new Error("Expected a logged message body");
+  }
+  expect(sent[0]).toMatchObject({ msg: "Mail message", subject: "Reset your password" });
+  const link = /https?:\/\/\S+/.exec(text)?.[0];
+  if (!link) {
+    throw new Error("Expected a reset link");
+  }
+
+  const url = new URL(link);
+  const opened = await mailRuntime.request(createAuthRequest(`${url.pathname}${url.search}`));
+  expect(opened.status).toBe(302);
+  const redirect = new URL(opened.headers.get("location") ?? "");
+  expect(redirect.pathname).toBe("/reset-password");
+  const token = redirect.searchParams.get("token");
+  expect(token).toBeTruthy();
+
+  const newPassword = crypto.randomUUID();
+  const reset = await mailRuntime.request(
+    createAuthRequest("/api/auth/reset-password", { newPassword, token }),
+  );
+  expect(reset.status).toBe(200);
+  expect(await countSessions(account.id)).toBe(0);
+  await expect(
+    createRpcClient(mailRuntime.request, { cookie: getSessionCookie(first) }).account.me(),
+  ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  await expect(
+    runtime.db.query.users.findFirst({
+      columns: { isPasswordSetupRequired: true },
+      where: { id: account.id },
+    }),
+  ).resolves.toStrictEqual({ isPasswordSetupRequired: false });
+  expect((await signIn(account.email, account.password)).status).toBe(401);
+  expect((await signIn(account.email, newPassword)).status).toBe(200);
+
+  const reused = await mailRuntime.request(
+    createAuthRequest("/api/auth/reset-password", { newPassword: crypto.randomUUID(), token }),
+  );
+  expect(reused.status).toBe(400);
+  await expect(reused.json()).resolves.toMatchObject({ code: "INVALID_TOKEN" });
+});
+
+it("answers reset requests for disabled and soft-deleted accounts like any other, without mail", async () => {
+  const unknown = await requestPasswordReset(`${crypto.randomUUID()}@example.test`);
+  expect(unknown.status).toBe(200);
+  await expect(unknown.json()).resolves.toStrictEqual(RESET_REQUESTED);
+
+  const states: AccountStateFields[] = [
+    { disabledAt: new Date() },
+    { deletedAt: new Date() },
+    { deletedAt: new Date(), disabledAt: new Date() },
+  ];
+  expect(states).toHaveLength(3);
+  for (const state of states) {
+    const account = await createAccount(state);
+    const response = await requestPasswordReset(account.email);
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toStrictEqual(RESET_REQUESTED);
+    expect(getMailTo(account.email)).toStrictEqual([]);
+  }
+});
+
+async function issueResetToken(email: string) {
+  await requestPasswordReset(email);
+  const link = /https?:\/\/\S+/.exec(String(getMailTo(email).at(-1)?.text))?.[0] ?? "";
+  const url = new URL(link);
+  const opened = await mailRuntime.request(createAuthRequest(`${url.pathname}${url.search}`));
+  return new URL(opened.headers.get("location") ?? "").searchParams.get("token");
+}
+
+it("revokes sessions and clears setup when a link from before the provider was removed is used", async () => {
+  const account = await createAccount({ isPasswordSetupRequired: true });
+  const session = await signIn(account.email, account.password);
+  const token = await issueResetToken(account.email);
+  expect(token).toBeTruthy();
+
+  const reset = await runtime.request(
+    createAuthRequest("/api/auth/reset-password", { newPassword: crypto.randomUUID(), token }),
+  );
+  expect(reset.status).toBe(200);
+  expect(await countSessions(account.id)).toBe(0);
+  await expect(
+    createRpcClient(runtime.request, { cookie: getSessionCookie(session) }).account.me(),
+  ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  await expect(
+    runtime.db.query.users.findFirst({
+      columns: { isPasswordSetupRequired: true },
+      where: { id: account.id },
+    }),
+  ).resolves.toStrictEqual({ isPasswordSetupRequired: false });
+});
+
+it("keeps password reset unavailable without a mail provider", async () => {
+  const account = await createAccount();
+  const response = await requestPasswordReset(account.email, runtime);
+  expect(response.status).toBe(400);
+  await expect(response.json()).resolves.toMatchObject({ code: "RESET_PASSWORD_DISABLED" });
+  await expect(
+    runtime.db.query.verifications.findMany({
+      columns: { id: true },
+      where: { value: account.id },
+    }),
+  ).resolves.toStrictEqual([]);
+  expect(getMailTo(account.email)).toStrictEqual([]);
+});

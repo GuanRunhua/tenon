@@ -1,12 +1,13 @@
 import type { ExecutionContext } from "hono";
 import { Client } from "pg";
 
-import { createAuth } from "#infra/auth/create-auth.ts";
-import { loadConfig } from "#infra/config/load-config.ts";
-import { createDb } from "#infra/db/create-db.ts";
-import { createLogger } from "#infra/log/create-logger.ts";
-import { describeError } from "#infra/log/describe-error.ts";
-import { getRequestId } from "#infra/log/get-request-id.ts";
+import { createAuth } from "#/infra/auth/auth.factory.ts";
+import { loadConfig } from "#/infra/config/config.loader.ts";
+import { createDb } from "#/infra/db/db.factory.ts";
+import { createLogger } from "#/infra/log/logger.factory.ts";
+import { describeError } from "#/infra/log/utils/describe-error.util.ts";
+import { getRequestId } from "#/infra/log/utils/request-id.util.ts";
+import { createMailer } from "#/infra/mail/mailer.factory.ts";
 
 import { app } from "./app.ts";
 
@@ -30,9 +31,11 @@ export default {
       const headers = new Headers(request.headers);
       headers.set("x-request-id", requestId);
       phase = "application";
+      // The development log provider's lines are the delivery, so they ignore LOG_LEVEL.
+      const sendMail = createMailer(config, createLogger(requestId, "info"));
       return await app.fetch(
         new Request(request, { headers }),
-        { config, db, auth: createAuth(db, config) },
+        { config, db, auth: createAuth(db, config, sendMail) },
         context,
       );
     } catch (error) {
