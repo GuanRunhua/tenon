@@ -1,6 +1,6 @@
 import { RiGlobalLine } from "@remixicon/react";
 import { useRouteContext, useRouter } from "@tanstack/react-router";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "#/components/ui/button.tsx";
@@ -12,17 +12,18 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import { useUpdateLocale } from "#/lib/apis/account/update-locale.api.ts";
-import { applyLocale } from "#/lib/utils/locale.util.ts";
+import { applyLocale, loadLocale } from "#/lib/utils/locale.util.ts";
 import { getRpcErrorKey } from "#/lib/utils/rpc-error.util.ts";
 import { localeSchema } from "@tenon/contracts";
 
 export function LanguageSelector() {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useTranslation(["common"]);
   // The application and guest layouts both put the current account in route context.
   const { me } = useRouteContext({ strict: false });
   const router = useRouter();
   const isChanging = useRef(false);
   const mutation = useUpdateLocale();
+  const [isLoadFailed, setIsLoadFailed] = useState(false);
   const items = [
     { value: "zh-CN", label: t("language.chinese") },
     { value: "en", label: t("language.english") },
@@ -35,14 +36,25 @@ export function LanguageSelector() {
       return;
     }
     isChanging.current = true;
+    // A new choice clears the previous failure, whether a failed save or a failed file load.
+    setIsLoadFailed(false);
+    mutation.reset();
     try {
-      // The API saves a language only after first-password setup; until then it stays in the browser.
+      // A language whose files fail to load is neither saved nor applied; report it like a failed
+      // save. The API saves a language only after first-password setup; until then it stays in the
+      // browser.
       if (me && !me.isPasswordSetupRequired) {
+        try {
+          await loadLocale(i18n, parsed.data);
+        } catch {
+          setIsLoadFailed(true);
+          return;
+        }
         await mutation.mutateAsync({ locale: parsed.data });
         // The saved account replaced the cached one; rerun the layout to apply its language.
         await router.invalidate();
       } else {
-        await applyLocale(i18n, parsed.data);
+        await applyLocale(i18n, parsed.data).catch(() => setIsLoadFailed(true));
       }
     } catch {
       // The mutation error is rendered below; keep the current language until a save succeeds.
@@ -56,7 +68,7 @@ export function LanguageSelector() {
       {mutation.isPending && (
         <output className="text-muted-foreground">{t("language.saving")}</output>
       )}
-      {mutation.isError && (
+      {(mutation.isError || isLoadFailed) && (
         <p role="alert" className="text-destructive">
           {t(getRpcErrorKey(mutation.error))}
         </p>

@@ -11,29 +11,29 @@ export function getAuthErrorKey(error: unknown) {
   }
   // fetch rejects with a TypeError when the request never reaches a server.
   if (error instanceof TypeError) {
-    return "errors.cannotConnect";
+    return "auth:errors.cannotConnect";
   }
   if (typeof error !== "object" || error === null) {
-    return "errors.generic";
+    return "common:errors.generic";
   }
   // The Better Auth client resolves failures as { code?, message?, status, statusText }.
   const code = "code" in error ? error.code : undefined;
   const status = "status" in error ? error.status : undefined;
   switch (code) {
     case "INVALID_EMAIL_OR_PASSWORD":
-      return "errors.invalidCredentials";
+      return "auth:errors.invalidCredentials";
     case "ACCOUNT_DISABLED":
-      return "errors.accountDisabled";
+      return "common:errors.accountDisabled";
     case "INVALID_TOKEN":
-      return "errors.resetLinkInvalid";
+      return "auth:errors.resetLinkInvalid";
     case "RESET_PASSWORD_DISABLED":
-      return "errors.resetUnavailable";
+      return "auth:errors.resetUnavailable";
   }
   if (status === 429) {
-    return "errors.tooManyAttempts";
+    return "auth:errors.tooManyAttempts";
   }
   if (typeof status === "number" && GATEWAY_STATUSES.has(status)) {
-    return "errors.cannotConnect";
+    return "auth:errors.cannotConnect";
   }
-  return "errors.generic";
+  return "common:errors.generic";
 }

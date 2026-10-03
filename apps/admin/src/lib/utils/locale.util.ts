@@ -14,7 +14,29 @@ export function readBrowserLocale() {
   }
 }
 
+// Loads every namespace in use for a language without switching to it. Unlike `loadLanguages`,
+// `reloadResources` does not preload the language for every namespace loaded later, and it reads
+// again a file that failed before, which the backend marks retryable. Only missing files are read,
+// so layouts can call this on every navigation and bundled English `common` never reaches the
+// backend. `reloadResources` resolves even when a file fails, so check the store.
+export async function loadLocale(i18n: i18n, locale: Locale) {
+  const findMissing = () =>
+    [i18n.options.ns ?? []]
+      .flat()
+      .filter((namespace) => !i18n.hasResourceBundle(locale, namespace));
+  const toLoad = findMissing();
+  if (toLoad.length > 0) {
+    await i18n.reloadResources([locale], toLoad);
+  }
+  const missing = findMissing();
+  if (missing.length > 0) {
+    throw new Error(`Missing ${locale} translations: ${missing.join(", ")}`);
+  }
+}
+
 export async function applyLocale(i18n: i18n, locale: Locale) {
+  // i18next switches even when a file fails, mixing languages, so load first.
+  await loadLocale(i18n, locale);
   await i18n.changeLanguage(locale);
   try {
     localStorage.setItem(LOCALE_STORAGE_KEY, locale);
