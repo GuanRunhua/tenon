@@ -1,0 +1,1141 @@
+import { and, eq, inArray, sql } from "drizzle-orm";
+import {
+  bigint,
+  char,
+  date,
+  doublePrecision,
+  numeric,
+  pgEnum,
+  pgTable,
+  real,
+  smallint,
+  time,
+  timestamp,
+  varchar,
+} from "drizzle-orm/pg-core";
+import type { PgColumn } from "drizzle-orm/pg-core";
+import { beforeAll, expect, it } from "vitest";
+import { z } from "zod";
+
+import { userPreferences } from "#/infra/db/schema/account.table.ts";
+import { users, rateLimits } from "#/infra/db/schema/auth.table.ts";
+import { createTestRuntime } from "#test/runtime.ts";
+import { defineListQuery, FILTER_FIELD_TYPES, LIST_PAGINATION } from "@tenon/contracts";
+import type { FilterField, ListPagination } from "@tenon/contracts";
+import { TenonValidationException } from "@tenon/exceptions";
+
+import { createListQuery } from "./list-query.base.ts";
+import type { ListColumns } from "./types/list-columns.types.ts";
+import { createCursorCodec } from "./utils/cursor-codec.util.ts";
+
+const fixtureIds = [
+  "01910000-0000-7000-8000-000000000001",
+  "01910000-0000-7000-8000-000000000002",
+  "01910000-0000-7000-8000-000000000003",
+  "01910000-0000-7000-8000-000000000004",
+] as const;
+const fixtures = [
+  {
+    id: fixtureIds[0],
+    name: String.raw`ALpha%_\One`,
+    image: "Alpha",
+    emailVerified: true,
+    createdAt: "2026-10-04T00:00:00.000001Z",
+  },
+  {
+    id: fixtureIds[1],
+    name: "Beta",
+    image: "Beta",
+    emailVerified: false,
+    createdAt: "2026-10-04T00:00:00.000002Z",
+  },
+  {
+    id: fixtureIds[2],
+    name: "alpha other",
+    image: null,
+    emailVerified: true,
+    createdAt: "2026-10-04T00:00:00.000002Z",
+  },
+  {
+    id: fixtureIds[3],
+    name: "Other",
+    image: "Gamma",
+    emailVerified: false,
+    createdAt: "2026-10-04T00:00:00.000003Z",
+  },
+];
+let runtime: ReturnType<typeof createTestRuntime>;
+beforeAll(async () => {
+  runtime = createTestRuntime();
+  await runtime.db.insert(users).values(
+    fixtures.map((item, index) => ({
+      ...item,
+      email: `${index === 1 ? "needle" : "other"}-${crypto.randomUUID()}@fixture.test`,
+      createdAt: sql`${item.createdAt}::timestamptz`,
+    })),
+  );
+  await runtime.db.insert(rateLimits).values(
+    fixtureIds.map((id, index) => ({
+      id,
+      key: `${crypto.randomUUID()}-list`,
+      count: index + 1,
+      lastRequest: Date.now(),
+    })),
+  );
+  await runtime.db.insert(userPreferences).values(
+    fixtureIds.map(
+      (id, index) =>
+        ({
+          id,
+          userId: id,
+          locale: index === 1 ? "zh-CN" : "en",
+        }) satisfies typeof userPreferences.$inferInsert,
+    ),
+  );
+  return () => runtime.pool.end();
+});
+
+const userDefinition = defineListQuery({
+  item: z.object({
+    id: z.uuid(),
+    name: z.string(),
+    email: z.string(),
+    image: z.string().nullable(),
+    createdAt: z.iso.datetime({ offset: true }),
+    emailVerified: z.boolean(),
+  }),
+  pagination: LIST_PAGINATION.OFFSET,
+  search: ["name", "email"],
+  quickFilters: {},
+  filters: {
+    name: { type: FILTER_FIELD_TYPES.TEXT },
+    image: { type: FILTER_FIELD_TYPES.TEXT, nullable: true },
+    createdAt: { type: FILTER_FIELD_TYPES.DATE },
+    emailVerified: { type: FILTER_FIELD_TYPES.BOOLEAN },
+  },
+  sort: ["name", "createdAt", "emailVerified", "id"],
+  defaultSort: "-createdAt",
+});
+const userColumns = (table: typeof users) => ({
+  id: table.id,
+  name: table.name,
+  email: table.email,
+  image: table.image,
+  createdAt: table.createdAt,
+  emailVerified: table.emailVerified,
+});
+
+// These declarations exercise installed Drizzle metadata only; no table or enum is created in PostgreSQL.
+const metadataStatus = pgEnum("list_metadata_status", ["active", "disabled"]);
+const metadataColumns = pgTable("list_metadata_columns", {
+  varchar: varchar({ length: 80 }),
+  char: char({ length: 8 }),
+  nativeEnum: metadataStatus(),
+  smallint: smallint(),
+  bigint: bigint({ mode: "bigint" }),
+  numeric: numeric({ precision: 12, scale: 3 }),
+  numericNumber: numeric({ mode: "number" }),
+  real: real(),
+  double: doublePrecision(),
+  zonedString: timestamp({ withTimezone: true, mode: "string" }).notNull(),
+  naive: timestamp().notNull(),
+  naiveString: timestamp({ mode: "string" }).notNull(),
+  date: date(),
+  time: time(),
+});
+const declarationItemSchema = z.object({ id: z.uuid(), candidate: z.string() });
+type DeclarationCase = { name: string; column: PgColumn; search?: true; filter?: FilterField };
+
+// The logical field deliberately differs from the physical column to verify actionable diagnostics.
+function createMappedDeclaration(
+  pagination: ListPagination,
+  { column, search, filter }: DeclarationCase,
+) {
+  const config = {
+    item: declarationItemSchema,
+    pagination,
+    search: search ? (["candidate"] as const) : ([] as const),
+    quickFilters: {},
+    sort: ["id"],
+    defaultSort: "id",
+  } as const;
+  const definition = filter
+    ? defineListQuery({ ...config, filters: { candidate: filter } })
+    : defineListQuery({ ...config, filters: {} });
+  return createListQuery(definition, users, (table) => ({ id: table.id, candidate: column }));
+}
+
+const invalidDeclarations: DeclarationCase[] = [
+  { name: "timestamp search", column: users.createdAt, search: true },
+  { name: "UUID search", column: users.id, search: true },
+  { name: "boolean search", column: users.emailVerified, search: true },
+  { name: "number search", column: rateLimits.count, search: true },
+  { name: "native enum search", column: metadataColumns.nativeEnum, search: true },
+  { name: "time search", column: metadataColumns.time, search: true },
+  {
+    name: "text filter on number",
+    column: rateLimits.count,
+    filter: { type: FILTER_FIELD_TYPES.TEXT },
+  },
+  {
+    name: "text filter on native enum",
+    column: metadataColumns.nativeEnum,
+    filter: { type: FILTER_FIELD_TYPES.TEXT },
+  },
+  {
+    name: "number filter on text",
+    column: users.name,
+    filter: { type: FILTER_FIELD_TYPES.NUMBER },
+  },
+  {
+    name: "number filter on boolean",
+    column: users.emailVerified,
+    filter: { type: FILTER_FIELD_TYPES.NUMBER },
+  },
+  { name: "date filter on text", column: users.name, filter: { type: FILTER_FIELD_TYPES.DATE } },
+  {
+    name: "date filter on naive Date timestamp",
+    column: metadataColumns.naive,
+    filter: { type: FILTER_FIELD_TYPES.DATE },
+  },
+  {
+    name: "date filter on naive string timestamp",
+    column: metadataColumns.naiveString,
+    filter: { type: FILTER_FIELD_TYPES.DATE },
+  },
+  {
+    name: "date filter on date-only column",
+    column: metadataColumns.date,
+    filter: { type: FILTER_FIELD_TYPES.DATE },
+  },
+  {
+    name: "enum filter on number",
+    column: rateLimits.count,
+    filter: { type: FILTER_FIELD_TYPES.ENUM, values: ["active"] },
+  },
+  {
+    name: "enum filter on UUID",
+    column: users.id,
+    filter: { type: FILTER_FIELD_TYPES.ENUM, values: ["active"] },
+  },
+  {
+    name: "boolean filter on text",
+    column: users.name,
+    filter: { type: FILTER_FIELD_TYPES.BOOLEAN },
+  },
+  {
+    name: "enum values outside text enum",
+    column: userPreferences.locale,
+    filter: { type: FILTER_FIELD_TYPES.ENUM, values: ["en", "fr"] },
+  },
+  {
+    name: "enum values outside native enum",
+    column: metadataColumns.nativeEnum,
+    filter: { type: FILTER_FIELD_TYPES.ENUM, values: ["active", "missing"] },
+  },
+];
+const paginationModes = [LIST_PAGINATION.OFFSET, LIST_PAGINATION.CURSOR] as const;
+const invalidDeclarationCases = paginationModes.flatMap((pagination) =>
+  invalidDeclarations.map((entry) => ({ ...entry, pagination })),
+);
+it("retains 19 invalid column declarations in both pagination modes", () => {
+  expect(invalidDeclarations).toHaveLength(19);
+  expect(invalidDeclarationCases).toHaveLength(38);
+});
+it.each(invalidDeclarationCases)(
+  "rejects $pagination $name at creation with the logical field",
+  (entry) => {
+    expect(() => createMappedDeclaration(entry.pagination, entry)).toThrowError(Error);
+    expect(() => createMappedDeclaration(entry.pagination, entry)).toThrow("candidate");
+  },
+);
+
+const validDeclarations: DeclarationCase[] = [
+  { name: "text search", column: users.name, search: true },
+  { name: "text enum search", column: userPreferences.locale, search: true },
+  { name: "varchar search", column: metadataColumns.varchar, search: true },
+  { name: "char search", column: metadataColumns.char, search: true },
+  { name: "text filter on text", column: users.name, filter: { type: FILTER_FIELD_TYPES.TEXT } },
+  {
+    name: "text filter on text enum",
+    column: userPreferences.locale,
+    filter: { type: FILTER_FIELD_TYPES.TEXT },
+  },
+  {
+    name: "text filter on varchar",
+    column: metadataColumns.varchar,
+    filter: { type: FILTER_FIELD_TYPES.TEXT },
+  },
+  {
+    name: "text filter on char",
+    column: metadataColumns.char,
+    filter: { type: FILTER_FIELD_TYPES.TEXT },
+  },
+  {
+    name: "number filter on integer",
+    column: rateLimits.count,
+    filter: { type: FILTER_FIELD_TYPES.NUMBER },
+  },
+  {
+    name: "number filter on smallint",
+    column: metadataColumns.smallint,
+    filter: { type: FILTER_FIELD_TYPES.NUMBER },
+  },
+  {
+    name: "number filter on bigint",
+    column: metadataColumns.bigint,
+    filter: { type: FILTER_FIELD_TYPES.NUMBER },
+  },
+  {
+    name: "number filter on numeric string",
+    column: metadataColumns.numeric,
+    filter: { type: FILTER_FIELD_TYPES.NUMBER },
+  },
+  {
+    name: "number filter on numeric number",
+    column: metadataColumns.numericNumber,
+    filter: { type: FILTER_FIELD_TYPES.NUMBER },
+  },
+  {
+    name: "number filter on real",
+    column: metadataColumns.real,
+    filter: { type: FILTER_FIELD_TYPES.NUMBER },
+  },
+  {
+    name: "number filter on double",
+    column: metadataColumns.double,
+    filter: { type: FILTER_FIELD_TYPES.NUMBER },
+  },
+  {
+    name: "date filter on zoned Date timestamp",
+    column: users.createdAt,
+    filter: { type: FILTER_FIELD_TYPES.DATE },
+  },
+  {
+    name: "date filter on zoned string timestamp",
+    column: metadataColumns.zonedString,
+    filter: { type: FILTER_FIELD_TYPES.DATE },
+  },
+  {
+    name: "enum filter on text",
+    column: users.name,
+    filter: { type: FILTER_FIELD_TYPES.ENUM, values: ["active"] },
+  },
+  {
+    name: "enum subset of text enum",
+    column: userPreferences.locale,
+    filter: { type: FILTER_FIELD_TYPES.ENUM, values: ["en"] },
+  },
+  {
+    name: "enum subset of native enum",
+    column: metadataColumns.nativeEnum,
+    filter: { type: FILTER_FIELD_TYPES.ENUM, values: ["active"] },
+  },
+  {
+    name: "boolean filter on boolean",
+    column: users.emailVerified,
+    filter: { type: FILTER_FIELD_TYPES.BOOLEAN },
+  },
+];
+const validDeclarationCases = paginationModes.flatMap((pagination) =>
+  validDeclarations.map((entry) => ({ ...entry, pagination })),
+);
+it("retains 21 valid column declarations in both pagination modes", () => {
+  expect(validDeclarations).toHaveLength(21);
+  expect(validDeclarationCases).toHaveLength(42);
+});
+it.each(validDeclarationCases)("accepts $pagination $name at creation", (entry) => {
+  expect(() => createMappedDeclaration(entry.pagination, entry)).not.toThrow();
+});
+
+const naiveCursorColumns = [metadataColumns.naive, metadataColumns.naiveString];
+it("retains both naive timestamp cursor modes", () => {
+  expect(naiveCursorColumns).toHaveLength(2);
+});
+it.each(naiveCursorColumns)(
+  "rejects naive cursor timestamp $columnType with its logical field",
+  (column) => {
+    const definition = defineListQuery({
+      item: declarationItemSchema,
+      pagination: LIST_PAGINATION.CURSOR,
+      search: [],
+      quickFilters: {},
+      filters: {},
+      sort: ["candidate"],
+      defaultSort: "candidate",
+    });
+    expect(() =>
+      createListQuery(definition, users, (table) => ({ id: table.id, candidate: column })),
+    ).toThrow("candidate");
+  },
+);
+
+// Omission is a compile-time configuration error, including a field used only for keyword search.
+function _assertColumnCompleteness() {
+  // @ts-expect-error Every declared search/filter/sort field and id must be mapped.
+  const incomplete: ListColumns<typeof userDefinition, typeof users> = (table) => ({
+    id: table.id,
+    name: table.name,
+  });
+  return incomplete;
+}
+
+it("compiles case-insensitive literal text matching for core and aliased relational queries", async () => {
+  const inserted = await runtime.db
+    .insert(users)
+    .values([
+      { name: String.raw`ALpha%_\One`, email: `${crypto.randomUUID()}@example.test` },
+      { name: "ALphaXXOne", email: `${crypto.randomUUID()}@example.test` },
+    ])
+    .returning({ id: users.id });
+  const input = userDefinition.input.parse({
+    filter: {
+      combinator: "and",
+      rules: [{ field: "name", operator: "contains", value: String.raw`alpha%_\one` }],
+    },
+  });
+  const query = createListQuery(userDefinition, users, userColumns).compile(input);
+  const ids = inserted.map(({ id }) => id);
+  const core = await runtime.db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(inArray(users.id, ids), query.where(users)))
+    .orderBy(...query.orderBy(users));
+  const relational = await runtime.db.query.users.findMany({
+    columns: { id: true },
+    where: { RAW: (table) => and(inArray(table.id, ids), query.where(table)) ?? sql`false` },
+    orderBy: query.orderBy,
+  });
+  expect(core).toStrictEqual([inserted[0]]);
+  expect(relational).toStrictEqual(core);
+});
+
+// Exercise the public compiler through the relational adapter, scoped to this file's fixtures.
+async function findUserIds(rawInput: unknown) {
+  const query = createListQuery(userDefinition, users, userColumns).compile(
+    userDefinition.input.parse(rawInput),
+  );
+  const rows = await runtime.db.query.users.findMany({
+    columns: { id: true },
+    where: { RAW: (table) => and(inArray(table.id, fixtureIds), query.where(table)) ?? sql`false` },
+    orderBy: query.orderBy,
+  });
+  return rows.map(({ id }) => id);
+}
+
+const userFilterCases = [
+  { field: "name", operator: "contains", value: "alpha", indexes: [0, 2] },
+  { field: "name", operator: "doesNotContain", value: "alpha", indexes: [1, 3] },
+  { field: "name", operator: "=", value: String.raw`alpha%_\one`, indexes: [0] },
+  { field: "name", operator: "!=", value: String.raw`alpha%_\one`, indexes: [1, 2, 3] },
+  { field: "name", operator: "beginsWith", value: "ALPHA", indexes: [0, 2] },
+  { field: "name", operator: "endsWith", value: "ONE", indexes: [0] },
+  { field: "image", operator: "null", indexes: [2] },
+  { field: "image", operator: "notNull", indexes: [0, 1, 3] },
+  { field: "image", operator: "!=", value: "alpha", indexes: [1, 3] },
+  { field: "image", operator: "doesNotContain", value: "alpha", indexes: [1, 3] },
+  { field: "createdAt", operator: "<", value: "2026-10-04T10:00:00.000002+10:00", indexes: [0] },
+  { field: "createdAt", operator: "<=", value: "2026-10-04T00:00:00.000002Z", indexes: [0, 1, 2] },
+  { field: "createdAt", operator: ">", value: "2026-10-04T00:00:00.000002Z", indexes: [3] },
+  { field: "createdAt", operator: ">=", value: "2026-10-04T00:00:00.000002Z", indexes: [1, 2, 3] },
+  {
+    field: "createdAt",
+    operator: "between",
+    value: ["2026-10-04T00:00:00.000001Z", "2026-10-04T00:00:00.000003Z"],
+    indexes: [0, 1, 2],
+  },
+  { field: "emailVerified", operator: "=", value: true, indexes: [0, 2] },
+];
+it("retains all 16 user field/operator cases", () => {
+  expect(userFilterCases).toHaveLength(16);
+});
+it.each(userFilterCases)(
+  "compiles $field $operator in PostgreSQL",
+  async ({ indexes, ...rule }) => {
+    expect(
+      await findUserIds({ sort: "id", filter: { combinator: "and", rules: [rule] } }),
+    ).toStrictEqual(indexes.map((index) => fixtureIds[index]));
+  },
+);
+
+const numberDefinition = defineListQuery({
+  item: z.object({ id: z.uuid(), count: z.number() }),
+  pagination: LIST_PAGINATION.OFFSET,
+  search: [],
+  quickFilters: {},
+  filters: { count: { type: FILTER_FIELD_TYPES.NUMBER } },
+  sort: ["count"],
+  defaultSort: "count",
+});
+const numberCases = [
+  { operator: "=", value: 2, expected: [2] },
+  { operator: "!=", value: 2, expected: [1, 3, 4] },
+  { operator: "<", value: 2, expected: [1] },
+  { operator: "<=", value: 2, expected: [1, 2] },
+  { operator: ">", value: 2, expected: [3, 4] },
+  { operator: ">=", value: 2, expected: [2, 3, 4] },
+  { operator: "between", value: [2, 3], expected: [2, 3] },
+  { operator: "<", value: 1.5, expected: [1] },
+];
+it("retains all numeric operators and a fractional bound", () => {
+  expect(numberCases).toHaveLength(8);
+});
+it.each(numberCases)("compiles numeric $operator $value", async ({ operator, value, expected }) => {
+  const query = createListQuery(numberDefinition, rateLimits, (table) => ({
+    id: table.id,
+    count: table.count,
+  })).compile(
+    numberDefinition.input.parse({
+      filter: { combinator: "and", rules: [{ field: "count", operator, value }] },
+    }),
+  );
+  const rows = await runtime.db
+    .select({ count: rateLimits.count })
+    .from(rateLimits)
+    .where(and(inArray(rateLimits.id, fixtureIds), query.where(rateLimits)))
+    .orderBy(...query.orderBy(rateLimits));
+  expect(rows.map(({ count }) => count)).toStrictEqual(expected);
+});
+
+const enumDefinition = defineListQuery({
+  item: z.object({ id: z.uuid(), locale: z.enum(["en", "zh-CN"]) }),
+  pagination: LIST_PAGINATION.OFFSET,
+  search: [],
+  quickFilters: {},
+  filters: { locale: { type: FILTER_FIELD_TYPES.ENUM, values: ["en", "zh-CN"] } },
+  sort: ["id"],
+  defaultSort: "id",
+});
+const enumCases = [
+  { operator: "=", value: "en", indexes: [0, 2, 3] },
+  { operator: "!=", value: "en", indexes: [1] },
+  { operator: "in", value: ["zh-CN"], indexes: [1] },
+  { operator: "notIn", value: ["zh-CN"], indexes: [0, 2, 3] },
+];
+it("retains all four enum operators", () => {
+  expect(enumCases).toHaveLength(4);
+});
+it.each(enumCases)("compiles enum $operator", async ({ operator, value, indexes }) => {
+  const query = createListQuery(enumDefinition, userPreferences, (table) => ({
+    id: table.id,
+    locale: table.locale,
+  })).compile(
+    enumDefinition.input.parse({
+      filter: { combinator: "and", rules: [{ field: "locale", operator, value }] },
+    }),
+  );
+  const rows = await runtime.db
+    .select({ id: userPreferences.id })
+    .from(userPreferences)
+    .where(and(inArray(userPreferences.id, fixtureIds), query.where(userPreferences)))
+    .orderBy(...query.orderBy(userPreferences));
+  expect(rows.map(({ id }) => id)).toStrictEqual(indexes.map((index) => fixtureIds[index]));
+});
+
+it("combines AND/OR groups and keyword fields without interpreting SQL or LIKE syntax", async () => {
+  expect(await findUserIds({ sort: "id", q: "  NEEDLE  " })).toStrictEqual([fixtureIds[1]]);
+  expect(await findUserIds({ sort: "id", q: "%_\\" })).toStrictEqual([fixtureIds[0]]);
+  expect(await findUserIds({ sort: "id", q: "' OR true --" })).toStrictEqual([]);
+  expect(await findUserIds({ sort: "id", q: " " })).toStrictEqual([...fixtureIds]);
+  expect(
+    await findUserIds({
+      sort: "id",
+      filter: {
+        combinator: "and",
+        rules: [
+          { field: "emailVerified", operator: "=", value: true },
+          {
+            combinator: "or",
+            rules: [
+              { field: "name", operator: "beginsWith", value: "Beta" },
+              { field: "image", operator: "null" },
+            ],
+          },
+        ],
+      },
+    }),
+  ).toStrictEqual([fixtureIds[2]]);
+});
+
+it("uses the declared default and keeps repeated sort values stable in both directions", async () => {
+  expect(await findUserIds({})).toStrictEqual([
+    fixtureIds[3],
+    fixtureIds[2],
+    fixtureIds[1],
+    fixtureIds[0],
+  ]);
+  expect(await findUserIds({ sort: "createdAt" })).toStrictEqual([...fixtureIds]);
+  expect(await findUserIds({ sort: "-id" })).toStrictEqual([...fixtureIds].reverse());
+});
+
+it("matches no rows for a nonblank keyword when no search fields are declared", async () => {
+  const definition = defineListQuery({ ...userDefinition, search: [] });
+  const list = createListQuery(definition, users, userColumns);
+  const query = list.compile(definition.input.parse({ q: "Alice" }));
+  expect(
+    await runtime.db.select({ id: users.id }).from(users).where(query.where(users)),
+  ).toStrictEqual([]);
+});
+
+it("excludes NULL from negative enum membership", async () => {
+  const definition = defineListQuery({
+    item: z.object({ id: z.uuid(), image: z.enum(["Alpha", "Beta", "Gamma"]).nullable() }),
+    pagination: LIST_PAGINATION.OFFSET,
+    search: [],
+    quickFilters: {},
+    filters: {
+      image: { type: FILTER_FIELD_TYPES.ENUM, values: ["Alpha", "Beta", "Gamma"], nullable: true },
+    },
+    sort: ["id"],
+    defaultSort: "id",
+  });
+  const query = createListQuery(definition, users, (table) => ({
+    id: table.id,
+    image: table.image,
+  })).compile(
+    definition.input.parse({
+      filter: {
+        combinator: "and",
+        rules: [{ field: "image", operator: "notIn", value: ["Alpha"] }],
+      },
+    }),
+  );
+  const rows = await runtime.db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(inArray(users.id, fixtureIds), query.where(users)))
+    .orderBy(...query.orderBy(users));
+  expect(rows).toStrictEqual([{ id: fixtureIds[1] }, { id: fixtureIds[3] }]);
+});
+
+const offsetDefinition = defineListQuery({
+  item: z.object({ id: z.uuid(), name: z.string() }),
+  pagination: LIST_PAGINATION.OFFSET,
+  search: ["name"],
+  quickFilters: {},
+  filters: { name: { type: FILTER_FIELD_TYPES.TEXT } },
+  sort: ["id"],
+  defaultSort: "id",
+});
+const offsetList = createListQuery(offsetDefinition, users, (table) => ({
+  id: table.id,
+  name: table.name,
+}));
+
+// A selected pagination mode must not expose the other mode's operation.
+function _assertPaginationMode() {
+  // @ts-expect-error An offset declaration has no cursor operation.
+  void offsetList.paginateCursor;
+  // @ts-expect-error A cursor declaration has no offset operation.
+  void cursorList.paginateOffset;
+}
+
+it("runs offset count and rows concurrently and re-reads the last page within the same scope", async () => {
+  const rowsStarted = Promise.withResolvers<void>();
+  const offsets: number[] = [];
+  const page = await offsetList.paginateOffset(
+    offsetDefinition.input.parse({ page: 99, pageSize: 2 }),
+    {
+      count: async (where) => {
+        await rowsStarted.promise;
+        return runtime.db.$count(
+          users,
+          and(inArray(users.id, fixtureIds.slice(0, 3)), where(users)),
+        );
+      },
+      rows: async ({ where, orderBy, limit, offset }) => {
+        offsets.push(offset);
+        rowsStarted.resolve();
+        return runtime.db.query.users.findMany({
+          columns: { id: true, name: true },
+          where: {
+            RAW: (table) =>
+              and(inArray(table.id, fixtureIds.slice(0, 3)), where(table)) ?? sql`false`,
+          },
+          orderBy,
+          limit,
+          offset,
+        });
+      },
+    },
+  );
+  expect(offsets).toStrictEqual([196, 2]);
+  expect(page).toStrictEqual({
+    items: [{ id: fixtureIds[2], name: "alpha other" }],
+    pagination: {
+      page: 2,
+      pageSize: 2,
+      total: 3,
+      pageCount: 2,
+      hasNextPage: false,
+      hasPreviousPage: true,
+    },
+  });
+});
+
+it("returns corrected empty offset metadata and preserves keyword scope", async () => {
+  const page = await offsetList.paginateOffset(
+    offsetDefinition.input.parse({ page: 99, pageSize: 200, q: "no matching fixture" }),
+    {
+      count: (where) => runtime.db.$count(users, and(inArray(users.id, fixtureIds), where(users))),
+      rows: ({ where, orderBy, limit, offset }) =>
+        runtime.db.query.users.findMany({
+          columns: { id: true, name: true },
+          where: { RAW: (table) => and(inArray(table.id, fixtureIds), where(table)) ?? sql`false` },
+          orderBy,
+          limit,
+          offset,
+        }),
+    },
+  );
+  expect(page).toStrictEqual({
+    items: [],
+    pagination: {
+      page: 1,
+      pageSize: 100,
+      total: 0,
+      pageCount: 0,
+      hasNextPage: false,
+      hasPreviousPage: false,
+    },
+  });
+});
+
+const offsetCases = [
+  {
+    page: -2,
+    pageSize: 0,
+    actualPage: 1,
+    actualSize: 1,
+    indexes: [0],
+    pageCount: 4,
+    next: true,
+    previous: false,
+  },
+  {
+    page: 2,
+    pageSize: 2,
+    actualPage: 2,
+    actualSize: 2,
+    indexes: [2, 3],
+    pageCount: 2,
+    next: false,
+    previous: true,
+  },
+  {
+    page: 1,
+    pageSize: 20,
+    actualPage: 1,
+    actualSize: 20,
+    indexes: [0, 1, 2, 3],
+    pageCount: 1,
+    next: false,
+    previous: false,
+  },
+];
+it("retains three ordinary and clamped offset pages", () => {
+  expect(offsetCases).toHaveLength(3);
+});
+it.each(offsetCases)(
+  "returns exact offset metadata for page $page size $pageSize",
+  async ({ page, pageSize, actualPage, actualSize, indexes, pageCount, next, previous }) => {
+    const result = await offsetList.paginateOffset(
+      offsetDefinition.input.parse({ page, pageSize }),
+      {
+        count: (where) =>
+          runtime.db.$count(users, and(inArray(users.id, fixtureIds), where(users))),
+        rows: ({ where, orderBy, limit, offset }) =>
+          runtime.db.query.users.findMany({
+            columns: { id: true, name: true },
+            where: {
+              RAW: (table) => and(inArray(table.id, fixtureIds), where(table)) ?? sql`false`,
+            },
+            orderBy,
+            limit,
+            offset,
+          }),
+      },
+    );
+    expect(result).toStrictEqual({
+      items: indexes.map((index) => ({ id: fixtures[index]?.id, name: fixtures[index]?.name })),
+      pagination: {
+        page: actualPage,
+        pageSize: actualSize,
+        total: 4,
+        pageCount,
+        hasNextPage: next,
+        hasPreviousPage: previous,
+      },
+    });
+  },
+);
+
+const cursorDefinition = defineListQuery({ ...userDefinition, pagination: LIST_PAGINATION.CURSOR });
+const cursorList = createListQuery(cursorDefinition, users, userColumns);
+
+const unsupportedCursorDates = [
+  "0000-01-01T00:00:00Z",
+  "2026-10-04T00:00:00+16:00",
+  "2026-10-04T00:00:00-16:00",
+  "2026-10-04T00:00:00+23:59",
+];
+it("retains four unsupported cursor date values", () => {
+  expect(unsupportedCursorDates).toHaveLength(4);
+});
+it.each(unsupportedCursorDates)(
+  "rejects unsupported cursor date %s before executing callbacks",
+  async (value) => {
+    const cursor = btoa(JSON.stringify({ s: "createdAt", k: [value, fixtureIds[0]] }))
+      .replaceAll("+", "-")
+      .replaceAll("/", "_")
+      .replaceAll("=", "");
+    const callbacks = {
+      rows: async () => {
+        throw new Error("Rows must not execute for an invalid cursor");
+      },
+      exists: async () => {
+        throw new Error("Existence must not execute for an invalid cursor");
+      },
+    };
+    await expect(
+      cursorList.paginateCursor(
+        cursorDefinition.input.parse({ sort: "createdAt", after: cursor }),
+        callbacks,
+      ),
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      data: { issues: [{ path: ["after"], code: "INVALID_VALUE" }] },
+    });
+    await expect(
+      cursorList.paginateCursor(
+        cursorDefinition.input.parse({ sort: "createdAt", before: cursor }),
+        callbacks,
+      ),
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      data: { issues: [{ path: ["before"], code: "INVALID_VALUE" }] },
+    });
+  },
+);
+
+const supportedDateBounds = [
+  { value: "0001-01-01T00:00:00Z", indexes: [] },
+  { value: "9999-12-31T23:59:59.999999Z", indexes: [0, 1, 2, 3] },
+  { value: "2026-10-04T15:59:00.000002+15:59", indexes: [0] },
+  { value: "2026-10-03T08:01:00.000002-15:59", indexes: [0] },
+];
+it("retains four accepted date profile boundaries", () => {
+  expect(supportedDateBounds).toHaveLength(4);
+});
+it.each(supportedDateBounds)(
+  "binds accepted date boundary $value without rounding",
+  async ({ value, indexes }) => {
+    expect(
+      await findUserIds({
+        sort: "id",
+        filter: { combinator: "and", rules: [{ field: "createdAt", operator: "<", value }] },
+      }),
+    ).toStrictEqual(indexes.map((index) => fixtureIds[index]));
+    const codec = createCursorCodec("createdAt", users.createdAt);
+    expect(codec.decode(codec.encode(value, fixtureIds[0]), "after")).toStrictEqual({
+      value,
+      id: fixtureIds[0],
+    });
+  },
+);
+
+const longTextCases = [
+  { name: "ASCII", prefix: "x".repeat(400) },
+  { name: "Unicode", prefix: "李🦊".repeat(150) },
+];
+it("retains both long text cursor encodings", () => {
+  expect(longTextCases).toHaveLength(2);
+});
+it.each(longTextCases)(
+  "round-trips long $name database positions through the next request schema",
+  async ({ prefix }) => {
+    const inserted = await runtime.db
+      .insert(users)
+      .values([
+        { name: `${prefix}A`, email: `${crypto.randomUUID()}@long-cursor.test` },
+        { name: `${prefix}B`, email: `${crypto.randomUUID()}@long-cursor.test` },
+      ])
+      .returning({ id: users.id });
+    const scope = inserted.map(({ id }) => id);
+    const first = await readCursorPage({ sort: "name", pageSize: 1 }, scope);
+    expect(first.pagination.endCursor?.length).toBeGreaterThan(512);
+    expect(
+      createCursorCodec("name", users.name).decode(first.pagination.endCursor ?? "", "after").value,
+    ).toBe(`${prefix}A`);
+    const second = await readCursorPage(
+      { sort: "name", pageSize: 1, after: first.pagination.endCursor },
+      scope,
+    );
+    expect(second.items.map(({ name }) => name)).toStrictEqual([`${prefix}B`]);
+    expect(second.pagination.hasNextPage).toBe(false);
+    expect(second.pagination.hasPreviousPage).toBe(true);
+    const previous = await readCursorPage(
+      { sort: "name", pageSize: 1, before: second.pagination.startCursor },
+      scope,
+    );
+    expect(previous.items.map(({ name }) => name)).toStrictEqual([`${prefix}A`]);
+  },
+);
+
+// This adapter is service-shaped: all SQL execution and row projection remain outside infrastructure.
+async function readCursorPage(rawInput: unknown, scope: readonly string[] = fixtureIds) {
+  return cursorList.paginateCursor(cursorDefinition.input.parse(rawInput), {
+    rows: async ({ where, orderBy, limit, cursorValue }) => {
+      const rows = await runtime.db.query.users.findMany({
+        columns: {
+          id: true,
+          name: true,
+          email: true,
+          image: true,
+          emailVerified: true,
+          createdAt: true,
+        },
+        extras: { cursorValue },
+        where: { RAW: (table) => and(inArray(table.id, scope), where(table)) ?? sql`false` },
+        orderBy,
+        limit,
+      });
+      return rows.map(({ cursorValue: value, ...item }) => ({
+        item: { ...item, createdAt: item.createdAt.toISOString() },
+        cursorValue: value,
+      }));
+    },
+    exists: async (where) =>
+      (await runtime.db.$count(users, and(inArray(users.id, scope), where(users)))) > 0,
+  });
+}
+
+const cursorOrders = [
+  { sort: "createdAt", indexes: [0, 1, 2, 3] },
+  { sort: "-createdAt", indexes: [3, 2, 1, 0] },
+  { sort: "id", indexes: [0, 1, 2, 3] },
+  { sort: "-id", indexes: [3, 2, 1, 0] },
+  { sort: "emailVerified", indexes: [1, 3, 0, 2] },
+];
+it("retains five bidirectional cursor sorting cases", () => {
+  expect(cursorOrders).toHaveLength(5);
+});
+it.each(cursorOrders)(
+  "traverses duplicate sort values forward and backward with $sort",
+  async ({ sort, indexes }) => {
+    let page = await readCursorPage({ sort, pageSize: 1 });
+    const forward: string[] = [];
+    for (let index = 0; index < 4; index++) {
+      expect(page.items.map(({ id }) => id)).toStrictEqual([fixtureIds[indexes[index] ?? -1]]);
+      expect(page.pagination.hasPreviousPage).toBe(index > 0);
+      expect(page.pagination.hasNextPage).toBe(index < 3);
+      forward.push(...page.items.map(({ id }) => id));
+      if (index < 3) {
+        page = await readCursorPage({ sort, pageSize: 1, after: page.pagination.endCursor });
+      }
+    }
+    expect(new Set(forward).size).toBe(4);
+    for (let index = 3; index >= 0; index--) {
+      expect(page.items.map(({ id }) => id)).toStrictEqual([fixtureIds[indexes[index] ?? -1]]);
+      expect(page.pagination.hasPreviousPage).toBe(index > 0);
+      expect(page.pagination.hasNextPage).toBe(index < 3);
+      if (index > 0) {
+        page = await readCursorPage({ sort, pageSize: 1, before: page.pagination.startCursor });
+      }
+    }
+    expect(page.items[0]?.id).toBe(forward[0]);
+  },
+);
+
+it("rejects nullable cursor sort columns when the definition is created", () => {
+  const definition = defineListQuery({
+    ...cursorDefinition,
+    sort: ["image"],
+    defaultSort: "image",
+  });
+  expect(() => createListQuery(definition, users, userColumns)).toThrow("non-null");
+});
+
+it("requires a non-null UUID tie-breaker even when id is not the selected sort", () => {
+  const definition = defineListQuery({
+    ...cursorDefinition,
+    sort: ["createdAt"],
+    defaultSort: "createdAt",
+  });
+  expect(() =>
+    createListQuery(definition, users, (table) => ({ ...userColumns(table), id: table.image })),
+  ).toThrow("non-null UUID");
+  expect(() =>
+    createListQuery(definition, users, (table) => ({ ...userColumns(table), id: table.email })),
+  ).toThrow("non-null UUID");
+});
+
+it("keeps cursor selection metadata private and reports empty pages at both endpoints", async () => {
+  const page = await readCursorPage({ sort: "createdAt", pageSize: 100 });
+  expect(page.items).toHaveLength(4);
+  expect(page.items[0]).not.toHaveProperty("cursorValue");
+  expect(page.items[0]?.createdAt).toBe("2026-10-04T00:00:00.000Z");
+  expect(page.items).toStrictEqual(
+    fixtures.map(({ id, name, image, emailVerified }) => ({
+      id,
+      name,
+      image,
+      emailVerified,
+      createdAt: "2026-10-04T00:00:00.000Z",
+      email: expect.any(String),
+    })),
+  );
+  const after = await readCursorPage({ sort: "createdAt", after: page.pagination.endCursor });
+  const before = await readCursorPage({ sort: "createdAt", before: page.pagination.startCursor });
+  expect(after).toStrictEqual({
+    items: [],
+    pagination: {
+      pageSize: 20,
+      hasNextPage: false,
+      hasPreviousPage: true,
+      startCursor: null,
+      endCursor: null,
+    },
+  });
+  expect(before).toStrictEqual({
+    items: [],
+    pagination: {
+      pageSize: 20,
+      hasNextPage: true,
+      hasPreviousPage: false,
+      startCursor: null,
+      endCursor: null,
+    },
+  });
+  expect(await readCursorPage({ q: "no fixture matches" })).toStrictEqual({
+    items: [],
+    pagination: {
+      pageSize: 20,
+      hasNextPage: false,
+      hasPreviousPage: false,
+      startCursor: null,
+      endCursor: null,
+    },
+  });
+});
+
+it("preserves database-default timestamp positions even when display dates have millisecond precision", async () => {
+  const inserted = await runtime.db
+    .insert(users)
+    .values([
+      { name: "Default one", email: `${crypto.randomUUID()}@cursor.test` },
+      { name: "Default two", email: `${crypto.randomUUID()}@cursor.test` },
+    ])
+    .returning({ id: users.id });
+  const scope = inserted.map(({ id }) => id).sort();
+  const first = await readCursorPage({ sort: "createdAt", pageSize: 1 }, scope);
+  const position = createCursorCodec("createdAt", users.createdAt).decode(
+    first.pagination.endCursor ?? "",
+    "after",
+  );
+  expect(
+    await runtime.db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.id, position.id), sql`${users.createdAt} = ${position.value}`)),
+  ).toStrictEqual([{ id: scope[0] }]);
+  const second = await readCursorPage(
+    { sort: "createdAt", pageSize: 1, after: first.pagination.endCursor },
+    scope,
+  );
+  expect(second.items.map(({ id }) => id)).toStrictEqual([scope[1]]);
+  expect(second.pagination.hasPreviousPage).toBe(true);
+  expect(second.pagination.hasNextPage).toBe(false);
+});
+
+it("uses string cursor positions after the anchor is deleted", async () => {
+  const inserted = await runtime.db
+    .insert(users)
+    .values([
+      { name: "A anchor", email: `${crypto.randomUUID()}@cursor.test` },
+      { name: "B remaining", email: `${crypto.randomUUID()}@cursor.test` },
+    ])
+    .returning({ id: users.id });
+  const scope = inserted.map(({ id }) => id);
+  const first = await readCursorPage({ sort: "name", pageSize: 1 }, scope);
+  const anchorId = first.items[0]?.id;
+  if (!anchorId) {
+    throw new Error("Expected anchor");
+  }
+  await runtime.db.delete(users).where(eq(users.id, anchorId));
+  const second = await readCursorPage(
+    { sort: "name", pageSize: 1, after: first.pagination.endCursor },
+    scope,
+  );
+  expect(second.items.map(({ name }) => name)).toStrictEqual(["B remaining"]);
+  expect(second.pagination.hasNextPage).toBe(false);
+  expect(second.pagination.hasPreviousPage).toBe(false);
+});
+
+it("computes cursor flags within the keyword scope and accepts a missing boundary position", async () => {
+  const first = await readCursorPage({ sort: "createdAt", pageSize: 1 });
+  const second = await readCursorPage({
+    sort: "createdAt",
+    q: "Beta",
+    after: first.pagination.endCursor,
+  });
+  expect(second.items.map(({ id }) => id)).toStrictEqual([fixtureIds[1]]);
+  expect(second.pagination.hasPreviousPage).toBe(false);
+  expect(second.pagination.hasNextPage).toBe(false);
+  const beyond = createCursorCodec("createdAt", users.createdAt).encode(
+    "2027-01-01T00:00:00Z",
+    crypto.randomUUID(),
+  );
+  expect(await readCursorPage({ sort: "createdAt", after: beyond })).toStrictEqual({
+    items: [],
+    pagination: {
+      pageSize: 20,
+      hasNextPage: false,
+      hasPreviousPage: true,
+      startCursor: null,
+      endCursor: null,
+    },
+  });
+  await expect(
+    readCursorPage({ sort: "name", after: first.pagination.endCursor }),
+  ).rejects.toBeInstanceOf(TenonValidationException);
+});
+
+it("pages through integer sort positions with service-owned projections", async () => {
+  const definition = defineListQuery({ ...numberDefinition, pagination: LIST_PAGINATION.CURSOR });
+  const list = createListQuery(definition, rateLimits, (table) => ({
+    id: table.id,
+    count: table.count,
+  }));
+  const after = createCursorCodec("count", rateLimits.count).encode(2, fixtureIds[1]);
+  const page = await list.paginateCursor(definition.input.parse({ pageSize: 1, after }), {
+    rows: async ({ where, orderBy, limit, cursorValue }) => {
+      const rows = await runtime.db
+        .select({
+          id: rateLimits.id,
+          count: rateLimits.count,
+          cursorValue: cursorValue(rateLimits),
+        })
+        .from(rateLimits)
+        .where(and(inArray(rateLimits.id, fixtureIds), where(rateLimits)))
+        .orderBy(...orderBy(rateLimits))
+        .limit(limit);
+      return rows.map(({ cursorValue: value, ...item }) => ({ item, cursorValue: value }));
+    },
+    exists: async (where) =>
+      (await runtime.db.$count(
+        rateLimits,
+        and(inArray(rateLimits.id, fixtureIds), where(rateLimits)),
+      )) > 0,
+  });
+  expect(page).toStrictEqual({
+    items: [{ id: fixtureIds[2], count: 3 }],
+    pagination: {
+      pageSize: 1,
+      hasNextPage: true,
+      hasPreviousPage: true,
+      startCursor: expect.any(String),
+      endCursor: expect.any(String),
+    },
+  });
+});

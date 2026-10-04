@@ -44,6 +44,34 @@ export const userContract = {
 };
 ```
 
+## List declarations
+
+- Use [defineListQuery](src/common/factories/list-query.factory.ts) to derive a list procedure's `.input(definition.input)` and `.output(definition.output)`; its access declaration still follows [Procedures](#procedures). Export the module-owned definition through the package entry when API or Admin needs its metadata.
+- Use `LIST_PAGINATION` and `FILTER_FIELD_TYPES` from [list-query.constants.ts](src/common/constants/list-query.constants.ts); their union types and validation schemas derive from these objects. The factory, supporting schemas, constants and types are public at the package root.
+- Keep keyword fields, quick-filter keys, advanced-filter keys and sortable keys within the item schema, which must return `id`. Quick filters cannot overlap advanced filters or replace a protocol parameter; the default sort must belong to the nonempty sort whitelist.
+- Filter fields declare their scalar type and optional `nullable: true`; enum fields reuse an existing options tuple. [filter-tree.schema.ts](src/common/schemas/filter-tree.schema.ts) owns the strict two-level, ten-rule tree, operator/value validation and ISO instant bounds; its `dateValue` option accepts the Admin calendar-date schema without duplicating tree validation.
+- [list-date.schema.ts](src/common/schemas/list-date.schema.ts) owns the supported date profile: native ISO validation, years 0001–9999 and `Z` or offsets through ±15:59. Default date filters and cursor values reuse `listDateTimeSchema`; calendar-date overrides retain the year check, so unsupported dates fail before querying PostgreSQL without losing valid offsets or fractional precision.
+
+Example using module-owned row and status schemas:
+
+```ts
+export const userListDefinition = defineListQuery({
+  item: userListItemSchema,
+  pagination: LIST_PAGINATION.OFFSET,
+  search: ["name", "email"],
+  quickFilters: { status: userStatusSchema },
+  filters: {
+    name: { type: FILTER_FIELD_TYPES.TEXT },
+    createdAt: { type: FILTER_FIELD_TYPES.DATE },
+  },
+  sort: ["name", "createdAt"],
+  defaultSort: "-createdAt",
+  defaultPageSize: 20,
+});
+```
+
+The [API design standard](../../docs/coding-standards/api-design.md#list-queries) owns the wire shape and pagination correction policy. Preserve source and packed-consumer inference for the definition, input, output and pagination mode, plus normalized validation issue paths; per-operation coverage is in [list-query regressions](../../docs/api/regression-checks.md#list-query-contract).
+
 ## Permissions
 
 - [The catalog](src/permissions/constants/permission-catalog.constants.ts) owns `<module>.<action>` permission keys as an `as const` array; `Access` stays derived from it. Split it into `constants/<module>-permissions.constants.ts` files when it grows.

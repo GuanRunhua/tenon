@@ -1,0 +1,210 @@
+import { and, asc, desc, sql } from "drizzle-orm";
+import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
+import type { z } from "zod";
+
+import { FILTER_FIELD_TYPES, LIST_PAGINATION } from "@tenon/contracts";
+import type { ListDefinition, ListPagination } from "@tenon/contracts";
+
+import type { ListColumns } from "./types/list-columns.types.ts";
+import type { CursorCallbacks, ListQueryInput, OffsetCallbacks } from "./types/list-query.types.ts";
+import { createCursorCodec, isTimestampColumn } from "./utils/cursor-codec.util.ts";
+import { compileFilterTree, compileKeyword, getListColumn } from "./utils/filter-compiler.util.ts";
+
+// PostgreSQL text operators accept text-family columns, including declared text enums, not native enums.
+function isTextColumn(column: PgColumn) {
+  return ["PgText", "PgVarchar", "PgChar"].includes(column.columnType);
+}
+
+// Bind declared fields to real columns; services retain query execution and business data scope.
+export function createListQuery<
+  Definition extends ListDefinition,
+  Table extends PgTable,
+  const Pagination extends ListPagination,
+>(
+  definition: Definition & { pagination: Pagination },
+  originalTable: Table,
+  columns: ListColumns<NoInfer<Definition>, Table>,
+) {
+  const originalColumns: Readonly<Record<string, PgColumn>> = columns(originalTable);
+  // Reject incompatible mappings before either pagination mode can generate invalid SQL.
+  for (const field of definition.search) {
+    if (!isTextColumn(getListColumn(originalColumns, field))) {
+      throw new Error(`Search field must map to a text column: ${field}`);
+    }
+  }
+  for (const [field, filter] of Object.entries(definition.filters)) {
+    const column = getListColumn(originalColumns, field);
+    let isCompatible = false;
+    switch (filter.type) {
+      case FILTER_FIELD_TYPES.TEXT:
+        isCompatible = isTextColumn(column);
+        break;
+      case FILTER_FIELD_TYPES.NUMBER:
+        isCompatible =
+          column.dataType.startsWith("number") ||
+          column.dataType.startsWith("bigint") ||
+          column.dataType === "string numeric";
+        break;
+      case FILTER_FIELD_TYPES.DATE:
+        isCompatible = isTimestampColumn(column);
+        break;
+      case FILTER_FIELD_TYPES.ENUM: {
+        isCompatible =
+          isTextColumn(column) ||
+          column.columnType === "PgEnumColumn" ||
+          column.columnType === "PgEnumObjectColumn";
+        const allowedValues = column.enumValues;
+        if (allowedValues && filter.values.some((value) => !allowedValues.includes(value))) {
+          throw new Error(`Enum filter values must belong to the column options: ${field}`);
+        }
+        break;
+      }
+      case FILTER_FIELD_TYPES.BOOLEAN:
+        isCompatible = column.dataType === "boolean";
+        break;
+    }
+    if (!isCompatible) {
+      throw new Error(`Incompatible ${filter.type} filter column: ${field}`);
+    }
+  }
+  if (definition.pagination === LIST_PAGINATION.CURSOR) {
+    const idColumn = getListColumn(originalColumns, "id");
+    if (!idColumn.notNull || idColumn.dataType !== "string uuid") {
+      throw new Error("Cursor id column must be a non-null UUID");
+    }
+    for (const field of definition.sort) {
+      const column = getListColumn(originalColumns, field);
+      if (!column.notNull) {
+        throw new Error(`Cursor sort field must be non-null: ${field}`);
+      }
+      if (
+        (column.columnType === "PgTimestamp" || column.columnType === "PgTimestampString") &&
+        !isTimestampColumn(column)
+      ) {
+        throw new Error(`Cursor timestamp sort field must include a timezone: ${field}`);
+      }
+      createCursorCodec(field, column);
+    }
+  }
+  // The id tie-breaker follows the selected sort direction, reversing together for previous pages.
+  function orderBy(table: Table, sort: string, isReversed = false) {
+    const isDescending = sort.startsWith("-");
+    const sortField = isDescending ? sort.slice(1) : sort;
+    const mapped: Readonly<Record<string, PgColumn>> = columns(table);
+    const direction = isDescending !== isReversed ? desc : asc;
+    return [direction(getListColumn(mapped, sortField)), direction(getListColumn(mapped, "id"))];
+  }
+  // Resolve columns inside each callback so relational aliases and core queries share one compiler.
+  function compile(input: z.output<Definition["input"]> & ListQueryInput) {
+    return {
+      where: (table: Table) =>
+        and(
+          compileFilterTree(input.filter, definition.filters, columns(table)),
+          compileKeyword(input.q, definition.search, columns(table)),
+        ) ?? sql`true`,
+      orderBy: (table: Table) => orderBy(table, input.sort),
+    };
+  }
+  // Count and rows share the same compiled predicate; only a now-out-of-range page needs a re-read.
+  async function paginateOffset(
+    input: z.output<Definition["input"]> & ListQueryInput<typeof LIST_PAGINATION.OFFSET>,
+    callbacks: OffsetCallbacks<Table, z.output<Definition["item"]>>,
+  ) {
+    const query = compile(input);
+    let page = input.page;
+    const [total, initialItems] = await Promise.all([
+      callbacks.count(query.where),
+      callbacks.rows({ ...query, limit: input.pageSize, offset: (page - 1) * input.pageSize }),
+    ]);
+    const pageCount = Math.ceil(total / input.pageSize);
+    let items = initialItems;
+    if (total === 0) {
+      page = 1;
+    } else if (page > pageCount) {
+      page = pageCount;
+      items = await callbacks.rows({
+        ...query,
+        limit: input.pageSize,
+        offset: (page - 1) * input.pageSize,
+      });
+    }
+    return {
+      items,
+      pagination: {
+        page,
+        pageSize: input.pageSize,
+        total,
+        pageCount,
+        hasNextPage: page < pageCount,
+        hasPreviousPage: page > 1,
+      },
+    };
+  }
+  // Fetch one extra row for the travel direction and include the anchor when checking the other side.
+  async function paginateCursor(
+    input: z.output<Definition["input"]> & ListQueryInput<typeof LIST_PAGINATION.CURSOR>,
+    callbacks: CursorCallbacks<Table, z.output<Definition["item"]>>,
+  ) {
+    const query = compile(input);
+    const isDescending = input.sort.startsWith("-");
+    const sortField = isDescending ? input.sort.slice(1) : input.sort;
+    const codec = createCursorCodec(input.sort, getListColumn(originalColumns, sortField));
+    const isBefore = input.before !== undefined;
+    const token = isBefore ? input.before : input.after;
+    const anchor =
+      token === undefined ? undefined : codec.decode(token, isBefore ? "before" : "after");
+    const isLessThan = isDescending !== isBefore;
+    // Compare original database values against raw bound values, retaining sub-millisecond precision.
+    function compilePageWhere(table: Table, isOpposite = false) {
+      if (!anchor) {
+        return query.where(table);
+      }
+      const mapped: Readonly<Record<string, PgColumn>> = columns(table);
+      const left = sql`(${getListColumn(mapped, sortField)}, ${getListColumn(mapped, "id")})`;
+      const right = sql`(${anchor.value}, ${anchor.id})`;
+      let operator = isLessThan ? sql`<` : sql`>`;
+      if (isOpposite) {
+        operator = isLessThan ? sql`>=` : sql`<=`;
+      }
+      const boundary = sql`${left} ${operator} ${right}`;
+      return and(query.where(table), boundary) ?? sql`false`;
+    }
+    const [rows, hasOppositePage] = await Promise.all([
+      callbacks.rows({
+        where: (table) => compilePageWhere(table),
+        orderBy: (table) => orderBy(table, input.sort, isBefore),
+        limit: input.pageSize + 1,
+        cursorValue: (table) => {
+          const column = getListColumn(columns(table), sortField);
+          return isTimestampColumn(column)
+            ? sql<string>`to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`
+            : sql`${column}`.mapWith(column);
+        },
+      }),
+      anchor ? callbacks.exists((table) => compilePageWhere(table, true)) : false,
+    ]);
+    const hasExtraRow = rows.length > input.pageSize;
+    const pageRows = rows.slice(0, input.pageSize);
+    if (isBefore) {
+      pageRows.reverse();
+    }
+    const first = pageRows[0];
+    const last = pageRows.at(-1);
+    return {
+      items: pageRows.map(({ item }) => item),
+      pagination: {
+        pageSize: input.pageSize,
+        hasNextPage: isBefore ? hasOppositePage : hasExtraRow,
+        hasPreviousPage: isBefore ? hasExtraRow : hasOppositePage,
+        startCursor: first ? codec.encode(first.cursorValue, first.item.id) : null,
+        endCursor: last ? codec.encode(last.cursorValue, last.item.id) : null,
+      },
+    };
+  }
+  const modes = {
+    [LIST_PAGINATION.OFFSET]: { paginateOffset },
+    [LIST_PAGINATION.CURSOR]: { paginateCursor },
+  };
+  const mode: Pagination = definition.pagination;
+  return { compile, ...modes[mode] };
+}
