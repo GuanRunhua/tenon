@@ -8,7 +8,7 @@ They bind the [API design standard](../../docs/coding-standards/api-design.md), 
 
 - Runtime dependencies are limited to `@orpc/contract`, `zod`, `@casl/ability` and `@tenon/exceptions`, so the package runs in the browser, on Node and on Workers. [package.json](package.json) owns the dependency and export declarations; [the workspace catalog](../../pnpm-workspace.yaml) owns shared versions.
 - Consumers import only the package root or its exported subpaths: `.`, `./errors`, `./permissions` and `./schemas`, as declared in `package.json#exports`.
-- [tsdown.config.ts](tsdown.config.ts) emits ESM and declarations for all four entries, which resolve only `dist`. Dependencies remain external, including exceptions so every consumer uses the same classes. Node types are development-only for checking this build config. Follow [shared-package builds](../../docs/tooling.md#shared-package-builds).
+- [vite.config.ts](vite.config.ts) `pack` emits ESM and declarations for all four entries, which resolve only `dist`. Dependencies remain external, including exceptions so every consumer uses the same classes. Node types are development-only for checking this build config. Follow [shared-package builds](../../docs/tooling.md#shared-package-builds).
 - [`./schemas`](src/schemas/index.ts) re-exports only Zod schemas, their inferred types and constants, so forms and non-oRPC clients import them without loading `@orpc/contract`. Schema files keep importing only Zod, browser-safe exceptions, and other schema or constant files.
 - After an oRPC upgrade ([dependency policy](../../docs/tooling.md#dependencies)), update the template below to match the installed API.
 
@@ -86,4 +86,4 @@ The [API design standard](../../docs/coding-standards/api-design.md#list-queries
 
 - Preserve unit coverage for pure permission helpers, including [empty-catalog denial](src/permissions/ability.factory.test.ts). [API access coverage](../../apps/api/src/modules/orpc.router.test.ts) walks a nonempty router and validates every resolved access value; "declared exactly once" still needs review, because the test cannot prove it.
 - After a contract change, check this package and both apps, including the [real Admin client's inferred output](../../apps/admin/src/lib/instances/orpc.instance.test.ts), so a consumer cannot silently degrade to `any`. Root `pnpm check` covers all workspaces; a contracts-only test run does not.
-- Run `pnpm build:packages` before a direct workspace command after installation or library changes. One file: `pnpm --filter @tenon/contracts exec vitest run <path>`. `pnpm check:packages` separately validates all packed entries and declaration inference without workspace source.
+- Run `pnpm build:packages` before a direct workspace command after installation or library changes. One file: `pnpm --filter @tenon/contracts exec vp test run <path>`. `pnpm check:packages` separately validates all packed entries and declaration inference without workspace source.

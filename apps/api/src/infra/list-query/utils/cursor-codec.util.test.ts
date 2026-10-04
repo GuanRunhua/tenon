@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 import { rateLimits, users } from "#/infra/db/schema/auth.table.ts";
 import { TenonValidationException, toPublicError } from "@tenon/exceptions";

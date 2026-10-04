@@ -1,5 +1,5 @@
 import { walkProcedureContractsSync } from "@orpc/server";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 import { ERROR_STATUS_MAP } from "#/infra/orpc/constants/error-status.constants.ts";
 import { orpcContract } from "@tenon/contracts";

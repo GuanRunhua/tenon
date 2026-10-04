@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { beforeAll, expect, it, vi } from "vitest";
+import { beforeAll, expect, it, vi } from "vite-plus/test";
 
 import { userPreferences } from "#/infra/db/schema/account.table.ts";
 import { sessions, users } from "#/infra/db/schema/auth.table.ts";

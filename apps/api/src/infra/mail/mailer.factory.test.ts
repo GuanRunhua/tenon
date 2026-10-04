@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 
 import { loadConfig } from "#/infra/config/config.loader.ts";
 import { createLogger } from "#/infra/log/logger.factory.ts";

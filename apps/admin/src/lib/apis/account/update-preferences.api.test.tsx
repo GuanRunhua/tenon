@@ -1,6 +1,6 @@
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";

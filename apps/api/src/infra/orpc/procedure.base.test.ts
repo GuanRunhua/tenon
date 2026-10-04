@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 import type { AccountState } from "#/infra/auth/utils/account-state.util.ts";
 import type { Access } from "@tenon/contracts/permissions";

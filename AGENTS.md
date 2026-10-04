@@ -70,7 +70,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | `apps/api/src/infra/<area>/` | Its `factory`, `loader` or `base`, such as `mail/mailer.factory.ts` |
 | `packages/contracts/src/errors/`, `permissions/` | `common-errors.base.ts`, `ability.factory.ts` |
 | `packages/contracts/src/common/`, `apps/admin/src/lib/` | None; files go straight into kind directories, such as `lib/instances/orpc.instance.ts` |
-| `apps/api/test/` | None; test fixtures keep plain names, such as `runtime.ts`, `database.ts` and the `global-setup.ts` that `vitest.config.ts` names |
+| `apps/api/test/` | None; test fixtures keep plain names, such as `runtime.ts`, `database.ts` and the `global-setup.ts` that `vite.config.ts` names |
 
 - A directory that a `package.json` exports, such as contracts `src/`, `errors/`, `permissions/` and `schemas/`, keeps an `index.ts` that only re-exports. Imports inside a module point at the concrete file.
 - An `.api.ts` file exports its own API's hooks; the `use-<name>.ts` file name in [naming](docs/coding-standards/naming.md) applies to a file that holds only a hook.
@@ -117,7 +117,7 @@ Run from the repository root, using Node from `.node-version` and pnpm from `pac
 | Build shared packages | `pnpm build:packages` |
 | Verify packed package consumers | `pnpm check:packages` |
 | Typecheck only | `pnpm exec turbo run typecheck` |
-| One test file | `pnpm --filter <admin\|api\|@tenon/contracts\|@tenon/exceptions> exec vitest run <path-inside-package>` |
+| One test file | `pnpm --filter <admin\|api\|@tenon/contracts\|@tenon/exceptions> exec vp test run <path-inside-package>` |
 | Generate a migration | `pnpm --filter api db:generate` |
 
 API tests, and therefore `pnpm check`, need `DATABASE_URL` exported in the shell. It must point at a PostgreSQL 18 server whose role can create and drop databases; each run creates and removes its own temporary database. Tests do not load `.env` files.

@@ -35,9 +35,11 @@ pnpm check
 pnpm build
 ```
 
-Checks first build the shared packages and run `pnpm check:packages`, which consumes their packed artifacts outside the workspace. They also cover formatting, lint, all workspace types, real PostgreSQL integration, and the Wrangler bundle in Miniflare. Admin builds to `apps/admin/dist/client/index.html`; the API build is a Wrangler dry run. Tests and builds require no deployed Cloudflare environment.
+Checks first build the shared packages and run `pnpm check:packages`, which consumes their packed artifacts outside the workspace. They also cover formatting, lint, all workspace types, real PostgreSQL integration, and the Vite+ Worker modules in Miniflare. Admin builds to `apps/admin/dist/client/index.html`; API builds Node ESM to `apps/api/dist/node/node.mjs` and Worker modules plus a Wrangler output config to `apps/api/dist/worker/`, then dry-runs that output config. Node development continues to execute TypeScript directly, while production runs the built ESM with source maps. Tests and builds require no deployed Cloudflare environment.
 
 Before running a direct workspace command such as `pnpm --filter api db:seed`, `pnpm --filter admin typecheck` or a single Vitest file, run `pnpm build:packages` after installing or changing a shared package. Root `check`, `test`, `build` and `dev` arrange the required package builds automatically.
+
+Vite+ is project-local; no global CLI is required. `pnpm exec vp check` runs formatting and type-aware lint only. Root `pnpm check` also runs workspace `tsc`, all tests and packed-consumer checks. For built-in commands, target a workspace: `pnpm --filter admin exec vp build`, `pnpm --filter api exec vp pack`, or `pnpm exec vp test --run` for all four test projects after `pnpm build:packages`. `vp run <name>` runs a project script; `vp dev`, `vp test`, `vp build` and `vp pack` invoke built-in tools. The complete development flow stays on root `pnpm dev` through the checkout's service manager.
 
 ## Documentation
 

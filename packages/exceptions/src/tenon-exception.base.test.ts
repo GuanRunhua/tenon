@@ -1,4 +1,4 @@
-import { expect, expectTypeOf, it } from "vitest";
+import { expect, expectTypeOf, it } from "vite-plus/test";
 
 import { TENON_ERRORS } from "./constants/tenon-errors.constants.ts";
 import {

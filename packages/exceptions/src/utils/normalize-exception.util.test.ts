@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 import { TENON_ERRORS } from "#/constants/tenon-errors.constants.ts";
 import { VALIDATION_RULES } from "#/constants/validation-rules.constants.ts";

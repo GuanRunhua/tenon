@@ -1,6 +1,6 @@
 import { APIError, betterAuth } from "better-auth";
-import { beforeAll, expect, it, vi } from "vitest";
-import type { Mock } from "vitest";
+import { beforeAll, expect, it, vi } from "vite-plus/test";
+import type { Mock } from "vite-plus/test";
 
 import { app } from "#/app.ts";
 import type { Logger } from "#/infra/log/logger.factory.ts";

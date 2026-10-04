@@ -14,7 +14,7 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 import type { PgColumn } from "drizzle-orm/pg-core";
-import { beforeAll, expect, it } from "vitest";
+import { beforeAll, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
 import { userPreferences } from "#/infra/db/schema/account.table.ts";

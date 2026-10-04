@@ -11,14 +11,14 @@ FROM base AS build
 COPY --from=pruner /pruned/json/ .
 RUN pnpm install --frozen-lockfile
 COPY --from=pruner /pruned/full/ .
-# Shared packages emit JavaScript and declarations before production dependencies are isolated.
-COPY --from=pruner /app/tsconfig.base.json ./tsconfig.base.json
-RUN pnpm build:packages
+# Build tools run only in this stage; each runtime consumes JavaScript artifacts.
+COPY --from=pruner /app/tsconfig.base.json /app/vite.config.ts ./
+RUN pnpm build:packages && pnpm --filter api build:node
 
 FROM base AS dependencies
 COPY --from=pruner /pruned/json/ .
 RUN pnpm install --frozen-lockfile --prod
-COPY --from=pruner /pruned/full/ .
+COPY --from=build /app/apps/api/dist/node/ ./apps/api/dist/node/
 COPY --from=build /app/packages/exceptions/dist/ ./packages/exceptions/dist/
 COPY --from=build /app/packages/contracts/dist/ ./packages/contracts/dist/
 
@@ -26,9 +26,9 @@ FROM node:26.10.0-slim AS runtime
 ENV NODE_ENV=production
 ENV PORT=3000
 WORKDIR /app
-# Preserve workspace links to built packages while Node strips the API's TypeScript.
+# Preserve production workspace links without copying application source or build tools.
 COPY --from=dependencies --chown=node:node /app/ .
 USER node
 WORKDIR /app/apps/api
 EXPOSE 3000
-CMD ["node", "src/node.ts"]
+CMD ["node", "--enable-source-maps", "dist/node/node.mjs"]

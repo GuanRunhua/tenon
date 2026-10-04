@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { beforeAll, beforeEach, expect, inject, it } from "vitest";
+import { beforeAll, beforeEach, expect, inject, it } from "vite-plus/test";
 
 import { users } from "#/infra/db/schema/auth.table.ts";
 import { createTestDatabase } from "#test/database.ts";
