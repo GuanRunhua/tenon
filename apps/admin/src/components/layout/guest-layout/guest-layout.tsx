@@ -1,12 +1,14 @@
 import { Outlet } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
+import { ThemeToggle } from "#/components/appearance/theme-toggle/theme-toggle.tsx";
 import { TenonMark } from "#/components/brand/tenon-mark/tenon-mark.tsx";
 import { LanguageSelector } from "#/components/locale/language-selector/language-selector.tsx";
 import { Card } from "#/components/ui/card.tsx";
 
 import { BrandPanel } from "./brand-panel.tsx";
 
+// Guest chrome shares appearance and icon-only language controls while preserving browser preferences.
 export function GuestLayout() {
   const { t } = useTranslation();
   return (
@@ -18,11 +20,14 @@ export function GuestLayout() {
             <TenonMark className="size-7 text-brand" />
             <span className="font-semibold tracking-tight">{t("brand.name")}</span>
           </div>
-          <LanguageSelector />
+          <div className="flex items-center gap-0.5">
+            <ThemeToggle />
+            <LanguageSelector />
+          </div>
         </header>
         {/* The card stays near the top on small screens so the soft keyboard leaves the button visible. */}
         <main className="flex flex-1 items-start justify-center px-4 pt-4 pb-10 sm:px-6 lg:items-center lg:pt-0 lg:pb-24">
-          <Card className="w-full max-w-100 gap-6 rounded-2xl shadow-[0_1px_2px_oklch(0.3_0.05_262/0.06),0_16px_40px_-16px_oklch(0.3_0.1_262/0.28)] ring-foreground/5 [--card-spacing:--spacing(6)] sm:[--card-spacing:--spacing(8)]">
+          <Card className="w-full max-w-100 gap-6 rounded-2xl shadow-guest ring-foreground/5 [--card-spacing:--spacing(6)] sm:[--card-spacing:--spacing(8)]">
             <Outlet />
           </Card>
         </main>

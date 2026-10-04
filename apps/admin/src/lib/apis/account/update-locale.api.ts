@@ -1,15 +1,9 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { orpcClient, orpcQuery } from "#/lib/instances/orpc.instance.ts";
 
-import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
+import { usePreferenceMutation } from "./hooks/use-preference-mutation.ts";
 
-import { setCachedAccount } from "./me.api.ts";
-
+// Locale writes share serialization and session ownership with appearance writes.
 export function useUpdateLocale() {
-  const queryClient = useQueryClient();
-  return useMutation(
-    orpcQuery.account.updateLocale.mutationOptions({
-      // A static account query does not refetch on invalidation; replace it with the saved account.
-      onSuccess: (account) => setCachedAccount(queryClient, account),
-    }),
-  );
+  const { mutationKey } = orpcQuery.account.updateLocale.mutationOptions();
+  return usePreferenceMutation({ mutationKey, request: orpcClient.account.updateLocale });
 }

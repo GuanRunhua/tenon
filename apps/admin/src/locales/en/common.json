@@ -85,5 +85,16 @@
   "errorReference": {
     "code": "Error {{codeNumber}}",
     "request": "Request {{requestId}}"
+  },
+  "appearance": {
+    "darkMode": "Dark mode",
+    "light": "Light",
+    "dark": "Dark",
+    "systemLight": "Following system (currently light)",
+    "systemDark": "Following system (currently dark)"
+  },
+  "toast": {
+    "close": "Close notification",
+    "notifications": "Notifications"
   }
 }

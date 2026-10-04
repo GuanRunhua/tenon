@@ -22,6 +22,7 @@ import {
   getSessionCookie,
   TEST_ORIGIN,
 } from "#test/runtime.ts";
+import { appearanceSchema } from "@tenon/contracts/schemas";
 
 import workerEntry from "./worker.ts";
 
@@ -256,6 +257,7 @@ test("passwords and sessions work from Node to workerd and back after a self-ser
     email,
     name: user.name,
     isPasswordSetupRequired: false,
+    appearance: appearanceSchema.parse({}),
     locale: "en",
   };
   await expect(createRpcClient(requestWorker, { cookie }).account.me()).resolves.toStrictEqual(
@@ -270,6 +272,21 @@ test("passwords and sessions work from Node to workerd and back after a self-ser
     localized,
   );
   expectedUser.locale = "zh-CN";
+  const appearance = await createRpcClient(requestWorker, { cookie }).account.updatePreferences({
+    themeMode: "dark",
+    brandColor: "#0d9488",
+    layout: { tabs: false },
+  });
+  expectedUser.appearance = {
+    ...expectedUser.appearance,
+    themeMode: "dark",
+    brandColor: "#0d9488",
+    layout: { ...expectedUser.appearance.layout, tabs: false },
+  };
+  expect(appearance).toStrictEqual(expectedUser);
+  await expect(createRpcClient(runtime.request, { cookie }).account.me()).resolves.toStrictEqual(
+    expectedUser,
+  );
 
   const badPassword = await requestWorker(
     createAuthRequest(

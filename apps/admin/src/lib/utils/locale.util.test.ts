@@ -14,7 +14,10 @@ vi.mock("#/locales/zh-cn/auth.json", async (importOriginal) => {
   return importOriginal<Record<string, unknown>>();
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 function stubStorage() {
   const storage = { getItem: vi.fn<Storage["getItem"]>(), setItem: vi.fn<Storage["setItem"]>() };
@@ -58,6 +61,20 @@ it("reads only the files a language is missing", async () => {
   await loadLocale(i18n, "zh-CN");
 
   expect(reads).toStrictEqual([{ "zh-CN": { common: true } }]);
+});
+
+it("does not remember a language when its operation ends while the language switch completes", async () => {
+  const storage = stubStorage();
+  const i18n = createI18n();
+  const completion = Promise.withResolvers<Awaited<ReturnType<typeof i18n.changeLanguage>>>();
+  const change = vi.spyOn(i18n, "changeLanguage").mockReturnValue(completion.promise);
+  let isCurrent = true;
+  const applying = applyLocale(i18n, "en", () => isCurrent);
+  await vi.waitFor(() => expect(change).toHaveBeenCalledOnce());
+  isCurrent = false;
+  completion.resolve(i18n.t);
+  await applying;
+  expect(storage.setItem).not.toHaveBeenCalled();
 });
 
 it("keeps the current language when a file in use fails to load, including on retry", async () => {

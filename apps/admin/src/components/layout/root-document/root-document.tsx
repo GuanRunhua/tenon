@@ -1,7 +1,9 @@
-import { HeadContent, Scripts } from "@tanstack/react-router";
+import { HeadContent, ScriptOnce, Scripts } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+
+import { createAppearanceBootstrapScript } from "#/lib/utils/appearance-bootstrap.util.ts";
 
 type RootDocumentProps = { children: ReactNode };
 
@@ -11,7 +13,7 @@ export function RootDocument({ children }: RootDocumentProps) {
     document.documentElement.lang = i18n.language;
   }, [i18n, i18n.language]);
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         {/* Fallback for pages without their own title; the prerendered SPA shell renders it in
             English. It mounts once and only changes its text, so a page's DocumentTitle, mounted
@@ -19,6 +21,7 @@ export function RootDocument({ children }: RootDocumentProps) {
             navigation and language changes, and the first <title> in the document is the one
             browsers use. */}
         <title>{t("brand.name")}</title>
+        <ScriptOnce>{createAppearanceBootstrapScript()}</ScriptOnce>
         <HeadContent />
       </head>
       <body>

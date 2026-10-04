@@ -1,4 +1,5 @@
 import { RiGlobalLine } from "@remixicon/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouteContext, useRouter } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,18 +9,21 @@ import { Button } from "#/components/ui/button.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
+import { getAccountCacheIdentity, getCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { useUpdateLocale } from "#/lib/apis/account/update-locale.api.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
 import { getErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { applyLocale, loadLocale } from "#/lib/utils/locale.util.ts";
 import { localeSchema } from "@tenon/contracts";
+import { TenonCommunicationException } from "@tenon/exceptions";
 
-// `isCompact` is the signed-in top bar's form: a 36px trigger with the app layout's opaque focus ring
-// that shows only the globe on phones. The guest pages use the default form.
+// Both layouts use a fixed-width globe trigger; the signed-in top bar uses its compact 36px form.
 type LanguageSelectorProps = { isCompact?: boolean };
 
 // Save only available language resources and distinguish an accepted save from a failed UI refresh.
@@ -28,8 +32,10 @@ export function LanguageSelector({ isCompact = false }: LanguageSelectorProps) {
   // The application and guest layouts both put the current account in route context.
   const { me } = useRouteContext({ strict: false });
   const router = useRouter();
+  const queryClient = useQueryClient();
   const isChanging = useRef(false);
   const mutation = useUpdateLocale();
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isLoadFailed, setIsLoadFailed] = useState(false);
   const [hasCompletionFailed, setHasCompletionFailed] = useState(false);
   const items = [
@@ -50,6 +56,13 @@ export function LanguageSelector({ isCompact = false }: LanguageSelectorProps) {
     ) {
       return;
     }
+    const origin = getAccountCacheIdentity(queryClient);
+    const isCurrentOperation = () =>
+      getAccountCacheIdentity(queryClient) === origin &&
+      getCachedAccount(queryClient)?.id === me?.id;
+    if (!isCurrentOperation()) {
+      return;
+    }
     isChanging.current = true;
     // A new choice clears the previous failure, whether a failed save or a failed file load.
     setIsLoadFailed(false);
@@ -63,21 +76,47 @@ export function LanguageSelector({ isCompact = false }: LanguageSelectorProps) {
         try {
           await loadLocale(i18n, parsed.data);
         } catch {
-          setIsLoadFailed(true);
+          if (isCurrentOperation()) {
+            setIsLoadFailed(true);
+            setIsMenuOpen(true);
+          }
+          return;
+        }
+        if (!isCurrentOperation()) {
           return;
         }
         await mutation.mutateAsync({ locale: parsed.data });
         hasSaved = true;
+        if (!isCurrentOperation()) {
+          return;
+        }
         // The saved account replaced the cached one; rerun the layout to apply its language.
         await router.invalidate();
       } else {
-        await applyLocale(i18n, parsed.data).catch(() => setIsLoadFailed(true));
+        try {
+          await applyLocale(i18n, parsed.data, isCurrentOperation);
+        } catch {
+          if (isCurrentOperation()) {
+            setIsLoadFailed(true);
+            setIsMenuOpen(true);
+          }
+          return;
+        }
       }
-    } catch {
+      if (isCurrentOperation()) {
+        setIsMenuOpen(false);
+      }
+    } catch (error) {
+      if (!isCurrentOperation()) {
+        return;
+      }
       // Mutation failures retain their own error; a later refresh failure must not imply the save failed.
       if (hasSaved) {
         setHasCompletionFailed(true);
       }
+      const isCancelled =
+        error instanceof TenonCommunicationException && error.reason === "cancelled";
+      setIsMenuOpen(!isCancelled);
     } finally {
       isChanging.current = false;
     }
@@ -94,48 +133,30 @@ export function LanguageSelector({ isCompact = false }: LanguageSelectorProps) {
 
   return (
     <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-sm">
-      {mutation.isPending && (
-        <output className="text-muted-foreground">{t("language.saving")}</output>
-      )}
-      {errorMessage && (
-        <div role="alert" className="text-destructive">
-          <p>
-            {errorMessage}
-            {!hasCompletionFailed && !isLoadFailed && <ErrorReference error={mutation.error} />}
-          </p>
-          {(hasCompletionFailed || isLoadFailed || isUnconfirmedWrite(mutation.error)) && (
-            <Button
-              type="button"
-              variant="link"
-              className="h-auto p-0"
-              onClick={() => window.location.reload()}
-            >
-              {t("navigation.reload")}
-            </Button>
-          )}
-        </div>
-      )}
-      <DropdownMenu>
+      {mutation.isPending && <output className="sr-only">{t("language.saving")}</output>}
+      <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
         <DropdownMenuTrigger
           openOnHover
-          disabled={mutation.isPending || hasCompletionFailed || isUnconfirmedWrite(mutation.error)}
+          disabled={mutation.isPending}
           aria-label={t("language.current", { language: current })}
+          aria-busy={mutation.isPending}
           render={
             <Button
               type="button"
               variant="ghost"
               className={cn(
-                "h-10 gap-2 px-3 data-popup-open:bg-muted pointer-coarse:h-11",
-                isCompact &&
-                  "h-9 focus-visible:ring-2 focus-visible:ring-ring max-md:w-9 max-md:px-0 pointer-coarse:max-md:w-11",
+                "size-10 p-0 data-popup-open:bg-muted pointer-coarse:size-11",
+                isCompact && "size-9 focus-visible:ring-2 focus-visible:ring-ring",
               )}
             />
           }
         >
           <RiGlobalLine aria-hidden="true" />
-          {isCompact ? <span className="max-md:hidden">{current}</span> : current}
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-auto min-w-36">
+        <DropdownMenuContent
+          align="end"
+          className={cn("w-auto max-w-[calc(100vw-2rem)] min-w-36", errorMessage && "w-72")}
+        >
           <DropdownMenuRadioGroup
             aria-label={t("language.label")}
             value={i18n.language}
@@ -145,13 +166,33 @@ export function LanguageSelector({ isCompact = false }: LanguageSelectorProps) {
               <DropdownMenuRadioItem
                 key={item.value}
                 value={item.value}
-                closeOnClick
+                closeOnClick={false}
+                disabled={
+                  mutation.isPending || hasCompletionFailed || isUnconfirmedWrite(mutation.error)
+                }
                 className="min-h-9 pointer-coarse:min-h-11 data-checked:font-medium data-checked:text-brand"
               >
                 {item.label}
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
+          {errorMessage && (
+            <>
+              <DropdownMenuSeparator />
+              <div role="alert" className="px-2 py-2 text-sm whitespace-normal text-destructive">
+                <p>{errorMessage}</p>
+                {!hasCompletionFailed && !isLoadFailed && <ErrorReference error={mutation.error} />}
+              </div>
+              {(hasCompletionFailed || isLoadFailed || isUnconfirmedWrite(mutation.error)) && (
+                <DropdownMenuItem
+                  className="min-h-9 pointer-coarse:min-h-11"
+                  onClick={() => window.location.reload()}
+                >
+                  {t("navigation.reload")}
+                </DropdownMenuItem>
+              )}
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

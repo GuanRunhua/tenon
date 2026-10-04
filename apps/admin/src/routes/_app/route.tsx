@@ -3,6 +3,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { LayoutError } from "#/components/errors/layout-error/layout-error.tsx";
 import { AppLayout } from "#/components/layout/app-layout/app-layout.tsx";
 import { loadCurrentAccount } from "#/lib/apis/account/me.api.ts";
+import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
 import { applyLocale } from "#/lib/utils/locale.util.ts";
 import { loadRouteNamespaces } from "#/lib/utils/route-namespaces.util.ts";
 
@@ -16,6 +17,7 @@ export const Route = createFileRoute("/_app")({
     if (me.isPasswordSetupRequired) {
       throw redirect({ to: "/password-setup", search: { redirect: location.href } });
     }
+    applyAccountAppearance(me);
     await loadRouteNamespaces(context.i18n, matches);
     await applyLocale(context.i18n, me.locale);
     return { me };

@@ -12,7 +12,7 @@ import type {
   ListDefinition,
   ListPagination,
 } from "@tenon/contracts";
-import type { CompletePasswordSetupInput } from "@tenon/contracts/schemas";
+import type { CompletePasswordSetupInput, UpdatePreferencesInput } from "@tenon/contracts/schemas";
 import type { TenonBusinessException, TenonInternalException } from "@tenon/exceptions";
 
 // Import schemas first so a shared output chunk cannot hide an accidental oRPC runtime dependency.
@@ -31,6 +31,10 @@ const exceptions = await import("@tenon/exceptions");
 
 assert.equal(schemas.passwordSchema.safeParse("short").success, false);
 assert.equal(schemas.localeSchema.parse("zh-CN"), "zh-CN");
+assert.deepEqual(schemas.updatePreferencesInputSchema.parse({ layout: { tabs: false } }), {
+  layout: { tabs: false },
+});
+assert.equal(schemas.appearanceSchema.parse({}).layout.tabMaxWidth, 200);
 assert.equal(contracts.passwordSchema, schemas.passwordSchema);
 assert.equal(typeof errors.base.input, "function");
 assert.equal(permissions.getAccess(contracts.orpcContract.account.me), "signed-in");
@@ -68,8 +72,25 @@ type _AccountOutput = Assert<
       name: string;
       isPasswordSetupRequired: boolean;
       locale: "en" | "zh-CN";
+      appearance: {
+        themeMode: "light" | "dark" | "system";
+        brandColor: string;
+        layout: {
+          tabs: boolean;
+          tabStyle: "browser" | "solid" | "underline";
+          breadcrumb: boolean;
+          pageTransition: "none" | "fade" | "fade-up" | "fade-scale";
+          tabMaxWidth: number;
+        };
+      };
     }
   >
+>;
+type _PreferencesInput = Assert<
+  Equal<Inputs["account"]["updatePreferences"], UpdatePreferencesInput>
+>;
+type _PreferencesOutput = Assert<
+  Equal<Outputs["account"]["updatePreferences"], Outputs["account"]["me"]>
 >;
 type _SchemaSubpath = Assert<
   Equal<CompletePasswordSetupInput, Inputs["account"]["completePasswordSetup"]>

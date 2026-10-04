@@ -11,7 +11,12 @@ import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { userPreferences } from "#/infra/db/schema/account.table.ts";
 import type { Actor } from "#/infra/orpc/types/request-context.types.ts";
-import type { CompletePasswordSetupInput, UpdateLocaleInput } from "@tenon/contracts";
+import type {
+  CompletePasswordSetupInput,
+  UpdateLocaleInput,
+  UpdatePreferencesInput,
+} from "@tenon/contracts";
+import { appearanceSchema, layoutPreferencesSchema } from "@tenon/contracts/schemas";
 import {
   TENON_ERRORS,
   TenonBusinessException,
@@ -27,7 +32,9 @@ export async function getCurrentAccount(db: DbExecutor, actor: Actor | null) {
   const account = await db.query.users.findFirst({
     columns: { id: true, email: true, name: true, isPasswordSetupRequired: true },
     where: { id: actor.id },
-    with: { preferences: { columns: { locale: true } } },
+    with: {
+      preferences: { columns: { locale: true, themeMode: true, brandColor: true, layout: true } },
+    },
   });
   if (!account) {
     throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
@@ -37,21 +44,86 @@ export async function getCurrentAccount(db: DbExecutor, actor: Actor | null) {
     email: account.email,
     name: account.name,
     isPasswordSetupRequired: account.isPasswordSetupRequired,
-    locale: account.preferences?.locale ?? "en",
+    ...projectPreferences(account.preferences),
   };
 }
 
-// Preference writes belong to the current account and leave authentication records unchanged.
-export async function updateLocale(db: DbExecutor, actor: Actor | null, input: UpdateLocaleInput) {
+// Old or future layout keys are inert on read; known fields still validate and writes stay strict.
+const storedLayoutSchema = layoutPreferencesSchema.strip().prefault({});
+
+// Output defaults complete sparse storage without letting retired keys prevent account recovery.
+function projectPreferences(
+  preferences?: Pick<
+    typeof userPreferences.$inferSelect,
+    "locale" | "themeMode" | "brandColor" | "layout"
+  > | null,
+) {
+  return {
+    locale: preferences?.locale ?? "en",
+    appearance: appearanceSchema.parse({
+      themeMode: preferences?.themeMode,
+      brandColor: preferences?.brandColor,
+      layout: storedLayoutSchema.parse(preferences?.layout),
+    }),
+  };
+}
+
+const PREFERENCE_COLUMNS = {
+  locale: userPreferences.locale,
+  themeMode: userPreferences.themeMode,
+  brandColor: userPreferences.brandColor,
+  layout: userPreferences.layout,
+};
+
+type PreferencePatch = UpdatePreferencesInput & Partial<UpdateLocaleInput>;
+
+// Both preference operations share one atomic write and project the row returned by that write.
+async function savePreferences(db: DbExecutor, actor: Actor | null, patch: PreferencePatch) {
   const account = await getCurrentAccount(db, actor);
-  await db
+  // One explicit column projection serves insert and update; undefined leaves an existing value alone.
+  const columns = {
+    locale: patch.locale,
+    themeMode: patch.themeMode,
+    brandColor: patch.brandColor,
+    layout: patch.layout,
+  };
+  const [preferences] = await db
     .insert(userPreferences)
-    .values({ userId: account.id, locale: input.locale })
+    .values({ userId: account.id, ...columns })
     .onConflictDoUpdate({
       target: userPreferences.userId,
-      set: { locale: input.locale, updatedAt: sql`now()` },
-    });
-  return { ...account, locale: input.locale };
+      set: {
+        ...columns,
+        layout:
+          patch.layout === undefined
+            ? undefined
+            : sql`${userPreferences.layout} || ${JSON.stringify(patch.layout)}::jsonb`,
+        updatedAt: sql`now()`,
+      },
+    })
+    .returning(PREFERENCE_COLUMNS);
+  if (!preferences) {
+    throw new TenonInternalException({ message: "Preference update returned no row" });
+  }
+  return { ...account, ...projectPreferences(preferences) };
+}
+
+// Locale changes cannot write appearance fields or authentication records.
+export function updateLocale(db: DbExecutor, actor: Actor | null, input: UpdateLocaleInput) {
+  return savePreferences(db, actor, { locale: input.locale });
+}
+
+// The shared writer merges JSONB inside PostgreSQL, including concurrent first saves.
+export function updatePreferences(
+  db: DbExecutor,
+  actor: Actor | null,
+  input: UpdatePreferencesInput,
+) {
+  return savePreferences(db, actor, {
+    themeMode: input.themeMode,
+    brandColor: input.brandColor,
+    layout: input.layout,
+  });
 }
 
 // The caller already holds a session, so the initial password is not asked for again. Better

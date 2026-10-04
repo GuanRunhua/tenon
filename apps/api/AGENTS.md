@@ -35,7 +35,7 @@ Bindings of the [database standard](../../docs/coding-standards/database.md). Co
 - PostgreSQL 18, Drizzle Relations v2 and the `pg` driver. Tables live in `src/infra/db/schema/<group>.table.ts`; every `defineRelations` call lives in [relations.ts](src/infra/db/relations.ts).
 - Define tables through `pgTableCreator((name) => name, "snake_case")`, so runtime and migration column names match.
 - Primary keys default to ``sql`uuidv7()` ``; time columns use `timestamp({ withTimezone: true })`. Better Auth's `rateLimits.lastRequest` keeps its epoch-millisecond `customType` mapping.
-- Use database defaults instead of Drizzle's `$defaultFn` and `$onUpdate`, which never reach migration SQL; services set `updatedAt` in update statements.
+- Use database defaults instead of Drizzle's `$defaultFn` and `$onUpdate`, which never reach migration SQL; services set `updatedAt` in update statements. Sparse layout preferences have the explicit [contract-default exception](../../docs/api/database-workflow.md#application-tables); SQL still enforces an object and the column default.
 - Read related data with `db.query.*`; write with Drizzle `insert`, `update` and `delete`. Raw SQL goes through Drizzle's parameterized `sql` template.
 - Migrations connect to PostgreSQL directly, not through Hyperdrive.
 

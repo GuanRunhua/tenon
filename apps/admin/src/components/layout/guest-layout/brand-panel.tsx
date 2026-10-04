@@ -47,7 +47,7 @@ export function BrandPanel() {
   return (
     <div
       aria-hidden="true"
-      className="hidden w-[45%] shrink-0 flex-col bg-brand text-brand-foreground lg:flex"
+      className="hidden w-[45%] shrink-0 flex-col bg-guest-panel text-guest-panel-foreground lg:flex"
     >
       {/* Same padding and height as the form column's header, so the mark and the language trigger share a centre line. */}
       <div className="box-content flex h-10 items-center gap-3 px-10 py-6 pointer-coarse:h-11">
