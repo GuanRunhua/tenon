@@ -6,13 +6,12 @@ import { RootDocument } from "#/components/layout/root-document/root-document.ts
 
 import appCss from "#/styles.css?url";
 
+// No route `head` sets a title: RootDocument renders the fallback and pages render DocumentTitle.
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient; i18n: i18n }>()({
-  head: ({ match }) => ({
+  head: () => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      // Fallback for pages without their own title; the shell renders it in English.
-      { title: match.context.i18n.t("brand.name") },
     ],
     links: [{ rel: "stylesheet", href: appCss }],
   }),

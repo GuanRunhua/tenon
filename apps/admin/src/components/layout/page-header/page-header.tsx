@@ -1,0 +1,26 @@
+import type { ReactNode } from "react";
+
+import { DocumentTitle } from "#/components/layout/document-title/document-title.tsx";
+
+type PageHeaderProps = { title: string; description?: string; actions?: ReactNode };
+
+// A page's title row, which also names the document, so a page states its title once. The app
+// layout focuses the heading after each navigation for screen readers; it shows no focus ring
+// because it is not an action.
+export function PageHeader({ title, description, actions }: PageHeaderProps) {
+  return (
+    <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-6">
+      <DocumentTitle page={title} />
+      <div className="min-w-0 flex-1">
+        <h1
+          tabIndex={-1}
+          className="text-2xl font-semibold tracking-tight text-balance outline-none"
+        >
+          {title}
+        </h1>
+        {description && <p className="mt-1 max-w-[65ch] text-muted-foreground">{description}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+    </div>
+  );
+}

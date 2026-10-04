@@ -65,10 +65,22 @@
     "notFound": "找不到页面",
     "reload": "重新加载页面",
     "continue": "继续",
-    "operationCompleted": "操作已成功，请继续前往下一页。"
+    "operationCompleted": "操作已成功，请继续前往下一页。",
+    "home": "首页",
+    "systemGroup": "系统管理",
+    "main": "主导航",
+    "breadcrumb": "当前位置",
+    "toggleSidebar": "切换侧栏（⌘B）",
+    "openMenu": "打开菜单",
+    "skipToContent": "跳到主要内容",
+    "loading": "正在加载页面"
   },
   "account": {
-    "signOut": "退出登录"
+    "signOut": "退出登录",
+    "menu": "账号"
+  },
+  "home": {
+    "welcome": "欢迎，{{name}}"
   },
   "errorReference": {
     "code": "错误编号 {{codeNumber}}",

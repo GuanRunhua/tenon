@@ -65,10 +65,22 @@
     "notFound": "Page not found",
     "reload": "Reload page",
     "continue": "Continue",
-    "operationCompleted": "The operation succeeded. Continue to the next page."
+    "operationCompleted": "The operation succeeded. Continue to the next page.",
+    "home": "Home",
+    "systemGroup": "System",
+    "main": "Main navigation",
+    "breadcrumb": "Breadcrumb",
+    "toggleSidebar": "Toggle sidebar (⌘B)",
+    "openMenu": "Open menu",
+    "skipToContent": "Skip to main content",
+    "loading": "Loading page"
   },
   "account": {
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "menu": "Account"
+  },
+  "home": {
+    "welcome": "Welcome, {{name}}"
   },
   "errorReference": {
     "code": "Error {{codeNumber}}",

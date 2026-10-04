@@ -13,12 +13,17 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import { useUpdateLocale } from "#/lib/apis/account/update-locale.api.ts";
+import { cn } from "#/lib/utils/class-names.util.ts";
 import { getErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { applyLocale, loadLocale } from "#/lib/utils/locale.util.ts";
 import { localeSchema } from "@tenon/contracts";
 
+// `isCompact` is the signed-in top bar's form: a 36px trigger with the app layout's opaque focus ring
+// that shows only the globe on phones. The guest pages use the default form.
+type LanguageSelectorProps = { isCompact?: boolean };
+
 // Save only available language resources and distinguish an accepted save from a failed UI refresh.
-export function LanguageSelector() {
+export function LanguageSelector({ isCompact = false }: LanguageSelectorProps) {
   const { t, i18n } = useTranslation(["common"]);
   // The application and guest layouts both put the current account in route context.
   const { me } = useRouteContext({ strict: false });
@@ -119,12 +124,16 @@ export function LanguageSelector() {
             <Button
               type="button"
               variant="ghost"
-              className="h-10 gap-2 px-3 data-popup-open:bg-muted pointer-coarse:h-11"
+              className={cn(
+                "h-10 gap-2 px-3 data-popup-open:bg-muted pointer-coarse:h-11",
+                isCompact &&
+                  "h-9 focus-visible:ring-2 focus-visible:ring-ring max-md:w-9 max-md:px-0 pointer-coarse:max-md:w-11",
+              )}
             />
           }
         >
           <RiGlobalLine aria-hidden="true" />
-          {current}
+          {isCompact ? <span className="max-md:hidden">{current}</span> : current}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto min-w-36">
           <DropdownMenuRadioGroup
