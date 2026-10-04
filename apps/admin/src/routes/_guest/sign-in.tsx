@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { CompletedAction } from "#/components/errors/completed-action/completed-action.tsx";
 import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
+import { DocumentTitle } from "#/components/layout/document-title/document-title.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { CardContent, CardDescription, CardHeader } from "#/components/ui/card.tsx";
 import { useSignInOptions } from "#/lib/apis/account/sign-in-options.api.ts";
@@ -16,7 +17,6 @@ import {
   isUnconfirmedWrite,
 } from "#/lib/utils/error-message.util.ts";
 
-import { DocumentTitle } from "./-components/document-title/document-title.tsx";
 import { EmailField } from "./-components/email-field/email-field.tsx";
 import { FormMessage } from "./-components/form-message/form-message.tsx";
 import { PasswordField } from "./-components/password-field/password-field.tsx";

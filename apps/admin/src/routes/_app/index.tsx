@@ -1,5 +1,17 @@
+import { RiHome5Line } from "@remixicon/react";
 import { createFileRoute } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 
-import { AppShell } from "#/components/layout/app-shell/app-shell.tsx";
+import { PageHeader } from "#/components/layout/page-header/page-header.tsx";
 
-export const Route = createFileRoute("/_app/")({ component: AppShell });
+export const Route = createFileRoute("/_app/")({
+  staticData: { title: "navigation.home", nav: { icon: RiHome5Line, group: "home", order: 0 } },
+  component: HomePage,
+});
+
+// A greeting only, until landing pages follow the account's permissions.
+function HomePage() {
+  const { t } = useTranslation();
+  const { me } = Route.useRouteContext();
+  return <PageHeader title={t("home.welcome", { name: me.name })} />;
+}

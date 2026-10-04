@@ -1,5 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
+import { LayoutError } from "#/components/errors/layout-error/layout-error.tsx";
+import { AppLayout } from "#/components/layout/app-layout/app-layout.tsx";
 import { loadCurrentAccount } from "#/lib/apis/account/me.api.ts";
 import { applyLocale } from "#/lib/utils/locale.util.ts";
 import { loadRouteNamespaces } from "#/lib/utils/route-namespaces.util.ts";
@@ -18,4 +20,6 @@ export const Route = createFileRoute("/_app")({
     await applyLocale(context.i18n, me.locale);
     return { me };
   },
+  component: AppLayout,
+  errorComponent: LayoutError,
 });

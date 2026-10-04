@@ -6,6 +6,7 @@ import { PageNotFound } from "#/components/errors/page-not-found/page-not-found.
 import { RouteError } from "#/components/errors/route-error/route-error.tsx";
 import { getCachedAccount, removeCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { signOut } from "#/lib/apis/auth/sign-out.api.ts";
+import { MAIN_CONTENT_ID } from "#/lib/constants/navigation.constants.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
 import { TENON_ERRORS } from "@tenon/exceptions";
@@ -41,6 +42,8 @@ export function getRouter() {
     defaultErrorComponent: RouteError,
     defaultNotFoundComponent: PageNotFound,
     scrollRestoration: true,
+    // The signed-in app layout scrolls its `main` rather than the window; start each new page at its top.
+    scrollToTopSelectors: [`#${MAIN_CONTENT_ID}`],
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,
     Wrap: ({ children }) => (

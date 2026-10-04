@@ -31,11 +31,11 @@ Tenon is a reusable admin foundation: the capabilities every business admin need
 
 ## Capabilities and Constraints
 
-- **Exists:** the sign-in, first-password setup and password recovery pages; the application shell, which loads the current session and offers sign-out; and `account.me`. The API also provides account-state checks and seeding of the first super administrator.
+- **Exists:** the sign-in, first-password setup and password recovery pages; the signed-in app layout, which loads the current session and offers a sidebar menu built from the pages, a breadcrumb, the language selector, an account menu with sign-out, and a common page header; and `account.me`. The API also provides account-state checks and seeding of the first super administrator.
 - **Planned:** an email provider for production, without which production password recovery is unavailable; the permission catalog and roles; user management (create, disable, soft delete, restore); the operation log.
 - A user can hold several roles, and their permissions are the union. Roles combine predefined permissions only.
 - Each role also has a unique, human-readable role key separate from its localized display names. Administrators enter it manually at creation using lowercase English letters, digits and hyphens; it cannot be changed after saving.
-- The interface supports Simplified Chinese and English, with English as the default. The application shell uses i18next with react-i18next and includes a language selector; new user-facing copy uses the same catalogs.
+- The interface supports Simplified Chinese and English, with English as the default. The application layout uses i18next with react-i18next and includes a language selector; new user-facing copy uses the same catalogs.
 - Signed-in users' language choices are saved to their accounts and reused when they sign in on another device.
 - Personal preferences are managed separately from authentication details. Language is the only preference in this delivery; future appearance settings are examples of possible extensions, not current features.
 - Guests use the language last used in the current browser, or English on a first visit. Signing in applies the account language, with English as a new account's default. Signing out preserves the language used before sign-out and remembers it in the browser.

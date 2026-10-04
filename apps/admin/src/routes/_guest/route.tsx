@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { LayoutError } from "#/components/errors/layout-error/layout-error.tsx";
 import { GuestLayout } from "#/components/layout/guest-layout/guest-layout.tsx";
 import { loadCurrentAccount } from "#/lib/apis/account/me.api.ts";
 import { applyLocale, readBrowserLocale } from "#/lib/utils/locale.util.ts";
@@ -20,4 +21,5 @@ export const Route = createFileRoute("/_guest")({
     return { me };
   },
   component: GuestLayout,
+  errorComponent: LayoutError,
 });
