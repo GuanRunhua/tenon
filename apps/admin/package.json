@@ -24,6 +24,7 @@
     "@tanstack/react-router": "1.170.41",
     "@tanstack/react-start": "1.168.60",
     "@tenon/contracts": "workspace:*",
+    "@tenon/exceptions": "workspace:*",
     "better-auth": "catalog:",
     "class-variance-authority": "0.7.1",
     "cn": "0.4.0",

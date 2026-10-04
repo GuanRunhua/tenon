@@ -1,0 +1,102 @@
+import { z } from "zod";
+
+import { validationIssueSchema } from "#/schemas/validation-issue.schema.ts";
+
+// Codes identify behavior; numbers are stable references grouped by domain, independent of transport.
+export const TENON_ERRORS = {
+  UNAUTHORIZED: {
+    code: "UNAUTHORIZED",
+    codeNumber: 10001,
+    kind: "unauthorized",
+    message: "Authentication required.",
+  },
+  FORBIDDEN: { code: "FORBIDDEN", codeNumber: 10002, kind: "forbidden", message: "Access denied." },
+  NOT_FOUND: {
+    code: "NOT_FOUND",
+    codeNumber: 10003,
+    kind: "not_found",
+    message: "Resource not found.",
+  },
+  CONFLICT: {
+    code: "CONFLICT",
+    codeNumber: 10004,
+    kind: "conflict",
+    message: "The resource conflicts with an existing record.",
+  },
+  BAD_REQUEST: {
+    code: "BAD_REQUEST",
+    codeNumber: 10005,
+    kind: "validation",
+    message: "Invalid request.",
+    data: z.strictObject({ issues: z.array(validationIssueSchema) }),
+  },
+  METHOD_NOT_ALLOWED: {
+    code: "METHOD_NOT_ALLOWED",
+    codeNumber: 10006,
+    kind: "validation",
+    message: "Method not allowed.",
+  },
+  INTERNAL_SERVER_ERROR: {
+    code: "INTERNAL_SERVER_ERROR",
+    codeNumber: 10007,
+    kind: "internal",
+    message: "Internal server error.",
+  },
+  ACCOUNT_DISABLED: {
+    code: "ACCOUNT_DISABLED",
+    codeNumber: 11001,
+    kind: "forbidden",
+    message: "This account is disabled.",
+  },
+  PASSWORD_SETUP_REQUIRED: {
+    code: "PASSWORD_SETUP_REQUIRED",
+    codeNumber: 11002,
+    kind: "forbidden",
+    message: "Password setup is required.",
+  },
+  INVALID_EMAIL_OR_PASSWORD: {
+    code: "INVALID_EMAIL_OR_PASSWORD",
+    codeNumber: 12001,
+    kind: "unauthorized",
+    message: "Invalid email or password.",
+  },
+  INVALID_TOKEN: {
+    code: "INVALID_TOKEN",
+    codeNumber: 12002,
+    kind: "business",
+    message: "The token is invalid or expired.",
+  },
+  RESET_PASSWORD_DISABLED: {
+    code: "RESET_PASSWORD_DISABLED",
+    codeNumber: 12003,
+    kind: "business",
+    message: "Password reset is unavailable.",
+  },
+  TOO_MANY_REQUESTS: {
+    code: "TOO_MANY_REQUESTS",
+    codeNumber: 12004,
+    kind: "rate_limited",
+    message: "Too many requests. Please try again later.",
+    data: z.strictObject({ retryAfterSeconds: z.int().positive() }),
+  },
+  PASSWORD_REUSED: {
+    code: "PASSWORD_REUSED",
+    codeNumber: 20001,
+    kind: "business",
+    message: "The new password must differ from the current password.",
+  },
+  PASSWORD_SETUP_NOT_REQUIRED: {
+    code: "PASSWORD_SETUP_NOT_REQUIRED",
+    codeNumber: 20002,
+    kind: "business",
+    message: "Password setup is already complete.",
+  },
+} as const;
+
+export type TenonErrorDefinition = (typeof TENON_ERRORS)[keyof typeof TENON_ERRORS];
+export type TenonErrorCode = TenonErrorDefinition["code"];
+export type TenonErrorKind = TenonErrorDefinition["kind"];
+export type TenonDefinitionOfKind<Kind extends TenonErrorKind> = Extract<
+  TenonErrorDefinition,
+  { kind: Kind }
+>;

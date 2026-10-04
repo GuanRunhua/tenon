@@ -25,6 +25,9 @@ Applies to web UI code. Library names are examples.
 
 - Show user-facing text translated from the error code; a server `message` is for diagnostics.
 - Show server field-validation errors on their corresponding form controls.
+- Clear stale server field errors when a relevant value changes, while retaining local validation. Reverting a value does not restore the old server result; unknown field paths remain visible at form level.
+- Preserve inputs after rejected submissions and successful data after failed background reads. Keep confirmed write success distinct from a failed navigation or refresh, and provide recovery that does not repeat the write.
+- Use the application's error adapter for remote and communication failures; local rendering and callback errors remain local. Render structured errors in the active language rather than storing translated text.
 
 ## Accessibility
 

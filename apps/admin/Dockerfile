@@ -13,7 +13,7 @@ RUN pnpm install --frozen-lockfile
 COPY --from=pruner /pruned/full/ .
 # turbo prune does not copy the root TypeScript configuration.
 COPY --from=pruner /app/tsconfig.base.json ./tsconfig.base.json
-RUN pnpm --filter admin build
+RUN pnpm exec turbo run build --filter=admin
 
 FROM caddy:2.11.4-alpine AS runtime
 COPY apps/admin/Caddyfile /etc/caddy/Caddyfile

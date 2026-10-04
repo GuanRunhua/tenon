@@ -5,12 +5,12 @@ import { z } from "zod";
 
 import { CardContent, CardDescription, CardHeader } from "#/components/ui/card.tsx";
 import { useRequestPasswordReset } from "#/lib/apis/auth/request-password-reset.api.ts";
+import { getFieldErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 
 import { DocumentTitle } from "./-components/document-title/document-title.tsx";
 import { EmailField } from "./-components/email-field/email-field.tsx";
 import { FormMessage } from "./-components/form-message/form-message.tsx";
 import { SubmitButton } from "./-components/submit-button/submit-button.tsx";
-import { getAuthErrorKey } from "./-utils/auth-error.util.ts";
 import { getSafeReturnPath } from "./-utils/return-path.util.ts";
 
 export const Route = createFileRoute("/_guest/forgot-password")({
@@ -26,8 +26,10 @@ export const Route = createFileRoute("/_guest/forgot-password")({
   component: ForgotPasswordPage,
 });
 
-const forgotPasswordFormSchema = z.object({ email: z.email() });
+// Presence comes before format, so an empty email asks for a value.
+const forgotPasswordFormSchema = z.object({ email: z.string().min(1).pipe(z.email()) });
 
+// Keep reset requests private and retain the entered address after recoverable failures.
 function ForgotPasswordPage() {
   const { t } = useTranslation(["auth", "common"]);
   const requestReset = useRequestPasswordReset();
@@ -35,7 +37,11 @@ function ForgotPasswordPage() {
     defaultValues: { email: "" },
     validationLogic: revalidateLogic(),
     validators: { onDynamic: forgotPasswordFormSchema },
-    onSubmit: ({ value }) => requestReset.mutate(value),
+    onSubmit: ({ value }) => {
+      if (!isUnconfirmedWrite(requestReset.error)) {
+        requestReset.mutate(value);
+      }
+    },
   });
 
   return (
@@ -47,22 +53,20 @@ function ForgotPasswordPage() {
       </CardHeader>
       <CardContent>
         {/* The API answers the same way whether or not the account exists, and so does this page. */}
-        <FormMessage tone={requestReset.isError ? "error" : "info"}>
-          {requestReset.isError
-            ? t(getAuthErrorKey(requestReset.error))
-            : requestReset.isSuccess && (
-                // A long address moves to its own line whole and breaks only when wider than the card.
-                <Trans
-                  t={t}
-                  i18nKey="forgotPassword.sent"
-                  values={{ email: requestReset.variables.email }}
-                  components={{
-                    email: (
-                      <span className="inline-block max-w-full font-medium [overflow-wrap:anywhere]" />
-                    ),
-                  }}
-                />
-              )}
+        <FormMessage tone={requestReset.isError ? "error" : "info"} error={requestReset.error}>
+          {requestReset.isSuccess && (
+            // A long address moves to its own line whole and breaks only when wider than the card.
+            <Trans
+              t={t}
+              i18nKey="forgotPassword.sent"
+              values={{ email: requestReset.variables.email }}
+              components={{
+                email: (
+                  <span className="inline-block max-w-full font-medium [overflow-wrap:anywhere]" />
+                ),
+              }}
+            />
+          )}
         </FormMessage>
         <form
           noValidate
@@ -78,21 +82,16 @@ function ForgotPasswordPage() {
                 value={field.state.value}
                 onValueChange={field.handleChange}
                 onBlur={field.handleBlur}
-                error={
-                  field.state.meta.errors.length > 0
-                    ? t(
-                        field.state.value
-                          ? "common:validation.emailInvalid"
-                          : "common:validation.emailRequired",
-                      )
-                    : undefined
-                }
+                error={getFieldErrorMessage(field.state.meta.errors, t)}
                 disabled={requestReset.isPending}
                 enterKeyHint="send"
               />
             )}
           </form.Field>
-          <SubmitButton isPending={requestReset.isPending}>
+          <SubmitButton
+            isPending={requestReset.isPending}
+            isDisabled={isUnconfirmedWrite(requestReset.error)}
+          >
             {t("forgotPassword.submit")}
           </SubmitButton>
         </form>

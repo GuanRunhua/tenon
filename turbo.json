@@ -2,12 +2,15 @@
   "$schema": "https://turborepo.com/schema.json",
   "cacheDir": ".turbo/cache",
   "globalDependencies": ["tsconfig.base.json"],
+  "futureFlags": {
+    "watchUsingTaskInputs": true
+  },
   "tasks": {
     "typecheck": {
-      "dependsOn": ["^typecheck"]
+      "dependsOn": ["^build", "^typecheck"]
     },
     "test": {
-      "dependsOn": ["^test"],
+      "dependsOn": ["^build", "^test"],
       "cache": false,
       "passThroughEnv": ["DATABASE_URL"]
     },
@@ -16,8 +19,11 @@
       "outputs": ["dist/**"]
     },
     "dev": {
+      "dependsOn": ["^build"],
+      "inputs": ["package.json"],
       "cache": false,
       "persistent": true,
+      "interruptible": true,
       "passThroughEnv": [
         "DATABASE_URL",
         "BETTER_AUTH_SECRET",

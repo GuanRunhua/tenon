@@ -25,10 +25,19 @@ In the current [account contract](../../packages/contracts/src/modules/account/a
 | No session | `UNAUTHORIZED`; Admin resolves the absent session to `me: null` |
 | Sign-out completed | The formerly valid cookie is rejected with `UNAUTHORIZED` |
 | Unexpected `me` or `signInOptions` input | `BAD_REQUEST` |
-| Unexpected backend failure | Generic `INTERNAL_SERVER_ERROR`; correlated safe log without auth data; Admin retains a route error |
-| Missing, empty or invalid request ID | Generated UUID shared by logs and response, including Worker initialization failure; valid IDs preserved |
+| Unexpected backend failure, including a non-Error HTTP throw | `INTERNAL_SERVER_ERROR` DTO with codeNumber 10007 and the response request ID; one diagnostic with original message/stack and bounded causes, without a request snapshot or arbitrary exception data |
+| Missing, empty or invalid request ID | Generated UUID shared by DTO, logs and response, including Worker initialization failure; valid IDs preserved; concurrent requests never exchange IDs |
 | Unconfigured authentication-secret example | Configuration validation fails; malformed-secret diagnostics do not echo secret values |
-| GET RPC | 405 with `Allow: POST` |
+| GET RPC | 405 with `Allow: POST` and METHOD_NOT_ALLOWED DTO (10006) |
+| Malformed RPC body | BAD_REQUEST DTO (10005), including decoding before procedure invocation |
+| Invalid request input | BAD_REQUEST with only path, registered rule and constrained params; no raw validator issue/input/message |
+| Output or internal validation failure | Internal DTO and one original diagnostic; invalid output records remain excluded |
+| Non-RPC unknown path | NOT_FOUND DTO (10003) |
+| Auth raw exception or callback APIError 5xx | One diagnostic with the original error and cause, associated with the correct request under concurrency; no additional vendor console output |
+| Auth endpoint-preconverted 5xx | One response-only diagnostic with status, request ID, matched route and fixed phase; no invented error or stack |
+| Auth failure that Better Auth only gives its logger, such as a database error in getSession | The raw error and cause appear as `libraryError` in the request's single record (Auth or RPC); a request that still succeeds gets one `auth.library` record; text-only library messages for expected 4xx stay quiet |
+| Auth initialization or onRequest failure | Empty-body native 500; one correlated diagnostic |
+| Auth 400 / 403 / 429, cookies and 302 | Native status, status text, body and headers remain identical, including retry headers and multiple cookies; expected results are not logged |
 | Better Auth admin HTTP paths, including normalized variants | 404 even with an admin session |
 | Public sign-up attempt | No user is created |
 | Sign-in with an unknown email, or a wrong password in any account state | 401 `INVALID_EMAIL_OR_PASSWORD`; no session |
@@ -39,7 +48,7 @@ In the current [account contract](../../packages/contracts/src/modules/account/a
 | Existing session after the account is disabled or soft-deleted | Every non-public procedure: 403 `ACCOUNT_DISABLED`, or 401 `UNAUTHORIZED` when soft-deleted, which outranks disabled and pending; public procedures still answer |
 | Access level against account state | Every cell of the `decideAccess` table; a pending account passes `signed-in` and gets `PASSWORD_SETUP_REQUIRED` from `authenticated` and permission keys |
 | Missing or unknown access declaration | Access-coverage failure and runtime denial; no permission granted by the empty catalog |
-| Declared RPC error code | An HTTP error status in `RPC_ERROR_STATUS_MAP`, never the handler's default 500 |
+| Declared RPC error code | An HTTP error status in `ERROR_STATUS_MAP`, never the handler's default 500 |
 | `completePasswordSetup` on a pending account | No longer pending; the calling session stays and other sessions are revoked; the new password signs in and the initial one fails |
 | Concurrent `completePasswordSetup` calls | Exactly one succeeds and its password is stored; a completion after setup ended changes nothing |
 | Rejected `completePasswordSetup` | Account unchanged. Current password: 422 `PASSWORD_REUSED`; not pending: 409 `PASSWORD_SETUP_NOT_REQUIRED`; no session: 401; outside 8–128 characters: 400 `BAD_REQUEST`, with both limits accepted |
@@ -54,21 +63,28 @@ In the current [account contract](../../packages/contracts/src/modules/account/a
 | Test | Coverage to preserve |
 | --- | --- |
 | [account.router.test.ts](../../apps/api/src/modules/account/account.router.test.ts) | Output fields, one session lookup, refreshed cookie, sign-out revocation, input rejection, errors/logging, blocked admin paths and sign-up; first-password setup, per-request account state with HTTP statuses, and sign-in options |
-| [procedure.base.test.ts](../../apps/api/src/infra/orpc/procedure.base.test.ts) and [error-mapping.interceptor.test.ts](../../apps/api/src/infra/orpc/interceptors/error-mapping.interceptor.test.ts) | The full access decision table; an HTTP status for every declared error code |
-| [app.test.ts](../../apps/api/src/app.test.ts) and [Worker tests](../../apps/api/src/worker.test.ts) | Valid/invalid request IDs, matched routes/fixed phases, safe database/transport causes, generic public failures, excluded private bound values and invalid output data |
-| [describe-error.util.test.ts](../../apps/api/src/infra/log/utils/describe-error.util.test.ts) | Bounded cyclic causes, exclusion of unknown text/arbitrary metadata, preservation of known transport codes |
+| [procedure.base.test.ts](../../apps/api/src/infra/orpc/procedure.base.test.ts) and [error-status.constants.test.ts](../../apps/api/src/infra/orpc/constants/error-status.constants.test.ts) | The full access decision table; an HTTP status for every declared error code |
+| [app.test.ts](../../apps/api/src/app.test.ts) and [Worker tests](../../apps/api/src/worker.test.ts) | Valid/invalid request IDs, matched routes/fixed phases, original diagnostic text, public DTOs, excluded request snapshots and invalid output data |
+| [describe-error.util.test.ts](../../apps/api/src/infra/log/utils/describe-error.util.test.ts) | Original message/stack, five-cause bound, cyclic cause termination and exclusion of arbitrary metadata |
 | [config.loader.test.ts](../../apps/api/src/infra/config/config.loader.test.ts) | Validated configuration without echoing malformed secret values; production default and the log mail provider's rejection there |
 | [password.util.test.ts](../../apps/api/src/infra/auth/utils/password.util.test.ts) | Only one of two concurrent first-password completions succeeds |
+| [logger.factory.test.ts](../../apps/api/src/infra/log/logger.factory.test.ts) | Single-line JSON, child context, level filtering, error serialization and harmless sink failure |
 | [mailer.factory.test.ts](../../apps/api/src/infra/mail/mailer.factory.test.ts) | One JSON log line per message with the log provider; no provider when unset |
 | [orpc.router.test.ts](../../apps/api/src/modules/orpc.router.test.ts) | Nonempty router walk and a valid resolved access level for every procedure; remove one declaration once to see it fail, then restore it. The test does not prove metadata was declared exactly once |
+| [auth-error.util.test.ts](../../apps/api/src/infra/auth/utils/auth-error.util.test.ts) | Real Auth/app response baseline, synchronous callback ownership, original error/cause identity, concurrent request isolation, preconverted responses and initialization/onRequest failures |
 | [auth.factory.test.ts](../../apps/api/src/infra/auth/auth.factory.test.ts) | Physical schema, database-generated IDs and real rate-limit timestamp comparisons, updates and resets; the sign-in outcome per account state, the sign-in rate limit, protected account-state fields and password reset with and without a provider |
 | [account.table.test.ts](../../apps/api/src/infra/db/schema/account.table.test.ts) | Preference defaults, CHECK/NOT NULL/unique/foreign-key constraints and cascading deletion against PostgreSQL |
 | [super-admin.seed.test.ts](../../apps/api/src/infra/auth/seeds/super-admin.seed.test.ts) and [the seed entry test](../../apps/api/src/seed-super-admin.test.ts) | Seed creation and each refusal without changes; the command's exit codes and messages, each in its own database |
-| [worker.test.ts](../../apps/api/src/worker.test.ts) | Real Wrangler bundle on workerd, health, sign-in and typed RPC; language updates and readback; password hashing and sessions work from Node to Worker and Worker to Node |
+| [node.test.ts](../../apps/api/src/node.test.ts) | Invalid configuration, an occupied listener port and an uncaught process error each exit 1 with one JSON diagnostic; release context is absent only before configuration loads |
+| [worker.test.ts](../../apps/api/src/worker.test.ts) | Real Wrangler bundle on workerd, health, sign-in and typed RPC; language updates and readback; password hashing and sessions work from Node to Worker and Worker to Node; concurrent error DTO/header/log correlation and configuration failures with actual workerd console capture; an additional fixture bundle uses the real app/auth factory and public SDK hooks to repeat the Auth native-response and concurrent observation checks |
 
 ## Worker smoke test
 
 Keep both the Node integration tests and the real bundled Worker smoke test green. The [Worker setup](../../apps/api/src/worker.test.ts) uses `convertV4MiniflareOptions({ rootPath: bundleDirectory, ... })` so Miniflare resolves the temporary bundle inside its module root. Follow that setup when diagnosing a bare workerd internal error; Hyperdrive emulation also requires a password in the database URL.
+
+## Shared exceptions
+
+The exceptions package tests enforce registry key/code identity, unique numbers in domain ranges, constructor kind restrictions, and validated public projection. Public DTOs exclude internal text, cause and stack; invalid public data becomes an internal fault. RPC tests retain independent wire-code/number assertions for operation-specific failures such as PASSWORD_REUSED (422, 20001). The schema is shared by contracts, API and Admin, so package-only checks do not establish consumer or runtime compatibility.
 
 ## Cross-workspace checks
 

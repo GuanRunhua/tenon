@@ -15,14 +15,36 @@
     "unauthorized": "登录已失效，请刷新页面后继续。",
     "accountDisabled": "账号已停用，请联系管理员。",
     "passwordSetupRequired": "请先设置密码，再修改账号偏好。",
-    "passwordReused": "新密码不能与当前密码相同。"
+    "passwordReused": "新密码不能与当前密码相同。",
+    "forbidden": "你没有执行此操作的权限。",
+    "notFound": "未找到所请求的内容。",
+    "conflict": "此更改与现有记录冲突。",
+    "validation": "请检查输入内容后重试。",
+    "invalidCredentials": "邮箱或密码不正确。",
+    "tooManyAttempts": "尝试次数过多，请稍后再试。",
+    "cannotConnect": "无法连接服务器，请稍后再试。",
+    "resetLinkInvalid": "此重置链接无效、已过期或已使用，请申请新链接。",
+    "resetUnavailable": "暂时无法重置密码，请联系管理员。",
+    "passwordAlreadySet": "密码设置已完成，请重新加载页面后继续。",
+    "timeout": "请求超时，请重试。",
+    "invalidResponse": "服务器返回了异常响应，请重试。",
+    "writeUnconfirmed": "未能确认操作结果，请先刷新核实后再提交。",
+    "completionFailed": "操作已成功，但页面未能完成更新。请直接继续，无需再次提交。",
+    "backgroundRefresh": "信息未能刷新，目前仍显示之前加载的内容。",
+    "retryAfter": "尝试次数过多，请 {{seconds}} 秒后再试。"
   },
   "validation": {
-    "emailRequired": "请输入邮箱。",
-    "emailInvalid": "请输入有效的邮箱地址。",
-    "passwordRequired": "请输入密码。",
-    "passwordLength": "密码长度须为 {{min}}–{{max}} 个字符。",
-    "passwordMismatch": "两次输入的密码不一致。"
+    "passwordMismatch": "两次输入的密码不一致。",
+    "minLength": "请至少输入 {{min}} 个字符。",
+    "maxLength": "请输入不超过 {{max}} 个字符。",
+    "minValue": "请输入不小于 {{min}} 的值。",
+    "maxValue": "请输入不大于 {{max}} 的值。",
+    "minValueExclusive": "请输入大于 {{min}} 的值。",
+    "maxValueExclusive": "请输入小于 {{max}} 的值。",
+    "invalid": "请检查此字段。",
+    "invalidFormat": "请输入有效的值。",
+    "required": "此项为必填项。",
+    "invalidEmail": "请输入有效的邮箱地址。"
   },
   "fields": {
     "email": "邮箱",
@@ -40,9 +62,16 @@
   },
   "navigation": {
     "retry": "重试",
-    "notFound": "找不到页面"
+    "notFound": "找不到页面",
+    "reload": "重新加载页面",
+    "continue": "继续",
+    "operationCompleted": "操作已成功，请继续前往下一页。"
   },
   "account": {
     "signOut": "退出登录"
+  },
+  "errorReference": {
+    "code": "错误编号 {{codeNumber}}",
+    "request": "请求编号 {{requestId}}"
   }
 }

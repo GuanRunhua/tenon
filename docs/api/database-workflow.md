@@ -8,6 +8,8 @@ Reference for changing tables, queries or migrations, or regenerating the auth s
 
 Run from the repository root.
 
+Run `pnpm build:packages` after installation or shared-package changes before `db:auth` or `db:seed`, which load the built contracts and exceptions. Migration generation/application reads only the database schema and does not need those artifacts.
+
 | Task | Command | Needs a database |
 | --- | --- | --- |
 | Generate a migration from schema changes | `pnpm --filter api db:generate` | No |

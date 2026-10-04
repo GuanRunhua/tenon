@@ -3,6 +3,7 @@ import { useRouteContext, useRouter } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
   DropdownMenu,
@@ -12,10 +13,11 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import { useUpdateLocale } from "#/lib/apis/account/update-locale.api.ts";
+import { getErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { applyLocale, loadLocale } from "#/lib/utils/locale.util.ts";
-import { getRpcErrorKey } from "#/lib/utils/rpc-error.util.ts";
 import { localeSchema } from "@tenon/contracts";
 
+// Save only available language resources and distinguish an accepted save from a failed UI refresh.
 export function LanguageSelector() {
   const { t, i18n } = useTranslation(["common"]);
   // The application and guest layouts both put the current account in route context.
@@ -24,21 +26,30 @@ export function LanguageSelector() {
   const isChanging = useRef(false);
   const mutation = useUpdateLocale();
   const [isLoadFailed, setIsLoadFailed] = useState(false);
+  const [hasCompletionFailed, setHasCompletionFailed] = useState(false);
   const items = [
     { value: "zh-CN", label: t("language.chinese") },
     { value: "en", label: t("language.english") },
   ];
   const current = items.find((item) => item.value === i18n.language)?.label;
 
+  // Once a save is acknowledged, a failed layout refresh offers reload rather than another write.
   async function changeLocale(value: unknown) {
     const parsed = localeSchema.safeParse(value);
-    if (!parsed.success || parsed.data === i18n.language || isChanging.current) {
+    if (
+      !parsed.success ||
+      parsed.data === i18n.language ||
+      isChanging.current ||
+      hasCompletionFailed ||
+      isUnconfirmedWrite(mutation.error)
+    ) {
       return;
     }
     isChanging.current = true;
     // A new choice clears the previous failure, whether a failed save or a failed file load.
     setIsLoadFailed(false);
     mutation.reset();
+    let hasSaved = false;
     try {
       // A language whose files fail to load is neither saved nor applied; report it like a failed
       // save. The API saves a language only after first-password setup; until then it stays in the
@@ -51,16 +62,29 @@ export function LanguageSelector() {
           return;
         }
         await mutation.mutateAsync({ locale: parsed.data });
+        hasSaved = true;
         // The saved account replaced the cached one; rerun the layout to apply its language.
         await router.invalidate();
       } else {
         await applyLocale(i18n, parsed.data).catch(() => setIsLoadFailed(true));
       }
     } catch {
-      // The mutation error is rendered below; keep the current language until a save succeeds.
+      // Mutation failures retain their own error; a later refresh failure must not imply the save failed.
+      if (hasSaved) {
+        setHasCompletionFailed(true);
+      }
     } finally {
       isChanging.current = false;
     }
+  }
+
+  let errorMessage: string | undefined;
+  if (hasCompletionFailed) {
+    errorMessage = t("errors.completionFailed");
+  } else if (isLoadFailed) {
+    errorMessage = t("errors.generic");
+  } else if (mutation.isError) {
+    errorMessage = getErrorMessage(mutation.error, t, "write");
   }
 
   return (
@@ -68,15 +92,28 @@ export function LanguageSelector() {
       {mutation.isPending && (
         <output className="text-muted-foreground">{t("language.saving")}</output>
       )}
-      {(mutation.isError || isLoadFailed) && (
-        <p role="alert" className="text-destructive">
-          {t(getRpcErrorKey(mutation.error))}
-        </p>
+      {errorMessage && (
+        <div role="alert" className="text-destructive">
+          <p>
+            {errorMessage}
+            {!hasCompletionFailed && !isLoadFailed && <ErrorReference error={mutation.error} />}
+          </p>
+          {(hasCompletionFailed || isLoadFailed || isUnconfirmedWrite(mutation.error)) && (
+            <Button
+              type="button"
+              variant="link"
+              className="h-auto p-0"
+              onClick={() => window.location.reload()}
+            >
+              {t("navigation.reload")}
+            </Button>
+          )}
+        </div>
       )}
       <DropdownMenu>
         <DropdownMenuTrigger
           openOnHover
-          disabled={mutation.isPending}
+          disabled={mutation.isPending || hasCompletionFailed || isUnconfirmedWrite(mutation.error)}
           aria-label={t("language.current", { language: current })}
           render={
             <Button

@@ -13,9 +13,10 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'
 Then run from the repository root:
 
 ```sh
+pnpm build:packages
 pnpm --filter api db:migrate
 pnpm --filter api db:seed
-pnpm --filter api dev
+pnpm exec turbo watch dev --filter=api
 ```
 
 ## Reference

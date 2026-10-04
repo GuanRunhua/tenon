@@ -12,5 +12,6 @@ export type RequestContext = ResponseHeadersPluginContext & {
   db: Db;
   auth: Auth;
   log: Logger;
+  requestId: string;
   headers: Headers;
 };

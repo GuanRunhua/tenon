@@ -1,16 +1,22 @@
 import { RiErrorWarningLine, RiInformationLine } from "@remixicon/react";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
+import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
+import { Button } from "#/components/ui/button.tsx";
 import { cn } from "#/lib/utils/class-names.util.ts";
+import { getErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 
-type FormMessageProps = { tone: "error" | "info"; children?: ReactNode };
+type FormMessageProps = { tone: "error" | "info"; children?: ReactNode; error?: unknown };
 
 // Pages keep this region mounted and change only its content, so screen readers announce each message.
-export function FormMessage({ tone, children }: FormMessageProps) {
+export function FormMessage({ tone, children, error }: FormMessageProps) {
+  const { t } = useTranslation(["common"]);
+  const content = error ? getErrorMessage(error, t, "write") : children;
   const Icon = tone === "error" ? RiErrorWarningLine : RiInformationLine;
   return (
     <div aria-live="polite" aria-atomic="true">
-      {children && (
+      {content && (
         <p
           className={cn(
             "mb-5 flex gap-2.5 rounded-lg px-3 py-2.5 text-sm text-foreground",
@@ -24,7 +30,20 @@ export function FormMessage({ tone, children }: FormMessageProps) {
               tone === "error" ? "text-destructive" : "text-brand",
             )}
           />
-          <span>{children}</span>
+          <span>
+            {content}
+            {error ? <ErrorReference error={error} /> : null}
+            {isUnconfirmedWrite(error) && (
+              <Button
+                type="button"
+                variant="link"
+                className="mt-2 h-auto p-0"
+                onClick={() => window.location.reload()}
+              >
+                {t("navigation.reload")}
+              </Button>
+            )}
+          </span>
         </p>
       )}
     </div>

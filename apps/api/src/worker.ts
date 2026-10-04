@@ -5,9 +5,9 @@ import { createAuth } from "#/infra/auth/auth.factory.ts";
 import { loadConfig } from "#/infra/config/config.loader.ts";
 import { createDb } from "#/infra/db/db.factory.ts";
 import { createLogger } from "#/infra/log/logger.factory.ts";
-import { describeError } from "#/infra/log/utils/describe-error.util.ts";
 import { getRequestId } from "#/infra/log/utils/request-id.util.ts";
 import { createMailer } from "#/infra/mail/mailer.factory.ts";
+import { toTenonException, toPublicError } from "@tenon/exceptions";
 
 import { app } from "./app.ts";
 
@@ -19,11 +19,21 @@ type WorkerBindings = {
 export default {
   async fetch(request: Request, env: WorkerBindings, context: ExecutionContext) {
     const requestId = getRequestId(request.headers);
-    const log = createLogger(requestId, "error");
+    let log = createLogger({ requestId, level: "error", service: "tenon-api", runtime: "worker" });
     let client: Client | undefined;
     let phase = "configuration";
     try {
       const config = loadConfig({ ...env, DATABASE_URL: env.HYPERDRIVE.connectionString });
+      const logOptions = {
+        requestId,
+        level: config.LOG_LEVEL,
+        service: "tenon-api",
+        runtime: "worker" as const,
+        environment: config.APP_ENV,
+        version: config.APP_VERSION,
+        commit: config.APP_COMMIT,
+      };
+      log = createLogger(logOptions);
       phase = "database";
       client = new Client({ connectionString: config.DATABASE_URL });
       await client.connect();
@@ -32,27 +42,25 @@ export default {
       headers.set("x-request-id", requestId);
       phase = "application";
       // The development log provider's lines are the delivery, so they ignore LOG_LEVEL.
-      const sendMail = createMailer(config, createLogger(requestId, "info"));
+      const sendMail = createMailer(config, createLogger({ ...logOptions, level: "info" }));
       return await app.fetch(
         new Request(request, { headers }),
-        { config, db, auth: createAuth(db, config, sendMail) },
+        { config, db, auth: createAuth(db, config, sendMail), runtime: "worker" },
         context,
       );
     } catch (error) {
-      log.error("Worker request failed", {
-        ...describeError(error),
-        phase,
+      const exception = toTenonException(error);
+      log.error("Worker request failed", { error: exception, phase });
+      return Response.json(toPublicError(exception, requestId), {
+        status: 500,
+        headers: { "x-request-id": requestId },
       });
-      return Response.json(
-        { error: "INTERNAL_SERVER_ERROR" },
-        { status: 500, headers: { "x-request-id": requestId } },
-      );
     } finally {
       if (client) {
         context.waitUntil(
           client.end().catch((error) =>
             log.error("Database connection cleanup failed", {
-              ...describeError(error),
+              error,
               phase: "cleanup",
             }),
           ),

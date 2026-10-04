@@ -141,8 +141,17 @@ it("returns a generic RPC error and logs its request id without auth data", asyn
   });
   await expect(client.account.me()).rejects.toMatchObject({
     code: "INTERNAL_SERVER_ERROR",
-    message: "Internal server error",
+    message: "Internal server error.",
+    data: {
+      tenon: {
+        code: "INTERNAL_SERVER_ERROR",
+        codeNumber: 10007,
+        kind: "internal",
+        requestId: "unexpected-rpc-test",
+      },
+    },
   });
+  expect(log).toHaveBeenCalledTimes(1);
   expect(log).toHaveBeenCalledWith(expect.stringContaining('"requestId":"unexpected-rpc-test"'));
   expect(JSON.stringify(log.mock.calls)).not.toContain(cookie);
 });
@@ -160,7 +169,7 @@ it("diagnoses output validation failures without logging the invalid account dat
     }).account.me(),
   ).rejects.toMatchObject({
     code: "INTERNAL_SERVER_ERROR",
-    message: "Internal server error",
+    message: "Internal server error.",
   });
 
   expect(log).toHaveBeenCalledTimes(1);
@@ -169,12 +178,27 @@ it("diagnoses output validation failures without logging the invalid account dat
     throw new Error("Expected a structured log");
   }
   expect(JSON.parse(line)).toStrictEqual({
+    timestamp: expect.any(String),
     level: "error",
     msg: "Unexpected RPC error",
     requestId: "output-validation-test",
-    path: "account.me",
-    errorName: "ORPCError",
-    causeName: "ValidationError",
+    operation: "account.me",
+    service: "tenon-api",
+    runtime: "node",
+    environment: "test",
+    version: "test",
+    commit: "test",
+    error: {
+      type: "TenonInternalException",
+      code: "INTERNAL_SERVER_ERROR",
+      kind: "internal",
+      message: "Internal server error.",
+      stack: expect.any(String),
+      causes: [
+        { type: "ORPCError", message: "Output validation failed", stack: expect.any(String) },
+        { type: "ValidationError", message: "Output validation failed", stack: expect.any(String) },
+      ],
+    },
   });
   expect(line).not.toContain(secret);
   expect(line).not.toContain(cookie);
@@ -263,7 +287,25 @@ it("accepts new passwords at the length limits and rejects passwords outside the
   for (const newPassword of ["a".repeat(7), "a".repeat(129)]) {
     await expect(
       rejectedClient.account.completePasswordSetup({ newPassword }),
-    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      data: {
+        tenon: {
+          code: "BAD_REQUEST",
+          codeNumber: 10005,
+          kind: "validation",
+          data: {
+            issues: [
+              {
+                path: ["newPassword"],
+                code: newPassword.length < 8 ? "MIN_LENGTH" : "MAX_LENGTH",
+                params: newPassword.length < 8 ? { min: 8 } : { max: 128 },
+              },
+            ],
+          },
+        },
+      },
+    });
     expect(getLastStatus()).toBe(400);
   }
   await expect(rejectedClient.account.me()).resolves.toMatchObject({
@@ -280,10 +322,26 @@ it("accepts new passwords at the length limits and rejects passwords outside the
 
 it("rejects reusing the current password and leaves setup pending", async () => {
   const { password, cookie } = await signIn({ isPasswordSetupRequired: true });
-  const { client, getLastStatus } = createRecordingClient({ cookie });
+  const { client, getLastStatus } = createRecordingClient({
+    cookie,
+    "x-request-id": "password-reused-test",
+  });
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
   await expect(
     client.account.completePasswordSetup({ newPassword: password }),
-  ).rejects.toMatchObject({ code: "PASSWORD_REUSED" });
+  ).rejects.toMatchObject({
+    code: "PASSWORD_REUSED",
+    data: {
+      tenon: {
+        code: "PASSWORD_REUSED",
+        codeNumber: 20001,
+        kind: "business",
+        message: "The new password must differ from the current password.",
+        requestId: "password-reused-test",
+      },
+    },
+  });
+  expect(log).not.toHaveBeenCalled();
   expect(getLastStatus()).toBe(422);
   await expect(client.account.me()).resolves.toMatchObject({ isPasswordSetupRequired: true });
 });
@@ -343,7 +401,14 @@ it("re-checks account state on every request of an existing session", async () =
 });
 
 it("reports password reset as available only with a mail provider, without a session", async () => {
-  const withMail = createTestRuntime({ mailLog: createLogger("mail-test", "error") });
+  const withMail = createTestRuntime({
+    mailLog: createLogger({
+      requestId: "mail-test",
+      level: "error",
+      service: "tenon-api",
+      runtime: "node",
+    }),
+  });
   try {
     await expect(createRpcClient(withMail.request).account.signInOptions()).resolves.toStrictEqual({
       canResetPassword: true,

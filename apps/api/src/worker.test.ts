@@ -9,9 +9,12 @@ import { promisify } from "node:util";
 import { eq } from "drizzle-orm";
 import type { ExecutionContext } from "hono";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
+import type { WorkerdStructuredLog } from "miniflare";
+import { Client } from "pg";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 
 import { rateLimits } from "#/infra/db/schema/auth.table.ts";
+import { AUTH_RESPONSE_CASES, readAuthResponse } from "#test/auth-observation.ts";
 import {
   createAuthRequest,
   createRpcClient,
@@ -27,6 +30,7 @@ const API_DIRECTORY = fileURLToPath(new URL("../", import.meta.url));
 let runtime: ReturnType<typeof createTestRuntime>;
 let worker: Miniflare | undefined;
 let bundleDirectory: string | undefined;
+const workerLogs: WorkerdStructuredLog[] = [];
 
 beforeAll(async () => {
   runtime = createTestRuntime();
@@ -59,6 +63,7 @@ beforeAll(async () => {
       compatibilityFlags: ["nodejs_compat"],
       hyperdrives: { HYPERDRIVE: DATABASE_URL },
       bindings,
+      handleStructuredLogs: (log) => workerLogs.push(log),
     }),
   );
   await worker.ready;
@@ -134,8 +139,14 @@ test("the Worker error boundary keeps validated request ids correlated with safe
       context,
     );
     expect(response.status).toBe(500);
-    await expect(response.json()).resolves.toStrictEqual({ error: "INTERNAL_SERVER_ERROR" });
     const requestId = response.headers.get("x-request-id");
+    await expect(response.json()).resolves.toStrictEqual({
+      code: "INTERNAL_SERVER_ERROR",
+      codeNumber: 10007,
+      kind: "internal",
+      message: "Internal server error.",
+      requestId,
+    });
     const generatedId = expect.stringMatching(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
     );
@@ -146,15 +157,83 @@ test("the Worker error boundary keeps validated request ids correlated with safe
       throw new Error("Expected a structured log");
     }
     expect(JSON.parse(line)).toStrictEqual({
+      timestamp: expect.any(String),
       level: "error",
       msg: "Worker request failed",
       requestId,
-      errorName: "Error",
+      service: "tenon-api",
+      runtime: "worker",
       phase: "configuration",
+      error: {
+        type: "TenonInternalException",
+        code: "INTERNAL_SERVER_ERROR",
+        kind: "internal",
+        message: "Invalid API configuration: BETTER_AUTH_SECRET",
+        stack: expect.any(String),
+        causes: [{ type: "ZodError", message: expect.any(String), stack: expect.any(String) }],
+      },
     });
     expect(line).not.toContain("private-");
   }
   expect(context.waitUntil).not.toHaveBeenCalled();
+});
+
+test("the Worker entry reports database failures with release context and keeps responses when cleanup fails", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const cleanups: Promise<unknown>[] = [];
+  const context = {
+    waitUntil: vi.fn<ExecutionContext["waitUntil"]>((promise) => {
+      cleanups.push(promise);
+    }),
+    passThroughOnException: vi.fn<ExecutionContext["passThroughOnException"]>(),
+    props: {},
+  };
+  const env = { ...runtime.config, HYPERDRIVE: { connectionString: runtime.config.DATABASE_URL } };
+
+  const unreachable = await workerEntry.fetch(
+    new Request(`${TEST_ORIGIN}/api/health`, { headers: { "x-request-id": "worker-database" } }),
+    { ...env, HYPERDRIVE: { connectionString: "postgresql://test:test@127.0.0.1:1/test" } },
+    context,
+  );
+  await Promise.all(cleanups);
+  expect(unreachable.status).toBe(500);
+  expect(log).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(String(log.mock.calls[0]?.[0]))).toMatchObject({
+    requestId: "worker-database",
+    msg: "Worker request failed",
+    phase: "database",
+    environment: "test",
+    version: "test",
+    commit: "test",
+    error: { type: "TenonInternalException", causes: [{ type: "Error" }] },
+  });
+
+  log.mockClear();
+  cleanups.length = 0;
+  // Only the Worker's cleanup call fails; the captured connection is closed for real afterwards.
+  const connect = vi.spyOn(Client.prototype, "connect");
+  vi.spyOn(Client.prototype, "end").mockRejectedValueOnce(new Error("cleanup failed"));
+  const healthy = await workerEntry.fetch(
+    new Request(`${TEST_ORIGIN}/api/health`, { headers: { "x-request-id": "worker-cleanup" } }),
+    env,
+    context,
+  );
+  expect(healthy.status).toBe(200);
+  expect(await healthy.json()).toStrictEqual({ version: "test", commit: "test" });
+  await Promise.all(cleanups);
+  expect(log).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(String(log.mock.calls[0]?.[0]))).toMatchObject({
+    requestId: "worker-cleanup",
+    msg: "Database connection cleanup failed",
+    phase: "cleanup",
+    error: { type: "Error", message: "cleanup failed" },
+  });
+  expect(connect.mock.contexts).toHaveLength(1);
+  const client = connect.mock.contexts[0];
+  if (!(client instanceof Client)) {
+    throw new Error("Expected the Worker's database client");
+  }
+  await client.end();
 });
 
 test("passwords and sessions work from Node to workerd and back after a self-service password change", async () => {
@@ -256,3 +335,320 @@ test("workerd persists rate-limit timestamps and enforces exhaustion, expiry, an
   expect((await getSession()).status).toBe(200);
   expect((await runtime.db.query.rateLimits.findFirst({ where: { key } }))?.count).toBe(2);
 });
+
+test("concurrent workerd failures keep each DTO and diagnostic tied to its own request", async () => {
+  const email = `worker-fault-${crypto.randomUUID()}@example.test`;
+  const password = crypto.randomUUID();
+  const { user } = await runtime.auth.api.createUser({
+    body: { email, password, name: "Fault test" },
+  });
+  const signIn = await runtime.request(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email, password },
+      { "x-real-ip": "198.19.200.1" },
+    ),
+  );
+  const cookie = getSessionCookie(signIn);
+  expect(cookie).not.toBe("");
+  const { users } = await import("#/infra/db/schema/auth.table.ts");
+  await runtime.db
+    .update(users)
+    .set({ email: "invalid-output-private" })
+    .where(eq(users.id, user.id));
+  workerLogs.length = 0;
+  const requestIds = Array.from({ length: 8 }, (_, i) => `worker-fault-${i}`);
+  await Promise.all(
+    requestIds.map(async (requestId) => {
+      const client = createRpcClient(
+        async (request) => {
+          const response = await requestWorker(request);
+          expect(response.status).toBe(500);
+          expect(response.headers.get("x-request-id")).toBe(requestId);
+          return response;
+        },
+        { cookie, "x-request-id": requestId },
+      );
+      await expect(client.account.me()).rejects.toMatchObject({
+        data: {
+          tenon: {
+            code: "INTERNAL_SERVER_ERROR",
+            codeNumber: 10007,
+            kind: "internal",
+            message: "Internal server error.",
+            requestId,
+          },
+        },
+      });
+    }),
+  );
+  await expect.poll(() => workerLogs.length).toBe(8);
+  for (const requestId of requestIds) {
+    const matches = workerLogs.filter((log) => log.message.includes(`"requestId":"${requestId}"`));
+    expect(matches).toHaveLength(1);
+    const line = matches[0]?.message;
+    if (!line) {
+      throw new Error("Expected Worker diagnostic");
+    }
+    expect(line.split("\n")).toHaveLength(1);
+    expect(JSON.parse(line)).toMatchObject({
+      service: "tenon-api",
+      runtime: "worker",
+      environment: "test",
+      version: "test",
+      commit: "test",
+      requestId,
+      timestamp: expect.any(String),
+      level: "error",
+      operation: "account.me",
+      error: {
+        type: "TenonInternalException",
+        code: "INTERNAL_SERVER_ERROR",
+        kind: "internal",
+        stack: expect.any(String),
+        causes: [
+          { type: "ORPCError", message: "Output validation failed", stack: expect.any(String) },
+          {
+            type: "ValidationError",
+            message: "Output validation failed",
+            stack: expect.any(String),
+          },
+        ],
+      },
+    });
+    expect(line).not.toContain("invalid-output-private");
+    expect(line).not.toContain(cookie);
+  }
+});
+
+test("the real workerd bundle returns configuration failures before release context exists", async () => {
+  if (!bundleDirectory) {
+    throw new Error("Worker bundle not initialized");
+  }
+  const logs: WorkerdStructuredLog[] = [];
+  const { DATABASE_URL, ...bindings } = runtime.config;
+  const invalidWorker = new Miniflare(
+    convertV4MiniflareOptions({
+      rootPath: bundleDirectory,
+      host: "127.0.0.1",
+      port: 0,
+      modules: true,
+      scriptPath: join(bundleDirectory, "worker.js"),
+      compatibilityDate: "2026-10-01",
+      compatibilityFlags: ["nodejs_compat"],
+      hyperdrives: { HYPERDRIVE: DATABASE_URL },
+      bindings: { ...bindings, BETTER_AUTH_SECRET: "" },
+      handleStructuredLogs: (log) => logs.push(log),
+    }),
+  );
+  try {
+    const response = await invalidWorker.dispatchFetch(`${TEST_ORIGIN}/api/health`, {
+      headers: { "x-request-id": "bad-config-worker" },
+    });
+    expect(response.status).toBe(500);
+    expect(response.headers.get("x-request-id")).toBe("bad-config-worker");
+    await expect(response.json()).resolves.toStrictEqual({
+      code: "INTERNAL_SERVER_ERROR",
+      codeNumber: 10007,
+      kind: "internal",
+      message: "Internal server error.",
+      requestId: "bad-config-worker",
+    });
+    await expect.poll(() => logs.length).toBe(1);
+    const line = logs[0]?.message;
+    if (!line) {
+      throw new Error("Expected configuration diagnostic");
+    }
+    const record = JSON.parse(line);
+    expect(record).toMatchObject({
+      requestId: "bad-config-worker",
+      service: "tenon-api",
+      runtime: "worker",
+      phase: "configuration",
+      error: {
+        type: "TenonInternalException",
+        message: "Invalid API configuration: BETTER_AUTH_SECRET",
+        stack: expect.any(String),
+      },
+    });
+    expect(record).not.toHaveProperty("version");
+    expect(record).not.toHaveProperty("commit");
+    expect(record).not.toHaveProperty("environment");
+  } finally {
+    await invalidWorker.dispose();
+  }
+});
+
+test("workerd observes native Auth callbacks, preconverted responses and outer failures without changing the protocol", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "tenon-auth-observation-"));
+  let authWorker: Miniflare | undefined;
+  const logs: WorkerdStructuredLog[] = [];
+  try {
+    await promisify(execFile)(
+      process.execPath,
+      [
+        fileURLToPath(import.meta.resolve("wrangler")),
+        "deploy",
+        "test/auth-observation-worker.ts",
+        "--dry-run",
+        "--outdir",
+        directory,
+      ],
+      {
+        cwd: API_DIRECTORY,
+        env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
+        timeout: 30000,
+      },
+    );
+    const { DATABASE_URL, ...bindings } = runtime.config;
+    authWorker = new Miniflare(
+      convertV4MiniflareOptions({
+        rootPath: directory,
+        host: "127.0.0.1",
+        port: 0,
+        modules: true,
+        scriptPath: join(directory, "auth-observation-worker.js"),
+        compatibilityDate: "2026-10-01",
+        compatibilityFlags: ["nodejs_compat"],
+        hyperdrives: { HYPERDRIVE: DATABASE_URL },
+        bindings,
+        handleStructuredLogs: (log) => logs.push(log),
+      }),
+    );
+    expect(AUTH_RESPONSE_CASES).toHaveLength(8);
+    for (const [scenario, status] of AUTH_RESPONSE_CASES) {
+      const headers = { "x-request-id": `native-worker-${scenario}` };
+      const url = `${TEST_ORIGIN}/api/auth/observation/${scenario}`;
+      const before = await readAuthResponse(
+        await authWorker.dispatchFetch(url, {
+          redirect: "manual",
+          headers: { ...headers, "x-fixture-baseline": "true" },
+        }),
+      );
+      const response = await authWorker.dispatchFetch(url, { redirect: "manual", headers });
+      expect(response.headers.get("x-request-id")).toBe(headers["x-request-id"]);
+      const after = await readAuthResponse(response);
+      expect(before.status).toBe(status);
+      expect(after).toStrictEqual(before);
+    }
+    // Three app diagnostics plus the control SDK's single uncorrelated unknown-error output.
+    await expect.poll(() => logs.length).toBe(4);
+    expect(logs.filter((log) => log.message.startsWith("{"))).toHaveLength(3);
+    logs.length = 0;
+    const worker = authWorker;
+    await Promise.all(
+      Array.from({ length: 12 }, async (_, index) => {
+        const requestId = `auth-worker-${index}`;
+        const scenario = index % 2 === 0 ? "unexpected" : "callback-error";
+        const response = await worker.dispatchFetch(
+          `${TEST_ORIGIN}/api/auth/observation/${scenario}`,
+          { headers: { "x-request-id": requestId } },
+        );
+        expect(response.status).toBe(500);
+        expect(response.headers.get("x-request-id")).toBe(requestId);
+        const body = await response.text();
+        expect(body ? JSON.parse(body) : null).toStrictEqual(
+          scenario === "unexpected"
+            ? null
+            : {
+                code: "FIXTURE_INTERNAL",
+                message: `fixture-api-${requestId}`,
+              },
+        );
+      }),
+    );
+    await expect.poll(() => logs.length).toBe(12);
+    for (let index = 0; index < 12; index++) {
+      const requestId = `auth-worker-${index}`;
+      const matched = logs.filter((log) => log.message.includes(`"requestId":"${requestId}"`));
+      expect(matched).toHaveLength(1);
+      const line = matched[0]?.message;
+      if (!line) {
+        throw new Error("Expected workerd auth diagnostic");
+      }
+      expect(line.split("\n")).toHaveLength(1);
+      expect(JSON.parse(line)).toMatchObject({
+        requestId,
+        runtime: "worker",
+        path: "/api/auth/*",
+        phase: index % 2 === 0 ? "auth.handler" : "auth.callback",
+        error: {
+          message: `${index % 2 === 0 ? "fixture-error" : "fixture-api"}-${requestId}`,
+          causes: [{ message: `fixture-cause-${requestId}` }],
+        },
+      });
+    }
+    logs.length = 0;
+    const outerCases = ["on-request", "initialization"] as const;
+    expect(outerCases).toHaveLength(2);
+    for (const scenario of outerCases) {
+      const response = await worker.dispatchFetch(
+        `${TEST_ORIGIN}/api/auth/observation/${scenario}`,
+        { headers: { "x-request-id": `auth-worker-${scenario}` } },
+      );
+      expect(response.status).toBe(500);
+      expect(response.statusText).toBe("Internal Server Error");
+      expect(await response.text()).toBe("");
+      expect(response.headers.get("x-request-id")).toBe(`auth-worker-${scenario}`);
+    }
+    await expect.poll(() => logs.length).toBe(2);
+    for (const log of logs) {
+      expect(JSON.parse(log.message)).toMatchObject({
+        runtime: "worker",
+        phase: "auth.handler",
+        error: { type: "Error", causes: [{ type: "Error" }] },
+      });
+    }
+    logs.length = 0;
+    // A raw error that Better Auth gives only to its logger joins the request's single record.
+    const libraryFailure = await worker.dispatchFetch(
+      `${TEST_ORIGIN}/api/auth/observation/library-error`,
+      { headers: { "x-request-id": "auth-worker-library-error" } },
+    );
+    expect(libraryFailure.status).toBe(500);
+    await expect.poll(() => logs.length).toBe(1);
+    expect(JSON.parse(logs[0]?.message ?? "")).toMatchObject({
+      requestId: "auth-worker-library-error",
+      runtime: "worker",
+      phase: "auth.response",
+      libraryError: {
+        message: "fixture-error-auth-worker-library-error",
+        causes: [{ message: "fixture-cause-auth-worker-library-error" }],
+      },
+    });
+    logs.length = 0;
+    const httpFailure = await worker.dispatchFetch(`${TEST_ORIGIN}/test/http-non-error`, {
+      headers: { "x-request-id": "worker-http-non-error" },
+    });
+    expect(httpFailure.status).toBe(500);
+    expect(httpFailure.headers.get("x-request-id")).toBe("worker-http-non-error");
+    await expect(httpFailure.json()).resolves.toStrictEqual({
+      code: "INTERNAL_SERVER_ERROR",
+      codeNumber: 10007,
+      kind: "internal",
+      message: "Internal server error.",
+      requestId: "worker-http-non-error",
+    });
+    await expect.poll(() => logs.length).toBe(1);
+    const httpLog = logs[0]?.message;
+    if (!httpLog) {
+      throw new Error("Expected a workerd HTTP diagnostic");
+    }
+    expect(JSON.parse(httpLog)).toMatchObject({
+      requestId: "worker-http-non-error",
+      runtime: "worker",
+      msg: "Unexpected HTTP error",
+      path: "/test/http-non-error",
+      error: {
+        type: "TenonInternalException",
+        causes: [{ type: "string", message: "worker-http-string-fault" }],
+      },
+    });
+  } finally {
+    try {
+      await authWorker?.dispose();
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }
+}, 30000);

@@ -1,5 +1,7 @@
 import { base } from "#/errors/common-errors.base.ts";
+import { rpcErrorDataSchema } from "#/errors/schemas/rpc-error.schema.ts";
 import { access } from "#/permissions/utils/access.util.ts";
+import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { accountMeInputSchema, accountMeOutputSchema } from "./schemas/account-me.schema.ts";
 import {
@@ -20,7 +22,16 @@ export const accountContract = {
     .output(accountMeOutputSchema),
   completePasswordSetup: base
     .meta(access("signed-in"))
-    .errors({ PASSWORD_REUSED: {}, PASSWORD_SETUP_NOT_REQUIRED: {} })
+    .errors({
+      [TENON_ERRORS.PASSWORD_REUSED.code]: {
+        message: TENON_ERRORS.PASSWORD_REUSED.message,
+        data: rpcErrorDataSchema,
+      },
+      [TENON_ERRORS.PASSWORD_SETUP_NOT_REQUIRED.code]: {
+        message: TENON_ERRORS.PASSWORD_SETUP_NOT_REQUIRED.message,
+        data: rpcErrorDataSchema,
+      },
+    })
     .input(completePasswordSetupInputSchema)
     .output(completePasswordSetupOutputSchema),
   signInOptions: base

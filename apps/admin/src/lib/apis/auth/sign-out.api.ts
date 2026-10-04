@@ -2,14 +2,14 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { removeCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { authClient } from "#/lib/instances/auth.instance.ts";
+import { AUTH_FETCH_OPTIONS } from "#/lib/utils/auth-exception.util.ts";
 
+// Share the same native Auth boundary between the sign-out action and central session recovery.
 export async function signOut() {
-  const { error } = await authClient.signOut();
-  if (error) {
-    throw error;
-  }
+  await authClient.signOut({}, AUTH_FETCH_OPTIONS);
 }
 
+// Clear authenticated account data after acknowledgement, while allowing the caller to finish navigation.
 export function useSignOut(options: { onSuccess?: () => Promise<void> } = {}) {
   const queryClient = useQueryClient();
   return useMutation({

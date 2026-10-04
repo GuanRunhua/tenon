@@ -14,6 +14,7 @@ cp apps/api/.env.example apps/api/.env.local
 Set the database URL and a random authentication secret in `apps/api/.env.local`. The default public origin is `http://localhost:16000`. Then:
 
 ```sh
+pnpm build:packages
 pnpm --filter api db:migrate
 pnpm --filter api db:seed
 pnpm dev
@@ -22,6 +23,8 @@ pnpm dev
 The seed creates the first super administrator from the `SUPER_ADMIN_*` values in `apps/api/.env.local`. Set an initial `SUPER_ADMIN_PASSWORD` of 8 to 128 characters first; the account replaces it at its first sign-in.
 
 Admin listens on port 16000 and proxies `/api` to the API on port 16500. `/api/health` returns the configured version and commit. The initial application shell loads the current session; account screens belong to subsequent requirements.
+
+Both shared packages export built ESM and declarations from `dist`. `pnpm dev` uses Turbo watch to build them before either app starts and rebuild them in dependency order after changes. It restarts affected app servers after their dependencies finish. Changes to an app's own source use Vite HMR or Node's existing watcher without a second Turbo restart.
 
 ## Checks and builds
 
@@ -32,7 +35,9 @@ pnpm check
 pnpm build
 ```
 
-Checks cover formatting, lint, all workspace types, real PostgreSQL integration, and the Wrangler bundle in Miniflare. Admin builds to `apps/admin/dist/client/index.html`; the API build is a Wrangler dry run. Tests and builds require no deployed Cloudflare environment.
+Checks first build the shared packages and run `pnpm check:packages`, which consumes their packed artifacts outside the workspace. They also cover formatting, lint, all workspace types, real PostgreSQL integration, and the Wrangler bundle in Miniflare. Admin builds to `apps/admin/dist/client/index.html`; the API build is a Wrangler dry run. Tests and builds require no deployed Cloudflare environment.
+
+Before running a direct workspace command such as `pnpm --filter api db:seed`, `pnpm --filter admin typecheck` or a single Vitest file, run `pnpm build:packages` after installing or changing a shared package. Root `check`, `test`, `build` and `dev` arrange the required package builds automatically.
 
 ## Documentation
 

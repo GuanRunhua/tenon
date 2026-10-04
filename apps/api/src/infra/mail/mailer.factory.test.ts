@@ -19,7 +19,7 @@ it("writes each message as one JSON log line with the log provider", async () =>
   const info = vi.spyOn(console, "info").mockImplementation(() => {});
   const sendMail = createMailer(
     loadConfig({ ...SOURCE, MAIL_PROVIDER: "log" }),
-    createLogger("mail-test", "info"),
+    createLogger({ requestId: "mail-test", level: "info", service: "tenon-api", runtime: "node" }),
   );
   if (!sendMail) {
     throw new Error("Expected the log provider");
@@ -34,6 +34,9 @@ it("writes each message as one JSON log line with the log provider", async () =>
   }
   expect(JSON.parse(line)).toStrictEqual({
     ...message,
+    timestamp: expect.any(String),
+    service: "tenon-api",
+    runtime: "node",
     level: "info",
     msg: "Mail message",
     requestId: "mail-test",
@@ -41,5 +44,15 @@ it("writes each message as one JSON log line with the log provider", async () =>
 });
 
 it("configures no provider when MAIL_PROVIDER is unset", () => {
-  expect(createMailer(loadConfig(SOURCE), createLogger("mail-test", "info"))).toBeUndefined();
+  expect(
+    createMailer(
+      loadConfig(SOURCE),
+      createLogger({
+        requestId: "mail-test",
+        level: "info",
+        service: "tenon-api",
+        runtime: "node",
+      }),
+    ),
+  ).toBeUndefined();
 });

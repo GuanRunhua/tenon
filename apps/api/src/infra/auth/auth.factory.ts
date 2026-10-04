@@ -8,10 +8,13 @@ import type { Db } from "#/infra/db/db.factory.ts";
 import * as schema from "#/infra/db/schema/auth.table.ts";
 import type { SendMail } from "#/infra/mail/types/mail.types.ts";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@tenon/contracts";
+import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { createPasswordResetMessage } from "./templates/password-reset.template.ts";
 import { getAccountState } from "./utils/account-state.util.ts";
+import { keepAuthLibraryError, observeAuthError } from "./utils/auth-error.util.ts";
 
+// Authentication hooks read the latest account state instead of trusting session snapshots.
 async function readAccountState(db: Db, userId: string) {
   const user = await db.query.users.findFirst({
     columns: { isPasswordSetupRequired: true, disabledAt: true, deletedAt: true },
@@ -81,7 +84,7 @@ export function createAuth(db: Db, config: Config, sendMail: SendMail | undefine
             }
             if (state === "disabled") {
               throw APIError.from("FORBIDDEN", {
-                code: "ACCOUNT_DISABLED",
+                code: TENON_ERRORS.ACCOUNT_DISABLED.code,
                 message: "Account is disabled",
               });
             }
@@ -95,8 +98,9 @@ export function createAuth(db: Db, config: Config, sendMail: SendMail | undefine
       ipAddress: { ipAddressHeaders: [config.TRUSTED_IP_HEADER] },
     },
     plugins: [admin()],
-    // The HTTP boundary logs failures with a request id, without auth payloads.
-    logger: { disabled: true },
+    onAPIError: { onError: observeAuthError },
+    // The request boundary owns diagnostics; the library logger only hands raw errors to that record.
+    logger: { level: "error", log: keepAuthLibraryError },
   });
 }
 

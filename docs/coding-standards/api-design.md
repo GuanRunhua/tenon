@@ -26,9 +26,9 @@ Applies to RPC and HTTP contracts and to the clients that consume them.
 
 ## Errors
 
-- Error codes are a stable part of the contract, written in UPPER_SNAKE. Error `data` carries only structured fields, such as the ID of a conflicting record.
-- Declare errors common to every operation once; declare an operation-specific error on that operation.
-- Clients translate error codes into user-facing text. A server `message` is diagnostic text, not a UI contract.
+- `@tenon/exceptions` owns every UPPER_SNAKE code, stable domain-based `codeNumber`, semantic kind and fixed English fallback message in `TENON_ERRORS`. Reference its definitions or `.code`; derive code types from the registry. Public `data` follows the definition's schema.
+- Declare common errors once on the contracts `base`; each operation selects its own additional definitions. Every oRPC declaration validates `data.tenon` with the shared public error schema. The API owns HTTP status mappings.
+- Clients translate codes and validated field-rule parameters in their current language. The public `message` is fixed English fallback text; internal messages, stack and cause stay in backend diagnostics. Public DTOs carry the normalized request ID, and validation issues expose only path, rule code and constrained params.
 
 ## Compatibility
 
