@@ -2,6 +2,14 @@ import { eq } from "drizzle-orm";
 import { beforeAll, expect, it } from "vitest";
 
 import { createTestRuntime } from "#test/runtime.ts";
+import {
+  DEFAULT_BRAND_COLOR,
+  DEFAULT_LAYOUT_PREFERENCES,
+  DEFAULT_THEME_MODE,
+  layoutPreferencesSchema,
+  localeSchema,
+  themeModeSchema,
+} from "@tenon/contracts/schemas";
 
 import { userPreferences } from "./account.table.ts";
 import { users } from "./auth.table.ts";
@@ -28,10 +36,30 @@ it("enforces preference defaults, locale, uniqueness and the cascading user rela
   expect(preference).toMatchObject({
     userId: user.id,
     locale: "en",
+    themeMode: DEFAULT_THEME_MODE,
+    brandColor: DEFAULT_BRAND_COLOR,
+    layout: {},
     createdAt: expect.any(Date),
     updatedAt: expect.any(Date),
   });
   expect(preference?.id[14]).toBe("7");
+  expect(layoutPreferencesSchema.parse(preference?.layout)).toStrictEqual(
+    DEFAULT_LAYOUT_PREFERENCES,
+  );
+  expect(themeModeSchema.options).toHaveLength(3);
+  for (const themeMode of themeModeSchema.options) {
+    await runtime.pool.query("update user_preferences set theme_mode = $1 where user_id = $2", [
+      themeMode,
+      user.id,
+    ]);
+  }
+  expect(localeSchema.options).toHaveLength(2);
+  for (const locale of localeSchema.options) {
+    await runtime.pool.query("update user_preferences set locale = $1 where user_id = $2", [
+      locale,
+      user.id,
+    ]);
+  }
   await expect(
     runtime.pool.query("update user_preferences set locale = $1 where user_id = $2", [
       "fr",
@@ -54,4 +82,40 @@ it("enforces preference defaults, locale, uniqueness and the cascading user rela
   expect(
     await runtime.db.query.userPreferences.findMany({ where: { userId: user.id } }),
   ).toStrictEqual([]);
+});
+
+it("constrains appearance scalars and JSON object shape in PostgreSQL", async () => {
+  const [user] = await runtime.db
+    .insert(users)
+    .values({ name: "Appearance", email: `${crypto.randomUUID()}@example.test` })
+    .returning({ id: users.id });
+  if (!user) {
+    throw new Error("Expected a user fixture");
+  }
+  await runtime.db.insert(userPreferences).values({ userId: user.id });
+  const failures = [
+    ["theme_mode", "auto", "user_preferences_theme_mode_check"],
+    ["brand_color", "#ABCDEF", "user_preferences_brand_color_check"],
+    ["brand_color", "#fff", "user_preferences_brand_color_check"],
+    ["layout", "[]", "user_preferences_layout_check"],
+    ["layout", "null", "user_preferences_layout_check"],
+    ["layout", "5", "user_preferences_layout_check"],
+  ] as const;
+  expect(failures).toHaveLength(6);
+  for (const [column, value, constraint] of failures) {
+    // Column names come only from this fixed test table; values stay parameterized.
+    await expect(
+      runtime.pool.query(`update user_preferences set ${column} = $1 where user_id = $2`, [
+        value,
+        user.id,
+      ]),
+    ).rejects.toMatchObject({ code: "23514", constraint });
+  }
+  for (const column of ["theme_mode", "brand_color", "layout"]) {
+    await expect(
+      runtime.pool.query(`update user_preferences set ${column} = null where user_id = $1`, [
+        user.id,
+      ]),
+    ).rejects.toMatchObject({ code: "23502" });
+  }
 });

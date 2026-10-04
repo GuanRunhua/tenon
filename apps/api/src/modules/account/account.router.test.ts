@@ -11,6 +11,7 @@ import {
   getSessionCookie,
   TEST_ORIGIN,
 } from "#test/runtime.ts";
+import { appearanceSchema } from "@tenon/contracts/schemas";
 
 let runtime: ReturnType<typeof createTestRuntime>;
 
@@ -72,6 +73,7 @@ it("signs in a database-generated user and returns only the account contract fie
     email: user.email,
     name: user.name,
     isPasswordSetupRequired: false,
+    appearance: appearanceSchema.parse({}),
     locale: "en",
   });
   expect(getSession).toHaveBeenCalledTimes(1);
@@ -91,6 +93,7 @@ it("rejects the same previously valid cookie after signing out", async () => {
     email: user.email,
     name: user.name,
     isPasswordSetupRequired: false,
+    appearance: appearanceSchema.parse({}),
     locale: "en",
   });
 
@@ -248,6 +251,7 @@ it("reports pending first-password setup through account.me", async () => {
     email: user.email,
     name: user.name,
     isPasswordSetupRequired: true,
+    appearance: appearanceSchema.parse({}),
     locale: "en",
   });
 });
@@ -269,6 +273,7 @@ it("completes first-password setup, keeps the calling session and revokes the ot
     email,
     name: user.name,
     isPasswordSetupRequired: false,
+    appearance: appearanceSchema.parse({}),
     locale: "en",
   });
   await expect(otherClient.account.me()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
@@ -438,6 +443,7 @@ it("creates one preference on concurrent first saves, reuses it and leaves authe
     email,
     name: user.name,
     isPasswordSetupRequired: false,
+    appearance: appearanceSchema.parse({}),
     locale: "zh-CN",
   };
   const saves = await Promise.all([
@@ -539,4 +545,178 @@ it("keeps locale writes behind account RPC when generic auth user updates includ
     ).toStrictEqual(original);
   }
   await expect(client.account.me()).resolves.toMatchObject({ locale: "zh-CN" });
+});
+
+it("merges concurrent appearance fields, returns the full account and preserves language and other accounts", async () => {
+  const { user, cookie, email, password } = await signIn();
+  const other = await signIn();
+  const client = createRpcClient(runtime.request, { cookie });
+  const originalUser = await runtime.db.query.users.findFirst({ where: { id: user.id } });
+  const defaults = await client.account.me();
+  expect(defaults.appearance).toStrictEqual(appearanceSchema.parse({}));
+  expect(
+    await runtime.db.query.userPreferences.findMany({ where: { userId: user.id } }),
+  ).toStrictEqual([]);
+  await Promise.all([
+    client.account.updatePreferences({ themeMode: "dark", layout: { tabs: false } }),
+    client.account.updatePreferences({ brandColor: "#d946ef", layout: { breadcrumb: false } }),
+    client.account.updatePreferences({
+      layout: { tabMaxWidth: 320, tabStyle: "solid", pageTransition: "none" },
+    }),
+    client.account.updateLocale({ locale: "zh-CN" }),
+  ]);
+  const expected = {
+    ...defaults,
+    locale: "zh-CN",
+    appearance: {
+      themeMode: "dark",
+      brandColor: "#d946ef",
+      layout: {
+        tabs: false,
+        breadcrumb: false,
+        tabMaxWidth: 320,
+        tabStyle: "solid",
+        pageTransition: "none",
+      },
+    },
+  };
+  await expect(client.account.me()).resolves.toStrictEqual(expected);
+  const rows = await runtime.db.query.userPreferences.findMany({ where: { userId: user.id } });
+  expect(rows).toHaveLength(1);
+  await runtime.db
+    .update(userPreferences)
+    .set({ updatedAt: new Date(0) })
+    .where(eq(userPreferences.userId, user.id));
+  await expect(client.account.updatePreferences({ layout: { tabs: true } })).resolves.toStrictEqual(
+    {
+      ...expected,
+      appearance: { ...expected.appearance, layout: { ...expected.appearance.layout, tabs: true } },
+    },
+  );
+  const updated = await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } });
+  expect(updated?.updatedAt.getTime()).toBeGreaterThan(0);
+  expect(updated?.createdAt).toStrictEqual(rows[0]?.createdAt);
+  const saved = await client.account.updateLocale({ locale: "en" });
+  expect(saved.appearance).toStrictEqual({
+    ...expected.appearance,
+    layout: { ...expected.appearance.layout, tabs: true },
+  });
+  const secondSession = await requestSignIn(email, password);
+  await expect(
+    createRpcClient(runtime.request, { cookie: getSessionCookie(secondSession) }).account.me(),
+  ).resolves.toStrictEqual(saved);
+  await expect(
+    createRpcClient(runtime.request, { cookie: other.cookie }).account.me(),
+  ).resolves.toMatchObject({ appearance: appearanceSchema.parse({}) });
+  expect(
+    await runtime.db.query.userPreferences.findMany({ where: { userId: other.user.id } }),
+  ).toStrictEqual([]);
+  expect(await runtime.db.query.users.findFirst({ where: { id: user.id } })).toStrictEqual(
+    originalUser,
+  );
+});
+
+it("rejects invalid appearance patches and account states before writing preferences", async () => {
+  await expect(
+    createRpcClient(runtime.request).account.updatePreferences({ themeMode: "dark" }),
+  ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  const pending = await signIn({ isPasswordSetupRequired: true });
+  await expect(
+    createRpcClient(runtime.request, { cookie: pending.cookie }).account.updatePreferences({
+      themeMode: "dark",
+    }),
+  ).rejects.toMatchObject({ code: "PASSWORD_SETUP_REQUIRED" });
+  expect(
+    await runtime.db.query.userPreferences.findMany({ where: { userId: pending.user.id } }),
+  ).toStrictEqual([]);
+  const { user, cookie } = await signIn();
+  const inputs = [
+    {},
+    { layout: {} },
+    { themeMode: "dark", userId: pending.user.id },
+    { themeMode: "auto" },
+    { brandColor: "#ABCDEF" },
+    { brandColor: "#abc" },
+    { layout: { tabs: null } },
+    { layout: { tabMaxWidth: 121 } },
+    { layout: { tabMaxWidth: 328 } },
+    { unknown: true },
+  ];
+  expect(inputs).toHaveLength(10);
+  for (const input of inputs) {
+    const response = await runtime.request(
+      new Request(`${TEST_ORIGIN}/api/rpc/account/updatePreferences`, {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ json: input }),
+      }),
+    );
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ json: { code: "BAD_REQUEST" } });
+  }
+  for (const state of ["disabled", "deleted"] as const) {
+    await runtime.db
+      .update(users)
+      .set(state === "disabled" ? { disabledAt: new Date() } : { deletedAt: new Date() })
+      .where(eq(users.id, user.id));
+    await expect(
+      createRpcClient(runtime.request, { cookie }).account.updatePreferences({ themeMode: "dark" }),
+    ).rejects.toMatchObject({ code: state === "disabled" ? "ACCOUNT_DISABLED" : "UNAUTHORIZED" });
+  }
+  expect(
+    await runtime.db.query.userPreferences.findMany({ where: { userId: user.id } }),
+  ).toStrictEqual([]);
+});
+
+it("does not silently replace invalid persisted layout fields with defaults", async () => {
+  const { user, cookie } = await signIn();
+  await runtime.db
+    .insert(userPreferences)
+    .values({ userId: user.id, layout: { tabStyle: "invalid" } });
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  await expect(createRpcClient(runtime.request, { cookie }).account.me()).rejects.toMatchObject({
+    code: "INTERNAL_SERVER_ERROR",
+  });
+  expect(log).toHaveBeenCalledOnce();
+  expect(
+    await runtime.db.query.userPreferences.findFirst({
+      columns: { layout: true },
+      where: { userId: user.id },
+    }),
+  ).toStrictEqual({ layout: { tabStyle: "invalid" } });
+});
+
+it("projects unknown stored layout keys away while keeping subsequent preference and locale saves usable", async () => {
+  const { user, cookie } = await signIn();
+  await runtime.db.insert(userPreferences).values({
+    userId: user.id,
+    layout: { tabs: false, retiredSidebarMode: "legacy" },
+  });
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const client = createRpcClient(runtime.request, { cookie });
+  const initial = await client.account.me();
+  expect(initial.appearance.layout).toStrictEqual({
+    ...appearanceSchema.parse({}).layout,
+    tabs: false,
+  });
+  const changed = await client.account.updatePreferences({
+    themeMode: "dark",
+    layout: { breadcrumb: false },
+  });
+  expect(changed.appearance).toStrictEqual({
+    ...initial.appearance,
+    themeMode: "dark",
+    layout: { ...initial.appearance.layout, breadcrumb: false },
+  });
+  await expect(client.account.updateLocale({ locale: "zh-CN" })).resolves.toStrictEqual({
+    ...changed,
+    locale: "zh-CN",
+  });
+  expect(
+    await runtime.db.query.userPreferences.findFirst({
+      columns: { layout: true },
+      where: { userId: user.id },
+    }),
+  ).toStrictEqual({ layout: { tabs: false, breadcrumb: false, retiredSidebarMode: "legacy" } });
+  expect(log).not.toHaveBeenCalled();
 });

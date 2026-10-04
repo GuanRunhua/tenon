@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import { localeSchema } from "#/common/schemas/locale.schema.ts";
 
+import { appearanceSchema } from "./preferences.schema.ts";
+
 export const accountMeInputSchema = z.void();
 
 export const accountMeOutputSchema = z.object({
@@ -10,4 +12,5 @@ export const accountMeOutputSchema = z.object({
   name: z.string(),
   isPasswordSetupRequired: z.boolean(),
   locale: localeSchema,
+  appearance: appearanceSchema,
 });

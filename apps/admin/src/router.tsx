@@ -2,8 +2,10 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { I18nextProvider } from "react-i18next";
 
+import { AppearanceFeedback } from "#/components/appearance/appearance-feedback/appearance-feedback.tsx";
 import { PageNotFound } from "#/components/errors/page-not-found/page-not-found.tsx";
 import { RouteError } from "#/components/errors/route-error/route-error.tsx";
+import { Toaster } from "#/components/ui/toast.tsx";
 import { getCachedAccount, removeCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { signOut } from "#/lib/apis/auth/sign-out.api.ts";
 import { MAIN_CONTENT_ID } from "#/lib/constants/navigation.constants.ts";
@@ -48,7 +50,12 @@ export function getRouter() {
     defaultPreloadStaleTime: 0,
     Wrap: ({ children }) => (
       <QueryClientProvider client={queryClient}>
-        <I18nextProvider i18n={i18n}>{children}</I18nextProvider>
+        <I18nextProvider i18n={i18n}>
+          <Toaster>
+            {children}
+            <AppearanceFeedback />
+          </Toaster>
+        </I18nextProvider>
       </QueryClientProvider>
     ),
   });

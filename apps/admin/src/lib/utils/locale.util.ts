@@ -34,10 +34,17 @@ export async function loadLocale(i18n: i18n, locale: Locale) {
   }
 }
 
-export async function applyLocale(i18n: i18n, locale: Locale) {
+// Interactive choices can outlive their account; layouts omit the guard and keep their existing lifecycle.
+export async function applyLocale(i18n: i18n, locale: Locale, isCurrentOperation?: () => boolean) {
   // i18next switches even when a file fails, mixing languages, so load first.
   await loadLocale(i18n, locale);
+  if (isCurrentOperation?.() === false) {
+    return;
+  }
   await i18n.changeLanguage(locale);
+  if (isCurrentOperation?.() === false) {
+    return;
+  }
   try {
     localStorage.setItem(LOCALE_STORAGE_KEY, locale);
   } catch {

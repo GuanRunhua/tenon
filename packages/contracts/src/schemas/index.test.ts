@@ -8,11 +8,19 @@ it("exports form schemas and constants without loading @orpc/contract", async ()
   const schemas = await import("./index.ts");
 
   expect(Object.keys(schemas).sort()).toStrictEqual([
+    "DEFAULT_BRAND_COLOR",
+    "DEFAULT_LAYOUT_PREFERENCES",
+    "DEFAULT_THEME_MODE",
     "PASSWORD_MAX_LENGTH",
     "PASSWORD_MIN_LENGTH",
+    "appearanceSchema",
+    "brandColorSchema",
     "completePasswordSetupInputSchema",
+    "layoutPreferencesSchema",
     "localeSchema",
     "passwordSchema",
+    "themeModeSchema",
     "updateLocaleInputSchema",
+    "updatePreferencesInputSchema",
   ]);
 });

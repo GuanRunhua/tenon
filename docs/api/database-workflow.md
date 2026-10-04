@@ -33,7 +33,13 @@ Committed migrations, data migrations and destructive changes follow the [migrat
 
 ## Application tables
 
-Use [user_preferences](../../apps/api/src/infra/db/schema/account.table.ts) as the non-auth table example: database-generated UUIDv7, timezone-aware timestamps, named constraints and a real foreign key. Its optional one-to-one user relationship lives in [relations.ts](../../apps/api/src/infra/db/relations.ts). The account module owns language preferences; Better Auth regeneration does not touch this table. Missing rows use English until the first atomic upsert, so no account-creation hook or backfill is needed.
+Use [user_preferences](../../apps/api/src/infra/db/schema/account.table.ts) as the non-auth table example: database-generated UUIDv7, timezone-aware timestamps, named constraints and a real foreign key. Its optional one-to-one user relationship lives in [relations.ts](../../apps/api/src/infra/db/relations.ts). The account module owns language and appearance preferences; Better Auth regeneration does not touch this table. Missing rows return English, system theme, the default blue and completed layout defaults without creating a row. The first preference save atomically upserts the actor's row, so no account-creation hook or backfill is needed.
+
+Theme mode and brand colour have database defaults, NOT NULL and CHECK constraints. Layout stores only explicitly written fields in a JSONB object, defaults to `{}` and has an object-shape CHECK. Its field defaults and validation are owned by the shared contract: this is an intentional exception to the database standard's per-field defaults and constraints, because there is one contract-validated business writer and defaults must remain shared with browser consumers. Before adding a writer that bypasses that contract, or SQL queries depending on layout fields, add the relevant database constraints/defaults or promote those fields to columns.
+
+Partial layout updates merge JSONB in the upsert statement; they never read, spread and overwrite the whole object in application code. Input patch schemas do not apply output defaults to omitted fields. Both language and appearance updates return the complete preference columns from the write so their account responses do not reuse a stale pre-write appearance.
+
+Stored layout reads project only the current contract's fields, dropping unknown keys from responses while preserving them in JSONB. This keeps accounts readable after a layout field is removed or the API is rolled back. Known fields still require valid values; preference write inputs reject unknown fields at both levels.
 
 ## Regenerating the auth schema
 

@@ -13,12 +13,17 @@ import {
   signInOptionsOutputSchema,
 } from "./schemas/sign-in-options.schema.ts";
 import { updateLocaleInputSchema } from "./schemas/update-locale.schema.ts";
+import { updatePreferencesInputSchema } from "./schemas/update-preferences.schema.ts";
 
 export const accountContract = {
   me: base.meta(access("signed-in")).input(accountMeInputSchema).output(accountMeOutputSchema),
   updateLocale: base
     .meta(access("authenticated"))
     .input(updateLocaleInputSchema)
+    .output(accountMeOutputSchema),
+  updatePreferences: base
+    .meta(access("authenticated"))
+    .input(updatePreferencesInputSchema)
     .output(accountMeOutputSchema),
   completePasswordSetup: base
     .meta(access("signed-in"))

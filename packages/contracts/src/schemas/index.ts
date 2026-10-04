@@ -6,3 +6,21 @@ export { completePasswordSetupInputSchema } from "#/modules/account/schemas/comp
 export type { CompletePasswordSetupInput } from "#/modules/account/schemas/complete-password-setup.schema.ts";
 export { updateLocaleInputSchema } from "#/modules/account/schemas/update-locale.schema.ts";
 export type { UpdateLocaleInput } from "#/modules/account/schemas/update-locale.schema.ts";
+export {
+  DEFAULT_BRAND_COLOR,
+  DEFAULT_LAYOUT_PREFERENCES,
+  DEFAULT_THEME_MODE,
+} from "#/modules/account/constants/preferences.constants.ts";
+export {
+  appearanceSchema,
+  themeModeSchema,
+  brandColorSchema,
+  layoutPreferencesSchema,
+} from "#/modules/account/schemas/preferences.schema.ts";
+export type {
+  Appearance,
+  ThemeMode,
+  LayoutPreferences,
+} from "#/modules/account/schemas/preferences.schema.ts";
+export { updatePreferencesInputSchema } from "#/modules/account/schemas/update-preferences.schema.ts";
+export type { UpdatePreferencesInput } from "#/modules/account/schemas/update-preferences.schema.ts";

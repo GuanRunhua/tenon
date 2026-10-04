@@ -1,0 +1,218 @@
+import { readFileSync } from "node:fs";
+
+import { expect, it } from "vitest";
+
+import { BRAND_PRESETS } from "#/lib/constants/appearance.constants.ts";
+
+import { deriveBrandColors } from "./brand-color.util.ts";
+
+// Independent matrix evaluation tests the serialized CSS, not internal solver state.
+function readColor(css: string) {
+  const values = css.match(/[\d.]+/g)?.map(Number);
+  const [lightness, chroma, hue] = values ?? [];
+  if (lightness === undefined || chroma === undefined || hue === undefined) {
+    throw new Error(`Invalid test colour: ${css}`);
+  }
+  const a = chroma * Math.cos((hue * Math.PI) / 180);
+  const b = chroma * Math.sin((hue * Math.PI) / 180);
+  const lms = [
+    lightness + 0.3963377774 * a + 0.2158037573 * b,
+    lightness - 0.1055613458 * a - 0.0638541728 * b,
+    lightness - 0.0894841775 * a - 1.291485548 * b,
+  ].map((value) => value ** 3);
+  const rgb = [
+    [4.0767416621, -3.3077115913, 0.2309699292],
+    [-1.2684380046, 2.6097574011, -0.3413193965],
+    [-0.0041960863, -0.7034186147, 1.707614701],
+  ].map((row) => row.reduce((total, value, index) => total + value * (lms[index] ?? 0), 0));
+  return rgb.map((value) =>
+    value <= 0.0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - 0.055,
+  );
+}
+
+// WCAG luminance follows sRGB compositing, including the alpha brand surface.
+function measureContrast(left: number[], right: number[]) {
+  const luminance = (rgb: number[]) =>
+    rgb.reduce(
+      (total, value, index) =>
+        total +
+        (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4) *
+          ([0.2126, 0.7152, 0.0722][index] ?? 0),
+      0,
+    );
+  const [low, high] = [luminance(left), luminance(right)].sort((a, b) => a - b);
+  if (low === undefined || high === undefined) {
+    throw new Error("Missing luminance");
+  }
+  return (high + 0.05) / (low + 0.05);
+}
+
+const SURFACES = {
+  light: {
+    background: "oklch(1 0 0)",
+    card: "oklch(1 0 0)",
+    popover: "oklch(1 0 0)",
+    panel: "oklch(1 0 0)",
+    canvas: "oklch(0.972 0.004 262)",
+    muted: "oklch(0.97 0 0)",
+    accent: "oklch(0.97 0 0)",
+    secondary: "oklch(0.97 0 0)",
+  },
+  dark: {
+    background: "oklch(0.145 0 0)",
+    card: "oklch(0.205 0 0)",
+    popover: "oklch(0.205 0 0)",
+    panel: "oklch(0.185 0.003 262)",
+    canvas: "oklch(0.115 0.004 262)",
+    muted: "oklch(0.269 0 0)",
+    accent: "oklch(0.269 0 0)",
+    secondary: "oklch(0.269 0 0)",
+  },
+} as const;
+
+it("keeps every serialized brand pair in gamut and passes all four contrast groups", () => {
+  expect(BRAND_PRESETS).toHaveLength(6);
+  let seed = 701;
+  const randomColors = Array.from({ length: 128 }, () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return `#${(seed & 0xffffff).toString(16).padStart(6, "0")}`;
+  });
+  for (const hex of [
+    ...BRAND_PRESETS.map((preset) => preset.hex),
+    "#000000",
+    "#ffffff",
+    "#ffff00",
+    "#00ffff",
+    "#808080",
+    ...randomColors,
+  ]) {
+    const colors = deriveBrandColors(hex);
+    for (const mode of ["light", "dark"] as const) {
+      const brand = readColor(colors.css[mode]);
+      const foreground = readColor(
+        colors.css[mode === "light" ? "lightForeground" : "darkForeground"],
+      );
+      for (const channel of [...brand, ...foreground]) {
+        expect(channel, `${hex} ${mode} gamut`).toBeGreaterThanOrEqual(-0.000001);
+        expect(channel, `${hex} ${mode} gamut`).toBeLessThanOrEqual(1.000001);
+      }
+      expect(
+        measureContrast(brand, foreground),
+        `${hex} ${mode} foreground`,
+      ).toBeGreaterThanOrEqual(4.5);
+      for (const [name, css] of Object.entries(SURFACES[mode])) {
+        expect(
+          measureContrast(brand, readColor(css)),
+          `${hex} ${mode} ${name}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+      const alpha = mode === "light" ? 0.1 : 0.18;
+      const panel = readColor(SURFACES[mode].panel);
+      const soft = brand.map((value, index) => value * alpha + (panel[index] ?? 0) * (1 - alpha));
+      expect(measureContrast(brand, soft), `${hex} ${mode} soft`).toBeGreaterThanOrEqual(4.5);
+      expect(colors.actual[mode]).toMatch(/^#[0-9a-f]{6}$/);
+      expect(colors.isAdjusted[mode]).toBe(colors.actual[mode] !== hex);
+    }
+  }
+});
+
+it("keeps the solver surfaces and default fallback in step with the actual stylesheet", () => {
+  const sheet = readFileSync(new URL("../../styles.css", import.meta.url), "utf8");
+  for (const mode of ["light", "dark"] as const) {
+    const block = sheet.split(mode === "light" ? ":root {" : ".dark {")[1]?.split("}")[0];
+    for (const [name, css] of Object.entries(SURFACES[mode])) {
+      expect(block).toContain(`--${name}: ${css};`);
+    }
+  }
+  const colors = deriveBrandColors("#245fd4");
+  const expected = {
+    "brand-light": colors.css.light,
+    "brand-light-foreground": colors.css.lightForeground,
+    "brand-dark": colors.css.dark,
+    "brand-dark-foreground": colors.css.darkForeground,
+  };
+  for (const [name, value] of Object.entries(expected)) {
+    const actual = new RegExp(`--${name}:\\s*([^;]+);`).exec(sheet)?.[1];
+    if (!actual) {
+      throw new Error(`Missing CSS token ${name}`);
+    }
+    // The formatter removes trailing zeroes; compare the rendered numeric colour instead of typography.
+    expect(readColor(actual)).toStrictEqual(readColor(value));
+  }
+});
+
+// The browser rasterizes the final CSS mix; separately check the public hex representation.
+function quantizeColor(rgb: number[]) {
+  return rgb.map((channel) => Math.round(Math.min(1, Math.max(0, channel)) * 255) / 255);
+}
+
+it("keeps all four contrast groups above 4.5 after final 8-bit rasterization", () => {
+  let seed = 701;
+  const randomColors = Array.from({ length: 3000 }, () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return `#${(seed & 0xffffff).toString(16).padStart(6, "0")}`;
+  });
+  expect(randomColors).toHaveLength(3000);
+  const colors = [
+    "#c29162",
+    "#000000",
+    "#ffffff",
+    "#ffff00",
+    "#00ffff",
+    "#808080",
+    ...BRAND_PRESETS.map((preset) => preset.hex),
+    ...randomColors,
+  ];
+  expect(colors).toHaveLength(3012);
+  for (const hex of colors) {
+    const derived = deriveBrandColors(hex);
+    for (const mode of ["light", "dark"] as const) {
+      const brand = readColor(derived.css[mode]);
+      const rasterBrand = quantizeColor(brand);
+      const foreground = quantizeColor(
+        readColor(derived.css[mode === "light" ? "lightForeground" : "darkForeground"]),
+      );
+      const panel = readColor(SURFACES[mode].panel);
+      const rasterPanel = quantizeColor(panel);
+      const alpha = mode === "light" ? 0.1 : 0.18;
+      const cssTint = quantizeColor(
+        brand.map((value, index) => value * alpha + (panel[index] ?? 0) * (1 - alpha)),
+      );
+      const hexTint = quantizeColor(
+        rasterBrand.map((value, index) => value * alpha + (rasterPanel[index] ?? 0) * (1 - alpha)),
+      );
+      const backgrounds = {
+        foreground,
+        ...Object.fromEntries(
+          Object.entries(SURFACES[mode]).map(([name, css]) => [
+            name,
+            quantizeColor(readColor(css)),
+          ]),
+        ),
+        cssTint,
+        hexTint,
+      };
+      for (const [name, background] of Object.entries(backgrounds)) {
+        expect(
+          measureContrast(rasterBrand, background),
+          `${hex} ${mode} ${name}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+      const hover = quantizeColor(
+        brand.map((channel) => channel * 0.9 + (mode === "dark" ? 0.1 : 0)),
+      );
+      expect(
+        measureContrast(hover, foreground),
+        `${hex} ${mode} primary hover`,
+      ).toBeGreaterThanOrEqual(4.5);
+      const actualHex = `#${rasterBrand
+        .map((value) =>
+          Math.round(value * 255)
+            .toString(16)
+            .padStart(2, "0"),
+        )
+        .join("")}`;
+      expect(derived.actual[mode]).toBe(actualHex);
+    }
+  }
+});

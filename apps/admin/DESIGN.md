@@ -2,9 +2,9 @@
 name: Tenon Admin
 description: Single-tenant admin foundation; a conventional, polished enterprise interface with one brand colour.
 colors:
-  brand: "oklch(0.52 0.19 262)"
+  brand: "#245fd4"
   brand-foreground: "oklch(0.985 0 0)"
-  primary: "oklch(0.52 0.19 262)"
+  primary: "#245fd4"
   primary-foreground: "oklch(0.985 0 0)"
   background: "oklch(1 0 0)"
   foreground: "oklch(0.145 0 0)"
@@ -107,34 +107,36 @@ components:
 
 **Creative North Star: "The Well-Fitted Joint"**
 
-Tenon Admin is an Operate-mode tool: people come to finish a task quickly and leave. The world is a conventional enterprise interface (shadcn `base-nova` style on Base UI, neutral base colour) taken to a polished finish rather than given a decorative theme. Identity comes from two things only: the Tenon mark and one brand blue. Everything else is neutral grey on white.
+Tenon Admin is an Operate-mode tool: people come to finish a task quickly and leave. The world is a conventional enterprise interface (shadcn `base-nova` style on Base UI, neutral base colour) taken to a polished finish rather than given a decorative theme. Identity comes from the Tenon mark and one configurable brand colour, blue by default. Structural surfaces use neutral greys in light and dark modes.
 
-The first built expression is the guest flow (sign-in, first-password setup, forgot and reset password). Its layout is a two-column split on wide screens: a solid brand-blue panel carrying the mark, the wordmark and a figure stacked from the mark's own geometry, beside a pale blue gradient ground holding one centred white card. Narrow screens drop the panel and keep the card. The signed-in app layout carries the same world without the gradient: white panels float on a cool grey canvas, each lifted by one soft shadow. A floating sidebar holds the mark and the menu, a white top-bar card holds the sidebar toggle, breadcrumb, language and account, and the pages sit directly on the canvas with their content blocks in white cards.
+The first built expression is the guest flow (sign-in, first-password setup, forgot and reset password). Its layout is a two-column split on wide screens: a brand panel carrying the mark, the wordmark and a figure stacked from the mark's own geometry, beside a faint brand-tinted ground holding one centred card. Narrow screens drop the panel and keep the card. The signed-in app layout carries the same world without the gradient: panels float on a cool grey canvas, each lifted by one soft shadow. A floating sidebar holds the mark and the menu; the top-bar card holds the sidebar toggle, breadcrumb, theme switch, language and account. Pages sit directly on the canvas with their content blocks in cards. Dark mode retains the same geometry with darker surfaces.
 
-Placeholders, stated plainly: the brand blue and the Tenon mark are stand-ins until official values exist (PRODUCT.md: "No mark, logo or voice guide exists yet"). Dark-mode tokens are defined, but no UI applies the `.dark` class, so dark mode is unshipped.
+Placeholders, stated plainly: the brand blue and the Tenon mark are stand-ins until official values exist (PRODUCT.md: "No mark, logo or voice guide exists yet"). Theme mode and brand colour are account preferences with a browser cache for first paint. The shared switch applies dark mode on guest and signed-in pages; the settings panel and colour-picker UI remain planned.
 
 **Key Characteristics:**
 
-- One brand colour, spent only on primary action, links, focus, selection, success checks and the brand panel.
-- Neutral greys for everything structural; no secondary or tertiary accent.
-- Generous card radius with a soft, blue-tinted two-layer shadow on a pale blue gradient ground.
-- Signed in: white panels floating on a grey canvas, each with a single soft shadow.
+- One brand colour for primary action, links, focus, selection, success checks, the brand panel and the daytime theme-switch track/sun.
+- Neutral greys for structure in both modes; no secondary or tertiary accent.
+- Generous card radius with a soft two-layer guest-card shadow on a faint brand-tinted ground; dark mode uses neutral dark shadows.
+- Signed in: light or dark panels floating on a grey canvas, each with a single soft shadow.
 - 14px body, 24px titles, 40px controls on desktop and 44px on coarse pointers.
 - Typeface follows the language: Geist for Latin, PingFang SC / Microsoft YaHei / Noto Sans SC for Simplified Chinese.
 
 ## Colors
 
-A neutral grey scale on white, with a single medium-saturation blue as the only hue.
+A neutral surface scale in light and dark, with one user-selected brand hue. Frontmatter records the default light palette; runtime tokens supply the selected and derived values.
 
 ### Primary
 
-- **Tenon Blue (placeholder)** (`brand`): the only accent. `primary` and `ring` are aliases of it, so primary buttons, focus rings, links, the checked menu item, met password rules, info-message icons, the input caret and text selection (at 20% alpha) all move together when the real value lands. It also fills the wide-screen brand panel, with `brand-foreground` for the mark and wordmark there.
+- **Default Blue (placeholder)** (`#245fd4`): the initial brand choice. Six preset colours and arbitrary lowercase hex values are supported in data; their selection UI belongs to the future settings panel. The selected hex is preserved while derived light/dark pairs adjust OKLCH lightness and fit the sRGB gamut; dark mode also softens chroma. `primary`, `ring` and sidebar brand aliases follow `brand`.
+- **Readable pairs:** both modes keep at least 4.5:1 for foreground on brand, brand text on every base surface including the canvas, brand on muted/accent surfaces, and brand on a panel with 10% brand tint in light or 18% in dark. Checks include serialized CSS colours and final 8-bit output: mix in sRGB before quantizing the rendered tint, and cover the public hex colours separately. Keep browser rounding boundaries inside the contrast limit.
+- **Guest panel:** light mode uses brand with brand-foreground; dark mode mixes brand at 26% with a dark neutral and uses a separate light foreground. A dark button's foreground must not be reused on that dark panel.
 
 ### Neutral
 
-- **Paper White** (`background`, `card`): page and card surfaces.
+- **Background / Card** (`background`, `card`): white in light mode; neutral dark page and card surfaces in dark mode.
 - **Canvas** (`canvas`): the signed-in app layout's ground, a grey with a trace of the brand hue. Pages sit on it directly.
-- **Panel** (`panel`): the white of the app layout's floating panels (sidebar, top-bar card, drawer) and of content cards on the canvas. The sidebar colour follows it.
+- **Panel** (`panel`): the app layout's floating sidebar, top-bar card and drawer. It is white in light mode and `oklch(0.185 0.003 262)` in dark. The sidebar colour follows it in both modes; dark canvas is `oklch(0.115 0.004 262)`.
 - **Ink** (`foreground`): body text and titles.
 - **Quiet Grey** (`muted-foreground`, `oklch(0.52 0 0)`): descriptions, unmet requirements, secondary notes, idle icons. It is darker than shadcn's 0.556 so secondary text keeps 4.5:1 on the canvas (5.07) as well as on white.
 - **Mist** (`muted`): ghost-button hover and open-trigger fill.
@@ -143,11 +145,11 @@ A neutral grey scale on white, with a single medium-saturation blue as the only 
 
 ### Named Rules
 
-**The One Blue Rule.** The brand colour appears only on primary action, links, focus, selection, positive state and the brand panel. Structure, hover fills and borders stay neutral.
+**The One Brand Colour Rule.** Brand appears on primary action, links, focus, selection, positive state and the guest brand panel. The daytime theme-switch track and sun are the small-control exception. Structure, ordinary hover fills and borders stay neutral; the switch's moon, foreground clouds, stars and craters use neutral tokens. The back clouds echo the daytime track with a 24% brand mix.
 
-**The Single Source Rule.** Change the brand through `--brand` alone; `--primary` and `--ring` follow it. Never hard-code a blue elsewhere.
+**The Single Source Rule.** Appearance writes light/dark brand pairs; `--brand` and `--brand-foreground` select the active pair. Components consume these tokens and their primary/ring/sidebar aliases. The original account hex is the input, not a promise that every rendered use has identical lightness.
 
-**The Tinted Ground Rule.** Large brand-coloured areas other than the brand panel use the brand at low alpha only: the form ground is a vertical gradient from brand at 10% through 4% to white, and info messages sit on brand at 8%.
+**The Tinted Ground Rule.** Large brand-coloured areas other than the brand panel use the brand at low alpha only: the form ground fades from brand at 10% through 4% to the current background, and info messages sit on brand at 8%. Mix neutral colours in sRGB to avoid hue drift.
 
 ## Typography
 
@@ -172,7 +174,7 @@ Inputs render at 16px below the `md` breakpoint (768px) and 14px above it, so iO
 ## Layout
 
 - **Guest layout:** full `min-height: 100dvh`. At `lg` (1024px) and up, a brand panel takes 45% width and the form column the rest; the card is vertically centred with 96px bottom padding, and the panel's figure shares that centre line. The panel header and form header share the same 40px-tall, 24px/40px padded row so the mark and the language trigger align.
-- **Below `lg`:** the brand panel is hidden; a top bar carries the mark and wordmark on the left and the language selector on the right (16px side padding, 24px from `sm`). The card sits near the top (16px below the bar) so the soft keyboard leaves the submit button visible.
+- **Below `lg`:** the brand panel is hidden; a top bar carries the mark and wordmark on the left and the theme switch plus language selector on the right (16px side padding, 24px from `sm`). The card sits near the top (16px below the bar) so the soft keyboard leaves the submit button visible.
 - **Card:** one component at every width, max 400px wide; internal spacing 24px on phones and 32px from `sm` (640px). Form fields stack with 20px gaps; label to input is 8px.
 - **Touch:** on coarse pointers every control and link reaches 44px height (`pointer-coarse:` variants), including the forgot-password link and menu items.
 - **Reserved slots:** a "Remember me" checkbox at the start of the row under the password field, and third-party sign-in after the submit button, behind an "or" divider. The layout already reserves the row height so these slots can be added without shifting it.
@@ -181,7 +183,7 @@ Inputs render at 16px below the `md` breakpoint (768px) and 14px above it, so iO
 
 - **Frame:** full `100dvh` on the canvas. The sidebar panel and the top-bar card float 12px (`--float-gap`) from the viewport and from each other, with 16px corners (`--float-radius`); their top edges align. The top-bar card is 56px tall and stays put; only `main` scrolls beneath it.
 - **Breakpoints:** from 1024px the sidebar is open (a 256px panel) and remembers a manual collapse in the browser; from 768px to 1024px it starts as a 64px icon rail and its toggle expands it until reload; below 768px a menu button opens it as a floating drawer with the same gap and corners.
-- **Content:** 24px padding on desktop, 16px on phones, directly on the canvas; content blocks such as tables are white cards.
+- **Content:** 24px padding on desktop, 16px on phones, directly on the canvas; content blocks such as tables use card surfaces in the active mode.
 - **Page header:** the 24px title with an optional description on the left and actions on the right; below 768px the actions wrap under the title. It does not stick.
 
 ## Elevation & Depth
@@ -190,9 +192,9 @@ Mostly flat with a hairline ring. The lifted surfaces are the guest card and, si
 
 ### Shadow Vocabulary
 
-- **Card lift** (`0 1px 2px oklch(0.3 0.05 262 / 0.06), 0 16px 40px -16px oklch(0.3 0.1 262 / 0.28)` plus a 1px ring of foreground at 5%): the guest card. A tight contact shadow plus a long, soft, blue-tinted drop.
+- **Card lift** (`--guest-shadow`, exposed as `shadow-guest`, plus a 1px ring of foreground at 5%): the guest card. Light mode mixes the current brand at 6% for the `0 1px 2px` contact shadow and 28% for the `0 16px 40px -16px` drop. Dark mode uses `0 18px 44px -18px oklch(0 0 0 / 0.7)`.
 - **Popover** (Tailwind `shadow-md` plus a 1px ring of foreground at 10%): dropdown menus.
-- **Float** (`0 8px 28px oklch(0.3 0.06 262 / 0.08)`, `shadow-float`): the app layout's floating panels. Each also has a transparent 1px border, invisible normally, which forced-colors mode draws, because panel and canvas differ by only 1.08:1.
+- **Float** (`--float-shadow`, exposed as `shadow-float`): `0 8px 28px oklch(0.3 0.06 262 / 0.08)` in light mode and `0 8px 28px oklch(0 0 0 / 0.32)` in dark. Each panel retains a transparent 1px border for forced-colors mode. The Tailwind `--shadow-float` alias points at `--float-shadow`; it is not the value token.
 
 ### Named Rules
 
@@ -200,14 +202,14 @@ Mostly flat with a hairline ring. The lifted surfaces are the guest card and, si
 
 ## Shapes
 
-The radius scale derives from `--radius` (10px). Buttons, inputs, message boxes and menus use `lg` (10px); menu items use `md` (8px); the app layout's floating panels use `float` (16px, `--float-radius`); the guest card uses `2xl` (18px). Corners are rounded; there are no sharp-cornered or pill-shaped controls. The Tenon mark is built from rectangles only: a beam (20 by 10, at 55% opacity) and a tenon (8 by 10) rising from it. The brand-panel figure stacks three marks, alternately offset by half a tenon, each tenon set into a mortise in the beam above. It is generated from the same constants, so replacing the mark updates the figure too.
+The radius scale derives from `--radius` (10px). Buttons, inputs, message boxes and menus use `lg` (10px); menu items use `md` (8px); the app layout's floating panels use `float` (16px, `--float-radius`); the guest card uses `2xl` (18px). Corners are rounded. The small day/night switch is the deliberate pill-shaped exception; other controls retain the shared radius scale. The Tenon mark is built from rectangles only: a beam (20 by 10, at 55% opacity) and a tenon (8 by 10) rising from it. The brand-panel figure stacks three marks, alternately offset by half a tenon, each tenon set into a mortise in the beam above. It is generated from the same constants, so replacing the mark updates the figure too.
 
 ## Components
 
 ### Buttons
 
 - **Shape:** gently rounded (10px).
-- **Primary:** brand fill, white text, 500 weight; full width in forms, 40px tall (44px coarse). Hover drops to 80% opacity; press nudges down 1px. While pending, the button is disabled but stays focusable and shows a spinning Remix loader icon.
+- **Primary:** brand fill and the derived contrasting brand foreground, 500 weight; full width in forms, 40px tall (44px coarse). Hover uses the opaque `--primary-hover` fill: 90% brand mixed in sRGB with 10% black in light mode or 10% white in dark mode, keeping the foreground and its contrast. Press nudges down 1px. While pending, the button is disabled but stays focusable and shows a spinning Remix loader icon.
 - **Ghost:** transparent, grey Mist fill on hover or while its menu is open; used for the language trigger, the password-visibility toggle and the top-bar controls (sidebar toggle, account trigger).
 - **Focus:** border turns to the ring colour, plus a 3px ring at 50% alpha. App layout controls (menu items, top-bar buttons, the account trigger) use an opaque 2px ring instead, which keeps at least 3:1 against panel and canvas.
 - **Link:** brand text, 500 weight, underline on hover with a 4px offset.
@@ -215,7 +217,7 @@ The radius scale derives from `--radius` (10px). Buttons, inputs, message boxes 
 ### Inputs / Fields
 
 - **Style:** 1px hairline stroke, transparent fill, 10px radius, 40px tall (44px coarse). Labels sit above in label type.
-- **Focus:** ring-colour border plus a 3px ring at 50% alpha; the caret is brand blue.
+- **Focus:** ring-colour border plus a 3px ring at 50% alpha; the caret follows the current brand.
 - **Error:** destructive border and a 3px destructive ring at 20% alpha; the message appears below in 14px destructive text.
 - **Disabled:** 50% opacity on a faint input-tinted fill.
 - **Password:** a 40px ghost toggle (eye icon) sits flush inside the right edge; the password requirement list sits under the field, turning a grey hollow circle into a brand filled check as each rule is met.
@@ -223,17 +225,31 @@ The radius scale derives from `--radius` (10px). Buttons, inputs, message boxes 
 ### Cards / Containers
 
 - **Corner Style:** 18px on the guest card (base primitive is 14px).
-- **Background:** Paper White on the tinted ground.
+- **Background:** the current card surface on the faintly tinted ground.
 - **Shadow Strategy:** Card lift (see Elevation).
 - **Internal Padding:** 24px phone, 32px from 640px.
 
 ### Form Message
 
-A live region kept mounted above the form. The message is a 10px-rounded box with 12px by 10px padding: an error has a destructive 8% tint and a red warning icon, and an info message has a brand 8% tint and a blue information icon. Body text stays Ink.
+A live region kept mounted above the form. The message is a 10px-rounded box with 12px by 10px padding: an error has a destructive 8% tint and a red warning icon, and an info message has a brand 8% tint and a brand-coloured information icon. Body text stays Ink.
 
 ### Language Selector
 
-A ghost button with a globe icon and the current language name, which opens on hover (desktop), click, touch or keyboard. The menu lists the language names, with no flags, and the current item is checked and brand-coloured. Popover: 10px radius, 4px padding, a 36px item height (44px on coarse pointers). In the top-bar card it is 36px tall and shows only the globe below 768px, keeping its accessible name.
+A fixed-size ghost button shows only a globe icon at every viewport width: 40px in guest pages, 36px in the app top bar, and 44px on coarse pointers. Its accessible name includes the current language. It opens on hover (desktop), click, touch or keyboard. The menu lists the language names, with no flags, and the current item is checked and brand-coloured. Popover: 10px radius, 4px padding, a 36px item height (44px on coarse pointers). Pending saves use aria-busy and a screen-reader status announcement; status text does not change the header width.
+
+A failed save opens feedback inside the language menu, keeping the top bar's width fixed. The trigger remains available after a failure so the menu can be closed and reopened. When the outcome requires reload, language choices are disabled and the menu offers a keyboard-accessible reload action.
+
+### Theme Toggle
+
+A shared Base UI switch sits immediately before the language selector in both layouts. Its accessible name is “Dark mode” and checked means resolved dark mode. In system mode the tooltip and accessible description name the current resolved state; clicking selects explicit light or dark. The system-mode selector remains in the planned settings panel.
+
+The daytime brand-tinted track and brand sun slide into a neutral night track, moon, craters and stars. The 1px inset boundary and visible focus indicator keep at least 3:1 against their adjoining surfaces; coarse-pointer hit targets are at least 44px. Decorative layers are hidden from assistive technology. During a save or active transition, the switch stays focusable and becomes read-only with `aria-disabled` and `aria-busy`, preventing duplicate toggles without losing keyboard focus. A result that requires reload keeps the read-only state and the adjacent reload button accessible.
+
+### Appearance Feedback
+
+Preference changes preview immediately. A confirmed rejection restores the last confirmed appearance and shows a translated base-nova toast. An unconfirmed write restores only the local preview and requires reload before another save; an acknowledged save followed by a page-update failure stays saved. Required recovery remains available next to the switch if the toast closes. Feedback stores structured errors and follows language changes; remote failures include their error reference. The global query handler does not produce general-purpose toasts.
+
+Toast descriptions contain inline message text and references. Recovery controls use the separate toast action so their labels are not read as part of the description.
 
 ### Navigation
 
@@ -260,6 +276,10 @@ Remix Icon (`@remixicon/react`), 16px inside controls, always `aria-hidden` besi
 
 ## Motion
 
+- **Manual theme change:** dark expands from the switch on light→dark; the old dark view contracts toward it on dark→light. Page and pill transitions share 800ms from [appearance constants](src/lib/constants/appearance.constants.ts), passed into CSS variables with the real page snapshots. Express the clip centre and radius as percentages of the snapshot reference box, preserving the switch position across pixel densities. For `circle()`, the percentage radius uses `hypot(width, height) / sqrt(2)`; cover the farthest viewport corner plus one CSS pixel. Verify actual early and final frames at native device pixel ratio as well as emulated sizes: correct DOM coordinates alone do not prove the rasterized circle is positioned correctly.
+- **System theme change:** a 250ms crossfade, with no account write. Initial account/cache application has no transition.
+- **Theme fallback:** reduced motion updates the switch, page and switch tooltip directly. Without View Transitions the page changes directly while the switch can still animate.
+
 - **Page entry:** the content area fades in and rises 4px over 150ms with an ease-out curve, on entry only.
 - **Current item:** the fill and bar slide to the new current item with a short spring.
 - **Drawer:** slides in from the left while the backdrop fades in.
@@ -281,4 +301,4 @@ Remix Icon (`@remixicon/react`), 16px inside controls, always `aria-hidden` besi
 - **Don't** add a decorative theme, marketing slogans, product screenshots, invented imagery or claims to the brand panel or anywhere else.
 - **Don't** build the mark or any brand graphic from Remix Icon glyphs.
 - **Don't** use flags for languages.
-- **Don't** ship dark mode as if it were supported until something applies the `.dark` tokens and they are reviewed.
+- **Don't** introduce a new tinted surface without checking brand text against its final composited colour in both modes.

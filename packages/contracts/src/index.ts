@@ -41,3 +41,9 @@ export type {
   ListQueryConfig,
   ListDefinition,
 } from "./common/types/list-query.types.ts";
+export type {
+  Appearance,
+  ThemeMode,
+  LayoutPreferences,
+} from "./modules/account/schemas/preferences.schema.ts";
+export type { UpdatePreferencesInput } from "./modules/account/schemas/update-preferences.schema.ts";

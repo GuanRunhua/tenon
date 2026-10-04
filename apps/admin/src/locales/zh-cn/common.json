@@ -85,5 +85,16 @@
   "errorReference": {
     "code": "错误编号 {{codeNumber}}",
     "request": "请求编号 {{requestId}}"
+  },
+  "appearance": {
+    "darkMode": "暗色模式",
+    "light": "亮色",
+    "dark": "暗色",
+    "systemLight": "跟随系统（当前：亮色）",
+    "systemDark": "跟随系统（当前：暗色）"
+  },
+  "toast": {
+    "close": "关闭提示",
+    "notifications": "通知"
   }
 }

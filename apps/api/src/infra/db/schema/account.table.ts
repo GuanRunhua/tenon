@@ -1,5 +1,13 @@
 import { sql } from "drizzle-orm";
-import { check, foreignKey, pgTableCreator, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import {
+  check,
+  foreignKey,
+  jsonb,
+  pgTableCreator,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 import { users } from "./auth.table.ts";
 
@@ -15,6 +23,11 @@ export const userPreferences = pgTable(
     locale: text({ enum: ["en", "zh-CN"] })
       .notNull()
       .default("en"),
+    themeMode: text({ enum: ["light", "dark", "system"] })
+      .notNull()
+      .default("system"),
+    brandColor: text().notNull().default("#245fd4"),
+    layout: jsonb().notNull().default({}),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
@@ -25,5 +38,11 @@ export const userPreferences = pgTable(
       foreignColumns: [users.id],
     }).onDelete("cascade"),
     check("user_preferences_locale_check", sql`${table.locale} in ('en', 'zh-CN')`),
+    check(
+      "user_preferences_theme_mode_check",
+      sql`${table.themeMode} in ('light', 'dark', 'system')`,
+    ),
+    check("user_preferences_brand_color_check", sql`${table.brandColor} ~ '^#[0-9a-f]{6}$'`),
+    check("user_preferences_layout_check", sql`jsonb_typeof(${table.layout}) = 'object'`),
   ],
 );

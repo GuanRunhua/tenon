@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
+import { appearanceSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 
 import { getRouter } from "./router.tsx";
@@ -24,6 +25,7 @@ const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
   email: "admin@example.com",
   name: "Admin",
   isPasswordSetupRequired: false,
+  appearance: appearanceSchema.parse({}),
   locale: "zh-CN",
 };
 
@@ -74,6 +76,7 @@ describe("current-user route context", () => {
       email: "admin@example.com",
       name: "Admin",
       isPasswordSetupRequired: false,
+      appearance: appearanceSchema.parse({}),
       locale: "zh-CN",
     };
     const response = Promise.withResolvers<Response>();
@@ -109,6 +112,7 @@ describe("current-user route context", () => {
       email: "admin@example.com",
       name: "Admin",
       isPasswordSetupRequired: false,
+      appearance: appearanceSchema.parse({}),
       locale: "zh-CN",
     };
     router.options.context.queryClient.setQueryData(orpcQuery.account.me.queryKey(), me);
@@ -227,6 +231,7 @@ it("applies account language over browser memory and refreshes route context fro
     email: "admin@example.com",
     name: "Admin",
     isPasswordSetupRequired: false,
+    appearance: appearanceSchema.parse({}),
     locale: "en",
   };
   const fetchMe = vi.spyOn(globalThis, "fetch");
@@ -474,4 +479,43 @@ describe("session lifecycle", () => {
     expect(signOut).toHaveBeenCalledTimes(2);
     queryClient.clear();
   });
+});
+
+it("preserves a pending account's browser theme through revalidation and applies account defaults after setup", async () => {
+  const router = createClientRouter("/password-setup");
+  const { APPEARANCE_CACHE_VERSION, DEFAULT_BRAND_COLORS } =
+    await import("#/lib/constants/appearance.constants.ts");
+  const { getAppearanceSnapshot } = await import("#/lib/instances/appearance.instance.ts");
+  const { setCachedAccount } = await import("#/lib/apis/account/me.api.ts");
+  const pending = { ...ACCOUNT, isPasswordSetupRequired: true };
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) =>
+      key === "tenon.appearance"
+        ? JSON.stringify({
+            version: APPEARANCE_CACHE_VERSION,
+            themeMode: "dark",
+            brandColor: "#245fd4",
+            css: DEFAULT_BRAND_COLORS.css,
+          })
+        : null,
+    setItem: () => {},
+  });
+  vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
+  vi.stubGlobal("document", {
+    documentElement: {
+      classList: { toggle: () => {} },
+      style: { colorScheme: "", setProperty: () => {} },
+    },
+  });
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ json: pending }));
+  await router.load();
+  expect(getAppearanceSnapshot().appearance.themeMode).toBe("dark");
+  expect(getAppearanceSnapshot().canSave).toBe(false);
+  await router.invalidate();
+  expect(getAppearanceSnapshot().appearance.themeMode).toBe("dark");
+  setCachedAccount(router.options.context.queryClient, ACCOUNT);
+  await router.invalidate();
+  expect(getAppearanceSnapshot().canSave).toBe(true);
+  expect(getAppearanceSnapshot().appearance).toStrictEqual(ACCOUNT.appearance);
+  router.options.context.queryClient.clear();
 });

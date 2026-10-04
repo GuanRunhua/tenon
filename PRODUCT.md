@@ -37,8 +37,9 @@ Tenon is a reusable admin foundation: the capabilities every business admin need
 - Each role also has a unique, human-readable role key separate from its localized display names. Administrators enter it manually at creation using lowercase English letters, digits and hyphens; it cannot be changed after saving.
 - The interface supports Simplified Chinese and English, with English as the default. The application layout uses i18next with react-i18next and includes a language selector; new user-facing copy uses the same catalogs.
 - Signed-in users' language choices are saved to their accounts and reused when they sign in on another device.
-- Personal preferences are managed separately from authentication details. Language is the only preference in this delivery; future appearance settings are examples of possible extensions, not current features.
+- Personal preferences are managed separately from authentication details. Language and appearance (theme mode, brand colour and layout preferences) are saved to the account. The shared theme switch is available now; the settings panel, colour picker and layout-option controls remain planned.
 - Guests use the language last used in the current browser, or English on a first visit. Signing in applies the account language, with English as a new account's default. Signing out preserves the language used before sign-out and remembers it in the browser.
+- Appearance starts from browser memory, or system theme and the default blue. A fully authenticated account replaces that memory with its saved appearance; signing out preserves it for guest pages. An account pending first-password setup changes appearance only in the browser until setup completes. Changes are read on another device at its next account load, rather than pushed live.
 - Custom role names also support Simplified Chinese and English translations. Administrators maintain both in one role form; one save makes the changes effective without a separate translation review or publishing step. English is required, Simplified Chinese is optional, and a missing Chinese translation falls back to the role's English name.
 - Role display names must be unique within each interface language, including names resolved through the English fallback, ignoring surrounding spaces and English letter case.
 - System copy is maintained by developers and released with the application; administrators do not edit it online.
@@ -49,7 +50,7 @@ Tenon is a reusable admin foundation: the capabilities every business admin need
 ## Brand Commitments
 
 - The interface carries the Tenon name and mark. A tenon is the projecting half of a mortise-and-tenon joint.
-- Visual standard: a conventional, polished enterprise interface held to the craft of the best products in its category, with no decorative theme. Brand identity comes from the Tenon mark and one brand colour.
+- Visual standard: a conventional, polished enterprise interface held to the craft of the best products in its category, with no decorative theme. Brand identity comes from the Tenon mark and one configurable brand colour, blue by default. The colour data supports six presets and custom hex values; the settings UI for choosing them is planned. Derived light and dark colours keep text readable.
 - No mark, logo or voice guide exists yet.
 
 ## Evidence on Hand

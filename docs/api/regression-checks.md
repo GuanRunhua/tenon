@@ -12,15 +12,20 @@ Export `DATABASE_URL` in the calling shell before running `pnpm check` at the ro
 
 Every new or changed procedure requires integration tests through oRPC against real PostgreSQL, without ORM mocks, covering the API-operation cases in the testing standard.
 
-In the current [account contract](../../packages/contracts/src/modules/account/account.contract.ts), `account.me` accepts no input and returns exactly `{ id, email, name, isPasswordSetupRequired, locale }`; its [service](../../apps/api/src/modules/account/services/account.service.ts) consumes `DbExecutor` and the resolved actor. `account.updateLocale` requires full authentication, accepts only `{ locale: "en" | "zh-CN" }` and returns the same complete account shape. Preserve the following applicable cases:
+In the current [account contract](../../packages/contracts/src/modules/account/account.contract.ts), `account.me` accepts no input and returns exactly `{ id, email, name, isPasswordSetupRequired, locale, appearance }`; its [service](../../apps/api/src/modules/account/services/account.service.ts) consumes `DbExecutor` and the resolved actor. `account.updateLocale` requires full authentication, accepts only `{ locale: "en" | "zh-CN" }` and returns the same complete account shape. `appearance` contains themeMode, the original brandColor and completed layout preferences. `account.updatePreferences` also requires full authentication and returns that complete shape after an atomic partial update. Preserve the following applicable cases:
 
 | Condition | Required result |
 | --- | --- |
 | Signed-in `account.me` | Exactly the contract fields; session middleware runs once and refreshed cookies reach the response |
-| Account without a preference row | `locale: "en"`; reading does not create a preference row |
+| Account without a preference row | English, system theme, default blue and completed layout defaults; reading does not create a preference row |
 | `updateLocale` | Only the actor's preference changes; first save inserts, repeated or concurrent first saves keep one row, and a second session reads it. Another account and authentication user fields, including `updated_at`, stay unchanged |
 | Rejected `updateLocale` | No session: `UNAUTHORIZED`; pending setup: `PASSWORD_SETUP_REQUIRED`; invalid language, missing language or a target `userId`: `BAD_REQUEST`; no preference is written |
 | Physical preference constraints | UUIDv7 primary key, default English, required supported locale, unique user foreign key and cascading deletion, with timezone-aware timestamps |
+| `updatePreferences` | Updates only the actor's submitted fields; JSONB layout merges atomically; parallel first saves keep one row; a second session and the other runtime read back saved values. Language and other layout fields survive |
+| Rejected `updatePreferences` | Missing session, pending setup, disabled/deleted account, target userId, unknown fields, empty patch/layout, invalid hex/mode/style or width outside the integer range/step cannot write preferences |
+| Appearance constraints | NOT NULL and database defaults for theme, colour and layout; checks reject invalid mode/hex and non-object JSONB. Sparse layout fields use the documented contract-default exception |
+| Preference response under interleaving | Both language and appearance writes return the complete preference columns from their own write, preserving the other fields and authentication user records |
+| Stored layout projection | Unknown stored keys are omitted from responses without blocking reads or later language/appearance saves; valid known fields and stored unknown keys survive patches. Invalid known fields still fail validation |
 | Self-service update with locale or nested preference fields | Persisted account preference remains unchanged, regardless of whether auth rejects or ignores the unknown fields |
 | No session | `UNAUTHORIZED`; Admin resolves the absent session to `me: null` |
 | Sign-out completed | The formerly valid cookie is rejected with `UNAUTHORIZED` |
@@ -102,7 +107,7 @@ Use these checks when changing account preferences, language selection or the au
 
 ### Request and response
 
-The only accepted input field is `locale`, either `en` or `zh-CN`. Both operations return exactly `{ id, email, name, isPasswordSetupRequired, locale }`. No new environment variable is required. Release the migration before API, then Admin.
+The only accepted input field is `locale`, either `en` or `zh-CN`. Both operations return exactly `{ id, email, name, isPasswordSetupRequired, locale, appearance }`. No new environment variable is required. Release the migration before API, then Admin.
 
 ### Validation and errors
 
@@ -188,3 +193,23 @@ Offset count and row callbacks start concurrently. Only an out-of-range nonempty
 ### Wrong versus correct
 
 Encoding a timestamp position from `item.createdAt.toISOString()` loses PostgreSQL microseconds and can return the anchor again on the next page. Select the paginator's `cursorValue(table)` expression through the service query, return it as private `{ item, cursorValue }` metadata, and let the paginator encode that exact position; row display formatting remains independent.
+
+## Account appearance contract
+
+### Scope and data
+
+`account.me` and both preference mutations return the full account including `appearance: { themeMode, brandColor, layout }`. The contract owns the layout defaults and validates writes; [the database workflow](database-workflow.md#application-tables) records the sparse JSONB exception. Reading a missing preference row never inserts it. The initial theme is system and the brand hex is `#245fd4`.
+
+### Partial writes and access
+
+`account.updatePreferences` accepts themeMode, brandColor and a nonempty layout patch, with at least one actual field. Unknown fields at either level and a target userId are rejected. Input omission must not apply output defaults. Keep full authentication requirements, blocked account behavior and existing session recovery; no new permission or error code is introduced. Upserts merge submitted layout fields inside PostgreSQL and leave locale and authentication user fields unchanged.
+
+### Required evidence
+
+- Exercise the actual oRPC boundary and PostgreSQL constraints: each field, defaults, missing rows, invalid input, account states, concurrent first saves, independent layout patches, locale interleaving, account isolation and readback through a second session. Seed an unknown stored layout key and prove reads plus both saves remain usable without relaxing write validation.
+- Repeat save/readback in the real bundled workerd smoke test and preserve Node/Worker session interoperability.
+- Keep Admin public-client inference and packed contracts/schemas consumers concrete. An output change updates all complete-account fixtures; runtime-only tests cannot establish the type boundary.
+- Verify browser memory versus confirmed account state separately: guest/pending navigation, login override, sign-out retention, setup completion and late responses after an account switch. System changes resolve theme without persisting a new mode.
+- Distinguish an explicit rejection, an unconfirmed write, and an acknowledged write whose local completion fails. Unconfirmed outcomes offer reload and prevent another save; acknowledgement preserves the saved value and never repeats the write. Cancellation remains quiet. Validate the real browser feedback and write count, not just translated strings.
+
+The Admin guide owns first-paint, colour, theme animation and accessible-control checks. Run the root gate, build and Admin Wrangler dry run; local checks do not establish production deployment behavior.
