@@ -6,7 +6,7 @@ Reference for changing API entry points, configuration, authentication setup or 
 
 The [Node entry](../../apps/api/src/node.ts) creates its pool, database and auth context once. The [Worker entry](../../apps/api/src/worker.ts) creates request dependencies using Hyperdrive and schedules connection cleanup with `waitUntil`. Both call the same [Hono app](../../apps/api/src/app.ts); generation tools and tests initialize their own contexts through the same configuration boundary.
 
-The Node entry reads `apps/api/.env.local`. `PORT` defaults to 3000; `/api/health` reports `APP_VERSION` and `APP_COMMIT`. Stop with SIGINT or SIGTERM to drain HTTP requests before closing the database pool.
+The Node entry reads `apps/api/.env.local`. `PORT` defaults to 3000; `/api/health` reports `APP_VERSION` and `APP_COMMIT`. Stop with SIGINT or SIGTERM to drain HTTP requests before closing the database pool; a second signal joins the running shutdown.
 
 The [seed entry](../../apps/api/src/seed-super-admin.ts) is a Node-only command that creates the first super administrator ([database workflow](database-workflow.md#commands)). It also reads `apps/api/.env.local` and takes the API configuration plus `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD` and optional `SUPER_ADMIN_NAME`, which defaults to `Super Admin`.
 

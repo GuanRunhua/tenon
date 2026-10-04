@@ -63,4 +63,5 @@ Bindings of the [errors](../../docs/coding-standards/general.md#errors) and [log
 
 - Every new or changed procedure gets oRPC integration tests against real PostgreSQL that cover the [API regression checks](../../docs/api/regression-checks.md). Complex service rules may also get direct service tests against the real database.
 - Keep the Node integration tests and the Miniflare smoke test of the real Wrangler bundle green, including authentication, session and password-hash interoperability. Before deployment, measure Better Auth password-hashing CPU cost in a real Cloudflare test environment; local success does not establish production CPU limits ([deployment guide](../../deploy/README.md)).
+- A native Better Auth baseline built without `onAPIError` (to compare responses) also sets `logger: { disabled: true }`; otherwise its fallback log line, which production never reaches, changes output counts.
 - Before direct workspace commands, run `pnpm build:packages` after installation or library changes. One file: `pnpm --filter api exec vitest run <path>`, with the test database prerequisite from the root [commands](../../AGENTS.md#commands).
