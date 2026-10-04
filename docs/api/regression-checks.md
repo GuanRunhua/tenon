@@ -152,6 +152,8 @@ paginateCursor(input, {
 
 The callback types live in [list-query.types.ts](../../apps/api/src/infra/list-query/types/list-query.types.ts); every `where` and `cursorValue` is evaluated with the query's original or aliased table. Services execute the queries and add the same business predicate to each callback.
 
+The Search generic in `defineListQuery` is `const Search extends readonly ListSearchKey<NoInfer<Item>>[]`. It checks `z.output<Item>`, allowing nullable/optional strings and string enums; this does not prove SQL text compatibility. `FilterField` describes trusted module configuration as a TypeScript type; `createFilterTreeSchema` validates incoming request trees.
+
 ### Request and response
 
 Use the declaration's input schema before compilation and its output schema at the operation boundary. Keyword search trims input, treats blank input as absent and matches any declared search field case-insensitively; `%`, `_` and backslash are literal. Quick filters, the keyword and the advanced tree combine with the service's data scope.
@@ -162,8 +164,22 @@ Offset count and row callbacks start concurrently. Only an out-of-range nonempty
 
 ### Validation and errors
 
+At `createListQuery` creation, inspect the columns produced by `columns(originalTable)` in both pagination modes. These are the accepted mappings in the installed Drizzle version; verify its actual metadata when upgrading:
+
+| Declaration | Accepted column metadata |
+| --- | --- |
+| Search or text filter | `PgText`, `PgVarchar`, `PgChar`, including their text enums; no native enum or UUID column |
+| Number filter | `dataType` starts with `number` or `bigint`, or equals `string numeric` |
+| Date filter | `PgTimestamp` or `PgTimestampString` with `withTimezone: true` |
+| Enum filter | Text-family columns above, `PgEnumColumn` or `PgEnumObjectColumn`; values must be a subset of `enumValues` when declared |
+| Boolean filter | `dataType === "boolean"` |
+
+Timestamp cursor sorts use the same timezone-aware predicate as date filters. Every cursor sort also remains non-null and codec-supported; the tie-breaker is a non-null UUID.
+
 | Condition | Required result |
 | --- | --- |
+| Search field outputs Date, boolean, number, only null/undefined or a string/number union | Type error in both source and packed consumers, before runtime |
+| Enum declaration has an empty values tuple, or `nullable: false` | Type error; declarations are not untrusted request payloads |
 | Unknown filter field/operator, wrong value, extra tree key, excessive depth/rules or empty group | BAD_REQUEST with the normalized issue path and registered validation rule |
 | Invalid keyword, quick filter or sort; non-integer page/pageSize | BAD_REQUEST; no silent result-set fallback |
 | Integer pagination outside bounds or last page | Corrected values returned in `pagination` |
@@ -179,7 +195,7 @@ Offset count and row callbacks start concurrently. Only an out-of-range nonempty
 
 - Good: combine a literal keyword and nested filter, then traverse timestamp duplicates in both directions at pageSize 1 with each record appearing once.
 - Base: omitted options use the declared sort and page size; empty offset data returns page 1, zero total/pageCount and false flags.
-- Bad: send a cursor from a different sort or a filter with an undeclared key; the operation rejects it with the appropriate public issue path.
+- Bad: send a cursor from a different sort or a filter with an undeclared key; the operation rejects it with the appropriate public issue path. A UUID or native-enum search field may have a string output type, but its column mapping must fail at creation before PostgreSQL receives `ILIKE`.
 
 ### Tests
 
@@ -187,12 +203,24 @@ Offset count and row callbacks start concurrently. Only an out-of-range nonempty
 - Cover every enabled scalar/operator combination against PostgreSQL, including NULL exclusions, literal LIKE characters, SQL-looking text, fractional numeric bounds against integer columns, ISO offset/range boundaries, empty search fields and stable sort ties. Assert the size of each table-driven case set.
 - Check accepted and rejected column mappings at creation in both pagination modes, including text versus native enums, enum subsets and both Date/string timestamp modes. Assert each case-set size; metadata-only fixtures need no database tables.
 - Assert offset output with `toStrictEqual` for normal, clamped, empty and out-of-range pages, and prove count/rows start concurrently. Assert generated cursors for long ASCII and Unicode sort values are accepted on the next request; walk forwards and backwards through duplicate values, deleted/missing anchors and both endpoints, with exact flags and no private cursor metadata in `items`.
-- Include database-generated timestamps and distinct microseconds within one displayed millisecond, plus accepted and rejected boundaries of the shared date profile and calendar override. Codec tests cover Unicode, scalar encodings, malformed tokens and sort mismatch; declaration type tests reject incomplete column mappings and the wrong pagination method. Source and packed-consumer type checks reject non-string search outputs while preserving nullable, optional and enum string inference.
+- Include database-generated timestamps and distinct microseconds within one displayed millisecond, plus accepted and rejected boundaries of the shared date profile and calendar override. Codec tests cover Unicode, scalar encodings, malformed tokens and sort mismatch; declaration type tests reject incomplete column mappings and the wrong pagination method. Source and packed-consumer type checks reject Date, boolean, number, null-only, undefined-only and string/number-union search outputs while preserving nullable, optional and enum string inference. Packed checks also preserve readonly nonempty enum tuples and `nullable?: true`; an unused negative `@ts-expect-error` is a failed guard, not a reason to remove the assertion or widen Search. Inspect both the source generic and emitted declaration when diagnosing it.
 - Keep [contracts schema tests](../../packages/contracts/src/common/factories/list-query.factory.test.ts), the [packed consumer](../../scripts/fixtures/package-consumer.test.ts), [database-backed list tests](../../apps/api/src/infra/list-query/list-query.base.test.ts) and [codec tests](../../apps/api/src/infra/list-query/utils/cursor-codec.util.test.ts) green. When a real list is wired into the Worker, add that operation to its smoke test; existing Worker tests do not establish execution of unused infrastructure.
 
 ### Wrong versus correct
 
 Encoding a timestamp position from `item.createdAt.toISOString()` loses PostgreSQL microseconds and can return the anchor again on the next page. Select the paginator's `cursorValue(table)` expression through the service query, return it as private `{ item, cursorValue }` metadata, and let the paginator encode that exact position; row display formatting remains independent.
+
+Text enums and native enums can both report `dataType: "string enum"`, but PostgreSQL does not provide `ILIKE` for native enums. For keyword/text matching:
+
+```ts
+// Wrong: this also admits native enum columns.
+const acceptsText = column.dataType === "string enum";
+```
+
+```ts
+// Correct: match the physical text family, including text-backed enums.
+const acceptsText = ["PgText", "PgVarchar", "PgChar"].includes(column.columnType);
+```
 
 ## Account appearance contract
 
