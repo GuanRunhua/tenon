@@ -1,0 +1,135 @@
+import {
+  TENON_ERRORS,
+  VALIDATION_RULES,
+  TenonCommunicationException,
+  TenonRemoteException,
+  toValidationIssues,
+  validationIssueSchema,
+} from "@tenon/exceptions";
+import type { TenonErrorCode, ValidationRuleCode } from "@tenon/exceptions";
+
+const ERROR_KEYS = {
+  [TENON_ERRORS.UNAUTHORIZED.code]: "common:errors.unauthorized",
+  [TENON_ERRORS.FORBIDDEN.code]: "common:errors.forbidden",
+  [TENON_ERRORS.NOT_FOUND.code]: "common:errors.notFound",
+  [TENON_ERRORS.CONFLICT.code]: "common:errors.conflict",
+  [TENON_ERRORS.BAD_REQUEST.code]: "common:errors.validation",
+  [TENON_ERRORS.METHOD_NOT_ALLOWED.code]: "common:errors.generic",
+  [TENON_ERRORS.INTERNAL_SERVER_ERROR.code]: "common:errors.generic",
+  [TENON_ERRORS.ACCOUNT_DISABLED.code]: "common:errors.accountDisabled",
+  [TENON_ERRORS.PASSWORD_SETUP_REQUIRED.code]: "common:errors.passwordSetupRequired",
+  [TENON_ERRORS.INVALID_EMAIL_OR_PASSWORD.code]: "common:errors.invalidCredentials",
+  [TENON_ERRORS.INVALID_TOKEN.code]: "common:errors.resetLinkInvalid",
+  [TENON_ERRORS.RESET_PASSWORD_DISABLED.code]: "common:errors.resetUnavailable",
+  [TENON_ERRORS.TOO_MANY_REQUESTS.code]: "common:errors.tooManyAttempts",
+  [TENON_ERRORS.PASSWORD_REUSED.code]: "common:errors.passwordReused",
+  [TENON_ERRORS.PASSWORD_SETUP_NOT_REQUIRED.code]: "common:errors.passwordAlreadySet",
+} as const satisfies Record<TenonErrorCode, string>;
+
+const FIELD_KEYS = {
+  [VALIDATION_RULES.MIN_LENGTH.code]: "common:validation.minLength",
+  [VALIDATION_RULES.MAX_LENGTH.code]: "common:validation.maxLength",
+  [VALIDATION_RULES.MIN_VALUE.code]: "common:validation.minValue",
+  [VALIDATION_RULES.MAX_VALUE.code]: "common:validation.maxValue",
+  [VALIDATION_RULES.INVALID_TYPE.code]: "common:validation.invalid",
+  [VALIDATION_RULES.INVALID_FORMAT.code]: "common:validation.invalidFormat",
+  [VALIDATION_RULES.INVALID_VALUE.code]: "common:validation.invalid",
+  [VALIDATION_RULES.PASSWORD_MISMATCH.code]: "common:validation.passwordMismatch",
+} as const satisfies Record<ValidationRuleCode, string>;
+
+type FieldKey =
+  | (typeof FIELD_KEYS)[keyof typeof FIELD_KEYS]
+  | typeof ERROR_KEYS.PASSWORD_REUSED
+  | "common:validation.minValueExclusive"
+  | "common:validation.maxValueExclusive"
+  | "common:validation.required"
+  | "common:validation.invalidEmail";
+type TranslateField = (
+  key: FieldKey,
+  params?: { min?: number; max?: number; inclusive?: boolean },
+) => string;
+
+// Keep structured errors in state and translate during rendering so language switches update existing feedback.
+export function getErrorMessageKey(error: unknown, intent: "read" | "write" = "read") {
+  if (error instanceof TenonRemoteException) {
+    return ERROR_KEYS[error.code];
+  }
+  if (error instanceof TenonCommunicationException) {
+    if (error.reason === "cancelled") {
+      return undefined;
+    }
+    if (intent === "write") {
+      return "common:errors.writeUnconfirmed";
+    }
+    if (error.reason === "timeout") {
+      return "common:errors.timeout";
+    }
+    if (error.reason === "malformed") {
+      return "common:errors.invalidResponse";
+    }
+    return "common:errors.cannotConnect";
+  }
+  return "common:errors.generic";
+}
+
+// Local validators and validated server issues share rule vocabulary; raw message text is never rendered.
+export function getFieldErrorMessage(errors: readonly unknown[], translate: TranslateField) {
+  const error = errors[0];
+  if (error === undefined) {
+    return undefined;
+  }
+  if (error instanceof TenonRemoteException && error.code === TENON_ERRORS.PASSWORD_REUSED.code) {
+    return translate(ERROR_KEYS.PASSWORD_REUSED);
+  }
+  try {
+    const parsed = validationIssueSchema.safeParse(error);
+    const issue = parsed.success ? parsed.data : toValidationIssues([error])[0];
+    if (issue) {
+      // A one-character minimum is a presence check, and an email format gets its own wording.
+      if (issue.code === VALIDATION_RULES.MIN_LENGTH.code && issue.params.min === 1) {
+        return translate("common:validation.required");
+      }
+      if (issue.code === VALIDATION_RULES.INVALID_FORMAT.code) {
+        return translate(
+          issue.params.format === "email"
+            ? "common:validation.invalidEmail"
+            : FIELD_KEYS.INVALID_FORMAT,
+        );
+      }
+      if (issue.code === VALIDATION_RULES.MIN_VALUE.code && !issue.params.inclusive) {
+        return translate("common:validation.minValueExclusive", issue.params);
+      }
+      if (issue.code === VALIDATION_RULES.MAX_VALUE.code && !issue.params.inclusive) {
+        return translate("common:validation.maxValueExclusive", issue.params);
+      }
+      return translate(FIELD_KEYS[issue.code], "params" in issue ? issue.params : undefined);
+    }
+  } catch {
+    // Invalid validation metadata is a generic field error, never raw diagnostic text.
+  }
+  return translate(FIELD_KEYS.INVALID_VALUE);
+}
+
+type ErrorKey = NonNullable<ReturnType<typeof getErrorMessageKey>> | "common:errors.retryAfter";
+type TranslateError = (key: ErrorKey, params?: { seconds?: number }) => string;
+
+// Rate-limit feedback uses validated response metadata; every other message depends only on identity and intent.
+export function getErrorMessage(
+  error: unknown,
+  translate: TranslateError,
+  intent: "read" | "write" = "read",
+) {
+  if (error instanceof TenonRemoteException && error.code === TENON_ERRORS.TOO_MANY_REQUESTS.code) {
+    const data = TENON_ERRORS.TOO_MANY_REQUESTS.data.safeParse(error.data);
+    if (data.success) {
+      return translate("common:errors.retryAfter", { seconds: data.data.retryAfterSeconds });
+    }
+  }
+  const key = getErrorMessageKey(error, intent);
+  return key ? translate(key) : undefined;
+}
+
+// A failed transport cannot confirm a write's outcome, so forms require a refresh before another submission.
+export function isUnconfirmedWrite(error: unknown) {
+  return error instanceof TenonCommunicationException && error.reason !== "cancelled";
+}

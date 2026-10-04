@@ -16,6 +16,7 @@ let mailRuntime: ReturnType<typeof createTestRuntime>;
 type MailLine = { msg: string; to?: unknown; subject?: unknown; text?: unknown };
 const mailLines: MailLine[] = [];
 const mailLog: Logger = {
+  child: () => mailLog,
   error: () => {},
   warn: () => {},
   info: (msg, fields) => {

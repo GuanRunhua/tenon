@@ -1,4 +1,3 @@
-import { ORPCError } from "@orpc/server";
 import { sql } from "drizzle-orm";
 
 import type { Auth } from "#/infra/auth/auth.factory.ts";
@@ -13,10 +12,17 @@ import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { userPreferences } from "#/infra/db/schema/account.table.ts";
 import type { Actor } from "#/infra/orpc/types/request-context.types.ts";
 import type { CompletePasswordSetupInput, UpdateLocaleInput } from "@tenon/contracts";
+import {
+  TENON_ERRORS,
+  TenonBusinessException,
+  TenonInternalException,
+  TenonUnauthorizedException,
+} from "@tenon/exceptions";
 
+// Read only the signed-in account fields that the public account contract exposes.
 export async function getCurrentAccount(db: DbExecutor, actor: Actor | null) {
   if (!actor) {
-    throw new ORPCError("UNAUTHORIZED");
+    throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
   }
   const account = await db.query.users.findFirst({
     columns: { id: true, email: true, name: true, isPasswordSetupRequired: true },
@@ -24,7 +30,7 @@ export async function getCurrentAccount(db: DbExecutor, actor: Actor | null) {
     with: { preferences: { columns: { locale: true } } },
   });
   if (!account) {
-    throw new ORPCError("UNAUTHORIZED");
+    throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
   }
   return {
     id: account.id,
@@ -35,6 +41,7 @@ export async function getCurrentAccount(db: DbExecutor, actor: Actor | null) {
   };
 }
 
+// Preference writes belong to the current account and leave authentication records unchanged.
 export async function updateLocale(db: DbExecutor, actor: Actor | null, input: UpdateLocaleInput) {
   const account = await getCurrentAccount(db, actor);
   await db
@@ -57,22 +64,22 @@ export async function completePasswordSetup(
   input: CompletePasswordSetupInput,
 ) {
   if (!actor || !sessionId) {
-    throw new ORPCError("UNAUTHORIZED");
+    throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
   }
   if (!actor.isPasswordSetupRequired) {
-    throw new ORPCError("PASSWORD_SETUP_NOT_REQUIRED");
+    throw new TenonBusinessException(TENON_ERRORS.PASSWORD_SETUP_NOT_REQUIRED);
   }
   const currentHash = await findCredentialPasswordHash(db, actor.id);
   if (!currentHash) {
-    throw new Error("Pending account has no credential password");
+    throw new TenonInternalException({ message: "Pending account has no credential password" });
   }
   if (await verifyPassword(auth, currentHash, input.newPassword)) {
-    throw new ORPCError("PASSWORD_REUSED");
+    throw new TenonBusinessException(TENON_ERRORS.PASSWORD_REUSED);
   }
   const newHash = await hashPassword(auth, input.newPassword);
   // A concurrent call may have completed setup since this request's session was read.
   if (!(await completeInitialPassword(db, actor.id, sessionId, newHash))) {
-    throw new ORPCError("PASSWORD_SETUP_NOT_REQUIRED");
+    throw new TenonBusinessException(TENON_ERRORS.PASSWORD_SETUP_NOT_REQUIRED);
   }
 }
 

@@ -3,38 +3,94 @@ import { Pool } from "pg";
 
 import { createAuth } from "#/infra/auth/auth.factory.ts";
 import { loadConfig } from "#/infra/config/config.loader.ts";
+import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import { createDb } from "#/infra/db/db.factory.ts";
 import { createLogger } from "#/infra/log/logger.factory.ts";
-import { describeError } from "#/infra/log/utils/describe-error.util.ts";
 import { createMailer } from "#/infra/mail/mailer.factory.ts";
 
 import { app } from "./app.ts";
 
-const config = loadConfig(process.env);
+let log = createLogger({
+  requestId: "startup",
+  level: "error",
+  service: "tenon-api",
+  runtime: "node",
+});
+// Fatal process errors are the last diagnostic boundary; continuing would hide a broken runtime.
+process.once("uncaughtException", (error) => {
+  log.error("Uncaught API exception", { error, phase: "process" });
+  process.exit(1);
+});
+let config: Config;
+try {
+  config = loadConfig(process.env);
+} catch (error) {
+  log.error("API startup failed", { error, phase: "configuration" });
+  process.exit(1);
+}
+const logOptions = {
+  level: config.LOG_LEVEL,
+  service: "tenon-api",
+  runtime: "node" as const,
+  environment: config.APP_ENV,
+  version: config.APP_VERSION,
+  commit: config.APP_COMMIT,
+};
+log = createLogger({ ...logOptions, requestId: "startup" });
 const pool = new Pool({ connectionString: config.DATABASE_URL });
 const db = createDb(pool);
 // One mailer serves the whole process, so the development log provider's lines carry a fixed ID
 // rather than the request's. They are the delivery, so they ignore LOG_LEVEL.
-const auth = createAuth(db, config, createMailer(config, createLogger("mail", "info")));
-const log = createLogger("startup", config.LOG_LEVEL);
+const auth = createAuth(
+  db,
+  config,
+  createMailer(config, createLogger({ ...logOptions, requestId: "mail", level: "info" })),
+);
 
 const server = serve(
-  { fetch: (request) => app.fetch(request, { config, db, auth }), port: config.PORT },
+  {
+    fetch: (request) => app.fetch(request, { config, db, auth, runtime: "node" }),
+    port: config.PORT,
+  },
   (address) => log.info("API listening", { port: address.port }),
 );
 
-async function shutdown() {
-  await new Promise<void>((resolve, reject) => {
-    server.close((error) => (error ? reject(error) : resolve()));
-  });
-  await pool.end();
+let shutdownRun: Promise<void> | undefined;
+
+// A second signal or a listener error during shutdown joins the first run instead of ending the pool
+// while requests still drain.
+function shutdown() {
+  shutdownRun ??= drainAndClose();
+  return shutdownRun;
 }
+
+// Drain active requests before releasing their pool; a failed listener has nothing to drain.
+async function drainAndClose() {
+  try {
+    try {
+      if (server.listening) {
+        await new Promise<void>((resolve, reject) => {
+          server.close((error) => (error ? reject(error) : resolve()));
+        });
+      }
+    } finally {
+      await pool.end();
+    }
+  } catch (error) {
+    log.error("API shutdown failed", { error, phase: "shutdown" });
+    process.exitCode = 1;
+  }
+}
+
+// Listener errors are asynchronous startup failures and must close the pool before failing exit.
+server.once("error", (error) => {
+  log.error("API listener failed", { error, phase: "listener" });
+  process.exitCode = 1;
+  void shutdown();
+});
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
-    void shutdown().catch((error) => {
-      log.error("API shutdown failed", describeError(error));
-      process.exitCode = 1;
-    });
+    void shutdown();
   });
 }

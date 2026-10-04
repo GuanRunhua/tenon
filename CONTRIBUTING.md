@@ -26,6 +26,7 @@ The default ports in the [README](README.md) belong to the main checkout; every 
 
 ```sh
 createdb --maintenance-db="<main checkout DATABASE_URL>" tenon_<db-slug>
+pnpm build:packages
 pnpm --filter api db:migrate
 pnpm --filter api db:seed
 ```

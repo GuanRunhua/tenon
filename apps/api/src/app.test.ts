@@ -4,7 +4,14 @@ import { beforeAll, expect, it, vi } from "vitest";
 
 import { createTestRuntime, TEST_ORIGIN } from "#test/runtime.ts";
 
+import { app } from "./app.ts";
+
 let runtime: ReturnType<typeof createTestRuntime>;
+let httpFailure: unknown = new Error("HTTP fixture not initialized");
+// Test-only route exercises the real Hono fallback after Auth gains its own exception boundary.
+app.get("/test/http-error/:token", () => {
+  throw httpFailure;
+});
 
 beforeAll(() => {
   runtime = createTestRuntime();
@@ -33,25 +40,31 @@ it("preserves bounded request ids and replaces missing or invalid values", async
   }
 });
 
-it("logs safe Drizzle cause metadata and the matched HTTP route without request secrets", async () => {
+it("logs original Drizzle diagnostics once while keeping request metadata and response private", async () => {
   const secret = "private-sentinel@example.test";
   const cause = new DatabaseError(secret, 0, "error");
   cause.code = "23505";
   cause.constraint = "users_email_unique";
   cause.detail = secret;
   const error = new DrizzleQueryError(`select '${secret}'`, [secret], cause);
-  vi.spyOn(runtime.auth, "handler").mockRejectedValue(error);
+  httpFailure = error;
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
 
   const response = await runtime.request(
-    new Request(`${TEST_ORIGIN}/api/auth/reset-password/${secret}?token=${secret}`, {
-      headers: { "x-request-id": "invalid/id", cookie: `session=${secret}` },
+    new Request(`${TEST_ORIGIN}/test/http-error/request-only-secret?token=request-only-secret`, {
+      headers: { "x-request-id": "invalid/id", cookie: "session=request-only-secret" },
     }),
   );
 
   expect(response.status).toBe(500);
-  await expect(response.json()).resolves.toStrictEqual({ error: "INTERNAL_SERVER_ERROR" });
   const requestId = response.headers.get("x-request-id");
+  await expect(response.json()).resolves.toStrictEqual({
+    code: "INTERNAL_SERVER_ERROR",
+    codeNumber: 10007,
+    kind: "internal",
+    message: "Internal server error.",
+    requestId,
+  });
   expect(requestId).not.toBe("invalid/id");
   expect(log).toHaveBeenCalledTimes(1);
   const line = log.mock.calls[0]?.[0];
@@ -60,14 +73,117 @@ it("logs safe Drizzle cause metadata and the matched HTTP route without request 
     throw new Error("Expected a structured log");
   }
   expect(JSON.parse(line)).toStrictEqual({
+    timestamp: expect.any(String),
     level: "error",
     msg: "Unexpected HTTP error",
     requestId,
-    path: "/api/auth/*",
-    errorName: "DrizzleQueryError",
-    causeName: "DatabaseError",
-    code: "23505",
-    constraint: "users_email_unique",
+    service: "tenon-api",
+    runtime: "node",
+    environment: "test",
+    version: "test",
+    commit: "test",
+    path: "/test/http-error/:token",
+    error: {
+      type: "TenonInternalException",
+      code: "INTERNAL_SERVER_ERROR",
+      kind: "internal",
+      message: "Internal server error.",
+      stack: expect.any(String),
+      causes: [
+        { type: "DrizzleQueryError", message: error.message, stack: error.stack },
+        { type: "DatabaseError", message: secret, stack: cause.stack },
+      ],
+    },
   });
-  expect(line).not.toContain(secret);
+  expect(line).not.toContain("request-only-secret");
+});
+
+it("normalizes non-Error HTTP throws without losing request correlation", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const cases = [
+    { failure: "http-string-fault", causes: [{ type: "string", message: "http-string-fault" }] },
+    { failure: { privateValue: "not-enumerated" }, causes: [{ type: "object" }] },
+    { failure: null, causes: [{ type: "null" }] },
+    { failure: undefined, causes: [] },
+  ];
+  expect(cases).toHaveLength(4);
+  for (const [index, entry] of cases.entries()) {
+    log.mockClear();
+    httpFailure = entry.failure;
+    const incomingId = index % 2 === 0 ? `http-unknown-${index}` : "invalid/id";
+    const response = await runtime.request(
+      new Request(`${TEST_ORIGIN}/test/http-error/request-only-secret`, {
+        headers: { "x-request-id": incomingId },
+      }),
+    );
+    expect(response.status).toBe(500);
+    const requestId = response.headers.get("x-request-id");
+    const generatedId = expect.stringMatching(/^[\da-f-]{36}$/);
+    expect(requestId).toEqual(incomingId === "invalid/id" ? generatedId : incomingId);
+    await expect(response.json()).resolves.toStrictEqual({
+      code: "INTERNAL_SERVER_ERROR",
+      codeNumber: 10007,
+      kind: "internal",
+      message: "Internal server error.",
+      requestId,
+    });
+    expect(log).toHaveBeenCalledTimes(1);
+    const line = log.mock.calls[0]?.[0];
+    if (typeof line !== "string") {
+      throw new Error("Expected a structured HTTP diagnostic");
+    }
+    expect(JSON.parse(line)).toMatchObject({
+      requestId,
+      msg: "Unexpected HTTP error",
+      path: "/test/http-error/:token",
+      error: {
+        type: "TenonInternalException",
+        message: "Internal server error.",
+        stack: expect.any(String),
+        causes: entry.causes,
+      },
+    });
+    expect(line).not.toContain("not-enumerated");
+    expect(line).not.toContain("request-only-secret");
+  }
+});
+
+it("returns a correlated public error for malformed RPC bodies and HTTP boundaries", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const response = await runtime.request(
+    new Request(`${TEST_ORIGIN}/api/rpc/account/signInOptions`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-request-id": "decode-error" },
+      body: '{"json":',
+    }),
+  );
+  expect(response.status).toBe(400);
+  expect(response.headers.get("x-request-id")).toBe("decode-error");
+  await expect(response.json()).resolves.toMatchObject({
+    json: {
+      code: "BAD_REQUEST",
+      data: {
+        tenon: {
+          code: "BAD_REQUEST",
+          codeNumber: 10005,
+          kind: "validation",
+          message: "Invalid request.",
+          requestId: "decode-error",
+        },
+      },
+    },
+  });
+  for (const [path, status, code, codeNumber] of [
+    ["/missing", 404, "NOT_FOUND", 10003],
+    ["/api/rpc/account/me", 405, "METHOD_NOT_ALLOWED", 10006],
+  ] as const) {
+    const result = await runtime.request(new Request(`${TEST_ORIGIN}${path}`));
+    expect(result.status).toBe(status);
+    await expect(result.json()).resolves.toMatchObject({
+      code,
+      codeNumber,
+      requestId: result.headers.get("x-request-id"),
+    });
+  }
+  expect(log).not.toHaveBeenCalled();
 });

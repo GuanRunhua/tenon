@@ -1,6 +1,7 @@
 import type { InferRouterContractOutputs } from "@orpc/contract";
 import { expectTypeOf, it } from "vitest";
 
+import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
 import type { Locale, orpcContract } from "@tenon/contracts";
 
 import { orpcClient } from "./orpc.instance.ts";
@@ -14,4 +15,29 @@ it("infers account.me output from the public contract", () => {
   expectTypeOf(orpcClient.account.updateLocale).parameter(0).toEqualTypeOf<{ locale: Locale }>();
   expectTypeOf(orpcClient.account.updateLocale).returns.resolves.toEqualTypeOf<Me>();
   expectTypeOf(orpcClient.account.updateLocale).returns.resolves.not.toBeAny();
+});
+
+it("preserves Query/Mutation select, cache and error inference through client normalization", async () => {
+  const { QueryClient, QueryObserver, MutationObserver } = await import("@tanstack/react-query");
+  const { orpcQuery } = await import("./orpc.instance.ts");
+  const queryClient = new QueryClient();
+  const observer = new QueryObserver(
+    queryClient,
+    orpcQuery.account.me.queryOptions({ select: (account) => account.locale }),
+  );
+  const result = observer.getCurrentResult();
+  expectTypeOf(result.data).toEqualTypeOf<Locale | undefined>();
+  expectTypeOf(result.error).toEqualTypeOf<TenonClientError | null>();
+  expectTypeOf(result.error).not.toBeAny();
+  expectTypeOf<Error>().toExtend<NonNullable<typeof result.error>>();
+  const mutation = new MutationObserver(
+    queryClient,
+    orpcQuery.account.updateLocale.mutationOptions(),
+  );
+  expectTypeOf<Parameters<typeof mutation.mutate>[0]>().toEqualTypeOf<{ locale: Locale }>();
+  expectTypeOf(mutation.getCurrentResult().error).toEqualTypeOf<TenonClientError | null>();
+  expectTypeOf(queryClient.getQueryData(orpcQuery.account.me.queryKey())).toEqualTypeOf<
+    InferRouterContractOutputs<typeof orpcContract>["account"]["me"] | undefined
+  >();
+  queryClient.clear();
 });

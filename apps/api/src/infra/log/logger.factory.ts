@@ -1,21 +1,75 @@
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
 
+import { describeError } from "./utils/describe-error.util.ts";
+
 const LEVELS = { error: 0, warn: 1, info: 2, debug: 3 } as const;
-type Fields = Record<string, string | number | boolean | null>;
+type Primitive = string | number | boolean | null;
+// libraryError carries a raw failure that a library only logged, beside the boundary's own error.
+type Fields<Values> = {
+  [Key in keyof Values]: Key extends "error" | "libraryError" ? unknown : Primitive;
+};
+type LogMethod = <Values extends Record<string, unknown>>(
+  msg: string,
+  fields?: Values & Fields<Values>,
+) => void;
 
-export function createLogger(requestId: string, minimumLevel: Config["LOG_LEVEL"]) {
-  function write(level: Config["LOG_LEVEL"], msg: string, fields?: Fields) {
-    if (LEVELS[level] <= LEVELS[minimumLevel]) {
-      console[level](JSON.stringify({ ...fields, level, msg, requestId }));
+export type LoggerOptions = {
+  requestId: string;
+  level: Config["LOG_LEVEL"];
+  service: string;
+  runtime: "node" | "worker";
+  environment?: Config["APP_ENV"];
+  version?: string;
+  commit?: string;
+};
+export type Logger = {
+  error: LogMethod;
+  warn: LogMethod;
+  info: LogMethod;
+  debug: LogMethod;
+  child: (fields: Record<string, Primitive>) => Logger;
+};
+
+// Each logger owns its immutable context so concurrent requests never share diagnostic state.
+export function createLogger(options: LoggerOptions): Logger {
+  const { level: minimumLevel, ...context } = options;
+  // Child loggers add scalar context without sharing mutable state with their parent.
+  function bind(bound: Record<string, Primitive>): Logger {
+    // Serialize one filtered record and contain sink failures at the logging boundary.
+    function write<Values extends Record<string, unknown>>(
+      level: Config["LOG_LEVEL"],
+      msg: string,
+      fields?: Values & Fields<Values>,
+    ) {
+      if (LEVELS[level] > LEVELS[minimumLevel]) {
+        return;
+      }
+      try {
+        console[level](
+          JSON.stringify({
+            ...bound,
+            ...fields,
+            ...context,
+            timestamp: new Date().toISOString(),
+            level,
+            msg,
+            ...(fields && Object.hasOwn(fields, "error") && { error: describeError(fields.error) }),
+            ...(fields?.libraryError !== undefined && {
+              libraryError: describeError(fields.libraryError),
+            }),
+          }),
+        );
+      } catch {
+        // Logging is best effort; sink or serialization failures must not replace the original result.
+      }
     }
+    return {
+      error: (msg, fields) => write("error", msg, fields),
+      warn: (msg, fields) => write("warn", msg, fields),
+      info: (msg, fields) => write("info", msg, fields),
+      debug: (msg, fields) => write("debug", msg, fields),
+      child: (fields) => bind({ ...bound, ...fields }),
+    };
   }
-
-  return {
-    error: (msg: string, fields?: Fields) => write("error", msg, fields),
-    warn: (msg: string, fields?: Fields) => write("warn", msg, fields),
-    info: (msg: string, fields?: Fields) => write("info", msg, fields),
-    debug: (msg: string, fields?: Fields) => write("debug", msg, fields),
-  };
+  return bind({});
 }
-
-export type Logger = ReturnType<typeof createLogger>;

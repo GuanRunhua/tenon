@@ -11,7 +11,6 @@ import { loadConfig } from "#/infra/config/config.loader.ts";
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import { createDb } from "#/infra/db/db.factory.ts";
 import { createLogger } from "#/infra/log/logger.factory.ts";
-import { describeError } from "#/infra/log/utils/describe-error.util.ts";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@tenon/contracts";
 
 // Node-only command that seeds the first super administrator: `pnpm --filter api db:seed`, which
@@ -29,7 +28,12 @@ const REFUSAL_MESSAGES: Record<SeedSuperAdminRefusal, string> = {
 };
 
 // The log lines are this command's output, so they are written whatever LOG_LEVEL says.
-const log = createLogger("seed-super-admin", "info");
+let log = createLogger({
+  requestId: "seed-super-admin",
+  level: "info",
+  service: "tenon-api",
+  runtime: "node",
+});
 
 function loadSeedInput(source: unknown): SeedSuperAdminInput {
   const result = seedInputSchema.safeParse(source);
@@ -49,6 +53,15 @@ let input: SeedSuperAdminInput;
 try {
   config = loadConfig(process.env);
   input = loadSeedInput(process.env);
+  log = createLogger({
+    requestId: "seed-super-admin",
+    level: "info",
+    service: "tenon-api",
+    runtime: "node",
+    environment: config.APP_ENV,
+    version: config.APP_VERSION,
+    commit: config.APP_COMMIT,
+  });
 } catch (error) {
   // Both loaders name only the invalid variables, never their values.
   log.error(error instanceof Error ? error.message : "Invalid configuration");
@@ -69,7 +82,7 @@ try {
     process.exitCode = 1;
   }
 } catch (error) {
-  log.error("Super administrator seed failed", describeError(error));
+  log.error("Super administrator seed failed", { error });
   process.exitCode = 1;
 } finally {
   await pool.end();

@@ -1,0 +1,101 @@
+import { expect, it } from "vitest";
+import { z } from "zod";
+
+import { createI18n } from "#/lib/factories/i18n.factory.ts";
+import { TENON_ERRORS, TenonCommunicationException, TenonRemoteException } from "@tenon/exceptions";
+
+import { getErrorMessage, getErrorMessageKey, getFieldErrorMessage } from "./error-message.util.ts";
+
+it("translates registered identity in the active language and never uses remote message text", async () => {
+  const error = new TenonRemoteException({
+    ...TENON_ERRORS.INVALID_EMAIL_OR_PASSWORD,
+    requestId: "one",
+  });
+  const i18n = createI18n();
+  const key = getErrorMessageKey(error);
+  if (!key) {
+    throw new Error("Expected error copy");
+  }
+  expect(i18n.t(key)).toBe("Incorrect email or password.");
+  await i18n.changeLanguage("zh-CN");
+  expect(i18n.t(key)).toBe("邮箱或密码不正确。");
+  expect(getErrorMessageKey({ code: "FUTURE", message: "private" })).toBe("common:errors.generic");
+  expect(getErrorMessageKey(new TypeError("render failed"))).toBe("common:errors.generic");
+  expect(getErrorMessageKey(new TenonCommunicationException("cancelled"))).toBeUndefined();
+  expect(getErrorMessageKey(new TenonCommunicationException("network"), "write")).toBe(
+    "common:errors.writeUnconfirmed",
+  );
+});
+
+it("asks for a missing value and names an invalid email in the active language", async () => {
+  const i18n = createI18n();
+  const schema = z.object({ email: z.string().min(1).pipe(z.email()) });
+  const issuesFor = (email: string) => schema.safeParse({ email }).error?.issues ?? [];
+  expect(getFieldErrorMessage(issuesFor(""), i18n.t)).toBe("This field is required.");
+  expect(getFieldErrorMessage(issuesFor("not-an-email"), i18n.t)).toBe(
+    "Enter a valid email address.",
+  );
+  await i18n.changeLanguage("zh-CN");
+  expect(getFieldErrorMessage(issuesFor(""), i18n.t)).toBe("此项为必填项。");
+  expect(getFieldErrorMessage(issuesFor("not-an-email"), i18n.t)).toBe("请输入有效的邮箱地址。");
+});
+
+it("uses actual validation parameters and explicit rules rather than validator messages", () => {
+  const i18n = createI18n();
+  expect(
+    getFieldErrorMessage(
+      [
+        {
+          code: "too_small",
+          origin: "string",
+          minimum: 12,
+          path: ["newPassword"],
+          message: "private",
+        },
+      ],
+      i18n.t,
+    ),
+  ).toBe("Use at least 12 characters.");
+  expect(
+    getFieldErrorMessage(
+      [
+        {
+          code: "custom",
+          params: { rule: "PASSWORD_MISMATCH" },
+          path: ["confirmPassword"],
+          message: "private",
+        },
+      ],
+      i18n.t,
+    ),
+  ).toBe("The passwords don't match.");
+  expect(
+    getFieldErrorMessage([{ path: [], code: "FUTURE_RULE", message: "private" }], i18n.t),
+  ).toBe("Check this field.");
+  expect(
+    getFieldErrorMessage(
+      [{ path: [], code: "MIN_VALUE", params: { min: 5, inclusive: false } }],
+      i18n.t,
+    ),
+  ).toBe("Enter a value greater than 5.");
+  expect(
+    getFieldErrorMessage(
+      [{ path: [], code: "MAX_VALUE", params: { max: 9, inclusive: false } }],
+      i18n.t,
+    ),
+  ).toBe("Enter a value less than 9.");
+});
+
+it("renders the fixed validated retry delay without guessing a countdown", () => {
+  const i18n = createI18n();
+  const delayed = new TenonRemoteException({
+    ...TENON_ERRORS.TOO_MANY_REQUESTS,
+    data: { retryAfterSeconds: 17 },
+  });
+  expect(getErrorMessage(delayed, i18n.t)).toBe("Too many attempts. Try again in 17 seconds.");
+  const withoutDelay = new TenonRemoteException({
+    ...TENON_ERRORS.TOO_MANY_REQUESTS,
+    data: undefined,
+  });
+  expect(getErrorMessage(withoutDelay, i18n.t)).toBe("Too many attempts. Try again later.");
+});

@@ -15,14 +15,36 @@
     "unauthorized": "Your session has ended. Refresh the page to continue.",
     "accountDisabled": "Your account is disabled. Contact your administrator.",
     "passwordSetupRequired": "Set your password before changing account preferences.",
-    "passwordReused": "Choose a password different from your current one."
+    "passwordReused": "Choose a password different from your current one.",
+    "forbidden": "You do not have permission to do this.",
+    "notFound": "The requested item could not be found.",
+    "conflict": "This change conflicts with an existing record.",
+    "validation": "Check your input and try again.",
+    "invalidCredentials": "Incorrect email or password.",
+    "tooManyAttempts": "Too many attempts. Try again later.",
+    "cannotConnect": "Cannot connect to the server. Try again later.",
+    "resetLinkInvalid": "This reset link is invalid, expired or already used. Request a new one.",
+    "resetUnavailable": "Password reset is unavailable. Contact your administrator.",
+    "passwordAlreadySet": "Password setup is already complete. Reload to continue.",
+    "timeout": "The request timed out. Try again.",
+    "invalidResponse": "The server returned an unexpected response. Try again.",
+    "writeUnconfirmed": "We could not confirm the result. Refresh to check before submitting again.",
+    "completionFailed": "Your change succeeded, but the page could not finish updating. Continue without submitting again.",
+    "backgroundRefresh": "This information could not be refreshed. Previously loaded information is still shown.",
+    "retryAfter": "Too many attempts. Try again in {{seconds}} seconds."
   },
   "validation": {
-    "emailRequired": "Enter your email.",
-    "emailInvalid": "Enter a valid email address.",
-    "passwordRequired": "Enter your password.",
-    "passwordLength": "Use {{min}}–{{max}} characters.",
-    "passwordMismatch": "The passwords don't match."
+    "passwordMismatch": "The passwords don't match.",
+    "minLength": "Use at least {{min}} characters.",
+    "maxLength": "Use no more than {{max}} characters.",
+    "minValue": "Enter a value of at least {{min}}.",
+    "maxValue": "Enter a value no greater than {{max}}.",
+    "minValueExclusive": "Enter a value greater than {{min}}.",
+    "maxValueExclusive": "Enter a value less than {{max}}.",
+    "invalid": "Check this field.",
+    "invalidFormat": "Enter a valid value.",
+    "required": "This field is required.",
+    "invalidEmail": "Enter a valid email address."
   },
   "fields": {
     "email": "Email",
@@ -40,9 +62,16 @@
   },
   "navigation": {
     "retry": "Try again",
-    "notFound": "Page not found"
+    "notFound": "Page not found",
+    "reload": "Reload page",
+    "continue": "Continue",
+    "operationCompleted": "The operation succeeded. Continue to the next page."
   },
   "account": {
     "signOut": "Sign out"
+  },
+  "errorReference": {
+    "code": "Error {{codeNumber}}",
+    "request": "Request {{requestId}}"
   }
 }

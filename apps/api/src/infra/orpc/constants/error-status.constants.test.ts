@@ -1,9 +1,8 @@
 import { walkProcedureContractsSync } from "@orpc/server";
 import { expect, it } from "vitest";
 
+import { ERROR_STATUS_MAP } from "#/infra/orpc/constants/error-status.constants.ts";
 import { orpcContract } from "@tenon/contracts";
-
-import { RPC_ERROR_STATUS_MAP } from "./error-mapping.interceptor.ts";
 
 it("maps every error code the contract declares to an HTTP error status", () => {
   const codes = new Set<string>();
@@ -13,6 +12,6 @@ it("maps every error code the contract declares to an HTTP error status", () => 
     }
   });
   expect(codes.size).toBeGreaterThan(0);
-  expect([...codes].filter((code) => !Object.hasOwn(RPC_ERROR_STATUS_MAP, code))).toStrictEqual([]);
-  expect(Object.values(RPC_ERROR_STATUS_MAP).every((status) => status >= 400)).toBe(true);
+  expect([...codes].filter((code) => !Object.hasOwn(ERROR_STATUS_MAP, code))).toStrictEqual([]);
+  expect(Object.values(ERROR_STATUS_MAP).every((status) => status >= 400)).toBe(true);
 });

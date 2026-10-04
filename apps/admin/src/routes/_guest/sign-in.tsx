@@ -1,18 +1,26 @@
 import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
+import { CompletedAction } from "#/components/errors/completed-action/completed-action.tsx";
+import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
+import { Button } from "#/components/ui/button.tsx";
 import { CardContent, CardDescription, CardHeader } from "#/components/ui/card.tsx";
 import { useSignInOptions } from "#/lib/apis/account/sign-in-options.api.ts";
 import { useSignIn } from "#/lib/apis/auth/sign-in.api.ts";
+import {
+  getErrorMessage,
+  getFieldErrorMessage,
+  isUnconfirmedWrite,
+} from "#/lib/utils/error-message.util.ts";
 
 import { DocumentTitle } from "./-components/document-title/document-title.tsx";
 import { EmailField } from "./-components/email-field/email-field.tsx";
 import { FormMessage } from "./-components/form-message/form-message.tsx";
 import { PasswordField } from "./-components/password-field/password-field.tsx";
 import { SubmitButton } from "./-components/submit-button/submit-button.tsx";
-import { getAuthErrorKey } from "./-utils/auth-error.util.ts";
 import { getSafeReturnPath } from "./-utils/return-path.util.ts";
 
 const SIGN_IN_REASONS = ["expired", "disabled", "password-reset"] as const;
@@ -33,8 +41,12 @@ export const Route = createFileRoute("/_guest/sign-in")({
   component: SignInPage,
 });
 
-// Only presence is checked here: the server answers every wrong password with the same error.
-const signInFormSchema = z.object({ email: z.email(), password: z.string().min(1) });
+// Presence comes before format, so an empty email asks for a value. Only the password's presence is
+// checked: the server answers every wrong password with the same error.
+const signInFormSchema = z.object({
+  email: z.string().min(1).pipe(z.email()),
+  password: z.string().min(1),
+});
 
 const REASON_KEYS = {
   expired: "signIn.expired",
@@ -42,17 +54,32 @@ const REASON_KEYS = {
   "password-reset": "signIn.passwordReset",
 } as const satisfies Record<(typeof SIGN_IN_REASONS)[number], string>;
 
+// Keep credential failures local and recover a completed sign-in without sending credentials again.
 function SignInPage() {
   const { t } = useTranslation(["auth", "common"]);
   const { redirect: returnTo, reason } = Route.useSearch();
   const navigate = useNavigate();
   const signInOptions = useSignInOptions();
-  const signIn = useSignIn({ onSuccess: () => navigate({ href: getSafeReturnPath(returnTo) }) });
+  const [hasCompleted, setHasCompleted] = useState(false);
+  // A successful session can retry its navigation without repeating sign-in.
+  async function continueToPage() {
+    await navigate({ href: getSafeReturnPath(returnTo) });
+  }
+  const signIn = useSignIn({
+    onSuccess: async () => {
+      setHasCompleted(true);
+      await continueToPage();
+    },
+  });
   const form = useForm({
     defaultValues: { email: "", password: "" },
     validationLogic: revalidateLogic(),
     validators: { onDynamic: signInFormSchema },
-    onSubmit: ({ value }) => signIn.mutate(value),
+    onSubmit: ({ value }) => {
+      if (!hasCompleted && !isUnconfirmedWrite(signIn.error)) {
+        signIn.mutate(value);
+      }
+    },
   });
 
   return (
@@ -63,76 +90,100 @@ function SignInPage() {
         <CardDescription>{t("signIn.description")}</CardDescription>
       </CardHeader>
       <CardContent>
-        <FormMessage tone={signIn.isError || reason === "disabled" ? "error" : "info"}>
-          {signIn.isError ? t(getAuthErrorKey(signIn.error)) : reason && t(REASON_KEYS[reason])}
-        </FormMessage>
-        <form
-          noValidate
-          className="grid gap-5"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void form.handleSubmit();
-          }}
-        >
-          <form.Field name="email">
-            {(field) => (
-              <EmailField
-                value={field.state.value}
-                onValueChange={field.handleChange}
-                onBlur={field.handleBlur}
-                error={
-                  field.state.meta.errors.length > 0
-                    ? t(
-                        field.state.value
-                          ? "common:validation.emailInvalid"
-                          : "common:validation.emailRequired",
-                      )
-                    : undefined
-                }
-                disabled={signIn.isPending}
-                enterKeyHint="next"
-              />
-            )}
-          </form.Field>
-          <div className="grid gap-3">
-            <form.Field name="password">
-              {(field) => (
-                <PasswordField
-                  label={t("common:fields.password")}
-                  value={field.state.value}
-                  onValueChange={field.handleChange}
-                  onBlur={field.handleBlur}
-                  autoComplete="current-password"
-                  enterKeyHint="go"
-                  error={
-                    field.state.meta.errors.length > 0
-                      ? t("common:validation.passwordRequired")
-                      : undefined
-                  }
-                  disabled={signIn.isPending}
-                />
-              )}
-            </form.Field>
-            {/* A future "Remember me" checkbox takes the start of this row. It reserves the link's
+        {hasCompleted ? (
+          <CompletedAction
+            isPending={signIn.isPending}
+            hasFailed={signIn.isError}
+            onContinue={continueToPage}
+          />
+        ) : (
+          <>
+            <FormMessage
+              tone={signIn.isError || reason === "disabled" ? "error" : "info"}
+              error={signIn.error}
+            >
+              {reason && t(REASON_KEYS[reason])}
+            </FormMessage>
+            <form
+              noValidate
+              className="grid gap-5"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void form.handleSubmit();
+              }}
+            >
+              <form.Field name="email">
+                {(field) => (
+                  <EmailField
+                    value={field.state.value}
+                    onValueChange={field.handleChange}
+                    onBlur={field.handleBlur}
+                    error={getFieldErrorMessage(field.state.meta.errors, t)}
+                    disabled={signIn.isPending}
+                    enterKeyHint="next"
+                  />
+                )}
+              </form.Field>
+              <div className="grid gap-3">
+                <form.Field name="password">
+                  {(field) => (
+                    <PasswordField
+                      label={t("common:fields.password")}
+                      value={field.state.value}
+                      onValueChange={field.handleChange}
+                      onBlur={field.handleBlur}
+                      autoComplete="current-password"
+                      enterKeyHint="go"
+                      error={getFieldErrorMessage(field.state.meta.errors, t)}
+                      disabled={signIn.isPending}
+                    />
+                  )}
+                </form.Field>
+                {/* A future "Remember me" checkbox takes the start of this row. It reserves the link's
                 touch height so the form does not shift when sign-in options arrive. */}
-            <div className="flex min-h-5 items-center justify-end text-sm pointer-coarse:min-h-11">
-              {signInOptions.data?.canResetPassword ? (
-                <Link
-                  to="/forgot-password"
-                  className="inline-flex items-center font-medium text-brand underline-offset-4 hover:underline pointer-coarse:min-h-11"
-                >
-                  {t("signIn.forgotPassword")}
-                </Link>
-              ) : (
-                signInOptions.isSuccess && (
-                  <p className="text-muted-foreground">{t("signIn.contactAdministrator")}</p>
-                )
+                <div className="flex min-h-5 items-center justify-end text-sm pointer-coarse:min-h-11">
+                  {signInOptions.data?.canResetPassword ? (
+                    <Link
+                      to="/forgot-password"
+                      className="inline-flex items-center font-medium text-brand underline-offset-4 hover:underline pointer-coarse:min-h-11"
+                    >
+                      {t("signIn.forgotPassword")}
+                    </Link>
+                  ) : (
+                    signInOptions.data && (
+                      <p className="text-muted-foreground">{t("signIn.contactAdministrator")}</p>
+                    )
+                  )}
+                </div>
+              </div>
+              {signInOptions.isError && getErrorMessage(signInOptions.error, t) && (
+                <div role="alert" className="text-sm text-destructive">
+                  <p>
+                    {signInOptions.data
+                      ? t("common:errors.backgroundRefresh")
+                      : getErrorMessage(signInOptions.error, t)}
+                    <ErrorReference error={signInOptions.error} />
+                  </p>
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="h-auto p-0"
+                    onClick={() => void signInOptions.refetch()}
+                  >
+                    {t("common:navigation.retry")}
+                  </Button>
+                </div>
               )}
-            </div>
-          </div>
-          <SubmitButton isPending={signIn.isPending}>{t("signIn.submit")}</SubmitButton>
-          {/* Future third-party sign-in buttons follow the button, after an "or" divider. */}
-        </form>
+              <SubmitButton
+                isPending={signIn.isPending}
+                isDisabled={isUnconfirmedWrite(signIn.error)}
+              >
+                {t("signIn.submit")}
+              </SubmitButton>
+              {/* Future third-party sign-in buttons follow the button, after an "or" divider. */}
+            </form>
+          </>
+        )}
       </CardContent>
     </>
   );

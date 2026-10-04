@@ -1,41 +1,39 @@
-import { DatabaseError } from "pg";
+import { TenonException } from "@tenon/exceptions";
 
-const TRANSPORT_ERROR_CODES = new Set([
-  "ECONNREFUSED",
-  "ECONNRESET",
-  "ETIMEDOUT",
-  "ENOTFOUND",
-  "EAI_AGAIN",
-  "EPIPE",
-]);
-const SQLSTATE_PATTERN = /^[0-9A-Z]{5}$/;
-const CONSTRAINT_PATTERN = /^[a-z_][a-z0-9_]{0,62}$/;
-
-export function describeError(error: unknown) {
-  const fields: Record<string, string> = {
-    errorName: error instanceof Error ? error.constructor.name : "UnknownError",
-  };
-  let current = error;
-  // A fixed bound also terminates cyclic causes; exception text and data stay private.
-  for (let depth = 0; depth < 5 && current instanceof Error; depth++) {
-    if (depth > 0) {
-      fields.causeName = current.constructor.name;
-    }
-    if (current instanceof DatabaseError) {
-      if (current.code && SQLSTATE_PATTERN.test(current.code)) {
-        fields.code = current.code;
-      }
-      if (current.constraint && CONSTRAINT_PATTERN.test(current.constraint)) {
-        fields.constraint = current.constraint;
-      }
-    } else if (
-      "code" in current &&
-      typeof current.code === "string" &&
-      TRANSPORT_ERROR_CODES.has(current.code)
-    ) {
-      fields.code = current.code;
-    }
-    current = current.cause;
+// Select diagnostic fields explicitly; arbitrary error properties can contain request or database data.
+function describeValue(value: unknown) {
+  if (value instanceof Error) {
+    return {
+      type: value.constructor.name,
+      message: value.message,
+      stack: value.stack,
+      ...(value instanceof TenonException && {
+        kind: value.kind,
+        ...("code" in value && { code: value.code }),
+      }),
+    };
   }
-  return fields;
+  if (
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "boolean" ||
+    typeof value === "bigint" ||
+    typeof value === "symbol"
+  ) {
+    return { type: typeof value, message: String(value) };
+  }
+  return { type: value === null ? "null" : typeof value };
+}
+
+// Keep the original message and stack, with at most five distinct causes even for cyclic chains.
+export function describeError(error: unknown) {
+  const causes: ReturnType<typeof describeValue>[] = [];
+  const seen = new Set<unknown>([error]);
+  let current = error instanceof Error ? error.cause : undefined;
+  while (current !== undefined && causes.length < 5 && !seen.has(current)) {
+    seen.add(current);
+    causes.push(describeValue(current));
+    current = current instanceof Error ? current.cause : undefined;
+  }
+  return { ...describeValue(error), causes };
 }

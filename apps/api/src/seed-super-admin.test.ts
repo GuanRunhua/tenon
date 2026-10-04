@@ -83,6 +83,12 @@ it("exits 0 after seeding and 1 when a super administrator already exists", asyn
   });
   expect(created.lines).toStrictEqual([
     {
+      timestamp: expect.any(String),
+      service: "tenon-api",
+      runtime: "node",
+      environment: "test",
+      version: "test",
+      commit: "test",
       level: "info",
       msg: "Super administrator created; the first sign-in requires password setup",
       requestId: "seed-super-admin",
@@ -100,6 +106,12 @@ it("exits 0 after seeding and 1 when a super administrator already exists", asyn
   expect(second.exitCode).toBe(1);
   expect(second.lines).toStrictEqual([
     {
+      timestamp: expect.any(String),
+      service: "tenon-api",
+      runtime: "node",
+      environment: "test",
+      version: "test",
+      commit: "test",
       level: "error",
       msg: "A super administrator already exists",
       requestId: "seed-super-admin",
@@ -136,7 +148,16 @@ it("exits 1 naming each missing or invalid variable without changes", async () =
   for (const { variables, msg } of cases) {
     const result = await runSeed(variables);
     expect(result.exitCode).toBe(1);
-    expect(result.lines).toStrictEqual([{ level: "error", msg, requestId: "seed-super-admin" }]);
+    expect(result.lines).toStrictEqual([
+      {
+        timestamp: expect.any(String),
+        service: "tenon-api",
+        runtime: "node",
+        level: "error",
+        msg,
+        requestId: "seed-super-admin",
+      },
+    ]);
     expect(result.output).not.toContain(password);
   }
   await expect(runtime.db.query.users.findMany({ columns: { id: true } })).resolves.toStrictEqual(

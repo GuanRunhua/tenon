@@ -8,13 +8,31 @@ import { getCachedAccount, removeCachedAccount } from "#/lib/apis/account/me.api
 import { signOut } from "#/lib/apis/auth/sign-out.api.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
+import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { routeTree } from "./route-tree.gen.ts";
 
+// Router-local caches and recovery state keep independent browser roots isolated.
 export function getRouter() {
+  let sessionRecovery: Promise<void> | undefined;
   const queryClient = createQueryClient({
-    onAuthError: (code) =>
-      void (code === "ACCOUNT_DISABLED" ? endDisabledSession() : endExpiredSession()),
+    onAuthError: (code) => {
+      if (
+        sessionRecovery ||
+        (code === TENON_ERRORS.UNAUTHORIZED.code && !getCachedAccount(queryClient))
+      ) {
+        return;
+      }
+      sessionRecovery = (
+        code === TENON_ERRORS.ACCOUNT_DISABLED.code ? endDisabledSession() : endExpiredSession()
+      )
+        .catch(() => {
+          // The original request still owns its visible failure; a failed recovery can be attempted manually.
+        })
+        .finally(() => {
+          sessionRecovery = undefined;
+        });
+    },
   });
   const i18n = createI18n();
   const router = createRouter({
@@ -32,11 +50,8 @@ export function getRouter() {
     ),
   });
 
+  // The layouts resolve a first unauthenticated visit; only an established session expires here.
   async function endExpiredSession() {
-    // The layouts resolve a 401 without a cached account to a guest; only a signed-in session expires.
-    if (!getCachedAccount(queryClient)) {
-      return;
-    }
     removeCachedAccount(queryClient);
     await router.navigate({
       to: "/sign-in",
@@ -44,8 +59,8 @@ export function getRouter() {
     });
   }
 
+  // The API rejects a disabled account's session on every request; end it so sign-in loads as a guest.
   async function endDisabledSession() {
-    // The API rejects a disabled account's session on every request; end it so sign-in loads as a guest.
     await signOut();
     removeCachedAccount(queryClient);
     await router.navigate({ to: "/sign-in", search: { reason: "disabled" } });

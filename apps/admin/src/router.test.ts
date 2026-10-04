@@ -1,10 +1,10 @@
-import { ORPCError } from "@orpc/client";
 import { MutationObserver } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
+import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 
 import { getRouter } from "./router.tsx";
 
@@ -39,8 +39,12 @@ function createClientRouter(path: string) {
   return router;
 }
 
-function rejectRpc(code: string, status: number) {
-  return Response.json({ json: { defined: false, code, message: code } }, { status });
+// Match the producer's current envelope so route tests also cross the real client adapter.
+function rejectRpc(code: typeof TENON_ERRORS.UNAUTHORIZED.code, status: number) {
+  return Response.json(
+    { json: { defined: false, code, message: code, data: { tenon: TENON_ERRORS[code] } } },
+    { status },
+  );
 }
 
 // The router parses search into a null-prototype object; copy it so strict equality still
@@ -146,7 +150,7 @@ describe("current-user route context", () => {
       isServer: false,
       scrollRestoration: false,
     });
-    const error = new ORPCError("INTERNAL_SERVER_ERROR");
+    const error = new TenonRemoteException(TENON_ERRORS.INTERNAL_SERVER_ERROR);
     vi.spyOn(router.options.context.queryClient, "query").mockRejectedValue(error);
 
     await router.load();
@@ -194,7 +198,7 @@ it("uses validated browser language for guests and keeps router instances isolat
     });
     expect(storage.getItem).not.toHaveBeenCalled();
     vi.spyOn(router.options.context.queryClient, "query").mockRejectedValue(
-      new ORPCError("UNAUTHORIZED"),
+      new TenonRemoteException(TENON_ERRORS.UNAUTHORIZED),
     );
     await router.load();
     await waitForPage(router, "/_guest/sign-in");
@@ -270,7 +274,7 @@ it("does not read browser memory during prerendering and tolerates blocked brows
     scrollRestoration: false,
   });
   vi.spyOn(router.options.context.queryClient, "query").mockRejectedValue(
-    new ORPCError("UNAUTHORIZED"),
+    new TenonRemoteException(TENON_ERRORS.UNAUTHORIZED),
   );
   await router.load();
   await waitForPage(router, "/_guest/sign-in");
@@ -403,7 +407,7 @@ describe("session lifecycle", () => {
     await expect(
       queryClient.fetchQuery({
         queryKey: ["disabled-probe"],
-        queryFn: () => Promise.reject(new ORPCError("ACCOUNT_DISABLED")),
+        queryFn: () => Promise.reject(new TenonRemoteException(TENON_ERRORS.ACCOUNT_DISABLED)),
       }),
     ).rejects.toMatchObject({ code: "ACCOUNT_DISABLED" });
 
@@ -411,6 +415,63 @@ describe("session lifecycle", () => {
     expect(signOut).toHaveBeenCalledOnce();
     expect(readSearch(router)).toStrictEqual({ reason: "disabled" });
     expect(queryClient.getQueryData(orpcQuery.account.me.queryKey())).toBeUndefined();
+    queryClient.clear();
+  });
+
+  it("deduplicates concurrent query and mutation session recovery", async () => {
+    signOut.mockClear();
+    const result = Promise.withResolvers<Awaited<ReturnType<typeof signOut>>>();
+    signOut.mockReturnValueOnce(result.promise);
+    const router = createClientRouter("/");
+    const { queryClient } = router.options.context;
+    queryClient.setQueryData(orpcQuery.account.me.queryKey(), ACCOUNT);
+    await router.load();
+    const error = new TenonRemoteException(TENON_ERRORS.ACCOUNT_DISABLED);
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => rejectRpc("UNAUTHORIZED", 401));
+    await Promise.all([
+      expect(
+        queryClient.fetchQuery({
+          queryKey: ["concurrent-disabled"],
+          queryFn: async () => {
+            throw error;
+          },
+        }),
+      ).rejects.toBe(error),
+      expect(
+        new MutationObserver(queryClient, {
+          mutationFn: async () => {
+            throw error;
+          },
+        }).mutate(),
+      ).rejects.toBe(error),
+    ]);
+    expect(signOut).toHaveBeenCalledOnce();
+    result.resolve({ data: { success: true }, error: null });
+    await waitForPage(router, "/_guest/sign-in");
+    expect(readSearch(router)).toStrictEqual({ reason: "disabled" });
+    queryClient.clear();
+  });
+
+  it("keeps the original failure observable and permits manual recovery after sign-out fails", async () => {
+    signOut.mockClear();
+    signOut.mockRejectedValueOnce(new TypeError("recovery failure"));
+    const router = createClientRouter("/");
+    const { queryClient } = router.options.context;
+    queryClient.setQueryData(orpcQuery.account.me.queryKey(), ACCOUNT);
+    await router.load();
+    const error = new TenonRemoteException(TENON_ERRORS.ACCOUNT_DISABLED);
+    const operation = new MutationObserver(queryClient, {
+      mutationFn: async () => {
+        throw error;
+      },
+    });
+    await expect(operation.mutate()).rejects.toBe(error);
+    expect(operation.getCurrentResult().error).toBe(error);
+    expect(queryClient.getQueryData(orpcQuery.account.me.queryKey())).toStrictEqual(ACCOUNT);
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => rejectRpc("UNAUTHORIZED", 401));
+    await expect(operation.mutate()).rejects.toBe(error);
+    await waitForPage(router, "/_guest/sign-in");
+    expect(signOut).toHaveBeenCalledTimes(2);
     queryClient.clear();
   });
 });

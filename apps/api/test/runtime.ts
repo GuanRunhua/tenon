@@ -34,7 +34,7 @@ export function createTestRuntime({
   const pool = new Pool({ connectionString: config.DATABASE_URL });
   const db = createDb(pool);
   const auth = createAuth(db, config, mailLog && createMailer(config, mailLog));
-  const bindings = { config, db, auth };
+  const bindings = { config, db, auth, runtime: "node" as const };
   return {
     ...bindings,
     pool,

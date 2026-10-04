@@ -17,21 +17,22 @@
 
 ## Errors
 
-- Represent expected failures with the declared errors of the public interface. Unexpected failures return a generic public error, with safe diagnostic context recorded internally.
+- Represent expected failures with Tenon semantic exceptions selected from the shared registry. The transport boundary projects declared public errors; unexpected failures return the registered internal error with diagnostic context recorded internally.
 - A `catch` translates a low-level failure into a declared error, or adds context and rethrows it. Preserve unexpected failures rather than turning them into success or missing data.
 - Public errors carry no stack traces or internal messages.
 
 ## Logging
 
-- Write one JSON object per line, always with `level`, `msg` and a request ID.
+- Write one JSON object per line with `timestamp`, `level`, `msg`, `requestId`, `service` and `runtime`; include environment, version and commit once configuration is available.
 - Levels: `error` requires someone to act; `warn` is unusual but handled; `info` records an important state change; `debug` is for local development only.
-- Log identifiers, enum values and known-safe error fields, such as a database error code or constraint name. Keep passwords, tokens, cookies, request bodies, raw URLs, error messages and stacks, SQL text, bound parameters and personal data out of logs.
+- Pass errors to the backend logger as `error`. It selects the type, original message, stack, Tenon code and kind, and at most five distinct causes. Original diagnostic text is retained without redaction, so a database error message can include SQL and bound parameters. Do not separately attach passwords, tokens, cookies, request bodies, raw URLs, arbitrary exception properties or whole data records.
 - Describe where an error happened with the matched route pattern, operation name or a fixed phase, not the raw request.
 - Share one request ID between the logs and the response, generating it when the incoming value is missing or invalid.
 - Business audit records are data in the database, separate from technical logs.
 
 ## Comments
 
+- For each named function added or changed, and for important logic, add one or two lines explaining its purpose or reason. Keep task identifiers and process narration out of code comments; apply this to the code touched by the change, without unrelated repository-wide comment edits.
 - Explain the business reason, source of a constraint or counterintuitive trade-off.
 - A deliberate simplification states its limit and upgrade path, such as a per-process counter that must move to shared storage before running multiple instances.
 

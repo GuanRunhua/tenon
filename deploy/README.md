@@ -1,6 +1,6 @@
 # Deployment artifacts
 
-The API and Admin are separate release units. These files prepare both deployment targets; no environment has been deployed. Docker and Caddy are not installed on the implementation machine, so image builds, Compose startup and Caddy configuration validation remain unverified.
+The API and Admin are separate build targets; until the first production release they deploy and roll back together from the same commit. These files prepare both deployment targets; no environment has been deployed. Docker and Caddy are not installed on the implementation machine, so image builds, Compose startup and Caddy configuration validation remain unverified.
 
 Both targets leave `APP_ENV` unset, which means production, and leave `MAIL_PROVIDER` unset until a real mail provider exists, so password reset is unavailable in production for now ([API configuration](../docs/api/runtime.md#configuration)).
 
@@ -13,11 +13,11 @@ docker build --file apps/api/Dockerfile --tag tenon-api:COMMIT .
 docker build --file apps/admin/Dockerfile --tag tenon-admin:COMMIT .
 ```
 
-Both images use pruned workspaces and frozen dependency installation. The API image installs only production dependencies and keeps pnpm's workspace links so Node 26 can execute the contracts' TypeScript source. It runs as the image's `node` user. The Admin image contains only Caddy and the static client build; its Caddyfile serves existing files and falls back to `index.html`.
+Both images use pruned workspaces and frozen dependency installation. The API build stage installs development tools and builds both shared packages. A separate production-dependency stage receives their `dist` artifacts and preserves pnpm's workspace links; Node 26 strips only the API's own TypeScript at runtime. It runs as the image's `node` user. The Admin build uses Turbo so shared packages finish before Vite. Its final image contains only Caddy and the static client build; its Caddyfile serves existing files and falls back to `index.html`.
 
-Copy `deploy/vps/.env.example` to the ignored `deploy/vps/.env` and replace every placeholder. `ADMIN_IMAGE` and `API_IMAGE` can point to different commits. `APP_VERSION` and `APP_COMMIT` describe the selected API image. `BETTER_AUTH_URL` is the browser's public origin, such as `https://admin.example.com`, without `/api/auth`.
+Copy `deploy/vps/.env.example` to the ignored `deploy/vps/.env` and replace every placeholder. Until the first production release, `ADMIN_IMAGE` and `API_IMAGE` must identify builds from the same commit; independent versions then follow the [compatibility rules](../docs/coding-standards/api-design.md#compatibility). `APP_VERSION` and `APP_COMMIT` describe the selected API image. `BETTER_AUTH_URL` is the browser's public origin, such as `https://admin.example.com`, without `/api/auth`.
 
-Supply a reachable PostgreSQL 18 database through `DATABASE_URL`; Compose does not create one. Run the reviewed migrations from a checkout of the API release with its development dependencies and the release database configuration before updating the API. The production image deliberately has no migration CLI, and startup never migrates. Seed the first super administrator once the same way, with `pnpm --filter api db:seed` and the [seed variables](../docs/api/runtime.md#entries).
+Supply a reachable PostgreSQL 18 database through `DATABASE_URL`; Compose does not create one. Run the reviewed migrations from a checkout of the API release with its development dependencies and the release database configuration before updating the API. The production image deliberately has no migration CLI, and startup never migrates. Build the shared packages with `pnpm build:packages`, then seed the first super administrator once with `pnpm --filter api db:seed` and the [seed variables](../docs/api/runtime.md#entries).
 
 Configuration checks, on the Docker host:
 
@@ -36,8 +36,7 @@ After an authorized release, verify the public `/api/health` reports the selecte
 From the repository root:
 
 ```sh
-pnpm --filter api exec wrangler deploy --dry-run --outdir dist/worker
-pnpm --filter admin build
+pnpm build
 pnpm --filter admin exec wrangler deploy --dry-run --outdir dist/worker
 ```
 

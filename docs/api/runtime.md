@@ -30,11 +30,29 @@ A new setting also goes in `dev.passThroughEnv` in the root [turbo.json](../../t
 
 ## Request IDs
 
-The [request-ID normalizer](../../apps/api/src/infra/log/utils/request-id.util.ts) preserves incoming IDs of 1–128 ASCII word/hyphen characters and generates a UUID for missing, empty or invalid IDs. The response header and JSON log share that ID, including Worker initialization failures.
+The [request-ID normalizer](../../apps/api/src/infra/log/utils/request-id.util.ts) preserves incoming IDs of 1–128 ASCII word/hyphen characters and generates a UUID for missing, empty or invalid IDs. The response header, public error DTO and JSON log share that ID, including Worker initialization failures. Hono stores it in request context and writes the response header after dispatch, because protocol-created responses can replace earlier headers. RPC adapters read `RequestContext.requestId`, not the original incoming header.
+
+## Error responses and diagnostics
+
+Tenon errors use the shared registry and public DTO schema. oRPC returns the DTO in `data.tenon`; Hono not-found, RPC method rejection, HTTP exceptions and Worker initialization errors return it as the response body. Better Auth keeps its native response format. The [API error status map](../../apps/api/src/infra/orpc/constants/error-status.constants.ts) owns each Tenon code's HTTP status.
+
+`createLogger` accepts request ID, minimum level, service and runtime, plus environment/version/commit after configuration loads. Each line carries an ISO timestamp and its bound context; `child` binds operation or module fields. Pass an exception as `{ error }` to retain its original message and stack with at most five distinct causes. Other fields stay scalar. No arbitrary error properties or raw request snapshots are copied; output failure cannot replace the original result. Logs are console JSON, with no remote collector or tracing integration.
+
+Node and Worker configuration failures omit release context; Node logs once and exits before starting its listener. After configuration loads, database, application and cleanup diagnostics carry the available release values. A Node listener failure records one diagnostic, closes its resources and exits with status 1; an uncaught process exception records a final diagnostic and exits immediately rather than continuing to serve. Worker cleanup stays in `waitUntil` and cannot overwrite a successful response.
+
+## Better Auth failures
+
+The native Auth HTTP boundary initializes a request-local observation marker. Hono `contextStorage()` and `tryGetContext` let Better Auth's synchronous `onAPIError.onError` callback retrieve that request's logger without a global current-request value. The same request scope holds a raw error that Better Auth passes only to its own logger; the record that request writes includes it as `libraryError`, or the request ends with one `auth.library` record.
+
+- Non-APIError values are rethrown synchronously so the Auth HTTP boundary can record the original error once and return Better Auth's native empty-body 500 with `Internal Server Error` status text. Initialization and `onRequest` failures use the same boundary.
+- APIError values with status 500 or above are recorded in the callback, then the SDK performs its normal response conversion. Expected APIErrors remain unchanged and unlogged.
+- Some endpoints turn APIError into Response before the callback. If a 5xx response has no prior diagnostic, the boundary records status, matched route and request ID without inventing an error or stack.
+
+Diagnostic phases are `auth.callback`, `auth.handler` and `auth.response`. Every path shares the normalized response request ID. Native body, status, status text, cookies, redirects and retry headers remain owned by Better Auth. Calls outside the native HTTP boundary, including `auth.api.*`, keep their caller's error ownership.
 
 ## Wrangler
 
-`pnpm --filter api build` performs a Wrangler dry run. The Worker smoke test loads that real bundle in Miniflare with an isolated Hyperdrive database binding. For local Wrangler development, copy `.dev.vars.example` to `.dev.vars` and set the secret; that local file also contains the development origin, version and commit. Override `HYPERDRIVE`'s local connection string for your database. The zero Hyperdrive id is a required configuration placeholder.
+`pnpm exec turbo run build --filter=api` builds the shared packages and performs the API Wrangler dry run. A direct `pnpm --filter api build` or Wrangler command requires `pnpm build:packages` first after installation or library changes. The Worker smoke test loads that real bundle in Miniflare with an isolated Hyperdrive database binding. For local Wrangler development, copy `.dev.vars.example` to `.dev.vars` and set the secret; that local file also contains the development origin, version and commit. Override `HYPERDRIVE`'s local connection string for your database. The zero Hyperdrive id is a required configuration placeholder.
 
 The deployable Wrangler configuration has no default `BETTER_AUTH_URL`, `APP_VERSION` or `APP_COMMIT`. A real deployment must explicitly supply all three bindings, the authentication secret, binding id and routes, and keep Hyperdrive query caching disabled. A successful dry run verifies the bundle; requests still fail configuration validation when required runtime bindings are absent.
 

@@ -1,74 +1,171 @@
 import { RPCHandler } from "@orpc/server/fetch";
 import { ResponseHeadersPlugin } from "@orpc/server/plugins";
 import { Hono } from "hono";
+import { contextStorage } from "hono/context-storage";
 import { routePath } from "hono/route";
 
+import type { AuthObservationVariables } from "#/infra/auth/types/auth-observation.types.ts";
+import { takeAuthLibraryError } from "#/infra/auth/utils/auth-error.util.ts";
 import { createLogger } from "#/infra/log/logger.factory.ts";
-import type { Logger } from "#/infra/log/logger.factory.ts";
-import { describeError } from "#/infra/log/utils/describe-error.util.ts";
 import { getRequestId } from "#/infra/log/utils/request-id.util.ts";
+import { ERROR_STATUS_MAP } from "#/infra/orpc/constants/error-status.constants.ts";
 import {
   mapRpcErrors,
-  RPC_ERROR_STATUS_MAP,
+  mapRpcHandlerErrors,
 } from "#/infra/orpc/interceptors/error-mapping.interceptor.ts";
 import type { RequestContext } from "#/infra/orpc/types/request-context.types.ts";
 import { orpcRouter } from "#/modules/orpc.router.ts";
+import {
+  TENON_ERRORS,
+  TenonNotFoundException,
+  TenonValidationException,
+  toTenonException,
+  toPublicError,
+} from "@tenon/exceptions";
 
-export type AppBindings = Pick<RequestContext, "config" | "db" | "auth">;
+export type AppBindings = Pick<RequestContext, "config" | "db" | "auth"> & {
+  runtime: "node" | "worker";
+};
 
 const rpcHandler = new RPCHandler(orpcRouter, {
   plugins: [new ResponseHeadersPlugin()],
   clientInterceptors: [mapRpcErrors],
-  errorStatusMap: RPC_ERROR_STATUS_MAP,
+  interceptors: [mapRpcHandlerErrors],
+  errorStatusMap: ERROR_STATUS_MAP,
 });
 
 export const app = new Hono<{
   Bindings: AppBindings;
-  Variables: { log: Logger };
+  Variables: AuthObservationVariables;
 }>();
+
+app.use(contextStorage());
 
 app.use("*", async (context, next) => {
   const requestId = getRequestId(context.req.raw.headers);
-  context.set("log", createLogger(requestId, context.env.config.LOG_LEVEL));
-  context.header("x-request-id", requestId);
+  const config = context.env.config;
+  context.set("requestId", requestId);
+  context.set(
+    "log",
+    createLogger({
+      requestId,
+      level: config.LOG_LEVEL,
+      service: "tenon-api",
+      runtime: context.env.runtime,
+      environment: config.APP_ENV,
+      version: config.APP_VERSION,
+      commit: config.APP_COMMIT,
+    }),
+  );
   await next();
+  // A library failure that no failure record took, such as a swallowed background task, gets its own.
+  const libraryError = takeAuthLibraryError();
+  if (libraryError) {
+    context
+      .get("log")
+      .error("Authentication library error", { libraryError, phase: "auth.library" });
+  }
+  // Responses created by protocol adapters replace Hono headers, so attach the ID after dispatch.
+  context.header("x-request-id", requestId);
 });
 
-app.all("/api/auth/admin/*", (context) => context.json({ error: "NOT_FOUND" }, 404));
+// Hono skips onError for non-Error throws; normalize them inside the request-context boundary.
+app.use("*", async (_context, next) => {
+  try {
+    await next();
+  } catch (error) {
+    throw error instanceof Error ? error : toTenonException(error);
+  }
+});
+
+app.all("/api/auth/admin/*", (context) =>
+  context.json(
+    toPublicError(new TenonNotFoundException(TENON_ERRORS.NOT_FOUND), context.get("requestId")),
+    ERROR_STATUS_MAP.NOT_FOUND,
+  ),
+);
 
 app.on(["GET", "POST"], "/api/auth/*", async (context) => {
-  const response = await context.env.auth.handler(context.req.raw);
-  if (response.status >= 500) {
-    context.get("log").error("Authentication request failed", {
-      path: routePath(context),
-      status: response.status,
-    });
+  context.set("isAuthErrorRecorded", false);
+  try {
+    const response = await context.env.auth.handler(context.req.raw);
+    if (response.status >= 500 && !context.get("isAuthErrorRecorded")) {
+      // Some endpoints already converted the error; report only the response facts we still own.
+      context.set("isAuthErrorRecorded", true);
+      context.get("log").error("Authentication request failed", {
+        libraryError: takeAuthLibraryError(),
+        path: routePath(context),
+        status: response.status,
+        phase: "auth.response",
+      });
+    }
+    return response;
+  } catch (error) {
+    if (!context.get("isAuthErrorRecorded")) {
+      context.set("isAuthErrorRecorded", true);
+      context.get("log").error("Authentication request failed", {
+        error,
+        libraryError: takeAuthLibraryError(),
+        path: routePath(context),
+        phase: "auth.handler",
+      });
+    }
+    // Match Better Auth's native unexpected-error response; its protocol stays independent of RPC.
+    return new Response(null, { status: 500, statusText: "Internal Server Error" });
   }
-  return response;
 });
 
 app.all("/api/rpc/*", async (context) => {
   if (context.req.method !== "POST") {
     context.header("Allow", "POST");
-    return context.json({ error: "METHOD_NOT_ALLOWED" }, 405);
+    return context.json(
+      toPublicError(
+        new TenonValidationException(TENON_ERRORS.METHOD_NOT_ALLOWED),
+        context.get("requestId"),
+      ),
+      ERROR_STATUS_MAP.METHOD_NOT_ALLOWED,
+    );
   }
   const result = await rpcHandler.handle(context.req.raw, {
     prefix: "/api/rpc",
-    context: { ...context.env, log: context.get("log"), headers: context.req.raw.headers },
+    context: {
+      ...context.env,
+      log: context.get("log"),
+      requestId: context.get("requestId"),
+      headers: context.req.raw.headers,
+    },
   });
-  return result.matched ? result.response : context.json({ error: "NOT_FOUND" }, 404);
+  return result.matched
+    ? result.response
+    : context.json(
+        toPublicError(new TenonNotFoundException(TENON_ERRORS.NOT_FOUND), context.get("requestId")),
+        ERROR_STATUS_MAP.NOT_FOUND,
+      );
 });
 
 app.get("/api/health", (context) =>
   context.json({ version: context.env.config.APP_VERSION, commit: context.env.config.APP_COMMIT }),
 );
 
-app.notFound((context) => context.json({ error: "NOT_FOUND" }, 404));
+app.notFound((context) =>
+  context.json(
+    toPublicError(new TenonNotFoundException(TENON_ERRORS.NOT_FOUND), context.get("requestId")),
+    ERROR_STATUS_MAP.NOT_FOUND,
+  ),
+);
 
 app.onError((error, context) => {
-  context.get("log").error("Unexpected HTTP error", {
-    ...describeError(error),
-    path: routePath(context),
-  });
-  return context.json({ error: "INTERNAL_SERVER_ERROR" }, 500);
+  const exception = toTenonException(error);
+  if (exception.kind === "internal") {
+    context.get("log").error("Unexpected HTTP error", {
+      error: exception,
+      libraryError: takeAuthLibraryError(),
+      path: routePath(context),
+    });
+  }
+  const dto = toPublicError(exception, context.get("requestId"));
+  const status =
+    Object.entries(ERROR_STATUS_MAP).find(([code]) => code === dto.code)?.[1] ??
+    ERROR_STATUS_MAP.INTERNAL_SERVER_ERROR;
+  return context.json(dto, status);
 });

@@ -6,23 +6,26 @@ Read before adding a module or package, or a dependency between workspaces.
 
 | Workspace | Role | Release |
 | --- | --- | --- |
-| `apps/admin` | TanStack Start SPA | Built and released on its own |
-| `apps/api` | Hono, oRPC, Better Auth and Drizzle on Node and Cloudflare Workers | Built and released on its own |
-| `packages/contracts` | oRPC contracts, Zod schemas, errors and the permission catalog | Consumed as source by both apps |
+| `apps/admin` | TanStack Start SPA | Separate build target; shared release policy below |
+| `apps/api` | Hono, oRPC, Better Auth and Drizzle on Node and Cloudflare Workers | Separate build target; shared release policy below |
+| `packages/contracts` | oRPC contracts, Zod schemas and the permission catalog | Private ESM/declaration build consumed by both apps |
+| `packages/exceptions` | Error registry, semantic exceptions, validation rules and public DTOs | Private ESM/declaration build consumed by contracts and both apps |
 
 Admin and API are separate build units. Until the first production release they ship and roll back together from the same commit; afterwards they ship separately and contract changes follow the [compatibility rules](coding-standards/api-design.md#compatibility).
 
 ## Dependency direction
 
 ```text
-packages/contracts  <-  apps/api
-packages/contracts  <-  apps/admin
+packages/exceptions  <-  packages/contracts  <-  apps/api / apps/admin
+packages/exceptions  <-------------------------  apps/api / apps/admin
 ```
 
-- Admin and API never import each other; every type Admin needs comes from contracts.
-- Contracts depends on no app and on none of `drizzle-orm`, `better-auth`, `hono` or `pg`, so it stays browser-safe.
+- Admin and API never import each other; shared protocol types come from contracts and error semantics from exceptions.
+- Exceptions depends only on Zod and no workspace or protocol SDK. Contracts depends on no app and on none of `drizzle-orm`, `better-auth`, `hono` or `pg`, so it stays browser-safe.
 - Database and authentication code stay in API; UI stays in Admin. Extract one into `packages/*` when a second consumer appears, keeping its internal layout.
 - Two layers enforce the direction: dependency declarations in each `package.json` (pnpm rejects undeclared imports) and each workspace's `no-restricted-imports` in its `.oxlintrc.json`. [Tooling](tooling.md#lint) covers changing those rules safely.
+
+Both shared packages use runtime-neutral tsdown builds and export only `dist` entry points. Their runtime dependencies stay external, so contracts and its consumers use one exception implementation and preserve `instanceof` identity. The contracts `schemas` subpath retains a runtime graph without oRPC. Turbo builds exceptions before contracts and then the apps; [tooling](tooling.md#shared-package-builds) owns the development and verification workflow.
 
 ## Business modules
 
@@ -47,7 +50,7 @@ A module is a business capability: who does what to which thing. It keeps one na
 - Signed-in language preferences belong to the account and persist across device sign-ins. Guest language uses browser memory with an English default; account language takes precedence after sign-in, and browser memory retains the language after sign-out. New accounts default to English.
 - Persistence uses the application-owned [user_preferences](../apps/api/src/infra/db/schema/account.table.ts) table with a unique `user_id` foreign key. It contains only `locale`; missing rows resolve to English and the first save creates the row. The `account` module owns it, leaving Better Auth's user schema unchanged.
 - Admin uses i18next with react-i18next and JSON resources split by namespace, bundling only English `common` and loading each other language and namespace file on demand, with an instance per router and the [Admin language lifecycle](../apps/admin/AGENTS.md#internationalization). API and contracts currently have no translation runtime. Both system-copy catalogs must pass completeness checks, with English as the runtime fallback. Planned role-name requirements and fallback behavior are recorded in [Product](../PRODUCT.md#capabilities-and-constraints).
-- Release language support in database → API → Admin order. Old clients ignore the added output field; the new Admin requires the new API. Application rollback retains the additive preference table and saved data.
+- Apply the additive preference migration before deploying matched API and Admin builds. Until the first production release, both builds use the same commit and roll back together; retain the preference table and saved data during application rollback.
 
 ## Runtime topology
 
@@ -56,10 +59,12 @@ A module is a business capability: who does what to which thing. It keeps one na
 
 ## Error architecture
 
-The [accepted error architecture decision](adr/0001-transport-independent-errors.md) plans a transport-independent TenonException family, validated public error data and protocol adapters. Business services will throw Tenon exceptions; API catch points will normalize, record and project every failure, adapters will own SDK exceptions, and Admin will convert protocol failures into Tenon client exceptions at its transport link. Better Auth keeps its native protocol, and Admin normalizes its errors. Implementation is pending: the current oRPC services still use ORPCError.
+The [accepted error architecture decision](adr/0001-transport-independent-errors.md) gives Tenon a transport-independent exception family, validated public data and protocol adapters. Services throw semantic Tenon exceptions. API catch points normalize unknown failures, record internal faults once, and project `data.tenon` for oRPC or a DTO body for Hono/Worker errors. Better Auth retains its native protocol and observes failures in the owning request context. Admin normalizes both protocols into remote or communication exceptions; local callbacks and rendering failures remain local errors.
 
-The exception family will live in a new `packages/exceptions` workspace (`@tenon/exceptions`), depending only on Zod; contracts, API and Admin will depend on it. It will also hold the single error registry, `TENON_ERRORS`, and the field rules, `VALIDATION_RULES`. Each error definition carries a string `code`, a five-digit `codeNumber` segmented by domain, a semantic `kind` and a fixed English `message`, plus a public data schema when needed. Codes are written once and referenced through the registry or `.code`, with derived literal types and no separate list of codes or enum. Each operation selects its allowed errors. The backend logger stays in API, its only consumer.
+`packages/exceptions` (`@tenon/exceptions`) owns `TENON_ERRORS`, `VALIDATION_RULES`, constructors and public schemas; its only runtime dependency is Zod. Each definition supplies a stable string code, domain-based five-digit `codeNumber`, kind, fixed English message and optional public data schema. Consumers use registry definitions or `.code`, and each contract selects its allowed errors. HTTP status belongs to the API adapter, not the exception. The backend logger stays in API, its only consumer.
 
-Error responses will expose the code, code number, validated public data and English fallback message. Clients will translate codes and constrained parameters when rendering, including after a language change, and show the code number with the request ID for server failures; codes or rules outside the contract use localized generic feedback. This applies only to error responses. Backend-originated content such as email needs translation using `user_preferences.locale`, with implementation decided separately. Administrator-maintained multilingual business data is returned unchanged.
+Public errors contain only registry identity, validated data and the request ID. Clients translate codes and constrained parameters in the current language; backend-originated content such as email still needs separate localization using `user_preferences.locale`. Administrator-maintained multilingual business data is returned unchanged.
 
-Request input validation will become TenonValidationException with field paths, rule codes and optional rule-specific parameters; internal configuration, data and output validation failures remain internal faults. Forms will clear previous server field feedback when the field or a cross-field dependency changes, without restoring it when the user changes back to an old value.
+Admin displays a copyable code number and request ID on form/page server failures. Fields own their validation feedback, including invalidation after related input changes. A successful write stays acknowledged when later navigation fails, and an unconfirmed write offers a state check instead of resubmission. Backend logs remain console JSON; no frontend logging or remote monitoring collector is installed.
+
+Request input validation becomes BAD_REQUEST with field paths, rule codes and constrained parameters. Decode failures are handled outside procedure clients through the public handler interceptor. Internal configuration, data and output validation remain internal faults. Backend JSON logs retain original diagnostic messages and stacks with up to five distinct causes, and exclude arbitrary exception properties and request snapshots. Node and workerd use the same request ID for the response, DTO and diagnostic log.

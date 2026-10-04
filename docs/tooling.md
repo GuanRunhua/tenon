@@ -16,7 +16,7 @@ Read before changing dependencies or TypeScript, lint, format or Turbo configura
 
 - Pin every version exactly; `saveExact: true` covers new additions.
 - A dependency used by two or more workspaces goes in the pnpm catalog and is referenced as `catalog:`.
-- API and contracts dependencies must run on both Node and workerd; the Worker smoke test (`apps/api/src/worker.test.ts`) is the compatibility gate.
+- API, contracts and exceptions dependencies must run on both Node and workerd; the Worker smoke test (`apps/api/src/worker.test.ts`) is the compatibility gate.
 - Review upgrades manually; Dependabot is not configured. oRPC is a 2.0 beta: read its changelog before upgrading and verify the contract and consumer APIs against the installed version.
 - Every workspace uses the shared Vitest version.
 
@@ -37,3 +37,46 @@ Read before changing dependencies or TypeScript, lint, format or Turbo configura
 ## Turbo
 
 - `turbo` rewrites the managed block at the end of `AGENTS.md` whenever it detects an agent; keep that block committed. `"agentGuidance": false` in `turbo.json` opts out.
+- Package builds follow `^build`; typecheck and tests also wait for dependency builds. Root `check` builds packages before type-aware lint. `pnpm dev` uses dependency-aware `turbo watch dev`; app tasks are interruptible so they restart after updated dependencies finish, with no persistent package watcher in the dependency chain.
+- `watchUsingTaskInputs` limits an app's dev task to its `package.json` (Turbo also includes lockfiles and task configuration). Its own source changes stay with Vite HMR or Node watch; otherwise Turbo rebuilds libraries and restarts the whole app for every edit. Shared-package build changes and the root TypeScript configuration still propagate through the dependency graph.
+
+## Shared package builds
+
+### Scope
+
+Exceptions and contracts each own a small `tsdown.config.ts` for runtime-neutral ESM and declarations. tsdown is a development dependency for producing independent library artifacts. Both packages also use the existing `@types/node` catalog entry to strictly check the build config: tsdown's own declarations reference `node:buffer`. Runtime dependencies remain browser/workerd-safe.
+
+### Commands
+
+`pnpm build:packages` prepares direct workspace commands and seed/auth tooling. `pnpm check:packages` builds, packs and unpacks both libraries into a temporary consumer, checks its types and executes it. Root `pnpm check` includes this check before lint; root build/dev use the task graph above. API tests still require the existing `DATABASE_URL`; no new environment setting is introduced.
+
+### Artifact contract
+
+Public exports resolve to `dist` JavaScript and declarations in every environment; packed `files` contains `dist`. Exceptions keeps its root entry; contracts keeps root, errors, permissions and schemas. Runtime dependencies stay external, preserving one exception implementation and a schemas runtime graph without oRPC. The private source import map is for source tooling; emitted files must not contain `#/` imports.
+
+### Validation and failures
+
+| Condition | Required outcome |
+| --- | --- |
+| No package dist | Root check/build/dev builds dependencies first; direct workspace commands need `build:packages` |
+| Missing export, leaked source alias or oRPC loaded by schemas | Packed consumer check fails |
+| Widened public types or invalid declarations | Consumer tsc fails; keep strict source checking too |
+| App-only edit restarts Turbo or rebuilds libraries | Recheck task-level watch inputs; native Vite/Node owns these edits |
+
+### Cases
+
+- Base: a clean checkout reaches root check/build without pre-existing package outputs.
+- Good: a library change rebuilds dependencies before apps restart; an app-only change uses its native watcher.
+- Bad: tests alias package exports back to source, masking missing or invalid artifacts.
+
+### Required verification
+
+The packed check uses real archives without Tenon source and links only third-party dependencies from the frozen installation. Assert every entry, schema identity, exception resolution, concrete contract input/output types and constructor constraints. Build-task changes also need cold root checks, app-only and shared-source watch probes, root build and the Admin Wrangler dry run. Stop the current dev service before cold artifact checks. The pinned tsdown reports TypeScript 7's API as experimental; retain actual declaration-consumer checks when either tool changes.
+
+### Wrong versus correct
+
+For a compiled package, `"exports": { ".": "./src/index.ts" }` bypasses its artifact boundary. Use the built paths instead:
+
+```json
+{ "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } } }
+```

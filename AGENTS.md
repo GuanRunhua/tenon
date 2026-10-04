@@ -1,6 +1,6 @@
 # Tenon
 
-Single-tenant admin foundation: a TanStack Start SPA (`apps/admin`), a Hono/oRPC API on Node and Cloudflare Workers (`apps/api`), and shared contracts (`packages/contracts`).
+Single-tenant admin foundation: a TanStack Start SPA (`apps/admin`), a Hono/oRPC API on Node and Cloudflare Workers (`apps/api`), shared contracts (`packages/contracts`), and browser-safe errors (`packages/exceptions`).
 
 ## Start here
 
@@ -15,14 +15,15 @@ Single-tenant admin foundation: a TanStack Start SPA (`apps/admin`), a Hono/oRPC
 | `apps/admin` | TanStack Start SPA; consumes contracts | [apps/admin/AGENTS.md](apps/admin/AGENTS.md) |
 | `apps/api` | Hono/oRPC API: authentication, authorization, persistence | [apps/api/AGENTS.md](apps/api/AGENTS.md) |
 | `packages/contracts` | Browser-safe schemas, RPC contracts, permissions | [packages/contracts/AGENTS.md](packages/contracts/AGENTS.md) |
+| `packages/exceptions` | Transport-independent exceptions, error registry and public DTOs | [packages/exceptions/AGENTS.md](packages/exceptions/AGENTS.md) |
 
 ## Invariants
 
-1. Contract-first: API changes start in `packages/contracts`, then `apps/api` implements them and `apps/admin` consumes them.
-2. `apps/admin` and `apps/api` never import each other; both use only the public exports of `@tenon/contracts`, which stays browser-safe.
+1. Contract-first: define error semantics in `packages/exceptions` and operations in `packages/contracts`, then `apps/api` implements them and `apps/admin` consumes them.
+2. `apps/admin` and `apps/api` never import each other; both use only public exports of `@tenon/contracts` and `@tenon/exceptions`, which stay browser-safe.
 3. API code runs on Node and Cloudflare Workers. Runtime dependencies come from context, never from module top level.
 4. Every procedure declares its access level once. The API makes the final authorization decision; UI visibility grants nothing.
-5. Pin dependency versions exactly. A new dependency needs a stated reason; API and contracts dependencies must run on workerd.
+5. Pin dependency versions exactly. A new dependency needs a stated reason; API, contracts and exceptions dependencies must run on workerd.
 6. Regenerate `apps/admin/src/route-tree.gen.ts` through its tooling rather than editing it. Add a new migration under `apps/api/drizzle/` rather than modifying a committed one.
 7. A change is done when root `pnpm check` passes; build, deployment or Worker changes also pass `pnpm build` and the Admin Wrangler dry run in [deploy/README.md](deploy/README.md#cloudflare-build-validation). Report each check you could not run and its missing prerequisite.
 8. Name and place every file as [Files and layout](#files-and-layout) says, matching the files beside it.
@@ -60,6 +61,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | Directory | Main file at its root |
 | --- | --- |
 | `packages/contracts/src/` | `orpc.contract.ts`, beside the `index.ts` entry |
+| `packages/exceptions/src/` | `tenon-exception.base.ts`, beside the `index.ts` entry |
 | `packages/contracts/src/modules/<module>/` | `<module>.contract.ts` |
 | `apps/api/src/` | `app.ts`, the shared Hono app, beside the runtime entries `node.ts`, `worker.ts` and `seed-super-admin.ts` |
 | `apps/api/src/modules/` | `orpc.router.ts`, composing the module routers into `orpcRouter` |
@@ -90,7 +92,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | Any code | [general](docs/coding-standards/general.md), [naming](docs/coding-standards/naming.md), [TypeScript](docs/coding-standards/typescript.md), [project conventions](docs/conventions.md) |
 | New or changed behavior, or tests | [testing](docs/coding-standards/testing.md) |
 | RPC procedure, schema, error code, permission or access, as producer or consumer | [contracts rules](packages/contracts/AGENTS.md), [API design](docs/coding-standards/api-design.md) |
-| Exception hierarchy, public error payload or transport error adapters | [Error architecture decision](docs/adr/0001-transport-independent-errors.md) |
+| Exception hierarchy, public error payload or transport error adapters | [Exceptions rules](packages/exceptions/AGENTS.md), [Error architecture decision](docs/adr/0001-transport-independent-errors.md) |
 | Tables, queries, migrations, auth schema regeneration | [database standard](docs/coding-standards/database.md), [database workflow](docs/api/database-workflow.md) |
 | API runtime entries, configuration, auth setup, logging | [API runtime](docs/api/runtime.md) |
 | Any API behavior | [API regression checks](docs/api/regression-checks.md) |
@@ -111,11 +113,15 @@ Run from the repository root, using Node from `.node-version` and pnpm from `pac
 | Develop | `pnpm dev` |
 | Quality gate | `pnpm check` |
 | Build | `pnpm build` |
+| Build shared packages | `pnpm build:packages` |
+| Verify packed package consumers | `pnpm check:packages` |
 | Typecheck only | `pnpm exec turbo run typecheck` |
-| One test file | `pnpm --filter <admin\|api\|@tenon/contracts> exec vitest run <path-inside-package>` |
+| One test file | `pnpm --filter <admin\|api\|@tenon/contracts\|@tenon/exceptions> exec vitest run <path-inside-package>` |
 | Generate a migration | `pnpm --filter api db:generate` |
 
 API tests, and therefore `pnpm check`, need `DATABASE_URL` exported in the shell. It must point at a PostgreSQL 18 server whose role can create and drop databases; each run creates and removes its own temporary database. Tests do not load `.env` files.
+
+Shared packages export `dist` JavaScript and declarations. Root `check`, `test`, `build` and `dev` arrange their dependency builds. Before a direct workspace command or single-file test, run `pnpm build:packages` after installation or shared-package changes; this also prepares seed and auth-generation commands. Keep emitted artifacts out of Git.
 
 ## Boundaries
 

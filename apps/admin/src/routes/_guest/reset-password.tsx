@@ -1,21 +1,23 @@
-import { revalidateLogic, useForm } from "@tanstack/react-form";
+import { useForm } from "@tanstack/react-form";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
+import { CompletedAction } from "#/components/errors/completed-action/completed-action.tsx";
 import { buttonVariants } from "#/components/ui/button.tsx";
 import { CardContent, CardDescription, CardHeader } from "#/components/ui/card.tsx";
 import { useResetPassword } from "#/lib/apis/auth/reset-password.api.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@tenon/contracts/schemas";
+import { getFieldErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
+import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 
 import { DocumentTitle } from "./-components/document-title/document-title.tsx";
 import { FormMessage } from "./-components/form-message/form-message.tsx";
 import { PasswordField } from "./-components/password-field/password-field.tsx";
 import { PasswordRequirements } from "./-components/password-requirements/password-requirements.tsx";
 import { SubmitButton } from "./-components/submit-button/submit-button.tsx";
-import { newPasswordFormSchema } from "./-schemas/new-password-form.schema.ts";
-import { getAuthErrorKey } from "./-utils/auth-error.util.ts";
+import { NEW_PASSWORD_FORM_OPTIONS } from "./-constants/new-password-form.constants.ts";
 import { getSafeReturnPath } from "./-utils/return-path.util.ts";
 
 export const Route = createFileRoute("/_guest/reset-password")({
@@ -36,22 +38,35 @@ export const Route = createFileRoute("/_guest/reset-password")({
   component: ResetPasswordPage,
 });
 
+// Retain a successful reset even when its follow-up navigation fails, so the password is never resubmitted.
 function ResetPasswordPage() {
   const { t } = useTranslation(["auth", "common"]);
   const { token, error } = Route.useSearch();
   const navigate = useNavigate();
+  const [hasCompleted, setHasCompleted] = useState(false);
+  // The recovery action returns to sign-in without using the reset token again.
+  async function continueToPage() {
+    await navigate({ to: "/sign-in", search: { reason: "password-reset" } });
+  }
   const resetPassword = useResetPassword({
-    onSuccess: () => navigate({ to: "/sign-in", search: { reason: "password-reset" } }),
+    onSuccess: async () => {
+      setHasCompleted(true);
+      await continueToPage();
+    },
   });
   const form = useForm({
-    defaultValues: { newPassword: "", confirmPassword: "" },
-    validationLogic: revalidateLogic(),
-    validators: { onDynamic: newPasswordFormSchema },
-    onSubmit: ({ value }) => resetPassword.mutate({ newPassword: value.newPassword, token }),
+    ...NEW_PASSWORD_FORM_OPTIONS,
+    onSubmit: ({ value }) => {
+      if (!hasCompleted && !isUnconfirmedWrite(resetPassword.error)) {
+        resetPassword.mutate({ newPassword: value.newPassword, token });
+      }
+    },
   });
-  const errorKey = resetPassword.isError ? getAuthErrorKey(resetPassword.error) : undefined;
   const isLinkInvalid =
-    !token || error !== undefined || errorKey === "auth:errors.resetLinkInvalid";
+    !token ||
+    error !== undefined ||
+    (resetPassword.error instanceof TenonRemoteException &&
+      resetPassword.error.code === TENON_ERRORS.INVALID_TOKEN.code);
 
   return (
     <>
@@ -63,69 +78,71 @@ function ResetPasswordPage() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <FormMessage tone="error">
-          {isLinkInvalid ? t("errors.resetLinkInvalid") : errorKey && t(errorKey)}
-        </FormMessage>
-        {isLinkInvalid ? (
-          <Link
-            to="/forgot-password"
-            className={cn(buttonVariants(), "h-10 w-full pointer-coarse:h-11")}
-          >
-            {t("resetPassword.requestNewLink")}
-          </Link>
+        {hasCompleted ? (
+          <CompletedAction
+            isPending={resetPassword.isPending}
+            hasFailed={resetPassword.isError}
+            onContinue={continueToPage}
+          />
         ) : (
-          <form
-            noValidate
-            className="grid gap-5"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void form.handleSubmit();
-            }}
-          >
-            <form.Field name="newPassword">
-              {(field) => (
-                <PasswordField
-                  label={t("common:fields.newPassword")}
-                  value={field.state.value}
-                  onValueChange={field.handleChange}
-                  onBlur={field.handleBlur}
-                  autoComplete="new-password"
-                  enterKeyHint="next"
-                  error={
-                    field.state.meta.errors.length > 0
-                      ? t("common:validation.passwordLength", {
-                          min: PASSWORD_MIN_LENGTH,
-                          max: PASSWORD_MAX_LENGTH,
-                        })
-                      : undefined
-                  }
-                  disabled={resetPassword.isPending}
-                  description={<PasswordRequirements password={field.state.value} />}
-                />
-              )}
-            </form.Field>
-            <form.Field name="confirmPassword">
-              {(field) => (
-                <PasswordField
-                  label={t("common:fields.confirmPassword")}
-                  value={field.state.value}
-                  onValueChange={field.handleChange}
-                  onBlur={field.handleBlur}
-                  autoComplete="new-password"
-                  enterKeyHint="go"
-                  error={
-                    field.state.meta.errors.length > 0
-                      ? t("common:validation.passwordMismatch")
-                      : undefined
-                  }
-                  disabled={resetPassword.isPending}
-                />
-              )}
-            </form.Field>
-            <SubmitButton isPending={resetPassword.isPending}>
-              {t("resetPassword.submit")}
-            </SubmitButton>
-          </form>
+          <>
+            <FormMessage tone="error" error={resetPassword.error}>
+              {isLinkInvalid ? t("common:errors.resetLinkInvalid") : undefined}
+            </FormMessage>
+            {isLinkInvalid ? (
+              <Link
+                to="/forgot-password"
+                className={cn(buttonVariants(), "h-10 w-full pointer-coarse:h-11")}
+              >
+                {t("resetPassword.requestNewLink")}
+              </Link>
+            ) : (
+              <form
+                noValidate
+                className="grid gap-5"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void form.handleSubmit();
+                }}
+              >
+                <form.Field name="newPassword">
+                  {(field) => (
+                    <PasswordField
+                      label={t("common:fields.newPassword")}
+                      value={field.state.value}
+                      onValueChange={field.handleChange}
+                      onBlur={field.handleBlur}
+                      autoComplete="new-password"
+                      enterKeyHint="next"
+                      error={getFieldErrorMessage(field.state.meta.errors, t)}
+                      disabled={resetPassword.isPending}
+                      description={<PasswordRequirements password={field.state.value} />}
+                    />
+                  )}
+                </form.Field>
+                <form.Field name="confirmPassword">
+                  {(field) => (
+                    <PasswordField
+                      label={t("common:fields.confirmPassword")}
+                      value={field.state.value}
+                      onValueChange={field.handleChange}
+                      onBlur={field.handleBlur}
+                      autoComplete="new-password"
+                      enterKeyHint="go"
+                      error={getFieldErrorMessage(field.state.meta.errors, t)}
+                      disabled={resetPassword.isPending}
+                    />
+                  )}
+                </form.Field>
+                <SubmitButton
+                  isPending={resetPassword.isPending}
+                  isDisabled={isUnconfirmedWrite(resetPassword.error)}
+                >
+                  {t("resetPassword.submit")}
+                </SubmitButton>
+              </form>
+            )}
+          </>
         )}
         <p className="mt-6 text-center text-sm">
           <Link
