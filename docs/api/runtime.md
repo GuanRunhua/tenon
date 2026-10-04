@@ -6,7 +6,7 @@ Reference for changing API entry points, configuration, authentication setup or 
 
 The [Node entry](../../apps/api/src/node.ts) creates its pool, database and auth context once. The [Worker entry](../../apps/api/src/worker.ts) creates request dependencies using Hyperdrive and schedules connection cleanup with `waitUntil`. Both call the same [Hono app](../../apps/api/src/app.ts); generation tools and tests initialize their own contexts through the same configuration boundary.
 
-The Node entry reads `apps/api/.env.local`. `PORT` defaults to 3000; `/api/health` reports `APP_VERSION` and `APP_COMMIT`. Stop with SIGINT or SIGTERM to drain HTTP requests before closing the database pool; a second signal joins the running shutdown.
+The development and start scripts read `apps/api/.env.local`. Development runs `src/node.ts` with native Node watch; `pnpm --filter api start` runs `dist/node/node.mjs` with source maps after `pnpm --filter api build:node`. `PORT` defaults to 3000; `/api/health` reports `APP_VERSION` and `APP_COMMIT`. Stop with SIGINT or SIGTERM to drain HTTP requests before closing the database pool; a second signal joins the running shutdown.
 
 The [seed entry](../../apps/api/src/seed-super-admin.ts) is a Node-only command that creates the first super administrator ([database workflow](database-workflow.md#commands)). It also reads `apps/api/.env.local` and takes the API configuration plus `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD` and optional `SUPER_ADMIN_NAME`, which defaults to `Super Admin`.
 
@@ -50,9 +50,9 @@ The native Auth HTTP boundary initializes a request-local observation marker. Ho
 
 Diagnostic phases are `auth.callback`, `auth.handler` and `auth.response`. Every path shares the normalized response request ID. Native body, status, status text, cookies, redirects and retry headers remain owned by Better Auth. Calls outside the native HTTP boundary, including `auth.api.*`, keep their caller's error ownership.
 
-## Wrangler
+## Worker builds
 
-`pnpm exec turbo run build --filter=api` builds the shared packages and performs the API Wrangler dry run. A direct `pnpm --filter api build` or Wrangler command requires `pnpm build:packages` first after installation or library changes. The Worker smoke test loads that real bundle in Miniflare with an isolated Hyperdrive database binding. For local Wrangler development, copy `.dev.vars.example` to `.dev.vars` and set the secret; that local file also contains the development origin, version and commit. Override `HYPERDRIVE`'s local connection string for your database. The zero Hyperdrive id is a required configuration placeholder.
+`pnpm exec turbo run build --filter=api` builds the shared packages, packs Node ESM, builds the Worker through Vite+ and the Cloudflare plugin, then runs Wrangler against `dist/worker/wrangler.json`. This output config has `no_bundle: true`, so dry runs validate the actual Vite output. A direct `pnpm --filter api build` or Wrangler command requires `pnpm build:packages` first after installation or library changes. The Worker smoke test invokes the same Vite config and loads every emitted ESM chunk in Miniflare with an isolated Hyperdrive database binding. For local Wrangler development, copy `.dev.vars.example` to `.dev.vars` and set the secret; that local file also contains the development origin, version and commit. Override `HYPERDRIVE`'s local connection string for your database. The zero Hyperdrive id is a required configuration placeholder.
 
 The deployable Wrangler configuration has no default `BETTER_AUTH_URL`, `APP_VERSION` or `APP_COMMIT`. A real deployment must explicitly supply all three bindings, the authentication secret, binding id and routes, and keep Hyperdrive query caching disabled. A successful dry run verifies the bundle; requests still fail configuration validation when required runtime bindings are absent.
 

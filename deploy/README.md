@@ -13,7 +13,7 @@ docker build --file apps/api/Dockerfile --tag tenon-api:COMMIT .
 docker build --file apps/admin/Dockerfile --tag tenon-admin:COMMIT .
 ```
 
-Both images use pruned workspaces and frozen dependency installation. The API build stage installs development tools and builds both shared packages. A separate production-dependency stage receives their `dist` artifacts and preserves pnpm's workspace links; Node 26 strips only the API's own TypeScript at runtime. It runs as the image's `node` user. The Admin build uses Turbo so shared packages finish before Vite. Its final image contains only Caddy and the static client build; its Caddyfile serves existing files and falls back to `index.html`.
+Both images use pruned workspaces and frozen dependency installation. The API build stage installs project-local Vite+ and builds both shared packages plus the Node API ESM. A separate production-dependency stage receives only package manifests and built artifacts, preserving pnpm's workspace links without API source, test fixtures or development tools. Node 26 runs `dist/node/node.mjs` with source maps; the Worker build is not needed for this image. It runs as the image's `node` user. The Admin build uses Turbo so shared packages finish before Vite. Its final image contains only Caddy and the static client build; its Caddyfile serves existing files and falls back to `index.html`.
 
 Copy `deploy/vps/.env.example` to the ignored `deploy/vps/.env` and replace every placeholder. Until the first production release, `ADMIN_IMAGE` and `API_IMAGE` must identify builds from the same commit; independent versions then follow the [compatibility rules](../docs/coding-standards/api-design.md#compatibility). `APP_VERSION` and `APP_COMMIT` describe the selected API image. `BETTER_AUTH_URL` is the browser's public origin, such as `https://admin.example.com`, without `/api/auth`.
 
@@ -37,8 +37,12 @@ From the repository root:
 
 ```sh
 pnpm build
+# The API build already includes this check; use the generated config for direct dry runs.
+pnpm --filter api build:worker:check
 pnpm --filter admin exec wrangler deploy --dry-run --outdir dist/worker
 ```
+
+API `build:worker` uses Vite+ and the Cloudflare plugin to write `apps/api/dist/worker/index.js`, its chunks and `wrangler.json`. The output config disables rebundling; `build:worker:check` runs Wrangler against it. Node pack writes `dist/node` separately, so rebuilding either target preserves the other. Local builds can also emit an ignored `.dev.vars` for preview; it is never a source of deployment secrets and must remain outside version control.
 
 Admin is an assets-only Worker with no `main`; its SPA fallback reads the generated `dist/client/index.html`. Before a real release, configure the public hostname and routing so same-origin `/api` and `/api/*` requests reach the separate API Worker before any asset fallback. The assets-only configuration does not forward API requests by itself.
 

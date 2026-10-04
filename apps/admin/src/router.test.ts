@@ -1,6 +1,6 @@
 import { MutationObserver } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { orpcQuery } from "#/lib/instances/orpc.instance.ts";

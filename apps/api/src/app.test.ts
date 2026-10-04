@@ -1,6 +1,6 @@
 import { DrizzleQueryError } from "drizzle-orm/errors";
 import { DatabaseError } from "pg";
-import { beforeAll, expect, it, vi } from "vitest";
+import { beforeAll, expect, it, vi } from "vite-plus/test";
 
 import { createTestRuntime, TEST_ORIGIN } from "#test/runtime.ts";
 

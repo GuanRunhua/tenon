@@ -9,6 +9,10 @@
     "typecheck": {
       "dependsOn": ["^build", "^typecheck"]
     },
+    "admin#typecheck": {
+      "dependsOn": ["^build", "^typecheck"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vite.config.ts"]
+    },
     "test": {
       "dependsOn": ["^build", "^test"],
       "cache": false,

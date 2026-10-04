@@ -10,7 +10,7 @@ Read before changing dependencies or TypeScript, lint, format or Turbo configura
 | Dependencies and shared versions | `pnpm-workspace.yaml` (catalog), workspace manifests and the lockfile |
 | Tasks | `turbo.json` and `package.json` scripts |
 | TypeScript | `tsconfig.base.json`, extended by each workspace |
-| Formatting and linting | `.oxfmtrc.json`, `.oxlintrc.json` and each workspace's `.oxlintrc.json` |
+| Formatting and linting | Root `vite.config.ts` (`fmt`, `lint` and package overrides) |
 
 ## Dependencies
 
@@ -18,13 +18,14 @@ Read before changing dependencies or TypeScript, lint, format or Turbo configura
 - A dependency used by two or more workspaces goes in the pnpm catalog and is referenced as `catalog:`.
 - API, contracts and exceptions dependencies must run on both Node and workerd; the Worker smoke test (`apps/api/src/worker.test.ts`) is the compatibility gate.
 - Review upgrades manually; Dependabot is not configured. oRPC is a 2.0 beta: read its changelog before upgrading and verify the contract and consumer APIs against the installed version.
-- Every workspace uses the shared Vitest version.
+- Vite+ and its core alias stay aligned at the exact catalog version. Keep the generated `vite@*` and `vitest@*` overrides and peer rules; the API retains direct upstream Vitest for `declare module "vitest"` augmentation. Tests import `vite-plus/test`, while augmentation keeps the upstream module identity.
 
 ## Lint
 
-- Run `pnpm lint` from the root. Oxlint discovers each workspace's nearest `.oxlintrc.json`, which `extends` the root config. Adding `--config` or `--disable-nested-config` bypasses that discovery and the workspace import boundaries.
-- `extends` shares only rules, plugins and overrides. Categories, environments and ignore patterns are set in each config that needs them, including `correctness: error` in every workspace.
-- Type-aware linting runs through the pinned `oxlint-tsgolint` and supplements each workspace's `tsc --noEmit`. Validate a change to it with a real unhandled-Promise case; a clean configuration parse proves nothing.
+- Run `pnpm lint` from the root. Vite+ reads root `lint.overrides` with root-relative workspace globs; nested package configs do not apply per file. Keep every workspace import boundary in these overrides.
+- Root `correctness: error` and shared rules apply across packages; Admin's existing config typecheck also includes the root `vite.config.ts`. Overrides add each package's plugins and environments; the generated route tree is excluded at the root, and route naming has an Admin-only override.
+- Admin's typecheck task explicitly tracks the root `vite.config.ts` alongside its default package inputs, so a root configuration change invalidates the cached compiler result. Its qualified Turbo task repeats the shared dependency prerequisites because qualified tasks replace the generic task definition.
+- Type-aware linting uses the companion bundled with Vite+ and supplements each workspace's `tsc --noEmit`. `lint.options.typeCheck` stays false: the packed-consumer fixture intentionally resolves its dependencies only in an isolated consumer directory, where its own strict tsc runs. `vp check` covers format and type-aware lint; root `pnpm check` retains every workspace typecheck and test. Validate lint changes with a real unhandled-Promise case.
 - Import boundaries keep both package-name and relative-path restrictions. Cross-workspace path globs start with `./`, and a `^\.\./` regex pattern rejects every parent-directory import ([imports](conventions.md#imports)), so a third-party subpath containing `admin`, `api` or `apps` stays allowed: API imports from `better-auth/plugins/admin/access` must remain valid. Each workspace's `no-restricted-imports` sets its own pattern list, so each repeats the `../` pattern.
 - When changing lint policy, probe the root command with a shared-rule violation, a workspace-specific violation and a generated-file case; a clean configuration parse does not prove inheritance.
 
@@ -32,7 +33,11 @@ Read before changing dependencies or TypeScript, lint, format or Turbo configura
 
 - Keep one shared Oxfmt policy until a workspace needs a different one.
 - Preserve the exclusions (the generated route tree, `docs/**`, `AGENTS.md`, `CLAUDE.md`, `CONTEXT.md`, migrations, the lockfile and managed directories), the Admin-only Tailwind class sorting against `apps/admin/src/styles.css`, and the import-sort internal prefixes `@/`, `#` and `@tenon/`. Side-effect import sorting stays disabled.
-- Format specific files with `pnpm exec oxfmt --write <files>`; `oxfmt` with no paths formats the whole repository.
+- Format specific files with `pnpm exec vp fmt --write <files>`; `vp fmt` with no paths formats the whole repository.
+
+## Application builds
+
+Admin keeps its SPA shell and Vite plugin order. Its Node test config lives in the same file, with application plugins disabled during tests. API uses `lazyPlugins` and a dynamic Cloudflare plugin import so `vp pack` and static tooling never initialize Worker bindings. The API's Node pack targets Node 26 ESM with external runtime dependencies and source maps in `dist/node`; the Worker Vite environment writes only `dist/worker`, preserving the Node output. Wrangler dry-runs the generated `no_bundle` output config. Development keeps native Node watch. See [deployment](../deploy/README.md) for artifact paths and image boundaries.
 
 ## Turbo
 
@@ -44,7 +49,7 @@ Read before changing dependencies or TypeScript, lint, format or Turbo configura
 
 ### Scope
 
-Exceptions and contracts each own a small `tsdown.config.ts` for runtime-neutral ESM and declarations. tsdown is a development dependency for producing independent library artifacts. Both packages also use the existing `@types/node` catalog entry to strictly check the build config: tsdown's own declarations reference `node:buffer`. Runtime dependencies remain browser/workerd-safe.
+Exceptions and contracts each own a `vite.config.ts` with a `pack` block for runtime-neutral ESM and declarations. Project-local Vite+ supplies tsdown for independent library artifacts. Both packages also use the existing `@types/node` catalog entry to strictly check the build config: tsdown's own declarations reference `node:buffer`. Runtime dependencies remain browser/workerd-safe.
 
 ### Commands
 

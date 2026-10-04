@@ -11,7 +11,7 @@ import type { i18n } from "i18next";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nextProvider } from "react-i18next";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import type * as DropdownMenuModule from "#/components/ui/dropdown-menu.tsx";
 import {

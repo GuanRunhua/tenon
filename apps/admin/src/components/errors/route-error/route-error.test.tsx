@@ -6,7 +6,7 @@ import {
 } from "@tanstack/react-router";
 import { renderToStaticMarkup } from "react-dom/server";
 import { I18nextProvider } from "react-i18next";
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { TenonCommunicationException } from "@tenon/exceptions";

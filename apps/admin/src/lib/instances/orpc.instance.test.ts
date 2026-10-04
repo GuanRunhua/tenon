@@ -1,5 +1,5 @@
 import type { InferRouterContractOutputs } from "@orpc/contract";
-import { expectTypeOf, it } from "vitest";
+import { expectTypeOf, it } from "vite-plus/test";
 
 import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
 import type { Appearance, UpdatePreferencesInput, Locale, orpcContract } from "@tenon/contracts";

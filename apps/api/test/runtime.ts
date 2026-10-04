@@ -2,7 +2,7 @@ import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { RouterClient } from "@orpc/server";
 import { Pool } from "pg";
-import { inject } from "vitest";
+import { inject } from "vite-plus/test";
 
 import { app } from "#/app.ts";
 import { createAuth } from "#/infra/auth/auth.factory.ts";

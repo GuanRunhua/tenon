@@ -23,9 +23,9 @@ packages/exceptions  <-------------------------  apps/api / apps/admin
 - Admin and API never import each other; shared protocol types come from contracts and error semantics from exceptions.
 - Exceptions depends only on Zod and no workspace or protocol SDK. Contracts depends on no app and on none of `drizzle-orm`, `better-auth`, `hono` or `pg`, so it stays browser-safe.
 - Database and authentication code stay in API; UI stays in Admin. Extract one into `packages/*` when a second consumer appears, keeping its internal layout.
-- Two layers enforce the direction: dependency declarations in each `package.json` (pnpm rejects undeclared imports) and each workspace's `no-restricted-imports` in its `.oxlintrc.json`. [Tooling](tooling.md#lint) covers changing those rules safely.
+- Two layers enforce the direction: dependency declarations in each `package.json` (pnpm rejects undeclared imports) and each workspace's `no-restricted-imports` override in the root `vite.config.ts`. [Tooling](tooling.md#lint) covers changing those rules safely.
 
-Both shared packages use runtime-neutral tsdown builds and export only `dist` entry points. Their runtime dependencies stay external, so contracts and its consumers use one exception implementation and preserve `instanceof` identity. The contracts `schemas` subpath retains a runtime graph without oRPC. Turbo builds exceptions before contracts and then the apps; [tooling](tooling.md#shared-package-builds) owns the development and verification workflow.
+Both shared packages use runtime-neutral `vp pack` builds (tsdown) and export only `dist` entry points. Their runtime dependencies stay external, so contracts and its consumers use one exception implementation and preserve `instanceof` identity. The contracts `schemas` subpath retains a runtime graph without oRPC. Turbo builds exceptions before contracts and then the apps; [tooling](tooling.md#shared-package-builds) owns the development and verification workflow.
 
 ## Business modules
 
@@ -54,6 +54,7 @@ A module is a business capability: who does what to which thing. It keeps one na
 
 ## Runtime topology
 
+- Node development uses native TypeScript; production uses `vp pack` ESM and source maps. The Cloudflare plugin builds Worker modules through `vp build`, and Wrangler deploys its generated `no_bundle` configuration. These targets have separate output directories and share business code.
 - The [Node entry](../apps/api/src/node.ts) and the [Workers entry](../apps/api/src/worker.ts) serve the same [Hono app](../apps/api/src/app.ts), which mounts `/api/rpc`, `/api/auth` and `/api/health`.
 - Admin calls the API same-origin under `/api`: the Vite dev server proxies it locally, and Caddy or Cloudflare routing does in deployment ([deployment guide](../deploy/README.md)).
 

@@ -1,20 +1,18 @@
-import { execFile } from "node:child_process";
 import { randomInt } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 
 import { eq } from "drizzle-orm";
 import type { ExecutionContext } from "hono";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import type { WorkerdStructuredLog } from "miniflare";
 import { Client } from "pg";
-import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, expect, test, vi } from "vite-plus/test";
 
 import { rateLimits } from "#/infra/db/schema/auth.table.ts";
 import { AUTH_RESPONSE_CASES, readAuthResponse } from "#test/auth-observation.ts";
+import { buildArtifact, readWorkerModules } from "#test/build.ts";
 import {
   createAuthRequest,
   createRpcClient,
@@ -26,8 +24,6 @@ import { appearanceSchema } from "@tenon/contracts/schemas";
 
 import workerEntry from "./worker.ts";
 
-const API_DIRECTORY = fileURLToPath(new URL("../", import.meta.url));
-
 let runtime: ReturnType<typeof createTestRuntime>;
 let worker: Miniflare | undefined;
 let bundleDirectory: string | undefined;
@@ -36,30 +32,15 @@ const workerLogs: WorkerdStructuredLog[] = [];
 beforeAll(async () => {
   runtime = createTestRuntime();
   bundleDirectory = await mkdtemp(join(tmpdir(), "tenon-worker-"));
-  await promisify(execFile)(
-    process.execPath,
-    [
-      fileURLToPath(import.meta.resolve("wrangler")),
-      "deploy",
-      "--dry-run",
-      "--outdir",
-      bundleDirectory,
-    ],
-    {
-      cwd: API_DIRECTORY,
-      env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
-      timeout: 30000,
-    },
-  );
+  await buildArtifact("build", "--outDir", bundleDirectory);
   const { DATABASE_URL, ...bindings } = runtime.config;
   worker = new Miniflare(
     convertV4MiniflareOptions({
       // Miniflare 5 must resolve the temporary bundle inside its module root.
-      rootPath: bundleDirectory,
+      rootPath: join(bundleDirectory, "worker"),
       host: "127.0.0.1",
       port: 0,
-      modules: true,
-      scriptPath: join(bundleDirectory, "worker.js"),
+      modules: await readWorkerModules(join(bundleDirectory, "worker")),
       compatibilityDate: "2026-10-01",
       compatibilityFlags: ["nodejs_compat"],
       hyperdrives: { HYPERDRIVE: DATABASE_URL },
@@ -100,7 +81,7 @@ async function requestWorker(request: Request): Promise<Response> {
   });
 }
 
-test("the Wrangler bundle serves health and enforces its HTTP and session boundaries", async () => {
+test("the Vite+ Worker bundle serves health and enforces its HTTP and session boundaries", async () => {
   const health = await requestWorker(
     new Request(`${TEST_ORIGIN}/api/health`, {
       headers: { "x-request-id": "worker-valid-id" },
@@ -446,11 +427,10 @@ test("the real workerd bundle returns configuration failures before release cont
   const { DATABASE_URL, ...bindings } = runtime.config;
   const invalidWorker = new Miniflare(
     convertV4MiniflareOptions({
-      rootPath: bundleDirectory,
+      rootPath: join(bundleDirectory, "worker"),
       host: "127.0.0.1",
       port: 0,
-      modules: true,
-      scriptPath: join(bundleDirectory, "worker.js"),
+      modules: await readWorkerModules(join(bundleDirectory, "worker")),
       compatibilityDate: "2026-10-01",
       compatibilityFlags: ["nodejs_compat"],
       hyperdrives: { HYPERDRIVE: DATABASE_URL },
@@ -501,30 +481,20 @@ test("workerd observes native Auth callbacks, preconverted responses and outer f
   let authWorker: Miniflare | undefined;
   const logs: WorkerdStructuredLog[] = [];
   try {
-    await promisify(execFile)(
-      process.execPath,
-      [
-        fileURLToPath(import.meta.resolve("wrangler")),
-        "deploy",
-        "test/auth-observation-worker.ts",
-        "--dry-run",
-        "--outdir",
-        directory,
-      ],
-      {
-        cwd: API_DIRECTORY,
-        env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
-        timeout: 30000,
-      },
+    await buildArtifact(
+      "build",
+      "--config",
+      "test/auth-observation.config.ts",
+      "--outDir",
+      directory,
     );
     const { DATABASE_URL, ...bindings } = runtime.config;
     authWorker = new Miniflare(
       convertV4MiniflareOptions({
-        rootPath: directory,
+        rootPath: join(directory, "worker"),
         host: "127.0.0.1",
         port: 0,
-        modules: true,
-        scriptPath: join(directory, "auth-observation-worker.js"),
+        modules: await readWorkerModules(join(directory, "worker")),
         compatibilityDate: "2026-10-01",
         compatibilityFlags: ["nodejs_compat"],
         hyperdrives: { HYPERDRIVE: DATABASE_URL },

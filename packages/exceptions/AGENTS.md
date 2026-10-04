@@ -18,7 +18,7 @@ Browser-safe error semantics shared by contracts, API and Admin. The root [AGENT
 
 ## Build boundary
 
-- [tsdown.config.ts](tsdown.config.ts) emits neutral-platform ESM and declarations; the public root resolves only `dist`, and Zod stays external. The Node types used to check this build config are development-only.
+- [vite.config.ts](vite.config.ts) `pack` emits neutral-platform ESM and declarations; the public root resolves only `dist`, and Zod stays external. The Node types used to check this build config are development-only.
 - Follow [shared-package builds](../../docs/tooling.md#shared-package-builds). `pnpm check:packages` verifies the packed public API without this source directory; retain constructor constraints and one exception implementation across consumers.
 
 ## Validation

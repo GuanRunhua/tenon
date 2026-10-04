@@ -9,14 +9,17 @@
   },
   "scripts": {
     "dev": "node --env-file-if-exists=.env.local --watch src/node.ts",
-    "start": "node --env-file-if-exists=.env.local src/node.ts",
-    "build": "wrangler deploy --dry-run --outdir dist/worker",
+    "start": "node --enable-source-maps --env-file-if-exists=.env.local dist/node/node.mjs",
+    "build": "pnpm build:node && pnpm build:worker && pnpm build:worker:check",
     "db:auth": "auth generate --config auth.config.ts --output src/infra/db/schema/auth.table.ts --yes",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "node --env-file-if-exists=.env.local src/seed-super-admin.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vp test run",
+    "build:node": "vp pack",
+    "build:worker": "vp build",
+    "build:worker:check": "wrangler deploy --config dist/worker/wrangler.json --dry-run --outdir dist/worker-dry-run"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.7",
@@ -31,6 +34,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "1.62.3",
     "@orpc/client": "catalog:",
     "@types/node": "catalog:",
     "@types/pg": "8.23.1",
@@ -38,6 +42,8 @@
     "drizzle-kit": "1.0.0-rc.4",
     "miniflare": "5.20260930.0-alpha",
     "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:",
     "vitest": "catalog:",
     "wrangler": "catalog:"
   }

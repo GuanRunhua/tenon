@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { z } from "zod";
 
 import { FILTER_FIELD_TYPES } from "#/common/constants/list-query.constants.ts";

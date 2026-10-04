@@ -8,16 +8,14 @@
     "build:packages": "turbo run build --filter=\"./packages/*\"",
     "check": "pnpm check:packages && pnpm lint && pnpm format:check && turbo run typecheck test",
     "check:packages": "pnpm build:packages && node scripts/check-packages.mjs",
-    "lint": "oxlint --deny-warnings .",
-    "format": "oxfmt --write .",
-    "format:check": "oxfmt --check .",
+    "lint": "vp lint --deny-warnings .",
+    "format": "vp fmt --write .",
+    "format:check": "vp fmt --check .",
     "test": "turbo run test"
   },
   "devDependencies": {
-    "oxfmt": "0.71.0",
-    "oxlint": "1.86.0",
-    "oxlint-tsgolint": "7.0.2003",
-    "turbo": "2.11.6"
+    "turbo": "2.11.6",
+    "vite-plus": "catalog:"
   },
   "engines": {
     "node": "26.x"

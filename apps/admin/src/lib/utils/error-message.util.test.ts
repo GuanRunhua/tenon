@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it } from "vite-plus/test";
 import { z } from "zod";
 
 import { createI18n } from "#/lib/factories/i18n.factory.ts";

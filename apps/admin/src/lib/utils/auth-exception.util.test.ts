@@ -1,5 +1,5 @@
 import { createAuthClient } from "better-auth/client";
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 
 import { TenonRemoteException } from "@tenon/exceptions";
 

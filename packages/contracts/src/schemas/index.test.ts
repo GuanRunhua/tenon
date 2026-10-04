@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { expect, it, vi } from "vite-plus/test";
 
 vi.mock("@orpc/contract", () => {
   throw new Error("The schemas subpath loaded @orpc/contract");

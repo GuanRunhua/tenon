@@ -65,7 +65,7 @@ To abandon a worktree, list its uncommitted changes and unmerged commits, and re
 
 ## Local checks
 
-- Run `pnpm check` before committing or pushing; API tests need an exported `DATABASE_URL` ([checks and builds](README.md#checks-and-builds)). Build, deployment or Worker changes also need `pnpm build` (the Admin build and the API Wrangler dry run) and the Admin Wrangler dry run ([Cloudflare build validation](deploy/README.md#cloudflare-build-validation)).
+- Run `pnpm check` before committing or pushing; API tests need an exported `DATABASE_URL` ([checks and builds](README.md#checks-and-builds)). Build, deployment or Worker changes also need `pnpm build` (Admin, API Node/Worker builds and the API output-config Wrangler dry run) and the Admin Wrangler dry run ([Cloudflare build validation](deploy/README.md#cloudflare-build-validation)).
 - By the owner's decision, this repository has no Git hooks, CI, Dependabot, PR-title automation or branch protection. Report the checks you actually ran, and treat no remote check as required.
 
 ## Authorization
