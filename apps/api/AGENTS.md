@@ -39,6 +39,17 @@ Bindings of the [database standard](../../docs/coding-standards/database.md). Co
 - Read related data with `db.query.*`; write with Drizzle `insert`, `update` and `delete`. Raw SQL goes through Drizzle's parameterized `sql` template.
 - Migrations connect to PostgreSQL directly, not through Hyperdrive.
 
+## List queries
+
+- Start from [createListQuery](src/infra/list-query/list-query.base.ts) with `(definition, originalTable, columns)`, where [ListColumns](src/infra/list-query/types/list-columns.types.ts) maps the supplied table to every search, advanced-filter, sort and `id` column. Map columns from the callback's table so relational aliases remain valid.
+- `compile(input)` returns `where(table)` and `orderBy(table)`; the declaration selects `paginateOffset` or `paginateCursor`. Pass contracts-validated input; `infra/list-query/` generates parameterized SQL and coordinates callbacks, while module services execute queries and own data scope and quick-filter rules.
+- Apply the same module scope and quick-filter predicate inside every `count`, `rows` and `exists` callback, including offset retries. The compiled predicate covers only the keyword and advanced-filter tree.
+- Check every search, advanced-filter and cursor declaration against the original table's mapped column types when `createListQuery` is created, in both pagination modes. Search and text filters require text/varchar/char columns; enum filters accept text or native enum columns, with declared values restricted to the column's `enumValues` when present.
+- Date filters and timestamp cursor sort columns require timezone-aware timestamps (`withTimezone: true`). Cursor sort columns must also be non-null and supported by the codec; the mapped `id` must be a non-null UUID.
+- Cursor `rows` receives a `cursorValue(table)` projection and returns `{ item, cursorValue }[]`; select that projection and return it separately from the public row. It preserves the database's exact timestamp position even when the row's displayed time is converted through JavaScript `Date`; the paginator returns only `items` and pagination metadata.
+
+The [list-query regression contract](../../docs/api/regression-checks.md#list-query-contract) defines callback signatures, endpoint behavior, error paths and per-list test obligations. A database or row-formatting change must retain those precision and scope checks.
+
 ## Errors and logging
 
 Bindings of the [errors](../../docs/coding-standards/general.md#errors) and [logging](../../docs/coding-standards/general.md#logging) standards:

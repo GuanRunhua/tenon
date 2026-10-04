@@ -18,6 +18,15 @@ Applies to RPC and HTTP contracts and to the clients that consume them.
 - Every operation declares an output schema that lists every returned field explicitly.
 - Keep persistence models separate from public data, so a new column never reaches the API by accident.
 
+## List queries
+
+- Declare each list's public row schema, pagination mode, keyword fields, quick filters, advanced filters and allowed sorting together. Queryable fields must be returned fields, and a quick-filter field cannot also be an advanced-filter field.
+- Inputs share `pageSize`, `sort`, `q`, declared quick-filter keys and `filter`; offset adds `page`, while cursor adds mutually exclusive `after` and `before`. Sorting selects one declared field, with a leading `-` for descending order and an `id` tie-breaker in the same direction.
+- Result-set parameters take effect or fail validation: reject invalid filters, keywords, quick filters, sorting and cursors. Strip undeclared outer keys, but reject undeclared keys inside filter groups and rules so unsupported semantics are never silently removed.
+- Accept the operation's generated cursor on the next request for every permitted sort value; do not impose a fixed token-length cap that rejects long text positions. Validate its encoding, structure, effective sort and scalar values when decoding it.
+- Correct only pagination bounds: clamp integer `pageSize` to 1–100 and integer `page` to at least 1; reject non-integers. Offset queries return the last page when requested beyond it, or page 1 when empty, and return the effective values in `pagination`.
+- Return `{ items, pagination }`; expose only declared row fields and pagination metadata, without echoing result-set parameters. Offset metadata is `page`, `pageSize`, `total`, `pageCount`, `hasNextPage`, `hasPreviousPage`; cursor metadata is `pageSize`, `hasNextPage`, `hasPreviousPage`, `startCursor`, `endCursor`, with null cursors for an empty page.
+
 ## Access
 
 - Every operation declares its access requirement exactly once: public, authenticated, or one named permission.

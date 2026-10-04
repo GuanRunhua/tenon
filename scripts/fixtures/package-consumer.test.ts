@@ -4,7 +4,14 @@ import { createRequire, registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
 
 import type { InferRouterContractInputs, InferRouterContractOutputs } from "@orpc/contract";
+import { z } from "zod";
 
+import type {
+  FilterField,
+  FilterFieldType,
+  ListDefinition,
+  ListPagination,
+} from "@tenon/contracts";
 import type { CompletePasswordSetupInput } from "@tenon/contracts/schemas";
 import type { TenonBusinessException, TenonInternalException } from "@tenon/exceptions";
 
@@ -82,3 +89,173 @@ type _InternalMessage = Assert<
     string | undefined
   >
 >;
+
+// A real external consumer must retain list-field inference using only the packed declarations.
+const listItemSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  status: z.enum(["active", "disabled"]),
+});
+const listConfig = {
+  item: listItemSchema,
+  pagination: contracts.LIST_PAGINATION.OFFSET,
+  search: ["name"],
+  quickFilters: { status: listItemSchema.shape.status },
+  filters: { name: { type: contracts.FILTER_FIELD_TYPES.TEXT } },
+  sort: ["name"],
+  defaultSort: "name",
+} as const;
+// API/Admin helpers accept a generic definition without erasing its concrete row and field types.
+function acceptListDefinition<Definition extends ListDefinition>(definition: Definition) {
+  return definition;
+}
+const offsetList = acceptListDefinition(contracts.defineListQuery(listConfig));
+const cursorList = acceptListDefinition(
+  contracts.defineListQuery({ ...listConfig, pagination: contracts.LIST_PAGINATION.CURSOR }),
+);
+const nullableSearchList = contracts.defineListQuery({
+  ...listConfig,
+  item: listItemSchema.extend({ alias: z.string().nullable(), nickname: z.string().optional() }),
+  search: ["alias", "nickname", "status"],
+});
+type _NullableSearchTuple = Assert<
+  Equal<typeof nullableSearchList.search, readonly ["alias", "nickname", "status"]>
+>;
+type _NullableSearchValue = Assert<
+  Equal<z.output<typeof nullableSearchList.item>["alias"], string | null>
+>;
+assert.deepEqual(nullableSearchList.input.parse({ q: " Alice " }), {
+  page: 1,
+  pageSize: 20,
+  sort: "name",
+  q: "Alice",
+});
+const listProcedures = {
+  offset: errors.base.input(offsetList.input).output(offsetList.output),
+  cursor: errors.base.input(cursorList.input).output(cursorList.output),
+};
+type ListInputs = InferRouterContractInputs<typeof listProcedures>;
+type ListOutputs = InferRouterContractOutputs<typeof listProcedures>;
+type _ListPagination = Assert<Equal<ListPagination, "offset" | "cursor">>;
+type _FilterFieldType = Assert<
+  Equal<FilterFieldType, "text" | "number" | "date" | "enum" | "boolean">
+>;
+type _EnumFilterValues = Assert<
+  Equal<Extract<FilterField, { type: "enum" }>["values"], readonly [string, ...string[]]>
+>;
+type _FilterNullable = Assert<Equal<FilterField["nullable"], true | undefined>>;
+type _DeclaredFieldType = Assert<Equal<typeof offsetList.filters.name.type, "text">>;
+type _ListDateInput = Assert<Equal<z.input<typeof contracts.listDateTimeSchema>, string>>;
+type _ListDateOutput = Assert<Equal<z.output<typeof contracts.listDateTimeSchema>, string>>;
+type _ListSort = Assert<Equal<ListInputs["offset"]["sort"], "name" | "-name" | undefined>>;
+type _ListQuick = Assert<Equal<ListInputs["offset"]["status"], "active" | "disabled" | undefined>>;
+type _ListItem = Assert<
+  Equal<
+    ListOutputs["offset"]["items"][number],
+    { id: string; name: string; status: "active" | "disabled" }
+  >
+>;
+type _OffsetInputKeys = Assert<
+  Equal<keyof ListInputs["offset"], "page" | "pageSize" | "q" | "sort" | "filter" | "status">
+>;
+type _CursorInputKeys = Assert<
+  Equal<
+    keyof ListInputs["cursor"],
+    "after" | "before" | "pageSize" | "q" | "sort" | "filter" | "status"
+  >
+>;
+type _CursorOutputKeys = Assert<
+  Equal<
+    keyof ListOutputs["cursor"]["pagination"],
+    "pageSize" | "hasNextPage" | "hasPreviousPage" | "startCursor" | "endCursor"
+  >
+>;
+type _FilterFields = Assert<
+  Equal<
+    Extract<
+      NonNullable<ListInputs["offset"]["filter"]>["rules"][number],
+      { field: string }
+    >["field"],
+    "name"
+  >
+>;
+
+assert.deepEqual(offsetList.input.parse({ page: -1, pageSize: 200, q: " Alice " }), {
+  page: 1,
+  pageSize: 100,
+  sort: "name",
+  q: "Alice",
+});
+assert.deepEqual(cursorList.input.parse({}), { pageSize: 20, sort: "name" });
+assert.equal(cursorList.input.parse({ after: "x".repeat(2000) }).after, "x".repeat(2000));
+const supportedListDate = "2026-10-04T15:59:00.123456+15:59";
+assert.equal(contracts.listDateTimeSchema.parse(supportedListDate), supportedListDate);
+assert.equal(contracts.listDateTimeSchema.safeParse("0000-01-01T00:00:00Z").success, false);
+assert.equal(contracts.listDateTimeSchema.safeParse("2026-10-04T00:00:00+16:00").success, false);
+assert.equal(offsetList.pagination, "offset");
+assert.equal(cursorList.pagination, "cursor");
+assert.equal(
+  offsetList.input.safeParse({
+    filter: { combinator: "and", rules: [{ field: "name", operator: "contains", value: "Alice" }] },
+  }).success,
+  true,
+);
+assert.equal(
+  offsetList.input.safeParse({
+    filter: { combinator: "and", rules: [{ field: "status", operator: "=", value: "active" }] },
+  }).success,
+  false,
+);
+
+// Compile invalid declarations without constructing them during the runtime probe.
+function _assertPackedListConstraints() {
+  const emptyEnum = {
+    ...listConfig,
+    filters: { name: { type: contracts.FILTER_FIELD_TYPES.ENUM, values: [] } },
+  } as const;
+  // @ts-expect-error Enum declarations require a nonempty values tuple.
+  contracts.defineListQuery(emptyEnum);
+  const falseNullable = {
+    ...listConfig,
+    filters: { name: { type: contracts.FILTER_FIELD_TYPES.TEXT, nullable: false } },
+  } as const;
+  // @ts-expect-error Nullable is an opt-in true marker, not an arbitrary boolean.
+  contracts.defineListQuery(falseNullable);
+  const nonTextConfig = {
+    ...listConfig,
+    item: listItemSchema.extend({
+      createdAt: z.date(),
+      verified: z.boolean(),
+      count: z.number(),
+      empty: z.null(),
+      missing: z.undefined(),
+      mixed: z.union([z.string(), z.number()]),
+    }),
+  };
+  // @ts-expect-error Packed declarations reject Date-output search fields.
+  contracts.defineListQuery({ ...nonTextConfig, search: ["createdAt"] });
+  // @ts-expect-error Packed declarations reject boolean-output search fields.
+  contracts.defineListQuery({ ...nonTextConfig, search: ["verified"] });
+  // @ts-expect-error Packed declarations reject number-output search fields.
+  contracts.defineListQuery({ ...nonTextConfig, search: ["count"] });
+  // @ts-expect-error Packed declarations reject null-only search fields.
+  contracts.defineListQuery({ ...nonTextConfig, search: ["empty"] });
+  // @ts-expect-error Packed declarations reject undefined-only search fields.
+  contracts.defineListQuery({ ...nonTextConfig, search: ["missing"] });
+  // @ts-expect-error Packed declarations reject mixed string and number outputs.
+  contracts.defineListQuery({ ...nonTextConfig, search: ["mixed"] });
+  const invalid = {
+    ...listConfig,
+    filters: { password: { type: contracts.FILTER_FIELD_TYPES.TEXT } },
+  } as const;
+  // @ts-expect-error Packed declarations reject filter keys outside returned items.
+  contracts.defineListQuery(invalid);
+  // @ts-expect-error Packed declarations keep the default sort within the actual whitelist.
+  contracts.defineListQuery({ ...listConfig, defaultSort: "status" });
+  const overlapping = {
+    ...listConfig,
+    filters: { status: { type: contracts.FILTER_FIELD_TYPES.TEXT } },
+  } as const;
+  // @ts-expect-error Packed declarations reject quick and advanced field collisions.
+  contracts.defineListQuery(overlapping);
+}

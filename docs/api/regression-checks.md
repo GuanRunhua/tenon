@@ -121,3 +121,70 @@ Keep the account RPC, physical-table, Worker and Admin router tests linked above
 ### Wrong versus correct
 
 Invalidating the static `account.me` query alone leaves stale language data. After a successful save, replace its data with the complete mutation response, then await `router.invalidate()` so the layout applies that account language. Authentication actions must likewise remove or replace the old account data before rerunning the layout.
+
+## List-query contract
+
+### Scope
+
+Apply these checks when adding a list procedure, changing its declaration or column mapping, or changing query compilation and pagination. The [API design standard](../coding-standards/api-design.md#list-queries) owns the wire policy; [contracts declarations](../../packages/contracts/AGENTS.md#list-declarations) and [API integration](../../apps/api/AGENTS.md#list-queries) own their respective boundaries.
+
+### Signatures
+
+`defineListQuery(config)` derives input/output schemas. `createListQuery(definition, originalTable, columns)` retains the concrete declaration and exposes `compile(input)` plus its selected pagination method:
+
+```ts
+compile(input) => { where: (table) => SQL, orderBy: (table) => SQL[] }
+paginateOffset(input, {
+  count: (where) => PromiseLike<number>,
+  rows: ({ where, orderBy, limit, offset }) => PromiseLike<Item[]>,
+})
+paginateCursor(input, {
+  rows: ({ where, orderBy, limit, cursorValue }) =>
+    PromiseLike<{ item: Item; cursorValue: unknown }[]>,
+  exists: (where) => PromiseLike<boolean>,
+})
+```
+
+The callback types live in [list-query.types.ts](../../apps/api/src/infra/list-query/types/list-query.types.ts); every `where` and `cursorValue` is evaluated with the query's original or aliased table. Services execute the queries and add the same business predicate to each callback.
+
+### Request and response
+
+Use the declaration's input schema before compilation and its output schema at the operation boundary. Keyword search trims input, treats blank input as absent and matches any declared search field case-insensitively; `%`, `_` and backslash are literal. Quick filters, the keyword and the advanced tree combine with the service's data scope.
+
+Numeric ranges include both endpoints; date ranges include the start and exclude the end, retaining ISO offsets and database timestamp precision. Negative text/enum comparisons exclude NULL rows unless an explicit null rule includes them. Sorting adds `id` in the selected direction.
+
+Offset count and row callbacks start concurrently. Only an out-of-range nonempty page triggers a second row query; zero total returns page 1 and pageCount 0. Cursor rows fetch one extra record, reverse the order when travelling backwards and check the opposite side concurrently; that check includes an existing anchor. Empty pages have null start/end cursors, while flags describe the data available on each side of the supplied position. No new environment variable is required.
+
+### Validation and errors
+
+| Condition | Required result |
+| --- | --- |
+| Unknown filter field/operator, wrong value, extra tree key, excessive depth/rules or empty group | BAD_REQUEST with the normalized issue path and registered validation rule |
+| Invalid keyword, quick filter or sort; non-integer page/pageSize | BAD_REQUEST; no silent result-set fallback |
+| Integer pagination outside bounds or last page | Corrected values returned in `pagination` |
+| Both after and before supplied | BAD_REQUEST at the later supplied cursor key |
+| Malformed encoding/JSON, wrong sort, UUID or sort-value type in cursor | BAD_REQUEST with INVALID_VALUE at after or before |
+| Date outside the shared supported profile | BAD_REQUEST at the filter value/range endpoint or after/before; invalid cursor dates execute no database callbacks |
+| Search/text mapped to a non-text column, or number/date/enum/boolean filter mapped to an incompatible column | Error naming the declared field at creation in either pagination mode, before database callbacks |
+| Enum filter values outside the mapped column's `enumValues` | Error naming the declared field at creation in either pagination mode |
+| Date filter or timestamp cursor sort mapped to a timestamp without timezone | Error naming the declared field at creation; only `withTimezone: true` is accepted |
+| Nullable cursor sort, unsupported sort encoding or invalid id mapping | Declaration fails at creation, before callbacks query the database |
+
+### Good, base and bad cases
+
+- Good: combine a literal keyword and nested filter, then traverse timestamp duplicates in both directions at pageSize 1 with each record appearing once.
+- Base: omitted options use the declared sort and page size; empty offset data returns page 1, zero total/pageCount and false flags.
+- Bad: send a cursor from a different sort or a filter with an undeclared key; the operation rejects it with the appropriate public issue path.
+
+### Tests
+
+- For each real list procedure, retain the usual HTTP input/authentication/permission checks and prove that its scope and quick filters apply to count, rows, cursor existence checks and offset re-queries. No shared compiler test substitutes for module authorization coverage.
+- Cover every enabled scalar/operator combination against PostgreSQL, including NULL exclusions, literal LIKE characters, SQL-looking text, fractional numeric bounds against integer columns, ISO offset/range boundaries, empty search fields and stable sort ties. Assert the size of each table-driven case set.
+- Check accepted and rejected column mappings at creation in both pagination modes, including text versus native enums, enum subsets and both Date/string timestamp modes. Assert each case-set size; metadata-only fixtures need no database tables.
+- Assert offset output with `toStrictEqual` for normal, clamped, empty and out-of-range pages, and prove count/rows start concurrently. Assert generated cursors for long ASCII and Unicode sort values are accepted on the next request; walk forwards and backwards through duplicate values, deleted/missing anchors and both endpoints, with exact flags and no private cursor metadata in `items`.
+- Include database-generated timestamps and distinct microseconds within one displayed millisecond, plus accepted and rejected boundaries of the shared date profile and calendar override. Codec tests cover Unicode, scalar encodings, malformed tokens and sort mismatch; declaration type tests reject incomplete column mappings and the wrong pagination method. Source and packed-consumer type checks reject non-string search outputs while preserving nullable, optional and enum string inference.
+- Keep [contracts schema tests](../../packages/contracts/src/common/factories/list-query.factory.test.ts), the [packed consumer](../../scripts/fixtures/package-consumer.test.ts), [database-backed list tests](../../apps/api/src/infra/list-query/list-query.base.test.ts) and [codec tests](../../apps/api/src/infra/list-query/utils/cursor-codec.util.test.ts) green. When a real list is wired into the Worker, add that operation to its smoke test; existing Worker tests do not establish execution of unused infrastructure.
+
+### Wrong versus correct
+
+Encoding a timestamp position from `item.createdAt.toISOString()` loses PostgreSQL microseconds and can return the anchor again on the next page. Select the paginator's `cursorValue(table)` expression through the service query, return it as private `{ item, cursorValue }` metadata, and let the paginator encode that exact position; row display formatting remains independent.
