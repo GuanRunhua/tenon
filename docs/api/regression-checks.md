@@ -238,7 +238,7 @@ The Search generic in `defineListQuery` is `const Search extends readonly ListSe
 
 Use the declaration's input schema before compilation and its output schema at the operation boundary. Keyword search trims input, treats blank input as absent and matches any declared search field case-insensitively; `%`, `_` and backslash are literal. Quick filters, the keyword and the advanced tree combine with the service's data scope.
 
-Numeric ranges include both endpoints; date ranges include the start and exclude the end, retaining ISO offsets and database timestamp precision. Negative text/enum comparisons exclude NULL rows unless an explicit null rule includes them. Sorting adds `id` in the selected direction.
+Numeric ranges include both endpoints; API instant ranges include the start and exclude the end, retaining ISO offsets and database timestamp precision. Calendar-date overrides accept inclusive same-day ranges and reject reversed days; Admin converts their end to the next local midnight before sending an instant range. Negative text/enum comparisons exclude NULL rows unless an explicit null rule includes them. Sorting adds `id` in the selected direction.
 
 Offset count and row callbacks start concurrently. Only an out-of-range nonempty page triggers a second row query; zero total returns page 1 and pageCount 0. Cursor rows fetch one extra record, reverse the order when travelling backwards and check the opposite side concurrently; that check includes an existing anchor. Empty pages have null start/end cursors, while flags describe the data available on each side of the supplied position. No new environment variable is required.
 

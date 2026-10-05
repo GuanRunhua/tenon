@@ -90,6 +90,34 @@ it("validates browser calendar dates using the supplied date schema", () => {
   ).toBe(false);
 });
 
+it("accepts a closed same-day calendar range while rejecting reversed days and empty instant ranges", () => {
+  const calendarSchema = createFilterTreeSchema(filters, { dateValue: z.iso.date() });
+  const sameDay = treeWithRule({
+    field: "createdAt",
+    operator: "between",
+    value: ["2026-10-04", "2026-10-04"],
+  });
+  expect(calendarSchema.parse(sameDay)).toStrictEqual(sameDay);
+  expect(
+    calendarSchema.safeParse(
+      treeWithRule({
+        field: "createdAt",
+        operator: "between",
+        value: ["2026-10-05", "2026-10-04"],
+      }),
+    ).success,
+  ).toBe(false);
+  expect(
+    createFilterTreeSchema(filters).safeParse(
+      treeWithRule({
+        field: "createdAt",
+        operator: "between",
+        value: ["2026-10-04T00:00:00Z", "2026-10-04T00:00:00Z"],
+      }),
+    ).success,
+  ).toBe(false);
+});
+
 const unsupportedDates = [
   "0000-01-01T00:00:00Z",
   "0000-12-31T23:59:59.123456+10:00",

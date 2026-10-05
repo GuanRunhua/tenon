@@ -15,7 +15,7 @@ Applies to web UI code. Library names are examples.
 - The router alone owns URL state.
 - Server data never enters a client store: derive from the server-state cache instead, for example permissions through a Query `select`, so refetching and sign-out keep one source. A label a page reports for its own UI, such as an entity name shown on its tab, is client state.
 - Components read a store through a selector, so a change re-renders only the components that selected it.
-- Debounce text inputs that drive the URL, then replace the history entry instead of pushing a new one.
+- Debounce text inputs that drive the URL and replace the history entry. Push discrete user choices such as pagination, sorting, quick filters, applied or cleared advanced filters and page size; replace normalization and server corrections.
 
 ## Data access
 

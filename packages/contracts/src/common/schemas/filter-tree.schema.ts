@@ -26,8 +26,12 @@ export type FilterField =
     };
 export type FilterFields = Record<string, FilterField>;
 
+// Validated calendar bounds are inclusive; instant bounds are half-open and must strictly increase.
 // Date.parse handles offsets but drops sub-millisecond digits; break ties at the original precision.
-function isDateRangeIncreasing(from: string, to: string) {
+function isDateRangeOrdered(from: string, to: string) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to)) {
+    return from <= to;
+  }
   const fromTime = Date.parse(from);
   const toTime = Date.parse(to);
   if (fromTime !== toTime) {
@@ -88,7 +92,7 @@ function createValueRuleSchema<Field extends string>(
             operator: z.literal("between"),
             value: z.tuple([dateValue, dateValue]),
           })
-          .refine(({ value: [from, to] }) => isDateRangeIncreasing(from, to), {
+          .refine(({ value: [from, to] }) => isDateRangeOrdered(from, to), {
             when: ({ value }) =>
               z.object({ value: z.tuple([dateValue, dateValue]) }).safeParse(value).success,
           }),

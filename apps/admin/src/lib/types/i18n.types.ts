@@ -2,11 +2,12 @@ import type { FlatNamespace } from "i18next";
 
 import type enAuth from "#/locales/en/auth.json";
 import type enCommon from "#/locales/en/common.json";
+import type enUser from "#/locales/en/user.json";
 
 declare module "i18next" {
   interface CustomTypeOptions {
     defaultNS: "common";
-    resources: { common: typeof enCommon; auth: typeof enAuth };
+    resources: { common: typeof enCommon; auth: typeof enAuth; user: typeof enUser };
     strictKeyChecks: true;
   }
 }

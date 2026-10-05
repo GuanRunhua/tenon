@@ -69,6 +69,55 @@ Bindings of the [frontend standard](../../docs/coding-standards/frontend.md):
 - Forms: TanStack Form validated with the contract schemas, extended locally with `.extend()` for UI-only fields; forms that call Better Auth define local schemas. Import schemas from `@tenon/contracts/schemas`, which loads no oRPC code. Validate with `revalidateLogic()` and an `onDynamic` schema, first on submit and then on change, and translate field errors by field rather than showing Zod or server messages. A required field checks presence before format, such as `z.string().min(1).pipe(z.email())`, so an empty field reads as required: a one-character minimum is shown as the required message, and an email `INVALID_FORMAT` (its `params.format`) gets email wording.
 - Permissions: the shared `defineAbilityFor` controls menu and button visibility; the API remains the authorization authority.
 
+### Lists
+
+#### 1. Scope and trigger
+
+- Signed-in lists share `routes/_app/-components/` and `-utils/`; route-specific cells stay in that route's `-components/`, and requests/cache functions stay in `lib/apis/<owner>/`. [The user page](src/routes/_app/users/index.tsx) is the offset example; cursor controls wait for their first consumer.
+
+#### 2. Signatures
+
+- Derive URL validation with [createListSearchSchema](src/routes/_app/-utils/list-search.util.ts) and field/editor choices with [createQueryBuilderFields](src/routes/_app/-utils/query-builder-fields.util.ts) from the contracts definition. Supply a complete field-label map and translated enum/boolean value labels; unsupported page sizes and other invalid entries drop individually, while an invalid advanced tree drops entirely.
+- Use `toListInput(search, definition)` for the validated API input, `toFilterTree(query, fields)` / `toQueryBuilder(tree, fields)` for editing identities, `changeListSearch(search, patch)` for page resets and `getPaginationCorrection(search, pagination, definition, state)` for response corrections. The owning `getUserListQueryOptions(input)` and `clearUserListCache(queryClient)` keep keys and authentication retirement inside their API file.
+
+#### 3. URL, request and cache contracts
+
+- Reparse matched list search with its schema before any render/control/input use: this Router merges inherited raw search into validated child output. Normalize the incoming raw Router search through [getListSearchCorrection](src/routes/_app/-utils/list-navigation.util.ts), rather than comparing it with a rendered match that may precede a pending navigation. Pagination correction requires a successful, fetched, non-placeholder response whose rendered input still matches the current raw URL; use replace for both corrections and omit implicit pagination defaults. Keep an explicit sort override even when it equals the declared default; only the third click removes `sort` to restore the implicit default.
+- [toListInput](src/routes/_app/-utils/list-input.util.ts) interprets calendar dates at browser-local midnight: `< D` uses `< D0`, `<= D` uses `< (D+1)0`, `> D` uses `>= (D+1)0`, `>= D` uses `>= D0`, and `between [D1,D2]` uses `[D1 0,(D2+1)0)`. Advance the local calendar day rather than adding 24 hours, preserve years below 100, and seed `TZ` in tests instead of adding a production time-zone argument. URL and draft validation share the converted API-tree check: if the current time zone or next-day bound exceeds the API instant profile, discard the whole URL filter or reject the draft. Keep boundary dates whose selected operator still converts legally.
+- Keep keyword drafts local until the 300 ms pause; tag them with the full ambient Router URL and their originating matched keyword. Retire the stored draft when either changes, including when the match catches up with a raw navigation; hiding it alone lets Back/Forward to its original URL revive it. Reset page on keyword, quick-filter, advanced-filter, sort or size changes. The [frontend history rule](../../docs/coding-standards/frontend.md#state-ownership) owns which actions push or replace.
+- [useUserList](src/lib/apis/user/list-users.api.ts) keeps rows in Query and remembers only the last displayed successful input for failed-transition recovery. Its owning cache helper reuses a fresh corrected response under its canonical pagination key with a short freshness window; explicit refetch and invalidation still fetch, and a retired source entry cannot seed a new session.
+- Authentication cache removal retires the user-list family through its owning API function alongside `account.me`, leaving unrelated public caches available. Add each future private cache family to that lifecycle before showing its data across authentication transitions.
+- This adapter adds no environment keys; browser checks use the checkout's existing `ADMIN_PORT` and `API_PROXY_TARGET`.
+
+#### 4. Validation and error matrix
+
+| Condition | Result |
+| --- | --- |
+| Invalid ordinary URL value | Drop that value and replace the cleaned URL. |
+| Invalid URL tree or converted date outside the API profile | Drop the whole filter; preserve other valid search values. |
+| Incomplete, empty or over-limit advanced draft | Retain editing state, show validation and disable Apply. |
+| Placeholder, failed, fetching or obsolete-input response | Keep available successful rows; leave the current URL unchanged. |
+| Fresh successful corrected page/size | Replace the URL and reuse the still-owned response at its canonical key. |
+| Background read failure | Keep last displayed successful rows and offer manual Retry with the existing structured error/reference semantics. |
+
+#### 5. Base, good and bad cases
+
+- Base: `/users` uses declared defaults; the all-users view excludes deleted users.
+- Good: `page=99` returns the actual final page and replaces the URL without a second canonical request.
+- Bad: Sydney `>= 0001-01-01` exceeds the instant profile, while `> 0001-01-01` remains legal. Los Angeles `<= 9999-12-31` exceeds its next-day bound, while `>=` on that day remains legal. Validate the selected operation rather than banning the boundary date.
+
+#### 6. Required tests
+
+- Preserve the [URL/date/navigation/field tests](src/routes/_app/-utils/), static pagination/empty-state tests and [Query cache regressions](src/lib/apis/user/list-users.api.test.ts). Assert individual versus whole-tree removal, all five date operations with ambient `TZ` (DST, month-end and supported-range boundaries), RQB round trips without editing IDs, declared field choices, explicit three-state sorting, page reset and fresh/current response ownership.
+- Use the real Router/UsersPage regression for inherited corrupt search and real Query observers for retained success, canonical reuse, explicit invalidation and session retirement. Shared schema changes also preserve packed consumers.
+- In Ego Browser check controls, 300 ms debounce, push/replace and exact-URL Back/Forward draft retirement, advanced keyboard editing/limits, date requests, URL repair, failure/manual recovery and both languages. Identify injected empty-response evidence separately from a real filtered zero-result query.
+
+#### 7. Wrong and correct
+
+Wrong: compare a new raw URL with an old rendered match, hide a stored draft without retiring it, or correct pagination from placeholder rows. These can overwrite a legitimate navigation.
+
+Correct: normalize the incoming raw URL itself, reparse matches for rendering, retire drafts on ownership changes and correct pagination only from fresh responses still matching the current raw search.
+
 ## Errors and recovery
 
 - UI and routing consume `@tenon/exceptions`. [The RPC adapter](src/lib/interceptors/exception-mapping.interceptor.ts) owns native `ORPCError`, validates both `data.tenon` and standalone non-success HTTP DTOs, and converts invalid envelopes into communication failures. [The public client type](src/lib/types/orpc-client.types.ts) preserves input/output inference and includes local `Error` from `select` and completion callbacks.
@@ -109,6 +158,7 @@ Bindings of the [frontend standard](../../docs/coding-standards/frontend.md):
 - Startup, routing or current-user changes preserve the [router regressions](src/router.test.ts): the initial request completes before application context resolves, cached user data is reused, 401 sends the visit to sign-in with its location, pending setup goes to password setup, guest routes return a signed-in account to a safe location, expired and disabled sessions in use return to sign-in without the cached account, unexpected failures remain errors, and shell generation makes no account query. Also observe the initial RPC before application rendering in a real browser; memory-router tests alone missed the hydration defect.
 - App layout changes are checked in a browser at 1440, 900 and 390px: the sidebar's open, icon-rail and drawer forms, ⌘/Ctrl+B with its memory from 1024px, the drawer closing on Escape, the backdrop and a menu choice, a page error and the 404 staying inside the app layout, focus on the page heading after navigation, the skip link, and reduced motion. Touch emulation keeps every control at 44px.
 - Tab changes preserve the [rules](src/lib/utils/tabs.util.test.ts), [title lifecycle](src/lib/utils/tabs-state.util.test.ts), [storage](src/lib/utils/tabs-storage.util.test.ts) and [real Router/account regressions](src/lib/utils/tabs-router.util.test.ts). Browser checks also cover close cancellation/replacement, current and background refresh with active Query observers, delayed titles, same-href scrolling, session reset, hidden bars, keyboard focus and menu anchors. For drag changes, use actual overflow, nonuniform widths and both stationary edges; include a grip within 3px of the tab's left edge and confirm painted pointer alignment. Cover native swipes, jitter, long holds, no-movement release, multi-touch, cancellation, capture loss and unmount/hide/close cleanup. Record reduced-motion and frame timing separately from unit-test results.
+- List changes follow the [required list checks](#6-required-tests).
 - RPC client or contract-consumer changes preserve [the public-client type check](src/lib/instances/orpc.instance.test.ts): resolved `account.me` output matches the contract and cannot become `any`. Run the workspace `typecheck` over this test, not just its runtime test.
 - Appearance changes verify all four brand-contrast groups in light and dark, final serialized colours, blocked/invalid/old browser memory, default system theme, account transitions, system listeners, unconfirmed writes and acknowledged-write recovery. Browser checks cover first paint, titles after navigation/language/theme changes, View Transition early and final frames at native DPR (including high-density displays), keyboard/touch, reduced motion and forced colours; Node tests preserve the no-DOM shell boundary. Compare the rendered circle centre with the switch and verify final-frame continuity; a DPR 1 emulation or computed clip value alone misses raster-coordinate defects. Language changes keep the icon trigger and neighbouring controls at fixed positions.
 - Build changes still produce the static SPA shell; hosting checks and their limits are in the [deployment guide](../../deploy/README.md).

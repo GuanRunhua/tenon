@@ -1,0 +1,24 @@
+{
+  "page": {
+    "title": "Users",
+    "description": "View and filter user accounts."
+  },
+  "fields": {
+    "name": "Name",
+    "email": "Email",
+    "status": "Status",
+    "createdAt": "Created at"
+  },
+  "status": {
+    "all": "All users",
+    "active": "Active",
+    "password-setup-required": "Password setup required",
+    "disabled": "Disabled",
+    "deleted": "Deleted"
+  },
+  "labels": {
+    "superAdmin": "Super admin",
+    "noUsers": "No users yet",
+    "search": "Search name or email…"
+  }
+}

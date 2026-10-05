@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 
+import { clearUserListCache } from "#/lib/apis/user/list-users.api.ts";
 import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
@@ -40,6 +41,7 @@ export function setCachedAccount(
 
 // Authentication transitions require a fresh account read on the next layout load.
 export function removeCachedAccount(queryClient: QueryClient) {
+  clearUserListCache(queryClient);
   queryClient.removeQueries({ queryKey: orpcQuery.account.me.queryKey() });
   clearTabsCache();
   applyAccountAppearance(null);

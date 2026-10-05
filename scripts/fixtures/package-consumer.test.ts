@@ -374,3 +374,34 @@ function _assertPackedListConstraints() {
   // @ts-expect-error Packed declarations reject quick and advanced field collisions.
   contracts.defineListQuery(overlapping);
 }
+
+// Calendar filters retain closed day bounds; the default instant schema retains half-open bounds.
+const calendarFilterSchema = contracts.createFilterTreeSchema(
+  contracts.userListDefinition.filters,
+  { dateValue: z.iso.date() },
+);
+const sameDayFilter = {
+  combinator: "and",
+  rules: [{ field: "createdAt", operator: "between", value: ["2026-10-04", "2026-10-04"] }],
+};
+assert.deepEqual(calendarFilterSchema.parse(sameDayFilter), sameDayFilter);
+assert.equal(
+  calendarFilterSchema.safeParse({
+    combinator: "and",
+    rules: [{ field: "createdAt", operator: "between", value: ["2026-10-05", "2026-10-04"] }],
+  }).success,
+  false,
+);
+assert.equal(
+  contracts.createFilterTreeSchema(contracts.userListDefinition.filters).safeParse({
+    combinator: "and",
+    rules: [
+      {
+        field: "createdAt",
+        operator: "between",
+        value: ["2026-10-04T00:00:00Z", "2026-10-04T00:00:00Z"],
+      },
+    ],
+  }).success,
+  false,
+);
