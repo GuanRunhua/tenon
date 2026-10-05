@@ -7,6 +7,7 @@ import { loadCurrentAccount } from "#/lib/apis/account/me.api.ts";
 import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
 import { applyLocale } from "#/lib/utils/locale.util.ts";
 import { loadRouteNamespaces } from "#/lib/utils/route-namespaces.util.ts";
+import { defineAbilityFor } from "@tenon/contracts/permissions";
 
 export const Route = createFileRoute("/_app")({
   ssr: false,
@@ -21,7 +22,7 @@ export const Route = createFileRoute("/_app")({
     applyAccountAppearance(me);
     await loadRouteNamespaces(context.i18n, matches);
     await applyLocale(context.i18n, me.locale);
-    return { me };
+    return { me, ability: defineAbilityFor(me.permissions) };
   },
   component: AuthenticatedLayout,
   errorComponent: LayoutError,

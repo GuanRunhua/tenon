@@ -4,6 +4,7 @@ import type { ParseKeys } from "i18next";
 
 import { NAV_GROUPS } from "#/lib/constants/navigation.constants.ts";
 import type { NavGroupId } from "#/lib/types/navigation.types.ts";
+import { defineAbilityFor } from "@tenon/contracts/permissions";
 
 // The route fields the menu reads, as the router's `routesById` holds them.
 type NavRoute = {
@@ -26,11 +27,21 @@ export type NavSection = { id: NavGroupId; title?: ParseKeys<"common">; items: N
 // Builds the sidebar from the routes' `staticData.nav`: groups in `NAV_GROUPS` order, items and
 // sub-items by `order`, groups without items dropped. A misdeclared menu throws, so it fails as
 // soon as the app layout renders during development rather than silently missing.
-export function buildNavigation(routes: readonly NavRoute[]): NavSection[] {
+export function buildNavigation(
+  routes: readonly NavRoute[],
+  ability: ReturnType<typeof defineAbilityFor> = defineAbilityFor([]),
+): NavSection[] {
   const entries = routes
     .flatMap((route) => {
       const { title, nav } = route.options.staticData ?? {};
-      if (!nav) {
+      if (
+        !nav ||
+        (nav.permission &&
+          !ability.can(
+            nav.permission.slice(nav.permission.indexOf(".") + 1),
+            nav.permission.slice(0, nav.permission.indexOf(".")),
+          ))
+      ) {
         return [];
       }
       if (!title) {

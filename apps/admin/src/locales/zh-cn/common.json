@@ -56,7 +56,8 @@
     "password": "密码",
     "newPassword": "新密码",
     "confirmPassword": "确认新密码",
-    "showPassword": "显示密码"
+    "showPassword": "显示密码",
+    "hidePassword": "隐藏密码"
   },
   "passwordRules": {
     "minLength": "至少 {{min}} 个字符",
@@ -176,5 +177,37 @@
     "notIn": "不属于其中任何一个",
     "null": "为空",
     "notNull": "不为空"
+  },
+  "access": {
+    "title": "无权访问",
+    "description": "你没有查看此页面的权限。如需访问，请联系管理员。",
+    "home": "返回首页"
+  },
+  "actions": {
+    "cancel": "取消",
+    "close": "关闭",
+    "save": "保存",
+    "done": "完成",
+    "copy": "复制",
+    "copied": "已复制",
+    "discard": "放弃",
+    "keepEditing": "继续编辑",
+    "refreshList": "刷新列表"
+  },
+  "discard": {
+    "title": "放弃修改？",
+    "description": "你填写的内容不会保存。"
+  },
+  "credentials": {
+    "url": "登录地址",
+    "email": "邮箱",
+    "password": "初始密码",
+    "copy": "复制登录信息",
+    "notice": "关闭后无法再次查看此密码。",
+    "fallback": "无法自动复制。已选中下面的文字，请按 ⌘C 或 Ctrl+C 复制。",
+    "urlPrefix": "登录地址：",
+    "emailPrefix": "邮箱：",
+    "passwordPrefix": "初始密码：",
+    "setupNote": "首次登录后需要设置新密码。"
   }
 }

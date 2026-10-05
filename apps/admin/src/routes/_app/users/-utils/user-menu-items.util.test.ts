@@ -1,0 +1,54 @@
+import { expect, it } from "vite-plus/test";
+
+import type { UserOperation } from "@tenon/contracts";
+import { defineAbilityFor, PERMISSIONS } from "@tenon/contracts/permissions";
+import { USER_STATUSES } from "@tenon/contracts/schemas";
+
+import { getUserMenuItems } from "./user-menu-items.util.ts";
+
+it("covers all 1024 state, grant, protected-target and actor combinations", () => {
+  const expectedByStatus: Record<(typeof USER_STATUSES)[number], UserOperation[]> = {
+    active: ["update", "resetPassword", "disable", "delete"],
+    "password-setup-required": ["update", "resetPassword", "disable", "delete"],
+    disabled: ["update", "resetPassword", "enable", "delete"],
+    deleted: ["restore"],
+  };
+  let cases = 0;
+  expect(PERMISSIONS).toHaveLength(6);
+  expect(USER_STATUSES).toHaveLength(4);
+  for (const status of USER_STATUSES) {
+    for (let mask = 0; mask < 64; mask++) {
+      const grants = PERMISSIONS.filter((_permission, index) => Boolean(mask & (1 << index)));
+      for (const isSuperAdmin of [false, true]) {
+        for (const isSelf of [false, true]) {
+          cases++;
+          const expected = isSuperAdmin
+            ? []
+            : expectedByStatus[status].filter((operation) => {
+                if (isSelf && ["disable", "delete", "resetPassword"].includes(operation)) {
+                  return false;
+                }
+                if (operation === "update") {
+                  return grants.includes("user.update");
+                }
+                if (operation === "resetPassword") {
+                  return grants.includes("user.resetPassword");
+                }
+                if (operation === "disable" || operation === "enable") {
+                  return grants.includes("user.disable");
+                }
+                return grants.includes("user.delete");
+              });
+          expect(
+            getUserMenuItems(
+              { id: "target", status, isSuperAdmin },
+              isSelf ? "target" : "actor",
+              defineAbilityFor(grants),
+            ),
+          ).toStrictEqual(expected);
+        }
+      }
+    }
+  }
+  expect(cases).toBe(1024);
+});

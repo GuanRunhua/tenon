@@ -56,7 +56,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | `util` | Helper functions; an infrastructure util may take a `DbExecutor` for tables its area owns |
 
 - A directory's root holds only its main file. Every other file goes in the plural directory for its kind (`services/`, `schemas/`, `types/`, `constants/`, `utils/`, `providers/`, `interceptors/`, `templates/`, `seeds/`, `instances/`, `factories/`, `components/`, `hooks/`, `apis/`), created with its first file. Under `apps/admin/src/routes/`, kind directories take a `-` prefix, such as `-components/` and `-utils/`, because the route generator treats every other `.ts` or `.tsx` file there as a route.
-- Each Admin component has its own folder, `components/<group>/<component>/<component>.tsx`, named after the component in kebab-case without a kind suffix, such as `components/layout/app-layout/app-layout.tsx`. Its private subcomponents and tests sit beside it, with no `index.ts`. Groups are `layout/`, `brand/`, `locale/`, `appearance/` and `errors/`. A route's `-components/` follows the same rule; `components/ui/` stays as the shadcn CLI writes it.
+- Each Admin component has its own folder, `components/<group>/<component>/<component>.tsx`, named after the component in kebab-case without a kind suffix, such as `components/layout/app-layout/app-layout.tsx`. Its private subcomponents and tests sit beside it, with no `index.ts`. Groups are `layout/`, `brand/`, `locale/`, `appearance/`, `errors/` and `form/`. A route's `-components/` follows the same rule; `components/ui/` stays as the shadcn CLI writes it.
 
 | Directory | Main file at its root |
 | --- | --- |
@@ -83,7 +83,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | `apps/api/src/infra/mail/types/mail.types.ts` | `apps/api/src/infra/mail/mail.ts`: no kind, and types at the area root |
 | `apps/api/src/modules/account/services/account.service.ts` | `apps/api/src/modules/account/account.service.ts`: outside `services/` |
 | `packages/contracts/src/common/schemas/password.schema.ts` | `packages/contracts/src/common/password.ts`: no kind, no kind directory |
-| `apps/admin/src/routes/_guest/-utils/password-form-error.util.ts` | `apps/admin/src/routes/_guest/password-form-error.util.ts`: generated as a route |
+| `apps/admin/src/routes/_app/-utils/require-permission.util.ts` | `apps/admin/src/routes/_app/require-permission.util.ts`: generated as a route |
 
 ## Read before changing
 

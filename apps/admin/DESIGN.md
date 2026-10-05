@@ -276,6 +276,28 @@ During sorting, a fixed visual follows the original pointer grip outside the scr
 
 The page title (Title type) and an optional Quiet Grey description up to 65 characters wide; actions sit to the right and wrap below the title on phones. It also sets the document title.
 
+### Management Dialogs and Confirmation
+
+Forms use a centred 480px Dialog; confirmation uses 420px AlertDialog. Phones retain the centred form at viewport width minus 32px. Both cap height to viewport minus 32px and scroll their content. Corners are 14px; surfaces use Popover with one diffuse shadow, a 10% foreground boundary and a blurred 10% black backdrop (40% in dark). Padding is 24px, or 20px below 640px; field groups are 20px apart. Titles use 16px/600 and descriptions use Quiet Grey. The separated footer uses a muted neutral tint and 16px vertical padding. Actions align right on desktop; phones stack full-width actions with primary first.
+
+Open focuses the first field; confirmation focuses Cancel. Escape/backdrop/Cancel closes an unchanged form and asks before discarding a dirty draft. Pending writes keep the focus boundary. After close, return to New user or the affected row's menu; when that row left the current view, focus the named table container. Controls retain 40px/44px sizing and opaque 2px brand focus. Destructive confirmations and password reset use the existing pale red base-nova destructive variant. Enter submits the form.
+
+Dialogs fade in and scale from 98% for 150ms. Reduced motion skips popup/backdrop animation and transitions. No mobile drawer replaces the centred form.
+
+### User Row Menu and Badges
+
+The last column holds a 32px ghost ellipsis trigger, 44px with coarse pointers, named for its row. It stays pinned at the right during horizontal scrolling. Hide the trigger when no operations remain. Menu order is Rename, Reset password, a separated Disable/Enable group, then separated Delete; deleted rows offer Restore alone. Disable and Delete use status red. Items are 36px/44px tall with a 16px Remix icon, neutral hover and keyboard focus.
+
+Status badges use 6px corners and 12px text. Active, pending setup and deleted are neutral; pending setup includes a clock. Disabled uses a 10% destructive tint in light mode and 20% in dark mode, red text and an icon, following the approved prototype. Super admin is a neutral outline badge. The current person's name has a quiet `(you)` suffix, outside the badge. Long names and emails truncate with their full value available on hover.
+
+### Credential Slip and Operation Feedback
+
+After create/reset acknowledgement, the same dialog shows an info reminder that closing removes access to the password. A hairline credential slip has three labelled rows: current-site sign-in URL, email and initial password. Password text is monospace in groups of four, with a visibility control; the copied text has no inserted spaces. Copy sign-in details includes the setup instruction, follows the active language, changes to Copied for two seconds and falls back to selected readonly text. Setup-mail acknowledgement appears as a quiet note. Done closes and clears the local credentials.
+
+Success uses the shared bottom-right base-nova toast, containing the action and name; failures keep structured error/reference data and translate at render. Form and confirmation failures stay inside their dialog. Immediate-action failures use a toast; unconfirmed writes also retain a Refresh list control beside the list until a successful state check. Toast descriptions contain text/references, with recovery controls separate from the description.
+
+A changed visible row's cells fade from Mist to the card surface over 1.2 seconds, including its pinned cell. Reduced motion omits the flash. Refetch preserves filters/page and prior successful data; a completed write stays acknowledged if refreshing fails.
+
 ### Progress Bar
 
 A 2px brand bar at the top of the content area, shown only when a navigation lasts longer than 300ms, sliding indeterminately; with reduced motion it is a still bar.

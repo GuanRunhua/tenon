@@ -5,7 +5,7 @@ TanStack Start SPA that consumes the shared contracts. The root [AGENTS.md](../.
 ## Structure
 
 - Routes use TanStack's directory form: a group directory holds its layout in `route.tsx` and its child routes beside it. Application pages go under the signed-in `_app` group, such as `_app/index.tsx`; sign-in and password pages under the `_guest` group.
-- [`_app/route.tsx`](src/routes/_app/route.tsx) mounts [PageTabsProvider](src/components/layout/page-tabs-provider/page-tabs-provider.tsx) above [AppLayout](src/components/layout/app-layout/app-layout.tsx): the sidebar, the top-bar card and the scrolling `main`; `_app/$.tsx` shows unknown addresses as a 404 inside it. A page's error renders inside `main`, while a layout's own failure, such as loading the account, renders [LayoutError](src/components/errors/layout-error/layout-error.tsx) as the whole page. A page names itself with `staticData.title`, a `common` key, and becomes a menu item with `staticData.nav` (icon, group from [NAV_GROUPS](src/lib/constants/navigation.constants.ts), order). [buildNavigation](src/lib/utils/navigation.util.ts) builds the menu from the route tree: a menu route under another menu route is its sub-item, and a third level throws. The breadcrumb reads the matched titles and the current page's reported entity name. A business module adds its group to `NAV_GROUPS` before `system`. Pages render [PageHeader](src/components/layout/page-header/page-header.tsx) for their title row.
+- [`_app/route.tsx`](src/routes/_app/route.tsx) mounts [PageTabsProvider](src/components/layout/page-tabs-provider/page-tabs-provider.tsx) above [AppLayout](src/components/layout/app-layout/app-layout.tsx): the sidebar, the top-bar card and the scrolling `main`; `_app/$.tsx` shows unknown addresses as a 404 inside it. A page's error renders inside `main`, while a layout's own failure, such as loading the account, renders [LayoutError](src/components/errors/layout-error/layout-error.tsx) as the whole page. A page names itself with `staticData.title`, a `common` key, and becomes a menu item with `staticData.nav` (icon, group from [NAV_GROUPS](src/lib/constants/navigation.constants.ts), order, optional permission). [buildNavigation](src/lib/utils/navigation.util.ts) builds the menu from the route tree: a menu route under another menu route is its sub-item, and a third level throws. The breadcrumb reads the matched titles and the current page's reported entity name. A business module adds its group to `NAV_GROUPS` before `system`. Pages render [PageHeader](src/components/layout/page-header/page-header.tsx) for their title row.
 - A route file holds its route options and its page component; TanStack Start's automatic code splitting still puts the component in its own chunk. When a page grows, move its parts into `-components/`; there is no page kind.
 - A file used only by routes goes in a `-`-prefixed kind directory (`-components/`, `-schemas/`, `-utils/`, `-hooks/`) in the lowest route directory covering all its users; the generator treats every other `.ts` or `.tsx` file under `src/routes/` as a route. Code shared by two or more route groups goes in `src/components/`, `src/hooks/` or `src/lib/` ([where new code goes](../../AGENTS.md#files-and-layout)). API calls always go in `src/lib/apis/` ([State and RPC](#state-and-rpc)).
 - Route files follow TanStack's naming conventions, the filename-case exception in [the root lint overrides](../../vite.config.ts).
@@ -67,7 +67,7 @@ Bindings of the [frontend standard](../../docs/coding-standards/frontend.md):
 - API calls: each oRPC procedure or Better Auth call has one file, `src/lib/apis/<owner>/<name>.api.ts`, where the owner is its contract module, such as `account`, or `auth` for Better Auth. The file exports the query or mutation hook, which owns the request and cache updates, and any plain function that `beforeLoad` or [the router](src/router.tsx) calls. Hooks never import the router: the page or component keeps navigation, `router.invalidate()`, the form and error copy. A mutation hook whose caller navigates after success takes an optional `{ onSuccess }` and awaits it after its cache update, so the mutation stays pending until navigation ends and a failed navigation becomes its error. The caller records acknowledgement before navigating; `mutation.error` or absent `mutation.data` cannot establish that the write failed. Query keys are oRPC-generated and, outside tests, appear only under `src/lib/apis/`; other code, including another API file, uses the owning file's cache functions.
 - URL state: route `validateSearch` with a Zod schema from Admin's own `zod` dependency (the workspace catalog version), owned by the router, with no nuqs or state-management library. Mark optional search values `.optional().catch(undefined)` so a malformed link drops the value instead of failing the route. Debounced text inputs update it with `navigate({ search, replace: true })`.
 - Forms: TanStack Form validated with the contract schemas, extended locally with `.extend()` for UI-only fields; forms that call Better Auth define local schemas. Import schemas from `@tenon/contracts/schemas`, which loads no oRPC code. Validate with `revalidateLogic()` and an `onDynamic` schema, first on submit and then on change, and translate field errors by field rather than showing Zod or server messages. A required field checks presence before format, such as `z.string().min(1).pipe(z.email())`, so an empty field reads as required: a one-character minimum is shown as the required message, and an email `INVALID_FORMAT` (its `params.format`) gets email wording.
-- Permissions: the shared `defineAbilityFor` controls menu and button visibility; the API remains the authorization authority.
+- Permissions and management writes follow [Management actions](#management-actions); the API remains the authorization authority.
 
 ### Lists
 
@@ -118,6 +118,56 @@ Wrong: compare a new raw URL with an old rendered match, hide a stored draft wit
 
 Correct: normalize the incoming raw URL itself, reparse matches for rendering, retire drafts on ownership changes and correct pagination only from fresh responses still matching the current raw search.
 
+### Management actions
+
+#### 1. Scope and trigger
+
+- Permission-gated signed-in pages and administrative writes use the same account identity and contract grants; [the user page](src/routes/_app/users/index.tsx) is the first consumer. Shared guest/application fields live in `components/form/`; their default guest behavior is preserved.
+
+#### 2. Signatures
+
+- `_app.beforeLoad` returns `{ me, ability: defineAbilityFor(me.permissions) }`. [buildNavigation(routes, ability)](src/lib/utils/navigation.util.ts) filters `nav.permission?: Permission` and drops empty groups; its omitted-ability default denies protected entries. [requirePermission({ ability }, permission)](src/routes/_app/-utils/require-permission.util.ts) throws local `TenonForbiddenException(FORBIDDEN)` before the page mounts. CASL takes `can(action, subject)`: `user.read` means `can("read", "user")`.
+- Each `lib/apis/user/*.api.ts` hook binds its generated mutation key and native oRPC method to [useUserMutation](src/lib/apis/user/hooks/use-user-mutation.ts). Its `mutateAsync(input, acknowledge?)` accepts contract input and calls `acknowledge({ userId })` before [invalidateUserLists(queryClient)](src/lib/apis/user/list-users.api.ts). Components keep dialogs, drafts, feedback and navigation.
+- [DataTable](src/routes/_app/-components/data-table/data-table.tsx) accepts one `pinnedEndColumn`, `rowClassName(row)` and a focusable `tableRef`; Table v9 uses `columnPinning: { start: [], end: [...] }`.
+
+#### 3. Contracts
+
+- Read grants from route/account Query context, never zustand. Menu items intersect `getAllowedUserOperations(target, actorId)` with procedure grants; API authorization remains final. Keep the table's cell component identities stable across dialog/feedback/flash changes by forwarding the latest page action through a stable callback. A denied route retains its address and renders [RouteError](src/components/errors/route-error/route-error.tsx) inside the layout.
+- Create uses `password`, reset uses `newPassword`, and writes return only `{ userId }`. Form schemas extend the public schemas for local draft fields and unwrap the defaulted checkbox schema because the mounted form always has a boolean. Check that field metadata exists before updating server errors: other dialog modes and a hidden mail control may have no registered field.
+- Initial passwords remain in mounted form/component state and the necessary transport request. Start that request in its owning hook, then pass only a result Promise to Query. Mutation variables, options, callbacks and data never hold a raw input, credentials, or a form closure. Retry is disabled; reconnect never resumes a write. Unmount aborts in-flight transport, and obsolete-session results become cancellation before global recovery.
+- Record ACK before refreshing: a later list failure preserves the successful credential step and never authorizes repeating the write. Every list address is invalidated without changing URL filters/page; the list's existing pagination correction still applies. No new environment keys are introduced.
+- Dialog close clears form and credential state; dirty drafts require discard confirmation. Pending writes keep the dialog open. Clipboard text includes the current `/sign-in` URL, email, ungrouped password and setup instruction in the active language. A clipboard failure selects a readonly textarea; it is removed with the dialog.
+
+#### 4. Validation and error matrix
+
+| Condition | Presentation and recovery |
+| --- | --- |
+| Missing route grant | Local access-denied page; no list request. |
+| `BAD_REQUEST` known field paths; email conflicts | Field error, permanently cleared on the relevant edit; root/unknown paths stay at form level. Deleted-email conflict links to the deleted view and email keyword with push history. |
+| `USER_STATE_CONFLICT`, `USER_PROTECTED`, `NOT_FOUND` | State-changed message with the original remote reference; refresh lists, keep dialog open and disable submission. |
+| `SETUP_EMAIL_UNAVAILABLE` | Form message; refetch sign-in options, clear and hide setup mail. A disabled reset target never shows it. |
+| Unconfirmed write | Block resubmission; expose Refresh list in the dialog or persist beside the list even if an immediate-action toast closes. |
+| Acknowledged write followed by read failure | Preserve ACK/credentials; keep prior list data and its manual read recovery. |
+| Cancellation or obsolete account identity | Quiet; an old `UNAUTHORIZED` cannot expire a newer login. |
+
+#### 5. Base, good and bad cases
+
+- Base: a super administrator sees Users under System and the actions allowed for each row; super-admin targets are read-only and self-protected actions are absent.
+- Good: create returns `{ userId }`, the dialog shows its local credentials before list invalidation; if that read fails, copying and closing still work. The page's common close callback removes the dialog and restores focus on the next frame through its existing target resolver: the current row menu, the table when the row left the view, or New user for create. Keep the popup's `finalFocus` resolver too; parent unmount alone does not reliably restore row focus.
+- Bad: passing `{ password }` to Query caches it immediately during pending, even with `gcTime: 0` or a later `reset()`. Retrying a write after a lost response can duplicate a completed operation.
+
+#### 6. Required tests
+
+- Preserve [navigation filtering](src/lib/utils/navigation.util.test.ts), [real Router denial](src/routes/_app/-utils/require-permission.util.test.ts), [access-denied rendering](src/components/errors/route-error/route-error.test.tsx), the 1,024-case [row matrix](src/routes/_app/users/-utils/user-menu-items.util.test.ts), crypto rejection/distribution and bilingual clipboard tests beside their utilities.
+- [Native SDK/Query regressions](src/lib/apis/user/hooks/use-user-mutation.test.tsx) inspect pending and settled MutationCache, both credential operations, all seven writes/all list addresses, ACK before invalidation, failed background refresh and stale-session recovery. [Form mapping](src/lib/utils/form-error.util.test.ts) and guest FormApi regressions retain field-error lifetime. Catalog completeness remains mandatory.
+- In Ego Browser cover every operation/error, credential visibility/copy/fallback/close, dirty discard, current row/table focus, unchanged mutation URLs, disabled-target setup mail, denied navigation without requests, coarse-pointer column pinning, keyboard, reduced motion and both languages/themes at 1440/900/390. Inspect pending and closed/unmounted credential flows at the real SDK boundary; static markup alone does not prove lifetime or focus.
+
+#### 7. Wrong and correct
+
+Wrong: cache a credential input or callback that captures it, put permissions in a client store, recover the current login from an old 401, or repeat a write because its subsequent list read failed.
+
+Correct: derive ability from the current account, guard before mounting, let Query track only the sanitized result Promise, acknowledge before invalidation, and require a state check for an unconfirmed write.
+
 ## Errors and recovery
 
 - UI and routing consume `@tenon/exceptions`. [The RPC adapter](src/lib/interceptors/exception-mapping.interceptor.ts) owns native `ORPCError`, validates both `data.tenon` and standalone non-success HTTP DTOs, and converts invalid envelopes into communication failures. [The public client type](src/lib/types/orpc-client.types.ts) preserves input/output inference and includes local `Error` from `select` and completion callbacks.
@@ -130,6 +180,7 @@ Correct: normalize the incoming raw URL itself, reparse matches for rendering, r
 
 - Build interactive elements from Base UI or shadcn components. Add shadcn `base-nova` components on `@base-ui/react` through the shadcn CLI; `src/components/ui/` holds only those generated components.
 - `context-menu.tsx` adds one local edit to the generated file: `ContextMenuContent` passes `anchor` to its positioner, which the tab menu's keyboard and touch hold-release entries need. Reapply it after regenerating.
+- `dialog`, `alert-dialog` and `checkbox` preserve native Base UI focus/close behavior with the [design system](DESIGN.md#management-dialogs-and-confirmation) geometry, translated close labels, explicit button types, 44px coarse-pointer targets, opaque focus and reduced motion. Reduced-motion animation utilities include the same open/closed state variants as the generated animations so their specificity matches. Reapply these adaptations after regeneration.
 - The generated `field` and `label` components fail the local lint rules; label inputs with Base UI `Field` around the generated `Input` instead.
 - Icons come from `@remixicon/react`, the `iconLibrary` in [components.json](components.json). Its license forbids using the icons in a logo, trademark or brand mark, so [TenonMark](src/components/brand/tenon-mark/tenon-mark.tsx) is an original drawing; teams copying Tenon inherit this restriction.
 - Declare props as `type <Component>Props`. Style with Tailwind classes merged by `cn()`, and keep theme variables in [the global stylesheet](src/styles.css). Its `--brand` and `--brand-foreground` pair is the only brand colour, derived at runtime from appearance preferences; `--primary`, `--ring` and sidebar brand aliases follow it. The default blue and mark remain placeholders for an official identity.

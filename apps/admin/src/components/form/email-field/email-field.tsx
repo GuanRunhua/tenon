@@ -6,6 +6,7 @@ import { Input } from "#/components/ui/input.tsx";
 
 type EmailFieldProps = {
   value: string;
+  autoFocus?: boolean;
   onValueChange: (value: string) => void;
   onBlur: () => void;
   error?: string;
@@ -20,15 +21,16 @@ export function EmailField({
   error,
   disabled,
   enterKeyHint,
+  autoFocus = true,
 }: EmailFieldProps) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     // Focus only with a precise pointer: on touch screens it would open the keyboard over the page.
-    if (matchMedia("(pointer: fine)").matches) {
+    if (autoFocus && matchMedia("(pointer: fine)").matches) {
       inputRef.current?.focus();
     }
-  }, []);
+  }, [autoFocus]);
   return (
     <Field.Root invalid={error !== undefined} disabled={disabled} className="grid gap-2">
       <Field.Label className="text-sm font-medium">{t("fields.email")}</Field.Label>

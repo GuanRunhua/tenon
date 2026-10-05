@@ -725,3 +725,18 @@ html[data-vt="fade"]::view-transition-new(root) {
     outline-color: Highlight;
   }
 }
+
+/* A short neutral flash locates the affected row without adding another status colour. */
+@keyframes user-row-flash {
+  from {
+    background-color: var(--muted);
+  }
+  to {
+    background-color: var(--card);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .user-row-flash > td {
+    animation: user-row-flash 1.2s ease-out;
+  }
+}
