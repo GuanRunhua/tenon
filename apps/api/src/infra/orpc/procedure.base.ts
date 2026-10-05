@@ -2,9 +2,10 @@ import { implement } from "@orpc/server";
 
 import { getAccountState } from "#/infra/auth/utils/account-state.util.ts";
 import type { AccountState } from "#/infra/auth/utils/account-state.util.ts";
+import { getActorPermissions } from "#/infra/auth/utils/permission.util.ts";
 import { orpcContract } from "@tenon/contracts";
-import { getAccess } from "@tenon/contracts/permissions";
-import type { Access } from "@tenon/contracts/permissions";
+import { defineAbilityFor, getAccess, PERMISSIONS } from "@tenon/contracts/permissions";
+import type { Permission } from "@tenon/contracts/permissions";
 import {
   TENON_ERRORS,
   TenonUnauthorizedException,
@@ -15,9 +16,13 @@ import type { RequestContext } from "./types/request-context.types.ts";
 
 export type AccessDecision = ReturnType<typeof decideAccess>;
 
-// state is null without a session. Permission keys and missing or unknown declarations are
-// denied once the account checks pass: the permission catalog is empty.
-export function decideAccess(access: Access | undefined, state: AccountState | null) {
+// Account state wins over permission grants. Metadata from outside typed contracts still fails
+// closed unless it names a supported access level or a permission in the catalog.
+export function decideAccess(
+  access: unknown,
+  state: AccountState | null,
+  permissions: readonly Permission[],
+) {
   if (access === "public") {
     return "allow" as const;
   }
@@ -36,7 +41,17 @@ export function decideAccess(access: Access | undefined, state: AccountState | n
   if (access === "authenticated") {
     return "allow" as const;
   }
-  return TENON_ERRORS.FORBIDDEN.code;
+  const permission = PERMISSIONS.find((candidate) => candidate === access);
+  if (!permission) {
+    return TENON_ERRORS.FORBIDDEN.code;
+  }
+  const separator = permission.indexOf(".");
+  return defineAbilityFor(permissions).can(
+    permission.slice(separator + 1),
+    permission.slice(0, separator),
+  )
+    ? ("allow" as const)
+    : TENON_ERRORS.FORBIDDEN.code;
 }
 
 export const implementer = implement(orpcContract).$context<RequestContext>();
@@ -56,13 +71,18 @@ export const os = implementer
         ? session.response
         : null;
     return next({
-      context: { actor: current?.user ?? null, sessionId: current?.session.id ?? null },
+      context: {
+        actor: current?.user ?? null,
+        sessionId: current?.session.id ?? null,
+        permissions: getActorPermissions(current?.user ?? null),
+      },
     });
   })
   .use(({ context, procedure, next }) => {
     const decision = decideAccess(
       getAccess(procedure),
       context.actor ? getAccountState(context.actor) : null,
+      context.permissions,
     );
     if (decision === "allow") {
       return next();

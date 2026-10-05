@@ -7,7 +7,7 @@ Hono/oRPC API on Node and Cloudflare Workers: authentication, authorization and 
 - Each business module has one `src/modules/<module>/<module>.router.ts`; other files follow the [module layout](../../AGENTS.md#files-and-layout). The [account router](src/modules/account/account.router.ts) and [service](src/modules/account/services/account.service.ts) are the current examples.
 - Only services query the database; routers take dependencies from context and call services. Services also hold business rules, transactions and object-level authorization.
 - A service is a plain exported function whose first argument is a [DbExecutor](src/infra/db/db.factory.ts): the database or a transaction. Keep this function-based design, without service classes, DI containers or repository layers.
-- A module writes only its own tables and uses another module's services for that module's operations.
+- A module writes only its own tables and uses another module's services for that module's operations. The `user` module owns administrative `users` fields as defined in [architecture](../../docs/architecture.md#business-modules); credential and access helpers in auth infrastructure receive the same transaction.
 - `src/infra/` owns configuration, auth, mail and database infrastructure, oRPC plumbing and technical logging, and never imports business modules. Auth adapters, connection setup, migration tooling and test fixtures are infrastructure, not domain services. Its areas follow the [infrastructure layout](../../AGENTS.md#files-and-layout).
 
 ## Runtime
@@ -20,13 +20,23 @@ Hono/oRPC API on Node and Cloudflare Workers: authentication, authorization and 
 ## RPC and authorization
 
 - Define procedures with the guarded `os` from [procedure.base.ts](src/infra/orpc/procedure.base.ts), but compose module routers with the raw `implementer.router(...)` in [orpc.router.ts](src/modules/orpc.router.ts), so session and access middleware run once.
-- Keep the HTTP boundaries: POST-only `/api/rpc/*`, self-service Better Auth under `/api/auth/*`, and `/api/health`. `/api/auth/admin/*`, including normalized paths, stays 404; account administration goes through oRPC services that call Better Auth's server API.
+- Keep the HTTP boundaries: POST-only `/api/rpc/*`, self-service Better Auth under `/api/auth/*`, and `/api/health`. `/api/auth/admin/*`, including normalized paths, stays 404; account administration goes through oRPC services using transactional auth helpers and Better Auth's server API for setup emails.
 - [auth.factory.ts](src/infra/auth/auth.factory.ts) owns the Better Auth options: public sign-up disabled, cookie session caching disabled, rate limits stored in the database using the configured trusted IP header, database-generated IDs and the plural-table adapter (`usePlural`). Auth failures use the request-local [observer](src/infra/auth/utils/auth-error.util.ts) and HTTP boundary. The library logger never prints: it keeps a raw error that Better Auth gives only to its logger (such as getSession's database failure behind a causeless 500) on the request, and the boundary that writes that request's single record adds it as `libraryError`; a kept error that no record takes gets its own `auth.library` record when the request ends. Only `sendResetPassword` depends on a mail provider; `onPasswordReset` and `revokeSessionsOnPasswordReset` stay unconditional, because Better Auth still accepts a reset token issued before the provider was removed.
 - Account state is Tenon-owned: `isSuperAdmin`, `isPasswordSetupRequired`, `disabledAt` and `deletedAt` are Better Auth user additional fields with `input: false`, so self-service endpoints can neither set nor clear them. The admin plugin's role and ban columns stay unused. [getAccountState](src/infra/auth/utils/account-state.util.ts) is the only interpretation of these fields, and two points enforce it:
   - Sign-in: the `session.create.before` hook in `auth.factory.ts` runs after password verification and rejects a disabled account with `ACCOUNT_DISABLED` and a soft-deleted one as a wrong password, without creating a session.
   - Every RPC request: middleware in [procedure.base.ts](src/infra/orpc/procedure.base.ts) loads a fresh session, treats a soft-deleted account as signed out, then `decideAccess` checks the state against the procedure's access metadata. `signed-in` admits an account pending first-password setup; `authenticated` and permission keys return `PASSWORD_SETUP_REQUIRED` for it. Missing or unknown declarations fail closed.
-- Better Auth's self-service endpoints check only the session, so disabling or soft-deleting an account must also revoke its sessions.
-- Services enforce each operation's object-level rules; UI visibility never grants authorization.
+- [getActorPermissions](src/infra/auth/utils/permission.util.ts) derives grants from the fresh actor on each request: all catalog keys for a super administrator, otherwise none. Permission access uses the shared `defineAbilityFor`; `account.me` returns the same grants.
+- Better Auth's self-service endpoints check only the session. Disable, soft delete and initial-password reset call [revokeAccountAccess](src/infra/auth/utils/account-access.util.ts) in the business transaction to delete every target session and unused reset token. Enable and restore recreate neither.
+- User services lock the target row before applying shared `getAllowedUserOperations` and writing. Every super-admin target is protected; self-disable, self-delete and self-reset are protected; state conflicts fail without changes. Restore preserves disabled and pending-setup flags. UI visibility never grants authorization.
+
+## Business audit writes
+
+- Wrap management writes in [runAuditedOperation](src/modules/audit-log/services/audit-log.service.ts). Execute the mutation through its transaction and return the result, target ID and whitelisted changes; a success audit insert must commit with the mutation.
+- The wrapper records expected business rejections after rollback. Permission/input failures stay outside it; unexpected faults produce technical diagnostics rather than business records. If recording a rejection fails, log that fault and preserve the original rejection.
+- Supply the normalized request ID, trusted configured IP header and User-Agent from context. The calling module owns its audit payload whitelist; constrain actual callback returns and metadata to its types, since the generic audit service cannot enforce module-specific fields.
+- [User audit types](src/modules/user/types/user-audit.types.ts) allow only changed `name`, `email`, `disabled`, `deleted` and `passwordSetupRequired` values; creation adds `setupEmailRequested`, and failed creation without a target records the normalized email. Passwords, hashes and tokens stay excluded.
+- Hash create/reset passwords before entering the audit transaction. Keep email conflicts, provider availability and locked target-state checks inside it so rejected business operations still receive failure records.
+- Request setup mail only after the transaction commits. Preflight provider availability, and reject a disabled reset target when mail was requested. A post-commit SDK failure is logged without changing the successful business response. Follow the [user/audit regression contract](../../docs/api/regression-checks.md#user-management-and-audit-contract) when changing these boundaries.
 
 ## Database
 
@@ -66,9 +76,8 @@ Bindings of the [errors](../../docs/coding-standards/general.md#errors) and [log
 
 ## Not implemented yet
 
-- Role and permission loading: read authoritative permissions per request without caching, and interpret them with the shared `defineAbilityFor`. Until then the empty catalog denies every permission key.
-- Object-level rules for account management: super-admin protection, the last usable super admin and target-account state.
-- An audit module: business audit records go in the database, separate from technical logs.
+- Role persistence and role-derived permission grants for ordinary accounts.
+- Operation-history query procedures; user-management audit writes already persist in `audit_logs`.
 
 ## Validation
 

@@ -73,6 +73,7 @@ it("migrates UUIDv7 primary keys, real foreign keys and timezone-aware auth date
   );
   expect(ids.rows.map((row) => row.table_name)).toStrictEqual([
     "accounts",
+    "audit_logs",
     "rate_limits",
     "sessions",
     "user_preferences",
@@ -91,7 +92,7 @@ it("migrates UUIDv7 primary keys, real foreign keys and timezone-aware auth date
   const foreignKeys = await runtime.pool.query(
     "select 1 from information_schema.table_constraints where constraint_schema='public' and constraint_type='FOREIGN KEY'",
   );
-  expect(foreignKeys.rows).toHaveLength(3);
+  expect(foreignKeys.rows).toHaveLength(4);
   const naming = await runtime.pool.query<{ column_name: string }>(
     "select column_name from information_schema.columns where table_schema='public' and table_name='users' and column_name='email_verified'",
   );
@@ -325,7 +326,10 @@ it("mails a working reset link that sets the password, revokes sessions and clea
   if (typeof text !== "string") {
     throw new Error("Expected a logged message body");
   }
-  expect(sent[0]).toMatchObject({ msg: "Mail message", subject: "Reset your password" });
+  expect(sent[0]?.msg).toBe("Mail message");
+  expect(sent[0]?.subject).toBe("Set your Tenon password");
+  expect(text.includes("within one hour")).toBe(true);
+  expect(text.includes(account.password)).toBe(false);
   const link = /https?:\/\/\S+/.exec(text)?.[0];
   if (!link) {
     throw new Error("Expected a reset link");
@@ -362,6 +366,15 @@ it("mails a working reset link that sets the password, revokes sessions and clea
   );
   expect(reused.status).toBe(400);
   await expect(reused.json()).resolves.toMatchObject({ code: "INVALID_TOKEN" });
+});
+
+it("keeps the reset-password mail copy for accounts that have completed setup", async () => {
+  const account = await createAccount();
+  const response = await requestPasswordReset(account.email);
+  expect(response.status).toBe(200);
+  const sent = getMailTo(account.email);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]?.subject).toBe("Reset your password");
 });
 
 it("answers reset requests for disabled and soft-deleted accounts like any other, without mail", async () => {

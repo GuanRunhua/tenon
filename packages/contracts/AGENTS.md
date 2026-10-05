@@ -18,31 +18,7 @@ They bind the [API design standard](../../docs/coding-standards/api-design.md), 
 - `"signed-in"` admits an account pending first-password setup; `"authenticated"` and permission keys do not. Use `"signed-in"` only for what that account needs before setup, such as reading itself and completing setup.
 - Error definitions live in `TENON_ERRORS` in `@tenon/exceptions`. The oRPC `base` stays here and selects common errors; each operation selects its own additions with `rpcErrorDataSchema`, which validates `data.tenon`. Each API-produced code also needs an HTTP status in the API ([API errors](../../apps/api/AGENTS.md#errors-and-logging)).
 - Input and output schemas live in `src/modules/<module>/schemas/`; genuinely shared schemas, such as the [password schema](src/common/schemas/password.schema.ts), live in `src/common/`. [orpc.contract.ts](src/orpc.contract.ts) composes the module contracts into `orpcContract`, and [src/index.ts](src/index.ts) only re-exports.
-- [account.me](src/modules/account/account.contract.ts) and its [schemas](src/modules/account/schemas/account-me.schema.ts) are the current example. For a permission-gated procedure with its own error, follow this template until a real one exists:
-
-```ts
-// src/modules/user/user.contract.ts
-import { z } from "zod";
-import { TENON_ERRORS } from "@tenon/exceptions";
-
-import { rpcErrorDataSchema } from "#/errors/schemas/rpc-error.schema.ts";
-import { base } from "#/errors/common-errors.base.ts";
-import { access } from "#/permissions/utils/access.util.ts";
-import { disableUserInputSchema } from "./schemas/disable-user.schema.ts";
-
-export const userContract = {
-  disable: base
-    .meta(access("user.disable"))
-    .errors({
-      [TENON_ERRORS.LAST_SUPER_ADMIN.code]: {
-        message: TENON_ERRORS.LAST_SUPER_ADMIN.message,
-        data: rpcErrorDataSchema,
-      },
-    })
-    .input(disableUserInputSchema)
-    .output(z.object({ userId: z.uuid() })),
-};
-```
+- [account.me](src/modules/account/account.contract.ts) and its [schema](src/modules/account/schemas/account-me.schema.ts) demonstrate signed-in access. [userContract](src/modules/user/user.contract.ts) is the permission-gated example: `disable` and `enable` share `user.disable`, target writes declare `USER_PROTECTED` and `USER_STATE_CONFLICT`, and write responses use `{ userId }`. Creation's `EMAIL_BELONGS_TO_DELETED_USER` carries `{ userId }` through the validated public error envelope.
 
 ## List declarations
 
@@ -63,6 +39,7 @@ export const userListDefinition = defineListQuery({
   quickFilters: { status: userStatusSchema },
   filters: {
     name: { type: FILTER_FIELD_TYPES.TEXT },
+    email: { type: FILTER_FIELD_TYPES.TEXT },
     createdAt: { type: FILTER_FIELD_TYPES.DATE },
   },
   sort: ["name", "createdAt"],
@@ -77,13 +54,11 @@ The [API design standard](../../docs/coding-standards/api-design.md#list-queries
 
 - [The catalog](src/permissions/constants/permission-catalog.constants.ts) owns `<module>.<action>` permission keys as an `as const` array; `Access` stays derived from it. Split it into `constants/<module>-permissions.constants.ts` files when it grows.
 - API and Admin build their CASL ability with the same pure [defineAbilityFor](src/permissions/ability.factory.ts).
-
-## Not implemented yet
-
-- The permission catalog is empty and grants nothing. The template needs `"user.disable"` in that catalog and `LAST_SUPER_ADMIN` registered in exceptions before it type-checks. When adding the first key, also remove the temporary lint exception in [access.ts](src/permissions/utils/access.util.ts); unused-suppression checking flags it if left behind.
+- The catalog contains `user.read`, `user.create`, `user.update`, `user.disable`, `user.delete` and `user.resetPassword`. `account.me.permissions` is required; the API currently grants all keys to super administrators and none to other accounts. Role-derived grants remain planned.
+- [getAllowedUserOperations](src/modules/user/utils/user-operations.util.ts) is the shared object-rule function: status, super-admin target and actor identity determine available operations. It does not grant procedure permission; the API checks that separately. Preserve its complete 16-case matrix and the [user-management contract](../../docs/api/regression-checks.md#user-management-and-audit-contract).
 
 ## Validation
 
-- Preserve unit coverage for pure permission helpers, including [empty-catalog denial](src/permissions/ability.factory.test.ts). [API access coverage](../../apps/api/src/modules/orpc.router.test.ts) walks a nonempty router and validates every resolved access value; "declared exactly once" still needs review, because the test cannot prove it.
+- Preserve unit coverage for pure permission helpers, including [empty-grant denial](src/permissions/ability.factory.test.ts). [API access coverage](../../apps/api/src/modules/orpc.router.test.ts) checks implemented module keys as well as all walked paths and access values: a contract walk alone can include unimplemented hidden contracts. "Declared exactly once" still needs review, because the test cannot prove it.
 - After a contract change, check this package and both apps, including the [real Admin client's inferred output](../../apps/admin/src/lib/instances/orpc.instance.test.ts), so a consumer cannot silently degrade to `any`. Root `pnpm check` covers all workspaces; a contracts-only test run does not.
 - Run `pnpm build:packages` before a direct workspace command after installation or library changes. One file: `pnpm --filter @tenon/contracts exec vp test run <path>`. `pnpm check:packages` separately validates all packed entries and declaration inference without workspace source.

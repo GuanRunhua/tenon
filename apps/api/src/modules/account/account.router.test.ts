@@ -11,6 +11,7 @@ import {
   getSessionCookie,
   TEST_ORIGIN,
 } from "#test/runtime.ts";
+import { PERMISSIONS } from "@tenon/contracts/permissions";
 import { appearanceSchema } from "@tenon/contracts/schemas";
 
 let runtime: ReturnType<typeof createTestRuntime>;
@@ -32,14 +33,22 @@ function requestSignIn(email: string, password: string) {
   );
 }
 
+// Each account-flow test receives its own real authentication user and session cookie.
 async function signIn({
   role = "user",
   isPasswordSetupRequired = false,
-}: { role?: "admin" | "user"; isPasswordSetupRequired?: boolean } = {}) {
+  isSuperAdmin = false,
+}: { role?: "admin" | "user"; isPasswordSetupRequired?: boolean; isSuperAdmin?: boolean } = {}) {
   const email = `${crypto.randomUUID()}@example.test`;
   const password = crypto.randomUUID();
   const { user } = await runtime.auth.api.createUser({
-    body: { email, password, name: "Node test", role, data: { isPasswordSetupRequired } },
+    body: {
+      email,
+      password,
+      name: "Node test",
+      role,
+      data: { isPasswordSetupRequired, isSuperAdmin },
+    },
   });
   const response = await requestSignIn(email, password);
   expect(response.status).toBe(200);
@@ -75,8 +84,41 @@ it("signs in a database-generated user and returns only the account contract fie
     isPasswordSetupRequired: false,
     appearance: appearanceSchema.parse({}),
     locale: "en",
+    permissions: [],
   });
   expect(getSession).toHaveBeenCalledTimes(1);
+});
+
+it("returns all permissions for a super administrator and refreshes them through the same session", async () => {
+  const { user, cookie } = await signIn({ isSuperAdmin: true });
+  const client = createRpcClient(runtime.request, { cookie });
+  const expected = {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    isPasswordSetupRequired: false,
+    locale: "en",
+    appearance: appearanceSchema.parse({}),
+    permissions: [...PERMISSIONS],
+  };
+  await expect(client.account.me()).resolves.toStrictEqual(expected);
+  await expect(client.account.updateLocale({ locale: "zh-CN" })).resolves.toStrictEqual({
+    ...expected,
+    locale: "zh-CN",
+  });
+  const appearance = { ...expected.appearance, themeMode: "dark" };
+  await expect(client.account.updatePreferences({ themeMode: "dark" })).resolves.toStrictEqual({
+    ...expected,
+    locale: "zh-CN",
+    appearance,
+  });
+  await runtime.db.update(users).set({ isSuperAdmin: false }).where(eq(users.id, user.id));
+  await expect(client.account.me()).resolves.toStrictEqual({
+    ...expected,
+    locale: "zh-CN",
+    appearance,
+    permissions: [],
+  });
 });
 
 it("rejects account.me without a session", async () => {
@@ -95,6 +137,7 @@ it("rejects the same previously valid cookie after signing out", async () => {
     isPasswordSetupRequired: false,
     appearance: appearanceSchema.parse({}),
     locale: "en",
+    permissions: [],
   });
 
   const response = await runtime.request(createAuthRequest("/api/auth/sign-out", {}, { cookie }));
@@ -253,6 +296,7 @@ it("reports pending first-password setup through account.me", async () => {
     isPasswordSetupRequired: true,
     appearance: appearanceSchema.parse({}),
     locale: "en",
+    permissions: [],
   });
 });
 
@@ -275,6 +319,7 @@ it("completes first-password setup, keeps the calling session and revokes the ot
     isPasswordSetupRequired: false,
     appearance: appearanceSchema.parse({}),
     locale: "en",
+    permissions: [],
   });
   await expect(otherClient.account.me()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   expect(await countSessions(user.id)).toBe(1);
@@ -445,6 +490,7 @@ it("creates one preference on concurrent first saves, reuses it and leaves authe
     isPasswordSetupRequired: false,
     appearance: appearanceSchema.parse({}),
     locale: "zh-CN",
+    permissions: [],
   };
   const saves = await Promise.all([
     client.account.updateLocale({ locale: "zh-CN" }),

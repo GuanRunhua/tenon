@@ -1,4 +1,5 @@
 import type { users } from "#/infra/db/schema/auth.table.ts";
+import type { UserStatus } from "@tenon/contracts";
 
 type User = typeof users.$inferSelect;
 
@@ -7,7 +8,7 @@ type User = typeof users.$inferSelect;
 type AccountStateFields = Pick<User, "isPasswordSetupRequired"> &
   Partial<Pick<User, "disabledAt" | "deletedAt">>;
 
-export type AccountState = "deleted" | "disabled" | "password-setup-required" | "active";
+export type AccountState = UserStatus;
 
 // The single source for sign-in and per-request enforcement. Soft deletion is checked first so
 // a deleted account never reveals that it is also disabled.

@@ -91,6 +91,37 @@ export const TENON_ERRORS = {
     kind: "business",
     message: "Password setup is already complete.",
   },
+  USER_PROTECTED: {
+    code: "USER_PROTECTED",
+    codeNumber: 21001,
+    kind: "forbidden",
+    message: "This user cannot be modified.",
+  },
+  USER_STATE_CONFLICT: {
+    code: "USER_STATE_CONFLICT",
+    codeNumber: 21002,
+    kind: "conflict",
+    message: "The user's current state does not allow this operation.",
+  },
+  EMAIL_TAKEN: {
+    code: "EMAIL_TAKEN",
+    codeNumber: 21003,
+    kind: "conflict",
+    message: "This email address is already in use.",
+  },
+  EMAIL_BELONGS_TO_DELETED_USER: {
+    code: "EMAIL_BELONGS_TO_DELETED_USER",
+    codeNumber: 21004,
+    kind: "conflict",
+    message: "This email address belongs to a deleted user.",
+    data: z.strictObject({ userId: z.uuid() }),
+  },
+  SETUP_EMAIL_UNAVAILABLE: {
+    code: "SETUP_EMAIL_UNAVAILABLE",
+    codeNumber: 21005,
+    kind: "conflict",
+    message: "Password setup email is unavailable.",
+  },
 } as const;
 
 export type TenonErrorDefinition = (typeof TENON_ERRORS)[keyof typeof TENON_ERRORS];

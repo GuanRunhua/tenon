@@ -7,6 +7,7 @@ import {
   hashPassword,
   verifyPassword,
 } from "#/infra/auth/utils/password.util.ts";
+import { getActorPermissions } from "#/infra/auth/utils/permission.util.ts";
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { userPreferences } from "#/infra/db/schema/account.table.ts";
@@ -45,6 +46,7 @@ export async function getCurrentAccount(db: DbExecutor, actor: Actor | null) {
     name: account.name,
     isPasswordSetupRequired: account.isPasswordSetupRequired,
     ...projectPreferences(account.preferences),
+    permissions: getActorPermissions(actor),
   };
 }
 

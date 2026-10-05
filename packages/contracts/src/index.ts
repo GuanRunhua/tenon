@@ -6,6 +6,29 @@ export type { UpdateLocaleInput } from "./modules/account/schemas/update-locale.
 export type { CompletePasswordSetupInput } from "./modules/account/schemas/complete-password-setup.schema.ts";
 export { orpcContract } from "./orpc.contract.ts";
 export {
+  USER_STATUSES,
+  userStatusSchema,
+  userNameSchema,
+  userSchema,
+} from "./modules/user/schemas/user.schema.ts";
+export type { User, UserStatus } from "./modules/user/schemas/user.schema.ts";
+export { userTargetSchema } from "./modules/user/schemas/user-target.schema.ts";
+export type { UserTarget } from "./modules/user/schemas/user-target.schema.ts";
+export { createUserInputSchema } from "./modules/user/schemas/create-user.schema.ts";
+export type { CreateUserInput } from "./modules/user/schemas/create-user.schema.ts";
+export { updateUserInputSchema } from "./modules/user/schemas/update-user.schema.ts";
+export type { UpdateUserInput } from "./modules/user/schemas/update-user.schema.ts";
+export { resetUserPasswordInputSchema } from "./modules/user/schemas/reset-user-password.schema.ts";
+export type { ResetUserPasswordInput } from "./modules/user/schemas/reset-user-password.schema.ts";
+export { USER_OPERATIONS } from "./modules/user/constants/user-operations.constants.ts";
+export type { UserOperation } from "./modules/user/constants/user-operations.constants.ts";
+export { getAllowedUserOperations } from "./modules/user/utils/user-operations.util.ts";
+export { userListDefinition } from "./modules/user/factories/user-list.factory.ts";
+export type {
+  ListUsersInput,
+  ListUsersOutput,
+} from "./modules/user/factories/user-list.factory.ts";
+export {
   PAGE_SIZE_OPTIONS,
   DEFAULT_PAGE_SIZE,
   MAX_PAGE_SIZE,

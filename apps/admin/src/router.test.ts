@@ -27,6 +27,7 @@ const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
   isPasswordSetupRequired: false,
   appearance: appearanceSchema.parse({}),
   locale: "zh-CN",
+  permissions: [],
 };
 
 function createClientRouter(path: string) {
@@ -78,6 +79,7 @@ describe("current-user route context", () => {
       isPasswordSetupRequired: false,
       appearance: appearanceSchema.parse({}),
       locale: "zh-CN",
+      permissions: [],
     };
     const response = Promise.withResolvers<Response>();
     const fetchMe = vi.spyOn(globalThis, "fetch").mockReturnValue(response.promise);
@@ -114,6 +116,7 @@ describe("current-user route context", () => {
       isPasswordSetupRequired: false,
       appearance: appearanceSchema.parse({}),
       locale: "zh-CN",
+      permissions: [],
     };
     router.options.context.queryClient.setQueryData(orpcQuery.account.me.queryKey(), me);
 
@@ -233,6 +236,7 @@ it("applies account language over browser memory and refreshes route context fro
     isPasswordSetupRequired: false,
     appearance: appearanceSchema.parse({}),
     locale: "en",
+    permissions: [],
   };
   const fetchMe = vi.spyOn(globalThis, "fetch");
   router.options.context.queryClient.setQueryData(orpcQuery.account.me.queryKey(), me);

@@ -24,3 +24,18 @@ export type {
 } from "#/modules/account/schemas/preferences.schema.ts";
 export { updatePreferencesInputSchema } from "#/modules/account/schemas/update-preferences.schema.ts";
 export type { UpdatePreferencesInput } from "#/modules/account/schemas/update-preferences.schema.ts";
+export {
+  USER_STATUSES,
+  userStatusSchema,
+  userNameSchema,
+  userSchema,
+} from "#/modules/user/schemas/user.schema.ts";
+export type { User, UserStatus } from "#/modules/user/schemas/user.schema.ts";
+export { userTargetSchema } from "#/modules/user/schemas/user-target.schema.ts";
+export type { UserTarget } from "#/modules/user/schemas/user-target.schema.ts";
+export { createUserInputSchema } from "#/modules/user/schemas/create-user.schema.ts";
+export type { CreateUserInput } from "#/modules/user/schemas/create-user.schema.ts";
+export { updateUserInputSchema } from "#/modules/user/schemas/update-user.schema.ts";
+export type { UpdateUserInput } from "#/modules/user/schemas/update-user.schema.ts";
+export { resetUserPasswordInputSchema } from "#/modules/user/schemas/reset-user-password.schema.ts";
+export type { ResetUserPasswordInput } from "#/modules/user/schemas/reset-user-password.schema.ts";

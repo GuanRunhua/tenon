@@ -1,0 +1,1466 @@
+import { eq, sql } from "drizzle-orm";
+import { beforeAll, expect, inject, it, vi } from "vite-plus/test";
+
+import { hashPassword, insertCredentialUser } from "#/infra/auth/utils/password.util.ts";
+import { users } from "#/infra/db/schema/auth.table.ts";
+import type { Logger } from "#/infra/log/logger.factory.ts";
+import { createTestDatabase } from "#test/database.ts";
+import {
+  createAuthRequest,
+  createRpcClient,
+  createTestRuntime,
+  getSessionCookie,
+  TEST_ORIGIN,
+} from "#test/runtime.ts";
+import type { UserOperation } from "@tenon/contracts";
+import { appearanceSchema } from "@tenon/contracts/schemas";
+
+const PASSWORD = crypto.randomUUID();
+const NEW_PASSWORD = crypto.randomUUID();
+const AUDIT_IP = "198.51.100.240";
+const AUDIT_AGENT = "User management integration";
+const OPERATIONS = [
+  "list",
+  "create",
+  "update",
+  "disable",
+  "enable",
+  "delete",
+  "restore",
+  "resetPassword",
+] as const;
+const TARGET_OPERATIONS = [
+  "update",
+  "disable",
+  "enable",
+  "delete",
+  "restore",
+  "resetPassword",
+] as const;
+let runtime: ReturnType<typeof createTestRuntime>;
+let mailRuntime: ReturnType<typeof createTestRuntime>;
+let passwordHash: string;
+let actorIp = 1;
+let actors: Record<
+  "admin" | "ordinary" | "pending" | "disabled" | "deleted",
+  Awaited<ReturnType<typeof signInActor>>
+>;
+const mailLines: { to?: unknown; subject?: unknown; text?: unknown }[] = [];
+const mailLog: Logger = {
+  child: () => mailLog,
+  error: () => {},
+  warn: () => {},
+  info: (_message, fields) => mailLines.push({ ...fields }),
+  debug: () => {},
+};
+
+beforeAll(async () => {
+  const database = await createTestDatabase(inject("databaseServerUrl"));
+  runtime = createTestRuntime({ databaseUrl: database.url });
+  mailRuntime = createTestRuntime({ databaseUrl: database.url, mailLog });
+  passwordHash = await hashPassword(runtime.auth, PASSWORD);
+  actors = {
+    admin: await signInActor(true),
+    ordinary: await signInActor(false),
+    pending: await signInActor(true, true),
+    disabled: await signInActor(true),
+    deleted: await signInActor(true, true),
+  };
+  await runtime.db
+    .update(users)
+    .set({ disabledAt: new Date(), updatedAt: sql`now()` })
+    .where(eq(users.id, actors.disabled.id));
+  await runtime.db
+    .update(users)
+    .set({ disabledAt: new Date(), deletedAt: new Date(), updatedAt: sql`now()` })
+    .where(eq(users.id, actors.deleted.id));
+  return async () => {
+    await runtime.pool.end();
+    await mailRuntime.pool.end();
+    await database.drop();
+  };
+});
+
+// Actor credentials come from real Better Auth, including pending and subsequently blocked sessions.
+async function signInActor(isSuperAdmin: boolean, isPasswordSetupRequired = false) {
+  const { user } = await runtime.auth.api.createUser({
+    body: {
+      email: `${crypto.randomUUID()}@example.test`,
+      password: PASSWORD,
+      name: "Actor",
+      data: { isSuperAdmin, isPasswordSetupRequired },
+    },
+  });
+  const response = await runtime.request(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email: user.email, password: PASSWORD },
+      { "x-real-ip": `203.0.113.${actorIp++}` },
+    ),
+  );
+  expect(response.status).toBe(200);
+  return { ...user, cookie: getSessionCookie(response) };
+}
+
+// Seed persisted target state; user procedures must resolve that state rather than receive a test override.
+async function createTarget(
+  fields: Partial<
+    Pick<
+      typeof users.$inferInsert,
+      | "name"
+      | "email"
+      | "createdAt"
+      | "updatedAt"
+      | "isSuperAdmin"
+      | "isPasswordSetupRequired"
+      | "disabledAt"
+      | "deletedAt"
+    >
+  > = {},
+) {
+  const email = fields.email ?? `${crypto.randomUUID()}@example.test`;
+  const name = fields.name ?? "Target";
+  const target = await runtime.db.transaction((tx) =>
+    insertCredentialUser(tx, { email, name, passwordHash }),
+  );
+  await runtime.db
+    .update(users)
+    .set({ isPasswordSetupRequired: false, updatedAt: sql`now()`, ...fields })
+    .where(eq(users.id, target.id));
+  return { ...target, email, name, password: PASSWORD };
+}
+
+// A unique request ID isolates each call's audit evidence; all traffic still uses the real app boundary.
+function rpc(cookie = actors.admin.cookie, targetRuntime = runtime) {
+  const requestId = crypto.randomUUID();
+  return {
+    requestId,
+    client: createRpcClient(targetRuntime.request, {
+      cookie,
+      "x-request-id": requestId,
+      "x-real-ip": AUDIT_IP,
+      "user-agent": AUDIT_AGENT,
+    }),
+  };
+}
+
+// Raw protocol requests cover deliberately invalid input without casting it into a typed client.
+async function rawUserRequest(operation: string, input: unknown, cookie?: string) {
+  const requestId = crypto.randomUUID();
+  const response = await runtime.request(
+    new Request(`${TEST_ORIGIN}/api/rpc/user/${operation}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...(cookie && { cookie }),
+        "x-request-id": requestId,
+        "x-real-ip": AUDIT_IP,
+        "user-agent": AUDIT_AGENT,
+      },
+      body: JSON.stringify({ json: input }),
+    }),
+  );
+  return { requestId, response };
+}
+
+// The inputs exercise each endpoint's own contract rather than bypassing it with an ORM call.
+function operationInput(
+  operation: (typeof OPERATIONS)[number],
+  userId: string = crypto.randomUUID(),
+) {
+  if (operation === "list") {
+    return {};
+  }
+  if (operation === "create") {
+    return { name: "Created", email: `${crypto.randomUUID()}@example.test`, password: PASSWORD };
+  }
+  if (operation === "update") {
+    return { userId, name: "Renamed" };
+  }
+  if (operation === "resetPassword") {
+    return { userId, newPassword: NEW_PASSWORD };
+  }
+  return { userId };
+}
+
+// Audit reads are scoped to one request, so other successful operations cannot satisfy an assertion.
+function readAudit(requestId: string) {
+  return runtime.db.query.auditLogs.findMany({ where: { requestId } });
+}
+
+const ACCESS_CASES = [
+  { actor: undefined, code: "UNAUTHORIZED", status: 401 },
+  { actor: "ordinary", code: "FORBIDDEN", status: 403 },
+  { actor: "pending", code: "PASSWORD_SETUP_REQUIRED", status: 403 },
+  { actor: "disabled", code: "ACCOUNT_DISABLED", status: 403 },
+  { actor: "deleted", code: "UNAUTHORIZED", status: 401 },
+] as const;
+
+it("covers all eight user procedures and all five rejected actor states", () => {
+  expect(OPERATIONS).toHaveLength(8);
+  expect(ACCESS_CASES).toHaveLength(5);
+});
+
+it.each(ACCESS_CASES)(
+  "rejects $actor actors with $code before audit or mutation",
+  async ({ actor, code, status }) => {
+    for (const operation of OPERATIONS) {
+      const { response, requestId } = await rawUserRequest(
+        operation,
+        operationInput(operation),
+        actor ? actors[actor].cookie : undefined,
+      );
+      expect(response.status).toBe(status);
+      await expect(response.json()).resolves.toMatchObject({ json: { code } });
+      expect(await readAudit(requestId)).toStrictEqual([]);
+    }
+  },
+);
+
+it("rejects invalid input on every procedure without an audit record", async () => {
+  for (const operation of OPERATIONS) {
+    const input =
+      operation === "list"
+        ? { page: 1.5 }
+        : operation === "create"
+          ? { name: "" }
+          : { userId: "invalid" };
+    const { response, requestId } = await rawUserRequest(operation, input, actors.admin.cookie);
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ json: { code: "BAD_REQUEST" } });
+    expect(await readAudit(requestId)).toStrictEqual([]);
+  }
+});
+
+it("creates a normalized pending user, returns only its ID, and records exact safe changes", async () => {
+  const { client, requestId } = rpc();
+  const email = `${crypto.randomUUID()}@example.test`;
+  const created = await client.user.create({
+    name: "  New member  ",
+    email: ` ${email.toUpperCase()} `,
+    password: PASSWORD,
+  });
+  expect(created).toStrictEqual({ userId: expect.any(String) });
+  const signedIn = await runtime.request(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email, password: PASSWORD },
+      { "x-real-ip": "192.0.2.241" },
+    ),
+  );
+  expect(signedIn.status).toBe(200);
+  await expect(rpc(getSessionCookie(signedIn)).client.account.me()).resolves.toStrictEqual({
+    id: created.userId,
+    name: "New member",
+    email,
+    isPasswordSetupRequired: true,
+    locale: "en",
+    appearance: appearanceSchema.parse({}),
+    permissions: [],
+  });
+  const records = await readAudit(requestId);
+  expect(records).toHaveLength(1);
+  const entry = records[0];
+  if (!entry) {
+    throw new Error("Expected the creation audit");
+  }
+  const { id, occurredAt, ...record } = entry;
+  expect(id[14]).toBe("7");
+  expect(occurredAt).toBeInstanceOf(Date);
+  expect(record).toStrictEqual({
+    actorId: actors.admin.id,
+    action: "user.create",
+    targetType: "user",
+    targetId: created.userId,
+    outcome: "success",
+    errorCode: null,
+    requestId,
+    ipAddress: AUDIT_IP,
+    userAgent: AUDIT_AGENT,
+    details: {
+      setupEmailRequested: false,
+      changes: {
+        name: { from: null, to: "New member" },
+        email: { from: null, to: email },
+        passwordSetupRequired: { from: null, to: true },
+      },
+    },
+  });
+  expect(JSON.stringify(records).includes(PASSWORD)).toBe(false);
+});
+
+it("distinguishes active and deleted email owners without creating a second account", async () => {
+  const owner = await createTarget();
+  const taken = rpc();
+  await expect(
+    taken.client.user.create({
+      name: "Duplicate",
+      email: owner.email.toUpperCase(),
+      password: PASSWORD,
+    }),
+  ).rejects.toMatchObject({ code: "EMAIL_TAKEN" });
+  expect(await readAudit(taken.requestId)).toMatchObject([
+    {
+      outcome: "failure",
+      errorCode: "EMAIL_TAKEN",
+      targetId: null,
+      details: { email: owner.email },
+    },
+  ]);
+  await runtime.db
+    .update(users)
+    .set({ deletedAt: new Date(), updatedAt: sql`now()` })
+    .where(eq(users.id, owner.id));
+  const deleted = rpc();
+  await expect(
+    deleted.client.user.create({ name: "Duplicate", email: owner.email, password: PASSWORD }),
+  ).rejects.toMatchObject({
+    code: "EMAIL_BELONGS_TO_DELETED_USER",
+    data: {
+      tenon: {
+        code: "EMAIL_BELONGS_TO_DELETED_USER",
+        codeNumber: 21004,
+        data: { userId: owner.id },
+      },
+    },
+  });
+  expect(await readAudit(deleted.requestId)).toMatchObject([
+    {
+      outcome: "failure",
+      errorCode: "EMAIL_BELONGS_TO_DELETED_USER",
+      targetId: null,
+      details: { email: owner.email },
+    },
+  ]);
+  expect(
+    await runtime.db.query.users.findMany({ columns: { id: true }, where: { email: owner.email } }),
+  ).toStrictEqual([{ id: owner.id }]);
+});
+
+const STATE_CASES = [
+  {
+    status: "active",
+    isPasswordSetupRequired: false,
+    disabledAt: null,
+    deletedAt: null,
+    allowed: ["update", "disable", "delete", "resetPassword"],
+  },
+  {
+    status: "password-setup-required",
+    isPasswordSetupRequired: true,
+    disabledAt: null,
+    deletedAt: null,
+    allowed: ["update", "disable", "delete", "resetPassword"],
+  },
+  {
+    status: "disabled",
+    isPasswordSetupRequired: false,
+    disabledAt: new Date("2026-10-01T00:00:00Z"),
+    deletedAt: null,
+    allowed: ["update", "enable", "delete", "resetPassword"],
+  },
+  {
+    status: "deleted",
+    isPasswordSetupRequired: true,
+    disabledAt: new Date("2026-10-01T00:00:00Z"),
+    deletedAt: new Date("2026-10-02T00:00:00Z"),
+    allowed: ["restore"],
+  },
+] as const;
+
+const MUTATION_CASES = STATE_CASES.flatMap((state) =>
+  [false, true].flatMap((isSuperAdmin) =>
+    TARGET_OPERATIONS.map((operation) => ({
+      state,
+      isSuperAdmin,
+      operation,
+      rejection: isSuperAdmin
+        ? "USER_PROTECTED"
+        : state.allowed.some((allowed) => allowed === operation)
+          ? null
+          : "USER_STATE_CONFLICT",
+    })),
+  ),
+);
+const ALLOWED_CASES = MUTATION_CASES.filter((value) => value.rejection === null);
+const REJECTED_CASES = MUTATION_CASES.filter((value) => value.rejection !== null);
+
+it("covers all 48 target state and super-administrator operation combinations", () => {
+  expect(STATE_CASES).toHaveLength(4);
+  expect(TARGET_OPERATIONS).toHaveLength(6);
+  expect(MUTATION_CASES).toHaveLength(48);
+  expect(ALLOWED_CASES).toHaveLength(13);
+  expect(REJECTED_CASES).toHaveLength(35);
+});
+
+// Expected changes follow the approved action matrix, independently of the production helper.
+function expectedChanges(operation: UserOperation, isPasswordSetupRequired: boolean) {
+  const changes = {
+    update: { name: { from: "Target", to: "Renamed" } },
+    disable: { disabled: { from: false, to: true } },
+    enable: { disabled: { from: true, to: false } },
+    delete: { deleted: { from: false, to: true } },
+    restore: { deleted: { from: true, to: false } },
+    resetPassword: isPasswordSetupRequired
+      ? {}
+      : { passwordSetupRequired: { from: false, to: true } },
+  };
+  return changes[operation];
+}
+
+it.each(ALLOWED_CASES)(
+  "applies $operation to $state.status with one precise success audit",
+  async ({ state, operation }) => {
+    const target = await createTarget({
+      isPasswordSetupRequired: state.isPasswordSetupRequired,
+      disabledAt: state.disabledAt,
+      deletedAt: state.deletedAt,
+      updatedAt: new Date(0),
+    });
+    const before = await runtime.db.query.users.findFirst({ where: { id: target.id } });
+    const { response, requestId } = await rawUserRequest(
+      operation,
+      operationInput(operation, target.id),
+      actors.admin.cookie,
+    );
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toStrictEqual({ json: { userId: target.id } });
+    const after = await runtime.db.query.users.findFirst({ where: { id: target.id } });
+    const timestamp = expect.any(Date);
+    expect(after).toMatchObject({
+      ...before,
+      name: operation === "update" ? "Renamed" : "Target",
+      isPasswordSetupRequired: operation === "resetPassword" ? true : state.isPasswordSetupRequired,
+      disabledAt:
+        operation === "disable" ? timestamp : operation === "enable" ? null : state.disabledAt,
+      deletedAt:
+        operation === "delete" ? timestamp : operation === "restore" ? null : state.deletedAt,
+      updatedAt: expect.any(Date),
+    });
+    expect(after?.updatedAt.getTime()).toBeGreaterThan(0);
+    const entries = await readAudit(requestId);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      actorId: actors.admin.id,
+      action: `user.${operation}`,
+      targetType: "user",
+      targetId: target.id,
+      outcome: "success",
+      errorCode: null,
+      requestId,
+      ipAddress: AUDIT_IP,
+      userAgent: AUDIT_AGENT,
+    });
+    expect(entries[0]?.details).toStrictEqual({
+      changes: expectedChanges(operation, state.isPasswordSetupRequired),
+    });
+    expect(JSON.stringify(entries).includes(NEW_PASSWORD)).toBe(false);
+  },
+);
+
+it.each(REJECTED_CASES)(
+  "rejects $operation on $state.status / protected=$isSuperAdmin with $rejection",
+  async ({ state, isSuperAdmin, operation, rejection }) => {
+    const target = await createTarget({
+      isPasswordSetupRequired: state.isPasswordSetupRequired,
+      disabledAt: state.disabledAt,
+      deletedAt: state.deletedAt,
+      isSuperAdmin,
+    });
+    const before = await runtime.db.query.users.findFirst({ where: { id: target.id } });
+    const credentialBefore = await runtime.db.query.accounts.findFirst({
+      columns: { password: true },
+      where: { userId: target.id },
+    });
+    const { response, requestId } = await rawUserRequest(
+      operation,
+      operationInput(operation, target.id),
+      actors.admin.cookie,
+    );
+    await expect(response.json()).resolves.toMatchObject({ json: { code: rejection } });
+    expect(await runtime.db.query.users.findFirst({ where: { id: target.id } })).toStrictEqual(
+      before,
+    );
+    const credentialAfter = await runtime.db.query.accounts.findFirst({
+      columns: { password: true },
+      where: { userId: target.id },
+    });
+    expect(credentialAfter?.password === credentialBefore?.password).toBe(true);
+    const entries = await readAudit(requestId);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      action: `user.${operation}`,
+      targetId: target.id,
+      outcome: "failure",
+      errorCode: rejection,
+    });
+    expect(entries[0]?.details).toStrictEqual({});
+  },
+);
+
+it.each(TARGET_OPERATIONS)("rejects %s on the actor and on an unknown UUID", async (operation) => {
+  const self = await signInActor(true);
+  const before = await runtime.db.query.users.findFirst({ where: { id: self.id } });
+  const protectedCall = await rawUserRequest(
+    operation,
+    operationInput(operation, self.id),
+    self.cookie,
+  );
+  await expect(protectedCall.response.json()).resolves.toMatchObject({
+    json: { code: "USER_PROTECTED" },
+  });
+  expect(await runtime.db.query.users.findFirst({ where: { id: self.id } })).toStrictEqual(before);
+  expect(await readAudit(protectedCall.requestId)).toMatchObject([
+    { outcome: "failure", errorCode: "USER_PROTECTED" },
+  ]);
+  const userId = crypto.randomUUID();
+  const missingCall = await rawUserRequest(
+    operation,
+    operationInput(operation, userId),
+    actors.admin.cookie,
+  );
+  expect(missingCall.response.status).toBe(404);
+  await expect(missingCall.response.json()).resolves.toMatchObject({ json: { code: "NOT_FOUND" } });
+  expect(await readAudit(missingCall.requestId)).toMatchObject([
+    { targetId: userId, outcome: "failure", errorCode: "NOT_FOUND", details: {} },
+  ]);
+});
+
+it("allows exactly one concurrent disable and audits the later state conflict", async () => {
+  const target = await createTarget();
+  const first = rpc();
+  const second = rpc();
+  const results = await Promise.allSettled([
+    first.client.user.disable({ userId: target.id }),
+    second.client.user.disable({ userId: target.id }),
+  ]);
+  expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+  const rejected = results.filter((result) => result.status === "rejected");
+  expect(rejected).toHaveLength(1);
+  expect(rejected[0]?.reason).toMatchObject({ code: "USER_STATE_CONFLICT" });
+  const entries = [...(await readAudit(first.requestId)), ...(await readAudit(second.requestId))];
+  expect(entries).toHaveLength(2);
+  expect(entries.map((entry) => entry.outcome).sort()).toStrictEqual(["failure", "success"]);
+});
+
+it("lists exact public rows with state precedence, stable sorting and scoped pagination correction", async () => {
+  const prefix = crypto.randomUUID();
+  const sameTime = new Date("2026-10-01T00:00:00Z");
+  const active = await createTarget({
+    name: `${prefix} Alpha`,
+    createdAt: sameTime,
+    isSuperAdmin: true,
+  });
+  const pending = await createTarget({
+    name: `${prefix} Beta`,
+    createdAt: sameTime,
+    isPasswordSetupRequired: true,
+  });
+  const disabled = await createTarget({
+    name: `${prefix} Gamma`,
+    createdAt: new Date("2026-10-02T00:00:00Z"),
+    disabledAt: new Date(),
+    isPasswordSetupRequired: true,
+  });
+  const deleted = await createTarget({
+    name: `${prefix} Deleted`,
+    createdAt: new Date("2026-10-03T00:00:00Z"),
+    deletedAt: new Date(),
+    disabledAt: new Date(),
+    isPasswordSetupRequired: true,
+  });
+  const { client, requestId } = rpc();
+  const first = await client.user.list({ q: prefix, pageSize: 2 });
+  expect(first.items.map((item) => item.id)).toStrictEqual([disabled.id, pending.id]);
+  expect(first.pagination).toStrictEqual({
+    page: 1,
+    pageSize: 2,
+    total: 3,
+    pageCount: 2,
+    hasNextPage: true,
+    hasPreviousPage: false,
+  });
+  const corrected = await client.user.list({ q: prefix, page: 999, pageSize: 2 });
+  expect(corrected.items).toStrictEqual([
+    {
+      id: active.id,
+      name: active.name,
+      email: active.email,
+      status: "active",
+      isSuperAdmin: true,
+      createdAt: sameTime.toISOString(),
+    },
+  ]);
+  expect(corrected.pagination).toStrictEqual({
+    page: 2,
+    pageSize: 2,
+    total: 3,
+    pageCount: 2,
+    hasNextPage: false,
+    hasPreviousPage: true,
+  });
+  const states = [
+    { status: "active", id: active.id },
+    { status: "password-setup-required", id: pending.id },
+    { status: "disabled", id: disabled.id },
+    { status: "deleted", id: deleted.id },
+  ] as const;
+  expect(states).toHaveLength(4);
+  for (const { status, id } of states) {
+    const page = await client.user.list({ q: prefix, status, page: 999, pageSize: 1 });
+    expect(page.items.map((item) => ({ id: item.id, status: item.status }))).toStrictEqual([
+      { id, status },
+    ]);
+    expect(page.pagination).toStrictEqual({
+      page: 1,
+      pageSize: 1,
+      total: 1,
+      pageCount: 1,
+      hasNextPage: false,
+      hasPreviousPage: false,
+    });
+  }
+  const empty = await client.user.list({ q: crypto.randomUUID(), page: 999, pageSize: 101 });
+  expect(empty).toStrictEqual({
+    items: [],
+    pagination: {
+      page: 1,
+      pageSize: 100,
+      total: 0,
+      pageCount: 0,
+      hasNextPage: false,
+      hasPreviousPage: false,
+    },
+  });
+  expect(await readAudit(requestId)).toStrictEqual([]);
+});
+
+// Follow the delivered link so acknowledging the send alone cannot satisfy mail coverage.
+async function resetFromMessage(email: string) {
+  const messages = mailLines.filter((line) => line.to === email);
+  expect(messages).toHaveLength(1);
+  expect(messages[0]?.subject).toBe("Set your Tenon password");
+  const text = messages[0]?.text;
+  if (typeof text !== "string") {
+    throw new Error("Expected a password setup message");
+  }
+  expect(text.includes(PASSWORD)).toBe(false);
+  expect(text.includes(NEW_PASSWORD)).toBe(false);
+  const link = /https?:\/\/\S+/.exec(text)?.[0];
+  if (!link) {
+    throw new Error("Expected a password setup link");
+  }
+  const url = new URL(link);
+  const opened = await mailRuntime.request(createAuthRequest(url.pathname + url.search));
+  expect(opened.status).toBe(302);
+  const redirect = new URL(opened.headers.get("location") ?? "");
+  expect(redirect.pathname).toBe("/reset-password");
+  const token = redirect.searchParams.get("token");
+  expect(Boolean(token)).toBe(true);
+  const password = crypto.randomUUID();
+  const completed = await mailRuntime.request(
+    createAuthRequest("/api/auth/reset-password", { token, newPassword: password }),
+  );
+  expect(completed.status).toBe(200);
+  const signedIn = await mailRuntime.request(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email, password },
+      { "x-real-ip": "203.0.113." + actorIp++ },
+    ),
+  );
+  expect(signedIn.status).toBe(200);
+  await expect(signedIn.json()).resolves.toMatchObject({
+    user: { isPasswordSetupRequired: false },
+  });
+}
+
+it("sends one usable setup email only after a created user's transaction commits", async () => {
+  const email = crypto.randomUUID() + "@example.test";
+  const { client, requestId } = rpc(actors.admin.cookie, mailRuntime);
+  const before = Date.now();
+  const created = await client.user.create({
+    name: "Mailed member",
+    email,
+    password: PASSWORD,
+    sendSetupEmail: true,
+  });
+  const after = Date.now();
+  const verification = await runtime.db.query.verifications.findFirst({
+    columns: { expiresAt: true },
+    where: { value: created.userId },
+  });
+  expect(verification?.expiresAt.getTime()).toBeGreaterThanOrEqual(before + 3_600_000);
+  expect(verification?.expiresAt.getTime()).toBeLessThanOrEqual(after + 3_600_000);
+  expect(await readAudit(requestId)).toMatchObject([
+    { outcome: "success", details: { setupEmailRequested: true } },
+  ]);
+  await resetFromMessage(email);
+});
+
+it("sends one usable setup email after resetting an existing account", async () => {
+  const target = await createTarget();
+  const { client, requestId } = rpc(actors.admin.cookie, mailRuntime);
+  await expect(
+    client.user.resetPassword({
+      userId: target.id,
+      newPassword: NEW_PASSWORD,
+      sendSetupEmail: true,
+    }),
+  ).resolves.toStrictEqual({ userId: target.id });
+  expect(await readAudit(requestId)).toMatchObject([
+    { action: "user.resetPassword", outcome: "success" },
+  ]);
+  await resetFromMessage(target.email);
+});
+
+it("audits unavailable setup-email requests without changing users, credentials or verifications", async () => {
+  const email = crypto.randomUUID() + "@example.test";
+  const creation = rpc();
+  await expect(
+    creation.client.user.create({
+      name: "No provider",
+      email,
+      password: PASSWORD,
+      sendSetupEmail: true,
+    }),
+  ).rejects.toMatchObject({ code: "SETUP_EMAIL_UNAVAILABLE" });
+  expect(await runtime.db.query.users.findFirst({ where: { email } })).toBeUndefined();
+  expect(await readAudit(creation.requestId)).toMatchObject([
+    { outcome: "failure", errorCode: "SETUP_EMAIL_UNAVAILABLE", details: { email } },
+  ]);
+  for (const isDisabled of [false, true]) {
+    const target = await createTarget({ disabledAt: isDisabled ? new Date() : null });
+    const before = await runtime.db.query.users.findFirst({ where: { id: target.id } });
+    const credential = await runtime.db.query.accounts.findFirst({
+      columns: { password: true },
+      where: { userId: target.id },
+    });
+    const operation = rpc(actors.admin.cookie, isDisabled ? mailRuntime : runtime);
+    await expect(
+      operation.client.user.resetPassword({
+        userId: target.id,
+        newPassword: NEW_PASSWORD,
+        sendSetupEmail: true,
+      }),
+    ).rejects.toMatchObject({ code: "SETUP_EMAIL_UNAVAILABLE" });
+    expect(await runtime.db.query.users.findFirst({ where: { id: target.id } })).toStrictEqual(
+      before,
+    );
+    const after = await runtime.db.query.accounts.findFirst({
+      columns: { password: true },
+      where: { userId: target.id },
+    });
+    expect(after?.password === credential?.password).toBe(true);
+    expect(
+      await runtime.db.query.verifications.findMany({
+        columns: { id: true },
+        where: { value: target.id },
+      }),
+    ).toStrictEqual([]);
+    expect(mailLines.filter((line) => line.to === target.email)).toStrictEqual([]);
+    expect(await readAudit(operation.requestId)).toMatchObject([
+      { outcome: "failure", errorCode: "SETUP_EMAIL_UNAVAILABLE", details: {} },
+    ]);
+  }
+});
+
+it("keeps creation and its success audit when the post-commit mail request fails", async () => {
+  vi.spyOn(mailRuntime.auth.api, "requestPasswordReset").mockRejectedValueOnce(
+    new Error("Mail request unavailable"),
+  );
+  const diagnostic = vi.spyOn(console, "error").mockImplementation(() => {});
+  const email = crypto.randomUUID() + "@example.test";
+  const { client, requestId } = rpc(actors.admin.cookie, mailRuntime);
+  const created = await client.user.create({
+    name: "Committed member",
+    email,
+    password: PASSWORD,
+    sendSetupEmail: true,
+  });
+  expect(
+    await runtime.db.query.users.findFirst({ columns: { id: true }, where: { email } }),
+  ).toStrictEqual({ id: created.userId });
+  expect(await readAudit(requestId)).toMatchObject([{ outcome: "success", errorCode: null }]);
+  expect(diagnostic).toHaveBeenCalledTimes(1);
+  expect(diagnostic).toHaveBeenCalledWith(
+    expect.stringContaining("Failed to request password setup email"),
+  );
+});
+
+// Sign in through auth and issue a real reset token before a management operation invalidates them.
+async function createAccess(target: Awaited<ReturnType<typeof createTarget>>) {
+  const response = await runtime.request(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email: target.email, password: target.password },
+      { "x-real-ip": "203.0.113." + actorIp++ },
+    ),
+  );
+  expect(response.status).toBe(200);
+  await mailRuntime.auth.api.requestPasswordReset({
+    body: { email: target.email, redirectTo: "/reset-password" },
+  });
+  const verification = await runtime.db.query.verifications.findFirst({
+    columns: { identifier: true },
+    where: { value: target.id },
+  });
+  if (!verification?.identifier.startsWith("reset-password:")) {
+    throw new Error("Expected a reset verification");
+  }
+  return {
+    cookie: getSessionCookie(response),
+    token: verification.identifier.slice("reset-password:".length),
+  };
+}
+
+const REVOKING_OPERATIONS = ["disable", "delete", "resetPassword"] as const;
+
+it("retains all three revoking user operations", () => {
+  expect(REVOKING_OPERATIONS).toHaveLength(3);
+});
+
+it.each(REVOKING_OPERATIONS)(
+  "rejects an in-flight setup write after user.%s revokes its session",
+  async (operation) => {
+    const target = await createTarget({ isPasswordSetupRequired: true });
+    const access = await createAccess(target);
+    const oldRequestPassword = crypto.randomUUID();
+    const hashing = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const password = (await runtime.auth.$context).password;
+    const originalHash = password.hash;
+    // Pause only the real self-service hash result, after request authorization and before its write.
+    vi.spyOn(password, "hash").mockImplementation(async (value) => {
+      const hash = await originalHash(value);
+      if (value === oldRequestPassword) {
+        hashing.resolve();
+        await release.promise;
+      }
+      return hash;
+    });
+    const setupResult = Promise.allSettled([
+      rpc(access.cookie).client.account.completePasswordSetup({ newPassword: oldRequestPassword }),
+    ]);
+    await hashing.promise;
+    const management = rpc();
+    let expectedUser;
+    let expectedCredential;
+    try {
+      if (operation === "resetPassword") {
+        await management.client.user.resetPassword({
+          userId: target.id,
+          newPassword: NEW_PASSWORD,
+        });
+      } else {
+        await management.client.user[operation]({ userId: target.id });
+      }
+      await expect(rpc(access.cookie).client.account.me()).rejects.toMatchObject({
+        code: "UNAUTHORIZED",
+      });
+      expectedUser = await runtime.db.query.users.findFirst({ where: { id: target.id } });
+      expectedCredential = await runtime.db.query.accounts.findFirst({
+        columns: { password: true },
+        where: { userId: target.id, providerId: "credential" },
+      });
+    } finally {
+      release.resolve();
+    }
+    expect(await setupResult).toMatchObject([
+      { status: "rejected", reason: { code: "UNAUTHORIZED" } },
+    ]);
+    expect(await runtime.db.query.users.findFirst({ where: { id: target.id } })).toStrictEqual(
+      expectedUser,
+    );
+    const actualCredential = await runtime.db.query.accounts.findFirst({
+      columns: { password: true },
+      where: { userId: target.id, providerId: "credential" },
+    });
+    expect(actualCredential?.password === expectedCredential?.password).toBe(true);
+    expect(await readAudit(management.requestId)).toMatchObject([
+      { action: `user.${operation}`, outcome: "success" },
+    ]);
+    if (operation !== "resetPassword") {
+      await management.client.user[operation === "disable" ? "enable" : "restore"]({
+        userId: target.id,
+      });
+    }
+    const keptPassword = operation === "resetPassword" ? NEW_PASSWORD : PASSWORD;
+    const keptLogin = await runtime.request(
+      createAuthRequest(
+        "/api/auth/sign-in/email",
+        { email: target.email, password: keptPassword },
+        { "x-real-ip": "203.0.113." + actorIp++ },
+      ),
+    );
+    expect(keptLogin.status).toBe(200);
+    const rejectedLogin = await runtime.request(
+      createAuthRequest(
+        "/api/auth/sign-in/email",
+        { email: target.email, password: oldRequestPassword },
+        { "x-real-ip": "203.0.113." + actorIp++ },
+      ),
+    );
+    expect(rejectedLogin.status).toBe(401);
+  },
+);
+
+it("allows only one concurrent setup from the same session and keeps its winning password", async () => {
+  const target = await createTarget({ isPasswordSetupRequired: true });
+  const access = await createAccess(target);
+  const passwords = [crypto.randomUUID(), crypto.randomUUID()];
+  expect(passwords).toHaveLength(2);
+  const client = rpc(access.cookie).client;
+  const results = await Promise.allSettled(
+    passwords.map((newPassword) => client.account.completePasswordSetup({ newPassword })),
+  );
+  expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+  expect(results.filter((result) => result.status === "rejected")).toMatchObject([
+    { reason: { code: "PASSWORD_SETUP_NOT_REQUIRED" } },
+  ]);
+  await expect(client.account.me()).resolves.toMatchObject({
+    id: target.id,
+    isPasswordSetupRequired: false,
+  });
+  for (const [index, password] of passwords.entries()) {
+    const response = await runtime.request(
+      createAuthRequest(
+        "/api/auth/sign-in/email",
+        { email: target.email, password },
+        { "x-real-ip": "203.0.113." + actorIp++ },
+      ),
+    );
+    expect(response.status).toBe(results[index]?.status === "fulfilled" ? 200 : 401);
+  }
+});
+
+it.each(REVOKING_OPERATIONS)(
+  "invalidates every old session and reset token after user.%s",
+  async (operation) => {
+    const target = await createTarget();
+    const access = await createAccess(target);
+    const secondSession = await runtime.request(
+      createAuthRequest(
+        "/api/auth/sign-in/email",
+        { email: target.email, password: target.password },
+        { "x-real-ip": "203.0.113." + actorIp++ },
+      ),
+    );
+    expect(secondSession.status).toBe(200);
+    const result = await rawUserRequest(
+      operation,
+      operationInput(operation, target.id),
+      actors.admin.cookie,
+    );
+    expect(result.response.status).toBe(200);
+    await expect(rpc(access.cookie).client.account.me()).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
+    await expect(rpc(getSessionCookie(secondSession)).client.account.me()).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
+    expect(
+      await runtime.db.query.sessions.findMany({
+        columns: { id: true },
+        where: { userId: target.id },
+      }),
+    ).toStrictEqual([]);
+    expect(
+      await runtime.db.query.verifications.findMany({
+        columns: { id: true },
+        where: { value: target.id },
+      }),
+    ).toStrictEqual([]);
+    const reset = await runtime.request(
+      createAuthRequest("/api/auth/reset-password", {
+        token: access.token,
+        newPassword: crypto.randomUUID(),
+      }),
+    );
+    expect(reset.status).toBe(400);
+    await expect(reset.json()).resolves.toMatchObject({ code: "INVALID_TOKEN" });
+  },
+);
+
+it.each(["disable", "delete"] as const)(
+  "does not revive sessions when reversing user.%s",
+  async (operation) => {
+    const target = await createTarget();
+    const access = await createAccess(target);
+    expect(
+      (await rawUserRequest(operation, { userId: target.id }, actors.admin.cookie)).response.status,
+    ).toBe(200);
+    const reverse = operation === "disable" ? "enable" : "restore";
+    expect(
+      (await rawUserRequest(reverse, { userId: target.id }, actors.admin.cookie)).response.status,
+    ).toBe(200);
+    await expect(rpc(access.cookie).client.account.me()).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
+    const reset = await runtime.request(
+      createAuthRequest("/api/auth/reset-password", {
+        token: access.token,
+        newPassword: crypto.randomUUID(),
+      }),
+    );
+    expect(reset.status).toBe(400);
+  },
+);
+
+it("restores a deleted disabled account without clearing disabled or pending setup state", async () => {
+  const target = await createTarget({ isPasswordSetupRequired: true });
+  const { client } = rpc();
+  await client.user.disable({ userId: target.id });
+  const disabled = await runtime.db.query.users.findFirst({
+    columns: { disabledAt: true },
+    where: { id: target.id },
+  });
+  await client.user.delete({ userId: target.id });
+  await client.user.restore({ userId: target.id });
+  expect(
+    await runtime.db.query.users.findFirst({
+      columns: { disabledAt: true, deletedAt: true, isPasswordSetupRequired: true },
+      where: { id: target.id },
+    }),
+  ).toStrictEqual({
+    disabledAt: disabled?.disabledAt,
+    deletedAt: null,
+    isPasswordSetupRequired: true,
+  });
+  const denied = await runtime.request(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email: target.email, password: PASSWORD },
+      { "x-real-ip": "203.0.113." + actorIp++ },
+    ),
+  );
+  expect(denied.status).toBe(403);
+  await expect(denied.json()).resolves.toMatchObject({ code: "ACCOUNT_DISABLED" });
+});
+
+it("replaces the initial password, retains disablement and permits the new password after enabling", async () => {
+  const target = await createTarget({ disabledAt: new Date("2026-10-01T00:00:00Z") });
+  const reset = rpc();
+  await reset.client.user.resetPassword({ userId: target.id, newPassword: NEW_PASSWORD });
+  expect(
+    await runtime.db.query.users.findFirst({
+      columns: { disabledAt: true, isPasswordSetupRequired: true },
+      where: { id: target.id },
+    }),
+  ).toStrictEqual({ disabledAt: new Date("2026-10-01T00:00:00Z"), isPasswordSetupRequired: true });
+  await reset.client.user.enable({ userId: target.id });
+  const previous = await runtime.request(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email: target.email, password: PASSWORD },
+      { "x-real-ip": "203.0.113." + actorIp++ },
+    ),
+  );
+  expect(previous.status).toBe(401);
+  const next = await runtime.request(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email: target.email, password: NEW_PASSWORD },
+      { "x-real-ip": "203.0.113." + actorIp++ },
+    ),
+  );
+  expect(next.status).toBe(200);
+  await expect(rpc(getSessionCookie(next)).client.account.me()).resolves.toMatchObject({
+    id: target.id,
+    isPasswordSetupRequired: true,
+  });
+});
+
+it.each(REVOKING_OPERATIONS)(
+  "rolls back account, password, sessions and token changes when user.%s cannot insert its audit",
+  async (operation) => {
+    const diagnostic = vi.spyOn(console, "error").mockImplementation(() => {});
+    const target = await createTarget();
+    const access = await createAccess(target);
+    const before = await runtime.db.query.users.findFirst({ where: { id: target.id } });
+    const credential = await runtime.db.query.accounts.findFirst({
+      columns: { password: true },
+      where: { userId: target.id },
+    });
+    const sessionRows = await runtime.db.query.sessions.findMany({
+      columns: { id: true },
+      where: { userId: target.id },
+    });
+    const tokenRows = await runtime.db.query.verifications.findMany({
+      columns: { id: true },
+      where: { value: target.id },
+    });
+    await runtime.pool.query(
+      "alter table audit_logs add constraint user_audit_test_reject_check check (false) not valid",
+    );
+    try {
+      const result = await rawUserRequest(
+        operation,
+        operationInput(operation, target.id),
+        actors.admin.cookie,
+      );
+      expect(result.response.status).toBe(500);
+      await expect(result.response.json()).resolves.toMatchObject({
+        json: { code: "INTERNAL_SERVER_ERROR" },
+      });
+      expect(await runtime.db.query.users.findFirst({ where: { id: target.id } })).toStrictEqual(
+        before,
+      );
+      const after = await runtime.db.query.accounts.findFirst({
+        columns: { password: true },
+        where: { userId: target.id },
+      });
+      expect(after?.password === credential?.password).toBe(true);
+      expect(
+        await runtime.db.query.sessions.findMany({
+          columns: { id: true },
+          where: { userId: target.id },
+        }),
+      ).toStrictEqual(sessionRows);
+      expect(
+        await runtime.db.query.verifications.findMany({
+          columns: { id: true },
+          where: { value: target.id },
+        }),
+      ).toStrictEqual(tokenRows);
+      expect(await readAudit(result.requestId)).toStrictEqual([]);
+      await expect(rpc(access.cookie).client.account.me()).resolves.toMatchObject({
+        id: target.id,
+      });
+      const reset = await runtime.request(
+        createAuthRequest("/api/auth/reset-password", {
+          token: access.token,
+          newPassword: crypto.randomUUID(),
+        }),
+      );
+      expect(reset.status).toBe(200);
+      expect(diagnostic).toHaveBeenCalledTimes(1);
+    } finally {
+      await runtime.pool.query(
+        "alter table audit_logs drop constraint user_audit_test_reject_check",
+      );
+    }
+  },
+);
+
+it("rolls back a new credential user and sends no email when its creation audit cannot be inserted", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const email = crypto.randomUUID() + "@example.test";
+  const operation = rpc(actors.admin.cookie, mailRuntime);
+  await runtime.pool.query(
+    "alter table audit_logs add constraint user_audit_test_reject_check check (false) not valid",
+  );
+  try {
+    await expect(
+      operation.client.user.create({
+        name: "Rollback creation",
+        email,
+        password: PASSWORD,
+        sendSetupEmail: true,
+      }),
+    ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+    expect(await runtime.db.query.users.findFirst({ where: { email } })).toBeUndefined();
+    expect(await readAudit(operation.requestId)).toStrictEqual([]);
+    expect(mailLines.filter((line) => line.to === email)).toStrictEqual([]);
+  } finally {
+    await runtime.pool.query("alter table audit_logs drop constraint user_audit_test_reject_check");
+  }
+});
+
+it("accepts the exact name and initial-password bounds through RPC and sign-in", async () => {
+  const cases = [
+    { name: "a", password: "x".repeat(8) },
+    { name: "a".repeat(100), password: "x".repeat(128) },
+  ];
+  expect(cases).toHaveLength(2);
+  for (const input of cases) {
+    const email = crypto.randomUUID() + "@example.test";
+    const created = await rpc().client.user.create({ ...input, email });
+    const signedIn = await runtime.request(
+      createAuthRequest(
+        "/api/auth/sign-in/email",
+        { email, password: input.password },
+        { "x-real-ip": "203.0.113." + actorIp++ },
+      ),
+    );
+    expect(signedIn.status).toBe(200);
+    await expect(signedIn.json()).resolves.toMatchObject({
+      user: { id: created.userId, name: input.name, isPasswordSetupRequired: true },
+    });
+  }
+});
+
+it("rejects creation bounds and undeclared fields before any user or audit insert", async () => {
+  const invalid = [
+    { name: " ", password: PASSWORD },
+    { name: "a".repeat(101), password: PASSWORD },
+    { name: "Member", password: "x".repeat(7) },
+    { name: "Member", password: "x".repeat(129) },
+    { name: "Member", password: PASSWORD, isSuperAdmin: true },
+    { name: "Member", password: PASSWORD, sendSetupEmail: "true" },
+  ];
+  expect(invalid).toHaveLength(6);
+  for (const input of invalid) {
+    const email = crypto.randomUUID() + "@example.test";
+    const result = await rawUserRequest("create", { ...input, email }, actors.admin.cookie);
+    expect(result.response.status).toBe(400);
+    await expect(result.response.json()).resolves.toMatchObject({ json: { code: "BAD_REQUEST" } });
+    expect(await runtime.db.query.users.findFirst({ where: { email } })).toBeUndefined();
+    expect(await readAudit(result.requestId)).toStrictEqual([]);
+  }
+});
+
+it("rejects extra account-state input on every write without touching the target", async () => {
+  const target = await createTarget();
+  const before = await runtime.db.query.users.findFirst({ where: { id: target.id } });
+  const writes = OPERATIONS.filter((operation) => operation !== "list");
+  expect(writes).toHaveLength(7);
+  for (const operation of writes) {
+    const result = await rawUserRequest(
+      operation,
+      { ...operationInput(operation, target.id), isSuperAdmin: true },
+      actors.admin.cookie,
+    );
+    expect(result.response.status).toBe(400);
+    expect(await readAudit(result.requestId)).toStrictEqual([]);
+  }
+  expect(await runtime.db.query.users.findFirst({ where: { id: target.id } })).toStrictEqual(
+    before,
+  );
+});
+
+it("maps a concurrent email uniqueness collision to one creation and one audited EMAIL_TAKEN", async () => {
+  const email = crypto.randomUUID() + "@example.test";
+  const first = rpc();
+  const second = rpc();
+  const input = { name: "Concurrent member", email, password: PASSWORD };
+  const results = await Promise.allSettled([
+    first.client.user.create(input),
+    second.client.user.create(input),
+  ]);
+  expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+  const rejected = results.filter((result) => result.status === "rejected");
+  expect(rejected).toHaveLength(1);
+  expect(rejected[0]?.reason).toMatchObject({ code: "EMAIL_TAKEN" });
+  expect(
+    await runtime.db.query.users.findMany({ columns: { id: true }, where: { email } }),
+  ).toHaveLength(1);
+  const entries = [...(await readAudit(first.requestId)), ...(await readAudit(second.requestId))];
+  expect(entries).toHaveLength(2);
+  expect(entries.map((entry) => entry.outcome).sort()).toStrictEqual(["failure", "success"]);
+  expect(entries.filter((entry) => entry.outcome === "failure")[0]?.details).toStrictEqual({
+    email,
+  });
+});
+
+it("keeps unchanged rename and pending reset fields out of audit changes", async () => {
+  const target = await createTarget({ isPasswordSetupRequired: true });
+  const rename = rpc();
+  await rename.client.user.update({ userId: target.id, name: target.name });
+  expect((await readAudit(rename.requestId))[0]?.details).toStrictEqual({ changes: {} });
+  const reset = rpc();
+  await reset.client.user.resetPassword({ userId: target.id, newPassword: NEW_PASSWORD });
+  expect((await readAudit(reset.requestId))[0]?.details).toStrictEqual({ changes: {} });
+});
+
+it("searches literal percent, underscore and backslash in names and case-insensitive email text", async () => {
+  const prefix = crypto.randomUUID();
+  const literal = await createTarget({ name: prefix + " 100%_\\Real" });
+  await createTarget({ name: prefix + " 100 other" });
+  const { client } = rpc();
+  const byName = await client.user.list({ q: "  " + prefix.toUpperCase() + " 100%_\\  " });
+  expect(byName.items.map((item) => item.id)).toStrictEqual([literal.id]);
+  expect(byName.pagination.total).toBe(1);
+  const byEmail = await client.user.list({ q: literal.email.toUpperCase() });
+  expect(byEmail.items.map((item) => item.id)).toStrictEqual([literal.id]);
+  expect(byEmail.pagination.total).toBe(1);
+});
+
+it("combines advanced text/date filters with the same quick-filter scope in count and corrected rows", async () => {
+  const prefix = crypto.randomUUID();
+  const selected = await createTarget({
+    name: prefix + " Alpha",
+    createdAt: new Date("2026-10-01T00:00:00Z"),
+  });
+  await createTarget({ name: prefix + " Beta", createdAt: new Date("2026-10-02T00:00:00Z") });
+  await createTarget({
+    name: prefix + " Alpha deleted",
+    createdAt: new Date("2026-10-01T00:00:00Z"),
+    deletedAt: new Date(),
+  });
+  const { client } = rpc();
+  const page = await client.user.list({
+    q: prefix,
+    status: "active",
+    page: 999,
+    pageSize: 1,
+    filter: {
+      combinator: "and",
+      rules: [
+        { field: "email", operator: "=", value: selected.email.toUpperCase() },
+        {
+          combinator: "or",
+          rules: [
+            { field: "name", operator: "contains", value: "alpha" },
+            {
+              field: "createdAt",
+              operator: "between",
+              value: ["2026-10-01T00:00:00Z", "2026-10-02T00:00:00Z"],
+            },
+          ],
+        },
+      ],
+    },
+  });
+  expect(page.items.map((item) => item.id)).toStrictEqual([selected.id]);
+  expect(page.pagination).toStrictEqual({
+    page: 1,
+    pageSize: 1,
+    total: 1,
+    pageCount: 1,
+    hasNextPage: false,
+    hasPreviousPage: false,
+  });
+  const byDate = await client.user.list({
+    q: prefix,
+    filter: {
+      combinator: "and",
+      rules: [
+        {
+          field: "createdAt",
+          operator: "between",
+          value: ["2026-10-01T00:00:00Z", "2026-10-02T00:00:00Z"],
+        },
+      ],
+    },
+  });
+  expect(byDate.items.map((item) => item.id)).toStrictEqual([selected.id]);
+  expect(byDate.pagination.total).toBe(1);
+  const invalid = await rawUserRequest(
+    "list",
+    { filter: { combinator: "and", rules: [{ field: "status", operator: "=", value: "active" }] } },
+    actors.admin.cookie,
+  );
+  expect(invalid.response.status).toBe(400);
+  expect(await readAudit(invalid.requestId)).toStrictEqual([]);
+});
+
+it("uses the ID as a stable tie-breaker when names match in either sort direction", async () => {
+  const name = crypto.randomUUID() + " Same";
+  const first = await createTarget({ name });
+  const second = await createTarget({ name });
+  const ids = [first.id, second.id].sort();
+  const client = rpc().client;
+  expect(
+    (await client.user.list({ q: name, sort: "name" })).items.map((item) => item.id),
+  ).toStrictEqual(ids);
+  expect(
+    (await client.user.list({ q: name, sort: "-name" })).items.map((item) => item.id),
+  ).toStrictEqual([...ids].reverse());
+});
+
+it("applies the actual 100-row upper bound and retains scoped totals when correcting the last page", async () => {
+  const prefix = crypto.randomUUID();
+  await runtime.db.insert(users).values(
+    Array.from({ length: 101 }, (_, index) => ({
+      name: prefix + " " + index,
+      email: crypto.randomUUID() + "@example.test",
+    })),
+  );
+  const client = rpc().client;
+  const first = await client.user.list({ q: prefix, pageSize: 101 });
+  expect(first.items).toHaveLength(100);
+  expect(first.pagination).toStrictEqual({
+    page: 1,
+    pageSize: 100,
+    total: 101,
+    pageCount: 2,
+    hasNextPage: true,
+    hasPreviousPage: false,
+  });
+  const last = await client.user.list({ q: prefix, pageSize: 101, page: 999 });
+  expect(last.items).toHaveLength(1);
+  expect(last.pagination).toStrictEqual({
+    page: 2,
+    pageSize: 100,
+    total: 101,
+    pageCount: 2,
+    hasNextPage: false,
+    hasPreviousPage: true,
+  });
+});
+
+it("returns the five user HTTP errors with independent wire numbers, kinds and status expectations", async () => {
+  const active = await createTarget();
+  const disabled = await createTarget({ disabledAt: new Date() });
+  const deleted = await createTarget({ deletedAt: new Date() });
+  const cases = [
+    {
+      operation: "update",
+      input: { userId: actors.admin.id, name: "Protected" },
+      code: "USER_PROTECTED",
+      codeNumber: 21001,
+      kind: "forbidden",
+      status: 403,
+    },
+    {
+      operation: "disable",
+      input: { userId: disabled.id },
+      code: "USER_STATE_CONFLICT",
+      codeNumber: 21002,
+      kind: "conflict",
+      status: 409,
+    },
+    {
+      operation: "create",
+      input: { name: "Duplicate", email: active.email, password: PASSWORD },
+      code: "EMAIL_TAKEN",
+      codeNumber: 21003,
+      kind: "conflict",
+      status: 409,
+    },
+    {
+      operation: "create",
+      input: { name: "Deleted duplicate", email: deleted.email, password: PASSWORD },
+      code: "EMAIL_BELONGS_TO_DELETED_USER",
+      codeNumber: 21004,
+      kind: "conflict",
+      status: 409,
+    },
+    {
+      operation: "create",
+      input: {
+        name: "Unavailable mail",
+        email: crypto.randomUUID() + "@example.test",
+        password: PASSWORD,
+        sendSetupEmail: true,
+      },
+      code: "SETUP_EMAIL_UNAVAILABLE",
+      codeNumber: 21005,
+      kind: "conflict",
+      status: 409,
+    },
+  ];
+  expect(cases).toHaveLength(5);
+  for (const expected of cases) {
+    const { response, requestId } = await rawUserRequest(
+      expected.operation,
+      expected.input,
+      actors.admin.cookie,
+    );
+    expect.soft(response.status).toBe(expected.status);
+    await expect(response.json()).resolves.toMatchObject({
+      json: {
+        code: expected.code,
+        data: {
+          tenon: {
+            code: expected.code,
+            codeNumber: expected.codeNumber,
+            kind: expected.kind,
+            requestId,
+          },
+        },
+      },
+    });
+  }
+});
