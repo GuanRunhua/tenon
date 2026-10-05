@@ -2,6 +2,7 @@ import type { RemixiconComponentType } from "@remixicon/react";
 import type { ParseKeys } from "i18next";
 
 import type { NAV_GROUPS } from "#/lib/constants/navigation.constants.ts";
+import type { Permission } from "@tenon/contracts/permissions";
 
 export type NavGroupId = (typeof NAV_GROUPS)[number]["id"];
 
@@ -14,6 +15,11 @@ declare module "@tanstack/react-router" {
     tab?: boolean;
     // Makes the route a menu item. A route under another menu item's route becomes its sub-item,
     // which uses only `order`; menus nest one level at most.
-    nav?: { icon: RemixiconComponentType; group: NavGroupId; order: number };
+    nav?: {
+      icon: RemixiconComponentType;
+      group: NavGroupId;
+      order: number;
+      permission?: Permission;
+    };
   }
 }

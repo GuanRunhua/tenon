@@ -3,6 +3,8 @@ import type { AnyRoute } from "@tanstack/react-router";
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 import { describe, expect, it } from "vite-plus/test";
 
+import { defineAbilityFor } from "@tenon/contracts/permissions";
+
 import { buildNavigation } from "./navigation.util.ts";
 
 // Reads routes the way the app layout does, from a router built on the given tree.
@@ -194,4 +196,31 @@ describe("buildNavigation", () => {
 
     expect(() => buildNavigation(listRoutes(root.addChildren([users])))).toThrow("/users");
   });
+});
+
+it("filters protected routes and hides their now-empty group", () => {
+  const root = createRootRoute();
+  const home = createRoute({
+    getParentRoute: () => root,
+    path: "/",
+    staticData: {
+      title: "navigation.home",
+      nav: { icon: RiHome5Line, group: "home", order: 0 },
+    },
+  });
+  const users = createRoute({
+    getParentRoute: () => root,
+    path: "users",
+    staticData: {
+      title: "navigation.users",
+      nav: { icon: RiTeamLine, group: "system", order: 0, permission: "user.read" },
+    },
+  });
+  const routes = listRoutes(root.addChildren([home, users]));
+  expect(buildNavigation(routes, defineAbilityFor([])).map((section) => section.id)).toStrictEqual([
+    "home",
+  ]);
+  expect(
+    buildNavigation(routes, defineAbilityFor(["user.read"])).map((section) => section.id),
+  ).toStrictEqual(["home", "system"]);
 });

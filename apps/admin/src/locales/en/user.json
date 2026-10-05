@@ -1,13 +1,14 @@
 {
   "page": {
     "title": "Users",
-    "description": "View and filter user accounts."
+    "description": "Manage the accounts that can sign in to Admin."
   },
   "fields": {
     "name": "Name",
     "email": "Email",
     "status": "Status",
-    "createdAt": "Created at"
+    "createdAt": "Created at",
+    "actions": "Actions"
   },
   "status": {
     "all": "All users",
@@ -19,6 +20,57 @@
   "labels": {
     "superAdmin": "Super admin",
     "noUsers": "No users yet",
-    "search": "Search name or email…"
+    "search": "Search name or email…",
+    "you": "(you)"
+  },
+  "actions": {
+    "create": "New user",
+    "update": "Rename",
+    "resetPassword": "Reset password",
+    "disable": "Disable",
+    "enable": "Enable",
+    "delete": "Delete",
+    "restore": "Restore",
+    "forUser": "Actions for {{name}}"
+  },
+  "dialog": {
+    "createTitle": "New user",
+    "createDescription": "New users set their own password the first time they sign in.",
+    "createSubmit": "Create user",
+    "renameTitle": "Rename user",
+    "renameDescription": "Change the name shown for {{email}}.",
+    "resetTitle": "Reset {{name}}'s password",
+    "resetNotice": "{{name}} will be signed out right away and must set up a new password. The old password stops working.",
+    "createdTitle": "User created",
+    "resetDoneTitle": "Password reset",
+    "createdDescription": "Give {{name}} their sign-in details.",
+    "resetDoneDescription": "Give {{name}} their new sign-in details."
+  },
+  "password": {
+    "generate": "Generate",
+    "rule": "{{min}}–{{max}} characters"
+  },
+  "setupEmail": {
+    "label": "Send a setup email",
+    "help": "The link works for 1 hour. The email doesn't include the password.",
+    "sent": "A setup email is on its way to {{email}}. The link works for 1 hour."
+  },
+  "confirm": {
+    "disableTitle": "Disable {{name}}?",
+    "disableDescription": "{{name}} will be signed out right away and can't sign in. You can enable the account again at any time.",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteDescription": "{{name}} will be signed out right away and the account moves to Deleted. You can restore it later."
+  },
+  "feedback": {
+    "create": "Created {{name}}",
+    "update": "Renamed to {{name}}",
+    "resetPassword": "Reset {{name}}'s password",
+    "disable": "Disabled {{name}}",
+    "enable": "Enabled {{name}}",
+    "delete": "Deleted {{name}}",
+    "restore": "Restored {{name}}",
+    "stateChanged": "This user's status has changed. Refresh the list to see the current account.",
+    "refreshFailed": "The operation completed, but the list could not be refreshed.",
+    "viewRestore": "View and restore"
   }
 }

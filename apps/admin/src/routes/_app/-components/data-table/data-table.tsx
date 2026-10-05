@@ -1,12 +1,13 @@
 import { RiArrowUpLine, RiArrowDownLine, RiArrowUpDownLine } from "@remixicon/react";
 import {
+  columnPinningFeature,
   rowPaginationFeature,
   rowSortingFeature,
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
 import type { ColumnDef } from "@tanstack/react-table";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "#/components/ui/button.tsx";
@@ -18,9 +19,14 @@ import {
   TableRow,
   TableCell,
 } from "#/components/ui/table.tsx";
+import { cn } from "#/lib/utils/class-names.util.ts";
 import { getNextSort } from "#/routes/_app/-utils/list-navigation.util.ts";
 
-export const DATA_TABLE_FEATURES = tableFeatures({ rowPaginationFeature, rowSortingFeature });
+export const DATA_TABLE_FEATURES = tableFeatures({
+  columnPinningFeature,
+  rowPaginationFeature,
+  rowSortingFeature,
+});
 type DataTableProps<Data extends { id: string }> = {
   items: readonly Data[];
   columns: ColumnDef<typeof DATA_TABLE_FEATURES, Data>[];
@@ -33,6 +39,10 @@ type DataTableProps<Data extends { id: string }> = {
   total: number;
   isFetching: boolean;
   empty: ReactNode;
+  pinnedEndColumn?: string;
+  rowClassName?: (row: Data) => string | undefined;
+  tableRef?: Ref<HTMLDivElement>;
+  label?: string;
 };
 // Server data and URL state drive the v9 table; no client filtering, sorting or slicing is applied.
 export function DataTable<Data extends { id: string }>({
@@ -47,6 +57,10 @@ export function DataTable<Data extends { id: string }>({
   total,
   isFetching,
   empty,
+  pinnedEndColumn,
+  rowClassName,
+  tableRef,
+  label,
 }: DataTableProps<Data>) {
   const { t } = useTranslation(["common"]);
   const effectiveSort = sort ?? defaultSort;
@@ -59,12 +73,19 @@ export function DataTable<Data extends { id: string }>({
     manualSorting: true,
     rowCount: total,
     state: {
+      columnPinning: { start: [], end: pinnedEndColumn ? [pinnedEndColumn] : [] },
       pagination: { pageIndex: page - 1, pageSize },
       sorting: [{ id: effectiveSort.replace(/^-/, ""), desc: effectiveSort.startsWith("-") }],
     },
   });
   return (
-    <div aria-busy={isFetching} className="relative">
+    <div
+      ref={tableRef}
+      tabIndex={-1}
+      aria-label={label}
+      aria-busy={isFetching}
+      className="relative outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+    >
       <div
         className={`absolute top-0 right-0 left-0 z-10 h-0.5 bg-brand transition-opacity ${isFetching ? "opacity-100" : "opacity-0"}`}
         aria-hidden="true"
@@ -91,7 +112,11 @@ export function DataTable<Data extends { id: string }>({
                 return (
                   <TableHead
                     key={header.id}
-                    className="px-4"
+                    className={cn(
+                      "bg-card px-4",
+                      header.column.getIsPinned() === "end" &&
+                        "sticky right-0 z-10 w-16 text-right",
+                    )}
                     aria-sort={
                       canSort
                         ? isCurrent
@@ -132,9 +157,16 @@ export function DataTable<Data extends { id: string }>({
         <TableBody>
           {table.getRowModel().rows.length > 0 ? (
             table.getRowModel().rows.map((row) => (
-              <TableRow key={row.id}>
+              <TableRow key={row.id} className={cn("group", rowClassName?.(row.original))}>
                 {row.getAllCells().map((cell) => (
-                  <TableCell key={cell.id} className="px-4 py-3">
+                  <TableCell
+                    key={cell.id}
+                    className={cn(
+                      "bg-card px-4 py-3 group-hover:bg-muted",
+                      cell.column.getIsPinned() === "end" &&
+                        "sticky right-0 z-10 w-16 text-right shadow-[-8px_0_8px_-8px_rgb(0_0_0/0.18)]",
+                    )}
+                  >
                     <table.FlexRender cell={cell} />
                   </TableCell>
                 ))}

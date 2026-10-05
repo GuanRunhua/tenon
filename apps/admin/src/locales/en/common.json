@@ -56,7 +56,8 @@
     "password": "Password",
     "newPassword": "New password",
     "confirmPassword": "Confirm new password",
-    "showPassword": "Show password"
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "passwordRules": {
     "minLength": "At least {{min}} characters",
@@ -176,5 +177,37 @@
     "notIn": "None of",
     "null": "Is empty",
     "notNull": "Is not empty"
+  },
+  "access": {
+    "title": "You don't have access",
+    "description": "You don't have permission to view this page. Ask an administrator if you need access.",
+    "home": "Go to Home"
+  },
+  "actions": {
+    "cancel": "Cancel",
+    "close": "Close",
+    "save": "Save",
+    "done": "Done",
+    "copy": "Copy",
+    "copied": "Copied",
+    "discard": "Discard",
+    "keepEditing": "Keep editing",
+    "refreshList": "Refresh list"
+  },
+  "discard": {
+    "title": "Discard changes?",
+    "description": "What you've entered won't be saved."
+  },
+  "credentials": {
+    "url": "Sign-in URL",
+    "email": "Email",
+    "password": "Initial password",
+    "copy": "Copy sign-in details",
+    "notice": "You can't view this password again after you close this dialog.",
+    "fallback": "Couldn't copy automatically. The text below is selected — press ⌘C or Ctrl+C.",
+    "urlPrefix": "Sign-in URL: ",
+    "emailPrefix": "Email: ",
+    "passwordPrefix": "Initial password: ",
+    "setupNote": "You'll set a new password after you first sign in."
   }
 }

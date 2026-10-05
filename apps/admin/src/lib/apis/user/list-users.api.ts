@@ -82,3 +82,8 @@ export function useUserList(input: UserListInput) {
     : undefined;
   return { ...result, data: result.data ?? previous };
 }
+
+// Refresh every list address after a management result, retaining each current filter and page.
+export function invalidateUserLists(queryClient: QueryClient) {
+  return queryClient.invalidateQueries({ queryKey: orpcQuery.user.list.key() });
+}

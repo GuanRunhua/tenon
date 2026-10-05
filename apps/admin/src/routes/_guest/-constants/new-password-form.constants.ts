@@ -1,7 +1,8 @@
 import { formOptions, revalidateLogic } from "@tanstack/react-form";
 
+import { getFormErrors } from "#/lib/utils/form-error.util.ts";
 import { newPasswordFormSchema } from "#/routes/_guest/-schemas/new-password-form.schema.ts";
-import { VALIDATION_RULES, validationIssueSchema } from "@tenon/exceptions";
+import { TENON_ERRORS, VALIDATION_RULES, validationIssueSchema } from "@tenon/exceptions";
 
 export const NEW_PASSWORD_FIELDS = newPasswordFormSchema.keyof().options;
 
@@ -34,3 +35,14 @@ export const NEW_PASSWORD_FORM_OPTIONS = formOptions({
     },
   },
 });
+
+// Password reuse is a field error only in the two-field guest password form.
+export function getPasswordFormErrors(error: unknown) {
+  return getFormErrors(
+    error,
+    { newPassword: [], confirmPassword: [] },
+    {
+      [TENON_ERRORS.PASSWORD_REUSED.code]: "newPassword",
+    },
+  );
+}

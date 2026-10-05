@@ -3,15 +3,14 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { Trans, useTranslation } from "react-i18next";
 import { z } from "zod";
 
+import { EmailField } from "#/components/form/email-field/email-field.tsx";
+import { FormMessage } from "#/components/form/form-message/form-message.tsx";
+import { SubmitButton } from "#/components/form/submit-button/submit-button.tsx";
 import { DocumentTitle } from "#/components/layout/document-title/document-title.tsx";
 import { CardContent, CardDescription, CardHeader } from "#/components/ui/card.tsx";
 import { useRequestPasswordReset } from "#/lib/apis/auth/request-password-reset.api.ts";
 import { getFieldErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { getSafeReturnPath } from "#/lib/utils/return-path.util.ts";
-
-import { EmailField } from "./-components/email-field/email-field.tsx";
-import { FormMessage } from "./-components/form-message/form-message.tsx";
-import { SubmitButton } from "./-components/submit-button/submit-button.tsx";
 
 export const Route = createFileRoute("/_guest/forgot-password")({
   validateSearch: z.object({ redirect: z.string().optional().catch(undefined) }),

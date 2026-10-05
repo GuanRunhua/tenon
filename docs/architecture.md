@@ -34,7 +34,7 @@ A module is a business capability: who does what to which thing. It keeps one na
 | Module | Owns | Status |
 | --- | --- | --- |
 | `account` | The signed-in person: `me`, personal settings, first-password status | API: `me`, `updateLocale`, `updatePreferences`, `completePasswordSetup` and `signInOptions` exist; Admin has first-password setup, language selection and theme switching, other account pages planned |
-| `user` | Managing accounts: list, create, rename, disable, enable, soft delete, restore and reset initial passwords | Contracts and API implemented; Admin pages planned |
+| `user` | Managing accounts: list, create, rename, disable, enable, soft delete, restore and reset initial passwords | Contracts, API and Admin list/management actions implemented; permission-gated navigation and local credential handoff available |
 | `role` | Roles and the permissions assigned to them | Planned |
 | `audit-log` | Persisting management outcomes and exposing their operation history | Transactional user-operation writes implemented; query API and Admin pages planned |
 
@@ -43,6 +43,7 @@ A module is a business capability: who does what to which thing. It keeps one na
 - A module writes only its own tables and reaches another module's data or operations through that module's services.
 - The `user` module owns administrative writes to `users.name`, `disabledAt`, `deletedAt` and `isPasswordSetupRequired`. Auth infrastructure owns the physical `users`/`accounts` schema, credential creation and hashing, and session/reset-token revocation; user services call those helpers with their transaction. Self-service first-password setup remains in `account`; `user_preferences` remains account-owned.
 - `audit-log.runAuditedOperation` owns the transaction and generic record structure; the calling module owns its typed audit payload whitelist. User services hash passwords before entering that transaction, then check business rules, lock targets and write with their success record. An authorized business rejection rolls back first, then writes a failure record; authentication, permission and input rejections never enter it. The [user-management regression contract](api/regression-checks.md#user-management-and-audit-contract) owns the object rules, user audit payload and verification cases.
+- Admin derives account ability in route context, checks page permission before mounting and filters navigation/actions from the same grants. Administrative hooks track sanitized result Promises in Query; credential input stays in the mounted dialog and its transport request. ACK precedes list invalidation, so a read failure cannot cause a duplicate write. [Admin management contracts](../apps/admin/AGENTS.md#management-actions) own recovery, focus and regression obligations.
 - The permission catalog currently contains the six user-management keys. Fresh request state grants all catalog keys to super administrators and none to other accounts; role-derived grants remain planned.
 - Planned business roles use a UUID primary key for relationships and a separate unique, human-readable `roles.key` for business identification. Administrators supply the key at creation; it uses lowercase English letters, digits and hyphens and is immutable after saving. Localized names do not replace either identifier.
 

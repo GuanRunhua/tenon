@@ -5,6 +5,10 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { CompletedAction } from "#/components/errors/completed-action/completed-action.tsx";
+import { FormMessage } from "#/components/form/form-message/form-message.tsx";
+import { PasswordField } from "#/components/form/password-field/password-field.tsx";
+import { PasswordRequirements } from "#/components/form/password-requirements/password-requirements.tsx";
+import { SubmitButton } from "#/components/form/submit-button/submit-button.tsx";
 import { DocumentTitle } from "#/components/layout/document-title/document-title.tsx";
 import { buttonVariants } from "#/components/ui/button.tsx";
 import { CardContent, CardDescription, CardHeader } from "#/components/ui/card.tsx";
@@ -14,10 +18,6 @@ import { getFieldErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-mess
 import { getSafeReturnPath } from "#/lib/utils/return-path.util.ts";
 import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 
-import { FormMessage } from "./-components/form-message/form-message.tsx";
-import { PasswordField } from "./-components/password-field/password-field.tsx";
-import { PasswordRequirements } from "./-components/password-requirements/password-requirements.tsx";
-import { SubmitButton } from "./-components/submit-button/submit-button.tsx";
 import { NEW_PASSWORD_FORM_OPTIONS } from "./-constants/new-password-form.constants.ts";
 
 export const Route = createFileRoute("/_guest/reset-password")({

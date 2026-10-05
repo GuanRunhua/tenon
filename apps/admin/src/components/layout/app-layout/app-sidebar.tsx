@@ -1,5 +1,5 @@
 import { RiArrowDownSLine } from "@remixicon/react";
-import { Link, useMatches, useRouter } from "@tanstack/react-router";
+import { Link, getRouteApi, useMatches, useRouter } from "@tanstack/react-router";
 import { m } from "motion/react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -45,8 +45,12 @@ const LABEL_CLASS =
 export function AppSidebar() {
   const { t } = useTranslation(["common"]);
   const router = useRouter();
-  // The route tree does not change at runtime, so the menu is built once per router.
-  const sections = useMemo(() => buildNavigation(Object.values(router.routesById)), [router]);
+  const { ability } = getRouteApi("/_app").useRouteContext();
+  // Revalidation replaces the derived ability; grants stay out of client stores.
+  const sections = useMemo(
+    () => buildNavigation(Object.values(router.routesById), ability),
+    [router, ability],
+  );
   // Widened to plain IDs, which menu items carry.
   const matchedIds: readonly string[] = useMatches({
     select: (matches) => matches.map((match) => match.routeId),

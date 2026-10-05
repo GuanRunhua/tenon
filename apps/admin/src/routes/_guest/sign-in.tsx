@@ -6,6 +6,10 @@ import { z } from "zod";
 
 import { CompletedAction } from "#/components/errors/completed-action/completed-action.tsx";
 import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
+import { EmailField } from "#/components/form/email-field/email-field.tsx";
+import { FormMessage } from "#/components/form/form-message/form-message.tsx";
+import { PasswordField } from "#/components/form/password-field/password-field.tsx";
+import { SubmitButton } from "#/components/form/submit-button/submit-button.tsx";
 import { DocumentTitle } from "#/components/layout/document-title/document-title.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { CardContent, CardDescription, CardHeader } from "#/components/ui/card.tsx";
@@ -17,11 +21,6 @@ import {
   isUnconfirmedWrite,
 } from "#/lib/utils/error-message.util.ts";
 import { getSafeReturnPath } from "#/lib/utils/return-path.util.ts";
-
-import { EmailField } from "./-components/email-field/email-field.tsx";
-import { FormMessage } from "./-components/form-message/form-message.tsx";
-import { PasswordField } from "./-components/password-field/password-field.tsx";
-import { SubmitButton } from "./-components/submit-button/submit-button.tsx";
 
 const SIGN_IN_REASONS = ["expired", "disabled", "password-reset"] as const;
 

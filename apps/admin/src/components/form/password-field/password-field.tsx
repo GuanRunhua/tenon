@@ -10,6 +10,8 @@ import { Input } from "#/components/ui/input.tsx";
 type PasswordFieldProps = {
   label: string;
   value: string;
+  isVisible?: boolean;
+  onVisibilityChange?: (value: boolean) => void;
   onValueChange: (value: string) => void;
   onBlur: () => void;
   autoComplete: "current-password" | "new-password";
@@ -29,9 +31,12 @@ export function PasswordField({
   error,
   disabled,
   description,
+  isVisible: controlledVisible,
+  onVisibilityChange,
 }: PasswordFieldProps) {
   const { t } = useTranslation();
-  const [isVisible, setIsVisible] = useState(false);
+  const [localVisible, setLocalVisible] = useState(false);
+  const isVisible = controlledVisible ?? localVisible;
   return (
     <Field.Root invalid={error !== undefined} disabled={disabled} className="grid gap-2">
       <Field.Label className="text-sm font-medium">{label}</Field.Label>
@@ -51,10 +56,10 @@ export function PasswordField({
         <Button
           type="button"
           variant="ghost"
-          aria-label={t("fields.showPassword")}
+          aria-label={t(isVisible ? "fields.hidePassword" : "fields.showPassword")}
           aria-pressed={isVisible}
           disabled={disabled}
-          onClick={() => setIsVisible(!isVisible)}
+          onClick={() => (onVisibilityChange ?? setLocalVisible)(!isVisible)}
           className="absolute top-0 right-0 h-full w-10 rounded-l-none px-0 text-muted-foreground pointer-coarse:w-11"
         >
           {isVisible ? <RiEyeOffLine aria-hidden="true" /> : <RiEyeLine aria-hidden="true" />}
