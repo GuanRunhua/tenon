@@ -16,12 +16,12 @@ import {
   getFieldErrorMessage,
   isUnconfirmedWrite,
 } from "#/lib/utils/error-message.util.ts";
+import { getSafeReturnPath } from "#/lib/utils/return-path.util.ts";
 
 import { EmailField } from "./-components/email-field/email-field.tsx";
 import { FormMessage } from "./-components/form-message/form-message.tsx";
 import { PasswordField } from "./-components/password-field/password-field.tsx";
 import { SubmitButton } from "./-components/submit-button/submit-button.tsx";
-import { getSafeReturnPath } from "./-utils/return-path.util.ts";
 
 const SIGN_IN_REASONS = ["expired", "disabled", "password-reset"] as const;
 

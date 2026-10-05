@@ -120,7 +120,12 @@
   --theme-star: oklch(0.97 0 0);
   --theme-cloud: oklch(0.995 0 0);
   --theme-cloud-back: color-mix(in srgb, var(--brand) 24%, white);
-  --float-shadow: 0 8px 28px oklch(0.3 0.06 262 / 0.08);
+  --float-shadow-color: oklch(0.3 0.06 262 / 0.08);
+  --float-shadow: 0 8px 28px var(--float-shadow-color);
+  --chrome-tab: var(--canvas);
+  --chrome-tab-label: var(--muted-foreground);
+  /* A held tab lifts off the row in either mode: a shadow plus a faint edge for dark surfaces. */
+  --chrome-tab-lift: 0 4px 14px oklch(0 0 0 / 0.22), inset 0 0 0 1px var(--border);
   --sidebar: var(--panel);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: var(--brand);
@@ -138,7 +143,9 @@
   --brand-soft: color-mix(in srgb, var(--brand) 18%, var(--panel));
   --canvas: oklch(0.115 0.004 262);
   --panel: oklch(0.185 0.003 262);
-  --float-shadow: 0 8px 28px oklch(0 0 0 / 0.32);
+  --float-shadow-color: oklch(0 0 0 / 0.32);
+  /* Dimmer than muted text so the selected Ink label differs by 3.49:1; still 5.12:1 on the panel. */
+  --chrome-tab-label: oklch(0.62 0 0);
   --guest-panel: color-mix(in srgb, var(--brand) 26%, oklch(0.17 0 0));
   --guest-panel-foreground: oklch(0.96 0 0);
   --guest-shadow: 0 18px 44px -18px oklch(0 0 0 / 0.7);
@@ -193,6 +200,293 @@
   }
   input {
     @apply caret-brand;
+  }
+}
+
+/* The active page opens through the header's bottom edge directly onto the canvas. */
+.app-header-with-tabs {
+  border-bottom-width: 0;
+  box-shadow: 0 -6px 24px -6px var(--float-shadow-color);
+}
+.page-tabs {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  height: 2.5rem;
+  min-width: 0;
+  padding-inline: calc(var(--float-radius) - 10px) 6px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.page-tab-scroller {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  min-width: 0;
+  height: 100%;
+  overflow: auto hidden;
+  padding-inline: 10px;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+  overflow-anchor: none;
+}
+.page-tab-scroller::-webkit-scrollbar {
+  display: none;
+}
+.page-tab-list {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  width: max-content;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-anchor: none;
+}
+.page-tab {
+  position: relative;
+  display: flex;
+  flex: none;
+  height: 100%;
+  min-width: 0;
+  border-radius: 10px 10px 0 0;
+  color: var(--chrome-tab-label);
+  background: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-x;
+}
+.page-tab[data-active="true"] {
+  z-index: 1;
+  color: var(--foreground);
+  background: var(--chrome-tab);
+}
+.page-tab[data-active="false"]:hover,
+.page-tab[data-active="false"][data-armed="true"] {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--chrome-tab) 70%, transparent);
+  border-radius: 8px;
+}
+/* A held finger arms the tab: it lifts before it can move, or opens its menu on release. */
+.page-tab[data-armed="true"] {
+  box-shadow: var(--chrome-tab-lift);
+}
+.page-tab[data-active="true"]::before,
+.page-tab[data-active="true"]::after {
+  position: absolute;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  content: "";
+  pointer-events: none;
+}
+.page-tab[data-active="true"]::before {
+  left: -10px;
+  background: radial-gradient(circle at 0 0, transparent 9.5px, var(--chrome-tab) 10px);
+}
+.page-tab[data-active="true"]::after {
+  right: -10px;
+  background: radial-gradient(circle at 100% 0, transparent 9.5px, var(--chrome-tab) 10px);
+}
+.page-tab[data-active="false"]::after {
+  position: absolute;
+  inset: 10px 0 8px auto;
+  width: 1px;
+  background: var(--border);
+  content: "";
+  pointer-events: none;
+}
+.page-tab[data-active="false"]:hover::after,
+.page-tab[data-active="false"][data-armed="true"]::after,
+.page-tab:has(+ .page-tab[data-active="true"])::after,
+.page-tab[data-active="false"]:has(+ .page-tab:hover)::after,
+.page-tab[data-active="false"]:has(+ .page-tab[data-armed="true"])::after,
+.page-tab:last-child[data-active="false"]::after {
+  display: none;
+}
+.page-tab-body {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.page-tab-activate {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  padding-inline: 10px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  touch-action: pan-x;
+  outline: none;
+}
+.page-tab:not([data-page-tab="/"]) .page-tab-activate {
+  cursor: grab;
+}
+.page-tab-label {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.page-tab-label > span {
+  grid-area: 1 / 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-tab-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 100%;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  background: none;
+  opacity: 0.8;
+  outline: none;
+  touch-action: pan-x;
+}
+/* Only a mouse-only device hides inactive close buttons until hover or focus; any touch input keeps
+   them visible, so a tap never closes a tab through an invisible control. */
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  .page-tab[data-active="false"]:not(:hover, :focus-within) .page-tab-close {
+    opacity: 0;
+  }
+}
+.page-tab-close:hover {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.page-tab-close:disabled {
+  cursor: wait;
+}
+.page-tab-activate:focus-visible,
+.page-tab-close:focus-visible,
+.page-tab-arrow:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+.page-tab-measure-box {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+.page-tab-measure {
+  display: inline-block;
+  width: max-content;
+  white-space: nowrap;
+}
+.page-tab-arrow {
+  flex: none;
+  align-self: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--muted-foreground);
+}
+/* A limit arrow stays focusable, so keyboard focus never drops to the page when it disables; only
+   its icon dims, keeping the focus ring opaque. */
+.page-tab-arrow[aria-disabled="true"] {
+  pointer-events: none;
+}
+.page-tab-arrow[aria-disabled="true"] svg {
+  opacity: 0.5;
+}
+.page-tab-menu-item {
+  min-height: 2.25rem;
+  padding-inline: 0.75rem;
+}
+.page-tab-menu-item:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+/* The original controls stay mounted at full width while an inaccessible visual follows the pointer. */
+.page-tab[data-placeholder="true"] {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+.page-tab-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 80;
+  display: flex;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--popover);
+  color: var(--foreground);
+  box-shadow: 0 4px 16px var(--float-shadow-color);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  pointer-events: none;
+  will-change: transform;
+}
+.page-tab-overlay-label {
+  align-self: center;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding-inline: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-tab-overlay-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+}
+.page-tab-dragging,
+.page-tab-dragging * {
+  cursor: grabbing !important;
+}
+@media (pointer: coarse) {
+  .page-tabs,
+  .page-tab-arrow {
+    height: 2.75rem;
+  }
+  .page-tab-arrow,
+  .page-tab-close,
+  .page-tab-overlay-close {
+    width: 2.75rem;
+  }
+  .page-tab-activate {
+    min-width: 2.75rem;
+  }
+  .page-tab-close {
+    height: 2.75rem;
+  }
+  .page-tab-menu-item {
+    min-height: 2.75rem;
+  }
+}
+@media (forced-colors: active) {
+  .page-tab,
+  .page-tab-overlay {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+  .page-tab[data-active="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .page-tab::before,
+  .page-tab::after {
+    display: none;
   }
 }
 

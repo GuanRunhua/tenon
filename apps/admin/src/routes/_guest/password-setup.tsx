@@ -11,6 +11,7 @@ import { CardContent, CardDescription, CardHeader } from "#/components/ui/card.t
 import { Input } from "#/components/ui/input.tsx";
 import { useCompletePasswordSetup } from "#/lib/apis/account/complete-password-setup.api.ts";
 import { getFieldErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
+import { getSafeReturnPath } from "#/lib/utils/return-path.util.ts";
 
 import { FormMessage } from "./-components/form-message/form-message.tsx";
 import { PasswordField } from "./-components/password-field/password-field.tsx";
@@ -21,7 +22,6 @@ import {
   NEW_PASSWORD_FIELDS,
 } from "./-constants/new-password-form.constants.ts";
 import { getPasswordFormErrors } from "./-utils/password-form-error.util.ts";
-import { getSafeReturnPath } from "./-utils/return-path.util.ts";
 
 export const Route = createFileRoute("/_guest/password-setup")({
   validateSearch: z.object({ redirect: z.string().optional().catch(undefined) }),

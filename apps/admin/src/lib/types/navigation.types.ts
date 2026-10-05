@@ -10,6 +10,8 @@ declare module "@tanstack/react-router" {
     // The page's name as a `common` key, so every page can show it: the menu, the breadcrumb and
     // tab titles read it.
     title?: ParseKeys<"common">;
+    // A titled application page registers a tab by default; false excludes routes such as the 404.
+    tab?: boolean;
     // Makes the route a menu item. A route under another menu item's route becomes its sub-item,
     // which uses only `order`; menus nest one level at most.
     nav?: { icon: RemixiconComponentType; group: NavGroupId; order: number };

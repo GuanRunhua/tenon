@@ -101,5 +101,22 @@
   "toast": {
     "close": "Close notification",
     "notifications": "Notifications"
+  },
+  "tabs": {
+    "openPages": "Open pages",
+    "closeTab": "Close {{title}}",
+    "refresh": "Refresh",
+    "close": "Close",
+    "closeOthers": "Close others",
+    "closeLeft": "Close to the left",
+    "closeRight": "Close to the right",
+    "closeAll": "Close all",
+    "moveLeft": "Move left",
+    "moveRight": "Move right",
+    "scrollLeft": "Scroll tabs left",
+    "scrollRight": "Scroll tabs right",
+    "closed": "Pages closed: {{count}}.",
+    "moved": "Moved {{title}} to position {{position}} of {{count}}.",
+    "refreshed": "Refreshed {{title}}."
   }
 }
