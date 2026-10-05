@@ -11,6 +11,7 @@ import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@tenon/contracts";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { createPasswordResetMessage } from "./templates/password-reset.template.ts";
+import { createPasswordSetupMessage } from "./templates/password-setup.template.ts";
 import { getAccountState } from "./utils/account-state.util.ts";
 import { keepAuthLibraryError, observeAuthError } from "./utils/auth-error.util.ts";
 
@@ -43,7 +44,11 @@ export function createAuth(db: Db, config: Config, sendMail: SendMail | undefine
           if (state === "deleted" || state === "disabled") {
             return;
           }
-          await sendMail(createPasswordResetMessage(user.email, url));
+          const createMessage =
+            state === "password-setup-required"
+              ? createPasswordSetupMessage
+              : createPasswordResetMessage;
+          await sendMail(createMessage(user.email, url));
         },
       }),
       // Kept without a provider too: a link issued before the provider was removed still resets

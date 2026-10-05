@@ -1,0 +1,260 @@
+import { eq, sql } from "drizzle-orm";
+
+import type { Auth } from "#/infra/auth/auth.factory.ts";
+import { revokeAccountAccess } from "#/infra/auth/utils/account-access.util.ts";
+import { getAccountState } from "#/infra/auth/utils/account-state.util.ts";
+import {
+  hashPassword,
+  insertCredentialUser,
+  setInitialPassword,
+} from "#/infra/auth/utils/password.util.ts";
+import type { Config } from "#/infra/config/schemas/config.schema.ts";
+import type { DbExecutor } from "#/infra/db/db.factory.ts";
+import { users } from "#/infra/db/schema/auth.table.ts";
+import { runAuditedOperation } from "#/modules/audit-log/services/audit-log.service.ts";
+import type { AuditRequest } from "#/modules/audit-log/types/audit-log.types.ts";
+import type {
+  UserAuditOperationMetadata,
+  UserAuditedOperationResult,
+} from "#/modules/user/types/user-audit.types.ts";
+import { getAllowedUserOperations } from "@tenon/contracts";
+import type {
+  CreateUserInput,
+  ResetUserPasswordInput,
+  UpdateUserInput,
+  UserOperation,
+  UserTarget,
+} from "@tenon/contracts";
+import {
+  TENON_ERRORS,
+  TenonConflictException,
+  TenonForbiddenException,
+  TenonNotFoundException,
+} from "@tenon/exceptions";
+
+// A row lock makes both the object decision and its recorded old values authoritative for this write.
+async function lockUser(db: DbExecutor, userId: string, actorId: string, operation: UserOperation) {
+  const [target] = await db
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      isSuperAdmin: users.isSuperAdmin,
+      isPasswordSetupRequired: users.isPasswordSetupRequired,
+      disabledAt: users.disabledAt,
+      deletedAt: users.deletedAt,
+    })
+    .from(users)
+    .where(eq(users.id, userId))
+    .for("update");
+  if (!target) {
+    throw new TenonNotFoundException(TENON_ERRORS.NOT_FOUND);
+  }
+  if (
+    !getAllowedUserOperations({ ...target, status: getAccountState(target) }, actorId).includes(
+      operation,
+    )
+  ) {
+    if (target.isSuperAdmin || target.id === actorId) {
+      throw new TenonForbiddenException(TENON_ERRORS.USER_PROTECTED);
+    }
+    throw new TenonConflictException(TENON_ERRORS.USER_STATE_CONFLICT);
+  }
+  return target;
+}
+
+// Only the email uniqueness constraint represents the expected concurrent-creation conflict.
+function isEmailConflict(error: unknown) {
+  const cause = error instanceof Error ? error.cause : undefined;
+  return (
+    typeof cause === "object" &&
+    cause !== null &&
+    "code" in cause &&
+    cause.code === "23505" &&
+    "constraint" in cause &&
+    cause.constraint === "users_email_key"
+  );
+}
+
+// Credential rows and their creation history use the same transaction, including duplicate-email refusals.
+export async function createUser(
+  db: DbExecutor,
+  auth: Auth,
+  config: Config,
+  request: AuditRequest,
+  input: CreateUserInput,
+) {
+  // Hash before the audit transaction so CPU work cannot extend its lifetime.
+  const passwordHash = await hashPassword(auth, input.password);
+  const completed = await runAuditedOperation(
+    db,
+    request,
+    {
+      action: "user.create",
+      targetType: "user",
+      failureDetails: { email: input.email },
+    } satisfies UserAuditOperationMetadata,
+    async (tx): Promise<UserAuditedOperationResult<UserTarget>> => {
+      if (input.sendSetupEmail && config.MAIL_PROVIDER === undefined) {
+        throw new TenonConflictException(TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE);
+      }
+      const existing = await tx.query.users.findFirst({
+        columns: { id: true, deletedAt: true },
+        where: { email: input.email },
+      });
+      if (existing?.deletedAt) {
+        throw new TenonConflictException(TENON_ERRORS.EMAIL_BELONGS_TO_DELETED_USER, {
+          data: { userId: existing.id },
+        });
+      }
+      if (existing) {
+        throw new TenonConflictException(TENON_ERRORS.EMAIL_TAKEN);
+      }
+      let created;
+      try {
+        created = await insertCredentialUser(tx, {
+          name: input.name,
+          email: input.email,
+          passwordHash,
+        });
+      } catch (error) {
+        if (isEmailConflict(error)) {
+          throw new TenonConflictException(TENON_ERRORS.EMAIL_TAKEN, { cause: error });
+        }
+        throw error;
+      }
+      return {
+        result: { userId: created.id },
+        targetId: created.id,
+        changes: {
+          name: { from: null, to: input.name },
+          email: { from: null, to: input.email },
+          passwordSetupRequired: { from: null, to: true },
+        },
+        details: { setupEmailRequested: input.sendSetupEmail },
+      };
+    },
+  );
+  if (input.sendSetupEmail) {
+    await sendPasswordSetupEmail(auth, request, input.email, "user.create");
+  }
+  return completed;
+}
+
+// Renaming changes no authentication fields and records an old value only when the name differs.
+export async function updateUser(db: DbExecutor, request: AuditRequest, input: UpdateUserInput) {
+  return await runAuditedOperation(
+    db,
+    request,
+    {
+      action: "user.update",
+      targetType: "user",
+      targetId: input.userId,
+    } satisfies UserAuditOperationMetadata,
+    async (tx): Promise<UserAuditedOperationResult<UserTarget>> => {
+      const target = await lockUser(tx, input.userId, request.actorId, "update");
+      await tx
+        .update(users)
+        .set({ name: input.name, updatedAt: sql`now()` })
+        .where(eq(users.id, target.id));
+      return {
+        result: { userId: target.id },
+        changes: target.name === input.name ? {} : { name: { from: target.name, to: input.name } },
+      };
+    },
+  );
+}
+
+// State writes share the locked object rule; restoring never clears disablement or recreates access.
+export async function changeUserState(
+  db: DbExecutor,
+  request: AuditRequest,
+  userId: string,
+  operation: Exclude<UserOperation, "update" | "resetPassword">,
+) {
+  return await runAuditedOperation(
+    db,
+    request,
+    {
+      action: `user.${operation}`,
+      targetType: "user",
+      targetId: userId,
+    } satisfies UserAuditOperationMetadata,
+    async (tx): Promise<UserAuditedOperationResult<UserTarget>> => {
+      const target = await lockUser(tx, userId, request.actorId, operation);
+      const isDisablement = operation === "disable" || operation === "enable";
+      const isMarked = operation === "disable" || operation === "delete";
+      const timestamp = isMarked ? sql`now()` : null;
+      const state = isDisablement ? { disabledAt: timestamp } : { deletedAt: timestamp };
+      await tx
+        .update(users)
+        .set({ ...state, updatedAt: sql`now()` })
+        .where(eq(users.id, userId));
+      if (operation === "disable" || operation === "delete") {
+        await revokeAccountAccess(tx, userId);
+      }
+      return {
+        result: { userId },
+        changes: isDisablement
+          ? { disabled: { from: target.disabledAt !== null, to: isMarked } }
+          : { deleted: { from: target.deletedAt !== null, to: isMarked } },
+      };
+    },
+  );
+}
+
+// An administrative reset invalidates both existing sessions and outstanding password-reset links.
+export async function resetUserPassword(
+  db: DbExecutor,
+  auth: Auth,
+  config: Config,
+  request: AuditRequest,
+  input: ResetUserPasswordInput,
+) {
+  // The locked state remains authoritative; hashing must not hold the target row lock.
+  const passwordHash = await hashPassword(auth, input.newPassword);
+  const completed = await runAuditedOperation(
+    db,
+    request,
+    {
+      action: "user.resetPassword",
+      targetType: "user",
+      targetId: input.userId,
+    } satisfies UserAuditOperationMetadata,
+    async (tx): Promise<UserAuditedOperationResult<UserTarget & { email: string }>> => {
+      const target = await lockUser(tx, input.userId, request.actorId, "resetPassword");
+      if (
+        input.sendSetupEmail &&
+        (config.MAIL_PROVIDER === undefined || target.disabledAt !== null)
+      ) {
+        throw new TenonConflictException(TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE);
+      }
+      await setInitialPassword(tx, target.id, passwordHash);
+      await revokeAccountAccess(tx, target.id);
+      return {
+        result: { userId: target.id, email: target.email },
+        changes: target.isPasswordSetupRequired
+          ? {}
+          : { passwordSetupRequired: { from: false, to: true } },
+      };
+    },
+  );
+  if (input.sendSetupEmail) {
+    await sendPasswordSetupEmail(auth, request, completed.email, "user.resetPassword");
+  }
+  return { userId: completed.userId };
+}
+
+// The account change is already committed, so sending cannot turn a successful operation into a failure.
+async function sendPasswordSetupEmail(
+  auth: Auth,
+  request: AuditRequest,
+  email: string,
+  operation: string,
+) {
+  try {
+    await auth.api.requestPasswordReset({ body: { email, redirectTo: "/reset-password" } });
+  } catch (error) {
+    request.log.error("Failed to request password setup email", { error, operation });
+  }
+}

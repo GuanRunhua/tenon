@@ -1,10 +1,11 @@
 import { defineRelations } from "drizzle-orm";
 
 import { userPreferences } from "./schema/account.table.ts";
+import { auditLogs } from "./schema/audit-log.table.ts";
 import { users, sessions, accounts, verifications, rateLimits } from "./schema/auth.table.ts";
 
 export const relations = defineRelations(
-  { users, sessions, accounts, verifications, rateLimits, userPreferences },
+  { users, sessions, accounts, verifications, rateLimits, userPreferences, auditLogs },
   (r) => ({
     users: {
       preferences: r.one.userPreferences({
@@ -18,6 +19,10 @@ export const relations = defineRelations(
       accounts: r.many.accounts({
         from: r.users.id,
         to: r.accounts.userId,
+      }),
+      auditLogs: r.many.auditLogs({
+        from: r.users.id,
+        to: r.auditLogs.actorId,
       }),
     },
     userPreferences: {
@@ -34,6 +39,9 @@ export const relations = defineRelations(
         from: r.accounts.userId,
         to: r.users.id,
       }),
+    },
+    auditLogs: {
+      actor: r.one.users({ from: r.auditLogs.actorId, to: r.users.id }),
     },
   }),
 );

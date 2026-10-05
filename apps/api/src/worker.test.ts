@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import type { ExecutionContext } from "hono";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import type { WorkerdStructuredLog } from "miniflare";
@@ -240,6 +240,7 @@ test("passwords and sessions work from Node to workerd and back after a self-ser
     isPasswordSetupRequired: false,
     appearance: appearanceSchema.parse({}),
     locale: "en",
+    permissions: [],
   };
   await expect(createRpcClient(requestWorker, { cookie }).account.me()).resolves.toStrictEqual(
     expectedUser,
@@ -295,6 +296,128 @@ test("passwords and sessions work from Node to workerd and back after a self-ser
   await expect(
     createRpcClient(requestWorker, { cookie: nodeCookie }).account.me(),
   ).resolves.toStrictEqual(expectedUser);
+});
+
+test("user management in the real workerd bundle shares credentials, sessions, lists and audit writes with Node", async () => {
+  const adminPassword = crypto.randomUUID();
+  const { user: admin } = await runtime.auth.api.createUser({
+    body: {
+      email: crypto.randomUUID() + "@example.test",
+      password: adminPassword,
+      name: "Worker administrator",
+      data: { isSuperAdmin: true },
+    },
+  });
+  const adminSignIn = await runtime.request(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email: admin.email, password: adminPassword },
+      { "x-real-ip": "198.18.10.1" },
+    ),
+  );
+  expect(adminSignIn.status).toBe(200);
+  const cookie = getSessionCookie(adminSignIn);
+  const workerAdmin = createRpcClient(requestWorker, { cookie });
+  const nodeAdmin = createRpcClient(runtime.request, { cookie });
+  const email = crypto.randomUUID() + "@example.test";
+  const password = crypto.randomUUID();
+  const created = await workerAdmin.user.create({ name: "Worker-created member", email, password });
+  expect(created).toStrictEqual({ userId: expect.any(String) });
+  const nodeSignIn = await runtime.request(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email, password },
+      { "x-real-ip": "198.18.10.2" },
+    ),
+  );
+  expect(nodeSignIn.status).toBe(200);
+  const nodeMember = createRpcClient(runtime.request, { cookie: getSessionCookie(nodeSignIn) });
+  await expect(nodeMember.account.me()).resolves.toStrictEqual({
+    id: created.userId,
+    email,
+    name: "Worker-created member",
+    isPasswordSetupRequired: true,
+    locale: "en",
+    appearance: appearanceSchema.parse({}),
+    permissions: [],
+  });
+  const page = await workerAdmin.user.list({
+    q: email,
+    status: "password-setup-required",
+    page: 999,
+    pageSize: 1,
+  });
+  expect(page.items).toStrictEqual([
+    {
+      id: created.userId,
+      email,
+      name: "Worker-created member",
+      status: "password-setup-required",
+      isSuperAdmin: false,
+      createdAt: expect.any(String),
+    },
+  ]);
+  expect(page.pagination).toStrictEqual({
+    page: 1,
+    pageSize: 1,
+    total: 1,
+    pageCount: 1,
+    hasNextPage: false,
+    hasPreviousPage: false,
+  });
+
+  const finalPassword = crypto.randomUUID();
+  await nodeMember.account.completePasswordSetup({ newPassword: finalPassword });
+  const workerSignIn = await requestWorker(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email, password: finalPassword },
+      { "x-real-ip": "198.18.10.3" },
+    ),
+  );
+  expect(workerSignIn.status).toBe(200);
+  const workerCookie = getSessionCookie(workerSignIn);
+  await expect(
+    createRpcClient(runtime.request, { cookie: workerCookie }).account.me(),
+  ).resolves.toMatchObject({ id: created.userId, isPasswordSetupRequired: false });
+
+  const replacement = crypto.randomUUID();
+  await nodeAdmin.user.resetPassword({ userId: created.userId, newPassword: replacement });
+  await expect(
+    createRpcClient(requestWorker, { cookie: workerCookie }).account.me(),
+  ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  const resetSignIn = await requestWorker(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email, password: replacement },
+      { "x-real-ip": "198.18.10.4" },
+    ),
+  );
+  expect(resetSignIn.status).toBe(200);
+  const resetCookie = getSessionCookie(resetSignIn);
+  await expect(
+    createRpcClient(runtime.request, { cookie: resetCookie }).account.me(),
+  ).resolves.toMatchObject({ id: created.userId, isPasswordSetupRequired: true });
+  await workerAdmin.user.disable({ userId: created.userId });
+  await expect(
+    createRpcClient(runtime.request, { cookie: resetCookie }).account.me(),
+  ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  await workerAdmin.user.enable({ userId: created.userId });
+  await expect(
+    createRpcClient(requestWorker, { cookie: resetCookie }).account.me(),
+  ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  expect(
+    await runtime.db.query.auditLogs.findMany({
+      columns: { action: true, outcome: true },
+      where: { targetId: created.userId },
+      orderBy: (table) => [asc(table.occurredAt), asc(table.id)],
+    }),
+  ).toStrictEqual([
+    { action: "user.create", outcome: "success" },
+    { action: "user.resetPassword", outcome: "success" },
+    { action: "user.disable", outcome: "success" },
+    { action: "user.enable", outcome: "success" },
+  ]);
 });
 
 test("workerd persists rate-limit timestamps and enforces exhaustion, expiry, and increment", async () => {

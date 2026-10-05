@@ -6,7 +6,7 @@ Browser-safe error semantics shared by contracts, API and Admin. The root [AGENT
 
 - The only runtime dependency is Zod. Keep protocol SDKs, Node built-ins, logging, request context and other workspaces outside this package; consumers import its package root.
 - [TENON_ERRORS](src/constants/tenon-errors.constants.ts) owns each string code, stable five-digit codeNumber, semantic kind, fixed English message and optional public data schema. Derive types from it; consumers reference definitions or `.code`.
-- Number domains are 10xxx common, 11xxx application, 12xxx Better Auth presentation and 20xxx account. Assigned numbers stay unique and are never reused. Future modules reserve 21xxx user, 22xxx role and 23xxx audit-log.
+- Number domains are 10xxx common, 11xxx application, 12xxx Better Auth presentation, 20xxx account and 21xxx user. Assigned numbers stay unique and are never reused. Future modules reserve 22xxx role and 23xxx audit-log.
 - [VALIDATION_RULES](src/constants/validation-rules.constants.ts) owns rule codes and their parameter schemas. A custom Zod refinement declares `params: { rule: VALIDATION_RULES.PASSWORD_MISMATCH.code }`; normalization reads structured constraints, never message text. `INVALID_FORMAT` carries only the format name (`params.format`, such as `email`), never the value.
 
 ## Public projection

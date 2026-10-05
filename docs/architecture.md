@@ -33,14 +33,17 @@ A module is a business capability: who does what to which thing. It keeps one na
 
 | Module | Owns | Status |
 | --- | --- | --- |
-| `account` | The signed-in person: `me`, personal settings, first-password status | API: `me`, `updateLocale`, `completePasswordSetup` and `signInOptions` exist; Admin has first-password setup and language selection, other account pages planned |
-| `user` | Managing other accounts: create, disable, soft delete, restore | Planned |
+| `account` | The signed-in person: `me`, personal settings, first-password status | API: `me`, `updateLocale`, `updatePreferences`, `completePasswordSetup` and `signInOptions` exist; Admin has first-password setup, language selection and theme switching, other account pages planned |
+| `user` | Managing accounts: list, create, rename, disable, enable, soft delete, restore and reset initial passwords | Contracts and API implemented; Admin pages planned |
 | `role` | Roles and the permissions assigned to them | Planned |
-| `audit-log` | The read-only operation history | Planned |
+| `audit-log` | Persisting management outcomes and exposing their operation history | Transactional user-operation writes implemented; query API and Admin pages planned |
 
 - Sign-in, sign-out and password recovery belong to Better Auth, not to a module.
 - Before creating a module, confirm the capability does not belong to an existing one.
 - A module writes only its own tables and reaches another module's data or operations through that module's services.
+- The `user` module owns administrative writes to `users.name`, `disabledAt`, `deletedAt` and `isPasswordSetupRequired`. Auth infrastructure owns the physical `users`/`accounts` schema, credential creation and hashing, and session/reset-token revocation; user services call those helpers with their transaction. Self-service first-password setup remains in `account`; `user_preferences` remains account-owned.
+- `audit-log.runAuditedOperation` owns the transaction and generic record structure; the calling module owns its typed audit payload whitelist. User services hash passwords before entering that transaction, then check business rules, lock targets and write with their success record. An authorized business rejection rolls back first, then writes a failure record; authentication, permission and input rejections never enter it. The [user-management regression contract](api/regression-checks.md#user-management-and-audit-contract) owns the object rules, user audit payload and verification cases.
+- The permission catalog currently contains the six user-management keys. Fresh request state grants all catalog keys to super administrators and none to other accounts; role-derived grants remain planned.
 - Planned business roles use a UUID primary key for relationships and a separate unique, human-readable `roles.key` for business identification. Administrators supply the key at creation; it uses lowercase English letters, digits and hyphens and is immutable after saving. Localized names do not replace either identifier.
 
 ## Internationalization
@@ -48,7 +51,7 @@ A module is a business capability: who does what to which thing. It keeps one na
 - Developer-maintained system copy lives in version-controlled JSON language files and ships with the application. There is no administrator-facing editor for system copy.
 - Administrator-maintained business translations live in the database and can change without an application release. Custom role names use a language map in a `roles.name` jsonb field, matching their shared edit-and-save workflow without a per-language publishing lifecycle. Other business fields choose storage according to their own requirements.
 - Signed-in language preferences belong to the account and persist across device sign-ins. Guest language uses browser memory with an English default; account language takes precedence after sign-in, and browser memory retains the language after sign-out. New accounts default to English.
-- Persistence uses the application-owned [user_preferences](../apps/api/src/infra/db/schema/account.table.ts) table with a unique `user_id` foreign key. It contains only `locale`; missing rows resolve to English and the first save creates the row. The `account` module owns it, leaving Better Auth's user schema unchanged.
+- Persistence uses the account-owned [user_preferences](../apps/api/src/infra/db/schema/account.table.ts) table with a unique `user_id` foreign key. It stores locale, theme mode, brand colour and sparse layout preferences; reads complete missing values with contract defaults, and the first save creates the row. Better Auth's user schema stays unchanged.
 - Admin uses i18next with react-i18next and JSON resources split by namespace, bundling only English `common` and loading each other language and namespace file on demand, with an instance per router and the [Admin language lifecycle](../apps/admin/AGENTS.md#internationalization). API and contracts currently have no translation runtime. Both system-copy catalogs must pass completeness checks, with English as the runtime fallback. Planned role-name requirements and fallback behavior are recorded in [Product](../PRODUCT.md#capabilities-and-constraints).
 - Apply the additive preference migration before deploying matched API and Admin builds. Until the first production release, both builds use the same commit and roll back together; retain the preference table and saved data during application rollback.
 

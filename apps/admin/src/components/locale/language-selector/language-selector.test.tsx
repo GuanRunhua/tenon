@@ -52,6 +52,7 @@ const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
   isPasswordSetupRequired: false,
   locale: "en",
   appearance: DEFAULT_APPEARANCE,
+  permissions: [],
 };
 
 afterEach(() => {

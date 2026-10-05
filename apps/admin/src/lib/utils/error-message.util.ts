@@ -24,6 +24,11 @@ const ERROR_KEYS = {
   [TENON_ERRORS.TOO_MANY_REQUESTS.code]: "common:errors.tooManyAttempts",
   [TENON_ERRORS.PASSWORD_REUSED.code]: "common:errors.passwordReused",
   [TENON_ERRORS.PASSWORD_SETUP_NOT_REQUIRED.code]: "common:errors.passwordAlreadySet",
+  [TENON_ERRORS.USER_PROTECTED.code]: "common:errors.userProtected",
+  [TENON_ERRORS.USER_STATE_CONFLICT.code]: "common:errors.userStateConflict",
+  [TENON_ERRORS.EMAIL_TAKEN.code]: "common:errors.emailTaken",
+  [TENON_ERRORS.EMAIL_BELONGS_TO_DELETED_USER.code]: "common:errors.emailBelongsToDeletedUser",
+  [TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE.code]: "common:errors.setupEmailUnavailable",
 } as const satisfies Record<TenonErrorCode, string>;
 
 const FIELD_KEYS = {

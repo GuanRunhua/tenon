@@ -6,6 +6,52 @@ import { TENON_ERRORS, TenonCommunicationException, TenonRemoteException } from 
 
 import { getErrorMessage, getErrorMessageKey, getFieldErrorMessage } from "./error-message.util.ts";
 
+const USER_ERROR_CASES = [
+  {
+    definition: TENON_ERRORS.USER_PROTECTED,
+    chinese: "此用户受保护，无法修改。",
+  },
+  {
+    definition: TENON_ERRORS.USER_STATE_CONFLICT,
+    chinese: "用户当前状态不允许此操作。",
+  },
+  {
+    definition: TENON_ERRORS.EMAIL_TAKEN,
+    chinese: "此邮箱已被使用。",
+  },
+  {
+    definition: TENON_ERRORS.EMAIL_BELONGS_TO_DELETED_USER,
+    chinese: "此邮箱属于已删除的用户，可恢复该用户。",
+  },
+  {
+    definition: TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE,
+    chinese: "当前无法发送设置密码邮件。",
+  },
+];
+
+it("covers all five user error definitions", () => {
+  expect(USER_ERROR_CASES).toHaveLength(5);
+});
+
+it.each(USER_ERROR_CASES)(
+  "translates $definition.code in English with the registry's fixed message",
+  ({ definition }) => {
+    const error = new TenonRemoteException({ ...definition, data: undefined });
+    const i18n = createI18n();
+    expect(getErrorMessage(error, i18n.t)).toBe(definition.message);
+  },
+);
+
+it.each(USER_ERROR_CASES)(
+  "translates $definition.code in Simplified Chinese",
+  async ({ definition, chinese }) => {
+    const error = new TenonRemoteException({ ...definition, data: undefined });
+    const i18n = createI18n();
+    await i18n.changeLanguage("zh-CN");
+    expect(getErrorMessage(error, i18n.t)).toBe(chinese);
+  },
+);
+
 it("translates registered identity in the active language and never uses remote message text", async () => {
   const error = new TenonRemoteException({
     ...TENON_ERRORS.INVALID_EMAIL_OR_PASSWORD,

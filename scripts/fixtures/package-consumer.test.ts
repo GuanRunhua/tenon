@@ -11,9 +11,16 @@ import type {
   FilterFieldType,
   ListDefinition,
   ListPagination,
+  User,
+  UserStatus,
 } from "@tenon/contracts";
+import type { Permission } from "@tenon/contracts/permissions";
 import type { CompletePasswordSetupInput, UpdatePreferencesInput } from "@tenon/contracts/schemas";
-import type { TenonBusinessException, TenonInternalException } from "@tenon/exceptions";
+import type {
+  TenonBusinessException,
+  TenonConflictException,
+  TenonInternalException,
+} from "@tenon/exceptions";
 
 // Import schemas first so a shared output chunk cannot hide an accidental oRPC runtime dependency.
 const hooks = registerHooks({
@@ -83,6 +90,7 @@ type _AccountOutput = Assert<
           tabMaxWidth: number;
         };
       };
+      permissions: Permission[];
     }
   >
 >;
@@ -110,6 +118,92 @@ type _InternalMessage = Assert<
     string | undefined
   >
 >;
+type _ConflictData = Assert<
+  Equal<
+    NonNullable<ConstructorParameters<typeof TenonConflictException>[1]>["data"],
+    { userId: string } | undefined
+  >
+>;
+type _UserStatus = Assert<
+  Equal<UserStatus, "active" | "password-setup-required" | "disabled" | "deleted">
+>;
+type _UserRow = Assert<
+  Equal<
+    User,
+    {
+      id: string;
+      name: string;
+      email: string;
+      status: UserStatus;
+      isSuperAdmin: boolean;
+      createdAt: string;
+    }
+  >
+>;
+type _UserListItems = Assert<Equal<Outputs["user"]["list"]["items"][number], User>>;
+type _UserListInput = Assert<
+  Equal<keyof Inputs["user"]["list"], "page" | "pageSize" | "sort" | "q" | "status" | "filter">
+>;
+type _UserListQuickFilter = Assert<
+  Equal<Exclude<Inputs["user"]["list"]["status"], undefined>, UserStatus>
+>;
+type _UserListSort = Assert<
+  Equal<Inputs["user"]["list"]["sort"], "name" | "-name" | "createdAt" | "-createdAt" | undefined>
+>;
+type _UserCreateInput = Assert<
+  Equal<
+    Inputs["user"]["create"],
+    { name: string; email: string; password: string; sendSetupEmail?: boolean }
+  >
+>;
+type _UserResetInput = Assert<
+  Equal<
+    Inputs["user"]["resetPassword"],
+    { userId: string; newPassword: string; sendSetupEmail?: boolean }
+  >
+>;
+type UserWriteOperation = Exclude<keyof Outputs["user"], "list">;
+type _UserWriteResults = Assert<
+  {
+    [Operation in UserWriteOperation]: Equal<Outputs["user"][Operation], { userId: string }>;
+  }[UserWriteOperation]
+>;
+type _CreateSchemaSubpath = Assert<
+  Equal<z.input<typeof schemas.createUserInputSchema>, Inputs["user"]["create"]>
+>;
+
+const userId = "019a17e4-3c4b-7000-8000-000000000001";
+assert.deepEqual(
+  schemas.createUserInputSchema.parse({
+    name: " Member ",
+    email: " MEMBER@EXAMPLE.TEST ",
+    password: "password-1",
+  }),
+  { name: "Member", email: "member@example.test", password: "password-1", sendSetupEmail: false },
+);
+assert.deepEqual(contracts.userListDefinition.input.parse({}), {
+  page: 1,
+  pageSize: 20,
+  sort: "-createdAt",
+});
+assert.equal(permissions.getAccess(contracts.orpcContract.user.list), "user.read");
+assert.equal(permissions.getAccess(contracts.orpcContract.user.restore), "user.delete");
+assert.deepEqual(
+  contracts.getAllowedUserOperations({ id: userId, status: "active", isSuperAdmin: false }, userId),
+  ["update"],
+);
+const deletedUserError = new exceptions.TenonConflictException(
+  exceptions.TENON_ERRORS.EMAIL_BELONGS_TO_DELETED_USER,
+  { data: { userId } },
+);
+assert.deepEqual(exceptions.toPublicError(deletedUserError, "packed-user-error"), {
+  code: "EMAIL_BELONGS_TO_DELETED_USER",
+  codeNumber: 21004,
+  kind: "conflict",
+  message: "This email address belongs to a deleted user.",
+  requestId: "packed-user-error",
+  data: { userId },
+});
 
 // A real external consumer must retain list-field inference using only the packed declarations.
 const listItemSchema = z.object({

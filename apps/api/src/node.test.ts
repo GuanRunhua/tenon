@@ -110,6 +110,7 @@ describe.each(NODE_ENTRIES)("Node entry %s", (entry) => {
             tabMaxWidth: 200,
           },
         },
+        permissions: [],
       };
       await expect(createRpcClient(request, { cookie }).account.me()).resolves.toStrictEqual(
         expectedAccount,

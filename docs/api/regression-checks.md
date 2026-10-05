@@ -12,12 +12,13 @@ Export `DATABASE_URL` in the calling shell before running `pnpm check` at the ro
 
 Every new or changed procedure requires integration tests through oRPC against real PostgreSQL, without ORM mocks, covering the API-operation cases in the testing standard.
 
-In the current [account contract](../../packages/contracts/src/modules/account/account.contract.ts), `account.me` accepts no input and returns exactly `{ id, email, name, isPasswordSetupRequired, locale, appearance }`; its [service](../../apps/api/src/modules/account/services/account.service.ts) consumes `DbExecutor` and the resolved actor. `account.updateLocale` requires full authentication, accepts only `{ locale: "en" | "zh-CN" }` and returns the same complete account shape. `appearance` contains themeMode, the original brandColor and completed layout preferences. `account.updatePreferences` also requires full authentication and returns that complete shape after an atomic partial update. Preserve the following applicable cases:
+In the current [account contract](../../packages/contracts/src/modules/account/account.contract.ts), `account.me` accepts no input and returns exactly `{ id, email, name, isPasswordSetupRequired, locale, appearance, permissions }`; its [service](../../apps/api/src/modules/account/services/account.service.ts) consumes `DbExecutor` and the resolved actor. `account.updateLocale` requires full authentication, accepts only `{ locale: "en" | "zh-CN" }` and returns the same complete account shape. `appearance` contains themeMode, the original brandColor and completed layout preferences. `account.updatePreferences` also requires full authentication and returns that complete shape after an atomic partial update. Preserve the following applicable cases:
 
 | Condition | Required result |
 | --- | --- |
 | Signed-in `account.me` | Exactly the contract fields; session middleware runs once and refreshed cookies reach the response |
 | Account without a preference row | English, system theme, default blue and completed layout defaults; reading does not create a preference row |
+| Account permissions | All catalog keys for a super administrator; empty for an ordinary account. Changing the super-admin flag changes the next response and permission decision with the same cookie |
 | `updateLocale` | Only the actor's preference changes; first save inserts, repeated or concurrent first saves keep one row, and a second session reads it. Another account and authentication user fields, including `updated_at`, stay unchanged |
 | Rejected `updateLocale` | No session: `UNAUTHORIZED`; pending setup: `PASSWORD_SETUP_REQUIRED`; invalid language, missing language or a target `userId`: `BAD_REQUEST`; no preference is written |
 | Physical preference constraints | UUIDv7 primary key, default English, required supported locale, unique user foreign key and cascading deletion, with timezone-aware timestamps |
@@ -52,12 +53,12 @@ In the current [account contract](../../packages/contracts/src/modules/account/a
 | Self-service user update | Cannot set or clear `isSuperAdmin`, `isPasswordSetupRequired`, `disabledAt` or `deletedAt` |
 | Existing session after the account is disabled or soft-deleted | Every non-public procedure: 403 `ACCOUNT_DISABLED`, or 401 `UNAUTHORIZED` when soft-deleted, which outranks disabled and pending; public procedures still answer |
 | Access level against account state | Every cell of the `decideAccess` table; a pending account passes `signed-in` and gets `PASSWORD_SETUP_REQUIRED` from `authenticated` and permission keys |
-| Missing or unknown access declaration | Access-coverage failure and runtime denial; no permission granted by the empty catalog |
+| Missing or unknown access declaration | Access-coverage failure and runtime denial; empty grants authorize no permission key |
 | Declared RPC error code | An HTTP error status in `ERROR_STATUS_MAP`, never the handler's default 500 |
 | `completePasswordSetup` on a pending account | No longer pending; the calling session stays and other sessions are revoked; the new password signs in and the initial one fails |
 | Concurrent `completePasswordSetup` calls | Exactly one succeeds and its password is stored; a completion after setup ended changes nothing |
 | Rejected `completePasswordSetup` | Account unchanged. Current password: 422 `PASSWORD_REUSED`; not pending: 409 `PASSWORD_SETUP_NOT_REQUIRED`; no session: 401; outside 8–128 characters: 400 `BAD_REQUEST`, with both limits accepted |
-| Password reset with a mail provider | The message carries a working link; using it changes the password, revokes every session and clears pending setup. Disabled and soft-deleted accounts get the same response and no message |
+| Password reset with a mail provider | The message carries a working link; using it changes the password, revokes every session and clears pending setup. Pending accounts receive setup copy with a one-hour link and no initial password; active accounts retain reset copy. Disabled and soft-deleted accounts get the same response and no message |
 | No mail provider | Reset request answers `RESET_PASSWORD_DISABLED` and stores no token; `signInOptions` reports `canResetPassword: false`. A link issued while a provider was configured still resets the password, revoking every session and clearing pending setup |
 | Log mail provider while `APP_ENV` is `production` or unset | Configuration validation fails |
 | Super-administrator seed | Exactly one super administrator, pending setup, and exit 0. A second run, a taken email, a password outside 8–128 characters or a missing or invalid variable exits 1 naming the cause, with no changes |
@@ -68,20 +69,23 @@ In the current [account contract](../../packages/contracts/src/modules/account/a
 | Test | Coverage to preserve |
 | --- | --- |
 | [account.router.test.ts](../../apps/api/src/modules/account/account.router.test.ts) | Output fields, one session lookup, refreshed cookie, sign-out revocation, input rejection, errors/logging, blocked admin paths and sign-up; first-password setup, per-request account state with HTTP statuses, and sign-in options |
+| [user.router.test.ts](../../apps/api/src/modules/user/user.router.test.ts) | All eight procedures and the user-management cases below: access, outputs, states, concurrency, credentials, revocation, mail and audit |
+| [audit-log.service.test.ts](../../apps/api/src/modules/audit-log/services/audit-log.service.test.ts) and [audit-log.table.test.ts](../../apps/api/src/infra/db/schema/audit-log.table.test.ts) | Audit atomicity, rejection/fault classification, insert failures and table constraints |
+| [account-access.util.test.ts](../../apps/api/src/infra/auth/utils/account-access.util.test.ts) and [permission.util.test.ts](../../apps/api/src/infra/auth/utils/permission.util.test.ts) | Target-only session/reset-token revocation, outer rollback and fresh super-admin grants |
 | [procedure.base.test.ts](../../apps/api/src/infra/orpc/procedure.base.test.ts) and [error-status.constants.test.ts](../../apps/api/src/infra/orpc/constants/error-status.constants.test.ts) | The full access decision table; an HTTP status for every declared error code |
 | [app.test.ts](../../apps/api/src/app.test.ts) and [Worker tests](../../apps/api/src/worker.test.ts) | Valid/invalid request IDs, matched routes/fixed phases, original diagnostic text, public DTOs, excluded request snapshots and invalid output data |
 | [describe-error.util.test.ts](../../apps/api/src/infra/log/utils/describe-error.util.test.ts) | Original message/stack, five-cause bound, cyclic cause termination and exclusion of arbitrary metadata |
 | [config.loader.test.ts](../../apps/api/src/infra/config/config.loader.test.ts) | Validated configuration without echoing malformed secret values; production default and the log mail provider's rejection there |
-| [password.util.test.ts](../../apps/api/src/infra/auth/utils/password.util.test.ts) | Only one of two concurrent first-password completions succeeds |
+| [password.util.test.ts](../../apps/api/src/infra/auth/utils/password.util.test.ts) | Only one of two concurrent first-password completions succeeds; transactional credential creation/reset, real login and rollback |
 | [logger.factory.test.ts](../../apps/api/src/infra/log/logger.factory.test.ts) | Single-line JSON, child context, level filtering, error serialization and harmless sink failure |
 | [mailer.factory.test.ts](../../apps/api/src/infra/mail/mailer.factory.test.ts) | One JSON log line per message with the log provider; no provider when unset |
-| [orpc.router.test.ts](../../apps/api/src/modules/orpc.router.test.ts) | Nonempty router walk and a valid resolved access level for every procedure; remove one declaration once to see it fail, then restore it. The test does not prove metadata was declared exactly once |
+| [orpc.router.test.ts](../../apps/api/src/modules/orpc.router.test.ts) | Thirteen paths, eight user handlers and their access values. Hidden contracts can appear without handlers: check both. Review still verifies metadata is declared once |
 | [auth-error.util.test.ts](../../apps/api/src/infra/auth/utils/auth-error.util.test.ts) | Real Auth/app response baseline, synchronous callback ownership, original error/cause identity, concurrent request isolation, preconverted responses and initialization/onRequest failures |
 | [auth.factory.test.ts](../../apps/api/src/infra/auth/auth.factory.test.ts) | Physical schema, database-generated IDs and real rate-limit timestamp comparisons, updates and resets; the sign-in outcome per account state, the sign-in rate limit, protected account-state fields and password reset with and without a provider |
 | [account.table.test.ts](../../apps/api/src/infra/db/schema/account.table.test.ts) | Preference defaults, CHECK/NOT NULL/unique/foreign-key constraints and cascading deletion against PostgreSQL |
 | [super-admin.seed.test.ts](../../apps/api/src/infra/auth/seeds/super-admin.seed.test.ts) and [the seed entry test](../../apps/api/src/seed-super-admin.test.ts) | Seed creation and each refusal without changes; the command's exit codes and messages, each in its own database |
 | [node.test.ts](../../apps/api/src/node.test.ts) | Source and built ESM entries retain startup/listener/process diagnostics and repeated-signal shutdown; real HTTP health, database authentication, session interoperability and sign-out pass for both; built diagnostics map to original source |
-| [worker.test.ts](../../apps/api/src/worker.test.ts) | Real Vite+ Worker modules on workerd, health, sign-in and typed RPC; language updates and readback; password hashing and sessions work from Node to Worker and Worker to Node; concurrent error DTO/header/log correlation and configuration failures with actual workerd console capture; an additional fixture bundle uses the real app/auth factory and public SDK hooks to repeat the Auth native-response and concurrent observation checks |
+| [worker.test.ts](../../apps/api/src/worker.test.ts) | Real Vite+ Worker modules on workerd, health, sign-in, typed RPC, language/permissions, user create/list/reset/disable/enable and exact audits; Node↔Worker credentials/sessions; concurrent DTO/header/log correlation and config errors captured from workerd. A fixture bundle with the real app/auth factory and public SDK hooks also verifies native Auth responses and concurrent observation |
 
 ## Worker smoke test
 
@@ -93,7 +97,7 @@ The exceptions package tests enforce registry key/code identity, unique numbers 
 
 ## Cross-workspace checks
 
-For browser startup, cached/unauthorized/error/shell behavior and public-client type inference, also follow [Admin validation](../../apps/admin/AGENTS.md#validation). A real browser startup check must observe the initial account RPC before application rendering; shell prerendering must make no API request. Preserve [empty-catalog ability denial](../../packages/contracts/src/permissions/ability.factory.test.ts) when authorization contracts change. Finish code changes with root `pnpm check`; local tests and dry runs do not substitute for deployment verification.
+For browser startup, cached/unauthorized/error/shell behavior and public-client type inference, also follow [Admin validation](../../apps/admin/AGENTS.md#validation). A real browser startup check must observe the initial account RPC before application rendering; shell prerendering must make no API request. Preserve [empty-grant ability denial](../../packages/contracts/src/permissions/ability.factory.test.ts) when authorization contracts change. Finish code changes with root `pnpm check`; local tests and dry runs do not substitute for deployment verification.
 
 ## Account language contract
 
@@ -107,7 +111,7 @@ Use these checks when changing account preferences, language selection or the au
 
 ### Request and response
 
-The only accepted input field is `locale`, either `en` or `zh-CN`. Both operations return exactly `{ id, email, name, isPasswordSetupRequired, locale, appearance }`. No new environment variable is required. Release the migration before API, then Admin.
+The only accepted input field is `locale`, either `en` or `zh-CN`. Both operations return exactly `{ id, email, name, isPasswordSetupRequired, locale, appearance, permissions }`. No new environment variable is required. Release the migration before API, then Admin.
 
 ### Validation and errors
 
@@ -126,6 +130,82 @@ Keep the account RPC, physical-table, Worker and Admin router tests linked above
 ### Wrong versus correct
 
 Invalidating the static `account.me` query alone leaves stale language data. After a successful save, replace its data with the complete mutation response, then await `router.invalidate()` so the layout applies that account language. Authentication actions must likewise remove or replace the old account data before rerunning the layout.
+
+## User-management and audit contract
+
+### Scope
+
+Apply these checks to `user.*`, the shared object-operation matrix, administrative credentials/access revocation and audit writes. Roles, user-management pages and audit queries remain separate work. Apply the additive `audit_logs` migration before API, then Admin; application rollback retains the table and records.
+
+### Signatures
+
+| RPC | Permission | Input |
+| --- | --- | --- |
+| `user.list` | `user.read` | `userListDefinition.input` |
+| `user.create` | `user.create` | `{ name, email, password, sendSetupEmail? }` |
+| `user.update` | `user.update` | `{ userId, name }` |
+| `user.disable` / `user.enable` | `user.disable` | `{ userId }` |
+| `user.delete` / `user.restore` | `user.delete` | `{ userId }` |
+| `user.resetPassword` | `user.resetPassword` | `{ userId, newPassword, sendSetupEmail? }` |
+
+Writes return exactly `{ userId }`. Shared object rules use `getAllowedUserOperations({ id, status, isSuperAdmin }, actorId)`. `runAuditedOperation(db, request, metadata, operation)` owns the transaction and audit; `operation(tx)` returns `{ result, changes, targetId?, details? }`. Create/reset hash beforehand. Email/mail checks stay inside; target writes lock before checking and mutating.
+
+`runAuditedOperation<Result, Changes, Details, FailureDetails>` carries payload types through its callback and metadata. [User audit types](../../apps/api/src/modules/user/types/user-audit.types.ts) specialize these records with field whitelists. Callbacks declare `UserAuditedOperationResult`; metadata literals satisfy `UserAuditOperationMetadata`. Generic inference alone does not restrict fields.
+
+`audit_logs` has database UUIDv7 IDs and timezone-aware `occurred_at`. Its actor FK uses RESTRICT; polymorphic `target_id` has no FK. CHECKs restrict outcomes to success/failure, requiring `error_code` only for failure.
+
+### Request and response
+
+- Strict write schemas reject extra fields. Names are trimmed to 1–100 characters, emails trimmed and lowercased, passwords 8–128 characters, and IDs UUIDs. `sendSetupEmail` defaults to false. Created accounts are ordinary, pending setup, with English resolved from the absent preference row.
+- The list uses offset pagination, default 20 and maximum 100, default `-createdAt`, and `name`/`createdAt` sorts with matching-direction ID ties. Keyword search covers name/email literally and case-insensitively; advanced filters cover name/email/createdAt. Its quick `status` uses deleted > disabled > pending > active precedence; omitted status excludes deleted rows. Scope applies identically to count, rows and corrected pages. Output is `{ items, pagination }`; each item contains exactly `{ id, name, email, status, isSuperAdmin, createdAt }`, with an ISO instant string.
+- Audit identity contains actor, operation path, `targetType: "user"`, target ID when known, request ID, the configured trusted IP header and User-Agent. Success `details.changes` contains only changed name/email/disabled/deleted/passwordSetupRequired values as `{ from, to }`. Creation adds `setupEmailRequested`; creation failures without an ID use `details.email`. Failure records have no changes. Passwords, hashes and tokens never enter these records.
+- No new environment keys are required. Setup email requires the existing mail provider and uses Better Auth's one-hour reset token after commit. Pending accounts receive setup copy without the initial password. Provider delivery failure or a caught post-commit SDK error cannot undo an acknowledged write.
+
+### Validation and errors
+
+| Condition | Required result |
+| --- | --- |
+| No session / pending setup / ordinary authenticated actor | `UNAUTHORIZED` / `PASSWORD_SETUP_REQUIRED` / `FORBIDDEN`; no business audit |
+| Invalid or extra input | `BAD_REQUEST`; no user change or business audit |
+| Unknown target | `NOT_FOUND`; one failure audit |
+| Super-admin target, or self-disable/delete/reset | `USER_PROTECTED` (21001), HTTP 403; unchanged target and one failure audit |
+| Operation unavailable in the locked target state | `USER_STATE_CONFLICT` (21002), HTTP 409; unchanged target and one failure audit |
+| Email held by a nondeleted account | `EMAIL_TAKEN` (21003), HTTP 409; no new account and one failure audit |
+| Email held by a deleted account | `EMAIL_BELONGS_TO_DELETED_USER` (21004), HTTP 409, public data exactly `{ userId }`; no new account and one failure audit |
+| Mail requested without a provider, or for a disabled reset target | `SETUP_EMAIL_UNAVAILABLE` (21005), HTTP 409; no credential/session/token changes, one failure audit |
+| In-flight first-password setup after disable/delete/reset revoked its session | `UNAUTHORIZED`; the administrative password and pending state survive. Lock the user row before separately reading the calling session, including when the setup request waited for the management transaction |
+| Success-audit insert fails | Entire business transaction rolls back, including credentials, sessions and tokens; no email request |
+| Business rejection's audit insert fails | Original rejection survives; one technical diagnostic for the audit failure |
+| Unexpected, internal or validation fault inside a write | Rollback, normal error-boundary handling and no business-failure audit |
+
+### Good, base and bad cases
+
+- Good: create a pending account, sign in with its initial password and complete setup; reset, disable and delete each revoke its sessions and existing reset links. Enable and restore revive no old access; restore retains disabled/pending flags.
+- Base: rename an account to its existing name succeeds with an empty `changes` object and one audit record. A default list excludes deleted accounts.
+- Bad: two simultaneous disables of one account yield one success and one state conflict; two creates with the same email yield one account and one email conflict. Each result has its own audit outcome.
+
+### Tests
+
+- Preserve the [16-case matrix](../../packages/contracts/src/modules/user/utils/user-operations.util.test.ts), access tables and handler/path coverage. Test all eight RPCs across rejected actors, invalid inputs and target states, including protected and unknown targets.
+- Assert exact outputs and independent error code/number/status. Cover accepted and adjacent rejected name/password bounds, email normalization/conflicts and real login. Lists cover literal `%`, `_`, backslash, advanced filters, ties, statuses, limits, totals and page correction.
+- Assert exact audit fields for every write; permission/input failures and self-service setup write none. Isolate table-wide fixtures and temporary CHECK constraints in real databases, without production test switches. Audit insertion failure restores the password, sessions and working reset links.
+- Retain disable/delete/reset in-flight setup tests and the helper's observed lock wait. Check the session in a separate statement after locking: a predicate evaluated before waiting can retain an old snapshot. Same-session setup races yield one success and one `PASSWORD_SETUP_NOT_REQUIRED`.
+- [Service tests](../../apps/api/src/modules/user/services/user.service.test.ts) pause the configured real hash: the backend has no transaction and another connection obtains the target lock with `FOR UPDATE NOWAIT`. Release stores a working credential and success audit. [Type tests](../../apps/api/src/modules/user/types/user-audit.types.test.ts) enforce exact fields/value types, excluding credentials and unknown changes/details keys.
+- Consume create/reset links from the log provider; unavailable mail leaves only a failure audit. Preserve real workerd create/list/reset/disable/enable and Node↔Worker credentials/sessions.
+- Preserve packed declarations and Admin's exhaustive five-code bilingual mapping; test paths are listed [above](#existing-regression-sources).
+
+### Wrong versus correct
+
+Writing the account first and inserting its success audit afterwards can acknowledge an untraceable change. Keep both inside the wrapper's transaction:
+
+```ts
+return await runAuditedOperation(db, request, metadata, async (tx) => {
+  // Lock and validate the target, then mutate using tx.
+  return { result: { userId }, changes };
+});
+```
+
+Send any setup email only after that promise succeeds. The transaction's rollback must precede a separate failure-audit insert, since an insert inside the failed transaction would disappear with it.
 
 ## List-query contract
 

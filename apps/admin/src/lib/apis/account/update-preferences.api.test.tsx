@@ -18,6 +18,7 @@ const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
   isPasswordSetupRequired: false,
   locale: "en",
   appearance: DEFAULT_APPEARANCE,
+  permissions: [],
 };
 
 // Rendering the real hooks creates their native MutationObservers, without a new DOM test runtime.

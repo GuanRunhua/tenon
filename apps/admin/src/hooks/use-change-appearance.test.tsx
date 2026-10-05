@@ -28,6 +28,7 @@ function renderChangeHook(isGuest = false) {
     locale: "en",
     isPasswordSetupRequired: false,
     appearance: DEFAULT_APPEARANCE,
+    permissions: [],
   };
   vi.stubGlobal("window", {
     matchMedia: (query: string) => ({

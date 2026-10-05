@@ -4,8 +4,8 @@ import { TENON_ERRORS } from "./tenon-errors.constants.ts";
 
 it("keeps registered keys, numbers and semantic domains unique", () => {
   const entries = Object.entries(TENON_ERRORS);
-  expect(entries).toHaveLength(15);
-  expect(new Set(entries.map(([, definition]) => definition.codeNumber)).size).toBe(15);
+  expect(entries).toHaveLength(20);
+  expect(new Set(entries.map(([, definition]) => definition.codeNumber)).size).toBe(20);
   const domains = {
     UNAUTHORIZED: 10,
     FORBIDDEN: 10,
@@ -22,6 +22,11 @@ it("keeps registered keys, numbers and semantic domains unique", () => {
     TOO_MANY_REQUESTS: 12,
     PASSWORD_REUSED: 20,
     PASSWORD_SETUP_NOT_REQUIRED: 20,
+    USER_PROTECTED: 21,
+    USER_STATE_CONFLICT: 21,
+    EMAIL_TAKEN: 21,
+    EMAIL_BELONGS_TO_DELETED_USER: 21,
+    SETUP_EMAIL_UNAVAILABLE: 21,
   };
   for (const [key, definition] of entries) {
     expect(definition.code).toBe(key);
@@ -39,4 +44,50 @@ it("keeps registered keys, numbers and semantic domains unique", () => {
       "rate_limited",
     ]).toContain(definition.kind);
   }
+});
+
+const USER_ERROR_IDENTITIES = [
+  {
+    code: "USER_PROTECTED",
+    codeNumber: 21001,
+    kind: "forbidden",
+    message: "This user cannot be modified.",
+  },
+  {
+    code: "USER_STATE_CONFLICT",
+    codeNumber: 21002,
+    kind: "conflict",
+    message: "The user's current state does not allow this operation.",
+  },
+  {
+    code: "EMAIL_TAKEN",
+    codeNumber: 21003,
+    kind: "conflict",
+    message: "This email address is already in use.",
+  },
+  {
+    code: "EMAIL_BELONGS_TO_DELETED_USER",
+    codeNumber: 21004,
+    kind: "conflict",
+    message: "This email address belongs to a deleted user.",
+  },
+  {
+    code: "SETUP_EMAIL_UNAVAILABLE",
+    codeNumber: 21005,
+    kind: "conflict",
+    message: "Password setup email is unavailable.",
+  },
+];
+
+it("covers all five user-management business errors", () => {
+  expect(USER_ERROR_IDENTITIES).toHaveLength(5);
+});
+
+it.each(USER_ERROR_IDENTITIES)("registers the stable user error $code", (identity) => {
+  const definition = Object.values(TENON_ERRORS).find(({ code }) => code === identity.code);
+
+  expect(definition).toMatchObject(identity);
+  expect(definition && Object.hasOwn(definition, "data")).toBe(
+    identity.code === "EMAIL_BELONGS_TO_DELETED_USER",
+  );
 });
