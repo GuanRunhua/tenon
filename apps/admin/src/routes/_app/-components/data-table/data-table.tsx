@@ -1,0 +1,153 @@
+import { RiArrowUpLine, RiArrowDownLine, RiArrowUpDownLine } from "@remixicon/react";
+import {
+  rowPaginationFeature,
+  rowSortingFeature,
+  tableFeatures,
+  useTable,
+} from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Button } from "#/components/ui/button.tsx";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableHead,
+  TableRow,
+  TableCell,
+} from "#/components/ui/table.tsx";
+import { getNextSort } from "#/routes/_app/-utils/list-navigation.util.ts";
+
+export const DATA_TABLE_FEATURES = tableFeatures({ rowPaginationFeature, rowSortingFeature });
+type DataTableProps<Data extends { id: string }> = {
+  items: readonly Data[];
+  columns: ColumnDef<typeof DATA_TABLE_FEATURES, Data>[];
+  sortFields: readonly string[];
+  sort: string | undefined;
+  defaultSort: string;
+  onSortChange: (sort: string | undefined) => void;
+  page: number;
+  pageSize: number;
+  total: number;
+  isFetching: boolean;
+  empty: ReactNode;
+};
+// Server data and URL state drive the v9 table; no client filtering, sorting or slicing is applied.
+export function DataTable<Data extends { id: string }>({
+  items,
+  columns,
+  sortFields,
+  sort,
+  defaultSort,
+  onSortChange,
+  page,
+  pageSize,
+  total,
+  isFetching,
+  empty,
+}: DataTableProps<Data>) {
+  const { t } = useTranslation(["common"]);
+  const effectiveSort = sort ?? defaultSort;
+  const table = useTable({
+    features: DATA_TABLE_FEATURES,
+    columns,
+    data: items,
+    getRowId: (row) => row.id,
+    manualPagination: true,
+    manualSorting: true,
+    rowCount: total,
+    state: {
+      pagination: { pageIndex: page - 1, pageSize },
+      sorting: [{ id: effectiveSort.replace(/^-/, ""), desc: effectiveSort.startsWith("-") }],
+    },
+  });
+  return (
+    <div aria-busy={isFetching} className="relative">
+      <div
+        className={`absolute top-0 right-0 left-0 z-10 h-0.5 bg-brand transition-opacity ${isFetching ? "opacity-100" : "opacity-0"}`}
+        aria-hidden="true"
+      />
+      <Table>
+        <TableHeader>
+          {table.getHeaderGroups().map((group) => (
+            <TableRow key={group.id}>
+              {group.headers.map((header) => {
+                const field = header.column.id;
+                const canSort = sortFields.includes(field);
+                const isCurrent = effectiveSort.replace(/^-/, "") === field;
+                const isDescending = isCurrent && effectiveSort.startsWith("-");
+                const next = getNextSort(sort, field);
+                const label =
+                  typeof header.column.columnDef.header === "string"
+                    ? header.column.columnDef.header
+                    : field;
+                const Icon = isCurrent
+                  ? isDescending
+                    ? RiArrowDownLine
+                    : RiArrowUpLine
+                  : RiArrowUpDownLine;
+                return (
+                  <TableHead
+                    key={header.id}
+                    className="px-4"
+                    aria-sort={
+                      canSort
+                        ? isCurrent
+                          ? isDescending
+                            ? "descending"
+                            : "ascending"
+                          : "none"
+                        : undefined
+                    }
+                  >
+                    {header.isPlaceholder ? null : canSort ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="-ml-2 h-10 gap-2 px-2 pointer-coarse:h-11"
+                        aria-label={t(
+                          next === undefined
+                            ? "lists.sortDefault"
+                            : next.startsWith("-")
+                              ? "lists.sortDescending"
+                              : "lists.sortAscending",
+                          { field: label },
+                        )}
+                        onClick={() => onSortChange(next)}
+                      >
+                        <table.FlexRender header={header} />
+                        <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
+                      </Button>
+                    ) : (
+                      <table.FlexRender header={header} />
+                    )}
+                  </TableHead>
+                );
+              })}
+            </TableRow>
+          ))}
+        </TableHeader>
+        <TableBody>
+          {table.getRowModel().rows.length > 0 ? (
+            table.getRowModel().rows.map((row) => (
+              <TableRow key={row.id}>
+                {row.getAllCells().map((cell) => (
+                  <TableCell key={cell.id} className="px-4 py-3">
+                    <table.FlexRender cell={cell} />
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))
+          ) : (
+            <TableRow>
+              <TableCell colSpan={columns.length}>{empty}</TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+      <output className="sr-only">{isFetching ? t("lists.loading") : null}</output>
+    </div>
+  );
+}

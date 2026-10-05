@@ -49,3 +49,16 @@ it("preserves Query/Mutation select, cache and error inference through client no
   >();
   queryClient.clear();
 });
+
+it("preserves the user list public contract output and query cache types", async () => {
+  const { orpcQuery } = await import("./orpc.instance.ts");
+  const { QueryClient } = await import("@tanstack/react-query");
+  type List = InferRouterContractOutputs<typeof orpcContract>["user"]["list"];
+  expectTypeOf(orpcClient.user.list).returns.resolves.toEqualTypeOf<List>();
+  expectTypeOf(orpcClient.user.list).returns.resolves.not.toBeAny();
+  const cache = new QueryClient();
+  expectTypeOf(
+    cache.getQueryData(orpcQuery.user.list.queryKey({ input: { page: 2 } })),
+  ).toEqualTypeOf<List | undefined>();
+  cache.clear();
+});

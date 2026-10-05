@@ -1,0 +1,24 @@
+{
+  "page": {
+    "title": "用户",
+    "description": "查看和筛选用户账号。"
+  },
+  "fields": {
+    "name": "姓名",
+    "email": "邮箱",
+    "status": "状态",
+    "createdAt": "创建时间"
+  },
+  "status": {
+    "all": "全部用户",
+    "active": "正常",
+    "password-setup-required": "待设密",
+    "disabled": "已禁用",
+    "deleted": "已删除"
+  },
+  "labels": {
+    "superAdmin": "超级管理员",
+    "noUsers": "暂无用户",
+    "search": "搜索姓名或邮箱…"
+  }
+}
