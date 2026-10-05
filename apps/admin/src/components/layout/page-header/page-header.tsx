@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 
 import { DocumentTitle } from "#/components/layout/document-title/document-title.tsx";
+import { useOptionalPageTabsStore } from "#/hooks/use-page-tabs.ts";
+
+import { TabTitleReport } from "./tab-title-report.tsx";
 
 type PageHeaderProps = { title: string; description?: string; actions?: ReactNode };
 
@@ -8,9 +11,12 @@ type PageHeaderProps = { title: string; description?: string; actions?: ReactNod
 // layout focuses the heading after each navigation for screen readers; it shows no focus ring
 // because it is not an action.
 export function PageHeader({ title, description, actions }: PageHeaderProps) {
+  // Outside the signed-in layout there are no tabs to name.
+  const store = useOptionalPageTabsStore();
   return (
     <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-6">
       <DocumentTitle page={title} />
+      {store && <TabTitleReport store={store} title={title} />}
       <div className="min-w-0 flex-1">
         <h1
           tabIndex={-1}

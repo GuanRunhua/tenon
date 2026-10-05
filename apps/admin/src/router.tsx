@@ -44,7 +44,9 @@ export function getRouter() {
     defaultErrorComponent: RouteError,
     defaultNotFoundComponent: PageNotFound,
     scrollRestoration: true,
-    // The signed-in app layout scrolls its `main` rather than the window; start each new page at its top.
+    // A tab visit creates a new history entry but resumes the same complete URL's scroll position.
+    getScrollRestorationKey: (location) => location.href,
+    // The signed-in app layout scrolls its `main`; an unseen URL still starts at the top.
     scrollToTopSelectors: [`#${MAIN_CONTENT_ID}`],
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,

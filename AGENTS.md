@@ -73,7 +73,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | `apps/api/test/` | None; test fixtures keep plain names, such as `runtime.ts`, `database.ts` and the `global-setup.ts` that `vite.config.ts` names |
 
 - A directory that a `package.json` exports, such as contracts `src/`, `errors/`, `permissions/` and `schemas/`, keeps an `index.ts` that only re-exports. Imports inside a module point at the concrete file.
-- An `.api.ts` file exports its own API's hooks; the `use-<name>.ts` file name in [naming](docs/coding-standards/naming.md) applies to a file that holds only a hook.
+- An `.api.ts` file exports its own API's hooks; the `use-<name>.ts` file name in [naming](docs/coding-standards/naming.md) applies to a file that holds only hooks for one concern, plus the React context that only those hooks read.
 - An exported client, contract or schema value carries its kind in its name, such as `accountContract`, `passwordSchema` and `orpcClient` (the oRPC client, from `orpc.instance.ts`); exported functions start with a verb instead, such as `createQueryClient` ([naming](docs/coding-standards/naming.md)). The oRPC builders keep oRPC's own names, `base` in contracts and `os` and `implementer` in the API.
 - Fixed locations, read by generators or named by other rules: tables in `apps/api/src/infra/db/schema/<group>.table.ts`, relations in `apps/api/src/infra/db/relations.ts`, permission keys in `packages/contracts/src/permissions/constants/permission-catalog.constants.ts`, file routes in `apps/admin/src/routes/`, shadcn-generated components in `apps/admin/src/components/ui/`, Admin-wide layout and navigation in `apps/admin/src/components/layout/`, Admin API calls in `apps/admin/src/lib/apis/<owner>/`, even when one route uses them, Admin code shared by two or more route groups in `apps/admin/src/components/`, `hooks/` or `lib/`.
 - A business module has the same singular kebab-case name in contracts and API ([architecture](docs/architecture.md#business-modules)); Admin organizes code by route instead. Infrastructure holds no business rules: a business operation that uses infrastructure, such as sending a notification email, is a module service.
@@ -83,7 +83,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | `apps/api/src/infra/mail/types/mail.types.ts` | `apps/api/src/infra/mail/mail.ts`: no kind, and types at the area root |
 | `apps/api/src/modules/account/services/account.service.ts` | `apps/api/src/modules/account/account.service.ts`: outside `services/` |
 | `packages/contracts/src/common/schemas/password.schema.ts` | `packages/contracts/src/common/password.ts`: no kind, no kind directory |
-| `apps/admin/src/routes/_guest/-utils/return-path.util.ts` | `apps/admin/src/routes/_guest/return-path.util.ts`: generated as a route |
+| `apps/admin/src/routes/_guest/-utils/password-form-error.util.ts` | `apps/admin/src/routes/_guest/password-form-error.util.ts`: generated as a route |
 
 ## Read before changing
 

@@ -11,6 +11,7 @@ import { CardContent, CardDescription, CardHeader } from "#/components/ui/card.t
 import { useResetPassword } from "#/lib/apis/auth/reset-password.api.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
 import { getFieldErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
+import { getSafeReturnPath } from "#/lib/utils/return-path.util.ts";
 import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 
 import { FormMessage } from "./-components/form-message/form-message.tsx";
@@ -18,7 +19,6 @@ import { PasswordField } from "./-components/password-field/password-field.tsx";
 import { PasswordRequirements } from "./-components/password-requirements/password-requirements.tsx";
 import { SubmitButton } from "./-components/submit-button/submit-button.tsx";
 import { NEW_PASSWORD_FORM_OPTIONS } from "./-constants/new-password-form.constants.ts";
-import { getSafeReturnPath } from "./-utils/return-path.util.ts";
 
 export const Route = createFileRoute("/_guest/reset-password")({
   // Better Auth's reset link redirects here with `token`, or with `error` when the token is invalid.

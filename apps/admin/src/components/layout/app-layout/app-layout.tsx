@@ -1,4 +1,4 @@
-import { Outlet, useMatches } from "@tanstack/react-router";
+import { Outlet } from "@tanstack/react-router";
 import { domMax, LazyMotion, MotionConfig } from "motion/react";
 import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { SidebarProvider } from "#/components/ui/sidebar.tsx";
 import { TooltipProvider } from "#/components/ui/tooltip.tsx";
 import { useMediaQuery } from "#/hooks/use-media-query.ts";
+import { useActivePagePath, usePageTabs } from "#/hooks/use-page-tabs.ts";
 import { MAIN_CONTENT_ID } from "#/lib/constants/navigation.constants.ts";
 
 import { AppHeader } from "./app-header.tsx";
@@ -27,6 +28,8 @@ const SIDEBAR_SIZES: CSSProperties & Record<`--${string}`, string> = {
 // and 1024px it starts as the icon rail and expands only until reload; below 768px it is a drawer.
 export function AppLayout() {
   const { t } = useTranslation(["common"]);
+  // Only an explicit refresh replaces the page; other tab changes never re-render the layout.
+  const refreshEpoch = usePageTabs((state) => state.refreshEpoch);
   const isDesktop = useMediaQuery("(min-width: 1024px)");
   const [isDesktopOpen, setIsDesktopOpen] = useState(readDesktopOpen);
   const [isTabletOpen, setIsTabletOpen] = useState(false);
@@ -39,17 +42,19 @@ export function AppLayout() {
   const mainRef = useRef<HTMLElement>(null);
   // The rendered page's path; it changes in the same render as the page, unlike the location,
   // which changes when navigation starts.
-  const pagePath = useMatches({ select: (matches) => matches.at(-1)?.pathname });
-  const previousPagePath = useRef(pagePath);
-  // After navigation, move focus to the new page's heading so screen readers announce the page.
-  // The first load keeps the browser's own starting focus.
+  const pagePath = useActivePagePath();
+  const contentKey = `${pagePath}:${refreshEpoch}`;
+  const previousContentKey = useRef(contentKey);
+  // Navigation and explicit refresh replace this content; focus the new heading after either.
+  // Initial loading and ordinary preference/title updates keep the browser's existing focus.
   useEffect(() => {
-    if (previousPagePath.current === pagePath) {
+    if (previousContentKey.current === contentKey) {
       return;
     }
-    previousPagePath.current = pagePath;
-    mainRef.current?.querySelector("h1")?.focus({ preventScroll: true });
-  }, [pagePath]);
+    previousContentKey.current = contentKey;
+    const target = mainRef.current?.querySelector("h1") ?? mainRef.current;
+    target?.focus({ preventScroll: true });
+  }, [contentKey]);
 
   // Collapsing on a wide screen is remembered; a tablet expansion stays in component state.
   function changeOpen(isOpen: boolean) {
@@ -94,9 +99,9 @@ export function AppLayout() {
                   data-scroll-restoration-id={MAIN_CONTENT_ID}
                   className="min-h-0 flex-1 overflow-y-auto outline-none"
                 >
-                  {/* Keyed by page so each page enters once; errors and 404 render here too. */}
+                  {/* Keyed by page and explicit refresh, so each enters once; errors and 404 render here too. */}
                   <div
-                    key={pagePath}
+                    key={contentKey}
                     className="animate-in p-4 duration-150 ease-out fade-in slide-in-from-bottom-1 motion-reduce:animate-none md:p-6"
                   >
                     <Outlet />

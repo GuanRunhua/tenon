@@ -1,0 +1,18 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { I18nextProvider } from "react-i18next";
+import { expect, it } from "vite-plus/test";
+
+import { createI18n } from "#/lib/factories/i18n.factory.ts";
+
+import { PageHeader } from "./page-header.tsx";
+
+it("keeps page and document titles available outside the signed-in tabs provider", () => {
+  const markup = renderToStaticMarkup(
+    <I18nextProvider i18n={createI18n()}>
+      <PageHeader title="Public error" description="The page remains available." />
+    </I18nextProvider>,
+  );
+  expect(markup).toContain("<title>Public error · Tenon Admin</title>");
+  expect(markup).toContain(">Public error</h1>");
+  expect(markup).toContain("The page remains available.");
+});

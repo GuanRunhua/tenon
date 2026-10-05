@@ -1,0 +1,61 @@
+import { RiCloseLine } from "@remixicon/react";
+import { m } from "motion/react";
+import { createPortal } from "react-dom";
+
+import { TAB_OPEN_DURATION_S } from "#/lib/constants/tabs.constants.ts";
+
+import type { TabDrag } from "./hooks/use-tab-drag.ts";
+
+type TabDragOverlayProps = { drag: TabDrag };
+
+// The visual copy is outside every scrolling ancestor and contributes no duplicate accessible control.
+// Reduced motion never reaches the settling phase: the drag hook clears the overlay on release.
+export function TabDragOverlay({ drag }: TabDragOverlayProps) {
+  const { overlay } = drag;
+  const { setOverlayElement, finishDrop } = drag.actions;
+  if (!overlay) {
+    return null;
+  }
+  const content = (
+    <>
+      <span className="page-tab-overlay-label">{overlay.tab.title}</span>
+      <span className="page-tab-overlay-close">
+        <RiCloseLine aria-hidden="true" className="size-4" />
+      </span>
+    </>
+  );
+  return createPortal(
+    overlay.phase === "dragging" ? (
+      <div
+        key={`drag-${overlay.token}`}
+        ref={setOverlayElement}
+        aria-hidden="true"
+        data-tab-overlay={overlay.tab.path}
+        className="page-tab-overlay"
+        style={{
+          width: overlay.width,
+          height: overlay.height,
+          transform: `translate3d(${overlay.left}px, ${overlay.top}px, 0)`,
+        }}
+      >
+        {content}
+      </div>
+    ) : (
+      <m.div
+        key={`settle-${overlay.token}`}
+        ref={setOverlayElement}
+        aria-hidden="true"
+        data-tab-overlay={overlay.tab.path}
+        className="page-tab-overlay"
+        style={{ width: overlay.width, height: overlay.height }}
+        initial={{ x: overlay.left, y: overlay.top }}
+        animate={{ x: overlay.targetLeft, y: overlay.targetTop }}
+        transition={{ duration: TAB_OPEN_DURATION_S, ease: "easeOut" }}
+        onAnimationComplete={() => finishDrop(overlay.token)}
+      >
+        {content}
+      </m.div>
+    ),
+    document.body,
+  );
+}

@@ -10,14 +10,18 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "#/components/ui/breadcrumb.tsx";
+import { useActivePagePath, usePageTabs } from "#/hooks/use-page-tabs.ts";
 import { NAV_GROUPS } from "#/lib/constants/navigation.constants.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
 
 // Names the matched routes that declare a `staticData.title`, from the outermost to the page, with
-// the menu group first when the outermost route belongs to a titled group. Phones show only the
-// page, since the top bar has no room for the trail.
+// the menu group first when the outermost route belongs to a titled group. The page uses the entity
+// name it reported, as its tab does. Phones show only the page, since the top bar has no room for
+// the trail.
 export function AppBreadcrumb() {
   const { t } = useTranslation(["common"]);
+  const activePath = useActivePagePath();
+  const entityTitle = usePageTabs((state) => state.titles[activePath]);
   const crumbs = useMatches({
     select: (matches) =>
       matches.flatMap(({ id, pathname, staticData }) =>
@@ -42,7 +46,9 @@ export function AppBreadcrumb() {
               {index > 0 && <BreadcrumbSeparator className="max-md:hidden" />}
               <BreadcrumbItem className={cn("min-w-0", !isPage && "max-md:hidden")}>
                 {isPage ? (
-                  <BreadcrumbPage className="truncate font-medium">{t(crumb.title)}</BreadcrumbPage>
+                  <BreadcrumbPage className="truncate font-medium">
+                    {(crumb.pathname === activePath && entityTitle) || t(crumb.title)}
+                  </BreadcrumbPage>
                 ) : (
                   <BreadcrumbLink
                     className="truncate rounded-sm ring-ring outline-none focus-visible:ring-2 pointer-coarse:py-3"

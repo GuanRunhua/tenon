@@ -10,9 +10,11 @@ Applies to web UI code. Library names are examples.
 | Shareable filters, pagination, sorting and tabs | URL search parameters, validated with a schema |
 | Forms | A form library, validated with the shared contract schemas |
 | A component's own UI state | Component state |
-| Client state shared across pages | Context, after confirming the sharing is needed |
+| Client state shared across components or pages | A zustand store, after confirming the sharing is needed; a store that belongs to a mounted subtree, such as a signed-in session, is created per mount and passed through React context |
 
 - The router alone owns URL state.
+- Server data never enters a client store: derive from the server-state cache instead, for example permissions through a Query `select`, so refetching and sign-out keep one source. A label a page reports for its own UI, such as an entity name shown on its tab, is client state.
+- Components read a store through a selector, so a change re-renders only the components that selected it.
 - Debounce text inputs that drive the URL, then replace the history entry instead of pushing a new one.
 
 ## Data access

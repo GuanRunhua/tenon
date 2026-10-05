@@ -4,6 +4,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
+import { clearTabsCache } from "#/lib/utils/tabs-storage.util.ts";
 import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 
 // Static cached data is reused until an authentication action removes or replaces it.
@@ -40,6 +41,7 @@ export function setCachedAccount(
 // Authentication transitions require a fresh account read on the next layout load.
 export function removeCachedAccount(queryClient: QueryClient) {
   queryClient.removeQueries({ queryKey: orpcQuery.account.me.queryKey() });
+  clearTabsCache();
   applyAccountAppearance(null);
 }
 

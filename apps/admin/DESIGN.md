@@ -181,7 +181,7 @@ Inputs render at 16px below the `md` breakpoint (768px) and 14px above it, so iO
 
 ### App layout
 
-- **Frame:** full `100dvh` on the canvas. The sidebar panel and the top-bar card float 12px (`--float-gap`) from the viewport and from each other, with 16px corners (`--float-radius`); their top edges align. The top-bar card is 56px tall and stays put; only `main` scrolls beneath it.
+- **Frame:** full `100dvh` on the canvas. The sidebar panel and the top-bar card float 12px (`--float-gap`) from the viewport and from each other, with 16px corners (`--float-radius`); their top edges align. The top bar retains its navigation/control row and adds a 40px page-tab row (44px on coarse pointers) when enabled from 768px. Without tabs it remains 56px tall. The header stays put; only `main` scrolls beneath it.
 - **Breakpoints:** from 1024px the sidebar is open (a 256px panel) and remembers a manual collapse in the browser; from 768px to 1024px it starts as a 64px icon rail and its toggle expands it until reload; below 768px a menu button opens it as a floating drawer with the same gap and corners.
 - **Content:** 24px padding on desktop, 16px on phones, directly on the canvas; content blocks such as tables use card surfaces in the active mode.
 - **Page header:** the 24px title with an optional description on the left and actions on the right; below 768px the actions wrap under the title. It does not stick.
@@ -194,7 +194,7 @@ Mostly flat with a hairline ring. The lifted surfaces are the guest card and, si
 
 - **Card lift** (`--guest-shadow`, exposed as `shadow-guest`, plus a 1px ring of foreground at 5%): the guest card. Light mode mixes the current brand at 6% for the `0 1px 2px` contact shadow and 28% for the `0 16px 40px -16px` drop. Dark mode uses `0 18px 44px -18px oklch(0 0 0 / 0.7)`.
 - **Popover** (Tailwind `shadow-md` plus a 1px ring of foreground at 10%): dropdown menus.
-- **Float** (`--float-shadow`, exposed as `shadow-float`): `0 8px 28px oklch(0.3 0.06 262 / 0.08)` in light mode and `0 8px 28px oklch(0 0 0 / 0.32)` in dark. Each panel retains a transparent 1px border for forced-colors mode. The Tailwind `--shadow-float` alias points at `--float-shadow`; it is not the value token.
+- **Float** (`--float-shadow`, exposed as `shadow-float`): `0 8px 28px` with `--float-shadow-color`, `oklch(0.3 0.06 262 / 0.08)` in light mode and `oklch(0 0 0 / 0.32)` in dark. A header with page tabs uses `0 -6px 24px -6px` with the same colour, lifting its top and sides while the active tab joins the canvas below. Each panel retains a transparent 1px border for forced-colors mode. The Tailwind `--shadow-float` alias points at `--float-shadow`; it is not the value token.
 
 ### Named Rules
 
@@ -261,6 +261,16 @@ Toast descriptions contain inline message text and references. Recovery controls
 ### Account Menu
 
 A 32px circle with the name's first character in Ink on Mist, inside a 40px ghost trigger (44px on coarse pointers); there is no profile image source. The menu shows the name and email, then "Sign out". A failed sign-out stays in the menu.
+
+### Page Tabs
+
+The tab bar is a named navigation region with one `aria-current="page"` activation control when the displayed page has a tab. The app's 404 keeps the existing tabs visible with no selection. The selected browser-style tab uses `--chrome-tab: var(--canvas)`, 10px upper corners and 10px concave feet that join the canvas. Inactive tabs have no fill and use faint separators; a separator disappears beside a selected or hovered neighbor. The selected label remains neutral Ink; inactive labels use `--chrome-tab-label` (Muted in light, `oklch(0.62 0 0)` in dark), so the selected label differs by at least 3:1 in both modes while inactive text keeps 4.5:1 on the panel. The selected fill barely differs from the panel, so it never carries selection alone. Tab labels and the drag overlay use 13px (`0.8125rem`) text at weight 500; the close control's hover fill has 6px corners. These local values belong to the browser-style tab chrome. Forced-colors mode retains explicit boundaries and selection outlines.
+
+Home stays first in the same scrolling flow, with no close control. Every other tab has separate activation and close targets; coarse-pointer activation, close and arrows reach 44px without overlapping adjacent controls. Focus uses an opaque 2px ring. A truncated label exposes its full title on hover and keyboard focus. Context menus provide refresh, close scopes and one-place moves, including a keyboard entry anchored beneath the activation control.
+
+Widths follow measured text, the current font and real control sizes, from 48px to the account's `tabMaxWidth` (120–320px); coarse-pointer controls increase the minimum. Opening/closing uses 180ms width and opacity, subsequent width changes use 200ms, and title text crossfades over 150ms without glyph scaling. Neighbor positions follow the layout. Reduced motion makes these changes and scroll-into-view immediate.
+
+During sorting, a fixed visual follows the original pointer grip outside the scroll container; the original item's width and controls stay in place. Neighbor crossing and edge scroll have one frame-loop owner. Quick touch swipes scroll natively; a still-valid 300ms hold lifts the tab: moving sorts it, lifting in place opens its menu beneath the tab, the only touch path to refresh, close scopes and moves. Escape cancels a drag. Normal release lands smoothly in the final slot; cancellation, multiple touches, capture loss and hiding/removal clean up the gesture. Verify actual painted alignment near the tab's edge at native DPR, plus continuous frame timing; correct list order alone does not establish a working drag.
 
 ### Page Header
 
