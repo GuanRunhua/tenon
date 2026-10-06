@@ -91,6 +91,12 @@ components:
     backgroundColor: "{colors.panel}"
     rounded: "{rounded.float}"
     height: "56px"
+  tab-strip:
+    backgroundColor: "{colors.panel}"
+    rounded: "{rounded.float}"
+  content-panel:
+    backgroundColor: "{colors.panel}"
+    rounded: "{rounded.float}"
   nav-item-active:
     backgroundColor: "{colors.muted}"
     textColor: "{colors.foreground}"
@@ -109,7 +115,7 @@ components:
 
 Tenon Admin is an Operate-mode tool: people come to finish a task quickly and leave. The world is a conventional enterprise interface (shadcn `base-nova` style on Base UI, neutral base colour) taken to a polished finish rather than given a decorative theme. Identity comes from the Tenon mark and one configurable brand colour, blue by default. Structural surfaces use neutral greys in light and dark modes.
 
-The first built expression is the guest flow (sign-in, first-password setup, forgot and reset password). Its layout is a two-column split on wide screens: a brand panel carrying the mark, the wordmark and a figure stacked from the mark's own geometry, beside a faint brand-tinted ground holding one centred card. Narrow screens drop the panel and keep the card. The signed-in app layout carries the same world without the gradient: panels float on a cool grey canvas, each lifted by one soft shadow. A floating sidebar holds the mark and the menu; the top-bar card holds the sidebar toggle, breadcrumb, theme switch, language, interface settings and account. Pages sit directly on the canvas with their content blocks in cards. Dark mode retains the same geometry with darker surfaces.
+The first built expression is the guest flow (sign-in, first-password setup, forgot and reset password). Its layout is a two-column split on wide screens: a brand panel carrying the mark, the wordmark and a figure stacked from the mark's own geometry, beside a faint brand-tinted ground holding one centred card. Narrow screens drop the panel and keep the card. The signed-in app layout carries the same world without the gradient: panels float on a cool grey canvas, each lifted by one soft shadow. A full-width top-bar card holds the sidebar toggle, the mark and wordmark linking Home, the breadcrumb, theme switch, language, interface settings and account; below it the floating sidebar holds the menu beside the content column. Page tabs head that column. By default pages sit directly on the canvas with their content blocks in cards; the panel content surface places them in one floating panel instead. Dark mode retains the same geometry with darker surfaces.
 
 Placeholders, stated plainly: the brand blue and the Tenon mark are stand-ins until official values exist (PRODUCT.md: "No mark, logo or voice guide exists yet"). Theme mode and brand colour are account preferences with a browser cache for first paint. The shared switch applies dark mode on guest and signed-in pages; the signed-in settings panel also controls brand colour and layout.
 
@@ -136,7 +142,7 @@ A neutral surface scale in light and dark, with one user-selected brand hue. Fro
 
 - **Background / Card** (`background`, `card`): white in light mode; neutral dark page and card surfaces in dark mode.
 - **Canvas** (`canvas`): the signed-in app layout's ground, a grey with a trace of the brand hue. Pages sit on it directly.
-- **Panel** (`panel`): the app layout's floating sidebar, top-bar card and drawer. It is white in light mode and `oklch(0.185 0.003 262)` in dark. The sidebar colour follows it in both modes; dark canvas is `oklch(0.115 0.004 262)`.
+- **Panel** (`panel`): the app layout's floating sidebar, top-bar card, tab strip, content panel and drawer. It is white in light mode and `oklch(0.185 0.003 262)` in dark. The sidebar colour follows it in both modes; dark canvas is `oklch(0.115 0.004 262)`.
 - **Ink** (`foreground`): body text and titles.
 - **Quiet Grey** (`muted-foreground`, `oklch(0.52 0 0)`): descriptions, unmet requirements, secondary notes, idle icons. It is darker than shadcn's 0.556 so secondary text keeps 4.5:1 on the canvas (5.07) as well as on white.
 - **Mist** (`muted`): ghost-button hover and open-trigger fill.
@@ -181,9 +187,10 @@ Inputs render at 16px below the `md` breakpoint (768px) and 14px above it, so iO
 
 ### App layout
 
-- **Frame:** full `100dvh` on the canvas. The sidebar panel and the top-bar card float 12px (`--float-gap`) from the viewport and from each other, with 16px corners (`--float-radius`); their top edges align. The top bar retains its navigation/control row and adds a 40px page-tab row (44px on coarse pointers) when enabled from 768px. Without tabs it remains 56px tall. The header stays put; only `main` scrolls beneath it.
-- **Breakpoints:** from 1024px the sidebar is open (a 256px panel) and remembers a manual collapse in the browser; from 768px to 1024px it starts as a 64px icon rail and its toggle expands it until reload; below 768px a menu button opens it as a floating drawer with the same gap and corners.
-- **Content:** 24px padding on desktop, 16px on phones, directly on the canvas; content blocks such as tables use card surfaces in the active mode.
+- **Frame:** full `100dvh` on the canvas. The 56px top-bar card spans the viewport; the sidebar panel and the content column sit 12px (`--float-gap`) below it, and every panel floats 12px from the viewport and from its neighbours with 16px corners (`--float-radius`). With the sidebar open, the brand area ends at the content column: the breadcrumb divider sits on the column's edge and the breadcrumb starts where the page heading does (24px in); with the icon rail it follows the brand. Below 768px the breadcrumb leaves the bar, and below 640px only the mark remains. The header stays put; only `main` scrolls.
+- **Content surface** (a layout preference, independent of tabs): **canvas**, the default, heads the column with a tab strip panel when tabs are enabled from 768px: 6px above 40px browser-style tabs, or 6px around 34px solid/underline pills (tabs and pills 44px on coarse pointers), and the content scrolls on the canvas to the viewport edge. **Panel** puts the tabs on the canvas and the content in one floating panel 12px from the bottom, whose forced-colors edge is an inset transparent outline rather than a border so its content starts where it does on the canvas; browser-style tabs keep 20px of the column before the first tab so its concave foot clears the panel corner, and solid/underline tabs are 34px pills 8px above the panel.
+- **Breakpoints:** from 1024px the sidebar is open (a 256px panel) and remembers a manual collapse in the browser; from 768px to 1024px it starts as a 64px icon rail and its toggle expands it until reload; below 768px a menu button opens it as a floating drawer with the same gap and corners, whose first row repeats the mark and wordmark (the drawer covers the header) beside a 44px close button that joins Escape, the backdrop and a menu choice.
+- **Content:** 24px padding on desktop, 16px on phones, on the canvas or in the content panel; content blocks such as tables use card surfaces with their own edge, so they stay distinct on either surface.
 - **Page header:** the 24px title with an optional description on the left and actions on the right; below 768px the actions wrap under the title. It does not stick.
 
 ## Elevation & Depth
@@ -194,7 +201,7 @@ Mostly flat with a hairline ring. The lifted surfaces are the guest card and, si
 
 - **Card lift** (`--guest-shadow`, exposed as `shadow-guest`, plus a 1px ring of foreground at 5%): the guest card. Light mode mixes the current brand at 6% for the `0 1px 2px` contact shadow and 28% for the `0 16px 40px -16px` drop. Dark mode uses `0 18px 44px -18px oklch(0 0 0 / 0.7)`.
 - **Popover** (Tailwind `shadow-md` plus a 1px ring of foreground at 10%): dropdown menus.
-- **Float** (`--float-shadow`, exposed as `shadow-float`): `0 8px 28px` with `--float-shadow-color`, `oklch(0.3 0.06 262 / 0.08)` in light mode and `oklch(0 0 0 / 0.32)` in dark. A header with browser-style tabs uses `0 -6px 24px -6px` with the same colour, lifting its top and sides while the active tab joins the canvas below. Solid/underline tabs and a hidden bar use the downward Float shadow. Each panel retains a transparent 1px border for forced-colors mode. The Tailwind `--shadow-float` alias points at `--float-shadow`; it is not the value token.
+- **Float** (`--float-shadow`, exposed as `shadow-float`): `0 8px 28px` with `--float-shadow-color`, `oklch(0.3 0.06 262 / 0.08)` in light mode and `oklch(0 0 0 / 0.32)` in dark. On the canvas surface, a tab strip with browser-style tabs uses `0 -6px 24px -6px` with the same colour, lifting its top and sides while the active tab joins the canvas below; a strip with solid/underline tabs uses the downward Float shadow. The header, sidebar and content panel use the downward Float shadow. Each panel retains a transparent 1px border for forced-colors mode; the content panel uses an inset transparent outline instead, so its content aligns with the canvas surface. The Tailwind `--shadow-float` alias points at `--float-shadow`; it is not the value token.
 
 ### Named Rules
 
@@ -255,7 +262,7 @@ Toast descriptions contain inline message text and references. Recovery controls
 
 A fixed-size gear between language and account opens a right-hand floating Sheet, at most 384px wide, with the layout's 12px gap, 16px radius, panel surface and Float shadow. Narrow screens use the available width. The body scrolls independently; reset and save status remain reachable. Focus enters the panel, and Escape, backdrop and the translated close control return focus to the gear.
 
-Groups contain light/dark/system radios; six named swatches, native colour picker and labelled hex input; and layout controls for tabs, browser/solid/underline style, breadcrumbs, page-entry motion and 120–320px tab width in steps of 8. Actual light/dark hex values and adjustment explanations sit beneath the colour controls. Turning tabs off disables style and width without discarding either preference or the tab session. Every coarse-pointer target reaches 44px; selection and opaque focus indicators retain 3:1 contrast.
+Groups contain light/dark/system radios; six named swatches, native colour picker and labelled hex input; and layout controls for tabs, browser/solid/underline style, canvas/panel content surface, breadcrumbs, page-entry motion and 120–320px tab width in steps of 8. Actual light/dark hex values and adjustment explanations sit beneath the colour controls. Turning tabs off disables style and width without discarding either preference or the tab session. Every coarse-pointer target reaches 44px; selection and opaque focus indicators retain 3:1 contrast.
 
 Local control shapes follow this panel: the segmented group has 12px corners, swatches are circular, the native picker's inset has 6px corners, and the layout switches retain the generated Base UI/shadcn base-nova capsule track and circular thumb. Their generated hit-area pseudo-element extends the target to 44px without redrawing or resizing the visible control. The primitive owns thumb movement; adding a separate transform would compound its individual translate. Forced colours use a visible system-coloured thumb. The selected segment adds a 1px inset brand edge, because the raised panel alone differs from the group by little. The width slider's track mixes 25% muted text into the panel, so every clamped brand range keeps 3:1 against it while the brand-edged thumb marks the value; forced colours draw its track, range and thumb in system colours. These exceptions retain the surrounding 10px field and 16px panel scale.
 
@@ -263,10 +270,10 @@ Controls preview immediately and save automatically. Ordinary saves keep focus a
 
 ### Navigation
 
-- **Sidebar:** the mark and wordmark in a 56px header (the mark alone in the icon rail), then menu groups: Home at the top, business groups in the middle, System at the bottom. A group heading is 12px Quiet Grey; groups with no visible items are hidden. Items are 40px (44px on coarse pointers, including the rail and drawer) with a 16px icon.
+- **Sidebar:** the menu, starting 12px below the panel's top edge, since the mark and wordmark live in the header (and in the drawer's first row): menu groups Home at the top, business groups in the middle, System at the bottom. A group heading is 12px Quiet Grey; groups with no visible items are hidden. Items are 40px (44px on coarse pointers, including the rail and drawer) with a 16px icon.
 - **Current item:** a Mist fill, a 3 by 16px brand bar at its left edge and 600 weight. The brand appears only in the bar. The fill slides to the next current item when the page changes.
 - **Sub-items:** one level under an item. In the open sidebar they expand below it; in the icon rail they open in a menu to the right. The rail shows each item's name in a tooltip on hover and keyboard focus.
-- **Breadcrumb:** the matched pages' names, preceded by the group name for pages outside Home; the current page is Ink at 500 weight, the rest Quiet Grey links. Phones show only the current page.
+- **Breadcrumb:** the matched pages' names, preceded by the group name for pages outside Home; the current page is Ink at 500 weight, the rest Quiet Grey links. Below 768px the header drops the breadcrumb for the brand, and the page heading names the page.
 
 ### Account Menu
 
@@ -274,7 +281,7 @@ A 32px circle with the name's first character in Ink on Mist, inside a 40px ghos
 
 ### Page Tabs
 
-The tab bar is a named navigation region with one `aria-current="page"` activation control when the displayed page has a tab. The app's 404 keeps the existing tabs visible with no selection. The selected browser-style tab uses `--chrome-tab: var(--canvas)`, 10px upper corners and 10px concave feet that join the canvas. Inactive tabs have no fill and use faint separators; a separator disappears beside a selected or hovered neighbor. The selected label remains neutral Ink; inactive labels use `--chrome-tab-label` (Muted in light, `oklch(0.62 0 0)` in dark), so the selected label differs by at least 3:1 in both modes while inactive text keeps 4.5:1 on the panel. The selected fill barely differs from the panel, so it never carries selection alone. Tab labels and the drag overlay use 13px (`0.8125rem`) text at weight 500; the close control's hover fill has 6px corners. These local values belong to the browser-style tab chrome. Forced-colors mode retains explicit boundaries and selection outlines.
+The tab bar is a named navigation region with one `aria-current="page"` activation control when the displayed page has a tab. The app's 404 keeps the existing tabs visible with no selection. The selected browser-style tab uses `--chrome-tab`, the surface below it (`--canvas`, or `--panel` on the panel surface), with 10px upper corners and 10px concave feet that join it. Inactive tabs have no fill and use faint separators; a separator disappears beside a selected or hovered neighbor. The selected label remains neutral Ink; inactive labels use `--chrome-tab-label` (Muted in light, `oklch(0.62 0 0)` in dark), so the selected label differs by at least 3:1 in both modes while inactive text keeps 4.5:1 on the panel. The selected fill barely differs from the panel, so it never carries selection alone. Tab labels and the drag overlay use 13px (`0.8125rem`) text at weight 500; the close control's hover fill has 6px corners. These local values belong to the browser-style tab chrome. Forced-colors mode retains explicit boundaries and selection outlines.
 
 Home stays first in the same scrolling flow, with no close control. Every other tab has separate activation and close targets; coarse-pointer activation, close and arrows reach 44px without overlapping adjacent controls. Focus uses an opaque 2px ring. A truncated label exposes its full title on hover and keyboard focus. Context menus provide refresh, close scopes and one-place moves, including a keyboard entry anchored beneath the activation control.
 

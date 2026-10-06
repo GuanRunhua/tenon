@@ -16,8 +16,11 @@ it("keeps patches sparse while completing account appearance defaults", () => {
       breadcrumb: true,
       pageTransition: "fade-up",
       tabMaxWidth: 200,
+      contentSurface: "canvas",
     },
   });
+  // Stored layouts from before a field existed read its default.
+  expect(layoutPreferencesSchema.parse({ tabs: false }).contentSurface).toBe("canvas");
   expect(layoutPreferencesSchema.parse({ tabMaxWidth: 120 }).tabMaxWidth).toBe(120);
   expect(layoutPreferencesSchema.parse({ tabMaxWidth: 320 }).tabMaxWidth).toBe(320);
 });
@@ -39,8 +42,9 @@ it("rejects empty, unknown, null and malformed writes without filling omitted ke
     { layout: { tabMaxWidth: 200.5 } },
     { layout: { tabStyle: "unknown" } },
     { layout: { pageTransition: "unknown" } },
+    { layout: { contentSurface: "card" } },
   ];
-  expect(inputs).toHaveLength(15);
+  expect(inputs).toHaveLength(16);
   for (const input of inputs) {
     expect(updatePreferencesInputSchema.safeParse(input).success).toBe(false);
   }
@@ -55,6 +59,11 @@ it("rejects empty, unknown, null and malformed writes without filling omitted ke
   for (const pageTransition of ["none", "fade", "fade-up", "fade-scale"]) {
     expect(updatePreferencesInputSchema.parse({ layout: { pageTransition } })).toStrictEqual({
       layout: { pageTransition },
+    });
+  }
+  for (const contentSurface of ["canvas", "panel"]) {
+    expect(updatePreferencesInputSchema.parse({ layout: { contentSurface } })).toStrictEqual({
+      layout: { contentSurface },
     });
   }
 });

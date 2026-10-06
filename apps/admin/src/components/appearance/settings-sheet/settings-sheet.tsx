@@ -249,6 +249,41 @@ export function SettingsSheet() {
                 ))}
               </RadioGroup>
             </div>
+            <div className="flex flex-col gap-2">
+              <span id={`${id}-surface`} className="font-medium">
+                {t("settings.contentSurface")}
+              </span>
+              {/* Independent of tabs: the panel surface keeps its content panel with tabs off. */}
+              <RadioGroup
+                className="settings-segment"
+                aria-labelledby={`${id}-surface`}
+                value={appearance.layout.contentSurface}
+                disabled={isReloadRequired}
+                readOnly={isChanging}
+                aria-disabled={isChanging || isReloadRequired}
+                onValueChange={(value) =>
+                  void change.changeAppearance(
+                    {
+                      layout: {
+                        contentSurface: layoutPreferencesSchema.shape.contentSurface.parse(value),
+                      },
+                    },
+                    { kind: "immediate" },
+                  )
+                }
+              >
+                {layoutPreferencesSchema.shape.contentSurface.unwrap().options.map((surface) => (
+                  <Radio.Root
+                    key={surface}
+                    value={surface}
+                    nativeButton
+                    render={<button type="button" aria-label={t(`settings.${surface}`)} />}
+                  >
+                    {t(`settings.${surface}`)}
+                  </Radio.Root>
+                ))}
+              </RadioGroup>
+            </div>
             <div className="flex flex-col gap-1">
               <div className="flex items-center justify-between gap-3">
                 <span id={`${id}-width`} className="font-medium">

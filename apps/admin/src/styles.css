@@ -203,10 +203,27 @@
   }
 }
 
-/* The active page opens through the header's bottom edge directly onto the canvas. */
-.app-header-with-tabs {
+/* Canvas surface: the page tabs are their own floating panel at the top of the content column. */
+[data-content-surface="canvas"] .page-tabs {
+  box-sizing: content-box;
+  padding-top: 6px;
+  border: 1px solid transparent;
+  border-radius: var(--float-radius);
+  background: var(--panel);
+  box-shadow: var(--float-shadow);
+}
+/* The active browser-style tab opens through the strip's bottom edge directly onto the canvas. */
+[data-content-surface="canvas"] .page-tabs[data-tab-style="browser"] {
   border-bottom-width: 0;
   box-shadow: 0 -6px 24px -6px var(--float-shadow-color);
+}
+/* Panel surface: the tabs sit on the canvas and the selected tab joins the content panel below. */
+[data-content-surface="panel"] {
+  --chrome-tab: var(--panel);
+}
+/* Keeps the first tab's concave foot off the panel's rounded corner. */
+[data-content-surface="panel"] .page-tabs[data-tab-style="browser"] .page-tab-scroller {
+  padding-left: 20px;
 }
 .page-tabs {
   display: flex;
@@ -491,11 +508,28 @@
   }
 }
 
-/* The alternative tab styles stay inside the floating panel rather than opening into the canvas. */
+/* The alternative tab styles stay inside the strip rather than opening into the canvas; above a
+   content panel they sit on the canvas with a gap. */
 .page-tabs:not([data-tab-style="browser"]) {
   align-items: center;
   padding-inline: 6px;
   padding-bottom: 6px;
+}
+[data-content-surface] .page-tabs:not([data-tab-style="browser"]) {
+  height: 2.125rem;
+}
+[data-content-surface="panel"] .page-tabs:not([data-tab-style="browser"]) {
+  margin-bottom: 8px;
+  padding-bottom: 0;
+}
+/* On the canvas a Mist hover would vanish; a translucent panel fill shows it, as browser style does. */
+[data-content-surface="panel"]
+  .page-tabs:not([data-tab-style="browser"])
+  .page-tab[data-active="false"]:hover,
+[data-content-surface="panel"]
+  .page-tabs:not([data-tab-style="browser"])
+  .page-tab[data-armed="true"] {
+  background: color-mix(in srgb, var(--panel) 70%, transparent);
 }
 .page-tabs:not([data-tab-style="browser"]) .page-tab-list {
   gap: 4px;
@@ -702,6 +736,9 @@
 @media (pointer: coarse) {
   .page-tabs:not([data-tab-style="browser"]) {
     padding-bottom: 0;
+  }
+  [data-content-surface] .page-tabs:not([data-tab-style="browser"]) {
+    height: 2.75rem;
   }
   .settings-segment [role="radio"],
   .settings-radio-card {

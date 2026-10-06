@@ -607,7 +607,12 @@ it("merges concurrent appearance fields, returns the full account and preserves 
     client.account.updatePreferences({ themeMode: "dark", layout: { tabs: false } }),
     client.account.updatePreferences({ brandColor: "#d946ef", layout: { breadcrumb: false } }),
     client.account.updatePreferences({
-      layout: { tabMaxWidth: 320, tabStyle: "solid", pageTransition: "none" },
+      layout: {
+        tabMaxWidth: 320,
+        tabStyle: "solid",
+        pageTransition: "none",
+        contentSurface: "panel",
+      },
     }),
     client.account.updateLocale({ locale: "zh-CN" }),
   ]);
@@ -623,6 +628,7 @@ it("merges concurrent appearance fields, returns the full account and preserves 
         tabMaxWidth: 320,
         tabStyle: "solid",
         pageTransition: "none",
+        contentSurface: "panel",
       },
     },
   };
@@ -686,9 +692,10 @@ it("rejects invalid appearance patches and account states before writing prefere
     { layout: { tabs: null } },
     { layout: { tabMaxWidth: 121 } },
     { layout: { tabMaxWidth: 328 } },
+    { layout: { contentSurface: "card" } },
     { unknown: true },
   ];
-  expect(inputs).toHaveLength(10);
+  expect(inputs).toHaveLength(11);
   for (const input of inputs) {
     const response = await runtime.request(
       new Request(`${TEST_ORIGIN}/api/rpc/account/updatePreferences`, {

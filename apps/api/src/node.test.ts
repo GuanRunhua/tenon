@@ -108,6 +108,7 @@ describe.each(NODE_ENTRIES)("Node entry %s", (entry) => {
             breadcrumb: true,
             pageTransition: "fade-up",
             tabMaxWidth: 200,
+            contentSurface: "canvas",
           },
         },
         permissions: [],

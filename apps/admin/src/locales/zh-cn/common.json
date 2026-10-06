@@ -78,6 +78,7 @@
     "breadcrumb": "当前位置",
     "toggleSidebar": "切换侧栏（⌘B）",
     "openMenu": "打开菜单",
+    "closeMenu": "关闭菜单",
     "skipToContent": "跳到主要内容",
     "loading": "正在加载页面",
     "users": "用户"
@@ -244,6 +245,9 @@
     "browser": "浏览器式",
     "solid": "实心",
     "underline": "下划线",
+    "contentSurface": "内容区样式",
+    "canvas": "画布",
+    "panel": "面板",
     "none": "无",
     "fade": "淡入",
     "fade-up": "淡入上滑",
