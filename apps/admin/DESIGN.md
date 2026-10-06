@@ -109,9 +109,9 @@ components:
 
 Tenon Admin is an Operate-mode tool: people come to finish a task quickly and leave. The world is a conventional enterprise interface (shadcn `base-nova` style on Base UI, neutral base colour) taken to a polished finish rather than given a decorative theme. Identity comes from the Tenon mark and one configurable brand colour, blue by default. Structural surfaces use neutral greys in light and dark modes.
 
-The first built expression is the guest flow (sign-in, first-password setup, forgot and reset password). Its layout is a two-column split on wide screens: a brand panel carrying the mark, the wordmark and a figure stacked from the mark's own geometry, beside a faint brand-tinted ground holding one centred card. Narrow screens drop the panel and keep the card. The signed-in app layout carries the same world without the gradient: panels float on a cool grey canvas, each lifted by one soft shadow. A floating sidebar holds the mark and the menu; the top-bar card holds the sidebar toggle, breadcrumb, theme switch, language and account. Pages sit directly on the canvas with their content blocks in cards. Dark mode retains the same geometry with darker surfaces.
+The first built expression is the guest flow (sign-in, first-password setup, forgot and reset password). Its layout is a two-column split on wide screens: a brand panel carrying the mark, the wordmark and a figure stacked from the mark's own geometry, beside a faint brand-tinted ground holding one centred card. Narrow screens drop the panel and keep the card. The signed-in app layout carries the same world without the gradient: panels float on a cool grey canvas, each lifted by one soft shadow. A floating sidebar holds the mark and the menu; the top-bar card holds the sidebar toggle, breadcrumb, theme switch, language, interface settings and account. Pages sit directly on the canvas with their content blocks in cards. Dark mode retains the same geometry with darker surfaces.
 
-Placeholders, stated plainly: the brand blue and the Tenon mark are stand-ins until official values exist (PRODUCT.md: "No mark, logo or voice guide exists yet"). Theme mode and brand colour are account preferences with a browser cache for first paint. The shared switch applies dark mode on guest and signed-in pages; the settings panel and colour-picker UI remain planned.
+Placeholders, stated plainly: the brand blue and the Tenon mark are stand-ins until official values exist (PRODUCT.md: "No mark, logo or voice guide exists yet"). Theme mode and brand colour are account preferences with a browser cache for first paint. The shared switch applies dark mode on guest and signed-in pages; the signed-in settings panel also controls brand colour and layout.
 
 **Key Characteristics:**
 
@@ -128,7 +128,7 @@ A neutral surface scale in light and dark, with one user-selected brand hue. Fro
 
 ### Primary
 
-- **Default Blue (placeholder)** (`#245fd4`): the initial brand choice. Six preset colours and arbitrary lowercase hex values are supported in data; their selection UI belongs to the future settings panel. The selected hex is preserved while derived light/dark pairs adjust OKLCH lightness and fit the sRGB gamut; dark mode also softens chroma. `primary`, `ring` and sidebar brand aliases follow `brand`.
+- **Default Blue (placeholder)** (`#245fd4`): the initial brand choice. Settings offer six presets, a native colour picker and a hex field. The selected lowercase hex is preserved while derived light/dark pairs adjust OKLCH lightness and fit the sRGB gamut; dark mode also softens chroma. `primary`, `ring` and sidebar brand aliases follow `brand`.
 - **Readable pairs:** both modes keep at least 4.5:1 for foreground on brand, brand text on every base surface including the canvas, brand on muted/accent surfaces, and brand on a panel with 10% brand tint in light or 18% in dark. Checks include serialized CSS colours and final 8-bit output: mix in sRGB before quantizing the rendered tint, and cover the public hex colours separately. Keep browser rounding boundaries inside the contrast limit.
 - **Guest panel:** light mode uses brand with brand-foreground; dark mode mixes brand at 26% with a dark neutral and uses a separate light foreground. A dark button's foreground must not be reused on that dark panel.
 
@@ -194,7 +194,7 @@ Mostly flat with a hairline ring. The lifted surfaces are the guest card and, si
 
 - **Card lift** (`--guest-shadow`, exposed as `shadow-guest`, plus a 1px ring of foreground at 5%): the guest card. Light mode mixes the current brand at 6% for the `0 1px 2px` contact shadow and 28% for the `0 16px 40px -16px` drop. Dark mode uses `0 18px 44px -18px oklch(0 0 0 / 0.7)`.
 - **Popover** (Tailwind `shadow-md` plus a 1px ring of foreground at 10%): dropdown menus.
-- **Float** (`--float-shadow`, exposed as `shadow-float`): `0 8px 28px` with `--float-shadow-color`, `oklch(0.3 0.06 262 / 0.08)` in light mode and `oklch(0 0 0 / 0.32)` in dark. A header with page tabs uses `0 -6px 24px -6px` with the same colour, lifting its top and sides while the active tab joins the canvas below. Each panel retains a transparent 1px border for forced-colors mode. The Tailwind `--shadow-float` alias points at `--float-shadow`; it is not the value token.
+- **Float** (`--float-shadow`, exposed as `shadow-float`): `0 8px 28px` with `--float-shadow-color`, `oklch(0.3 0.06 262 / 0.08)` in light mode and `oklch(0 0 0 / 0.32)` in dark. A header with browser-style tabs uses `0 -6px 24px -6px` with the same colour, lifting its top and sides while the active tab joins the canvas below. Solid/underline tabs and a hidden bar use the downward Float shadow. Each panel retains a transparent 1px border for forced-colors mode. The Tailwind `--shadow-float` alias points at `--float-shadow`; it is not the value token.
 
 ### Named Rules
 
@@ -241,7 +241,7 @@ A failed save opens feedback inside the language menu, keeping the top bar's wid
 
 ### Theme Toggle
 
-A shared Base UI switch sits immediately before the language selector in both layouts. Its accessible name is “Dark mode” and checked means resolved dark mode. In system mode the tooltip and accessible description name the current resolved state; clicking selects explicit light or dark. The system-mode selector remains in the planned settings panel.
+A shared Base UI switch sits immediately before the language selector in both layouts. Its accessible name is “Dark mode” and checked means resolved dark mode. In system mode the tooltip and accessible description name the current resolved state; clicking selects explicit light or dark. The settings panel provides the light/dark/system mode selector.
 
 The daytime brand-tinted track and brand sun slide into a neutral night track, moon, craters and stars. The 1px inset boundary and visible focus indicator keep at least 3:1 against their adjoining surfaces; coarse-pointer hit targets are at least 44px. Decorative layers are hidden from assistive technology. During a save or active transition, the switch stays focusable and becomes read-only with `aria-disabled` and `aria-busy`, preventing duplicate toggles without losing keyboard focus. A result that requires reload keeps the read-only state and the adjacent reload button accessible.
 
@@ -250,6 +250,16 @@ The daytime brand-tinted track and brand sun slide into a neutral night track, m
 Preference changes preview immediately. A confirmed rejection restores the last confirmed appearance and shows a translated base-nova toast. An unconfirmed write restores only the local preview and requires reload before another save; an acknowledged save followed by a page-update failure stays saved. Required recovery remains available next to the switch if the toast closes. Feedback stores structured errors and follows language changes; remote failures include their error reference. The global query handler does not produce general-purpose toasts.
 
 Toast descriptions contain inline message text and references. Recovery controls use the separate toast action so their labels are not read as part of the description.
+
+### Interface Settings
+
+A fixed-size gear between language and account opens a right-hand floating Sheet, at most 384px wide, with the layout's 12px gap, 16px radius, panel surface and Float shadow. Narrow screens use the available width. The body scrolls independently; reset and save status remain reachable. Focus enters the panel, and Escape, backdrop and the translated close control return focus to the gear.
+
+Groups contain light/dark/system radios; six named swatches, native colour picker and labelled hex input; and layout controls for tabs, browser/solid/underline style, breadcrumbs, page-entry motion and 120–320px tab width in steps of 8. Actual light/dark hex values and adjustment explanations sit beneath the colour controls. Turning tabs off disables style and width without discarding either preference or the tab session. Every coarse-pointer target reaches 44px; selection and opaque focus indicators retain 3:1 contrast.
+
+Local control shapes follow this panel: the segmented group has 12px corners, swatches are circular, the native picker's inset has 6px corners, and the layout switches retain the generated Base UI/shadcn base-nova capsule track and circular thumb. Their generated hit-area pseudo-element extends the target to 44px without redrawing or resizing the visible control. The primitive owns thumb movement; adding a separate transform would compound its individual translate. Forced colours use a visible system-coloured thumb. The selected segment adds a 1px inset brand edge, because the raised panel alone differs from the group by little. The width slider's track mixes 25% muted text into the panel, so every clamped brand range keeps 3:1 against it while the brand-edged thumb marks the value; forced colours draw its track, range and thumb in system colours. These exceptions retain the surrounding 10px field and 16px panel scale.
+
+Controls preview immediately and save automatically. Ordinary saves keep focus and scroll stable, using read-only state and the reserved save status instead of dimming the whole panel. Confirmed appearance writes update the account cache and live store without reloading current routes. Colour-picker and width drags remain responsive while a save is pending, with commit or 500ms idle coalescing the latest value. Invalid hex stays a local draft with a translated error. Reset writes the complete defaults once. Save/recovery copy has a reserved slot; a required reload remains accessible in the panel when a toast closes.
 
 ### Navigation
 
@@ -267,6 +277,8 @@ A 32px circle with the name's first character in Ink on Mist, inside a 40px ghos
 The tab bar is a named navigation region with one `aria-current="page"` activation control when the displayed page has a tab. The app's 404 keeps the existing tabs visible with no selection. The selected browser-style tab uses `--chrome-tab: var(--canvas)`, 10px upper corners and 10px concave feet that join the canvas. Inactive tabs have no fill and use faint separators; a separator disappears beside a selected or hovered neighbor. The selected label remains neutral Ink; inactive labels use `--chrome-tab-label` (Muted in light, `oklch(0.62 0 0)` in dark), so the selected label differs by at least 3:1 in both modes while inactive text keeps 4.5:1 on the panel. The selected fill barely differs from the panel, so it never carries selection alone. Tab labels and the drag overlay use 13px (`0.8125rem`) text at weight 500; the close control's hover fill has 6px corners. These local values belong to the browser-style tab chrome. Forced-colors mode retains explicit boundaries and selection outlines.
 
 Home stays first in the same scrolling flow, with no close control. Every other tab has separate activation and close targets; coarse-pointer activation, close and arrows reach 44px without overlapping adjacent controls. Focus uses an opaque 2px ring. A truncated label exposes its full title on hover and keyboard focus. Context menus provide refresh, close scopes and one-place moves, including a keyboard entry anchored beneath the activation control.
+
+Solid and underline styles use brand text on the selected tab, with neutral hover fills. Solid selection uses the readable brand tint on panel (10% in light, 18% in dark, mixed in sRGB) with a 1px inset brand edge, since the tint alone stays far below 3:1; underline selection uses a 2px brand line. Browser concave feet and faint separators belong only to the browser style. All styles share tab semantics, gestures, width rules and forced-colors selection boundaries.
 
 Widths follow measured text, the current font and real control sizes, from 48px to the account's `tabMaxWidth` (120–320px); coarse-pointer controls increase the minimum. Opening/closing uses 180ms width and opacity, subsequent width changes use 200ms, and title text crossfades over 150ms without glyph scaling. Neighbor positions follow the layout. Reduced motion makes these changes and scroll-into-view immediate.
 
@@ -312,9 +324,9 @@ Remix Icon (`@remixicon/react`), 16px inside controls, always `aria-hidden` besi
 - **System theme change:** a 250ms crossfade, with no account write. Initial account/cache application has no transition.
 - **Theme fallback:** reduced motion updates the switch, page and switch tooltip directly. Without View Transitions the page changes directly while the switch can still animate.
 
-- **Page entry:** the content area fades in and rises 4px over 150ms with an ease-out curve, on entry only.
+- **Page entry:** settings choose none, fade, fade-up (the default 4px rise) or fade-scale (98%→100%), each animated mode lasting 150ms with ease-out. The choice applies on the next route entry or explicit refresh; changing settings, theme or language neither remounts nor replays the current page.
 - **Current item:** the fill and bar slide to the new current item with a short spring.
-- **Drawer:** slides in from the left while the backdrop fades in.
+- **Drawer:** the sidebar slides in from the left and settings from the right while the backdrop fades in.
 - **Reduced motion:** no page entry, the current item jumps instead of sliding, the drawer appears directly and the progress bar stands still.
 
 ## Do's and Don'ts

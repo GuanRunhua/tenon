@@ -1,4 +1,3 @@
-import { Outlet } from "@tanstack/react-router";
 import { domMax, LazyMotion, MotionConfig } from "motion/react";
 import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -13,6 +12,7 @@ import { MAIN_CONTENT_ID } from "#/lib/constants/navigation.constants.ts";
 import { AppHeader } from "./app-header.tsx";
 import { AppSidebar } from "./app-sidebar.tsx";
 import { NavigationProgress } from "./navigation-progress.tsx";
+import { PageContent } from "./page-content.tsx";
 
 const SIDEBAR_STORAGE_KEY = "tenon.sidebar";
 
@@ -100,12 +100,7 @@ export function AppLayout() {
                   className="min-h-0 flex-1 overflow-y-auto outline-none"
                 >
                   {/* Keyed by page and explicit refresh, so each enters once; errors and 404 render here too. */}
-                  <div
-                    key={contentKey}
-                    className="animate-in p-4 duration-150 ease-out fade-in slide-in-from-bottom-1 motion-reduce:animate-none md:p-6"
-                  >
-                    <Outlet />
-                  </div>
+                  <PageContent key={contentKey} />
                 </main>
               </div>
             </div>

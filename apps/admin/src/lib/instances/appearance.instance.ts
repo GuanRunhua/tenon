@@ -9,7 +9,7 @@ import { runThemeTransition } from "#/lib/instances/theme-transition.instance.ts
 import { appearanceCacheSchema } from "#/lib/schemas/appearance-cache.schema.ts";
 import { deriveBrandColors } from "#/lib/utils/brand-color.util.ts";
 import { appearanceSchema } from "@tenon/contracts/schemas";
-import type { Appearance, UpdatePreferencesInput } from "@tenon/contracts/schemas";
+import type { Appearance, ThemeMode, UpdatePreferencesInput } from "@tenon/contracts/schemas";
 
 export type AppearanceFailure = { kind: "rejected" | "unconfirmed" | "completion"; error: unknown };
 type AppearanceSnapshot = {
@@ -57,9 +57,9 @@ function publish(next: AppearanceSnapshot) {
 }
 
 // System mode follows the current device without changing the saved preference mode.
-function resolveDark(appearance: Appearance) {
-  if (appearance.themeMode !== "system") {
-    return appearance.themeMode === "dark";
+export function resolveDarkTheme(themeMode: ThemeMode) {
+  if (themeMode !== "system") {
+    return themeMode === "dark";
   }
   try {
     return window.matchMedia(SYSTEM_THEME_QUERY).matches;
@@ -89,7 +89,7 @@ function readBrowserAppearance() {
 
 // Apply browser visuals and first-paint memory together from one validated preference.
 function renderAppearance(appearance: Appearance) {
-  const isDark = resolveDark(appearance);
+  const isDark = resolveDarkTheme(appearance.themeMode);
   // Contract parsing gives these JSON records a stable field order. Revalidation must not repaint
   // or replace snapshots when neither the preference nor its resolved system mode has changed.
   if (
@@ -256,5 +256,9 @@ export function finishAppearanceChange(candidate: AppearanceOperation) {
   if (isAppearanceChangeCurrent(candidate)) {
     operation = undefined;
     publish({ ...snapshot, isChanging: false });
+    // Media events are held during preview/save; resolve the latest OS state before releasing the display.
+    if (snapshot.appearance.themeMode === "system") {
+      renderAppearance(snapshot.appearance);
+    }
   }
 }

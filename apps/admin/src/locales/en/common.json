@@ -98,7 +98,8 @@
     "light": "Light",
     "dark": "Dark",
     "systemLight": "Following system (currently light)",
-    "systemDark": "Following system (currently dark)"
+    "systemDark": "Following system (currently dark)",
+    "system": "System"
   },
   "toast": {
     "close": "Close notification",
@@ -209,5 +210,43 @@
     "emailPrefix": "Email: ",
     "passwordPrefix": "Initial password: ",
     "setupNote": "You'll set a new password after you first sign in."
+  },
+  "settings": {
+    "title": "Interface settings",
+    "close": "Close settings",
+    "note": "Changes are saved automatically to your account.",
+    "appearance": "Appearance",
+    "themeMode": "Theme mode",
+    "brandColor": "Brand colour",
+    "customColor": "Custom brand colour",
+    "hex": "Hex colour",
+    "invalidHex": "Enter a six-digit hex colour, such as #245FD4.",
+    "actualColor": "Rendered colours",
+    "adjusted": "Lightness is adjusted to keep text readable.",
+    "layout": "Layout",
+    "tabs": "Show page tabs",
+    "breadcrumb": "Show breadcrumb",
+    "tabStyle": "Tab style",
+    "tabMaxWidth": "Maximum tab width",
+    "widthValue": "{{width}}px",
+    "pageTransition": "Page entry animation",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "savedNeedsReload": "Saved; reload to finish applying it",
+    "saveFailed": "Could not finish saving",
+    "reset": "Restore defaults",
+    "blue": "Blue",
+    "violet": "Violet",
+    "rose": "Rose",
+    "orange": "Orange",
+    "green": "Green",
+    "teal": "Teal",
+    "browser": "Browser",
+    "solid": "Solid",
+    "underline": "Underline",
+    "none": "None",
+    "fade": "Fade",
+    "fade-up": "Fade up",
+    "fade-scale": "Fade and scale"
   }
 }

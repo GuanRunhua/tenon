@@ -1,6 +1,7 @@
 import { RiMenuLine, RiSideBarLine } from "@remixicon/react";
 import { useTranslation } from "react-i18next";
 
+import { SettingsSheet } from "#/components/appearance/settings-sheet/settings-sheet.tsx";
 import { ThemeToggle } from "#/components/appearance/theme-toggle/theme-toggle.tsx";
 import { TabBar } from "#/components/layout/tab-bar/tab-bar.tsx";
 import { LanguageSelector } from "#/components/locale/language-selector/language-selector.tsx";
@@ -25,7 +26,9 @@ export function AppHeader() {
     <header
       className={cn(
         "mt-(--float-gap) shrink-0 rounded-(--float-radius) border border-transparent bg-panel",
-        hasTabs ? "app-header-with-tabs" : "shadow-float",
+        hasTabs && appearance.layout.tabStyle === "browser"
+          ? "app-header-with-tabs"
+          : "shadow-float",
       )}
     >
       <div className="flex h-13.5 items-center gap-1.5 pr-4 pl-3">
@@ -45,11 +48,16 @@ export function AppHeader() {
             <RiSideBarLine aria-hidden="true" className="size-4.5" />
           )}
         </Button>
-        <span aria-hidden="true" className="mx-1 h-4.5 w-px shrink-0 bg-border" />
-        <AppBreadcrumb />
+        {appearance.layout.breadcrumb && (
+          <>
+            <span aria-hidden="true" className="mx-1 h-4.5 w-px shrink-0 bg-border" />
+            <AppBreadcrumb />
+          </>
+        )}
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
           <ThemeToggle />
           <LanguageSelector isCompact />
+          <SettingsSheet />
           <AccountMenu />
         </div>
       </div>

@@ -198,6 +198,24 @@ it("keeps the runtime usable when the OS media API is unavailable", async () => 
   expect(() => unsubscribe()).not.toThrow();
 });
 
+it("resolves a system change that arrived during an appearance operation when it finishes", async () => {
+  const { store, media, listeners } = await createBrowserStore();
+  store.applyAccountAppearance(null);
+  const unsubscribe = store.subscribeAppearance(() => {});
+  const operation = store.beginAppearanceChange();
+  if (!operation) {
+    throw new Error("Expected an appearance operation");
+  }
+  media.matches = true;
+  for (const listener of listeners) {
+    listener();
+  }
+  expect(store.getAppearanceSnapshot().isDark).toBe(false);
+  store.finishAppearanceChange(operation);
+  expect(store.getAppearanceSnapshot().isDark).toBe(true);
+  unsubscribe();
+});
+
 it.each(["unconfirmed", "completion"] as const)(
   "preserves a %s recovery lock across unchanged account revalidation",
   async (kind) => {
