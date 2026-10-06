@@ -6,4 +6,5 @@ export const DEFAULT_LAYOUT_PREFERENCES = {
   breadcrumb: true,
   pageTransition: "fade-up",
   tabMaxWidth: 200,
+  contentSurface: "canvas",
 } as const;

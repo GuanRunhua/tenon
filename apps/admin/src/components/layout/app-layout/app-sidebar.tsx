@@ -1,10 +1,11 @@
-import { RiArrowDownSLine } from "@remixicon/react";
+import { RiArrowDownSLine, RiCloseLine } from "@remixicon/react";
 import { Link, getRouteApi, useMatches, useRouter } from "@tanstack/react-router";
 import { m } from "motion/react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { TenonMark } from "#/components/brand/tenon-mark/tenon-mark.tsx";
+import { Button } from "#/components/ui/button.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,12 +14,12 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
+import { SheetClose } from "#/components/ui/sheet.tsx";
 import {
   Sidebar,
   SidebarContent,
   SidebarGroup,
   SidebarGroupLabel,
-  SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -56,17 +57,18 @@ export function AppSidebar() {
     select: (matches) => matches.map((match) => match.routeId),
   });
   return (
-    <Sidebar variant="floating" collapsible="icon" mobileTitle={t("navigation.main")}>
-      <SidebarHeader className="h-14 flex-row items-center gap-2.5 px-4.75 py-0">
-        <TenonMark className="size-6 shrink-0 text-brand" />
-        <span className="truncate text-base font-semibold tracking-tight transition-opacity duration-200 group-data-[collapsible=icon]:opacity-0 motion-reduce:transition-none">
-          {t("brand.name")}
-        </span>
-      </SidebarHeader>
+    // The desktop panel starts below the full-width header, which carries the brand.
+    <Sidebar
+      variant="floating"
+      collapsible="icon"
+      mobileTitle={t("navigation.main")}
+      className="top-(--app-header-bottom) h-auto"
+    >
+      <DrawerHeader />
       <SidebarContent>
         <nav
           aria-label={t("navigation.main")}
-          className="flex flex-col gap-5 px-2.75 pt-2 pb-4 group-data-[collapsible=icon]:gap-2.5 group-data-[collapsible=icon]:px-0"
+          className="flex flex-col gap-5 px-2.75 pt-3 pb-4 group-data-[collapsible=icon]:gap-2.5 group-data-[collapsible=icon]:px-0"
         >
           {sections.map((section) => (
             <SidebarGroup
@@ -96,6 +98,37 @@ export function AppSidebar() {
         </nav>
       </SidebarContent>
     </Sidebar>
+  );
+}
+
+// The modal drawer covers the header, so its first row repeats the brand beside Close. Only this
+// row follows the drawer state; collapsing the desktop sidebar does not re-render the menu.
+function DrawerHeader() {
+  const { t } = useTranslation(["common"]);
+  const { isMobile } = useSidebar();
+  if (!isMobile) {
+    return null;
+  }
+  return (
+    <div className="flex h-14 shrink-0 items-center justify-between gap-2 pr-2 pl-4.75">
+      <span className="flex min-w-0 items-center gap-2.5">
+        <TenonMark className="size-6 shrink-0 text-brand" />
+        <span className="truncate text-base font-semibold tracking-tight">{t("brand.name")}</span>
+      </span>
+      <SheetClose
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={t("navigation.closeMenu")}
+            className="size-11 focus-visible:ring-2 focus-visible:ring-ring"
+          />
+        }
+      >
+        <RiCloseLine aria-hidden="true" className="size-4.5" />
+      </SheetClose>
+    </div>
   );
 }
 

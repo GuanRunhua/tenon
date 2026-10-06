@@ -88,6 +88,7 @@ type _AccountOutput = Assert<
           breadcrumb: boolean;
           pageTransition: "none" | "fade" | "fade-up" | "fade-scale";
           tabMaxWidth: number;
+          contentSurface: "canvas" | "panel";
         };
       };
       permissions: Permission[];

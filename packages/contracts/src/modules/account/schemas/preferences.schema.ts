@@ -16,6 +16,8 @@ export const layoutPreferencesFieldsSchema = z.strictObject({
   breadcrumb: z.boolean(),
   pageTransition: z.enum(["none", "fade", "fade-up", "fade-scale"]),
   tabMaxWidth: z.int().min(120).max(320).multipleOf(8),
+  // canvas: page tabs on their own panel above content on the canvas; panel: content in one panel.
+  contentSurface: z.enum(["canvas", "panel"]),
 });
 export const layoutPreferencesSchema = z.strictObject({
   tabs: layoutPreferencesFieldsSchema.shape.tabs.default(DEFAULT_LAYOUT_PREFERENCES.tabs),
@@ -30,6 +32,9 @@ export const layoutPreferencesSchema = z.strictObject({
   ),
   tabMaxWidth: layoutPreferencesFieldsSchema.shape.tabMaxWidth.default(
     DEFAULT_LAYOUT_PREFERENCES.tabMaxWidth,
+  ),
+  contentSurface: layoutPreferencesFieldsSchema.shape.contentSurface.default(
+    DEFAULT_LAYOUT_PREFERENCES.contentSurface,
   ),
 });
 export const appearanceSchema = z.strictObject({

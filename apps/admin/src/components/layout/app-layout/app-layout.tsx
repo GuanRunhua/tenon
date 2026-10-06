@@ -11,21 +11,24 @@ import { MAIN_CONTENT_ID } from "#/lib/constants/navigation.constants.ts";
 
 import { AppHeader } from "./app-header.tsx";
 import { AppSidebar } from "./app-sidebar.tsx";
-import { NavigationProgress } from "./navigation-progress.tsx";
+import { ContentColumn } from "./content-column.tsx";
 import { PageContent } from "./page-content.tsx";
 
 const SIDEBAR_STORAGE_KEY = "tenon.sidebar";
 
 // The floating panel is 16rem wide; the sidebar width includes the gap around it. The icon rail's
-// panel is 64px, which centres a 40px item with 12px on each side (10px around 44px on touch).
+// panel is 64px, which centres a 40px item with 12px on each side (10px around 44px on touch). The
+// fixed sidebar starts below the header's 56px card, which includes its 1px borders.
 const SIDEBAR_SIZES: CSSProperties & Record<`--${string}`, string> = {
   "--sidebar-width": "calc(16rem + 2 * var(--float-gap))",
   "--sidebar-width-icon": "4rem",
+  "--app-header-bottom": "calc(var(--float-gap) + 3.5rem)",
 };
 
-// The signed-in layout: a grey canvas with the floating sidebar, the top-bar card and a scrolling
-// `main`. From 1024px the sidebar opens by default and remembers a manual collapse; between 768px
-// and 1024px it starts as the icon rail and expands only until reload; below 768px it is a drawer.
+// The signed-in layout on a grey canvas: a full-width floating header with the brand, then the
+// floating sidebar beside the content column. From 1024px the sidebar opens by default and
+// remembers a manual collapse; between 768px and 1024px it starts as the icon rail and expands only
+// until reload; below 768px it is a drawer.
 export function AppLayout() {
   const { t } = useTranslation(["common"]);
   // Only an explicit refresh replaces the page; other tab changes never re-render the layout.
@@ -74,7 +77,7 @@ export function AppLayout() {
             open={isDesktop ? isDesktopOpen : isTabletOpen}
             onOpenChange={changeOpen}
             style={SIDEBAR_SIZES}
-            className="h-dvh min-h-0 bg-canvas"
+            className="h-dvh min-h-0 flex-col bg-canvas"
           >
             <a
               href={`#${MAIN_CONTENT_ID}`}
@@ -87,22 +90,13 @@ export function AppLayout() {
             >
               {t("navigation.skipToContent")}
             </a>
-            <AppSidebar />
-            <div className="flex min-w-0 flex-1 flex-col pr-(--float-gap) max-md:pl-(--float-gap)">
-              <AppHeader />
-              <div className="relative flex min-h-0 flex-1 flex-col">
-                <NavigationProgress />
-                <main
-                  ref={mainRef}
-                  id={MAIN_CONTENT_ID}
-                  tabIndex={-1}
-                  data-scroll-restoration-id={MAIN_CONTENT_ID}
-                  className="min-h-0 flex-1 overflow-y-auto outline-none"
-                >
-                  {/* Keyed by page and explicit refresh, so each enters once; errors and 404 render here too. */}
-                  <PageContent key={contentKey} />
-                </main>
-              </div>
+            <AppHeader />
+            <div className="flex min-h-0 flex-1">
+              <AppSidebar />
+              <ContentColumn mainRef={mainRef}>
+                {/* Keyed by page and explicit refresh, so each enters once; errors and 404 render here too. */}
+                <PageContent key={contentKey} />
+              </ContentColumn>
             </div>
           </SidebarProvider>
         </TooltipProvider>

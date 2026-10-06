@@ -78,6 +78,7 @@
     "breadcrumb": "Breadcrumb",
     "toggleSidebar": "Toggle sidebar (⌘B)",
     "openMenu": "Open menu",
+    "closeMenu": "Close menu",
     "skipToContent": "Skip to main content",
     "loading": "Loading page",
     "users": "Users"
@@ -244,6 +245,9 @@
     "browser": "Browser",
     "solid": "Solid",
     "underline": "Underline",
+    "contentSurface": "Content surface",
+    "canvas": "Canvas",
+    "panel": "Panel",
     "none": "None",
     "fade": "Fade",
     "fade-up": "Fade up",
