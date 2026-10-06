@@ -99,6 +99,10 @@ export function createAuth(db: Db, config: Config, sendMail: SendMail | undefine
     },
     rateLimit: { enabled: true, storage: "database" },
     advanced: {
+      // Local checkouts share one cookie host; isolate only development sessions by their public port.
+      ...(config.APP_ENV === "development" && {
+        cookiePrefix: `tenon-dev-${new URL(config.BETTER_AUTH_URL).port || "default"}`,
+      }),
       database: { generateId: false },
       ipAddress: { ipAddressHeaders: [config.TRUSTED_IP_HEADER] },
     },

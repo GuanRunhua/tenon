@@ -1,0 +1,353 @@
+import { Radio } from "@base-ui/react/radio";
+import {
+  RiCheckLine,
+  RiCloseLine,
+  RiComputerLine,
+  RiMoonLine,
+  RiSettings3Line,
+  RiSunLine,
+} from "@remixicon/react";
+import { useId, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Button } from "#/components/ui/button.tsx";
+import { RadioGroup, RadioGroupItem } from "#/components/ui/radio-group.tsx";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+  SheetTrigger,
+} from "#/components/ui/sheet.tsx";
+import { Slider } from "#/components/ui/slider.tsx";
+import { Switch } from "#/components/ui/switch.tsx";
+import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
+import { useAppearance } from "#/hooks/use-appearance.ts";
+import { useChangeAppearance } from "#/hooks/use-change-appearance.ts";
+import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
+import { resolveDarkTheme } from "#/lib/instances/appearance.instance.ts";
+import type { AppearanceFailure } from "#/lib/instances/appearance.instance.ts";
+import { layoutPreferencesSchema, themeModeSchema } from "@tenon/contracts/schemas";
+
+import { BrandColorField } from "./brand-color-field.tsx";
+
+const THEME_ICONS = { light: RiSunLine, dark: RiMoonLine, system: RiComputerLine };
+
+// Enter the modal before Base UI hides the focused gear; its deferred initial focus then selects Close.
+function focusSettingsOnMount(element: HTMLDivElement | null) {
+  element?.focus({ preventScroll: true });
+}
+
+// The circle grows into dark and shrinks into light; a mode that keeps the theme changes instantly.
+function getThemeTransitionKind(nextDark: boolean, isDark: boolean) {
+  if (nextDark === isDark) {
+    return "immediate";
+  }
+  return nextDark ? "expand" : "shrink";
+}
+
+// A completion failure follows an acknowledged write: the value is saved, only the page update failed.
+function getSaveStatus(isChanging: boolean, failure: AppearanceFailure | undefined) {
+  if (isChanging) {
+    return "settings.saving";
+  }
+  if (failure?.kind === "completion") {
+    return "settings.savedNeedsReload";
+  }
+  if (failure) {
+    return "settings.saveFailed";
+  }
+  return "settings.saved";
+}
+
+// The panel stays mounted above its portal so closing it can flush the current valid preview.
+export function SettingsSheet() {
+  const { t } = useTranslation(["common"]);
+  const { appearance, isDark, isChanging, failure } = useAppearance();
+  const change = useChangeAppearance();
+  const id = useId();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const themeGroupRef = useRef<HTMLDivElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const isReloadRequired = Boolean(failure && failure.kind !== "rejected");
+  // Saving makes controls read-only without blurring focus; only recovery and unavailable options disable them.
+  const isContinuousReadOnly = isChanging && !change.isPreviewing;
+  const saveStatus = getSaveStatus(isChanging, failure);
+
+  return (
+    <Sheet
+      open={isOpen}
+      onOpenChange={(open) => {
+        setIsOpen(open);
+        if (!open) {
+          void change.commitPreview();
+        }
+      }}
+    >
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <SheetTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("settings.title")}
+                  className="size-9 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
+                />
+              }
+            />
+          }
+        >
+          <RiSettings3Line aria-hidden="true" className="size-4.5" />
+        </TooltipTrigger>
+        <TooltipContent>{t("settings.title")}</TooltipContent>
+      </Tooltip>
+      <SheetContent
+        render={<div ref={focusSettingsOnMount} tabIndex={-1} />}
+        showCloseButton={false}
+        initialFocus={closeRef}
+        className="settings-sheet"
+      >
+        <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-5 pr-2.5">
+          <SheetTitle className="font-semibold tracking-[-0.015em]">
+            {t("settings.title")}
+          </SheetTitle>
+          <SheetClose
+            render={
+              <Button
+                ref={closeRef}
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-10 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
+                aria-label={t("settings.close")}
+              />
+            }
+          >
+            <RiCloseLine aria-hidden="true" className="size-4.5" />
+          </SheetClose>
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col gap-7 overflow-y-auto p-5">
+          <SheetDescription>{t("settings.note")}</SheetDescription>
+          <section className="flex flex-col gap-4" aria-labelledby={`${id}-appearance`}>
+            <h3 id={`${id}-appearance`} className="text-xs font-medium text-muted-foreground">
+              {t("settings.appearance")}
+            </h3>
+            <div className="flex flex-col gap-2">
+              <span id={`${id}-theme`} className="font-medium">
+                {t("settings.themeMode")}
+              </span>
+              <RadioGroup
+                ref={themeGroupRef}
+                className="settings-segment"
+                aria-labelledby={`${id}-theme`}
+                value={appearance.themeMode}
+                disabled={isReloadRequired}
+                readOnly={isChanging}
+                aria-disabled={isChanging || isReloadRequired}
+                onValueChange={(value) => {
+                  const mode = themeModeSchema.parse(value);
+                  const nextDark = resolveDarkTheme(mode);
+                  // Base UI can target its sibling hidden input; anchor pointer and keyboard changes to the chosen option.
+                  const bounds = themeGroupRef.current
+                    ?.querySelector(`[data-theme-mode="${mode}"]`)
+                    ?.getBoundingClientRect();
+                  void change.changeAppearance(
+                    { themeMode: mode },
+                    {
+                      kind: getThemeTransitionKind(nextDark, isDark),
+                      origin: bounds
+                        ? { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }
+                        : undefined,
+                    },
+                  );
+                }}
+              >
+                {themeModeSchema.options.map((mode) => {
+                  const Icon = THEME_ICONS[mode];
+                  return (
+                    <Radio.Root
+                      key={mode}
+                      value={mode}
+                      data-theme-mode={mode}
+                      nativeButton
+                      render={<button type="button" aria-label={t(`appearance.${mode}`)} />}
+                    >
+                      <Icon aria-hidden="true" className="size-4" />
+                      {t(`appearance.${mode}`)}
+                    </Radio.Root>
+                  );
+                })}
+              </RadioGroup>
+            </div>
+            <BrandColorField
+              {...change}
+              isReloadRequired={isReloadRequired}
+              isContinuousReadOnly={isContinuousReadOnly}
+            />
+          </section>
+          <section className="flex flex-col gap-4" aria-labelledby={`${id}-layout`}>
+            <h3 id={`${id}-layout`} className="text-xs font-medium text-muted-foreground">
+              {t("settings.layout")}
+            </h3>
+            {(["tabs", "breadcrumb"] as const).map((key) => (
+              <div
+                key={key}
+                className="flex min-h-10 items-center justify-between gap-3 pointer-coarse:min-h-11"
+              >
+                <label id={`${id}-${key}-label`} htmlFor={`${id}-${key}`}>
+                  {t(`settings.${key}`)}
+                </label>
+                <Switch
+                  id={`${id}-${key}`}
+                  nativeButton
+                  render={<button type="button" aria-labelledby={`${id}-${key}-label`} />}
+                  checked={appearance.layout[key]}
+                  disabled={isReloadRequired}
+                  readOnly={isChanging}
+                  aria-disabled={isChanging || isReloadRequired}
+                  className="settings-switch"
+                  onCheckedChange={(checked) =>
+                    void change.changeAppearance(
+                      { layout: { [key]: checked } },
+                      { kind: "immediate" },
+                    )
+                  }
+                />
+              </div>
+            ))}
+            <div className="flex flex-col gap-2">
+              <span id={`${id}-style`} className="font-medium">
+                {t("settings.tabStyle")}
+              </span>
+              <RadioGroup
+                className="settings-segment"
+                aria-labelledby={`${id}-style`}
+                value={appearance.layout.tabStyle}
+                disabled={!appearance.layout.tabs || isReloadRequired}
+                readOnly={isChanging}
+                aria-disabled={!appearance.layout.tabs || isChanging || isReloadRequired}
+                onValueChange={(value) =>
+                  void change.changeAppearance(
+                    { layout: { tabStyle: layoutPreferencesSchema.shape.tabStyle.parse(value) } },
+                    { kind: "immediate" },
+                  )
+                }
+              >
+                {layoutPreferencesSchema.shape.tabStyle.unwrap().options.map((style) => (
+                  <Radio.Root
+                    key={style}
+                    value={style}
+                    nativeButton
+                    render={<button type="button" aria-label={t(`settings.${style}`)} />}
+                  >
+                    {t(`settings.${style}`)}
+                  </Radio.Root>
+                ))}
+              </RadioGroup>
+            </div>
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center justify-between gap-3">
+                <span id={`${id}-width`} className="font-medium">
+                  {t("settings.tabMaxWidth")}
+                </span>
+                {/* The slider announces its own value; a live output would announce each step twice. */}
+                <output aria-live="off" className="text-xs text-muted-foreground tabular-nums">
+                  {t("settings.widthValue", { width: appearance.layout.tabMaxWidth })}
+                </output>
+              </div>
+              <Slider
+                className="settings-slider"
+                aria-labelledby={`${id}-width`}
+                value={[appearance.layout.tabMaxWidth]}
+                min={120}
+                max={320}
+                step={8}
+                // Base UI's default large step of 10 would leave the contract's 8px grid.
+                largeStep={40}
+                disabled={!appearance.layout.tabs || isReloadRequired}
+                aria-disabled={!appearance.layout.tabs || isContinuousReadOnly || isReloadRequired}
+                onValueChange={(value) => {
+                  const width = Array.isArray(value) ? value[0] : value;
+                  if (typeof width === "number") {
+                    change.previewChange({ layout: { tabMaxWidth: width } });
+                  }
+                }}
+                onValueCommitted={() => void change.commitPreview()}
+              />
+            </div>
+            <div className="flex flex-col gap-2">
+              <span id={`${id}-transition`} className="font-medium">
+                {t("settings.pageTransition")}
+              </span>
+              <RadioGroup
+                className="grid grid-cols-2 gap-2"
+                aria-labelledby={`${id}-transition`}
+                value={appearance.layout.pageTransition}
+                disabled={isReloadRequired}
+                readOnly={isChanging}
+                aria-disabled={isChanging || isReloadRequired}
+                onValueChange={(value) =>
+                  void change.changeAppearance(
+                    {
+                      layout: {
+                        pageTransition: layoutPreferencesSchema.shape.pageTransition.parse(value),
+                      },
+                    },
+                    { kind: "immediate" },
+                  )
+                }
+              >
+                {layoutPreferencesSchema.shape.pageTransition.unwrap().options.map((transition) => (
+                  <label
+                    key={transition}
+                    htmlFor={`${id}-${transition}`}
+                    className="settings-radio-card"
+                  >
+                    <RadioGroupItem
+                      id={`${id}-${transition}`}
+                      value={transition}
+                      className="focus-visible:ring-2 focus-visible:ring-ring"
+                    />
+                    <span>{t(`settings.${transition}`)}</span>
+                  </label>
+                ))}
+              </RadioGroup>
+            </div>
+          </section>
+        </div>
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t px-5 py-3.5">
+          <output className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+            {saveStatus === "settings.saved" && (
+              <RiCheckLine aria-hidden="true" className="size-4" />
+            )}
+            {t(saveStatus)}
+          </output>
+          {isReloadRequired ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-10 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
+              onClick={() => window.location.reload()}
+            >
+              {t("navigation.reload")}
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              aria-disabled={isChanging}
+              className="h-10 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
+              onClick={() => void change.changeAppearance(DEFAULT_APPEARANCE, { kind: "fade" })}
+            >
+              {t("settings.reset")}
+            </Button>
+          )}
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}

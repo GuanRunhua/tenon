@@ -98,7 +98,8 @@
     "light": "亮色",
     "dark": "暗色",
     "systemLight": "跟随系统（当前：亮色）",
-    "systemDark": "跟随系统（当前：暗色）"
+    "systemDark": "跟随系统（当前：暗色）",
+    "system": "跟随系统"
   },
   "toast": {
     "close": "关闭提示",
@@ -209,5 +210,43 @@
     "emailPrefix": "邮箱：",
     "passwordPrefix": "初始密码：",
     "setupNote": "首次登录后需要设置新密码。"
+  },
+  "settings": {
+    "title": "界面设置",
+    "close": "关闭设置",
+    "note": "更改会自动保存到你的账号。",
+    "appearance": "外观",
+    "themeMode": "主题模式",
+    "brandColor": "主色",
+    "customColor": "自定义主色",
+    "hex": "十六进制颜色",
+    "invalidHex": "请输入六位十六进制颜色，例如 #245FD4。",
+    "actualColor": "实际颜色",
+    "adjusted": "已调整明度，确保文字清晰可读。",
+    "layout": "布局",
+    "tabs": "显示页面标签",
+    "breadcrumb": "显示面包屑",
+    "tabStyle": "标签样式",
+    "tabMaxWidth": "标签最大宽度",
+    "widthValue": "{{width}}px",
+    "pageTransition": "页面进入动画",
+    "saving": "正在保存…",
+    "saved": "已保存",
+    "savedNeedsReload": "已保存，刷新页面后完成应用",
+    "saveFailed": "保存未完成",
+    "reset": "恢复默认",
+    "blue": "蓝色",
+    "violet": "紫色",
+    "rose": "玫红",
+    "orange": "橙色",
+    "green": "绿色",
+    "teal": "青色",
+    "browser": "浏览器式",
+    "solid": "实心",
+    "underline": "下划线",
+    "none": "无",
+    "fade": "淡入",
+    "fade-up": "淡入上滑",
+    "fade-scale": "淡入缩放"
   }
 }

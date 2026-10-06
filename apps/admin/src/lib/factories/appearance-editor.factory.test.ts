@@ -1,0 +1,195 @@
+import { QueryClient } from "@tanstack/react-query";
+import { afterEach, expect, it, vi } from "vite-plus/test";
+
+import { removeCachedAccount, setCachedAccount } from "#/lib/apis/account/me.api.ts";
+import {
+  APPEARANCE_COMMIT_DELAY,
+  DEFAULT_APPEARANCE,
+} from "#/lib/constants/appearance.constants.ts";
+import {
+  applyAccountAppearance,
+  getAppearanceSnapshot,
+} from "#/lib/instances/appearance.instance.ts";
+import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
+import { appearanceSchema } from "@tenon/contracts/schemas";
+import type { UpdatePreferencesInput } from "@tenon/contracts/schemas";
+import { TenonCommunicationException } from "@tenon/exceptions";
+
+import { createAppearanceEditor } from "./appearance-editor.factory.ts";
+import type { AppearanceOperation } from "./appearance-editor.factory.ts";
+
+type Account = Awaited<ReturnType<typeof orpcClient.account.me>>;
+type SaveRequest = {
+  patch: UpdatePreferencesInput;
+  resolve: () => void;
+  reject: (error: unknown) => void;
+};
+
+// Seed the real account cache and appearance store; only browser APIs and the request are fixtures.
+function createEditor({ isGuest = false } = {}) {
+  vi.stubGlobal("window", {
+    matchMedia: () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }),
+  });
+  vi.stubGlobal("document", {
+    documentElement: {
+      classList: { toggle: () => {} },
+      style: { colorScheme: "", setProperty: () => {} },
+    },
+  });
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
+  const queryClient = new QueryClient();
+  const account: Account = {
+    id: crypto.randomUUID(),
+    email: "editor@example.test",
+    name: "Editor",
+    locale: "en",
+    isPasswordSetupRequired: false,
+    appearance: DEFAULT_APPEARANCE,
+    permissions: [],
+  };
+  if (!isGuest) {
+    setCachedAccount(queryClient, account);
+  }
+  applyAccountAppearance(isGuest ? null : account);
+  const requests: SaveRequest[] = [];
+  // Like the preference mutation, an acknowledgement replaces the cached account before resolving.
+  const save = vi.fn<(patch: UpdatePreferencesInput) => Promise<undefined>>((patch) => {
+    const { promise, resolve, reject } = Promise.withResolvers<undefined>();
+    requests.push({
+      patch,
+      resolve: () => {
+        const appearance = appearanceSchema.parse({
+          ...account.appearance,
+          ...patch,
+          layout: { ...account.appearance.layout, ...patch.layout },
+        });
+        setCachedAccount(queryClient, { ...account, appearance });
+        resolve(undefined);
+      },
+      reject,
+    });
+    return promise;
+  });
+  let previewOperation: AppearanceOperation | undefined;
+  const editor = createAppearanceEditor({
+    queryClient,
+    save,
+    setPreviewOperation: (update) => {
+      previewOperation = typeof update === "function" ? update(previewOperation) : update;
+    },
+  });
+  return { editor, save, requests, queryClient, getPreviewOperation: () => previewOperation };
+}
+
+function getTabMaxWidth() {
+  return getAppearanceSnapshot().appearance.layout.tabMaxWidth;
+}
+
+afterEach(() => {
+  applyAccountAppearance(null);
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+it("lets a save in flight finish after its owner unmounts, then saves input from the flight", async () => {
+  const { editor, requests } = createEditor();
+  editor.previewChange({ layout: { tabMaxWidth: 248 } });
+  const saving = editor.commitPreview();
+  editor.previewChange({ layout: { tabMaxWidth: 256 } });
+  editor.dispose();
+  requests[0]?.resolve();
+  await vi.waitFor(() => expect(requests).toHaveLength(2));
+  expect(requests[1]?.patch).toStrictEqual({ layout: { tabMaxWidth: 256 } });
+  requests[1]?.resolve();
+  await saving;
+  expect(getTabMaxWidth()).toBe(256);
+  expect(getAppearanceSnapshot().isChanging).toBe(false);
+});
+
+it("keeps an uncertain write's recovery lock after its owner unmounts", async () => {
+  const { editor, save, requests } = createEditor();
+  editor.previewChange({ layout: { tabMaxWidth: 248 } });
+  const saving = editor.commitPreview();
+  editor.dispose();
+  requests[0]?.reject(new TenonCommunicationException("network"));
+  await saving;
+  expect(getAppearanceSnapshot().failure?.kind).toBe("unconfirmed");
+  expect(getTabMaxWidth()).toBe(DEFAULT_APPEARANCE.layout.tabMaxWidth);
+  editor.previewChange({ layout: { tabMaxWidth: 264 } });
+  await editor.commitPreview();
+  expect(save).toHaveBeenCalledOnce();
+});
+
+it("saves pending input immediately when its owner unmounts", async () => {
+  const { editor, save, requests, getPreviewOperation } = createEditor();
+  editor.previewChange({ layout: { tabMaxWidth: 248 } });
+  editor.dispose();
+  expect(save).toHaveBeenCalledExactlyOnceWith({ layout: { tabMaxWidth: 248 } });
+  requests[0]?.resolve();
+  await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
+  expect(getTabMaxWidth()).toBe(248);
+  expect(getPreviewOperation()).toBeUndefined();
+});
+
+it("publishes the continuous operation only while it is current", async () => {
+  const { editor, requests, getPreviewOperation } = createEditor();
+  editor.previewChange({ brandColor: "#ce2854" });
+  expect(getPreviewOperation()).toBeDefined();
+  const saving = editor.commitPreview();
+  requests[0]?.resolve();
+  await saving;
+  expect(getPreviewOperation()).toBeUndefined();
+});
+
+it("drops a delayed intent once the account cache changes owner", async () => {
+  vi.useFakeTimers();
+  const { editor, save, queryClient, getPreviewOperation } = createEditor();
+  editor.previewChange({ layout: { tabMaxWidth: 248 } });
+  removeCachedAccount(queryClient);
+  editor.handleCacheChange();
+  expect(getPreviewOperation()).toBeUndefined();
+  await vi.advanceTimersByTimeAsync(APPEARANCE_COMMIT_DELAY);
+  editor.dispose();
+  expect(save).not.toHaveBeenCalled();
+});
+
+it("restores the original value when the first continuous save is explicitly rejected", async () => {
+  const { editor, requests } = createEditor();
+  editor.previewChange({ layout: { tabMaxWidth: 248 } });
+  const saving = editor.commitPreview();
+  requests[0]?.reject(new Error("Forbidden"));
+  await saving;
+  expect(getTabMaxWidth()).toBe(DEFAULT_APPEARANCE.layout.tabMaxWidth);
+  expect(getAppearanceSnapshot().failure?.kind).toBe("rejected");
+  expect(getAppearanceSnapshot().isChanging).toBe(false);
+});
+
+it("restores the original value quietly when a continuous save is cancelled", async () => {
+  const { editor, requests } = createEditor();
+  editor.previewChange({ layout: { tabMaxWidth: 248 } });
+  const saving = editor.commitPreview();
+  requests[0]?.reject(new TenonCommunicationException("cancelled"));
+  await saving;
+  expect(getTabMaxWidth()).toBe(DEFAULT_APPEARANCE.layout.tabMaxWidth);
+  expect(getAppearanceSnapshot().failure).toBeUndefined();
+});
+
+it("keeps a guest's continuous preview in the browser, through idle commit or unmount", async () => {
+  vi.useFakeTimers();
+  const { editor, save, getPreviewOperation } = createEditor({ isGuest: true });
+  editor.previewChange({ layout: { tabMaxWidth: 248 } });
+  await vi.advanceTimersByTimeAsync(APPEARANCE_COMMIT_DELAY);
+  expect(getTabMaxWidth()).toBe(248);
+  expect(getAppearanceSnapshot().isChanging).toBe(false);
+  expect(getPreviewOperation()).toBeUndefined();
+  editor.previewChange({ layout: { tabMaxWidth: 256 } });
+  editor.dispose();
+  await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
+  expect(getTabMaxWidth()).toBe(256);
+  expect(save).not.toHaveBeenCalled();
+});

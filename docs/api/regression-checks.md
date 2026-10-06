@@ -30,6 +30,7 @@ In the current [account contract](../../packages/contracts/src/modules/account/a
 | Self-service update with locale or nested preference fields | Persisted account preference remains unchanged, regardless of whether auth rejects or ignores the unknown fields |
 | No session | `UNAUTHORIZED`; Admin resolves the absent session to `me: null` |
 | Sign-out completed | The formerly valid cookie is rejected with `UNAUTHORIZED` |
+| Concurrent development localhost ports | With independent databases, a common secret and a browser-style host/path/name cookie jar, signing in or out at the second port preserves the first port's session and actor; a brand change saves and survives a fresh login. Single-origin saves still work; test/production cookie names remain unchanged |
 | Unexpected `me` or `signInOptions` input | `BAD_REQUEST` |
 | Unexpected backend failure, including a non-Error HTTP throw | `INTERNAL_SERVER_ERROR` DTO with codeNumber 10007 and the response request ID; one diagnostic with original message/stack and bounded causes, without a request snapshot or arbitrary exception data |
 | Missing, empty or invalid request ID | Generated UUID shared by DTO, logs and response, including Worker initialization failure; valid IDs preserved; concurrent requests never exchange IDs |

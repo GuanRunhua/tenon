@@ -15,19 +15,27 @@ import type { orpcRouter } from "#/modules/orpc.router.ts";
 export const TEST_ORIGIN = "http://localhost:3000";
 
 // mailLog selects the log mail provider and receives its messages; without it no provider is
-// configured. databaseUrl replaces the shared test database for tests that need their own.
+// configured. databaseUrl replaces the shared test database for tests that need their own;
+// origin and appEnv model a development checkout, such as one of several on localhost.
 export function createTestRuntime({
   databaseUrl = inject("databaseUrl"),
   mailLog,
-}: { databaseUrl?: string; mailLog?: Logger } = {}) {
+  origin = TEST_ORIGIN,
+  appEnv = "test",
+}: {
+  databaseUrl?: string;
+  mailLog?: Logger;
+  origin?: string;
+  appEnv?: "test" | "development";
+} = {}) {
   const config = loadConfig({
     DATABASE_URL: databaseUrl,
     BETTER_AUTH_SECRET: inject("authSecret"),
-    BETTER_AUTH_URL: TEST_ORIGIN,
+    BETTER_AUTH_URL: origin,
     TRUSTED_IP_HEADER: "x-real-ip",
     APP_VERSION: "test",
     APP_COMMIT: "test",
-    APP_ENV: "test",
+    APP_ENV: appEnv,
     ...(mailLog && { MAIL_PROVIDER: "log" }),
     LOG_LEVEL: "error",
   });

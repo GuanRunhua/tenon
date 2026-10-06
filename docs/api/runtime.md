@@ -20,6 +20,12 @@ Keep the trusted IP header aligned with the deployment: `cf-connecting-ip` on Cl
 
 A new setting also goes in `dev.passThroughEnv` in the root [turbo.json](../../turbo.json): Turbo's strict environment mode drops exported variables it does not list, so a value exported in the shell would never reach `pnpm dev`. Values in `apps/api/.env.local` are read by Node itself and are unaffected.
 
+## Development authentication cookies
+
+Cookies are shared by hostname and path, even when localhost ports differ. In `APP_ENV=development`, `createAuth` uses the Better Auth cookie prefix `tenon-dev-<public origin port>`, derived from `BETTER_AUTH_URL`; a missing or canonical default port (HTTP 80 / HTTPS 443) uses `tenon-dev-default`. HTTPS keeps Better Auth's `__Secure-` prefix and Secure attribute. Each checkout's Admin origin therefore has its own authentication cookies, so another checkout signing in or out cannot replace its session. The same origin still shares its session across tabs.
+
+`test` and `production` keep Better Auth's default cookie names. Enabling the development prefix requires a fresh sign-in once; legacy cookies are not read or cleared. No environment setting or database migration is needed.
+
 ## HTTP surface
 
 | HTTP surface | Required behavior |

@@ -1,14 +1,20 @@
 import { eq } from "drizzle-orm";
-import { beforeAll, expect, it } from "vite-plus/test";
+import { beforeAll, expect, inject, it } from "vite-plus/test";
+import { z } from "zod";
 
+import { app } from "#/app.ts";
+import { loadConfig } from "#/infra/config/config.loader.ts";
 import { rateLimits, users } from "#/infra/db/schema/auth.table.ts";
 import type { Logger } from "#/infra/log/logger.factory.ts";
+import { createTestDatabase } from "#test/database.ts";
 import {
   createAuthRequest,
   createRpcClient,
   createTestRuntime,
   getSessionCookie,
 } from "#test/runtime.ts";
+
+import { createAuth } from "./auth.factory.ts";
 
 let runtime: ReturnType<typeof createTestRuntime>;
 let mailRuntime: ReturnType<typeof createTestRuntime>;
@@ -440,3 +446,245 @@ it("keeps password reset unavailable without a mail provider", async () => {
   ).resolves.toStrictEqual([]);
   expect(getMailTo(account.email)).toStrictEqual([]);
 });
+
+// Use actual development origins and independent databases; the common secret matches concurrent local checkouts.
+function createDevelopmentRuntime(databaseUrl: string, origin: string) {
+  return { ...createTestRuntime({ databaseUrl, origin, appEnv: "development" }), origin };
+}
+
+// A failed assertion still closes every pool and drops every disposable database.
+async function withDevelopmentOrigins(
+  origins: readonly string[],
+  run: (targets: ReturnType<typeof createDevelopmentRuntime>[]) => Promise<void>,
+) {
+  const databases: Awaited<ReturnType<typeof createTestDatabase>>[] = [];
+  const targets: ReturnType<typeof createDevelopmentRuntime>[] = [];
+  try {
+    for (const origin of origins) {
+      const database = await createTestDatabase(inject("databaseServerUrl"));
+      databases.push(database);
+      targets.push(createDevelopmentRuntime(database.url, origin));
+    }
+    await run(targets);
+  } finally {
+    try {
+      await Promise.all(targets.map((target) => target.pool.end()));
+    } finally {
+      await Promise.all(databases.map((database) => database.drop()));
+    }
+  }
+}
+
+// Browser cookies are keyed by host, path and name; a different port does not create a separate cookie slot.
+function createHostCookieJar() {
+  const cookies = new Map<string, { host: string; path: string; pair: string }>();
+  return async (
+    target: ReturnType<typeof createDevelopmentRuntime>,
+    path: string,
+    body?: unknown,
+    method = body === undefined ? "GET" : "POST",
+  ) => {
+    const url = new URL(path, target.origin);
+    const headers = new Headers({ origin: target.origin, "x-real-ip": "192.0.2.212" });
+    headers.set(
+      "cookie",
+      [...cookies.values()]
+        .filter(
+          (cookie) =>
+            cookie.host === url.hostname &&
+            (url.pathname === cookie.path ||
+              url.pathname.startsWith(cookie.path.endsWith("/") ? cookie.path : `${cookie.path}/`)),
+        )
+        .map((cookie) => cookie.pair)
+        .join("; "),
+    );
+    if (body !== undefined) {
+      headers.set("content-type", "application/json");
+    }
+    const response = await app.fetch(
+      new Request(url, {
+        method,
+        headers,
+        ...(method !== "GET" && body !== undefined ? { body: JSON.stringify(body) } : {}),
+      }),
+      target,
+    );
+    for (const setCookie of response.headers.getSetCookie()) {
+      const [pair = "", ...attributes] = setCookie.split(";");
+      const name = pair.slice(0, pair.indexOf("="));
+      const cookiePath =
+        attributes
+          .find((attribute) => attribute.trim().toLowerCase().startsWith("path="))
+          ?.trim()
+          .slice(5) ?? "/";
+      const key = `${url.hostname}|${cookiePath}|${name}`;
+      if (attributes.some((attribute) => attribute.trim().toLowerCase() === "max-age=0")) {
+        cookies.delete(key);
+      } else {
+        cookies.set(key, { host: url.hostname, path: cookiePath, pair });
+      }
+    }
+    return response;
+  };
+}
+
+// Reuse the real SDK serializer, including bodyless void calls, then route its request through the shared jar.
+function createDevelopmentClient(
+  target: ReturnType<typeof createDevelopmentRuntime>,
+  send: ReturnType<typeof createHostCookieJar>,
+) {
+  return createRpcClient(async (request) => {
+    const body = await request.text();
+    const url = new URL(request.url);
+    return send(
+      target,
+      `${url.pathname}${url.search}`,
+      body ? JSON.parse(body) : undefined,
+      request.method,
+    );
+  });
+}
+const cookieErrorResponseSchema = z.object({ json: z.object({ code: z.string() }) });
+const cookieSessionResponseSchema = z.object({ session: z.object({ id: z.uuid() }) }).nullable();
+
+it("persists a brand change through a fresh login at one development origin", async () => {
+  await withDevelopmentOrigins(["http://localhost:16000"], async ([main]) => {
+    if (!main) {
+      throw new Error("Expected the development runtime");
+    }
+    const email = `${crypto.randomUUID()}@example.test`;
+    const password = crypto.randomUUID();
+    const { user } = await main.auth.api.createUser({
+      body: { email, password, name: "Origin control" },
+    });
+    const send = createHostCookieJar();
+    const client = createDevelopmentClient(main, send);
+    expect((await send(main, "/api/auth/sign-in/email", { email, password })).status).toBe(200);
+    const before = await client.account.me();
+    expect(before.id).toBe(user.id);
+    expect(before.appearance.brandColor).toBe("#245fd4");
+    expect(
+      (await send(main, "/api/rpc/account/updatePreferences", { json: { brandColor: "#ce2854" } }))
+        .status,
+    ).toBe(200);
+    expect((await send(main, "/api/auth/sign-in/email", { email, password })).status).toBe(200);
+    const after = await client.account.me();
+    expect(after.id).toBe(user.id);
+    expect(after.appearance.brandColor).toBe("#ce2854");
+  });
+});
+
+it("keeps the first development origin signed in and persists its brand after a second localhost port signs in", async () => {
+  await withDevelopmentOrigins(
+    ["http://localhost:16000", "http://localhost:16002"],
+    async ([main, secondary]) => {
+      if (!main || !secondary) {
+        throw new Error("Expected two development runtimes");
+      }
+      const email = `${crypto.randomUUID()}@example.test`;
+      const password = crypto.randomUUID();
+      const [first, second] = await Promise.all(
+        [main, secondary].map((target) =>
+          target.auth.api.createUser({ body: { email, password, name: "Origin isolation" } }),
+        ),
+      );
+      if (!first || !second) {
+        throw new Error("Expected both fixture accounts");
+      }
+      const send = createHostCookieJar();
+      const client = createDevelopmentClient(main, send);
+      const secondaryClient = createDevelopmentClient(secondary, send);
+      expect((await send(main, "/api/auth/sign-in/email", { email, password })).status).toBe(200);
+      const before = await client.account.me();
+      expect(before.id).toBe(first.user.id);
+      expect(before.appearance.brandColor).toBe("#245fd4");
+      const originalSession = cookieSessionResponseSchema.parse(
+        await (await send(main, "/api/auth/get-session")).json(),
+      );
+      expect(originalSession).not.toBeNull();
+      expect((await send(secondary, "/api/auth/sign-in/email", { email, password })).status).toBe(
+        200,
+      );
+      const secondaryAccount = await secondaryClient.account.me();
+      expect(secondaryAccount.id).toBe(second.user.id);
+      const saved = await send(main, "/api/rpc/account/updatePreferences", {
+        json: { brandColor: "#ce2854" },
+      });
+      const saveError = cookieErrorResponseSchema.safeParse(await saved.json());
+      const currentSession = cookieSessionResponseSchema.parse(
+        await (await send(main, "/api/auth/get-session")).json(),
+      );
+      expect((await send(secondary, "/api/auth/sign-out", {})).status).toBe(200);
+      await expect(secondaryClient.account.me()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+      const sessionAfterSecondarySignOut = cookieSessionResponseSchema.parse(
+        await (await send(main, "/api/auth/get-session")).json(),
+      );
+      // Observe fresh-login readback before asserting the write, so a failure reports the actual lost value too.
+      expect((await send(main, "/api/auth/sign-in/email", { email, password })).status).toBe(200);
+      const after = await client.account.me();
+      expect({
+        status: saved.status,
+        code: saveError.success ? saveError.data.json.code : "success",
+        sessionPreserved: currentSession?.session.id === originalSession?.session.id,
+        sessionAfterSecondarySignOutPreserved:
+          sessionAfterSecondarySignOut?.session.id === originalSession?.session.id,
+        sameAccount: after.id === first.user.id,
+        brandAfterLogin: after.appearance.brandColor,
+      }).toStrictEqual({
+        status: 200,
+        code: "success",
+        sessionPreserved: true,
+        sessionAfterSecondarySignOutPreserved: true,
+        sameAccount: true,
+        brandAfterLogin: "#ce2854",
+      });
+    },
+  );
+});
+
+const DEFAULT_COOKIE_ENVIRONMENTS = ["test", "production"] as const;
+
+it("uses canonical development ports and preserves HTTPS secure cookie prefixes", async () => {
+  const cases = [
+    ["http://localhost", "tenon-dev-default.session_token", false],
+    ["http://localhost:80", "tenon-dev-default.session_token", false],
+    ["https://localhost", "__Secure-tenon-dev-default.session_token", true],
+    ["https://localhost:443", "__Secure-tenon-dev-default.session_token", true],
+    ["https://localhost:16000", "__Secure-tenon-dev-16000.session_token", true],
+  ] as const;
+  expect(cases).toHaveLength(5);
+  for (const [origin, name, isSecure] of cases) {
+    const auth = createAuth(
+      runtime.db,
+      loadConfig({ ...runtime.config, APP_ENV: "development", BETTER_AUTH_URL: origin }),
+      undefined,
+    );
+    const context = await auth.$context;
+    expect(context.authCookies.sessionToken).toMatchObject({
+      name,
+      attributes: { secure: isSecure },
+    });
+  }
+});
+
+it.each(DEFAULT_COOKIE_ENVIRONMENTS)(
+  "retains Better Auth's default cookie names in %s",
+  async (environment) => {
+    expect(DEFAULT_COOKIE_ENVIRONMENTS).toHaveLength(2);
+    const config = loadConfig({ ...runtime.config, APP_ENV: environment });
+    const auth = createAuth(runtime.db, config, undefined);
+    const email = `${crypto.randomUUID()}@example.test`;
+    const password = crypto.randomUUID();
+    await auth.api.createUser({ body: { email, password, name: "Default cookie control" } });
+    const response = await app.fetch(
+      createAuthRequest("/api/auth/sign-in/email", { email, password }, { "x-real-ip": nextIp() }),
+      { config, db: runtime.db, auth, runtime: "node" },
+    );
+    expect(response.status).toBe(200);
+    const cookieNames = response.headers
+      .getSetCookie()
+      .map((cookie) => cookie.slice(0, cookie.indexOf("=")));
+    expect(cookieNames).toContain("better-auth.session_token");
+    expect(cookieNames.some((name) => name.startsWith("tenon-dev-"))).toBe(false);
+  },
+);

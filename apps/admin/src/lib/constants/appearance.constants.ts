@@ -11,6 +11,8 @@ export const THEME_FADE_DURATION = 250;
 export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 // Rejected saves leave time to read their reference; required recovery has no timeout.
 export const APPEARANCE_ERROR_TIMEOUT = 10_000;
+// Continuous colour and width input saves after this much idle time, or earlier on release or close.
+export const APPEARANCE_COMMIT_DELAY = 500;
 export const BRAND_PRESETS = [
   { id: "blue", hex: DEFAULT_BRAND_COLOR },
   { id: "violet", hex: "#7d40c8" },
