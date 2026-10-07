@@ -1,4 +1,4 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 
 import { LayoutError } from "#/components/errors/layout-error/layout-error.tsx";
 import { AppLayout } from "#/components/layout/app-layout/app-layout.tsx";
@@ -6,8 +6,11 @@ import { PageTabsProvider } from "#/components/layout/page-tabs-provider/page-ta
 import { loadCurrentAccount } from "#/lib/apis/account/me.api.ts";
 import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
 import { applyLocale } from "#/lib/utils/locale.util.ts";
+import { listDescendantRoutes } from "#/lib/utils/navigation.util.ts";
 import { loadRouteNamespaces } from "#/lib/utils/route-namespaces.util.ts";
 import { defineAbilityFor } from "@tenon/contracts/permissions";
+
+import { redirectFromMenuParent } from "./-utils/menu-parent-redirect.util.ts";
 
 export const Route = createFileRoute("/_app")({
   ssr: false,
@@ -22,7 +25,24 @@ export const Route = createFileRoute("/_app")({
     applyAccountAppearance(me);
     await loadRouteNamespaces(context.i18n, matches);
     await applyLocale(context.i18n, me.locale);
-    return { me, ability: defineAbilityFor(me.permissions) };
+    const ability = defineAbilityFor(me.permissions);
+    // The router is out of reach here, so the menu comes from this layout's own route objects.
+    const routes = listDescendantRoutes(Route);
+    const emptyMenuParentId = redirectFromMenuParent({ matches, routes, ability });
+    return { me, ability, emptyMenuParentId };
+  },
+  // A 404 thrown from `beforeLoad` would leave this layout pending without its context, so the
+  // loader throws it at the menu parent's own route, inside the layout. It runs on every
+  // navigation, before the page commits, because the layout's match outlives its pages. The
+  // parent-address regression test mirrors these options, so change both together.
+  shouldReload: true,
+  loader: {
+    handler: ({ context }) => {
+      if (context.emptyMenuParentId) {
+        throw notFound({ routeId: context.emptyMenuParentId });
+      }
+    },
+    staleReloadMode: "blocking",
   },
   component: AuthenticatedLayout,
   errorComponent: LayoutError,

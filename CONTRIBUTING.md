@@ -37,10 +37,10 @@ Rebase the branch onto `main` from its worktree. When both added migrations, del
 
 ### Merge and clean up
 
-Until the repository has a remote, merges happen locally; the change that adds a GitHub remote replaces this section with the pull request flow.
+Changes reach `main` through GitHub pull requests.
 
 1. In the worktree, pass the [local checks](#local-checks).
-2. With explicit authorization for this merge, run `git merge --squash <branch>` in the main checkout and commit.
+2. With explicit push authorization, push the branch and open a pull request targeting `main`. After review and explicit merge authorization, squash-merge the pull request and update local `main` with `git pull --ff-only`.
 3. That authorization covers removing the worktree, its branch and its database. Stop the processes running in the worktree first (dev servers, language servers, index daemons), and ask before stopping any you did not start.
 
 ```sh
