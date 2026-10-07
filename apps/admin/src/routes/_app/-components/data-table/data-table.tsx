@@ -27,6 +27,11 @@ export const DATA_TABLE_FEATURES = tableFeatures({
   rowPaginationFeature,
   rowSortingFeature,
 });
+const SORT_ICONS = {
+  ascending: RiArrowUpLine,
+  descending: RiArrowDownLine,
+  none: RiArrowUpDownLine,
+};
 type DataTableProps<Data extends { id: string }> = {
   items: readonly Data[];
   columns: ColumnDef<typeof DATA_TABLE_FEATURES, Data>[];
@@ -44,6 +49,20 @@ type DataTableProps<Data extends { id: string }> = {
   tableRef?: Ref<HTMLDivElement>;
   label?: string;
 };
+// Only the effective sort's column, the default included, has a direction; the others are unsorted.
+function getSortDirection(effectiveSort: string, field: string) {
+  if (effectiveSort.replace(/^-/, "") !== field) {
+    return "none";
+  }
+  return effectiveSort.startsWith("-") ? "descending" : "ascending";
+}
+// The label names the order a click applies; clearing an override returns to the default sort.
+function getSortLabelKey(next: string | undefined) {
+  if (next === undefined) {
+    return "lists.sortDefault";
+  }
+  return next.startsWith("-") ? "lists.sortDescending" : "lists.sortAscending";
+}
 // Server data and URL state drive the v9 table; no client filtering, sorting or slicing is applied.
 export function DataTable<Data extends { id: string }>({
   items,
@@ -97,18 +116,13 @@ export function DataTable<Data extends { id: string }>({
               {group.headers.map((header) => {
                 const field = header.column.id;
                 const canSort = sortFields.includes(field);
-                const isCurrent = effectiveSort.replace(/^-/, "") === field;
-                const isDescending = isCurrent && effectiveSort.startsWith("-");
+                const direction = getSortDirection(effectiveSort, field);
                 const next = getNextSort(sort, field);
                 const label =
                   typeof header.column.columnDef.header === "string"
                     ? header.column.columnDef.header
                     : field;
-                const Icon = isCurrent
-                  ? isDescending
-                    ? RiArrowDownLine
-                    : RiArrowUpLine
-                  : RiArrowUpDownLine;
+                const Icon = SORT_ICONS[direction];
                 return (
                   <TableHead
                     key={header.id}
@@ -117,37 +131,23 @@ export function DataTable<Data extends { id: string }>({
                       header.column.getIsPinned() === "end" &&
                         "sticky right-0 z-10 w-16 text-right",
                     )}
-                    aria-sort={
-                      canSort
-                        ? isCurrent
-                          ? isDescending
-                            ? "descending"
-                            : "ascending"
-                          : "none"
-                        : undefined
-                    }
+                    aria-sort={canSort ? direction : undefined}
                   >
-                    {header.isPlaceholder ? null : canSort ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className="-ml-2 h-10 gap-2 px-2 pointer-coarse:h-11"
-                        aria-label={t(
-                          next === undefined
-                            ? "lists.sortDefault"
-                            : next.startsWith("-")
-                              ? "lists.sortDescending"
-                              : "lists.sortAscending",
-                          { field: label },
-                        )}
-                        onClick={() => onSortChange(next)}
-                      >
+                    {!header.isPlaceholder &&
+                      (canSort ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          className="-ml-2 h-10 gap-2 px-2 pointer-coarse:h-11"
+                          aria-label={t(getSortLabelKey(next), { field: label })}
+                          onClick={() => onSortChange(next)}
+                        >
+                          <table.FlexRender header={header} />
+                          <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
+                        </Button>
+                      ) : (
                         <table.FlexRender header={header} />
-                        <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
-                      </Button>
-                    ) : (
-                      <table.FlexRender header={header} />
-                    )}
+                      ))}
                   </TableHead>
                 );
               })}

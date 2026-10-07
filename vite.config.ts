@@ -22,6 +22,7 @@ export default defineConfig({
       eqeqeq: "error",
       "no-var": "error",
       "prefer-const": "error",
+      "no-nested-ternary": "error",
       "no-unused-vars": [
         "error",
         {
@@ -110,6 +111,13 @@ export default defineConfig({
         files: ["apps/admin/src/routes/**/*.{ts,tsx}"],
         rules: {
           "unicorn/filename-case": "off",
+        },
+      },
+      {
+        // The shadcn CLI owns these files; keep them as it writes them.
+        files: ["apps/admin/src/components/ui/**"],
+        rules: {
+          "no-nested-ternary": "off",
         },
       },
       {

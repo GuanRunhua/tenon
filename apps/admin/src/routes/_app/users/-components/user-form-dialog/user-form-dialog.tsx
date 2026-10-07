@@ -68,6 +68,43 @@ type UserFormDialogProps = {
   finalFocus: () => HTMLElement | null;
 };
 const FORM_FIELDS = ["name", "email", "password", "newPassword", "sendSetupEmail"] as const;
+const ACKNOWLEDGED_OPERATIONS = {
+  create: "create",
+  rename: "update",
+  reset: "resetPassword",
+} as const satisfies Record<UserFormDialogProps["kind"], UserOperation | "create">;
+const SUBMIT_KEYS = {
+  create: "dialog.createSubmit",
+  rename: "common:actions.save",
+  reset: "actions.resetPassword",
+} as const satisfies Record<UserFormDialogProps["kind"], string>;
+// Each mode validates its own contract; the other modes' fields stay as inert draft values.
+function createFormSchema(
+  kind: UserFormDialogProps["kind"],
+): z.ZodType<UserFormValues, UserFormValues> {
+  if (kind === "create") {
+    return createUserInputSchema.extend({
+      sendSetupEmail: createUserInputSchema.shape.sendSetupEmail.unwrap(),
+      email: z.string().trim().min(1).pipe(createUserInputSchema.shape.email),
+      userId: z.string(),
+      newPassword: z.string(),
+    });
+  }
+  if (kind === "rename") {
+    return updateUserInputSchema.extend({
+      email: z.string(),
+      password: z.string(),
+      newPassword: z.string(),
+      sendSetupEmail: z.boolean(),
+    });
+  }
+  return resetUserPasswordInputSchema.extend({
+    sendSetupEmail: resetUserPasswordInputSchema.shape.sendSetupEmail.unwrap(),
+    name: z.string(),
+    email: z.string(),
+    password: z.string(),
+  });
+}
 // Local drafts and credentials belong to this mounted dialog; each mode extends only its contract's UI fields.
 export function UserFormDialog({
   kind,
@@ -101,27 +138,7 @@ export function UserFormDialog({
     !hasEmailUnavailable &&
     signInOptions.data?.canResetPassword === true &&
     !(kind === "reset" && user?.status === "disabled");
-  const schema: z.ZodType<UserFormValues, UserFormValues> =
-    kind === "create"
-      ? createUserInputSchema.extend({
-          sendSetupEmail: createUserInputSchema.shape.sendSetupEmail.unwrap(),
-          email: z.string().trim().min(1).pipe(createUserInputSchema.shape.email),
-          userId: z.string(),
-          newPassword: z.string(),
-        })
-      : kind === "rename"
-        ? updateUserInputSchema.extend({
-            email: z.string(),
-            password: z.string(),
-            newPassword: z.string(),
-            sendSetupEmail: z.boolean(),
-          })
-        : resetUserPasswordInputSchema.extend({
-            sendSetupEmail: resetUserPasswordInputSchema.shape.sendSetupEmail.unwrap(),
-            name: z.string(),
-            email: z.string(),
-            password: z.string(),
-          });
+  const schema = createFormSchema(kind);
   const isStateConflict =
     error instanceof TenonRemoteException &&
     (error.code === TENON_ERRORS.USER_STATE_CONFLICT.code ||
@@ -175,11 +192,7 @@ export function UserFormDialog({
           });
         }
         formApi.reset();
-        onAcknowledged(
-          kind === "create" ? "create" : kind === "rename" ? "update" : "resetPassword",
-          output.userId,
-          name,
-        );
+        onAcknowledged(ACKNOWLEDGED_OPERATIONS[kind], output.userId, name);
       };
       try {
         if (kind === "create") {
@@ -278,22 +291,29 @@ export function UserFormDialog({
       ? getErrorMessage(errors[0], t)
       : getFieldErrorMessage(errors, t);
   }
-  const title = credentials
-    ? t(kind === "create" ? "dialog.createdTitle" : "dialog.resetDoneTitle")
-    : kind === "create"
-      ? t("dialog.createTitle")
-      : kind === "rename"
-        ? t("dialog.renameTitle")
-        : t("dialog.resetTitle", { name: user?.name });
-  const description = credentials
-    ? t(kind === "create" ? "dialog.createdDescription" : "dialog.resetDoneDescription", {
-        name: credentials.name,
-      })
-    : kind === "create"
-      ? t("dialog.createDescription")
-      : kind === "rename"
-        ? t("dialog.renameDescription", { email: user?.email })
-        : user?.email;
+  // The credential step replaces the form after create or reset; otherwise each mode names its action.
+  function getHeading() {
+    if (credentials) {
+      return {
+        title: t(kind === "create" ? "dialog.createdTitle" : "dialog.resetDoneTitle"),
+        description: t(
+          kind === "create" ? "dialog.createdDescription" : "dialog.resetDoneDescription",
+          { name: credentials.name },
+        ),
+      };
+    }
+    if (kind === "create") {
+      return { title: t("dialog.createTitle"), description: t("dialog.createDescription") };
+    }
+    if (kind === "rename") {
+      return {
+        title: t("dialog.renameTitle"),
+        description: t("dialog.renameDescription", { email: user?.email }),
+      };
+    }
+    return { title: t("dialog.resetTitle", { name: user?.name }), description: user?.email };
+  }
+  const { title, description } = getHeading();
   return (
     <Dialog
       open
@@ -474,13 +494,7 @@ export function UserFormDialog({
                         (name.trim() === user?.name || !name.trim() || name.trim().length > 100))
                     }
                   >
-                    {t(
-                      kind === "create"
-                        ? "dialog.createSubmit"
-                        : kind === "rename"
-                          ? "common:actions.save"
-                          : "actions.resetPassword",
-                    )}
+                    {t(SUBMIT_KEYS[kind])}
                   </SubmitButton>
                 )}
               </form.Subscribe>

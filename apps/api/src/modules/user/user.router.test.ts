@@ -217,14 +217,20 @@ it.each(ACCESS_CASES)(
   },
 );
 
+// Each input violates its own procedure's contract, so validation rejects it before any audit.
+function getInvalidInput(operation: (typeof OPERATIONS)[number]) {
+  if (operation === "list") {
+    return { page: 1.5 };
+  }
+  if (operation === "create") {
+    return { name: "" };
+  }
+  return { userId: "invalid" };
+}
+
 it("rejects invalid input on every procedure without an audit record", async () => {
   for (const operation of OPERATIONS) {
-    const input =
-      operation === "list"
-        ? { page: 1.5 }
-        : operation === "create"
-          ? { name: "" }
-          : { userId: "invalid" };
+    const input = getInvalidInput(operation);
     const { response, requestId } = await rawUserRequest(operation, input, actors.admin.cookie);
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toMatchObject({ json: { code: "BAD_REQUEST" } });
@@ -368,17 +374,25 @@ const STATE_CASES = [
   },
 ] as const;
 
+// Super-administrator protection takes precedence over the target state's allowed operations.
+function getExpectedRejection(
+  state: (typeof STATE_CASES)[number],
+  isSuperAdmin: boolean,
+  operation: (typeof TARGET_OPERATIONS)[number],
+) {
+  if (isSuperAdmin) {
+    return "USER_PROTECTED";
+  }
+  return state.allowed.some((allowed) => allowed === operation) ? null : "USER_STATE_CONFLICT";
+}
+
 const MUTATION_CASES = STATE_CASES.flatMap((state) =>
   [false, true].flatMap((isSuperAdmin) =>
     TARGET_OPERATIONS.map((operation) => ({
       state,
       isSuperAdmin,
       operation,
-      rejection: isSuperAdmin
-        ? "USER_PROTECTED"
-        : state.allowed.some((allowed) => allowed === operation)
-          ? null
-          : "USER_STATE_CONFLICT",
+      rejection: getExpectedRejection(state, isSuperAdmin, operation),
     })),
   ),
 );
@@ -408,6 +422,23 @@ function expectedChanges(operation: UserOperation, isPasswordSetupRequired: bool
   return changes[operation];
 }
 
+// One operation stamps a lifecycle column and its reverse clears it; any other operation keeps it.
+function getExpectedStamp(
+  operation: UserOperation,
+  stampedBy: UserOperation,
+  clearedBy: UserOperation,
+  current: Date | null,
+  timestamp: unknown,
+) {
+  if (operation === stampedBy) {
+    return timestamp;
+  }
+  if (operation === clearedBy) {
+    return null;
+  }
+  return current;
+}
+
 it.each(ALLOWED_CASES)(
   "applies $operation to $state.status with one precise success audit",
   async ({ state, operation }) => {
@@ -431,10 +462,8 @@ it.each(ALLOWED_CASES)(
       ...before,
       name: operation === "update" ? "Renamed" : "Target",
       isPasswordSetupRequired: operation === "resetPassword" ? true : state.isPasswordSetupRequired,
-      disabledAt:
-        operation === "disable" ? timestamp : operation === "enable" ? null : state.disabledAt,
-      deletedAt:
-        operation === "delete" ? timestamp : operation === "restore" ? null : state.deletedAt,
+      disabledAt: getExpectedStamp(operation, "disable", "enable", state.disabledAt, timestamp),
+      deletedAt: getExpectedStamp(operation, "delete", "restore", state.deletedAt, timestamp),
       updatedAt: expect.any(Date),
     });
     expect(after?.updatedAt.getTime()).toBeGreaterThan(0);

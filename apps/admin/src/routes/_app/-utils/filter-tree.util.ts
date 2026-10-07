@@ -18,6 +18,17 @@ function toMidnight(value: string, nextDay = false) {
   return date.toISOString();
 }
 
+// A bound moved to the following midnight flips its inclusivity; other operators keep their meaning.
+function toInstantOperator(operator: string) {
+  if (operator === "<=") {
+    return "<";
+  }
+  if (operator === ">") {
+    return ">=";
+  }
+  return operator;
+}
+
 // Calendar intervals include the final day; the API interval excludes the following local midnight.
 export function toInstantFilterTree(tree: FilterTree, fields: FilterFields): unknown {
   return {
@@ -40,7 +51,7 @@ export function toInstantFilterTree(tree: FilterTree, fields: FilterFields): unk
         throw new Error("Expected validated date value");
       }
       const nextDay = rule.operator === ">" || rule.operator === "<=";
-      const operator = rule.operator === "<=" ? "<" : rule.operator === ">" ? ">=" : rule.operator;
+      const operator = toInstantOperator(rule.operator);
       return { ...rule, operator, value: toMidnight(rule.value, nextDay) };
     }),
   };

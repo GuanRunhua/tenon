@@ -388,7 +388,7 @@ function UsersPage() {
             </Button>
           </div>
         )}
-        {query.data ? (
+        {query.data && (
           <>
             <UserTable
               items={query.data.items}
@@ -418,13 +418,14 @@ function UsersPage() {
               disabled={query.isPlaceholderData}
             />
           </>
-        ) : query.isPending ? (
+        )}
+        {!query.data && query.isPending && (
           <output className="px-4 py-16 text-center text-sm text-muted-foreground">
             {t("common:lists.loading")}
           </output>
-        ) : null}
+        )}
       </div>
-      {dialog && (dialog.kind === "disable" || dialog.kind === "delete") ? (
+      {dialog && (dialog.kind === "disable" || dialog.kind === "delete") && (
         <ConfirmUserAction
           operation={dialog.kind}
           user={dialog.user}
@@ -433,7 +434,8 @@ function UsersPage() {
           onRefresh={() => void refreshList()}
           finalFocus={() => getFocusTarget(dialog.user.id)}
         />
-      ) : dialog ? (
+      )}
+      {dialog && dialog.kind !== "disable" && dialog.kind !== "delete" && (
         <UserFormDialog
           kind={dialog.kind}
           user={dialog.kind === "create" ? undefined : dialog.user}
@@ -443,7 +445,7 @@ function UsersPage() {
           onRefresh={() => void refreshList()}
           finalFocus={() => getFocusTarget(dialog.kind === "create" ? undefined : dialog.user.id)}
         />
-      ) : null}
+      )}
     </>
   );
 }

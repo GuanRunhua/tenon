@@ -10,7 +10,13 @@ export function getNextSort<const Field extends string>(
   sort: string | undefined,
   field: Field,
 ): Field | `-${Field}` | undefined {
-  return sort === field ? `-${field}` : sort === `-${field}` ? undefined : field;
+  if (sort === field) {
+    return `-${field}`;
+  }
+  if (sort === `-${field}`) {
+    return undefined;
+  }
+  return field;
 }
 
 // Pagination alone retains the page; any query or page-size change returns to the first page.

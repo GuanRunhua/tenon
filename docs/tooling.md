@@ -28,6 +28,7 @@ Read before changing dependencies or TypeScript, lint, format or Turbo configura
 - Type-aware linting uses the companion bundled with Vite+ and supplements each workspace's `tsc --noEmit`. `lint.options.typeCheck` stays false: the packed-consumer fixture intentionally resolves its dependencies only in an isolated consumer directory, where its own strict tsc runs. `vp check` covers format and type-aware lint; root `pnpm check` retains every workspace typecheck and test. Validate lint changes with a real unhandled-Promise case.
 - Import boundaries keep both package-name and relative-path restrictions. Cross-workspace path globs start with `./`, and a `^\.\./` regex pattern rejects every parent-directory import ([imports](conventions.md#imports)), so a third-party subpath containing `admin`, `api` or `apps` stays allowed: API imports from `better-auth/plugins/admin/access` must remain valid. Each workspace's `no-restricted-imports` sets its own pattern list, so each repeats the `../` pattern.
 - When changing lint policy, probe the root command with a shared-rule violation, a workspace-specific violation and a generated-file case; a clean configuration parse does not prove inheritance.
+- `no-nested-ternary` is an error everywhere except the shadcn-generated `apps/admin/src/components/ui/`, which stays as the CLI writes it. Write a multi-way choice as an `if`/`switch` in a small function, a lookup object, or separate JSX conditions.
 
 ## Format
 
