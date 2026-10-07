@@ -115,6 +115,37 @@ it("injects dialog acknowledgement and restores a vanished trigger to the table"
   expect(injected?.returnFocus?.()).toBe(fixture.container.firstElementChild);
 });
 
+it("restores the table when Query commits row removal after the owned focus frame", async () => {
+  const fixture = await mountActions();
+  const trigger = fixture.container.querySelector("button");
+  fixture.actions().returnFocus("one");
+  await vi.waitFor(() => expect(document.activeElement).toBe(trigger));
+  trigger?.remove();
+  expect(document.activeElement).toBe(document.body);
+  await fixture.update({ data: { items: [] }, isSuccess: true, isPlaceholderData: false });
+  await vi.waitFor(() => expect(document.activeElement).toBe(fixture.container.firstElementChild));
+});
+
+it("respects focus moved to another control before Query commits a focused row's removal", async () => {
+  const fixture = await mountActions();
+  const trigger = fixture.container.querySelector("button");
+  fixture.actions().returnFocus("one");
+  await vi.waitFor(() => expect(document.activeElement).toBe(trigger));
+  const other = document.createElement("button");
+  other.textContent = "Another action";
+  document.body.append(other);
+  other.focus();
+  trigger?.remove();
+  await fixture.update({ data: { items: [] }, isSuccess: true, isPlaceholderData: false });
+  await act(
+    async () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  expect(document.activeElement).toBe(other);
+});
+
 it("unconfirmed and ordinary failures leave the row usable, use their toast lifetimes and never repeat the request", async () => {
   const fixture = await mountActions();
   const add = vi.spyOn(toast, "add");

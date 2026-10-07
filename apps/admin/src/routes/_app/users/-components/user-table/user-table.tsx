@@ -36,6 +36,8 @@ export function UserTable({ table, query, onAction, actions }: UserTableProps) {
       COLUMN_HELPER.columns([
         COLUMN_HELPER.accessor("name", {
           header: t("fields.name"),
+          size: 280,
+          enableHiding: false,
           cell: ({ row, getValue }) => (
             <div className="flex max-w-80 items-center gap-2">
               <span className="truncate font-medium" title={getValue()}>
@@ -54,6 +56,7 @@ export function UserTable({ table, query, onAction, actions }: UserTableProps) {
         }),
         COLUMN_HELPER.accessor("email", {
           header: t("fields.email"),
+          size: 280,
           cell: (info) => (
             <span className="block max-w-75 truncate" title={info.getValue()}>
               {info.getValue()}
@@ -62,6 +65,7 @@ export function UserTable({ table, query, onAction, actions }: UserTableProps) {
         }),
         COLUMN_HELPER.accessor("status", {
           header: t("fields.status"),
+          size: 208,
           meta: { valueType: { type: "enum", options: USER_STATUS_OPTIONS } },
           cell: (info) => {
             const status = USER_STATUS_OPTIONS[info.getValue()];
@@ -83,6 +87,7 @@ export function UserTable({ table, query, onAction, actions }: UserTableProps) {
         }),
         COLUMN_HELPER.accessor("createdAt", {
           header: t("fields.createdAt"),
+          size: 192,
           cell: (info) => (
             <time dateTime={info.getValue()} className="text-muted-foreground tabular-nums">
               {new Intl.DateTimeFormat(i18n.language, {
@@ -100,6 +105,12 @@ export function UserTable({ table, query, onAction, actions }: UserTableProps) {
               COLUMN_HELPER.display({
                 id: "actions",
                 header: () => <span className="sr-only">{t("fields.actions")}</span>,
+                size: 64,
+                minSize: 64,
+                maxSize: 64,
+                enableHiding: false,
+                enableResizing: false,
+                meta: { label: t("fields.actions"), defaultPin: "end" },
                 cell: ({ row }) => <UserRowActions user={row.original} onAction={handleAction} />,
               }),
             ]
@@ -115,7 +126,7 @@ export function UserTable({ table, query, onAction, actions }: UserTableProps) {
       toolbar={{ search: { placeholder: t("labels.search") } }}
       filterLabels={{ status: { allLabel: t("status.all") } }}
       empty={{ title: t("labels.noUsers"), icon: RiGroupLine }}
-      pinnedEndColumn={hasActions ? "actions" : undefined}
+      settings={{ persistenceKey: "users" }}
       actions={actions}
       label={t("page.title")}
     />

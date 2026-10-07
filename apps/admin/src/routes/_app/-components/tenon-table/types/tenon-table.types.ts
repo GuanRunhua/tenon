@@ -8,6 +8,7 @@ import type { z } from "zod";
 import type { TENON_TABLE_FEATURES } from "#/routes/_app/-components/tenon-table/constants/tenon-table.constants.ts";
 import type { TableActions } from "#/routes/_app/-hooks/use-table-actions.ts";
 import type { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
+import type { tableSettingsSchema } from "#/routes/_app/-schemas/table-settings.schema.ts";
 import type { FILTER_FIELD_TYPES, offsetPaginationSchema } from "@tenon/contracts";
 
 export type TableIcon = RemixiconComponentType;
@@ -34,8 +35,20 @@ declare module "@tanstack/react-table" {
     TValue extends CellData = CellData,
   > {
     valueType?: TenonValueType<TValue>;
+    defaultPin?: "start" | "end";
+    defaultHidden?: boolean;
+    label?: string;
   }
 }
+
+export type TenonTableSettings = z.infer<typeof tableSettingsSchema>;
+export type TenonTableSettingsProp =
+  | { persistenceKey: string; onChange?: (next: TenonTableSettings | null) => void; value?: never }
+  | {
+      value: TenonTableSettings | null;
+      onChange: (next: TenonTableSettings | null) => void;
+      persistenceKey?: never;
+    };
 
 export type FilterValue = string | number | boolean;
 export type FilterLabel<Value> =
@@ -96,10 +109,11 @@ export type TenonTableProps<Definition extends TenonTableDefinition> = {
         search?: boolean | { placeholder: string };
         quickFilters?: boolean;
         advancedFilter?: boolean;
+        tools?: { columns?: boolean };
         extra?: ReactNode;
       };
   empty?: { title: string; icon: TableIcon } | ReactNode;
   filterLabels?: TableFilterLabels<NoInfer<Definition>>;
   actions?: TableActions;
-  pinnedEndColumn?: string;
+  settings?: TenonTableSettingsProp;
 };

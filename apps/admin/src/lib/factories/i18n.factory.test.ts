@@ -4,21 +4,32 @@ import { localeSchema } from "@tenon/contracts";
 
 import { createI18n } from "./i18n.factory.ts";
 
-// Every language × namespace file; each holds sections of literal messages.
-const LOCALE_FILES = import.meta.glob<Record<string, Record<string, string>>>(
-  "/src/locales/*/*.json",
-  { eager: true, import: "default" },
-);
+// Every language × namespace file, including nested sections such as table.columns.
+const LOCALE_FILES = import.meta.glob<unknown>("/src/locales/*/*.json", {
+  eager: true,
+  import: "default",
+});
+
+// Traverse the actual catalog tree, accepting only literal text at its leaves.
+function getMessages(value: unknown, prefix = ""): { key: string; value: string }[] {
+  if (typeof value === "string") {
+    return [{ key: prefix, value }];
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(`Expected message text or section at ${prefix}`);
+  }
+  return Object.entries(value).flatMap(([key, child]) =>
+    getMessages(child, prefix ? `${prefix}.${key}` : key),
+  );
+}
 
 it("ships complete, nonempty namespace files for every language with matching interpolation parameters and tags", () => {
-  // These catalogs have sections of literal messages; add language-specific plural checks with the first plural message.
+  // Add language-specific plural checks with the first plural message.
   // Tags such as `<email>` name the elements `Trans` wraps around part of a message.
   const parameters = /{{\s*\w+\s*}}|<\/?\w+>/g;
   const catalogs = Object.entries(LOCALE_FILES).map(([path, sections]) => {
     const [language = "", file = ""] = path.split("/").slice(3);
-    const messages = Object.entries(sections).flatMap(([section, entries]) =>
-      Object.entries(entries).map(([key, value]) => ({ key: `${section}.${key}`, value })),
-    );
+    const messages = getMessages(sections);
     return { language, namespace: file.replace(/\.json$/, ""), messages };
   });
   const english = catalogs.filter(({ language }) => language === "en");

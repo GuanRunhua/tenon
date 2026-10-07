@@ -15,8 +15,10 @@ import { createQueryBuilderFields } from "#/routes/_app/-utils/query-builder-fie
 import { DEFAULT_PAGE_SIZE, FILTER_FIELD_TYPES } from "@tenon/contracts";
 
 import { AdvancedFilter } from "./advanced-filter.tsx";
+import { ColumnSettings } from "./column-settings.tsx";
 import { FILTER_OPERATOR_KEYS } from "./constants/tenon-table.constants.ts";
 import { DataTable } from "./data-table.tsx";
+import { useTableSettings } from "./hooks/use-table-settings.ts";
 import { ListEmpty } from "./list-empty.tsx";
 import { ListToolbar } from "./list-toolbar.tsx";
 import { PaginationBar } from "./pagination-bar.tsx";
@@ -31,6 +33,8 @@ import { getColumnLabels } from "./utils/column-labels.util.ts";
 
 export { TENON_TABLE_FEATURES } from "./constants/tenon-table.constants.ts";
 export type {
+  TenonTableSettings,
+  TenonTableSettingsProp,
   EnumOptions,
   TableFilterLabels,
   TenonValueType,
@@ -47,9 +51,11 @@ export function TenonTable<Definition extends TenonTableDefinition>({
   empty,
   filterLabels,
   actions,
-  pinnedEndColumn,
+  settings,
 }: TenonTableProps<Definition>) {
   const { t } = useTranslation<FlatNamespace[]>(["common"]);
+  const columnSettings = useTableSettings(columns, settings);
+  const [isPinCapped, setIsPinCapped] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [advancedDraftKey, setAdvancedDraftKey] = useState(0);
   // Every explicit opening starts from committed filters, even if an exit was interrupted.
@@ -281,6 +287,15 @@ export function TenonTable<Definition extends TenonTableDefinition>({
               filterPanelId={panelId}
               extra={toolbar?.extra}
               quickFilters={quickFilters}
+              tools={
+                toolbar?.tools?.columns !== false && (
+                  <ColumnSettings
+                    columns={columns}
+                    settings={columnSettings}
+                    isCapped={isPinCapped}
+                  />
+                )
+              }
             />
           )}
           {readError && <div className="mx-4 mb-4">{readError}</div>}
@@ -303,7 +318,8 @@ export function TenonTable<Definition extends TenonTableDefinition>({
             empty={emptyContent}
             focusRef={actions?.registerTable}
             label={label}
-            pinnedEndColumn={pinnedEndColumn}
+            settings={columnSettings}
+            onPinCapChange={setIsPinCapped}
             columnFilters={columnFilters}
           />
           {query.data && (

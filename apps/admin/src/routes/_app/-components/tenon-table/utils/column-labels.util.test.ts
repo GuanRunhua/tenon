@@ -5,6 +5,23 @@ import type { TENON_TABLE_FEATURES } from "#/routes/_app/-components/tenon-table
 
 import { getColumnLabels } from "./column-labels.util.ts";
 
+it("matches native deep-accessor column ids and retains explicit ids", () => {
+  const helper = createColumnHelper<typeof TENON_TABLE_FEATURES, { profile: { name: string } }>();
+  const labels = getColumnLabels(
+    helper.columns([
+      helper.accessor("profile.name", { header: "Name" }),
+      helper.accessor("profile.name", { id: "explicit.name", header: "Second name" }),
+    ]),
+  );
+  expect(labels.get("profile_name")?.label).toBe("Name");
+  expect(labels.get("profile.name")).toStrictEqual({
+    isLeaf: true,
+    label: "Name",
+    enumOptions: undefined,
+  });
+  expect(labels.get("profile.name")).toBe(labels.get("profile_name"));
+  expect(labels.get("explicit.name")?.label).toBe("Second name");
+});
 it("reads string labels and enum metadata from complete nested column definitions", () => {
   const helper = createColumnHelper<
     typeof TENON_TABLE_FEATURES,
@@ -19,6 +36,7 @@ it("reads string labels and enum metadata from complete nested column definition
         helper.accessor("status", {
           header: () => "Custom status",
           meta: {
+            label: "Declared status",
             valueType: { type: "enum", options: { ready: { label: "common:actions.done" } } },
           },
         }),
@@ -29,7 +47,7 @@ it("reads string labels and enum metadata from complete nested column definition
   expect(labels.get("id")?.label).toBe("Identifier");
   expect(labels.get("status")).toEqual({
     isLeaf: true,
-    label: undefined,
+    label: "Declared status",
     enumOptions: { ready: { label: "common:actions.done" } },
   });
   expect(labels.get("group")?.isLeaf).toBe(false);

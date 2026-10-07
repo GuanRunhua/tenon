@@ -260,5 +260,30 @@
     "fade": "Fade",
     "fade-up": "Fade up",
     "fade-scale": "Fade and scale"
+  },
+  "table": {
+    "columns": {
+      "resize": "Resize {{column}}",
+      "title": "Columns",
+      "showAll": "Show all",
+      "reset": "Reset to default",
+      "start": "Pinned left",
+      "center": "Not pinned",
+      "end": "Pinned right",
+      "pinStart": "Pin left",
+      "unpin": "Unpin",
+      "pinEnd": "Pin right",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "menu": "Settings for {{column}}",
+      "alwaysVisible": "Always visible",
+      "mobileNote": "Pinning applies from 768px.",
+      "capNote": "Some pinned columns are temporarily unpinned to leave room for scrolling.",
+      "movedUp": "{{column}} moved up",
+      "movedDown": "{{column}} moved down",
+      "pinnedStart": "{{column}} pinned left",
+      "pinnedEnd": "{{column}} pinned right",
+      "unpinned": "{{column}} unpinned"
+    }
   }
 }

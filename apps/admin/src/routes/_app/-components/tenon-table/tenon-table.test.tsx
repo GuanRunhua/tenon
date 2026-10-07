@@ -33,7 +33,12 @@ import { defineListQuery, FILTER_FIELD_TYPES, LIST_PAGINATION } from "@tenon/con
 import { TenonCommunicationException } from "@tenon/exceptions";
 
 import { TenonTable } from "./tenon-table.tsx";
-import type { EnumOptions, TenonTableProps, TENON_TABLE_FEATURES } from "./tenon-table.tsx";
+import type {
+  EnumOptions,
+  TenonTableProps,
+  TenonTableSettings,
+  TENON_TABLE_FEATURES,
+} from "./tenon-table.tsx";
 
 const DEFINITION = defineListQuery({
   item: z.object({
@@ -124,6 +129,11 @@ let cache: ReturnType<typeof createQueryClient> | undefined;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  vi.stubGlobal("matchMedia", () => ({
+    matches: true,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
 });
 afterEach(async () => {
   await act(async () => root?.unmount());
@@ -152,6 +162,7 @@ async function mountCard({
   response,
   empty,
   columns = COLUMNS,
+  settings,
 }: {
   search?: Record<string, unknown>;
   memory?: boolean;
@@ -160,6 +171,7 @@ async function mountCard({
   response?: Promise<Page>;
   empty?: TenonTableProps<typeof DEFINITION>["empty"];
   columns?: TenonTableProps<typeof DEFINITION>["columns"];
+  settings?: TenonTableProps<typeof DEFINITION>["settings"];
 } = {}) {
   const request = vi
     .fn<(input: Input, context: QueryFunctionContext<Key>) => Promise<Page>>()
@@ -202,6 +214,7 @@ async function mountCard({
         filterLabels={FILTER_LABELS}
         toolbar={toolbar}
         empty={empty}
+        settings={settings}
       />
     );
   }
@@ -244,6 +257,135 @@ async function mountCard({
   }
   return { request, queryClient, options, router, history, navigate, result, container, i18n };
 }
+
+it("applies visibility/order/pins while declared filters and sorted hidden columns retain state", async () => {
+  const fixture = await mountCard({
+    search: { sort: "title" },
+    settings: {
+      value: {
+        order: ["status", "title"],
+        hidden: ["title"],
+        pinning: { start: ["status"], end: [] },
+      },
+      onChange: () => {},
+    },
+  });
+  await waitForCard(() =>
+    expect(fixture.container.querySelector("tbody")?.textContent).toContain("ready"),
+  );
+  expect(fixture.container.querySelector("tbody")?.textContent).not.toContain("First record");
+  expect(fixture.result().table.search.sort).toBe("title");
+  expect(fixture.container.querySelector("thead th")?.textContent).toContain("Status");
+  expect(fixture.container.querySelector<HTMLElement>("tbody td")?.style.position).toBe("sticky");
+  const advanced = fixture.container.querySelector<HTMLButtonElement>(
+    'button[aria-label="Advanced filters"]',
+  );
+  await act(async () => advanced?.click());
+  await act(async () =>
+    fixture.container.querySelector<HTMLButtonElement>('button[title="Add rule"]')?.click(),
+  );
+  expect(document.body.textContent).toContain("Record title");
+});
+
+it("renders fixed widths and a spacer, persists resize only on release and supports keyboard/reset", async () => {
+  const onChange = vi.fn<(next: TenonTableSettings | null) => void>();
+  const fixture = await mountCard({ settings: { persistenceKey: "records", onChange } });
+  await waitForCard(() =>
+    expect(fixture.container.querySelector("tbody")?.textContent).toContain("First record"),
+  );
+  expect(fixture.container.querySelector("table")?.className).toContain("table-fixed");
+  expect(fixture.container.querySelectorAll("th[data-spacer]")).toHaveLength(1);
+  const handle = fixture.container.querySelector<HTMLElement>(
+    '[role="separator"][aria-label="Resize Record title"]',
+  );
+  expect(handle).not.toBeNull();
+  await act(async () =>
+    handle?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })),
+  );
+  expect(handle?.getAttribute("aria-valuenow")).toBe("208");
+  await act(async () =>
+    handle?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowLeft", shiftKey: true, bubbles: true }),
+    ),
+  );
+  expect(handle?.getAttribute("aria-valuenow")).toBe("176");
+  onChange.mockClear();
+  await act(async () =>
+    handle?.dispatchEvent(new MouseEvent("mousedown", { clientX: 100, bubbles: true })),
+  );
+  await act(async () =>
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX: 132, bubbles: true })),
+  );
+  expect(onChange).not.toHaveBeenCalled();
+  expect(fixture.container.querySelector("table")?.style.getPropertyValue("--col-0-size")).toBe(
+    "208px",
+  );
+  await act(async () =>
+    document.dispatchEvent(new MouseEvent("mouseup", { clientX: 132, bubbles: true })),
+  );
+  expect(onChange).toHaveBeenCalledOnce();
+  await act(async () => handle?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
+  expect(handle?.getAttribute("aria-valuenow")).toBe("200");
+});
+
+it.each([false, { tools: { columns: false } }] as const)(
+  "hides the columns trigger with toolbar %s",
+  async (toolbar) => {
+    const fixture = await mountCard({ toolbar });
+    await waitForCard(() => expect(fixture.container.querySelector("table")).not.toBeNull());
+    expect(fixture.container.querySelector('button[aria-label="Columns"]')).toBeNull();
+  },
+);
+
+it("owns the columns tool by default and applies panel visibility edits to the grid", async () => {
+  const fixture = await mountCard();
+  await waitForCard(() =>
+    expect(fixture.container.querySelector("tbody")?.textContent).toContain("First record"),
+  );
+  const trigger = fixture.container.querySelector<HTMLButtonElement>(
+    'button[aria-label="Columns"]',
+  );
+  expect(trigger).not.toBeNull();
+  await act(async () => trigger?.click());
+  await act(async () =>
+    document.querySelector<HTMLElement>('[data-column-id="title"] [role="checkbox"]')?.click(),
+  );
+  expect(fixture.container.querySelector("tbody")?.textContent).not.toContain("First record");
+  expect(fixture.result().table.search.sort).toBeUndefined();
+});
+
+it("reorders visible cells through panel moves and places the spacer before an end pin", async () => {
+  const fixture = await mountCard();
+  await waitForCard(() =>
+    expect(fixture.container.querySelector("tbody")?.textContent).toContain("First record"),
+  );
+  await act(async () =>
+    fixture.container.querySelector<HTMLButtonElement>('button[aria-label="Columns"]')?.click(),
+  );
+  // Use the same native menu boundary as a pointer or touch user.
+  async function select(id: string, text: string) {
+    await act(async () =>
+      document
+        .querySelector<HTMLButtonElement>(`[data-column-id="${id}"] button[aria-haspopup="menu"]`)
+        ?.click(),
+    );
+    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (item) => item.textContent === text,
+    );
+    expect(item).toBeDefined();
+    await act(async () => item?.click());
+    await waitForCard(() => expect(document.querySelector('[role="menu"]')).toBeNull());
+  }
+  await select("status", "Move up");
+  expect(
+    [...fixture.container.querySelectorAll("tbody td")].map((cell) => cell.textContent),
+  ).toStrictEqual(["ready", "First record", ""]);
+  await select("title", "Pin right");
+  const cells = [...fixture.container.querySelectorAll<HTMLElement>("tbody td")];
+  expect(cells.map((cell) => cell.textContent)).toStrictEqual(["ready", "", "First record"]);
+  expect(cells[1]?.hasAttribute("data-spacer")).toBe(true);
+  expect(cells[2]?.style.position).toBe("sticky");
+});
 
 it("corrects page 99 with one read, preserves foreign URL values and reuses seeded data", async () => {
   const fixture = await mountCard({ search: { page: 99, foreign: "kept" } });
@@ -1026,9 +1168,12 @@ it.each(["immediate", "confirmation"] as const)(
       '[data-row-action-id="one"]',
     );
     await act(async () => trigger?.click());
+    // The native click returns before the write; let its menu-close commit precede async completion.
+    await act(async () => document.querySelector<HTMLElement>('[role="menuitem"]')?.click());
     await act(async () => {
-      document.querySelector<HTMLElement>('[role="menuitem"]')?.click();
       await running;
+    });
+    await act(async () => {
       // The real popup retires after this completed action frame, as it can during an exit transition.
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     });

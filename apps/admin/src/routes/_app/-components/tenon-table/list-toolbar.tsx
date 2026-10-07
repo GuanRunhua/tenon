@@ -21,6 +21,7 @@ type ListToolbarProps = {
   showAdvanced?: boolean;
   searchState?: { syncToUrl: boolean; search: object };
   extra?: ReactNode;
+  tools?: ReactNode;
 };
 // Unmatched quick filters stay at the start; search discloses beside the right-hand actions.
 export function ListToolbar({
@@ -36,6 +37,7 @@ export function ListToolbar({
   showAdvanced = true,
   searchState,
   extra,
+  tools,
 }: ListToolbarProps) {
   const { t } = useTranslation(["common"]);
   const advancedLabel = conditionCount
@@ -88,6 +90,7 @@ export function ListToolbar({
             <TooltipContent>{advancedLabel}</TooltipContent>
           </Tooltip>
         )}
+        {tools}
       </div>
     </div>
   );

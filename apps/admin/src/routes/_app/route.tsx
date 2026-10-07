@@ -1,4 +1,5 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
+import { useEffect } from "react";
 
 import { LayoutError } from "#/components/errors/layout-error/layout-error.tsx";
 import { AppLayout } from "#/components/layout/app-layout/app-layout.tsx";
@@ -12,6 +13,9 @@ import { defineAbilityFor } from "@tenon/contracts/permissions";
 
 import { DialogProvider } from "./-components/dialog-provider/dialog-provider.tsx";
 import { redirectFromMenuParent } from "./-utils/menu-parent-redirect.util.ts";
+import { sweepTableSettings } from "./-utils/table-settings-storage.util.ts";
+
+let hasSweptTableSettings = false;
 
 export const Route = createFileRoute("/_app")({
   ssr: false,
@@ -51,6 +55,12 @@ export const Route = createFileRoute("/_app")({
 
 // The tab owner survives a hidden bar on phones and the account's tabs preference.
 function AuthenticatedLayout() {
+  useEffect(() => {
+    if (!hasSweptTableSettings) {
+      hasSweptTableSettings = true;
+      sweepTableSettings();
+    }
+  }, []);
   return (
     <PageTabsProvider>
       <DialogProvider>

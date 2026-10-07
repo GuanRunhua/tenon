@@ -12,21 +12,28 @@ export function getColumnLabels<Row extends RowData, Value extends CellData>(
     { label?: string; enumOptions?: EnumOptions<string>; isLeaf: boolean }
   >();
   for (const column of columns) {
-    const name =
-      column.id ??
-      ("accessorKey" in column && typeof column.accessorKey === "string"
+    const accessorKey =
+      "accessorKey" in column && typeof column.accessorKey === "string"
         ? column.accessorKey
-        : undefined);
+        : undefined;
+    const name = column.id ?? accessorKey?.replaceAll(".", "_");
     if (name) {
       const valueType = column.meta?.valueType;
       labels.set(name, {
         isLeaf: !("columns" in column && column.columns?.length),
-        label: typeof column.header === "string" ? column.header : undefined,
+        label: typeof column.header === "string" ? column.header : column.meta?.label,
         enumOptions:
           valueType !== null && typeof valueType === "object" && valueType.type === "enum"
             ? valueType.options
             : undefined,
       });
+      // Definition-owned query fields retain their raw path; the panel uses the native column id.
+      if (accessorKey && column.id === undefined && accessorKey !== name) {
+        const descriptor = labels.get(name);
+        if (descriptor) {
+          labels.set(accessorKey, descriptor);
+        }
+      }
     }
     if ("columns" in column && column.columns) {
       for (const [key, value] of getColumnLabels(column.columns)) {

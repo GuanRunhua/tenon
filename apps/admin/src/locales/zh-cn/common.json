@@ -260,5 +260,30 @@
     "fade": "淡入",
     "fade-up": "淡入上滑",
     "fade-scale": "淡入缩放"
+  },
+  "table": {
+    "columns": {
+      "resize": "调整{{column}}列宽",
+      "title": "列设置",
+      "showAll": "显示全部",
+      "reset": "恢复默认",
+      "start": "固定在左侧",
+      "center": "未固定",
+      "end": "固定在右侧",
+      "pinStart": "固定到左侧",
+      "unpin": "取消固定",
+      "pinEnd": "固定到右侧",
+      "moveUp": "上移",
+      "moveDown": "下移",
+      "menu": "{{column}}列设置",
+      "alwaysVisible": "始终显示",
+      "mobileNote": "屏幕宽度达到 768px 时应用列固定。",
+      "capNote": "部分固定列已暂时取消固定，以保留滚动空间。",
+      "movedUp": "{{column}}已上移",
+      "movedDown": "{{column}}已下移",
+      "pinnedStart": "{{column}}已固定到左侧",
+      "pinnedEnd": "{{column}}已固定到右侧",
+      "unpinned": "{{column}}已取消固定"
+    }
   }
 }

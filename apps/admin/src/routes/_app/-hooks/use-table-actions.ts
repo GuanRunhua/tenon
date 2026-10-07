@@ -31,6 +31,7 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
     let table: HTMLDivElement | null = null;
     let flashFrame: number | undefined;
     let focusFrame: number | undefined;
+    let focusedTarget: { rowId?: string; element: HTMLElement } | undefined;
     let flashTimer: ReturnType<typeof setTimeout> | undefined;
     let pendingFlashId: string | undefined;
     let currentQuery = query;
@@ -53,6 +54,7 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
       if (focusFrame !== undefined) {
         cancelAnimationFrame(focusFrame);
       }
+      focusedTarget = undefined;
       focusFrame = requestAnimationFrame(() => {
         focusFrame = undefined;
         // A still-open or newer popup owns focus, including a StrictMode mount rehearsal.
@@ -62,7 +64,11 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
             '[role="menu"][data-open], [role="dialog"][data-open], [role="alertdialog"][data-open]',
           )
         ) {
-          findFocus(rowId, captured)?.focus({ preventScroll: true });
+          const element = findFocus(rowId, captured);
+          element?.focus({ preventScroll: true });
+          if (element && document.activeElement === element) {
+            focusedTarget = { rowId, element };
+          }
         }
       });
       return findFocus(rowId, captured);
@@ -93,7 +99,7 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
       if (rowId) {
         if (flashWhenVisible) {
           pendingFlashId = rowId;
-          showPending(currentQuery);
+          updateQuery(currentQuery);
         } else {
           flash(rowId);
         }
@@ -102,9 +108,17 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
         toast.add({ type: "success", description: message, timeout: 4000 });
       }
     }
-    // Deleted-email recovery waits for that address's real successful data.
-    function showPending(current: TableActionsQuery) {
+    // Query's DOM commit can remove a target after our frame; preserve focus only while still owned.
+    function updateQuery(current: TableActionsQuery) {
       currentQuery = current;
+      if (isMounted && focusedTarget && !focusedTarget.element.isConnected) {
+        const { rowId } = focusedTarget;
+        focusedTarget = undefined;
+        if (document.activeElement === document.body) {
+          returnFocus(rowId);
+        }
+      }
+      // Deleted-email recovery waits for that address's real successful data.
       if (
         pendingFlashId &&
         current.isSuccess &&
@@ -167,7 +181,7 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
     };
     return {
       actions,
-      showPending,
+      updateQuery,
       // StrictMode rehearses cleanup and mounts the same owner again.
       mount() {
         isMounted = true;
@@ -175,6 +189,7 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
       // Retire presentation work without aborting a transport request.
       dispose() {
         isMounted = false;
+        focusedTarget = undefined;
         if (flashFrame !== undefined) {
           cancelAnimationFrame(flashFrame);
         }
@@ -191,7 +206,7 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
     owner.mount();
     return () => owner.dispose();
   }, [owner]);
-  useEffect(() => owner.showPending(query), [owner, query]);
+  useEffect(() => owner.updateQuery(query), [owner, query]);
   return owner.actions;
 }
 export type TableActions = ReturnType<typeof useTableActions>;

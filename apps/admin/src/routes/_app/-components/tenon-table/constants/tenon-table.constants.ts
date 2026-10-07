@@ -1,5 +1,9 @@
 import {
   columnPinningFeature,
+  columnVisibilityFeature,
+  columnOrderingFeature,
+  columnSizingFeature,
+  columnResizingFeature,
   rowPaginationFeature,
   rowSortingFeature,
   tableFeatures,
@@ -9,9 +13,23 @@ import type { FilterOperator } from "#/routes/_app/-utils/query-builder-fields.u
 
 export const TENON_TABLE_FEATURES = tableFeatures({
   columnPinningFeature,
+  columnVisibilityFeature,
+  columnOrderingFeature,
+  columnSizingFeature,
+  columnResizingFeature,
   rowPaginationFeature,
   rowSortingFeature,
 });
+export const TABLE_COLUMN_WIDTHS = {
+  text: 200,
+  date: 144,
+  dateTime: 192,
+  number: 120,
+  money: 160,
+  enum: 144,
+} as const;
+export const TABLE_COLUMN_MIN_SIZE = 80;
+export const TABLE_COLUMN_MAX_SIZE = 640;
 export const FILTER_OPERATOR_KEYS = {
   contains: "common:filterOperators.contains",
   doesNotContain: "common:filterOperators.doesNotContain",
