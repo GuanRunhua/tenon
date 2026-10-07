@@ -368,6 +368,10 @@ export default defineConfig({
       },
     ],
   },
+  // `.vite-hooks/pre-commit` runs these on staged files; root `pnpm check` stays the full gate.
+  staged: {
+    "*": "vp check --fix --no-error-on-unmatched-pattern",
+  },
   test: {
     projects: [
       "apps/admin/vite.config.ts",

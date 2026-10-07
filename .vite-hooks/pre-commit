@@ -1,0 +1,4 @@
+# Fix format and lint on the staged files, then typecheck every workspace (cached by Turbo).
+# Root `pnpm check` remains the full gate before a merge.
+vp staged
+pnpm exec turbo run typecheck --output-logs=errors-only

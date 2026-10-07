@@ -1,5 +1,26 @@
 # Naming
 
+## Meaning and scope
+
+- Name a value after what it holds, with its state or unit when that matters, so the use site reads without opening the definition: `activeTab`, `keywordDraft`, `requestTimeoutMs`.
+- Spell words out in names (`response`, `request`, `context`); keep only abbreviations that have become the word itself, such as `id`, `url`, `api` and `db`. Names a framework or library defines, such as Hono's `context.req` or a logger's `msg` field, stay as it defines them.
+- Name a function after its action and target, such as `clearFilters` or `openEditDialog`, and pick the verb by what it does:
+
+| Verb | Use for | Example |
+| --- | --- | --- |
+| `get` | A synchronous read or derivation of a known value; it may return nothing when absence is an ordinary answer | `getFullName`, `getCachedUser` |
+| `find` | A search of a collection, tree or store by a criterion, returning nothing when no item matches | `findUserById` |
+| `resolve` | Choosing a final value from inputs, rules and fallbacks | `resolveTheme` |
+| `load` | Obtaining and validating data from a service or a configuration source, usually asynchronous and able to fail | `loadUser`, `loadConfig` |
+| `read` / `write` | Reading or writing a store, a file or an object already in hand, such as browser storage or a response | `readDraft`, `writeDraft` |
+| `parse` / `format` | Converting text to a value and back | `parseDate` |
+| `create` | Making a new configured instance | `createClient` |
+| `build` | Assembling a data structure from parts | `buildMenu` |
+| `set` / `clear` | Replacing or emptying state | `clearFilters` |
+
+- Give a helper a general name only when it is deliberately independent of any domain or UI concern; otherwise name the concern it serves.
+- Use one term for one concept across variables, functions, types and files, taken from the project's domain glossary when it has one.
+
 ## Files and directories: JavaScript and TypeScript
 
 - Use kebab-case for source files and directories, such as `date-range.ts` and `audit-log/`.
@@ -21,6 +42,7 @@
 
 - Component files use kebab-case; components use PascalCase. Export one component per file, such as `date-picker.tsx` exporting `DatePicker`.
 - Hook files use `use-<name>.ts`; hook functions use `use<Name>`, such as `use-date-range.ts` exporting `useDateRange`.
+- A hook's name states what it provides, including any guarantee its implementation keeps: `useStableRowActionCallback` returns a row-action callback whose identity stays stable.
 
 ## Environment variables
 

@@ -30,6 +30,10 @@ Read before changing dependencies or TypeScript, lint, format or Turbo configura
 - When changing lint policy, probe the root command with a shared-rule violation, a workspace-specific violation and a generated-file case; a clean configuration parse does not prove inheritance.
 - `no-nested-ternary` is an error everywhere except the shadcn-generated `apps/admin/src/components/ui/`, which stays as the CLI writes it. Write a multi-way choice as an `if`/`switch` in a small function, a lookup object, or separate JSX conditions.
 
+## Commit hook
+
+`.vite-hooks/pre-commit` runs `vp staged`, which applies the root `staged` block (`vp check --fix` on the staged files: format and type-aware lint, re-staging the fixes), then `turbo run typecheck`. Vite+ installs the dispatcher under `.vite-hooks/_` (self-ignored) and points `core.hooksPath` at it; enable it with `pnpm exec vp hooks enable`, check it with `vp hooks status`, and skip one commit with `VP_GIT_HOOKS=0`. No lifecycle script installs it, so Docker and Cloudflare installs never touch Git configuration. API tests need a database, so the full `pnpm check` stays manual before a merge.
+
 ## Format
 
 - Keep one shared Oxfmt policy until a workspace needs a different one.
