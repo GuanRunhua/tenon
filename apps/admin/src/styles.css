@@ -4,6 +4,9 @@
 @import "@fontsource-variable/geist";
 
 @custom-variant dark (&:is(.dark *));
+/* Preserve the original state selectors and specificity behind the project aliases. */
+@custom-variant icon-rail (&:is(:where(.group)[data-collapsible="icon"] *));
+@custom-variant current (&[aria-current="page"]);
 
 @theme inline {
   --font-heading: var(--font-sans);

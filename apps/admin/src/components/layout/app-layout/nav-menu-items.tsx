@@ -34,7 +34,7 @@ export function NavMenuItems({ items, matchedIds }: NavMenuItemsProps) {
       <DropdownMenuItem
         key={item.id}
         aria-current={isCurrent ? "page" : undefined}
-        className="min-h-9 aria-[current=page]:font-semibold pointer-coarse:min-h-11"
+        className="min-h-9 pointer-coarse:min-h-11 current:font-semibold"
         render={<Link to={item.to} activeOptions={{ exact: true }} />}
       >
         {t(item.title)}

@@ -39,18 +39,42 @@ import { NavMenuItems } from "./nav-menu-items.tsx";
 // icon rail. The label stays in the accessibility tree when the rail hides it, so the item keeps its
 // name. Paddings here and below allow for the panel's 1px transparent border, which forced-colors
 // mode draws.
-const ITEM_CLASS =
-  "h-auto min-h-10 gap-3 overflow-visible rounded-lg px-3.5 py-2 focus-visible:ring-ring motion-reduce:transition-none pointer-coarse:min-h-11 aria-[current=page]:font-semibold [&_svg]:text-muted-foreground aria-[current=page]:[&_svg]:text-foreground group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:p-3! pointer-coarse:group-data-[collapsible=icon]:size-11! pointer-coarse:group-data-[collapsible=icon]:p-3.5!";
+const ITEM_CLASS = cn(
+  // Row geometry and keyboard focus.
+  "h-auto min-h-10 gap-3 overflow-visible rounded-lg px-3.5 py-2 focus-visible:ring-ring",
+  // Current-page type and icon colours.
+  "current:font-semibold [&_svg]:text-muted-foreground current:[&_svg]:text-foreground",
+  // Reduced motion and expanded touch targets.
+  "motion-reduce:transition-none pointer-coarse:min-h-11",
+  // Centred rail targets override the generated sidebar button's important dimensions.
+  "icon-rail:mx-auto icon-rail:size-10! icon-rail:p-3!",
+  // Coarse pointers keep the rail's larger target and matching icon padding.
+  "pointer-coarse:icon-rail:size-11! pointer-coarse:icon-rail:p-3.5!",
+);
 // A name stays on one line for a fine pointer, cut off with a tooltip, and wraps in full on touch
 // screens, except in the icon rail. The `!` overrides the sidebar buttons' own last-span truncation.
-const LABEL_CLASS =
-  "relative min-w-0 flex-1 truncate transition-opacity duration-200 group-data-[collapsible=icon]:opacity-0 motion-reduce:transition-none pointer-coarse:wrap-break-word pointer-coarse:whitespace-normal! group-data-[collapsible=icon]:whitespace-nowrap!";
+const LABEL_CLASS = cn(
+  // Fine-pointer labels stay on one line while their opacity follows rail transitions.
+  "relative min-w-0 flex-1 truncate transition-opacity duration-200 motion-reduce:transition-none",
+  // Expanded touch labels wrap in full.
+  "pointer-coarse:wrap-break-word pointer-coarse:whitespace-normal!",
+  // Hidden rail labels retain their accessible name and never wrap.
+  "icon-rail:whitespace-nowrap! icon-rail:opacity-0",
+);
 // Sub-item rows of at least 36px (44px on touch), with the same naming rule. Full width, so a
 // parent button, left-aligned like a link, puts its arrow at the right edge.
-const SUB_ITEM_CLASS =
-  "relative h-auto min-h-9 w-full overflow-visible rounded-lg px-3 py-2 text-start ring-ring focus-visible:ring-2 aria-[current=page]:font-semibold pointer-coarse:min-h-11 [&>svg]:text-muted-foreground";
-const SUB_LABEL_CLASS =
-  "relative min-w-0 flex-1 truncate pointer-coarse:wrap-break-word pointer-coarse:whitespace-normal!";
+const SUB_ITEM_CLASS = cn(
+  // Full-width nested links and disclosures share geometry and focus.
+  "relative h-auto min-h-9 w-full overflow-visible rounded-lg px-3 py-2 text-start ring-ring focus-visible:ring-2",
+  // Current-page type, neutral icons and touch targets.
+  "pointer-coarse:min-h-11 current:font-semibold [&>svg]:text-muted-foreground",
+);
+const SUB_LABEL_CLASS = cn(
+  // Fine-pointer names truncate inside the available row width.
+  "relative min-w-0 flex-1 truncate",
+  // Touch names wrap beyond the generated last-span truncation.
+  "pointer-coarse:wrap-break-word pointer-coarse:whitespace-normal!",
+);
 
 // The route-driven menu in shadcn's floating sidebar: a drawer below 768px, an icon rail when
 // collapsed. The current item is marked by matched route, so a detail page under a menu route
@@ -78,15 +102,34 @@ export function AppSidebar() {
       <SidebarContent className="overflow-x-hidden">
         <nav
           aria-label={t("navigation.main")}
-          className="flex flex-col gap-5 px-2.75 pt-3 pb-4 group-data-[collapsible=icon]:min-w-0 group-data-[collapsible=icon]:gap-2.5 group-data-[collapsible=icon]:px-0 md:min-w-[calc(var(--sidebar-width)-2*var(--float-gap)-2px)]"
+          className={cn(
+            // Expanded menu spacing, including the panel's transparent border.
+            "flex flex-col gap-5 px-2.75 pt-3 pb-4",
+            // Desktop labels keep their final width throughout the expansion animation.
+            "md:min-w-[calc(var(--sidebar-width)-2*var(--float-gap)-2px)]",
+            // The collapsed rail releases that width and tightens section spacing.
+            "icon-rail:min-w-0 icon-rail:gap-2.5 icon-rail:px-0",
+          )}
         >
           {sections.map((section) => (
             <SidebarGroup
               key={section.id}
-              className="p-0 group-data-[collapsible=icon]:not-first:border-t group-data-[collapsible=icon]:not-first:pt-2.5"
+              className={cn(
+                // The enclosing nav owns expanded group padding.
+                "p-0",
+                // Rail groups use separators after the first section.
+                "icon-rail:not-first:border-t icon-rail:not-first:pt-2.5",
+              )}
             >
               {section.title && (
-                <SidebarGroupLabel className="h-6.5 px-2.5 text-muted-foreground group-data-[collapsible=icon]:-mt-6.5">
+                <SidebarGroupLabel
+                  className={cn(
+                    // Expanded group headings reserve one quiet label row.
+                    "h-6.5 px-2.5 text-muted-foreground",
+                    // Remove that row from the collapsed rail's flow.
+                    "icon-rail:-mt-6.5",
+                  )}
+                >
                   {t(section.title)}
                 </SidebarGroupLabel>
               )}
@@ -400,7 +443,16 @@ function CurrentMarker() {
       layoutId="nav-current"
       transition={{ type: "spring", stiffness: 520, damping: 42 }}
       aria-hidden="true"
-      className="absolute inset-0 rounded-lg bg-muted before:absolute before:top-1/2 before:left-1.25 before:h-4 before:w-0.75 before:-translate-y-1/2 before:rounded-full before:bg-brand before:forced-color-adjust-none group-data-[collapsible=icon]:before:left-0.5 forced-colors:before:bg-[Highlight]"
+      className={cn(
+        // The neutral fill follows the complete row.
+        "absolute inset-0 rounded-lg bg-muted",
+        // A short leading bar supplies the selection's visible edge.
+        "before:absolute before:top-1/2 before:left-1.25 before:h-4 before:w-0.75 before:-translate-y-1/2 before:rounded-full",
+        // Preserve the bar when forced colours remove ordinary background fills.
+        "before:bg-brand before:forced-color-adjust-none forced-colors:before:bg-[Highlight]",
+        // Centre the bar against the rail's compact row padding.
+        "icon-rail:before:left-0.5",
+      )}
     />
   );
 }
