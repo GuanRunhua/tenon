@@ -12,7 +12,7 @@ type SubmitButtonProps = {
   variant?: ComponentProps<typeof Button>["variant"];
 };
 
-// Keep keyboard focus during requests and prevent a repeat write whose previous result is still unknown.
+// Keep keyboard focus during pending requests and respect the owning form's submit guard.
 export function SubmitButton({
   isPending,
   isDisabled,
@@ -27,6 +27,7 @@ export function SubmitButton({
       variant={variant}
       disabled={isPending || isDisabled}
       focusableWhenDisabled
+      aria-busy={isPending}
       className={cn("h-10 w-full pointer-coarse:h-11", className)}
     >
       {isPending && <RiLoader4Line aria-hidden="true" className="animate-spin" />}

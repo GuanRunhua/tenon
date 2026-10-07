@@ -2,7 +2,6 @@ import { RiGroupLine } from "@remixicon/react";
 import { getRouteApi } from "@tanstack/react-router";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useMemo } from "react";
-import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "#/components/ui/badge.tsx";
@@ -12,30 +11,20 @@ import type {
   TENON_TABLE_FEATURES,
 } from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
 import { useStableRowActionCallback } from "#/routes/_app/-hooks/use-stable-row-action-callback.ts";
-import { UserActionsMenu } from "#/routes/_app/users/-components/user-actions-menu/user-actions-menu.tsx";
 import { USER_STATUS_OPTIONS } from "#/routes/_app/users/-constants/user-status.constants.ts";
 import type { User, UserOperation, userListDefinition } from "@tenon/contracts";
+
+import { UserRowActions } from "./user-row-actions.tsx";
 
 const COLUMN_HELPER = createColumnHelper<typeof TENON_TABLE_FEATURES, User>();
 type UserTableProps = {
   table: TenonTableProps<typeof userListDefinition>["table"];
   query: TenonTableProps<typeof userListDefinition>["query"];
-  flashId?: string;
-  busyId?: string;
-  isWriteBlocked: boolean;
   onAction: (operation: UserOperation, user: User) => void;
-  tableRef: Ref<HTMLDivElement>;
+  actions?: TenonTableProps<typeof userListDefinition>["actions"];
 };
 // Only public user fields reach the read-only table, with dates formatted in the active language.
-export function UserTable({
-  table,
-  query,
-  flashId,
-  busyId,
-  isWriteBlocked,
-  onAction,
-  tableRef,
-}: UserTableProps) {
+export function UserTable({ table, query, onAction, actions }: UserTableProps) {
   const handleAction = useStableRowActionCallback(onAction);
   const { me, ability } = getRouteApi("/_app").useRouteContext();
   const hasActions = ["update", "disable", "delete", "resetPassword"].some((action) =>
@@ -111,19 +100,12 @@ export function UserTable({
               COLUMN_HELPER.display({
                 id: "actions",
                 header: () => <span className="sr-only">{t("fields.actions")}</span>,
-                cell: ({ row }) => (
-                  <UserActionsMenu
-                    user={row.original}
-                    isBusy={busyId === row.id}
-                    disabled={isWriteBlocked}
-                    onAction={handleAction}
-                  />
-                ),
+                cell: ({ row }) => <UserRowActions user={row.original} onAction={handleAction} />,
               }),
             ]
           : []),
       ]),
-    [t, i18n.language, me.id, hasActions, busyId, isWriteBlocked, handleAction],
+    [t, i18n.language, me.id, hasActions, handleAction],
   );
   return (
     <TenonTable
@@ -134,8 +116,7 @@ export function UserTable({
       filterLabels={{ status: { allLabel: t("status.all") } }}
       empty={{ title: t("labels.noUsers"), icon: RiGroupLine }}
       pinnedEndColumn={hasActions ? "actions" : undefined}
-      rowClassName={(row) => (row.id === flashId ? "user-row-flash" : undefined)}
-      tableRef={tableRef}
+      actions={actions}
       label={t("page.title")}
     />
   );

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import NiceModal from "@ebay/nice-modal-react";
 import { keepPreviousData, QueryClientProvider } from "@tanstack/react-query";
 import type { QueryFunction, QueryFunctionContext, UseQueryOptions } from "@tanstack/react-query";
 import {
@@ -21,6 +22,11 @@ import { z } from "zod";
 import { usePaginatedQuery } from "#/lib/apis/hooks/use-paginated-query.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
+import { ConfirmDialog } from "#/routes/_app/-components/confirm-dialog/confirm-dialog.tsx";
+import { RowActionsMenu } from "#/routes/_app/-components/row-actions-menu/row-actions-menu.tsx";
+import { useTableRowState } from "#/routes/_app/-hooks/use-table-actions-context.ts";
+import { useTableActions } from "#/routes/_app/-hooks/use-table-actions.ts";
+import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts";
 import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
 import { createListSearchSchema } from "#/routes/_app/-utils/list-search.util.ts";
 import { defineListQuery, FILTER_FIELD_TYPES, LIST_PAGINATION } from "@tenon/contracts";
@@ -124,6 +130,7 @@ afterEach(async () => {
   root = undefined;
   cache?.clear();
   document.body.replaceChildren();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -174,19 +181,23 @@ async function mountCard({
       staleTime: 1_000,
     } satisfies UseQueryOptions<Page, TenonCommunicationException, Page, Key>;
   }
-  let current: { table: Controller; query: Query } | undefined;
+  let current:
+    | { table: Controller; query: Query; actions: ReturnType<typeof useTableActions> }
+    | undefined;
   // Capture the committed real consumer without threading fixture state into production props.
   function PageView() {
     const table = useTableSearch(DEFINITION, { syncToUrl: !memory });
     const query = usePaginatedQuery(options, table.input);
+    const actions = useTableActions({ query });
     useEffect(() => {
-      current = { table, query };
-    }, [table, query]);
+      current = { table, query, actions };
+    }, [table, query, actions]);
     return (
       <TenonTable
         table={table}
         query={query}
         columns={columns}
+        actions={actions}
         label="Records"
         filterLabels={FILTER_LABELS}
         toolbar={toolbar}
@@ -217,7 +228,9 @@ async function mountCard({
   const content = (
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
+        <NiceModal.Provider>
+          <RouterProvider router={router} />
+        </NiceModal.Provider>
       </QueryClientProvider>
     </I18nextProvider>
   );
@@ -832,9 +845,7 @@ it("keeps the public API inferred and excludes tools, pagination and draft token
   type Props = TenonTableProps<typeof DEFINITION>;
   expectTypeOf<Props["table"]["input"]>().toEqualTypeOf<Input>();
   expectTypeOf<NonNullable<Props["query"]["data"]>>().toEqualTypeOf<Page>();
-  expectTypeOf<Parameters<NonNullable<Props["rowClassName"]>>[0]>().toEqualTypeOf<
-    Page["items"][number]
-  >();
+  expectTypeOf<Extract<keyof Props, "rowClassName" | "tableRef">>().toEqualTypeOf<never>();
   expectTypeOf<
     Extract<keyof Props, "tools" | "pagination" | "draftScope">
   >().toEqualTypeOf<never>();
@@ -885,4 +896,229 @@ it("checks enum metadata against real accessor values, including nullable string
     // @ts-expect-error Only the implemented enum discriminator is a valid value type.
     meta: { valueType: { type: "missing", options: ENUM_OPTIONS } },
   });
+});
+
+it("rerenders only the affected row for flash and busy changes and registers the real focus fallback", async () => {
+  const renders = new Map<string, number>();
+  function RowProbe({ id }: { id: string }) {
+    const state = useTableRowState(id);
+    renders.set(id, (renders.get(id) ?? 0) + 1);
+    return (
+      <span>
+        {id}:{state.isBusy ? "busy" : "idle"}
+      </span>
+    );
+  }
+  const columns = COLUMN_HELPER.columns([
+    COLUMN_HELPER.display({ id: "probe", cell: ({ row }) => <RowProbe id={row.id} /> }),
+  ]);
+  const fixture = await mountCard({
+    columns,
+    toolbar: false,
+    response: Promise.resolve({
+      ...PAGE,
+      items: [
+        ...PAGE.items,
+        {
+          id: "two",
+          title: "Second",
+          status: "ready",
+          enabled: false,
+          rank: 0,
+          priority: 3,
+          code: "",
+        },
+      ],
+    }),
+  });
+  await waitForCard(() => expect(fixture.result().query.isSuccess).toBe(true));
+  const actions = fixture.result().actions;
+  const baseline = new Map(renders);
+  vi.useFakeTimers();
+  await act(async () => {
+    actions.onAcknowledged({ rowId: "one" });
+    vi.advanceTimersByTime(20);
+  });
+  expect(fixture.container.querySelector("tbody tr")?.classList.contains("table-row-flash")).toBe(
+    true,
+  );
+  expect(renders.get("one")).toBe((baseline.get("one") ?? 0) + 1);
+  expect(renders.get("two")).toBe(baseline.get("two"));
+  const pending = Promise.withResolvers<void>();
+  let running: Promise<void> | undefined;
+  await act(async () => {
+    running = actions.run("one", () => pending.promise, { success: "Saved" });
+  });
+  expect(fixture.container.textContent).toContain("one:busy");
+  expect(renders.get("two")).toBe(baseline.get("two"));
+  await act(async () => {
+    pending.resolve();
+    await running;
+  });
+  await act(async () => vi.advanceTimersByTimeAsync(20));
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Records");
+});
+
+it.each(["immediate", "confirmation"] as const)(
+  "keeps focus on the actual table when a %s write removes the action row",
+  async (mode) => {
+    const first = PAGE.items[0];
+    if (!first) {
+      throw new Error("Expected first fixture row");
+    }
+    const second: Page["items"][number] = { ...first, id: "two", title: "Second record" };
+    const initial =
+      mode === "immediate"
+        ? PAGE
+        : { ...PAGE, items: [...PAGE.items, second], pagination: { ...PAGE.pagination, total: 2 } };
+    const next = {
+      ...PAGE,
+      items: mode === "immediate" ? [] : [second],
+      pagination: {
+        ...PAGE.pagination,
+        total: mode === "immediate" ? 0 : 1,
+        pageCount: mode === "immediate" ? 0 : 1,
+      },
+    };
+    const Example = NiceModal.create((props: TableDialogProps) => (
+      <ConfirmDialog
+        {...props}
+        title="Remove first record"
+        tone="destructive"
+        confirmLabel="Remove"
+        onConfirm={async (acknowledge) => {
+          await write();
+          acknowledge({ rowId: "one" });
+        }}
+      />
+    ));
+    let running: Promise<void> | undefined;
+    function select() {
+      const actions = fixture.result().actions;
+      if (mode === "immediate") {
+        running = actions.run("one", write, { success: "Removed" });
+      } else {
+        void actions.open(Example, {});
+      }
+    }
+    async function write() {
+      fixture.request.mockResolvedValueOnce(next);
+      await fixture.queryClient.invalidateQueries({
+        queryKey: fixture.options(fixture.result().table.input).queryKey,
+      });
+    }
+    const columns = COLUMN_HELPER.columns([
+      COLUMN_HELPER.accessor("title", { header: "Record title" }),
+      COLUMN_HELPER.display({
+        id: "actions",
+        cell: ({ row }) => (
+          <RowActionsMenu
+            rowId={row.id}
+            label={row.original.title}
+            items={[{ key: "remove", label: "Remove", onSelect: select }]}
+          />
+        ),
+      }),
+    ]);
+    const fixture = await mountCard({ columns, response: Promise.resolve(initial) });
+    await waitForCard(() => expect(fixture.result().query.isSuccess).toBe(true));
+    const trigger = fixture.container.querySelector<HTMLButtonElement>(
+      '[data-row-action-id="one"]',
+    );
+    await act(async () => trigger?.click());
+    await act(async () => {
+      document.querySelector<HTMLElement>('[role="menuitem"]')?.click();
+      await running;
+      // The real popup retires after this completed action frame, as it can during an exit transition.
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    });
+    if (mode === "confirmation") {
+      await act(
+        async () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      );
+      await act(async () =>
+        document.querySelector<HTMLButtonElement>('[data-slot="alert-dialog-action"]')?.click(),
+      );
+    }
+    await waitForCard(() => expect(document.querySelector('[role="alertdialog"]')).toBeNull());
+    await waitForCard(() =>
+      expect(fixture.container.querySelector('[data-row-action-id="one"]')).toBeNull(),
+    );
+    const table = fixture.container.querySelector<HTMLElement>(
+      '[tabindex="-1"][aria-label="Records"]',
+    );
+    expect(table).not.toBeNull();
+    // Operation completion precedes the primitive's final focus lifecycle; wait for its actual result.
+    await waitForCard(() => expect(document.activeElement).toBe(table));
+    await act(
+      async () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    expect(document.activeElement).toBe(table);
+  },
+);
+
+it("keeps the named table focused when a real menu popup finishes its exit after its trigger disappears", async () => {
+  let running: Promise<void> | undefined;
+  function select() {
+    running = fixture.result().actions.run("one", async () => {}, { success: "Saved" });
+  }
+  const columns = COLUMN_HELPER.columns([
+    COLUMN_HELPER.accessor("title", { header: "Record title" }),
+    COLUMN_HELPER.display({
+      id: "actions",
+      cell: ({ row }) => (
+        <RowActionsMenu
+          rowId={row.id}
+          label={row.original.title}
+          items={[{ key: "save", label: "Save", onSelect: select }]}
+        />
+      ),
+    }),
+  ]);
+  const fixture = await mountCard({ columns });
+  await waitForCard(() => expect(fixture.result().query.isSuccess).toBe(true));
+  const trigger = fixture.container.querySelector<HTMLButtonElement>('[data-row-action-id="one"]');
+  if (!trigger) {
+    throw new Error("Expected row trigger");
+  }
+  await act(async () => trigger.click());
+  const popup = document.querySelector<HTMLElement>('[data-slot="dropdown-menu-content"]');
+  if (!popup) {
+    throw new Error("Expected real menu popup");
+  }
+  const exit = Promise.withResolvers<void>();
+  // jsdom has no Web Animations API; hold the actual Base UI exit through that browser boundary.
+  const animations = vi.fn<() => { finished: Promise<void> }[]>(() => [{ finished: exit.promise }]);
+  Object.defineProperty(popup, "getAnimations", { configurable: true, value: animations });
+  await act(async () => document.querySelector<HTMLElement>('[role="menuitem"]')?.click());
+  await act(async () => {
+    await running;
+  });
+  await waitForCard(() => expect(animations).toHaveBeenCalled());
+  await act(
+    async () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  expect(popup.isConnected).toBe(true);
+  const parent = trigger.parentElement;
+  await act(async () => trigger.remove());
+  await act(async () => exit.resolve());
+  await waitForCard(() => expect(popup.isConnected).toBe(false));
+  await act(
+    async () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Records");
+  expect(document.activeElement?.getAttribute("tabindex")).toBe("-1");
+  parent?.append(trigger);
 });

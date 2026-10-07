@@ -1,0 +1,33 @@
+import NiceModal from "@ebay/nice-modal-react";
+import { Trans, useTranslation } from "react-i18next";
+
+import { useDisableUser } from "#/lib/apis/user/disable-user.api.ts";
+import { ConfirmDialog } from "#/routes/_app/-components/confirm-dialog/confirm-dialog.tsx";
+import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts";
+import { UserIdentity } from "#/routes/_app/users/-components/user-identity/user-identity.tsx";
+import type { User } from "@tenon/contracts";
+// The shared confirmation shell owns pending/failure handling; Users supplies target and consequence.
+export const DisableUserDialog = NiceModal.create(
+  ({ user, ...dialog }: TableDialogProps<{ user: User }>) => {
+    const { t } = useTranslation(["user", "common"]);
+    const mutation = useDisableUser();
+    return (
+      <ConfirmDialog
+        {...dialog}
+        title={t("confirm.disableTitle", { name: user.name })}
+        description={t("confirm.disableDescription", { name: user.name })}
+        tone="destructive"
+        confirmLabel={t("actions.disable")}
+        onConfirm={async (acknowledge) => {
+          const output = await mutation.mutateAsync({ userId: user.id });
+          acknowledge({
+            rowId: output.userId,
+            message: <Trans ns="user" i18nKey="feedback.disable" values={{ name: user.name }} />,
+          });
+        }}
+      >
+        <UserIdentity user={user} />
+      </ConfirmDialog>
+    );
+  },
+);

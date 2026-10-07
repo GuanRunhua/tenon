@@ -134,7 +134,7 @@ export function getErrorMessage(
   return key ? translate(key) : undefined;
 }
 
-// A failed transport cannot confirm a write's outcome, so forms require a refresh before another submission.
+// A failed transport cannot confirm a write outcome; each owning flow chooses its recovery.
 export function isUnconfirmedWrite(error: unknown) {
   return error instanceof TenonCommunicationException && error.reason !== "cancelled";
 }

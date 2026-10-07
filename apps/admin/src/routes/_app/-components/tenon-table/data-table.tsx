@@ -14,6 +14,7 @@ import {
   TableCell,
 } from "#/components/ui/table.tsx";
 import { cn } from "#/lib/utils/class-names.util.ts";
+import { useTableRowState } from "#/routes/_app/-hooks/use-table-actions-context.ts";
 import { getNextSort } from "#/routes/_app/-utils/list-navigation.util.ts";
 
 import { TENON_TABLE_FEATURES } from "./constants/tenon-table.constants.ts";
@@ -35,8 +36,7 @@ type DataTableProps<Data extends { id: string }> = {
   isFetching: boolean;
   empty: ReactNode;
   pinnedEndColumn?: string;
-  rowClassName?: (row: Data) => string | undefined;
-  tableRef?: Ref<HTMLDivElement>;
+  focusRef?: Ref<HTMLDivElement>;
   label?: string;
   columnFilters?: ReadonlyMap<string, ReactNode>;
 };
@@ -68,8 +68,7 @@ export function DataTable<Data extends { id: string }>({
   isFetching,
   empty,
   pinnedEndColumn,
-  rowClassName,
-  tableRef,
+  focusRef,
   label,
   columnFilters,
 }: DataTableProps<Data>) {
@@ -91,7 +90,7 @@ export function DataTable<Data extends { id: string }>({
   });
   return (
     <div
-      ref={tableRef}
+      ref={focusRef}
       tabIndex={-1}
       aria-label={label}
       aria-busy={isFetching}
@@ -153,7 +152,7 @@ export function DataTable<Data extends { id: string }>({
         </TableHeader>
         <TableBody>
           {table.getRowModel().rows.map((row) => (
-            <TableRow key={row.id} className={cn("group", rowClassName?.(row.original))}>
+            <ActionRow key={row.id} rowId={row.id}>
               {row.getAllCells().map((cell) => (
                 <TableCell
                   key={cell.id}
@@ -166,7 +165,7 @@ export function DataTable<Data extends { id: string }>({
                   <table.FlexRender cell={cell} />
                 </TableCell>
               ))}
-            </TableRow>
+            </ActionRow>
           ))}
           {table.getRowModel().rows.length === 0 && empty !== null && empty !== undefined && (
             <TableRow>
@@ -178,4 +177,10 @@ export function DataTable<Data extends { id: string }>({
       <output className="sr-only">{isFetching ? t("lists.loading") : null}</output>
     </div>
   );
+}
+
+// Keep the subscription at the row boundary rather than rebuilding the table's columns.
+function ActionRow({ rowId, children }: { rowId: string; children: ReactNode }) {
+  const { isFlashing } = useTableRowState(rowId);
+  return <TableRow className={cn("group", isFlashing && "table-row-flash")}>{children}</TableRow>;
 }

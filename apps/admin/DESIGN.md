@@ -319,9 +319,9 @@ Open focuses the first field; confirmation focuses Cancel. Escape/backdrop/Cance
 
 Dialogs fade in and scale from 98% for 150ms. Reduced motion skips popup/backdrop animation and transitions. No mobile drawer replaces the centred form.
 
-### User Row Menu and Badges
+### Row Actions Menu and User Badges
 
-The last column holds a 32px ghost ellipsis trigger, 44px with coarse pointers, named for its row. It stays pinned at the right during horizontal scrolling. Hide the trigger when no operations remain. Menu order is Rename, Reset password, a separated Disable/Enable group, then separated Delete; deleted rows offer Restore alone. Disable and Delete use status red. Items are 36px/44px tall with a 16px Remix icon, neutral hover and keyboard focus.
+The shared RowActionsMenu holds a 32px ghost ellipsis trigger, 44px with coarse pointers, named for its row. A pending immediate write replaces the ellipsis with a spinner on that row. Hide the trigger when no operations remain. Modules supply items and groups; custom links/submenus use the same accessible menu primitives. Users places the menu in its last column, pinned at the right during horizontal scrolling. Its order is Rename, Reset password, a separated Disable/Enable group, then separated Delete; deleted rows offer Restore alone. Disable and Delete use status red. Items are 36px/44px tall with a 16px Remix icon, neutral hover and keyboard focus.
 
 Status badges use 6px corners and 12px text. Active, pending setup and deleted are neutral; pending setup includes a clock. Disabled uses a 10% destructive tint in light mode and 20% in dark mode, red text and an icon, following the approved prototype. Super admin is a neutral outline badge. The current person's name has a quiet `(you)` suffix, outside the badge. Long names and emails truncate with their full value available on hover.
 
@@ -329,9 +329,9 @@ Status badges use 6px corners and 12px text. Active, pending setup and deleted a
 
 After create/reset acknowledgement, the same dialog shows an info reminder that closing removes access to the password. A hairline credential slip has three labelled rows: current-site sign-in URL, email and initial password. Password text is monospace in groups of four, with a visibility control; the copied text has no inserted spaces. Copy sign-in details includes the setup instruction, follows the active language, changes to Copied for two seconds and falls back to selected readonly text. Setup-mail acknowledgement appears as a quiet note. Done closes and clears the local credentials.
 
-Success uses the shared bottom-right base-nova toast, containing the action and name; failures keep structured error/reference data and translate at render. Form and confirmation failures stay inside their dialog. Immediate-action failures use a toast; unconfirmed writes also retain a Refresh list control beside the list until a successful state check. Toast descriptions contain text/references, with recovery controls separate from the description.
+Success uses the shared bottom-right base-nova toast, containing the action and name; failures keep structured error/reference data and translate at render. Form and confirmation failures stay inside their dialog. Immediate-action failures use a toast; an unconfirmed write keeps a non-expiring toast naming refresh as recovery. Dialogs show the same message at form level. Rejected and unconfirmed writes leave actions available once pending ends; an acknowledged result stays locked against resubmission. Toast descriptions contain text/references, with recovery controls separate from the description.
 
-A changed visible row's cells fade from Mist to the card surface over 1.2 seconds, including its pinned cell. Reduced motion omits the flash. Refetch preserves filters/page and prior successful data; a completed write stays acknowledged if refreshing fails.
+TenonTable's generic `table-row-flash` makes a changed visible row's cells fade from Mist to the card surface over 1.2 seconds, including its pinned cell. Reduced motion omits the flash. Refetch preserves filters/page and prior successful data; a completed write stays acknowledged if refreshing fails.
 
 ### Progress Bar
 

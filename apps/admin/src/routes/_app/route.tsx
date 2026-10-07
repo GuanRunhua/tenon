@@ -10,6 +10,7 @@ import { listDescendantRoutes } from "#/lib/utils/navigation.util.ts";
 import { loadRouteNamespaces } from "#/lib/utils/route-namespaces.util.ts";
 import { defineAbilityFor } from "@tenon/contracts/permissions";
 
+import { DialogProvider } from "./-components/dialog-provider/dialog-provider.tsx";
 import { redirectFromMenuParent } from "./-utils/menu-parent-redirect.util.ts";
 
 export const Route = createFileRoute("/_app")({
@@ -52,7 +53,9 @@ export const Route = createFileRoute("/_app")({
 function AuthenticatedLayout() {
   return (
     <PageTabsProvider>
-      <AppLayout />
+      <DialogProvider>
+        <AppLayout />
+      </DialogProvider>
     </PageTabsProvider>
   );
 }

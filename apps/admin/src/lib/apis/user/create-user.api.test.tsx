@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
-import { setCachedAccount, removeCachedAccount } from "#/lib/apis/account/me.api.ts";
+import { setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { useCreateUser } from "#/lib/apis/user/create-user.api.ts";
 import { useDeleteUser } from "#/lib/apis/user/delete-user.api.ts";
 import { useDisableUser } from "#/lib/apis/user/disable-user.api.ts";
@@ -12,8 +12,7 @@ import { useResetUserPassword } from "#/lib/apis/user/reset-user-password.api.ts
 import { useRestoreUser } from "#/lib/apis/user/restore-user.api.ts";
 import { useUpdateUser } from "#/lib/apis/user/update-user.api.ts";
 import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
-import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
-import { TENON_ERRORS, TenonCommunicationException } from "@tenon/exceptions";
+import { TENON_ERRORS } from "@tenon/exceptions";
 
 const USER_ID = "019a17e4-3c4b-7000-8000-000000000002";
 const ACCOUNT: Parameters<typeof setCachedAccount>[1] = {
@@ -73,7 +72,7 @@ function renderMutations(queryClient: QueryClient) {
   return result;
 }
 afterEach(() => vi.restoreAllMocks());
-it("keeps raw create/reset credentials out of pending and settled MutationCache and acknowledges before invalidation", async () => {
+it("keeps raw create/reset credentials out of pending and settled MutationCache with owning success invalidation", async () => {
   const cases = ["create", "reset"] as const;
   expect(cases).toHaveLength(2);
   for (const kind of cases) {
@@ -84,35 +83,27 @@ it("keeps raw create/reset credentials out of pending and settled MutationCache 
     cache.setQueryData(listOptions.queryKey, PAGE);
     const pending = Promise.withResolvers<Response>();
     const fetch = vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
-    const ack = vi.fn<() => void>(() =>
-      expect(
-        cache.getQueryCache().find({ queryKey: listOptions.queryKey })?.state.isInvalidated,
-      ).toBe(false),
-    );
     const writing =
       kind === "create"
-        ? hooks.create.mutateAsync(
-            {
-              name: "User",
-              email: "user@example.test",
-              password: "AbcD2345EfgH6789",
-              sendSetupEmail: false,
-            },
-            ack,
-          )
-        : hooks.reset.mutateAsync(
-            { userId: USER_ID, newPassword: "AbcD2345EfgH6789", sendSetupEmail: false },
-            ack,
-          );
+        ? hooks.create.mutateAsync({
+            name: "User",
+            email: "user@example.test",
+            password: "AbcD2345EfgH6789",
+            sendSetupEmail: false,
+          })
+        : hooks.reset.mutateAsync({
+            userId: USER_ID,
+            newPassword: "AbcD2345EfgH6789",
+            sendSetupEmail: false,
+          });
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
     const mutation = cache.getMutationCache().getAll()[0];
     expect(mutation?.state.status).toBe("pending");
     expect(mutation?.state.variables).toBeInstanceOf(Promise);
     expect(JSON.stringify(mutation?.state)).not.toContain("AbcD2345EfgH6789");
-    expect(mutation?.options.onSuccess).toBeUndefined();
+    expect(mutation?.options.onSuccess).toBeTypeOf("function");
     pending.resolve(Response.json({ json: { userId: USER_ID } }));
     expect(await writing).toStrictEqual({ userId: USER_ID });
-    expect(ack).toHaveBeenCalledOnce();
     expect(await mutation?.state.variables).toStrictEqual({ userId: USER_ID });
     expect(mutation?.state.data).toStrictEqual({ userId: USER_ID });
     expect(
@@ -165,72 +156,81 @@ it("invalidates every list address for all seven acknowledged operations", async
   }
   cache.clear();
 });
-it("does not turn an acknowledged write into a failure when list refresh fails", async () => {
-  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+it("does not invalidate after any of the seven failed writes and never retries", async () => {
+  const cache = new QueryClient();
   setCachedAccount(cache, ACCOUNT);
+  const hooks = renderMutations(cache);
+  const writes = [
+    () =>
+      hooks.create.mutateAsync({
+        name: "User",
+        email: "user@example.test",
+        password: "AbcD2345EfgH6789",
+        sendSetupEmail: false,
+      }),
+    () => hooks.update.mutateAsync({ userId: USER_ID, name: "Renamed" }),
+    () => hooks.disable.mutateAsync({ userId: USER_ID }),
+    () => hooks.enable.mutateAsync({ userId: USER_ID }),
+    () => hooks.delete.mutateAsync({ userId: USER_ID }),
+    () => hooks.restore.mutateAsync({ userId: USER_ID }),
+    () =>
+      hooks.reset.mutateAsync({
+        userId: USER_ID,
+        newPassword: "AbcD2345EfgH6789",
+        sendSetupEmail: false,
+      }),
+  ];
+  expect(writes).toHaveLength(7);
+  const request = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+    Response.json(
+      {
+        json: {
+          defined: false,
+          code: TENON_ERRORS.USER_STATE_CONFLICT.code,
+          message: TENON_ERRORS.USER_STATE_CONFLICT.message,
+          data: { tenon: TENON_ERRORS.USER_STATE_CONFLICT },
+        },
+      },
+      { status: 409 },
+    ),
+  );
+  for (const write of writes) {
+    const options = getUserListQueryOptions({});
+    cache.setQueryData(options.queryKey, PAGE);
+    await expect(write()).rejects.toMatchObject({ code: "USER_STATE_CONFLICT" });
+    expect(cache.getQueryCache().find({ queryKey: options.queryKey })?.state.isInvalidated).toBe(
+      false,
+    );
+  }
+  expect(request).toHaveBeenCalledTimes(7);
+  cache.clear();
+});
+
+it("keeps a successful write confirmed even when its list refresh fails", async () => {
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const { create } = renderMutations(cache);
-  const observer = new QueryObserver(cache, getUserListQueryOptions({}));
-  cache.setQueryData(getUserListQueryOptions({}).queryKey, PAGE);
+  const options = getUserListQueryOptions({});
+  cache.setQueryData(options.queryKey, PAGE);
+  const observer = new QueryObserver(cache, options);
   const unsubscribe = observer.subscribe(() => {});
-  const fetch = vi
+  const request = vi
     .spyOn(globalThis, "fetch")
     .mockImplementation((url) =>
       url === "/api/rpc/user/create"
         ? Promise.resolve(Response.json({ json: { userId: USER_ID } }))
         : Promise.reject(new TypeError("offline")),
     );
-  const ack = vi.fn<() => void>();
   expect(
-    await create.mutateAsync(
-      {
-        name: "User",
-        email: "user@example.test",
-        password: "AbcD2345EfgH6789",
-        sendSetupEmail: false,
-      },
-      ack,
-    ),
+    await create.mutateAsync({
+      name: "User",
+      email: "user@example.test",
+      password: "AbcD2345EfgH6789",
+      sendSetupEmail: false,
+    }),
   ).toStrictEqual({ userId: USER_ID });
-  expect(ack).toHaveBeenCalledOnce();
   expect(observer.getCurrentResult().isError).toBe(true);
-  expect(fetch.mock.calls.filter(([url]) => url === "/api/rpc/user/create")).toHaveLength(1);
+  expect(request.mock.calls.filter(([url]) => url === "/api/rpc/user/create")).toHaveLength(1);
   unsubscribe();
-  cache.clear();
-});
-it("cancels an old session rejection before global recovery can expire the replacement login", async () => {
-  const recover = vi.fn<() => void>();
-  const cache = createQueryClient({ onAuthError: recover });
-  setCachedAccount(cache, ACCOUNT);
-  const { create } = renderMutations(cache);
-  const pending = Promise.withResolvers<Response>();
-  vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
-  const writing = create.mutateAsync({
-    name: "User",
-    email: "user@example.test",
-    password: "AbcD2345EfgH6789",
-    sendSetupEmail: false,
-  });
-  const settled = writing.catch((error: unknown) => error);
-  await vi.waitFor(() =>
-    expect(cache.getMutationCache().getAll()[0]?.state.status).toBe("pending"),
-  );
-  removeCachedAccount(cache);
-  setCachedAccount(cache, ACCOUNT);
-  pending.resolve(
-    Response.json(
-      {
-        json: {
-          defined: false,
-          code: TENON_ERRORS.UNAUTHORIZED.code,
-          message: TENON_ERRORS.UNAUTHORIZED.message,
-          data: { tenon: TENON_ERRORS.UNAUTHORIZED },
-        },
-      },
-      { status: 401 },
-    ),
-  );
-  expect(await settled).toBeInstanceOf(TenonCommunicationException);
-  expect(await settled).toMatchObject({ reason: "cancelled" });
-  expect(recover).not.toHaveBeenCalled();
   cache.clear();
 });

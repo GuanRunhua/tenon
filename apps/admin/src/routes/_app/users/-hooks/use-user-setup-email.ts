@@ -1,0 +1,30 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+
+import {
+  useGetSignInOptions,
+  invalidateSignInOptions,
+} from "#/lib/apis/account/get-sign-in-options.api.ts";
+import type { User } from "@tenon/contracts";
+import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
+// An unavailable mail provider retires only this dialog's mail choice; disabled users never receive setup mail.
+export function useUserSetupEmail(status?: User["status"]) {
+  const queryClient = useQueryClient();
+  const options = useGetSignInOptions();
+  const [isUnavailable, setIsUnavailable] = useState(false);
+  return {
+    canSendEmail:
+      !isUnavailable && status !== "disabled" && options.data?.canResetPassword === true,
+    async handleError(error: unknown) {
+      if (
+        error instanceof TenonRemoteException &&
+        error.code === TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE.code
+      ) {
+        setIsUnavailable(true);
+        await invalidateSignInOptions(queryClient);
+        return true;
+      }
+      return false;
+    },
+  };
+}

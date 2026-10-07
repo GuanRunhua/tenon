@@ -1,0 +1,33 @@
+import NiceModal from "@ebay/nice-modal-react";
+import { Trans, useTranslation } from "react-i18next";
+
+import { useDeleteUser } from "#/lib/apis/user/delete-user.api.ts";
+import { ConfirmDialog } from "#/routes/_app/-components/confirm-dialog/confirm-dialog.tsx";
+import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts";
+import { UserIdentity } from "#/routes/_app/users/-components/user-identity/user-identity.tsx";
+import type { User } from "@tenon/contracts";
+// The shared confirmation shell owns pending/failure handling; Users supplies target and consequence.
+export const DeleteUserDialog = NiceModal.create(
+  ({ user, ...dialog }: TableDialogProps<{ user: User }>) => {
+    const { t } = useTranslation(["user", "common"]);
+    const mutation = useDeleteUser();
+    return (
+      <ConfirmDialog
+        {...dialog}
+        title={t("confirm.deleteTitle", { name: user.name })}
+        description={t("confirm.deleteDescription", { name: user.name })}
+        tone="destructive"
+        confirmLabel={t("actions.delete")}
+        onConfirm={async (acknowledge) => {
+          const output = await mutation.mutateAsync({ userId: user.id });
+          acknowledge({
+            rowId: output.userId,
+            message: <Trans ns="user" i18nKey="feedback.delete" values={{ name: user.name }} />,
+          });
+        }}
+      >
+        <UserIdentity user={user} />
+      </ConfirmDialog>
+    );
+  },
+);

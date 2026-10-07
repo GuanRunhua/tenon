@@ -2,10 +2,11 @@ import type { RemixiconComponentType } from "@remixicon/react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { CellData, ColumnDef, RowData, TableFeatures } from "@tanstack/react-table";
 import type { FlatNamespace, ParseKeys } from "i18next";
-import type { ReactNode, Ref } from "react";
+import type { ReactNode } from "react";
 import type { z } from "zod";
 
 import type { TENON_TABLE_FEATURES } from "#/routes/_app/-components/tenon-table/constants/tenon-table.constants.ts";
+import type { TableActions } from "#/routes/_app/-hooks/use-table-actions.ts";
 import type { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
 import type { FILTER_FIELD_TYPES, offsetPaginationSchema } from "@tenon/contracts";
 
@@ -99,7 +100,6 @@ export type TenonTableProps<Definition extends TenonTableDefinition> = {
       };
   empty?: { title: string; icon: TableIcon } | ReactNode;
   filterLabels?: TableFilterLabels<NoInfer<Definition>>;
-  tableRef?: Ref<HTMLDivElement>;
+  actions?: TableActions;
   pinnedEndColumn?: string;
-  rowClassName?: (row: z.output<Definition["item"]>) => string | undefined;
 };

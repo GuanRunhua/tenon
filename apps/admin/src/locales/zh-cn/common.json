@@ -36,7 +36,8 @@
     "writeUnconfirmed": "未能确认操作结果，请先刷新核实后再提交。",
     "completionFailed": "操作已成功，但页面未能完成更新。请直接继续，无需再次提交。",
     "backgroundRefresh": "信息未能刷新，目前仍显示之前加载的内容。",
-    "retryAfter": "尝试次数过多，请 {{seconds}} 秒后再试。"
+    "retryAfter": "尝试次数过多，请 {{seconds}} 秒后再试。",
+    "listWriteUnconfirmed": "无法确认更改结果。请刷新列表检查。"
   },
   "validation": {
     "passwordMismatch": "两次输入的密码不一致。",
@@ -200,7 +201,8 @@
     "copied": "已复制",
     "discard": "放弃",
     "keepEditing": "继续编辑",
-    "refreshList": "刷新列表"
+    "refreshList": "刷新列表",
+    "forRow": "{{name}} 的操作"
   },
   "discard": {
     "title": "放弃修改？",

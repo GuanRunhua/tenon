@@ -1,11 +1,30 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+
 import { orpcClient, orpcQuery } from "#/lib/instances/orpc.instance.ts";
+import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
 
-import { useUserMutation } from "./hooks/use-user-mutation.ts";
+import { invalidateUserLists } from "./get-user-list.api.ts";
 
-// This procedure owns its generated key and native request; shared tracking never caches its input.
+type Input = Parameters<typeof orpcClient.user.resetPassword>[0];
+type Output = Awaited<ReturnType<typeof orpcClient.user.resetPassword>>;
+
+// The transport owns raw input; Query tracks only its sanitized result Promise and successful invalidation.
 export function useResetUserPassword() {
-  return useUserMutation(
-    orpcQuery.user.resetPassword.mutationOptions(),
-    orpcClient.user.resetPassword,
-  );
+  const queryClient = useQueryClient();
+  const {
+    mutate: _mutate,
+    mutateAsync: track,
+    ...state
+  } = useMutation<Output, TenonClientError, Promise<Output>>({
+    mutationKey: orpcQuery.user.resetPassword.mutationOptions().mutationKey,
+    mutationFn: (result) => result,
+    onSuccess: () => invalidateUserLists(queryClient),
+    retry: false,
+    networkMode: "always",
+    gcTime: 0,
+  });
+  function mutateAsync(input: Input) {
+    return track(orpcClient.user.resetPassword(input));
+  }
+  return { ...state, mutateAsync };
 }

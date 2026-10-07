@@ -44,7 +44,8 @@ it("covers all 1024 state, grant, protected-target and actor combinations", () =
               { id: "target", status, isSuperAdmin },
               isSelf ? "target" : "actor",
               defineAbilityFor(grants),
-            ),
+              { label: (operation) => operation, onSelect() {} },
+            ).map((item) => item.key),
           ).toStrictEqual(expected);
         }
       }

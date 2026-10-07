@@ -36,7 +36,8 @@
     "writeUnconfirmed": "We could not confirm the result. Refresh to check before submitting again.",
     "completionFailed": "Your change succeeded, but the page could not finish updating. Continue without submitting again.",
     "backgroundRefresh": "This information could not be refreshed. Previously loaded information is still shown.",
-    "retryAfter": "Too many attempts. Try again in {{seconds}} seconds."
+    "retryAfter": "Too many attempts. Try again in {{seconds}} seconds.",
+    "listWriteUnconfirmed": "We could not confirm the change. Refresh the list to check."
   },
   "validation": {
     "passwordMismatch": "The passwords don't match.",
@@ -200,7 +201,8 @@
     "copied": "Copied",
     "discard": "Discard",
     "keepEditing": "Keep editing",
-    "refreshList": "Refresh list"
+    "refreshList": "Refresh list",
+    "forRow": "Actions for {{name}}"
   },
   "discard": {
     "title": "Discard changes?",
