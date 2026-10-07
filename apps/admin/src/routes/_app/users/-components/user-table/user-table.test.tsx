@@ -8,7 +8,7 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act } from "react";
+import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
@@ -54,7 +54,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 // Real account/ability context and native query state verify the module's public composite wiring.
-async function mount() {
+async function mount(response: z.output<typeof userListDefinition.output> = PAGE) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("matchMedia", () => ({
     matches: true,
@@ -66,12 +66,16 @@ async function mount() {
   await i18n.loadNamespaces("user");
   const queryClient = new QueryClient();
   cache = queryClient;
+  let controller: ReturnType<typeof useTableSearch<typeof userListDefinition>> | undefined;
   function PageView() {
     const table = useTableSearch(userListDefinition, { syncToUrl: false });
+    useEffect(() => {
+      controller = table;
+    }, [table]);
     const query = useQuery({
       queryKey: ["user-table-fixture"],
-      queryFn: async () => PAGE,
-      initialData: PAGE,
+      queryFn: async () => response,
+      initialData: response,
       staleTime: Infinity,
     });
     return <UserTable table={table} query={query} onAction={() => {}} />;
@@ -104,10 +108,19 @@ async function mount() {
       </QueryClientProvider>,
     ),
   );
-  return container;
+  return {
+    container,
+    i18n,
+    setKeyword: async (q: string) => {
+      if (!controller) {
+        throw new Error("Expected the Users controller");
+      }
+      await controller.setSearch({ q });
+    },
+  };
 }
 it("declares the approved fixed widths and ordinary default end-pinned actions", async () => {
-  const container = await mount();
+  const { container } = await mount();
   const table = container.querySelector("table");
   expect(
     [0, 1, 2, 3, 4].map((index) => table?.style.getPropertyValue(`--col-${index}-size`)),
@@ -117,7 +130,7 @@ it("declares the approved fixed widths and ordinary default end-pinned actions",
   expect(container.querySelector('[role="separator"][aria-label="Resize Actions"]')).toBeNull();
 });
 it("uses account-scoped Users storage and keeps name/actions unhideable", async () => {
-  const container = await mount();
+  const { container } = await mount();
   await act(async () =>
     container.querySelector<HTMLButtonElement>('button[aria-label="Columns"]')?.click(),
   );
@@ -135,4 +148,33 @@ it("uses account-scoped Users storage and keeps name/actions unhideable", async 
     document.querySelector<HTMLElement>('[data-column-id="email"] [role="checkbox"]')?.click(),
   );
   expect(localStorage.getItem(`tenon.table:${OWNER}:users`)).toContain('"hidden":["email"]');
+});
+
+it("uses shared created/status cells and highlights custom name/email without changing widths", async () => {
+  const item = PAGE.items[0];
+  if (!item) {
+    throw new Error("Expected the Users fixture");
+  }
+  const { container, i18n, setKeyword } = await mount({
+    ...PAGE,
+    items: [{ ...item, status: "disabled" }],
+  });
+  await act(async () => {
+    await setKeyword("pErSoN");
+  });
+  expect(
+    Array.from(container.querySelectorAll("tbody mark"), (node) => node.textContent),
+  ).toStrictEqual(["Person", "person"]);
+  const badge = container.querySelector('tbody [data-slot="badge"]');
+  expect(badge?.textContent).toBe("Disabled");
+  expect(badge?.classList.contains("text-destructive-strong")).toBe(true);
+  expect(badge?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  expect(container.querySelector("tbody time")?.getAttribute("datetime")).toBe(
+    "2026-10-07T00:00:00.000Z",
+  );
+  expect(container.querySelector("table")?.style.getPropertyValue("--col-3-size")).toBe("192px");
+  await act(async () => {
+    await i18n.changeLanguage("zh-CN");
+  });
+  expect(badge?.textContent).toBe("已禁用");
 });

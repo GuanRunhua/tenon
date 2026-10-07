@@ -12,6 +12,7 @@
   --font-heading: var(--font-sans);
   --font-sans: "Geist Variable", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
   --color-brand-foreground: var(--brand-foreground);
   --color-canvas: var(--canvas);
   --color-panel: var(--panel);
@@ -36,6 +37,11 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-warning: var(--warning);
+  /* Tinted small text mixes towards Ink to retain contrast over card and hovered row surfaces. */
+  --color-destructive-strong: color-mix(in oklab, var(--destructive) 80%, var(--foreground));
+  --color-warning-strong: color-mix(in oklab, var(--warning) 80%, var(--foreground));
+  --color-brand-strong: color-mix(in oklab, var(--brand) 80%, var(--foreground));
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -96,6 +102,7 @@
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
+  --warning: oklch(0.5 0.15 50);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: var(--brand);
@@ -170,6 +177,7 @@
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
+  --warning: oklch(0.828 0.189 84.429);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: var(--brand);

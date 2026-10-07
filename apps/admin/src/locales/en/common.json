@@ -262,6 +262,7 @@
     "fade-scale": "Fade and scale"
   },
   "table": {
+    "emptyValue": "Empty",
     "columns": {
       "resize": "Resize {{column}}",
       "title": "Columns",

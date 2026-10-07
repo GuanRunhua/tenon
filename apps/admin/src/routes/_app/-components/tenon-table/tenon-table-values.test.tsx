@@ -1,0 +1,297 @@
+// @vitest-environment jsdom
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  defaultStringifySearch,
+  RouterProvider,
+} from "@tanstack/react-router";
+import { createColumnHelper } from "@tanstack/react-table";
+import { act, useEffect } from "react";
+import { createRoot } from "react-dom/client";
+import type { Root } from "react-dom/client";
+import { I18nextProvider } from "react-i18next";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { z } from "zod";
+
+import { createI18n } from "#/lib/factories/i18n.factory.ts";
+import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
+import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
+import { createListSearchSchema } from "#/routes/_app/-utils/list-search.util.ts";
+import { defineListQuery, FILTER_FIELD_TYPES, LIST_PAGINATION } from "@tenon/contracts";
+
+import { TenonTable } from "./tenon-table.tsx";
+import type { EnumOptions, TENON_TABLE_FEATURES } from "./tenon-table.tsx";
+
+const DEFINITION = defineListQuery({
+  item: z.object({
+    id: z.string(),
+    name: z.string(),
+    email: z.string(),
+    day: z.string(),
+    createdAt: z.string(),
+    amount: z.string(),
+    currency: z.string(),
+    quantity: z.number(),
+    status: z.enum(["queued", "ready"]),
+    phase: z.enum(["queued", "ready"]),
+    presentation: z.string(),
+    "contact.email": z.string(),
+  }),
+  pagination: LIST_PAGINATION.OFFSET,
+  search: ["name", "contact.email"],
+  quickFilters: { status: z.enum(["queued", "ready"]) },
+  filters: {
+    name: { type: FILTER_FIELD_TYPES.TEXT },
+    phase: { type: FILTER_FIELD_TYPES.ENUM, values: ["queued", "ready"] },
+    "contact.email": { type: FILTER_FIELD_TYPES.TEXT },
+  },
+  sort: ["name", "quantity"],
+  defaultSort: "name",
+});
+type Page = z.output<typeof DEFINITION.output>;
+const PAGE: Page = {
+  items: [
+    {
+      id: "one",
+      name: "Sam",
+      email: "sam@example.test",
+      day: "2026-10-02",
+      createdAt: "2026-10-02T13:40:54.766Z",
+      amount: "12345678901234567890",
+      currency: "AUD",
+      quantity: 3,
+      status: "ready",
+      phase: "queued",
+      presentation: "raw",
+      "contact.email": "sam@example.nested",
+    },
+  ],
+  pagination: {
+    page: 1,
+    pageSize: 20,
+    total: 1,
+    pageCount: 1,
+    hasPreviousPage: false,
+    hasNextPage: false,
+  },
+};
+const ENUM_OPTIONS = {
+  queued: { label: "common:lists.loading" },
+  ready: { label: "common:actions.done", tone: "positive" },
+} satisfies EnumOptions<"queued" | "ready">;
+const HELPER = createColumnHelper<typeof TENON_TABLE_FEATURES, Page["items"][number]>();
+const COLUMNS = HELPER.columns([
+  HELPER.accessor("name", { header: "Name" }),
+  HELPER.accessor("email", { header: "Email" }),
+  HELPER.accessor("day", { header: "Day", meta: { valueType: "date" } }),
+  HELPER.accessor("createdAt", {
+    header: "Created",
+    meta: { valueType: { type: "dateTime", timeZone: "UTC" } },
+  }),
+  HELPER.accessor("amount", {
+    header: "Amount",
+    meta: { valueType: { type: "money", currency: (row) => row.currency, unit: "minor" } },
+  }),
+  HELPER.accessor("quantity", {
+    header: "Quantity",
+    meta: { valueType: "number" },
+    cell: () => <strong>Module value</strong>,
+  }),
+  HELPER.accessor("status", {
+    header: "Status",
+    meta: { valueType: { type: "enum", options: ENUM_OPTIONS } },
+  }),
+  HELPER.accessor("presentation", {
+    header: "Presentation only",
+    meta: { valueType: "text", align: "end" },
+  }),
+  HELPER.accessor("phase", {
+    header: "Phase",
+    meta: { valueType: { type: "enum", options: ENUM_OPTIONS } },
+  }),
+  HELPER.accessor((row) => row["contact.email"], { id: "contact_email", header: "Path email" }),
+]);
+let root: Root | undefined;
+let cache: ReturnType<typeof createQueryClient> | undefined;
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  vi.stubGlobal("matchMedia", () => ({
+    matches: true,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+});
+afterEach(async () => {
+  await act(async () => root?.unmount());
+  cache?.clear();
+  root = undefined;
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+// Observe the real route/controller/query boundary; fixture state never enters production interfaces.
+async function mountValues(memory = false) {
+  const i18n = createI18n();
+  const queryClient = createQueryClient({
+    onAuthError: vi.fn<Parameters<typeof createQueryClient>[0]["onAuthError"]>(),
+  });
+  cache = queryClient;
+  let controller: ReturnType<typeof useTableSearch<typeof DEFINITION>> | undefined;
+  function PageView() {
+    const table = useTableSearch(DEFINITION, { syncToUrl: !memory });
+    const query = useQuery({ queryKey: ["value-rows", table.input], queryFn: async () => PAGE });
+    useEffect(() => {
+      controller = table;
+    }, [table]);
+    return (
+      <TenonTable
+        table={table}
+        query={query}
+        columns={COLUMNS}
+        label="Value rows"
+        filterLabels={{
+          "contact.email": "Declared path email",
+          status: { options: [{ value: "ready", label: "Wrong fallback" }] },
+          phase: {
+            label: "Wrong phase fallback",
+            options: [{ value: "ready", label: "Wrong phase choice" }],
+          },
+        }}
+      />
+    );
+  }
+  const base = createRootRoute();
+  const route = createRoute({
+    getParentRoute: () => base,
+    path: "values",
+    validateSearch: createListSearchSchema(DEFINITION),
+    component: PageView,
+  });
+  const router = createRouter({
+    routeTree: base.addChildren([route]),
+    history: createMemoryHistory({
+      initialEntries: [`/values${defaultStringifySearch({ q: "sAm" })}`],
+    }),
+  });
+  await router.load();
+  const container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () =>
+    root?.render(
+      <I18nextProvider i18n={i18n}>
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </I18nextProvider>,
+    ),
+  );
+  await vi.waitFor(async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(container.querySelector("tbody strong")?.textContent).toBe("Module value");
+  });
+  if (!controller) {
+    throw new Error("Expected the mounted value controller");
+  }
+  if (memory) {
+    await act(async () => {
+      await controller?.setSearch({ q: "sAm" });
+    });
+  }
+  await vi.waitFor(async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(container.querySelector("tbody strong")?.textContent).toBe("Module value");
+  });
+  return { container, router };
+}
+
+it.each([false, true])(
+  "uses default value cells while custom cells retain presentation and search mode memory=%s",
+  async (memory) => {
+    const { container } = await mountValues(memory);
+    const cells = container.querySelectorAll("tbody td:not([data-spacer])");
+    expect(cells).toHaveLength(10);
+    expect(cells[2]?.querySelector("time")?.getAttribute("datetime")).toBe("2026-10-02");
+    expect(cells[3]?.textContent).toBe("Oct 2, 2026, 01:40 PM");
+    expect(cells[4]?.textContent).toBe("A$123,456,789,012,345,678.90");
+    expect(cells[4]?.classList.contains("text-end")).toBe(true);
+    expect(cells[5]?.textContent).toBe("Module value");
+    expect(cells[5]?.classList.contains("text-end")).toBe(true);
+    expect(cells[5]?.classList.contains("whitespace-nowrap")).toBe(true);
+    expect(cells[6]?.querySelector('[data-slot="badge"]')?.textContent).toBe("Done");
+    expect(cells[7]?.classList.contains("text-end")).toBe(true);
+    expect(cells[7]?.classList.contains("whitespace-nowrap")).toBe(false);
+    expect(container.querySelector('th[aria-sort="none"]')?.classList.contains("text-end")).toBe(
+      true,
+    );
+    expect(cells[0]?.querySelector("mark")?.textContent).toBe("Sam");
+    expect(cells[1]?.querySelector("mark")).toBeNull();
+    expect(cells[9]?.querySelector("mark")?.textContent).toBe("sam");
+    expect(cells[5]?.getAttribute("style")).toContain("--col-5-size");
+  },
+);
+
+it("keeps enum cells and declared quick/advanced choices on the same map without adding fields", async () => {
+  const { container } = await mountValues();
+  const status = container.querySelector('button[aria-label="Filter Status"]');
+  if (!(status instanceof HTMLButtonElement)) {
+    throw new Error("Expected the status filter");
+  }
+  await act(async () => status.click());
+  const quickLabels = Array.from(
+    document.querySelectorAll('[role="menuitemradio"]'),
+    (node) => node.textContent,
+  );
+  expect(quickLabels).toContain("Done");
+  expect(quickLabels).not.toContain("Wrong fallback");
+  await act(async () =>
+    status.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+  );
+  const advanced = container.querySelector('button[aria-label="Advanced filters"]');
+  if (!(advanced instanceof HTMLButtonElement)) {
+    throw new Error("Expected advanced filters");
+  }
+  await act(async () => advanced.click());
+  const addRule = Array.from(container.querySelectorAll("button")).find(
+    (button) => button.textContent?.trim() === "Add rule",
+  );
+  if (!addRule) {
+    throw new Error("Expected Add rule");
+  }
+  await act(async () => addRule.click());
+  const field = container.querySelector('button[aria-label="Field"]');
+  if (!(field instanceof HTMLButtonElement)) {
+    throw new Error("Expected the field selector");
+  }
+  await act(async () => field.click());
+  const fieldLabels = Array.from(
+    document.querySelectorAll('[role="option"]'),
+    (node) => node.textContent,
+  );
+  expect(fieldLabels).toStrictEqual(["Name", "Phase", "Declared path email"]);
+  const phase = Array.from(document.querySelectorAll('[role="option"]')).find(
+    (node) => node.textContent === "Phase",
+  );
+  if (!(phase instanceof HTMLElement)) {
+    throw new Error("Expected declared Phase");
+  }
+  await act(async () => phase.click());
+  const value = container.querySelector('button[aria-label="Value"]');
+  if (!(value instanceof HTMLButtonElement)) {
+    throw new Error("Expected the enum value selector");
+  }
+  await act(async () => value.click());
+  const valuePopup = document.getElementById(value.getAttribute("aria-controls") ?? "");
+  expect(
+    Array.from(valuePopup?.querySelectorAll('[role="option"]') ?? [], (node) => node.textContent),
+  ).toStrictEqual(["Loading…", "Done"]);
+});

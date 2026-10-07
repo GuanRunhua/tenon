@@ -1,3 +1,4 @@
+import { createColumnHelper } from "@tanstack/react-table";
 import type { ColumnMeta } from "@tanstack/react-table";
 import { expectTypeOf, it } from "vite-plus/test";
 
@@ -25,4 +26,77 @@ it("accepts exactly one settings owner and native logical pin sides", () => {
   // @ts-expect-error Physical pin names are not TanStack logical sides.
   const physicalPin: Meta = { defaultPin: "left" };
   void [twoOwners, missingHandler, physicalPin];
+});
+
+it("types presentation options at the real accessor's row and value boundary", () => {
+  type RecordRow = {
+    id: string;
+    name: string;
+    createdAt: Date;
+    amount: number;
+    currency: string;
+    status: "queued" | "ready" | null;
+    enabled: boolean;
+  };
+  const helper = createColumnHelper<typeof TENON_TABLE_FEATURES, RecordRow>();
+  const columns = helper.columns([
+    helper.accessor("name", { meta: { valueType: "text", align: "start", empty: "None" } }),
+    helper.accessor("name", { meta: { valueType: { type: "text" } } }),
+    helper.accessor("createdAt", { meta: { valueType: "date" } }),
+    helper.accessor("createdAt", { meta: { valueType: "dateTime" } }),
+    helper.accessor("createdAt", {
+      meta: { valueType: { type: "date", format: "yyyy-MM-dd", timeZone: "UTC" } },
+    }),
+    helper.accessor("createdAt", {
+      meta: { valueType: { type: "dateTime", format: { year: "numeric" } } },
+    }),
+    helper.accessor("amount", { meta: { valueType: "number" } }),
+    helper.accessor("amount", {
+      meta: { valueType: { type: "number", format: { maximumFractionDigits: 1 } } },
+    }),
+    helper.accessor("amount", {
+      meta: {
+        valueType: { type: "money", currency: (row) => row.currency, unit: "minor", symbol: "$" },
+        align: "end",
+      },
+    }),
+    helper.accessor<"status", RecordRow["status"]>("status", {
+      meta: {
+        valueType: {
+          type: "enum",
+          options: {
+            queued: { label: "common:lists.loading" },
+            ready: { label: "common:actions.done", tone: "positive" },
+          },
+        },
+      },
+    }),
+  ]);
+  expectTypeOf(columns).not.toBeAny();
+  helper.accessor("amount", {
+    // @ts-expect-error Money formatting accepts Intl options, never a date pattern.
+    meta: { valueType: { type: "money", currency: "AUD", format: "yyyy" } },
+  });
+  helper.accessor("amount", {
+    // @ts-expect-error Currency is a money-only option.
+    meta: { valueType: { type: "number", currency: "AUD" } },
+  });
+  helper.accessor("amount", {
+    meta: {
+      // @ts-expect-error Currency callbacks read the actual row, so misspelled fields fail.
+      valueType: { type: "money", currency: (row) => row.curency },
+    },
+  });
+  helper.accessor<"status", RecordRow["status"]>("status", {
+    // @ts-expect-error Nullable enum columns still need every non-null member.
+    meta: { valueType: { type: "enum", options: { ready: { label: "common:actions.done" } } } },
+  });
+  helper.accessor<"amount", RecordRow["amount"]>("amount", {
+    // @ts-expect-error The complete numeric accessor cannot declare string enum metadata.
+    meta: { valueType: { type: "enum", options: {} } },
+  });
+  helper.accessor("enabled", {
+    // @ts-expect-error Boolean values cannot declare dates.
+    meta: { valueType: "date" },
+  });
 });

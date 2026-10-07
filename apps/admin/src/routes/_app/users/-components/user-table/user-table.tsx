@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "#/components/ui/badge.tsx";
+import { SearchHighlight } from "#/routes/_app/-components/search-highlight/search-highlight.tsx";
 import { TenonTable } from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
 import type {
   TenonTableProps,
@@ -30,7 +31,7 @@ export function UserTable({ table, query, onAction, actions }: UserTableProps) {
   const hasActions = ["update", "disable", "delete", "resetPassword"].some((action) =>
     ability.can(action, "user"),
   );
-  const { t, i18n } = useTranslation(["user", "common"]);
+  const { t } = useTranslation(["user", "common"]);
   const columns = useMemo(
     () =>
       COLUMN_HELPER.columns([
@@ -41,7 +42,7 @@ export function UserTable({ table, query, onAction, actions }: UserTableProps) {
           cell: ({ row, getValue }) => (
             <div className="flex max-w-80 items-center gap-2">
               <span className="truncate font-medium" title={getValue()}>
-                {getValue()}
+                <SearchHighlight text={getValue()} />
               </span>
               {row.original.id === me.id && (
                 <span className="shrink-0 text-muted-foreground">{t("labels.you")}</span>
@@ -59,7 +60,7 @@ export function UserTable({ table, query, onAction, actions }: UserTableProps) {
           size: 280,
           cell: (info) => (
             <span className="block max-w-75 truncate" title={info.getValue()}>
-              {info.getValue()}
+              <SearchHighlight text={info.getValue()} />
             </span>
           ),
         }),
@@ -67,38 +68,10 @@ export function UserTable({ table, query, onAction, actions }: UserTableProps) {
           header: t("fields.status"),
           size: 208,
           meta: { valueType: { type: "enum", options: USER_STATUS_OPTIONS } },
-          cell: (info) => {
-            const status = USER_STATUS_OPTIONS[info.getValue()];
-            const Icon = status.icon;
-            return (
-              <Badge
-                variant="secondary"
-                className={
-                  info.getValue() === "disabled"
-                    ? "rounded-[6px] bg-destructive/10 text-destructive dark:bg-destructive/20"
-                    : "rounded-[6px]"
-                }
-              >
-                {Icon && <Icon aria-hidden="true" className="size-3" />}
-                {t(status.label)}
-              </Badge>
-            );
-          },
         }),
         COLUMN_HELPER.accessor("createdAt", {
           header: t("fields.createdAt"),
-          size: 192,
-          cell: (info) => (
-            <time dateTime={info.getValue()} className="text-muted-foreground tabular-nums">
-              {new Intl.DateTimeFormat(i18n.language, {
-                year: "numeric",
-                month: "short",
-                day: "numeric",
-                hour: "2-digit",
-                minute: "2-digit",
-              }).format(new Date(info.getValue()))}
-            </time>
-          ),
+          meta: { valueType: "dateTime" },
         }),
         ...(hasActions
           ? [
@@ -116,7 +89,7 @@ export function UserTable({ table, query, onAction, actions }: UserTableProps) {
             ]
           : []),
       ]),
-    [t, i18n.language, me.id, hasActions, handleAction],
+    [t, me.id, hasActions, handleAction],
   );
   return (
     <TenonTable

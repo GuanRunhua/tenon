@@ -16,6 +16,7 @@ colors:
   secondary-foreground: "oklch(0.205 0 0)"
   border: "oklch(0.922 0 0)"
   destructive: "oklch(0.577 0.245 27.325)"
+  warning: "oklch(0.5 0.15 50)"
 typography:
   title:
     fontFamily: "Geist Variable, PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif"
@@ -148,6 +149,7 @@ A neutral surface scale in light and dark, with one user-selected brand hue. Fro
 - **Mist** (`muted`): ghost-button hover and open-trigger fill.
 - **Hairline** (`border`): input strokes and dividers.
 - **Alert Red** (`destructive`): field errors and the error message tint. It is a status colour, not an accent.
+- **Warning** (`warning`): semantic warning badges, `oklch(0.5 0.15 50)` in light and `oklch(0.828 0.189 84.429)` in dark; it is a status colour, not an accent.
 
 ### Named Rules
 
@@ -156,6 +158,8 @@ A neutral surface scale in light and dark, with one user-selected brand hue. Fro
 **The Single Source Rule.** Appearance writes light/dark brand pairs; `--brand` and `--brand-foreground` select the active pair. Components consume these tokens and their primary/ring/sidebar aliases. The original account hex is the input, not a promise that every rendered use has identical lightness.
 
 **The Tinted Ground Rule.** Large brand-coloured areas other than the brand panel use the brand at low alpha only: the form ground fades from brand at 10% through 4% to the current background, and info messages sit on brand at 8%. Mix neutral colours in sRGB to avoid hue drift.
+
+**The Tinted Badge Text Rule.** Positive, warning and danger badge text uses its tone mixed 80% in OKLab with Ink (`brand-strong`, `warning-strong`, `destructive-strong`). Small text must reach 4.5:1 on its final tint over card and hovered/flash rows in both modes. Positive uses `brand-soft`; warning and danger use 10% tone in light and 20% in dark. Status labels and icons retain their meaning in forced colours, where the transparent badge edge becomes visible.
 
 ## Typography
 
@@ -299,7 +303,7 @@ The page title (Title type) and an optional Quiet Grey description up to 65 char
 
 ### List Card
 
-`TenonTable` places its optional advanced form in a separate Card section above the table card, with a 16px gap. The table card contains the search toolbar, read feedback, native table and pagination, with a 12px corner, 1px border and Card surface. Its private grid retains native TanStack cell rendering, stable row IDs, column settings and the named focus container. Module tables supply columns, translated copy and row actions; one status-label map serves custom badges and generated filter options through the column's enum value type.
+`TenonTable` places its optional advanced form in a separate Card section above the table card, with a 16px gap. The table card contains the search toolbar, read feedback, native table and pagination, with a 12px corner, 1px border and Card surface. Its private grid retains native TanStack cell rendering, stable row IDs, column settings and the named focus container. Module tables supply columns, translated copy and row actions; one enum map serves default badges and generated filter options through the column's value type.
 
 The toolbar wraps with 16px padding and 12px gaps between its main groups. Unmatched quick-filter selects stay at the start. Supplementary content, Search and Advanced form the far-right group; table tools follow them at the end. Search starts as a magnifier icon; clicking reveals an inline input to its left and focuses it. The input can shrink on narrow screens and reaches at most 384px on desktop; the tool group can wrap while both icon targets remain 40px, or 44px on coarse pointers. Search and Advanced have no extra gap between their click targets. Either opened icon uses the brand-soft tint and Primary foreground, preserved on hover, with a system-coloured outline in forced colours. A collapsed keyword-bearing Search icon keeps the secondary treatment, with localized active-keyword wording in its tooltip and accessible name. A retained keyword uses a filled magnifier and an empty search the outlined glyph, keeping their states distinct in forced colours.
 
@@ -317,11 +321,19 @@ A 36px Columns icon at the toolbar end (44px on coarse pointers) opens a Base UI
 
 Changes apply immediately. Optional preferences persist per account and table, or belong entirely to a controlled module; omitted preferences last only for the mount. Reset restores column order, visibility, pins and sizes while preserving the separate reserved density value. Show all only changes visibility. Hiding a sorted/filtered column leaves the list query intact, and declared columns continue supplying advanced-filter names and choices.
 
-The table has fixed widths, min 80/max 640 by default. Untyped/text defaults use 200px, current enum metadata 144px; the width policy reserves date 144/dateTime 192/number 120/money 160 for their renderer types. Users uses name 280, email 280, status 208, created 192 and nonresizable actions 64 with matching 64px bounds. A width-less spacer follows the unpinned region and precedes end pins, absorbing spare card width while actual columns retain their widths. Overflow scrolls horizontally; custom text cells truncate and expose their full value on hover. Pinned cells inherit row hover/flash surfaces, exact CSS-variable offsets and a boundary shadow.
+The table has fixed widths, min 80/max 640 by default. Untyped/text defaults use 200px, enum 144px, date 144px, dateTime 192px, number 120px and money 160px. Users uses name 280, email 280, status 208, created 192 and nonresizable actions 64 with matching 64px bounds. A width-less spacer follows the unpinned region and precedes end pins, absorbing spare card width while actual columns retain their widths. Overflow scrolls horizontally; custom text cells truncate and expose their full value on hover. Pinned cells inherit row hover/flash surfaces, exact CSS-variable offsets and a boundary shadow.
 
 Header-edge handles resize live and save on release. A focusable vertical separator announces column name, current/min/max width; left/right arrows change 8px, Shift+arrows 32px, and double-click resets to the column default. Coarse-pointer handles use a 44px hit area and native touch handling. Focus is an opaque brand outline, retained in forced colours; sizing does not animate.
 
 Below 768px user pins and default start pins are ignored; only visible module default end pins apply. The panel retains all three saved sections, hides pin choices and explains the breakpoint. At wider widths, pinned columns leave at least a third of the scroll container available: inner pins on the wider side temporarily render unpinned until they fit. The panel explains this when active; saved pins never change as the card resizes.
+
+### Table Values and Keyword Marks
+
+Columns declare text, date, dateTime, number, money or enum presentation. A custom cell retains its markup while the value type still controls header/cell alignment and no-wrap. Number and money align to the end and use tabular figures; dates remain Quiet Grey with tabular figures. Dates, numbers, money and enum badges stay on one line. Default text truncates with its full value available on hover; custom cells own their truncation.
+
+Date/time defaults preserve Users' active-language format and browser time zone. Fixed patterns use Unicode tokens and localized month/day names; column time zones affect timestamps on both Intl and pattern paths. A calendar-only date keeps its day even when the browser zone skipped that day. Money formats exact decimal strings in major, currency minor or declared scale units, retaining the locale's symbol/sign position. Unreadable values remain raw and neutral, including an invalid Date's original label.
+
+Null, undefined and empty strings show a muted em dash with translated screen-reader “Empty”; a column can replace the visible placeholder while keeping that announcement and the override's own accessible content. Zero remains visible. Default searchable text and opted-in custom name/email cells mark the committed whole keyword with a 2px corner and the brand-soft fill, retaining the text colour. Matching is case-insensitive and literal, including wildcard characters; advanced-filter rules do not mark text. Forced colours draw marks with system Highlight/HighlightText and explicit colour adjustment.
 
 ### Management Dialogs and Confirmation
 
@@ -335,7 +347,7 @@ Dialogs fade in and scale from 98% for 150ms. Reduced motion skips popup/backdro
 
 The shared RowActionsMenu holds a 32px ghost ellipsis trigger, 44px with coarse pointers, named for its row. A pending immediate write replaces the ellipsis with a spinner on that row. Hide the trigger when no operations remain. Modules supply items and groups; custom links/submenus use the same accessible menu primitives. Users places the menu in its last column, pinned right by default during horizontal scrolling; column settings can move or unpin it. Its order is Rename, Reset password, a separated Disable/Enable group, then separated Delete; deleted rows offer Restore alone. Disable and Delete use status red. Items are 36px/44px tall with a 16px Remix icon, neutral hover and keyboard focus.
 
-Status badges use 6px corners and 12px text. Active, pending setup and deleted are neutral; pending setup includes a clock. Disabled uses a 10% destructive tint in light mode and 20% in dark mode, red text and an icon, following the approved prototype. Super admin is a neutral outline badge. The current person's name has a quiet `(you)` suffix, outside the badge. Long names and emails truncate with their full value available on hover.
+Enum badges use 6px corners and 12px text. Neutral uses the secondary surface; positive, warning and danger follow the Tinted Badge Text rule above. Icons are hidden from assistive technology beside translated labels; an unmapped runtime value remains raw and neutral. Users' active, pending setup and deleted statuses are neutral, with a clock for pending setup. Disabled uses the destructive tint/strong text and its existing icon; its darker light-mode/lighter dark-mode text is the deliberate contrast correction. Super admin stays a neutral outline badge. The current person's name has a quiet `(you)` suffix outside the badge. Long names and emails keep truncation/hover text and gain keyword marks.
 
 ### Credential Slip and Operation Feedback
 
@@ -376,7 +388,7 @@ Remix Icon (`@remixicon/react`), 16px inside controls, always `aria-hidden` besi
 
 ### Don't:
 
-- **Don't** introduce a second accent hue; status red is the only other colour.
+- **Don't** introduce a second accent hue; red and warning are semantic status colours.
 - **Don't** add a decorative theme, marketing slogans, product screenshots, invented imagery or claims to the brand panel or anywhere else.
 - **Don't** build the mark or any brand graphic from Remix Icon glyphs.
 - **Don't** use flags for languages.

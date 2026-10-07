@@ -47,6 +47,8 @@ export function getTableSettingsDefaults<Row extends RowData, Value extends Cell
     }
     const valueType = column.meta?.valueType;
     const type = typeof valueType === "string" ? valueType : valueType?.type;
+    // Generic conditional metadata still resolves to the same existing runtime width policy.
+    const widths: Readonly<Record<string, number>> = TABLE_COLUMN_WIDTHS;
     const minSize = column.minSize ?? TABLE_COLUMN_MIN_SIZE;
     const maxSize = column.maxSize ?? TABLE_COLUMN_MAX_SIZE;
     leaves.push({
@@ -57,7 +59,7 @@ export function getTableSettingsDefaults<Row extends RowData, Value extends Cell
         maxSize,
         Math.max(
           minSize,
-          column.size ?? (type ? TABLE_COLUMN_WIDTHS[type] : TABLE_COLUMN_WIDTHS.text),
+          column.size ?? (type ? widths[type] : undefined) ?? TABLE_COLUMN_WIDTHS.text,
         ),
       ),
       canHide: column.enableHiding !== false,

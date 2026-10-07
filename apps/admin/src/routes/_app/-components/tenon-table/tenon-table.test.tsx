@@ -271,7 +271,7 @@ it("applies visibility/order/pins while declared filters and sorted hidden colum
     },
   });
   await waitForCard(() =>
-    expect(fixture.container.querySelector("tbody")?.textContent).toContain("ready"),
+    expect(fixture.container.querySelector("tbody")?.textContent).toContain("Done"),
   );
   expect(fixture.container.querySelector("tbody")?.textContent).not.toContain("First record");
   expect(fixture.result().table.search.sort).toBe("title");
@@ -379,10 +379,10 @@ it("reorders visible cells through panel moves and places the spacer before an e
   await select("status", "Move up");
   expect(
     [...fixture.container.querySelectorAll("tbody td")].map((cell) => cell.textContent),
-  ).toStrictEqual(["ready", "First record", ""]);
+  ).toStrictEqual(["Done", "First record", ""]);
   await select("title", "Pin right");
   const cells = [...fixture.container.querySelectorAll<HTMLElement>("tbody td")];
-  expect(cells.map((cell) => cell.textContent)).toStrictEqual(["ready", "", "First record"]);
+  expect(cells.map((cell) => cell.textContent)).toStrictEqual(["Done", "", "First record"]);
   expect(cells[1]?.hasAttribute("data-spacer")).toBe(true);
   expect(cells[2]?.style.position).toBe("sticky");
 });
@@ -1015,13 +1015,14 @@ it("checks enum metadata against real accessor values, including nullable string
   const status = helper.accessor<"status", MetadataRow["status"]>("status", {
     meta: { valueType: { type: "enum", options: ENUM_OPTIONS } },
   });
-  expectTypeOf(status.meta?.valueType?.options).toEqualTypeOf<
-    EnumOptions<"queued" | "ready"> | undefined
-  >();
+  const enumType = status.meta?.valueType;
+  const options =
+    typeof enumType === "object" && enumType.type === "enum" ? enumType.options : undefined;
+  expectTypeOf(options).toEqualTypeOf<EnumOptions<"queued" | "ready"> | undefined>();
   expectTypeOf(status).toEqualTypeOf<
     AccessorKeyColumnDef<typeof TENON_TABLE_FEATURES, MetadataRow, MetadataRow["status"]>
   >();
-  expect(status.meta?.valueType?.options.ready.label).toBe("common:actions.done");
+  expect(options?.ready.label).toBe("common:actions.done");
   // The upstream helper can narrow TValue from inline metadata; this real column pins the full row field.
   const missing = helper.accessor<"status", MetadataRow["status"]>("status", {
     // @ts-expect-error A string-union accessor requires labels for every non-null enum member.

@@ -2,6 +2,7 @@ import { RiArrowDownLine, RiArrowUpDownLine, RiArrowUpLine } from "@remixicon/re
 import { functionalUpdate, useTable } from "@tanstack/react-table";
 import type {
   Column,
+  CellData,
   ColumnDef,
   ReactTable,
   Row,
@@ -37,6 +38,7 @@ import {
 import type { useTableSettings } from "./hooks/use-table-settings.ts";
 import { getAppliedTablePinning, reconcileTableSettings } from "./utils/table-settings.util.ts";
 import type { TableSettingsDefaults } from "./utils/table-settings.util.ts";
+import { ValueCell } from "./value-cell.tsx";
 
 const SORT_ICONS = {
   ascending: RiArrowUpLine,
@@ -62,6 +64,24 @@ type DataTableProps<Data extends { id: string }> = {
   label?: string;
   columnFilters?: ReadonlyMap<string, ReactNode>;
 };
+// Presentation remains in force for a module's cell override as well as the native default cell.
+function getColumnPresentation<Data extends { id: string }, Value extends CellData>(
+  column: Column<typeof TENON_TABLE_FEATURES, Data, Value>,
+) {
+  const meta = column.columnDef.meta;
+  const type =
+    typeof meta?.valueType === "string" ? meta.valueType : (meta?.valueType?.type ?? "text");
+  const numeric = type === "number" || type === "money";
+  const align = meta?.align ?? (numeric ? "end" : "start");
+  return {
+    align,
+    className: cn(
+      align === "end" ? "text-end" : "text-start",
+      type === "text" ? "whitespace-normal" : "whitespace-nowrap",
+      numeric && "tabular-nums",
+    ),
+  };
+}
 // Only the effective sort's column has a direction, including the module default.
 function getSortDirection(effectiveSort: string, field: string) {
   if (effectiveSort.replace(/^-/, "") !== field) {
@@ -169,6 +189,7 @@ export function DataTable<Data extends { id: string }>({
     data: items,
     getRowId: (row) => row.id,
     defaultColumn: {
+      cell: ValueCell,
       size: TABLE_COLUMN_WIDTHS.text,
       minSize: TABLE_COLUMN_MIN_SIZE,
       maxSize: TABLE_COLUMN_MAX_SIZE,
@@ -322,6 +343,7 @@ export function DataTable<Data extends { id: string }>({
                       ? header.column.columnDef.header
                       : (header.column.columnDef.meta?.label ?? field);
                   const Icon = SORT_ICONS[direction];
+                  const presentation = getColumnPresentation(header.column);
                   return [
                     index === beforeEnd ? (
                       <TableHead
@@ -334,7 +356,11 @@ export function DataTable<Data extends { id: string }>({
                     <TableHead
                       key={header.id}
                       colSpan={header.colSpan}
-                      className={cn("relative bg-card px-4", getPinClass(header.column))}
+                      className={cn(
+                        "relative bg-card px-4",
+                        getPinClass(header.column),
+                        presentation.className,
+                      )}
                       style={{
                         ...getColumnStyle(header.column, settings.defaults),
                         width: header.subHeaders.length
@@ -343,13 +369,21 @@ export function DataTable<Data extends { id: string }>({
                       }}
                       aria-sort={canSort ? direction : undefined}
                     >
-                      <div className="flex min-w-0 items-center gap-1 overflow-hidden">
+                      <div
+                        className={cn(
+                          "flex min-w-0 items-center gap-1 overflow-hidden",
+                          presentation.align === "end" && "justify-end",
+                        )}
+                      >
                         {!header.isPlaceholder &&
                           (canSort ? (
                             <Button
                               type="button"
                               variant="ghost"
-                              className="-ml-2 h-10 min-w-0 gap-2 px-2 pointer-coarse:h-11"
+                              className={cn(
+                                "h-10 min-w-0 gap-2 px-2 pointer-coarse:h-11",
+                                presentation.align === "end" ? "-mr-2" : "-ml-2",
+                              )}
                               aria-label={t(getSortLabelKey(next), { field: columnLabel })}
                               onClick={() => onSortChange(next)}
                             >
@@ -455,6 +489,7 @@ function TableRows<Data extends { id: string }>({
                 className={cn(
                   "overflow-hidden bg-card px-4 py-3 group-hover:bg-muted",
                   getPinClass(cell.column),
+                  getColumnPresentation(cell.column).className,
                 )}
                 style={getColumnStyle(cell.column, defaults)}
               >

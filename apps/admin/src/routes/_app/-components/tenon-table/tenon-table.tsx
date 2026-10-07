@@ -1,13 +1,14 @@
 import { Collapsible } from "@base-ui/react/collapsible";
 import { RiListCheck } from "@remixicon/react";
 import type { FlatNamespace } from "i18next";
-import { isValidElement, useEffect, useId, useRef, useState } from "react";
+import { isValidElement, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
+import { SearchHighlightContext } from "#/routes/_app/-hooks/use-search-highlight.ts";
 import { TableActionsContext } from "#/routes/_app/-hooks/use-table-actions-context.ts";
 import { countFilterRules, toQueryBuilder } from "#/routes/_app/-utils/filter-tree.util.ts";
 import { createListSearchSchema } from "#/routes/_app/-utils/list-search.util.ts";
@@ -68,6 +69,10 @@ export function TenonTable<Definition extends TenonTableDefinition>({
   const panelId = useId();
   const panelRef = useRef<HTMLElement>(null);
   const { definition, search } = table;
+  const highlightContext = useMemo(
+    () => ({ keyword: search.q ?? "", searchKeys: definition.search }),
+    [search.q, definition.search],
+  );
   const schema = createListSearchSchema(definition);
   // Generated controls cross from runtime declaration keys to the controller's inferred search type.
   function commit(patch: Record<string, unknown>) {
@@ -249,89 +254,91 @@ export function TenonTable<Definition extends TenonTableDefinition>({
   }
   return (
     <TableActionsContext.Provider value={actions}>
-      <Collapsible.Root open={showAdvanced && isExpanded} className="flex flex-col">
-        {showAdvanced && (
-          <Collapsible.Panel
-            inert={!isExpanded}
-            aria-hidden={!isExpanded}
-            className="-mx-1 h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity] duration-180 ease-[cubic-bezier(0.16,1,0.3,1)] data-ending-style:h-0 data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:h-0 data-starting-style:opacity-0 motion-reduce:transition-none"
-          >
-            <div className="px-1 pt-1 pb-4">
-              <AdvancedFilter
-                key={`${advancedDraftKey}:${JSON.stringify(search.filter)}`}
-                ref={panelRef}
-                id={panelId}
-                filter={search.filter}
-                definition={definition.filters}
-                fields={fields}
-                onApply={(filter) => void commit({ filter })}
-                onClear={() => void commit({ filter: undefined })}
+      <SearchHighlightContext.Provider value={highlightContext}>
+        <Collapsible.Root open={showAdvanced && isExpanded} className="flex flex-col">
+          {showAdvanced && (
+            <Collapsible.Panel
+              inert={!isExpanded}
+              aria-hidden={!isExpanded}
+              className="-mx-1 h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity] duration-180 ease-[cubic-bezier(0.16,1,0.3,1)] data-ending-style:h-0 data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:h-0 data-starting-style:opacity-0 motion-reduce:transition-none"
+            >
+              <div className="px-1 pt-1 pb-4">
+                <AdvancedFilter
+                  key={`${advancedDraftKey}:${JSON.stringify(search.filter)}`}
+                  ref={panelRef}
+                  id={panelId}
+                  filter={search.filter}
+                  definition={definition.filters}
+                  fields={fields}
+                  onApply={(filter) => void commit({ filter })}
+                  onClear={() => void commit({ filter: undefined })}
+                />
+              </div>
+            </Collapsible.Panel>
+          )}
+          <section aria-label={label} className="overflow-hidden rounded-xl border bg-card">
+            {toolbar !== false && (
+              <ListToolbar
+                keyword={search.q ?? ""}
+                onKeywordChange={(q) => void commit({ q })}
+                placeholder={
+                  typeof toolbar?.search === "object" ? toolbar.search.placeholder : undefined
+                }
+                showSearch={toolbar?.search !== false && definition.search.length > 0}
+                searchState={table}
+                isExpanded={isExpanded}
+                conditionCount={conditionCount}
+                onToggle={toggleAdvanced}
+                showAdvanced={showAdvanced}
+                filterPanelId={panelId}
+                extra={toolbar?.extra}
+                quickFilters={quickFilters}
+                tools={
+                  toolbar?.tools?.columns !== false && (
+                    <ColumnSettings
+                      columns={columns}
+                      settings={columnSettings}
+                      isCapped={isPinCapped}
+                    />
+                  )
+                }
               />
-            </div>
-          </Collapsible.Panel>
-        )}
-        <section aria-label={label} className="overflow-hidden rounded-xl border bg-card">
-          {toolbar !== false && (
-            <ListToolbar
-              keyword={search.q ?? ""}
-              onKeywordChange={(q) => void commit({ q })}
-              placeholder={
-                typeof toolbar?.search === "object" ? toolbar.search.placeholder : undefined
+            )}
+            {readError && <div className="mx-4 mb-4">{readError}</div>}
+            <DataTable
+              items={query.data?.items ?? []}
+              columns={columns}
+              sortFields={definition.sort}
+              sort={search.sort}
+              defaultSort={definition.defaultSort}
+              onSortChange={(sort) => void commit({ sort })}
+              page={query.data?.pagination.page ?? search.page ?? 1}
+              pageSize={
+                query.data?.pagination.pageSize ??
+                search.pageSize ??
+                definition.defaultPageSize ??
+                DEFAULT_PAGE_SIZE
               }
-              showSearch={toolbar?.search !== false && definition.search.length > 0}
-              searchState={table}
-              isExpanded={isExpanded}
-              conditionCount={conditionCount}
-              onToggle={toggleAdvanced}
-              showAdvanced={showAdvanced}
-              filterPanelId={panelId}
-              extra={toolbar?.extra}
-              quickFilters={quickFilters}
-              tools={
-                toolbar?.tools?.columns !== false && (
-                  <ColumnSettings
-                    columns={columns}
-                    settings={columnSettings}
-                    isCapped={isPinCapped}
-                  />
-                )
-              }
+              total={query.data?.pagination.total}
+              isFetching={query.isFetching}
+              empty={emptyContent}
+              focusRef={actions?.registerTable}
+              label={label}
+              settings={columnSettings}
+              onPinCapChange={setIsPinCapped}
+              columnFilters={columnFilters}
             />
-          )}
-          {readError && <div className="mx-4 mb-4">{readError}</div>}
-          <DataTable
-            items={query.data?.items ?? []}
-            columns={columns}
-            sortFields={definition.sort}
-            sort={search.sort}
-            defaultSort={definition.defaultSort}
-            onSortChange={(sort) => void commit({ sort })}
-            page={query.data?.pagination.page ?? search.page ?? 1}
-            pageSize={
-              query.data?.pagination.pageSize ??
-              search.pageSize ??
-              definition.defaultPageSize ??
-              DEFAULT_PAGE_SIZE
-            }
-            total={query.data?.pagination.total}
-            isFetching={query.isFetching}
-            empty={emptyContent}
-            focusRef={actions?.registerTable}
-            label={label}
-            settings={columnSettings}
-            onPinCapChange={setIsPinCapped}
-            columnFilters={columnFilters}
-          />
-          {query.data && (
-            <PaginationBar
-              pagination={query.data.pagination}
-              onPageChange={(page) => void commit({ page })}
-              onPageSizeChange={(pageSize) => void commit({ pageSize })}
-              disabled={query.isPlaceholderData}
-            />
-          )}
-        </section>
-      </Collapsible.Root>
+            {query.data && (
+              <PaginationBar
+                pagination={query.data.pagination}
+                onPageChange={(page) => void commit({ page })}
+                onPageSizeChange={(pageSize) => void commit({ pageSize })}
+                disabled={query.isPlaceholderData}
+              />
+            )}
+          </section>
+        </Collapsible.Root>
+      </SearchHighlightContext.Provider>
     </TableActionsContext.Provider>
   );
 }

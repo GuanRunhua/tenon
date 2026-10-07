@@ -262,6 +262,7 @@
     "fade-scale": "淡入缩放"
   },
   "table": {
+    "emptyValue": "空值",
     "columns": {
       "resize": "调整{{column}}列宽",
       "title": "列设置",

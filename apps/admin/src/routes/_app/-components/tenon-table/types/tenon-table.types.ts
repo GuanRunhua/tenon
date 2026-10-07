@@ -23,9 +23,32 @@ export type EnumOptions<Value extends string> = Readonly<
     }
   >
 >;
-export type TenonValueType<TValue> = [NonNullable<TValue>] extends [string]
-  ? { type: "enum"; options: EnumOptions<NonNullable<TValue>> }
-  : never;
+export type DateValueType = {
+  type: "date" | "dateTime";
+  format?: string | Intl.DateTimeFormatOptions;
+  timeZone?: string;
+};
+/** Major = dollars; minor = the currency's cents (JPY 0, AUD 2, KWD 3); scale 6 = micros. */
+export type MoneyUnit = "major" | "minor" | { scale: number };
+export type MoneyValueType<TData> = {
+  type: "money";
+  currency: string | ((row: TData) => string);
+  unit?: MoneyUnit;
+  symbol?: false | string;
+  format?: Omit<Intl.NumberFormatOptions, "style" | "currency">;
+};
+export type TenonValueType<TData, TValue> =
+  | "text"
+  | { type: "text" }
+  | ([NonNullable<TValue>] extends [string | number | Date]
+      ? "date" | "dateTime" | DateValueType
+      : never)
+  | ([NonNullable<TValue>] extends [number | string]
+      ? "number" | { type: "number"; format?: Intl.NumberFormatOptions } | MoneyValueType<TData>
+      : never)
+  | ([NonNullable<TValue>] extends [string]
+      ? { type: "enum"; options: EnumOptions<NonNullable<TValue>> }
+      : never);
 
 // Extend the native TValue-aware metadata; feature-local slots would bypass this declaration.
 declare module "@tanstack/react-table" {
@@ -34,7 +57,9 @@ declare module "@tanstack/react-table" {
     in out TData extends RowData,
     TValue extends CellData = CellData,
   > {
-    valueType?: TenonValueType<TValue>;
+    valueType?: TenonValueType<TData, TValue>;
+    align?: "start" | "end";
+    empty?: ReactNode;
     defaultPin?: "start" | "end";
     defaultHidden?: boolean;
     label?: string;
