@@ -1,7 +1,8 @@
 import { RiArrowDownSLine, RiCloseLine } from "@remixicon/react";
-import { Link, getRouteApi, useMatches, useRouter } from "@tanstack/react-router";
+import { Link, useMatches } from "@tanstack/react-router";
 import { m } from "motion/react";
-import { useMemo, useState } from "react";
+import { useRef, useState } from "react";
+import type { ReactNode, RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
 import { TenonMark } from "#/components/brand/tenon-mark/tenon-mark.tsx";
@@ -10,7 +11,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
-  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
@@ -28,30 +28,36 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "#/components/ui/sidebar.tsx";
+import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
 import { cn } from "#/lib/utils/class-names.util.ts";
-import { buildNavigation } from "#/lib/utils/navigation.util.ts";
 import type { NavItem } from "#/lib/utils/navigation.util.ts";
 
-// 40px rows (44px on touch), centred 40px squares in the icon rail. The label stays in the
-// accessibility tree when the rail hides it, so the item keeps its name. Paddings here and below
-// allow for the panel's 1px transparent border, which forced-colors mode draws.
+import { useNavigation } from "./hooks/use-navigation.ts";
+import { NavMenuItems } from "./nav-menu-items.tsx";
+
+// Rows of at least 40px (44px on touch) that grow when a name wraps, centred 40px squares in the
+// icon rail. The label stays in the accessibility tree when the rail hides it, so the item keeps its
+// name. Paddings here and below allow for the panel's 1px transparent border, which forced-colors
+// mode draws.
 const ITEM_CLASS =
-  "h-10 gap-3 overflow-visible rounded-lg px-3.5 focus-visible:ring-ring motion-reduce:transition-none pointer-coarse:h-11 aria-[current=page]:font-semibold [&_svg]:text-muted-foreground aria-[current=page]:[&_svg]:text-foreground group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:p-3! pointer-coarse:group-data-[collapsible=icon]:size-11! pointer-coarse:group-data-[collapsible=icon]:p-3.5!";
+  "h-auto min-h-10 gap-3 overflow-visible rounded-lg px-3.5 py-2 focus-visible:ring-ring motion-reduce:transition-none pointer-coarse:min-h-11 aria-[current=page]:font-semibold [&_svg]:text-muted-foreground aria-[current=page]:[&_svg]:text-foreground group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:p-3! pointer-coarse:group-data-[collapsible=icon]:size-11! pointer-coarse:group-data-[collapsible=icon]:p-3.5!";
+// A name stays on one line for a fine pointer, cut off with a tooltip, and wraps in full on touch
+// screens, except in the icon rail. The `!` overrides the sidebar buttons' own last-span truncation.
 const LABEL_CLASS =
-  "relative min-w-0 flex-1 truncate transition-opacity duration-200 group-data-[collapsible=icon]:opacity-0 motion-reduce:transition-none";
+  "relative min-w-0 flex-1 truncate transition-opacity duration-200 group-data-[collapsible=icon]:opacity-0 motion-reduce:transition-none pointer-coarse:wrap-break-word pointer-coarse:whitespace-normal! group-data-[collapsible=icon]:whitespace-nowrap!";
+// Sub-item rows of at least 36px (44px on touch), with the same naming rule. Full width, so a
+// parent button, left-aligned like a link, puts its arrow at the right edge.
+const SUB_ITEM_CLASS =
+  "relative h-auto min-h-9 w-full overflow-visible rounded-lg px-3 py-2 text-start ring-ring focus-visible:ring-2 aria-[current=page]:font-semibold pointer-coarse:min-h-11 [&>svg]:text-muted-foreground";
+const SUB_LABEL_CLASS =
+  "relative min-w-0 flex-1 truncate pointer-coarse:wrap-break-word pointer-coarse:whitespace-normal!";
 
 // The route-driven menu in shadcn's floating sidebar: a drawer below 768px, an icon rail when
 // collapsed. The current item is marked by matched route, so a detail page under a menu route
 // keeps that item current.
 export function AppSidebar() {
   const { t } = useTranslation(["common"]);
-  const router = useRouter();
-  const { ability } = getRouteApi("/_app").useRouteContext();
-  // Revalidation replaces the derived ability; grants stay out of client stores.
-  const sections = useMemo(
-    () => buildNavigation(Object.values(router.routesById), ability),
-    [router, ability],
-  );
+  const sections = useNavigation();
   // Widened to plain IDs, which menu items carry.
   const matchedIds: readonly string[] = useMatches({
     select: (matches) => matches.map((match) => match.routeId),
@@ -65,10 +71,14 @@ export function AppSidebar() {
       className="top-(--app-header-bottom) h-auto"
     >
       <DrawerHeader />
-      <SidebarContent>
+      {/* While the panel widens from the icon rail, the menu keeps its open width and the panel
+          clips it, so names that wrap on touch screens do not reflow through the animation. The
+          width is the panel's, less its float gaps and 1px borders; the drawer below 768px has
+          no rail and a narrower panel on small phones, so it keeps its own width. */}
+      <SidebarContent className="overflow-x-hidden">
         <nav
           aria-label={t("navigation.main")}
-          className="flex flex-col gap-5 px-2.75 pt-3 pb-4 group-data-[collapsible=icon]:gap-2.5 group-data-[collapsible=icon]:px-0"
+          className="flex flex-col gap-5 px-2.75 pt-3 pb-4 group-data-[collapsible=icon]:min-w-0 group-data-[collapsible=icon]:gap-2.5 group-data-[collapsible=icon]:px-0 md:min-w-[calc(var(--sidebar-width)-2*var(--float-gap)-2px)]"
         >
           {sections.map((section) => (
             <SidebarGroup
@@ -138,51 +148,50 @@ type NavLinkItemProps = { item: NavItem; isCurrent: boolean };
 function NavLinkItem({ item, isCurrent }: NavLinkItemProps) {
   const { t } = useTranslation(["common"]);
   const { setOpenMobile } = useSidebar();
+  const labelRef = useRef<HTMLSpanElement>(null);
   const title = t(item.title);
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton
-        tooltip={title}
-        aria-current={isCurrent ? "page" : undefined}
-        className={ITEM_CLASS}
-        render={
-          <Link to={item.to} activeOptions={{ exact: true }} onClick={() => setOpenMobile(false)} />
-        }
-      >
-        {isCurrent && <CurrentMarker />}
-        <item.icon aria-hidden="true" className="relative" />
-        <span className={LABEL_CLASS}>{title}</span>
-      </SidebarMenuButton>
+      <NavLabelTooltip title={title} labelRef={labelRef}>
+        <SidebarMenuButton
+          aria-current={isCurrent ? "page" : undefined}
+          className={ITEM_CLASS}
+          render={
+            <TooltipTrigger
+              render={
+                <Link
+                  to={item.to}
+                  activeOptions={{ exact: true }}
+                  onClick={() => setOpenMobile(false)}
+                />
+              }
+            />
+          }
+        >
+          {isCurrent && <CurrentMarker />}
+          <item.icon aria-hidden="true" className="relative" />
+          <span ref={labelRef} className={LABEL_CLASS}>
+            {title}
+          </span>
+        </SidebarMenuButton>
+      </NavLabelTooltip>
     </SidebarMenuItem>
   );
 }
 
 type NavParentItemProps = { item: NavItem; matchedIds: readonly string[] };
 
-// An item with sub-items: a disclosure in the expanded sidebar and drawer, a menu that opens to
-// the right on hover or activation in the icon rail. It carries the current marker while its
-// current sub-item is out of view.
+// A top-level item with sub-items: a disclosure in the expanded sidebar and drawer, a menu that
+// opens to the right on hover or activation in the icon rail, with deeper parents as submenus.
+// It carries the current marker while the current page is out of view inside it.
 function NavParentItem({ item, matchedIds }: NavParentItemProps) {
   const { t } = useTranslation(["common"]);
-  const { state, isMobile, setOpenMobile } = useSidebar();
-  const hasCurrent =
-    matchedIds.includes(item.id) || item.children.some((child) => matchedIds.includes(child.id));
-  const [isOpen, setIsOpen] = useState(hasCurrent);
-  // Reveal the sub-items when navigation moves into them, without closing them on the way out.
-  const [hasCurrentBefore, setHasCurrentBefore] = useState(hasCurrent);
-  if (hasCurrentBefore !== hasCurrent) {
-    setHasCurrentBefore(hasCurrent);
-    if (hasCurrent) {
-      setIsOpen(true);
-    }
-  }
+  const { state, isMobile } = useSidebar();
+  const labelRef = useRef<HTMLSpanElement>(null);
+  // A parent's route is an ancestor of every page under it.
+  const hasCurrent = matchedIds.includes(item.id);
+  const [isOpen, setIsOpen] = useParentDisclosure(hasCurrent);
   const title = t(item.title);
-  const content = (
-    <>
-      <item.icon aria-hidden="true" className="relative" />
-      <span className={LABEL_CLASS}>{title}</span>
-    </>
-  );
 
   if (state === "collapsed" && !isMobile) {
     return (
@@ -190,7 +199,8 @@ function NavParentItem({ item, matchedIds }: NavParentItemProps) {
         <DropdownMenu>
           <DropdownMenuTrigger openOnHover render={<SidebarMenuButton className={ITEM_CLASS} />}>
             {hasCurrent && <CurrentMarker />}
-            {content}
+            <item.icon aria-hidden="true" className="relative" />
+            <span className={LABEL_CLASS}>{title}</span>
           </DropdownMenuTrigger>
           <DropdownMenuContent
             side="right"
@@ -200,16 +210,7 @@ function NavParentItem({ item, matchedIds }: NavParentItemProps) {
           >
             <DropdownMenuGroup>
               <DropdownMenuLabel>{title}</DropdownMenuLabel>
-              {item.children.map((child) => (
-                <DropdownMenuItem
-                  key={child.id}
-                  aria-current={matchedIds.includes(child.id) ? "page" : undefined}
-                  className="min-h-9 aria-[current=page]:font-semibold pointer-coarse:min-h-11"
-                  render={<Link to={child.to} activeOptions={{ exact: true }} />}
-                >
-                  {t(child.title)}
-                </DropdownMenuItem>
-              ))}
+              <NavMenuItems items={item.children} matchedIds={matchedIds} />
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -219,60 +220,187 @@ function NavParentItem({ item, matchedIds }: NavParentItemProps) {
 
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton
-        type="button"
-        aria-expanded={isOpen}
-        className={ITEM_CLASS}
-        onClick={() => setIsOpen(!isOpen)}
-      >
-        {hasCurrent && !isOpen && <CurrentMarker />}
-        {content}
-        <RiArrowDownSLine
-          aria-hidden="true"
-          className={cn(
-            "relative transition-transform duration-200 motion-reduce:transition-none",
-            isOpen && "rotate-180",
-          )}
-        />
-      </SidebarMenuButton>
-      {isOpen && (
-        <SidebarMenuSub className="mx-0 ml-5 gap-0.5 py-0.5 pr-0 pl-2">
-          {item.children.map((child) => {
-            const isCurrent = matchedIds.includes(child.id);
-            return (
-              <SidebarMenuSubItem key={child.id}>
-                <SidebarMenuSubButton
-                  aria-current={isCurrent ? "page" : undefined}
-                  className="relative h-9 overflow-visible rounded-lg px-3 ring-ring focus-visible:ring-2 aria-[current=page]:font-semibold pointer-coarse:h-11"
-                  render={
-                    <Link
-                      to={child.to}
-                      activeOptions={{ exact: true }}
-                      onClick={() => setOpenMobile(false)}
-                    />
-                  }
-                >
-                  {isCurrent && <CurrentMarker />}
-                  <span className="relative">{t(child.title)}</span>
-                </SidebarMenuSubButton>
-              </SidebarMenuSubItem>
-            );
-          })}
-        </SidebarMenuSub>
-      )}
+      <NavLabelTooltip title={title} labelRef={labelRef}>
+        <SidebarMenuButton
+          type="button"
+          aria-expanded={isOpen}
+          className={ITEM_CLASS}
+          onClick={() => setIsOpen(!isOpen)}
+          render={<TooltipTrigger />}
+        >
+          {hasCurrent && !isOpen && <CurrentMarker />}
+          <item.icon aria-hidden="true" className="relative" />
+          <span ref={labelRef} className={LABEL_CLASS}>
+            {title}
+          </span>
+          <NavChevron isOpen={isOpen} />
+        </SidebarMenuButton>
+      </NavLabelTooltip>
+      {isOpen && <NavSubList items={item.children} matchedIds={matchedIds} depth={2} />}
     </SidebarMenuItem>
+  );
+}
+
+type NavSubListProps = { items: readonly NavItem[]; matchedIds: readonly string[]; depth: number };
+
+// Sub-items below an open parent in the expanded sidebar and the drawer. The second level keeps the
+// geometry of a single submenu, its text in line with the items' names; each deeper level moves its
+// guide line and text 12px further in, beside the guide lines of the levels above.
+function NavSubList({ items, matchedIds, depth }: NavSubListProps) {
+  return (
+    <SidebarMenuSub
+      className={cn(
+        "mx-0 gap-0.5 py-0.5 pr-0 pl-2",
+        depth === 2 ? "ml-5" : "ml-0.75 translate-x-0",
+      )}
+    >
+      {items.map((item) =>
+        item.children.length > 0 ? (
+          <NavSubParentItem key={item.id} item={item} matchedIds={matchedIds} depth={depth} />
+        ) : (
+          <NavSubLinkItem key={item.id} item={item} isCurrent={matchedIds.includes(item.id)} />
+        ),
+      )}
+    </SidebarMenuSub>
+  );
+}
+
+type NavSubLinkItemProps = { item: NavItem; isCurrent: boolean };
+
+// A page below a parent; choosing it closes the drawer.
+function NavSubLinkItem({ item, isCurrent }: NavSubLinkItemProps) {
+  const { t } = useTranslation(["common"]);
+  const { setOpenMobile } = useSidebar();
+  const labelRef = useRef<HTMLSpanElement>(null);
+  const title = t(item.title);
+  return (
+    <SidebarMenuSubItem>
+      <NavLabelTooltip title={title} labelRef={labelRef}>
+        <SidebarMenuSubButton
+          aria-current={isCurrent ? "page" : undefined}
+          className={SUB_ITEM_CLASS}
+          render={
+            <TooltipTrigger
+              render={
+                <Link
+                  to={item.to}
+                  activeOptions={{ exact: true }}
+                  onClick={() => setOpenMobile(false)}
+                />
+              }
+            />
+          }
+        >
+          {isCurrent && <CurrentMarker />}
+          <span ref={labelRef} className={SUB_LABEL_CLASS}>
+            {title}
+          </span>
+        </SidebarMenuSubButton>
+      </NavLabelTooltip>
+    </SidebarMenuSubItem>
+  );
+}
+
+type NavSubParentItemProps = { item: NavItem; matchedIds: readonly string[]; depth: number };
+
+// A parent below another parent: a disclosure for the next level, carrying the current marker
+// while the current page is out of view inside it.
+function NavSubParentItem({ item, matchedIds, depth }: NavSubParentItemProps) {
+  const { t } = useTranslation(["common"]);
+  const labelRef = useRef<HTMLSpanElement>(null);
+  const hasCurrent = matchedIds.includes(item.id);
+  const [isOpen, setIsOpen] = useParentDisclosure(hasCurrent);
+  const title = t(item.title);
+  return (
+    <SidebarMenuSubItem>
+      <NavLabelTooltip title={title} labelRef={labelRef}>
+        <SidebarMenuSubButton
+          type="button"
+          aria-expanded={isOpen}
+          className={SUB_ITEM_CLASS}
+          onClick={() => setIsOpen(!isOpen)}
+          render={<TooltipTrigger />}
+        >
+          {hasCurrent && !isOpen && <CurrentMarker />}
+          <span ref={labelRef} className={SUB_LABEL_CLASS}>
+            {title}
+          </span>
+          <NavChevron isOpen={isOpen} />
+        </SidebarMenuSubButton>
+      </NavLabelTooltip>
+      {isOpen && <NavSubList items={item.children} matchedIds={matchedIds} depth={depth + 1} />}
+    </SidebarMenuSubItem>
+  );
+}
+
+// A parent starts open while the current page is inside it and opens again whenever navigation
+// moves into it; leaving never closes it, and nothing is remembered across reloads.
+function useParentDisclosure(hasCurrent: boolean) {
+  const [isOpen, setIsOpen] = useState(hasCurrent);
+  const [hasCurrentBefore, setHasCurrentBefore] = useState(hasCurrent);
+  if (hasCurrentBefore !== hasCurrent) {
+    setHasCurrentBefore(hasCurrent);
+    if (hasCurrent) {
+      setIsOpen(true);
+    }
+  }
+  return [isOpen, setIsOpen] as const;
+}
+
+type NavLabelTooltipProps = {
+  title: string;
+  labelRef: RefObject<HTMLSpanElement | null>;
+  children: ReactNode;
+};
+
+// Names a row in a tooltip on hover and keyboard focus where its label cannot: always in the icon
+// rail, elsewhere only while the label is cut off, which a wrapping label on a touch screen never
+// is. The row renders the `TooltipTrigger` itself.
+function NavLabelTooltip({ title, labelRef, children }: NavLabelTooltipProps) {
+  const { state, isMobile } = useSidebar();
+  const [isOpen, setIsOpen] = useState(false);
+  const isRail = state === "collapsed" && !isMobile;
+  return (
+    <Tooltip
+      open={isOpen}
+      onOpenChange={(open) => {
+        const label = labelRef.current;
+        setIsOpen(open && (isRail || (!!label && label.scrollWidth > label.clientWidth)));
+      }}
+    >
+      {children}
+      <TooltipContent side="right" align="center">
+        {title}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+type NavChevronProps = { isOpen: boolean };
+
+// A disclosure's arrow, turned up while its parent is open.
+function NavChevron({ isOpen }: NavChevronProps) {
+  return (
+    <RiArrowDownSLine
+      aria-hidden="true"
+      className={cn(
+        "relative transition-transform duration-200 motion-reduce:transition-none",
+        isOpen && "rotate-180",
+      )}
+    />
   );
 }
 
 // The current item's neutral fill with a short brand bar. One shared layout ID lets it slide to
 // the next current item; `MotionConfig` in the app layout makes it jump when motion is reduced.
+// Forced-colors mode drops both fills, so the bar keeps the system highlight colour there.
 function CurrentMarker() {
   return (
     <m.span
       layoutId="nav-current"
       transition={{ type: "spring", stiffness: 520, damping: 42 }}
       aria-hidden="true"
-      className="absolute inset-0 rounded-lg bg-muted before:absolute before:top-1/2 before:left-1.25 before:h-4 before:w-0.75 before:-translate-y-1/2 before:rounded-full before:bg-brand group-data-[collapsible=icon]:before:left-0.5"
+      className="absolute inset-0 rounded-lg bg-muted before:absolute before:top-1/2 before:left-1.25 before:h-4 before:w-0.75 before:-translate-y-1/2 before:rounded-full before:bg-brand before:forced-color-adjust-none group-data-[collapsible=icon]:before:left-0.5 forced-colors:before:bg-[Highlight]"
     />
   );
 }

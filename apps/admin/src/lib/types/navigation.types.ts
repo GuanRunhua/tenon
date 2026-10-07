@@ -13,8 +13,9 @@ declare module "@tanstack/react-router" {
     title?: ParseKeys<"common">;
     // A titled application page registers a tab by default; false excludes routes such as the 404.
     tab?: boolean;
-    // Makes the route a menu item. A route under another menu item's route becomes its sub-item,
-    // which uses only `order`; menus nest one level at most.
+    // Makes the route a menu item. A route under another menu item's route becomes its sub-item, at
+    // any depth, and uses only `order` and `permission`. An item with sub-items only lists them and
+    // has no page of its own: an overview page is its index route, declared as its first sub-item.
     nav?: {
       icon: RemixiconComponentType;
       group: NavGroupId;
