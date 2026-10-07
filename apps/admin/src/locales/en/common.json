@@ -125,10 +125,14 @@
   },
   "lists": {
     "search": "Search",
+    "showSearch": "Show search",
+    "hideSearch": "Hide search",
+    "activeSearch": "{{action}} (active)",
     "searchPlaceholder": "Search…",
     "clearSearch": "Clear search",
     "advanced": "Advanced filters",
-    "conditions": "{{count}} conditions",
+    "filterColumn": "Filter {{field}}",
+    "conditions": "Conditions: {{count}}",
     "apply": "Apply",
     "clear": "Clear",
     "and": "Match all",
@@ -161,7 +165,9 @@
     "sortDescending": "Sort {{field}} descending",
     "sortDefault": "Restore default sorting for {{field}}",
     "true": "Yes",
-    "false": "No"
+    "false": "No",
+    "noData": "No records yet",
+    "all": "{{field}}: All"
   },
   "filterOperators": {
     "contains": "Contains",

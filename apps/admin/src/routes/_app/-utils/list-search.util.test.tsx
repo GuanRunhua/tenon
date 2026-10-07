@@ -1,11 +1,10 @@
-import { createMemoryHistory, RouterContextProvider } from "@tanstack/react-router";
+import { createMemoryHistory, Match, RouterContextProvider } from "@tanstack/react-router";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { setCachedAccount } from "#/lib/apis/account/me.api.ts";
-import { getUserListQueryOptions } from "#/lib/apis/user/list-users.api.ts";
+import { getUserListQueryOptions } from "#/lib/apis/user/get-user-list.api.ts";
 import { getRouter } from "#/router.tsx";
-import { Route as UserRoute } from "#/routes/_app/users/index.tsx";
 import { userListDefinition } from "@tenon/contracts";
 import { appearanceSchema } from "@tenon/contracts/schemas";
 
@@ -90,13 +89,12 @@ it("renders the real user page safely when Router inherits a corrupt raw filter 
   expect(match?.status).toBe("success");
   // Installed Router merges parent raw search with the child's validated keys.
   expect(match?.search).toMatchObject({ filter: "{broken" });
-  const Page = UserRoute.options.component;
-  if (!Page) {
-    throw new Error("Expected the public route page component");
+  if (!match) {
+    throw new Error("Expected the loaded user route match");
   }
   const markup = renderToStaticMarkup(
     <RouterContextProvider router={router}>
-      <Page />
+      <Match routeId={match.routeId} />
     </RouterContextProvider>,
   );
   expect(markup).toContain("No matching results");

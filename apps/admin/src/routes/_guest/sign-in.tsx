@@ -13,7 +13,7 @@ import { SubmitButton } from "#/components/form/submit-button/submit-button.tsx"
 import { DocumentTitle } from "#/components/layout/document-title/document-title.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { CardContent, CardDescription, CardHeader } from "#/components/ui/card.tsx";
-import { useSignInOptions } from "#/lib/apis/account/sign-in-options.api.ts";
+import { useGetSignInOptions } from "#/lib/apis/account/get-sign-in-options.api.ts";
 import { useSignIn } from "#/lib/apis/auth/sign-in.api.ts";
 import {
   getErrorMessage,
@@ -58,7 +58,7 @@ function SignInPage() {
   const { t } = useTranslation(["auth", "common"]);
   const { redirect: returnTo, reason } = Route.useSearch();
   const navigate = useNavigate();
-  const signInOptions = useSignInOptions();
+  const signInOptions = useGetSignInOptions();
   const [hasCompleted, setHasCompleted] = useState(false);
   // A successful session can retry its navigation without repeating sign-in.
   async function continueToPage() {

@@ -1,3 +1,4 @@
+import { deepEqual } from "@tanstack/react-router";
 import type { z } from "zod";
 
 import { DEFAULT_PAGE_SIZE } from "@tenon/contracts";
@@ -77,11 +78,31 @@ export function getPaginationCorrection<Definition extends ListDefinition>(
   });
 }
 
-// Normalize the incoming URL itself: rendered route matches may still belong to a pending navigation.
-export function getListSearchCorrection<Definition extends ListDefinition>(
-  rawSearch: unknown,
+// Remove the previous owned slice before merging so clears/defaults cannot revive old values.
+export function replaceListSearch<Definition extends ListDefinition>(
+  rawSearch: Record<string, unknown>,
+  nextSearch: unknown,
   definition: Definition,
 ) {
-  const normalized = createListSearchSchema(definition).parse(rawSearch);
-  return JSON.stringify(rawSearch) === JSON.stringify(normalized) ? undefined : normalized;
+  const ownedKeys = new Set([
+    "page",
+    "pageSize",
+    "sort",
+    "q",
+    "filter",
+    ...Object.keys(definition.quickFilters),
+  ]);
+  return {
+    ...Object.fromEntries(Object.entries(rawSearch).filter(([key]) => !ownedKeys.has(key))),
+    ...createListSearchSchema(definition).parse(nextSearch),
+  };
+}
+
+// Normalize only list-owned raw values; foreign fields and object key order never require correction.
+export function getListSearchCorrection<Definition extends ListDefinition>(
+  rawSearch: Record<string, unknown>,
+  definition: Definition,
+) {
+  const normalized = replaceListSearch(rawSearch, rawSearch, definition);
+  return deepEqual(rawSearch, normalized, false, true) ? undefined : normalized;
 }

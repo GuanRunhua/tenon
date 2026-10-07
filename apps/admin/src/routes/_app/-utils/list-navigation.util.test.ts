@@ -8,6 +8,7 @@ import {
   getPaginationCorrection,
   getNextSort,
   getListSearchCorrection,
+  replaceListSearch,
 } from "./list-navigation.util.ts";
 import { createListSearchSchema } from "./list-search.util.ts";
 it("cycles explicit sorting ascending, descending, then removes the override", () => {
@@ -15,6 +16,20 @@ it("cycles explicit sorting ascending, descending, then removes the override", (
   expect(getNextSort("name", "name")).toBe("-name");
   expect(getNextSort("-name", "name")).toBeUndefined();
   expect(getNextSort("-createdAt", "name")).toBe("name");
+});
+it("replaces only the owned search slice and removes cleared or defaulted owned keys", () => {
+  expect(
+    replaceListSearch(
+      { tenant: "one", childTab: "activity", page: 3, q: "Old", status: "deleted", sort: "name" },
+      { page: 1, pageSize: 20, q: " New " },
+      userListDefinition,
+    ),
+  ).toStrictEqual({ tenant: "one", childTab: "activity", q: "New" });
+});
+it("does not correct foreign search or key order, but still cleans malformed owned values", () => {
+  const raw = { tenant: "one", status: "active", q: "New", childTab: "activity" };
+  expect(getListSearchCorrection(raw, userListDefinition)).toBeUndefined();
+  expect(getListSearchCorrection({ ...raw, pageSize: 999 }, userListDefinition)).toStrictEqual(raw);
 });
 it("keeps page changes but resets page after all result-set and size changes", () => {
   const state = {

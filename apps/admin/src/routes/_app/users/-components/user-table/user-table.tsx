@@ -1,26 +1,25 @@
-import { RiTimeLine, RiUserForbidLine } from "@remixicon/react";
+import { RiGroupLine } from "@remixicon/react";
 import { getRouteApi } from "@tanstack/react-router";
 import { createColumnHelper } from "@tanstack/react-table";
-import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
-import type { ReactNode, Ref } from "react";
+import { useMemo } from "react";
+import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
-import type { z } from "zod";
 
 import { Badge } from "#/components/ui/badge.tsx";
-import { DataTable } from "#/routes/_app/-components/data-table/data-table.tsx";
-import type { DATA_TABLE_FEATURES } from "#/routes/_app/-components/data-table/data-table.tsx";
+import { TenonTable } from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
+import type {
+  TenonTableProps,
+  TENON_TABLE_FEATURES,
+} from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
+import { useStableRowActionCallback } from "#/routes/_app/-hooks/use-stable-row-action-callback.ts";
 import { UserActionsMenu } from "#/routes/_app/users/-components/user-actions-menu/user-actions-menu.tsx";
-import { userListDefinition } from "@tenon/contracts";
-import type { User, UserOperation, offsetPaginationSchema } from "@tenon/contracts";
+import { USER_STATUS_OPTIONS } from "#/routes/_app/users/-constants/user-status.constants.ts";
+import type { User, UserOperation, userListDefinition } from "@tenon/contracts";
 
-const COLUMN_HELPER = createColumnHelper<typeof DATA_TABLE_FEATURES, User>();
+const COLUMN_HELPER = createColumnHelper<typeof TENON_TABLE_FEATURES, User>();
 type UserTableProps = {
-  items: User[];
-  pagination: z.output<typeof offsetPaginationSchema>;
-  sort: string | undefined;
-  onSortChange: (sort: string | undefined) => void;
-  isFetching: boolean;
-  empty: ReactNode;
+  table: TenonTableProps<typeof userListDefinition>["table"];
+  query: TenonTableProps<typeof userListDefinition>["query"];
   flashId?: string;
   busyId?: string;
   isWriteBlocked: boolean;
@@ -29,26 +28,15 @@ type UserTableProps = {
 };
 // Only public user fields reach the read-only table, with dates formatted in the active language.
 export function UserTable({
-  items,
-  pagination,
-  sort,
-  onSortChange,
-  isFetching,
-  empty,
+  table,
+  query,
   flashId,
   busyId,
   isWriteBlocked,
   onAction,
   tableRef,
 }: UserTableProps) {
-  const onActionRef = useRef(onAction);
-  useLayoutEffect(() => {
-    onActionRef.current = onAction;
-  }, [onAction]);
-  // Stable cell callbacks keep row menus mounted while page feedback changes.
-  const handleAction = useCallback((operation: UserOperation, user: User) => {
-    onActionRef.current(operation, user);
-  }, []);
+  const handleAction = useStableRowActionCallback(onAction);
   const { me, ability } = getRouteApi("/_app").useRouteContext();
   const hasActions = ["update", "disable", "delete", "resetPassword"].some((action) =>
     ability.can(action, "user"),
@@ -85,24 +73,24 @@ export function UserTable({
         }),
         COLUMN_HELPER.accessor("status", {
           header: t("fields.status"),
-          cell: (info) => (
-            <Badge
-              variant="secondary"
-              className={
-                info.getValue() === "disabled"
-                  ? "rounded-[6px] bg-destructive/10 text-destructive dark:bg-destructive/20"
-                  : "rounded-[6px]"
-              }
-            >
-              {info.getValue() === "password-setup-required" && (
-                <RiTimeLine aria-hidden="true" className="size-3" />
-              )}
-              {info.getValue() === "disabled" && (
-                <RiUserForbidLine aria-hidden="true" className="size-3" />
-              )}
-              {t(`status.${info.getValue()}`)}
-            </Badge>
-          ),
+          meta: { valueType: { type: "enum", options: USER_STATUS_OPTIONS } },
+          cell: (info) => {
+            const status = USER_STATUS_OPTIONS[info.getValue()];
+            const Icon = status.icon;
+            return (
+              <Badge
+                variant="secondary"
+                className={
+                  info.getValue() === "disabled"
+                    ? "rounded-[6px] bg-destructive/10 text-destructive dark:bg-destructive/20"
+                    : "rounded-[6px]"
+                }
+              >
+                {Icon && <Icon aria-hidden="true" className="size-3" />}
+                {t(status.label)}
+              </Badge>
+            );
+          },
         }),
         COLUMN_HELPER.accessor("createdAt", {
           header: t("fields.createdAt"),
@@ -138,18 +126,13 @@ export function UserTable({
     [t, i18n.language, me.id, hasActions, busyId, isWriteBlocked, handleAction],
   );
   return (
-    <DataTable
-      items={items}
+    <TenonTable
+      table={table}
+      query={query}
       columns={columns}
-      sortFields={userListDefinition.sort}
-      sort={sort}
-      defaultSort={userListDefinition.defaultSort}
-      onSortChange={onSortChange}
-      page={pagination.page}
-      pageSize={pagination.pageSize}
-      total={pagination.total}
-      isFetching={isFetching}
-      empty={empty}
+      toolbar={{ search: { placeholder: t("labels.search") } }}
+      filterLabels={{ status: { allLabel: t("status.all") } }}
+      empty={{ title: t("labels.noUsers"), icon: RiGroupLine }}
       pinnedEndColumn={hasActions ? "actions" : undefined}
       rowClassName={(row) => (row.id === flashId ? "user-row-flash" : undefined)}
       tableRef={tableRef}

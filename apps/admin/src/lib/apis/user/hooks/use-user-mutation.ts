@@ -3,7 +3,7 @@ import type { MutationKey } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 
 import { getAccountCacheIdentity } from "#/lib/apis/account/me.api.ts";
-import { invalidateUserLists } from "#/lib/apis/user/list-users.api.ts";
+import { invalidateUserLists } from "#/lib/apis/user/get-user-list.api.ts";
 import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
 import { TenonCommunicationException } from "@tenon/exceptions";
 

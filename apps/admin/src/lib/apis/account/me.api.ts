@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 
-import { clearUserListCache } from "#/lib/apis/user/list-users.api.ts";
+import { clearUserListCache } from "#/lib/apis/user/get-user-list.api.ts";
 import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { orpcQuery } from "#/lib/instances/orpc.instance.ts";

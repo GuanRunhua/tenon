@@ -125,9 +125,13 @@
   },
   "lists": {
     "search": "搜索",
+    "showSearch": "展开搜索",
+    "hideSearch": "收起搜索",
+    "activeSearch": "{{action}}（已启用）",
     "searchPlaceholder": "输入关键词…",
     "clearSearch": "清空关键词",
     "advanced": "高级筛选",
+    "filterColumn": "筛选{{field}}",
     "conditions": "{{count}} 个条件",
     "apply": "应用",
     "clear": "清空",
@@ -161,7 +165,9 @@
     "sortDescending": "按{{field}}降序排列",
     "sortDefault": "恢复{{field}}的默认排序",
     "true": "是",
-    "false": "否"
+    "false": "否",
+    "noData": "暂无数据",
+    "all": "{{field}}：全部"
   },
   "filterOperators": {
     "contains": "包含",

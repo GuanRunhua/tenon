@@ -10,6 +10,7 @@ export function createListSearchSchema<Definition extends ListDefinition>(defini
   const sort: Definition["sort"] = definition.sort;
   const sortSchema = z.union([z.enum(sort), z.templateLiteral(["-", z.enum(sort)])]);
   const quickFilters: Definition["quickFilters"] = definition.quickFilters;
+  const filters: Definition["filters"] = definition.filters;
   const quickSchema = z.preprocess((input: unknown) => {
     if (typeof input !== "object" || input === null) {
       return {};
@@ -34,7 +35,7 @@ export function createListSearchSchema<Definition extends ListDefinition>(defini
         .catch(undefined),
       sort: sortSchema.optional().catch(undefined),
       q: z.string().trim().max(KEYWORD_MAX_LENGTH).optional().catch(undefined),
-      filter: createCalendarFilterTreeSchema(definition.filters).optional().catch(undefined),
+      filter: createCalendarFilterTreeSchema(filters).optional().catch(undefined),
     })
     .transform((search) => {
       if (search.page === undefined || search.page === 1) {

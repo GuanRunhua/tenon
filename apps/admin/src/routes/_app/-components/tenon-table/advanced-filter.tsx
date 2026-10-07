@@ -1,9 +1,11 @@
 import { useState } from "react";
+import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { QueryBuilder, isRuleGroupType } from "react-querybuilder";
 import type { Field } from "react-querybuilder";
 
 import { Button } from "#/components/ui/button.tsx";
+import { cn } from "#/lib/utils/class-names.util.ts";
 import {
   countFilterRules,
   toQueryBuilder,
@@ -16,29 +18,42 @@ import type { FilterFields, FilterTree } from "@tenon/contracts";
 import { ShadcnActionElement } from "./shadcn-action-element.tsx";
 import { ShadcnValueEditor } from "./shadcn-value-editor.tsx";
 import { ShadcnValueSelector } from "./shadcn-value-selector.tsx";
-type AdvancedFilterProps = {
+type AdvancedFilterProps<Fields extends FilterFields> = {
+  ref?: Ref<HTMLElement>;
   id: string;
-  filter: FilterTree | undefined;
-  definition: FilterFields;
+  filter: FilterTree<Fields> | undefined;
+  definition: Fields;
   fields: Field[];
-  onApply: (filter: FilterTree) => void;
+  onApply: (filter: FilterTree<Fields>) => void;
   onClear: () => void;
 };
 // Editing stays local until the complete tree passes the same schema used by URL validation.
-export function AdvancedFilter({
+export function AdvancedFilter<Fields extends FilterFields>({
+  ref,
   id,
   filter,
   definition,
   fields,
   onApply,
   onClear,
-}: AdvancedFilterProps) {
+}: AdvancedFilterProps<Fields>) {
   const { t } = useTranslation(["common"]);
   const [query, setQuery] = useState(() => toQueryBuilder(filter, definition));
   const result = toFilterTree(query, definition);
   const ruleCount = countFilterRules(query);
   return (
-    <section id={id} aria-label={t("lists.advanced")} className="border-t bg-muted/25 p-4">
+    <section
+      ref={ref}
+      tabIndex={-1}
+      id={id}
+      aria-label={t("lists.advanced")}
+      className={cn(
+        // Keep the ordinary card surface and focus ring.
+        "rounded-xl border bg-card p-4 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        // Forced colours remove shadows; a solid system-coloured outline keeps opening focus visible.
+        "forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight] forced-colors:focus-visible:outline-solid",
+      )}
+    >
       <QueryBuilder
         fields={fields}
         query={query}

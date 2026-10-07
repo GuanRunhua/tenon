@@ -30,9 +30,9 @@ import {
 } from "#/components/ui/dialog.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import {
-  useSignInOptions,
+  useGetSignInOptions,
   invalidateSignInOptions,
-} from "#/lib/apis/account/sign-in-options.api.ts";
+} from "#/lib/apis/account/get-sign-in-options.api.ts";
 import { useCreateUser } from "#/lib/apis/user/create-user.api.ts";
 import { useResetUserPassword } from "#/lib/apis/user/reset-user-password.api.ts";
 import { useUpdateUser } from "#/lib/apis/user/update-user.api.ts";
@@ -120,7 +120,7 @@ export function UserFormDialog({
   const create = useCreateUser();
   const update = useUpdateUser();
   const reset = useResetUserPassword();
-  const signInOptions = useSignInOptions();
+  const signInOptions = useGetSignInOptions();
   const [error, setError] = useState<unknown>();
   const [isDiscardOpen, setIsDiscardOpen] = useState(false);
   const [hasEmailUnavailable, setHasEmailUnavailable] = useState(false);

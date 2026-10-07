@@ -1,11 +1,5 @@
 import { RiArrowUpLine, RiArrowDownLine, RiArrowUpDownLine } from "@remixicon/react";
-import {
-  columnPinningFeature,
-  rowPaginationFeature,
-  rowSortingFeature,
-  tableFeatures,
-  useTable,
-} from "@tanstack/react-table";
+import { useTable } from "@tanstack/react-table";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
@@ -22,11 +16,7 @@ import {
 import { cn } from "#/lib/utils/class-names.util.ts";
 import { getNextSort } from "#/routes/_app/-utils/list-navigation.util.ts";
 
-export const DATA_TABLE_FEATURES = tableFeatures({
-  columnPinningFeature,
-  rowPaginationFeature,
-  rowSortingFeature,
-});
+import { TENON_TABLE_FEATURES } from "./constants/tenon-table.constants.ts";
 const SORT_ICONS = {
   ascending: RiArrowUpLine,
   descending: RiArrowDownLine,
@@ -34,20 +24,21 @@ const SORT_ICONS = {
 };
 type DataTableProps<Data extends { id: string }> = {
   items: readonly Data[];
-  columns: ColumnDef<typeof DATA_TABLE_FEATURES, Data>[];
+  columns: ColumnDef<typeof TENON_TABLE_FEATURES, Data>[];
   sortFields: readonly string[];
   sort: string | undefined;
   defaultSort: string;
   onSortChange: (sort: string | undefined) => void;
   page: number;
   pageSize: number;
-  total: number;
+  total: number | undefined;
   isFetching: boolean;
   empty: ReactNode;
   pinnedEndColumn?: string;
   rowClassName?: (row: Data) => string | undefined;
   tableRef?: Ref<HTMLDivElement>;
   label?: string;
+  columnFilters?: ReadonlyMap<string, ReactNode>;
 };
 // Only the effective sort's column, the default included, has a direction; the others are unsorted.
 function getSortDirection(effectiveSort: string, field: string) {
@@ -80,11 +71,12 @@ export function DataTable<Data extends { id: string }>({
   rowClassName,
   tableRef,
   label,
+  columnFilters,
 }: DataTableProps<Data>) {
   const { t } = useTranslation(["common"]);
   const effectiveSort = sort ?? defaultSort;
   const table = useTable({
-    features: DATA_TABLE_FEATURES,
+    features: TENON_TABLE_FEATURES,
     columns,
     data: items,
     getRowId: (row) => row.id,
@@ -133,21 +125,26 @@ export function DataTable<Data extends { id: string }>({
                     )}
                     aria-sort={canSort ? direction : undefined}
                   >
-                    {!header.isPlaceholder &&
-                      (canSort ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          className="-ml-2 h-10 gap-2 px-2 pointer-coarse:h-11"
-                          aria-label={t(getSortLabelKey(next), { field: label })}
-                          onClick={() => onSortChange(next)}
-                        >
+                    <div className="flex items-center gap-1">
+                      {!header.isPlaceholder &&
+                        (canSort ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="-ml-2 h-10 gap-2 px-2 pointer-coarse:h-11"
+                            aria-label={t(getSortLabelKey(next), { field: label })}
+                            onClick={() => onSortChange(next)}
+                          >
+                            <table.FlexRender header={header} />
+                            <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
+                          </Button>
+                        ) : (
                           <table.FlexRender header={header} />
-                          <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
-                        </Button>
-                      ) : (
-                        <table.FlexRender header={header} />
-                      ))}
+                        ))}
+                      {!header.isPlaceholder &&
+                        header.subHeaders.length === 0 &&
+                        columnFilters?.get(field)}
+                    </div>
                   </TableHead>
                 );
               })}
@@ -155,24 +152,23 @@ export function DataTable<Data extends { id: string }>({
           ))}
         </TableHeader>
         <TableBody>
-          {table.getRowModel().rows.length > 0 ? (
-            table.getRowModel().rows.map((row) => (
-              <TableRow key={row.id} className={cn("group", rowClassName?.(row.original))}>
-                {row.getAllCells().map((cell) => (
-                  <TableCell
-                    key={cell.id}
-                    className={cn(
-                      "bg-card px-4 py-3 group-hover:bg-muted",
-                      cell.column.getIsPinned() === "end" &&
-                        "sticky right-0 z-10 w-16 text-right shadow-[-8px_0_8px_-8px_rgb(0_0_0/0.18)]",
-                    )}
-                  >
-                    <table.FlexRender cell={cell} />
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))
-          ) : (
+          {table.getRowModel().rows.map((row) => (
+            <TableRow key={row.id} className={cn("group", rowClassName?.(row.original))}>
+              {row.getAllCells().map((cell) => (
+                <TableCell
+                  key={cell.id}
+                  className={cn(
+                    "bg-card px-4 py-3 group-hover:bg-muted",
+                    cell.column.getIsPinned() === "end" &&
+                      "sticky right-0 z-10 w-16 text-right shadow-[-8px_0_8px_-8px_rgb(0_0_0/0.18)]",
+                  )}
+                >
+                  <table.FlexRender cell={cell} />
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+          {table.getRowModel().rows.length === 0 && empty !== null && empty !== undefined && (
             <TableRow>
               <TableCell colSpan={columns.length}>{empty}</TableCell>
             </TableRow>

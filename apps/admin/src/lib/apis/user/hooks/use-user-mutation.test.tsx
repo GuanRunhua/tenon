@@ -7,7 +7,7 @@ import { useCreateUser } from "#/lib/apis/user/create-user.api.ts";
 import { useDeleteUser } from "#/lib/apis/user/delete-user.api.ts";
 import { useDisableUser } from "#/lib/apis/user/disable-user.api.ts";
 import { useEnableUser } from "#/lib/apis/user/enable-user.api.ts";
-import { getUserListQueryOptions } from "#/lib/apis/user/list-users.api.ts";
+import { getUserListQueryOptions } from "#/lib/apis/user/get-user-list.api.ts";
 import { useResetUserPassword } from "#/lib/apis/user/reset-user-password.api.ts";
 import { useRestoreUser } from "#/lib/apis/user/restore-user.api.ts";
 import { useUpdateUser } from "#/lib/apis/user/update-user.api.ts";
