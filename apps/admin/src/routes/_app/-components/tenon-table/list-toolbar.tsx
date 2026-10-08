@@ -44,7 +44,7 @@ export function ListToolbar({
     ? `${t("lists.advanced")}, ${t("lists.conditions", { count: conditionCount })}`
     : t("lists.advanced");
   return (
-    <div className="flex flex-wrap items-center gap-3 p-4">
+    <div className="flex shrink-0 flex-wrap items-center gap-3 p-4">
       {Children.count(quickFilters) > 0 && (
         <div className="flex min-w-0 flex-wrap items-center gap-3">{quickFilters}</div>
       )}

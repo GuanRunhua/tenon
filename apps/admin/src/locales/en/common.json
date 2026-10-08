@@ -262,6 +262,21 @@
     "fade-scale": "Fade and scale"
   },
   "table": {
+    "density": {
+      "compact": "Compact",
+      "standard": "Standard",
+      "comfortable": "Comfortable",
+      "compactDescription": "Less vertical spacing",
+      "standardDescription": "Default vertical spacing",
+      "comfortableDescription": "More vertical spacing"
+    },
+    "tools": {
+      "title": "Table view tools",
+      "refresh": "Refresh",
+      "density": "Density",
+      "fullscreen": "Full screen",
+      "exitFullscreen": "Exit full screen"
+    },
     "emptyValue": "Empty",
     "columns": {
       "resize": "Resize {{column}}",

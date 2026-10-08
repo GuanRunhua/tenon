@@ -67,5 +67,18 @@ export function useTableSettings<Row extends RowData, Value extends CellData>(
   function reset() {
     commit(resetTableSettings(raw));
   }
-  return { defaults, value, raw, desktop, update, reset };
+  // Density shares the existing preference owner while preserving all saved column fields and absent ids.
+  function setDensity(density: NonNullable<TenonTableSettings["density"]>) {
+    commit({ ...raw, density });
+  }
+  return {
+    defaults,
+    value,
+    raw,
+    desktop,
+    update,
+    reset,
+    density: raw?.density ?? "standard",
+    setDensity,
+  };
 }

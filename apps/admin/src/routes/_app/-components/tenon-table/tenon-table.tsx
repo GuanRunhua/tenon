@@ -1,12 +1,13 @@
 import { Collapsible } from "@base-ui/react/collapsible";
 import { RiListCheck } from "@remixicon/react";
 import type { FlatNamespace } from "i18next";
-import { isValidElement, useEffect, useId, useMemo, useRef, useState } from "react";
+import { isValidElement, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { cn } from "#/lib/utils/class-names.util.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { SearchHighlightContext } from "#/routes/_app/-hooks/use-search-highlight.ts";
 import { TableActionsContext } from "#/routes/_app/-hooks/use-table-actions-context.ts";
@@ -19,11 +20,14 @@ import { AdvancedFilter } from "./advanced-filter.tsx";
 import { ColumnSettings } from "./column-settings.tsx";
 import { FILTER_OPERATOR_KEYS } from "./constants/tenon-table.constants.ts";
 import { DataTable } from "./data-table.tsx";
+import { useTableFullscreen } from "./hooks/use-table-fullscreen.ts";
 import { useTableSettings } from "./hooks/use-table-settings.ts";
+import { useTableViewport } from "./hooks/use-table-viewport.ts";
 import { ListEmpty } from "./list-empty.tsx";
 import { ListToolbar } from "./list-toolbar.tsx";
 import { PaginationBar } from "./pagination-bar.tsx";
 import { QuickFilter } from "./quick-filter.tsx";
+import { TableTools } from "./table-tools.tsx";
 import type {
   FilterLabel,
   FilterValue,
@@ -53,9 +57,28 @@ export function TenonTable<Definition extends TenonTableDefinition>({
   filterLabels,
   actions,
   settings,
+  height = "viewport",
 }: TenonTableProps<Definition>) {
   const { t } = useTranslation<FlatNamespace[]>(["common"]);
   const columnSettings = useTableSettings(columns, settings);
+  const cardRef = useRef<HTMLElement>(null);
+  const boundaryRef = useRef<HTMLDivElement>(null);
+  const fullscreenRef = useRef<HTMLButtonElement>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const fullscreenEnabled = toolbar !== false && toolbar?.tools?.fullscreen === true;
+  const fullscreen = fullscreenEnabled && isFullscreen;
+  const exitFullscreen = useCallback(() => setIsFullscreen(false), []);
+  const captureFullscreenScroll = useTableFullscreen(
+    fullscreen,
+    boundaryRef,
+    fullscreenRef,
+    exitFullscreen,
+  );
+  if (!fullscreenEnabled && isFullscreen) {
+    setIsFullscreen(false);
+  }
+  const bounded = fullscreen || (height === "viewport" && columnSettings.desktop);
+  const available = useTableViewport(cardRef, bounded && !fullscreen);
   const [isPinCapped, setIsPinCapped] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [advancedDraftKey, setAdvancedDraftKey] = useState(0);
@@ -88,7 +111,9 @@ export function TenonTable<Definition extends TenonTableDefinition>({
   const labels: Record<string, FilterLabel<FilterValue> | undefined> = filterLabels ?? {};
   // Namespaced enum keys resolve against the route's already-loaded module namespace.
   function labelValue(name: string, value: FilterValue) {
-    const metadata = columnLabels.get(name)?.enumOptions?.[String(value)];
+    const options = columnLabels.get(name)?.enumOptions;
+    const metadata =
+      options && Object.hasOwn(options, String(value)) ? options[String(value)] : undefined;
     if (metadata) {
       return t(metadata.label);
     }
@@ -255,12 +280,23 @@ export function TenonTable<Definition extends TenonTableDefinition>({
   return (
     <TableActionsContext.Provider value={actions}>
       <SearchHighlightContext.Provider value={highlightContext}>
-        <Collapsible.Root open={showAdvanced && isExpanded} className="flex flex-col">
+        <Collapsible.Root
+          ref={boundaryRef}
+          open={showAdvanced && isExpanded}
+          className={cn(
+            "flex flex-col",
+            fullscreen &&
+              "fixed inset-(--float-gap) z-40 min-h-0 overflow-hidden rounded-(--float-radius) border border-transparent bg-panel shadow-float forced-colors:border-[CanvasText]",
+          )}
+        >
           {showAdvanced && (
             <Collapsible.Panel
               inert={!isExpanded}
               aria-hidden={!isExpanded}
-              className="-mx-1 h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity] duration-180 ease-[cubic-bezier(0.16,1,0.3,1)] data-ending-style:h-0 data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:h-0 data-starting-style:opacity-0 motion-reduce:transition-none"
+              className={cn(
+                "-mx-1 h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity] duration-180 ease-[cubic-bezier(0.16,1,0.3,1)] data-ending-style:h-0 data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:h-0 data-starting-style:opacity-0 motion-reduce:transition-none",
+                fullscreen && "max-h-[45%] shrink-0 overflow-y-auto",
+              )}
             >
               <div className="px-1 pt-1 pb-4">
                 <AdvancedFilter
@@ -276,7 +312,16 @@ export function TenonTable<Definition extends TenonTableDefinition>({
               </div>
             </Collapsible.Panel>
           )}
-          <section aria-label={label} className="overflow-hidden rounded-xl border bg-card">
+          <section
+            ref={cardRef}
+            aria-label={label}
+            className={cn(
+              "overflow-hidden rounded-xl border bg-card",
+              bounded && "flex min-h-0 flex-col",
+              fullscreen && "flex-1 rounded-none border-0 bg-panel",
+            )}
+            style={bounded && !fullscreen ? { maxHeight: available } : undefined}
+          >
             {toolbar !== false && (
               <ListToolbar
                 keyword={search.q ?? ""}
@@ -294,17 +339,30 @@ export function TenonTable<Definition extends TenonTableDefinition>({
                 extra={toolbar?.extra}
                 quickFilters={quickFilters}
                 tools={
-                  toolbar?.tools?.columns !== false && (
-                    <ColumnSettings
-                      columns={columns}
-                      settings={columnSettings}
-                      isCapped={isPinCapped}
-                    />
-                  )
+                  <TableTools
+                    tools={toolbar?.tools}
+                    isFetching={query.isFetching}
+                    onRefresh={() => void query.refetch()}
+                    density={columnSettings.density}
+                    onDensityChange={columnSettings.setDensity}
+                    fullscreen={fullscreen}
+                    onFullscreenChange={() => {
+                      captureFullscreenScroll();
+                      setIsFullscreen((value) => !value);
+                    }}
+                    fullscreenRef={fullscreenRef}
+                    columns={
+                      <ColumnSettings
+                        columns={columns}
+                        settings={columnSettings}
+                        isCapped={isPinCapped}
+                      />
+                    }
+                  />
                 }
               />
             )}
-            {readError && <div className="mx-4 mb-4">{readError}</div>}
+            {readError && <div className="mx-4 mb-4 shrink-0">{readError}</div>}
             <DataTable
               items={query.data?.items ?? []}
               columns={columns}
@@ -327,6 +385,7 @@ export function TenonTable<Definition extends TenonTableDefinition>({
               settings={columnSettings}
               onPinCapChange={setIsPinCapped}
               columnFilters={columnFilters}
+              bounded={bounded}
             />
             {query.data && (
               <PaginationBar

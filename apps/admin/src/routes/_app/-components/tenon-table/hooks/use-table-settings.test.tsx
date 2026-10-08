@@ -91,6 +91,50 @@ it("keeps memory settings only for the mount", async () => {
   result = await mount();
   expect(result().value.hidden).toStrictEqual([]);
 });
+
+it("commits density through each existing preference owner and preserves it on column Reset", async () => {
+  const memory = await mount();
+  expect(memory().density).toBe("standard");
+  await act(async () => memory().setDensity("compact"));
+  expect(memory().density).toBe("compact");
+  expect(localStorage.length).toBe(0);
+  await act(async () => root?.unmount());
+  root = undefined;
+  const onStoredChange = vi.fn<(next: TenonTableSettings | null) => void>();
+  const stored = await mount({ persistenceKey: "density", onChange: onStoredChange });
+  await act(async () => stored().update({ ...stored().value, hidden: ["id"] }));
+  await act(async () => stored().setDensity("comfortable"));
+  expect(stored().value.hidden).toStrictEqual(["id"]);
+  expect(onStoredChange).toHaveBeenLastCalledWith(
+    expect.objectContaining({ density: "comfortable", hidden: ["id"] }),
+  );
+  expect(localStorage.getItem("tenon.table:account:density")).toContain('"density":"comfortable"');
+  await act(async () => root?.unmount());
+  root = undefined;
+  const reopened = await mount({ persistenceKey: "density" });
+  expect(reopened().density).toBe("comfortable");
+  await act(async () => reopened().reset());
+  expect(reopened().raw).toStrictEqual({ density: "comfortable" });
+  await act(async () => root?.unmount());
+  root = undefined;
+  const read = vi.spyOn(Storage.prototype, "getItem");
+  const write = vi.spyOn(Storage.prototype, "setItem");
+  const onControlledChange = vi.fn<(next: TenonTableSettings | null) => void>();
+  const controlled = await mount({
+    value: { order: ["actions", "id"] },
+    onChange: onControlledChange,
+  });
+  await act(async () => controlled().setDensity("compact"));
+  expect(controlled().density).toBe("compact");
+  expect(onControlledChange).toHaveBeenLastCalledWith({
+    order: ["actions", "id"],
+    density: "compact",
+  });
+  await act(async () => controlled().reset());
+  expect(controlled().raw).toStrictEqual({ density: "compact" });
+  expect(read).not.toHaveBeenCalled();
+  expect(write).not.toHaveBeenCalled();
+});
 it("loads and writes per account/table, notifying the module", async () => {
   const onChange = vi.fn<(next: TenonTableSettings | null) => void>();
   const result = await mount({ persistenceKey: "records", onChange });

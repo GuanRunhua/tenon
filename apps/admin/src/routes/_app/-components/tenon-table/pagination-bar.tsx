@@ -41,7 +41,7 @@ export function PaginationBar({
     { key: "last", icon: RiSkipForwardLine, page: pageCount, canMove: hasNextPage },
   ] as const;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 border-t px-4 py-3 text-sm">
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-t px-4 py-3 text-sm">
       <p className="text-muted-foreground">
         {t("lists.total", { total: new Intl.NumberFormat(i18n.language).format(total) })}
       </p>

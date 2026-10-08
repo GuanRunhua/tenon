@@ -134,11 +134,12 @@ export type TenonTableProps<Definition extends TenonTableDefinition> = {
         search?: boolean | { placeholder: string };
         quickFilters?: boolean;
         advancedFilter?: boolean;
-        tools?: { columns?: boolean };
+        tools?: { refresh?: boolean; density?: boolean; columns?: boolean; fullscreen?: boolean };
         extra?: ReactNode;
       };
   empty?: { title: string; icon: TableIcon } | ReactNode;
   filterLabels?: TableFilterLabels<NoInfer<Definition>>;
   actions?: TableActions;
   settings?: TenonTableSettingsProp;
+  height?: "viewport" | "auto";
 };

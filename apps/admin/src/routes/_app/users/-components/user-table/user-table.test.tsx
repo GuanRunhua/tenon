@@ -129,6 +129,29 @@ it("declares the approved fixed widths and ordinary default end-pinned actions",
   expect(container.querySelector("tbody td:last-child")?.getAttribute("style")).toContain("sticky");
   expect(container.querySelector('[role="separator"][aria-label="Resize Actions"]')).toBeNull();
 });
+it("enables the shared view tools and fullscreen without replacing Users cells", async () => {
+  const { container, i18n } = await mount();
+  const group = container.querySelector('fieldset[aria-label="Table view tools"]');
+  expect(
+    Array.from(group?.querySelectorAll("button") ?? [], (button) =>
+      button.getAttribute("aria-label"),
+    ),
+  ).toStrictEqual(["Refresh", "Density", "Columns", "Full screen"]);
+  const toggle = container.querySelector('button[aria-label="Full screen"]');
+  const name = container.querySelector("tbody td");
+  if (!(toggle instanceof HTMLElement)) {
+    throw new Error("Expected the Users fullscreen control");
+  }
+  await act(async () => toggle.click());
+  expect(toggle.getAttribute("aria-pressed")).toBe("true");
+  expect(container.querySelector("tbody td")).toBe(name);
+  await act(async () => {
+    await i18n.changeLanguage("zh-CN");
+  });
+  expect(toggle.getAttribute("aria-label")).toBe("退出全屏");
+  await act(async () => toggle.click());
+  expect(toggle.getAttribute("aria-pressed")).toBe("false");
+});
 it("uses account-scoped Users storage and keeps name/actions unhideable", async () => {
   const { container } = await mount();
   await act(async () =>

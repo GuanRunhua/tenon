@@ -96,7 +96,7 @@ export function UserTable({ table, query, onAction, actions }: UserTableProps) {
       table={table}
       query={query}
       columns={columns}
-      toolbar={{ search: { placeholder: t("labels.search") } }}
+      toolbar={{ search: { placeholder: t("labels.search") }, tools: { fullscreen: true } }}
       filterLabels={{ status: { allLabel: t("status.all") } }}
       empty={{ title: t("labels.noUsers"), icon: RiGroupLine }}
       settings={{ persistenceKey: "users" }}

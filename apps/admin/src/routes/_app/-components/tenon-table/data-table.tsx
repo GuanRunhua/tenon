@@ -36,6 +36,7 @@ import {
   TABLE_COLUMN_MAX_SIZE,
 } from "./constants/tenon-table.constants.ts";
 import type { useTableSettings } from "./hooks/use-table-settings.ts";
+import type { TenonTableSettings } from "./types/tenon-table.types.ts";
 import { getAppliedTablePinning, reconcileTableSettings } from "./utils/table-settings.util.ts";
 import type { TableSettingsDefaults } from "./utils/table-settings.util.ts";
 import { ValueCell } from "./value-cell.tsx";
@@ -45,6 +46,7 @@ const SORT_ICONS = {
   descending: RiArrowDownLine,
   none: RiArrowUpDownLine,
 };
+const DENSITY_PADDING = { compact: "py-2", standard: "py-3", comfortable: "py-4" } as const;
 type TableEngine<Data extends { id: string }> = ReactTable<typeof TENON_TABLE_FEATURES, Data>;
 type DataTableProps<Data extends { id: string }> = {
   items: readonly Data[];
@@ -63,6 +65,7 @@ type DataTableProps<Data extends { id: string }> = {
   focusRef?: Ref<HTMLDivElement>;
   label?: string;
   columnFilters?: ReadonlyMap<string, ReactNode>;
+  bounded?: boolean;
 };
 // Presentation remains in force for a module's cell override as well as the native default cell.
 function getColumnPresentation<Data extends { id: string }, Value extends CellData>(
@@ -143,6 +146,7 @@ export function DataTable<Data extends { id: string }>({
   focusRef,
   label,
   columnFilters,
+  bounded = false,
 }: DataTableProps<Data>) {
   const { t } = useTranslation(["common"]);
   const effectiveSort = sort ?? defaultSort;
@@ -291,9 +295,10 @@ export function DataTable<Data extends { id: string }>({
         defaults={settings.defaults}
         layoutKey={layoutKey}
         empty={empty}
+        density={settings.density}
       />
     ),
-    [table, rows, settings.defaults, layoutKey, empty],
+    [table, rows, settings.defaults, layoutKey, empty, settings.density],
   );
   return (
     <div
@@ -301,17 +306,23 @@ export function DataTable<Data extends { id: string }>({
       tabIndex={-1}
       aria-label={label}
       aria-busy={isFetching}
-      className="relative outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      className={cn(
+        "relative outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        // The generated wrapper owns both axes so sticky headers and column pins share one scrollport.
+        bounded &&
+          "flex min-h-0 flex-1 flex-col [&>[data-slot=table-container]]:min-h-0 [&>[data-slot=table-container]]:flex-1 [&>[data-slot=table-container]]:overflow-auto",
+      )}
     >
       <div
         className={cn(
-          "absolute inset-x-0 top-0 z-20 h-0.5 bg-brand transition-opacity",
+          "absolute inset-x-0 top-0 z-40 h-0.5 bg-brand transition-opacity",
           isFetching ? "opacity-100" : "opacity-0",
         )}
         aria-hidden="true"
       />
       <Table
         ref={element}
+        data-density={settings.density}
         className="table-fixed border-collapse"
         style={{ width: "max(100%, var(--table-size))" }}
       >
@@ -325,7 +336,7 @@ export function DataTable<Data extends { id: string }>({
           ])}
           {spacerIndex === visible.length && <col />}
         </colgroup>
-        <TableHeader>
+        <TableHeader className={bounded ? "sticky top-0 z-20" : undefined}>
           {table.getHeaderGroups().map((group) => {
             const endIndex = group.headers.findIndex(
               (header) => header.column.getIsPinned() === "end",
@@ -360,6 +371,7 @@ export function DataTable<Data extends { id: string }>({
                         "relative bg-card px-4",
                         getPinClass(header.column),
                         presentation.className,
+                        bounded && header.column.getIsPinned() && "z-30",
                       )}
                       style={{
                         ...getColumnStyle(header.column, settings.defaults),
@@ -460,12 +472,14 @@ function TableRows<Data extends { id: string }>({
   rows,
   defaults,
   empty,
+  density,
 }: {
   table: TableEngine<Data>;
   rows: Row<typeof TENON_TABLE_FEATURES, Data>[];
   defaults: TableSettingsDefaults;
   layoutKey: string;
   empty: ReactNode;
+  density: NonNullable<TenonTableSettings["density"]>;
 }) {
   return (
     <TableBody>
@@ -487,7 +501,8 @@ function TableRows<Data extends { id: string }>({
               <TableCell
                 key={cell.id}
                 className={cn(
-                  "overflow-hidden bg-card px-4 py-3 group-hover:bg-muted",
+                  "overflow-hidden bg-card px-4 group-hover:bg-muted",
+                  DENSITY_PADDING[density],
                   getPinClass(cell.column),
                   getColumnPresentation(cell.column).className,
                 )}
