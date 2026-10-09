@@ -26,8 +26,57 @@ Read before changing TenonTable presentation, header controls, settings, sizing,
 - Dates default to active-language Intl/browser-zone formatting. A string `format` is a date-fns Unicode pattern with localized named parts; an object is Intl options. Column `timeZone` applies on both timestamp paths. Calendar-only values parse with an explicit UTC offset and UTC context on both paths, keeping their day even when the host zone skipped it; moment-style `YYYY`/`DD` remain errors. Unreadable Date objects retain `Date.toString()` rather than JSON's null. Numbers/money use cached Intl formatters. Money requires fixed or row-derived currency and supports major, currency minor units or an explicit decimal scale; digit shifting preserves strings exactly. The colocated decimal guard narrows to the installed `Intl.StringNumericLiteral` before formatting. Use its native library type without global Intl declarations or casts. Firefox 114–115 inside the build target can round long strings; Firefox116+ preserves them.
 - Number/money headers and cells default to end alignment and tabular figures; dates, numbers, money and enums do not wrap. Null/undefined/empty strings show a muted em dash announced as empty; a column replaces only the visible placeholder while retaining the common translated announcement and its ReactNode's own accessible content. Zero remains a value. Enum presentation reads only own map entries, so unmapped prototype names remain raw and neutral. Default text cells highlight the committed literal keyword only for definition search keys, including deep accessor ids. Custom cells opt in through `SearchHighlight`, which is plain outside a table. Advanced-filter text does not create keyword marks; forced colours use system Highlight/HighlightText.
 
-## Required tests
+## Repeatable Ego smoke
 
-Run the repeatable [Ego table smoke](../../scripts/ego-table-smoke.mjs) from the repository root with `node scripts/ego-table-smoke.mjs`. It uses the installed Ego CLI and requires the checkout's running Admin/API, an existing signed-in Ego session and Users rows; prepare authentication through the normal sign-in page. It covers actual pointer-down/up sorting over header padding, tooltip hover/focus/click lifecycle, reduced motion, wide trailing-display geometry and narrow scrolling. It seeds only the tested account/table preference entry, restores the original entry and closes its task space. Missing service, authentication or existing rows fails the prerequisite. This smoke complements the affected mounted regressions and each feature's browser checks below.
+### 1. Scope / Trigger
+
+Run this bounded smoke when header input/feedback, tooltips, residual column space or narrow scrolling changes. It complements the affected mounted tests and feature-specific browser checks.
+
+### 2. Signatures
+
+From the repository root:
+
+```sh
+node scripts/ego-table-smoke.mjs
+TENON_EGO_SELF_CHECK=1 node scripts/ego-table-smoke.mjs
+```
+
+The [script](../../scripts/ego-table-smoke.mjs) uses the installed Ego CLI through stdin. Normal Node derives the repository root from its file URL and passes it as a JavaScript literal; embedded Ego Node runs from `/`. Do not resolve fixtures through its working directory or use shell interpolation to pass script contents.
+
+### 3. Contracts
+
+- Require the checkout's running Admin/API, an existing signed-in Ego session with Users access, and existing deleted Users rows. Prepare authentication through the normal sign-in page; the smoke writes no user record or account preference.
+- `ADMIN_PORT` overrides `apps/admin/.env.local`; absent configuration defaults to `16000`. `TENON_EGO_SELF_CHECK=1` validates fixture/parsing/geometry/motion without opening a browser. No new credential or database environment key is added.
+- Read the session and exact `tenon.table:<account-id>:users` raw entry on the health origin before the first Admin mount, which can sweep invalid/expired preferences. The temporary fixture uses the existing cache schema and five visible, unpinned columns with manual data widths; restore only that entry byte-for-byte in `finally`.
+- Each run owns one task space. Restore emulation and call `finish({ keep: [] })` once. Navigation/fetch/state waits are bounded; inspect Runtime/Log errors. Print only check status and geometry, never session bodies, credentials or row contents.
+
+### 4. Validation & Error Matrix
+
+| Condition | Result |
+| --- | --- |
+| Service, session, permission or required rows absent | Exit 1 with a failed prerequisite; do not claim skipped acceptance passed |
+| Pointer release loses the full-header sort target | Fail even if the initial hit test passed |
+| Tooltip/motion/Primary or width/span/scroll invariant fails | Exit 1; retain the failed stage and safe dimensions |
+| Unpinned body cell uses `static` or `relative` | Accept normal flow; still assert base width, span and internal scrolling |
+| Preference/emulation restoration or space finish fails | Exit 1 with explicit cleanup failure |
+| Every invariant and cleanup succeeds | Exit 0 and report pass |
+
+### 5. Good / Base / Bad Cases
+
+- Base: five existing Users columns and a signed-in account supply a read-only UI fixture.
+- Good: at 2000px, manual data widths remain unchanged and trailing Actions reaches the table edge; at 390px, Actions has its 96px base width, one track, normal positioning and internal horizontal scrolling.
+- Bad: relying on a pre-click hit test misses the primitive's active transform changing the containing block between pointer down and up. Requiring only `relative` rejects a valid unpinned `static` cell.
+
+### 6. Tests Required
+
+The pure check validates the real cache fixture, env parsing, fractional geometry and reduced-motion transition handling. Actual Ego must exercise native down/up over header padding, hover/focus/click tooltip lifecycle, Primary/150ms/reduced-motion feedback and both viewport geometries, then verify exact preference restoration. Grouped/permission variants, physical touch and the full settings/authentication matrix use their owning tests below.
+
+### 7. Wrong vs Correct
+
+Wrong: mount Admin before saving the original cache, accept a mouse-down hit without testing release, or change production positioning to satisfy a test-specific CSS expectation.
+
+Correct: capture the target entry before mount, test the whole pointer gesture and assert unpinned behavior in normal flow. Keep production code unchanged for fixture/setup failures.
+
+## Required tests
 
 - Preserve [storage](../../apps/admin/src/routes/_app/-utils/table-settings-storage.util.test.ts), [reconciliation](../../apps/admin/src/routes/_app/-components/tenon-table/utils/table-settings.util.test.ts), [source ownership](../../apps/admin/src/routes/_app/-components/tenon-table/hooks/use-table-settings.test.tsx), [panel keyboard/menu](../../apps/admin/src/routes/_app/-components/tenon-table/components/table-settings/table-settings.test.tsx) and [Users width/storage](../../apps/admin/src/routes/_app/users/-components/user-table/user-table.test.tsx) regressions. Composite tests cover hidden-column filter labels/sorting, fixed widths, release-only sizing, keyboard reset and tool flags. Ego verifies painted spacer/offsets, menu reordering/pinning, native resize (including touch), pin cap/mobile behavior, reload/account isolation and both languages/themes. Reintroducing column-panel native drag requires its own reliable gesture acceptance.
