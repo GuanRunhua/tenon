@@ -12,6 +12,7 @@ import {
   getSessionCookie,
   TEST_ORIGIN,
 } from "#test/runtime.ts";
+import { userSearchConfig } from "@tenon/contracts";
 import type { UserOperation } from "@tenon/contracts";
 import { appearanceSchema } from "@tenon/contracts/schemas";
 
@@ -599,7 +600,9 @@ it("lists exact public rows with state precedence, stable sorting and scoped pag
     isPasswordSetupRequired: true,
   });
   const { client, requestId } = rpc();
-  const first = await client.user.list({ q: prefix, pageSize: 2 });
+  const first = userSearchConfig.offsetOutput.parse(
+    await client.user.list({ q: prefix, pageSize: 2 }),
+  );
   expect(first.items.map((item) => item.id)).toStrictEqual([disabled.id, pending.id]);
   expect(first.pagination).toStrictEqual({
     page: 1,
@@ -609,7 +612,9 @@ it("lists exact public rows with state precedence, stable sorting and scoped pag
     hasNextPage: true,
     hasPreviousPage: false,
   });
-  const corrected = await client.user.list({ q: prefix, page: 999, pageSize: 2 });
+  const corrected = userSearchConfig.offsetOutput.parse(
+    await client.user.list({ q: prefix, page: 999, pageSize: 2 }),
+  );
   expect(corrected.items).toStrictEqual([
     {
       id: active.id,
@@ -636,7 +641,14 @@ it("lists exact public rows with state precedence, stable sorting and scoped pag
   ] as const;
   expect(states).toHaveLength(4);
   for (const { status, id } of states) {
-    const page = await client.user.list({ q: prefix, status, page: 999, pageSize: 1 });
+    const page = userSearchConfig.offsetOutput.parse(
+      await client.user.list({
+        q: prefix,
+        filter: { combinator: "and", rules: [{ field: "status", operator: "=", value: status }] },
+        page: 999,
+        pageSize: 1,
+      }),
+    );
     expect(page.items.map((item) => ({ id: item.id, status: item.status }))).toStrictEqual([
       { id, status },
     ]);
@@ -649,7 +661,9 @@ it("lists exact public rows with state precedence, stable sorting and scoped pag
       hasPreviousPage: false,
     });
   }
-  const empty = await client.user.list({ q: crypto.randomUUID(), page: 999, pageSize: 101 });
+  const empty = userSearchConfig.offsetOutput.parse(
+    await client.user.list({ q: crypto.randomUUID(), page: 999, pageSize: 101 }),
+  );
   expect(empty).toStrictEqual({
     items: [],
     pagination: {
@@ -1297,15 +1311,19 @@ it("searches literal percent, underscore and backslash in names and case-insensi
   const literal = await createTarget({ name: prefix + " 100%_\\Real" });
   await createTarget({ name: prefix + " 100 other" });
   const { client } = rpc();
-  const byName = await client.user.list({ q: "  " + prefix.toUpperCase() + " 100%_\\  " });
+  const byName = userSearchConfig.offsetOutput.parse(
+    await client.user.list({ q: "  " + prefix.toUpperCase() + " 100%_\\  " }),
+  );
   expect(byName.items.map((item) => item.id)).toStrictEqual([literal.id]);
   expect(byName.pagination.total).toBe(1);
-  const byEmail = await client.user.list({ q: literal.email.toUpperCase() });
+  const byEmail = userSearchConfig.offsetOutput.parse(
+    await client.user.list({ q: literal.email.toUpperCase() }),
+  );
   expect(byEmail.items.map((item) => item.id)).toStrictEqual([literal.id]);
   expect(byEmail.pagination.total).toBe(1);
 });
 
-it("combines advanced text/date filters with the same quick-filter scope in count and corrected rows", async () => {
+it("combines advanced text/date filters with the same unified condition scope in count and corrected rows", async () => {
   const prefix = crypto.randomUUID();
   const selected = await createTarget({
     name: prefix + " Alpha",
@@ -1318,29 +1336,31 @@ it("combines advanced text/date filters with the same quick-filter scope in coun
     deletedAt: new Date(),
   });
   const { client } = rpc();
-  const page = await client.user.list({
-    q: prefix,
-    status: "active",
-    page: 999,
-    pageSize: 1,
-    filter: {
-      combinator: "and",
-      rules: [
-        { field: "email", operator: "=", value: selected.email.toUpperCase() },
-        {
-          combinator: "or",
-          rules: [
-            { field: "name", operator: "contains", value: "alpha" },
-            {
-              field: "createdAt",
-              operator: "between",
-              value: ["2026-10-01T00:00:00Z", "2026-10-02T00:00:00Z"],
-            },
-          ],
-        },
-      ],
-    },
-  });
+  const page = userSearchConfig.offsetOutput.parse(
+    await client.user.list({
+      q: prefix,
+      page: 999,
+      pageSize: 1,
+      filter: {
+        combinator: "and",
+        rules: [
+          { field: "status", operator: "=", value: "active" },
+          { field: "email", operator: "=", value: selected.email.toUpperCase() },
+          {
+            combinator: "or",
+            rules: [
+              { field: "name", operator: "contains", value: "alpha" },
+              {
+                field: "createdAt",
+                operator: "between",
+                value: ["2026-10-01T00:00:00Z", "2026-10-02T00:00:00Z"],
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
   expect(page.items.map((item) => item.id)).toStrictEqual([selected.id]);
   expect(page.pagination).toStrictEqual({
     page: 1,
@@ -1350,24 +1370,28 @@ it("combines advanced text/date filters with the same quick-filter scope in coun
     hasNextPage: false,
     hasPreviousPage: false,
   });
-  const byDate = await client.user.list({
-    q: prefix,
-    filter: {
-      combinator: "and",
-      rules: [
-        {
-          field: "createdAt",
-          operator: "between",
-          value: ["2026-10-01T00:00:00Z", "2026-10-02T00:00:00Z"],
-        },
-      ],
-    },
-  });
+  const byDate = userSearchConfig.offsetOutput.parse(
+    await client.user.list({
+      q: prefix,
+      filter: {
+        combinator: "and",
+        rules: [
+          {
+            field: "createdAt",
+            operator: "between",
+            value: ["2026-10-01T00:00:00Z", "2026-10-02T00:00:00Z"],
+          },
+        ],
+      },
+    }),
+  );
   expect(byDate.items.map((item) => item.id)).toStrictEqual([selected.id]);
   expect(byDate.pagination.total).toBe(1);
   const invalid = await rawUserRequest(
     "list",
-    { filter: { combinator: "and", rules: [{ field: "status", operator: "=", value: "active" }] } },
+    {
+      filter: { combinator: "and", rules: [{ field: "isSuperAdmin", operator: "=", value: true }] },
+    },
     actors.admin.cookie,
   );
   expect(invalid.response.status).toBe(400);
@@ -1381,10 +1405,14 @@ it("uses the ID as a stable tie-breaker when names match in either sort directio
   const ids = [first.id, second.id].sort();
   const client = rpc().client;
   expect(
-    (await client.user.list({ q: name, sort: "name" })).items.map((item) => item.id),
+    userSearchConfig.offsetOutput
+      .parse(await client.user.list({ q: name, sort: "name" }))
+      .items.map((item) => item.id),
   ).toStrictEqual(ids);
   expect(
-    (await client.user.list({ q: name, sort: "-name" })).items.map((item) => item.id),
+    userSearchConfig.offsetOutput
+      .parse(await client.user.list({ q: name, sort: "-name" }))
+      .items.map((item) => item.id),
   ).toStrictEqual([...ids].reverse());
 });
 
@@ -1397,7 +1425,9 @@ it("applies the actual 100-row upper bound and retains scoped totals when correc
     })),
   );
   const client = rpc().client;
-  const first = await client.user.list({ q: prefix, pageSize: 101 });
+  const first = userSearchConfig.offsetOutput.parse(
+    await client.user.list({ q: prefix, pageSize: 101 }),
+  );
   expect(first.items).toHaveLength(100);
   expect(first.pagination).toStrictEqual({
     page: 1,
@@ -1407,7 +1437,9 @@ it("applies the actual 100-row upper bound and retains scoped totals when correc
     hasNextPage: true,
     hasPreviousPage: false,
   });
-  const last = await client.user.list({ q: prefix, pageSize: 101, page: 999 });
+  const last = userSearchConfig.offsetOutput.parse(
+    await client.user.list({ q: prefix, pageSize: 101, page: 999 }),
+  );
   expect(last.items).toHaveLength(1);
   expect(last.pagination).toStrictEqual({
     page: 2,
@@ -1492,4 +1524,142 @@ it("returns the five user HTTP errors with independent wire numbers, kinds and s
       },
     });
   }
+});
+
+it("applies the complete status expression after positive deleted opt-in in both pagination modes", async () => {
+  const prefix = crypto.randomUUID();
+  const active = await createTarget({ name: prefix + " Alice" });
+  await createTarget({ name: prefix + " Bob" });
+  const disabled = await createTarget({
+    name: prefix + " Disabled",
+    disabledAt: new Date(),
+    isPasswordSetupRequired: true,
+  });
+  const deleted = await createTarget({
+    name: prefix + " Deleted",
+    deletedAt: new Date(),
+    disabledAt: new Date(),
+    isPasswordSetupRequired: true,
+  });
+  const { client } = rpc();
+  const filter = userSearchConfig.input.parse({
+    filter: {
+      combinator: "or",
+      rules: [
+        { field: "status", operator: "=", value: "deleted" },
+        { field: "name", operator: "contains", value: "Alice" },
+      ],
+    },
+  }).filter;
+  const offset = userSearchConfig.offsetOutput.parse(
+    await client.user.list({ q: prefix, filter, page: 999, pageSize: 1, sort: "name" }),
+  );
+  expect(offset.pagination.total).toBe(2);
+  expect(offset.items.map((item) => item.id)).toStrictEqual([deleted.id]);
+  const first = userSearchConfig.cursorOutput.parse(
+    await client.user.list({ pagination: "cursor", q: prefix, filter, pageSize: 1, sort: "name" }),
+  );
+  expect(first.items.map((item) => item.id)).toStrictEqual([active.id]);
+  const next = userSearchConfig.cursorOutput.parse(
+    await client.user.list({
+      pagination: "cursor",
+      q: prefix,
+      filter,
+      pageSize: 1,
+      sort: "name",
+      after: first.pagination.endCursor ?? undefined,
+    }),
+  );
+  expect(next.items.map((item) => ({ id: item.id, status: item.status }))).toStrictEqual([
+    { id: deleted.id, status: "deleted" },
+  ]);
+  expect(next.pagination.hasPreviousPage).toBe(true);
+  const previous = userSearchConfig.cursorOutput.parse(
+    await client.user.list({
+      pagination: "cursor",
+      q: prefix,
+      filter,
+      pageSize: 1,
+      sort: "name",
+      before: next.pagination.startCursor ?? undefined,
+    }),
+  );
+  expect(previous.items.map((item) => item.id)).toStrictEqual([active.id]);
+  const negative = userSearchConfig.offsetOutput.parse(
+    await client.user.list({
+      q: prefix,
+      filter: {
+        combinator: "and",
+        rules: [{ field: "status", operator: "notIn", value: ["active"] }],
+      },
+    }),
+  );
+  expect(negative.items.map((item) => ({ id: item.id, status: item.status }))).toStrictEqual([
+    { id: disabled.id, status: "disabled" },
+  ]);
+  const negativeEquality = userSearchConfig.offsetOutput.parse(
+    await client.user.list({
+      q: prefix,
+      filter: { combinator: "and", rules: [{ field: "status", operator: "!=", value: "active" }] },
+    }),
+  );
+  expect(negativeEquality.items.map((item) => item.id)).toStrictEqual([disabled.id]);
+  const scopedCursor = userSearchConfig.cursorOutput.parse(
+    await client.user.list({
+      pagination: "cursor",
+      q: prefix,
+      sort: "name",
+      after: first.pagination.endCursor ?? undefined,
+      filter: {
+        combinator: "and",
+        rules: [
+          { combinator: "or", rules: [{ field: "status", operator: "in", value: ["deleted"] }] },
+        ],
+      },
+    }),
+  );
+  expect(scopedCursor.items.map((item) => item.id)).toStrictEqual([deleted.id]);
+  expect(scopedCursor.pagination.hasPreviousPage).toBe(false);
+  const emptyCursor = userSearchConfig.cursorOutput.parse(
+    await client.user.list({
+      pagination: "cursor",
+      q: prefix,
+      filter,
+      sort: "name",
+      after: next.pagination.endCursor ?? undefined,
+    }),
+  );
+  expect(emptyCursor.items).toStrictEqual([]);
+  expect(emptyCursor.pagination.startCursor).toBeNull();
+  expect(emptyCursor.pagination.endCursor).toBeNull();
+  expect(emptyCursor.pagination.hasPreviousPage).toBe(true);
+
+  const restrictive = userSearchConfig.offsetOutput.parse(
+    await client.user.list({
+      q: prefix,
+      filter: {
+        combinator: "and",
+        rules: [
+          { field: "status", operator: "in", value: ["deleted", "disabled"] },
+          { field: "name", operator: "contains", value: "Disabled" },
+        ],
+      },
+    }),
+  );
+  expect(restrictive.items.map((item) => item.id)).toStrictEqual([disabled.id]);
+});
+
+const invalidListModes = [
+  { after: "a" },
+  { pagination: "offset", before: "b" },
+  { pagination: "cursor", page: 1 },
+  { pagination: "cursor", after: "a", before: "b" },
+  { pagination: "unknown" },
+];
+it("retains five malformed endpoint pagination modes", () => {
+  expect(invalidListModes).toHaveLength(5);
+});
+it.each(invalidListModes)("rejects mode misuse through the real endpoint %j", async (input) => {
+  const result = await rawUserRequest("list", input, actors.admin.cookie);
+  expect(result.response.status).toBe(400);
 });

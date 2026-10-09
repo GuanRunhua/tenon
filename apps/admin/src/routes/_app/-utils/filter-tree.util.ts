@@ -1,7 +1,7 @@
 import type { RuleGroupType, RuleType, ValidationMap } from "react-querybuilder";
 import { z } from "zod";
 
-import { createFilterTreeSchema, FILTER_FIELD_TYPES } from "@tenon/contracts";
+import { createFilterTreeSchema, VALUE_TYPES } from "@tenon/contracts";
 import type { FilterFields, FilterTree } from "@tenon/contracts";
 
 export type FilterQuery = RuleGroupType<RuleType<string, string, unknown>>;
@@ -37,7 +37,7 @@ export function toInstantFilterTree(tree: FilterTree, fields: FilterFields): unk
       if ("rules" in rule) {
         return toInstantFilterTree(rule, fields);
       }
-      if (fields[rule.field]?.type !== FILTER_FIELD_TYPES.DATE || !("value" in rule)) {
+      if (fields[rule.field]?.type !== VALUE_TYPES.DATE_TIME || !("value" in rule)) {
         return rule;
       }
       if (rule.operator === "between") {
@@ -72,7 +72,7 @@ export function createCalendarFilterTreeSchema<const Fields extends FilterFields
 }
 
 // Count scalar rules globally, including rules inside the permitted subgroup level.
-export function countFilterRules(query: FilterQuery): number {
+export function countFilterRules(query: FilterQuery | FilterTree): number {
   return query.rules.reduce(
     (count, node) => count + ("rules" in node ? countFilterRules(node) : 1),
     0,
@@ -92,7 +92,7 @@ function stripQuery(query: FilterQuery, fields: FilterFields): unknown {
       }
       const field = fields[node.field];
       let value: unknown = node.value;
-      if (field?.type === FILTER_FIELD_TYPES.NUMBER) {
+      if (field?.type === VALUE_TYPES.NUMBER) {
         if (node.operator === "between" && Array.isArray(value)) {
           value = value.map((bound: unknown) =>
             typeof bound === "string" && bound.trim() !== "" ? Number(bound) : bound,
@@ -101,7 +101,7 @@ function stripQuery(query: FilterQuery, fields: FilterFields): unknown {
           value = Number(value);
         }
       }
-      if (field?.type === FILTER_FIELD_TYPES.BOOLEAN && (value === "true" || value === "false")) {
+      if (field?.type === VALUE_TYPES.BOOLEAN && (value === "true" || value === "false")) {
         value = value === "true";
       }
       return { field: node.field, operator: node.operator, value };

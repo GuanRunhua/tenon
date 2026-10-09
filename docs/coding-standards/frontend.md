@@ -2,6 +2,14 @@
 
 Applies to web UI code. Library names are examples.
 
+## Component organization
+
+- Keep private props types, small presentation constants and short helpers beside the component code that uses them.
+- Extract code when it has a distinct responsibility, is shared by multiple files, or obscures the component's main flow; choose the file by its responsibility rather than declaration syntax.
+- Wrap stateful interaction or external synchronization in a focused custom hook when that makes its purpose and data flow clearer.
+- Keep event handlers with the state they depend on, preserving state ownership and update timing when moving that logic.
+- Place shared declarations at the nearest common owner of their actual consumers, creating supporting files and directories with their first real use.
+
 ## State ownership
 
 | State | Owner |

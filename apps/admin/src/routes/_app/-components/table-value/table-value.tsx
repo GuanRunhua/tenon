@@ -17,7 +17,8 @@ type TableValueProps<TData> = {
   valueType?:
     | TenonValueType<TData, string>
     | TenonValueType<TData, number>
-    | TenonValueType<TData, Date>;
+    | TenonValueType<TData, Date>
+    | TenonValueType<TData, boolean>;
   row?: TData;
   empty?: ReactNode;
   highlight?: boolean;

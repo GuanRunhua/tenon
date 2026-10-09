@@ -1,5 +1,19 @@
 import { defineConfig } from "vite-plus";
 
+// Component-local parent paths retain the same Admin server/package restrictions.
+const ADMIN_RESTRICTED_IMPORTS = [
+  "api",
+  "api/**",
+  "./**/api/**",
+  "drizzle-orm",
+  "drizzle-orm/**",
+  "hono",
+  "hono/**",
+  "@hono/**",
+  "pg",
+  "pg/**",
+];
+
 export default defineConfig({
   lint: {
     plugins: ["typescript", "unicorn", "oxc", "import"],
@@ -76,16 +90,7 @@ export default defineConfig({
             "error",
             {
               patterns: [
-                "api",
-                "api/**",
-                "./**/api/**",
-                "drizzle-orm",
-                "drizzle-orm/**",
-                "hono",
-                "hono/**",
-                "@hono/**",
-                "pg",
-                "pg/**",
+                ...ADMIN_RESTRICTED_IMPORTS,
                 {
                   regex: "^\\.\\./",
                   message:
@@ -98,6 +103,16 @@ export default defineConfig({
           "react/exhaustive-deps": "error",
           "react/button-has-type": "error",
           "react/no-array-index-key": "error",
+        },
+      },
+      {
+        files: [
+          "apps/admin/src/components/{layout,brand,locale,appearance,errors,form}/*/**/*.{ts,tsx}",
+          "apps/admin/src/routes/**/-components/*/**/*.{ts,tsx}",
+        ],
+        rules: {
+          "no-restricted-imports": ["error", { patterns: ADMIN_RESTRICTED_IMPORTS }],
+          "tenon-component-imports/relative-imports": ["error", ADMIN_RESTRICTED_IMPORTS],
         },
       },
       {
@@ -322,6 +337,10 @@ export default defineConfig({
     },
     jsPlugins: [
       {
+        name: "tenon-component-imports",
+        specifier: "./scripts/component-imports.plugin.mjs",
+      },
+      {
         name: "vite-plus",
         specifier: "vite-plus/oxlint-plugin",
       },
@@ -373,6 +392,8 @@ export default defineConfig({
     "*": "vp check --fix --no-error-on-unmatched-pattern",
   },
   test: {
+    maxWorkers: 4,
+    watch: false,
     projects: [
       "apps/admin/vite.config.ts",
       "apps/api/vite.config.ts",

@@ -23,6 +23,14 @@
 
 Name tests `*.test.ts` or `*.test.tsx` and place them beside the file they test.
 
+## Execution
+
+- Run Vitest with `run --maxWorkers=4`; never use watch mode.
+- During implementation, fixes and incremental UI refinements, run explicitly selected test files covering changed code and directly affected behavior. Include affected callers' regressions, even when their test files have not been edited; widen the scope when shared code or cross-workspace contracts affect more consumers.
+- Match other checks to the change: scoped lint/format, affected workspace type checks when types or interfaces change, and targeted Ego checks for actual UI behavior. Documentation-only edits need formatting, link and consistency checks rather than runtime tests. A progress reply or completed refinement within an ongoing task is not task closeout.
+- Keep test commands for the same task sequential so separate runner processes do not multiply the worker limit.
+- At task closeout or before committing, run root `pnpm check` once after focused checks pass; it includes the full test suite. Reuse a successful gate for the same code state. If later changes invalidate it, rerun affected checks during iteration and the full gate at the next closeout or commit boundary. If the final gate fails, diagnose and fix with selected checks before repeating it.
+
 ## Completion
 
 Run the repository's required checks and the applicable package regressions. Report what ran, what it establishes, and any check that could not run with its missing prerequisite; a local test or dry run does not prove deployment behavior.

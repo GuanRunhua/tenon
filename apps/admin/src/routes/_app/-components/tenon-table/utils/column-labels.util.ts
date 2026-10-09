@@ -1,7 +1,7 @@
 import type { CellData, ColumnDef, RowData } from "@tanstack/react-table";
 
-import type { TENON_TABLE_FEATURES } from "#/routes/_app/-components/tenon-table/constants/tenon-table.constants.ts";
-import type { EnumOptions } from "#/routes/_app/-components/tenon-table/types/tenon-table.types.ts";
+import type { TENON_TABLE_FEATURES } from "../constants/tenon-table.constants.ts";
+import type { EnumOptions } from "../types/tenon-table.types.ts";
 
 // Include nested definitions so hidden or grouped columns still supply filter labels and enum metadata.
 export function getColumnLabels<Row extends RowData, Value extends CellData>(
@@ -9,7 +9,13 @@ export function getColumnLabels<Row extends RowData, Value extends CellData>(
 ) {
   const labels = new Map<
     string,
-    { label?: string; enumOptions?: EnumOptions<string>; isLeaf: boolean }
+    {
+      id: string;
+      label?: string;
+      enumOptions?: EnumOptions<string>;
+      isLeaf: boolean;
+      search?: false | { quickFilter?: boolean; advancedFilter?: boolean };
+    }
   >();
   for (const column of columns) {
     const accessorKey =
@@ -20,7 +26,9 @@ export function getColumnLabels<Row extends RowData, Value extends CellData>(
     if (name) {
       const valueType = column.meta?.valueType;
       labels.set(name, {
+        id: name,
         isLeaf: !("columns" in column && column.columns?.length),
+        ...(column.meta?.search === undefined ? {} : { search: column.meta.search }),
         label: typeof column.header === "string" ? column.header : column.meta?.label,
         enumOptions:
           valueType !== null && typeof valueType === "object" && valueType.type === "enum"
@@ -28,7 +36,7 @@ export function getColumnLabels<Row extends RowData, Value extends CellData>(
             : undefined,
       });
       // Definition-owned query fields retain their raw path; the panel uses the native column id.
-      if (accessorKey && column.id === undefined && accessorKey !== name) {
+      if (accessorKey && accessorKey !== name && !labels.has(accessorKey)) {
         const descriptor = labels.get(name);
         if (descriptor) {
           labels.set(accessorKey, descriptor);

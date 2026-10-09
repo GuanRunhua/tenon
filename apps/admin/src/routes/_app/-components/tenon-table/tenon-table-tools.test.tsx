@@ -22,22 +22,28 @@ import { usePaginatedQuery } from "#/lib/apis/hooks/use-paginated-query.ts";
 import { MAIN_CONTENT_ID } from "#/lib/constants/navigation.constants.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
+import type { TableSearchController } from "#/routes/_app/-hooks/use-table-search.ts";
 import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
 import { createListSearchSchema } from "#/routes/_app/-utils/list-search.util.ts";
-import { defineListQuery, FILTER_FIELD_TYPES, LIST_PAGINATION } from "@tenon/contracts";
+import { createSearchConfig, VALUE_TYPES } from "@tenon/contracts";
 import { TenonCommunicationException } from "@tenon/exceptions";
 
 import { TenonTable } from "./tenon-table.tsx";
 import type { EnumOptions, TenonTableProps, TENON_TABLE_FEATURES } from "./tenon-table.tsx";
 
 const CHOICES = ["own", "toString", "__proto__", "constructor"] as const;
-const DEFINITION = defineListQuery({
-  item: z.object({ id: z.string(), name: z.string(), state: z.string(), phase: z.string() }),
-  pagination: LIST_PAGINATION.OFFSET,
-  search: ["name"],
-  quickFilters: { state: z.enum(CHOICES) },
-  filters: { phase: { type: FILTER_FIELD_TYPES.ENUM, values: CHOICES } },
-  sort: ["name"],
+const DEFINITION = createSearchConfig({
+  item: z.object({
+    id: z.string(),
+    name: z.string(),
+    state: z.enum(CHOICES),
+    phase: z.enum(CHOICES),
+  }),
+  fields: {
+    name: { valueType: VALUE_TYPES.TEXT, keyword: true, sort: true },
+    state: { valueType: VALUE_TYPES.ENUM, search: true },
+    phase: { valueType: VALUE_TYPES.ENUM, search: true },
+  },
   defaultSort: "name",
 });
 
@@ -67,8 +73,8 @@ it.each([false, true])(
     expect(fixture.router.state.location.href).toBe(href);
   },
 );
-type Input = z.output<typeof DEFINITION.input>;
-type Page = z.output<typeof DEFINITION.output>;
+type Input = z.output<typeof DEFINITION.offsetInput>;
+type Page = z.output<typeof DEFINITION.offsetOutput>;
 type Key = readonly ["tool-rows", Input];
 const PAGE: Page = {
   items: [{ id: "one", name: "Tool record", state: "toString", phase: "constructor" }],
@@ -85,11 +91,13 @@ const OPTIONS = { own: { label: "common:actions.done" } } satisfies EnumOptions<
 const HELPER = createColumnHelper<typeof TENON_TABLE_FEATURES, Page["items"][number]>();
 const COLUMNS = HELPER.columns([
   HELPER.accessor("name", { header: "Name", meta: { defaultPin: "start" } }),
-  HELPER.accessor<"state", string>("state", {
+  HELPER.accessor((row): string => row.state, {
+    id: "state",
     header: "State",
     meta: { valueType: { type: "enum", options: OPTIONS } },
   }),
-  HELPER.accessor<"phase", string>("phase", {
+  HELPER.accessor((row): string => row.phase, {
+    id: "phase",
     header: "Phase",
     meta: { valueType: { type: "enum", options: OPTIONS } },
   }),
@@ -133,9 +141,9 @@ async function mountTools({
   cache = queryClient;
   const request = vi.fn<(input: Input) => Promise<Page>>().mockResolvedValue(PAGE);
   function options(
-    input: z.input<typeof DEFINITION.input>,
+    input: z.input<typeof DEFINITION.offsetInput>,
   ): UseQueryOptions<Page, Error, Page, Key> & { queryFn: QueryFunction<Page, Key> } {
-    const normalized = DEFINITION.input.parse(input);
+    const normalized = DEFINITION.offsetInput.parse(input);
     return {
       queryKey: ["tool-rows", normalized],
       queryFn: () => request(normalized),
@@ -149,9 +157,9 @@ async function mountTools({
   };
   let current:
     | {
-        table: ReturnType<typeof useTableSearch<typeof DEFINITION>>;
+        table: TableSearchController<typeof DEFINITION>;
         query: ReturnType<
-          typeof usePaginatedQuery<z.input<typeof DEFINITION.input>, Page, Error, Key>
+          typeof usePaginatedQuery<z.input<typeof DEFINITION.offsetInput>, Page, Error, Key>
         >;
       }
     | undefined;
@@ -278,23 +286,28 @@ async function clickControl(container: ParentNode, selector: string) {
 it("uses own enum entries and explicit/raw fallbacks for legal prototype-named choices", async () => {
   expect(CHOICES).toHaveLength(4);
   expect(
-    DEFINITION.input.parse({
+    DEFINITION.offsetInput.parse({
       state: "__proto__",
       filter: {
         combinator: "and",
         rules: [{ field: "phase", operator: "=", value: "constructor" }],
       },
     }),
-  ).toMatchObject({ state: "__proto__" });
+  ).toMatchObject({
+    filter: { combinator: "and", rules: [{ field: "phase", operator: "=", value: "constructor" }] },
+  });
   const fixture = await mountTools();
   expect(fixture.container.querySelector("tbody")?.textContent).toContain("toStringconstructor");
-  await clickControl(fixture.container, 'button[aria-label="Filter State"]');
+  await clickControl(fixture.container, 'button[aria-label^="Filter State"]');
   expect(
-    Array.from(document.querySelectorAll('[role="menuitemradio"]'), (node) => node.textContent),
+    Array.from(
+      document.querySelectorAll('[role="menuitemcheckbox"], [role="menuitem"]'),
+      (node) => node.textContent,
+    ),
   ).toStrictEqual(["State: All", "Done", "Explicit string", "__proto__", "Explicit constructor"]);
-  const selected = Array.from(document.querySelectorAll('[role="menuitemradio"]')).find(
-    (node) => node.textContent === "Explicit string",
-  );
+  const selected = Array.from(
+    document.querySelectorAll('[role="menuitemcheckbox"], [role="menuitem"]'),
+  ).find((node) => node.textContent === "Explicit string");
   if (!(selected instanceof HTMLElement)) {
     throw new Error("Expected the fallback choice");
   }
@@ -303,7 +316,24 @@ it("uses own enum entries and explicit/raw fallbacks for legal prototype-named c
   expect(
     fixture.container.querySelector('button[aria-label="Filter State: Explicit string"]'),
   ).not.toBeNull();
-  await clickControl(fixture.container, 'button[aria-label="Advanced filters"]');
+  await act(async () =>
+    document
+      .querySelector('[role="menu"]')
+      ?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+  );
+  await clickControl(fixture.container, 'button[aria-label^="Filters"]');
+  const builderTab =
+    fixture.container.querySelector<HTMLButtonElement>('[role="tab"][data-value="builder"]') ??
+    [...fixture.container.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
+      (tab) => tab.textContent === "Condition builder",
+    );
+  if (!builderTab) {
+    throw new Error("Expected condition builder tab");
+  }
+  await act(async () => builderTab.click());
+  await waitForTools(() =>
+    expect(fixture.container.querySelector('button[title="Add rule"]')).not.toBeNull(),
+  );
   const add = Array.from(fixture.container.querySelectorAll("button")).find(
     (node) => node.textContent?.trim() === "Add rule",
   );
@@ -315,7 +345,7 @@ it("uses own enum entries and explicit/raw fallbacks for legal prototype-named c
   const popup = document.getElementById(value.getAttribute("aria-controls") ?? "");
   expect(
     Array.from(popup?.querySelectorAll('[role="option"]') ?? [], (node) => node.textContent),
-  ).toStrictEqual(["Done", "Advanced string", "__proto__", "constructor"]);
+  ).toStrictEqual(["Done", "Explicit string", "__proto__", "Explicit constructor"]);
 });
 
 it("bounds the existing scroll container from live main geometry with a floor and stable resize", async () => {
@@ -449,6 +479,9 @@ it.each([false, true])(
     const card = fixture.container.querySelector('section[aria-label="Tool rows"]');
     const boundary = card?.parentElement;
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    expect(toggle.querySelector("svg")?.classList.contains("text-primary")).toBe(true);
+    expect(toggle.classList.contains("bg-secondary")).toBe(false);
+    expect(toggle.classList.contains("aria-pressed:bg-(--brand-soft)")).toBe(false);
     expect(toggle.getAttribute("aria-label")).toBe("Exit full screen");
     expect(boundary?.classList.contains("fixed")).toBe(true);
     expect(boundary?.classList.contains("inset-(--float-gap)")).toBe(true);
@@ -456,8 +489,8 @@ it.each([false, true])(
     expect(fixture.container.querySelector("h1")?.hasAttribute("inert")).toBe(true);
     expect(aside.getAttribute("inert")).toBe("kept");
     expect(portal.hasAttribute("inert")).toBe(false);
-    await clickControl(fixture.container, 'button[aria-label="Advanced filters"]');
-    const editor = fixture.container.querySelector('section[aria-label="Advanced filters"]');
+    await clickControl(fixture.container, 'button[aria-label="Filters"]');
+    const editor = fixture.container.querySelector('section[aria-label="Filters"]');
     expect(boundary?.contains(editor)).toBe(true);
     expect(editor?.closest("[inert]")).toBeNull();
     await act(async () =>
@@ -489,20 +522,20 @@ it.each([false, true])(
   },
 );
 
-it("lets real density popup and keyword disclosure consume Escape before exiting fullscreen", async () => {
+it("lets real settings dialog and keyword disclosure consume Escape before exiting fullscreen", async () => {
   const fixture = await mountTools({ toolbar: { tools: { fullscreen: true } } });
   const toggle = await clickControl(fixture.container, 'button[aria-label="Full screen"]');
-  await clickControl(fixture.container, 'button[aria-label="Density"]');
-  const choice = document.querySelector('[role="menuitemradio"]');
-  if (!(choice instanceof HTMLElement)) {
-    throw new Error("Expected the native density popup");
+  await clickControl(fixture.container, 'button[aria-label="Settings"]');
+  const dialog = document.querySelector('[role="dialog"]');
+  if (!(dialog instanceof HTMLElement)) {
+    throw new Error("Expected the native settings dialog");
   }
   await act(async () =>
-    choice.dispatchEvent(
+    dialog.dispatchEvent(
       new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
     ),
   );
-  await waitForTools(() => expect(document.querySelector('[role="menu"][data-open]')).toBeNull());
+  await waitForTools(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
   expect(toggle.getAttribute("aria-pressed")).toBe("true");
   const search = await clickControl(fixture.container, 'button[aria-label^="Show search"]');
   const input = fixture.container.querySelector('input[type="search"]');
@@ -527,8 +560,8 @@ it("lets real density popup and keyword disclosure consume Escape before exiting
 it("wraps reverse Tab from the programmatically focused Advanced section inside fullscreen", async () => {
   const fixture = await mountTools({ toolbar: { tools: { fullscreen: true } } });
   await clickControl(fixture.container, 'button[aria-label="Full screen"]');
-  await clickControl(fixture.container, 'button[aria-label="Advanced filters"]');
-  const editor = fixture.container.querySelector('section[aria-label="Advanced filters"]');
+  await clickControl(fixture.container, 'button[aria-label="Filters"]');
+  const editor = fixture.container.querySelector('section[aria-label="Filters"]');
   const last = fixture.container.querySelector('button[aria-label="Rows per page"]');
   if (!(editor instanceof HTMLElement) || !(last instanceof HTMLElement)) {
     throw new Error("Expected fullscreen editor and final control");
@@ -674,7 +707,7 @@ it("shows default tools after extra content with translated names and honors eve
   const group = fixture.container.querySelector('fieldset[aria-label="Table view tools"]');
   expect(
     Array.from(group?.querySelectorAll("button") ?? [], (node) => node.getAttribute("aria-label")),
-  ).toStrictEqual(["Refresh", "Density", "Columns"]);
+  ).toStrictEqual(["Refresh", "Settings"]);
   const extra = Array.from(fixture.container.querySelectorAll("button")).find(
     (node) => node.textContent === "Extra action",
   );
@@ -691,22 +724,21 @@ it("shows default tools after extra content with translated names and honors eve
     Array.from(chinese?.querySelectorAll("button") ?? [], (node) =>
       node.getAttribute("aria-label"),
     ),
-  ).toStrictEqual(["刷新", "密度", "列设置"]);
+  ).toStrictEqual(["刷新", "设置"]);
   const variants = [
-    { toolbar: { tools: { refresh: false } }, expected: ["Density", "Columns"] },
-    { toolbar: { tools: { density: false } }, expected: ["Refresh", "Columns"] },
-    { toolbar: { tools: { columns: false } }, expected: ["Refresh", "Density"] },
+    { toolbar: { tools: { refresh: false } }, expected: ["Settings"] },
+    { toolbar: { tools: { settings: false } }, expected: ["Refresh"] },
     {
       toolbar: { tools: { fullscreen: true } },
-      expected: ["Refresh", "Density", "Columns", "Full screen"],
+      expected: ["Refresh", "Settings", "Full screen"],
     },
     {
-      toolbar: { tools: { refresh: false, density: false, columns: false, fullscreen: false } },
+      toolbar: { tools: { refresh: false, settings: false, fullscreen: false } },
       expected: [],
     },
     { toolbar: false, expected: [] },
   ] satisfies { toolbar: TenonTableProps<typeof DEFINITION>["toolbar"]; expected: string[] }[];
-  expect(variants).toHaveLength(6);
+  expect(variants).toHaveLength(5);
   for (const variant of variants) {
     await act(async () => root?.unmount());
     root = undefined;
@@ -722,7 +754,7 @@ it("shows default tools after extra content with translated names and honors eve
   }
 });
 
-it("selects density through radios, changes only row spacing and keeps it across column Reset", async () => {
+it("saves density through Settings and resets every draft preference without query or URL changes", async () => {
   const fixture = await mountTools({ memory: true });
   const href = fixture.router.state.location.href;
   const state = fixture.result().table.search;
@@ -735,36 +767,42 @@ it("selects density through radios, changes only row spacing and keeps it across
   ];
   expect(levels).toHaveLength(3);
   for (const level of levels) {
-    await clickControl(fixture.container, 'button[aria-label="Density"]');
-    const option = Array.from(document.querySelectorAll('[role="menuitemradio"]')).find((node) =>
-      node.textContent?.startsWith(level.label),
+    await clickControl(fixture.container, 'button[aria-label="Settings"]');
+    const option = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+      (node) => node.textContent === level.label,
     );
-    if (!(option instanceof HTMLElement)) {
-      throw new Error(`Expected ${level.label}`);
+    const save = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+      (node) => node.textContent === "Save",
+    );
+    if (!option || !save) {
+      throw new Error(`Expected ${level.label} and Save`);
     }
     await act(async () => option.click());
+    await act(async () => save.click());
+    await waitForTools(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
     expect(table?.getAttribute("data-density")).toBe(level.value);
     expect(fixture.container.querySelector("tbody td")?.classList.contains(level.padding)).toBe(
       true,
     );
   }
-  await clickControl(fixture.container, 'button[aria-label="Density"]');
-  const comfortable = Array.from(document.querySelectorAll('[role="menuitemradio"]')).find((node) =>
-    node.textContent?.startsWith("Comfortable"),
+  await clickControl(fixture.container, 'button[aria-label="Settings"]');
+  const comfortable = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+    (node) => node.textContent === "Comfortable",
   );
-  if (!(comfortable instanceof HTMLElement)) {
-    throw new Error("Expected Comfortable");
-  }
-  await act(async () => comfortable.click());
-  await clickControl(fixture.container, 'button[aria-label="Columns"]');
-  const reset = Array.from(document.querySelectorAll("button")).find(
+  const reset = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
     (node) => node.textContent === "Reset to default",
   );
-  if (!reset) {
-    throw new Error("Expected column Reset");
+  const save = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+    (node) => node.textContent === "Save",
+  );
+  if (!comfortable || !reset || !save) {
+    throw new Error("Expected Settings draft controls");
   }
+  await act(async () => comfortable.click());
+  expect(table?.getAttribute("data-density")).toBe("standard");
   await act(async () => reset.click());
-  expect(table?.getAttribute("data-density")).toBe("comfortable");
+  expect(save.disabled).toBe(true);
+  expect(table?.getAttribute("data-density")).toBe("standard");
   expect(fixture.request).toHaveBeenCalledOnce();
   expect(fixture.result().table.search).toStrictEqual(state);
   expect(fixture.router.state.location.href).toBe(href);

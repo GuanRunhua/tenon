@@ -8,7 +8,7 @@ export default defineConfig(({ mode }) => {
   // here. An exported variable still wins over the file.
   const env = loadEnv(mode, process.cwd(), "");
   return {
-    test: { restoreMocks: true },
+    test: { maxWorkers: 4, watch: false, restoreMocks: true },
     // Tests keep the original Node-only setup; app plugins run only for Vite dev/build.
     plugins: process.env.VITEST
       ? []

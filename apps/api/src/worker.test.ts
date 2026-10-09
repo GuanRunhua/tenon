@@ -3,14 +3,14 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import type { ExecutionContext } from "hono";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import type { WorkerdStructuredLog } from "miniflare";
 import { Client } from "pg";
 import { afterAll, beforeAll, expect, test, vi } from "vite-plus/test";
 
-import { rateLimits } from "#/infra/db/schema/auth.table.ts";
+import { rateLimits, users } from "#/infra/db/schema/auth.table.ts";
 import { AUTH_RESPONSE_CASES, readAuthResponse } from "#test/auth-observation.ts";
 import { buildArtifact, readWorkerModules } from "#test/build.ts";
 import {
@@ -20,6 +20,7 @@ import {
   getSessionCookie,
   TEST_ORIGIN,
 } from "#test/runtime.ts";
+import { userSearchConfig } from "@tenon/contracts";
 import { appearanceSchema } from "@tenon/contracts/schemas";
 
 import workerEntry from "./worker.ts";
@@ -343,7 +344,10 @@ test("user management in the real workerd bundle shares credentials, sessions, l
   });
   const page = await workerAdmin.user.list({
     q: email,
-    status: "password-setup-required",
+    filter: {
+      combinator: "and",
+      rules: [{ field: "status", operator: "=", value: "password-setup-required" }],
+    },
     page: 999,
     pageSize: 1,
   });
@@ -365,6 +369,83 @@ test("user management in the real workerd bundle shares credentials, sessions, l
     hasNextPage: false,
     hasPreviousPage: false,
   });
+
+  const prefix = crypto.randomUUID();
+  const cursorTargets = await runtime.db
+    .insert(users)
+    .values([
+      {
+        name: prefix + " Alice",
+        email: `${crypto.randomUUID()}@worker-cursor.test`,
+        createdAt: sql`'2026-10-04T00:00:00.000001Z'::timestamptz`,
+      },
+      {
+        name: prefix + " Deleted",
+        email: `${crypto.randomUUID()}@worker-cursor.test`,
+        deletedAt: new Date(),
+        disabledAt: new Date(),
+        isPasswordSetupRequired: true,
+        createdAt: sql`'2026-10-04T00:00:00.000002Z'::timestamptz`,
+      },
+    ])
+    .returning({ id: users.id });
+  const filter = userSearchConfig.input.parse({
+    filter: {
+      combinator: "or",
+      rules: [
+        { field: "status", operator: "in", value: ["deleted"] },
+        { field: "name", operator: "contains", value: "Alice" },
+      ],
+    },
+  }).filter;
+  const first = userSearchConfig.cursorOutput.parse(
+    await workerAdmin.user.list({
+      pagination: "cursor",
+      q: prefix,
+      filter,
+      sort: "createdAt",
+      pageSize: 1,
+    }),
+  );
+  const second = userSearchConfig.cursorOutput.parse(
+    await workerAdmin.user.list({
+      pagination: "cursor",
+      q: prefix,
+      filter,
+      sort: "createdAt",
+      pageSize: 1,
+      after: first.pagination.endCursor ?? undefined,
+    }),
+  );
+  expect(first.items.map((item) => item.id)).toStrictEqual([cursorTargets[0]?.id]);
+  expect(second.items.map((item) => ({ id: item.id, status: item.status }))).toStrictEqual([
+    { id: cursorTargets[1]?.id, status: "deleted" },
+  ]);
+  expect(second.pagination.hasPreviousPage).toBe(true);
+  expect(first.items[0]?.createdAt).toBe(second.items[0]?.createdAt);
+  const previous = userSearchConfig.cursorOutput.parse(
+    await workerAdmin.user.list({
+      pagination: "cursor",
+      q: prefix,
+      filter,
+      sort: "createdAt",
+      pageSize: 1,
+      before: second.pagination.startCursor ?? undefined,
+    }),
+  );
+  expect(previous.items.map((item) => item.id)).toStrictEqual([cursorTargets[0]?.id]);
+  const offset = userSearchConfig.offsetOutput.parse(
+    await workerAdmin.user.list({ pagination: "offset", q: prefix, filter }),
+  );
+  expect(offset.pagination.total).toBe(2);
+  const invalidMode = await requestWorker(
+    new Request(`${TEST_ORIGIN}/api/rpc/user/list`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ json: { pagination: "cursor", page: 1 } }),
+    }),
+  );
+  expect(invalidMode.status).toBe(400);
 
   const finalPassword = crypto.randomUUID();
   await nodeMember.account.completePasswordSetup({ newPassword: finalPassword });

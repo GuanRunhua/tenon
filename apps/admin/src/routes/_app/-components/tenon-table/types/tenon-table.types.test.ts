@@ -2,8 +2,7 @@ import { createColumnHelper } from "@tanstack/react-table";
 import type { ColumnMeta } from "@tanstack/react-table";
 import { expectTypeOf, it } from "vite-plus/test";
 
-import type { TENON_TABLE_FEATURES } from "#/routes/_app/-components/tenon-table/constants/tenon-table.constants.ts";
-
+import type { TENON_TABLE_FEATURES } from "../constants/tenon-table.constants.ts";
 import type { TenonTableSettingsProp } from "./tenon-table.types.ts";
 
 it("accepts exactly one settings owner and native logical pin sides", () => {
@@ -23,6 +22,7 @@ it("accepts exactly one settings owner and native logical pin sides", () => {
   const missingHandler: TenonTableSettingsProp = { value: null };
   type Meta = ColumnMeta<typeof TENON_TABLE_FEATURES, { id: string }, string>;
   expectTypeOf<Meta["defaultPin"]>().toEqualTypeOf<"start" | "end" | undefined>();
+  expectTypeOf<Meta["grow"]>().toEqualTypeOf<boolean | number | undefined>();
   // @ts-expect-error Physical pin names are not TanStack logical sides.
   const physicalPin: Meta = { defaultPin: "left" };
   void [twoOwners, missingHandler, physicalPin];

@@ -1,23 +1,23 @@
 import { expect, it } from "vite-plus/test";
 import { z } from "zod";
 
-import { FILTER_FIELD_TYPES } from "#/common/constants/list-query.constants.ts";
+import { VALUE_TYPES } from "#/common/constants/list-query.constants.ts";
 import { toValidationIssues } from "@tenon/exceptions";
 import type { ValidationIssue } from "@tenon/exceptions";
 
 import { createFilterTreeSchema } from "./filter-tree.schema.ts";
 
 const filters = {
-  name: { type: FILTER_FIELD_TYPES.TEXT },
-  score: { type: FILTER_FIELD_TYPES.NUMBER },
-  createdAt: { type: FILTER_FIELD_TYPES.DATE },
-  locale: { type: FILTER_FIELD_TYPES.ENUM, values: ["en", "zh-CN"] },
-  verified: { type: FILTER_FIELD_TYPES.BOOLEAN },
-  note: { type: FILTER_FIELD_TYPES.TEXT, nullable: true },
-  nullableScore: { type: FILTER_FIELD_TYPES.NUMBER, nullable: true },
-  nullableDate: { type: FILTER_FIELD_TYPES.DATE, nullable: true },
-  nullableLocale: { type: FILTER_FIELD_TYPES.ENUM, values: ["en", "zh-CN"], nullable: true },
-  nullableVerified: { type: FILTER_FIELD_TYPES.BOOLEAN, nullable: true },
+  name: { type: VALUE_TYPES.TEXT },
+  score: { type: VALUE_TYPES.NUMBER },
+  createdAt: { type: VALUE_TYPES.DATE_TIME },
+  locale: { type: VALUE_TYPES.ENUM, values: ["en", "zh-CN"] },
+  verified: { type: VALUE_TYPES.BOOLEAN },
+  note: { type: VALUE_TYPES.TEXT, nullable: true },
+  nullableScore: { type: VALUE_TYPES.NUMBER, nullable: true },
+  nullableDate: { type: VALUE_TYPES.DATE_TIME, nullable: true },
+  nullableLocale: { type: VALUE_TYPES.ENUM, values: ["en", "zh-CN"], nullable: true },
+  nullableVerified: { type: VALUE_TYPES.BOOLEAN, nullable: true },
 } as const;
 
 it("accepts a declared text rule and rejects a rule for a hidden field", () => {

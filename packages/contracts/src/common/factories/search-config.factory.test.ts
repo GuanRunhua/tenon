@@ -1,0 +1,225 @@
+import { expect, expectTypeOf, it } from "vite-plus/test";
+import { z } from "zod";
+
+import { VALUE_TYPES } from "#/common/constants/list-query.constants.ts";
+import { toValidationIssues } from "@tenon/exceptions";
+
+import { createSearchConfig } from "./search-config.factory.ts";
+
+const item = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  email: z.email(),
+  status: z.enum(["active", "disabled"]),
+  createdAt: z.iso.datetime({ offset: true }),
+  count: z.number().default(5),
+  enabled: z.boolean().nullable(),
+});
+const declaration = {
+  item,
+  fields: {
+    name: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true, sort: true },
+    email: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true },
+    status: { valueType: VALUE_TYPES.ENUM, search: true },
+    createdAt: { valueType: VALUE_TYPES.DATE_TIME, search: true, sort: true },
+    count: { valueType: VALUE_TYPES.NUMBER, search: true },
+    enabled: { valueType: VALUE_TYPES.BOOLEAN, search: true },
+  },
+  defaultSort: "-createdAt",
+} as const;
+
+it("derives field capabilities and mode schemas from the row-owned declaration", () => {
+  const config = createSearchConfig(declaration);
+  expect(config.search).toStrictEqual(["name", "email"]);
+  expect(config.sort).toStrictEqual(["name", "createdAt"]);
+  expect(config.filters.status.values).toStrictEqual(["active", "disabled"]);
+  expect(config.filters.enabled.nullable).toBe(true);
+  expect(config.input.parse({})).toStrictEqual({
+    pagination: "offset",
+    page: 1,
+    pageSize: 20,
+    sort: "-createdAt",
+  });
+  expect(config.input.parse({ pagination: "offset" })).toStrictEqual(config.input.parse({}));
+  expect(config.input.parse({ pagination: "cursor" })).toStrictEqual({
+    pagination: "cursor",
+    pageSize: 20,
+    sort: "-createdAt",
+  });
+  expectTypeOf(config.fields.name.valueType).toEqualTypeOf<"text">();
+  expectTypeOf<z.output<typeof config.input>["sort"]>().toEqualTypeOf<
+    "name" | "-name" | "createdAt" | "-createdAt"
+  >();
+  expectTypeOf<z.output<typeof config.output>["items"][number]>().toEqualTypeOf<
+    z.output<typeof item>
+  >();
+});
+
+it("uses query validation independently of row defaults, email and null rules", () => {
+  const config = createSearchConfig(declaration);
+  expect(config.input.parse({}).filter).toBeUndefined();
+  const filter = {
+    combinator: "and",
+    rules: [
+      { field: "email", operator: "contains", value: "@example" },
+      { field: "enabled", operator: "null" },
+      { field: "count", operator: "=", value: 0 },
+    ],
+  };
+  expect(config.input.parse({ filter }).filter).toStrictEqual(filter);
+  expect(
+    config.input.safeParse({
+      filter: {
+        combinator: "and",
+        rules: [{ field: "status", operator: "in", value: ["unknown"] }],
+      },
+    }).success,
+  ).toBe(false);
+});
+
+const invalidModes = [
+  { after: "a" },
+  { pagination: "offset", before: "b" },
+  { pagination: "cursor", page: 1 },
+  { pagination: "cursor", after: "a", before: "b" },
+  { pagination: "other" },
+];
+it("retains five invalid pagination combinations", () => {
+  expect(invalidModes).toHaveLength(5);
+});
+it.each(invalidModes)("rejects mixed/unknown mode keys before parsing %j", (input) => {
+  expect(createSearchConfig(declaration).input.safeParse(input).success).toBe(false);
+});
+it("retains exact paths for malformed filter values and later duplicate cursor keys", () => {
+  const config = createSearchConfig(declaration);
+  const result = config.input.safeParse({
+    filter: {
+      combinator: "and",
+      rules: [{ field: "createdAt", operator: ">", value: "0000-01-01T00:00:00Z" }],
+    },
+  });
+  expect(toValidationIssues(result.error?.issues ?? [])).toStrictEqual([
+    { path: ["filter", "rules", 0, "value"], code: "INVALID_VALUE" },
+  ]);
+  const anchors = config.input.safeParse({ pagination: "cursor", before: "b", after: "a" });
+  expect(toValidationIssues(anchors.error?.issues ?? [])).toStrictEqual([
+    { path: ["after"], code: "INVALID_VALUE" },
+  ]);
+});
+it("discovers supported enum wrappers/refinements and rejects unsupported enumeration", () => {
+  const base = z.enum(["active", "disabled"]);
+  const supported = [
+    base,
+    base.optional(),
+    base.nullable(),
+    base.nullish(),
+    base.readonly(),
+    base.default("active"),
+    base.prefault("active"),
+    base.brand<"Status">(),
+  ];
+  expect(supported).toHaveLength(8);
+  for (const status of supported) {
+    expect(
+      createSearchConfig({ ...declaration, item: item.extend({ status }) }).filters.status.values,
+    ).toStrictEqual(["active", "disabled"]);
+  }
+  expect(
+    createSearchConfig({
+      ...declaration,
+      item: item.extend({ status: base.refine((value) => value === "active") }),
+    }).filters.status.values,
+  ).toStrictEqual(["active"]);
+  expect(() =>
+    createSearchConfig({ ...declaration, item: item.extend({ status: base.catch("active") }) }),
+  ).toThrow("Unsupported enum");
+  expect(() =>
+    createSearchConfig({
+      ...declaration,
+      item: item.extend({ status: base.transform((value) => value.toUpperCase()) }),
+    }),
+  ).toThrow("Unsupported enum");
+  expect(() =>
+    createSearchConfig({
+      ...declaration,
+      item: item.extend({ status: base.refine(async () => true) }),
+    }),
+  ).toThrow("Unsupported async enum refinement");
+});
+it("rejects reserved and generated date-key collisions at declaration creation", () => {
+  expect(() =>
+    createSearchConfig({
+      item: item.extend({ "createdAt.from": z.string() }),
+      fields: {
+        ...declaration.fields,
+        "createdAt.from": { valueType: VALUE_TYPES.TEXT, search: true },
+      },
+      defaultSort: "name",
+    }),
+  ).toThrow("collision");
+});
+
+it("retains date-only and money presentation with existing timestamp and raw numeric queries", () => {
+  const config = createSearchConfig({
+    item: z.object({
+      id: z.uuid(),
+      createdAt: z.iso.datetime({ offset: true }),
+      amount: z.string(),
+    }),
+    fields: {
+      createdAt: { valueType: VALUE_TYPES.DATE, search: true, sort: true },
+      amount: { valueType: VALUE_TYPES.MONEY, search: true },
+    },
+    defaultSort: "createdAt",
+  });
+  expectTypeOf(config.filters.createdAt.type).toEqualTypeOf<"dateTime">();
+  expectTypeOf(config.filters.amount.type).toEqualTypeOf<"number">();
+  expect(config.filters).toStrictEqual({
+    createdAt: { type: "dateTime" },
+    amount: { type: "number" },
+  });
+  expect(
+    config.input.parse({
+      filter: {
+        combinator: "and",
+        rules: [
+          { field: "createdAt", operator: ">=", value: "2026-10-04T00:00:00.000001Z" },
+          { field: "amount", operator: "=", value: 12.5 },
+        ],
+      },
+    }).filter?.rules,
+  ).toHaveLength(2);
+});
+
+const correctedInputs = [
+  { input: { page: -2, pageSize: 101 }, page: 1, pageSize: 100 },
+  { input: { page: 0, pageSize: -1 }, page: 1, pageSize: 1 },
+  { input: { page: 999, pageSize: 50 }, page: 999, pageSize: 50 },
+];
+it("retains three offset correction boundaries", () => {
+  expect(correctedInputs).toHaveLength(3);
+});
+it.each(correctedInputs)("normalizes bounds for $input", ({ input, page, pageSize }) => {
+  expect(createSearchConfig(declaration).input.parse(input)).toStrictEqual({
+    pagination: "offset",
+    page,
+    pageSize,
+    sort: "-createdAt",
+  });
+});
+it("retains independent keyword constraints, defaults and opaque cursor positions", () => {
+  const config = createSearchConfig({ ...declaration, defaultPageSize: 50 });
+  expect(config.input.parse({ q: " \t " }).q).toBeUndefined();
+  expect(config.input.parse({ q: "x".repeat(100) }).q).toBe("x".repeat(100));
+  expect(config.input.safeParse({ q: "x".repeat(101) }).success).toBe(false);
+  expect(config.input.safeParse({ page: 1.5 }).success).toBe(false);
+  expect(config.input.safeParse({ pageSize: "20" }).success).toBe(false);
+  expect(config.input.parse({}).pageSize).toBe(50);
+  expect(config.cursorInput.parse({ pagination: "cursor", after: "x".repeat(2000) }).after).toBe(
+    "x".repeat(2000),
+  );
+  expect(
+    config.cursorInput.safeParse({ pagination: "cursor", after: "a", before: "b" }).success,
+  ).toBe(false);
+  expect(config.input.parse({ unrelated: "stripped" })).not.toHaveProperty("unrelated");
+});

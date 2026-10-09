@@ -1,68 +1,93 @@
-import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, isNull, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import { getAccountState } from "#/infra/auth/utils/account-state.util.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { users } from "#/infra/db/schema/auth.table.ts";
 import { createListQuery } from "#/infra/list-query/list-query.base.ts";
-import { userListDefinition } from "@tenon/contracts";
-import type { ListUsersInput, UserStatus } from "@tenon/contracts";
+import { userSearchConfig, VALUE_TYPES } from "@tenon/contracts";
+import type { FilterTree, ListUsersInput } from "@tenon/contracts";
 
-const USER_LIST = createListQuery(userListDefinition, users, (table) => ({
+const USER_LIST = createListQuery(userSearchConfig, users, (table) => ({
   id: table.id,
   name: table.name,
   email: table.email,
   createdAt: table.createdAt,
+  status: {
+    type: VALUE_TYPES.ENUM,
+    expression: sql`case when ${table.deletedAt} is not null then 'deleted' when ${table.disabledAt} is not null then 'disabled' when ${table.isPasswordSetupRequired} then 'password-setup-required' else 'active' end`,
+  },
 }));
+const USER_COLUMNS = {
+  id: true,
+  name: true,
+  email: true,
+  isSuperAdmin: true,
+  createdAt: true,
+  isPasswordSetupRequired: true,
+  disabledAt: true,
+  deletedAt: true,
+} as const;
 
-// The same scope runs for count, initial rows and corrected pages, preserving account-state precedence.
-function getUserScope(table: typeof users, status: UserStatus | undefined) {
-  if (status === "deleted") {
-    return isNotNull(table.deletedAt);
-  }
-  if (status === "disabled") {
-    return and(isNull(table.deletedAt), isNotNull(table.disabledAt));
-  }
-  if (status === "active" || status === "password-setup-required") {
-    return and(
-      isNull(table.deletedAt),
-      isNull(table.disabledAt),
-      eq(table.isPasswordSetupRequired, status === "password-setup-required"),
-    );
-  }
-  return isNull(table.deletedAt);
+// Positive deleted selection expands the base scope; the compiler still applies the entire expression.
+function includesDeleted(tree: FilterTree | undefined): boolean {
+  return (
+    tree?.rules.some((rule) =>
+      "rules" in rule
+        ? includesDeleted(rule)
+        : rule.field === "status" &&
+          ((rule.operator === "=" && rule.value === "deleted") ||
+            (rule.operator === "in" && rule.value.includes("deleted"))),
+    ) ?? false
+  );
 }
 
-// Queries select only list fields and the state columns needed to project the public status.
+// Exact cursor positions remain private; public dates keep the established millisecond rendering.
+function projectUser(row: Pick<typeof users.$inferSelect, keyof typeof USER_COLUMNS>) {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    status: getAccountState(row),
+    isSuperAdmin: row.isSuperAdmin,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+// Every count, retry, row and existence query shares the same module-owned scope and expression.
 export async function listUsers(db: DbExecutor, input: ListUsersInput) {
-  return await USER_LIST.paginateOffset(input, {
-    count: (where) => db.$count(users, and(getUserScope(users, input.status), where(users))),
+  const isDeletedIncluded = includesDeleted(input.filter);
+  function scopedWhere(table: typeof users, where: (table: typeof users) => SQL) {
+    return and(isDeletedIncluded ? undefined : isNull(table.deletedAt), where(table)) ?? sql`false`;
+  }
+  if (input.pagination === "cursor") {
+    return USER_LIST.paginateCursor(input, {
+      rows: async ({ where, orderBy, limit, cursorValue }) => {
+        const rows = await db.query.users.findMany({
+          columns: USER_COLUMNS,
+          extras: { cursorValue },
+          where: { RAW: (table) => scopedWhere(table, where) },
+          orderBy,
+          limit,
+        });
+        return rows.map((row) => ({ item: projectUser(row), cursorValue: row.cursorValue }));
+      },
+      exists: async (where) =>
+        (await db.select({ id: users.id }).from(users).where(scopedWhere(users, where)).limit(1))
+          .length > 0,
+    });
+  }
+  return USER_LIST.paginateOffset(input, {
+    count: (where) => db.$count(users, scopedWhere(users, where)),
     rows: async ({ where, orderBy, limit, offset }) => {
       const rows = await db.query.users.findMany({
-        columns: {
-          id: true,
-          name: true,
-          email: true,
-          isSuperAdmin: true,
-          createdAt: true,
-          isPasswordSetupRequired: true,
-          disabledAt: true,
-          deletedAt: true,
-        },
-        where: {
-          RAW: (table) => and(getUserScope(table, input.status), where(table)) ?? sql`false`,
-        },
+        columns: USER_COLUMNS,
+        where: { RAW: (table) => scopedWhere(table, where) },
         orderBy,
         limit,
         offset,
       });
-      return rows.map((row) => ({
-        id: row.id,
-        name: row.name,
-        email: row.email,
-        status: getAccountState(row),
-        isSuperAdmin: row.isSuperAdmin,
-        createdAt: row.createdAt.toISOString(),
-      }));
+      return rows.map(projectUser);
     },
   });
 }

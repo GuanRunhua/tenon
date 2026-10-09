@@ -35,6 +35,36 @@ const PAGE = {
     hasPreviousPage: false,
   },
 };
+const CURSOR_PAGE = {
+  items: [],
+  pagination: {
+    pageSize: 20,
+    hasNextPage: false,
+    hasPreviousPage: false,
+    startCursor: null,
+    endCursor: null,
+  },
+};
+// Native cache addresses cover both caller modes without inventing cursor counts or page numbers.
+function getListCases() {
+  return [
+    { options: getUserListQueryOptions({}), data: PAGE },
+    {
+      options: getUserListQueryOptions({
+        filter: {
+          combinator: "and",
+          rules: [{ field: "status", operator: "=", value: "deleted" }],
+        },
+      }),
+      data: PAGE,
+    },
+    { options: getUserListQueryOptions({ pagination: "cursor" }), data: CURSOR_PAGE },
+    {
+      options: getUserListQueryOptions({ pagination: "cursor", after: "position" }),
+      data: CURSOR_PAGE,
+    },
+  ];
+}
 function renderMutations(queryClient: QueryClient) {
   const capture =
     vi.fn<
@@ -79,8 +109,11 @@ it("keeps raw create/reset credentials out of pending and settled MutationCache 
     const cache = new QueryClient();
     setCachedAccount(cache, ACCOUNT);
     const hooks = renderMutations(cache);
-    const listOptions = getUserListQueryOptions({});
-    cache.setQueryData(listOptions.queryKey, PAGE);
+    const listCases = getListCases();
+    expect(listCases).toHaveLength(4);
+    for (const { options, data } of listCases) {
+      cache.setQueryData(options.queryKey, data);
+    }
     const pending = Promise.withResolvers<Response>();
     const fetch = vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
     const writing =
@@ -106,9 +139,11 @@ it("keeps raw create/reset credentials out of pending and settled MutationCache 
     expect(await writing).toStrictEqual({ userId: USER_ID });
     expect(await mutation?.state.variables).toStrictEqual({ userId: USER_ID });
     expect(mutation?.state.data).toStrictEqual({ userId: USER_ID });
-    expect(
-      cache.getQueryCache().find({ queryKey: listOptions.queryKey })?.state.isInvalidated,
-    ).toBe(true);
+    for (const { options } of listCases) {
+      expect(cache.getQueryCache().find({ queryKey: options.queryKey })?.state.isInvalidated).toBe(
+        true,
+      );
+    }
     fetch.mockRestore();
     cache.clear();
   }
@@ -142,16 +177,16 @@ it("invalidates every list address for all seven acknowledged operations", async
   ];
   expect(writes).toHaveLength(7);
   for (const write of writes) {
-    const keys = [{}, { status: "deleted" }] as const;
-    for (const input of keys) {
-      cache.setQueryData(getUserListQueryOptions(input).queryKey, PAGE);
+    const listCases = getListCases();
+    expect(listCases).toHaveLength(4);
+    for (const { options, data } of listCases) {
+      cache.setQueryData(options.queryKey, data);
     }
     await write();
-    for (const input of keys) {
-      expect(
-        cache.getQueryCache().find({ queryKey: getUserListQueryOptions(input).queryKey })?.state
-          .isInvalidated,
-      ).toBe(true);
+    for (const { options } of listCases) {
+      expect(cache.getQueryCache().find({ queryKey: options.queryKey })?.state.isInvalidated).toBe(
+        true,
+      );
     }
   }
   cache.clear();
@@ -196,12 +231,17 @@ it("does not invalidate after any of the seven failed writes and never retries",
     ),
   );
   for (const write of writes) {
-    const options = getUserListQueryOptions({});
-    cache.setQueryData(options.queryKey, PAGE);
+    const listCases = getListCases();
+    expect(listCases).toHaveLength(4);
+    for (const { options, data } of listCases) {
+      cache.setQueryData(options.queryKey, data);
+    }
     await expect(write()).rejects.toMatchObject({ code: "USER_STATE_CONFLICT" });
-    expect(cache.getQueryCache().find({ queryKey: options.queryKey })?.state.isInvalidated).toBe(
-      false,
-    );
+    for (const { options } of listCases) {
+      expect(cache.getQueryCache().find({ queryKey: options.queryKey })?.state.isInvalidated).toBe(
+        false,
+      );
+    }
   }
   expect(request).toHaveBeenCalledTimes(7);
   cache.clear();

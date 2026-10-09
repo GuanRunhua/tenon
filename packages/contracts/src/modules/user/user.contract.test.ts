@@ -4,7 +4,7 @@ import { base } from "#/errors/common-errors.base.ts";
 import { rpcErrorDataSchema } from "#/errors/schemas/rpc-error.schema.ts";
 import { getAccess } from "#/permissions/utils/access.util.ts";
 
-import { userListDefinition } from "./factories/user-list.factory.ts";
+import { userSearchConfig } from "./factories/user-search.factory.ts";
 import { userTargetSchema } from "./schemas/user-target.schema.ts";
 import { userContract } from "./user.contract.ts";
 
@@ -67,7 +67,7 @@ it.each(USER_PROCEDURES)(
     for (const declaration of Object.values(procedure["~orpc"].errorMap)) {
       expect(declaration.data).toBe(rpcErrorDataSchema);
     }
-    const output = operation === "list" ? userListDefinition.output : userTargetSchema;
+    const output = operation === "list" ? userSearchConfig.output : userTargetSchema;
     expect(procedure["~orpc"].outputSchemas).toStrictEqual([output]);
   },
 );

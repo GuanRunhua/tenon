@@ -1,14 +1,18 @@
 import type { z } from "zod";
 
 import type {
-  FILTER_FIELD_TYPES,
+  VALUE_TYPES,
   LIST_PAGINATION,
   PAGE_SIZE_OPTIONS,
 } from "#/common/constants/list-query.constants.ts";
-import type { FilterFields, createFilterTreeSchema } from "#/common/schemas/filter-tree.schema.ts";
+import type {
+  FilterField,
+  FilterFields,
+  createFilterTreeSchema,
+} from "#/common/schemas/filter-tree.schema.ts";
 
 export type { FilterField, FilterFields } from "#/common/schemas/filter-tree.schema.ts";
-export type FilterFieldType = (typeof FILTER_FIELD_TYPES)[keyof typeof FILTER_FIELD_TYPES];
+export type ValueType = (typeof VALUE_TYPES)[keyof typeof VALUE_TYPES];
 export type ListPagination = (typeof LIST_PAGINATION)[keyof typeof LIST_PAGINATION];
 export type FilterTree<Fields extends FilterFields = FilterFields> = z.output<
   ReturnType<typeof createFilterTreeSchema<Fields>>
@@ -18,34 +22,72 @@ export type FilterTreeInput<Fields extends FilterFields = FilterFields> = z.inpu
 >;
 export type ListItemSchema = z.ZodObject<z.ZodRawShape & { id: z.ZodType }>;
 export type ListFieldKey<Item extends ListItemSchema> = Extract<keyof z.output<Item>, string>;
-// Null and undefined may accompany text, but cannot be the entire output of a keyword field.
-export type ListSearchKey<Item extends ListItemSchema> = {
-  [Key in ListFieldKey<Item>]: [NonNullable<z.output<Item>[Key]>] extends [never]
-    ? never
-    : NonNullable<z.output<Item>[Key]> extends string
-      ? Key
-      : never;
-}[ListFieldKey<Item>];
 export type ListSortValue<Fields extends readonly string[]> = Fields[number] | `-${Fields[number]}`;
 export type ListPageSize = (typeof PAGE_SIZE_OPTIONS)[number];
-export type ListQueryParameter = "page" | "pageSize" | "sort" | "q" | "filter" | "after" | "before";
-export type ListQueryConfig<
-  Item extends ListItemSchema = ListItemSchema,
-  Pagination extends ListPagination = ListPagination,
-  Search extends readonly string[] = readonly string[],
-  QuickFilters extends z.ZodRawShape = z.ZodRawShape,
-  Filters extends FilterFields = FilterFields,
-  Sort extends readonly [string, ...string[]] = readonly [string, ...string[]],
-> = {
-  item: Item;
-  pagination: Pagination;
-  search: Search;
-  quickFilters: QuickFilters;
-  filters: Filters;
-  sort: Sort;
-  defaultSort: ListSortValue<NoInfer<Sort>>;
-  defaultPageSize?: ListPageSize;
+export type ListQueryParameter =
+  | "pagination"
+  | "page"
+  | "pageSize"
+  | "sort"
+  | "q"
+  | "filter"
+  | "after"
+  | "before";
+export type SearchField = {
+  valueType: ValueType;
+  keyword?: boolean;
+  search?: boolean;
+  sort?: boolean;
 };
-
-// Consumers constrain a definition structurally; its concrete schemas and field literals stay inferred.
-export type ListDefinition = ListQueryConfig & { input: z.ZodType; output: z.ZodType };
+type ValueKind<Value> =
+  | "text"
+  | (NonNullable<Value> extends string | number | Date ? "date" | "dateTime" : never)
+  | (NonNullable<Value> extends string | number ? "number" | "money" : never)
+  | (NonNullable<Value> extends string ? "enum" : never)
+  | (NonNullable<Value> extends boolean ? "boolean" : never);
+type FieldFor<Value> = { valueType: ValueKind<Value>; sort?: boolean } & ([
+  NonNullable<Value>,
+] extends [never]
+  ? { keyword?: false }
+  : NonNullable<Value> extends string
+    ? { keyword?: boolean }
+    : { keyword?: false }) & { search?: boolean };
+export type SearchFields<Item extends ListItemSchema = ListItemSchema> = {
+  [Key in ListFieldKey<Item>]?: FieldFor<z.output<Item>[Key]>;
+};
+export type SearchSortKey<Fields> = Extract<
+  { [Key in keyof Fields]: Fields[Key] extends { sort: true } ? Key : never }[keyof Fields],
+  string
+>;
+export type SearchCapabilityKey<Fields, Capability extends "keyword" | "search" | "sort"> = Extract<
+  {
+    [Key in keyof Fields]: Fields[Key] extends Record<Capability, true> ? Key : never;
+  }[keyof Fields],
+  string
+>;
+type QueryValueType<Kind> = Kind extends "date"
+  ? "dateTime"
+  : Kind extends "money"
+    ? "number"
+    : Kind;
+export type SearchFilterFields<Fields> = {
+  [Key in keyof Fields as Fields[Key] extends { search: true } ? Key : never]: FilterField & {
+    type: Fields[Key] extends { valueType: infer Kind } ? QueryValueType<Kind> : never;
+  };
+};
+// Metadata is derived from fields; callers never supply independent whitelists or a pagination mode.
+export type SearchConfig = {
+  item: ListItemSchema;
+  fields: Readonly<Record<string, SearchField>>;
+  defaultSort: string;
+  defaultPageSize?: ListPageSize;
+  search: readonly string[];
+  filters: FilterFields;
+  sort: readonly string[];
+  input: z.ZodType;
+  output: z.ZodType;
+  offsetInput: z.ZodType;
+  cursorInput: z.ZodType;
+  offsetOutput: z.ZodType;
+  cursorOutput: z.ZodType;
+};

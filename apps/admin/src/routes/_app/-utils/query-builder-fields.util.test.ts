@@ -1,16 +1,32 @@
 import { expect, it } from "vite-plus/test";
+import { z } from "zod";
 
-import { FILTER_FIELD_TYPES } from "@tenon/contracts";
+import { createSearchConfig, VALUE_TYPES } from "@tenon/contracts";
 
 import { createQueryBuilderFields } from "./query-builder-fields.util.ts";
-const fields = {
-  name: { type: FILTER_FIELD_TYPES.TEXT },
-  amount: { type: FILTER_FIELD_TYPES.NUMBER },
-  date: { type: FILTER_FIELD_TYPES.DATE },
-  locale: { type: FILTER_FIELD_TYPES.ENUM, values: ["en", "zh-CN"] },
-  enabled: { type: FILTER_FIELD_TYPES.BOOLEAN },
-  note: { type: FILTER_FIELD_TYPES.TEXT, nullable: true },
-} as const;
+const config = createSearchConfig({
+  item: z.object({
+    id: z.uuid(),
+    name: z.string(),
+    amount: z.string(),
+    date: z.iso.datetime({ offset: true }),
+    locale: z.enum(["en", "zh-CN"]),
+    enabled: z.boolean(),
+    note: z.string().nullable(),
+    hidden: z.string(),
+  }),
+  fields: {
+    name: { valueType: VALUE_TYPES.TEXT, search: true, sort: true },
+    amount: { valueType: VALUE_TYPES.MONEY, search: true },
+    date: { valueType: VALUE_TYPES.DATE, search: true },
+    locale: { valueType: VALUE_TYPES.ENUM, search: true },
+    enabled: { valueType: VALUE_TYPES.BOOLEAN, search: true },
+    note: { valueType: VALUE_TYPES.TEXT, search: true },
+    hidden: { valueType: VALUE_TYPES.TEXT },
+  },
+  defaultSort: "name",
+});
+const fields = config.filters;
 it("derives every scalar operator, nullable operators, enum options and date editors", () => {
   const result = createQueryBuilderFields(
     fields,
@@ -48,4 +64,35 @@ it("derives every scalar operator, nullable operators, enum options and date edi
     { name: "true", label: "Yes" },
     { name: "false", label: "No" },
   ]);
+});
+
+it("keeps field capability and schema choices authoritative even when labels contain extra values", () => {
+  const result = createQueryBuilderFields(
+    config.filters,
+    {
+      name: { label: "Name" },
+      amount: { label: "Amount" },
+      date: { label: "Date" },
+      locale: {
+        label: "Language",
+        values: { en: "English", "zh-CN": "Chinese", hidden: "Not a legal option" },
+      },
+      enabled: { label: "Enabled" },
+      note: { label: "Note" },
+    },
+    (operator) => operator,
+  );
+  expect(result.map((field) => field.name)).toStrictEqual([
+    "name",
+    "amount",
+    "date",
+    "locale",
+    "enabled",
+    "note",
+  ]);
+  expect(result.find((field) => field.name === "locale")?.values).toStrictEqual([
+    { name: "en", label: "English" },
+    { name: "zh-CN", label: "Chinese" },
+  ]);
+  expect(result.some((field) => field.name === "hidden")).toBe(false);
 });

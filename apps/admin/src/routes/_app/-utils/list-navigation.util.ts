@@ -1,12 +1,13 @@
 import { deepEqual } from "@tanstack/react-router";
 import type { z } from "zod";
 
+import type { ListSearchOptions } from "#/routes/_app/-types/list-search.types.ts";
 import { DEFAULT_PAGE_SIZE } from "@tenon/contracts";
-import type { ListDefinition, offsetPaginationSchema } from "@tenon/contracts";
+import type { ListPagination, SearchConfig, offsetPaginationSchema } from "@tenon/contracts";
 
-import { createListSearchSchema } from "./list-search.util.ts";
+import { createListSearchSchema, getListOwnedKeys } from "./list-search.util.ts";
 
-// An explicit override cycles independently of the declaration's effective default sort.
+// Cycle an explicit override independently of the configured effective default.
 export function getNextSort<const Field extends string>(
   sort: string | undefined,
   field: Field,
@@ -20,35 +21,44 @@ export function getNextSort<const Field extends string>(
   return field;
 }
 
-// Pagination alone retains the page; any query or page-size change returns to the first page.
-export function changeListSearch<Search extends { page?: number }>(
+// Query edits reset all positions; cursor travel replaces the opposite anchor.
+export function changeListSearch<Search extends { page?: number; after?: string; before?: string }>(
   search: Search,
   patch: Partial<Search>,
+  pagination: ListPagination = "offset",
 ) {
   const next = { ...search, ...patch };
-  if (Object.keys(patch).some((key) => key !== "page")) {
+  if (Object.keys(patch).some((key) => !["page", "after", "before"].includes(key))) {
     delete next.page;
+    delete next.after;
+    delete next.before;
+  } else if (pagination === "cursor") {
+    delete next.page;
+    if (Object.hasOwn(patch, "after")) {
+      delete next.before;
+    }
+    if (Object.hasOwn(patch, "before")) {
+      delete next.after;
+    }
   }
   return next;
 }
 
-// Clearing a result-set filter preserves the chosen size and independent sorting.
-export function clearListFilters<Definition extends ListDefinition>(
-  search: unknown,
-  definition: Definition,
-) {
-  const parsed = createListSearchSchema(definition).parse(search);
-  const filterKeys = new Set(["page", "q", "filter", ...Object.keys(definition.quickFilters)]);
-  return createListSearchSchema(definition).parse(
-    Object.fromEntries(Object.entries(parsed).filter(([key]) => !filterKeys.has(key))),
-  );
+// Global filtered-empty recovery retains independent size/sort choices.
+export function clearListFilters<
+  Config extends SearchConfig,
+  Pagination extends ListPagination = "offset",
+>(search: unknown, config: Config, options: ListSearchOptions<Pagination> = {}) {
+  const schema = createListSearchSchema(config, options);
+  const parsed = schema.parse(search);
+  return schema.parse({ sort: parsed.sort, pageSize: parsed.pageSize });
 }
 
-// Placeholder and failed responses belong to an earlier query and must never roll back its URL.
-export function getPaginationCorrection<Definition extends ListDefinition>(
+// Only a successful current offset response may replace the owned pagination slice.
+export function getPaginationCorrection<Config extends SearchConfig>(
   search: unknown,
   pagination: z.output<typeof offsetPaginationSchema>,
-  definition: Definition,
+  config: Config,
   {
     isPlaceholderData,
     isSuccess,
@@ -58,51 +68,42 @@ export function getPaginationCorrection<Definition extends ListDefinition>(
   if (isPlaceholderData || !isSuccess) {
     return undefined;
   }
-  const parsed = createListSearchSchema(definition).parse(search);
-  if (
-    JSON.stringify(createListSearchSchema(definition).parse(currentSearch)) !==
-    JSON.stringify(parsed)
-  ) {
+  const schema = createListSearchSchema(config);
+  const parsed = schema.parse(search);
+  if (!deepEqual(schema.parse(currentSearch), parsed)) {
     return undefined;
   }
   if (
     (parsed.page ?? 1) === pagination.page &&
-    (parsed.pageSize ?? definition.defaultPageSize ?? DEFAULT_PAGE_SIZE) === pagination.pageSize
+    (parsed.pageSize ?? config.defaultPageSize ?? DEFAULT_PAGE_SIZE) === pagination.pageSize
   ) {
     return undefined;
   }
-  return createListSearchSchema(definition).parse({
-    ...parsed,
-    page: pagination.page,
-    pageSize: pagination.pageSize,
-  });
+  return schema.parse({ ...parsed, page: pagination.page, pageSize: pagination.pageSize });
 }
 
-// Remove the previous owned slice before merging so clears/defaults cannot revive old values.
-export function replaceListSearch<Definition extends ListDefinition>(
+// Remove the old owned slice first so clears, source changes and defaults cannot revive values.
+export function replaceListSearch<
+  Config extends SearchConfig,
+  Pagination extends ListPagination = "offset",
+>(
   rawSearch: Record<string, unknown>,
   nextSearch: unknown,
-  definition: Definition,
+  config: Config,
+  options: ListSearchOptions<Pagination> = {},
 ) {
-  const ownedKeys = new Set([
-    "page",
-    "pageSize",
-    "sort",
-    "q",
-    "filter",
-    ...Object.keys(definition.quickFilters),
-  ]);
+  const keys = getListOwnedKeys(config);
   return {
-    ...Object.fromEntries(Object.entries(rawSearch).filter(([key]) => !ownedKeys.has(key))),
-    ...createListSearchSchema(definition).parse(nextSearch),
+    ...Object.fromEntries(Object.entries(rawSearch).filter(([key]) => !keys.has(key))),
+    ...createListSearchSchema(config, options).parse(nextSearch),
   };
 }
 
-// Normalize only list-owned raw values; foreign fields and object key order never require correction.
-export function getListSearchCorrection<Definition extends ListDefinition>(
-  rawSearch: Record<string, unknown>,
-  definition: Definition,
-) {
-  const normalized = replaceListSearch(rawSearch, rawSearch, definition);
+// Correct the current raw location, never an older rendered match or foreign key order.
+export function getListSearchCorrection<
+  Config extends SearchConfig,
+  Pagination extends ListPagination = "offset",
+>(rawSearch: Record<string, unknown>, config: Config, options: ListSearchOptions<Pagination> = {}) {
+  const normalized = replaceListSearch(rawSearch, rawSearch, config, options);
   return deepEqual(rawSearch, normalized, false, true) ? undefined : normalized;
 }

@@ -11,23 +11,29 @@ import { cn } from "#/lib/utils/class-names.util.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { SearchHighlightContext } from "#/routes/_app/-hooks/use-search-highlight.ts";
 import { TableActionsContext } from "#/routes/_app/-hooks/use-table-actions-context.ts";
-import { countFilterRules, toQueryBuilder } from "#/routes/_app/-utils/filter-tree.util.ts";
+import { countFilterRules } from "#/routes/_app/-utils/filter-tree.util.ts";
 import { createListSearchSchema } from "#/routes/_app/-utils/list-search.util.ts";
+import {
+  changeOrdinaryFilterValue,
+  readOrdinaryFilterValue,
+  toOrdinaryFilterTree,
+} from "#/routes/_app/-utils/ordinary-filter.util.ts";
 import { createQueryBuilderFields } from "#/routes/_app/-utils/query-builder-fields.util.ts";
-import { DEFAULT_PAGE_SIZE, FILTER_FIELD_TYPES } from "@tenon/contracts";
+import { DEFAULT_PAGE_SIZE, VALUE_TYPES } from "@tenon/contracts";
+import type { FilterFields, ListPagination } from "@tenon/contracts";
 
-import { AdvancedFilter } from "./advanced-filter.tsx";
-import { ColumnSettings } from "./column-settings.tsx";
+import { AdvancedFilter } from "./components/advanced-filter/advanced-filter.tsx";
+import { DataTable } from "./components/data-table/data-table.tsx";
+import { ListEmpty } from "./components/list-empty/list-empty.tsx";
+import { ListToolbar } from "./components/list-toolbar/list-toolbar.tsx";
+import { PaginationBar } from "./components/pagination-bar/pagination-bar.tsx";
+import { QuickFilter } from "./components/quick-filter/quick-filter.tsx";
+import { TableSettings } from "./components/table-settings/table-settings.tsx";
+import { TableTools } from "./components/table-tools/table-tools.tsx";
 import { FILTER_OPERATOR_KEYS } from "./constants/tenon-table.constants.ts";
-import { DataTable } from "./data-table.tsx";
 import { useTableFullscreen } from "./hooks/use-table-fullscreen.ts";
 import { useTableSettings } from "./hooks/use-table-settings.ts";
 import { useTableViewport } from "./hooks/use-table-viewport.ts";
-import { ListEmpty } from "./list-empty.tsx";
-import { ListToolbar } from "./list-toolbar.tsx";
-import { PaginationBar } from "./pagination-bar.tsx";
-import { QuickFilter } from "./quick-filter.tsx";
-import { TableTools } from "./table-tools.tsx";
 import type {
   FilterLabel,
   FilterValue,
@@ -36,6 +42,8 @@ import type {
 } from "./types/tenon-table.types.ts";
 import { getColumnLabels } from "./utils/column-labels.util.ts";
 
+export { createTableColumns } from "./factories/table-columns.factory.ts";
+export type { TableColumnOptions } from "./factories/table-columns.factory.ts";
 export { TENON_TABLE_FEATURES } from "./constants/tenon-table.constants.ts";
 export type {
   TenonTableSettings,
@@ -47,7 +55,10 @@ export type {
 } from "./types/tenon-table.types.ts";
 
 // Advanced editing precedes the list card; declared controls share its query and correction state.
-export function TenonTable<Definition extends TenonTableDefinition>({
+export function TenonTable<
+  Definition extends TenonTableDefinition,
+  Pagination extends ListPagination = "offset",
+>({
   table,
   query,
   columns,
@@ -58,7 +69,8 @@ export function TenonTable<Definition extends TenonTableDefinition>({
   actions,
   settings,
   height = "viewport",
-}: TenonTableProps<Definition>) {
+  enableColumnResizing = true,
+}: TenonTableProps<Definition, Pagination>) {
   const { t } = useTranslation<FlatNamespace[]>(["common"]);
   const columnSettings = useTableSettings(columns, settings);
   const cardRef = useRef<HTMLElement>(null);
@@ -82,11 +94,13 @@ export function TenonTable<Definition extends TenonTableDefinition>({
   const [isPinCapped, setIsPinCapped] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [advancedDraftKey, setAdvancedDraftKey] = useState(0);
+  const [isDraftDirty, setIsDraftDirty] = useState(false);
   // Every explicit opening starts from committed filters, even if an exit was interrupted.
   function toggleAdvanced() {
     if (!isExpanded) {
       setAdvancedDraftKey((key) => key + 1);
     }
+    setIsDraftDirty(false);
     setIsExpanded((open) => !open);
   }
   const panelId = useId();
@@ -96,7 +110,7 @@ export function TenonTable<Definition extends TenonTableDefinition>({
     () => ({ keyword: search.q ?? "", searchKeys: definition.search }),
     [search.q, definition.search],
   );
-  const schema = createListSearchSchema(definition);
+  const schema = createListSearchSchema(definition, { pagination: table.pagination });
   // Generated controls cross from runtime declaration keys to the controller's inferred search type.
   function commit(patch: Record<string, unknown>) {
     const parsed = schema.parse(patch);
@@ -108,6 +122,31 @@ export function TenonTable<Definition extends TenonTableDefinition>({
     return table.setSearch(parsed, { replace: Object.hasOwn(patch, "q") });
   }
   const columnLabels = getColumnLabels(columns);
+  let page: number | undefined;
+  if (query.data && "page" in query.data.pagination) {
+    page = query.data.pagination.page;
+  } else if (table.pagination === "offset") {
+    page = search.page ?? 1;
+  }
+  const sortFields = new Map(
+    definition.sort.map((name) => [columnLabels.get(name)?.id ?? name, name]),
+  );
+  function columnSort(sort: string | undefined) {
+    if (sort === undefined) {
+      return undefined;
+    }
+    const field = sort.replace(/^-/, "");
+    return `${sort.startsWith("-") ? "-" : ""}${columnLabels.get(field)?.id ?? field}`;
+  }
+  function commitSort(sort: string | undefined) {
+    if (sort === undefined) {
+      return commit({ sort });
+    }
+    const name = sortFields.get(sort.replace(/^-/, ""));
+    if (name !== undefined) {
+      return commit({ sort: `${sort.startsWith("-") ? "-" : ""}${name}` });
+    }
+  }
   const labels: Record<string, FilterLabel<FilterValue> | undefined> = filterLabels ?? {};
   // Namespaced enum keys resolve against the route's already-loaded module namespace.
   function labelValue(name: string, value: FilterValue) {
@@ -138,37 +177,12 @@ export function TenonTable<Definition extends TenonTableDefinition>({
       name
     );
   }
-  const columnFilters = new Map<string, ReactNode>();
-  const quickFilters: ReactNode[] = [];
-  if (toolbar !== false && toolbar?.quickFilters !== false) {
-    for (const [name, filterSchema] of Object.entries(definition.quickFilters)) {
-      const column = columnLabels.get(name);
-      const control = (
-        <QuickFilter
-          key={name}
-          isColumnFilter={column?.isLeaf}
-          schema={filterSchema}
-          label={labelField(name)}
-          descriptor={labels[name]}
-          enumOptions={column?.enumOptions}
-          value={Reflect.get(search, name)}
-          onChange={(value) => void commit({ [name]: value })}
-          labelValue={(value) => labelValue(name, value)}
-        />
-      );
-      if (column?.isLeaf) {
-        columnFilters.set(name, control);
-      } else {
-        quickFilters.push(control);
-      }
-    }
-  }
   const fieldLabels = Object.fromEntries(
     Object.entries(definition.filters).map(([name, field]) => {
       let values: readonly FilterValue[] = [];
-      if (field.type === FILTER_FIELD_TYPES.ENUM) {
+      if (field.type === VALUE_TYPES.ENUM) {
         values = field.values;
-      } else if (field.type === FILTER_FIELD_TYPES.BOOLEAN) {
+      } else if (field.type === VALUE_TYPES.BOOLEAN) {
         values = [true, false];
       }
       return [
@@ -182,31 +196,77 @@ export function TenonTable<Definition extends TenonTableDefinition>({
       ];
     }),
   );
+  const advancedDefinition: FilterFields = Object.fromEntries(
+    Object.entries(definition.filters).filter(([name]) => {
+      const visibility = columnLabels.get(name)?.search;
+      return visibility !== false && visibility?.advancedFilter !== false;
+    }),
+  );
   const fields = createQueryBuilderFields(definition.filters, fieldLabels, (operator) =>
     t(FILTER_OPERATOR_KEYS[operator]),
   );
-  const hasFilters = Boolean(
-    search.q ||
-    search.filter ||
-    Object.keys(definition.quickFilters).some((name) => Reflect.get(search, name) !== undefined),
-  );
+  const hasFilters = Boolean(search.q || search.filter || Object.keys(table.filterValues).length);
   const conditionCount = search.filter
-    ? countFilterRules(toQueryBuilder(search.filter, definition.filters))
-    : 0;
-  const showAdvanced = toolbar !== false && toolbar?.advancedFilter !== false && fields.length > 0;
+    ? countFilterRules(search.filter)
+    : Object.keys(table.filterValues).length;
+  const showAdvanced =
+    toolbar !== false &&
+    toolbar?.advancedFilter !== false &&
+    Object.keys(advancedDefinition).length > 0;
+  const columnFilters = new Map<string, ReactNode>();
+  if (toolbar !== false && toolbar?.quickFilters !== false) {
+    for (const [name, field] of Object.entries(definition.filters)) {
+      const column = columnLabels.get(name);
+      if (!column?.isLeaf || column.search === false || column.search?.quickFilter === false) {
+        continue;
+      }
+      const descriptor = labels[name];
+      columnFilters.set(
+        column.id,
+        <QuickFilter
+          key={name}
+          config={definition}
+          name={name}
+          field={field}
+          label={labelField(name)}
+          allLabel={typeof descriptor === "object" ? descriptor.allLabel : undefined}
+          value={readOrdinaryFilterValue(table.filterValues, name)}
+          onChange={(value) => {
+            const next = changeOrdinaryFilterValue(table.filterValues, name, value, definition);
+            if (!toOrdinaryFilterTree(next, definition).success) {
+              return false;
+            }
+            void table.setFilterValues(next);
+            return true;
+          }}
+          labelValue={(value) => labelValue(name, value)}
+          appliedBuilder={search.filter !== undefined}
+          disabled={isDraftDirty || (search.filter !== undefined && !showAdvanced)}
+          onOpenAdvanced={() => {
+            if (!isExpanded || search.filter !== undefined) {
+              setAdvancedDraftKey((key) => key + 1);
+            }
+            setIsExpanded(true);
+          }}
+        />,
+      );
+    }
+  }
   // The newly revealed form precedes its trigger in DOM order; focus it only when opened.
   useEffect(() => {
     if (showAdvanced && isExpanded) {
       panelRef.current?.focus();
     }
-  }, [isExpanded, showAdvanced]);
+  }, [isExpanded, showAdvanced, advancedDraftKey]);
   useEffect(() => {
     if (
       query.data &&
       query.isSuccess &&
       !query.isPlaceholderData &&
       !query.isFetching &&
-      query.isFetchedAfterMount
+      query.isFetchedAfterMount &&
+      table.pagination === "offset" &&
+      "page" in query.data.pagination
     ) {
       void table.correctPagination(query.data.pagination, table.input);
     }
@@ -300,14 +360,26 @@ export function TenonTable<Definition extends TenonTableDefinition>({
             >
               <div className="px-1 pt-1 pb-4">
                 <AdvancedFilter
-                  key={`${advancedDraftKey}:${JSON.stringify(search.filter)}`}
+                  key={`${advancedDraftKey}:${JSON.stringify({ filter: search.filter, values: table.filterValues })}`}
                   ref={panelRef}
                   id={panelId}
+                  config={definition}
                   filter={search.filter}
-                  definition={definition.filters}
+                  values={table.filterValues}
+                  definition={advancedDefinition}
                   fields={fields}
-                  onApply={(filter) => void commit({ filter })}
-                  onClear={() => void commit({ filter: undefined })}
+                  labelField={labelField}
+                  labelValue={labelValue}
+                  onDirtyChange={setIsDraftDirty}
+                  onApply={(filter) => void table.setFilter(filter)}
+                  onApplyOrdinary={(values) => void table.setFilterValues(values)}
+                  onClear={(mode) => {
+                    if (mode === "builder") {
+                      void table.setFilter(undefined);
+                    } else if (search.filter === undefined) {
+                      void table.setFilterValues({});
+                    }
+                  }}
                 />
               </div>
             </Collapsible.Panel>
@@ -337,25 +409,23 @@ export function TenonTable<Definition extends TenonTableDefinition>({
                 showAdvanced={showAdvanced}
                 filterPanelId={panelId}
                 extra={toolbar?.extra}
-                quickFilters={quickFilters}
                 tools={
                   <TableTools
                     tools={toolbar?.tools}
                     isFetching={query.isFetching}
                     onRefresh={() => void query.refetch()}
-                    density={columnSettings.density}
-                    onDensityChange={columnSettings.setDensity}
                     fullscreen={fullscreen}
                     onFullscreenChange={() => {
                       captureFullscreenScroll();
                       setIsFullscreen((value) => !value);
                     }}
                     fullscreenRef={fullscreenRef}
-                    columns={
-                      <ColumnSettings
+                    settings={
+                      <TableSettings
                         columns={columns}
                         settings={columnSettings}
                         isCapped={isPinCapped}
+                        enableColumnResizing={enableColumnResizing}
                       />
                     }
                   />
@@ -366,18 +436,22 @@ export function TenonTable<Definition extends TenonTableDefinition>({
             <DataTable
               items={query.data?.items ?? []}
               columns={columns}
-              sortFields={definition.sort}
-              sort={search.sort}
-              defaultSort={definition.defaultSort}
-              onSortChange={(sort) => void commit({ sort })}
-              page={query.data?.pagination.page ?? search.page ?? 1}
+              sortFields={[...sortFields.keys()]}
+              sort={columnSort(search.sort)}
+              defaultSort={columnSort(definition.defaultSort) ?? definition.defaultSort}
+              onSortChange={(sort) => void commitSort(sort)}
+              page={page}
               pageSize={
                 query.data?.pagination.pageSize ??
                 search.pageSize ??
                 definition.defaultPageSize ??
                 DEFAULT_PAGE_SIZE
               }
-              total={query.data?.pagination.total}
+              total={
+                query.data && "total" in query.data.pagination
+                  ? query.data.pagination.total
+                  : undefined
+              }
               isFetching={query.isFetching}
               empty={emptyContent}
               focusRef={actions?.registerTable}
@@ -386,10 +460,19 @@ export function TenonTable<Definition extends TenonTableDefinition>({
               onPinCapChange={setIsPinCapped}
               columnFilters={columnFilters}
               bounded={bounded}
+              enableColumnResizing={
+                enableColumnResizing && columnSettings.value.enableColumnResizing
+              }
             />
             {query.data && (
               <PaginationBar
+                mode={table.pagination}
                 pagination={query.data.pagination}
+                hasPosition={Boolean(search.after || search.before)}
+                onFirstPage={() =>
+                  void commit({ after: undefined, before: undefined, page: undefined })
+                }
+                onCursorChange={(anchor) => void commit(anchor)}
                 onPageChange={(page) => void commit({ page })}
                 onPageSizeChange={(pageSize) => void commit({ pageSize })}
                 disabled={query.isPlaceholderData}

@@ -8,8 +8,8 @@ import { z } from "zod";
 
 import type {
   FilterField,
-  FilterFieldType,
-  ListDefinition,
+  ValueType,
+  SearchConfig,
   ListPagination,
   User,
   UserStatus,
@@ -141,12 +141,15 @@ type _UserRow = Assert<
     }
   >
 >;
-type _UserListItems = Assert<Equal<Outputs["user"]["list"]["items"][number], User>>;
-type _UserListInput = Assert<
-  Equal<keyof Inputs["user"]["list"], "page" | "pageSize" | "sort" | "q" | "status" | "filter">
+type _UserListItems = Assert<Equal<Exclude<Outputs["user"]["list"]["items"][number], User>, never>>;
+type _UserListItemCompleteness = Assert<
+  Equal<Exclude<User, Outputs["user"]["list"]["items"][number]>, never>
 >;
-type _UserListQuickFilter = Assert<
-  Equal<Exclude<Inputs["user"]["list"]["status"], undefined>, UserStatus>
+type _UserListCursorMode = Assert<
+  Equal<Extract<Inputs["user"]["list"], { pagination: "cursor" }>["pagination"], "cursor">
+>;
+type _UserListStatus = Assert<
+  Equal<Outputs["user"]["list"]["items"][number]["status"], UserStatus>
 >;
 type _UserListSort = Assert<
   Equal<Inputs["user"]["list"]["sort"], "name" | "-name" | "createdAt" | "-createdAt" | undefined>
@@ -182,7 +185,8 @@ assert.deepEqual(
   }),
   { name: "Member", email: "member@example.test", password: "password-1", sendSetupEmail: false },
 );
-assert.deepEqual(contracts.userListDefinition.input.parse({}), {
+assert.deepEqual(contracts.userSearchConfig.input.parse({}), {
+  pagination: "offset",
   page: 1,
   pageSize: 20,
   sort: "-createdAt",
@@ -206,181 +210,104 @@ assert.deepEqual(exceptions.toPublicError(deletedUserError, "packed-user-error")
   data: { userId },
 });
 
-// A real external consumer must retain list-field inference using only the packed declarations.
+// These declarations are checked only against the packed package, including keyed field inference.
 const listItemSchema = z.object({
   id: z.uuid(),
-  name: z.string(),
+  name: z.string().nullable(),
   status: z.enum(["active", "disabled"]),
+  count: z.number(),
 });
-const listConfig = {
+const listDeclaration = {
   item: listItemSchema,
-  pagination: contracts.LIST_PAGINATION.OFFSET,
-  search: ["name"],
-  quickFilters: { status: listItemSchema.shape.status },
-  filters: { name: { type: contracts.FILTER_FIELD_TYPES.TEXT } },
-  sort: ["name"],
+  fields: {
+    name: { valueType: contracts.VALUE_TYPES.TEXT, keyword: true, search: true, sort: true },
+    status: { valueType: contracts.VALUE_TYPES.ENUM, search: true },
+    count: { valueType: contracts.VALUE_TYPES.NUMBER, search: true },
+  },
   defaultSort: "name",
 } as const;
-// API/Admin helpers accept a generic definition without erasing its concrete row and field types.
-function acceptListDefinition<Definition extends ListDefinition>(definition: Definition) {
-  return definition;
+function acceptSearchConfig<Config extends SearchConfig>(config: Config) {
+  return config;
 }
-const offsetList = acceptListDefinition(contracts.defineListQuery(listConfig));
-const cursorList = acceptListDefinition(
-  contracts.defineListQuery({ ...listConfig, pagination: contracts.LIST_PAGINATION.CURSOR }),
-);
-const nullableSearchList = contracts.defineListQuery({
-  ...listConfig,
-  item: listItemSchema.extend({ alias: z.string().nullable(), nickname: z.string().optional() }),
-  search: ["alias", "nickname", "status"],
-});
-type _NullableSearchTuple = Assert<
-  Equal<typeof nullableSearchList.search, readonly ["alias", "nickname", "status"]>
->;
-type _NullableSearchValue = Assert<
-  Equal<z.output<typeof nullableSearchList.item>["alias"], string | null>
->;
-assert.deepEqual(nullableSearchList.input.parse({ q: " Alice " }), {
-  page: 1,
-  pageSize: 20,
-  sort: "name",
-  q: "Alice",
-});
-const listProcedures = {
-  offset: errors.base.input(offsetList.input).output(offsetList.output),
-  cursor: errors.base.input(cursorList.input).output(cursorList.output),
-};
+const searchConfig = acceptSearchConfig(contracts.createSearchConfig(listDeclaration));
+const listProcedures = { list: errors.base.input(searchConfig.input).output(searchConfig.output) };
 type ListInputs = InferRouterContractInputs<typeof listProcedures>;
 type ListOutputs = InferRouterContractOutputs<typeof listProcedures>;
 type _ListPagination = Assert<Equal<ListPagination, "offset" | "cursor">>;
-type _FilterFieldType = Assert<
-  Equal<FilterFieldType, "text" | "number" | "date" | "enum" | "boolean">
+type _ValueType = Assert<
+  Equal<ValueType, "text" | "number" | "date" | "dateTime" | "money" | "enum" | "boolean">
 >;
 type _EnumFilterValues = Assert<
   Equal<Extract<FilterField, { type: "enum" }>["values"], readonly [string, ...string[]]>
 >;
-type _FilterNullable = Assert<Equal<FilterField["nullable"], true | undefined>>;
-type _DeclaredFieldType = Assert<Equal<typeof offsetList.filters.name.type, "text">>;
-type _ListDateInput = Assert<Equal<z.input<typeof contracts.listDateTimeSchema>, string>>;
-type _ListDateOutput = Assert<Equal<z.output<typeof contracts.listDateTimeSchema>, string>>;
-type _ListSort = Assert<Equal<ListInputs["offset"]["sort"], "name" | "-name" | undefined>>;
-type _ListQuick = Assert<Equal<ListInputs["offset"]["status"], "active" | "disabled" | undefined>>;
+type _DeclaredFieldType = Assert<Equal<typeof searchConfig.filters.name.type, "text">>;
+type _ListSort = Assert<Equal<ListInputs["list"]["sort"], "name" | "-name" | undefined>>;
 type _ListItem = Assert<
   Equal<
-    ListOutputs["offset"]["items"][number],
-    { id: string; name: string; status: "active" | "disabled" }
-  >
->;
-type _OffsetInputKeys = Assert<
-  Equal<keyof ListInputs["offset"], "page" | "pageSize" | "q" | "sort" | "filter" | "status">
->;
-type _CursorInputKeys = Assert<
-  Equal<
-    keyof ListInputs["cursor"],
-    "after" | "before" | "pageSize" | "q" | "sort" | "filter" | "status"
-  >
->;
-type _CursorOutputKeys = Assert<
-  Equal<
-    keyof ListOutputs["cursor"]["pagination"],
-    "pageSize" | "hasNextPage" | "hasPreviousPage" | "startCursor" | "endCursor"
+    ListOutputs["list"]["items"][number],
+    { id: string; name: string | null; status: "active" | "disabled"; count: number }
   >
 >;
 type _FilterFields = Assert<
   Equal<
-    Extract<
-      NonNullable<ListInputs["offset"]["filter"]>["rules"][number],
-      { field: string }
-    >["field"],
-    "name"
+    Extract<NonNullable<ListInputs["list"]["filter"]>["rules"][number], { field: string }>["field"],
+    "name" | "status" | "count"
   >
 >;
-
-assert.deepEqual(offsetList.input.parse({ page: -1, pageSize: 200, q: " Alice " }), {
+type _CursorDiscriminator = Assert<
+  Equal<
+    Extract<z.output<typeof searchConfig.input>, { pagination: "cursor" }>["pagination"],
+    "cursor"
+  >
+>;
+type _OffsetPage = Assert<
+  Equal<z.output<typeof searchConfig.offsetOutput>["pagination"]["page"], number>
+>;
+type _CursorPage = Assert<
+  Equal<z.output<typeof searchConfig.cursorOutput>["pagination"]["endCursor"], string | null>
+>;
+assert.deepEqual(searchConfig.input.parse({ page: -1, pageSize: 200, q: " Alice " }), {
+  pagination: "offset",
   page: 1,
   pageSize: 100,
   sort: "name",
   q: "Alice",
 });
-assert.deepEqual(cursorList.input.parse({}), { pageSize: 20, sort: "name" });
-assert.equal(cursorList.input.parse({ after: "x".repeat(2000) }).after, "x".repeat(2000));
+assert.deepEqual(searchConfig.input.parse({}), searchConfig.input.parse({ pagination: "offset" }));
+assert.deepEqual(searchConfig.input.parse({ pagination: "cursor" }), {
+  pagination: "cursor",
+  pageSize: 20,
+  sort: "name",
+});
+assert.equal(
+  searchConfig.input.parse({ pagination: "cursor", after: "x".repeat(2000) }).after,
+  "x".repeat(2000),
+);
+assert.equal(searchConfig.input.safeParse({ after: "wrong-mode" }).success, false);
+assert.equal(searchConfig.input.safeParse({ pagination: "cursor", page: 1 }).success, false);
+assert.equal(
+  searchConfig.cursorOutput.safeParse({
+    items: [],
+    pagination: {
+      page: 1,
+      pageSize: 20,
+      total: 0,
+      pageCount: 0,
+      hasNextPage: false,
+      hasPreviousPage: false,
+    },
+  }).success,
+  false,
+);
 const supportedListDate = "2026-10-04T15:59:00.123456+15:59";
 assert.equal(contracts.listDateTimeSchema.parse(supportedListDate), supportedListDate);
 assert.equal(contracts.listDateTimeSchema.safeParse("0000-01-01T00:00:00Z").success, false);
 assert.equal(contracts.listDateTimeSchema.safeParse("2026-10-04T00:00:00+16:00").success, false);
-assert.equal(offsetList.pagination, "offset");
-assert.equal(cursorList.pagination, "cursor");
-assert.equal(
-  offsetList.input.safeParse({
-    filter: { combinator: "and", rules: [{ field: "name", operator: "contains", value: "Alice" }] },
-  }).success,
-  true,
-);
-assert.equal(
-  offsetList.input.safeParse({
-    filter: { combinator: "and", rules: [{ field: "status", operator: "=", value: "active" }] },
-  }).success,
-  false,
-);
-
-// Compile invalid declarations without constructing them during the runtime probe.
-function _assertPackedListConstraints() {
-  const emptyEnum = {
-    ...listConfig,
-    filters: { name: { type: contracts.FILTER_FIELD_TYPES.ENUM, values: [] } },
-  } as const;
-  // @ts-expect-error Enum declarations require a nonempty values tuple.
-  contracts.defineListQuery(emptyEnum);
-  const falseNullable = {
-    ...listConfig,
-    filters: { name: { type: contracts.FILTER_FIELD_TYPES.TEXT, nullable: false } },
-  } as const;
-  // @ts-expect-error Nullable is an opt-in true marker, not an arbitrary boolean.
-  contracts.defineListQuery(falseNullable);
-  const nonTextConfig = {
-    ...listConfig,
-    item: listItemSchema.extend({
-      createdAt: z.date(),
-      verified: z.boolean(),
-      count: z.number(),
-      empty: z.null(),
-      missing: z.undefined(),
-      mixed: z.union([z.string(), z.number()]),
-    }),
-  };
-  // @ts-expect-error Packed declarations reject Date-output search fields.
-  contracts.defineListQuery({ ...nonTextConfig, search: ["createdAt"] });
-  // @ts-expect-error Packed declarations reject boolean-output search fields.
-  contracts.defineListQuery({ ...nonTextConfig, search: ["verified"] });
-  // @ts-expect-error Packed declarations reject number-output search fields.
-  contracts.defineListQuery({ ...nonTextConfig, search: ["count"] });
-  // @ts-expect-error Packed declarations reject null-only search fields.
-  contracts.defineListQuery({ ...nonTextConfig, search: ["empty"] });
-  // @ts-expect-error Packed declarations reject undefined-only search fields.
-  contracts.defineListQuery({ ...nonTextConfig, search: ["missing"] });
-  // @ts-expect-error Packed declarations reject mixed string and number outputs.
-  contracts.defineListQuery({ ...nonTextConfig, search: ["mixed"] });
-  const invalid = {
-    ...listConfig,
-    filters: { password: { type: contracts.FILTER_FIELD_TYPES.TEXT } },
-  } as const;
-  // @ts-expect-error Packed declarations reject filter keys outside returned items.
-  contracts.defineListQuery(invalid);
-  // @ts-expect-error Packed declarations keep the default sort within the actual whitelist.
-  contracts.defineListQuery({ ...listConfig, defaultSort: "status" });
-  const overlapping = {
-    ...listConfig,
-    filters: { status: { type: contracts.FILTER_FIELD_TYPES.TEXT } },
-  } as const;
-  // @ts-expect-error Packed declarations reject quick and advanced field collisions.
-  contracts.defineListQuery(overlapping);
-}
 
 // Calendar filters retain closed day bounds; the default instant schema retains half-open bounds.
-const calendarFilterSchema = contracts.createFilterTreeSchema(
-  contracts.userListDefinition.filters,
-  { dateValue: z.iso.date() },
-);
+const calendarFilterSchema = contracts.createFilterTreeSchema(contracts.userSearchConfig.filters, {
+  dateValue: z.iso.date(),
+});
 const sameDayFilter = {
   combinator: "and",
   rules: [{ field: "createdAt", operator: "between", value: ["2026-10-04", "2026-10-04"] }],
@@ -394,7 +321,7 @@ assert.equal(
   false,
 );
 assert.equal(
-  contracts.createFilterTreeSchema(contracts.userListDefinition.filters).safeParse({
+  contracts.createFilterTreeSchema(contracts.userSearchConfig.filters).safeParse({
     combinator: "and",
     rules: [
       {
@@ -406,3 +333,18 @@ assert.equal(
   }).success,
   false,
 );
+
+const formattedConfig = contracts.createSearchConfig({
+  item: z.object({ id: z.uuid(), instant: z.iso.datetime({ offset: true }), amount: z.string() }),
+  fields: {
+    instant: { valueType: contracts.VALUE_TYPES.DATE, search: true, sort: true },
+    amount: { valueType: contracts.VALUE_TYPES.MONEY, search: true },
+  },
+  defaultSort: "instant",
+});
+type _DateQueryKind = Assert<Equal<typeof formattedConfig.filters.instant.type, "dateTime">>;
+type _MoneyQueryKind = Assert<Equal<typeof formattedConfig.filters.amount.type, "number">>;
+assert.deepEqual(formattedConfig.filters, {
+  instant: { type: "dateTime" },
+  amount: { type: "number" },
+});

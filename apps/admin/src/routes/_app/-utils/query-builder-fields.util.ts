@@ -1,6 +1,6 @@
 import type { Field } from "react-querybuilder";
 
-import { FILTER_FIELD_TYPES, FILTER_OPERATORS, NULL_OPERATORS } from "@tenon/contracts";
+import { VALUE_TYPES, FILTER_OPERATORS, NULL_OPERATORS } from "@tenon/contracts";
 import type { FilterField, FilterFields } from "@tenon/contracts";
 export type FilterOperator =
   | (typeof FILTER_OPERATORS)[keyof typeof FILTER_OPERATORS][number]
@@ -15,16 +15,16 @@ function getValueEditor(
   labels: FilterLabels<FilterFields>[string],
 ): Pick<Field, "inputType" | "valueEditorType" | "values"> {
   switch (field.type) {
-    case FILTER_FIELD_TYPES.TEXT: {
+    case VALUE_TYPES.TEXT: {
       return { inputType: "text", valueEditorType: "text", values: undefined };
     }
-    case FILTER_FIELD_TYPES.NUMBER: {
+    case VALUE_TYPES.NUMBER: {
       return { inputType: "number", valueEditorType: "text", values: undefined };
     }
-    case FILTER_FIELD_TYPES.DATE: {
+    case VALUE_TYPES.DATE_TIME: {
       return { inputType: "date", valueEditorType: "text", values: undefined };
     }
-    case FILTER_FIELD_TYPES.ENUM: {
+    case VALUE_TYPES.ENUM: {
       return {
         inputType: "text",
         valueEditorType: (operator: string) =>
@@ -35,7 +35,7 @@ function getValueEditor(
         })),
       };
     }
-    case FILTER_FIELD_TYPES.BOOLEAN: {
+    case VALUE_TYPES.BOOLEAN: {
       return {
         inputType: "text",
         valueEditorType: "select",
@@ -67,7 +67,7 @@ export function createQueryBuilderFields<Fields extends FilterFields>(
       label: labels[name].label,
       operators: operators.map((operator) => ({ name: operator, label: labelOperator(operator) })),
       ...getValueEditor(field, labels[name]),
-      defaultValue: field.type === FILTER_FIELD_TYPES.BOOLEAN ? "true" : "",
+      defaultValue: field.type === VALUE_TYPES.BOOLEAN ? "true" : "",
     };
   });
 }

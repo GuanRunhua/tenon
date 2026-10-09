@@ -106,6 +106,58 @@ try {
     "--noEmit",
   ]);
   run(process.execPath, ["package-consumer.test.ts"]);
+  const invalidFixture = readFileSync(
+    new URL("./fixtures/package-consumer-invalid.test.ts", import.meta.url),
+    "utf8",
+  );
+  writeFileSync(join(TEMPORARY_DIRECTORY, "package-consumer-invalid.test.ts"), invalidFixture);
+  writeFileSync(
+    join(TEMPORARY_DIRECTORY, "tsconfig-invalid.json"),
+    JSON.stringify({
+      compilerOptions: { ...compilerOptions, types: ["node"] },
+      include: ["package-consumer-invalid.test.ts"],
+    }),
+  );
+  let diagnostics = "";
+  try {
+    execFileSync(
+      process.execPath,
+      [
+        join(compiler, readManifest(join(compiler, "package.json")).bin.tsc),
+        "--noEmit",
+        "-p",
+        "tsconfig-invalid.json",
+      ],
+      { cwd: TEMPORARY_DIRECTORY, encoding: "utf8", stdio: "pipe" },
+    );
+  } catch (error) {
+    assert.equal(error.status, 1);
+    diagnostics = error.stdout;
+  }
+  const fixtureLines = invalidFixture.split("\n");
+  const invalidRanges = fixtureLines.flatMap((line, index) =>
+    line.endsWith("// invalid")
+      ? [
+          {
+            start:
+              fixtureLines
+                .slice(0, index + 1)
+                .findLastIndex((candidate) => candidate.startsWith("createSearchConfig(")) + 1,
+            end: index + 1,
+          },
+        ]
+      : [],
+  );
+  assert.equal(invalidRanges.length, 10);
+  const diagnosticLines = [
+    ...diagnostics.matchAll(/package-consumer-invalid\.test\.ts\((\d+),/g),
+  ].map((match) => Number(match[1]));
+  for (const range of invalidRanges) {
+    assert.ok(
+      diagnosticLines.some((line) => line >= range.start && line <= range.end),
+      `Missing packed rejection at lines ${range.start}-${range.end}`,
+    );
+  }
   console.log("Packed package declarations and runtime consumers passed.");
 } finally {
   // The disposable consumer contains only files and packages created by this check.

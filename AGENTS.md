@@ -25,7 +25,7 @@ Single-tenant admin foundation: a TanStack Start SPA (`apps/admin`), a Hono/oRPC
 4. Every procedure declares its access level once. The API makes the final authorization decision; UI visibility grants nothing.
 5. Pin dependency versions exactly. A new dependency needs a stated reason; API, contracts and exceptions dependencies must run on workerd.
 6. Regenerate `apps/admin/src/route-tree.gen.ts` through its tooling rather than editing it. Add a new migration under `apps/api/drizzle/` rather than modifying a committed one.
-7. A change is done when root `pnpm check` passes; build, deployment or Worker changes also pass `pnpm build` and the Admin Wrangler dry run in [deploy/README.md](deploy/README.md#cloudflare-build-validation). Report each check you could not run and its missing prerequisite.
+7. During iteration, validate the affected scope as [test execution](docs/coding-standards/testing.md#execution) defines. Run root `pnpm check` at task closeout or before committing, rather than after every incremental fix or UI refinement. Build, deployment or Worker changes also pass `pnpm build` and the Admin Wrangler dry run in [deploy/README.md](deploy/README.md#cloudflare-build-validation). Report each check you could not run and its missing prerequisite.
 8. Name and place every file as [Files and layout](#files-and-layout) says, matching the files beside it.
 
 ## Files and layout
@@ -56,7 +56,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | `util` | Helper functions; an infrastructure util may take a `DbExecutor` for tables its area owns |
 
 - A directory's root holds only its main file. Every other file goes in the plural directory for its kind (`services/`, `schemas/`, `types/`, `constants/`, `utils/`, `providers/`, `interceptors/`, `templates/`, `seeds/`, `instances/`, `factories/`, `components/`, `hooks/`, `apis/`), created with its first file. Under `apps/admin/src/routes/`, kind directories take a `-` prefix, such as `-components/` and `-utils/`, because the route generator treats every other `.ts` or `.tsx` file there as a route.
-- Each Admin component has its own folder, `components/<group>/<component>/<component>.tsx`, named after the component in kebab-case without a kind suffix, such as `components/layout/app-layout/app-layout.tsx`. Its private subcomponents and tests sit beside it, with no `index.ts`. Groups are `layout/`, `brand/`, `locale/`, `appearance/`, `errors/` and `form/`. A route's `-components/` follows the same rule; `components/ui/` stays as the shadcn CLI writes it.
+- Each Admin component has its own folder, `components/<group>/<component>/<component>.tsx`, with its tests beside its main file and no `index.ts`. A composite may group private subcomponents under `components/<child>/<child>.tsx`; component-private files belong to its kind directories, and files shared by its children stay at the owning composite's level. Follow [component organization](docs/coding-standards/frontend.md#component-organization) when deciding what to extract. Groups are `layout/`, `brand/`, `locale/`, `appearance/`, `errors/` and `form/`. A route's `-components/` follows the same rule; `components/ui/` stays as the shadcn CLI writes it.
 
 | Directory | Main file at its root |
 | --- | --- |
@@ -90,7 +90,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | Change | Read |
 | --- | --- |
 | Any code | [general](docs/coding-standards/general.md), [naming](docs/coding-standards/naming.md), [TypeScript](docs/coding-standards/typescript.md), [project conventions](docs/conventions.md) |
-| New or changed behavior, or tests | [testing](docs/coding-standards/testing.md) |
+| New or changed behavior, tests, or test execution | [testing](docs/coding-standards/testing.md) |
 | RPC procedure, schema, error code, permission or access, as producer or consumer | [contracts rules](packages/contracts/AGENTS.md), [API design](docs/coding-standards/api-design.md) |
 | List search, filtering, sorting or pagination | [List query decision](docs/adr/0002-list-query-contract.md) |
 | Exception hierarchy, public error payload or transport error adapters | [Exceptions rules](packages/exceptions/AGENTS.md), [Error architecture decision](docs/adr/0001-transport-independent-errors.md) |
@@ -98,6 +98,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | API runtime entries, configuration, auth setup, logging | [API runtime](docs/api/runtime.md) |
 | Any API behavior | [API regression checks](docs/api/regression-checks.md) |
 | UI | [frontend standard](docs/coding-standards/frontend.md), [product context](PRODUCT.md), [Admin design system](apps/admin/DESIGN.md) |
+| Admin behavior | Follow the conditional pointers in [Admin instructions](apps/admin/AGENTS.md) to [application rules](docs/admin/application.md), [list queries](docs/admin/lists.md), [table UI](docs/admin/table-ui.md) or [management actions](docs/admin/management-actions.md), as applicable |
 | New module or package, new cross-workspace dependency | [architecture](docs/architecture.md) |
 | Dependencies; TypeScript, lint, format or Turbo configuration | [tooling](docs/tooling.md) |
 | Branches, worktrees, commits, PRs | [CONTRIBUTING.md](CONTRIBUTING.md) |
@@ -117,10 +118,10 @@ Run from the repository root, using Node from `.node-version` and pnpm from `pac
 | Build shared packages | `pnpm build:packages` |
 | Verify packed package consumers | `pnpm check:packages` |
 | Typecheck only | `pnpm exec turbo run typecheck` |
-| One test file | `pnpm --filter <admin\|api\|@tenon/contracts\|@tenon/exceptions> exec vp test run <path-inside-package>` |
+| Selected test files | `pnpm --filter <admin\|api\|@tenon/contracts\|@tenon/exceptions> exec vp test run --maxWorkers=4 <path-inside-package> [more-paths]` |
 | Generate a migration | `pnpm --filter api db:generate` |
 
-API tests, and therefore `pnpm check`, need `DATABASE_URL` exported in the shell. It must point at a PostgreSQL 18 server whose role can create and drop databases; each run creates and removes its own temporary database. Tests do not load `.env` files.
+Follow [test execution](docs/coding-standards/testing.md#execution) when running tests; [test tooling](docs/tooling.md#tests) explains runner defaults and workspace scheduling. API tests, and therefore `pnpm check`, need `DATABASE_URL` exported in the shell. It must point at a PostgreSQL 18 server whose role can create and drop databases; each run creates and removes its own temporary database. Tests do not load `.env` files.
 
 Shared packages export `dist` JavaScript and declarations. Root `check`, `test`, `build` and `dev` arrange their dependency builds. Before a direct workspace command or single-file test, run `pnpm build:packages` after installation or shared-package changes; this also prepares seed and auth-generation commands. Keep emitted artifacts out of Git.
 

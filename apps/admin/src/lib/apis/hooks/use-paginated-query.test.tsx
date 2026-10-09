@@ -16,29 +16,29 @@ import { removeCachedAccount, setCachedAccount } from "#/lib/apis/account/me.api
 import { getUserListQueryOptions, useGetUserList } from "#/lib/apis/user/get-user-list.api.ts";
 import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
-import { defineListQuery, FILTER_FIELD_TYPES, LIST_PAGINATION } from "@tenon/contracts";
+import { createSearchConfig, VALUE_TYPES, userSearchConfig } from "@tenon/contracts";
 import { TenonCommunicationException } from "@tenon/exceptions";
 
 import { usePaginatedQuery } from "./use-paginated-query.ts";
 
-const DEFINITION = defineListQuery({
+const DEFINITION = createSearchConfig({
   item: z.object({
     id: z.string(),
     title: z.string(),
     priority: z.number(),
     status: z.enum(["queued", "ready"]),
   }),
-  pagination: LIST_PAGINATION.OFFSET,
-  search: ["title"],
-  quickFilters: { status: z.enum(["queued", "ready"]) },
-  filters: { priority: { type: FILTER_FIELD_TYPES.NUMBER } },
-  sort: ["title", "priority"],
+  fields: {
+    title: { valueType: VALUE_TYPES.TEXT, keyword: true, sort: true },
+    priority: { valueType: VALUE_TYPES.NUMBER, search: true, sort: true },
+    status: { valueType: VALUE_TYPES.ENUM, search: true },
+  },
   defaultSort: "title",
   defaultPageSize: 50,
 });
-type Input = z.input<typeof DEFINITION.input>;
-type Page = z.output<typeof DEFINITION.output>;
-type Key = readonly ["synthetic-list", z.output<typeof DEFINITION.input>];
+type Input = z.input<typeof DEFINITION.offsetInput>;
+type Page = z.output<typeof DEFINITION.offsetOutput>;
+type Key = readonly ["synthetic-list", z.output<typeof DEFINITION.offsetInput>];
 const ACCOUNT: Parameters<typeof setCachedAccount>[1] = {
   id: "019a17e4-3c4b-7000-8000-000000000001",
   name: "Admin",
@@ -91,7 +91,7 @@ function createFixture() {
   const request =
     vi.fn<
       (
-        input: z.output<typeof DEFINITION.input>,
+        input: z.output<typeof DEFINITION.offsetInput>,
         context: QueryFunctionContext<Key>,
       ) => Promise<Page>
     >();
@@ -105,7 +105,7 @@ function createFixture() {
   > & {
     queryFn: QueryFunction<Page, Key>;
   } {
-    const normalized = DEFINITION.input.parse(input);
+    const normalized = DEFINITION.offsetInput.parse(input);
     return {
       queryKey: ["synthetic-list", normalized],
       queryFn: (context) => request(normalized, context),
@@ -157,9 +157,14 @@ it("seeds the effective page before source success, preserving all original inpu
     page: 99,
     pageSize: 100,
     q: "First",
-    status: "ready",
     sort: "-priority",
-    filter: { combinator: "and", rules: [{ field: "priority", operator: ">=", value: 0 }] },
+    filter: {
+      combinator: "and",
+      rules: [
+        { field: "priority", operator: ">=", value: 0 },
+        { field: "status", operator: "in", value: ["ready"] },
+      ],
+    },
   };
   const page = {
     ...PAGE,
@@ -285,49 +290,58 @@ it("uses native pending placeholders, new-address errors without old rows and sa
   expect(request).toHaveBeenCalledTimes(3);
 });
 
-it("rejects cursor outputs, missing query functions and undeclared filter values at compile time", () => {
+it("requires callable options factories and declared wire input fields at compile time", () => {
   const { getQueryOptions } = createFixture();
-  const cursor = defineListQuery({ ...DEFINITION, pagination: LIST_PAGINATION.CURSOR });
-  // A real cursor declaration must not satisfy the offset-only hook's result boundary.
-  const getCursorOptions = (_input: z.input<typeof cursor.input>) => ({
-    queryKey: ["cursor"],
-    queryFn: async () => cursor.output.parse({}),
-  });
   // These calls are compiler probes only; invalid inputs never mount or issue requests.
   function useInvalidQueries() {
-    // @ts-expect-error Cursor pagination has no effective offset page.
-    usePaginatedQuery(getCursorOptions, {});
     // @ts-expect-error The options factory must supply a callable query function.
     usePaginatedQuery((_input: Input) => ({ queryKey: ["missing"] }), {});
     // @ts-expect-error A skip token cannot be wrapped and called on request completion.
     usePaginatedQuery((_input: Input) => ({ queryKey: ["skipped"], queryFn: skipToken }), {});
-    // @ts-expect-error Only the declared status values may enter the query.
+    // @ts-expect-error Flat fields are not independent API request predicates.
     usePaginatedQuery(getQueryOptions, { status: "deleted" });
   }
   expectTypeOf(useInvalidQueries).toBeFunction();
 });
 
 const USER_REQUEST_CASES = [
-  { name: "successful completion", signOut: false },
-  { name: "sign-out during the request", signOut: true },
-];
+  { name: "offset successful completion", signOut: false, pagination: "offset" },
+  { name: "offset sign-out during the request", signOut: true, pagination: "offset" },
+  { name: "cursor successful completion", signOut: false, pagination: "cursor" },
+  { name: "cursor sign-out during the request", signOut: true, pagination: "cursor" },
+] as const;
 it.each(USER_REQUEST_CASES)(
   "uses the real Users hook and native RPC adapter for $name",
-  async ({ signOut }) => {
-    expect(USER_REQUEST_CASES).toHaveLength(2);
+  async ({ signOut, pagination }) => {
+    expect(USER_REQUEST_CASES).toHaveLength(4);
     const { queryClient } = createFixture();
     setCachedAccount(queryClient, ACCOUNT);
+    const input =
+      pagination === "cursor" ? { pagination: "cursor" as const, after: "anchor" } : { page: 99 };
+    const sourceOptions = getUserListQueryOptions(input);
     const capture = vi.fn<(query: ReturnType<typeof useGetUserList>) => void>();
     // Observe the public module hook after commit, retaining its actual transport and cache ownership.
     function UserProbe() {
-      const query = useGetUserList({ page: 99 });
+      const query = useGetUserList(input);
       useEffect(() => capture(query), [query]);
       return null;
     }
-    const page: NonNullable<ReturnType<typeof useGetUserList>["data"]> = {
-      items: [],
-      pagination: { ...PAGE.pagination, pageSize: 20, total: 0, pageCount: 0 },
-    };
+    const page =
+      pagination === "cursor"
+        ? userSearchConfig.cursorOutput.parse({
+            items: [],
+            pagination: {
+              pageSize: 20,
+              hasNextPage: false,
+              hasPreviousPage: true,
+              startCursor: null,
+              endCursor: null,
+            },
+          })
+        : userSearchConfig.offsetOutput.parse({
+            items: [],
+            pagination: { ...PAGE.pagination, pageSize: 20, total: 0, pageCount: 0 },
+          });
     const pending = Promise.withResolvers<Response>();
     const fetch = vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
     await act(async () => {
@@ -350,24 +364,27 @@ it.each(USER_REQUEST_CASES)(
     }
     expect(signal?.aborted).toBe(signOut);
     expect(
-      queryClient.getQueryCache().find({ queryKey: getUserListQueryOptions({ page: 99 }).queryKey })
-        ?.state.fetchStatus,
+      queryClient.getQueryCache().find({ queryKey: sourceOptions.queryKey })?.state.fetchStatus,
     ).toBe(signOut ? undefined : "fetching");
     await act(async () => pending.resolve(Response.json({ json: page })));
     await waitForQuery(() => expect(capture.mock.lastCall?.[0].isSuccess).toBe(!signOut));
-    expect(queryClient.getQueryData(getUserListQueryOptions({}).queryKey)).toStrictEqual(
+    expect(queryClient.getQueryData(sourceOptions.queryKey)).toStrictEqual(
       signOut ? undefined : page,
     );
+    expect(queryClient.getQueryData(getUserListQueryOptions({}).queryKey)).toStrictEqual(
+      signOut || pagination === "cursor" ? undefined : page,
+    );
     expect(
-      Boolean(queryClient.getQueryCache().find({ queryKey: getUserListQueryOptions({}).queryKey })),
-    ).toBe(!signOut);
-    expect(
-      Boolean(
-        queryClient
-          .getQueryCache()
-          .find({ queryKey: getUserListQueryOptions({ page: 99 }).queryKey }),
-      ),
-    ).toBe(!signOut);
+      queryClient.getQueryData(getUserListQueryOptions({ pagination: "cursor" }).queryKey),
+    ).toBeUndefined();
+    expect(Boolean(queryClient.getQueryCache().find({ queryKey: sourceOptions.queryKey }))).toBe(
+      !signOut,
+    );
+    const body = call?.[1]?.body;
+    if (typeof body !== "string") {
+      throw new Error("Expected the real SDK serialized request body");
+    }
+    expect(JSON.parse(body)).toStrictEqual({ json: userSearchConfig.input.parse(input) });
     expect(fetch).toHaveBeenCalledOnce();
   },
 );

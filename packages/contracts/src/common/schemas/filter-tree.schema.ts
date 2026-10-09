@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import {
-  FILTER_FIELD_TYPES,
+  VALUE_TYPES,
   FILTER_OPERATORS,
   FILTER_TEXT_MAX_LENGTH,
   MAX_FILTER_RULES,
@@ -14,13 +14,13 @@ import { createListDateSchema, listDateTimeSchema } from "./list-date.schema.ts"
 export type FilterField =
   | {
       type: Exclude<
-        (typeof FILTER_FIELD_TYPES)[keyof typeof FILTER_FIELD_TYPES],
-        typeof FILTER_FIELD_TYPES.ENUM
+        (typeof VALUE_TYPES)[keyof typeof VALUE_TYPES],
+        typeof VALUE_TYPES.ENUM | typeof VALUE_TYPES.DATE | typeof VALUE_TYPES.MONEY
       >;
       nullable?: true;
     }
   | {
-      type: typeof FILTER_FIELD_TYPES.ENUM;
+      type: typeof VALUE_TYPES.ENUM;
       values: readonly [string, ...string[]];
       nullable?: true;
     };
@@ -50,21 +50,19 @@ function createValueRuleSchema<Field extends string>(
 ) {
   const fieldSchema = z.literal(field);
   switch (definition.type) {
-    case FILTER_FIELD_TYPES.TEXT: {
+    case VALUE_TYPES.TEXT: {
       return z.strictObject({
         field: fieldSchema,
-        operator: z.enum(FILTER_OPERATORS[FILTER_FIELD_TYPES.TEXT]),
+        operator: z.enum(FILTER_OPERATORS[VALUE_TYPES.TEXT]),
         value: z.string().min(1).max(FILTER_TEXT_MAX_LENGTH),
       });
     }
-    case FILTER_FIELD_TYPES.NUMBER: {
+    case VALUE_TYPES.NUMBER: {
       return z.discriminatedUnion("operator", [
         z.strictObject({
           field: fieldSchema,
           operator: z.enum(
-            FILTER_OPERATORS[FILTER_FIELD_TYPES.NUMBER].filter(
-              (operator) => operator !== "between",
-            ),
+            FILTER_OPERATORS[VALUE_TYPES.NUMBER].filter((operator) => operator !== "between"),
           ),
           value: z.number(),
         }),
@@ -77,12 +75,12 @@ function createValueRuleSchema<Field extends string>(
           .refine(({ value: [from, to] }) => from <= to),
       ]);
     }
-    case FILTER_FIELD_TYPES.DATE: {
+    case VALUE_TYPES.DATE_TIME: {
       return z.discriminatedUnion("operator", [
         z.strictObject({
           field: fieldSchema,
           operator: z.enum(
-            FILTER_OPERATORS[FILTER_FIELD_TYPES.DATE].filter((operator) => operator !== "between"),
+            FILTER_OPERATORS[VALUE_TYPES.DATE_TIME].filter((operator) => operator !== "between"),
           ),
           value: dateValue,
         }),
@@ -98,13 +96,13 @@ function createValueRuleSchema<Field extends string>(
           }),
       ]);
     }
-    case FILTER_FIELD_TYPES.ENUM: {
+    case VALUE_TYPES.ENUM: {
       const valueSchema = z.enum(definition.values);
       return z.discriminatedUnion("operator", [
         z.strictObject({
           field: fieldSchema,
           operator: z.enum(
-            FILTER_OPERATORS[FILTER_FIELD_TYPES.ENUM].filter(
+            FILTER_OPERATORS[VALUE_TYPES.ENUM].filter(
               (operator) => operator === "=" || operator === "!=",
             ),
           ),
@@ -113,7 +111,7 @@ function createValueRuleSchema<Field extends string>(
         z.strictObject({
           field: fieldSchema,
           operator: z.enum(
-            FILTER_OPERATORS[FILTER_FIELD_TYPES.ENUM].filter(
+            FILTER_OPERATORS[VALUE_TYPES.ENUM].filter(
               (operator) => operator === "in" || operator === "notIn",
             ),
           ),
@@ -124,10 +122,10 @@ function createValueRuleSchema<Field extends string>(
         }),
       ]);
     }
-    case FILTER_FIELD_TYPES.BOOLEAN: {
+    case VALUE_TYPES.BOOLEAN: {
       return z.strictObject({
         field: fieldSchema,
-        operator: z.enum(FILTER_OPERATORS[FILTER_FIELD_TYPES.BOOLEAN]),
+        operator: z.enum(FILTER_OPERATORS[VALUE_TYPES.BOOLEAN]),
         value: z.boolean(),
       });
     }

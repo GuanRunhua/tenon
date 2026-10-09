@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
+import { z } from "zod";
 
-import { userListDefinition } from "@tenon/contracts";
+import { userSearchConfig } from "@tenon/contracts";
 
 import { getFilterValidation, toFilterTree } from "./filter-tree.util.ts";
 import { toListInput } from "./list-input.util.ts";
@@ -51,13 +52,13 @@ it.each(cases)(
             rules: [{ combinator: "or", rules: [{ field: "createdAt", operator, value }] }],
           },
         },
-        userListDefinition,
+        userSearchConfig,
       ),
     ).toStrictEqual({
+      pagination: "offset",
       page: 2,
       pageSize: 20,
       sort: "-createdAt",
-      status: "active",
       filter: {
         combinator: "and",
         rules: [{ combinator: "or", rules: [{ field: "createdAt", ...expected }] }],
@@ -79,9 +80,10 @@ it("uses local calendar rollover at month end and preserves non-date rules", () 
           ],
         },
       },
-      userListDefinition,
+      userSearchConfig,
     ),
   ).toStrictEqual({
+    pagination: "offset",
     page: 1,
     pageSize: 20,
     sort: "-createdAt",
@@ -104,7 +106,7 @@ it("retains calendar years below 100 instead of adding 1900", () => {
         rules: [{ field: "createdAt", operator: ">=", value: "0001-01-01" }],
       },
     },
-    userListDefinition,
+    userSearchConfig,
   );
   expect(input.filter?.rules).toStrictEqual([
     { field: "createdAt", operator: ">=", value: "0001-01-01T00:00:00.000Z" },
@@ -140,10 +142,10 @@ it("retains all four local-date boundary cases and five date operators", () => {
 });
 
 it.each(BOUNDARY_CASES)(
-  "keeps only convertible URL trees and drafts for $date in $timeZone",
+  "rejects unconvertible URL trees and drafts for $date in $timeZone",
   ({ timeZone, date, allowed }) => {
     vi.stubEnv("TZ", timeZone);
-    const schema = createListSearchSchema(userListDefinition);
+    const schema = createListSearchSchema(userSearchConfig);
     for (const { operator } of cases) {
       const rule = {
         id: "date-rule",
@@ -160,25 +162,74 @@ it.each(BOUNDARY_CASES)(
       };
       const search = { q: "Ada", pageSize: 50, filter };
       const isConvertible = allowed.includes(operator);
-      expect(schema.parse(search)).toStrictEqual(
-        isConvertible ? search : { q: "Ada", pageSize: 50 },
-      );
+      expect(schema.safeParse(search).success).toBe(isConvertible);
       const draft = { id: "date-group", combinator: "and", rules: [rule] };
-      expect(toFilterTree(draft, userListDefinition.filters).success).toBe(isConvertible);
-      expect(getFilterValidation(draft, userListDefinition.filters)).toStrictEqual({
+      expect(toFilterTree(draft, userSearchConfig.filters).success).toBe(isConvertible);
+      expect(getFilterValidation(draft, userSearchConfig.filters)).toStrictEqual({
         "date-group": isConvertible,
         "date-rule": isConvertible,
       });
-      const input = toListInput(search, userListDefinition);
-      expect(userListDefinition.input.safeParse(input).success).toBe(true);
-      expect(Object.hasOwn(input, "filter")).toBe(isConvertible);
-      expect(input.q).toBe("Ada");
-      expect(input.pageSize).toBe(50);
     }
   },
 );
 
-it("rejects malformed calendar values before conversion and preserves the other URL entries", () => {
+const CONVERTIBLE_BOUNDARIES = BOUNDARY_CASES.flatMap((boundary) =>
+  cases
+    .filter(({ operator }) => boundary.allowed.includes(operator))
+    .map(({ operator }) => ({ ...boundary, operator })),
+);
+const REJECTED_BOUNDARIES = BOUNDARY_CASES.flatMap((boundary) =>
+  cases
+    .filter(({ operator }) => !boundary.allowed.includes(operator))
+    .map(({ operator }) => ({ ...boundary, operator })),
+);
+it("retains fourteen convertible and six rejected operation-specific bounds", () => {
+  expect(CONVERTIBLE_BOUNDARIES).toHaveLength(14);
+  expect(REJECTED_BOUNDARIES).toHaveLength(6);
+});
+it.each(CONVERTIBLE_BOUNDARIES)(
+  "preserves valid $operator $date input in $timeZone",
+  ({ timeZone, date, operator }) => {
+    vi.stubEnv("TZ", timeZone);
+    const search = {
+      q: "Ada",
+      pageSize: 50,
+      filter: {
+        combinator: "and",
+        rules: [
+          { field: "createdAt", operator, value: operator === "between" ? [date, date] : date },
+        ],
+      },
+    };
+    expect(createListSearchSchema(userSearchConfig).parse(search)).toStrictEqual(search);
+    const input = toListInput(search, userSearchConfig);
+    expect(userSearchConfig.offsetInput.safeParse(input).success).toBe(true);
+    expect(Object.hasOwn(input, "filter")).toBe(true);
+    expect(input.q).toBe("Ada");
+    expect(input.pageSize).toBe(50);
+  },
+);
+it.each(REJECTED_BOUNDARIES)(
+  "rejects the whole $operator $date query in $timeZone",
+  ({ timeZone, date, operator }) => {
+    vi.stubEnv("TZ", timeZone);
+    const search = {
+      q: "Ada",
+      status: "active",
+      pageSize: 50,
+      filter: {
+        combinator: "and",
+        rules: [
+          { field: "createdAt", operator, value: operator === "between" ? [date, date] : date },
+        ],
+      },
+    };
+    expect(createListSearchSchema(userSearchConfig).safeParse(search).success).toBe(false);
+    expect(() => toListInput(search, userSearchConfig)).toThrow(z.ZodError);
+  },
+);
+
+it("rejects malformed calendar values before conversion and does not execute broader input from the other URL entries", () => {
   const invalidDates = ["invalid", "2026-02-30", "0000-01-01", "10000-01-01"];
   expect(invalidDates).toHaveLength(4);
   for (const value of invalidDates) {
@@ -186,15 +237,74 @@ it("rejects malformed calendar values before conversion and preserves the other 
       combinator: "and",
       rules: [{ field: "createdAt", operator: ">=", value }],
     };
-    expect(createListSearchSchema(userListDefinition).parse({ q: "Ada", filter })).toStrictEqual({
-      q: "Ada",
-    });
-    expect(toFilterTree(filter, userListDefinition.filters).success).toBe(false);
-    expect(toListInput({ q: "Ada", filter }, userListDefinition)).toStrictEqual({
-      page: 1,
-      pageSize: 20,
-      sort: "-createdAt",
-      q: "Ada",
-    });
+    const search = { q: "Ada", status: "active", filter };
+    expect(createListSearchSchema(userSearchConfig).safeParse(search).success).toBe(false);
+    expect(toFilterTree(filter, userSearchConfig.filters).success).toBe(false);
+    expect(() => toListInput(search, userSearchConfig)).toThrow(z.ZodError);
   }
+});
+
+it("converts ordinary scalar/multi enum and optional calendar bounds into one AND expression", () => {
+  vi.stubEnv("TZ", "Australia/Sydney");
+  expect(
+    toListInput(
+      {
+        name: "Ada",
+        status: ["active", "disabled"],
+        "createdAt.from": "2026-10-04",
+        "createdAt.to": "2026-10-04",
+        q: " Keyword ",
+      },
+      userSearchConfig,
+    ),
+  ).toStrictEqual({
+    pagination: "offset",
+    page: 1,
+    pageSize: 20,
+    sort: "-createdAt",
+    q: "Keyword",
+    filter: {
+      combinator: "and",
+      rules: [
+        { field: "name", operator: "contains", value: "Ada" },
+        { field: "status", operator: "in", value: ["active", "disabled"] },
+        {
+          field: "createdAt",
+          operator: "between",
+          value: ["2026-10-03T14:00:00.000Z", "2026-10-04T13:00:00.000Z"],
+        },
+      ],
+    },
+  });
+  expect(toListInput({ status: "active" }, userSearchConfig).filter?.rules).toStrictEqual([
+    { field: "status", operator: "in", value: ["active"] },
+  ]);
+  expect(
+    toListInput({ "createdAt.from": "2026-10-04" }, userSearchConfig).filter?.rules,
+  ).toStrictEqual([{ field: "createdAt", operator: ">=", value: "2026-10-03T14:00:00.000Z" }]);
+  expect(
+    toListInput({ "createdAt.to": "2026-10-04" }, userSearchConfig).filter?.rules,
+  ).toStrictEqual([{ field: "createdAt", operator: "<", value: "2026-10-04T13:00:00.000Z" }]);
+});
+it("keeps a fixed cursor caller's anchors and uses the same local-date expression", () => {
+  vi.stubEnv("TZ", "UTC");
+  const input = toListInput(
+    { after: "anchor", name: "Ada", "createdAt.to": "2026-10-31" },
+    userSearchConfig,
+    { pagination: "cursor" },
+  );
+  expect(input).toStrictEqual({
+    pagination: "cursor",
+    after: "anchor",
+    pageSize: 20,
+    sort: "-createdAt",
+    filter: {
+      combinator: "and",
+      rules: [
+        { field: "name", operator: "contains", value: "Ada" },
+        { field: "createdAt", operator: "<", value: "2026-11-01T00:00:00.000Z" },
+      ],
+    },
+  });
+  expect(input).not.toHaveProperty("page");
 });

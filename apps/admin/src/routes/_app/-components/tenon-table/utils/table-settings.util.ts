@@ -1,17 +1,16 @@
 import type { CellData, ColumnDef, RowData } from "@tanstack/react-table";
 
+import { tableSettingsSchema } from "#/routes/_app/-schemas/table-settings.schema.ts";
+
 import {
   TABLE_COLUMN_WIDTHS,
   TABLE_COLUMN_MIN_SIZE,
   TABLE_COLUMN_MAX_SIZE,
-} from "#/routes/_app/-components/tenon-table/constants/tenon-table.constants.ts";
-import type { TENON_TABLE_FEATURES } from "#/routes/_app/-components/tenon-table/constants/tenon-table.constants.ts";
-import type { TenonTableSettings } from "#/routes/_app/-components/tenon-table/types/tenon-table.types.ts";
-import { tableSettingsSchema } from "#/routes/_app/-schemas/table-settings.schema.ts";
+} from "../constants/tenon-table.constants.ts";
+import type { TENON_TABLE_FEATURES } from "../constants/tenon-table.constants.ts";
+import type { TenonTableSettings } from "../types/tenon-table.types.ts";
 
-export type ReconciledTableSettings = Required<
-  Pick<TenonTableSettings, "order" | "hidden" | "pinning" | "sizes">
->;
+export type ReconciledTableSettings = Required<TenonTableSettings>;
 type ColumnDefaults = {
   id: string;
   size: number;
@@ -19,6 +18,8 @@ type ColumnDefaults = {
   maxSize: number;
   canHide: boolean;
   canPin: boolean;
+  canResize: boolean;
+  grow: number;
   defaultHidden: boolean;
   defaultPin?: "start" | "end";
 };
@@ -51,6 +52,14 @@ export function getTableSettingsDefaults<Row extends RowData, Value extends Cell
     const widths: Readonly<Record<string, number>> = TABLE_COLUMN_WIDTHS;
     const minSize = column.minSize ?? TABLE_COLUMN_MIN_SIZE;
     const maxSize = column.maxSize ?? TABLE_COLUMN_MAX_SIZE;
+    const isData = "accessorKey" in column || "accessorFn" in column;
+    const grow = column.meta?.grow ?? isData;
+    let growthWeight = 0;
+    if (grow === true) {
+      growthWeight = 1;
+    } else if (typeof grow === "number" && Number.isFinite(grow) && grow > 0) {
+      growthWeight = grow;
+    }
     leaves.push({
       id,
       minSize,
@@ -64,6 +73,8 @@ export function getTableSettingsDefaults<Row extends RowData, Value extends Cell
       ),
       canHide: column.enableHiding !== false,
       canPin: column.enablePinning !== false,
+      canResize: column.enableResizing !== false,
+      grow: growthWeight,
       defaultHidden: column.meta?.defaultHidden ?? false,
       defaultPin: column.meta?.defaultPin,
     });
@@ -103,6 +114,7 @@ export function reconcileTableSettings(
   const start: string[] = [];
   const end: string[] = [];
   const sizes: Record<string, number> = {};
+  const grow: Record<string, number> = {};
   for (const column of defaults.columns) {
     const isNew = value.order !== undefined && !value.order.includes(column.id);
     if (
@@ -125,6 +137,7 @@ export function reconcileTableSettings(
       column.maxSize,
       Math.max(column.minSize, value.sizes?.[column.id] ?? column.size),
     );
+    grow[column.id] = value.grow?.[column.id] ?? column.grow;
   }
   if (value.pinning) {
     const canPin = (id: string) =>
@@ -132,7 +145,28 @@ export function reconcileTableSettings(
     start.unshift(...new Set(value.pinning.start.filter(canPin)));
     end.push(...new Set(value.pinning.end.filter((id) => canPin(id) && !start.includes(id))));
   }
-  return { order, hidden, pinning: { start: [...new Set(start)], end: [...new Set(end)] }, sizes };
+  // Canonical saves mark known ids with grow; missing ids still retain their legacy width intent.
+  const resized = [
+    ...(value.resized ?? []),
+    ...defaults.columns
+      .filter(
+        (column) =>
+          sizes[column.id] !== column.size &&
+          (value.resized === undefined ||
+            (value.grow !== undefined && !Object.hasOwn(value.grow, column.id))),
+      )
+      .map((column) => column.id),
+  ];
+  return {
+    order,
+    hidden,
+    pinning: { start: [...new Set(start)], end: [...new Set(end)] },
+    sizes,
+    grow,
+    resized: [...new Set(resized.filter((id) => declared.includes(id)))],
+    density: value.density ?? "standard",
+    enableColumnResizing: value.enableColumnResizing ?? true,
+  };
 }
 
 // Retain permission-gated/removed ids in raw preferences so returning columns recover them.
@@ -155,25 +189,32 @@ export function mergeTableSettings(
       ...Object.fromEntries(Object.entries(raw?.sizes ?? {}).filter(([id]) => !known.has(id))),
       ...next.sizes,
     },
+    grow: {
+      ...Object.fromEntries(Object.entries(raw?.grow ?? {}).filter(([id]) => !known.has(id))),
+      ...next.grow,
+    },
+    resized: [
+      ...new Set([
+        ...(raw?.resized ?? []).filter((id) => !known.has(id) || next.resized.includes(id)),
+        ...next.resized,
+      ]),
+    ],
+    density: next.density,
+    enableColumnResizing: next.enableColumnResizing,
   };
 }
 
-// Narrow viewports apply module end pins only; wider ones release inner pins until space remains.
+// Apply saved pins in every viewport; wider ones release inner pins until space remains.
 export function getAppliedTablePinning(
-  defaults: TableSettingsDefaults,
   settings: ReconciledTableSettings,
   desktop: boolean,
   width: number,
 ) {
   const visible = (id: string) => !settings.hidden.includes(id);
-  const pinning = desktop
-    ? { start: settings.pinning.start.filter(visible), end: settings.pinning.end.filter(visible) }
-    : {
-        start: [],
-        end: defaults.columns
-          .filter((column) => column.canPin && column.defaultPin === "end" && visible(column.id))
-          .map((column) => column.id),
-      };
+  const pinning = {
+    start: settings.pinning.start.filter(visible),
+    end: settings.pinning.end.filter(visible),
+  };
   const total = (ids: string[]) => ids.reduce((sum, id) => sum + (settings.sizes[id] ?? 0), 0);
   let isCapped = false;
   if (desktop && width > 0) {
@@ -204,9 +245,4 @@ export function pinTableColumn(
     end.unshift(id);
   }
   return { ...settings, pinning: { start, end } };
-}
-
-// Column Reset leaves density to its own control and removes an otherwise empty value.
-export function resetTableSettings(settings: TenonTableSettings | null): TenonTableSettings | null {
-  return settings?.density ? { density: settings.density } : null;
 }

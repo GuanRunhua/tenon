@@ -4,12 +4,13 @@ import { afterEach, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import type { z } from "zod";
 
 import { removeCachedAccount } from "#/lib/apis/account/me.api.ts";
+import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
 import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
-import type { userListDefinition } from "@tenon/contracts";
+import { userSearchConfig } from "@tenon/contracts";
 
 import { getUserListQueryOptions, useGetUserList } from "./get-user-list.api.ts";
 const FIRST_INPUT = { page: 1, pageSize: 20, sort: "-createdAt" } as const;
-const FIRST_PAGE: z.output<typeof userListDefinition.output> = {
+const FIRST_PAGE: z.output<typeof userSearchConfig.offsetOutput> = {
   items: [
     {
       id: "019a17e4-3c4b-7000-8000-000000000001",
@@ -29,10 +30,20 @@ const FIRST_PAGE: z.output<typeof userListDefinition.output> = {
     hasPreviousPage: false,
   },
 };
+const CURSOR_PAGE: z.output<typeof userSearchConfig.cursorOutput> = {
+  items: FIRST_PAGE.items,
+  pagination: {
+    pageSize: 20,
+    hasNextPage: true,
+    hasPreviousPage: false,
+    startCursor: "start",
+    endCursor: "end",
+  },
+};
 afterEach(() => vi.restoreAllMocks());
 it("supplies a callable query function with concrete public options and result types", () => {
   const options = getUserListQueryOptions({});
-  type Page = z.output<typeof userListDefinition.output>;
+  type Page = z.output<typeof userSearchConfig.offsetOutput>;
   type Key = typeof options.queryKey;
   expectTypeOf(options).toExtend<
     UseQueryOptions<Page, TenonClientError, Page, Key> & { queryFn: QueryFunction<Page, Key> }
@@ -40,7 +51,14 @@ it("supplies a callable query function with concrete public options and result t
   expectTypeOf(options.queryFn).returns.resolves.toEqualTypeOf<Page>();
   expectTypeOf(options.queryFn).parameter(0).toHaveProperty("signal").toEqualTypeOf<AbortSignal>();
   expectTypeOf(options.queryFn).parameter(0).toHaveProperty("client").toEqualTypeOf<QueryClient>();
-  expectTypeOf(useGetUserList).returns.toEqualTypeOf<UseQueryResult<Page, TenonClientError>>();
+  const useOffsetList = (input: z.input<typeof userSearchConfig.offsetInput>) =>
+    useGetUserList(input);
+  const useCursorList = (input: z.input<typeof userSearchConfig.cursorInput>) =>
+    useGetUserList(input);
+  expectTypeOf(useOffsetList).returns.toEqualTypeOf<UseQueryResult<Page, TenonClientError>>();
+  expectTypeOf(useCursorList).returns.toEqualTypeOf<
+    UseQueryResult<z.output<typeof userSearchConfig.cursorOutput>, TenonClientError>
+  >();
 });
 it("does not lend another address's cached rows to a failed request", async () => {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -69,7 +87,7 @@ it("does not lend another address's cached rows to a failed request", async () =
 });
 it("normalizes omitted and explicit pagination defaults before constructing keys", () => {
   expect(getUserListQueryOptions({}).queryKey).toStrictEqual(
-    getUserListQueryOptions({ page: 1, pageSize: 20 }).queryKey,
+    getUserListQueryOptions({ pagination: "offset", page: 1, pageSize: 20 }).queryKey,
   );
 });
 it("clears all user-list addresses at an authentication boundary while preserving public caches", () => {
@@ -87,12 +105,66 @@ it("clears all user-list addresses at an authentication boundary while preservin
   };
   cache.setQueryData(getUserListQueryOptions(sourceInput).queryKey, effective);
   cache.setQueryData(getUserListQueryOptions({ ...FIRST_INPUT, page: 3 }).queryKey, effective);
+  const cursorOptions = getUserListQueryOptions({ pagination: "cursor" });
+  const anchoredOptions = getUserListQueryOptions({ pagination: "cursor", after: "position" });
+  cache.setQueryData(cursorOptions.queryKey, CURSOR_PAGE);
+  cache.setQueryData(anchoredOptions.queryKey, CURSOR_PAGE);
   cache.setQueryData(["public-health"], { healthy: true });
   removeCachedAccount(cache);
   expect(cache.getQueryData(getUserListQueryOptions(sourceInput).queryKey)).toBeUndefined();
   expect(cache.getQueryData(["public-health"])).toStrictEqual({ healthy: true });
+  expect(cache.getQueryData(cursorOptions.queryKey)).toBeUndefined();
+  expect(cache.getQueryData(anchoredOptions.queryKey)).toBeUndefined();
   expect(
     cache.getQueryData(getUserListQueryOptions({ ...FIRST_INPUT, page: 3 }).queryKey),
   ).toBeUndefined();
   cache.clear();
+});
+
+it("retains generated SDK keys and distinct cursor first/after/before addresses", () => {
+  const cursor = getUserListQueryOptions({ pagination: "cursor" });
+  const after = getUserListQueryOptions({ pagination: "cursor", after: "position" });
+  const before = getUserListQueryOptions({ pagination: "cursor", before: "position" });
+  expect(cursor.queryKey).toStrictEqual(
+    orpcQuery.user.list.queryKey({ input: userSearchConfig.input.parse({ pagination: "cursor" }) }),
+  );
+  expect(cursor.queryKey).not.toStrictEqual(getUserListQueryOptions({}).queryKey);
+  expect(after.queryKey).not.toStrictEqual(cursor.queryKey);
+  expect(before.queryKey).not.toStrictEqual(after.queryKey);
+  expectTypeOf(cursor.queryFn).returns.resolves.toEqualTypeOf<
+    z.output<typeof userSearchConfig.cursorOutput>
+  >();
+  expectTypeOf(cursor.queryFn).returns.resolves.not.toBeAny();
+  expectTypeOf(cursor.queryFn).parameter(0).toHaveProperty("signal").toEqualTypeOf<AbortSignal>();
+  expectTypeOf(cursor.queryFn).parameter(0).toHaveProperty("client").toEqualTypeOf<QueryClient>();
+});
+
+const WRONG_MODE_CASES = ["offset", "cursor"] as const;
+it("retains both response-mode mismatch directions", () => {
+  expect(WRONG_MODE_CASES).toHaveLength(2);
+});
+it.each(WRONG_MODE_CASES)("rejects a wrong-mode response for a checked %s caller", async (mode) => {
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const fetch = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(Response.json({ json: mode === "cursor" ? FIRST_PAGE : CURSOR_PAGE }));
+  const options = getUserListQueryOptions(
+    mode === "cursor" ? { pagination: "cursor" } : { pagination: "offset" },
+  );
+  await expect(cache.fetchQuery(options)).rejects.toMatchObject({ name: "ZodError" });
+  expect(cache.getQueryData(options.queryKey)).toBeUndefined();
+  expect(fetch).toHaveBeenCalledOnce();
+  cache.clear();
+});
+it("validates field conditions before a native query can construct a broader address", () => {
+  const fetch = vi.spyOn(globalThis, "fetch");
+  expect(() =>
+    getUserListQueryOptions({
+      filter: {
+        combinator: "and",
+        rules: [{ field: "status", operator: "in", value: ["unsupported"] }],
+      },
+    }),
+  ).toThrow("Invalid option");
+  expect(fetch).not.toHaveBeenCalled();
 });

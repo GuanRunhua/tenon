@@ -2,8 +2,8 @@ import { and, asc, desc, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { z } from "zod";
 
-import { FILTER_FIELD_TYPES, LIST_PAGINATION } from "@tenon/contracts";
-import type { ListDefinition, ListPagination } from "@tenon/contracts";
+import { VALUE_TYPES } from "@tenon/contracts";
+import type { SearchConfig, LIST_PAGINATION } from "@tenon/contracts";
 
 import type { ListColumns } from "./types/list-columns.types.ts";
 import type { CursorCallbacks, ListQueryInput, OffsetCallbacks } from "./types/list-query.types.ts";
@@ -16,39 +16,42 @@ function isTextColumn(column: PgColumn) {
 }
 
 // Bind declared fields to real columns; services retain query execution and business data scope.
-export function createListQuery<
-  Definition extends ListDefinition,
-  Table extends PgTable,
-  const Pagination extends ListPagination,
->(
-  definition: Definition & { pagination: Pagination },
+export function createListQuery<Definition extends SearchConfig, Table extends PgTable>(
+  definition: Definition,
   originalTable: Table,
   columns: ListColumns<NoInfer<Definition>, Table>,
 ) {
-  const originalColumns: Readonly<Record<string, PgColumn>> = columns(originalTable);
+  const originalFields = columns(originalTable);
   // Reject incompatible mappings before either pagination mode can generate invalid SQL.
   for (const field of definition.search) {
-    if (!isTextColumn(getListColumn(originalColumns, field))) {
+    if (!isTextColumn(getListColumn(originalFields, field))) {
       throw new Error(`Search field must map to a text column: ${field}`);
     }
   }
   for (const [field, filter] of Object.entries(definition.filters)) {
-    const column = getListColumn(originalColumns, field);
+    const mapping = originalFields[field];
+    if (mapping && "expression" in mapping) {
+      if (mapping.type !== filter.type) {
+        throw new Error(`Incompatible derived filter: ${field}`);
+      }
+      continue;
+    }
+    const column = getListColumn(originalFields, field);
     let isCompatible = false;
     switch (filter.type) {
-      case FILTER_FIELD_TYPES.TEXT:
+      case VALUE_TYPES.TEXT:
         isCompatible = isTextColumn(column);
         break;
-      case FILTER_FIELD_TYPES.NUMBER:
+      case VALUE_TYPES.NUMBER:
         isCompatible =
           column.dataType.startsWith("number") ||
           column.dataType.startsWith("bigint") ||
           column.dataType === "string numeric";
         break;
-      case FILTER_FIELD_TYPES.DATE:
+      case VALUE_TYPES.DATE_TIME:
         isCompatible = isTimestampColumn(column);
         break;
-      case FILTER_FIELD_TYPES.ENUM: {
+      case VALUE_TYPES.ENUM: {
         isCompatible =
           isTextColumn(column) ||
           column.columnType === "PgEnumColumn" ||
@@ -59,7 +62,7 @@ export function createListQuery<
         }
         break;
       }
-      case FILTER_FIELD_TYPES.BOOLEAN:
+      case VALUE_TYPES.BOOLEAN:
         isCompatible = column.dataType === "boolean";
         break;
     }
@@ -67,30 +70,29 @@ export function createListQuery<
       throw new Error(`Incompatible ${filter.type} filter column: ${field}`);
     }
   }
-  if (definition.pagination === LIST_PAGINATION.CURSOR) {
-    const idColumn = getListColumn(originalColumns, "id");
+  // Cursor compatibility belongs to the selected request, so offset-only mappings remain valid.
+  function validateCursorSort(sortField: string) {
+    const idColumn = getListColumn(originalFields, "id");
     if (!idColumn.notNull || idColumn.dataType !== "string uuid") {
       throw new Error("Cursor id column must be a non-null UUID");
     }
-    for (const field of definition.sort) {
-      const column = getListColumn(originalColumns, field);
-      if (!column.notNull) {
-        throw new Error(`Cursor sort field must be non-null: ${field}`);
-      }
-      if (
-        (column.columnType === "PgTimestamp" || column.columnType === "PgTimestampString") &&
-        !isTimestampColumn(column)
-      ) {
-        throw new Error(`Cursor timestamp sort field must include a timezone: ${field}`);
-      }
-      createCursorCodec(field, column);
+    const column = getListColumn(originalFields, sortField);
+    if (!column.notNull) {
+      throw new Error(`Cursor sort field must be non-null: ${sortField}`);
     }
+    if (
+      (column.columnType === "PgTimestamp" || column.columnType === "PgTimestampString") &&
+      !isTimestampColumn(column)
+    ) {
+      throw new Error(`Cursor timestamp sort field must include a timezone: ${sortField}`);
+    }
+    return column;
   }
   // The id tie-breaker follows the selected sort direction, reversing together for previous pages.
   function orderBy(table: Table, sort: string, isReversed = false) {
     const isDescending = sort.startsWith("-");
     const sortField = isDescending ? sort.slice(1) : sort;
-    const mapped: Readonly<Record<string, PgColumn>> = columns(table);
+    const mapped = columns(table);
     const direction = isDescending !== isReversed ? desc : asc;
     return [direction(getListColumn(mapped, sortField)), direction(getListColumn(mapped, "id"))];
   }
@@ -148,7 +150,7 @@ export function createListQuery<
     const query = compile(input);
     const isDescending = input.sort.startsWith("-");
     const sortField = isDescending ? input.sort.slice(1) : input.sort;
-    const codec = createCursorCodec(input.sort, getListColumn(originalColumns, sortField));
+    const codec = createCursorCodec(input.sort, validateCursorSort(sortField));
     const isBefore = input.before !== undefined;
     const token = isBefore ? input.before : input.after;
     const anchor =
@@ -159,7 +161,7 @@ export function createListQuery<
       if (!anchor) {
         return query.where(table);
       }
-      const mapped: Readonly<Record<string, PgColumn>> = columns(table);
+      const mapped = columns(table);
       const left = sql`(${getListColumn(mapped, sortField)}, ${getListColumn(mapped, "id")})`;
       const right = sql`(${anchor.value}, ${anchor.id})`;
       let operator = isLessThan ? sql`<` : sql`>`;
@@ -175,7 +177,11 @@ export function createListQuery<
         orderBy: (table) => orderBy(table, input.sort, isBefore),
         limit: input.pageSize + 1,
         cursorValue: (table) => {
-          const column = getListColumn(columns(table), sortField);
+          const mapping = columns(table)[sortField];
+          if (!mapping || "expression" in mapping) {
+            throw new Error(`Missing cursor column: ${sortField}`);
+          }
+          const column = mapping;
           return isTimestampColumn(column)
             ? sql<string>`to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`
             : sql`${column}`.mapWith(column);
@@ -201,10 +207,5 @@ export function createListQuery<
       },
     };
   }
-  const modes = {
-    [LIST_PAGINATION.OFFSET]: { paginateOffset },
-    [LIST_PAGINATION.CURSOR]: { paginateCursor },
-  };
-  const mode: Pagination = definition.pagination;
-  return { compile, ...modes[mode] };
+  return { compile, paginateOffset, paginateCursor };
 }

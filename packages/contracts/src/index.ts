@@ -23,11 +23,11 @@ export type { ResetUserPasswordInput } from "./modules/user/schemas/reset-user-p
 export { USER_OPERATIONS } from "./modules/user/constants/user-operations.constants.ts";
 export type { UserOperation } from "./modules/user/constants/user-operations.constants.ts";
 export { getAllowedUserOperations } from "./modules/user/utils/user-operations.util.ts";
-export { userListDefinition } from "./modules/user/factories/user-list.factory.ts";
+export { userSearchConfig } from "./modules/user/factories/user-search.factory.ts";
 export type {
   ListUsersInput,
   ListUsersOutput,
-} from "./modules/user/factories/user-list.factory.ts";
+} from "./modules/user/factories/user-search.factory.ts";
 export {
   PAGE_SIZE_OPTIONS,
   DEFAULT_PAGE_SIZE,
@@ -36,11 +36,11 @@ export {
   FILTER_TEXT_MAX_LENGTH,
   MAX_FILTER_RULES,
   LIST_PAGINATION,
-  FILTER_FIELD_TYPES,
+  VALUE_TYPES,
   FILTER_OPERATORS,
   NULL_OPERATORS,
 } from "./common/constants/list-query.constants.ts";
-export { defineListQuery } from "./common/factories/list-query.factory.ts";
+export { createSearchConfig } from "./common/factories/search-config.factory.ts";
 export { createFilterTreeSchema } from "./common/schemas/filter-tree.schema.ts";
 export { listDateTimeSchema } from "./common/schemas/list-date.schema.ts";
 export {
@@ -52,7 +52,7 @@ export {
 export type {
   FilterField,
   FilterFields,
-  FilterFieldType,
+  ValueType,
   FilterTree,
   FilterTreeInput,
   ListItemSchema,
@@ -61,8 +61,12 @@ export type {
   ListPageSize,
   ListPagination,
   ListQueryParameter,
-  ListQueryConfig,
-  ListDefinition,
+  SearchField,
+  SearchFields,
+  SearchSortKey,
+  SearchCapabilityKey,
+  SearchFilterFields,
+  SearchConfig,
 } from "./common/types/list-query.types.ts";
 export type {
   Appearance,

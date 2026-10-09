@@ -22,33 +22,31 @@ They bind the [API design standard](../../docs/coding-standards/api-design.md), 
 
 ## List declarations
 
-- Use [defineListQuery](src/common/factories/list-query.factory.ts) to derive a list procedure's `.input(definition.input)` and `.output(definition.output)`; its access declaration still follows [Procedures](#procedures). Export the module-owned definition through the package entry when API or Admin needs its metadata.
-- Use `LIST_PAGINATION` and `FILTER_FIELD_TYPES` from [list-query.constants.ts](src/common/constants/list-query.constants.ts); their union types and validation schemas derive from these objects. The factory, supporting schemas, constants and types are public at the package root.
-- Keep keyword fields, quick-filter keys, advanced-filter keys and sortable keys within the item schema, which must return `id`. Quick filters cannot overlap advanced filters or replace a protocol parameter; the default sort must belong to the nonempty sort whitelist.
-- Preserve `defineListQuery`'s `Search extends readonly ListSearchKey<NoInfer<Item>>[]` constraint: search keys come from string outputs of the row schema, including nullable/optional strings and string enums. ISO datetime and UUID schemas also output strings, so the API must still check whether their mapped database columns support text search.
-- Keep `FilterField` as compile-time declaration metadata with `nullable?: true` and readonly nonempty enum tuples, without an unused runtime schema solely for type inference. [filter-tree.schema.ts](src/common/schemas/filter-tree.schema.ts) owns the strict two-level, ten-rule tree, operator/value validation and ISO instant bounds; its `dateValue` option accepts the Admin calendar-date schema without duplicating tree validation.
-- [list-date.schema.ts](src/common/schemas/list-date.schema.ts) owns the supported date profile: native ISO validation, years 0001–9999 and `Z` or offsets through ±15:59. Default date filters and cursor values reuse `listDateTimeSchema`; calendar-date overrides retain the year check, so unsupported dates fail before querying PostgreSQL without losing valid offsets or fractional precision. Calendar-date ranges have inclusive bounds and accept the same day; instant ranges remain half-open and require a strictly later end, including sub-millisecond precision.
+- Use [createSearchConfig](src/common/factories/search-config.factory.ts) to derive a list procedure's input/output schemas and export the module-owned config. Its item schema owns the public keys and row type; fields is a typed subset declaring valueType, keyword, search and sort once. Omitted capabilities are disabled; defaultSort belongs to an enabled sort key.
+- Use VALUE_TYPES and LIST_PAGINATION from [list-query.constants.ts](src/common/constants/list-query.constants.ts). These are erasable as-const objects. Config contains no selected pagination mode: callers omit pagination for offset or send pagination: "cursor", including the first cursor request. Use the matching offsetInput/cursorInput and offsetOutput/cursorOutput schemas for checked mode-specific consumers; input/output expose the operation's union.
+- Preserve item-owned key/type inference with NoInfer and reject inline and predeclared extra keys. keyword permits non-null string outputs, including nullable/optional strings and string enums; API mappings still prove SQL text compatibility. Generated date-bound keys and protocol parameters cannot collide with declared fields.
+- Derive finite string-enum query choices from the item-field schema using public Zod APIs. Ordinary optional/nullable/readonly/default wrappers and synchronous refinements retain their accepted identity-preserving choices. Reject unsupported catch/value-changing/async enumeration; row defaults do not create omitted query conditions. Page-owned display maps supply labels, icons and tones, never legal-value authority.
+- Keep FilterField/FilterFields as derived compiler/editor metadata, with nullable?: true and nonempty string-enum choices. [filter-tree.schema.ts](src/common/schemas/filter-tree.schema.ts) owns the strict two-level, ten-rule expression and operator/value validation. Both ordinary and RQB editors submit this Tenon-owned expression at the API boundary; ordinary URL/draft values remain independent of RQB identities.
+- DATE/DATE_TIME presentation derives the existing DATE_TIME query family; MONEY presentation derives the existing NUMBER family using raw numeric values. This retains prior display/query combinations without SQL-date support, currency/unit transformations or new exact-money operators. Timestamp filters keep the [supported date profile](src/common/schemas/list-date.schema.ts): native ISO validation, years 0001–9999 and Z or offsets through ±15:59, preserving fractional precision. Calendar overrides use inclusive days/same-day bounds; converted API instant ranges are half-open with a strictly later end.
+- The same procedure supports both page shapes. Reject mode-incompatible page/after/before keys, both anchors and unknown modes; preserve normalized field issue paths. Independent keyword, sort and pageSize remain separate from the one field-condition expression.
 
-Example using module-owned row and status schemas:
+Example using the existing row schema, which already owns status choices:
 
 ```ts
-export const userListDefinition = defineListQuery({
-  item: userListItemSchema,
-  pagination: LIST_PAGINATION.OFFSET,
-  search: ["name", "email"],
-  quickFilters: { status: userStatusSchema },
-  filters: {
-    name: { type: FILTER_FIELD_TYPES.TEXT },
-    email: { type: FILTER_FIELD_TYPES.TEXT },
-    createdAt: { type: FILTER_FIELD_TYPES.DATE },
+export const userSearchConfig = createSearchConfig({
+  item: userSchema,
+  fields: {
+    name: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true, sort: true },
+    email: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true },
+    status: { valueType: VALUE_TYPES.ENUM, search: true },
+    createdAt: { valueType: VALUE_TYPES.DATE_TIME, search: true, sort: true },
   },
-  sort: ["name", "createdAt"],
   defaultSort: "-createdAt",
   defaultPageSize: 20,
 });
 ```
 
-The [API design standard](../../docs/coding-standards/api-design.md#list-queries) owns the wire shape and pagination correction policy. Preserve source and packed-consumer inference for the definition, input, output and pagination mode, plus normalized validation issue paths; per-operation coverage is in [list-query regressions](../../docs/api/regression-checks.md#list-query-contract).
+The [API design standard](../../docs/coding-standards/api-design.md#list-queries) owns wire policy. Preserve actual source and packed-consumer config/request/response inference, including default/explicit-offset equivalence and checked cursor results; [list-query regressions](../../docs/api/regression-checks.md#list-query-contract) own SQL/runtime obligations.
 
 ## Permissions
 
@@ -61,4 +59,4 @@ The [API design standard](../../docs/coding-standards/api-design.md#list-queries
 
 - Preserve unit coverage for pure permission helpers, including [empty-grant denial](src/permissions/ability.factory.test.ts). [API access coverage](../../apps/api/src/modules/orpc.router.test.ts) checks implemented module keys as well as all walked paths and access values: a contract walk alone can include unimplemented hidden contracts. "Declared exactly once" still needs review, because the test cannot prove it.
 - After a contract change, check this package and both apps, including the [real Admin client's inferred output](../../apps/admin/src/lib/instances/orpc.instance.test.ts), so a consumer cannot silently degrade to `any`. Root `pnpm check` covers all workspaces; a contracts-only test run does not.
-- Run `pnpm build:packages` before a direct workspace command after installation or library changes. One file: `pnpm --filter @tenon/contracts exec vp test run <path>`. `pnpm check:packages` separately validates all packed entries and declaration inference without workspace source.
+- Run `pnpm build:packages` before a direct workspace command after installation or library changes. Selected files: `pnpm --filter @tenon/contracts exec vp test run --maxWorkers=4 <path> [more-paths]`; follow [test execution](../../docs/coding-standards/testing.md#execution). `pnpm check:packages` separately validates all packed entries and declaration inference without workspace source.

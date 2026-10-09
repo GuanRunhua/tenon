@@ -9,6 +9,8 @@ export default defineConfig({
         return [cloudflare({ viteEnvironment: { name: "worker" } })];
       }),
   test: {
+    maxWorkers: 4,
+    watch: false,
     include: ["src/**/*.test.ts"],
     globalSetup: ["./test/global-setup.ts"],
     testTimeout: 15000,

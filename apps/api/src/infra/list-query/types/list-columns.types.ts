@@ -1,13 +1,17 @@
+import type { SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 
-import type { ListDefinition } from "@tenon/contracts";
+import type { FilterField, SearchConfig } from "@tenon/contracts";
 
-export type ListColumnKey<Definition extends ListDefinition> =
+export type DerivedListField = { type: FilterField["type"]; expression: SQL };
+export type ListField = PgColumn | DerivedListField;
+export type ListColumnKey<Config extends SearchConfig> =
   | "id"
-  | Definition["search"][number]
-  | Extract<keyof Definition["filters"], string>
-  | Definition["sort"][number];
-
-export type ListColumns<Definition extends ListDefinition, Table> = (
+  | Config["search"][number]
+  | Extract<keyof Config["filters"], string>
+  | Config["sort"][number];
+// Derived predicates may replace only field conditions; ordering, cursor and keyword keys stay physical.
+export type ListColumns<Config extends SearchConfig, Table> = (
   table: Table,
-) => Record<ListColumnKey<Definition>, PgColumn>;
+) => Record<"id" | Config["search"][number] | Config["sort"][number], PgColumn> &
+  Record<Extract<keyof Config["filters"], string>, ListField>;

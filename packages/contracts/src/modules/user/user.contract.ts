@@ -3,7 +3,7 @@ import { rpcErrorDataSchema } from "#/errors/schemas/rpc-error.schema.ts";
 import { access } from "#/permissions/utils/access.util.ts";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
-import { userListDefinition } from "./factories/user-list.factory.ts";
+import { userSearchConfig } from "./factories/user-search.factory.ts";
 import { createUserInputSchema } from "./schemas/create-user.schema.ts";
 import { resetUserPasswordInputSchema } from "./schemas/reset-user-password.schema.ts";
 import { updateUserInputSchema } from "./schemas/update-user.schema.ts";
@@ -23,8 +23,8 @@ const USER_TARGET_ERRORS = {
 export const userContract = {
   list: base
     .meta(access("user.read"))
-    .input(userListDefinition.input)
-    .output(userListDefinition.output),
+    .input(userSearchConfig.input)
+    .output(userSearchConfig.output),
   create: base
     .meta(access("user.create"))
     .errors({

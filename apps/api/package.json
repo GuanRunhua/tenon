@@ -16,7 +16,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "node --env-file-if-exists=.env.local src/seed-super-admin.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vp test run",
+    "test": "vp test run --maxWorkers=4",
     "build:node": "vp pack",
     "build:worker": "vp build",
     "build:worker:check": "wrangler deploy --config dist/worker/wrangler.json --dry-run --outdir dist/worker-dry-run"

@@ -1,26 +1,18 @@
 import type { SQL } from "drizzle-orm";
 import type { z } from "zod";
 
-import type {
-  defineListQuery,
-  FilterFields,
-  ListItemSchema,
-  ListPagination,
-} from "@tenon/contracts";
+import type { createSearchConfig, ListItemSchema, ListPagination } from "@tenon/contracts";
 
-// Derive the shared normalized request shape from contracts without admitting quick-filter overrides.
-export type ListQueryInput<Mode extends ListPagination = ListPagination> = z.output<
-  ReturnType<
-    typeof defineListQuery<
-      ListItemSchema,
-      Mode,
-      readonly [],
-      {},
-      FilterFields,
-      readonly [string, ...string[]]
-    >
-  >["input"]
+type SharedConfig = ReturnType<
+  typeof createSearchConfig<
+    ListItemSchema,
+    Record<string, { valueType: "text"; search: true; sort: true }>
+  >
 >;
+// Reuse the normalized schema boundary while callers retain their concrete config's narrower keys.
+export type ListQueryInput<Mode extends ListPagination = ListPagination> = Mode extends "offset"
+  ? z.output<SharedConfig["offsetInput"]>
+  : z.output<SharedConfig["cursorInput"]>;
 
 export type ListPredicate<Table> = (table: Table) => SQL;
 export type ListPageQuery<Table> = {

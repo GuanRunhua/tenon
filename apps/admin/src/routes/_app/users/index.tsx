@@ -11,7 +11,7 @@ import { useTableActions } from "#/routes/_app/-hooks/use-table-actions.ts";
 import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
 import { createListSearchSchema } from "#/routes/_app/-utils/list-search.util.ts";
 import { requirePermission } from "#/routes/_app/-utils/require-permission.util.ts";
-import { userListDefinition } from "@tenon/contracts";
+import { userSearchConfig } from "@tenon/contracts";
 import type { User, UserOperation } from "@tenon/contracts";
 
 import { CreateUserDialog } from "./-components/create-user-dialog/create-user-dialog.tsx";
@@ -21,7 +21,7 @@ import { RenameUserDialog } from "./-components/rename-user-dialog/rename-user-d
 import { ResetUserPasswordDialog } from "./-components/reset-user-password-dialog/reset-user-password-dialog.tsx";
 import { UserTable } from "./-components/user-table/user-table.tsx";
 
-const userListSearchSchema = createListSearchSchema(userListDefinition);
+const userListSearchSchema = createListSearchSchema(userSearchConfig);
 export const Route = createFileRoute("/_app/users/")({
   validateSearch: userListSearchSchema,
   beforeLoad: ({ context }) => requirePermission(context, "user.read"),
@@ -39,7 +39,7 @@ function UsersPage() {
   const { ability } = Route.useRouteContext();
   const enable = useEnableUser();
   const restore = useRestoreUser();
-  const table = useTableSearch(userListDefinition);
+  const table = useTableSearch(userSearchConfig);
   const query = useGetUserList(table.input);
   const actions = useTableActions({ query });
   // Permission-filtered menu items select the corresponding dialog or immediate mutation.

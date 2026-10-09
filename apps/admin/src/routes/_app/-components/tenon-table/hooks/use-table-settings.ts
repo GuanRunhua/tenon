@@ -3,24 +3,20 @@ import type { CellData, ColumnDef, RowData } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
 
 import { useMediaQuery } from "#/hooks/use-media-query.ts";
-import type { TENON_TABLE_FEATURES } from "#/routes/_app/-components/tenon-table/constants/tenon-table.constants.ts";
-import type {
-  TenonTableSettings,
-  TenonTableSettingsProp,
-} from "#/routes/_app/-components/tenon-table/types/tenon-table.types.ts";
+import { tableSettingsSchema } from "#/routes/_app/-schemas/table-settings.schema.ts";
+import {
+  readTableSettings,
+  writeTableSettings,
+} from "#/routes/_app/-utils/table-settings-storage.util.ts";
+
+import type { TENON_TABLE_FEATURES } from "../constants/tenon-table.constants.ts";
+import type { TenonTableSettings, TenonTableSettingsProp } from "../types/tenon-table.types.ts";
 import {
   getTableSettingsDefaults,
   mergeTableSettings,
   reconcileTableSettings,
-  resetTableSettings,
-} from "#/routes/_app/-components/tenon-table/utils/table-settings.util.ts";
-import type { ReconciledTableSettings } from "#/routes/_app/-components/tenon-table/utils/table-settings.util.ts";
-import { tableSettingsSchema } from "#/routes/_app/-schemas/table-settings.schema.ts";
-import {
-  readTableSettings,
-  removeTableSettings,
-  writeTableSettings,
-} from "#/routes/_app/-utils/table-settings-storage.util.ts";
+} from "../utils/table-settings.util.ts";
+import type { ReconciledTableSettings } from "../utils/table-settings.util.ts";
 
 // The nearest signed-in route already owns the account; source modes never need an account prop.
 export function useTableSettings<Row extends RowData, Value extends CellData>(
@@ -46,30 +42,29 @@ export function useTableSettings<Row extends RowData, Value extends CellData>(
   const value = useMemo(() => reconcileTableSettings(defaults, raw), [defaults, raw]);
 
   // A single owner receives each committed edit; blocked browser storage leaves memory working.
-  function commit(next: TenonTableSettings | null) {
+  function commit(next: TenonTableSettings) {
     if (!isControlled) {
       setMemory(next);
       if (persistenceKey && accountId) {
-        if (next === null) {
-          removeTableSettings(accountId, persistenceKey);
-        } else {
-          writeTableSettings(accountId, persistenceKey, next);
-        }
+        writeTableSettings(accountId, persistenceKey, next);
       }
     }
     settings?.onChange?.(next);
   }
   // Merge before writing so permission-gated columns retain their last preferences.
-  function update(next: ReconciledTableSettings) {
-    commit(mergeTableSettings(defaults, raw, next));
+  function update(next: ReconciledTableSettings, resized?: readonly string[]) {
+    commit(
+      mergeTableSettings(
+        defaults,
+        raw,
+        resized === undefined ? next : { ...next, resized: [...resized] },
+      ),
+    );
   }
-  // Reset owns columns only; density remains a separate preference.
-  function reset() {
-    commit(resetTableSettings(raw));
-  }
-  // Density shares the existing preference owner while preserving all saved column fields and absent ids.
-  function setDensity(density: NonNullable<TenonTableSettings["density"]>) {
-    commit({ ...raw, density });
+  // Save validates the complete draft before one publication to its existing preference owner.
+  function save(next: TenonTableSettings) {
+    const parsed = tableSettingsSchema.parse(next);
+    commit(mergeTableSettings(defaults, raw, reconcileTableSettings(defaults, parsed)));
   }
   return {
     defaults,
@@ -77,8 +72,7 @@ export function useTableSettings<Row extends RowData, Value extends CellData>(
     raw,
     desktop,
     update,
-    reset,
+    save,
     density: raw?.density ?? "standard",
-    setDensity,
   };
 }

@@ -2,8 +2,11 @@ import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 
+import { sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 
+import { users } from "#/infra/db/schema/auth.table.ts";
+import { createCursorCodec } from "#/infra/list-query/utils/cursor-codec.util.ts";
 import { buildArtifact } from "#test/build.ts";
 import {
   createAuthRequest,
@@ -12,6 +15,7 @@ import {
   getSessionCookie,
   TEST_ORIGIN,
 } from "#test/runtime.ts";
+import { userSearchConfig } from "@tenon/contracts";
 
 // These process probes fail before using the database but still require valid startup configuration.
 const STARTUP_ENV = {
@@ -119,6 +123,98 @@ describe.each(NODE_ENTRIES)("Node entry %s", (entry) => {
       await expect(
         createRpcClient(runtime.request, { cookie }).account.me(),
       ).resolves.toStrictEqual(expectedAccount);
+      const adminEmail = `node-list-admin-${crypto.randomUUID()}@example.test`;
+      await runtime.auth.api.createUser({
+        body: { email: adminEmail, password, name: "List admin", data: { isSuperAdmin: true } },
+      });
+      const adminSignIn = await request(
+        createAuthRequest(
+          "/api/auth/sign-in/email",
+          { email: adminEmail, password },
+          { "x-real-ip": "198.18.11.1" },
+        ),
+      );
+      expect(adminSignIn.status).toBe(200);
+      const listClient = createRpcClient(request, { cookie: getSessionCookie(adminSignIn) });
+      const prefix = crypto.randomUUID();
+      const inserted = await runtime.db
+        .insert(users)
+        .values([
+          {
+            name: prefix + " Twin",
+            email: `${crypto.randomUUID()}@node-list.test`,
+            createdAt: sql`'2026-10-04T00:00:00.000001Z'::timestamptz`,
+          },
+          {
+            name: prefix + " Twin",
+            email: `${crypto.randomUUID()}@node-list.test`,
+            createdAt: sql`'2026-10-04T00:00:00.000002Z'::timestamptz`,
+          },
+        ])
+        .returning({ id: users.id });
+      const implicit = userSearchConfig.offsetOutput.parse(
+        await listClient.user.list({ q: prefix, sort: "createdAt" }),
+      );
+      const explicit = userSearchConfig.offsetOutput.parse(
+        await listClient.user.list({ pagination: "offset", q: prefix, sort: "createdAt" }),
+      );
+      expect(explicit).toStrictEqual(implicit);
+      expect(implicit.items.map((item) => item.id)).toStrictEqual(inserted.map((item) => item.id));
+      const first = userSearchConfig.cursorOutput.parse(
+        await listClient.user.list({
+          pagination: "cursor",
+          q: prefix,
+          sort: "createdAt",
+          pageSize: 1,
+        }),
+      );
+      expect(
+        createCursorCodec("createdAt", users.createdAt).decode(
+          first.pagination.endCursor ?? "",
+          "after",
+        ).value,
+      ).toBe("2026-10-04T00:00:00.000001Z");
+      const next = userSearchConfig.cursorOutput.parse(
+        await listClient.user.list({
+          pagination: "cursor",
+          q: prefix,
+          sort: "createdAt",
+          pageSize: 1,
+          after: first.pagination.endCursor ?? undefined,
+        }),
+      );
+      expect(next.items.map((item) => item.id)).toStrictEqual([inserted[1]?.id]);
+      expect(next.items[0]?.createdAt).toBe(first.items[0]?.createdAt);
+      const previous = userSearchConfig.cursorOutput.parse(
+        await listClient.user.list({
+          pagination: "cursor",
+          q: prefix,
+          sort: "createdAt",
+          pageSize: 1,
+          before: next.pagination.startCursor ?? undefined,
+        }),
+      );
+      expect(previous.items.map((item) => item.id)).toStrictEqual([inserted[0]?.id]);
+      const empty = userSearchConfig.cursorOutput.parse(
+        await listClient.user.list({
+          pagination: "cursor",
+          q: prefix,
+          sort: "createdAt",
+          after: next.pagination.endCursor ?? undefined,
+        }),
+      );
+      expect(empty.items).toStrictEqual([]);
+      expect(empty.pagination.startCursor).toBeNull();
+      expect(empty.pagination.hasPreviousPage).toBe(true);
+      const invalidMode = await request(
+        new Request(`${TEST_ORIGIN}/api/rpc/user/list`, {
+          method: "POST",
+          headers: { "content-type": "application/json", cookie: getSessionCookie(adminSignIn) },
+          body: JSON.stringify({ json: { pagination: "cursor", page: 1 } }),
+        }),
+      );
+      expect(invalidMode.status).toBe(400);
+
       const signedOut = await request(createAuthRequest("/api/auth/sign-out", {}, { cookie }));
       expect(signedOut.status).toBe(200);
       await expect(createRpcClient(request, { cookie }).account.me()).rejects.toMatchObject({

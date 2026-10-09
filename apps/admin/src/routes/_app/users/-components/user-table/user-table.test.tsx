@@ -15,14 +15,15 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import type { z } from "zod";
 
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
+import type { TableSearchController } from "#/routes/_app/-hooks/use-table-search.ts";
 import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
-import { userListDefinition } from "@tenon/contracts";
+import { userSearchConfig } from "@tenon/contracts";
 import { defineAbilityFor } from "@tenon/contracts/permissions";
 
 import { UserTable } from "./user-table.tsx";
 
 const OWNER = "019a17e4-3c4b-7000-8000-000000000001";
-const PAGE: z.output<typeof userListDefinition.output> = {
+const PAGE: z.output<typeof userSearchConfig.offsetOutput> = {
   items: [
     {
       id: "019a17e4-3c4b-7000-8000-000000000002",
@@ -54,7 +55,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 // Real account/ability context and native query state verify the module's public composite wiring.
-async function mount(response: z.output<typeof userListDefinition.output> = PAGE) {
+async function mount(response: z.output<typeof userSearchConfig.offsetOutput> = PAGE) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("matchMedia", () => ({
     matches: true,
@@ -66,9 +67,9 @@ async function mount(response: z.output<typeof userListDefinition.output> = PAGE
   await i18n.loadNamespaces("user");
   const queryClient = new QueryClient();
   cache = queryClient;
-  let controller: ReturnType<typeof useTableSearch<typeof userListDefinition>> | undefined;
+  let controller: TableSearchController<typeof userSearchConfig> | undefined;
   function PageView() {
-    const table = useTableSearch(userListDefinition, { syncToUrl: false });
+    const table = useTableSearch(userSearchConfig, { syncToUrl: false });
     useEffect(() => {
       controller = table;
     }, [table]);
@@ -119,15 +120,50 @@ async function mount(response: z.output<typeof userListDefinition.output> = PAGE
     },
   };
 }
-it("declares the approved fixed widths and ordinary default end-pinned actions", async () => {
+it("includes wide trailing residual space in unpinned Actions while retaining manual and base widths", async () => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1658);
+  const saved = JSON.stringify({
+    version: 1,
+    savedAt: Date.now(),
+    sizes: { name: 372.5, email: 311.5, status: 202.5, createdAt: 196.5, actions: 96 },
+    resized: ["name", "email", "status", "createdAt"],
+    pinning: { start: [], end: [] },
+  });
+  localStorage.setItem(`tenon.table:${OWNER}:users`, saved);
+  const write = vi.spyOn(Storage.prototype, "setItem");
   const { container } = await mount();
+  const table = container.querySelector("table");
+  expect(table?.querySelectorAll("colgroup col")).toHaveLength(6);
+  expect(table?.querySelectorAll("thead th")).toHaveLength(5);
+  expect(table?.querySelectorAll("tbody td")).toHaveLength(5);
+  expect(table?.querySelector("thead th:last-child")?.getAttribute("colspan")).toBe("2");
+  expect(table?.querySelector("tbody td:last-child")?.getAttribute("colspan")).toBe("2");
+  expect(table?.querySelector("[data-spacer]")).toBeNull();
+  expect(
+    [0, 1, 2, 3, 4].map((index) => table?.style.getPropertyValue(`--col-${index}-size`)),
+  ).toStrictEqual(["372.5px", "311.5px", "202.5px", "196.5px", "96px"]);
+  expect(table?.style.getPropertyValue("--table-size")).toBe("1179px");
+  expect(container.querySelector('[role="separator"][aria-label="Resize Actions"]')).toBeNull();
+  expect(localStorage.getItem(`tenon.table:${OWNER}:users`)).toBe(saved);
+  expect(write).not.toHaveBeenCalled();
+});
+
+it("declares the approved fixed widths and visible localized default end-pinned actions", async () => {
+  const { container, i18n } = await mount();
   const table = container.querySelector("table");
   expect(
     [0, 1, 2, 3, 4].map((index) => table?.style.getPropertyValue(`--col-${index}-size`)),
-  ).toStrictEqual(["280px", "280px", "208px", "192px", "64px"]);
-  expect(table?.style.getPropertyValue("--table-size")).toBe("1024px");
+  ).toStrictEqual(["280px", "280px", "208px", "192px", "96px"]);
+  expect(table?.style.getPropertyValue("--table-size")).toBe("1056px");
+  expect(container.querySelector("thead th:last-child")?.textContent).toBe("Actions");
+  expect(container.querySelector("thead th:last-child .sr-only")).toBeNull();
   expect(container.querySelector("tbody td:last-child")?.getAttribute("style")).toContain("sticky");
   expect(container.querySelector('[role="separator"][aria-label="Resize Actions"]')).toBeNull();
+  await act(async () => {
+    await i18n.changeLanguage("zh-CN");
+  });
+  expect(container.querySelector("thead th:last-child")?.textContent).toBe("操作");
+  expect(container.querySelector("thead th:last-child .sr-only")).toBeNull();
 });
 it("enables the shared view tools and fullscreen without replacing Users cells", async () => {
   const { container, i18n } = await mount();
@@ -136,7 +172,7 @@ it("enables the shared view tools and fullscreen without replacing Users cells",
     Array.from(group?.querySelectorAll("button") ?? [], (button) =>
       button.getAttribute("aria-label"),
     ),
-  ).toStrictEqual(["Refresh", "Density", "Columns", "Full screen"]);
+  ).toStrictEqual(["Refresh", "Settings", "Full screen"]);
   const toggle = container.querySelector('button[aria-label="Full screen"]');
   const name = container.querySelector("tbody td");
   if (!(toggle instanceof HTMLElement)) {
@@ -155,7 +191,7 @@ it("enables the shared view tools and fullscreen without replacing Users cells",
 it("uses account-scoped Users storage and keeps name/actions unhideable", async () => {
   const { container } = await mount();
   await act(async () =>
-    container.querySelector<HTMLButtonElement>('button[aria-label="Columns"]')?.click(),
+    container.querySelector<HTMLButtonElement>('button[aria-label="Settings"]')?.click(),
   );
   expect(
     document
@@ -169,6 +205,12 @@ it("uses account-scoped Users storage and keeps name/actions unhideable", async 
   ).toBe("true");
   await act(async () =>
     document.querySelector<HTMLElement>('[data-column-id="email"] [role="checkbox"]')?.click(),
+  );
+  expect(localStorage.getItem(`tenon.table:${OWNER}:users`)).toBeNull();
+  await act(async () =>
+    [...document.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent === "Save")
+      ?.click(),
   );
   expect(localStorage.getItem(`tenon.table:${OWNER}:users`)).toContain('"hidden":["email"]');
 });

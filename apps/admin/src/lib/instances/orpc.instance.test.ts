@@ -2,7 +2,14 @@ import type { InferRouterContractOutputs } from "@orpc/contract";
 import { expectTypeOf, it } from "vite-plus/test";
 
 import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
-import type { Appearance, UpdatePreferencesInput, Locale, orpcContract } from "@tenon/contracts";
+import type {
+  Appearance,
+  UpdatePreferencesInput,
+  Locale,
+  orpcContract,
+  User,
+  UserStatus,
+} from "@tenon/contracts";
 import type { Permission } from "@tenon/contracts/permissions";
 
 import { orpcClient } from "./orpc.instance.ts";
@@ -56,6 +63,17 @@ it("preserves the user list public contract output and query cache types", async
   type List = InferRouterContractOutputs<typeof orpcContract>["user"]["list"];
   expectTypeOf(orpcClient.user.list).returns.resolves.toEqualTypeOf<List>();
   expectTypeOf(orpcClient.user.list).returns.resolves.not.toBeAny();
+  // Raw RPC keeps both page modes; identical row union members preserve compatibility in both directions.
+  expectTypeOf<List["items"][number]>().toExtend<User>();
+  expectTypeOf<User>().toExtend<List["items"][number]>();
+  expectTypeOf<keyof List["items"][number]>().toEqualTypeOf<keyof User>();
+  expectTypeOf<List["items"][number]["status"]>().toEqualTypeOf<UserStatus>();
+  type CursorInput = Extract<Parameters<typeof orpcClient.user.list>[0], { pagination: "cursor" }>;
+  expectTypeOf<CursorInput["pagination"]>().toEqualTypeOf<"cursor">();
+  type CursorPage = Extract<List, { pagination: { endCursor: string | null } }>;
+  expectTypeOf<CursorPage["pagination"]["endCursor"]>().toEqualTypeOf<string | null>();
+  expectTypeOf<CursorPage["pagination"]>().not.toHaveProperty("total");
+
   const cache = new QueryClient();
   expectTypeOf(
     cache.getQueryData(orpcQuery.user.list.queryKey({ input: { page: 2 } })),

@@ -1,16 +1,16 @@
 import { and, ilike, notIlike, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import type { PgColumn } from "drizzle-orm/pg-core";
 
-import { FILTER_FIELD_TYPES } from "@tenon/contracts";
+import type { ListField } from "#/infra/list-query/types/list-columns.types.ts";
+import { VALUE_TYPES } from "@tenon/contracts";
 import type { FilterTree, FilterFields } from "@tenon/contracts";
 
 import { escapeLikePattern } from "./like-pattern.util.ts";
 
 // A missing mapping is a declaration error, never permission to silently drop a filter.
-export function getListColumn(columns: Readonly<Record<string, PgColumn>>, field: string) {
+export function getListColumn(columns: Readonly<Record<string, ListField>>, field: string) {
   const column = columns[field];
-  if (!column) {
+  if (!column || "expression" in column) {
     throw new Error(`Missing list column: ${field}`);
   }
   return column;
@@ -20,7 +20,7 @@ export function getListColumn(columns: Readonly<Record<string, PgColumn>>, field
 export function compileFilterTree(
   tree: FilterTree | undefined,
   filters: FilterFields,
-  columns: Readonly<Record<string, PgColumn>>,
+  columns: Readonly<Record<string, ListField>>,
 ): SQL {
   if (!tree) {
     return sql`true`;
@@ -29,7 +29,11 @@ export function compileFilterTree(
     if ("rules" in rule) {
       return compileFilterTree(rule, filters, columns);
     }
-    const column = getListColumn(columns, rule.field);
+    const mapping = columns[rule.field];
+    if (!mapping) {
+      throw new Error(`Missing list field: ${rule.field}`);
+    }
+    const column = "expression" in mapping ? mapping.expression : mapping;
     const field = filters[rule.field];
     if (!field) {
       throw new Error(`Undeclared filter: ${rule.field}`);
@@ -43,10 +47,10 @@ export function compileFilterTree(
     if (!("value" in rule)) {
       throw new Error("Missing filter value");
     }
-    const isText = field.type === FILTER_FIELD_TYPES.TEXT;
+    const isText = field.type === VALUE_TYPES.TEXT;
     // A numeric parameter must not inherit an integer column's type: fractional bounds stay valid.
     const value =
-      field.type === FILTER_FIELD_TYPES.NUMBER ? sql`${rule.value}::numeric` : sql`${rule.value}`;
+      field.type === VALUE_TYPES.NUMBER ? sql`${rule.value}::numeric` : sql`${rule.value}`;
     switch (rule.operator) {
       case "=":
         return isText ? sql`lower(${column}) = lower(${rule.value})` : sql`${column} = ${value}`;
@@ -62,7 +66,7 @@ export function compileFilterTree(
         return sql`${column} >= ${value}`;
       case "between": {
         const [from, to] = rule.value;
-        return field.type === FILTER_FIELD_TYPES.DATE
+        return field.type === VALUE_TYPES.DATE_TIME
           ? sql`${column} >= ${from} and ${column} < ${to}`
           : sql`${column} >= ${from}::numeric and ${column} <= ${to}::numeric`;
       }
@@ -101,7 +105,7 @@ export function compileFilterTree(
 export function compileKeyword(
   keyword: string | undefined,
   search: readonly string[],
-  columns: Readonly<Record<string, PgColumn>>,
+  columns: Readonly<Record<string, ListField>>,
 ): SQL {
   if (!keyword) {
     return sql`true`;

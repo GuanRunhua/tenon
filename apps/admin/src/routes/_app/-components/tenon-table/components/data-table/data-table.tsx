@@ -1,0 +1,347 @@
+import { FlexRender, functionalUpdate, useTable } from "@tanstack/react-table";
+import type { ColumnDef, Row } from "@tanstack/react-table";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode, Ref } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Table, TableBody, TableRow, TableCell } from "#/components/ui/table.tsx";
+import { cn } from "#/lib/utils/class-names.util.ts";
+import { useTableRowState } from "#/routes/_app/-hooks/use-table-actions-context.ts";
+
+import {
+  TENON_TABLE_FEATURES,
+  TABLE_COLUMN_WIDTHS,
+  TABLE_COLUMN_MIN_SIZE,
+  TABLE_COLUMN_MAX_SIZE,
+} from "../../constants/tenon-table.constants.ts";
+import type { useTableSettings } from "../../hooks/use-table-settings.ts";
+import type { TenonTableSettings } from "../../types/tenon-table.types.ts";
+import type { TableSettingsDefaults } from "../../utils/table-settings.util.ts";
+import { ValueCell } from "../value-cell/value-cell.tsx";
+import { DataTableHeader } from "./components/data-table-header/data-table-header.tsx";
+import { useColumnSizing } from "./hooks/use-column-sizing.ts";
+import {
+  getColumnPresentation,
+  getColumnStyle,
+  getPinClass,
+} from "./utils/column-presentation.util.ts";
+
+type DataTableProps<Data extends { id: string }> = {
+  items: readonly Data[];
+  columns: ColumnDef<typeof TENON_TABLE_FEATURES, Data>[];
+  sortFields: readonly string[];
+  sort: string | undefined;
+  defaultSort: string;
+  onSortChange: (sort: string | undefined) => void;
+  page: number | undefined;
+  pageSize: number;
+  total: number | undefined;
+  isFetching: boolean;
+  empty: ReactNode;
+  settings: ReturnType<typeof useTableSettings>;
+  onPinCapChange?: (isCapped: boolean) => void;
+  focusRef?: Ref<HTMLDivElement>;
+  label?: string;
+  columnFilters?: ReadonlyMap<string, ReactNode>;
+  bounded?: boolean;
+  enableColumnResizing?: boolean;
+};
+// Server data/URL sorting stay authoritative; column settings only change presentation.
+export function DataTable<Data extends { id: string }>({
+  items,
+  columns,
+  sortFields,
+  sort,
+  defaultSort,
+  onSortChange,
+  page,
+  pageSize,
+  total,
+  isFetching,
+  empty,
+  settings,
+  onPinCapChange,
+  focusRef,
+  label,
+  columnFilters,
+  bounded = false,
+  enableColumnResizing = true,
+}: DataTableProps<Data>) {
+  const { t } = useTranslation(["common"]);
+  const effectiveSort = sort ?? defaultSort;
+  const element = useRef<HTMLTableElement>(null);
+  const [width, setWidth] = useState(0);
+  const { sizes, resizing, applied, changeSizes, changeResizing } = useColumnSizing(
+    settings,
+    width,
+  );
+  const table = useTable({
+    features: TENON_TABLE_FEATURES,
+    columns,
+    data: items,
+    getRowId: (row) => row.id,
+    defaultColumn: {
+      cell: ValueCell,
+      size: TABLE_COLUMN_WIDTHS.text,
+      minSize: TABLE_COLUMN_MIN_SIZE,
+      maxSize: TABLE_COLUMN_MAX_SIZE,
+    },
+    manualPagination: true,
+    manualSorting: true,
+    rowCount: total,
+    columnResizeMode: "onChange",
+    enableColumnResizing,
+    state: {
+      columnOrder: settings.value.order,
+      columnVisibility: Object.fromEntries(
+        settings.defaults.columns.map(({ id }) => [id, !settings.value.hidden.includes(id)]),
+      ),
+      columnPinning: applied.pinning,
+      columnSizing: sizes,
+      columnResizing: resizing,
+      pagination: { pageIndex: page === undefined ? 0 : page - 1, pageSize },
+      sorting: [{ id: effectiveSort.replace(/^-/, ""), desc: effectiveSort.startsWith("-") }],
+    },
+    onColumnSizingChange: changeSizes,
+    onColumnResizingChange: changeResizing,
+    onColumnOrderChange: (updater) =>
+      settings.update({
+        ...settings.value,
+        order: functionalUpdate(updater, settings.value.order),
+      }),
+    onColumnVisibilityChange: (updater) => {
+      const next = functionalUpdate(updater, table.state.columnVisibility);
+      settings.update({ ...settings.value, hidden: Object.keys(next).filter((id) => !next[id]) });
+    },
+    onColumnPinningChange: (updater) =>
+      settings.update({
+        ...settings.value,
+        pinning: functionalUpdate(updater, settings.value.pinning),
+      }),
+  });
+  useLayoutEffect(() => {
+    const scroll = element.current?.parentElement;
+    if (!scroll) {
+      return;
+    }
+    setWidth(scroll.clientWidth);
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) {
+        setWidth(entry.contentRect.width);
+      }
+    });
+    observer.observe(scroll);
+    return () => observer.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    onPinCapChange?.(applied.isCapped);
+  }, [onPinCapChange, applied.isCapped]);
+  const appliedStart = applied.pinning.start.join();
+  const appliedEnd = applied.pinning.end.join();
+  // Update widths and sticky offsets together; memoised body cells inherit live CSS variables.
+  useLayoutEffect(() => {
+    const node = element.current;
+    if (!node) {
+      return;
+    }
+    node.style.setProperty("--table-size", `${table.getTotalSize()}px`);
+    for (const [index, entry] of settings.defaults.columns.entries()) {
+      const column = table.getColumn(entry.id);
+      if (!column) {
+        continue;
+      }
+      node.style.setProperty(`--col-${index}-size`, `${column.getSize()}px`);
+      node.style.setProperty(`--col-${index}-start`, `${column.getStart("start")}px`);
+      node.style.setProperty(`--col-${index}-end`, `${column.getAfter("end")}px`);
+    }
+  }, [
+    table,
+    sizes,
+    appliedStart,
+    appliedEnd,
+    settings.defaults,
+    settings.value.hidden,
+    settings.value.order,
+    width,
+  ]);
+  const visible = table.getVisibleLeafColumns();
+  const hasSpacer = width > table.getTotalSize() + 0.5;
+  const firstEnd = visible.findIndex((column) => column.getIsPinned() === "end");
+  const spacerIndex = firstEnd < 0 ? visible.length : firstEnd;
+  // A fixed trailing display area spans residual space without changing its logical width.
+  const lastColumn = visible.at(-1);
+  const trailingDisplayColumnId =
+    hasSpacer &&
+    spacerIndex === visible.length &&
+    lastColumn &&
+    !lastColumn.accessorFn &&
+    lastColumn.columnDef.enableResizing === false &&
+    !lastColumn.getIsPinned()
+      ? lastColumn.id
+      : undefined;
+  const layoutKey = JSON.stringify([
+    settings.value.order,
+    settings.value.hidden,
+    applied.pinning,
+    hasSpacer,
+  ]);
+  const rows = table.getRowModel().rows;
+  const body = useMemo(
+    () => (
+      <TableRows
+        rows={rows}
+        visibleColumnCount={visible.length}
+        defaults={settings.defaults}
+        layoutKey={layoutKey}
+        empty={empty}
+        density={settings.density}
+        hasSpacer={hasSpacer}
+        trailingDisplayColumnId={trailingDisplayColumnId}
+      />
+    ),
+    [
+      rows,
+      visible.length,
+      settings.defaults,
+      layoutKey,
+      empty,
+      settings.density,
+      hasSpacer,
+      trailingDisplayColumnId,
+    ],
+  );
+  return (
+    <div
+      ref={focusRef}
+      tabIndex={-1}
+      aria-label={label}
+      aria-busy={isFetching}
+      className={cn(
+        "relative outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        // The generated wrapper owns both axes so sticky headers and column pins share one scrollport.
+        bounded &&
+          "flex min-h-0 flex-1 flex-col [&>[data-slot=table-container]]:min-h-0 [&>[data-slot=table-container]]:flex-1 [&>[data-slot=table-container]]:overflow-auto",
+      )}
+    >
+      <div
+        className={cn(
+          "absolute inset-x-0 top-0 z-40 h-0.5 bg-brand transition-opacity",
+          isFetching ? "opacity-100" : "opacity-0",
+        )}
+        aria-hidden="true"
+      />
+      <Table
+        ref={element}
+        data-density={settings.density}
+        className="table-fixed border-collapse"
+        style={{ width: "max(100%, var(--table-size))" }}
+      >
+        <colgroup>
+          {visible.flatMap((column, index) => [
+            hasSpacer && index === spacerIndex ? <col key="spacer" /> : null,
+            <col
+              key={column.id}
+              style={{ width: getColumnStyle(column, settings.defaults).width }}
+            />,
+          ])}
+          {hasSpacer && spacerIndex === visible.length && <col />}
+        </colgroup>
+        <DataTableHeader
+          table={table}
+          defaults={settings.defaults}
+          sortFields={sortFields}
+          sort={sort}
+          effectiveSort={effectiveSort}
+          onSortChange={onSortChange}
+          columnFilters={columnFilters}
+          bounded={bounded}
+          hasSpacer={hasSpacer}
+          trailingDisplayColumnId={trailingDisplayColumnId}
+        />
+        {body}
+      </Table>
+      <output className="sr-only">{isFetching ? t("lists.loading") : null}</output>
+    </div>
+  );
+}
+const DENSITY_PADDING = { compact: "py-2", standard: "py-3", comfortable: "py-4" } as const;
+// Sizing never re-renders body rows; widths/offsets flow through inherited CSS variables.
+function TableRows<Data extends { id: string }>({
+  rows,
+  visibleColumnCount,
+  defaults,
+  empty,
+  density,
+  hasSpacer,
+  trailingDisplayColumnId,
+}: {
+  rows: Row<typeof TENON_TABLE_FEATURES, Data>[];
+  visibleColumnCount: number;
+  defaults: TableSettingsDefaults;
+  layoutKey: string;
+  empty: ReactNode;
+  density: NonNullable<TenonTableSettings["density"]>;
+  hasSpacer: boolean;
+  trailingDisplayColumnId?: string;
+}) {
+  return (
+    <TableBody>
+      {rows.map((row) => {
+        const cells = row.getVisibleCells();
+        const endIndex = cells.findIndex((cell) => cell.column.getIsPinned() === "end");
+        const beforeEnd = endIndex < 0 ? cells.length : endIndex;
+        return (
+          <ActionRow key={row.id} rowId={row.id}>
+            {cells.flatMap((cell, index) => [
+              hasSpacer && index === beforeEnd ? (
+                <TableCell
+                  key="spacer"
+                  data-spacer=""
+                  aria-hidden="true"
+                  className="bg-card p-0 group-hover:bg-muted"
+                />
+              ) : null,
+              <TableCell
+                key={cell.id}
+                colSpan={cell.column.id === trailingDisplayColumnId ? 2 : undefined}
+                className={cn(
+                  "overflow-hidden bg-card px-4 group-hover:bg-muted",
+                  DENSITY_PADDING[density],
+                  getPinClass(cell.column),
+                  getColumnPresentation(cell.column).className,
+                )}
+                style={
+                  cell.column.id === trailingDisplayColumnId
+                    ? undefined
+                    : getColumnStyle(cell.column, defaults)
+                }
+              >
+                <FlexRender cell={cell} />
+              </TableCell>,
+            ])}
+            {hasSpacer && !trailingDisplayColumnId && beforeEnd === cells.length && (
+              <TableCell
+                data-spacer=""
+                aria-hidden="true"
+                className="bg-card p-0 group-hover:bg-muted"
+              />
+            )}
+          </ActionRow>
+        );
+      })}
+      {rows.length === 0 && empty !== null && empty !== undefined && (
+        <TableRow>
+          <TableCell colSpan={visibleColumnCount + (hasSpacer ? 1 : 0)}>{empty}</TableCell>
+        </TableRow>
+      )}
+    </TableBody>
+  );
+}
+// Flash subscriptions remain at the row boundary, including every sticky and spacer cell.
+function ActionRow({ rowId, children }: { rowId: string; children: ReactNode }) {
+  const { isFlashing } = useTableRowState(rowId);
+  return <TableRow className={cn("group", isFlashing && "table-row-flash")}>{children}</TableRow>;
+}

@@ -7,7 +7,9 @@ export const tableSettingsSchema = z.strictObject({
   hidden: z.array(z.string()).optional(),
   pinning: z.strictObject({ start: z.array(z.string()), end: z.array(z.string()) }).optional(),
   sizes: z.record(z.string(), z.number()).optional(),
-  // Reserved for density's later control; column Reset already preserves this preference.
+  resized: z.array(z.string()).optional(),
+  grow: z.record(z.string(), z.number().nonnegative()).optional(),
+  enableColumnResizing: z.boolean().optional(),
   density: z.enum(["compact", "standard", "comfortable"]).optional(),
 });
 export const tableSettingsCacheSchema = tableSettingsSchema.extend({

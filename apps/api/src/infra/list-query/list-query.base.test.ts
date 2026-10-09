@@ -20,8 +20,8 @@ import { z } from "zod";
 import { userPreferences } from "#/infra/db/schema/account.table.ts";
 import { users, rateLimits } from "#/infra/db/schema/auth.table.ts";
 import { createTestRuntime } from "#test/runtime.ts";
-import { defineListQuery, FILTER_FIELD_TYPES, LIST_PAGINATION } from "@tenon/contracts";
-import type { FilterField, ListPagination } from "@tenon/contracts";
+import { createSearchConfig, VALUE_TYPES } from "@tenon/contracts";
+import type { FilterField } from "@tenon/contracts";
 import { TenonValidationException } from "@tenon/exceptions";
 
 import { createListQuery } from "./list-query.base.ts";
@@ -95,7 +95,7 @@ beforeAll(async () => {
   return () => runtime.pool.end();
 });
 
-const userDefinition = defineListQuery({
+const userDefinition = createSearchConfig({
   item: z.object({
     id: z.uuid(),
     name: z.string(),
@@ -104,16 +104,14 @@ const userDefinition = defineListQuery({
     createdAt: z.iso.datetime({ offset: true }),
     emailVerified: z.boolean(),
   }),
-  pagination: LIST_PAGINATION.OFFSET,
-  search: ["name", "email"],
-  quickFilters: {},
-  filters: {
-    name: { type: FILTER_FIELD_TYPES.TEXT },
-    image: { type: FILTER_FIELD_TYPES.TEXT, nullable: true },
-    createdAt: { type: FILTER_FIELD_TYPES.DATE },
-    emailVerified: { type: FILTER_FIELD_TYPES.BOOLEAN },
+  fields: {
+    name: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true, sort: true },
+    email: { valueType: VALUE_TYPES.TEXT, keyword: true },
+    image: { valueType: VALUE_TYPES.TEXT, search: true },
+    createdAt: { valueType: VALUE_TYPES.DATE, search: true, sort: true },
+    emailVerified: { valueType: VALUE_TYPES.BOOLEAN, search: true, sort: true },
+    id: { valueType: VALUE_TYPES.TEXT, sort: true },
   },
-  sort: ["name", "createdAt", "emailVerified", "id"],
   defaultSort: "-createdAt",
 });
 const userColumns = (table: typeof users) => ({
@@ -147,21 +145,43 @@ const declarationItemSchema = z.object({ id: z.uuid(), candidate: z.string() });
 type DeclarationCase = { name: string; column: PgColumn; search?: true; filter?: FilterField };
 
 // The logical field deliberately differs from the physical column to verify actionable diagnostics.
-function createMappedDeclaration(
-  pagination: ListPagination,
-  { column, search, filter }: DeclarationCase,
-) {
-  const config = {
+function createMappedDeclaration({ column, search, filter }: DeclarationCase) {
+  const fields = { id: { valueType: VALUE_TYPES.TEXT, sort: true } } as const;
+  const text = createSearchConfig({
     item: declarationItemSchema,
-    pagination,
-    search: search ? (["candidate"] as const) : ([] as const),
-    quickFilters: {},
-    sort: ["id"],
+    fields: {
+      ...fields,
+      candidate: { valueType: VALUE_TYPES.TEXT, keyword: search, search: filter !== undefined },
+    },
     defaultSort: "id",
-  } as const;
-  const definition = filter
-    ? defineListQuery({ ...config, filters: { candidate: filter } })
-    : defineListQuery({ ...config, filters: {} });
+  });
+  const configs = {
+    [VALUE_TYPES.TEXT]: text,
+    [VALUE_TYPES.NUMBER]: createSearchConfig({
+      item: z.object({ id: z.uuid(), candidate: z.number() }),
+      fields: { ...fields, candidate: { valueType: VALUE_TYPES.NUMBER, search: true } },
+      defaultSort: "id",
+    }),
+    [VALUE_TYPES.DATE_TIME]: createSearchConfig({
+      item: declarationItemSchema,
+      fields: { ...fields, candidate: { valueType: VALUE_TYPES.DATE_TIME, search: true } },
+      defaultSort: "id",
+    }),
+    [VALUE_TYPES.ENUM]: createSearchConfig({
+      item: z.object({
+        id: z.uuid(),
+        candidate: z.enum(filter?.type === VALUE_TYPES.ENUM ? filter.values : ["active"]),
+      }),
+      fields: { ...fields, candidate: { valueType: VALUE_TYPES.ENUM, search: true } },
+      defaultSort: "id",
+    }),
+    [VALUE_TYPES.BOOLEAN]: createSearchConfig({
+      item: z.object({ id: z.uuid(), candidate: z.boolean() }),
+      fields: { ...fields, candidate: { valueType: VALUE_TYPES.BOOLEAN, search: true } },
+      defaultSort: "id",
+    }),
+  };
+  const definition = filter ? configs[filter.type] : text;
   return createListQuery(definition, users, (table) => ({ id: table.id, candidate: column }));
 }
 
@@ -175,177 +195,165 @@ const invalidDeclarations: DeclarationCase[] = [
   {
     name: "text filter on number",
     column: rateLimits.count,
-    filter: { type: FILTER_FIELD_TYPES.TEXT },
+    filter: { type: VALUE_TYPES.TEXT },
   },
   {
     name: "text filter on native enum",
     column: metadataColumns.nativeEnum,
-    filter: { type: FILTER_FIELD_TYPES.TEXT },
+    filter: { type: VALUE_TYPES.TEXT },
   },
   {
     name: "number filter on text",
     column: users.name,
-    filter: { type: FILTER_FIELD_TYPES.NUMBER },
+    filter: { type: VALUE_TYPES.NUMBER },
   },
   {
     name: "number filter on boolean",
     column: users.emailVerified,
-    filter: { type: FILTER_FIELD_TYPES.NUMBER },
+    filter: { type: VALUE_TYPES.NUMBER },
   },
-  { name: "date filter on text", column: users.name, filter: { type: FILTER_FIELD_TYPES.DATE } },
+  { name: "date filter on text", column: users.name, filter: { type: VALUE_TYPES.DATE_TIME } },
   {
     name: "date filter on naive Date timestamp",
     column: metadataColumns.naive,
-    filter: { type: FILTER_FIELD_TYPES.DATE },
+    filter: { type: VALUE_TYPES.DATE_TIME },
   },
   {
     name: "date filter on naive string timestamp",
     column: metadataColumns.naiveString,
-    filter: { type: FILTER_FIELD_TYPES.DATE },
+    filter: { type: VALUE_TYPES.DATE_TIME },
   },
   {
     name: "date filter on date-only column",
     column: metadataColumns.date,
-    filter: { type: FILTER_FIELD_TYPES.DATE },
+    filter: { type: VALUE_TYPES.DATE_TIME },
   },
   {
     name: "enum filter on number",
     column: rateLimits.count,
-    filter: { type: FILTER_FIELD_TYPES.ENUM, values: ["active"] },
+    filter: { type: VALUE_TYPES.ENUM, values: ["active"] },
   },
   {
     name: "enum filter on UUID",
     column: users.id,
-    filter: { type: FILTER_FIELD_TYPES.ENUM, values: ["active"] },
+    filter: { type: VALUE_TYPES.ENUM, values: ["active"] },
   },
   {
     name: "boolean filter on text",
     column: users.name,
-    filter: { type: FILTER_FIELD_TYPES.BOOLEAN },
+    filter: { type: VALUE_TYPES.BOOLEAN },
   },
   {
     name: "enum values outside text enum",
     column: userPreferences.locale,
-    filter: { type: FILTER_FIELD_TYPES.ENUM, values: ["en", "fr"] },
+    filter: { type: VALUE_TYPES.ENUM, values: ["en", "fr"] },
   },
   {
     name: "enum values outside native enum",
     column: metadataColumns.nativeEnum,
-    filter: { type: FILTER_FIELD_TYPES.ENUM, values: ["active", "missing"] },
+    filter: { type: VALUE_TYPES.ENUM, values: ["active", "missing"] },
   },
 ];
-const paginationModes = [LIST_PAGINATION.OFFSET, LIST_PAGINATION.CURSOR] as const;
-const invalidDeclarationCases = paginationModes.flatMap((pagination) =>
-  invalidDeclarations.map((entry) => ({ ...entry, pagination })),
-);
-it("retains 19 invalid column declarations in both pagination modes", () => {
+it("retains 19 incompatible physical query mappings", () => {
   expect(invalidDeclarations).toHaveLength(19);
-  expect(invalidDeclarationCases).toHaveLength(38);
 });
-it.each(invalidDeclarationCases)(
-  "rejects $pagination $name at creation with the logical field",
-  (entry) => {
-    expect(() => createMappedDeclaration(entry.pagination, entry)).toThrowError(Error);
-    expect(() => createMappedDeclaration(entry.pagination, entry)).toThrow("candidate");
-  },
-);
+it.each(invalidDeclarations)("rejects $name at creation with the logical field", (entry) => {
+  expect(() => createMappedDeclaration(entry)).toThrowError(Error);
+  expect(() => createMappedDeclaration(entry)).toThrow("candidate");
+});
 
 const validDeclarations: DeclarationCase[] = [
   { name: "text search", column: users.name, search: true },
   { name: "text enum search", column: userPreferences.locale, search: true },
   { name: "varchar search", column: metadataColumns.varchar, search: true },
   { name: "char search", column: metadataColumns.char, search: true },
-  { name: "text filter on text", column: users.name, filter: { type: FILTER_FIELD_TYPES.TEXT } },
+  { name: "text filter on text", column: users.name, filter: { type: VALUE_TYPES.TEXT } },
   {
     name: "text filter on text enum",
     column: userPreferences.locale,
-    filter: { type: FILTER_FIELD_TYPES.TEXT },
+    filter: { type: VALUE_TYPES.TEXT },
   },
   {
     name: "text filter on varchar",
     column: metadataColumns.varchar,
-    filter: { type: FILTER_FIELD_TYPES.TEXT },
+    filter: { type: VALUE_TYPES.TEXT },
   },
   {
     name: "text filter on char",
     column: metadataColumns.char,
-    filter: { type: FILTER_FIELD_TYPES.TEXT },
+    filter: { type: VALUE_TYPES.TEXT },
   },
   {
     name: "number filter on integer",
     column: rateLimits.count,
-    filter: { type: FILTER_FIELD_TYPES.NUMBER },
+    filter: { type: VALUE_TYPES.NUMBER },
   },
   {
     name: "number filter on smallint",
     column: metadataColumns.smallint,
-    filter: { type: FILTER_FIELD_TYPES.NUMBER },
+    filter: { type: VALUE_TYPES.NUMBER },
   },
   {
     name: "number filter on bigint",
     column: metadataColumns.bigint,
-    filter: { type: FILTER_FIELD_TYPES.NUMBER },
+    filter: { type: VALUE_TYPES.NUMBER },
   },
   {
     name: "number filter on numeric string",
     column: metadataColumns.numeric,
-    filter: { type: FILTER_FIELD_TYPES.NUMBER },
+    filter: { type: VALUE_TYPES.NUMBER },
   },
   {
     name: "number filter on numeric number",
     column: metadataColumns.numericNumber,
-    filter: { type: FILTER_FIELD_TYPES.NUMBER },
+    filter: { type: VALUE_TYPES.NUMBER },
   },
   {
     name: "number filter on real",
     column: metadataColumns.real,
-    filter: { type: FILTER_FIELD_TYPES.NUMBER },
+    filter: { type: VALUE_TYPES.NUMBER },
   },
   {
     name: "number filter on double",
     column: metadataColumns.double,
-    filter: { type: FILTER_FIELD_TYPES.NUMBER },
+    filter: { type: VALUE_TYPES.NUMBER },
   },
   {
     name: "date filter on zoned Date timestamp",
     column: users.createdAt,
-    filter: { type: FILTER_FIELD_TYPES.DATE },
+    filter: { type: VALUE_TYPES.DATE_TIME },
   },
   {
     name: "date filter on zoned string timestamp",
     column: metadataColumns.zonedString,
-    filter: { type: FILTER_FIELD_TYPES.DATE },
+    filter: { type: VALUE_TYPES.DATE_TIME },
   },
   {
     name: "enum filter on text",
     column: users.name,
-    filter: { type: FILTER_FIELD_TYPES.ENUM, values: ["active"] },
+    filter: { type: VALUE_TYPES.ENUM, values: ["active"] },
   },
   {
     name: "enum subset of text enum",
     column: userPreferences.locale,
-    filter: { type: FILTER_FIELD_TYPES.ENUM, values: ["en"] },
+    filter: { type: VALUE_TYPES.ENUM, values: ["en"] },
   },
   {
     name: "enum subset of native enum",
     column: metadataColumns.nativeEnum,
-    filter: { type: FILTER_FIELD_TYPES.ENUM, values: ["active"] },
+    filter: { type: VALUE_TYPES.ENUM, values: ["active"] },
   },
   {
     name: "boolean filter on boolean",
     column: users.emailVerified,
-    filter: { type: FILTER_FIELD_TYPES.BOOLEAN },
+    filter: { type: VALUE_TYPES.BOOLEAN },
   },
 ];
-const validDeclarationCases = paginationModes.flatMap((pagination) =>
-  validDeclarations.map((entry) => ({ ...entry, pagination })),
-);
-it("retains 21 valid column declarations in both pagination modes", () => {
+it("retains 21 supported physical query mappings", () => {
   expect(validDeclarations).toHaveLength(21);
-  expect(validDeclarationCases).toHaveLength(42);
 });
-it.each(validDeclarationCases)("accepts $pagination $name at creation", (entry) => {
-  expect(() => createMappedDeclaration(entry.pagination, entry)).not.toThrow();
+it.each(validDeclarations)("accepts $name at creation", (entry) => {
+  expect(() => createMappedDeclaration(entry)).not.toThrow();
 });
 
 const naiveCursorColumns = [metadataColumns.naive, metadataColumns.naiveString];
@@ -354,19 +362,26 @@ it("retains both naive timestamp cursor modes", () => {
 });
 it.each(naiveCursorColumns)(
   "rejects naive cursor timestamp $columnType with its logical field",
-  (column) => {
-    const definition = defineListQuery({
+  async (column) => {
+    const definition = createSearchConfig({
       item: declarationItemSchema,
-      pagination: LIST_PAGINATION.CURSOR,
-      search: [],
-      quickFilters: {},
-      filters: {},
-      sort: ["candidate"],
+      fields: { candidate: { valueType: VALUE_TYPES.TEXT, sort: true } },
       defaultSort: "candidate",
     });
-    expect(() =>
-      createListQuery(definition, users, (table) => ({ id: table.id, candidate: column })),
-    ).toThrow("candidate");
+    const list = createListQuery(definition, users, (table) => ({
+      id: table.id,
+      candidate: column,
+    }));
+    await expect(
+      list.paginateCursor(definition.cursorInput.parse({ pagination: "cursor" }), {
+        rows: async () => {
+          throw new Error("Unexpected SQL");
+        },
+        exists: async () => {
+          throw new Error("Unexpected SQL");
+        },
+      }),
+    ).rejects.toThrow("candidate");
   },
 );
 
@@ -379,6 +394,24 @@ function _assertColumnCompleteness() {
   });
   return incomplete;
 }
+
+it("rejects a derived condition whose query family differs from the configured field", () => {
+  const definition = createSearchConfig({
+    item: z.object({ id: z.uuid(), name: z.string(), status: z.enum(["active", "disabled"]) }),
+    fields: {
+      name: { valueType: VALUE_TYPES.TEXT, sort: true },
+      status: { valueType: VALUE_TYPES.ENUM, search: true },
+    },
+    defaultSort: "name",
+  });
+  expect(() =>
+    createListQuery(definition, users, (table) => ({
+      id: table.id,
+      name: table.name,
+      status: { type: VALUE_TYPES.BOOLEAN, expression: sql`${table.disabledAt} is not null` },
+    })),
+  ).toThrow("Incompatible derived filter: status");
+});
 
 it("compiles case-insensitive literal text matching for core and aliased relational queries", async () => {
   const inserted = await runtime.db
@@ -458,15 +491,32 @@ it.each(userFilterCases)(
   },
 );
 
-const numberDefinition = defineListQuery({
+const numberDefinition = createSearchConfig({
   item: z.object({ id: z.uuid(), count: z.number() }),
-  pagination: LIST_PAGINATION.OFFSET,
-  search: [],
-  quickFilters: {},
-  filters: { count: { type: FILTER_FIELD_TYPES.NUMBER } },
-  sort: ["count"],
+  fields: { count: { valueType: VALUE_TYPES.MONEY, search: true, sort: true } },
   defaultSort: "count",
 });
+it("preserves date/money presentation aliases through existing physical SQL query families", () => {
+  expect(userDefinition.fields.createdAt.valueType).toBe(VALUE_TYPES.DATE);
+  expect(userDefinition.filters.createdAt.type).toBe(VALUE_TYPES.DATE_TIME);
+  expect(numberDefinition.fields.count.valueType).toBe(VALUE_TYPES.MONEY);
+  expect(numberDefinition.filters.count.type).toBe(VALUE_TYPES.NUMBER);
+  const dateConfig = createSearchConfig({
+    item: declarationItemSchema,
+    fields: {
+      id: { valueType: VALUE_TYPES.TEXT, sort: true },
+      candidate: { valueType: VALUE_TYPES.DATE, search: true },
+    },
+    defaultSort: "id",
+  });
+  expect(() =>
+    createListQuery(dateConfig, users, (table) => ({
+      id: table.id,
+      candidate: metadataColumns.date,
+    })),
+  ).toThrow("candidate");
+});
+
 const numberCases = [
   { operator: "=", value: 2, expected: [2] },
   { operator: "!=", value: 2, expected: [1, 3, 4] },
@@ -497,13 +547,12 @@ it.each(numberCases)("compiles numeric $operator $value", async ({ operator, val
   expect(rows.map(({ count }) => count)).toStrictEqual(expected);
 });
 
-const enumDefinition = defineListQuery({
+const enumDefinition = createSearchConfig({
   item: z.object({ id: z.uuid(), locale: z.enum(["en", "zh-CN"]) }),
-  pagination: LIST_PAGINATION.OFFSET,
-  search: [],
-  quickFilters: {},
-  filters: { locale: { type: FILTER_FIELD_TYPES.ENUM, values: ["en", "zh-CN"] } },
-  sort: ["id"],
+  fields: {
+    locale: { valueType: VALUE_TYPES.ENUM, search: true },
+    id: { valueType: VALUE_TYPES.TEXT, sort: true },
+  },
   defaultSort: "id",
 });
 const enumCases = [
@@ -569,7 +618,14 @@ it("uses the declared default and keeps repeated sort values stable in both dire
 });
 
 it("matches no rows for a nonblank keyword when no search fields are declared", async () => {
-  const definition = defineListQuery({ ...userDefinition, search: [] });
+  const definition = createSearchConfig({
+    ...userDefinition,
+    fields: {
+      ...userDefinition.fields,
+      name: { ...userDefinition.fields.name, keyword: false },
+      email: { ...userDefinition.fields.email, keyword: false },
+    },
+  });
   const list = createListQuery(definition, users, userColumns);
   const query = list.compile(definition.input.parse({ q: "Alice" }));
   expect(
@@ -578,15 +634,12 @@ it("matches no rows for a nonblank keyword when no search fields are declared", 
 });
 
 it("excludes NULL from negative enum membership", async () => {
-  const definition = defineListQuery({
+  const definition = createSearchConfig({
     item: z.object({ id: z.uuid(), image: z.enum(["Alpha", "Beta", "Gamma"]).nullable() }),
-    pagination: LIST_PAGINATION.OFFSET,
-    search: [],
-    quickFilters: {},
-    filters: {
-      image: { type: FILTER_FIELD_TYPES.ENUM, values: ["Alpha", "Beta", "Gamma"], nullable: true },
+    fields: {
+      image: { valueType: VALUE_TYPES.ENUM, search: true },
+      id: { valueType: VALUE_TYPES.TEXT, sort: true },
     },
-    sort: ["id"],
     defaultSort: "id",
   });
   const query = createListQuery(definition, users, (table) => ({
@@ -608,13 +661,12 @@ it("excludes NULL from negative enum membership", async () => {
   expect(rows).toStrictEqual([{ id: fixtureIds[1] }, { id: fixtureIds[3] }]);
 });
 
-const offsetDefinition = defineListQuery({
+const offsetDefinition = createSearchConfig({
   item: z.object({ id: z.uuid(), name: z.string() }),
-  pagination: LIST_PAGINATION.OFFSET,
-  search: ["name"],
-  quickFilters: {},
-  filters: { name: { type: FILTER_FIELD_TYPES.TEXT } },
-  sort: ["id"],
+  fields: {
+    name: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true },
+    id: { valueType: VALUE_TYPES.TEXT, sort: true },
+  },
   defaultSort: "id",
 });
 const offsetList = createListQuery(offsetDefinition, users, (table) => ({
@@ -622,19 +674,11 @@ const offsetList = createListQuery(offsetDefinition, users, (table) => ({
   name: table.name,
 }));
 
-// A selected pagination mode must not expose the other mode's operation.
-function _assertPaginationMode() {
-  // @ts-expect-error An offset declaration has no cursor operation.
-  void offsetList.paginateCursor;
-  // @ts-expect-error A cursor declaration has no offset operation.
-  void cursorList.paginateOffset;
-}
-
 it("runs offset count and rows concurrently and re-reads the last page within the same scope", async () => {
   const rowsStarted = Promise.withResolvers<void>();
   const offsets: number[] = [];
   const page = await offsetList.paginateOffset(
-    offsetDefinition.input.parse({ page: 99, pageSize: 2 }),
+    offsetDefinition.offsetInput.parse({ page: 99, pageSize: 2 }),
     {
       count: async (where) => {
         await rowsStarted.promise;
@@ -675,7 +719,7 @@ it("runs offset count and rows concurrently and re-reads the last page within th
 
 it("returns corrected empty offset metadata and preserves keyword scope", async () => {
   const page = await offsetList.paginateOffset(
-    offsetDefinition.input.parse({ page: 99, pageSize: 200, q: "no matching fixture" }),
+    offsetDefinition.offsetInput.parse({ page: 99, pageSize: 200, q: "no matching fixture" }),
     {
       count: (where) => runtime.db.$count(users, and(inArray(users.id, fixtureIds), where(users))),
       rows: ({ where, orderBy, limit, offset }) =>
@@ -740,7 +784,7 @@ it.each(offsetCases)(
   "returns exact offset metadata for page $page size $pageSize",
   async ({ page, pageSize, actualPage, actualSize, indexes, pageCount, next, previous }) => {
     const result = await offsetList.paginateOffset(
-      offsetDefinition.input.parse({ page, pageSize }),
+      offsetDefinition.offsetInput.parse({ page, pageSize }),
       {
         count: (where) =>
           runtime.db.$count(users, and(inArray(users.id, fixtureIds), where(users))),
@@ -770,7 +814,7 @@ it.each(offsetCases)(
   },
 );
 
-const cursorDefinition = defineListQuery({ ...userDefinition, pagination: LIST_PAGINATION.CURSOR });
+const cursorDefinition = userDefinition;
 const cursorList = createListQuery(cursorDefinition, users, userColumns);
 
 const unsupportedCursorDates = [
@@ -799,7 +843,11 @@ it.each(unsupportedCursorDates)(
     };
     await expect(
       cursorList.paginateCursor(
-        cursorDefinition.input.parse({ sort: "createdAt", after: cursor }),
+        cursorDefinition.cursorInput.parse({
+          pagination: "cursor",
+          sort: "createdAt",
+          after: cursor,
+        }),
         callbacks,
       ),
     ).rejects.toMatchObject({
@@ -808,7 +856,11 @@ it.each(unsupportedCursorDates)(
     });
     await expect(
       cursorList.paginateCursor(
-        cursorDefinition.input.parse({ sort: "createdAt", before: cursor }),
+        cursorDefinition.cursorInput.parse({
+          pagination: "cursor",
+          sort: "createdAt",
+          before: cursor,
+        }),
         callbacks,
       ),
     ).rejects.toMatchObject({
@@ -884,30 +936,36 @@ it.each(longTextCases)(
 
 // This adapter is service-shaped: all SQL execution and row projection remain outside infrastructure.
 async function readCursorPage(rawInput: unknown, scope: readonly string[] = fixtureIds) {
-  return cursorList.paginateCursor(cursorDefinition.input.parse(rawInput), {
-    rows: async ({ where, orderBy, limit, cursorValue }) => {
-      const rows = await runtime.db.query.users.findMany({
-        columns: {
-          id: true,
-          name: true,
-          email: true,
-          image: true,
-          emailVerified: true,
-          createdAt: true,
-        },
-        extras: { cursorValue },
-        where: { RAW: (table) => and(inArray(table.id, scope), where(table)) ?? sql`false` },
-        orderBy,
-        limit,
-      });
-      return rows.map(({ cursorValue: value, ...item }) => ({
-        item: { ...item, createdAt: item.createdAt.toISOString() },
-        cursorValue: value,
-      }));
+  return cursorList.paginateCursor(
+    cursorDefinition.cursorInput.parse({
+      ...z.record(z.string(), z.unknown()).parse(rawInput),
+      pagination: "cursor",
+    }),
+    {
+      rows: async ({ where, orderBy, limit, cursorValue }) => {
+        const rows = await runtime.db.query.users.findMany({
+          columns: {
+            id: true,
+            name: true,
+            email: true,
+            image: true,
+            emailVerified: true,
+            createdAt: true,
+          },
+          extras: { cursorValue },
+          where: { RAW: (table) => and(inArray(table.id, scope), where(table)) ?? sql`false` },
+          orderBy,
+          limit,
+        });
+        return rows.map(({ cursorValue: value, ...item }) => ({
+          item: { ...item, createdAt: item.createdAt.toISOString() },
+          cursorValue: value,
+        }));
+      },
+      exists: async (where) =>
+        (await runtime.db.$count(users, and(inArray(users.id, scope), where(users)))) > 0,
     },
-    exists: async (where) =>
-      (await runtime.db.$count(users, and(inArray(users.id, scope), where(users)))) > 0,
-  });
+  );
 }
 
 const cursorOrders = [
@@ -947,27 +1005,69 @@ it.each(cursorOrders)(
   },
 );
 
-it("rejects nullable cursor sort columns when the definition is created", () => {
-  const definition = defineListQuery({
+it("allows offset-only sort mappings and rejects selected nullable cursor sorts before SQL", async () => {
+  const definition = createSearchConfig({
     ...cursorDefinition,
-    sort: ["image"],
-    defaultSort: "image",
+    fields: {
+      name: { valueType: VALUE_TYPES.TEXT, sort: true },
+      image: { valueType: VALUE_TYPES.TEXT, sort: true },
+    },
+    defaultSort: "name",
   });
-  expect(() => createListQuery(definition, users, userColumns)).toThrow("non-null");
+  const list = createListQuery(definition, users, userColumns);
+  expect(list.compile(definition.offsetInput.parse({ sort: "image" }))).toBeDefined();
+  await expect(
+    list.paginateCursor(definition.cursorInput.parse({ pagination: "cursor" }), {
+      rows: async () => [],
+      exists: async () => false,
+    }),
+  ).resolves.toStrictEqual({
+    items: [],
+    pagination: {
+      pageSize: 20,
+      hasNextPage: false,
+      hasPreviousPage: false,
+      startCursor: null,
+      endCursor: null,
+    },
+  });
+  let callbackCount = 0;
+  await expect(
+    list.paginateCursor(
+      definition.cursorInput.parse({ pagination: "cursor", sort: "image", after: "invalid" }),
+      {
+        rows: async () => {
+          callbackCount++;
+          return [];
+        },
+        exists: async () => {
+          callbackCount++;
+          return false;
+        },
+      },
+    ),
+  ).rejects.toThrow("non-null");
+  expect(callbackCount).toBe(0);
 });
 
-it("requires a non-null UUID tie-breaker even when id is not the selected sort", () => {
-  const definition = defineListQuery({
+it("requires a non-null UUID cursor tie-breaker even when id is not the selected sort", async () => {
+  const definition = createSearchConfig({
     ...cursorDefinition,
-    sort: ["createdAt"],
+    fields: { createdAt: { valueType: VALUE_TYPES.DATE_TIME, sort: true } },
     defaultSort: "createdAt",
   });
-  expect(() =>
-    createListQuery(definition, users, (table) => ({ ...userColumns(table), id: table.image })),
-  ).toThrow("non-null UUID");
-  expect(() =>
-    createListQuery(definition, users, (table) => ({ ...userColumns(table), id: table.email })),
-  ).toThrow("non-null UUID");
+  for (const column of [users.image, users.email]) {
+    const list = createListQuery(definition, users, (table) => ({
+      ...userColumns(table),
+      id: column,
+    }));
+    await expect(
+      list.paginateCursor(definition.cursorInput.parse({ pagination: "cursor" }), {
+        rows: async () => [],
+        exists: async () => false,
+      }),
+    ).rejects.toThrow("non-null UUID");
+  }
 });
 
 it("keeps cursor selection metadata private and reports empty pages at both endpoints", async () => {
@@ -1102,32 +1202,35 @@ it("computes cursor flags within the keyword scope and accepts a missing boundar
 });
 
 it("pages through integer sort positions with service-owned projections", async () => {
-  const definition = defineListQuery({ ...numberDefinition, pagination: LIST_PAGINATION.CURSOR });
+  const definition = numberDefinition;
   const list = createListQuery(definition, rateLimits, (table) => ({
     id: table.id,
     count: table.count,
   }));
   const after = createCursorCodec("count", rateLimits.count).encode(2, fixtureIds[1]);
-  const page = await list.paginateCursor(definition.input.parse({ pageSize: 1, after }), {
-    rows: async ({ where, orderBy, limit, cursorValue }) => {
-      const rows = await runtime.db
-        .select({
-          id: rateLimits.id,
-          count: rateLimits.count,
-          cursorValue: cursorValue(rateLimits),
-        })
-        .from(rateLimits)
-        .where(and(inArray(rateLimits.id, fixtureIds), where(rateLimits)))
-        .orderBy(...orderBy(rateLimits))
-        .limit(limit);
-      return rows.map(({ cursorValue: value, ...item }) => ({ item, cursorValue: value }));
+  const page = await list.paginateCursor(
+    definition.cursorInput.parse({ pagination: "cursor", pageSize: 1, after }),
+    {
+      rows: async ({ where, orderBy, limit, cursorValue }) => {
+        const rows = await runtime.db
+          .select({
+            id: rateLimits.id,
+            count: rateLimits.count,
+            cursorValue: cursorValue(rateLimits),
+          })
+          .from(rateLimits)
+          .where(and(inArray(rateLimits.id, fixtureIds), where(rateLimits)))
+          .orderBy(...orderBy(rateLimits))
+          .limit(limit);
+        return rows.map(({ cursorValue: value, ...item }) => ({ item, cursorValue: value }));
+      },
+      exists: async (where) =>
+        (await runtime.db.$count(
+          rateLimits,
+          and(inArray(rateLimits.id, fixtureIds), where(rateLimits)),
+        )) > 0,
     },
-    exists: async (where) =>
-      (await runtime.db.$count(
-        rateLimits,
-        and(inArray(rateLimits.id, fixtureIds), where(rateLimits)),
-      )) > 0,
-  });
+  );
   expect(page).toStrictEqual({
     items: [{ id: fixtureIds[2], count: 3 }],
     pagination: {

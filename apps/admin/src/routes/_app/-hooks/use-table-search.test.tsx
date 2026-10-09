@@ -15,17 +15,18 @@ import { afterEach, beforeEach, expect, expectTypeOf, it, vi } from "vite-plus/t
 import { z } from "zod";
 
 import { useGetUserList } from "#/lib/apis/user/get-user-list.api.ts";
+import type { TableSearchController } from "#/routes/_app/-hooks/use-table-search.ts";
 import { createListSearchSchema } from "#/routes/_app/-utils/list-search.util.ts";
 import {
-  defineListQuery,
-  FILTER_FIELD_TYPES,
+  createSearchConfig,
+  VALUE_TYPES,
   LIST_PAGINATION,
-  userListDefinition,
+  userSearchConfig,
 } from "@tenon/contracts";
 
 import { useTableSearch } from "./use-table-search.ts";
 
-const DEFINITION = defineListQuery({
+const DEFINITION = createSearchConfig({
   item: z.object({
     id: z.string(),
     title: z.string(),
@@ -33,29 +34,24 @@ const DEFINITION = defineListQuery({
     status: z.enum(["queued", "ready"]),
     enabled: z.boolean(),
     rank: z.number(),
-    code: z.string(),
+    code: z.enum(["", "all", "kept"]),
     createdAt: z.string(),
   }),
-  pagination: LIST_PAGINATION.OFFSET,
-  search: ["title"],
-  quickFilters: {
-    status: z.enum(["queued", "ready"]),
-    enabled: z.boolean(),
-    rank: z.number(),
-    code: z.string(),
+  fields: {
+    title: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true, sort: true },
+    priority: { valueType: VALUE_TYPES.NUMBER, search: true, sort: true },
+    status: { valueType: VALUE_TYPES.ENUM, search: true },
+    enabled: { valueType: VALUE_TYPES.BOOLEAN, search: true },
+    rank: { valueType: VALUE_TYPES.NUMBER, search: true },
+    code: { valueType: VALUE_TYPES.ENUM, search: true },
+    createdAt: { valueType: VALUE_TYPES.DATE_TIME, search: true },
   },
-  filters: {
-    title: { type: FILTER_FIELD_TYPES.TEXT },
-    priority: { type: FILTER_FIELD_TYPES.NUMBER },
-    createdAt: { type: FILTER_FIELD_TYPES.DATE },
-  },
-  sort: ["title", "priority"],
   defaultSort: "title",
   defaultPageSize: 50,
 });
 const SCHEMA = createListSearchSchema(DEFINITION);
 type Search = z.output<typeof SCHEMA>;
-type Controller = ReturnType<typeof useTableSearch<typeof DEFINITION>>;
+type Controller = TableSearchController<typeof DEFINITION>;
 const FOREIGN = { tenant: "one", childTab: "activity", selection: ["a", "b"] };
 const START: Search = {
   page: 3,
@@ -66,7 +62,6 @@ const START: Search = {
   enabled: true,
   rank: 7,
   code: "kept",
-  filter: { combinator: "and", rules: [{ field: "priority", operator: ">=", value: 0 }] },
 };
 const { page: _page, ...RESET_PAGE } = START;
 const EFFECTIVE = {
@@ -118,9 +113,11 @@ async function mountTable({
   // Expose committed controller results through a test-only capture, not production injection props.
   function Probe({ name, syncToUrl }: { name: string; syncToUrl: boolean }) {
     const table = useTableSearch(DEFINITION, { syncToUrl });
-    expectTypeOf(table.search.status).toEqualTypeOf<"queued" | "ready" | undefined>();
+    expectTypeOf(table.search.status).toEqualTypeOf<
+      "queued" | "ready" | readonly ("queued" | "ready")[] | undefined
+    >();
     expectTypeOf(table.search.enabled).toEqualTypeOf<boolean | undefined>();
-    expectTypeOf(table.input).toEqualTypeOf<z.output<typeof DEFINITION.input>>();
+    expectTypeOf(table.input).toEqualTypeOf<z.output<typeof DEFINITION.offsetInput>>();
     useEffect(() => {
       captured.set(name, table);
     }, [name, table]);
@@ -335,13 +332,6 @@ it("repairs only invalid owned values with replace and does not loop on foreign 
       page: 1,
       pageSize: 999,
       status: "invalid",
-      filter: {
-        combinator: "and",
-        rules: [
-          { field: "priority", operator: ">=", value: 0 },
-          { field: "hidden", operator: "=", value: "no" },
-        ],
-      },
     }),
   });
   await waitForTable(() => expect(table().search).toStrictEqual({ q: "New" }));
@@ -509,7 +499,12 @@ it("composes memory updates against current state, keeps instances independent a
     initialHref: href({ ...FOREIGN, page: "broken", pageSize: 999, q: "URL only" }),
   });
   expect(table().search).toStrictEqual({});
-  expect(table().input).toStrictEqual({ page: 1, pageSize: 50, sort: "title" });
+  expect(table().input).toStrictEqual({
+    pagination: "offset",
+    page: 1,
+    pageSize: 50,
+    sort: "title",
+  });
   const originalHref = history.location.href;
   const initial = table();
   await act(async () => {
@@ -578,34 +573,31 @@ it("retains mounted memory through unrelated navigation and Back/Forward, then r
   expect(table().search).toStrictEqual({});
 });
 
-it("drops a whole invalid numeric filter at the actual schema boundary", async () => {
+it("rejects an invalid numeric filter without replacing the applied source", async () => {
   const { table } = await mountTable({ memory: true });
   const filter = {
     combinator: "and" as const,
     rules: [{ field: "priority" as const, operator: ">=" as const, value: "invalid" }],
   };
   // The existing contract types correlate field names, not each field/value pair; runtime validation is authoritative.
-  await act(async () => {
-    void table().setSearch({ q: "Keep", filter });
-  });
-  expect(table().search).toStrictEqual({ q: "Keep" });
+  expect(() => table().setSearch({ q: "Keep", filter })).toThrow(/expected number/);
+  expect(table().search).toStrictEqual({});
   expect(table().input).not.toHaveProperty("filter");
-  expect(DEFINITION.input.safeParse({ filter }).success).toBe(false);
+  expect(DEFINITION.offsetInput.safeParse({ filter }).success).toBe(false);
 });
 
 it("retains real Users inference and rejects unsupported public controller arguments and field keys", () => {
-  const cursor = defineListQuery({ ...DEFINITION, pagination: LIST_PAGINATION.CURSOR });
   // Compile actual hook consumers without adding test-only production props or alternative declarations.
   function useTypedConsumers() {
     const synthetic = useTableSearch(DEFINITION);
-    const users = useTableSearch(userListDefinition);
+    const users = useTableSearch(userSearchConfig);
     const query = useGetUserList(users.input);
-    expectTypeOf(users.input).toEqualTypeOf<z.output<typeof userListDefinition.input>>();
+    expectTypeOf(users.input).toEqualTypeOf<z.output<typeof userSearchConfig.offsetInput>>();
     expectTypeOf(query.data).toEqualTypeOf<
-      z.output<typeof userListDefinition.output> | undefined
+      z.output<typeof userSearchConfig.offsetOutput> | undefined
     >();
-    // @ts-expect-error Cursor lists need their own controller once supported.
-    useTableSearch(cursor);
+    const cursor = useTableSearch(DEFINITION, { pagination: LIST_PAGINATION.CURSOR });
+    expectTypeOf(cursor.input).toEqualTypeOf<z.output<typeof DEFINITION.cursorInput>>();
     // @ts-expect-error The controller discovers its rendering route rather than accepting it.
     useTableSearch(DEFINITION, { route: "records" });
     // @ts-expect-error Hooks are called by the consumer, never passed as values to this controller.
@@ -620,8 +612,9 @@ it("retains real Users inference and rejects unsupported public controller argum
     void synthetic.setSearch({ filter: invalidFilter });
     // @ts-expect-error Private keyword ownership is absent from the public controller.
     void synthetic.keywordDraftScope;
-    // @ts-expect-error Pagination mode comes from the definition, not a controller option.
-    useTableSearch(DEFINITION, { pagination: "offset" });
+    expectTypeOf(
+      useTableSearch(DEFINITION, { pagination: "offset" }).pagination,
+    ).toEqualTypeOf<"offset">();
   }
   expectTypeOf(useTypedConsumers).toBeFunction();
 });

@@ -13,19 +13,20 @@ import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
-import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
+import type { TableSearchController } from "#/routes/_app/-hooks/use-table-search.ts";
 import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
 import { createListSearchSchema } from "#/routes/_app/-utils/list-search.util.ts";
-import { defineListQuery, FILTER_FIELD_TYPES, LIST_PAGINATION } from "@tenon/contracts";
+import { createSearchConfig, VALUE_TYPES } from "@tenon/contracts";
 
 import { TenonTable } from "./tenon-table.tsx";
 import type { EnumOptions, TENON_TABLE_FEATURES } from "./tenon-table.tsx";
 
-const DEFINITION = defineListQuery({
+const DEFINITION = createSearchConfig({
   item: z.object({
     id: z.string(),
     name: z.string(),
@@ -40,18 +41,16 @@ const DEFINITION = defineListQuery({
     presentation: z.string(),
     "contact.email": z.string(),
   }),
-  pagination: LIST_PAGINATION.OFFSET,
-  search: ["name", "contact.email"],
-  quickFilters: { status: z.enum(["queued", "ready"]) },
-  filters: {
-    name: { type: FILTER_FIELD_TYPES.TEXT },
-    phase: { type: FILTER_FIELD_TYPES.ENUM, values: ["queued", "ready"] },
-    "contact.email": { type: FILTER_FIELD_TYPES.TEXT },
+  fields: {
+    name: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true, sort: true },
+    status: { valueType: VALUE_TYPES.ENUM, search: true },
+    phase: { valueType: VALUE_TYPES.ENUM, search: true },
+    "contact.email": { valueType: VALUE_TYPES.TEXT, keyword: true, search: true },
+    quantity: { valueType: VALUE_TYPES.NUMBER, sort: true },
   },
-  sort: ["name", "quantity"],
   defaultSort: "name",
 });
-type Page = z.output<typeof DEFINITION.output>;
+type Page = z.output<typeof DEFINITION.offsetOutput>;
 const PAGE: Page = {
   items: [
     {
@@ -116,6 +115,9 @@ const COLUMNS = HELPER.columns([
 ]);
 let root: Root | undefined;
 let cache: ReturnType<typeof createQueryClient> | undefined;
+beforeAll(async () => {
+  await import("./components/advanced-filter/components/condition-builder/condition-builder.tsx");
+});
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
@@ -141,12 +143,14 @@ async function mountValues(memory = false) {
     onAuthError: vi.fn<Parameters<typeof createQueryClient>[0]["onAuthError"]>(),
   });
   cache = queryClient;
-  let controller: ReturnType<typeof useTableSearch<typeof DEFINITION>> | undefined;
+  let controller: TableSearchController<typeof DEFINITION> | undefined;
+  const committed = Promise.withResolvers<void>();
   function PageView() {
     const table = useTableSearch(DEFINITION, { syncToUrl: !memory });
     const query = useQuery({ queryKey: ["value-rows", table.input], queryFn: async () => PAGE });
     useEffect(() => {
       controller = table;
+      committed.resolve();
     }, [table]);
     return (
       <TenonTable
@@ -191,10 +195,9 @@ async function mountValues(memory = false) {
       </I18nextProvider>,
     ),
   );
-  await vi.waitFor(async () => {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
+  await committed.promise;
+  await vi.waitFor(() => {
+    act(() => {});
     expect(container.querySelector("tbody strong")?.textContent).toBe("Module value");
   });
   if (!controller) {
@@ -205,10 +208,8 @@ async function mountValues(memory = false) {
       await controller?.setSearch({ q: "sAm" });
     });
   }
-  await vi.waitFor(async () => {
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
+  await vi.waitFor(() => {
+    act(() => {});
     expect(container.querySelector("tbody strong")?.textContent).toBe("Module value");
   });
   return { container, router };
@@ -248,7 +249,7 @@ it("keeps enum cells and declared quick/advanced choices on the same map without
   }
   await act(async () => status.click());
   const quickLabels = Array.from(
-    document.querySelectorAll('[role="menuitemradio"]'),
+    document.querySelectorAll('[role="menuitemcheckbox"]'),
     (node) => node.textContent,
   );
   expect(quickLabels).toContain("Done");
@@ -256,11 +257,22 @@ it("keeps enum cells and declared quick/advanced choices on the same map without
   await act(async () =>
     status.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
   );
-  const advanced = container.querySelector('button[aria-label="Advanced filters"]');
+  const advanced = container.querySelector('button[aria-label="Filters"]');
   if (!(advanced instanceof HTMLButtonElement)) {
     throw new Error("Expected advanced filters");
   }
   await act(async () => advanced.click());
+  const builderTab = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
+    (tab) => tab.textContent === "Condition builder",
+  );
+  if (!builderTab) {
+    throw new Error("Expected condition builder tab");
+  }
+  await act(async () => builderTab.click());
+  await vi.waitFor(() => {
+    act(() => {});
+    expect(container.querySelector('button[title="Add rule"]')).not.toBeNull();
+  });
   const addRule = Array.from(container.querySelectorAll("button")).find(
     (button) => button.textContent?.trim() === "Add rule",
   );
@@ -277,7 +289,7 @@ it("keeps enum cells and declared quick/advanced choices on the same map without
     document.querySelectorAll('[role="option"]'),
     (node) => node.textContent,
   );
-  expect(fieldLabels).toStrictEqual(["Name", "Phase", "Declared path email"]);
+  expect(fieldLabels).toStrictEqual(["Name", "Status", "Phase", "Declared path email"]);
   const phase = Array.from(document.querySelectorAll('[role="option"]')).find(
     (node) => node.textContent === "Phase",
   );

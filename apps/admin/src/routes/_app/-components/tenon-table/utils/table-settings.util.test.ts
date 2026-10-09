@@ -1,15 +1,15 @@
 import { createColumnHelper } from "@tanstack/react-table";
 import { expect, it } from "vite-plus/test";
 
-import type { TENON_TABLE_FEATURES } from "#/routes/_app/-components/tenon-table/constants/tenon-table.constants.ts";
+import { tableSettingsSchema } from "#/routes/_app/-schemas/table-settings.schema.ts";
 
+import type { TENON_TABLE_FEATURES } from "../constants/tenon-table.constants.ts";
 import {
   getTableSettingsDefaults,
   reconcileTableSettings,
   mergeTableSettings,
   getAppliedTablePinning,
   pinTableColumn,
-  resetTableSettings,
 } from "./table-settings.util.ts";
 
 const HELPER = createColumnHelper<
@@ -35,6 +35,60 @@ const COLUMNS = HELPER.columns([
 ]);
 const DEFAULTS = getTableSettingsDefaults(COLUMNS);
 
+it("validates optional growth and header resizing without invalidating legacy settings", () => {
+  expect(tableSettingsSchema.parse({ sizes: { title: 320 } })).toStrictEqual({
+    sizes: { title: 320 },
+  });
+  expect(
+    tableSettingsSchema.parse({ grow: { title: 0, added: 2 }, enableColumnResizing: false }),
+  ).toStrictEqual({ grow: { title: 0, added: 2 }, enableColumnResizing: false });
+  const invalid = [-1, Infinity, NaN];
+  expect(invalid).toHaveLength(3);
+  for (const weight of invalid) {
+    expect(tableSettingsSchema.safeParse({ grow: { title: weight } }).success).toBe(false);
+  }
+});
+it("resolves growth and legacy resize intent while preserving an explicit automatic choice", () => {
+  const legacy = reconcileTableSettings(DEFAULTS, { sizes: { title: 320 } });
+  expect(legacy.grow).toStrictEqual({ title: 1, added: 1, status: 1, actions: 0 });
+  expect(legacy.resized).toStrictEqual(["title"]);
+  expect(legacy.density).toBe("standard");
+  expect(legacy.enableColumnResizing).toBe(true);
+  expect(
+    reconcileTableSettings(DEFAULTS, { sizes: { title: 320 }, resized: [] }).resized,
+  ).toStrictEqual([]);
+  const saved = reconcileTableSettings(DEFAULTS, {
+    sizes: { title: 320 },
+    resized: [],
+    grow: { title: 0, status: 2, absent: 3 },
+    enableColumnResizing: false,
+    density: "compact",
+  });
+  expect(saved.grow).toStrictEqual({ title: 0, added: 1, status: 2, actions: 0 });
+  expect(saved.resized).toStrictEqual([]);
+  expect(saved.density).toBe("compact");
+  expect(saved.enableColumnResizing).toBe(false);
+  expect(
+    reconcileTableSettings(DEFAULTS, { resized: ["title", "title", "absent"] }).resized,
+  ).toStrictEqual(["title"]);
+});
+it("retains legacy manual widths for columns absent during a canonical settings save", () => {
+  const withoutTitle = getTableSettingsDefaults(
+    COLUMNS.filter((column) => column.id === "actions"),
+  );
+  const legacy = { sizes: { title: 320, actions: 64 } };
+  const saved = mergeTableSettings(
+    withoutTitle,
+    legacy,
+    reconcileTableSettings(withoutTitle, legacy),
+  );
+  expect(saved.sizes?.title).toBe(320);
+  expect(saved.grow).toStrictEqual({ actions: 0 });
+  const returned = reconcileTableSettings(DEFAULTS, saved);
+  expect(returned.resized).toStrictEqual(["title"]);
+  expect(returned.sizes.title).toBe(320);
+});
+
 it("uses native normalized deep-accessor ids while preserving an explicit id", () => {
   const helper = createColumnHelper<typeof TENON_TABLE_FEATURES, { profile: { name: string } }>();
   const defaults = getTableSettingsDefaults(
@@ -58,6 +112,10 @@ it("derives declaration defaults, enum sizing and bounds from native options", (
     hidden: ["added"],
     pinning: { start: ["title"], end: ["actions"] },
     sizes: { title: 280, added: 640, status: 144, actions: 64 },
+    grow: { title: 1, added: 1, status: 1, actions: 0 },
+    resized: [],
+    density: "standard",
+    enableColumnResizing: true,
   });
 });
 it("drops removed/renamed ids, inserts new ids after their preceding declaration, and respects flags", () => {
@@ -73,6 +131,10 @@ it("drops removed/renamed ids, inserts new ids after their preceding declaration
     hidden: ["added", "status"],
     pinning: { start: [], end: ["actions"] },
     sizes: { title: 80, added: 640, status: 640, actions: 64 },
+    grow: { title: 1, added: 1, status: 1, actions: 0 },
+    resized: ["title", "status"],
+    density: "standard",
+    enableColumnResizing: true,
   });
 });
 it("keeps absent ids when current settings are written back", () => {
@@ -94,12 +156,34 @@ it("keeps absent ids when current settings are written back", () => {
   expect(merged.sizes?.secret).toBe(123);
   expect(merged.density).toBe("comfortable");
 });
-it("ignores saved pins below 768px, retaining only visible default end pins", () => {
+it("respects saved start/end pins on narrow screens", () => {
   const saved = reconcileTableSettings(DEFAULTS, {
     pinning: { start: ["actions"], end: ["title"] },
   });
-  expect(getAppliedTablePinning(DEFAULTS, saved, false, 332)).toStrictEqual({
-    pinning: { start: [], end: ["actions"] },
+  expect(getAppliedTablePinning(saved, false, 332)).toStrictEqual({
+    pinning: { start: ["actions"], end: ["title"] },
+    isCapped: false,
+  });
+});
+it("keeps explicitly unpinned Actions unpinned on narrow screens", () => {
+  const saved = reconcileTableSettings(DEFAULTS, { pinning: { start: [], end: [] } });
+  expect(getAppliedTablePinning(saved, false, 332)).toStrictEqual({
+    pinning: { start: [], end: [] },
+    isCapped: false,
+  });
+});
+it("uses reconciled defaults only without saved choices and filters hidden/disallowed pins", () => {
+  expect(getAppliedTablePinning(reconcileTableSettings(DEFAULTS, null), false, 332)).toStrictEqual({
+    pinning: { start: ["title"], end: ["actions"] },
+    isCapped: false,
+  });
+  const saved = reconcileTableSettings(DEFAULTS, {
+    hidden: ["added"],
+    pinning: { start: ["added", "status"], end: ["title"] },
+  });
+  expect(saved.pinning).toStrictEqual({ start: ["added"], end: ["title"] });
+  expect(getAppliedTablePinning(saved, false, 332)).toStrictEqual({
+    pinning: { start: [], end: ["title"] },
     isCapped: false,
   });
 });
@@ -112,12 +196,12 @@ it("caps the inner pin of the wider section without changing saved choices", () 
     ]),
   );
   const saved = reconcileTableSettings(defaults, { pinning: { start: ["a", "b"], end: ["c"] } });
-  expect(getAppliedTablePinning(defaults, saved, true, 600)).toStrictEqual({
+  expect(getAppliedTablePinning(saved, true, 600)).toStrictEqual({
     pinning: { start: ["a"], end: ["c"] },
     isCapped: true,
   });
   expect(saved.pinning.start).toStrictEqual(["a", "b"]);
-  expect(getAppliedTablePinning(defaults, saved, true, 300).pinning).toStrictEqual({
+  expect(getAppliedTablePinning(saved, true, 300).pinning).toStrictEqual({
     start: [],
     end: ["c"],
   });
@@ -128,10 +212,4 @@ it("pins at the inner edge and unpins without changing the manual order", () => 
   expect(pinned.pinning.end).toStrictEqual(["added", "actions"]);
   expect(pinTableColumn(pinned, "added", "start").pinning.start).toStrictEqual(["title", "added"]);
   expect(pinTableColumn(pinned, "added", false).order).toStrictEqual(settings.order);
-});
-it("resets only columns, retaining density when present", () => {
-  expect(resetTableSettings({ hidden: ["title"] })).toBeNull();
-  expect(resetTableSettings({ hidden: ["title"], density: "compact" })).toStrictEqual({
-    density: "compact",
-  });
 });

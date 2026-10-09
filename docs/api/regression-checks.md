@@ -142,7 +142,7 @@ Apply these checks to `user.*`, the shared object-operation matrix, administrati
 
 | RPC | Permission | Input |
 | --- | --- | --- |
-| `user.list` | `user.read` | `userListDefinition.input` |
+| `user.list` | `user.read` | `userSearchConfig.input` |
 | `user.create` | `user.create` | `{ name, email, password, sendSetupEmail? }` |
 | `user.update` | `user.update` | `{ userId, name }` |
 | `user.disable` / `user.enable` | `user.disable` | `{ userId }` |
@@ -158,7 +158,7 @@ Writes return exactly `{ userId }`. Shared object rules use `getAllowedUserOpera
 ### Request and response
 
 - Strict write schemas reject extra fields. Names are trimmed to 1–100 characters, emails trimmed and lowercased, passwords 8–128 characters, and IDs UUIDs. `sendSetupEmail` defaults to false. Created accounts are ordinary, pending setup, with English resolved from the absent preference row.
-- The list uses offset pagination, default 20 and maximum 100, default `-createdAt`, and `name`/`createdAt` sorts with matching-direction ID ties. Keyword search covers name/email literally and case-insensitively; advanced filters cover name/email/createdAt. Its quick `status` uses deleted > disabled > pending > active precedence; omitted status excludes deleted rows. Scope applies identically to count, rows and corrected pages. Output is `{ items, pagination }`; each item contains exactly `{ id, name, email, status, isSuperAdmin, createdAt }`, with an ISO instant string.
+- The list defaults to offset and also accepts explicit cursor requests, with default20/max100 size, default `-createdAt` and `name`/`createdAt` sorts plus matching-direction ID ties. Keyword covers name/email literally and case-insensitively; field expressions cover name/email/status/createdAt. Derived status uses deleted > disabled > pending > active precedence. Default scope excludes deleted; positive status equality/membership selecting deleted expands it before evaluating the entire expression, while negative predicates alone do not. Scope applies identically to count/rows/retries/cursor existence. Output remains `{ items, pagination }` with exactly `{ id, name, email, status, isSuperAdmin, createdAt }` per item and an ISO instant string; private cursor positions stay outside items.
 - Audit identity contains actor, operation path, `targetType: "user"`, target ID when known, request ID, the configured trusted IP header and User-Agent. Success `details.changes` contains only changed name/email/disabled/deleted/passwordSetupRequired values as `{ from, to }`. Creation adds `setupEmailRequested`; creation failures without an ID use `details.email`. Failure records have no changes. Passwords, hashes and tokens never enter these records.
 - No new environment keys are required. Setup email requires the existing mail provider and uses Better Auth's one-hour reset token after commit. Pending accounts receive setup copy without the initial password. Provider delivery failure or a caught post-commit SDK error cannot undo an acknowledged write.
 
@@ -216,7 +216,7 @@ Apply these checks when adding a list procedure, changing its declaration or col
 
 ### Signatures
 
-`defineListQuery(config)` derives input/output schemas. `createListQuery(definition, originalTable, columns)` retains the concrete declaration and exposes `compile(input)` plus its selected pagination method:
+`createSearchConfig(config)` derives the field metadata and operation input/output schemas, including checked per-mode schemas. `createListQuery(config, originalTable, columns)` retains that concrete type and exposes `compile(input)` plus both pagination methods; the caller selects with validated request `pagination`:
 
 ```ts
 compile(input) => { where: (table) => SQL, orderBy: (table) => SQL[] }
@@ -233,11 +233,11 @@ paginateCursor(input, {
 
 The callback types live in [list-query.types.ts](../../apps/api/src/infra/list-query/types/list-query.types.ts); every `where` and `cursorValue` is evaluated with the query's original or aliased table. Services execute the queries and add the same business predicate to each callback.
 
-The Search generic in `defineListQuery` is `const Search extends readonly ListSearchKey<NoInfer<Item>>[]`. It checks `z.output<Item>`, allowing nullable/optional strings and string enums; this does not prove SQL text compatibility. `FilterField` describes trusted module configuration as a TypeScript type; `createFilterTreeSchema` validates incoming request trees.
+The factory's `const Fields extends SearchFields<NoInfer<Item>>` keeps item keys/output types authoritative, rejects inline/predeclared extra keys and restricts defaultSort to enabled keys. Keyword eligibility allows nullable/optional strings and string enums, while the API still proves physical SQL compatibility. Enum choices/nullability derive from the item schema through supported public APIs. `FilterField` remains derived compiler metadata; `createFilterTreeSchema` validates incoming expressions.
 
 ### Request and response
 
-Use the declaration's input schema before compilation and its output schema at the operation boundary. Keyword search trims input, treats blank input as absent and matches any declared search field case-insensitively; `%`, `_` and backslash are literal. Quick filters, the keyword and the advanced tree combine with the service's data scope.
+Use the config's input schema before compilation and its output schema at the operation boundary. Omitted/explicit offset normalize identically; explicit cursor distinguishes the first request without anchors. Reject cross-mode positions, both anchors and unknown modes. Keyword trims input, treats blank as absent and matches configured keyword fields case-insensitively; `%`, `_` and backslash are literal. Independent keyword and one validated field expression combine with service scope. Admin ordinary/RQB source ownership remains in the Admin guide rather than separate API quick predicates.
 
 Numeric ranges include both endpoints; API instant ranges include the start and exclude the end, retaining ISO offsets and database timestamp precision. Calendar-date overrides accept inclusive same-day ranges and reject reversed days; Admin converts their end to the next local midnight before sending an instant range. Negative text/enum comparisons exclude NULL rows unless an explicit null rule includes them. Sorting adds `id` in the selected direction.
 
@@ -245,13 +245,13 @@ Offset count and row callbacks start concurrently. Only an out-of-range nonempty
 
 ### Validation and errors
 
-At `createListQuery` creation, inspect the columns produced by `columns(originalTable)` in both pagination modes. These are the accepted mappings in the installed Drizzle version; verify its actual metadata when upgrading:
+At `createListQuery` creation, inspect physical keyword/filter mappings produced by `columns(originalTable)`; filter-only derived expressions declare a matching query family. Selected cursor requests additionally validate sort/id constraints before SQL, without rejecting valid offset-only mappings. These are the physical mappings accepted by the installed Drizzle version; verify its metadata when upgrading:
 
 | Declaration | Accepted column metadata |
 | --- | --- |
 | Search or text filter | `PgText`, `PgVarchar`, `PgChar`, including their text enums; no native enum or UUID column |
 | Number filter | `dataType` starts with `number` or `bigint`, or equals `string numeric` |
-| Date filter | `PgTimestamp` or `PgTimestampString` with `withTimezone: true` |
+| DATE/DATE_TIME display using timestamp filters | `PgTimestamp` or `PgTimestampString` with `withTimezone: true`; no `PgDate` querying |
 | Enum filter | Text-family columns above, `PgEnumColumn` or `PgEnumObjectColumn`; values must be a subset of `enumValues` when declared |
 | Boolean filter | `dataType === "boolean"` |
 
@@ -262,15 +262,16 @@ Timestamp cursor sorts use the same timezone-aware predicate as date filters. Ev
 | Search field outputs Date, boolean, number, only null/undefined or a string/number union | Type error in both source and packed consumers, before runtime |
 | Enum declaration has an empty values tuple, or `nullable: false` | Type error; declarations are not untrusted request payloads |
 | Unknown filter field/operator, wrong value, extra tree key, excessive depth/rules or empty group | BAD_REQUEST with the normalized issue path and registered validation rule |
-| Invalid keyword, quick filter or sort; non-integer page/pageSize | BAD_REQUEST; no silent result-set fallback |
+| Invalid keyword, field expression or sort; non-integer page/pageSize | BAD_REQUEST; no silent result-set fallback |
+| Cursor with page, offset with anchors, or unknown mode | BAD_REQUEST before database callbacks |
 | Integer pagination outside bounds or last page | Corrected values returned in `pagination` |
 | Both after and before supplied | BAD_REQUEST at the later supplied cursor key |
 | Malformed encoding/JSON, wrong sort, UUID or sort-value type in cursor | BAD_REQUEST with INVALID_VALUE at after or before |
 | Date outside the shared supported profile | BAD_REQUEST at the filter value/range endpoint or after/before; invalid cursor dates execute no database callbacks |
 | Search/text mapped to a non-text column, or number/date/enum/boolean filter mapped to an incompatible column | Error naming the declared field at creation in either pagination mode, before database callbacks |
 | Enum filter values outside the mapped column's `enumValues` | Error naming the declared field at creation in either pagination mode |
-| Date filter or timestamp cursor sort mapped to a timestamp without timezone | Error naming the declared field at creation; only `withTimezone: true` is accepted |
-| Nullable cursor sort, unsupported sort encoding or invalid id mapping | Declaration fails at creation, before callbacks query the database |
+| Date filter mapped to timestamp without timezone, or mismatched derived filter family | Error naming the declared field at helper creation; only supported query semantics are accepted |
+| Nullable/unsupported/timezoneless cursor sort or invalid id mapping | Selected cursor request fails before callbacks; valid offset queries remain available |
 
 ### Good, base and bad cases
 
@@ -280,12 +281,12 @@ Timestamp cursor sorts use the same timezone-aware predicate as date filters. Ev
 
 ### Tests
 
-- For each real list procedure, retain the usual HTTP input/authentication/permission checks and prove that its scope and quick filters apply to count, rows, cursor existence checks and offset re-queries. No shared compiler test substitutes for module authorization coverage.
+- For each real list procedure, retain HTTP input/authentication/permission checks and prove identical full-expression/business scope for count, rows, cursor existence and offset retries. Users covers positive/negative/grouped status predicates, deleted precedence and recovery. No shared compiler test substitutes for module authorization.
 - Cover every enabled scalar/operator combination against PostgreSQL, including NULL exclusions, literal LIKE characters, SQL-looking text, fractional numeric bounds against integer columns, ISO offset/range boundaries, empty search fields and stable sort ties. Assert the size of each table-driven case set.
-- Check accepted and rejected column mappings at creation in both pagination modes, including text versus native enums, enum subsets and both Date/string timestamp modes. Assert each case-set size; metadata-only fixtures need no database tables.
+- Check physical/derived filter mappings at creation and selected cursor compatibility before callbacks, including text/native enums, enum subsets and Date/string timestamp modes. DATE display retains timestamp queries and MONEY display retains raw numeric queries; PgDate, currency transforms and new exact-money semantics remain unsupported. Assert case-set sizes; metadata-only fixtures need no database tables.
 - Assert offset output with `toStrictEqual` for normal, clamped, empty and out-of-range pages, and prove count/rows start concurrently. Assert generated cursors for long ASCII and Unicode sort values are accepted on the next request; walk forwards and backwards through duplicate values, deleted/missing anchors and both endpoints, with exact flags and no private cursor metadata in `items`.
-- Include database-generated timestamps and distinct microseconds within one displayed millisecond, plus accepted and rejected boundaries of the shared date profile and calendar override. Codec tests cover Unicode, scalar encodings, malformed tokens and sort mismatch; declaration type tests reject incomplete column mappings and the wrong pagination method. Source and packed-consumer type checks reject Date, boolean, number, null-only, undefined-only and string/number-union search outputs while preserving nullable, optional and enum string inference. Packed checks also preserve readonly nonempty enum tuples and `nullable?: true`; an unused negative `@ts-expect-error` is a failed guard, not a reason to remove the assertion or widen Search. Inspect both the source generic and emitted declaration when diagnosing it.
-- Keep [contracts schema tests](../../packages/contracts/src/common/factories/list-query.factory.test.ts), the [packed consumer](../../scripts/fixtures/package-consumer.test.ts), [database-backed list tests](../../apps/api/src/infra/list-query/list-query.base.test.ts) and [codec tests](../../apps/api/src/infra/list-query/utils/cursor-codec.util.test.ts) green. When a real list is wired into the Worker, add that operation to its smoke test; existing Worker tests do not establish execution of unused infrastructure.
+- Include database-generated timestamps and distinct microseconds within one displayed millisecond, plus date-profile/calendar boundaries. Codec tests cover Unicode/scalars/malformed tokens/sort mismatch. Source/packed checks reject incomplete columns, incompatible modes, undeclared inline/predeclared keys and non-string keyword outputs, preserving nullable/optional/enum inference. Verify generated enum choices, DATE/MONEY family mapping, normalized issue paths and precise offset/cursor page types; failing negative assertions require source/emitted diagnosis, not casts or widened types.
+- Keep [contracts schema tests](../../packages/contracts/src/common/factories/search-config.factory.test.ts), the [packed consumer](../../scripts/fixtures/package-consumer.test.ts), [database-backed list tests](../../apps/api/src/infra/list-query/list-query.base.test.ts) and [codec tests](../../apps/api/src/infra/list-query/utils/cursor-codec.util.test.ts) green. Real Node/source/built and Worker requests cover default/explicit offset plus cursor first/next/previous, filters/deleted scope, mode errors and private positions; unused infrastructure smoke does not establish endpoint execution.
 
 ### Wrong versus correct
 

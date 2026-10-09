@@ -39,19 +39,20 @@ Checks first build the shared packages and run `pnpm check:packages`, which cons
 
 Before running a direct workspace command such as `pnpm --filter api db:seed`, `pnpm --filter admin typecheck` or a single Vitest file, run `pnpm build:packages` after installing or changing a shared package. Root `check`, `test`, `build` and `dev` arrange the required package builds automatically.
 
-Vite+ is project-local; no global CLI is required. `pnpm exec vp check` runs formatting and type-aware lint only. Root `pnpm check` also runs workspace `tsc`, all tests and packed-consumer checks. For built-in commands, target a workspace: `pnpm --filter admin exec vp build`, `pnpm --filter api exec vp pack`, or `pnpm exec vp test --run` for all four test projects after `pnpm build:packages`. `vp run <name>` runs a project script; `vp dev`, `vp test`, `vp build` and `vp pack` invoke built-in tools. The complete development flow stays on root `pnpm dev` through the checkout's service manager.
+Vite+ is project-local; no global CLI is required. `pnpm exec vp check` runs formatting and type-aware lint only. Root `pnpm check` also runs workspace `tsc`, all tests and packed-consumer checks. For built-in commands, target a workspace: `pnpm --filter admin exec vp build`, `pnpm --filter api exec vp pack`, or `pnpm exec vp test run --maxWorkers=4` for all four test projects after `pnpm build:packages`. Follow [test execution](docs/coding-standards/testing.md#execution): use selected test files while fixing code, then root `pnpm check` once for final validation; it already includes the full suite. `vp run <name>` runs a project script; `vp dev`, `vp test`, `vp build` and `vp pack` invoke built-in tools. The complete development flow stays on root `pnpm dev` through the checkout's service manager.
 
 ## Documentation
 
-| Document                                           | Covers                                                                                    |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| [AGENTS.md](AGENTS.md)                             | Instructions for AI coding agents, including which documents each kind of change requires |
-| [CONTRIBUTING.md](CONTRIBUTING.md)                 | Branches, commits, pull requests and local checks                                         |
-| [Architecture](docs/architecture.md)               | Workspaces, dependency direction and business modules                                     |
-| [Project conventions](docs/conventions.md)         | Imports, file names and where new code goes                                               |
-| [Tooling](docs/tooling.md)                         | Dependencies, lint, format and Turbo                                                      |
-| [Coding standards](docs/coding-standards/index.md) | Reusable coding, naming, testing, API, database and frontend rules                        |
-| [API development](apps/api/README.md)              | Running the API alone, plus its runtime, database and regression references               |
-| [Deployment](deploy/README.md)                     | Deployment artifacts and their verification limits                                        |
-| [CONTEXT.md](CONTEXT.md)                           | Domain terms                                                                              |
-| [PRODUCT.md](PRODUCT.md)                           | Users, purpose, positioning and product principles for design work                        |
+| Document                                           | Covers                                                                                         |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| [AGENTS.md](AGENTS.md)                             | Instructions for AI coding agents, including which documents each kind of change requires      |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                 | Branches, commits, pull requests and local checks                                              |
+| [Architecture](docs/architecture.md)               | Workspaces, dependency direction and business modules                                          |
+| [Project conventions](docs/conventions.md)         | Imports, file names and where new code goes                                                    |
+| [Tooling](docs/tooling.md)                         | Dependencies, lint, format and Turbo                                                           |
+| [Coding standards](docs/coding-standards/index.md) | Reusable coding, naming, testing, API, database and frontend rules                             |
+| [Admin guide](apps/admin/AGENTS.md)                | Conditional references for application behavior, list queries, table UI and management actions |
+| [API development](apps/api/README.md)              | Running the API alone, plus its runtime, database and regression references                    |
+| [Deployment](deploy/README.md)                     | Deployment artifacts and their verification limits                                             |
+| [CONTEXT.md](CONTEXT.md)                           | Domain terms                                                                                   |
+| [PRODUCT.md](PRODUCT.md)                           | Users, purpose, positioning and product principles for design work                             |
