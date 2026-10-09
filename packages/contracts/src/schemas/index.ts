@@ -39,3 +39,25 @@ export { updateUserInputSchema } from "#/modules/user/schemas/update-user.schema
 export type { UpdateUserInput } from "#/modules/user/schemas/update-user.schema.ts";
 export { resetUserPasswordInputSchema } from "#/modules/user/schemas/reset-user-password.schema.ts";
 export type { ResetUserPasswordInput } from "#/modules/user/schemas/reset-user-password.schema.ts";
+export {
+  ROLE_STATUSES,
+  roleStatusSchema,
+  roleKeySchema,
+  roleNameSchema,
+  rolePermissionsSchema,
+  roleSummarySchema,
+  roleSchema,
+} from "#/modules/role/schemas/role.schema.ts";
+export type { Role, RoleSummary, RoleStatus } from "#/modules/role/schemas/role.schema.ts";
+export { roleTargetSchema } from "#/modules/role/schemas/role-target.schema.ts";
+export type { RoleTarget } from "#/modules/role/schemas/role-target.schema.ts";
+export { createRoleInputSchema } from "#/modules/role/schemas/create-role.schema.ts";
+export type { CreateRoleInput } from "#/modules/role/schemas/create-role.schema.ts";
+export { updateRoleInputSchema } from "#/modules/role/schemas/update-role.schema.ts";
+export type { UpdateRoleInput } from "#/modules/role/schemas/update-role.schema.ts";
+export { addRoleMembersInputSchema } from "#/modules/role/schemas/add-role-members.schema.ts";
+export type { AddRoleMembersInput } from "#/modules/role/schemas/add-role-members.schema.ts";
+export { removeRoleMemberInputSchema } from "#/modules/role/schemas/remove-role-member.schema.ts";
+export type { RemoveRoleMemberInput } from "#/modules/role/schemas/remove-role-member.schema.ts";
+export { setUserRolesInputSchema } from "#/modules/user/schemas/set-user-roles.schema.ts";
+export type { SetUserRolesInput } from "#/modules/user/schemas/set-user-roles.schema.ts";

@@ -45,6 +45,7 @@ const ACCOUNT: Parameters<typeof setCachedAccount>[1] = {
   email: "admin@example.test",
   locale: "en",
   isPasswordSetupRequired: false,
+  isSuperAdmin: false,
   permissions: [],
   appearance: DEFAULT_APPEARANCE,
 };
@@ -304,20 +305,59 @@ it("requires callable options factories and declared wire input fields at compil
   expectTypeOf(useInvalidQueries).toBeFunction();
 });
 
+const ROLE_ID = "019a17e4-3c4b-7000-8000-000000000010";
+const OTHER_ROLE_ID = "019a17e4-3c4b-7000-8000-000000000011";
 const USER_REQUEST_CASES = [
-  { name: "offset successful completion", signOut: false, pagination: "offset" },
-  { name: "offset sign-out during the request", signOut: true, pagination: "offset" },
-  { name: "cursor successful completion", signOut: false, pagination: "cursor" },
-  { name: "cursor sign-out during the request", signOut: true, pagination: "cursor" },
+  { name: "offset successful completion", signOut: false, pagination: "offset", roles: undefined },
+  {
+    name: "offset sign-out during the request",
+    signOut: true,
+    pagination: "offset",
+    roles: undefined,
+  },
+  { name: "cursor successful completion", signOut: false, pagination: "cursor", roles: undefined },
+  {
+    name: "cursor sign-out during the request",
+    signOut: true,
+    pagination: "cursor",
+    roles: undefined,
+  },
+  {
+    name: "role-scoped offset successful completion",
+    signOut: false,
+    pagination: "offset",
+    roles: ROLE_ID,
+  },
+  {
+    name: "role-scoped offset sign-out during the request",
+    signOut: true,
+    pagination: "offset",
+    roles: ROLE_ID,
+  },
+  {
+    name: "role-scoped cursor successful completion",
+    signOut: false,
+    pagination: "cursor",
+    roles: ROLE_ID,
+  },
+  {
+    name: "role-scoped cursor sign-out during the request",
+    signOut: true,
+    pagination: "cursor",
+    roles: ROLE_ID,
+  },
 ] as const;
 it.each(USER_REQUEST_CASES)(
   "uses the real Users hook and native RPC adapter for $name",
-  async ({ signOut, pagination }) => {
-    expect(USER_REQUEST_CASES).toHaveLength(4);
+  async ({ signOut, pagination, roles }) => {
+    expect(USER_REQUEST_CASES).toHaveLength(8);
     const { queryClient } = createFixture();
     setCachedAccount(queryClient, ACCOUNT);
+    const scope = roles === undefined ? {} : { roles };
     const input =
-      pagination === "cursor" ? { pagination: "cursor" as const, after: "anchor" } : { page: 99 };
+      pagination === "cursor"
+        ? { pagination: "cursor" as const, after: "anchor", ...scope }
+        : { page: 99, ...scope };
     const sourceOptions = getUserListQueryOptions(input);
     const capture = vi.fn<(query: ReturnType<typeof useGetUserList>) => void>();
     // Observe the public module hook after commit, retaining its actual transport and cache ownership.
@@ -371,7 +411,7 @@ it.each(USER_REQUEST_CASES)(
     expect(queryClient.getQueryData(sourceOptions.queryKey)).toStrictEqual(
       signOut ? undefined : page,
     );
-    expect(queryClient.getQueryData(getUserListQueryOptions({}).queryKey)).toStrictEqual(
+    expect(queryClient.getQueryData(getUserListQueryOptions(scope).queryKey)).toStrictEqual(
       signOut || pagination === "cursor" ? undefined : page,
     );
     expect(
@@ -385,6 +425,13 @@ it.each(USER_REQUEST_CASES)(
       throw new Error("Expected the real SDK serialized request body");
     }
     expect(JSON.parse(body)).toStrictEqual({ json: userSearchConfig.input.parse(input) });
+    expect(JSON.parse(body).json.roles).toBe(roles);
+    expect(queryClient.getQueryData(getUserListQueryOptions({}).queryKey)).toStrictEqual(
+      roles === undefined && !signOut && pagination === "offset" ? page : undefined,
+    );
+    expect(
+      queryClient.getQueryData(getUserListQueryOptions({ roles: OTHER_ROLE_ID }).queryKey),
+    ).toBeUndefined();
     expect(fetch).toHaveBeenCalledOnce();
   },
 );

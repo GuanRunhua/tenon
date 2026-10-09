@@ -4,8 +4,8 @@ import { TENON_ERRORS } from "./tenon-errors.constants.ts";
 
 it("keeps registered keys, numbers and semantic domains unique", () => {
   const entries = Object.entries(TENON_ERRORS);
-  expect(entries).toHaveLength(20);
-  expect(new Set(entries.map(([, definition]) => definition.codeNumber)).size).toBe(20);
+  expect(entries).toHaveLength(25);
+  expect(new Set(entries.map(([, definition]) => definition.codeNumber)).size).toBe(25);
   const domains = {
     UNAUTHORIZED: 10,
     FORBIDDEN: 10,
@@ -27,6 +27,11 @@ it("keeps registered keys, numbers and semantic domains unique", () => {
     EMAIL_TAKEN: 21,
     EMAIL_BELONGS_TO_DELETED_USER: 21,
     SETUP_EMAIL_UNAVAILABLE: 21,
+    ROLE_KEY_TAKEN: 22,
+    ROLE_KEY_BELONGS_TO_DELETED_ROLE: 22,
+    ROLE_NAME_TAKEN: 22,
+    ROLE_NAME_BELONGS_TO_DELETED_ROLE: 22,
+    ROLE_STATE_CONFLICT: 22,
   };
   for (const [key, definition] of entries) {
     expect(definition.code).toBe(key);

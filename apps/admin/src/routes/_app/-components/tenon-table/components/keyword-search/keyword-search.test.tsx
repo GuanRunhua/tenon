@@ -68,6 +68,7 @@ async function mountKeywordSearch() {
     email: "admin@example.test",
     locale: "en",
     isPasswordSetupRequired: false,
+    isSuperAdmin: false,
     permissions: [],
     appearance: DEFAULT_APPEARANCE,
   });

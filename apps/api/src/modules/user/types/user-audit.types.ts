@@ -10,6 +10,7 @@ export type UserAuditChanges = Partial<{
   disabled: AuditChange<boolean>;
   deleted: AuditChange<boolean>;
   passwordSetupRequired: AuditChange<boolean>;
+  roles: AuditChange<string[]>;
 }>;
 
 export type UserAuditOperationMetadata = AuditOperationMetadata<{ email: string }>;

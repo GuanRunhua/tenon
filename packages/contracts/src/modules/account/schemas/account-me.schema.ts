@@ -12,6 +12,7 @@ export const accountMeOutputSchema = z.object({
   email: z.email(),
   name: z.string(),
   isPasswordSetupRequired: z.boolean(),
+  isSuperAdmin: z.boolean(),
   locale: localeSchema,
   appearance: appearanceSchema,
   permissions: z.array(z.enum(PERMISSIONS)),

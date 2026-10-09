@@ -15,6 +15,10 @@ export const VALIDATION_RULES = {
   INVALID_TYPE: { code: "INVALID_TYPE" },
   INVALID_FORMAT: { code: "INVALID_FORMAT", params: z.strictObject({ format: z.string().min(1) }) },
   INVALID_VALUE: { code: "INVALID_VALUE" },
+  PERMISSION_READ_REQUIRED: {
+    code: "PERMISSION_READ_REQUIRED",
+    params: z.strictObject({ permission: z.string().regex(/^[a-z][a-zA-Z]*\.read$/) }),
+  },
   PASSWORD_MISMATCH: { code: "PASSWORD_MISMATCH" },
 } as const;
 

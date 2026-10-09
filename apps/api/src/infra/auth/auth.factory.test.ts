@@ -81,6 +81,7 @@ it("migrates UUIDv7 primary keys, real foreign keys and timezone-aware auth date
     "accounts",
     "audit_logs",
     "rate_limits",
+    "roles",
     "sessions",
     "user_preferences",
     "users",
@@ -98,7 +99,7 @@ it("migrates UUIDv7 primary keys, real foreign keys and timezone-aware auth date
   const foreignKeys = await runtime.pool.query(
     "select 1 from information_schema.table_constraints where constraint_schema='public' and constraint_type='FOREIGN KEY'",
   );
-  expect(foreignKeys.rows).toHaveLength(4);
+  expect(foreignKeys.rows).toHaveLength(7);
   const naming = await runtime.pool.query<{ column_name: string }>(
     "select column_name from information_schema.columns where table_schema='public' and table_name='users' and column_name='email_verified'",
   );

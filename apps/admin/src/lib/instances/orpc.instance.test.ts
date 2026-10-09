@@ -21,6 +21,7 @@ it("infers account.me output from the public contract", () => {
   expectTypeOf(orpcClient.account.me).returns.resolves.not.toBeAny();
   expectTypeOf<Me["appearance"]>().toEqualTypeOf<Appearance>();
   expectTypeOf<Me["permissions"]>().toEqualTypeOf<Permission[]>();
+  expectTypeOf<Me["isSuperAdmin"]>().toEqualTypeOf<boolean>();
   expectTypeOf(orpcClient.account.updatePreferences)
     .parameter(0)
     .toEqualTypeOf<UpdatePreferencesInput>();
@@ -68,6 +69,12 @@ it("preserves the user list public contract output and query cache types", async
   expectTypeOf<User>().toExtend<List["items"][number]>();
   expectTypeOf<keyof List["items"][number]>().toEqualTypeOf<keyof User>();
   expectTypeOf<List["items"][number]["status"]>().toEqualTypeOf<UserStatus>();
+  expectTypeOf<List["items"][number]["roles"]>().toEqualTypeOf<
+    { id: string; key: string; nameEn: string; nameZh: string | null }[]
+  >();
+  expectTypeOf<Parameters<typeof orpcClient.user.list>[0]>()
+    .toHaveProperty("roles")
+    .toEqualTypeOf<string | undefined>();
   type CursorInput = Extract<Parameters<typeof orpcClient.user.list>[0], { pagination: "cursor" }>;
   expectTypeOf<CursorInput["pagination"]>().toEqualTypeOf<"cursor">();
   type CursorPage = Extract<List, { pagination: { endCursor: string | null } }>;

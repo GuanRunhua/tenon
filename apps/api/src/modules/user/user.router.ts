@@ -1,7 +1,5 @@
 import { os } from "#/infra/orpc/procedure.base.ts";
-import type { Actor, RequestContext } from "#/infra/orpc/types/request-context.types.ts";
-import type { AuditRequest } from "#/modules/audit-log/types/audit-log.types.ts";
-import { TENON_ERRORS, TenonUnauthorizedException } from "@tenon/exceptions";
+import { createAuditRequest } from "#/modules/audit-log/utils/audit-request.util.ts";
 
 import { listUsers } from "./services/user-list.service.ts";
 import {
@@ -9,21 +7,9 @@ import {
   createUser,
   resetUserPassword,
   updateUser,
+  setUserRoles,
+  sendUserSetupEmail,
 } from "./services/user.service.ts";
-
-// Only the trusted IP header and normalized request ID enter business audit data.
-function createAuditRequest(context: RequestContext & { actor: Actor | null }): AuditRequest {
-  if (!context.actor) {
-    throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
-  }
-  return {
-    actorId: context.actor.id,
-    requestId: context.requestId,
-    ipAddress: context.headers.get(context.config.TRUSTED_IP_HEADER),
-    userAgent: context.headers.get("user-agent"),
-    log: context.log,
-  };
-}
 
 export const userRouter = {
   list: os.user.list.handler(({ context, input }) => listUsers(context.db, input)),
@@ -47,5 +33,17 @@ export const userRouter = {
   ),
   resetPassword: os.user.resetPassword.handler(({ context, input }) =>
     resetUserPassword(context.db, context.auth, context.config, createAuditRequest(context), input),
+  ),
+  setRoles: os.user.setRoles.handler(({ context, input }) =>
+    setUserRoles(context.db, createAuditRequest(context), input),
+  ),
+  sendSetupEmail: os.user.sendSetupEmail.handler(({ context, input }) =>
+    sendUserSetupEmail(
+      context.db,
+      context.auth,
+      context.config,
+      createAuditRequest(context),
+      input,
+    ),
   ),
 };

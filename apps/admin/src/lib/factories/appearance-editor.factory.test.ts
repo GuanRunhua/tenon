@@ -48,6 +48,7 @@ function createEditor({ isGuest = false } = {}) {
     name: "Editor",
     locale: "en",
     isPasswordSetupRequired: false,
+    isSuperAdmin: false,
     appearance: DEFAULT_APPEARANCE,
     permissions: [],
   };

@@ -6,7 +6,7 @@ import { USER_STATUSES } from "@tenon/contracts/schemas";
 
 import { getUserMenuItems } from "./user-menu-items.util.ts";
 
-it("covers all 1024 state, grant, protected-target and actor combinations", () => {
+it("covers all 2048 state, grant, protected-target and actor combinations", () => {
   const expectedByStatus: Record<(typeof USER_STATUSES)[number], UserOperation[]> = {
     active: ["update", "resetPassword", "disable", "delete"],
     "password-setup-required": ["update", "resetPassword", "disable", "delete"],
@@ -14,10 +14,10 @@ it("covers all 1024 state, grant, protected-target and actor combinations", () =
     deleted: ["restore"],
   };
   let cases = 0;
-  expect(PERMISSIONS).toHaveLength(6);
+  expect(PERMISSIONS).toHaveLength(7);
   expect(USER_STATUSES).toHaveLength(4);
   for (const status of USER_STATUSES) {
-    for (let mask = 0; mask < 64; mask++) {
+    for (let mask = 0; mask < 128; mask++) {
       const grants = PERMISSIONS.filter((_permission, index) => Boolean(mask & (1 << index)));
       for (const isSuperAdmin of [false, true]) {
         for (const isSelf of [false, true]) {
@@ -51,5 +51,5 @@ it("covers all 1024 state, grant, protected-target and actor combinations", () =
       }
     }
   }
-  expect(cases).toBe(1024);
+  expect(cases).toBe(2048);
 });

@@ -102,6 +102,7 @@ describe.each(NODE_ENTRIES)("Node entry %s", (entry) => {
         email,
         name: user.name,
         isPasswordSetupRequired: false,
+        isSuperAdmin: false,
         locale: "en",
         appearance: {
           themeMode: "system",

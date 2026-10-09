@@ -50,9 +50,11 @@ it("retains every account-state decision with both empty and full permission gra
     for (const [access, decisions] of TABLE) {
       expect(decisions).toHaveLength(STATES.length);
       STATES.forEach((state: AccountState | null, index) => {
-        expect({ access, state, decision: decideAccess(access, state, permissions) }).toStrictEqual(
-          { access, state, decision: decisions[index] },
-        );
+        expect({
+          access,
+          state,
+          decision: decideAccess(access, state, { permissions, isSuperAdmin: false }),
+        }).toStrictEqual({ access, state, decision: decisions[index] });
         count += 1;
       });
     }
@@ -60,8 +62,8 @@ it("retains every account-state decision with both empty and full permission gra
   expect(count).toBe(40);
 });
 
-it("checks all six permission keys after account state, with matching, missing and different grants", () => {
-  expect(PERMISSIONS).toHaveLength(6);
+it("checks all seven permission keys after account state, with matching, missing and different grants", () => {
+  expect(PERMISSIONS).toHaveLength(7);
   let count = 0;
   for (const access of PERMISSIONS) {
     const cases: { permissions: readonly Permission[]; decisions: readonly AccessDecision[] }[] = [
@@ -79,20 +81,22 @@ it("checks all six permission keys after account state, with matching, missing a
           access,
           state,
           permissions,
-          decision: decideAccess(access, state, permissions),
+          decision: decideAccess(access, state, { permissions, isSuperAdmin: false }),
         }).toStrictEqual({ access, state, permissions, decision: decisions[index] });
         count += 1;
       });
     }
   }
-  expect(count).toBe(90);
+  expect(count).toBe(105);
 });
 
 it("never grants an unknown or malformed access declaration", () => {
   const invalid = ["user.unknown", "manage.all", "", null, {}];
   expect(invalid).toHaveLength(5);
   for (const access of invalid) {
-    expect(decideAccess(access, "active", PERMISSIONS)).toBe("FORBIDDEN");
+    expect(decideAccess(access, "active", { permissions: PERMISSIONS, isSuperAdmin: true })).toBe(
+      "FORBIDDEN",
+    );
   }
 });
 
@@ -130,6 +134,7 @@ it("resolves permissions from the fresh session and carries them into the proced
       email: context.actor.email,
       name: context.actor.name,
       isPasswordSetupRequired: context.actor.isPasswordSetupRequired,
+      isSuperAdmin: context.actor.isSuperAdmin,
       locale: "en",
       appearance: appearanceSchema.parse({}),
       permissions: [...context.permissions],
@@ -149,4 +154,20 @@ it("resolves permissions from the fresh session and carries them into the proced
   expect((await call(procedure, undefined, { context })).permissions).toStrictEqual(PERMISSIONS);
   await runtime.db.update(users).set({ isSuperAdmin: false }).where(eq(users.id, user.id));
   expect((await call(procedure, undefined, { context })).permissions).toStrictEqual([]);
+});
+
+it("checks super-admin access only after account-state precedence", () => {
+  for (const isSuperAdmin of [false, true]) {
+    expect(
+      STATES.map((state) =>
+        decideAccess("super-admin", state, { permissions: PERMISSIONS, isSuperAdmin }),
+      ),
+    ).toStrictEqual([
+      "UNAUTHORIZED",
+      "UNAUTHORIZED",
+      "ACCOUNT_DISABLED",
+      "PASSWORD_SETUP_REQUIRED",
+      isSuperAdmin ? "allow" : "FORBIDDEN",
+    ]);
+  }
 });

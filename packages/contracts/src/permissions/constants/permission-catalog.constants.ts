@@ -5,5 +5,6 @@ export const PERMISSIONS = [
   "user.disable",
   "user.delete",
   "user.resetPassword",
+  "role.read",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];

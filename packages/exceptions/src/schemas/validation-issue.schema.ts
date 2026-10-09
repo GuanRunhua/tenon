@@ -33,6 +33,11 @@ export const validationIssueSchema = z.discriminatedUnion("code", [
   }),
   z.strictObject({ path: pathSchema, code: z.literal(VALIDATION_RULES.INVALID_VALUE.code) }),
   z.strictObject({ path: pathSchema, code: z.literal(VALIDATION_RULES.PASSWORD_MISMATCH.code) }),
+  z.strictObject({
+    path: pathSchema,
+    code: z.literal(VALIDATION_RULES.PERMISSION_READ_REQUIRED.code),
+    params: VALIDATION_RULES.PERMISSION_READ_REQUIRED.params,
+  }),
 ]);
 
 export type ValidationIssue = z.infer<typeof validationIssueSchema>;

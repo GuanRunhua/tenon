@@ -34,3 +34,25 @@ it("keeps the format name of an invalid-format issue, never the submitted value"
     { path: ["email"], code: "INVALID_FORMAT", params: { format: "email" } },
   ]);
 });
+
+it("normalizes the missing read permission without exposing extra custom metadata", () => {
+  expect(
+    toValidationIssues([
+      {
+        code: "custom",
+        path: ["permissions"],
+        params: {
+          rule: "PERMISSION_READ_REQUIRED",
+          permission: "user.read",
+          submitted: "private",
+        },
+      },
+    ]),
+  ).toStrictEqual([
+    {
+      path: ["permissions"],
+      code: "PERMISSION_READ_REQUIRED",
+      params: { permission: "user.read" },
+    },
+  ]);
+});

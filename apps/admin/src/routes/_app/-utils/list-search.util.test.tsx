@@ -190,6 +190,7 @@ it("keeps the real Users route in validation failure for a corrupt filter withou
     email: "admin@example.test",
     name: "Admin",
     isPasswordSetupRequired: false,
+    isSuperAdmin: false,
     locale: "en",
     appearance: appearanceSchema.parse({}),
     permissions: ["user.read"],

@@ -10,16 +10,18 @@ import {
 import type { RowActionsMenuItem } from "#/routes/_app/-components/row-actions-menu/row-actions-menu.tsx";
 import { getAllowedUserOperations } from "@tenon/contracts";
 import type { User, UserOperation } from "@tenon/contracts";
-import type { defineAbilityFor, Permission } from "@tenon/contracts/permissions";
+import type { defineAbilityFor, Access } from "@tenon/contracts/permissions";
 
-const OPERATION_PERMISSIONS = {
+const OPERATION_ACCESS = {
   update: "user.update",
   resetPassword: "user.resetPassword",
   disable: "user.disable",
   enable: "user.disable",
   delete: "user.delete",
   restore: "user.delete",
-} as const satisfies Record<UserOperation, Permission>;
+  setRoles: "super-admin",
+  sendSetupEmail: "user.create",
+} as const satisfies Record<UserOperation, Access>;
 const ICONS = {
   update: RiEditLine,
   resetPassword: RiKey2Line,
@@ -36,14 +38,9 @@ const GROUPS = {
   delete: "remove",
   restore: "remove",
 };
-const MENU_ORDER: UserOperation[] = [
-  "update",
-  "resetPassword",
-  "disable",
-  "enable",
-  "delete",
-  "restore",
-];
+const MENU_ORDER = ["update", "resetPassword", "disable", "enable", "delete", "restore"] as const;
+
+type UserMenuOperation = (typeof MENU_ORDER)[number];
 
 // The shared target rules limit operations; procedure grants further limit their visibility.
 export function getUserMenuItems(
@@ -51,13 +48,13 @@ export function getUserMenuItems(
   actorId: string,
   ability: ReturnType<typeof defineAbilityFor>,
   actions: {
-    label: (operation: UserOperation) => string;
-    onSelect: (operation: UserOperation) => void;
+    label: (operation: UserMenuOperation) => string;
+    onSelect: (operation: UserMenuOperation) => void;
   },
 ) {
   const allowed = getAllowedUserOperations(target, actorId);
   return MENU_ORDER.filter((operation) => {
-    const permission = OPERATION_PERMISSIONS[operation];
+    const permission = OPERATION_ACCESS[operation];
     return allowed.includes(operation) && ability.can(permission.slice(5), "user");
   }).map((operation): RowActionsMenuItem => ({
     key: operation,

@@ -6,6 +6,7 @@ import { TENON_ERRORS } from "@tenon/exceptions";
 import { userSearchConfig } from "./factories/user-search.factory.ts";
 import { createUserInputSchema } from "./schemas/create-user.schema.ts";
 import { resetUserPasswordInputSchema } from "./schemas/reset-user-password.schema.ts";
+import { setUserRolesInputSchema } from "./schemas/set-user-roles.schema.ts";
 import { updateUserInputSchema } from "./schemas/update-user.schema.ts";
 import { userTargetSchema } from "./schemas/user-target.schema.ts";
 
@@ -78,5 +79,27 @@ export const userContract = {
       },
     })
     .input(resetUserPasswordInputSchema)
+    .output(userTargetSchema),
+  setRoles: base
+    .meta(access("super-admin"))
+    .errors({
+      ...USER_TARGET_ERRORS,
+      [TENON_ERRORS.ROLE_STATE_CONFLICT.code]: {
+        message: TENON_ERRORS.ROLE_STATE_CONFLICT.message,
+        data: rpcErrorDataSchema,
+      },
+    })
+    .input(setUserRolesInputSchema)
+    .output(userTargetSchema),
+  sendSetupEmail: base
+    .meta(access("user.create"))
+    .errors({
+      ...USER_TARGET_ERRORS,
+      [TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE.code]: {
+        message: TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE.message,
+        data: rpcErrorDataSchema,
+      },
+    })
+    .input(userTargetSchema)
     .output(userTargetSchema),
 };

@@ -76,6 +76,7 @@ it("validates the deleted-user payload as one UUID with no extra fields", () => 
 
 it("rejects user IDs on conflict codes that declare no public data", () => {
   const cause = new Error("users_email_key rejected the insert");
+  // @ts-expect-error -- CONFLICT has no public data; runtime projection still rejects untyped callers.
   const error = new TenonConflictException(TENON_ERRORS.CONFLICT, {
     cause,
     data: { userId: "019a17e4-3c4b-7000-8000-000000000001" },

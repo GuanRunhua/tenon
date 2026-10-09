@@ -1,0 +1,150 @@
+import { expect, it } from "vite-plus/test";
+
+import { roleSearchConfig } from "#/modules/role/factories/role-search.factory.ts";
+import { roleContract } from "#/modules/role/role.contract.ts";
+import { PERMISSIONS } from "#/permissions/constants/permission-catalog.constants.ts";
+import { getAccess } from "#/permissions/utils/access.util.ts";
+import { toValidationIssues } from "@tenon/exceptions";
+
+import { addRoleMembersInputSchema } from "./add-role-members.schema.ts";
+import { createRoleInputSchema } from "./create-role.schema.ts";
+import { roleKeySchema, roleNameSchema, rolePermissionsSchema, roleSchema } from "./role.schema.ts";
+import { updateRoleInputSchema } from "./update-role.schema.ts";
+
+const roleId = "019a17e4-3c4b-7000-8000-000000000001";
+it("enforces role key and trimmed name bounds", () => {
+  for (const key of ["ab", "a1-b2", "a".repeat(64)]) {
+    expect(roleKeySchema.safeParse(key).success).toBe(true);
+  }
+  for (const key of ["a", "a".repeat(65), " Ab", "a_b", "a--b", "-ab", "ab-"]) {
+    expect(roleKeySchema.safeParse(key).success).toBe(false);
+  }
+  expect(roleNameSchema.parse(" 名称 ")).toBe("名称");
+  expect(roleNameSchema.safeParse("x".repeat(64)).success).toBe(true);
+  for (const name of [" ", "x".repeat(65)]) {
+    expect(roleNameSchema.safeParse(name).success).toBe(false);
+  }
+});
+it("requires each write's module read, permitting empty and read-only grants", () => {
+  expect(rolePermissionsSchema.parse([])).toStrictEqual([]);
+  expect(rolePermissionsSchema.parse(["role.read"])).toStrictEqual(["role.read"]);
+  const writes = PERMISSIONS.filter((key) => !key.endsWith(".read"));
+  expect(writes).toHaveLength(5);
+  for (const permission of writes) {
+    expect(rolePermissionsSchema.safeParse(["user.read", permission]).success).toBe(true);
+    const result = createRoleInputSchema.safeParse({
+      key: "ab",
+      nameEn: "Role",
+      permissions: [permission],
+    });
+    expect(result.success).toBe(false);
+    expect(toValidationIssues(result.error?.issues ?? [])).toStrictEqual([
+      {
+        path: ["permissions"],
+        code: "PERMISSION_READ_REQUIRED",
+        params: { permission: "user.read" },
+      },
+    ]);
+  }
+  expect(rolePermissionsSchema.safeParse(["user.read", "user.read"]).success).toBe(false);
+  expect(rolePermissionsSchema.safeParse(["unknown.read"]).success).toBe(false);
+});
+it("keeps role writes strict, immutable keys and distinct bounded member sets", () => {
+  expect(
+    createRoleInputSchema.parse({ key: "ab", nameEn: " Role ", permissions: [] }),
+  ).toStrictEqual({ key: "ab", nameEn: "Role", permissions: [] });
+  expect(
+    updateRoleInputSchema.safeParse({ roleId, nameEn: "Role", nameZh: null, permissions: [] })
+      .success,
+  ).toBe(true);
+  expect(
+    updateRoleInputSchema.safeParse({
+      roleId,
+      key: "ab",
+      nameEn: "Role",
+      nameZh: null,
+      permissions: [],
+    }).success,
+  ).toBe(false);
+  expect(
+    createRoleInputSchema.safeParse({ key: "ab", nameEn: "Role", permissions: [], extra: true })
+      .success,
+  ).toBe(false);
+  expect(addRoleMembersInputSchema.safeParse({ roleId, userIds: [] }).success).toBe(false);
+  expect(addRoleMembersInputSchema.safeParse({ roleId, userIds: [roleId, roleId] }).success).toBe(
+    false,
+  );
+  expect(
+    addRoleMembersInputSchema.safeParse({ roleId, userIds: [roleId, roleId.toUpperCase()] })
+      .success,
+  ).toBe(false);
+  expect(
+    addRoleMembersInputSchema.safeParse({ roleId, userIds: [roleId.toUpperCase()] }).success,
+  ).toBe(true);
+  const userIds = Array.from(
+    { length: 100 },
+    (_, i) => `019a17e4-3c4b-7000-8000-${String(i).padStart(12, "0")}`,
+  );
+  expect(addRoleMembersInputSchema.safeParse({ roleId, userIds }).success).toBe(true);
+  expect(
+    addRoleMembersInputSchema.safeParse({
+      roleId,
+      userIds: [...userIds, "019a17e4-3c4b-7000-8000-000000000100"],
+    }).success,
+  ).toBe(false);
+});
+it("does not revalidate obsolete dependencies on role output", () => {
+  expect(
+    roleSchema.safeParse({
+      id: roleId,
+      key: "ab",
+      nameEn: "Role",
+      nameZh: null,
+      status: "active",
+      permissions: ["user.create"],
+      memberCount: 0,
+      createdAt: "2026-10-07T00:00:00Z",
+    }).success,
+  ).toBe(true);
+});
+it("declares only role reading and super-admin writes with offset list defaults", () => {
+  expect(Object.keys(roleContract)).toStrictEqual([
+    "list",
+    "create",
+    "update",
+    "delete",
+    "restore",
+    "addMembers",
+    "removeMember",
+  ]);
+  for (const [operation, procedure] of Object.entries(roleContract)) {
+    expect(getAccess(procedure)).toBe(operation === "list" ? "role.read" : "super-admin");
+  }
+  expect(roleSearchConfig.offsetInput.parse({})).toStrictEqual({
+    pagination: "offset",
+    page: 1,
+    pageSize: 20,
+    sort: "-createdAt",
+  });
+  expect(
+    roleSearchConfig.offsetInput.safeParse({
+      filter: { combinator: "and", rules: [{ field: "status", operator: "=", value: "deleted" }] },
+      sort: "key",
+    }).success,
+  ).toBe(true);
+  expect(roleSearchConfig.offsetInput.safeParse({ sort: "nameEn" }).success).toBe(false);
+});
+
+it("uses validated role status expressions and keeps the RPC offset-only", () => {
+  expect(roleSearchConfig.filters).toStrictEqual({
+    status: { type: "enum", values: ["active", "deleted"] },
+  });
+  expect(roleSearchConfig.offsetInput.safeParse({ pagination: "cursor" }).success).toBe(false);
+  expect(roleSearchConfig.offsetInput.safeParse({ after: "cursor" }).success).toBe(false);
+  expect(
+    roleSearchConfig.offsetInput.safeParse({
+      filter: { combinator: "and", rules: [{ field: "status", operator: "=", value: "unknown" }] },
+    }).success,
+  ).toBe(false);
+  expect(roleSearchConfig.offsetInput.parse({ status: "deleted" })).not.toHaveProperty("status");
+});

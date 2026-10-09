@@ -1,8 +1,9 @@
 import { eq, sql } from "drizzle-orm";
-import { beforeAll, expect, inject, it, vi } from "vite-plus/test";
+import { beforeAll, describe, expect, inject, it, vi } from "vite-plus/test";
 
 import { hashPassword, insertCredentialUser } from "#/infra/auth/utils/password.util.ts";
 import { users } from "#/infra/db/schema/auth.table.ts";
+import { roles, rolePermissions, userRoles } from "#/infra/db/schema/role.table.ts";
 import type { Logger } from "#/infra/log/logger.factory.ts";
 import { createTestDatabase } from "#test/database.ts";
 import {
@@ -13,7 +14,7 @@ import {
   TEST_ORIGIN,
 } from "#test/runtime.ts";
 import { userSearchConfig } from "@tenon/contracts";
-import type { UserOperation } from "@tenon/contracts";
+type UserOperation = (typeof TARGET_OPERATIONS)[number];
 import { appearanceSchema } from "@tenon/contracts/schemas";
 
 const PASSWORD = crypto.randomUUID();
@@ -260,6 +261,7 @@ it("creates a normalized pending user, returns only its ID, and records exact sa
     id: created.userId,
     name: "New member",
     email,
+    isSuperAdmin: false,
     isPasswordSetupRequired: true,
     locale: "en",
     appearance: appearanceSchema.parse({}),
@@ -622,6 +624,7 @@ it("lists exact public rows with state precedence, stable sorting and scoped pag
       email: active.email,
       status: "active",
       isSuperAdmin: true,
+      roles: [],
       createdAt: sameTime.toISOString(),
     },
   ]);
@@ -1662,4 +1665,695 @@ it("retains five malformed endpoint pagination modes", () => {
 it.each(invalidListModes)("rejects mode misuse through the real endpoint %j", async (input) => {
   const result = await rawUserRequest("list", input, actors.admin.cookie);
   expect(result.response.status).toBe(400);
+});
+
+describe("role assignment and setup email", () => {
+  let runtime: ReturnType<typeof createTestRuntime>;
+  let mailRuntime: ReturnType<typeof createTestRuntime>;
+  let passwordHash: string;
+  const PASSWORD = crypto.randomUUID();
+  const mailLines: { to?: unknown; subject?: unknown; text?: unknown }[] = [];
+  const mailLog: Logger = {
+    child: () => mailLog,
+    error: () => {},
+    warn: () => {},
+    info: (_message, fields) => mailLines.push({ ...fields }),
+    debug: () => {},
+  };
+  let actors: Record<
+    "admin" | "ordinary" | "creator" | "pending" | "disabled" | "deleted",
+    { id: string; cookie: string }
+  >;
+  let actorIp = 40;
+  beforeAll(async () => {
+    const database = await createTestDatabase(inject("databaseServerUrl"));
+    runtime = createTestRuntime({ databaseUrl: database.url });
+    mailRuntime = createTestRuntime({ databaseUrl: database.url, mailLog });
+    passwordHash = await hashPassword(runtime.auth, PASSWORD);
+    actors = {
+      admin: await signIn(true),
+      ordinary: await signIn(false),
+      creator: await signIn(false),
+      pending: await signIn(true, true),
+      disabled: await signIn(true),
+      deleted: await signIn(true),
+    };
+    await runtime.db
+      .update(users)
+      .set({ disabledAt: new Date() })
+      .where(eq(users.id, actors.disabled.id));
+    await runtime.db
+      .update(users)
+      .set({ deletedAt: new Date() })
+      .where(eq(users.id, actors.deleted.id));
+    const permissionRole = await seedRole(["user.read", "user.create"]);
+    await runtime.db
+      .insert(userRoles)
+      .values({ userId: actors.creator.id, roleId: permissionRole.id });
+    return async () => {
+      await runtime.pool.end();
+      await mailRuntime.pool.end();
+      await database.drop();
+    };
+  });
+  // Actors sign in once; every RPC must re-read their current state and grants using the same cookie.
+  async function signIn(isSuperAdmin: boolean, isPasswordSetupRequired = false) {
+    const user = await target({ isSuperAdmin, isPasswordSetupRequired });
+    const response = await runtime.request(
+      createAuthRequest(
+        "/api/auth/sign-in/email",
+        { email: user.email, password: PASSWORD },
+        { "x-real-ip": `203.0.113.${actorIp++}` },
+      ),
+    );
+    expect(response.status).toBe(200);
+    return { id: user.id, cookie: getSessionCookie(response) };
+  }
+  // Credentials use the real shared hash and user rows carry each business state under test.
+  async function target(fields: Partial<typeof users.$inferInsert> = {}) {
+    const email = `${crypto.randomUUID()}@example.test`;
+    const user = await runtime.db.transaction((tx) =>
+      insertCredentialUser(tx, { name: "Assigned", email, passwordHash }),
+    );
+    await runtime.db
+      .update(users)
+      .set({ isPasswordSetupRequired: false, ...fields })
+      .where(eq(users.id, user.id));
+    return { ...user, email };
+  }
+  async function seedRole(permissions: readonly string[] = []) {
+    const key = crypto.randomUUID();
+    const [role] = await runtime.db.insert(roles).values({ key, nameEn: key }).returning();
+    if (!role) {
+      throw new Error("Missing role fixture");
+    }
+    if (permissions.length) {
+      await runtime.db
+        .insert(rolePermissions)
+        .values(permissions.map((permission) => ({ roleId: role.id, permission })));
+    }
+    return role;
+  }
+  function rpc(withMail = false, cookie = actors.admin.cookie) {
+    const requestId = crypto.randomUUID();
+    return {
+      requestId,
+      client: createRpcClient((withMail ? mailRuntime : runtime).request, {
+        cookie,
+        "x-request-id": requestId,
+      }),
+    };
+  }
+  function audit(requestId: string) {
+    return runtime.db.query.auditLogs.findMany({ where: { requestId } });
+  }
+  async function raw(
+    operation: string,
+    input: unknown,
+    cookie = actors.admin.cookie,
+    withMail = false,
+  ) {
+    const requestId = crypto.randomUUID();
+    const response = await (withMail ? mailRuntime : runtime).request(
+      new Request(`${TEST_ORIGIN}/api/rpc/user/${operation}`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-request-id": requestId,
+          ...(cookie ? { cookie } : {}),
+        },
+        body: JSON.stringify({ json: input }),
+      }),
+    );
+    return { response, requestId };
+  }
+  it("enforces both new procedures' actor access and strict input before auditing", async () => {
+    const denied = [
+      ["", "UNAUTHORIZED", 401],
+      [actors.ordinary.cookie, "FORBIDDEN", 403],
+      [actors.pending.cookie, "PASSWORD_SETUP_REQUIRED", 403],
+      [actors.disabled.cookie, "ACCOUNT_DISABLED", 403],
+      [actors.deleted.cookie, "UNAUTHORIZED", 401],
+    ] as const;
+    expect(denied).toHaveLength(5);
+    for (const operation of ["setRoles", "sendSetupEmail"] as const) {
+      for (const [cookie, code, status] of denied) {
+        const { response, requestId } = await raw(
+          operation,
+          { userId: crypto.randomUUID(), ...(operation === "setRoles" ? { roleIds: [] } : {}) },
+          cookie,
+        );
+        expect(response.status).toBe(status);
+        expect(await response.json()).toMatchObject({ json: { code } });
+        expect(await audit(requestId)).toStrictEqual([]);
+      }
+      const invalid = await raw(operation, {
+        userId: crypto.randomUUID(),
+        ...(operation === "setRoles" ? { roleIds: [] } : { extra: true }),
+        extra: true,
+      });
+      expect(invalid.response.status).toBe(400);
+      expect(await audit(invalid.requestId)).toStrictEqual([]);
+    }
+    const duplicate = "019a17e4-3c4b-7000-8000-000000000001";
+    const invalid = await raw("setRoles", {
+      userId: crypto.randomUUID(),
+      roleIds: [duplicate, duplicate.toUpperCase()],
+    });
+    expect(invalid.response.status).toBe(400);
+    expect(await audit(invalid.requestId)).toStrictEqual([]);
+    const creator = await raw(
+      "setRoles",
+      { userId: crypto.randomUUID(), roleIds: [] },
+      actors.creator.cookie,
+    );
+    expect(creator.response.status).toBe(403);
+  });
+  it("replaces sorted role sets, refreshes grants and list members, and preserves disable/restore semantics", async () => {
+    const member = await target();
+    const first = await seedRole(["user.read"]);
+    const second = await seedRole(["role.read"]);
+    const signedIn = await runtime.request(
+      createAuthRequest(
+        "/api/auth/sign-in/email",
+        { email: member.email, password: PASSWORD },
+        { "x-real-ip": "203.0.113.101" },
+      ),
+    );
+    const memberClient = rpc(false, getSessionCookie(signedIn)).client;
+    await expect(memberClient.user.list({ q: member.email })).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    const assigned = rpc();
+    await expect(
+      assigned.client.user.setRoles({
+        userId: member.id,
+        roleIds: [second.id.toUpperCase(), first.id],
+      }),
+    ).resolves.toStrictEqual({ userId: member.id });
+    const keys = [first.key, second.key].sort();
+    expect((await audit(assigned.requestId))[0]).toMatchObject({
+      action: "user.setRoles",
+      targetType: "user",
+      targetId: member.id,
+      outcome: "success",
+      details: { changes: { roles: { from: [], to: keys } } },
+    });
+    expect((await memberClient.account.me()).permissions).toStrictEqual(["user.read", "role.read"]);
+    const list = await memberClient.user.list({ q: member.email });
+    expect(list.items[0]?.roles).toStrictEqual(
+      [first, second]
+        .toSorted((a, b) => a.key.localeCompare(b.key))
+        .map((role) => ({ id: role.id, key: role.key, nameEn: role.nameEn, nameZh: null })),
+    );
+    const rolePage = userSearchConfig.offsetOutput.parse(
+      await rpc().client.user.list({
+        roles: first.id,
+        page: 99,
+        pageSize: 1,
+        q: member.email,
+      }),
+    );
+    expect(rolePage.pagination.total).toBe(1);
+    expect(rolePage.pagination.page).toBe(1);
+    expect(rolePage.items.map((item) => item.id)).toStrictEqual([member.id]);
+    const noChange = rpc();
+    await noChange.client.user.setRoles({ userId: member.id, roleIds: [first.id, second.id] });
+    expect((await audit(noChange.requestId))[0]?.details).toStrictEqual({ changes: {} });
+    await rpc().client.user.disable({ userId: member.id });
+    expect(
+      await runtime.db.query.userRoles.findMany({ where: { userId: member.id } }),
+    ).toHaveLength(2);
+    await rpc().client.user.enable({ userId: member.id });
+    const deleted = rpc();
+    await deleted.client.user.delete({ userId: member.id });
+    expect((await audit(deleted.requestId))[0]?.details).toStrictEqual({
+      changes: { deleted: { from: false, to: true }, roles: { from: keys, to: [] } },
+    });
+    expect(
+      await runtime.db.query.userRoles.findMany({ where: { userId: member.id } }),
+    ).toStrictEqual([]);
+    await rpc().client.user.restore({ userId: member.id });
+    expect((await rpc().client.user.list({ q: member.email })).items[0]?.roles).toStrictEqual([]);
+  });
+  it("records previous role keys when membership writes receive uppercase user UUIDs", async () => {
+    const user = await target();
+    const previous = await seedRole();
+    const next = await seedRole();
+    await runtime.db.insert(userRoles).values({ userId: user.id, roleId: previous.id });
+    const replacement = rpc();
+    await replacement.client.user.setRoles({
+      userId: user.id.toUpperCase(),
+      roleIds: [next.id.toUpperCase()],
+    });
+    expect((await audit(replacement.requestId))[0]?.details).toStrictEqual({
+      changes: { roles: { from: [previous.key], to: [next.key] } },
+    });
+    const deletion = rpc();
+    await deletion.client.user.delete({ userId: user.id.toUpperCase() });
+    expect((await audit(deletion.requestId))[0]?.details).toStrictEqual({
+      changes: { deleted: { from: false, to: true }, roles: { from: [next.key], to: [] } },
+    });
+    expect(await runtime.db.query.userRoles.findMany({ where: { userId: user.id } })).toStrictEqual(
+      [],
+    );
+  });
+  it("audits only assignments its delete actually removes after another transaction deletes a role", async () => {
+    const operations = ["setRoles", "delete"] as const;
+    expect(operations).toHaveLength(2);
+    for (const operation of operations) {
+      const user = await target();
+      const previous = await seedRole();
+      const next = await seedRole();
+      await runtime.db.insert(userRoles).values({ userId: user.id, roleId: previous.id });
+      const held = await runtime.pool.connect();
+      await held.query("begin");
+      const pid = (await held.query("select pg_backend_pid() as pid")).rows[0].pid;
+      // SELECT can read the old keys, but the user's DELETE must wait for this fixture transaction.
+      await held.query("select id from roles where id=$1 for update", [previous.id]);
+      await held.query("lock table user_roles in share mode");
+      const request = rpc();
+      try {
+        const pending =
+          operation === "setRoles"
+            ? request.client.user.setRoles({ userId: user.id, roleIds: [next.id] })
+            : request.client.user.delete({ userId: user.id });
+        await vi.waitFor(
+          async () => {
+            const waiting = await runtime.pool.query(
+              "select pid from pg_stat_activity where $1=any(pg_blocking_pids(pid)) and query like 'delete from %user_roles%';",
+              [pid],
+            );
+            expect(waiting.rowCount).toBe(1);
+          },
+          { timeout: 5000 },
+        );
+        // Model role deletion in the competing transaction without granting it the user's row lock.
+        await held.query("delete from user_roles where role_id=$1", [previous.id]);
+        await held.query("update roles set deleted_at=now() where id=$1", [previous.id]);
+        await held.query("commit");
+        await expect(pending).resolves.toStrictEqual({ userId: user.id });
+        expect((await audit(request.requestId))[0]?.details).toStrictEqual({
+          changes:
+            operation === "setRoles"
+              ? { roles: { from: [], to: [next.key] } }
+              : { deleted: { from: false, to: true } },
+        });
+      } finally {
+        await held.query("rollback");
+        held.release();
+      }
+    }
+  }, 15000);
+  it("checks replacement and setup-mail state precedence for every target status and protection flag", async () => {
+    const states = [
+      { fields: {}, setCode: null, mailCode: "USER_STATE_CONFLICT", mailNumber: 21002 },
+      {
+        fields: { isPasswordSetupRequired: true },
+        setCode: null,
+        mailCode: null,
+        mailNumber: null,
+      },
+      {
+        fields: { disabledAt: new Date(), isPasswordSetupRequired: true },
+        setCode: null,
+        mailCode: "SETUP_EMAIL_UNAVAILABLE",
+        mailNumber: 21005,
+      },
+      {
+        fields: { deletedAt: new Date(), disabledAt: new Date(), isPasswordSetupRequired: true },
+        setCode: "USER_STATE_CONFLICT",
+        mailCode: "USER_STATE_CONFLICT",
+        mailNumber: 21002,
+      },
+    ] as const;
+    expect(states).toHaveLength(4);
+    for (const isSuperAdmin of [false, true]) {
+      for (const state of states) {
+        const user = await target({ ...state.fields, isSuperAdmin });
+        for (const operation of ["setRoles", "sendSetupEmail"] as const) {
+          const { response, requestId } = await raw(
+            operation,
+            { userId: user.id, ...(operation === "setRoles" ? { roleIds: [] } : {}) },
+            actors.admin.cookie,
+            true,
+          );
+          let code: string | null = operation === "setRoles" ? state.setCode : state.mailCode;
+          let codeNumber: number | null = operation === "setRoles" ? 21002 : state.mailNumber;
+          if (isSuperAdmin) {
+            code = "USER_PROTECTED";
+            codeNumber = 21001;
+          }
+          let expectedStatus = 200;
+          if (code) {
+            expectedStatus = isSuperAdmin ? 403 : 409;
+          }
+          expect(response.status).toBe(expectedStatus);
+          expect(await response.json()).toMatchObject(
+            code
+              ? { json: { code, data: { tenon: { codeNumber } } } }
+              : { json: { userId: user.id } },
+          );
+          expect((await audit(requestId))[0]).toMatchObject(
+            code
+              ? { outcome: "failure", errorCode: code, details: {} }
+              : { outcome: "success", errorCode: null },
+          );
+        }
+      }
+    }
+    for (const operation of ["setRoles", "sendSetupEmail"] as const) {
+      const { response, requestId } = await raw(operation, {
+        userId: crypto.randomUUID(),
+        ...(operation === "setRoles" ? { roleIds: [] } : {}),
+      });
+      expect(response.status).toBe(404);
+      expect((await audit(requestId))[0]).toMatchObject({
+        outcome: "failure",
+        errorCode: "NOT_FOUND",
+      });
+    }
+    const user = await target();
+    const deleted = await seedRole();
+    await runtime.db.update(roles).set({ deletedAt: new Date() }).where(eq(roles.id, deleted.id));
+    for (const [roleId, code] of [
+      [crypto.randomUUID(), "NOT_FOUND"],
+      [deleted.id, "ROLE_STATE_CONFLICT"],
+    ] as const) {
+      const { response } = await raw("setRoles", { userId: user.id, roleIds: [roleId] });
+      expect(response.status).toBe(code === "NOT_FOUND" ? 404 : 409);
+      expect(await response.json()).toMatchObject({ json: { code } });
+    }
+  });
+  it("sends a usable setup link for a pending account and audits the request without credentials", async () => {
+    const user = await target({ isPasswordSetupRequired: true });
+    const sent = rpc(true, actors.creator.cookie);
+    await expect(sent.client.user.sendSetupEmail({ userId: user.id })).resolves.toStrictEqual({
+      userId: user.id,
+    });
+    expect((await audit(sent.requestId))[0]?.details).toStrictEqual({
+      changes: {},
+      setupEmailRequested: true,
+    });
+    const message = mailLines.find((line) => line.to === user.email);
+    expect(message?.subject).toBe("Set your Tenon password");
+    expect(message?.text).not.toContain(PASSWORD);
+    if (typeof message?.text !== "string") {
+      throw new Error("Expected setup mail");
+    }
+    const link = message.text.match(/https?:\/\/[^\s]+/u)?.[0];
+    if (!link) {
+      throw new Error("Expected setup link");
+    }
+    const response = await mailRuntime.request(new Request(link));
+    expect(response.status).toBe(302);
+    const token = new URL(response.headers.get("location") ?? "", TEST_ORIGIN).searchParams.get(
+      "token",
+    );
+    expect(token).toBeTruthy();
+    const reset = await mailRuntime.request(
+      createAuthRequest("/api/auth/reset-password", { token, newPassword: crypto.randomUUID() }),
+    );
+    expect(reset.status).toBe(200);
+    expect(
+      (await runtime.db.query.users.findFirst({ where: { id: user.id } }))?.isPasswordSetupRequired,
+    ).toBe(false);
+    const pending = await target({ isPasswordSetupRequired: true });
+    const unavailable = await raw("sendSetupEmail", { userId: pending.id });
+    expect(unavailable.response.status).toBe(409);
+    expect((await audit(unavailable.requestId))[0]).toMatchObject({
+      errorCode: "SETUP_EMAIL_UNAVAILABLE",
+      outcome: "failure",
+    });
+  });
+  it("reports a post-commit SDK failure once with its cause while preserving the accepted mail audit", async () => {
+    const user = await target({ isPasswordSetupRequired: true });
+    const cause = new Error("Setup SDK diagnostic");
+    const sdk = vi.spyOn(mailRuntime.auth.api, "requestPasswordReset").mockRejectedValueOnce(cause);
+    const diagnostics = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { response, requestId } = await raw(
+        "sendSetupEmail",
+        { userId: user.id },
+        actors.admin.cookie,
+        true,
+      );
+      expect(response.status).toBe(500);
+      expect((await audit(requestId))[0]).toMatchObject({
+        outcome: "success",
+        details: { setupEmailRequested: true, changes: {} },
+      });
+      expect(diagnostics).toHaveBeenCalledTimes(1);
+      expect(String(diagnostics.mock.calls[0]?.[0])).toContain("Setup SDK diagnostic");
+    } finally {
+      sdk.mockRestore();
+      diagnostics.mockRestore();
+    }
+  });
+  it("rolls back a replacement if its success audit fails", async () => {
+    const user = await target();
+    const previous = await seedRole();
+    const next = await seedRole();
+    await runtime.db.insert(userRoles).values({ userId: user.id, roleId: previous.id });
+    await runtime.pool.query(
+      "alter table audit_logs add constraint roles_replace_audit check(action <> 'user.setRoles') not valid",
+    );
+    const diagnostics = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { response, requestId } = await raw("setRoles", {
+        userId: user.id,
+        roleIds: [next.id],
+      });
+      expect(response.status).toBe(500);
+      expect(
+        await runtime.db.query.userRoles.findMany({
+          columns: { roleId: true },
+          where: { userId: user.id },
+        }),
+      ).toStrictEqual([{ roleId: previous.id }]);
+      expect(await audit(requestId)).toStrictEqual([]);
+      expect(diagnostics).toHaveBeenCalledTimes(1);
+    } finally {
+      await runtime.pool.query("alter table audit_logs drop constraint roles_replace_audit");
+      diagnostics.mockRestore();
+    }
+  });
+  it("serializes both delete/assignment orders without surviving memberships or deadlock", async () => {
+    const kinds = [
+      "setRoles-roleDelete",
+      "addMembers-roleDelete",
+      "addMembers-userDelete",
+    ] as const;
+    const orders = ["assignment", "deletion"] as const;
+    expect(kinds).toHaveLength(3);
+    expect(orders).toHaveLength(2);
+    for (const kind of kinds) {
+      for (const first of orders) {
+        const user = await target();
+        const role = await seedRole();
+        const held = await runtime.pool.connect();
+        await held.query("begin");
+        const pid = (await held.query("select pg_backend_pid() as pid")).rows[0].pid;
+        await held.query(
+          kind === "addMembers-userDelete"
+            ? "select id from users where id=$1 for update"
+            : "select id from roles where id=$1 for update",
+          [kind === "addMembers-userDelete" ? user.id : role.id],
+        );
+        // Observe lock queues before starting the second request, making each winning order deterministic.
+        async function waitForBlockedRequests(count: number) {
+          await vi.waitFor(
+            async () => {
+              const waiting = await runtime.pool.query(
+                "with recursive blocked(pid) as (select pid from pg_stat_activity where $1=any(pg_blocking_pids(pid)) union select a.pid from pg_stat_activity a join blocked b on b.pid=any(pg_blocking_pids(a.pid))) select pid from blocked",
+                [pid],
+              );
+              expect(waiting.rowCount).toBeGreaterThanOrEqual(count);
+            },
+            { timeout: 5000 },
+          );
+        }
+        // Both requests use real RPC and retain failures as outcomes until the held lock is released.
+        function assign() {
+          const operation =
+            kind === "setRoles-roleDelete"
+              ? rpc().client.user.setRoles({ userId: user.id, roleIds: [role.id] })
+              : rpc().client.role.addMembers({ roleId: role.id, userIds: [user.id] });
+          return operation.then(
+            () => "success",
+            (error: unknown) => (error instanceof Error && "code" in error ? error.code : error),
+          );
+        }
+        // The competing deletion uses the same transaction and audit path as normal management.
+        function remove() {
+          const operation =
+            kind === "addMembers-userDelete"
+              ? rpc().client.user.delete({ userId: user.id })
+              : rpc().client.role.delete({ roleId: role.id });
+          return operation.then(
+            () => "success",
+            (error: unknown) => error,
+          );
+        }
+        try {
+          const firstPending = first === "assignment" ? assign() : remove();
+          await waitForBlockedRequests(1);
+          const secondPending = first === "assignment" ? remove() : assign();
+          await waitForBlockedRequests(2);
+          await held.query("commit");
+          const outcomes = await Promise.all([firstPending, secondPending]);
+          expect(outcomes).toStrictEqual(
+            first === "assignment"
+              ? ["success", "success"]
+              : [
+                  "success",
+                  kind === "addMembers-userDelete" ? "USER_STATE_CONFLICT" : "ROLE_STATE_CONFLICT",
+                ],
+          );
+          expect(
+            await runtime.db.query.userRoles.findMany({
+              where: { userId: user.id, roleId: role.id },
+            }),
+          ).toStrictEqual([]);
+        } finally {
+          await held.query("rollback");
+          held.release();
+        }
+      }
+    }
+  }, 30000);
+  it("preserves member scope through offset recovery and both cursor directions", async () => {
+    const prefix = crypto.randomUUID();
+    const first = await target({ name: prefix + " A" });
+    const second = await target({ name: prefix + " B", disabledAt: new Date() });
+    const deleted = await target({ name: prefix + " C", deletedAt: new Date() });
+    await target({ name: prefix + " D" });
+    const role = await seedRole();
+    const otherRole = await seedRole();
+    await runtime.db.insert(userRoles).values([
+      { userId: first.id, roleId: role.id },
+      { userId: first.id, roleId: otherRole.id },
+      { userId: second.id, roleId: role.id },
+      { userId: deleted.id, roleId: role.id },
+    ]);
+    const { client } = rpc();
+    const common = { q: prefix, roles: role.id, sort: "name", pageSize: 1 } as const;
+    const corrected = userSearchConfig.offsetOutput.parse(
+      await client.user.list({ ...common, page: 99 }),
+    );
+    expect(corrected.pagination).toStrictEqual({
+      page: 2,
+      pageSize: 1,
+      total: 2,
+      pageCount: 2,
+      hasNextPage: false,
+      hasPreviousPage: true,
+    });
+    expect(corrected.items.map((item) => ({ id: item.id, status: item.status }))).toStrictEqual([
+      { id: second.id, status: "disabled" },
+    ]);
+    const start = userSearchConfig.cursorOutput.parse(
+      await client.user.list({ ...common, pagination: "cursor" }),
+    );
+    expect(start.items.map((item) => item.id)).toStrictEqual([first.id]);
+    expect(start.items[0]?.roles).toStrictEqual(
+      [role, otherRole]
+        .toSorted((a, b) => a.key.localeCompare(b.key))
+        .map(({ id, key, nameEn, nameZh }) => ({ id, key, nameEn, nameZh })),
+    );
+    expect(start.items[0]).not.toHaveProperty("cursorValue");
+    expect(start.pagination.hasPreviousPage).toBe(false);
+    expect(start.pagination.hasNextPage).toBe(true);
+    const next = userSearchConfig.cursorOutput.parse(
+      await client.user.list({
+        ...common,
+        pagination: "cursor",
+        after: start.pagination.endCursor ?? undefined,
+      }),
+    );
+    expect(next.items.map((item) => item.id)).toStrictEqual([second.id]);
+    expect(next.items[0]?.roles.map((item) => item.id)).toStrictEqual([role.id]);
+    expect(next.pagination.hasNextPage).toBe(false);
+    expect(next.pagination.hasPreviousPage).toBe(true);
+    const previous = userSearchConfig.cursorOutput.parse(
+      await client.user.list({
+        ...common,
+        pagination: "cursor",
+        before: next.pagination.startCursor ?? undefined,
+      }),
+    );
+    expect(previous.items.map((item) => item.id)).toStrictEqual([first.id]);
+    const empty = userSearchConfig.cursorOutput.parse(
+      await client.user.list({
+        ...common,
+        pagination: "cursor",
+        after: next.pagination.endCursor ?? undefined,
+      }),
+    );
+    expect(empty.items).toStrictEqual([]);
+    expect(empty.pagination).toStrictEqual({
+      pageSize: 1,
+      hasNextPage: false,
+      hasPreviousPage: true,
+      startCursor: null,
+      endCursor: null,
+    });
+    const recovered = userSearchConfig.cursorOutput.parse(
+      await client.user.list({ ...common, pagination: "cursor" }),
+    );
+    expect(recovered.items.map((item) => item.id)).toStrictEqual([first.id]);
+    for (const pagination of ["offset", "cursor"] as const) {
+      const scoped = await client.user.list({
+        q: prefix,
+        roles: role.id,
+        pagination,
+        filter: {
+          combinator: "and",
+          rules: [{ field: "status", operator: "=", value: "deleted" }],
+        },
+      });
+      expect(scoped.items).toStrictEqual([]);
+      expect(scoped.pagination.hasPreviousPage).toBe(false);
+      expect(
+        (await client.user.list({ q: prefix, roles: crypto.randomUUID(), pagination })).items,
+      ).toStrictEqual([]);
+    }
+    const onlyOther = userSearchConfig.offsetOutput.parse(
+      await client.user.list({ ...common, roles: otherRole.id }),
+    );
+    expect(onlyOther.items.map((item) => item.id)).toStrictEqual([first.id]);
+    expect(onlyOther.pagination.total).toBe(1);
+    const invalid = await raw("list", { roles: "invalid" });
+    expect(invalid.response.status).toBe(400);
+    expect(await audit(invalid.requestId)).toStrictEqual([]);
+    await client.role.delete({ roleId: role.id });
+    for (const pagination of ["offset", "cursor"] as const) {
+      expect((await client.user.list({ ...common, pagination })).items).toStrictEqual([]);
+    }
+  });
+  it("keeps reverse input orders safe and applies the role filter to corrected pages", async () => {
+    const first = await target();
+    const second = await target({ disabledAt: new Date() });
+    const a = await seedRole();
+    const b = await seedRole();
+    await Promise.all([
+      rpc().client.role.addMembers({ roleId: a.id, userIds: [second.id, first.id] }),
+      rpc().client.role.addMembers({ roleId: b.id, userIds: [first.id, second.id] }),
+    ]);
+    const members = await rpc().client.user.list({ roles: a.id, page: 99, pageSize: 1 });
+    expect(members.pagination).toMatchObject({ total: 2, page: 2, pageCount: 2 });
+    expect(members.items).toHaveLength(1);
+    await rpc().client.role.delete({ roleId: a.id });
+    expect(await rpc().client.user.list({ roles: a.id, page: 99, pageSize: 1 })).toStrictEqual({
+      items: [],
+      pagination: {
+        page: 1,
+        pageSize: 1,
+        total: 0,
+        pageCount: 0,
+        hasNextPage: false,
+        hasPreviousPage: false,
+      },
+    });
+  });
 });

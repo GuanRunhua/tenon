@@ -96,6 +96,7 @@ it("never offers setup email for a disabled password-reset target", async () => 
         email: "disabled@example.test",
         status: "disabled",
         isSuperAdmin: false,
+        roles: [],
         createdAt: "2026-10-07T00:00:00Z",
       },
     });
@@ -168,6 +169,7 @@ it.each(["create", "reset"] as const)(
             email: "person@example.test",
             status: "active",
             isSuperAdmin: false,
+            roles: [],
             createdAt: "2026-10-07T00:00:00Z",
           },
         });

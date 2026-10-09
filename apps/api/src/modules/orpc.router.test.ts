@@ -15,12 +15,14 @@ it("declares a valid access level for every implemented procedure", async () => 
     "list",
     "resetPassword",
     "restore",
+    "sendSetupEmail",
+    "setRoles",
     "update",
   ]);
   const paths: string[] = [];
   await walkProcedureContractsAsync(orpcRouter, (procedure, path) => {
     paths.push(path.join("."));
-    expect(["public", "signed-in", "authenticated", ...PERMISSIONS]).toContain(
+    expect(["public", "signed-in", "authenticated", "super-admin", ...PERMISSIONS]).toContain(
       getAccess(procedure),
     );
   });
@@ -30,6 +32,13 @@ it("declares a valid access level for every implemented procedure", async () => 
     "account.signInOptions",
     "account.updateLocale",
     "account.updatePreferences",
+    "role.addMembers",
+    "role.create",
+    "role.delete",
+    "role.list",
+    "role.removeMember",
+    "role.restore",
+    "role.update",
     "user.create",
     "user.delete",
     "user.disable",
@@ -37,6 +46,8 @@ it("declares a valid access level for every implemented procedure", async () => 
     "user.list",
     "user.resetPassword",
     "user.restore",
+    "user.sendSetupEmail",
+    "user.setRoles",
     "user.update",
   ]);
 });

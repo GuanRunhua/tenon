@@ -13,27 +13,37 @@ const OPERATION_CASES = [
     status: "active",
     isSuperAdmin: false,
     isSelf: false,
-    allowed: ["update", "disable", "delete", "resetPassword"],
+    allowed: ["update", "disable", "delete", "resetPassword", "setRoles"],
   },
-  { status: "active", isSuperAdmin: false, isSelf: true, allowed: ["update"] },
+  { status: "active", isSuperAdmin: false, isSelf: true, allowed: ["update", "setRoles"] },
   { status: "active", isSuperAdmin: true, isSelf: false, allowed: [] },
   { status: "active", isSuperAdmin: true, isSelf: true, allowed: [] },
   {
     status: "password-setup-required",
     isSuperAdmin: false,
     isSelf: false,
-    allowed: ["update", "disable", "delete", "resetPassword"],
+    allowed: ["update", "disable", "delete", "resetPassword", "setRoles", "sendSetupEmail"],
   },
-  { status: "password-setup-required", isSuperAdmin: false, isSelf: true, allowed: ["update"] },
+  {
+    status: "password-setup-required",
+    isSuperAdmin: false,
+    isSelf: true,
+    allowed: ["update", "setRoles", "sendSetupEmail"],
+  },
   { status: "password-setup-required", isSuperAdmin: true, isSelf: false, allowed: [] },
   { status: "password-setup-required", isSuperAdmin: true, isSelf: true, allowed: [] },
   {
     status: "disabled",
     isSuperAdmin: false,
     isSelf: false,
-    allowed: ["update", "enable", "delete", "resetPassword"],
+    allowed: ["update", "enable", "delete", "resetPassword", "setRoles"],
   },
-  { status: "disabled", isSuperAdmin: false, isSelf: true, allowed: ["update", "enable"] },
+  {
+    status: "disabled",
+    isSuperAdmin: false,
+    isSelf: true,
+    allowed: ["update", "enable", "setRoles"],
+  },
   { status: "disabled", isSuperAdmin: true, isSelf: false, allowed: [] },
   { status: "disabled", isSuperAdmin: true, isSelf: true, allowed: [] },
   { status: "deleted", isSuperAdmin: false, isSelf: false, allowed: ["restore"] },
@@ -66,7 +76,7 @@ it.each(OPERATION_CASES)(
   },
 );
 
-it("exports one status set and only the six operations on an existing user", () => {
+it("exports one status set and only the eight operations on an existing user", () => {
   expect(USER_STATUSES).toStrictEqual(["active", "password-setup-required", "disabled", "deleted"]);
   expect(USER_OPERATIONS).toStrictEqual([
     "update",
@@ -75,5 +85,7 @@ it("exports one status set and only the six operations on an existing user", () 
     "delete",
     "restore",
     "resetPassword",
+    "setRoles",
+    "sendSetupEmail",
   ]);
 });

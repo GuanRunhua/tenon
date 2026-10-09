@@ -122,6 +122,39 @@ export const TENON_ERRORS = {
     kind: "conflict",
     message: "Password setup email is unavailable.",
   },
+  ROLE_KEY_TAKEN: {
+    code: "ROLE_KEY_TAKEN",
+    codeNumber: 22001,
+    kind: "conflict",
+    message: "This role key is already in use.",
+  },
+  ROLE_KEY_BELONGS_TO_DELETED_ROLE: {
+    code: "ROLE_KEY_BELONGS_TO_DELETED_ROLE",
+    codeNumber: 22002,
+    kind: "conflict",
+    message: "This role key belongs to a deleted role.",
+    data: z.strictObject({ roleId: z.uuid() }),
+  },
+  ROLE_NAME_TAKEN: {
+    code: "ROLE_NAME_TAKEN",
+    codeNumber: 22003,
+    kind: "conflict",
+    message: "This role name is already in use.",
+    data: z.strictObject({ locale: z.enum(["en", "zh-CN"]) }),
+  },
+  ROLE_NAME_BELONGS_TO_DELETED_ROLE: {
+    code: "ROLE_NAME_BELONGS_TO_DELETED_ROLE",
+    codeNumber: 22004,
+    kind: "conflict",
+    message: "This role name belongs to a deleted role.",
+    data: z.strictObject({ roleId: z.uuid(), locale: z.enum(["en", "zh-CN"]) }),
+  },
+  ROLE_STATE_CONFLICT: {
+    code: "ROLE_STATE_CONFLICT",
+    codeNumber: 22005,
+    kind: "conflict",
+    message: "The role's current state does not allow this operation.",
+  },
 } as const;
 
 export type TenonErrorDefinition = (typeof TENON_ERRORS)[keyof typeof TENON_ERRORS];

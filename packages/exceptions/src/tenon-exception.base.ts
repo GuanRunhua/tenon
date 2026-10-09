@@ -13,13 +13,22 @@ type PublicDataOf<Definition> = Definition extends { data: z.ZodType }
   ? z.input<Definition["data"]>
   : never;
 
-// Public data is typed per kind: a constructor cannot declare its own type parameters, and a
-// generic class would widen `instanceof` narrowing, so the definitions of one kind share a shape.
+// Public data follows its concrete registry definition, while semantic classes retain instanceof narrowing.
 export type TenonExceptionOptions<Definition extends TenonErrorDefinition = TenonErrorDefinition> =
   {
     cause?: unknown;
     data?: PublicDataOf<Definition>;
   };
+
+// Distribute before forming tuples so a definition cannot borrow another code's public data.
+type TenonExceptionArguments<Definition extends TenonErrorDefinition> =
+  | [
+      definition: Exclude<Definition, { data: z.ZodType }>,
+      options?: TenonExceptionOptions<Exclude<Definition, { data: z.ZodType }>>,
+    ]
+  | (Definition extends { data: z.ZodType }
+      ? [definition: Definition, options?: TenonExceptionOptions<Definition>]
+      : never);
 
 // The shared root carries diagnostics locally; transport adapters choose what becomes public.
 export abstract class TenonException extends Error {
@@ -52,11 +61,8 @@ class RegisteredException<Definition extends TenonErrorDefinition> extends Tenon
 }
 
 export class TenonBusinessException extends RegisteredException<TenonDefinitionOfKind<"business">> {
-  constructor(
-    definition: TenonDefinitionOfKind<"business">,
-    options?: TenonExceptionOptions<TenonDefinitionOfKind<"business">>,
-  ) {
-    super(definition, options);
+  constructor(...args: TenonExceptionArguments<TenonDefinitionOfKind<"business">>) {
+    super(args[0], args[1]);
   }
 }
 
@@ -71,53 +77,38 @@ export class TenonInternalException extends RegisteredException<
 export class TenonValidationException extends RegisteredException<
   TenonDefinitionOfKind<"validation">
 > {
-  constructor(
-    definition: TenonDefinitionOfKind<"validation">,
-    options?: TenonExceptionOptions<TenonDefinitionOfKind<"validation">>,
-  ) {
-    super(definition, options);
+  constructor(...args: TenonExceptionArguments<TenonDefinitionOfKind<"validation">>) {
+    super(args[0], args[1]);
   }
 }
 
 export class TenonUnauthorizedException extends RegisteredException<
   TenonDefinitionOfKind<"unauthorized">
 > {
-  constructor(
-    definition: TenonDefinitionOfKind<"unauthorized">,
-    options?: TenonExceptionOptions<TenonDefinitionOfKind<"unauthorized">>,
-  ) {
-    super(definition, options);
+  constructor(...args: TenonExceptionArguments<TenonDefinitionOfKind<"unauthorized">>) {
+    super(args[0], args[1]);
   }
 }
 
 export class TenonForbiddenException extends RegisteredException<
   TenonDefinitionOfKind<"forbidden">
 > {
-  constructor(
-    definition: TenonDefinitionOfKind<"forbidden">,
-    options?: TenonExceptionOptions<TenonDefinitionOfKind<"forbidden">>,
-  ) {
-    super(definition, options);
+  constructor(...args: TenonExceptionArguments<TenonDefinitionOfKind<"forbidden">>) {
+    super(args[0], args[1]);
   }
 }
 
 export class TenonNotFoundException extends RegisteredException<
   TenonDefinitionOfKind<"not_found">
 > {
-  constructor(
-    definition: TenonDefinitionOfKind<"not_found">,
-    options?: TenonExceptionOptions<TenonDefinitionOfKind<"not_found">>,
-  ) {
-    super(definition, options);
+  constructor(...args: TenonExceptionArguments<TenonDefinitionOfKind<"not_found">>) {
+    super(args[0], args[1]);
   }
 }
 
 export class TenonConflictException extends RegisteredException<TenonDefinitionOfKind<"conflict">> {
-  constructor(
-    definition: TenonDefinitionOfKind<"conflict">,
-    options?: TenonExceptionOptions<TenonDefinitionOfKind<"conflict">>,
-  ) {
-    super(definition, options);
+  constructor(...args: TenonExceptionArguments<TenonDefinitionOfKind<"conflict">>) {
+    super(args[0], args[1]);
   }
 }
 

@@ -51,6 +51,17 @@ export function toValidationIssues(issues: readonly unknown[]): ValidationIssue[
     ) {
       return { path, code: VALIDATION_RULES.PASSWORD_MISMATCH.code };
     }
+    if (
+      source.code === "custom" &&
+      isRecord(source.params) &&
+      source.params.rule === VALIDATION_RULES.PERMISSION_READ_REQUIRED.code
+    ) {
+      return validationIssueSchema.parse({
+        path,
+        code: VALIDATION_RULES.PERMISSION_READ_REQUIRED.code,
+        params: { permission: source.params.permission },
+      });
+    }
     if (source.code === "invalid_type") {
       return { path, code: VALIDATION_RULES.INVALID_TYPE.code };
     }

@@ -39,6 +39,7 @@ it("keeps a denied real /users route at its address before its page can issue a 
     email: "reader@example.test",
     locale: "en",
     isPasswordSetupRequired: false,
+    isSuperAdmin: false,
     permissions: [],
     appearance: appearanceSchema.parse({}),
   });

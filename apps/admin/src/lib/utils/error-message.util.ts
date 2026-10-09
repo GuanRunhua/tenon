@@ -29,6 +29,12 @@ const ERROR_KEYS = {
   [TENON_ERRORS.EMAIL_TAKEN.code]: "common:errors.emailTaken",
   [TENON_ERRORS.EMAIL_BELONGS_TO_DELETED_USER.code]: "common:errors.emailBelongsToDeletedUser",
   [TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE.code]: "common:errors.setupEmailUnavailable",
+  [TENON_ERRORS.ROLE_KEY_TAKEN.code]: "common:errors.roleKeyTaken",
+  [TENON_ERRORS.ROLE_KEY_BELONGS_TO_DELETED_ROLE.code]: "common:errors.roleKeyBelongsToDeletedRole",
+  [TENON_ERRORS.ROLE_NAME_TAKEN.code]: "common:errors.roleNameTaken",
+  [TENON_ERRORS.ROLE_NAME_BELONGS_TO_DELETED_ROLE.code]:
+    "common:errors.roleNameBelongsToDeletedRole",
+  [TENON_ERRORS.ROLE_STATE_CONFLICT.code]: "common:errors.roleStateConflict",
 } as const satisfies Record<TenonErrorCode, string>;
 
 const FIELD_KEYS = {
@@ -39,6 +45,7 @@ const FIELD_KEYS = {
   [VALIDATION_RULES.INVALID_TYPE.code]: "common:validation.invalid",
   [VALIDATION_RULES.INVALID_FORMAT.code]: "common:validation.invalidFormat",
   [VALIDATION_RULES.INVALID_VALUE.code]: "common:validation.invalid",
+  [VALIDATION_RULES.PERMISSION_READ_REQUIRED.code]: "common:validation.permissionReadRequired",
   [VALIDATION_RULES.PASSWORD_MISMATCH.code]: "common:validation.passwordMismatch",
 } as const satisfies Record<ValidationRuleCode, string>;
 
@@ -51,7 +58,7 @@ type FieldKey =
   | "common:validation.invalidEmail";
 type TranslateField = (
   key: FieldKey,
-  params?: { min?: number; max?: number; inclusive?: boolean },
+  params?: { min?: number; max?: number; inclusive?: boolean; permission?: string },
 ) => string;
 
 // Keep structured errors in state and translate during rendering so language switches update existing feedback.

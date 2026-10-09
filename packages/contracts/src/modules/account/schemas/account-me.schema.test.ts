@@ -12,6 +12,7 @@ const ACCOUNT = {
   email: "member@example.test",
   name: "Member",
   isPasswordSetupRequired: false,
+  isSuperAdmin: false,
   locale: "en",
   appearance: appearanceSchema.parse({}),
 };

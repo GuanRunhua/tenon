@@ -31,6 +31,7 @@ const PAGE: z.output<typeof userSearchConfig.offsetOutput> = {
       email: "person@example.test",
       status: "active",
       isSuperAdmin: false,
+      roles: [],
       createdAt: "2026-10-07T00:00:00Z",
     },
   ],
@@ -242,4 +243,41 @@ it("uses shared created/status cells and highlights custom name/email without ch
     await i18n.changeLanguage("zh-CN");
   });
   expect(badge?.textContent).toBe("已禁用");
+});
+
+it("keeps existing columns and menus when the API row contains role summaries", async () => {
+  const item = PAGE.items[0];
+  if (!item) {
+    throw new Error("Expected the Users fixture");
+  }
+  const { container } = await mount({
+    ...PAGE,
+    items: [
+      {
+        ...item,
+        roles: [
+          {
+            id: "019a17e4-3c4b-7000-8000-000000000010",
+            key: "reviewer",
+            nameEn: "Reviewer",
+            nameZh: null,
+          },
+        ],
+      },
+    ],
+  });
+  expect(
+    Array.from(container.querySelectorAll("thead th"), (header) => header.textContent),
+  ).toStrictEqual(["Name", "Email", "Status", "Created at", "Actions"]);
+  const trigger = container.querySelector<HTMLButtonElement>(`[data-row-action-id="${item.id}"]`);
+  if (!trigger) {
+    throw new Error("Expected the existing Users row menu");
+  }
+  await act(async () => trigger.click());
+  expect(
+    Array.from(document.querySelectorAll('[role="menuitem"]'), (menuItem) => menuItem.textContent),
+  ).toStrictEqual(["Rename"]);
+  expect(document.body.textContent).not.toContain("Reviewer");
+  expect(document.body.textContent).not.toContain("Assign roles");
+  expect(document.body.textContent).not.toContain("Resend setup email");
 });

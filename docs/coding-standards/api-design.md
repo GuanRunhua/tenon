@@ -30,7 +30,7 @@ Applies to RPC and HTTP contracts and to the clients that consume them.
 
 ## Access
 
-- Every operation declares its access requirement exactly once: public, authenticated, or one named permission.
+- Every operation declares its access requirement exactly once: `"public"`, `"signed-in"`, `"authenticated"`, `"super-admin"`, or one named permission.
 - Missing or unknown access declarations deny access.
 - The server makes the final authorization decision in two layers: the operation's permission, then the object-level rules its implementation enforces. Client-side checks only decide what the UI shows.
 

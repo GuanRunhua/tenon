@@ -13,12 +13,17 @@ import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { users } from "#/infra/db/schema/auth.table.ts";
 import { runAuditedOperation } from "#/modules/audit-log/services/audit-log.service.ts";
 import type { AuditRequest } from "#/modules/audit-log/types/audit-log.types.ts";
+import {
+  removeUserRoles,
+  replaceUserRoles,
+} from "#/modules/role/services/role-membership.service.ts";
 import type {
   UserAuditOperationMetadata,
   UserAuditedOperationResult,
 } from "#/modules/user/types/user-audit.types.ts";
 import { getAllowedUserOperations } from "@tenon/contracts";
 import type {
+  SetUserRolesInput,
   CreateUserInput,
   ResetUserPasswordInput,
   UpdateUserInput,
@@ -30,10 +35,11 @@ import {
   TenonConflictException,
   TenonForbiddenException,
   TenonNotFoundException,
+  TenonInternalException,
 } from "@tenon/exceptions";
 
-// A row lock makes both the object decision and its recorded old values authoritative for this write.
-async function lockUser(db: DbExecutor, userId: string, actorId: string, operation: UserOperation) {
+// Locking is shared, while each operation applies its own state precedence before any mutation.
+async function loadLockedUser(db: DbExecutor, userId: string) {
   const [target] = await db
     .select({
       id: users.id,
@@ -50,12 +56,22 @@ async function lockUser(db: DbExecutor, userId: string, actorId: string, operati
   if (!target) {
     throw new TenonNotFoundException(TENON_ERRORS.NOT_FOUND);
   }
+  return target;
+}
+
+// The shared object matrix protects only the named self-actions; other state failures stay conflicts.
+async function lockUser(db: DbExecutor, userId: string, actorId: string, operation: UserOperation) {
+  const target = await loadLockedUser(db, userId);
   if (
     !getAllowedUserOperations({ ...target, status: getAccountState(target) }, actorId).includes(
       operation,
     )
   ) {
-    if (target.isSuperAdmin || target.id === actorId) {
+    if (
+      target.isSuperAdmin ||
+      (target.id === actorId &&
+        (operation === "disable" || operation === "delete" || operation === "resetPassword"))
+    ) {
       throw new TenonForbiddenException(TENON_ERRORS.USER_PROTECTED);
     }
     throw new TenonConflictException(TENON_ERRORS.USER_STATE_CONFLICT);
@@ -170,7 +186,7 @@ export async function changeUserState(
   db: DbExecutor,
   request: AuditRequest,
   userId: string,
-  operation: Exclude<UserOperation, "update" | "resetPassword">,
+  operation: "disable" | "enable" | "delete" | "restore",
 ) {
   return await runAuditedOperation(
     db,
@@ -193,11 +209,15 @@ export async function changeUserState(
       if (operation === "disable" || operation === "delete") {
         await revokeAccountAccess(tx, userId);
       }
+      const removedRoles = operation === "delete" ? await removeUserRoles(tx, userId) : undefined;
       return {
         result: { userId },
         changes: isDisablement
           ? { disabled: { from: target.disabledAt !== null, to: isMarked } }
-          : { deleted: { from: target.deletedAt !== null, to: isMarked } },
+          : {
+              deleted: { from: target.deletedAt !== null, to: isMarked },
+              ...(removedRoles && removedRoles.from.length > 0 ? { roles: removedRoles } : {}),
+            },
       };
     },
   );
@@ -245,16 +265,95 @@ export async function resetUserPassword(
   return { userId: completed.userId };
 }
 
-// The account change is already committed, so sending cannot turn a successful operation into a failure.
+// Create/reset preserve their acknowledged credential change; explicit resend failures reach its boundary.
 async function sendPasswordSetupEmail(
   auth: Auth,
   request: AuditRequest,
   email: string,
-  operation: string,
+  operation: "user.create" | "user.resetPassword" | "user.sendSetupEmail",
 ) {
   try {
     await auth.api.requestPasswordReset({ body: { email, redirectTo: "/reset-password" } });
   } catch (error) {
+    if (operation === "user.sendSetupEmail") {
+      throw new TenonInternalException({
+        message: "Failed to request password setup email",
+        cause: error,
+      });
+    }
     request.log.error("Failed to request password setup email", { error, operation });
   }
+}
+
+// Authorization-only fields have their own super-admin procedure and an audited replacement set.
+export async function setUserRoles(
+  db: DbExecutor,
+  request: AuditRequest,
+  input: SetUserRolesInput,
+) {
+  return await runAuditedOperation(
+    db,
+    request,
+    {
+      action: "user.setRoles",
+      targetType: "user",
+      targetId: input.userId,
+    } satisfies UserAuditOperationMetadata,
+    async (tx): Promise<UserAuditedOperationResult<UserTarget>> => {
+      await lockUser(tx, input.userId, request.actorId, "setRoles");
+      const roles = await replaceUserRoles(tx, input.userId, input.roleIds);
+      return {
+        result: { userId: input.userId },
+        changes: JSON.stringify(roles.from) === JSON.stringify(roles.to) ? {} : { roles },
+      };
+    },
+  );
+}
+// Provider availability is checked under the target lock; delivery starts after the accepted request commits.
+export async function sendUserSetupEmail(
+  db: DbExecutor,
+  auth: Auth,
+  config: Config,
+  request: AuditRequest,
+  input: UserTarget,
+) {
+  const completed = await runAuditedOperation(
+    db,
+    request,
+    {
+      action: "user.sendSetupEmail",
+      targetType: "user",
+      targetId: input.userId,
+    } satisfies UserAuditOperationMetadata,
+    async (tx): Promise<UserAuditedOperationResult<UserTarget & { email: string }>> => {
+      const target = await loadLockedUser(tx, input.userId);
+      if (target.isSuperAdmin) {
+        throw new TenonForbiddenException(TENON_ERRORS.USER_PROTECTED);
+      }
+      if (target.deletedAt) {
+        throw new TenonConflictException(TENON_ERRORS.USER_STATE_CONFLICT);
+      }
+      if (target.disabledAt) {
+        throw new TenonConflictException(TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE);
+      }
+      if (
+        !getAllowedUserOperations(
+          { ...target, status: getAccountState(target) },
+          request.actorId,
+        ).includes("sendSetupEmail")
+      ) {
+        throw new TenonConflictException(TENON_ERRORS.USER_STATE_CONFLICT);
+      }
+      if (config.MAIL_PROVIDER === undefined) {
+        throw new TenonConflictException(TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE);
+      }
+      return {
+        result: { userId: target.id, email: target.email },
+        changes: {},
+        details: { setupEmailRequested: true },
+      };
+    },
+  );
+  await sendPasswordSetupEmail(auth, request, completed.email, "user.sendSetupEmail");
+  return { userId: completed.userId };
 }

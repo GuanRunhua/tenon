@@ -253,6 +253,7 @@ const UNAUDITED_FAILURES = [
   { name: "non-error throw", error: { code: "CONFLICT" } },
   {
     name: "invalid public business data",
+    // @ts-expect-error -- Untyped callers with undeclared conflict data still normalize to internal faults.
     error: new TenonConflictException(TENON_ERRORS.CONFLICT, {
       data: { userId: crypto.randomUUID() },
     }),

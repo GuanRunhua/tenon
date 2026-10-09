@@ -16,11 +16,7 @@ import type {
 } from "@tenon/contracts";
 import type { Permission } from "@tenon/contracts/permissions";
 import type { CompletePasswordSetupInput, UpdatePreferencesInput } from "@tenon/contracts/schemas";
-import type {
-  TenonBusinessException,
-  TenonConflictException,
-  TenonInternalException,
-} from "@tenon/exceptions";
+import type { TenonBusinessException, TenonInternalException } from "@tenon/exceptions";
 
 // Import schemas first so a shared output chunk cannot hide an accidental oRPC runtime dependency.
 const hooks = registerHooks({
@@ -78,6 +74,7 @@ type _AccountOutput = Assert<
       email: string;
       name: string;
       isPasswordSetupRequired: boolean;
+      isSuperAdmin: boolean;
       locale: "en" | "zh-CN";
       appearance: {
         themeMode: "light" | "dark" | "system";
@@ -119,12 +116,25 @@ type _InternalMessage = Assert<
     string | undefined
   >
 >;
-type _ConflictData = Assert<
-  Equal<
-    NonNullable<ConstructorParameters<typeof TenonConflictException>[1]>["data"],
-    { userId: string } | undefined
-  >
->;
+// Keep definition/data correlation intact in emitted declarations.
+function checkPackedConflictTypes() {
+  new exceptions.TenonConflictException(exceptions.TENON_ERRORS.ROLE_NAME_TAKEN, {
+    data: { locale: "en" },
+  });
+  // @ts-expect-error Codes without data cannot borrow another conflict's fields.
+  new exceptions.TenonConflictException(exceptions.TENON_ERRORS.EMAIL_TAKEN, {
+    data: { userId: "id" },
+  });
+  // @ts-expect-error Deleted-role errors require a role identifier, not a user identifier.
+  new exceptions.TenonConflictException(exceptions.TENON_ERRORS.ROLE_KEY_BELONGS_TO_DELETED_ROLE, {
+    data: { userId: "id" },
+  });
+  // @ts-expect-error Locale-only errors do not accept deleted-role data.
+  new exceptions.TenonConflictException(exceptions.TENON_ERRORS.ROLE_NAME_TAKEN, {
+    data: { roleId: "id", locale: "en" },
+  });
+}
+void checkPackedConflictTypes;
 type _UserStatus = Assert<
   Equal<UserStatus, "active" | "password-setup-required" | "disabled" | "deleted">
 >;
@@ -137,6 +147,7 @@ type _UserRow = Assert<
       email: string;
       status: UserStatus;
       isSuperAdmin: boolean;
+      roles: { id: string; key: string; nameEn: string; nameZh: string | null }[];
       createdAt: string;
     }
   >
@@ -195,7 +206,7 @@ assert.equal(permissions.getAccess(contracts.orpcContract.user.list), "user.read
 assert.equal(permissions.getAccess(contracts.orpcContract.user.restore), "user.delete");
 assert.deepEqual(
   contracts.getAllowedUserOperations({ id: userId, status: "active", isSuperAdmin: false }, userId),
-  ["update"],
+  ["update", "setRoles"],
 );
 const deletedUserError = new exceptions.TenonConflictException(
   exceptions.TENON_ERRORS.EMAIL_BELONGS_TO_DELETED_USER,
@@ -348,3 +359,52 @@ assert.deepEqual(formattedConfig.filters, {
   instant: { type: "dateTime" },
   amount: { type: "number" },
 });
+assert.equal(permissions.getAccess(contracts.orpcContract.role.create), "super-admin");
+assert.equal(permissions.getAccess(contracts.orpcContract.role.list), "role.read");
+assert.equal(schemas.rolePermissionsSchema.safeParse(["user.create"]).success, false);
+assert.deepEqual(schemas.setUserRolesInputSchema.parse({ userId, roleIds: [] }), {
+  userId,
+  roleIds: [],
+});
+type _RoleMemberScope = Assert<Equal<Inputs["user"]["list"]["roles"], string | undefined>>;
+type _RoleOutput = Assert<Equal<Outputs["role"]["create"], { roleId: string }>>;
+type _SetRolesInput = Assert<
+  Equal<Inputs["user"]["setRoles"], { userId: string; roleIds: string[] }>
+>;
+
+assert.equal(contracts.userSearchConfig.input.parse({ roles: userId }).roles, userId);
+assert.equal(contracts.userSearchConfig.offsetInput.parse({ roles: userId }).roles, userId);
+assert.equal(
+  contracts.userSearchConfig.cursorInput.parse({ pagination: "cursor", roles: userId }).roles,
+  userId,
+);
+assert.equal(contracts.userSearchConfig.input.safeParse({ roles: "invalid" }).success, false);
+assert.equal(
+  contracts.roleSearchConfig.offsetInput.safeParse({ pagination: "cursor" }).success,
+  false,
+);
+type _MemberOffsetScope = Assert<
+  Equal<z.output<typeof contracts.userSearchConfig.offsetInput>["roles"], string | undefined>
+>;
+type _MemberCursorScope = Assert<
+  Equal<z.output<typeof contracts.userSearchConfig.cursorInput>["roles"], string | undefined>
+>;
+type _RolesOffsetMode = Assert<Equal<Inputs["role"]["list"]["pagination"], "offset" | undefined>>;
+
+// Checked mode schemas keep their member scope without accepting positions from another mode.
+function checkPackedMemberScope() {
+  // @ts-expect-error The member scope is one UUID, not the returned summary array.
+  const invalidScope: z.input<typeof contracts.userSearchConfig.input> = { roles: [] };
+  const invalidCursor: z.input<typeof contracts.userSearchConfig.cursorInput> = {
+    pagination: "cursor",
+    roles: userId,
+    // @ts-expect-error Cursor requests do not accept an offset page.
+    page: 1,
+  };
+  // @ts-expect-error The Role procedure is offset-only.
+  const invalidRoleMode: Inputs["role"]["list"] = { pagination: "cursor" };
+  void invalidScope;
+  void invalidCursor;
+  void invalidRoleMode;
+}
+void checkPackedMemberScope;

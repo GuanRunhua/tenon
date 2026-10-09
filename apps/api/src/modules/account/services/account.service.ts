@@ -7,7 +7,7 @@ import {
   hashPassword,
   verifyPassword,
 } from "#/infra/auth/utils/password.util.ts";
-import { getActorPermissions } from "#/infra/auth/utils/permission.util.ts";
+import { loadActorPermissions } from "#/infra/auth/utils/permission.util.ts";
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { userPreferences } from "#/infra/db/schema/account.table.ts";
@@ -31,7 +31,13 @@ export async function getCurrentAccount(db: DbExecutor, actor: Actor | null) {
     throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
   }
   const account = await db.query.users.findFirst({
-    columns: { id: true, email: true, name: true, isPasswordSetupRequired: true },
+    columns: {
+      id: true,
+      email: true,
+      name: true,
+      isPasswordSetupRequired: true,
+      isSuperAdmin: true,
+    },
     where: { id: actor.id },
     with: {
       preferences: { columns: { locale: true, themeMode: true, brandColor: true, layout: true } },
@@ -45,8 +51,9 @@ export async function getCurrentAccount(db: DbExecutor, actor: Actor | null) {
     email: account.email,
     name: account.name,
     isPasswordSetupRequired: account.isPasswordSetupRequired,
+    isSuperAdmin: account.isSuperAdmin,
     ...projectPreferences(account.preferences),
-    permissions: getActorPermissions(actor),
+    permissions: await loadActorPermissions(db, account),
   };
 }
 

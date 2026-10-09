@@ -2,7 +2,7 @@ import { implement } from "@orpc/server";
 
 import { getAccountState } from "#/infra/auth/utils/account-state.util.ts";
 import type { AccountState } from "#/infra/auth/utils/account-state.util.ts";
-import { getActorPermissions } from "#/infra/auth/utils/permission.util.ts";
+import { loadActorPermissions } from "#/infra/auth/utils/permission.util.ts";
 import { orpcContract } from "@tenon/contracts";
 import { defineAbilityFor, getAccess, PERMISSIONS } from "@tenon/contracts/permissions";
 import type { Permission } from "@tenon/contracts/permissions";
@@ -21,7 +21,7 @@ export type AccessDecision = ReturnType<typeof decideAccess>;
 export function decideAccess(
   access: unknown,
   state: AccountState | null,
-  permissions: readonly Permission[],
+  grants: { permissions: readonly Permission[]; isSuperAdmin: boolean },
 ) {
   if (access === "public") {
     return "allow" as const;
@@ -41,12 +41,15 @@ export function decideAccess(
   if (access === "authenticated") {
     return "allow" as const;
   }
+  if (access === "super-admin") {
+    return grants.isSuperAdmin ? ("allow" as const) : TENON_ERRORS.FORBIDDEN.code;
+  }
   const permission = PERMISSIONS.find((candidate) => candidate === access);
   if (!permission) {
     return TENON_ERRORS.FORBIDDEN.code;
   }
   const separator = permission.indexOf(".");
-  return defineAbilityFor(permissions).can(
+  return defineAbilityFor(grants.permissions).can(
     permission.slice(separator + 1),
     permission.slice(0, separator),
   )
@@ -74,7 +77,7 @@ export const os = implementer
       context: {
         actor: current?.user ?? null,
         sessionId: current?.session.id ?? null,
-        permissions: getActorPermissions(current?.user ?? null),
+        permissions: await loadActorPermissions(context.db, current?.user ?? null),
       },
     });
   })
@@ -82,7 +85,7 @@ export const os = implementer
     const decision = decideAccess(
       getAccess(procedure),
       context.actor ? getAccountState(context.actor) : null,
-      context.permissions,
+      { permissions: context.permissions, isSuperAdmin: context.actor?.isSuperAdmin ?? false },
     );
     if (decision === "allow") {
       return next();

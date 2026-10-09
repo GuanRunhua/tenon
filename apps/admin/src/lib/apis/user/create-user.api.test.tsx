@@ -15,12 +15,14 @@ import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 const USER_ID = "019a17e4-3c4b-7000-8000-000000000002";
+const ROLE_ID = "019a17e4-3c4b-7000-8000-000000000010";
 const ACCOUNT: Parameters<typeof setCachedAccount>[1] = {
   id: "019a17e4-3c4b-7000-8000-000000000001",
   name: "Admin",
   email: "admin@example.test",
   locale: "en",
   isPasswordSetupRequired: false,
+  isSuperAdmin: false,
   permissions: [],
   appearance: DEFAULT_APPEARANCE,
 };
@@ -59,6 +61,11 @@ function getListCases() {
       data: PAGE,
     },
     { options: getUserListQueryOptions({ pagination: "cursor" }), data: CURSOR_PAGE },
+    { options: getUserListQueryOptions({ roles: ROLE_ID }), data: PAGE },
+    {
+      options: getUserListQueryOptions({ pagination: "cursor", roles: ROLE_ID }),
+      data: CURSOR_PAGE,
+    },
     {
       options: getUserListQueryOptions({ pagination: "cursor", after: "position" }),
       data: CURSOR_PAGE,
@@ -110,7 +117,7 @@ it("keeps raw create/reset credentials out of pending and settled MutationCache 
     setCachedAccount(cache, ACCOUNT);
     const hooks = renderMutations(cache);
     const listCases = getListCases();
-    expect(listCases).toHaveLength(4);
+    expect(listCases).toHaveLength(6);
     for (const { options, data } of listCases) {
       cache.setQueryData(options.queryKey, data);
     }
@@ -178,7 +185,7 @@ it("invalidates every list address for all seven acknowledged operations", async
   expect(writes).toHaveLength(7);
   for (const write of writes) {
     const listCases = getListCases();
-    expect(listCases).toHaveLength(4);
+    expect(listCases).toHaveLength(6);
     for (const { options, data } of listCases) {
       cache.setQueryData(options.queryKey, data);
     }
@@ -232,7 +239,7 @@ it("does not invalidate after any of the seven failed writes and never retries",
   );
   for (const write of writes) {
     const listCases = getListCases();
-    expect(listCases).toHaveLength(4);
+    expect(listCases).toHaveLength(6);
     for (const { options, data } of listCases) {
       cache.setQueryData(options.queryKey, data);
     }

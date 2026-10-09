@@ -16,6 +16,7 @@ const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
   email: "admin@example.test",
   name: "Admin",
   isPasswordSetupRequired: false,
+  isSuperAdmin: false,
   locale: "en",
   appearance: DEFAULT_APPEARANCE,
   permissions: [],

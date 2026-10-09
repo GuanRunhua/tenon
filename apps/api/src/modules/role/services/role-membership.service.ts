@@ -1,0 +1,108 @@
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+
+import type { DbExecutor } from "#/infra/db/db.factory.ts";
+import { users } from "#/infra/db/schema/auth.table.ts";
+import { roles, userRoles } from "#/infra/db/schema/role.table.ts";
+import type { RoleSummary } from "@tenon/contracts";
+import {
+  TENON_ERRORS,
+  TenonConflictException,
+  TenonForbiddenException,
+  TenonNotFoundException,
+} from "@tenon/exceptions";
+// Assignment readers share the live-role predicate and the stable public role-key order.
+export async function loadUserRoles(
+  db: DbExecutor,
+  userIds: readonly string[],
+): Promise<Map<string, RoleSummary[]>> {
+  const result = new Map<string, RoleSummary[]>();
+  if (userIds.length === 0) {
+    return result;
+  }
+  const rows = await db
+    .select({
+      userId: userRoles.userId,
+      id: roles.id,
+      key: roles.key,
+      nameEn: roles.nameEn,
+      nameZh: roles.nameZh,
+    })
+    .from(userRoles)
+    .innerJoin(roles, and(eq(userRoles.roleId, roles.id), isNull(roles.deletedAt)))
+    .where(inArray(userRoles.userId, userIds))
+    .orderBy(asc(roles.key));
+  for (const { userId, ...role } of rows) {
+    const assigned = result.get(userId.toLowerCase()) ?? [];
+    assigned.push(role);
+    result.set(userId, assigned);
+  }
+  return result;
+}
+// This predicate is added by user.list to both count and every row query, including page retries.
+export function getUserRoleScope(table: typeof users, roleId: string | undefined) {
+  return roleId === undefined
+    ? undefined
+    : sql`exists (select 1 from ${userRoles} inner join ${roles} on ${roles.id} = ${userRoles.roleId} and ${roles.deletedAt} is null where ${userRoles.userId} = ${table.id} and ${userRoles.roleId} = ${roleId})`;
+}
+// Users lock before roles in SQL ID order, so concurrent deletion cannot leave a new assignment.
+export async function lockRoleMembers(db: DbExecutor, userIds: readonly string[]) {
+  const targets = await db
+    .select({ id: users.id, isSuperAdmin: users.isSuperAdmin, deletedAt: users.deletedAt })
+    .from(users)
+    .where(inArray(users.id, userIds))
+    .orderBy(asc(users.id))
+    .for("share");
+  if (targets.length !== userIds.length) {
+    throw new TenonNotFoundException(TENON_ERRORS.NOT_FOUND);
+  }
+  for (const target of targets) {
+    if (target.isSuperAdmin) {
+      throw new TenonForbiddenException(TENON_ERRORS.USER_PROTECTED);
+    }
+    if (target.deletedAt) {
+      throw new TenonConflictException(TENON_ERRORS.USER_STATE_CONFLICT);
+    }
+  }
+}
+// The caller owns the user lock; role locks protect inserts and canonical UUID lookups preserve audit history.
+export async function replaceUserRoles(db: DbExecutor, userId: string, roleIds: readonly string[]) {
+  const selected =
+    roleIds.length === 0
+      ? []
+      : await db
+          .select({ id: roles.id, key: roles.key, deletedAt: roles.deletedAt })
+          .from(roles)
+          .where(inArray(roles.id, roleIds))
+          .orderBy(asc(roles.id))
+          .for("share");
+  if (selected.length !== roleIds.length) {
+    throw new TenonNotFoundException(TENON_ERRORS.NOT_FOUND);
+  }
+  if (selected.some((role) => role.deletedAt)) {
+    throw new TenonConflictException(TENON_ERRORS.ROLE_STATE_CONFLICT);
+  }
+  const removed = await removeUserRoles(db, userId);
+  if (roleIds.length > 0) {
+    await db.insert(userRoles).values(roleIds.map((roleId) => ({ userId, roleId })));
+  }
+  return {
+    from: removed.from,
+    to: selected.map((role) => role.key).sort(),
+  };
+}
+// Canonical UUID reads and DELETE RETURNING audit only memberships this transaction actually removes.
+export async function removeUserRoles(db: DbExecutor, userId: string) {
+  const previous = (await loadUserRoles(db, [userId])).get(userId.toLowerCase()) ?? [];
+  const removed = await db
+    .delete(userRoles)
+    .where(eq(userRoles.userId, userId))
+    .returning({ roleId: userRoles.roleId });
+  const removedIds = new Set(removed.map((role) => role.roleId));
+  return {
+    from: previous
+      .filter((role) => removedIds.has(role.id))
+      .map((role) => role.key)
+      .sort(),
+    to: [],
+  };
+}

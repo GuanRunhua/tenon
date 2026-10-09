@@ -18,6 +18,7 @@ const FIRST_PAGE: z.output<typeof userSearchConfig.offsetOutput> = {
       email: "ada@example.test",
       status: "active",
       isSuperAdmin: false,
+      roles: [],
       createdAt: "2026-10-04T00:00:00Z",
     },
   ],
@@ -167,4 +168,68 @@ it("validates field conditions before a native query can construct a broader add
     }),
   ).toThrow("Invalid option");
   expect(fetch).not.toHaveBeenCalled();
+});
+
+const ROLE_ID = "019a17e4-3c4b-7000-8000-000000000010";
+const OTHER_ROLE_ID = "019a17e4-3c4b-7000-8000-000000000011";
+const ROLE_REQUEST_MODES = ["offset", "cursor"] as const;
+it("covers both role-scoped pagination modes", () => {
+  expect(ROLE_REQUEST_MODES).toHaveLength(2);
+});
+it.each(ROLE_REQUEST_MODES)(
+  "retains the UUID member scope in %s wire input and normalized private cache keys",
+  async (pagination) => {
+    const input = { pagination, roles: ROLE_ID };
+    const options = getUserListQueryOptions(input);
+    expect(userSearchConfig.input.parse(input)).toHaveProperty("roles", ROLE_ID);
+    expect(options.queryKey).toStrictEqual(
+      orpcQuery.user.list.queryKey({ input: userSearchConfig.input.parse(input) }),
+    );
+    expect(options.queryKey).not.toStrictEqual(getUserListQueryOptions({ pagination }).queryKey);
+    expect(options.queryKey).not.toStrictEqual(
+      getUserListQueryOptions({ pagination, roles: OTHER_ROLE_ID }).queryKey,
+    );
+    expect(options.queryKey).toStrictEqual(
+      getUserListQueryOptions(
+        pagination === "offset"
+          ? { pagination, roles: ROLE_ID, page: 1, pageSize: 20 }
+          : { pagination, roles: ROLE_ID, pageSize: 20 },
+      ).queryKey,
+    );
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(
+        Response.json({ json: pagination === "cursor" ? CURSOR_PAGE : FIRST_PAGE }),
+      );
+    const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await cache.fetchQuery(options);
+    const body = fetch.mock.calls[0]?.[1]?.body;
+    if (typeof body !== "string") {
+      throw new Error("Expected the native SDK serialized request body");
+    }
+    expect(JSON.parse(body)).toStrictEqual({ json: userSearchConfig.input.parse(input) });
+    expect(JSON.parse(body).json.roles).toBe(ROLE_ID);
+    expect(cache.getQueryData(getUserListQueryOptions({ pagination }).queryKey)).toBeUndefined();
+    expect(
+      cache.getQueryData(getUserListQueryOptions({ pagination, roles: OTHER_ROLE_ID }).queryKey),
+    ).toBeUndefined();
+    cache.clear();
+  },
+);
+it("rejects invalid member UUIDs before creating or fetching a query address", () => {
+  const fetch = vi.spyOn(globalThis, "fetch");
+  expect(() => getUserListQueryOptions({ roles: "invalid-role" })).toThrow(/UUID/);
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it("keeps scoped cursor first, next and previous addresses distinct", () => {
+  const cursor = getUserListQueryOptions({ pagination: "cursor", roles: ROLE_ID });
+  const after = getUserListQueryOptions({ pagination: "cursor", roles: ROLE_ID, after: "anchor" });
+  const before = getUserListQueryOptions({
+    pagination: "cursor",
+    roles: ROLE_ID,
+    before: "anchor",
+  });
+  expect(cursor.queryKey).not.toStrictEqual(after.queryKey);
+  expect(after.queryKey).not.toStrictEqual(before.queryKey);
 });

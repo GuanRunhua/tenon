@@ -12,6 +12,7 @@ it("exposes exactly the public user row and all four known statuses", () => {
     email: "member@example.test",
     status: "active",
     isSuperAdmin: false,
+    roles: [],
     createdAt: "2026-10-05T00:00:00.000Z",
   };
   expect(userSchema.parse({ ...row, password: "private", disabledAt: null })).toStrictEqual(row);

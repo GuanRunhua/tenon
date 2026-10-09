@@ -238,6 +238,7 @@ test("passwords and sessions work from Node to workerd and back after a self-ser
     id: user.id,
     email,
     name: user.name,
+    isSuperAdmin: false,
     isPasswordSetupRequired: false,
     appearance: appearanceSchema.parse({}),
     locale: "en",
@@ -337,6 +338,7 @@ test("user management in the real workerd bundle shares credentials, sessions, l
     id: created.userId,
     email,
     name: "Worker-created member",
+    isSuperAdmin: false,
     isPasswordSetupRequired: true,
     locale: "en",
     appearance: appearanceSchema.parse({}),
@@ -358,6 +360,7 @@ test("user management in the real workerd bundle shares credentials, sessions, l
       name: "Worker-created member",
       status: "password-setup-required",
       isSuperAdmin: false,
+      roles: [],
       createdAt: expect.any(String),
     },
   ]);
@@ -499,6 +502,65 @@ test("user management in the real workerd bundle shares credentials, sessions, l
     { action: "user.disable", outcome: "success" },
     { action: "user.enable", outcome: "success" },
   ]);
+});
+
+test("role writes in workerd change the next permission decision with the same cookie in both runtimes", async () => {
+  const adminPassword = crypto.randomUUID();
+  const { user: admin } = await runtime.auth.api.createUser({
+    body: {
+      name: "Role Worker admin",
+      email: `${crypto.randomUUID()}@example.test`,
+      password: adminPassword,
+      data: { isSuperAdmin: true },
+    },
+  });
+  const signedAdmin = await requestWorker(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email: admin.email, password: adminPassword },
+      { "x-real-ip": "198.18.11.1" },
+    ),
+  );
+  expect(signedAdmin.status).toBe(200);
+  const workerAdmin = createRpcClient(requestWorker, { cookie: getSessionCookie(signedAdmin) });
+  const password = crypto.randomUUID();
+  const { user } = await runtime.auth.api.createUser({
+    body: { name: "Role Worker member", email: `${crypto.randomUUID()}@example.test`, password },
+  });
+  const signedMember = await requestWorker(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email: user.email, password },
+      { "x-real-ip": "198.18.11.2" },
+    ),
+  );
+  expect(signedMember.status).toBe(200);
+  const cookie = getSessionCookie(signedMember);
+  const workerMember = createRpcClient(requestWorker, { cookie });
+  const nodeMember = createRpcClient(runtime.request, { cookie });
+  await expect(workerMember.role.list({})).rejects.toMatchObject({ code: "FORBIDDEN" });
+  const key = crypto.randomUUID();
+  const role = await workerAdmin.role.create({ key, nameEn: key, permissions: ["role.read"] });
+  expect(role).toStrictEqual({ roleId: expect.any(String) });
+  await workerAdmin.user.setRoles({ userId: user.id, roleIds: [role.roleId] });
+  expect((await workerMember.account.me()).permissions).toStrictEqual(["role.read"]);
+  expect((await nodeMember.account.me()).permissions).toStrictEqual(["role.read"]);
+  expect((await workerMember.role.list({ q: key })).items[0]).toMatchObject({
+    id: role.roleId,
+    permissions: ["role.read"],
+    memberCount: 1,
+  });
+  await expect(workerMember.role.delete({ roleId: role.roleId })).rejects.toMatchObject({
+    code: "FORBIDDEN",
+  });
+  await workerAdmin.role.update({
+    roleId: role.roleId,
+    nameEn: key,
+    nameZh: null,
+    permissions: [],
+  });
+  await expect(workerMember.role.list({ q: key })).rejects.toMatchObject({ code: "FORBIDDEN" });
+  expect((await nodeMember.account.me()).permissions).toStrictEqual([]);
 });
 
 test("workerd persists rate-limit timestamps and enforces exhaustion, expiry, and increment", async () => {

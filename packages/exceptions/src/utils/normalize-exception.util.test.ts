@@ -30,8 +30,8 @@ it("normalizes unknown throws and invalid public data into internal faults", () 
     issues: [{ path: ["newPassword"], code: "MIN_LENGTH", params: { min: 12 } }],
   });
   expect(publicErrorSchema.parse(dto)).toStrictEqual(dto);
+  // @ts-expect-error -- MIN_LENGTH params are numbers; the runtime check must still reject a string.
   const invalid = new TenonValidationException(TENON_ERRORS.BAD_REQUEST, {
-    // @ts-expect-error -- MIN_LENGTH params are numbers; the runtime check must still reject a string.
     data: { issues: [{ path: ["newPassword"], code: "MIN_LENGTH", params: { min: "secret" } }] },
   });
   expect(toTenonException(invalid)).toBeInstanceOf(TenonInternalException);

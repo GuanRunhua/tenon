@@ -12,13 +12,13 @@ Export `DATABASE_URL` in the calling shell before running `pnpm check` at the ro
 
 Every new or changed procedure requires integration tests through oRPC against real PostgreSQL, without ORM mocks, covering the API-operation cases in the testing standard.
 
-In the current [account contract](../../packages/contracts/src/modules/account/account.contract.ts), `account.me` accepts no input and returns exactly `{ id, email, name, isPasswordSetupRequired, locale, appearance, permissions }`; its [service](../../apps/api/src/modules/account/services/account.service.ts) consumes `DbExecutor` and the resolved actor. `account.updateLocale` requires full authentication, accepts only `{ locale: "en" | "zh-CN" }` and returns the same complete account shape. `appearance` contains themeMode, the original brandColor and completed layout preferences. `account.updatePreferences` also requires full authentication and returns that complete shape after an atomic partial update. Preserve the following applicable cases:
+In the current [account contract](../../packages/contracts/src/modules/account/account.contract.ts), `account.me` accepts no input and returns exactly `{ id, email, name, isPasswordSetupRequired, isSuperAdmin, locale, appearance, permissions }`; its [service](../../apps/api/src/modules/account/services/account.service.ts) consumes `DbExecutor` and the resolved actor. `account.updateLocale` requires full authentication, accepts only `{ locale: "en" | "zh-CN" }` and returns the same complete account shape. `appearance` contains themeMode, the original brandColor and completed layout preferences. `account.updatePreferences` also requires full authentication and returns that complete shape after an atomic partial update. Preserve the following applicable cases:
 
 | Condition | Required result |
 | --- | --- |
 | Signed-in `account.me` | Exactly the contract fields; session middleware runs once and refreshed cookies reach the response |
 | Account without a preference row | English, system theme, default blue and completed layout defaults; reading does not create a preference row |
-| Account permissions | All catalog keys for a super administrator; empty for an ordinary account. Changing the super-admin flag changes the next response and permission decision with the same cookie |
+| Account permissions | All catalog keys for a super administrator; the union of non-deleted roles for an ordinary account, ignoring retired stored keys. Changing the super-admin flag changes the next response and permission decision with the same cookie |
 | `updateLocale` | Only the actor's preference changes; first save inserts, repeated or concurrent first saves keep one row, and a second session reads it. Another account and authentication user fields, including `updated_at`, stay unchanged |
 | Rejected `updateLocale` | No session: `UNAUTHORIZED`; pending setup: `PASSWORD_SETUP_REQUIRED`; invalid language, missing language or a target `userId`: `BAD_REQUEST`; no preference is written |
 | Physical preference constraints | UUIDv7 primary key, default English, required supported locale, unique user foreign key and cascading deletion, with timezone-aware timestamps |
@@ -53,7 +53,7 @@ In the current [account contract](../../packages/contracts/src/modules/account/a
 | Correct password, soft-deleted account, disabled or not | The wrong-password 401; no session or cookie |
 | Self-service user update | Cannot set or clear `isSuperAdmin`, `isPasswordSetupRequired`, `disabledAt` or `deletedAt` |
 | Existing session after the account is disabled or soft-deleted | Every non-public procedure: 403 `ACCOUNT_DISABLED`, or 401 `UNAUTHORIZED` when soft-deleted, which outranks disabled and pending; public procedures still answer |
-| Access level against account state | Every cell of the `decideAccess` table; a pending account passes `signed-in` and gets `PASSWORD_SETUP_REQUIRED` from `authenticated` and permission keys |
+| Access level against account state | Every cell of the `decideAccess` table; a pending account passes `signed-in` and gets `PASSWORD_SETUP_REQUIRED` from `authenticated`, `super-admin` and permission keys |
 | Missing or unknown access declaration | Access-coverage failure and runtime denial; empty grants authorize no permission key |
 | Declared RPC error code | An HTTP error status in `ERROR_STATUS_MAP`, never the handler's default 500 |
 | `completePasswordSetup` on a pending account | No longer pending; the calling session stays and other sessions are revoked; the new password signs in and the initial one fails |
@@ -112,7 +112,7 @@ Use these checks when changing account preferences, language selection or the au
 
 ### Request and response
 
-The only accepted input field is `locale`, either `en` or `zh-CN`. Both operations return exactly `{ id, email, name, isPasswordSetupRequired, locale, appearance, permissions }`. No new environment variable is required. Release the migration before API, then Admin.
+The only accepted input field is `locale`, either `en` or `zh-CN`. Both operations return exactly `{ id, email, name, isPasswordSetupRequired, isSuperAdmin, locale, appearance, permissions }`. No new environment variable is required. Release the migration before API, then Admin.
 
 ### Validation and errors
 
@@ -136,7 +136,7 @@ Invalidating the static `account.me` query alone leaves stale language data. Aft
 
 ### Scope
 
-Apply these checks to `user.*`, the shared object-operation matrix, administrative credentials/access revocation and audit writes. Roles, user-management pages and audit queries remain separate work. Apply the additive `audit_logs` migration before API, then Admin; application rollback retains the table and records.
+Apply these checks to `user.*`, the shared object-operation matrix, administrative credentials/access revocation and audit writes. Admin roles pages and audit queries remain separate work. Apply the additive `audit_logs` migration before API, then Admin; application rollback retains the table and records.
 
 ### Signatures
 
@@ -148,6 +148,8 @@ Apply these checks to `user.*`, the shared object-operation matrix, administrati
 | `user.disable` / `user.enable` | `user.disable` | `{ userId }` |
 | `user.delete` / `user.restore` | `user.delete` | `{ userId }` |
 | `user.resetPassword` | `user.resetPassword` | `{ userId, newPassword, sendSetupEmail? }` |
+| `user.setRoles` | `super-admin` | `{ userId, roleIds }` |
+| `user.sendSetupEmail` | `user.create` | `{ userId }` |
 
 Writes return exactly `{ userId }`. Shared object rules use `getAllowedUserOperations({ id, status, isSuperAdmin }, actorId)`. `runAuditedOperation(db, request, metadata, operation)` owns the transaction and audit; `operation(tx)` returns `{ result, changes, targetId?, details? }`. Create/reset hash beforehand. Email/mail checks stay inside; target writes lock before checking and mutating.
 
@@ -158,9 +160,9 @@ Writes return exactly `{ userId }`. Shared object rules use `getAllowedUserOpera
 ### Request and response
 
 - Strict write schemas reject extra fields. Names are trimmed to 1–100 characters, emails trimmed and lowercased, passwords 8–128 characters, and IDs UUIDs. `sendSetupEmail` defaults to false. Created accounts are ordinary, pending setup, with English resolved from the absent preference row.
-- The list defaults to offset and also accepts explicit cursor requests, with default20/max100 size, default `-createdAt` and `name`/`createdAt` sorts plus matching-direction ID ties. Keyword covers name/email literally and case-insensitively; field expressions cover name/email/status/createdAt. Derived status uses deleted > disabled > pending > active precedence. Default scope excludes deleted; positive status equality/membership selecting deleted expands it before evaluating the entire expression, while negative predicates alone do not. Scope applies identically to count/rows/retries/cursor existence. Output remains `{ items, pagination }` with exactly `{ id, name, email, status, isSuperAdmin, createdAt }` per item and an ISO instant string; private cursor positions stay outside items.
-- Audit identity contains actor, operation path, `targetType: "user"`, target ID when known, request ID, the configured trusted IP header and User-Agent. Success `details.changes` contains only changed name/email/disabled/deleted/passwordSetupRequired values as `{ from, to }`. Creation adds `setupEmailRequested`; creation failures without an ID use `details.email`. Failure records have no changes. Passwords, hashes and tokens never enter these records.
-- No new environment keys are required. Setup email requires the existing mail provider and uses Better Auth's one-hour reset token after commit. Pending accounts receive setup copy without the initial password. Provider delivery failure or a caught post-commit SDK error cannot undo an acknowledged write.
+- The list defaults to offset and also accepts explicit cursor requests, with default20/max100 size, default `-createdAt` and `name`/`createdAt` sorts plus matching-direction ID ties. Keyword covers name/email literally and case-insensitively; field expressions cover name/email/status/createdAt. Derived status uses deleted > disabled > pending > active precedence. Default scope excludes deleted; positive status equality/membership selecting deleted expands it before evaluating the entire expression, while negative predicates alone do not. Scope applies identically to count/rows/retries/cursor existence. Output remains `{ items, pagination }` with exactly `{ id, name, email, status, isSuperAdmin, roles, createdAt }` per item and an ISO instant string; private cursor positions stay outside items. `roles` contains only live `{ id, key, nameEn, nameZh }` summaries ordered by key. The independent scalar UUID `roles` input selects members of one live role in both pagination modes, retaining disabled members and always excluding deleted users, even when the status expression selects deleted.
+- Audit identity contains actor, operation path, `targetType: "user"`, target ID when known, request ID, the configured trusted IP header and User-Agent. Success `details.changes` contains only changed name/email/disabled/deleted/passwordSetupRequired/roles values as `{ from, to }`. Creation adds `setupEmailRequested`; creation failures without an ID use `details.email`. Failure records have no changes. Passwords, hashes and tokens never enter these records.
+- No new environment keys are required. Setup email requires the existing mail provider and uses Better Auth's one-hour reset token after commit. Pending accounts receive setup copy without the initial password. Provider delivery failure or a caught post-commit SDK error cannot undo an acknowledged credential write. Dedicated `sendSetupEmail` records the accepted request with `setupEmailRequested: true` before delivery; a post-commit SDK exception becomes an internal fault with its cause logged once.
 
 ### Validation and errors
 
@@ -187,13 +189,13 @@ Writes return exactly `{ userId }`. Shared object rules use `getAllowedUserOpera
 
 ### Tests
 
-- Preserve the [16-case matrix](../../packages/contracts/src/modules/user/utils/user-operations.util.test.ts), access tables and handler/path coverage. Test all eight RPCs across rejected actors, invalid inputs and target states, including protected and unknown targets.
+- Preserve the [16-case matrix](../../packages/contracts/src/modules/user/utils/user-operations.util.test.ts), access tables and handler/path coverage. Test all ten RPCs across rejected actors, invalid inputs and target states, including protected and unknown targets.
 - Assert exact outputs and independent error code/number/status. Cover accepted and adjacent rejected name/password bounds, email normalization/conflicts and real login. Lists cover literal `%`, `_`, backslash, advanced filters, ties, statuses, limits, totals and page correction.
 - Assert exact audit fields for every write; permission/input failures and self-service setup write none. Isolate table-wide fixtures and temporary CHECK constraints in real databases, without production test switches. Audit insertion failure restores the password, sessions and working reset links.
 - Retain disable/delete/reset in-flight setup tests and the helper's observed lock wait. Check the session in a separate statement after locking: a predicate evaluated before waiting can retain an old snapshot. Same-session setup races yield one success and one `PASSWORD_SETUP_NOT_REQUIRED`.
 - [Service tests](../../apps/api/src/modules/user/services/user.service.test.ts) pause the configured real hash: the backend has no transaction and another connection obtains the target lock with `FOR UPDATE NOWAIT`. Release stores a working credential and success audit. [Type tests](../../apps/api/src/modules/user/types/user-audit.types.test.ts) enforce exact fields/value types, excluding credentials and unknown changes/details keys.
 - Consume create/reset links from the log provider; unavailable mail leaves only a failure audit. Preserve real workerd create/list/reset/disable/enable and Node↔Worker credentials/sessions.
-- Preserve packed declarations and Admin's exhaustive five-code bilingual mapping; test paths are listed [above](#existing-regression-sources).
+- Preserve packed declarations and Admin's exhaustive user/role-code bilingual mapping; test paths are listed [above](#existing-regression-sources).
 
 ### Wrong versus correct
 
@@ -207,6 +209,73 @@ return await runAuditedOperation(db, request, metadata, async (tx) => {
 ```
 
 Send any setup email only after that promise succeeds. The transaction's rollback must precede a separate failure-audit insert, since an insert inside the failed transaction would disappear with it.
+
+## Role and assignment contract
+
+### 1. Scope and trigger
+
+[Role contracts](../../packages/contracts/src/modules/role/role.contract.ts) and [router integration tests](../../apps/api/src/modules/role/role.router.test.ts) define seven operations. `role.list` requires `role.read`; create/update/delete/restore/addMembers/removeMember require full `"super-admin"` access. Missing session, deleted, disabled and pending account state outrank that flag; an ordinary account with every catalog permission still cannot write roles.
+
+### 2. Signatures
+
+| RPC | Access | Input | Output |
+| --- | --- | --- | --- |
+| `role.list` | role.read | `roleSearchConfig.offsetInput` | `roleSearchConfig.offsetOutput` |
+| `role.create` | super-admin | `{ key, nameEn, nameZh?, permissions }` | `{ roleId }` |
+| `role.update` | super-admin | `{ roleId, nameEn, nameZh, permissions }`, nullable Chinese name, no key | `{ roleId }` |
+| `role.delete` / `role.restore` | super-admin | `{ roleId }` | `{ roleId }` |
+| `role.addMembers` | super-admin | `{ roleId, userIds }`, 1–100 distinct UUIDs | `{ roleId }` |
+| `role.removeMember` | super-admin | `{ roleId, userId }` | `{ roleId }` |
+| `user.setRoles` | super-admin | `{ userId, roleIds }`, 0–100 distinct UUIDs | `{ userId }` |
+
+### 3. Request, response and persistence
+
+- Database-generated UUIDv7 IDs, timezone-aware timestamps, named checks/FKs and composite assignment/permission primary keys are physical constraints. Keys use the 2–64 character lowercase format; names trim to 1–64. Deleted roles reserve keys and both display names: English and Chinese-or-English fallback compare ignoring letter case.
+- Role inputs reject duplicate/unknown permissions and a write without its module read. Read outputs filter unknown stored keys and do not revalidate obsolete dependency rules. Permission decisions and `account.me` must change on the next request with the same cookie after assignment, permission, deletion or super-admin flag changes.
+- `role.list` uses `roleSearchConfig.offsetInput` and `offsetOutput`: default20/max100 size, key/name keyword search, key/creation sorting and matching ID ties. Status uses the validated field expression; default and negative-only criteria exclude deleted roles. Positive equality/membership selecting deleted expands scope before applying the entire expression. Counts and corrected pages share the same scope; cursor requests are rejected by this offset-only RPC. Outputs contain only id/key/nameEn/nameZh/status/permissions/memberCount/createdAt; disabled users still count as members.
+- UUID case variants count as duplicates. Write schemas reject extra fields. No new environment key is required; database and optional mail context retain their existing runtime owners.
+- Every write shares its success audit transaction; business failures roll back before their failure record. Role audits use `targetType: "role"`, whitelisted key/nameEn/nameZh/permissions/deleted changes, and actual addedUserIds/removedUserIds. A deleted role records all removed users; restoration preserves metadata and permissions with zero members. User deletion similarly records lost role keys; disabling preserves assignments.
+- `user.sendSetupEmail` locks before checks: super-admin protection, deleted state conflict, disabled SETUP_EMAIL_UNAVAILABLE, pending-only matrix, then provider availability. Consume a real log-provider link; missing provider, unknown/protected/wrong-state targets and post-commit SDK failure retain their distinct results and audit semantics.
+
+### 4. Validation and error matrix
+
+| Condition | Required result |
+| --- | --- |
+| Missing/deleted/disabled/pending actor; ordinary actor attempting super-admin writes | Existing access-state precedence; no business audit |
+| Invalid, duplicate or extra input; write permission missing its module read | BAD_REQUEST with registered field/rule data; no business audit |
+| Unknown role or user | NOT_FOUND |
+| Active key/name collision | ROLE_KEY_TAKEN (22001), or ROLE_NAME_TAKEN (22003) with `{ locale }`; HTTP 409 |
+| Deleted key/name reservation | ROLE_KEY_BELONGS_TO_DELETED_ROLE (22002) with `{ roleId }`, or ROLE_NAME_BELONGS_TO_DELETED_ROLE (22004) with `{ roleId, locale }`; HTTP 409 |
+| Incompatible locked role state | ROLE_STATE_CONFLICT (22005), HTTP 409 |
+| Deleted/protected member target | USER_STATE_CONFLICT / USER_PROTECTED; no membership change |
+| Removing an eligible non-member or adding an existing member | Successful no-op with actual empty added/removed IDs |
+
+Collision priority is key, English, then Chinese. Members must exist, be non-deleted and not super administrators.
+
+### 5. Good, base and bad cases
+
+- Good: assign two live roles, update their grants and observe the union on the next request with the same cookie; disabling preserves assignments.
+- Base: a new role has zero members. Deleting removes assignments; restoration preserves metadata/permissions and has zero members.
+- Bad: an ordinary account holding every catalog permission still cannot change roles. A competing deleted-name reservation yields the precise role/locale conflict, without a partial write.
+
+### 6. Required tests
+
+- Hold real database locks to test role deletion against `setRoles`/`addMembers` and user deletion against `addMembers`. Users lock before roles, and sets sort by ID in SQL. Assert no surviving membership and no deadlock, including reversed input orders.
+- Exercise simultaneous creates and a held uncommitted deleted-name reservation: one winner, the precise role/locale conflict after savepoint rollback, and one audit per outcome. After an observed unique failure, move the winner before the follow-up read and retain the exact constraint-based conflict and original cause; unknown failures remain internal. Send uppercase user UUIDs and interleave role deletion between membership reading and deletion to verify that user audits contain only their actual removals. Force audit insertion failure in an isolated fixture database and prove the entire new role or membership replacement rolls back.
+- Preserve shared schema/source/packed negative types, bilingual error copy, unchanged Admin menu actions, access-path coverage and real workerd role creation/assignment/list/next-request permission decisions in both runtimes.
+
+### 7. Wrong versus correct
+
+Wrong: member add/remove takes a role lock before its user locks, reversing the shared assignment order and allowing a deletion race to deadlock.
+
+Correct: take user locks in SQL ID order first, then the role lock. The real member-add path starts with:
+
+```ts
+await lockRoleMembers(tx, input.userIds);
+// The role service then takes the role's FOR UPDATE lock.
+```
+
+The [membership service](../../apps/api/src/modules/role/services/role-membership.service.ts) owns the ordered user lock; the role service and setRoles path retain their distinct required lock modes.
 
 ## List-query contract
 

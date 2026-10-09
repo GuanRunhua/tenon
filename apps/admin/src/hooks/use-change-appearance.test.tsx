@@ -30,6 +30,7 @@ function renderChangeHook(isGuest = false) {
     name: "Appearance",
     locale: "en",
     isPasswordSetupRequired: false,
+    isSuperAdmin: false,
     appearance: DEFAULT_APPEARANCE,
     permissions: [],
   };

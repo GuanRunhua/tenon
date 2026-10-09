@@ -145,3 +145,47 @@ it("renders the fixed validated retry delay without guessing a countdown", () =>
   });
   expect(getErrorMessage(withoutDelay, i18n.t)).toBe("Too many attempts. Try again later.");
 });
+
+it("provides both languages for all role errors and the read-dependency rule", async () => {
+  const cases = [
+    [TENON_ERRORS.ROLE_KEY_TAKEN, "此角色标识已被使用。"],
+    [TENON_ERRORS.ROLE_KEY_BELONGS_TO_DELETED_ROLE, "此角色标识属于已删除的角色，可恢复该角色。"],
+    [TENON_ERRORS.ROLE_NAME_TAKEN, "此角色名称已被使用。"],
+    [TENON_ERRORS.ROLE_NAME_BELONGS_TO_DELETED_ROLE, "此角色名称属于已删除的角色，可恢复该角色。"],
+    [TENON_ERRORS.ROLE_STATE_CONFLICT, "角色当前状态不允许此操作。"],
+  ] as const;
+  expect(cases).toHaveLength(5);
+  const i18n = createI18n();
+  for (const [definition] of cases) {
+    const error = new TenonRemoteException({
+      code: definition.code,
+      codeNumber: definition.codeNumber,
+      kind: definition.kind,
+      message: definition.message,
+    });
+    expect(getErrorMessage(error, i18n.t)).toBe(definition.message);
+  }
+  const issue = {
+    path: ["permissions"],
+    code: "PERMISSION_READ_REQUIRED",
+    params: { permission: "user.read" },
+  };
+  expect(getFieldErrorMessage([issue], i18n.t)).toBe(
+    "Write permissions require the module's read permission.",
+  );
+  await i18n.changeLanguage("zh-CN");
+  for (const [definition, chinese] of cases) {
+    expect(
+      getErrorMessage(
+        new TenonRemoteException({
+          code: definition.code,
+          codeNumber: definition.codeNumber,
+          kind: definition.kind,
+          message: definition.message,
+        }),
+        i18n.t,
+      ),
+    ).toBe(chinese);
+  }
+  expect(getFieldErrorMessage([issue], i18n.t)).toBe("写入权限必须同时包含所属模块的查看权限。");
+});

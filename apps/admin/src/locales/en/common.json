@@ -37,7 +37,12 @@
     "completionFailed": "Your change succeeded, but the page could not finish updating. Continue without submitting again.",
     "backgroundRefresh": "This information could not be refreshed. Previously loaded information is still shown.",
     "retryAfter": "Too many attempts. Try again in {{seconds}} seconds.",
-    "listWriteUnconfirmed": "We could not confirm the change. Refresh the list to check."
+    "listWriteUnconfirmed": "We could not confirm the change. Refresh the list to check.",
+    "roleKeyTaken": "This role key is already in use.",
+    "roleKeyBelongsToDeletedRole": "This role key belongs to a deleted role.",
+    "roleNameTaken": "This role name is already in use.",
+    "roleNameBelongsToDeletedRole": "This role name belongs to a deleted role.",
+    "roleStateConflict": "The role's current state does not allow this operation."
   },
   "validation": {
     "passwordMismatch": "The passwords don't match.",
@@ -50,7 +55,8 @@
     "invalid": "Check this field.",
     "invalidFormat": "Enter a valid value.",
     "required": "This field is required.",
-    "invalidEmail": "Enter a valid email address."
+    "invalidEmail": "Enter a valid email address.",
+    "permissionReadRequired": "Write permissions require the module's read permission."
   },
   "fields": {
     "email": "Email",

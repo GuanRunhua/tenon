@@ -3,11 +3,24 @@ import { defineRelations } from "drizzle-orm";
 import { userPreferences } from "./schema/account.table.ts";
 import { auditLogs } from "./schema/audit-log.table.ts";
 import { users, sessions, accounts, verifications, rateLimits } from "./schema/auth.table.ts";
+import { roles, rolePermissions, userRoles } from "./schema/role.table.ts";
 
 export const relations = defineRelations(
-  { users, sessions, accounts, verifications, rateLimits, userPreferences, auditLogs },
+  {
+    users,
+    sessions,
+    accounts,
+    verifications,
+    rateLimits,
+    userPreferences,
+    auditLogs,
+    roles,
+    rolePermissions,
+    userRoles,
+  },
   (r) => ({
     users: {
+      userRoles: r.many.userRoles({ from: r.users.id, to: r.userRoles.userId }),
       preferences: r.one.userPreferences({
         from: r.users.id,
         to: r.userPreferences.userId,
@@ -24,6 +37,15 @@ export const relations = defineRelations(
         from: r.users.id,
         to: r.auditLogs.actorId,
       }),
+    },
+    roles: {
+      permissions: r.many.rolePermissions({ from: r.roles.id, to: r.rolePermissions.roleId }),
+      userRoles: r.many.userRoles({ from: r.roles.id, to: r.userRoles.roleId }),
+    },
+    rolePermissions: { role: r.one.roles({ from: r.rolePermissions.roleId, to: r.roles.id }) },
+    userRoles: {
+      role: r.one.roles({ from: r.userRoles.roleId, to: r.roles.id }),
+      user: r.one.users({ from: r.userRoles.userId, to: r.users.id }),
     },
     userPreferences: {
       user: r.one.users({ from: r.userPreferences.userId, to: r.users.id }),
