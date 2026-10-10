@@ -1,5 +1,5 @@
-import { RiRestartLine } from "@remixicon/react";
-import { useId, useState } from "react";
+import { RiArrowLeftLine, RiRestartLine } from "@remixicon/react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "#/components/ui/button.tsx";
@@ -41,6 +41,8 @@ export function TableSettingsEditor({
 }: TableSettingsEditorProps) {
   const { t } = useTranslation(["common"]);
   const fieldId = useId();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const columnsButtonRef = useRef<HTMLButtonElement>(null);
   const [draft, setDraft] = useState(settings.value);
   const [selected, setSelected] = useState(settings.value.order[0]);
   const [resetVersion, setResetVersion] = useState(0);
@@ -59,6 +61,29 @@ export function TableSettingsEditor({
   // Label renderers remain opaque, including native display columns.
   function label(id: string) {
     return labels.get(id)?.label ?? id;
+  }
+  // Narrow screens bring the selected details and their return action into the same viewport.
+  function selectColumn(id: string) {
+    setSelected(id);
+    if (!window.matchMedia("(min-width: 640px)").matches) {
+      columnsButtonRef.current?.scrollIntoView({ block: "start", behavior: "instant" });
+      columnsButtonRef.current?.focus({ preventScroll: true });
+    }
+  }
+  // Resolve the current row after draft reordering or pinning rather than retaining a stale node.
+  function returnToColumns() {
+    if (!column) {
+      return;
+    }
+    const selector = [
+      ...(scrollRef.current?.querySelectorAll<HTMLButtonElement>("[data-column-id] button") ?? []),
+    ].find(
+      (button) =>
+        button.closest<HTMLElement>("[data-column-id]")?.dataset.columnId === column.id &&
+        button.getAttribute("aria-label") === label(column.id),
+    );
+    selector?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    selector?.focus({ preventScroll: true });
   }
   // Repeated moves are individually announced without moving keyboard focus.
   function announce(text: string) {
@@ -99,9 +124,12 @@ export function TableSettingsEditor({
         <DialogTitle>{t("table.settings.title")}</DialogTitle>
         <DialogDescription className="pr-5">{t("table.settings.description")}</DialogDescription>
       </DialogHeader>
-      <div className="min-h-0 overflow-y-auto">
+      <div ref={scrollRef} className="min-h-0 overflow-y-auto">
         <div className="flex flex-wrap items-center justify-between gap-4 border-y bg-muted/30 px-5 py-4 sm:px-6">
-          <fieldset className="m-0 min-w-0 border-0 p-0">
+          <fieldset
+            aria-describedby={`${fieldId}-density-description`}
+            className="m-0 min-w-0 border-0 p-0"
+          >
             <legend className="mb-2 text-sm font-medium">{t("table.tools.density")}</legend>
             <div className="flex flex-wrap gap-1 rounded-lg border bg-background p-1">
               {tableSettingsSchema.shape.density.unwrap().options.map((density) => (
@@ -117,6 +145,9 @@ export function TableSettingsEditor({
                 </Button>
               ))}
             </div>
+            <p id={`${fieldId}-density-description`} className="mt-2 text-sm text-muted-foreground">
+              {t(`table.density.${draft.density}Description`)}
+            </p>
           </fieldset>
           <label className="flex min-h-10 items-center gap-2 pointer-coarse:min-h-11">
             <Checkbox
@@ -144,20 +175,32 @@ export function TableSettingsEditor({
             defaults={settings.defaults}
             selected={column?.id}
             label={label}
-            onSelect={setSelected}
+            onSelect={selectColumn}
             onChange={setDraft}
             onReorder={reorder}
             onPin={pin}
             announce={announce}
           />
           {column && (
-            <ColumnDetails
-              key={`${column.id}:${resetVersion}`}
-              column={column}
-              label={label(column.id)}
-              draft={draft}
-              onChange={setDraft}
-            />
+            <div className="min-w-0 sm:contents">
+              <Button
+                ref={columnsButtonRef}
+                type="button"
+                variant="ghost"
+                className="mx-5 mt-4 h-11 gap-2 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid sm:hidden forced-colors:focus-visible:outline-[Highlight]"
+                onClick={returnToColumns}
+              >
+                <RiArrowLeftLine aria-hidden="true" />
+                {t("table.columns.title")}
+              </Button>
+              <ColumnDetails
+                key={`${column.id}:${resetVersion}`}
+                column={column}
+                label={label(column.id)}
+                draft={draft}
+                onChange={setDraft}
+              />
+            </div>
           )}
         </div>
         {isCapped && (

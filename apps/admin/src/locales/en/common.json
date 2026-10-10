@@ -134,7 +134,7 @@
     "search": "Search",
     "showSearch": "Show search",
     "hideSearch": "Hide search",
-    "activeSearch": "{{action}} (active)",
+    "activeSearch": "{{action}} (active: {{keyword}})",
     "searchPlaceholder": "Search…",
     "clearSearch": "Clear search",
     "advanced": "Filters",

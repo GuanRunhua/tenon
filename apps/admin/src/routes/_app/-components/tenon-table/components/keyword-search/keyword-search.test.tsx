@@ -235,7 +235,7 @@ it("discloses the retained active keyword with focus without submitting or rerea
   const { input, trigger, read, change } = await mountKeywordSearch();
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
   expect(trigger.getAttribute("aria-controls")).toBe(input.id);
-  expect(trigger.getAttribute("aria-label")).toBe("Show search (active)");
+  expect(trigger.getAttribute("aria-label")).toBe("Show search (active: Alpha)");
   expect(trigger.querySelector("svg")?.classList.contains("text-primary")).toBe(true);
   expect(trigger.querySelector("svg")?.classList.contains("duration-150")).toBe(true);
   expect(trigger.querySelector("svg")?.classList.contains("motion-reduce:transition-none")).toBe(
@@ -252,6 +252,24 @@ it("discloses the retained active keyword with focus without submitting or rerea
   expect(input.value).toBe("Alpha");
   expect(read).toHaveBeenCalledOnce();
   expect(change).not.toHaveBeenCalled();
+});
+
+it("names a trimmed pending keyword and retains the committed keyword while clearing", async () => {
+  const { input, trigger, change } = await mountKeywordSearch();
+  await act(async () => trigger.click());
+  vi.useFakeTimers();
+  await act(async () => typeKeyword(input, " Pending "));
+  await act(async () => trigger.click());
+  expect(trigger.getAttribute("aria-label")).toBe("Show search (active: Pending)");
+  expect(input.value).toBe(" Pending ");
+  expect(change).not.toHaveBeenCalled();
+  await act(async () => trigger.click());
+  await act(async () => typeKeyword(input, "  "));
+  await act(async () => trigger.click());
+  expect(trigger.getAttribute("aria-label")).toBe("Show search (active: Alpha)");
+  expect(change).not.toHaveBeenCalled();
+  await act(async () => vi.advanceTimersByTimeAsync(300));
+  expect(change).toHaveBeenCalledExactlyOnceWith("  ");
 });
 
 it("reverses disclosure without replacing its pending input or restarting its debounce", async () => {

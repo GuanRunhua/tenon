@@ -134,7 +134,7 @@
     "search": "搜索",
     "showSearch": "展开搜索",
     "hideSearch": "收起搜索",
-    "activeSearch": "{{action}}（已启用）",
+    "activeSearch": "{{action}}（已启用：{{keyword}}）",
     "searchPlaceholder": "输入关键词…",
     "clearSearch": "清空关键词",
     "advanced": "筛选",

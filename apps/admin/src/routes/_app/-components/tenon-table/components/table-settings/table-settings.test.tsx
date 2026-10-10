@@ -48,7 +48,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: query === "(min-width: 768px)",
+    matches: query === "(min-width: 640px)" || query === "(min-width: 768px)",
     addEventListener() {},
     removeEventListener() {},
   }));
@@ -235,6 +235,100 @@ it("starts unchanged, edits a local draft and saves all preferences in one owner
   await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
   expect(document.activeElement).toBe(button("Settings"));
 });
+
+it("describes the draft density and restores the committed explanation after Cancel", async () => {
+  const fixture = await mount();
+  const write = vi.spyOn(Storage.prototype, "setItem");
+  const group = button("Standard").closest("fieldset");
+  const description = group?.querySelector("p");
+  expect(description?.textContent).toBe("Default vertical spacing");
+  expect(group?.getAttribute("aria-describedby")).toBe(description?.id);
+  await click("Compact");
+  expect(description?.textContent).toBe("Less vertical spacing");
+  await click("Comfortable");
+  expect(description?.textContent).toBe("More vertical spacing");
+  expect(fixture.result().density).toBe("standard");
+  expect(fixture.changed).not.toHaveBeenCalled();
+  expect(write).not.toHaveBeenCalled();
+  await click("Cancel");
+  await waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+  await click("Settings");
+  expect(button("Standard").closest("fieldset")?.querySelector("p")?.textContent).toBe(
+    "Default vertical spacing",
+  );
+  expect(button("Save").disabled).toBe(true);
+});
+
+it.each([390, 639.5, 640, 1440])(
+  "hands column selection to details only on narrow screens and preserves the draft (width=%s)",
+  async (viewportWidth) => {
+    const isNarrow = viewportWidth < 640;
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches:
+        (viewportWidth >= 640 && query === "(min-width: 640px)") ||
+        (viewportWidth >= 768 && query === "(min-width: 768px)"),
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    const originalScroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
+    const scroll = vi.fn<HTMLElement["scrollIntoView"]>();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scroll,
+    });
+    try {
+      const fixture = await mount();
+      const write = vi.spyOn(Storage.prototype, "setItem");
+      const email = button("Email");
+      await act(async () => {
+        email.focus();
+        email.click();
+      });
+      expect(document.querySelector('aside[aria-label="Settings for Email"]')).not.toBeNull();
+      expect(document.activeElement).toBe(isNarrow ? button("Columns") : email);
+      expect(scroll.mock.calls).toStrictEqual(
+        isNarrow ? [[{ block: "start", behavior: "instant" }]] : [],
+      );
+      await input("Email base width", "320");
+      if (isNarrow) {
+        await click("Columns");
+      }
+      expect(document.activeElement).toBe(email);
+      expect(scroll.mock.lastCall).toStrictEqual(
+        isNarrow ? [{ block: "nearest", behavior: "instant" }] : undefined,
+      );
+      await act(async () => email.click());
+      expect(document.activeElement).toBe(isNarrow ? button("Columns") : email);
+      expect(
+        document.querySelector<HTMLInputElement>('input[aria-label="Email base width"]')?.value,
+      ).toBe("320");
+      if (isNarrow) {
+        await selectMenu("email", "Move up");
+        await click("Columns");
+      }
+      expect(document.activeElement).toBe(isNarrow ? email : button("Email"));
+      if (isNarrow) {
+        await selectMenu("email", "Pin left");
+        await click("Columns");
+      }
+      expect(email.isConnected).toBe(!isNarrow);
+      expect(document.activeElement).toBe(button("Email"));
+      expect(fixture.result().value.sizes.email).toBe(280);
+      expect(fixture.changed).not.toHaveBeenCalled();
+      expect(write).not.toHaveBeenCalled();
+      await click("Save");
+      expect(fixture.changed).toHaveBeenCalledOnce();
+      expect(write).toHaveBeenCalledOnce();
+      expect(fixture.result().value.sizes.email).toBe(320);
+    } finally {
+      if (originalScroll) {
+        Object.defineProperty(HTMLElement.prototype, "scrollIntoView", originalScroll);
+      } else {
+        Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+      }
+    }
+  },
+);
 
 it.each(["Cancel", "Close", "Escape", "Backdrop"])(
   "discards draft on %s and reopens committed values",

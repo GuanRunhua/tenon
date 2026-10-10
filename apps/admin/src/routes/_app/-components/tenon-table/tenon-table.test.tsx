@@ -1929,7 +1929,7 @@ it.each([false, true])(
     expect(fixture.request).toHaveBeenCalledTimes(2);
     expect(fixture.history.length).toBe(1);
     expect(fixture.router.state.location.search).toEqual(memory ? {} : { q: "Disclosure" });
-    expect(trigger.getAttribute("aria-label")).toBe("Show search (active)");
+    expect(trigger.getAttribute("aria-label")).toBe("Show search (active: Disclosure)");
     await act(async () => trigger.click());
     expect(input.value).toBe("Disclosure");
     expect(document.activeElement).toBe(input);

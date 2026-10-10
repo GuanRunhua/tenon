@@ -61,7 +61,9 @@ export function KeywordSearch({ value, onChange, placeholder, state }: KeywordSe
   // The glyph retains the active indication when forced colours flatten button backgrounds.
   const SearchIcon = hasKeyword ? RiSearchFill : RiSearchLine;
   const actionLabel = t(isExpanded ? "lists.hideSearch" : "lists.showSearch");
-  const triggerLabel = hasKeyword ? t("lists.activeSearch", { action: actionLabel }) : actionLabel;
+  const triggerLabel = hasKeyword
+    ? t("lists.activeSearch", { action: actionLabel, keyword: current.trim() || value })
+    : actionLabel;
   return (
     <div
       className={cn(
@@ -152,7 +154,9 @@ export function KeywordSearch({ value, onChange, placeholder, state }: KeywordSe
             )}
           />
         </TooltipTrigger>
-        <TooltipContent>{triggerLabel}</TooltipContent>
+        <TooltipContent className="max-w-[min(var(--container-xs),var(--available-width))] break-all">
+          {triggerLabel}
+        </TooltipContent>
       </Tooltip>
     </div>
   );

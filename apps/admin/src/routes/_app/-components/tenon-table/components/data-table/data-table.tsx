@@ -148,6 +148,7 @@ export function DataTable<Data extends { id: string }>({
       return;
     }
     node.style.setProperty("--table-size", `${table.getTotalSize()}px`);
+    node.style.setProperty("--table-viewport-width", width > 0 ? `${width}px` : "100%");
     for (const [index, entry] of settings.defaults.columns.entries()) {
       const column = table.getColumn(entry.id);
       if (!column) {
@@ -334,7 +335,12 @@ function TableRows<Data extends { id: string }>({
       })}
       {rows.length === 0 && empty !== null && empty !== undefined && (
         <TableRow>
-          <TableCell colSpan={visibleColumnCount + (hasSpacer ? 1 : 0)}>{empty}</TableCell>
+          <TableCell colSpan={visibleColumnCount + (hasSpacer ? 1 : 0)} className="p-0">
+            {/* Empty and pending feedback follow the scrollport, including horizontal scrolling. */}
+            <div className="sticky left-0 w-(--table-viewport-width) whitespace-normal">
+              {empty}
+            </div>
+          </TableCell>
         </TableRow>
       )}
     </TableBody>
