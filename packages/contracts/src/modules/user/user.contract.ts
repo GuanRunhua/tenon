@@ -37,10 +37,6 @@ export const userContract = {
         message: TENON_ERRORS.EMAIL_BELONGS_TO_DELETED_USER.message,
         data: rpcErrorDataSchema,
       },
-      [TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE.code]: {
-        message: TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE.message,
-        data: rpcErrorDataSchema,
-      },
     })
     .input(createUserInputSchema)
     .output(userTargetSchema),

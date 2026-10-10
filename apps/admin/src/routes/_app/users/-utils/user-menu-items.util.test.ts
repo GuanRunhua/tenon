@@ -6,11 +6,18 @@ import { USER_STATUSES } from "@tenon/contracts/schemas";
 
 import { getUserMenuItems } from "./user-menu-items.util.ts";
 
-it("covers all 2048 state, grant, protected-target and actor combinations", () => {
+it("covers all 4096 state, grant, protected-target and actor combinations", () => {
   const expectedByStatus: Record<(typeof USER_STATUSES)[number], UserOperation[]> = {
-    active: ["update", "resetPassword", "disable", "delete"],
-    "password-setup-required": ["update", "resetPassword", "disable", "delete"],
-    disabled: ["update", "resetPassword", "enable", "delete"],
+    active: ["update", "resetPassword", "setRoles", "disable", "delete"],
+    "password-setup-required": [
+      "update",
+      "resetPassword",
+      "setRoles",
+      "sendSetupEmail",
+      "disable",
+      "delete",
+    ],
+    disabled: ["update", "resetPassword", "setRoles", "enable", "delete"],
     deleted: ["restore"],
   };
   let cases = 0;
@@ -21,35 +28,43 @@ it("covers all 2048 state, grant, protected-target and actor combinations", () =
       const grants = PERMISSIONS.filter((_permission, index) => Boolean(mask & (1 << index)));
       for (const isSuperAdmin of [false, true]) {
         for (const isSelf of [false, true]) {
-          cases++;
-          const expected = isSuperAdmin
-            ? []
-            : expectedByStatus[status].filter((operation) => {
-                if (isSelf && ["disable", "delete", "resetPassword"].includes(operation)) {
-                  return false;
-                }
-                if (operation === "update") {
-                  return grants.includes("user.update");
-                }
-                if (operation === "resetPassword") {
-                  return grants.includes("user.resetPassword");
-                }
-                if (operation === "disable" || operation === "enable") {
-                  return grants.includes("user.disable");
-                }
-                return grants.includes("user.delete");
-              });
-          expect(
-            getUserMenuItems(
-              { id: "target", status, isSuperAdmin },
-              isSelf ? "target" : "actor",
-              defineAbilityFor(grants),
-              { label: (operation) => operation, onSelect() {} },
-            ).map((item) => item.key),
-          ).toStrictEqual(expected);
+          for (const isActorSuperAdmin of [false, true]) {
+            cases++;
+            const expected = isSuperAdmin
+              ? []
+              : expectedByStatus[status].filter((operation) => {
+                  if (isSelf && ["disable", "delete", "resetPassword"].includes(operation)) {
+                    return false;
+                  }
+                  if (operation === "setRoles") {
+                    return isActorSuperAdmin;
+                  }
+                  if (operation === "sendSetupEmail") {
+                    return grants.includes("user.create");
+                  }
+                  if (operation === "update") {
+                    return grants.includes("user.update");
+                  }
+                  if (operation === "resetPassword") {
+                    return grants.includes("user.resetPassword");
+                  }
+                  if (operation === "disable" || operation === "enable") {
+                    return grants.includes("user.disable");
+                  }
+                  return grants.includes("user.delete");
+                });
+            expect(
+              getUserMenuItems(
+                { id: "target", status, isSuperAdmin },
+                { id: isSelf ? "target" : "actor", isSuperAdmin: isActorSuperAdmin },
+                defineAbilityFor(grants),
+                { label: (operation) => operation, onSelect() {} },
+              ).map((item) => item.key),
+            ).toStrictEqual(expected);
+          }
         }
       }
     }
   }
-  expect(cases).toBe(2048);
+  expect(cases).toBe(4096);
 });

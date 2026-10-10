@@ -1,0 +1,34 @@
+import NiceModal from "@ebay/nice-modal-react";
+import { Trans, useTranslation } from "react-i18next";
+
+import { useRemoveRoleMember } from "#/lib/apis/role/remove-role-member.api.ts";
+import { ConfirmDialog } from "#/routes/_app/-components/confirm-dialog/confirm-dialog.tsx";
+import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts";
+import type { Role, User } from "@tenon/contracts";
+// Membership removal is confirmed individually and returns focus to the surviving member list.
+export const RemoveRoleMemberDialog = NiceModal.create(
+  ({ role, user, ...dialog }: TableDialogProps<{ role: Role; user: User }>) => {
+    const { t, i18n } = useTranslation(["role", "common"]);
+    const mutation = useRemoveRoleMember();
+    return (
+      <ConfirmDialog
+        {...dialog}
+        title={t("confirm.removeTitle", { name: user.name })}
+        description={t("confirm.removeDescription", {
+          role: i18n.language === "zh-CN" ? (role.nameZh ?? role.nameEn) : role.nameEn,
+        })}
+        tone="destructive"
+        confirmLabel={t("actions.removeMember")}
+        onConfirm={async (acknowledge) => {
+          await mutation.mutateAsync({ roleId: role.id, userId: user.id });
+          acknowledge({
+            rowId: user.id,
+            message: (
+              <Trans ns="role" i18nKey="feedback.removeMember" values={{ name: user.name }} />
+            ),
+          });
+        }}
+      />
+    );
+  },
+);

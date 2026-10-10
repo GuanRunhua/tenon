@@ -6,7 +6,7 @@ import { resetUserPasswordInputSchema } from "./reset-user-password.schema.ts";
 const USER_ID = "019a17e4-3c4b-7000-8000-000000000001";
 const CREATE_INPUT = { name: "Member", email: "member@example.test", password: "password-1" };
 
-it("normalizes names and email while keeping the initial password and defaulting mail off", () => {
+it("normalizes names and email while keeping the initial password without an inline mail flag", () => {
   expect(createUserInputSchema).toBeDefined();
   expect(
     createUserInputSchema.parse({
@@ -18,11 +18,14 @@ it("normalizes names and email while keeping the initial password and defaulting
     name: "Member",
     email: "member@example.test",
     password: " password-1 ",
-    sendSetupEmail: false,
   });
+  expect(createUserInputSchema.safeParse({ ...CREATE_INPUT, sendSetupEmail: true }).success).toBe(
+    false,
+  );
   expect(
-    createUserInputSchema.parse({ ...CREATE_INPUT, sendSetupEmail: true }).sendSetupEmail,
-  ).toBe(true);
+    resetUserPasswordInputSchema.parse({ userId: USER_ID, newPassword: "password-1" })
+      .sendSetupEmail,
+  ).toBe(false);
 });
 
 it("accepts exact name and password length bounds for creation and reset", () => {

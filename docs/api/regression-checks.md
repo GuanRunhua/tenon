@@ -70,7 +70,7 @@ In the current [account contract](../../packages/contracts/src/modules/account/a
 | Test | Coverage to preserve |
 | --- | --- |
 | [account.router.test.ts](../../apps/api/src/modules/account/account.router.test.ts) | Output fields, one session lookup, refreshed cookie, sign-out revocation, input rejection, errors/logging, blocked admin paths and sign-up; first-password setup, per-request account state with HTTP statuses, and sign-in options |
-| [user.router.test.ts](../../apps/api/src/modules/user/user.router.test.ts) | All eight procedures and the user-management cases below: access, outputs, states, concurrency, credentials, revocation, mail and audit |
+| [user.router.test.ts](../../apps/api/src/modules/user/user.router.test.ts) | All ten procedures and the user-management cases below: access, outputs, states, concurrency, credentials, revocation, mail and audit |
 | [audit-log.service.test.ts](../../apps/api/src/modules/audit-log/services/audit-log.service.test.ts) and [audit-log.table.test.ts](../../apps/api/src/infra/db/schema/audit-log.table.test.ts) | Audit atomicity, rejection/fault classification, insert failures and table constraints |
 | [account-access.util.test.ts](../../apps/api/src/infra/auth/utils/account-access.util.test.ts) and [permission.util.test.ts](../../apps/api/src/infra/auth/utils/permission.util.test.ts) | Target-only session/reset-token revocation, outer rollback and fresh super-admin grants |
 | [procedure.base.test.ts](../../apps/api/src/infra/orpc/procedure.base.test.ts) and [error-status.constants.test.ts](../../apps/api/src/infra/orpc/constants/error-status.constants.test.ts) | The full access decision table; an HTTP status for every declared error code |
@@ -80,7 +80,7 @@ In the current [account contract](../../packages/contracts/src/modules/account/a
 | [password.util.test.ts](../../apps/api/src/infra/auth/utils/password.util.test.ts) | Only one of two concurrent first-password completions succeeds; transactional credential creation/reset, real login and rollback |
 | [logger.factory.test.ts](../../apps/api/src/infra/log/logger.factory.test.ts) | Single-line JSON, child context, level filtering, error serialization and harmless sink failure |
 | [mailer.factory.test.ts](../../apps/api/src/infra/mail/mailer.factory.test.ts) | One JSON log line per message with the log provider; no provider when unset |
-| [orpc.router.test.ts](../../apps/api/src/modules/orpc.router.test.ts) | Thirteen paths, eight user handlers and their access values. Hidden contracts can appear without handlers: check both. Review still verifies metadata is declared once |
+| [orpc.router.test.ts](../../apps/api/src/modules/orpc.router.test.ts) | Twenty-two paths, ten user handlers, seven role handlers and their access values. Hidden contracts can appear without handlers: check both. Review still verifies metadata is declared once |
 | [auth-error.util.test.ts](../../apps/api/src/infra/auth/utils/auth-error.util.test.ts) | Real Auth/app response baseline, synchronous callback ownership, original error/cause identity, concurrent request isolation, preconverted responses and initialization/onRequest failures |
 | [auth.factory.test.ts](../../apps/api/src/infra/auth/auth.factory.test.ts) | Physical schema, database-generated IDs and real rate-limit timestamp comparisons, updates and resets; the sign-in outcome per account state, the sign-in rate limit, protected account-state fields and password reset with and without a provider |
 | [account.table.test.ts](../../apps/api/src/infra/db/schema/account.table.test.ts) | Preference defaults, CHECK/NOT NULL/unique/foreign-key constraints and cascading deletion against PostgreSQL |
@@ -143,7 +143,7 @@ Apply these checks to `user.*`, the shared object-operation matrix, administrati
 | RPC | Permission | Input |
 | --- | --- | --- |
 | `user.list` | `user.read` | `userSearchConfig.input` |
-| `user.create` | `user.create` | `{ name, email, password, sendSetupEmail? }` |
+| `user.create` | `user.create` | `{ name, email, password }` |
 | `user.update` | `user.update` | `{ userId, name }` |
 | `user.disable` / `user.enable` | `user.disable` | `{ userId }` |
 | `user.delete` / `user.restore` | `user.delete` | `{ userId }` |
@@ -159,10 +159,10 @@ Writes return exactly `{ userId }`. Shared object rules use `getAllowedUserOpera
 
 ### Request and response
 
-- Strict write schemas reject extra fields. Names are trimmed to 1–100 characters, emails trimmed and lowercased, passwords 8–128 characters, and IDs UUIDs. `sendSetupEmail` defaults to false. Created accounts are ordinary, pending setup, with English resolved from the absent preference row.
+- Strict write schemas reject extra fields. Names are trimmed to 1–100 characters, emails trimmed and lowercased, passwords 8–128 characters, and IDs UUIDs. Creation rejects sendSetupEmail and roleIds; only reset retains sendSetupEmail with a false default. Created accounts are ordinary, pending setup, with English resolved from the absent preference row.
 - The list defaults to offset and also accepts explicit cursor requests, with default20/max100 size, default `-createdAt` and `name`/`createdAt` sorts plus matching-direction ID ties. Keyword covers name/email literally and case-insensitively; field expressions cover name/email/status/createdAt. Derived status uses deleted > disabled > pending > active precedence. Default scope excludes deleted; positive status equality/membership selecting deleted expands it before evaluating the entire expression, while negative predicates alone do not. Scope applies identically to count/rows/retries/cursor existence. Output remains `{ items, pagination }` with exactly `{ id, name, email, status, isSuperAdmin, roles, createdAt }` per item and an ISO instant string; private cursor positions stay outside items. `roles` contains only live `{ id, key, nameEn, nameZh }` summaries ordered by key. The independent scalar UUID `roles` input selects members of one live role in both pagination modes, retaining disabled members and always excluding deleted users, even when the status expression selects deleted.
-- Audit identity contains actor, operation path, `targetType: "user"`, target ID when known, request ID, the configured trusted IP header and User-Agent. Success `details.changes` contains only changed name/email/disabled/deleted/passwordSetupRequired/roles values as `{ from, to }`. Creation adds `setupEmailRequested`; creation failures without an ID use `details.email`. Failure records have no changes. Passwords, hashes and tokens never enter these records.
-- No new environment keys are required. Setup email requires the existing mail provider and uses Better Auth's one-hour reset token after commit. Pending accounts receive setup copy without the initial password. Provider delivery failure or a caught post-commit SDK error cannot undo an acknowledged credential write. Dedicated `sendSetupEmail` records the accepted request with `setupEmailRequested: true` before delivery; a post-commit SDK exception becomes an internal fault with its cause logged once.
+- Audit identity contains actor, operation path, `targetType: "user"`, target ID when known, request ID, the configured trusted IP header and User-Agent. Success `details.changes` contains only changed name/email/disabled/deleted/passwordSetupRequired/roles values as `{ from, to }`. Creation does not add setupEmailRequested; creation failures without an ID use `details.email`. Dedicated setup-mail requests record setupEmailRequested: true. Failure records have no changes. Passwords, hashes and tokens never enter these records.
+- No new environment keys are required. Setup email requires the existing mail provider and uses Better Auth's one-hour reset token after commit. Pending accounts receive setup copy without the initial password. Creation neither requires a provider nor sends mail; Admin requests mail separately after known creation/assignment. Provider delivery failure or a caught reset post-commit SDK error cannot undo an acknowledged credential write. Dedicated `sendSetupEmail` records the accepted request with `setupEmailRequested: true` before delivery; a post-commit SDK exception becomes an internal fault with its cause logged once.
 
 ### Validation and errors
 
@@ -262,7 +262,7 @@ Collision priority is key, English, then Chinese. Members must exist, be non-del
 
 - Hold real database locks to test role deletion against `setRoles`/`addMembers` and user deletion against `addMembers`. Users lock before roles, and sets sort by ID in SQL. Assert no surviving membership and no deadlock, including reversed input orders.
 - Exercise simultaneous creates and a held uncommitted deleted-name reservation: one winner, the precise role/locale conflict after savepoint rollback, and one audit per outcome. After an observed unique failure, move the winner before the follow-up read and retain the exact constraint-based conflict and original cause; unknown failures remain internal. Send uppercase user UUIDs and interleave role deletion between membership reading and deletion to verify that user audits contain only their actual removals. Force audit insertion failure in an isolated fixture database and prove the entire new role or membership replacement rolls back.
-- Preserve shared schema/source/packed negative types, bilingual error copy, unchanged Admin menu actions, access-path coverage and real workerd role creation/assignment/list/next-request permission decisions in both runtimes.
+- Preserve shared schema/source/packed negative types, bilingual error copy, all eight User menu actions and the Role action matrix, access-path coverage and real workerd role creation/assignment/list/next-request permission decisions in both runtimes.
 
 ### 7. Wrong versus correct
 

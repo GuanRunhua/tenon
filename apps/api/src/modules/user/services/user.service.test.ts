@@ -82,11 +82,10 @@ it.each(HASHING_OPERATIONS)(
       const db = createDb(connection);
       const result = Promise.allSettled([
         operation === "create"
-          ? createUser(db, runtime.auth, runtime.config, request, {
+          ? createUser(db, runtime.auth, request, {
               name: "Created while hashing",
               email,
               password: newPassword,
-              sendSetupEmail: false,
             })
           : resetUserPassword(db, runtime.auth, runtime.config, request, {
               userId: target.id,

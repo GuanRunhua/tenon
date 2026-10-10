@@ -58,7 +58,7 @@ function createFixture() {
     version: TABLE_SETTINGS_VERSION,
     savedAt: Date.now(),
     order: COLUMN_IDS,
-    hidden: [],
+    hidden: ["roles"],
     pinning: { start: [], end: [] },
     sizes: Object.fromEntries(COLUMN_IDS.map((id, index) => [id, WIDTHS[index]])),
     resized: COLUMN_IDS.slice(0, 4),
@@ -462,6 +462,7 @@ async function runSmoke() {
 
 if (process.env.TENON_EGO_SELF_CHECK === "1") {
   const fixture = createFixture();
+  assert.deepEqual(fixture.hidden, ["roles"]);
   assert.equal(LOGICAL_WIDTH, 1179);
   assert.deepEqual(parseEnv('ADMIN_PORT=16000\nVALUE="kept # text"\nOTHER=plain # note'), {
     ADMIN_PORT: "16000",

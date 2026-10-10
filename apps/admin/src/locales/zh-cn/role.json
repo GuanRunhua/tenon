@@ -1,0 +1,123 @@
+{
+  "page": {
+    "title": "角色",
+    "description": "管理权限与角色成员。"
+  },
+  "fields": {
+    "key": "角色标识",
+    "name": "名称",
+    "nameEn": "英文名称",
+    "nameZh": "简体中文名称（可选）",
+    "permissions": "权限",
+    "permissionCount": "权限数",
+    "memberCount": "成员数",
+    "createdAt": "创建时间",
+    "actions": "操作",
+    "status": "状态"
+  },
+  "actions": {
+    "create": "新建角色",
+    "update": "编辑",
+    "members": "成员",
+    "delete": "删除",
+    "restore": "恢复",
+    "addMembers": "添加成员",
+    "removeMember": "移除"
+  },
+  "status": {
+    "active": "正常",
+    "deleted": "已删除",
+    "all": "所有角色"
+  },
+  "labels": {
+    "search": "搜索标识或名称…",
+    "noRoles": "暂无角色",
+    "noMembers": "暂无成员",
+    "noCandidates": "本页没有可添加的用户。仍可浏览下一页。",
+    "loading": "加载中…",
+    "retry": "重试",
+    "previous": "上一页",
+    "next": "下一页",
+    "page": "第 {{page}} / {{pages}} 页",
+    "selected": "已选择 {{count}} / 100",
+    "clear": "清空选择",
+    "searchRoles": "搜索角色…",
+    "searchUsers": "搜索姓名或邮箱…",
+    "removeSelection": "移除 {{name}}",
+    "selectionLimit": "最多选择 100 项。",
+    "viewRestore": "查看已删除角色并恢复"
+  },
+  "dialog": {
+    "createTitle": "新建角色",
+    "createDescription": "使用唯一标识创建权限组合。",
+    "editTitle": "编辑 {{name}}",
+    "editDescription": "修改将在下一次请求生效。当前成员：{{count}}。",
+    "save": "保存角色",
+    "membersTitle": "{{name}}的成员",
+    "membersDescription": "已停用的用户仍保留角色；已删除的用户不显示。",
+    "addTitle": "为{{name}}添加成员",
+    "addDescription": "选择普通用户。已加入的成员与超级管理员不显示。"
+  },
+  "confirm": {
+    "deleteTitle": "删除{{name}}？",
+    "deleteDescription": "当前有 {{count}} 位成员。删除会移除所有分配；恢复角色不会恢复成员。",
+    "removeTitle": "移除{{name}}？",
+    "removeDescription": "此用户将失去{{role}}的权限。"
+  },
+  "feedback": {
+    "create": "已创建角色{{name}}",
+    "update": "已更新角色{{name}}",
+    "delete": "已删除角色{{name}}",
+    "restore": "已恢复角色{{name}}",
+    "addMembers": "已添加成员",
+    "removeMember": "已移除{{name}}"
+  },
+  "permissionEditor": {
+    "basics": "角色信息",
+    "basicsSummary": "角色标识与多语言名称",
+    "search": "搜索权限、模块或标识",
+    "selectedOnly": "仅显示已选",
+    "selected": "已选择 {{selected}} / {{total}} 项",
+    "moduleCount": "已选模块：{{selected}}",
+    "moduleNavigation": "权限模块",
+    "moduleSelector": "选择权限模块",
+    "moduleToggle": "选择或清空{{name}}的当前结果",
+    "moduleSelected": "{{selected}} / {{total}}",
+    "selectModule": "选择模块全部权限",
+    "readModule": "模块仅保留读取",
+    "clearModule": "清空模块",
+    "selectResults": "选择当前结果",
+    "readResults": "当前结果仅保留读取",
+    "clearResults": "清空当前结果",
+    "scopeModule": "仅修改当前模块。",
+    "scopeResults": "仅修改当前显示的结果。",
+    "readRequired": "已选写入权限需要此读取权限",
+    "dependency": "写入权限会包含同模块的读取权限。移除全部写入权限后才能清空读取。",
+    "noMatches": "没有匹配的权限",
+    "noSelected": "尚未选择权限",
+    "emptyDescription": "调整搜索条件，或查看全部权限。",
+    "resetFilters": "清空搜索与筛选",
+    "showAll": "显示全部权限",
+    "clearSearch": "清空权限搜索",
+    "modules": {
+      "user": "管理账号及其访问权限。",
+      "role": "查看权限组合。角色修改仍仅限超级管理员。"
+    },
+    "select": "全选",
+    "read": "仅读取",
+    "clear": "清空"
+  },
+  "permissionDescriptions": {
+    "user": {
+      "read": "查看用户及其已分配的角色。",
+      "create": "创建普通用户账号。",
+      "update": "仅修改用户姓名。",
+      "disable": "停用或启用普通用户的访问权限。",
+      "delete": "删除或恢复普通用户账号。",
+      "resetPassword": "重置初始密码、使现有会话失效，并要求重新设置密码。"
+    },
+    "role": {
+      "read": "查看角色。查看成员还需要读取用户权限；角色修改仍仅限超级管理员。"
+    }
+  }
+}

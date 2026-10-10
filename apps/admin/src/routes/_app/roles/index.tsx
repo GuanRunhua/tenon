@@ -1,0 +1,90 @@
+import { RiShieldUserLine, RiAddLine } from "@remixicon/react";
+import { createFileRoute } from "@tanstack/react-router";
+import { Trans, useTranslation } from "react-i18next";
+
+import { PageHeader } from "#/components/layout/page-header/page-header.tsx";
+import { Button } from "#/components/ui/button.tsx";
+import { useGetRoleList } from "#/lib/apis/role/get-role-list.api.ts";
+import { useRestoreRole } from "#/lib/apis/role/restore-role.api.ts";
+import { useTableActions } from "#/routes/_app/-hooks/use-table-actions.ts";
+import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
+import { createListSearchSchema } from "#/routes/_app/-utils/list-search.util.ts";
+import { requirePermission } from "#/routes/_app/-utils/require-permission.util.ts";
+import { roleSearchConfig } from "@tenon/contracts";
+import type { Role } from "@tenon/contracts";
+
+import { DeleteRoleDialog } from "./-components/delete-role-dialog/delete-role-dialog.tsx";
+import { RoleFormDialog } from "./-components/role-form-dialog/role-form-dialog.tsx";
+import { RoleMembersDialog } from "./-components/role-members-dialog/role-members-dialog.tsx";
+import { RoleTable } from "./-components/role-table/role-table.tsx";
+import type { RoleOperation } from "./-utils/role-menu-items.util.ts";
+export const Route = createFileRoute("/_app/roles/")({
+  validateSearch: createListSearchSchema(roleSearchConfig),
+  beforeLoad: ({ context }) => requirePermission(context, "role.read"),
+  staticData: {
+    title: "navigation.roles",
+    ns: ["role", "user"],
+    nav: { icon: RiShieldUserLine, group: "system", order: 1, permission: "role.read" },
+  },
+  component: RolesPage,
+});
+// A single list owns URL state; every popup keeps its own local search and navigation.
+function RolesPage() {
+  const { t, i18n } = useTranslation(["role", "common"]);
+  const { me } = Route.useRouteContext();
+  const table = useTableSearch(roleSearchConfig);
+  const query = useGetRoleList(table.input);
+  const actions = useTableActions({ query });
+  const restore = useRestoreRole();
+  function viewDeleted(keyword: string, roleId: string) {
+    actions.onAcknowledged({ rowId: roleId, flashWhenVisible: true });
+    void table.replaceSearch({ status: "deleted", q: keyword });
+  }
+  function selectAction(operation: RoleOperation, role: Role) {
+    switch (operation) {
+      case "update":
+        void actions.open(RoleFormDialog, { role, onViewDeleted: viewDeleted });
+        break;
+      case "delete":
+        void actions.open(DeleteRoleDialog, { role });
+        break;
+      case "members":
+        void actions.open(RoleMembersDialog, { role });
+        break;
+      case "restore":
+        void actions.run(role.id, () => restore.mutateAsync({ roleId: role.id }), {
+          success: (
+            <Trans
+              ns="role"
+              i18nKey="feedback.restore"
+              values={{
+                name: i18n.language === "zh-CN" ? (role.nameZh ?? role.nameEn) : role.nameEn,
+              }}
+            />
+          ),
+        });
+        break;
+    }
+  }
+  return (
+    <>
+      <PageHeader
+        title={t("page.title")}
+        description={t("page.description")}
+        actions={
+          me.isSuperAdmin ? (
+            <Button
+              className="h-10 pointer-coarse:h-11"
+              type="button"
+              onClick={() => void actions.open(RoleFormDialog, { onViewDeleted: viewDeleted })}
+            >
+              <RiAddLine aria-hidden="true" />
+              {t("actions.create")}
+            </Button>
+          ) : undefined
+        }
+      />
+      <RoleTable table={table} query={query} actions={actions} onAction={selectAction} />
+    </>
+  );
+}

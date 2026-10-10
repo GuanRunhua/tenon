@@ -6,6 +6,7 @@ import type {
   FormValidateOrFn,
   FormAsyncValidateOrFn,
 } from "@tanstack/react-form";
+import { cn } from "cn";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -79,6 +80,9 @@ type FormDialogProps<
   submitLabel: string;
   submitTone?: "destructive";
   submitDisabled?: boolean;
+  className?: string;
+  bodyClassName?: string;
+  fieldsClassName?: string;
 }>;
 // The shell owns submission and acknowledgement; module fields keep their actual FormApi inference.
 export function FormDialog<
@@ -104,6 +108,9 @@ export function FormDialog<
   submitLabel,
   submitTone,
   submitDisabled,
+  className,
+  bodyClassName,
+  fieldsClassName,
   onAcknowledged,
   returnFocus,
 }: FormDialogProps<
@@ -295,7 +302,10 @@ export function FormDialog<
       <DialogContent
         showCloseButton={false}
         finalFocus={returnFocus}
-        className="[&_button]:focus-visible:ring-2 [&_button]:focus-visible:ring-ring [&_input]:focus-visible:ring-2 [&_input]:focus-visible:ring-ring"
+        className={cn(
+          "[&_button]:focus-visible:ring-2 [&_button]:focus-visible:ring-ring [&_input]:focus-visible:ring-2 [&_input]:focus-visible:ring-ring",
+          className,
+        )}
       >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
@@ -332,14 +342,17 @@ export function FormDialog<
               void submit();
             }}
           >
-            <div>
+            <div className={bodyClassName}>
               <FormMessage
                 tone="error"
                 error={error}
                 message={isUnconfirmedWrite(error) ? t("errors.listWriteUnconfirmed") : undefined}
                 recovery={<></>}
               />
-              <fieldset disabled={isPending || isAcknowledged} className="grid gap-5">
+              <fieldset
+                disabled={isPending || isAcknowledged}
+                className={fieldsClassName ?? "grid gap-5"}
+              >
                 {children}
               </fieldset>
             </div>

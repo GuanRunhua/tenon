@@ -8,7 +8,8 @@
     "email": "邮箱",
     "status": "状态",
     "createdAt": "创建时间",
-    "actions": "操作"
+    "actions": "操作",
+    "roles": "角色"
   },
   "status": {
     "all": "全部用户",
@@ -21,7 +22,8 @@
     "superAdmin": "超级管理员",
     "noUsers": "暂无用户",
     "search": "搜索姓名或邮箱…",
-    "you": "（你）"
+    "you": "（你）",
+    "noRoles": "未分配角色"
   },
   "actions": {
     "create": "新建用户",
@@ -31,7 +33,9 @@
     "enable": "启用",
     "delete": "删除",
     "restore": "恢复",
-    "forUser": "{{name}} 的操作"
+    "forUser": "{{name}} 的操作",
+    "setRoles": "分配角色",
+    "sendSetupEmail": "重发设置邮件"
   },
   "dialog": {
     "createTitle": "新建用户",
@@ -44,7 +48,16 @@
     "createdTitle": "已创建用户",
     "resetDoneTitle": "已重设密码",
     "createdDescription": "把登录信息交给 {{name}}。",
-    "resetDoneDescription": "把新的登录信息交给 {{name}}。"
+    "resetDoneDescription": "把新的登录信息交给 {{name}}。",
+    "assignTitle": "为{{name}}分配角色",
+    "assignDescription": "保存会替换此用户的全部角色。",
+    "retryRemaining": "重试未完成步骤",
+    "partial": "账号已创建。只会执行未完成的步骤。",
+    "rolesDone": "角色分配已确认。",
+    "rolesRemaining": "角色分配尚未确认。",
+    "emailRemaining": "设置邮件尚未确认发送。",
+    "skipRoles": "不分配角色，继续",
+    "skipEmail": "不发邮件，继续"
   },
   "password": {
     "generate": "生成",
@@ -59,7 +72,9 @@
     "disableTitle": "禁用 {{name}}？",
     "disableDescription": "{{name}} 会立即退出登录，之后无法登录。可以随时重新启用。",
     "deleteTitle": "删除 {{name}}？",
-    "deleteDescription": "{{name}} 会立即退出登录，账号移到「已删除」。之后可以恢复。"
+    "deleteDescription": "{{name}} 会立即退出登录，账号移到「已删除」。之后可以恢复。",
+    "sendSetupEmailTitle": "向{{name}}重发设置邮件？",
+    "sendSetupEmailDescription": "向{{email}}发送新的首次密码设置链接，有效期一小时。"
   },
   "feedback": {
     "create": "已创建 {{name}}",
@@ -71,6 +86,8 @@
     "restore": "已恢复 {{name}}",
     "stateChanged": "该用户的状态已变化。请刷新列表查看当前账号。",
     "refreshFailed": "操作已完成，但列表未能刷新。",
-    "viewRestore": "查看并恢复"
+    "viewRestore": "查看并恢复",
+    "setRoles": "已更新{{name}}的角色",
+    "sendSetupEmail": "已向{{name}}发送设置邮件"
   }
 }

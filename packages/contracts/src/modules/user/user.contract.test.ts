@@ -13,7 +13,7 @@ const USER_PROCEDURES = [
   {
     operation: "create",
     permission: "user.create",
-    errors: ["EMAIL_TAKEN", "EMAIL_BELONGS_TO_DELETED_USER", "SETUP_EMAIL_UNAVAILABLE"],
+    errors: ["EMAIL_TAKEN", "EMAIL_BELONGS_TO_DELETED_USER"],
   },
   {
     operation: "update",

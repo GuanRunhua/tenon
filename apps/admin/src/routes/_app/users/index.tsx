@@ -14,11 +14,13 @@ import { requirePermission } from "#/routes/_app/-utils/require-permission.util.
 import { userSearchConfig } from "@tenon/contracts";
 import type { User, UserOperation } from "@tenon/contracts";
 
+import { AssignUserRolesDialog } from "./-components/assign-user-roles-dialog/assign-user-roles-dialog.tsx";
 import { CreateUserDialog } from "./-components/create-user-dialog/create-user-dialog.tsx";
 import { DeleteUserDialog } from "./-components/delete-user-dialog/delete-user-dialog.tsx";
 import { DisableUserDialog } from "./-components/disable-user-dialog/disable-user-dialog.tsx";
 import { RenameUserDialog } from "./-components/rename-user-dialog/rename-user-dialog.tsx";
 import { ResetUserPasswordDialog } from "./-components/reset-user-password-dialog/reset-user-password-dialog.tsx";
+import { SendUserSetupEmailDialog } from "./-components/send-user-setup-email-dialog/send-user-setup-email-dialog.tsx";
 import { UserTable } from "./-components/user-table/user-table.tsx";
 
 const userListSearchSchema = createListSearchSchema(userSearchConfig);
@@ -27,7 +29,7 @@ export const Route = createFileRoute("/_app/users/")({
   beforeLoad: ({ context }) => requirePermission(context, "user.read"),
   staticData: {
     title: "navigation.users",
-    ns: ["user"],
+    ns: ["user", "role"],
     nav: { icon: RiUserLine, group: "system", order: 0, permission: "user.read" },
   },
   component: UsersPage,
@@ -50,6 +52,12 @@ function UsersPage() {
         break;
       case "resetPassword":
         void actions.open(ResetUserPasswordDialog, { user });
+        break;
+      case "setRoles":
+        void actions.open(AssignUserRolesDialog, { user });
+        break;
+      case "sendSetupEmail":
+        void actions.open(SendUserSetupEmailDialog, { user });
         break;
       case "disable":
         void actions.open(DisableUserDialog, { user });

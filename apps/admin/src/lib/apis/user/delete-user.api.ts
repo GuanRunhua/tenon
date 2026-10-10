@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { invalidateRoleLists } from "#/lib/apis/role/get-role-list.api.ts";
 import { orpcClient, orpcQuery } from "#/lib/instances/orpc.instance.ts";
 import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
 
@@ -18,7 +19,8 @@ export function useDeleteUser() {
   } = useMutation<Output, TenonClientError, Promise<Output>>({
     mutationKey: orpcQuery.user.delete.mutationOptions().mutationKey,
     mutationFn: (result) => result,
-    onSuccess: () => invalidateUserLists(queryClient),
+    onSuccess: () =>
+      Promise.all([invalidateUserLists(queryClient), invalidateRoleLists(queryClient)]),
     retry: false,
     networkMode: "always",
     gcTime: 0,

@@ -287,7 +287,6 @@ it("creates a normalized pending user, returns only its ID, and records exact sa
     ipAddress: AUDIT_IP,
     userAgent: AUDIT_AGENT,
     details: {
-      setupEmailRequested: false,
       changes: {
         name: { from: null, to: "New member" },
         email: { from: null, to: email },
@@ -721,7 +720,7 @@ async function resetFromMessage(email: string) {
   });
 }
 
-it("sends one usable setup email only after a created user's transaction commits", async () => {
+it("separates creation from its usable setup email request", async () => {
   const email = crypto.randomUUID() + "@example.test";
   const { client, requestId } = rpc(actors.admin.cookie, mailRuntime);
   const before = Date.now();
@@ -729,8 +728,8 @@ it("sends one usable setup email only after a created user's transaction commits
     name: "Mailed member",
     email,
     password: PASSWORD,
-    sendSetupEmail: true,
   });
+  await client.user.sendSetupEmail({ userId: created.userId });
   const after = Date.now();
   const verification = await runtime.db.query.verifications.findFirst({
     columns: { expiresAt: true },
@@ -739,7 +738,8 @@ it("sends one usable setup email only after a created user's transaction commits
   expect(verification?.expiresAt.getTime()).toBeGreaterThanOrEqual(before + 3_600_000);
   expect(verification?.expiresAt.getTime()).toBeLessThanOrEqual(after + 3_600_000);
   expect(await readAudit(requestId)).toMatchObject([
-    { outcome: "success", details: { setupEmailRequested: true } },
+    { action: "user.create", outcome: "success" },
+    { action: "user.sendSetupEmail", outcome: "success", details: { setupEmailRequested: true } },
   ]);
   await resetFromMessage(email);
 });
@@ -761,20 +761,6 @@ it("sends one usable setup email after resetting an existing account", async () 
 });
 
 it("audits unavailable setup-email requests without changing users, credentials or verifications", async () => {
-  const email = crypto.randomUUID() + "@example.test";
-  const creation = rpc();
-  await expect(
-    creation.client.user.create({
-      name: "No provider",
-      email,
-      password: PASSWORD,
-      sendSetupEmail: true,
-    }),
-  ).rejects.toMatchObject({ code: "SETUP_EMAIL_UNAVAILABLE" });
-  expect(await runtime.db.query.users.findFirst({ where: { email } })).toBeUndefined();
-  expect(await readAudit(creation.requestId)).toMatchObject([
-    { outcome: "failure", errorCode: "SETUP_EMAIL_UNAVAILABLE", details: { email } },
-  ]);
   for (const isDisabled of [false, true]) {
     const target = await createTarget({ disabledAt: isDisabled ? new Date() : null });
     const before = await runtime.db.query.users.findFirst({ where: { id: target.id } });
@@ -809,29 +795,6 @@ it("audits unavailable setup-email requests without changing users, credentials 
       { outcome: "failure", errorCode: "SETUP_EMAIL_UNAVAILABLE", details: {} },
     ]);
   }
-});
-
-it("keeps creation and its success audit when the post-commit mail request fails", async () => {
-  vi.spyOn(mailRuntime.auth.api, "requestPasswordReset").mockRejectedValueOnce(
-    new Error("Mail request unavailable"),
-  );
-  const diagnostic = vi.spyOn(console, "error").mockImplementation(() => {});
-  const email = crypto.randomUUID() + "@example.test";
-  const { client, requestId } = rpc(actors.admin.cookie, mailRuntime);
-  const created = await client.user.create({
-    name: "Committed member",
-    email,
-    password: PASSWORD,
-    sendSetupEmail: true,
-  });
-  expect(
-    await runtime.db.query.users.findFirst({ columns: { id: true }, where: { email } }),
-  ).toStrictEqual({ id: created.userId });
-  expect(await readAudit(requestId)).toMatchObject([{ outcome: "success", errorCode: null }]);
-  expect(diagnostic).toHaveBeenCalledTimes(1);
-  expect(diagnostic).toHaveBeenCalledWith(
-    expect.stringContaining("Failed to request password setup email"),
-  );
 });
 
 // Sign in through auth and issue a real reset token before a management operation invalidates them.
@@ -1202,7 +1165,6 @@ it("rolls back a new credential user and sends no email when its creation audit 
         name: "Rollback creation",
         email,
         password: PASSWORD,
-        sendSetupEmail: true,
       }),
     ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
     expect(await runtime.db.query.users.findFirst({ where: { email } })).toBeUndefined();
@@ -1454,7 +1416,7 @@ it("applies the actual 100-row upper bound and retains scoped totals when correc
   });
 });
 
-it("returns the five user HTTP errors with independent wire numbers, kinds and status expectations", async () => {
+it("returns the four creation/target HTTP errors with independent wire numbers, kinds and status expectations", async () => {
   const active = await createTarget();
   const disabled = await createTarget({ disabledAt: new Date() });
   const deleted = await createTarget({ deletedAt: new Date() });
@@ -1491,21 +1453,8 @@ it("returns the five user HTTP errors with independent wire numbers, kinds and s
       kind: "conflict",
       status: 409,
     },
-    {
-      operation: "create",
-      input: {
-        name: "Unavailable mail",
-        email: crypto.randomUUID() + "@example.test",
-        password: PASSWORD,
-        sendSetupEmail: true,
-      },
-      code: "SETUP_EMAIL_UNAVAILABLE",
-      codeNumber: 21005,
-      kind: "conflict",
-      status: 409,
-    },
   ];
-  expect(cases).toHaveLength(5);
+  expect(cases).toHaveLength(4);
   for (const expected of cases) {
     const { response, requestId } = await rawUserRequest(
       expected.operation,
@@ -2356,4 +2305,16 @@ describe("role assignment and setup email", () => {
       },
     });
   });
+});
+
+it("rejects the retired creation email flag before user writes or audits", async () => {
+  const email = crypto.randomUUID() + "@example.test";
+  const result = await rawUserRequest(
+    "create",
+    { name: "Rejected legacy input", email, password: PASSWORD, sendSetupEmail: true },
+    actors.admin.cookie,
+  );
+  expect(result.response.status).toBe(400);
+  expect(await readAudit(result.requestId)).toStrictEqual([]);
+  expect(await runtime.db.query.users.findFirst({ where: { email } })).toBeUndefined();
 });

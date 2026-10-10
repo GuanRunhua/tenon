@@ -8,7 +8,6 @@ export const createUserInputSchema = z.strictObject({
   name: userNameSchema,
   email: z.string().trim().toLowerCase().pipe(z.email()),
   password: passwordSchema,
-  sendSetupEmail: z.boolean().default(false),
 });
 
 export type CreateUserInput = z.infer<typeof createUserInputSchema>;

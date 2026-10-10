@@ -1,0 +1,32 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+
+import { invalidateRoleLists } from "#/lib/apis/role/get-role-list.api.ts";
+import { orpcClient, orpcQuery } from "#/lib/instances/orpc.instance.ts";
+import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
+
+import { invalidateUserLists } from "./get-user-list.api.ts";
+
+type Input = Parameters<typeof orpcClient.user.setRoles>[0];
+type Output = Awaited<ReturnType<typeof orpcClient.user.setRoles>>;
+
+// The transport owns raw input; Query tracks only its sanitized result Promise and successful invalidation.
+export function useSetUserRoles() {
+  const queryClient = useQueryClient();
+  const {
+    mutate: _mutate,
+    mutateAsync: track,
+    ...state
+  } = useMutation<Output, TenonClientError, Promise<Output>>({
+    mutationKey: orpcQuery.user.setRoles.mutationOptions().mutationKey,
+    mutationFn: (result) => result,
+    onSuccess: () =>
+      Promise.all([invalidateUserLists(queryClient), invalidateRoleLists(queryClient)]),
+    retry: false,
+    networkMode: "always",
+    gcTime: 0,
+  });
+  function mutateAsync(input: Input) {
+    return track(orpcClient.user.setRoles(input));
+  }
+  return { ...state, mutateAsync };
+}

@@ -88,7 +88,8 @@
     "closeMenu": "关闭菜单",
     "skipToContent": "跳到主要内容",
     "loading": "正在加载页面",
-    "users": "用户"
+    "users": "用户",
+    "roles": "角色"
   },
   "account": {
     "signOut": "退出登录",
@@ -349,6 +350,23 @@
       "dragStarted": "已拿起{{column}}。方向键移动，空格键放下，Esc 取消。",
       "dragDropped": "已放下{{column}}",
       "dragCanceled": "已取消{{column}}排序"
+    }
+  },
+  "permissionGroups": {
+    "user": "用户",
+    "role": "角色"
+  },
+  "permissions": {
+    "user": {
+      "read": "查看用户",
+      "create": "创建用户",
+      "update": "重命名用户",
+      "disable": "停用或启用用户",
+      "delete": "删除或恢复用户",
+      "resetPassword": "重置初始密码"
+    },
+    "role": {
+      "read": "查看角色"
     }
   }
 }

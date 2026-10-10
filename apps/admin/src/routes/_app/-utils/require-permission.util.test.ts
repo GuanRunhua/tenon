@@ -53,3 +53,41 @@ it("keeps a denied real /users route at its address before its page can issue a 
   expect(fetch).not.toHaveBeenCalled();
   router.options.context.queryClient.clear();
 });
+
+it("denies the real Users route to a literal user.create-only actor before any list consumer mounts", async () => {
+  const ability = defineAbilityFor(["user.create"]);
+  expect(ability.can("create", "user")).toBe(true);
+  expect(ability.can("read", "user")).toBe(false);
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
+  const router = getRouter();
+  router.update({
+    context: router.options.context,
+    history: createMemoryHistory({ initialEntries: ["/users"] }),
+    origin: "http://localhost",
+    isServer: false,
+    scrollRestoration: false,
+  });
+  setCachedAccount(router.options.context.queryClient, {
+    id: "019a17e4-3c4b-7000-8000-000000000002",
+    name: "Create-only actor",
+    email: "create-only@example.test",
+    locale: "en",
+    isPasswordSetupRequired: false,
+    isSuperAdmin: false,
+    permissions: ["user.create"],
+    appearance: appearanceSchema.parse({}),
+  });
+  const fetch = vi.spyOn(globalThis, "fetch");
+  try {
+    await router.load();
+    expect(router.state.location.pathname).toBe("/users");
+    expect(router.state.matches.at(-1)).toMatchObject({
+      status: "error",
+      error: { code: TENON_ERRORS.FORBIDDEN.code },
+      context: { me: { isSuperAdmin: false, permissions: ["user.create"] } },
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  } finally {
+    router.options.context.queryClient.clear();
+  }
+});

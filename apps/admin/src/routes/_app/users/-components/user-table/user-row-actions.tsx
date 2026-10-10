@@ -13,7 +13,7 @@ export function UserRowActions({ user, onAction }: UserRowActionsProps) {
     <RowActionsMenu
       rowId={user.id}
       label={user.name}
-      items={getUserMenuItems(user, me.id, ability, {
+      items={getUserMenuItems(user, me, ability, {
         label: (operation) => t(`actions.${operation}`),
         onSelect: (operation) => onAction(operation, user),
       })}

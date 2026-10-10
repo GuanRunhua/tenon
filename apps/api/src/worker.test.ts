@@ -323,6 +323,22 @@ test("user management in the real workerd bundle shares credentials, sessions, l
   const nodeAdmin = createRpcClient(runtime.request, { cookie });
   const email = crypto.randomUUID() + "@example.test";
   const password = crypto.randomUUID();
+  const deprecatedInput = await requestWorker(
+    new Request(`${TEST_ORIGIN}/api/rpc/user/create`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({
+        json: {
+          name: "Legacy worker request",
+          email: crypto.randomUUID() + "@example.test",
+          password,
+          sendSetupEmail: true,
+        },
+      }),
+    }),
+  );
+  expect(deprecatedInput.status).toBe(400);
+  await expect(deprecatedInput.json()).resolves.toMatchObject({ json: { code: "BAD_REQUEST" } });
   const created = await workerAdmin.user.create({ name: "Worker-created member", email, password });
   expect(created).toStrictEqual({ userId: expect.any(String) });
   const nodeSignIn = await runtime.request(

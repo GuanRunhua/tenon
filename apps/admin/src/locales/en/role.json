@@ -1,0 +1,123 @@
+{
+  "page": {
+    "title": "Roles",
+    "description": "Manage permission sets and their members."
+  },
+  "fields": {
+    "key": "Key",
+    "name": "Name",
+    "nameEn": "English name",
+    "nameZh": "Simplified Chinese name (optional)",
+    "permissions": "Permissions",
+    "permissionCount": "Permissions",
+    "memberCount": "Members",
+    "createdAt": "Created at",
+    "actions": "Actions",
+    "status": "Status"
+  },
+  "actions": {
+    "create": "New role",
+    "update": "Edit",
+    "members": "Members",
+    "delete": "Delete",
+    "restore": "Restore",
+    "addMembers": "Add members",
+    "removeMember": "Remove"
+  },
+  "status": {
+    "active": "Active",
+    "deleted": "Deleted",
+    "all": "All roles"
+  },
+  "labels": {
+    "search": "Search key or name…",
+    "noRoles": "No roles yet",
+    "noMembers": "No members yet",
+    "noCandidates": "No eligible users on this page. You can still browse the next page.",
+    "loading": "Loading…",
+    "retry": "Try again",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {{page}} of {{pages}}",
+    "selected": "{{count}} of 100 selected",
+    "clear": "Clear selection",
+    "searchRoles": "Search roles…",
+    "searchUsers": "Search name or email…",
+    "removeSelection": "Remove {{name}}",
+    "selectionLimit": "Select up to 100 items.",
+    "viewRestore": "View deleted roles and restore"
+  },
+  "dialog": {
+    "createTitle": "New role",
+    "createDescription": "Create a permission set with a unique key.",
+    "editTitle": "Edit {{name}}",
+    "editDescription": "Changes take effect on the next request. Current members: {{count}}.",
+    "save": "Save role",
+    "membersTitle": "Members of {{name}}",
+    "membersDescription": "Disabled users retain their roles. Deleted users are excluded.",
+    "addTitle": "Add members to {{name}}",
+    "addDescription": "Choose ordinary users. Existing members and super administrators are excluded."
+  },
+  "confirm": {
+    "deleteTitle": "Delete {{name}}?",
+    "deleteDescription": "There are currently {{count}} members. Deletion removes every assignment; restoring the role will not restore members.",
+    "removeTitle": "Remove {{name}}?",
+    "removeDescription": "This user will lose permissions from {{role}}."
+  },
+  "feedback": {
+    "create": "Created role {{name}}",
+    "update": "Updated role {{name}}",
+    "delete": "Deleted role {{name}}",
+    "restore": "Restored role {{name}}",
+    "addMembers": "Added members",
+    "removeMember": "Removed {{name}}"
+  },
+  "permissionEditor": {
+    "basics": "Role details",
+    "basicsSummary": "Key and translated names",
+    "search": "Search permissions, modules or keys",
+    "selectedOnly": "Show selected only",
+    "selected": "{{selected}} of {{total}} selected",
+    "moduleCount": "Selected modules: {{selected}}",
+    "moduleNavigation": "Permission modules",
+    "moduleSelector": "Choose permission module",
+    "moduleToggle": "Select or clear {{name}} current results",
+    "moduleSelected": "{{selected}} / {{total}}",
+    "selectModule": "Select all in module",
+    "readModule": "Read only in module",
+    "clearModule": "Clear module",
+    "selectResults": "Select current results",
+    "readResults": "Read only in current results",
+    "clearResults": "Clear current results",
+    "scopeModule": "Changes apply to this module only.",
+    "scopeResults": "Changes apply to the displayed results only.",
+    "readRequired": "Required by selected write permissions",
+    "dependency": "Write permissions include Read from the same module. Remove every write before clearing Read.",
+    "noMatches": "No matching permissions",
+    "noSelected": "No selected permissions",
+    "emptyDescription": "Change your search or review all permissions.",
+    "resetFilters": "Clear search and filters",
+    "showAll": "Show all permissions",
+    "clearSearch": "Clear permission search",
+    "modules": {
+      "user": "Manage accounts and their access.",
+      "role": "View permission sets. Role changes remain restricted to super administrators."
+    },
+    "select": "Select all",
+    "read": "Read only",
+    "clear": "Clear"
+  },
+  "permissionDescriptions": {
+    "user": {
+      "read": "View users and their assigned roles.",
+      "create": "Create an ordinary user account.",
+      "update": "Change a user’s name only.",
+      "disable": "Disable or enable an ordinary user’s access.",
+      "delete": "Delete or restore an ordinary user account.",
+      "resetPassword": "Reset the initial password, invalidate sessions and require password setup again."
+    },
+    "role": {
+      "read": "View roles. Viewing members also requires Read users; role changes remain restricted to super administrators."
+    }
+  }
+}

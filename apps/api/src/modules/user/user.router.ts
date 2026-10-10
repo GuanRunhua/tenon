@@ -14,7 +14,7 @@ import {
 export const userRouter = {
   list: os.user.list.handler(({ context, input }) => listUsers(context.db, input)),
   create: os.user.create.handler(({ context, input }) =>
-    createUser(context.db, context.auth, context.config, createAuditRequest(context), input),
+    createUser(context.db, context.auth, createAuditRequest(context), input),
   ),
   update: os.user.update.handler(({ context, input }) =>
     updateUser(context.db, createAuditRequest(context), input),

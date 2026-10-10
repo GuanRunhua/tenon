@@ -166,10 +166,10 @@ type _UserListSort = Assert<
   Equal<Inputs["user"]["list"]["sort"], "name" | "-name" | "createdAt" | "-createdAt" | undefined>
 >;
 type _UserCreateInput = Assert<
-  Equal<
-    Inputs["user"]["create"],
-    { name: string; email: string; password: string; sendSetupEmail?: boolean }
-  >
+  Equal<Inputs["user"]["create"], { name: string; email: string; password: string }>
+>;
+type _RemovedCreateMailFlag = Assert<
+  Equal<Extract<keyof Inputs["user"]["create"], "sendSetupEmail">, never>
 >;
 type _UserResetInput = Assert<
   Equal<
@@ -194,7 +194,16 @@ assert.deepEqual(
     email: " MEMBER@EXAMPLE.TEST ",
     password: "password-1",
   }),
-  { name: "Member", email: "member@example.test", password: "password-1", sendSetupEmail: false },
+  { name: "Member", email: "member@example.test", password: "password-1" },
+);
+assert.equal(
+  schemas.createUserInputSchema.safeParse({
+    name: "Member",
+    email: "member@example.test",
+    password: "password-1",
+    sendSetupEmail: true,
+  }).success,
+  false,
 );
 assert.deepEqual(contracts.userSearchConfig.input.parse({}), {
   pagination: "offset",

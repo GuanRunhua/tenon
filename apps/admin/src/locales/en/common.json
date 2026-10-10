@@ -88,7 +88,8 @@
     "closeMenu": "Close menu",
     "skipToContent": "Skip to main content",
     "loading": "Loading page",
-    "users": "Users"
+    "users": "Users",
+    "roles": "Roles"
   },
   "account": {
     "signOut": "Sign out",
@@ -349,6 +350,23 @@
       "dragStarted": "Picked up {{column}}. Use arrow keys to move, Space to drop or Escape to cancel.",
       "dragDropped": "{{column}} dropped",
       "dragCanceled": "{{column}} reorder canceled"
+    }
+  },
+  "permissionGroups": {
+    "user": "Users",
+    "role": "Roles"
+  },
+  "permissions": {
+    "user": {
+      "read": "Read users",
+      "create": "Create users",
+      "update": "Rename users",
+      "disable": "Disable or enable users",
+      "delete": "Delete or restore users",
+      "resetPassword": "Reset initial passwords"
+    },
+    "role": {
+      "read": "Read roles"
     }
   }
 }

@@ -51,7 +51,7 @@ The [script](../../scripts/ego-table-smoke.mjs) uses the installed Ego CLI throu
 
 - Require the checkout's running Admin/API, an existing signed-in Ego session with Users access, and existing deleted Users rows. Prepare authentication through the normal sign-in page; the smoke writes no user record or account preference.
 - `ADMIN_PORT` overrides `apps/admin/.env.local`; absent configuration defaults to `16000`. `TENON_EGO_SELF_CHECK=1` validates fixture/parsing/geometry/motion without opening a browser. No new credential or database environment key is added.
-- Read the session and exact `tenon.table:<account-id>:users` raw entry on the health origin before the first Admin mount, which can sweep invalid/expired preferences. The temporary fixture uses the existing cache schema and five visible, unpinned columns with manual data widths; restore only that entry byte-for-byte in `finally`.
+- Read the session and exact `tenon.table:<account-id>:users` raw entry on the health origin before the first Admin mount, which can sweep invalid/expired preferences. The temporary fixture uses the existing cache schema and five visible, unpinned columns with manual data widths, temporarily hiding the default-visible Roles column to retain its geometry assertions; restore only that entry byte-for-byte in `finally`.
 - Each run owns one task space. Restore emulation and call `finish({ keep: [] })` once. Navigation/fetch/state waits are bounded; inspect Runtime/Log errors. Print only check status and geometry, never session bodies, credentials or row contents.
 
 ### 4. Validation & Error Matrix

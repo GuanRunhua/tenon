@@ -126,24 +126,24 @@ it("includes wide trailing residual space in unpinned Actions while retaining ma
   const saved = JSON.stringify({
     version: 1,
     savedAt: Date.now(),
-    sizes: { name: 372.5, email: 311.5, status: 202.5, createdAt: 196.5, actions: 96 },
-    resized: ["name", "email", "status", "createdAt"],
+    sizes: { name: 372.5, email: 311.5, status: 202.5, createdAt: 196.5, roles: 240, actions: 96 },
+    resized: ["name", "email", "status", "createdAt", "roles"],
     pinning: { start: [], end: [] },
   });
   localStorage.setItem(`tenon.table:${OWNER}:users`, saved);
   const write = vi.spyOn(Storage.prototype, "setItem");
   const { container } = await mount();
   const table = container.querySelector("table");
-  expect(table?.querySelectorAll("colgroup col")).toHaveLength(6);
-  expect(table?.querySelectorAll("thead th")).toHaveLength(5);
-  expect(table?.querySelectorAll("tbody td")).toHaveLength(5);
+  expect(table?.querySelectorAll("colgroup col")).toHaveLength(7);
+  expect(table?.querySelectorAll("thead th")).toHaveLength(6);
+  expect(table?.querySelectorAll("tbody td")).toHaveLength(6);
   expect(table?.querySelector("thead th:last-child")?.getAttribute("colspan")).toBe("2");
   expect(table?.querySelector("tbody td:last-child")?.getAttribute("colspan")).toBe("2");
   expect(table?.querySelector("[data-spacer]")).toBeNull();
   expect(
-    [0, 1, 2, 3, 4].map((index) => table?.style.getPropertyValue(`--col-${index}-size`)),
-  ).toStrictEqual(["372.5px", "311.5px", "202.5px", "196.5px", "96px"]);
-  expect(table?.style.getPropertyValue("--table-size")).toBe("1179px");
+    [0, 1, 2, 3, 4, 5].map((index) => table?.style.getPropertyValue(`--col-${index}-size`)),
+  ).toStrictEqual(["372.5px", "311.5px", "202.5px", "196.5px", "240px", "96px"]);
+  expect(table?.style.getPropertyValue("--table-size")).toBe("1419px");
   expect(container.querySelector('[role="separator"][aria-label="Resize Actions"]')).toBeNull();
   expect(localStorage.getItem(`tenon.table:${OWNER}:users`)).toBe(saved);
   expect(write).not.toHaveBeenCalled();
@@ -153,9 +153,9 @@ it("declares the approved fixed widths and visible localized default end-pinned 
   const { container, i18n } = await mount();
   const table = container.querySelector("table");
   expect(
-    [0, 1, 2, 3, 4].map((index) => table?.style.getPropertyValue(`--col-${index}-size`)),
-  ).toStrictEqual(["280px", "280px", "208px", "192px", "96px"]);
-  expect(table?.style.getPropertyValue("--table-size")).toBe("1056px");
+    [0, 1, 2, 3, 4, 5].map((index) => table?.style.getPropertyValue(`--col-${index}-size`)),
+  ).toStrictEqual(["280px", "280px", "208px", "192px", "240px", "96px"]);
+  expect(table?.style.getPropertyValue("--table-size")).toBe("1296px");
   expect(container.querySelector("thead th:last-child")?.textContent).toBe("Actions");
   expect(container.querySelector("thead th:last-child .sr-only")).toBeNull();
   expect(container.querySelector("tbody td:last-child")?.getAttribute("style")).toContain("sticky");
@@ -245,7 +245,7 @@ it("uses shared created/status cells and highlights custom name/email without ch
   expect(badge?.textContent).toBe("已禁用");
 });
 
-it("keeps existing columns and menus when the API row contains role summaries", async () => {
+it("renders role summaries for user.read without granting assignment or role catalog reads", async () => {
   const item = PAGE.items[0];
   if (!item) {
     throw new Error("Expected the Users fixture");
@@ -268,7 +268,7 @@ it("keeps existing columns and menus when the API row contains role summaries", 
   });
   expect(
     Array.from(container.querySelectorAll("thead th"), (header) => header.textContent),
-  ).toStrictEqual(["Name", "Email", "Status", "Created at", "Actions"]);
+  ).toStrictEqual(["Name", "Email", "Status", "Created at", "Roles", "Actions"]);
   const trigger = container.querySelector<HTMLButtonElement>(`[data-row-action-id="${item.id}"]`);
   if (!trigger) {
     throw new Error("Expected the existing Users row menu");
@@ -277,7 +277,7 @@ it("keeps existing columns and menus when the API row contains role summaries", 
   expect(
     Array.from(document.querySelectorAll('[role="menuitem"]'), (menuItem) => menuItem.textContent),
   ).toStrictEqual(["Rename"]);
-  expect(document.body.textContent).not.toContain("Reviewer");
+  expect(document.body.textContent).toContain("Reviewer");
   expect(document.body.textContent).not.toContain("Assign roles");
   expect(document.body.textContent).not.toContain("Resend setup email");
 });

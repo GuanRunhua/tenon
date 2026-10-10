@@ -96,7 +96,6 @@ function isEmailConflict(error: unknown) {
 export async function createUser(
   db: DbExecutor,
   auth: Auth,
-  config: Config,
   request: AuditRequest,
   input: CreateUserInput,
 ) {
@@ -111,9 +110,6 @@ export async function createUser(
       failureDetails: { email: input.email },
     } satisfies UserAuditOperationMetadata,
     async (tx): Promise<UserAuditedOperationResult<UserTarget>> => {
-      if (input.sendSetupEmail && config.MAIL_PROVIDER === undefined) {
-        throw new TenonConflictException(TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE);
-      }
       const existing = await tx.query.users.findFirst({
         columns: { id: true, deletedAt: true },
         where: { email: input.email },
@@ -147,13 +143,9 @@ export async function createUser(
           email: { from: null, to: input.email },
           passwordSetupRequired: { from: null, to: true },
         },
-        details: { setupEmailRequested: input.sendSetupEmail },
       };
     },
   );
-  if (input.sendSetupEmail) {
-    await sendPasswordSetupEmail(auth, request, input.email, "user.create");
-  }
   return completed;
 }
 
@@ -265,12 +257,12 @@ export async function resetUserPassword(
   return { userId: completed.userId };
 }
 
-// Create/reset preserve their acknowledged credential change; explicit resend failures reach its boundary.
+// Reset preserves their acknowledged credential change; explicit resend failures reach its boundary.
 async function sendPasswordSetupEmail(
   auth: Auth,
   request: AuditRequest,
   email: string,
-  operation: "user.create" | "user.resetPassword" | "user.sendSetupEmail",
+  operation: "user.resetPassword" | "user.sendSetupEmail",
 ) {
   try {
     await auth.api.requestPasswordReset({ body: { email, redirectTo: "/reset-password" } });

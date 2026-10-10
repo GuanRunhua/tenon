@@ -129,7 +129,6 @@ it("keeps raw create/reset credentials out of pending and settled MutationCache 
             name: "User",
             email: "user@example.test",
             password: "AbcD2345EfgH6789",
-            sendSetupEmail: false,
           })
         : hooks.reset.mutateAsync({
             userId: USER_ID,
@@ -168,7 +167,6 @@ it("invalidates every list address for all seven acknowledged operations", async
         name: "User",
         email: "user@example.test",
         password: "AbcD2345EfgH6789",
-        sendSetupEmail: false,
       }),
     () => hooks.update.mutateAsync({ userId: USER_ID, name: "Renamed" }),
     () => hooks.disable.mutateAsync({ userId: USER_ID }),
@@ -209,7 +207,6 @@ it("does not invalidate after any of the seven failed writes and never retries",
         name: "User",
         email: "user@example.test",
         password: "AbcD2345EfgH6789",
-        sendSetupEmail: false,
       }),
     () => hooks.update.mutateAsync({ userId: USER_ID, name: "Renamed" }),
     () => hooks.disable.mutateAsync({ userId: USER_ID }),
@@ -273,7 +270,6 @@ it("keeps a successful write confirmed even when its list refresh fails", async 
       name: "User",
       email: "user@example.test",
       password: "AbcD2345EfgH6789",
-      sendSetupEmail: false,
     }),
   ).toStrictEqual({ userId: USER_ID });
   expect(observer.getCurrentResult().isError).toBe(true);

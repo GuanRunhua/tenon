@@ -13,6 +13,10 @@ import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { CreateUserDialog } from "./create-user-dialog.tsx";
 
+const actor = vi.hoisted(() => ({ isSuperAdmin: false }));
+vi.mock("@tanstack/react-router", () => ({
+  getRouteApi: () => ({ useRouteContext: () => ({ me: actor }) }),
+}));
 let root: ReturnType<typeof createRoot> | undefined;
 let cache: QueryClient | undefined;
 afterEach(async () => {
@@ -23,10 +27,11 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 // Real API hooks cross the mocked HTTP boundary; fields and credential rendering stay real.
-async function mountDialogs() {
+async function mountDialogs(isSuperAdmin = false) {
+  actor.isSuperAdmin = isSuperAdmin;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const i18n = createI18n();
-  await i18n.loadNamespaces("user");
+  await i18n.loadNamespaces(["user", "role"]);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   cache = queryClient;
   const container = document.createElement("div");
@@ -201,3 +206,274 @@ it.each(["create", "reset"] as const)(
     expect(document.body.textContent).not.toContain("AbcD");
   },
 );
+
+const ROLE_ID = "019a17e4-3c4b-7000-8000-000000000010";
+it.each(["roles", "email"] as const)(
+  "retries a rejected %s stage without repeating known creation or acknowledged assignment",
+  async (stage) => {
+    await mountDialogs(true);
+    let hasFailed = false;
+    const calls: string[] = [];
+    const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, _options) => {
+      const path = requestPath(url);
+      calls.push(path);
+      if (path.endsWith("signInOptions")) {
+        return Response.json({ json: { canResetPassword: true } });
+      }
+      if (path.endsWith("role/list")) {
+        return Response.json({
+          json: {
+            items: [
+              {
+                id: ROLE_ID,
+                key: "editors",
+                nameEn: "Editors",
+                nameZh: null,
+                status: "active",
+                permissions: [],
+                memberCount: 0,
+                createdAt: "2026-10-01T00:00:00Z",
+              },
+            ],
+            pagination: {
+              page: 1,
+              pageSize: 20,
+              total: 1,
+              pageCount: 1,
+              hasNextPage: false,
+              hasPreviousPage: false,
+            },
+          },
+        });
+      }
+      const failing = stage === "roles" ? "user/setRoles" : "user/sendSetupEmail";
+      if (path.endsWith(failing) && !hasFailed) {
+        hasFailed = true;
+        return Response.json(
+          {
+            json: {
+              defined: true,
+              code: "USER_STATE_CONFLICT",
+              message: "Conflict",
+              data: { tenon: TENON_ERRORS.USER_STATE_CONFLICT },
+            },
+          },
+          { status: 409 },
+        );
+      }
+      return Response.json({ json: { userId: "019a17e4-3c4b-7000-8000-000000000002" } });
+    });
+    const acknowledge = vi.fn<() => void>();
+    await act(async () => {
+      void NiceModal.show(CreateUserDialog, { onViewDeleted() {}, onAcknowledged: acknowledge });
+    });
+    await fill('input[autocomplete="off"]', "New Person");
+    await fill('input[type="email"]', "new@example.test");
+    await fill('input[autocomplete="new-password"]', "AbcD2345EfgH6789");
+    await vi.waitFor(() => expect(document.querySelector('[aria-label="Editors"]')).not.toBeNull());
+    await act(async () => document.querySelector<HTMLElement>('[aria-label="Editors"]')?.click());
+    const mail = Array.from(document.querySelectorAll<HTMLElement>('[role="checkbox"]')).find(
+      (element) => element.closest("label")?.textContent?.includes("Send a setup email"),
+    );
+    if (!mail) {
+      throw new Error("Expected mail selection");
+    }
+    await act(async () => mail.click());
+    await act(async () => button("Create user").click());
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Retry remaining steps"));
+    expect(acknowledge).not.toHaveBeenCalled();
+    expect(document.querySelector<HTMLInputElement>('input[type="email"]')?.disabled).toBe(true);
+    expect(calls.filter((path) => path.endsWith("sendSetupEmail"))).toHaveLength(
+      stage === "roles" ? 0 : 1,
+    );
+    expect(
+      document.querySelector('[aria-label="Editors"]')?.getAttribute("aria-disabled") === "true",
+    ).toBe(stage === "email");
+    const createBody = request.mock.calls.find(([url]) =>
+      requestPath(url).endsWith("user/create"),
+    )?.[1]?.body;
+    if (typeof createBody !== "string") {
+      throw new Error("Expected serialized creation input");
+    }
+    expect(JSON.parse(createBody).json).toStrictEqual({
+      name: "New Person",
+      email: "new@example.test",
+      password: "AbcD2345EfgH6789",
+    });
+    await act(async () => button("Retry remaining steps").click());
+    await vi.waitFor(() => expect(acknowledge).toHaveBeenCalledOnce());
+    expect(calls.filter((path) => path.endsWith("user/create"))).toHaveLength(1);
+    expect(calls.filter((path) => path.endsWith("user/setRoles"))).toHaveLength(
+      stage === "roles" ? 2 : 1,
+    );
+    expect(calls.filter((path) => path.endsWith("user/sendSetupEmail"))).toHaveLength(
+      stage === "email" ? 2 : 1,
+    );
+    expect(
+      JSON.stringify(
+        cache
+          ?.getMutationCache()
+          .getAll()
+          .map((mutation) => mutation.state),
+      ),
+    ).not.toContain("AbcD2345EfgH6789");
+    request.mockRestore();
+  },
+);
+
+it.each(["roles", "email"] as const)(
+  "retiring the dialog while %s is pending starts no later stage and never acknowledges",
+  async (stage) => {
+    await mountDialogs(true);
+    const pending = Promise.withResolvers<Response>();
+    const calls: string[] = [];
+    const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const path = requestPath(url);
+      calls.push(path);
+      if (path.endsWith("signInOptions")) {
+        return Response.json({ json: { canResetPassword: true } });
+      }
+      if (path.endsWith("role/list")) {
+        return Response.json({
+          json: {
+            items: [
+              {
+                id: ROLE_ID,
+                key: "editors",
+                nameEn: "Editors",
+                nameZh: null,
+                status: "active",
+                permissions: [],
+                memberCount: 0,
+                createdAt: "2026-10-01T00:00:00Z",
+              },
+            ],
+            pagination: {
+              page: 1,
+              pageSize: 20,
+              total: 1,
+              pageCount: 1,
+              hasNextPage: false,
+              hasPreviousPage: false,
+            },
+          },
+        });
+      }
+      if (path.endsWith(stage === "roles" ? "user/setRoles" : "user/sendSetupEmail")) {
+        return pending.promise;
+      }
+      return Response.json({ json: { userId: "019a17e4-3c4b-7000-8000-000000000002" } });
+    });
+    const acknowledge = vi.fn<() => void>();
+    await act(async () => {
+      void NiceModal.show(CreateUserDialog, { onViewDeleted() {}, onAcknowledged: acknowledge });
+    });
+    await fill('input[autocomplete="off"]', "New Person");
+    await fill('input[type="email"]', "new@example.test");
+    await fill('input[autocomplete="new-password"]', "AbcD2345EfgH6789");
+    await vi.waitFor(() => expect(document.querySelector('[aria-label="Editors"]')).not.toBeNull());
+    await act(async () => document.querySelector<HTMLElement>('[aria-label="Editors"]')?.click());
+    const mail = Array.from(document.querySelectorAll<HTMLElement>('[role="checkbox"]')).find(
+      (element) => element.closest("label")?.textContent?.includes("Send a setup email"),
+    );
+    if (!mail) {
+      throw new Error("Expected mail choice");
+    }
+    await act(async () => mail.click());
+    await act(async () => button("Create user").click());
+    await vi.waitFor(() =>
+      expect(
+        calls.filter((path) =>
+          path.endsWith(stage === "roles" ? "user/setRoles" : "user/sendSetupEmail"),
+        ),
+      ).toHaveLength(1),
+    );
+    const mutation = cache
+      ?.getMutationCache()
+      .getAll()
+      .find((item) => item.state.status === "pending");
+    await act(async () => root?.unmount());
+    root = undefined;
+    await act(async () =>
+      pending.resolve(Response.json({ json: { userId: "019a17e4-3c4b-7000-8000-000000000002" } })),
+    );
+    await vi.waitFor(() => expect(mutation?.state.status).toBe("success"));
+    expect(acknowledge).not.toHaveBeenCalled();
+    expect(calls.filter((path) => path.endsWith("user/sendSetupEmail"))).toHaveLength(
+      stage === "roles" ? 0 : 1,
+    );
+    expect(
+      JSON.stringify(
+        cache
+          ?.getMutationCache()
+          .getAll()
+          .map((mutation) => mutation.state),
+      ),
+    ).not.toContain("AbcD2345EfgH6789");
+    request.mockRestore();
+  },
+);
+it("can explicitly finish without an unavailable email and cannot create twice synchronously", async () => {
+  await mountDialogs();
+  let sends = 0;
+  const calls: string[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+    const path = requestPath(url);
+    calls.push(path);
+    if (path.endsWith("signInOptions")) {
+      return Response.json({ json: { canResetPassword: true } });
+    }
+    if (path.endsWith("sendSetupEmail")) {
+      sends++;
+      return Response.json(
+        {
+          json: {
+            defined: true,
+            code: "SETUP_EMAIL_UNAVAILABLE",
+            message: "Unavailable",
+            data: { tenon: TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE },
+          },
+        },
+        { status: 409 },
+      );
+    }
+    return Response.json({ json: { userId: "019a17e4-3c4b-7000-8000-000000000002" } });
+  });
+  const acknowledge = vi.fn<() => void>();
+  await act(async () => {
+    void NiceModal.show(CreateUserDialog, { onViewDeleted() {}, onAcknowledged: acknowledge });
+  });
+  await fill('input[autocomplete="off"]', "New Person");
+  await fill('input[type="email"]', "new@example.test");
+  await fill('input[autocomplete="new-password"]', "AbcD2345EfgH6789");
+  const mail = Array.from(document.querySelectorAll<HTMLElement>('[role="checkbox"]')).find(
+    (element) => element.closest("label")?.textContent?.includes("Send a setup email"),
+  );
+  if (!mail) {
+    throw new Error("Expected mail choice");
+  }
+  await act(async () => mail.click());
+  await act(async () => {
+    button("Create user").click();
+    button("Create user").click();
+  });
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Continue without email"));
+  expect(acknowledge).not.toHaveBeenCalled();
+  expect(document.body.textContent).not.toContain("Role assignment confirmed.");
+  await act(async () => button("Continue without email").click());
+  await act(async () => button("Retry remaining steps").click());
+  await vi.waitFor(() => expect(acknowledge).toHaveBeenCalledOnce());
+  expect(calls.filter((path) => path.endsWith("user/create"))).toHaveLength(1);
+  expect(calls.filter((path) => path.endsWith("role/list"))).toHaveLength(0);
+  expect(calls.filter((path) => path.endsWith("setRoles"))).toHaveLength(0);
+  expect(sends).toBe(1);
+  expect(document.body.textContent).not.toContain("is on its way");
+});
+
+// Fetch supports three native input forms; inspect their addresses without coercing request objects.
+function requestPath(value: Parameters<typeof fetch>[0]) {
+  if (typeof value === "string") {
+    return value;
+  }
+  return value instanceof URL ? value.href : value.url;
+}

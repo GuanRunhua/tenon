@@ -37,10 +37,12 @@ export function UserTable<Pagination extends ListPagination = "offset">({
 }: UserTableProps<Pagination>) {
   const handleAction = useStableRowActionCallback(onAction);
   const { me, ability } = getRouteApi("/_app").useRouteContext();
-  const hasActions = ["update", "disable", "delete", "resetPassword"].some((action) =>
-    ability.can(action, "user"),
-  );
-  const { t } = useTranslation(["user", "common"]);
+  const hasActions =
+    me.isSuperAdmin ||
+    ["create", "update", "disable", "delete", "resetPassword"].some((action) =>
+      ability.can(action, "user"),
+    );
+  const { t, i18n } = useTranslation(["user", "common"]);
   const columns = useMemo(
     () =>
       COLUMN_HELPER.columns([
@@ -83,6 +85,24 @@ export function UserTable<Pagination extends ListPagination = "offset">({
             header: t("fields.createdAt"),
           },
         }),
+        COLUMN_HELPER.accessor("roles", {
+          header: t("fields.roles"),
+          size: 240,
+          cell: ({ getValue }) => {
+            const roles = getValue();
+            return roles.length ? (
+              <div className="flex flex-wrap gap-1">
+                {roles.map((role) => (
+                  <Badge key={role.id} variant="outline">
+                    {i18n.language === "zh-CN" ? (role.nameZh ?? role.nameEn) : role.nameEn}
+                  </Badge>
+                ))}
+              </div>
+            ) : (
+              <span className="text-muted-foreground">{t("labels.noRoles")}</span>
+            );
+          },
+        }),
         ...(hasActions
           ? [
               COLUMN_HELPER.display({
@@ -99,7 +119,7 @@ export function UserTable<Pagination extends ListPagination = "offset">({
             ]
           : []),
       ]),
-    [t, me.id, hasActions, handleAction],
+    [t, i18n.language, me.id, hasActions, handleAction],
   );
   return (
     <TenonTable

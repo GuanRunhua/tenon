@@ -1,0 +1,170 @@
+// @vitest-environment jsdom
+import NiceModal from "@ebay/nice-modal-react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { I18nextProvider } from "react-i18next";
+import { afterEach, expect, it, vi } from "vite-plus/test";
+
+import { createI18n } from "#/lib/factories/i18n.factory.ts";
+import { SendUserSetupEmailDialog } from "#/routes/_app/users/-components/send-user-setup-email-dialog/send-user-setup-email-dialog.tsx";
+import { TENON_ERRORS } from "@tenon/exceptions";
+
+import { AssignUserRolesDialog } from "./assign-user-roles-dialog.tsx";
+const actor = vi.hoisted(() => ({ isSuperAdmin: true }));
+vi.mock("@tanstack/react-router", () => ({
+  getRouteApi: () => ({ useRouteContext: () => ({ me: actor }) }),
+}));
+const USER = {
+  id: "019a17e4-3c4b-7000-8000-000000000020",
+  name: "Member",
+  email: "member@example.test",
+  status: "password-setup-required",
+  isSuperAdmin: false,
+  roles: [
+    {
+      id: "019a17e4-3c4b-7000-8000-000000000010",
+      key: "off-page",
+      nameEn: "Off-page role",
+      nameZh: null,
+    },
+  ],
+  createdAt: "2026-10-01T00:00:00Z",
+} as const;
+let root: ReturnType<typeof createRoot> | undefined;
+let cache: QueryClient | undefined;
+afterEach(async () => {
+  await act(async () => root?.unmount());
+  root = undefined;
+  cache?.clear();
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+// Ambient account context stays outside production props; only the real SDK HTTP boundary is mocked.
+async function mount() {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const i18n = createI18n();
+  await i18n.loadNamespaces(["user", "role"]);
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  cache = queryClient;
+  const container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () =>
+    root?.render(
+      <QueryClientProvider client={queryClient}>
+        <I18nextProvider i18n={i18n}>
+          <NiceModal.Provider />
+        </I18nextProvider>
+      </QueryClientProvider>,
+    ),
+  );
+}
+function button(label: string) {
+  const value = Array.from(document.querySelectorAll("button")).find(
+    (item) => item.textContent === label,
+  );
+  if (!value) {
+    throw new Error(`Expected ${label}`);
+  }
+  return value;
+}
+it("ordinary accounts cannot mount assignment catalog reads", async () => {
+  actor.isSuperAdmin = false;
+  await mount();
+  const fetch = vi.spyOn(globalThis, "fetch");
+  await act(async () => {
+    void NiceModal.show(AssignUserRolesDialog, { user: { ...USER, roles: USER.roles.slice() } });
+  });
+  expect(fetch).not.toHaveBeenCalled();
+  expect(document.querySelector("[role=dialog]")).toBeNull();
+});
+it("seeds off-page roles and submits clear-to-empty replacement exactly once", async () => {
+  actor.isSuperAdmin = true;
+  await mount();
+  let input: unknown;
+  const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, options) => {
+    if (requestPath(url).endsWith("role/list")) {
+      return Response.json({
+        json: {
+          items: [],
+          pagination: {
+            page: 1,
+            pageSize: 20,
+            total: 0,
+            pageCount: 0,
+            hasNextPage: false,
+            hasPreviousPage: false,
+          },
+        },
+      });
+    }
+    input = JSON.parse(typeof options?.body === "string" ? options.body : "null").json;
+    return Response.json({ json: { userId: USER.id } });
+  });
+  const acknowledge = vi.fn<() => void>();
+  await act(async () => {
+    void NiceModal.show(AssignUserRolesDialog, {
+      user: { ...USER, roles: USER.roles.slice() },
+      onAcknowledged: acknowledge,
+    });
+  });
+  await vi.waitFor(() =>
+    expect(document.querySelector('[aria-label="Remove Off-page role"]')).not.toBeNull(),
+  );
+  await act(async () => button("Clear selection").click());
+  await act(async () => button("Assign roles").click());
+  await vi.waitFor(() => expect(acknowledge).toHaveBeenCalledOnce());
+  expect(input).toStrictEqual({ userId: USER.id, roleIds: [] });
+  expect(
+    fetch.mock.calls.filter(([url]) => requestPath(url).endsWith("user/setRoles")),
+  ).toHaveLength(1);
+});
+it("resend cancellation makes no request and unavailable delivery stays retryable until acknowledged", async () => {
+  await mount();
+  const fetch = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementationOnce(async () =>
+      Response.json(
+        {
+          json: {
+            defined: true,
+            code: "SETUP_EMAIL_UNAVAILABLE",
+            message: "Unavailable",
+            data: { tenon: TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE },
+          },
+        },
+        { status: 409 },
+      ),
+    )
+    .mockImplementation(async () => Response.json({ json: { userId: USER.id } }));
+  await act(async () => {
+    void NiceModal.show(SendUserSetupEmailDialog, { user: { ...USER, roles: [] } });
+  });
+  await act(async () => button("Cancel").click());
+  await vi.waitFor(() => expect(document.querySelector("[role=alertdialog]")).toBeNull());
+  expect(fetch).not.toHaveBeenCalled();
+  const acknowledge = vi.fn<() => void>();
+  await act(async () => {
+    void NiceModal.show(SendUserSetupEmailDialog, {
+      user: { ...USER, roles: [] },
+      onAcknowledged: acknowledge,
+    });
+  });
+  await act(async () => button("Resend setup email").click());
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+  expect(acknowledge).not.toHaveBeenCalled();
+  expect(document.querySelector("[role=alertdialog]")).not.toBeNull();
+  await act(async () => button("Resend setup email").click());
+  await vi.waitFor(() => expect(acknowledge).toHaveBeenCalledOnce());
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+// Fetch supports three native input forms; inspect their addresses without coercing request objects.
+function requestPath(value: Parameters<typeof fetch>[0]) {
+  if (typeof value === "string") {
+    return value;
+  }
+  return value instanceof URL ? value.href : value.url;
+}

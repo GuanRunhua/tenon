@@ -5,6 +5,8 @@ import {
   RiUserFollowLine,
   RiDeleteBinLine,
   RiArrowGoBackLine,
+  RiShieldUserLine,
+  RiMailSendLine,
 } from "@remixicon/react";
 
 import type { RowActionsMenuItem } from "#/routes/_app/-components/row-actions-menu/row-actions-menu.tsx";
@@ -29,6 +31,8 @@ const ICONS = {
   enable: RiUserFollowLine,
   delete: RiDeleteBinLine,
   restore: RiArrowGoBackLine,
+  setRoles: RiShieldUserLine,
+  sendSetupEmail: RiMailSendLine,
 };
 const GROUPS = {
   update: "edit",
@@ -37,25 +41,39 @@ const GROUPS = {
   enable: "state",
   delete: "remove",
   restore: "remove",
+  setRoles: "edit",
+  sendSetupEmail: "edit",
 };
-const MENU_ORDER = ["update", "resetPassword", "disable", "enable", "delete", "restore"] as const;
+const MENU_ORDER = [
+  "update",
+  "resetPassword",
+  "setRoles",
+  "sendSetupEmail",
+  "disable",
+  "enable",
+  "delete",
+  "restore",
+] as const;
 
 type UserMenuOperation = (typeof MENU_ORDER)[number];
 
 // The shared target rules limit operations; procedure grants further limit their visibility.
 export function getUserMenuItems(
   target: Pick<User, "id" | "status" | "isSuperAdmin">,
-  actorId: string,
+  actor: Pick<User, "id" | "isSuperAdmin">,
   ability: ReturnType<typeof defineAbilityFor>,
   actions: {
     label: (operation: UserMenuOperation) => string;
     onSelect: (operation: UserMenuOperation) => void;
   },
 ) {
-  const allowed = getAllowedUserOperations(target, actorId);
+  const allowed = getAllowedUserOperations(target, actor.id);
   return MENU_ORDER.filter((operation) => {
     const permission = OPERATION_ACCESS[operation];
-    return allowed.includes(operation) && ability.can(permission.slice(5), "user");
+    return (
+      allowed.includes(operation) &&
+      (permission === "super-admin" ? actor.isSuperAdmin : ability.can(permission.slice(5), "user"))
+    );
   }).map((operation): RowActionsMenuItem => ({
     key: operation,
     label: actions.label(operation),

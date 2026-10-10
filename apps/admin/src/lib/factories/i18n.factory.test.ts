@@ -1,6 +1,7 @@
 import { expect, expectTypeOf, it } from "vite-plus/test";
 
 import { localeSchema } from "@tenon/contracts";
+import { PERMISSIONS } from "@tenon/contracts/permissions";
 
 import { createI18n } from "./i18n.factory.ts";
 
@@ -100,4 +101,28 @@ it("falls back to the English file of the same namespace when a Chinese message 
   expect(i18n.t("account.signOut")).toBe("Sign out");
   expect(i18n.t("auth:signIn.submit")).toBe("登录");
   expect(i18n.t("auth:signIn.title")).toBe("Sign in");
+});
+
+it("describes every real permission and its catalog-derived module in both languages", () => {
+  for (const language of localeSchema.options.map((locale) => locale.toLowerCase())) {
+    const role = new Map(
+      getMessages(LOCALE_FILES[`/src/locales/${language}/role.json`]).map((message) => [
+        message.key,
+        message.value,
+      ]),
+    );
+    const common = new Map(
+      getMessages(LOCALE_FILES[`/src/locales/${language}/common.json`]).map((message) => [
+        message.key,
+        message.value,
+      ]),
+    );
+    for (const permission of PERMISSIONS) {
+      const module = permission.slice(0, permission.indexOf("."));
+      expect(role.get(`permissionDescriptions.${permission}`)?.trim()).toBeTruthy();
+      expect(role.get(`permissionEditor.modules.${module}`)?.trim()).toBeTruthy();
+      expect(common.get(`permissions.${permission}`)?.trim()).toBeTruthy();
+      expect(common.get(`permissionGroups.${module}`)?.trim()).toBeTruthy();
+    }
+  }
 });
