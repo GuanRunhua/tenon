@@ -34,6 +34,7 @@
 | Variables and functions | camelCase; functions start with a verb | `parseDate`, `disableUser` |
 | Booleans | Start with `is`, `has` or `can` | `hasSelection` |
 | Types | PascalCase, without an `I` or `T` prefix | `DateRange`, `User` |
+| Generic parameters | Descriptive PascalCase names; conventional `T`, `K` and `V` are sufficient for short utilities with obvious roles | `Row`, `Input`, `Output`, `T` |
 | Schema values | camelCase with a `Schema` suffix; the derived type drops the suffix | `dateRangeSchema` and `DateRange` |
 | Operation input and output schemas | `<operation>InputSchema` and `<operation>OutputSchema`; shared or entity schemas omit `Input`/`Output` | `disableUserInputSchema` gives `DisableUserInput`; `userSchema` gives `User` |
 | Module-level constants | UPPER_SNAKE | `MAX_PAGE_SIZE` |
