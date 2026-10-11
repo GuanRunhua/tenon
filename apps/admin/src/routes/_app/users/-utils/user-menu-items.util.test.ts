@@ -4,7 +4,7 @@ import type { UserOperation } from "@tenon/contracts";
 import { defineAbilityFor, PERMISSIONS } from "@tenon/contracts/permissions";
 import { USER_STATUSES } from "@tenon/contracts/schemas";
 
-import { getUserMenuItems } from "./user-menu-items.util.ts";
+import { getUserMenuItems, hasAnyUserOperation } from "./user-menu-items.util.ts";
 
 it("covers all 4096 state, grant, protected-target and actor combinations", () => {
   const expectedByStatus: Record<(typeof USER_STATUSES)[number], UserOperation[]> = {
@@ -67,4 +67,22 @@ it("covers all 4096 state, grant, protected-target and actor combinations", () =
     }
   }
   expect(cases).toBe(4096);
+});
+
+it("shows the actions column exactly when some user operation policy passes", () => {
+  const operationGrants = [
+    "user.create",
+    "user.update",
+    "user.disable",
+    "user.delete",
+    "user.resetPassword",
+  ];
+  for (let mask = 0; mask < 128; mask++) {
+    const grants = PERMISSIONS.filter((_permission, index) => Boolean(mask & (1 << index)));
+    for (const isSuperAdmin of [false, true]) {
+      expect(hasAnyUserOperation({ ability: defineAbilityFor(grants), isSuperAdmin })).toBe(
+        isSuperAdmin || grants.some((key) => operationGrants.includes(key)),
+      );
+    }
+  }
 });

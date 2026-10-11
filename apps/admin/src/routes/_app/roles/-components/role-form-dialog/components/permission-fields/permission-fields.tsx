@@ -26,8 +26,9 @@ export function PermissionFields({ value, onChange }: PermissionFieldsProps) {
   const [keyword, setKeyword] = useState("");
   const [isSelectedOnly, setIsSelectedOnly] = useState(false);
   const selectedOnlyLabelId = useId();
+  const firstPermission = PERMISSIONS.at(0);
   const [activeModule, setActiveModule] = useState(
-    PERMISSIONS[0].slice(0, PERMISSIONS[0].indexOf(".")),
+    firstPermission?.slice(0, firstPermission.indexOf(".")) ?? "",
   );
   const searchInput = useRef<HTMLInputElement>(null);
   const rows = useRef<HTMLDivElement>(null);

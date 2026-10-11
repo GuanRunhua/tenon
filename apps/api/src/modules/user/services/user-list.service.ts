@@ -11,6 +11,7 @@ import {
 } from "#/modules/role/services/role-membership.service.ts";
 import { userSearchConfig, VALUE_TYPES } from "@tenon/contracts";
 import type { FilterTree, ListUsersInput } from "@tenon/contracts";
+import { USER_STATUS } from "@tenon/contracts/schemas";
 
 const USER_LIST = createListQuery(userSearchConfig, users, (table) => ({
   id: table.id,
@@ -19,7 +20,7 @@ const USER_LIST = createListQuery(userSearchConfig, users, (table) => ({
   createdAt: table.createdAt,
   status: {
     type: VALUE_TYPES.ENUM,
-    expression: sql`case when ${table.deletedAt} is not null then 'deleted' when ${table.disabledAt} is not null then 'disabled' when ${table.isPasswordSetupRequired} then 'password-setup-required' else 'active' end`,
+    expression: sql`case when ${table.deletedAt} is not null then ${USER_STATUS.DELETED} when ${table.disabledAt} is not null then ${USER_STATUS.DISABLED} when ${table.isPasswordSetupRequired} then ${USER_STATUS.PASSWORD_SETUP_REQUIRED} else ${USER_STATUS.ACTIVE} end`,
   },
 }));
 const USER_COLUMNS = {
@@ -40,8 +41,8 @@ function includesDeleted(tree: FilterTree | undefined): boolean {
       "rules" in rule
         ? includesDeleted(rule)
         : rule.field === "status" &&
-          ((rule.operator === "=" && rule.value === "deleted") ||
-            (rule.operator === "in" && rule.value.includes("deleted"))),
+          ((rule.operator === "=" && rule.value === USER_STATUS.DELETED) ||
+            (rule.operator === "in" && rule.value.includes(USER_STATUS.DELETED))),
     ) ?? false
   );
 }

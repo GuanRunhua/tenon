@@ -9,7 +9,7 @@ import {
   createAuthRequest,
   getSessionCookie,
 } from "#test/runtime.ts";
-import { PERMISSIONS } from "@tenon/contracts/permissions";
+import { PERMISSION, PERMISSIONS } from "@tenon/contracts/permissions";
 
 import { loadActorPermissions } from "./permission.util.ts";
 let runtime: ReturnType<typeof createTestRuntime>;
@@ -50,11 +50,11 @@ it("grants a catalog union only from live memberships and refreshes it with one 
     throw new Error("Missing role fixture");
   }
   await runtime.db.insert(rolePermissions).values([
-    { roleId: first.id, permission: "user.read" },
-    { roleId: second.id, permission: "user.read" },
-    { roleId: second.id, permission: "role.read" },
+    { roleId: first.id, permission: PERMISSION.USER.READ },
+    { roleId: second.id, permission: PERMISSION.USER.READ },
+    { roleId: second.id, permission: PERMISSION.ROLE.READ },
     { roleId: second.id, permission: "retired.read" },
-    { roleId: deleted.id, permission: "user.create" },
+    { roleId: deleted.id, permission: PERMISSION.USER.CREATE },
   ]);
   await runtime.db
     .insert(userRoles)

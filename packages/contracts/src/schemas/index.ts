@@ -25,6 +25,7 @@ export type {
 export { updatePreferencesInputSchema } from "#/modules/account/schemas/update-preferences.schema.ts";
 export type { UpdatePreferencesInput } from "#/modules/account/schemas/update-preferences.schema.ts";
 export {
+  USER_STATUS,
   USER_STATUSES,
   userStatusSchema,
   userNameSchema,

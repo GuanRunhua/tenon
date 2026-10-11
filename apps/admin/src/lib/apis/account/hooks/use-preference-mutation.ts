@@ -43,7 +43,15 @@ export function usePreferenceMutation<Input>({
         getCachedAccount(queryClient)?.id === source.accountId &&
         account.id === source.accountId
       ) {
-        setCachedAccount(queryClient, account);
+        const current = getCachedAccount(queryClient);
+        // Preference ACKs own preferences; a newer access read remains the privilege authority.
+        setCachedAccount(queryClient, {
+          ...account,
+          permissions: current?.permissions ?? account.permissions,
+          isSuperAdmin: current?.isSuperAdmin ?? account.isSuperAdmin,
+          isPasswordSetupRequired:
+            current?.isPasswordSetupRequired ?? account.isPasswordSetupRequired,
+        });
       }
     },
     mutationFn: async (input, context) => {

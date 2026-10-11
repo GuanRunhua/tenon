@@ -1,7 +1,7 @@
 import { expect, expectTypeOf, it } from "vite-plus/test";
 
 import { defineAbilityFor } from "./ability.factory.ts";
-import { PERMISSIONS } from "./constants/permission-catalog.constants.ts";
+import { PERMISSION, PERMISSIONS } from "./constants/permission-catalog.constants.ts";
 import type { Permission } from "./constants/permission-catalog.constants.ts";
 
 it("denies access when the actor has no permission grants", () => {
@@ -22,6 +22,9 @@ it("exposes exactly the seven catalog permissions", () => {
     "user.resetPassword",
     "role.read",
   ]);
+  expect(new Set(PERMISSIONS).size).toBe(7);
+  expect(Object.values(PERMISSION.USER)).toStrictEqual(PERMISSIONS.slice(0, 6));
+  expect(Object.values(PERMISSION.ROLE)).toStrictEqual(PERMISSIONS.slice(6));
   expectTypeOf<Permission>().toEqualTypeOf<
     | "user.read"
     | "user.create"
@@ -45,7 +48,7 @@ it("grants only each named operation without a wildcard or another module", () =
   expect(ability.can("unknown", "user")).toBe(false);
   expect(ability.can("manage", "all")).toBe(false);
 
-  const readOnly = defineAbilityFor(["user.read"]);
+  const readOnly = defineAbilityFor([PERMISSION.USER.READ]);
   expect(readOnly.can("read", "user")).toBe(true);
   expect(readOnly.can("update", "user")).toBe(false);
 });

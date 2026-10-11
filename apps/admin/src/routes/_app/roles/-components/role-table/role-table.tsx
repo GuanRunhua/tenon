@@ -13,6 +13,7 @@ import type {
   TENON_TABLE_FEATURES,
 } from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
 import { useStableRowActionCallback } from "#/routes/_app/-hooks/use-stable-row-action-callback.ts";
+import { hasAnyRoleOperation } from "#/routes/_app/roles/-utils/role-menu-items.util.ts";
 import type { RoleOperation } from "#/routes/_app/roles/-utils/role-menu-items.util.ts";
 import { roleSearchConfig } from "@tenon/contracts";
 import type { Role } from "@tenon/contracts";
@@ -30,7 +31,7 @@ export function RoleTable({ table, query, actions, onAction }: RoleTableProps) {
   const { t, i18n } = useTranslation(["role", "common"]);
   const { me, ability } = getRouteApi("/_app").useRouteContext();
   const handleAction = useStableRowActionCallback(onAction);
-  const hasActions = me.isSuperAdmin || ability.can("read", "user");
+  const hasActions = hasAnyRoleOperation({ ability, isSuperAdmin: me.isSuperAdmin });
   const columns = useMemo(
     () =>
       COLUMN_HELPER.columns([

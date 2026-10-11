@@ -11,7 +11,7 @@ import {
   getSessionCookie,
   TEST_ORIGIN,
 } from "#test/runtime.ts";
-import { PERMISSIONS } from "@tenon/contracts/permissions";
+import { PERMISSION, PERMISSIONS } from "@tenon/contracts/permissions";
 let runtime: ReturnType<typeof createTestRuntime>;
 let actors: Record<
   "admin" | "ordinary" | "reader" | "pending" | "disabled" | "deleted",
@@ -38,7 +38,9 @@ beforeAll(async () => {
     .set({ deletedAt: new Date(), disabledAt: new Date() })
     .where(eq(users.id, actors.deleted.id));
   const role = await seedRole();
-  await runtime.db.insert(rolePermissions).values({ roleId: role.id, permission: "role.read" });
+  await runtime.db
+    .insert(rolePermissions)
+    .values({ roleId: role.id, permission: PERMISSION.ROLE.READ });
   await runtime.db.insert(userRoles).values({ userId: actors.reader.id, roleId: role.id });
   return async () => {
     await runtime.pool.end();
@@ -533,7 +535,7 @@ it("preserves literal search and status scope across count and corrected pages",
   }
   await runtime.db.insert(rolePermissions).values([
     { roleId: first.id, permission: "retired.read" },
-    { roleId: first.id, permission: "user.create" },
+    { roleId: first.id, permission: PERMISSION.USER.CREATE },
   ]);
   const projected = await rpc().client.role.list({ q: `${tag}%_\\` });
   expect(projected.items[0]?.permissions).toStrictEqual(["user.create"]);

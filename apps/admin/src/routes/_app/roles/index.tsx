@@ -2,6 +2,7 @@ import { RiShieldUserLine, RiAddLine } from "@remixicon/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Trans, useTranslation } from "react-i18next";
 
+import { Can } from "#/components/layout/can/can.tsx";
 import { PageHeader } from "#/components/layout/page-header/page-header.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { useGetRoleList } from "#/lib/apis/role/get-role-list.api.ts";
@@ -12,6 +13,8 @@ import { createListSearchSchema } from "#/routes/_app/-utils/list-search.util.ts
 import { requirePermission } from "#/routes/_app/-utils/require-permission.util.ts";
 import { roleSearchConfig } from "@tenon/contracts";
 import type { Role } from "@tenon/contracts";
+import { PERMISSION } from "@tenon/contracts/permissions";
+import { ROLE_POLICIES } from "@tenon/contracts/policies";
 
 import { DeleteRoleDialog } from "./-components/delete-role-dialog/delete-role-dialog.tsx";
 import { RoleFormDialog } from "./-components/role-form-dialog/role-form-dialog.tsx";
@@ -20,18 +23,17 @@ import { RoleTable } from "./-components/role-table/role-table.tsx";
 import type { RoleOperation } from "./-utils/role-menu-items.util.ts";
 export const Route = createFileRoute("/_app/roles/")({
   validateSearch: createListSearchSchema(roleSearchConfig),
-  beforeLoad: ({ context }) => requirePermission(context, "role.read"),
+  beforeLoad: ({ context }) => requirePermission(context, PERMISSION.ROLE.READ),
   staticData: {
     title: "navigation.roles",
     ns: ["role", "user"],
-    nav: { icon: RiShieldUserLine, group: "system", order: 1, permission: "role.read" },
+    nav: { icon: RiShieldUserLine, group: "system", order: 1, permission: PERMISSION.ROLE.READ },
   },
   component: RolesPage,
 });
 // A single list owns URL state; every popup keeps its own local search and navigation.
 function RolesPage() {
   const { t, i18n } = useTranslation(["role", "common"]);
-  const { me } = Route.useRouteContext();
   const table = useTableSearch(roleSearchConfig);
   const query = useGetRoleList(table.input);
   const actions = useTableActions({ query });
@@ -72,7 +74,7 @@ function RolesPage() {
         title={t("page.title")}
         description={t("page.description")}
         actions={
-          me.isSuperAdmin ? (
+          <Can authorization={ROLE_POLICIES.create.authorization}>
             <Button
               className="h-10 pointer-coarse:h-11"
               type="button"
@@ -81,7 +83,7 @@ function RolesPage() {
               <RiAddLine aria-hidden="true" />
               {t("actions.create")}
             </Button>
-          ) : undefined
+          </Can>
         }
       />
       <RoleTable table={table} query={query} actions={actions} onAction={selectAction} />

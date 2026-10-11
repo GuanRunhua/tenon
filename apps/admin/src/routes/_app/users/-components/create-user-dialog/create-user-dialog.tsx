@@ -21,6 +21,8 @@ import { SetupEmailField } from "#/routes/_app/users/-components/setup-email-fie
 import { UserNameField } from "#/routes/_app/users/-components/user-name-field/user-name-field.tsx";
 import { useUserSetupEmail } from "#/routes/_app/users/-hooks/use-user-setup-email.ts";
 import { getUserFieldError } from "#/routes/_app/users/-utils/user-form-error.util.ts";
+import { isAuthorized } from "@tenon/contracts/permissions";
+import { USER_POLICIES } from "@tenon/contracts/policies";
 import { createUserInputSchema, setUserRolesInputSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 const createUserFormSchema = createUserInputSchema.extend({
@@ -44,7 +46,11 @@ type CreateUserDialogProps = TableDialogProps<{
 export const CreateUserDialog = NiceModal.create(
   ({ onViewDeleted, ...dialog }: CreateUserDialogProps) => {
     const modal = NiceModal.useModal();
-    const { me } = getRouteApi("/_app").useRouteContext();
+    const { me, ability } = getRouteApi("/_app").useRouteContext();
+    const canAssignRoles = isAuthorized(
+      { ability, isSuperAdmin: me.isSuperAdmin },
+      USER_POLICIES.setRoles.authorization,
+    );
     const { t } = useTranslation(["user", "role", "common"]);
     const create = useCreateUser();
     const assign = useSetUserRoles();
@@ -100,7 +106,7 @@ export const CreateUserDialog = NiceModal.create(
             name: value.name.trim(),
             email: value.email.trim().toLowerCase(),
             password: value.password,
-            rolesComplete: !me.isSuperAdmin || value.roleIds.length === 0,
+            rolesComplete: !canAssignRoles || value.roleIds.length === 0,
             hasAssignedRoles: false,
             emailComplete: false,
           };
@@ -187,8 +193,8 @@ export const CreateUserDialog = NiceModal.create(
           <FormMessage tone="info">
             <span>
               {t("dialog.partial")}{" "}
-              {me.isSuperAdmin && progress.hasAssignedRoles && t("dialog.rolesDone")}
-              {me.isSuperAdmin &&
+              {canAssignRoles && progress.hasAssignedRoles && t("dialog.rolesDone")}
+              {canAssignRoles &&
                 !progress.hasAssignedRoles &&
                 t(progress.rolesComplete ? "labels.noRoles" : "dialog.rolesRemaining")}{" "}
               {form.state.values.sendSetupEmail && !progress.emailComplete
@@ -250,7 +256,7 @@ export const CreateUserDialog = NiceModal.create(
             )}
           </form.Field>
         </fieldset>
-        {me.isSuperAdmin && (
+        {canAssignRoles && (
           <form.Field name="roleIds">
             {(field) => (
               <div className="grid gap-2">

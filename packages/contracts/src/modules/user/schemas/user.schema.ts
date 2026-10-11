@@ -2,8 +2,9 @@ import { z } from "zod";
 
 import { listDateTimeSchema } from "#/common/schemas/list-date.schema.ts";
 import { roleSummarySchema } from "#/modules/role/schemas/role.schema.ts";
+import { USER_STATUSES } from "#/modules/user/constants/user-status.constants.ts";
 
-export const USER_STATUSES = ["active", "password-setup-required", "disabled", "deleted"] as const;
+export { USER_STATUS, USER_STATUSES } from "#/modules/user/constants/user-status.constants.ts";
 
 export const userStatusSchema = z.enum(USER_STATUSES);
 

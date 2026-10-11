@@ -1,4 +1,4 @@
-import { os } from "#/infra/orpc/procedure.base.ts";
+import { os } from "#/infra/orpc/orpc.base.ts";
 import { createAuditRequest } from "#/modules/audit-log/utils/audit-request.util.ts";
 
 import { listRoles } from "./services/role-list.service.ts";

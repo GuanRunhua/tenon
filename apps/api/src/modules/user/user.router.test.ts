@@ -14,6 +14,7 @@ import {
   TEST_ORIGIN,
 } from "#test/runtime.ts";
 import { userSearchConfig } from "@tenon/contracts";
+import { PERMISSION } from "@tenon/contracts/permissions";
 type UserOperation = (typeof TARGET_OPERATIONS)[number];
 import { appearanceSchema } from "@tenon/contracts/schemas";
 
@@ -1655,7 +1656,7 @@ describe("role assignment and setup email", () => {
       .update(users)
       .set({ deletedAt: new Date() })
       .where(eq(users.id, actors.deleted.id));
-    const permissionRole = await seedRole(["user.read", "user.create"]);
+    const permissionRole = await seedRole([PERMISSION.USER.READ, PERMISSION.USER.CREATE]);
     await runtime.db
       .insert(userRoles)
       .values({ userId: actors.creator.id, roleId: permissionRole.id });
@@ -1780,8 +1781,8 @@ describe("role assignment and setup email", () => {
   });
   it("replaces sorted role sets, refreshes grants and list members, and preserves disable/restore semantics", async () => {
     const member = await target();
-    const first = await seedRole(["user.read"]);
-    const second = await seedRole(["role.read"]);
+    const first = await seedRole([PERMISSION.USER.READ]);
+    const second = await seedRole([PERMISSION.ROLE.READ]);
     const signedIn = await runtime.request(
       createAuthRequest(
         "/api/auth/sign-in/email",

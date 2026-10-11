@@ -53,8 +53,8 @@ In the current [account contract](../../packages/contracts/src/modules/account/a
 | Correct password, soft-deleted account, disabled or not | The wrong-password 401; no session or cookie |
 | Self-service user update | Cannot set or clear `isSuperAdmin`, `isPasswordSetupRequired`, `disabledAt` or `deletedAt` |
 | Existing session after the account is disabled or soft-deleted | Every non-public procedure: 403 `ACCOUNT_DISABLED`, or 401 `UNAUTHORIZED` when soft-deleted, which outranks disabled and pending; public procedures still answer |
-| Access level against account state | Every cell of the `decideAccess` table; a pending account passes `signed-in` and gets `PASSWORD_SETUP_REQUIRED` from `authenticated`, `super-admin` and permission keys |
-| Missing or unknown access declaration | Access-coverage failure and runtime denial; empty grants authorize no permission key |
+| Policy against account state | Every cell of the `checkAccess` table; only the two initialization policies allow pending setup, without bypassing absent/deleted/disabled state or declared authorization |
+| Missing, malformed or unknown access declaration | Implemented-policy coverage failure and runtime denial even for super administrators; empty grants authorize no permission key |
 | Declared RPC error code | An HTTP error status in `ERROR_STATUS_MAP`, never the handler's default 500 |
 | `completePasswordSetup` on a pending account | No longer pending; the calling session stays and other sessions are revoked; the new password signs in and the initial one fails |
 | Concurrent `completePasswordSetup` calls | Exactly one succeeds and its password is stored; a completion after setup ended changes nothing |
@@ -73,7 +73,7 @@ In the current [account contract](../../packages/contracts/src/modules/account/a
 | [user.router.test.ts](../../apps/api/src/modules/user/user.router.test.ts) | All ten procedures and the user-management cases below: access, outputs, states, concurrency, credentials, revocation, mail and audit |
 | [audit-log.service.test.ts](../../apps/api/src/modules/audit-log/services/audit-log.service.test.ts) and [audit-log.table.test.ts](../../apps/api/src/infra/db/schema/audit-log.table.test.ts) | Audit atomicity, rejection/fault classification, insert failures and table constraints |
 | [account-access.util.test.ts](../../apps/api/src/infra/auth/utils/account-access.util.test.ts) and [permission.util.test.ts](../../apps/api/src/infra/auth/utils/permission.util.test.ts) | Target-only session/reset-token revocation, outer rollback and fresh super-admin grants |
-| [procedure.base.test.ts](../../apps/api/src/infra/orpc/procedure.base.test.ts) and [error-status.constants.test.ts](../../apps/api/src/infra/orpc/constants/error-status.constants.test.ts) | The full access decision table; an HTTP status for every declared error code |
+| [access.util.test.ts](../../apps/api/src/infra/auth/utils/access.util.test.ts), [orpc.base.test.ts](../../apps/api/src/infra/orpc/orpc.base.test.ts) and [error-status.constants.test.ts](../../apps/api/src/infra/orpc/constants/error-status.constants.test.ts) | Pure policy/state decisions, fresh-session/grant middleware and an HTTP status for every declared error code |
 | [app.test.ts](../../apps/api/src/app.test.ts) and [Worker tests](../../apps/api/src/worker.test.ts) | Valid/invalid request IDs, matched routes/fixed phases, original diagnostic text, public DTOs, excluded request snapshots and invalid output data |
 | [describe-error.util.test.ts](../../apps/api/src/infra/log/utils/describe-error.util.test.ts) | Original message/stack, five-cause bound, cyclic cause termination and exclusion of arbitrary metadata |
 | [config.loader.test.ts](../../apps/api/src/infra/config/config.loader.test.ts) | Validated configuration without echoing malformed secret values; production default and the log mail provider's rejection there |
@@ -87,6 +87,48 @@ In the current [account contract](../../packages/contracts/src/modules/account/a
 | [super-admin.seed.test.ts](../../apps/api/src/infra/auth/seeds/super-admin.seed.test.ts) and [the seed entry test](../../apps/api/src/seed-super-admin.test.ts) | Seed creation and each refusal without changes; the command's exit codes and messages, each in its own database |
 | [node.test.ts](../../apps/api/src/node.test.ts) | Source and built ESM entries retain startup/listener/process diagnostics and repeated-signal shutdown; real HTTP health, database authentication, session interoperability and sign-out pass for both; built diagnostics map to original source |
 | [worker.test.ts](../../apps/api/src/worker.test.ts) | Real Vite+ Worker modules on workerd, health, sign-in, typed RPC, language/permissions, user create/list/reset/disable/enable and exact audits; Node↔Worker credentials/sessions; concurrent DTO/header/log correlation and config errors captured from workerd. A fixture bundle with the real app/auth factory and public SDK hooks also verifies native Auth responses and concurrent observation |
+
+## Access policy contract
+
+### 1. Scope and trigger
+
+Shared policies govern all implemented RPC operations. The oRPC adapter resolves fresh request state; pure access checking separates authentication/account lifecycle from business privileges. Object rules remain in services.
+
+### 2. Signatures
+
+- `checkAccess(policy: unknown, { state: AccountState | null, permissions: readonly Permission[], isSuperAdmin: boolean })` in [access.util.ts](../../apps/api/src/infra/auth/utils/access.util.ts) returns `ACCESS_ALLOWED` or an existing access-error code.
+- `hasPermission(ability, permission)` and `isAuthorized({ ability, isSuperAdmin }, authorization)` are shared CASL predicates. NONE concerns privileges only; SUPER_ADMIN requires the flag.
+- Module constants declare `ACCOUNT_POLICIES`, `USER_POLICIES` and `ROLE_POLICIES`. Contracts reference them once through root-exported `access` / `getAccess`.
+
+### 3. Contracts
+
+Explicit public policies contain only `public: true`. Protected policies require `authorization` and may set `public: false` / `allowPendingPasswordSetup`. The strict schema rejects unknown fields, unknown authorization and public/protected mixtures, including own undefined protected fields on public objects. Missing policy is never the default protected policy.
+
+Only account.me and completePasswordSetup permit pending setup; preferences/locale require a completed account with authorization NONE. USER_STATUS preserves the four wire states. Catalog keys remain the seven existing values; sentinel requirements are not grantable role permissions. Pure permissions/policies/schema entries load without oRPC/Hono. No payload, error number, environment key or DB migration is added.
+
+### 4. Validation and error matrix
+
+| Condition | Result |
+| --- | --- |
+| Valid explicit public policy | Allow regardless of actor state |
+| Protected/malformed policy with missing session or deleted actor | UNAUTHORIZED, 401 |
+| Disabled actor | ACCOUNT_DISABLED, 403 |
+| Pending actor without a valid setup exception | PASSWORD_SETUP_REQUIRED, 403 |
+| Eligible actor with missing/malformed/unknown policy or denied authorization | FORBIDDEN, 403 |
+| Ordinary actor with all catalog grants requesting SUPER_ADMIN | FORBIDDEN, 403 |
+| Valid setup exception with a separate denied authorization requirement | FORBIDDEN; setup allowance grants no privilege |
+
+### 5. Good, base and bad cases
+
+Good: a pending account reads itself and completes setup, keeping the calling session while revoking other sessions. Base: an active account accesses a NONE operation without grants. Bad: a super administrator with malformed metadata is rejected; role grants cannot bypass disabled/pending state.
+
+### 6. Required tests
+
+Preserve the pure decision/state/grant matrices and malformed-policy cases in [access tests](../../apps/api/src/infra/auth/utils/access.util.test.ts), fresh context/cookies in [oRPC base tests](../../apps/api/src/infra/orpc/orpc.base.test.ts), and actual implemented-operation coverage with exactly two setup exceptions. Schema and packed-consumer checks establish strict typing and transport-free imports. [Worker tests](../../apps/api/src/worker.test.ts) directly execute pending reads, business denial and password completion inside workerd, retaining cross-runtime session/password checks.
+
+### 7. Wrong and correct
+
+Wrong: infer public access from a missing declaration, treat NONE as anonymous access, or authorize a full-grant ordinary account as a super administrator. Correct: validate the policy, apply account-state precedence, then check its explicit authorization against fresh server-owned grants.
 
 ## Worker smoke test
 
@@ -214,7 +256,7 @@ Send any setup email only after that promise succeeds. The transaction's rollbac
 
 ### 1. Scope and trigger
 
-[Role contracts](../../packages/contracts/src/modules/role/role.contract.ts) and [router integration tests](../../apps/api/src/modules/role/role.router.test.ts) define seven operations. `role.list` requires `role.read`; create/update/delete/restore/addMembers/removeMember require full `"super-admin"` access. Missing session, deleted, disabled and pending account state outrank that flag; an ordinary account with every catalog permission still cannot write roles.
+[Role contracts](../../packages/contracts/src/modules/role/role.contract.ts) and [router integration tests](../../apps/api/src/modules/role/role.router.test.ts) define seven operations. `role.list` requires `PERMISSION.ROLE.READ`; create/update/delete/restore/addMembers/removeMember require `AUTHORIZATION.SUPER_ADMIN`. Missing session, deleted, disabled and pending account state outrank that flag; an ordinary account with every catalog permission still cannot write roles.
 
 ### 2. Signatures
 

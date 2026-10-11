@@ -1,5 +1,6 @@
 import type { users } from "#/infra/db/schema/auth.table.ts";
-import type { UserStatus } from "@tenon/contracts";
+import { USER_STATUS } from "@tenon/contracts/schemas";
+import type { UserStatus } from "@tenon/contracts/schemas";
 
 type User = typeof users.$inferSelect;
 
@@ -14,13 +15,13 @@ export type AccountState = UserStatus;
 // a deleted account never reveals that it is also disabled.
 export function getAccountState(account: AccountStateFields): AccountState {
   if (account.deletedAt) {
-    return "deleted";
+    return USER_STATUS.DELETED;
   }
   if (account.disabledAt) {
-    return "disabled";
+    return USER_STATUS.DISABLED;
   }
   if (account.isPasswordSetupRequired) {
-    return "password-setup-required";
+    return USER_STATUS.PASSWORD_SETUP_REQUIRED;
   }
-  return "active";
+  return USER_STATUS.ACTIVE;
 }

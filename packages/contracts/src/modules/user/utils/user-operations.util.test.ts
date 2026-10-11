@@ -1,7 +1,7 @@
 import { expect, it } from "vite-plus/test";
 
 import { USER_OPERATIONS } from "#/modules/user/constants/user-operations.constants.ts";
-import { USER_STATUSES } from "#/modules/user/schemas/user.schema.ts";
+import { USER_STATUS, USER_STATUSES } from "#/modules/user/schemas/user.schema.ts";
 
 import { getAllowedUserOperations } from "./user-operations.util.ts";
 
@@ -10,46 +10,51 @@ const OTHER_ID = "019a17e4-3c4b-7000-8000-000000000002";
 
 const OPERATION_CASES = [
   {
-    status: "active",
+    status: USER_STATUS.ACTIVE,
     isSuperAdmin: false,
     isSelf: false,
     allowed: ["update", "disable", "delete", "resetPassword", "setRoles"],
   },
-  { status: "active", isSuperAdmin: false, isSelf: true, allowed: ["update", "setRoles"] },
-  { status: "active", isSuperAdmin: true, isSelf: false, allowed: [] },
-  { status: "active", isSuperAdmin: true, isSelf: true, allowed: [] },
   {
-    status: "password-setup-required",
+    status: USER_STATUS.ACTIVE,
+    isSuperAdmin: false,
+    isSelf: true,
+    allowed: ["update", "setRoles"],
+  },
+  { status: USER_STATUS.ACTIVE, isSuperAdmin: true, isSelf: false, allowed: [] },
+  { status: USER_STATUS.ACTIVE, isSuperAdmin: true, isSelf: true, allowed: [] },
+  {
+    status: USER_STATUS.PASSWORD_SETUP_REQUIRED,
     isSuperAdmin: false,
     isSelf: false,
     allowed: ["update", "disable", "delete", "resetPassword", "setRoles", "sendSetupEmail"],
   },
   {
-    status: "password-setup-required",
+    status: USER_STATUS.PASSWORD_SETUP_REQUIRED,
     isSuperAdmin: false,
     isSelf: true,
     allowed: ["update", "setRoles", "sendSetupEmail"],
   },
-  { status: "password-setup-required", isSuperAdmin: true, isSelf: false, allowed: [] },
-  { status: "password-setup-required", isSuperAdmin: true, isSelf: true, allowed: [] },
+  { status: USER_STATUS.PASSWORD_SETUP_REQUIRED, isSuperAdmin: true, isSelf: false, allowed: [] },
+  { status: USER_STATUS.PASSWORD_SETUP_REQUIRED, isSuperAdmin: true, isSelf: true, allowed: [] },
   {
-    status: "disabled",
+    status: USER_STATUS.DISABLED,
     isSuperAdmin: false,
     isSelf: false,
     allowed: ["update", "enable", "delete", "resetPassword", "setRoles"],
   },
   {
-    status: "disabled",
+    status: USER_STATUS.DISABLED,
     isSuperAdmin: false,
     isSelf: true,
     allowed: ["update", "enable", "setRoles"],
   },
-  { status: "disabled", isSuperAdmin: true, isSelf: false, allowed: [] },
-  { status: "disabled", isSuperAdmin: true, isSelf: true, allowed: [] },
-  { status: "deleted", isSuperAdmin: false, isSelf: false, allowed: ["restore"] },
-  { status: "deleted", isSuperAdmin: false, isSelf: true, allowed: ["restore"] },
-  { status: "deleted", isSuperAdmin: true, isSelf: false, allowed: [] },
-  { status: "deleted", isSuperAdmin: true, isSelf: true, allowed: [] },
+  { status: USER_STATUS.DISABLED, isSuperAdmin: true, isSelf: false, allowed: [] },
+  { status: USER_STATUS.DISABLED, isSuperAdmin: true, isSelf: true, allowed: [] },
+  { status: USER_STATUS.DELETED, isSuperAdmin: false, isSelf: false, allowed: ["restore"] },
+  { status: USER_STATUS.DELETED, isSuperAdmin: false, isSelf: true, allowed: ["restore"] },
+  { status: USER_STATUS.DELETED, isSuperAdmin: true, isSelf: false, allowed: [] },
+  { status: USER_STATUS.DELETED, isSuperAdmin: true, isSelf: true, allowed: [] },
 ] as const;
 
 it("covers all sixteen account-state, super-administrator and self combinations", () => {

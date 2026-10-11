@@ -1,8 +1,9 @@
+import { access } from "#/common/utils/access.util.ts";
 import { base } from "#/errors/common-errors.base.ts";
 import { rpcErrorDataSchema } from "#/errors/schemas/rpc-error.schema.ts";
-import { access } from "#/permissions/utils/access.util.ts";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
+import { ROLE_POLICIES } from "./constants/role-policies.constants.ts";
 import { roleSearchConfig } from "./factories/role-search.factory.ts";
 import { addRoleMembersInputSchema } from "./schemas/add-role-members.schema.ts";
 import { createRoleInputSchema } from "./schemas/create-role.schema.ts";
@@ -48,36 +49,36 @@ const MEMBER_ERRORS = {
 };
 export const roleContract = {
   list: base
-    .meta(access("role.read"))
+    .meta(access(ROLE_POLICIES.list))
     .input(roleSearchConfig.offsetInput)
     .output(roleSearchConfig.offsetOutput),
   create: base
-    .meta(access("super-admin"))
+    .meta(access(ROLE_POLICIES.create))
     .errors({ ...ROLE_KEY_ERRORS, ...ROLE_NAME_ERRORS })
     .input(createRoleInputSchema)
     .output(roleTargetSchema),
   update: base
-    .meta(access("super-admin"))
+    .meta(access(ROLE_POLICIES.update))
     .errors({ ...ROLE_STATE_ERRORS, ...ROLE_NAME_ERRORS })
     .input(updateRoleInputSchema)
     .output(roleTargetSchema),
   delete: base
-    .meta(access("super-admin"))
+    .meta(access(ROLE_POLICIES.delete))
     .errors(ROLE_STATE_ERRORS)
     .input(roleTargetSchema)
     .output(roleTargetSchema),
   restore: base
-    .meta(access("super-admin"))
+    .meta(access(ROLE_POLICIES.restore))
     .errors({ ...ROLE_STATE_ERRORS, ...ROLE_KEY_ERRORS, ...ROLE_NAME_ERRORS })
     .input(roleTargetSchema)
     .output(roleTargetSchema),
   addMembers: base
-    .meta(access("super-admin"))
+    .meta(access(ROLE_POLICIES.addMembers))
     .errors(MEMBER_ERRORS)
     .input(addRoleMembersInputSchema)
     .output(roleTargetSchema),
   removeMember: base
-    .meta(access("super-admin"))
+    .meta(access(ROLE_POLICIES.removeMember))
     .errors(MEMBER_ERRORS)
     .input(removeRoleMemberInputSchema)
     .output(roleTargetSchema),

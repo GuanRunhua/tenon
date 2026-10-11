@@ -14,22 +14,24 @@ import type {
   User,
   UserStatus,
 } from "@tenon/contracts";
-import type { Permission } from "@tenon/contracts/permissions";
+import type { Authorization, Permission } from "@tenon/contracts/permissions";
+import type { AccessPolicy } from "@tenon/contracts/policies";
 import type { CompletePasswordSetupInput, UpdatePreferencesInput } from "@tenon/contracts/schemas";
 import type { TenonBusinessException, TenonInternalException } from "@tenon/exceptions";
 
-// Import schemas first so a shared output chunk cannot hide an accidental oRPC runtime dependency.
+// Load all pure entries before the root so cached chunks cannot hide transport dependencies.
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
-    assert.doesNotMatch(specifier, /^@orpc\//);
+    assert.doesNotMatch(specifier, /^(?:@orpc\/|hono(?:\/|$))/);
     return nextResolve(specifier, context);
   },
 });
 const schemas = await import("@tenon/contracts/schemas");
+const permissions = await import("@tenon/contracts/permissions");
+const policies = await import("@tenon/contracts/policies");
 hooks.deregister();
 const contracts = await import("@tenon/contracts");
 const errors = await import("@tenon/contracts/errors");
-const permissions = await import("@tenon/contracts/permissions");
 const exceptions = await import("@tenon/exceptions");
 
 assert.equal(schemas.passwordSchema.safeParse("short").success, false);
@@ -40,8 +42,43 @@ assert.deepEqual(schemas.updatePreferencesInputSchema.parse({ layout: { tabs: fa
 assert.equal(schemas.appearanceSchema.parse({}).layout.tabMaxWidth, 200);
 assert.equal(contracts.passwordSchema, schemas.passwordSchema);
 assert.equal(typeof errors.base.input, "function");
-assert.equal(permissions.getAccess(contracts.orpcContract.account.me), "signed-in");
+assert.deepEqual(
+  contracts.getAccess(contracts.orpcContract.account.me),
+  policies.ACCOUNT_POLICIES.me,
+);
 assert.equal(permissions.defineAbilityFor([]).can("read", "user"), false);
+assert.deepEqual(permissions.PERMISSIONS, [
+  "user.read",
+  "user.create",
+  "user.update",
+  "user.disable",
+  "user.delete",
+  "user.resetPassword",
+  "role.read",
+]);
+assert.equal(new Set(permissions.PERMISSIONS).size, 7);
+assert.deepEqual(schemas.USER_STATUSES, Object.values(schemas.USER_STATUS));
+assert.equal(
+  permissions.hasPermission(
+    permissions.defineAbilityFor([permissions.PERMISSION.USER.READ]),
+    permissions.PERMISSION.USER.READ,
+  ),
+  true,
+);
+assert.equal(
+  permissions.isAuthorized(
+    { ability: permissions.defineAbilityFor(permissions.PERMISSIONS), isSuperAdmin: false },
+    permissions.AUTHORIZATION.SUPER_ADMIN,
+  ),
+  false,
+);
+assert.equal(
+  policies.accessPolicySchema.safeParse({
+    public: true,
+    authorization: permissions.AUTHORIZATION.NONE,
+  }).success,
+  false,
+);
 
 // The contracts dependency and a direct consumer must resolve one physical exception implementation.
 const requireFromContracts = createRequire(import.meta.resolve("@tenon/contracts"));
@@ -61,6 +98,47 @@ type Equal<Left, Right> =
     : false;
 type Inputs = InferRouterContractInputs<typeof contracts.orpcContract>;
 type Outputs = InferRouterContractOutputs<typeof contracts.orpcContract>;
+type _Authorization = Assert<
+  Equal<
+    Authorization,
+    | "user.read"
+    | "user.create"
+    | "user.update"
+    | "user.disable"
+    | "user.delete"
+    | "user.resetPassword"
+    | "role.read"
+    | "none"
+    | "super-admin"
+  >
+>;
+type _PolicyCreateKey = Assert<
+  Equal<typeof policies.USER_POLICIES.create.authorization, "user.create">
+>;
+type _NamedUserStatus = Assert<Equal<typeof schemas.USER_STATUS.ACTIVE, "active">>;
+// Public/protected exclusivity must survive declaration emission and predeclared objects.
+function checkPackedPolicyTypes() {
+  const publicPolicy: AccessPolicy = { public: true };
+  const protectedPolicy: AccessPolicy = { authorization: permissions.AUTHORIZATION.NONE };
+  // @ts-expect-error A protected policy must name its authorization requirement.
+  const missingAuthorization: AccessPolicy = {};
+  const mixedPolicy = { public: true, authorization: permissions.AUTHORIZATION.NONE } as const;
+  // @ts-expect-error Public policies cannot carry protected authorization.
+  const invalidPublic: AccessPolicy = mixedPolicy;
+  // @ts-expect-error Account-state exceptions apply only to protected policies.
+  const publicSetupException: AccessPolicy = { public: true, allowPendingPasswordSetup: true };
+  // @ts-expect-error A retired requirement is not a current policy.
+  const retiredPolicy: AccessPolicy = { authorization: "authenticated" };
+  void [
+    publicPolicy,
+    protectedPolicy,
+    missingAuthorization,
+    invalidPublic,
+    publicSetupException,
+    retiredPolicy,
+  ];
+}
+void checkPackedPolicyTypes;
 type _LocaleInput = Assert<Equal<Inputs["account"]["updateLocale"], { locale: "en" | "zh-CN" }>>;
 type _SetupInput = Assert<
   Equal<Inputs["account"]["completePasswordSetup"], { newPassword: string }>
@@ -211,10 +289,19 @@ assert.deepEqual(contracts.userSearchConfig.input.parse({}), {
   pageSize: 20,
   sort: "-createdAt",
 });
-assert.equal(permissions.getAccess(contracts.orpcContract.user.list), "user.read");
-assert.equal(permissions.getAccess(contracts.orpcContract.user.restore), "user.delete");
 assert.deepEqual(
-  contracts.getAllowedUserOperations({ id: userId, status: "active", isSuperAdmin: false }, userId),
+  contracts.getAccess(contracts.orpcContract.user.list),
+  policies.USER_POLICIES.list,
+);
+assert.deepEqual(
+  contracts.getAccess(contracts.orpcContract.user.restore),
+  policies.USER_POLICIES.restore,
+);
+assert.deepEqual(
+  contracts.getAllowedUserOperations(
+    { id: userId, status: schemas.USER_STATUS.ACTIVE, isSuperAdmin: false },
+    userId,
+  ),
   ["update", "setRoles"],
 );
 const deletedUserError = new exceptions.TenonConflictException(
@@ -368,9 +455,18 @@ assert.deepEqual(formattedConfig.filters, {
   instant: { type: "dateTime" },
   amount: { type: "number" },
 });
-assert.equal(permissions.getAccess(contracts.orpcContract.role.create), "super-admin");
-assert.equal(permissions.getAccess(contracts.orpcContract.role.list), "role.read");
-assert.equal(schemas.rolePermissionsSchema.safeParse(["user.create"]).success, false);
+assert.deepEqual(
+  contracts.getAccess(contracts.orpcContract.role.create),
+  policies.ROLE_POLICIES.create,
+);
+assert.deepEqual(
+  contracts.getAccess(contracts.orpcContract.role.list),
+  policies.ROLE_POLICIES.list,
+);
+assert.equal(
+  schemas.rolePermissionsSchema.safeParse([permissions.PERMISSION.USER.CREATE]).success,
+  false,
+);
 assert.deepEqual(schemas.setUserRolesInputSchema.parse({ userId, roleIds: [] }), {
   userId,
   roleIds: [],

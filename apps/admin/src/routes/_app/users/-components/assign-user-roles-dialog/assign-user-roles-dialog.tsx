@@ -1,19 +1,23 @@
 import NiceModal from "@ebay/nice-modal-react";
 import { revalidateLogic, useForm } from "@tanstack/react-form";
-import { getRouteApi } from "@tanstack/react-router";
 import { Trans, useTranslation } from "react-i18next";
 
+import { Can } from "#/components/layout/can/can.tsx";
 import { useSetUserRoles } from "#/lib/apis/user/set-user-roles.api.ts";
 import { getFieldErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { FormDialog } from "#/routes/_app/-components/form-dialog/form-dialog.tsx";
 import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts";
 import { RolePicker } from "#/routes/_app/users/-components/role-picker/role-picker.tsx";
 import type { User } from "@tenon/contracts";
+import { USER_POLICIES } from "@tenon/contracts/policies";
 import { setUserRolesInputSchema } from "@tenon/contracts/schemas";
 // Only the actual super-administrator flag permits mounting assignment reads and writes.
 export const AssignUserRolesDialog = NiceModal.create((props: TableDialogProps<{ user: User }>) => {
-  const { me } = getRouteApi("/_app").useRouteContext();
-  return me.isSuperAdmin ? <AssignmentForm {...props} /> : null;
+  return (
+    <Can authorization={USER_POLICIES.setRoles.authorization}>
+      <AssignmentForm {...props} />
+    </Can>
+  );
 });
 // All current roles seed local selection even when their catalog rows are on another page.
 function AssignmentForm({ user, ...dialog }: TableDialogProps<{ user: User }>) {

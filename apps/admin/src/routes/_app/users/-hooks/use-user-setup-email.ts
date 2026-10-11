@@ -6,6 +6,7 @@ import {
   invalidateSignInOptions,
 } from "#/lib/apis/account/get-sign-in-options.api.ts";
 import type { User } from "@tenon/contracts";
+import { USER_STATUS } from "@tenon/contracts/schemas";
 import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 // An unavailable mail provider retires only this dialog's mail choice; disabled users never receive setup mail.
 export function useUserSetupEmail(status?: User["status"]) {
@@ -14,7 +15,7 @@ export function useUserSetupEmail(status?: User["status"]) {
   const [isUnavailable, setIsUnavailable] = useState(false);
   return {
     canSendEmail:
-      !isUnavailable && status !== "disabled" && options.data?.canResetPassword === true,
+      !isUnavailable && status !== USER_STATUS.DISABLED && options.data?.canResetPassword === true,
     async handleError(error: unknown) {
       if (
         error instanceof TenonRemoteException &&

@@ -21,6 +21,7 @@ import {
   TEST_ORIGIN,
 } from "#test/runtime.ts";
 import { userSearchConfig } from "@tenon/contracts";
+import { PERMISSION } from "@tenon/contracts/permissions";
 import { appearanceSchema } from "@tenon/contracts/schemas";
 
 import workerEntry from "./worker.ts";
@@ -300,6 +301,98 @@ test("passwords and sessions work from Node to workerd and back after a self-ser
   ).resolves.toStrictEqual(expectedUser);
 });
 
+test("workerd directly admits pending account reads and setup but denies business operations before setup", async () => {
+  const password = crypto.randomUUID();
+  const newPassword = crypto.randomUUID();
+  const { user } = await runtime.auth.api.createUser({
+    body: {
+      email: `${crypto.randomUUID()}@example.test`,
+      name: "Pending Worker administrator",
+      password,
+      data: { isSuperAdmin: true, isPasswordSetupRequired: true },
+    },
+  });
+  const signedIn = await requestWorker(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email: user.email, password },
+      { "x-real-ip": "198.18.12.1" },
+    ),
+  );
+  expect(signedIn.status).toBe(200);
+  const cookie = getSessionCookie(signedIn);
+  let lastStatus: number | undefined;
+  const workerPending = createRpcClient(
+    async (request) => {
+      const response = await requestWorker(request);
+      lastStatus = response.status;
+      return response;
+    },
+    { cookie },
+  );
+  await expect(workerPending.account.me()).resolves.toMatchObject({
+    id: user.id,
+    isSuperAdmin: true,
+    isPasswordSetupRequired: true,
+  });
+  await expect(workerPending.user.list({})).rejects.toMatchObject({
+    code: "PASSWORD_SETUP_REQUIRED",
+    data: { tenon: { codeNumber: 11002 } },
+  });
+  expect(lastStatus).toBe(403);
+  await expect(workerPending.account.updateLocale({ locale: "zh-CN" })).rejects.toMatchObject({
+    code: "PASSWORD_SETUP_REQUIRED",
+  });
+  expect(lastStatus).toBe(403);
+  expect(
+    await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } }),
+  ).toBeUndefined();
+  const anotherSession = await runtime.request(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email: user.email, password },
+      { "x-real-ip": "198.18.12.2" },
+    ),
+  );
+  expect(anotherSession.status).toBe(200);
+  const otherCookie = getSessionCookie(anotherSession);
+
+  // Completion runs inside the bundled Worker; the calling cookie survives in both runtimes.
+  await expect(
+    workerPending.account.completePasswordSetup({ newPassword }),
+  ).resolves.toBeUndefined();
+  for (const request of [requestWorker, runtime.request]) {
+    await expect(createRpcClient(request, { cookie }).account.me()).resolves.toMatchObject({
+      id: user.id,
+      isPasswordSetupRequired: false,
+    });
+    await expect(
+      createRpcClient(request, { cookie: otherCookie }).account.me(),
+    ).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
+  }
+  await expect(workerPending.user.list({ q: user.email })).resolves.toMatchObject({
+    items: [{ id: user.id }],
+  });
+  const oldPassword = await runtime.request(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email: user.email, password },
+      { "x-real-ip": "198.18.12.3" },
+    ),
+  );
+  expect(oldPassword.status).toBe(401);
+  const newSignIn = await runtime.request(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email: user.email, password: newPassword },
+      { "x-real-ip": "198.18.12.4" },
+    ),
+  );
+  expect(newSignIn.status).toBe(200);
+});
+
 test("user management in the real workerd bundle shares credentials, sessions, lists and audit writes with Node", async () => {
   const adminPassword = crypto.randomUUID();
   const { user: admin } = await runtime.auth.api.createUser({
@@ -556,7 +649,11 @@ test("role writes in workerd change the next permission decision with the same c
   const nodeMember = createRpcClient(runtime.request, { cookie });
   await expect(workerMember.role.list({})).rejects.toMatchObject({ code: "FORBIDDEN" });
   const key = crypto.randomUUID();
-  const role = await workerAdmin.role.create({ key, nameEn: key, permissions: ["role.read"] });
+  const role = await workerAdmin.role.create({
+    key,
+    nameEn: key,
+    permissions: [PERMISSION.ROLE.READ],
+  });
   expect(role).toStrictEqual({ roleId: expect.any(String) });
   await workerAdmin.user.setRoles({ userId: user.id, roleIds: [role.roleId] });
   expect((await workerMember.account.me()).permissions).toStrictEqual(["role.read"]);

@@ -71,7 +71,7 @@ Exceptions and contracts each own a `vite.config.ts` with a `pack` block for run
 
 ### Artifact contract
 
-Public exports resolve to `dist` JavaScript and declarations in every environment; packed `files` contains `dist`. Exceptions keeps its root entry; contracts keeps root, errors, permissions and schemas. Runtime dependencies stay external, preserving one exception implementation and a schemas runtime graph without oRPC. The private source import map is for source tooling; emitted files must not contain `#/` imports.
+Public exports resolve to `dist` JavaScript and declarations in every environment; packed `files` contains `dist`. Exceptions keeps its root entry; contracts keeps root, errors, permissions, policies and schemas. Runtime dependencies stay external, preserving one exception implementation and schemas/permissions/policies runtime graphs without oRPC. The root owns metadata adaptation. The private source import map is for source tooling; emitted files must not contain `#/` imports.
 
 ### Validation and failures
 

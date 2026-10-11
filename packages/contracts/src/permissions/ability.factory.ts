@@ -2,6 +2,7 @@ import { createMongoAbility } from "@casl/ability";
 
 import type { Permission } from "./constants/permission-catalog.constants.ts";
 
+// API and Admin translate the same permission keys into CASL action/subject rules.
 export function defineAbilityFor(permissions: readonly Permission[]) {
   return createMongoAbility(
     permissions.map((permission: string) => {
@@ -13,3 +14,5 @@ export function defineAbilityFor(permissions: readonly Permission[]) {
     }),
   );
 }
+
+export type AppAbility = ReturnType<typeof defineAbilityFor>;

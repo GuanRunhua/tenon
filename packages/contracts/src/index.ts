@@ -5,7 +5,9 @@ export type { Locale } from "./common/schemas/locale.schema.ts";
 export type { UpdateLocaleInput } from "./modules/account/schemas/update-locale.schema.ts";
 export type { CompletePasswordSetupInput } from "./modules/account/schemas/complete-password-setup.schema.ts";
 export { orpcContract } from "./orpc.contract.ts";
+export { access, getAccess } from "./common/utils/access.util.ts";
 export {
+  USER_STATUS,
   USER_STATUSES,
   userStatusSchema,
   userNameSchema,

@@ -12,6 +12,7 @@ import { loadRouteNamespaces } from "#/lib/utils/route-namespaces.util.ts";
 import { defineAbilityFor } from "@tenon/contracts/permissions";
 
 import { DialogProvider } from "./-components/dialog-provider/dialog-provider.tsx";
+import { usePermissionSync } from "./-hooks/use-permission-sync.ts";
 import { redirectFromMenuParent } from "./-utils/menu-parent-redirect.util.ts";
 import { sweepTableSettings } from "./-utils/table-settings-storage.util.ts";
 
@@ -55,6 +56,7 @@ export const Route = createFileRoute("/_app")({
 
 // The tab owner survives a hidden bar on phones and the account's tabs preference.
 function AuthenticatedLayout() {
+  usePermissionSync();
   useEffect(() => {
     if (!hasSweptTableSettings) {
       hasSweptTableSettings = true;

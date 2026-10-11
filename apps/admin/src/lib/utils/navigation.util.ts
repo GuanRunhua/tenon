@@ -4,7 +4,7 @@ import type { ParseKeys } from "i18next";
 
 import { NAV_GROUPS } from "#/lib/constants/navigation.constants.ts";
 import type { NavGroupId } from "#/lib/types/navigation.types.ts";
-import { defineAbilityFor } from "@tenon/contracts/permissions";
+import { defineAbilityFor, hasPermission } from "@tenon/contracts/permissions";
 
 // The route fields the menu reads, as the router's `routesById` holds them.
 export type NavRoute = {
@@ -91,12 +91,7 @@ function buildMenu(routes: readonly NavRoute[], ability: ReturnType<typeof defin
       if (!title) {
         throw new Error(`Menu route ${route.fullPath} needs a staticData.title`);
       }
-      const isAllowed =
-        !nav.permission ||
-        ability.can(
-          nav.permission.slice(nav.permission.indexOf(".") + 1),
-          nav.permission.slice(0, nav.permission.indexOf(".")),
-        );
+      const isAllowed = !nav.permission || hasPermission(ability, nav.permission);
       const item: NavItem = {
         id: route.id,
         to: route.fullPath,

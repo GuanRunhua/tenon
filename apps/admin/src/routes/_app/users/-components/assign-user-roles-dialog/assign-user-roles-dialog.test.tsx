@@ -1,20 +1,27 @@
 // @vitest-environment jsdom
 import NiceModal from "@ebay/nice-modal-react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterContextProvider,
+} from "@tanstack/react-router";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
+import { setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { SendUserSetupEmailDialog } from "#/routes/_app/users/-components/send-user-setup-email-dialog/send-user-setup-email-dialog.tsx";
+import { defineAbilityFor, PERMISSIONS } from "@tenon/contracts/permissions";
+import { appearanceSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { AssignUserRolesDialog } from "./assign-user-roles-dialog.tsx";
-const actor = vi.hoisted(() => ({ isSuperAdmin: true }));
-vi.mock("@tanstack/react-router", () => ({
-  getRouteApi: () => ({ useRouteContext: () => ({ me: actor }) }),
-}));
+const actor = { isSuperAdmin: true };
 const USER = {
   id: "019a17e4-3c4b-7000-8000-000000000020",
   name: "Member",
@@ -33,6 +40,21 @@ const USER = {
 } as const;
 let root: ReturnType<typeof createRoot> | undefined;
 let cache: QueryClient | undefined;
+let account: ReturnType<typeof createAccount>;
+
+// Router and Query share the same session fixture, including native follow-up account reads.
+function createAccount() {
+  return {
+    id: "019a17e4-3c4b-7000-8000-000000000001",
+    name: "Administrator",
+    email: "admin@example.test",
+    locale: "en" as const,
+    isPasswordSetupRequired: false,
+    isSuperAdmin: actor.isSuperAdmin,
+    permissions: actor.isSuperAdmin ? [...PERMISSIONS] : [],
+    appearance: appearanceSchema.parse({}),
+  };
+}
 afterEach(async () => {
   await act(async () => root?.unmount());
   root = undefined;
@@ -48,6 +70,21 @@ async function mount() {
   await i18n.loadNamespaces(["user", "role"]);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   cache = queryClient;
+  account = createAccount();
+  setCachedAccount(queryClient, account);
+  const base = createRootRoute();
+  const app = createRoute({
+    getParentRoute: () => base,
+    id: "_app",
+    beforeLoad: () => ({ me: account, ability: defineAbilityFor(account.permissions) }),
+  });
+  const home = createRoute({ getParentRoute: () => app, path: "/" });
+  const router = createRouter({
+    routeTree: base.addChildren([app.addChildren([home])]),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+    isServer: false,
+  });
+  await router.load();
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -55,7 +92,9 @@ async function mount() {
     root?.render(
       <QueryClientProvider client={queryClient}>
         <I18nextProvider i18n={i18n}>
-          <NiceModal.Provider />
+          <RouterContextProvider router={router}>
+            <NiceModal.Provider />
+          </RouterContextProvider>
         </I18nextProvider>
       </QueryClientProvider>,
     ),
@@ -85,6 +124,9 @@ it("seeds off-page roles and submits clear-to-empty replacement exactly once", a
   await mount();
   let input: unknown;
   const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, options) => {
+    if (requestPath(url).endsWith("account/me")) {
+      return Response.json({ json: account });
+    }
     if (requestPath(url).endsWith("role/list")) {
       return Response.json({
         json: {

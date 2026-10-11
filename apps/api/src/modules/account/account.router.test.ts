@@ -12,7 +12,7 @@ import {
   TEST_ORIGIN,
 } from "#test/runtime.ts";
 import { PERMISSIONS } from "@tenon/contracts/permissions";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { appearanceSchema, USER_STATUS } from "@tenon/contracts/schemas";
 
 let runtime: ReturnType<typeof createTestRuntime>;
 
@@ -714,14 +714,16 @@ it("rejects invalid appearance patches and account states before writing prefere
     expect(response.status).toBe(400);
     await expect(response.json()).resolves.toMatchObject({ json: { code: "BAD_REQUEST" } });
   }
-  for (const state of ["disabled", "deleted"] as const) {
+  for (const state of [USER_STATUS.DISABLED, USER_STATUS.DELETED]) {
     await runtime.db
       .update(users)
-      .set(state === "disabled" ? { disabledAt: new Date() } : { deletedAt: new Date() })
+      .set(state === USER_STATUS.DISABLED ? { disabledAt: new Date() } : { deletedAt: new Date() })
       .where(eq(users.id, user.id));
     await expect(
       createRpcClient(runtime.request, { cookie }).account.updatePreferences({ themeMode: "dark" }),
-    ).rejects.toMatchObject({ code: state === "disabled" ? "ACCOUNT_DISABLED" : "UNAUTHORIZED" });
+    ).rejects.toMatchObject({
+      code: state === USER_STATUS.DISABLED ? "ACCOUNT_DISABLED" : "UNAUTHORIZED",
+    });
   }
   expect(
     await runtime.db.query.userPreferences.findMany({ where: { userId: user.id } }),

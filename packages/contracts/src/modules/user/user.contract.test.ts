@@ -1,58 +1,60 @@
 import { expect, it } from "vite-plus/test";
 
+import { getAccess } from "#/common/utils/access.util.ts";
 import { base } from "#/errors/common-errors.base.ts";
 import { rpcErrorDataSchema } from "#/errors/schemas/rpc-error.schema.ts";
-import { getAccess } from "#/permissions/utils/access.util.ts";
+import { AUTHORIZATION } from "#/permissions/constants/authorization.constants.ts";
+import { PERMISSION } from "#/permissions/constants/permission-catalog.constants.ts";
 
 import { userSearchConfig } from "./factories/user-search.factory.ts";
 import { userTargetSchema } from "./schemas/user-target.schema.ts";
 import { userContract } from "./user.contract.ts";
 
 const USER_PROCEDURES = [
-  { operation: "list", permission: "user.read", errors: [] },
+  { operation: "list", permission: PERMISSION.USER.READ, errors: [] },
   {
     operation: "create",
-    permission: "user.create",
+    permission: PERMISSION.USER.CREATE,
     errors: ["EMAIL_TAKEN", "EMAIL_BELONGS_TO_DELETED_USER"],
   },
   {
     operation: "update",
-    permission: "user.update",
+    permission: PERMISSION.USER.UPDATE,
     errors: ["USER_PROTECTED", "USER_STATE_CONFLICT"],
   },
   {
     operation: "disable",
-    permission: "user.disable",
+    permission: PERMISSION.USER.DISABLE,
     errors: ["USER_PROTECTED", "USER_STATE_CONFLICT"],
   },
   {
     operation: "enable",
-    permission: "user.disable",
+    permission: PERMISSION.USER.DISABLE,
     errors: ["USER_PROTECTED", "USER_STATE_CONFLICT"],
   },
   {
     operation: "delete",
-    permission: "user.delete",
+    permission: PERMISSION.USER.DELETE,
     errors: ["USER_PROTECTED", "USER_STATE_CONFLICT"],
   },
   {
     operation: "restore",
-    permission: "user.delete",
+    permission: PERMISSION.USER.DELETE,
     errors: ["USER_PROTECTED", "USER_STATE_CONFLICT"],
   },
   {
     operation: "resetPassword",
-    permission: "user.resetPassword",
+    permission: PERMISSION.USER.RESET_PASSWORD,
     errors: ["USER_PROTECTED", "USER_STATE_CONFLICT", "SETUP_EMAIL_UNAVAILABLE"],
   },
   {
     operation: "setRoles",
-    permission: "super-admin",
+    permission: AUTHORIZATION.SUPER_ADMIN,
     errors: ["USER_PROTECTED", "USER_STATE_CONFLICT", "ROLE_STATE_CONFLICT"],
   },
   {
     operation: "sendSetupEmail",
-    permission: "user.create",
+    permission: PERMISSION.USER.CREATE,
     errors: ["USER_PROTECTED", "USER_STATE_CONFLICT", "SETUP_EMAIL_UNAVAILABLE"],
   },
 ] as const;
@@ -70,7 +72,7 @@ it.each(USER_PROCEDURES)(
   ({ operation, permission, errors }) => {
     expect(userContract).toBeDefined();
     const procedure = userContract[operation];
-    expect(getAccess(procedure)).toBe(permission);
+    expect(getAccess(procedure)).toStrictEqual({ authorization: permission });
     expect(Object.keys(procedure["~orpc"].errorMap).sort()).toStrictEqual(
       [...Object.keys(base["~orpc"].errorMap), ...errors].sort(),
     );

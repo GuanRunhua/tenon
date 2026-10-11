@@ -16,6 +16,7 @@ import type {
 } from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
 import { useStableRowActionCallback } from "#/routes/_app/-hooks/use-stable-row-action-callback.ts";
 import { USER_STATUS_OPTIONS } from "#/routes/_app/users/-constants/user-status.constants.ts";
+import { hasAnyUserOperation } from "#/routes/_app/users/-utils/user-menu-items.util.ts";
 import { userSearchConfig } from "@tenon/contracts";
 import type { User, UserOperation, ListPagination } from "@tenon/contracts";
 
@@ -37,11 +38,7 @@ export function UserTable<Pagination extends ListPagination = "offset">({
 }: UserTableProps<Pagination>) {
   const handleAction = useStableRowActionCallback(onAction);
   const { me, ability } = getRouteApi("/_app").useRouteContext();
-  const hasActions =
-    me.isSuperAdmin ||
-    ["create", "update", "disable", "delete", "resetPassword"].some((action) =>
-      ability.can(action, "user"),
-    );
+  const hasActions = hasAnyUserOperation({ ability, isSuperAdmin: me.isSuperAdmin });
   const { t, i18n } = useTranslation(["user", "common"]);
   const columns = useMemo(
     () =>

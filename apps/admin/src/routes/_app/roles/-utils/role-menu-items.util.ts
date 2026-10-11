@@ -2,8 +2,18 @@ import { RiEditLine, RiGroupLine, RiDeleteBinLine, RiArrowGoBackLine } from "@re
 
 import type { RowActionsMenuItem } from "#/routes/_app/-components/row-actions-menu/row-actions-menu.tsx";
 import type { Role } from "@tenon/contracts";
-import type { defineAbilityFor } from "@tenon/contracts/permissions";
+import { isAuthorized } from "@tenon/contracts/permissions";
+import type { AuthorizationContext, defineAbilityFor } from "@tenon/contracts/permissions";
+import { ROLE_POLICIES, USER_POLICIES } from "@tenon/contracts/policies";
+import type { AccessPolicy } from "@tenon/contracts/policies";
 export type RoleOperation = "update" | "members" | "delete" | "restore";
+// Member management reads the role's users through the user list.
+const ROLE_OPERATION_POLICIES = {
+  update: ROLE_POLICIES.update,
+  members: USER_POLICIES.list,
+  delete: ROLE_POLICIES.delete,
+  restore: ROLE_POLICIES.restore,
+} as const satisfies Record<RoleOperation, AccessPolicy>;
 const ICONS = {
   update: RiEditLine,
   members: RiGroupLine,
@@ -20,28 +30,25 @@ export function getRoleMenuItems(
     onSelect: (operation: RoleOperation) => void;
   },
 ) {
-  const operations: RoleOperation[] = [];
-  if (role.status === "deleted") {
-    if (isSuperAdmin) {
-      operations.push("restore");
-    }
-  } else {
-    if (isSuperAdmin) {
-      operations.push("update");
-    }
-    if (ability.can("read", "user")) {
-      operations.push("members");
-    }
-    if (isSuperAdmin) {
-      operations.push("delete");
-    }
-  }
-  return operations.map((operation): RowActionsMenuItem => ({
-    key: operation,
-    label: actions.label(operation),
-    icon: ICONS[operation],
-    group: operation === "delete" ? "remove" : "edit",
-    tone: operation === "delete" ? "destructive" : undefined,
-    onSelect: () => actions.onSelect(operation),
-  }));
+  const operations: readonly RoleOperation[] =
+    role.status === "deleted" ? ["restore"] : ["update", "members", "delete"];
+  return operations
+    .filter((operation) =>
+      isAuthorized({ ability, isSuperAdmin }, ROLE_OPERATION_POLICIES[operation].authorization),
+    )
+    .map((operation): RowActionsMenuItem => ({
+      key: operation,
+      label: actions.label(operation),
+      icon: ICONS[operation],
+      group: operation === "delete" ? "remove" : "edit",
+      tone: operation === "delete" ? "destructive" : undefined,
+      onSelect: () => actions.onSelect(operation),
+    }));
+}
+
+// The actions column follows the menu's policies; each row's state still filters its own menu.
+export function hasAnyRoleOperation(actor: AuthorizationContext) {
+  return Object.values(ROLE_OPERATION_POLICIES).some((policy) =>
+    isAuthorized(actor, policy.authorization),
+  );
 }

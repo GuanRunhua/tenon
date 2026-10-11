@@ -1,5 +1,7 @@
-export { access, getAccess } from "./utils/access.util.ts";
-export type { Access } from "./utils/access.util.ts";
 export { defineAbilityFor } from "./ability.factory.ts";
-export { PERMISSIONS } from "./constants/permission-catalog.constants.ts";
+export type { AppAbility } from "./ability.factory.ts";
+export { AUTHORIZATION } from "./constants/authorization.constants.ts";
+export { PERMISSION, PERMISSIONS } from "./constants/permission-catalog.constants.ts";
 export type { Permission } from "./constants/permission-catalog.constants.ts";
+export type { Authorization, AuthorizationContext } from "./types/authorization.types.ts";
+export { hasPermission, isAuthorized } from "./utils/authorization.util.ts";

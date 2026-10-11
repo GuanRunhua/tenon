@@ -15,6 +15,7 @@ it("exports form schemas and constants without loading @orpc/contract", async ()
       "PASSWORD_MAX_LENGTH",
       "PASSWORD_MIN_LENGTH",
       "USER_STATUSES",
+      "USER_STATUS",
       "ROLE_STATUSES",
       "addRoleMembersInputSchema",
       "createRoleInputSchema",

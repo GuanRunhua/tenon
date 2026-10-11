@@ -1,8 +1,9 @@
+import { access } from "#/common/utils/access.util.ts";
 import { base } from "#/errors/common-errors.base.ts";
 import { rpcErrorDataSchema } from "#/errors/schemas/rpc-error.schema.ts";
-import { access } from "#/permissions/utils/access.util.ts";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
+import { USER_POLICIES } from "./constants/user-policies.constants.ts";
 import { userSearchConfig } from "./factories/user-search.factory.ts";
 import { createUserInputSchema } from "./schemas/create-user.schema.ts";
 import { resetUserPasswordInputSchema } from "./schemas/reset-user-password.schema.ts";
@@ -23,11 +24,11 @@ const USER_TARGET_ERRORS = {
 
 export const userContract = {
   list: base
-    .meta(access("user.read"))
+    .meta(access(USER_POLICIES.list))
     .input(userSearchConfig.input)
     .output(userSearchConfig.output),
   create: base
-    .meta(access("user.create"))
+    .meta(access(USER_POLICIES.create))
     .errors({
       [TENON_ERRORS.EMAIL_TAKEN.code]: {
         message: TENON_ERRORS.EMAIL_TAKEN.message,
@@ -41,32 +42,32 @@ export const userContract = {
     .input(createUserInputSchema)
     .output(userTargetSchema),
   update: base
-    .meta(access("user.update"))
+    .meta(access(USER_POLICIES.update))
     .errors(USER_TARGET_ERRORS)
     .input(updateUserInputSchema)
     .output(userTargetSchema),
   disable: base
-    .meta(access("user.disable"))
+    .meta(access(USER_POLICIES.disable))
     .errors(USER_TARGET_ERRORS)
     .input(userTargetSchema)
     .output(userTargetSchema),
   enable: base
-    .meta(access("user.disable"))
+    .meta(access(USER_POLICIES.enable))
     .errors(USER_TARGET_ERRORS)
     .input(userTargetSchema)
     .output(userTargetSchema),
   delete: base
-    .meta(access("user.delete"))
+    .meta(access(USER_POLICIES.delete))
     .errors(USER_TARGET_ERRORS)
     .input(userTargetSchema)
     .output(userTargetSchema),
   restore: base
-    .meta(access("user.delete"))
+    .meta(access(USER_POLICIES.restore))
     .errors(USER_TARGET_ERRORS)
     .input(userTargetSchema)
     .output(userTargetSchema),
   resetPassword: base
-    .meta(access("user.resetPassword"))
+    .meta(access(USER_POLICIES.resetPassword))
     .errors({
       ...USER_TARGET_ERRORS,
       [TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE.code]: {
@@ -77,7 +78,7 @@ export const userContract = {
     .input(resetUserPasswordInputSchema)
     .output(userTargetSchema),
   setRoles: base
-    .meta(access("super-admin"))
+    .meta(access(USER_POLICIES.setRoles))
     .errors({
       ...USER_TARGET_ERRORS,
       [TENON_ERRORS.ROLE_STATE_CONFLICT.code]: {
@@ -88,7 +89,7 @@ export const userContract = {
     .input(setUserRolesInputSchema)
     .output(userTargetSchema),
   sendSetupEmail: base
-    .meta(access("user.create"))
+    .meta(access(USER_POLICIES.sendSetupEmail))
     .errors({
       ...USER_TARGET_ERRORS,
       [TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE.code]: {

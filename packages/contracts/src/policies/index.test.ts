@@ -1,0 +1,27 @@
+import { expect, it, vi } from "vite-plus/test";
+
+vi.mock("@orpc/contract", () => {
+  throw new Error("A pure permissions/policies subpath loaded @orpc/contract");
+});
+
+it("exports module policies and permissions without loading a transport runtime", async () => {
+  const policies = await import("./index.ts");
+  const permissions = await import("#/permissions/index.ts");
+  expect(Object.keys(policies).sort()).toStrictEqual([
+    "ACCOUNT_POLICIES",
+    "ROLE_POLICIES",
+    "USER_POLICIES",
+    "accessPolicySchema",
+  ]);
+  expect(Object.keys(permissions).sort()).toStrictEqual([
+    "AUTHORIZATION",
+    "PERMISSION",
+    "PERMISSIONS",
+    "defineAbilityFor",
+    "hasPermission",
+    "isAuthorized",
+  ]);
+  expect(policies.USER_POLICIES.create).toStrictEqual({
+    authorization: permissions.PERMISSION.USER.CREATE,
+  });
+});

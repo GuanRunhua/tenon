@@ -1,4 +1,4 @@
-import { implementer } from "#/infra/orpc/procedure.base.ts";
+import { implementer } from "#/infra/orpc/orpc.base.ts";
 
 import { accountRouter } from "./account/account.router.ts";
 import { roleRouter } from "./role/role.router.ts";

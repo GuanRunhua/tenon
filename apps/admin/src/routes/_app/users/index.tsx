@@ -2,6 +2,7 @@ import { RiUserLine, RiUserAddLine } from "@remixicon/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Trans, useTranslation } from "react-i18next";
 
+import { Can } from "#/components/layout/can/can.tsx";
 import { PageHeader } from "#/components/layout/page-header/page-header.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { useEnableUser } from "#/lib/apis/user/enable-user.api.ts";
@@ -13,6 +14,9 @@ import { createListSearchSchema } from "#/routes/_app/-utils/list-search.util.ts
 import { requirePermission } from "#/routes/_app/-utils/require-permission.util.ts";
 import { userSearchConfig } from "@tenon/contracts";
 import type { User, UserOperation } from "@tenon/contracts";
+import { PERMISSION } from "@tenon/contracts/permissions";
+import { USER_POLICIES } from "@tenon/contracts/policies";
+import { USER_STATUS } from "@tenon/contracts/schemas";
 
 import { AssignUserRolesDialog } from "./-components/assign-user-roles-dialog/assign-user-roles-dialog.tsx";
 import { CreateUserDialog } from "./-components/create-user-dialog/create-user-dialog.tsx";
@@ -26,11 +30,11 @@ import { UserTable } from "./-components/user-table/user-table.tsx";
 const userListSearchSchema = createListSearchSchema(userSearchConfig);
 export const Route = createFileRoute("/_app/users/")({
   validateSearch: userListSearchSchema,
-  beforeLoad: ({ context }) => requirePermission(context, "user.read"),
+  beforeLoad: ({ context }) => requirePermission(context, PERMISSION.USER.READ),
   staticData: {
     title: "navigation.users",
     ns: ["user", "role"],
-    nav: { icon: RiUserLine, group: "system", order: 0, permission: "user.read" },
+    nav: { icon: RiUserLine, group: "system", order: 0, permission: PERMISSION.USER.READ },
   },
   component: UsersPage,
 });
@@ -38,7 +42,6 @@ export const Route = createFileRoute("/_app/users/")({
 // The route supplies domain actions and copy while the table controllers own list/write presentation.
 function UsersPage() {
   const { t } = useTranslation(["user", "common"]);
-  const { ability } = Route.useRouteContext();
   const enable = useEnableUser();
   const restore = useRestoreUser();
   const table = useTableSearch(userSearchConfig);
@@ -80,7 +83,7 @@ function UsersPage() {
   // Deleted-email recovery changes only list-owned search and waits for that row's successful read.
   function viewDeleted(email: string, userId: string) {
     actions.onAcknowledged({ rowId: userId, flashWhenVisible: true });
-    void table.replaceSearch({ status: "deleted", q: email });
+    void table.replaceSearch({ status: USER_STATUS.DELETED, q: email });
   }
   return (
     <>
@@ -88,7 +91,7 @@ function UsersPage() {
         title={t("page.title")}
         description={t("page.description")}
         actions={
-          ability.can("create", "user") ? (
+          <Can authorization={USER_POLICIES.create.authorization}>
             <Button
               id="user-create"
               type="button"
@@ -100,7 +103,7 @@ function UsersPage() {
               <RiUserAddLine aria-hidden="true" />
               {t("actions.create")}
             </Button>
-          ) : undefined
+          </Can>
         }
       />
       <UserTable table={table} query={query} actions={actions} onAction={selectAction} />

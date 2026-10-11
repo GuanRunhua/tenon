@@ -1,5 +1,12 @@
 import { expect, it } from "vite-plus/test";
 
+import { getAccess } from "#/common/utils/access.util.ts";
+import { ACCOUNT_POLICIES } from "#/modules/account/constants/account-policies.constants.ts";
+import { ROLE_POLICIES } from "#/modules/role/constants/role-policies.constants.ts";
+import { USER_POLICIES } from "#/modules/user/constants/user-policies.constants.ts";
+import { accessPolicySchema } from "#/policies/schemas/access-policy.schema.ts";
+import type { AccessPolicy } from "#/policies/types/access-policy.types.ts";
+
 import { accountContract } from "./modules/account/account.contract.ts";
 import { roleContract } from "./modules/role/role.contract.ts";
 import { userContract } from "./modules/user/user.contract.ts";
@@ -11,4 +18,35 @@ it("composes the account, user and role modules", () => {
     user: userContract,
     role: roleContract,
   });
+});
+
+it("covers all twenty-two operations with valid module policies and only two setup exceptions", () => {
+  const policyModules: Record<string, Record<string, AccessPolicy>> = {
+    account: ACCOUNT_POLICIES,
+    user: USER_POLICIES,
+    role: ROLE_POLICIES,
+  };
+  const setupOperations: string[] = [];
+  const publicOperations: string[] = [];
+  let operationCount = 0;
+  for (const [module, procedures] of Object.entries(orpcContract)) {
+    const modulePolicies = policyModules[module];
+    if (!modulePolicies) {
+      throw new Error(`Missing policies for ${module}`);
+    }
+    expect(Object.keys(procedures)).toStrictEqual(Object.keys(modulePolicies));
+    for (const [operation, procedure] of Object.entries(procedures)) {
+      operationCount++;
+      const policy = accessPolicySchema.parse(getAccess(procedure));
+      expect(policy).toStrictEqual(modulePolicies[operation]);
+      if (policy.public) {
+        publicOperations.push(`${module}.${operation}`);
+      } else if (policy.allowPendingPasswordSetup) {
+        setupOperations.push(`${module}.${operation}`);
+      }
+    }
+  }
+  expect(operationCount).toBe(22);
+  expect(publicOperations).toStrictEqual(["account.signInOptions"]);
+  expect(setupOperations).toStrictEqual(["account.me", "account.completePasswordSetup"]);
 });

@@ -8,6 +8,7 @@ import type { Db } from "#/infra/db/db.factory.ts";
 import * as schema from "#/infra/db/schema/auth.table.ts";
 import type { SendMail } from "#/infra/mail/types/mail.types.ts";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@tenon/contracts";
+import { USER_STATUS } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { createPasswordResetMessage } from "./templates/password-reset.template.ts";
@@ -21,7 +22,7 @@ async function readAccountState(db: Db, userId: string) {
     columns: { isPasswordSetupRequired: true, disabledAt: true, deletedAt: true },
     where: { id: userId },
   });
-  return user ? getAccountState(user) : "deleted";
+  return user ? getAccountState(user) : USER_STATUS.DELETED;
 }
 
 // Without sendMail no reset link can be requested; one issued earlier works until it expires.
@@ -41,11 +42,11 @@ export function createAuth(db: Db, config: Config, sendMail: SendMail | undefine
         // no message. Better Auth still stores a token for them that is never delivered.
         sendResetPassword: async ({ user, url }) => {
           const state = await readAccountState(db, user.id);
-          if (state === "deleted" || state === "disabled") {
+          if (state === USER_STATUS.DELETED || state === USER_STATUS.DISABLED) {
             return;
           }
           const createMessage =
-            state === "password-setup-required"
+            state === USER_STATUS.PASSWORD_SETUP_REQUIRED
               ? createPasswordSetupMessage
               : createPasswordResetMessage;
           await sendMail(createMessage(user.email, url));
@@ -84,10 +85,10 @@ export function createAuth(db: Db, config: Config, sendMail: SendMail | undefine
           // the account state is disclosed only to someone who knows the password.
           before: async (session) => {
             const state = await readAccountState(db, session.userId);
-            if (state === "deleted") {
+            if (state === USER_STATUS.DELETED) {
               throw APIError.from("UNAUTHORIZED", BASE_ERROR_CODES.INVALID_EMAIL_OR_PASSWORD);
             }
-            if (state === "disabled") {
+            if (state === USER_STATUS.DISABLED) {
               throw APIError.from("FORBIDDEN", {
                 code: TENON_ERRORS.ACCOUNT_DISABLED.code,
                 message: "Account is disabled",

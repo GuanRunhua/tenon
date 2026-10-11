@@ -13,7 +13,7 @@ import { getErrorMessage, getFieldErrorMessage } from "#/lib/utils/error-message
 import { FormDialog } from "#/routes/_app/-components/form-dialog/form-dialog.tsx";
 import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts";
 import type { Role, User } from "@tenon/contracts";
-import { addRoleMembersInputSchema } from "@tenon/contracts/schemas";
+import { USER_STATUS, addRoleMembersInputSchema } from "@tenon/contracts/schemas";
 // Exclusions filter only this candidate page; server navigation still reaches later eligible users.
 export const AddRoleMembersDialog = NiceModal.create(
   ({ role, ...dialog }: TableDialogProps<{ role: Role }>) => {
@@ -42,7 +42,7 @@ export const AddRoleMembersDialog = NiceModal.create(
     const candidates = (query.data?.items ?? []).filter(
       (user) =>
         !user.isSuperAdmin &&
-        user.status !== "deleted" &&
+        user.status !== USER_STATUS.DELETED &&
         !user.roles.some((summary) => summary.id === role.id),
     );
     const pagination = query.data?.pagination;

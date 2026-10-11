@@ -21,11 +21,15 @@ import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts
 import { AddRoleMembersDialog } from "#/routes/_app/roles/-components/add-role-members-dialog/add-role-members-dialog.tsx";
 import { RemoveRoleMemberDialog } from "#/routes/_app/roles/-components/remove-role-member-dialog/remove-role-member-dialog.tsx";
 import type { Role } from "@tenon/contracts";
+import { hasPermission, isAuthorized, PERMISSION } from "@tenon/contracts/permissions";
+import { ROLE_POLICIES } from "@tenon/contracts/policies";
 // The guarded adapter mounts private member reads only for accounts with user.read.
 export const RoleMembersDialog = NiceModal.create(
   ({ role, ...dialog }: TableDialogProps<{ role: Role }>) => {
     const { ability } = getRouteApi("/_app").useRouteContext();
-    return ability.can("read", "user") ? <MemberList role={role} {...dialog} /> : null;
+    return hasPermission(ability, PERMISSION.USER.READ) ? (
+      <MemberList role={role} {...dialog} />
+    ) : null;
   },
 );
 // Member search and ten-row offset paging stay inside the dialog without route URL changes.
@@ -33,7 +37,10 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
   const modal = NiceModal.useModal();
   const { resolve, resolveHide } = modal;
   const isMounted = useRef(false);
-  const { me } = getRouteApi("/_app").useRouteContext();
+  const { me, ability } = getRouteApi("/_app").useRouteContext();
+  const actor = { ability, isSuperAdmin: me.isSuperAdmin };
+  const canAddMembers = isAuthorized(actor, ROLE_POLICIES.addMembers.authorization);
+  const canRemoveMembers = isAuthorized(actor, ROLE_POLICIES.removeMember.authorization);
   const { t, i18n } = useTranslation(["role", "user", "common"]);
   const [page, setPage] = useState(1);
   const [keyword, setKeyword] = useState("");
@@ -97,7 +104,7 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
             setPage(1);
           }}
         />
-        {me.isSuperAdmin && (
+        {canAddMembers && (
           <Button
             className="h-10 pointer-coarse:h-11"
             type="button"
@@ -134,7 +141,7 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
                 <th className="p-2 text-left">{t("user:fields.name")}</th>
                 <th className="p-2 text-left">{t("user:fields.email")}</th>
                 <th className="p-2 text-left">{t("user:fields.status")}</th>
-                {me.isSuperAdmin && <th className="p-2 text-left">{t("user:fields.actions")}</th>}
+                {canRemoveMembers && <th className="p-2 text-left">{t("user:fields.actions")}</th>}
               </tr>
             </thead>
             <tbody>
@@ -145,7 +152,7 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
                     {user.email}
                   </td>
                   <td className="p-2">{t(`user:status.${user.status}`)}</td>
-                  {me.isSuperAdmin && (
+                  {canRemoveMembers && (
                     <td className="p-2">
                       <Button
                         className="h-10 pointer-coarse:h-11"

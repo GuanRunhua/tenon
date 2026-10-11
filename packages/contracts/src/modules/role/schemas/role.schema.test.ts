@@ -1,9 +1,10 @@
 import { expect, it } from "vite-plus/test";
 
+import { getAccess } from "#/common/utils/access.util.ts";
 import { roleSearchConfig } from "#/modules/role/factories/role-search.factory.ts";
 import { roleContract } from "#/modules/role/role.contract.ts";
-import { PERMISSIONS } from "#/permissions/constants/permission-catalog.constants.ts";
-import { getAccess } from "#/permissions/utils/access.util.ts";
+import { AUTHORIZATION } from "#/permissions/constants/authorization.constants.ts";
+import { PERMISSION, PERMISSIONS } from "#/permissions/constants/permission-catalog.constants.ts";
 import { toValidationIssues } from "@tenon/exceptions";
 
 import { addRoleMembersInputSchema } from "./add-role-members.schema.ts";
@@ -27,11 +28,11 @@ it("enforces role key and trimmed name bounds", () => {
 });
 it("requires each write's module read, permitting empty and read-only grants", () => {
   expect(rolePermissionsSchema.parse([])).toStrictEqual([]);
-  expect(rolePermissionsSchema.parse(["role.read"])).toStrictEqual(["role.read"]);
+  expect(rolePermissionsSchema.parse([PERMISSION.ROLE.READ])).toStrictEqual(["role.read"]);
   const writes = PERMISSIONS.filter((key) => !key.endsWith(".read"));
   expect(writes).toHaveLength(5);
   for (const permission of writes) {
-    expect(rolePermissionsSchema.safeParse(["user.read", permission]).success).toBe(true);
+    expect(rolePermissionsSchema.safeParse([PERMISSION.USER.READ, permission]).success).toBe(true);
     const result = createRoleInputSchema.safeParse({
       key: "ab",
       nameEn: "Role",
@@ -46,8 +47,13 @@ it("requires each write's module read, permitting empty and read-only grants", (
       },
     ]);
   }
-  expect(rolePermissionsSchema.safeParse(["user.read", "user.read"]).success).toBe(false);
+  expect(
+    rolePermissionsSchema.safeParse([PERMISSION.USER.READ, PERMISSION.USER.READ]).success,
+  ).toBe(false);
   expect(rolePermissionsSchema.safeParse(["unknown.read"]).success).toBe(false);
+  for (const authorization of Object.values(AUTHORIZATION)) {
+    expect(rolePermissionsSchema.safeParse([authorization]).success).toBe(false);
+  }
 });
 it("keeps role writes strict, immutable keys and distinct bounded member sets", () => {
   expect(
@@ -101,7 +107,7 @@ it("does not revalidate obsolete dependencies on role output", () => {
       nameEn: "Role",
       nameZh: null,
       status: "active",
-      permissions: ["user.create"],
+      permissions: [PERMISSION.USER.CREATE],
       memberCount: 0,
       createdAt: "2026-10-07T00:00:00Z",
     }).success,
@@ -118,7 +124,9 @@ it("declares only role reading and super-admin writes with offset list defaults"
     "removeMember",
   ]);
   for (const [operation, procedure] of Object.entries(roleContract)) {
-    expect(getAccess(procedure)).toBe(operation === "list" ? "role.read" : "super-admin");
+    expect(getAccess(procedure)).toStrictEqual({
+      authorization: operation === "list" ? PERMISSION.ROLE.READ : AUTHORIZATION.SUPER_ADMIN,
+    });
   }
   expect(roleSearchConfig.offsetInput.parse({})).toStrictEqual({
     pagination: "offset",

@@ -30,8 +30,10 @@ Applies to RPC and HTTP contracts and to the clients that consume them.
 
 ## Access
 
-- Every operation declares its access requirement exactly once: `"public"`, `"signed-in"`, `"authenticated"`, `"super-admin"`, or one named permission.
-- Missing or unknown access declarations deny access.
+- Every operation references one module-owned access policy exactly once. Explicit `public: true` permits public access; all other valid policies require login and explicit `authorization`: a named `PERMISSION` key, `AUTHORIZATION.NONE`, or `AUTHORIZATION.SUPER_ADMIN`.
+- Account lifecycle checks are separate from authorization. Only the two password-initialization operations opt into `allowPendingPasswordSetup`; deleted/disabled accounts and absent sessions remain rejected.
+- Missing, malformed or unknown policies deny access. Public policies cannot mix protected options; super-admin status never legalizes a malformed declaration.
+- Define browser-safe policy constants independently of oRPC/Hono, and keep metadata adaptation at the contract boundary. Shared policies are public declarations, not credentials or server-owned grants.
 - The server makes the final authorization decision in two layers: the operation's permission, then the object-level rules its implementation enforces. Client-side checks only decide what the UI shows.
 
 ## Errors

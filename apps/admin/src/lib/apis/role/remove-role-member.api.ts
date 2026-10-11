@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { refreshAccountAfterWrite } from "#/lib/apis/account/me.api.ts";
 import { invalidateUserLists } from "#/lib/apis/user/get-user-list.api.ts";
 import { orpcClient, orpcQuery } from "#/lib/instances/orpc.instance.ts";
 import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
@@ -26,7 +27,7 @@ export function useRemoveRoleMember() {
     gcTime: 0,
   });
   function mutateAsync(input: Input) {
-    return track(orpcClient.role.removeMember(input));
+    return track(refreshAccountAfterWrite(queryClient, () => orpcClient.role.removeMember(input)));
   }
   return { ...state, mutateAsync };
 }

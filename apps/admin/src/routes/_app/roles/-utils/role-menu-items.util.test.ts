@@ -2,7 +2,7 @@ import { expect, it } from "vite-plus/test";
 
 import { defineAbilityFor, PERMISSIONS } from "@tenon/contracts/permissions";
 
-import { getRoleMenuItems } from "./role-menu-items.util.ts";
+import { getRoleMenuItems, hasAnyRoleOperation } from "./role-menu-items.util.ts";
 it("ordinary full grants never authorize super-admin writes, while member reads require user.read", () => {
   for (const isSuperAdmin of [false, true]) {
     for (const status of ["active", "deleted"] as const) {
@@ -29,6 +29,16 @@ it("ordinary full grants never authorize super-admin writes, while member reads 
         }
         expect(items).toStrictEqual(expected);
       }
+    }
+  }
+});
+
+it("shows the actions column exactly when some role operation policy passes", () => {
+  for (const isSuperAdmin of [false, true]) {
+    for (const grants of [[], ["role.read"], ["user.read"], PERMISSIONS] as const) {
+      expect(hasAnyRoleOperation({ ability: defineAbilityFor(grants), isSuperAdmin })).toBe(
+        isSuperAdmin || grants.some((key) => key === "user.read"),
+      );
     }
   }
 });
