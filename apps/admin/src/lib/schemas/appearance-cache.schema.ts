@@ -1,68 +1,63 @@
 import { z } from "zod";
 
 import { APPEARANCE_CACHE_VERSION } from "#/lib/constants/appearance.constants.ts";
-import type { deriveBrandColors } from "#/lib/utils/brand-color.util.ts";
+import { deriveColorCore } from "#/lib/utils/color-core.util.ts";
 import type { Appearance } from "@tenon/contracts/schemas";
 
 type AppearanceCache = Pick<Appearance, "themeMode" | "brandColor"> & {
-  version: typeof APPEARANCE_CACHE_VERSION;
-  css: ReturnType<typeof deriveBrandColors>["css"];
+  version: number;
+  css: ReturnType<typeof deriveColorCore>["css"];
 };
 
-// This self-contained validator is also embedded in the prerendered shell, without Zod or colour math.
-export function isAppearanceCache(value: unknown, version: number): value is AppearanceCache {
+// No closures: bootstrap uses this same correspondence check, including safe legacy raw migration.
+export function readAppearanceCache(
+  value: unknown,
+  version: number,
+  derive: typeof deriveColorCore,
+): AppearanceCache | undefined {
   if (
     typeof value !== "object" ||
     value === null ||
     Object.keys(value).length !== 4 ||
     !("version" in value) ||
-    value.version !== version ||
+    (value.version !== version && value.version !== 2) ||
     !("themeMode" in value) ||
-    !["light", "dark", "system"].some((mode) => mode === value.themeMode) ||
+    (value.themeMode !== "light" && value.themeMode !== "dark" && value.themeMode !== "system") ||
     !("brandColor" in value) ||
     typeof value.brandColor !== "string" ||
     !/^#[0-9a-f]{6}$/.test(value.brandColor) ||
     !("css" in value)
   ) {
-    return false;
+    return undefined;
   }
-  const css = value.css;
-  if (
-    typeof css !== "object" ||
-    css === null ||
-    Object.keys(css).length !== 4 ||
-    !("light" in css) ||
-    !("lightForeground" in css) ||
-    !("dark" in css) ||
-    !("darkForeground" in css)
-  ) {
-    return false;
+  const canonical = derive(value.brandColor).css;
+  if (value.version === version) {
+    const css = value.css;
+    if (
+      typeof css !== "object" ||
+      css === null ||
+      Object.keys(css).length !== 4 ||
+      !("light" in css) ||
+      css.light !== canonical.light ||
+      !("lightForeground" in css) ||
+      css.lightForeground !== canonical.lightForeground ||
+      !("dark" in css) ||
+      css.dark !== canonical.dark ||
+      !("darkForeground" in css) ||
+      css.darkForeground !== canonical.darkForeground
+    ) {
+      return undefined;
+    }
   }
-  return [css.light, css.lightForeground, css.dark, css.darkForeground].every((color) => {
-    if (typeof color !== "string") {
-      return false;
-    }
-    const parts = /^oklch\((\d+(?:\.\d+)?) (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)\)$/.exec(color);
-    if (!parts) {
-      return false;
-    }
-    const lightness = Number(parts[1]);
-    const chroma = Number(parts[2]);
-    const hue = Number(parts[3]);
-    return (
-      Number.isFinite(lightness) &&
-      lightness >= 0 &&
-      lightness <= 1 &&
-      Number.isFinite(chroma) &&
-      chroma >= 0 &&
-      chroma <= 0.5 &&
-      Number.isFinite(hue) &&
-      hue >= 0 &&
-      hue <= 360
-    );
-  });
+  return { version, themeMode: value.themeMode, brandColor: value.brandColor, css: canonical };
 }
 
-export const appearanceCacheSchema = z.custom<AppearanceCache>((value) =>
-  isAppearanceCache(value, APPEARANCE_CACHE_VERSION),
+// The current write format is strict; legacy handling is confined to the explicit read boundary.
+export const appearanceCacheSchema = z.custom<AppearanceCache>(
+  (value) =>
+    typeof value === "object" &&
+    value !== null &&
+    "version" in value &&
+    value.version === APPEARANCE_CACHE_VERSION &&
+    readAppearanceCache(value, APPEARANCE_CACHE_VERSION, deriveColorCore) !== undefined,
 );

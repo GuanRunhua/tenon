@@ -14,8 +14,8 @@ import {
 } from "#/lib/instances/appearance.instance.ts";
 import type { AppearanceFailure } from "#/lib/instances/appearance.instance.ts";
 import { runThemeTransition } from "#/lib/instances/theme-transition.instance.ts";
+import { applyAppearancePatch, mergeAppearancePatches } from "#/lib/utils/appearance-patch.util.ts";
 import { isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
-import { appearanceSchema } from "@tenon/contracts/schemas";
 import type { UpdatePreferencesInput } from "@tenon/contracts/schemas";
 import { TenonCommunicationException } from "@tenon/exceptions";
 
@@ -130,11 +130,7 @@ export function createAppearanceEditor({
           if (confirmed) {
             confirmAppearanceChange(
               candidate.operation,
-              appearanceSchema.parse({
-                ...confirmed,
-                ...pending,
-                layout: { ...confirmed.layout, ...pending?.layout },
-              }),
+              applyAppearancePatch(confirmed, pending ?? {}),
             );
           }
         }
@@ -161,11 +157,7 @@ export function createAppearanceEditor({
   // Inputs preview synchronously and replace the trailing intent rather than queueing every drag frame.
   function previewChange(patch: UpdatePreferencesInput) {
     const before = getAppearanceSnapshot().appearance;
-    const next = appearanceSchema.parse({
-      ...before,
-      ...patch,
-      layout: { ...before.layout, ...patch.layout },
-    });
+    const next = applyAppearancePatch(before, patch);
     if (JSON.stringify(next) === JSON.stringify(before)) {
       return;
     }
@@ -187,15 +179,7 @@ export function createAppearanceEditor({
       preview = candidate;
       setPreviewOperation(operation);
     }
-    candidate.dirty = {
-      ...candidate.dirty,
-      ...patch,
-      layout: { ...candidate.dirty?.layout, ...patch.layout },
-    };
-    // Omit an empty layout: the public patch contract rejects meaningless fields.
-    if (Object.keys(candidate.dirty.layout ?? {}).length === 0) {
-      delete candidate.dirty.layout;
-    }
+    candidate.dirty = mergeAppearancePatches(candidate.dirty, patch);
     previewAppearance(candidate.operation, patch);
     candidate.hasCommit = false;
     clearTimeout(candidate.timer);

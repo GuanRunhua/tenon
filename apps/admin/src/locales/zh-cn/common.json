@@ -249,6 +249,29 @@
     "close": "关闭设置",
     "note": "更改会自动保存到你的账号。",
     "appearance": "外观",
+    "presetTheme": "预设主题",
+    "presetThemeNote": "应用配色、字体、界面材质与圆角，保留其他设置。",
+    "currentTheme": "当前主题：{{name}}",
+    "themeCustomized": "已自定义",
+    "reapplyTheme": "再次选择当前主题，可恢复它的配色与圆角。",
+    "themePresets": {
+      "tenon-original": {
+        "name": "Tenon Original",
+        "description": "蓝色 · 浮动面板"
+      },
+      "native-desk": {
+        "name": "Native Desk",
+        "description": "紫色 · 分组界面"
+      },
+      "baseline": {
+        "name": "Baseline",
+        "description": "黑白 · 简洁线条"
+      },
+      "enterprise-grid": {
+        "name": "Enterprise Grid",
+        "description": "绿色 · 连接区域"
+      }
+    },
     "themeMode": "主题模式",
     "brandColor": "主色",
     "customColor": "自定义主色",

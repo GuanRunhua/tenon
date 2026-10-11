@@ -1,4 +1,5 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { z } from "zod";
 
 import type { Auth } from "#/infra/auth/auth.factory.ts";
 import {
@@ -17,12 +18,21 @@ import type {
   UpdateLocaleInput,
   UpdatePreferencesInput,
 } from "@tenon/contracts";
-import { appearanceSchema, layoutPreferencesSchema } from "@tenon/contracts/schemas";
+import {
+  appearanceSchema,
+  appearanceOptionsSchema,
+  FORM_PREFERENCE_STORAGE_KEYS,
+  formPreferencesFieldsSchema,
+  formPreferencesSchema,
+  layoutPreferencesSchema,
+} from "@tenon/contracts/schemas";
 import {
   TENON_ERRORS,
   TenonBusinessException,
   TenonInternalException,
   TenonUnauthorizedException,
+  TenonValidationException,
+  toValidationIssues,
 } from "@tenon/exceptions";
 
 // Read only the signed-in account fields that the public account contract exposes.
@@ -40,7 +50,15 @@ export async function getCurrentAccount(db: DbExecutor, actor: Actor | null) {
     },
     where: { id: actor.id },
     with: {
-      preferences: { columns: { locale: true, themeMode: true, brandColor: true, layout: true } },
+      preferences: {
+        columns: {
+          locale: true,
+          themeMode: true,
+          brandColor: true,
+          layout: true,
+          appearanceOptions: true,
+        },
+      },
     },
   });
   if (!account) {
@@ -59,17 +77,29 @@ export async function getCurrentAccount(db: DbExecutor, actor: Actor | null) {
 
 // Old or future layout keys are inert on read; known fields still validate and writes stay strict.
 const storedLayoutSchema = layoutPreferencesSchema.strip().prefault({});
+const storedOptionsSchema = appearanceOptionsSchema.strip();
+const storedFormSchema = formPreferencesSchema.strip();
+const storedOptionsObjectSchema = z.record(z.string(), z.unknown());
 
 // Output defaults complete sparse storage without letting retired keys prevent account recovery.
 function projectPreferences(
   preferences?: Pick<
     typeof userPreferences.$inferSelect,
-    "locale" | "themeMode" | "brandColor" | "layout"
+    "locale" | "themeMode" | "brandColor" | "layout" | "appearanceOptions"
   > | null,
 ) {
+  const options = storedOptionsObjectSchema.parse(preferences?.appearanceOptions ?? {});
+  const form = Object.fromEntries(
+    formPreferencesFieldsSchema
+      .keyof()
+      .options.map((key) => [key, options[FORM_PREFERENCE_STORAGE_KEYS[key]]])
+      .filter(([_key, value]) => value !== undefined),
+  );
   return {
     locale: preferences?.locale ?? "en",
     appearance: appearanceSchema.parse({
+      ...storedOptionsSchema.parse(options),
+      form: storedFormSchema.parse(form),
       themeMode: preferences?.themeMode,
       brandColor: preferences?.brandColor,
       layout: storedLayoutSchema.parse(preferences?.layout),
@@ -82,38 +112,98 @@ const PREFERENCE_COLUMNS = {
   themeMode: userPreferences.themeMode,
   brandColor: userPreferences.brandColor,
   layout: userPreferences.layout,
+  appearanceOptions: userPreferences.appearanceOptions,
 };
 
 type PreferencePatch = UpdatePreferencesInput & Partial<UpdateLocaleInput>;
 
-// Both preference operations share one atomic write and project the row returned by that write.
+// A row lock serializes resulting-value validation; invalid first writes roll back their provisional row.
 async function savePreferences(db: DbExecutor, actor: Actor | null, patch: PreferencePatch) {
-  const account = await getCurrentAccount(db, actor);
-  // One explicit column projection serves insert and update; undefined leaves an existing value alone.
-  const columns = {
-    locale: patch.locale,
-    themeMode: patch.themeMode,
-    brandColor: patch.brandColor,
-    layout: patch.layout,
-  };
-  const [preferences] = await db
-    .insert(userPreferences)
-    .values({ userId: account.id, ...columns })
-    .onConflictDoUpdate({
-      target: userPreferences.userId,
-      set: {
-        ...columns,
-        layout:
-          patch.layout === undefined
-            ? undefined
-            : sql`${userPreferences.layout} || ${JSON.stringify(patch.layout)}::jsonb`,
-      },
-    })
-    .returning(PREFERENCE_COLUMNS);
-  if (!preferences) {
-    throw new TenonInternalException({ message: "Preference update returned no row" });
+  if (!actor) {
+    throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
   }
-  return { ...account, ...projectPreferences(preferences) };
+  return db.transaction(async (tx) => {
+    await tx
+      .insert(userPreferences)
+      .values({ userId: actor.id })
+      .onConflictDoNothing({ target: userPreferences.userId });
+    const [previous] = await tx
+      .select(PREFERENCE_COLUMNS)
+      .from(userPreferences)
+      .where(eq(userPreferences.userId, actor.id))
+      .for("update");
+    if (!previous) {
+      throw new TenonInternalException({ message: "Preference lock returned no row" });
+    }
+    const account = await getCurrentAccount(tx, actor);
+    const { themeMode, brandColor, layout, form, locale, ...optionPatch } = patch;
+    const options = Object.fromEntries(
+      Object.entries(optionPatch).filter(([_key, value]) => value !== undefined),
+    );
+    const personalForm = { ...account.appearance.form };
+    const assignments: Record<string, unknown> = { ...options };
+    const deletedKeys: string[] = [];
+    for (const key of formPreferencesFieldsSchema.keyof().options) {
+      const value = form?.[key];
+      if (value === null) {
+        delete personalForm[key];
+        deletedKeys.push(FORM_PREFERENCE_STORAGE_KEYS[key]);
+      } else if (value !== undefined) {
+        // Parsing the merged raw object below preserves the field-specific types without a cast.
+        assignments[FORM_PREFERENCE_STORAGE_KEYS[key]] = value;
+      }
+    }
+    const candidate = appearanceSchema.parse({
+      ...account.appearance,
+      ...options,
+      ...(themeMode === undefined ? {} : { themeMode }),
+      ...(brandColor === undefined ? {} : { brandColor }),
+      layout: { ...account.appearance.layout, ...layout },
+      form: {
+        ...personalForm,
+        ...Object.fromEntries(
+          Object.entries(form ?? {}).filter(
+            ([_key, value]) => value !== null && value !== undefined,
+          ),
+        ),
+      },
+    });
+    // A later empty account name must not block an unrelated language save.
+    if (
+      locale === undefined &&
+      candidate.isWatermarkEnabled &&
+      !candidate.watermarkText.trim() &&
+      !candidate.hasWatermarkTime &&
+      !(candidate.hasWatermarkAccountName && account.name.trim())
+    ) {
+      throw new TenonValidationException(TENON_ERRORS.BAD_REQUEST, {
+        data: { issues: toValidationIssues([{ code: "custom", path: ["watermarkText"] }]) },
+      });
+    }
+    // Bound scalar ARRAY elements avoid a JS-array SQL tuple; unknown stored siblings stay intact.
+    const deleted = sql`array[${sql.join(
+      deletedKeys.map((key) => sql`${key}`),
+      sql`, `,
+    )}]::text[]`;
+    const [preferences] = await tx
+      .update(userPreferences)
+      .set({
+        locale,
+        themeMode,
+        brandColor,
+        layout:
+          layout === undefined
+            ? undefined
+            : sql`${userPreferences.layout} || ${JSON.stringify(layout)}::jsonb`,
+        appearanceOptions: sql`(${userPreferences.appearanceOptions} || ${JSON.stringify(assignments)}::jsonb) - ${deleted}`,
+      })
+      .where(eq(userPreferences.userId, actor.id))
+      .returning(PREFERENCE_COLUMNS);
+    if (!preferences) {
+      throw new TenonInternalException({ message: "Preference update returned no row" });
+    }
+    return { ...account, ...projectPreferences(preferences) };
+  });
 }
 
 // Locale changes cannot write appearance fields or authentication records.
@@ -121,17 +211,13 @@ export function updateLocale(db: DbExecutor, actor: Actor | null, input: UpdateL
   return savePreferences(db, actor, { locale: input.locale });
 }
 
-// The shared writer merges JSONB inside PostgreSQL, including concurrent first saves.
+// The shared writer validates and merges sparse intent against the locked current row.
 export function updatePreferences(
   db: DbExecutor,
   actor: Actor | null,
   input: UpdatePreferencesInput,
 ) {
-  return savePreferences(db, actor, {
-    themeMode: input.themeMode,
-    brandColor: input.brandColor,
-    layout: input.layout,
-  });
+  return savePreferences(db, actor, input);
 }
 
 // The caller already holds a session, so the initial password is not asked for again. Better

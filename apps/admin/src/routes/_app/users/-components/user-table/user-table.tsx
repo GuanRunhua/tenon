@@ -60,7 +60,7 @@ export function UserTable<Pagination extends ListPagination = "offset">({
                   <span className="shrink-0 text-muted-foreground">{t("labels.you")}</span>
                 )}
                 {row.original.isSuperAdmin && (
-                  <Badge variant="outline" className="shrink-0 rounded-[6px]">
+                  <Badge variant="outline" className="shrink-0 rounded-[min(6px,var(--radius))]">
                     {t("labels.superAdmin")}
                   </Badge>
                 )}

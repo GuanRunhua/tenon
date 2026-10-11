@@ -8,11 +8,18 @@ export { updateLocaleInputSchema } from "#/modules/account/schemas/update-locale
 export type { UpdateLocaleInput } from "#/modules/account/schemas/update-locale.schema.ts";
 export {
   DEFAULT_BRAND_COLOR,
+  DEFAULT_APPEARANCE_OPTIONS,
+  FORM_PREFERENCE_STORAGE_KEYS,
   DEFAULT_LAYOUT_PREFERENCES,
   DEFAULT_THEME_MODE,
 } from "#/modules/account/constants/preferences.constants.ts";
 export {
   appearanceSchema,
+  appearanceOptionsFieldsSchema,
+  appearanceOptionsSchema,
+  themeProfileSchema,
+  watermarkTextSchema,
+  layoutPreferencesFieldsSchema,
   themeModeSchema,
   brandColorSchema,
   layoutPreferencesSchema,
@@ -21,7 +28,18 @@ export type {
   Appearance,
   ThemeMode,
   LayoutPreferences,
+  ThemeProfile,
+  AppearanceOptions,
 } from "#/modules/account/schemas/preferences.schema.ts";
+export {
+  formPreferencesFieldsSchema,
+  formPreferencesSchema,
+  formPreferencesPatchSchema,
+} from "#/modules/account/schemas/form-preferences.schema.ts";
+export type {
+  FormPreferences,
+  FormPreferencesPatch,
+} from "#/modules/account/schemas/form-preferences.schema.ts";
 export { updatePreferencesInputSchema } from "#/modules/account/schemas/update-preferences.schema.ts";
 export type { UpdatePreferencesInput } from "#/modules/account/schemas/update-preferences.schema.ts";
 export {

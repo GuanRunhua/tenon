@@ -1,6 +1,6 @@
 ---
 name: Tenon Admin
-description: Single-tenant admin foundation; a conventional, polished enterprise interface with one brand colour.
+description: Single-tenant admin foundation; incumbent Tenon Original and three finite optional appearance systems over shared components.
 colors:
   brand: "#245fd4"
   brand-foreground: "oklch(0.985 0 0)"
@@ -15,8 +15,10 @@ colors:
   muted-foreground: "oklch(0.52 0 0)"
   secondary-foreground: "oklch(0.205 0 0)"
   border: "oklch(0.922 0 0)"
-  destructive: "oklch(0.577 0.245 27.325)"
-  warning: "oklch(0.5 0.15 50)"
+  info: "#0284c7"
+  success: "#108846"
+  destructive: "#dc2626"
+  warning: "#d97706"
 typography:
   title:
     fontFamily: "Geist Variable, PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif"
@@ -114,16 +116,16 @@ components:
 
 **Creative North Star: "The Well-Fitted Joint"**
 
-Tenon Admin is an Operate-mode tool: people come to finish a task quickly and leave. The world is a conventional enterprise interface (shadcn `base-nova` style on Base UI, neutral base colour) taken to a polished finish rather than given a decorative theme. Identity comes from the Tenon mark and one configurable brand colour, blue by default. Structural surfaces use neutral greys in light and dark modes.
+Tenon Admin is an Operate-mode tool: people come to finish a task quickly and leave. Tenon Original retains the polished enterprise default on shadcn base-nova/Base UI. Three optional finite systems vary paired materials, type hierarchy, component grouping, boundaries/elevation and shape on the same components; they preserve business/state owners and the Tenon mark. Primary remains the action identity, blue by default, while information and success/warning/error use independent semantic roles. The detailed baseline dimensions below describe Original unless a finite recipe explicitly varies presentation.
 
 The first built expression is the guest flow (sign-in, first-password setup, forgot and reset password). Its layout is a two-column split on wide screens: a brand panel carrying the mark, the wordmark and a figure stacked from the mark's own geometry, beside a faint brand-tinted ground holding one centred card. Narrow screens drop the panel and keep the card. The signed-in app layout carries the same world without the gradient: panels float on a cool grey canvas, each lifted by one soft shadow. A full-width top-bar card holds the sidebar toggle, the mark and wordmark linking Home, the breadcrumb, theme switch, language, interface settings and account; below it the floating sidebar holds the menu beside the content column. Page tabs head that column. By default pages sit directly on the canvas with their content blocks in cards; the panel content surface places them in one floating panel instead. Dark mode retains the same geometry with darker surfaces.
 
-Placeholders, stated plainly: the brand blue and the Tenon mark are stand-ins until official values exist (PRODUCT.md: "No mark, logo or voice guide exists yet"). Theme mode and brand colour are account preferences with a browser cache for first paint. The shared switch applies dark mode on guest and signed-in pages; the signed-in settings panel also controls brand colour and layout.
+Placeholders, stated plainly: the default blue and Tenon mark are stand-ins until official values exist. Account preferences own five raw roles, finite profile/type/base radius and independent root-font intent. Browser first paint remembers only permitted mode/raw primary and canonical Original-policy CSS; guests never retain another account's profile/font/semantic/gray/Form choices. The shared switch retains its actual dark checked state and existing selectors; expanded settings/theme cards and Form/navigation tools are separate consumers of the foundation.
 
 **Key Characteristics:**
 
-- One brand colour for primary action, links, focus, selection, success checks, the brand panel and the daytime theme-switch track/sun.
-- Neutral greys for structure in both modes; no secondary or tertiary accent.
+- Primary for action, links, focus, selection, brand panel and daytime theme-switch track/sun; info/success/warning/error for their semantic meanings. Every original is retained separately from recommendation and readable rendered use.
+- Coherent neutral/material structure in both modes under each finite theme; conventional semantic defaults and non-colour status cues.
 - Generous card radius with a soft two-layer guest-card shadow on a faint brand-tinted ground; dark mode uses neutral dark shadows.
 - Signed in: light or dark panels floating on a grey canvas, each with a single soft shadow.
 - 14px body, 24px titles, default 40px controls on desktop and 44px on coarse pointers; compact table-toolbar icons use the local sizes below.
@@ -131,11 +133,11 @@ Placeholders, stated plainly: the brand blue and the Tenon mark are stand-ins un
 
 ## Colors
 
-A neutral surface scale in light and dark, with one user-selected brand hue. Frontmatter records the default light palette; runtime tokens supply the selected and derived values.
+A paired neutral/material scale with five independently stored original roles. Frontmatter records Original baseline materials and raw default role inputs; actual primary/role pairs are derived on the selected finite surfaces. Recommendation and info-follow-primary default on; original inputs survive both linking and recommendation-off. Always-on readability includes final tints/hover/focus and grayscale. Valid neutral black/near-black is never pushed towards grey by an unconditional recommendation lightness floor.
 
 ### Primary
 
-- **Default Blue (placeholder)** (`#245fd4`): the initial brand choice. Settings offer six presets, a native colour picker and a hex field. The selected lowercase hex is preserved while derived light/dark pairs adjust OKLCH lightness and fit the sRGB gamut; dark mode also softens chroma. `primary`, `ring` and sidebar brand aliases follow `brand`.
+- **Default Blue (placeholder)** (`#245fd4`): the initial brand choice. The existing six primary-colour shortcuts remain separate from the four complete theme recipes; the native picker/hex field retains its primary role. The selected lowercase hex is preserved while derived light/dark pairs adjust OKLCH lightness and fit the sRGB gamut; dark mode also softens chroma. `primary`, `ring` and sidebar brand aliases follow `brand`.
 - **Readable pairs:** both modes keep at least 4.5:1 for foreground on brand, brand text on every base surface including the canvas, brand on muted/accent surfaces, and brand on a panel with 10% brand tint in light or 18% in dark. Checks include serialized CSS colours and final 8-bit output: mix in sRGB before quantizing the rendered tint, and cover the public hex colours separately. Keep browser rounding boundaries inside the contrast limit.
 - **Guest panel:** light mode uses brand with brand-foreground; dark mode mixes brand at 26% with a dark neutral and uses a separate light foreground. A dark button's foreground must not be reused on that dark panel.
 
@@ -149,24 +151,39 @@ A neutral surface scale in light and dark, with one user-selected brand hue. Fro
 - **Mist** (`muted`): ghost-button hover and open-trigger fill.
 - **Hairline** (`border`): input strokes and dividers.
 - **Alert Red** (`destructive`): field errors and the error message tint. It is a status colour, not an accent.
-- **Warning** (`warning`): semantic warning badges, `oklch(0.5 0.15 50)` in light and `oklch(0.828 0.189 84.429)` in dark; it is a status colour, not an accent.
+- **Warning** (`warning`): the readable paired warning role derived from the original `#d97706` or the user's saved colour on each profile's surfaces; semantic warning badges consume it independently of the accent.
 
 ### Named Rules
 
-**The One Brand Colour Rule.** Brand appears on primary action, links, focus, selection, positive state and the guest brand panel. The daytime theme-switch track and sun are the small-control exception. Structure, ordinary hover fills and borders stay neutral; the switch's moon, foreground clouds, stars and craters use neutral tokens. The back clouds echo the daytime track with a 24% brand mix.
+**The Role Meaning Rule.** Primary appears on actions, links, focus, selection and the guest brand panel; information, success, warning and error use their own roles and conventional defaults. Users may override raw colours while text/icons/shapes retain meaning. The daytime switch track/sun retain primary decoration; moon/clouds/stars/craters remain neutral. Component grammar and structural materials come from the finite profile, not arbitrary accent painting.
 
-**The Single Source Rule.** Appearance writes light/dark brand pairs; `--brand` and `--brand-foreground` select the active pair. Components consume these tokens and their primary/ring/sidebar aliases. The original account hex is the input, not a promise that every rendered use has identical lightness.
+**The Single Source Rule.** Appearance writes paired role and material variables; primary/brand/ring/sidebar aliases select the active primary pair and info/success/warning/destructive select their semantic pairs. body portals inherit the root profile; local navigation-region portals need explicit owner-mode propagation. Raw original input is separate from recommendation/actual tone and never overwritten by readability.
 
-**The Tinted Ground Rule.** Large brand-coloured areas other than the brand panel use the brand at low alpha only: the form ground fades from brand at 10% through 4% to the current background, and info messages sit on brand at 8%. Mix neutral colours in sRGB to avoid hue drift.
+**The Tinted Ground Rule.** Large brand-coloured areas other than the brand panel use the brand at low alpha only: the form ground fades from brand at 10% through 4% to the current background, and info messages sit on their effective info role at8%. Mix neutral colours in sRGB to avoid hue drift.
 
-**The Tinted Badge Text Rule.** Positive, warning and danger badge text uses its tone mixed 80% in OKLab with Ink (`brand-strong`, `warning-strong`, `destructive-strong`). Small text must reach 4.5:1 on its final tint over card and hovered/flash rows in both modes. Positive uses `brand-soft`; warning and danger use 10% tone in light and 20% in dark. Status labels and icons retain their meaning in forced colours, where the transparent badge edge becomes visible.
+**The Tinted Badge Text Rule.** Positive uses the derived success text pair through success-strong; warning and danger retain their80% OKLab tone/Ink strong recipes through warning-strong and destructive-strong. Small text must reach 4.5:1 on its final tint over card and hovered/flash rows in both modes. Positive uses `success-soft`; warning and danger use 10% tone in light and 20% in dark. Status labels and icons retain their meaning in forced colours, where the transparent badge edge becomes visible.
+
+## Complete appearance systems
+
+The finite catalogue is [THEME_PROFILES](src/lib/constants/theme-profile.constants.ts); IDs are tenon-original, native-desk, baseline and enterprise-grid. Root data-appearance-profile selects presentation; data-appearance-region=light/dark and the necessary existing .dark selector carry local portal mode. Profile changes never enter page/Form identity. Keep functional sticky-column/drag/selection/focus cues even in flat themes.
+
+| Theme                        | Presentation and English type                                                            | Preset base radius                                 |
+| ---------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Tenon Original(default blue) | Incumbent floating panels, cool canvas, soft lift and Geist                              | 10px; Float1.6×/Card1.4×                           |
+| Native Desk(purple)          | Opaque inset working groups, restrained separators, rounded menus/overlays and Mona Sans | 12px; Float1.5×/Card1.25×                          |
+| Baseline(black/white)        | Continuous neutral planes, ruled regions, reduced resting elevation and Geist            | 6px; standalone Float/Card1×                       |
+| Enterprise Grid(green)       | Joined command/data/action bands, contextual groups and IBM Plex Sans                    | 2px; attached Card/menu edges0, floating overlay2× |
+
+Complete apply writes five originals, finite profile and legal radius once. Preserve mode/root/recommendation/linking/gray/dark-sidebar, saved frame/Form/general/locale choices and live page/tab/Table state. Manual colours/radius retain profile; reapply restores bundle values. Existing six primary shortcuts remain brand-only. Chinese system fallback and independent root size remain;4 additional Latin binaries total334,072bytes. Root HTML grayscale includes images/portals and never overwrites original colours. Guest/sign-out uses Original/default new settings.
+
+The actual top-right Interface settings sheet exposes the four named choices under Appearance → Preset theme, before the separate mode and brand-colour controls. Use the existing Buttons in a two-column grid with selected check/aria-pressed and localized current/customized feedback. Customized compares only the raw seven-leaf preset bundle; derived readable colours and independent preferences do not change that status. Activating the selected choice reapplies its complete recipe. Pending choices retain keyboard focus and reject duplicate activation; reload recovery disables them. The later settings integration reuses this selector and its existing editor/save owner when adding the full settings groups.
 
 ## Typography
 
-**Body Font:** Geist Variable (self-hosted via Fontsource), falling back to PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif.
+**Original/Baseline Body Font:** existing Geist Variable; Native Desk uses self-hosted Mona Sans Latin and Enterprise Grid uses IBM Plex Sans400/500/600 Latin. All retain PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif Chinese fallback; acquired faces use Latin unicode ranges and source/OFL notices. No font CDN, Apple/CJK asset or user font-upload system.
 **Headings:** the same stack (`--font-heading` aliases `--font-sans`).
 
-**Character:** one neutral grotesque for Latin and the platform's native CJK face for Chinese; the document `lang` follows the active language.
+**Character:** a finite English family/hierarchy per theme and the platform's existing CJK fallback; document lang follows the active language. Original baseline roles below remain24/18/14px at root16. Follow browser leaves root size unset; explicit14–20px/1px is independent of profile and radius. Profile heading sizes/line heights/Latin tracking are code-owned, with neutral tracking for Chinese-locale headings and any Han/mixed business title, including under an English interface. Actual font loading/reflow never resets values/focus or writes measured dimensions.
 
 ### Hierarchy
 
@@ -175,11 +192,11 @@ A neutral surface scale in light and dark, with one user-selected brand hue. Fro
 - **Body** (400, 14px): descriptions, messages, menu items, requirement lists.
 - **Label** (500, 14px): field labels and button text.
 
-Inputs render at 16px below the `md` breakpoint (768px) and 14px above it, so iOS does not zoom on focus.
+Mobile input text has an absolute16px floor below768px, including a custom14px root; coarse targets have an absolute44px floor that also follows the stable group/button class after Base UI composition replaces data-slot. Existing Home links/menu/Sidebar rows retain the same floor without expanding checkbox/radio/switch indicator drawings. Existing rem sizes alone are insufficient at smaller roots. Outside those protections, type remains proportional to the saved/browser root.
 
 ### Named Rules
 
-**The Two Weights Rule.** Hierarchy comes from size and the 400/500/600 weights; no display face, no uppercase labels.
+**The Baseline Weight Rule.** Original hierarchy uses size and400/500/600 weights; optional themes use their finite acquired-face weight/role recipes. No display-font picker or arbitrary typography override is added.
 
 ## Layout
 
@@ -213,7 +230,7 @@ Mostly flat with a hairline ring. The lifted surfaces are the guest card and, si
 
 ## Shapes
 
-The radius scale derives from `--radius` (10px). Buttons, inputs, message boxes and menus use `lg` (10px); menu items use `md` (8px); the app layout's floating panels use `float` (16px, `--float-radius`); the guest card uses `2xl` (18px). Corners are rounded. The small day/night switch is the deliberate pill-shaped exception; other controls retain the shared radius scale. The Tenon mark is built from rectangles only: a beam (20 by 10, at 55% opacity) and a tenon (8 by 10) rising from it. The brand-panel figure stacks three marks, alternately offset by half a tenon, each tenon set into a mortise in the beam above. It is generated from the same constants, so replacing the mark updates the figure too.
+The font-independent base radius is0–16 CSS px in2px steps, Original10px. Each finite theme owns role factors/caps; manual changes follow that mapping and complete theme reapply restores its base. Original radius scale derives from `--radius`(10px). Buttons, inputs, message boxes and menus use `lg` (10px); menu items use `md` (8px); the app layout's floating panels use `float` (16px, `--float-radius`); the guest card uses `2xl` (18px). At0 ordinary rectangles/tab joining arcs are square and strip spacing cannot become negative. Connected internal edges stay straight; intentionally circular avatars/swatches, capsules and brand geometry retain their shape. The small day/night switch is the deliberate pill-shaped exception; other controls retain the shared radius scale. The Tenon mark is built from rectangles only: a beam (20 by 10, at 55% opacity) and a tenon (8 by 10) rising from it. The brand-panel figure stacks three marks, alternately offset by half a tenon, each tenon set into a mortise in the beam above. It is generated from the same constants, so replacing the mark updates the figure too.
 
 ## Components
 
@@ -222,16 +239,16 @@ The radius scale derives from `--radius` (10px). Buttons, inputs, message boxes 
 - **Shape:** gently rounded (10px).
 - **Primary:** brand fill and the derived contrasting brand foreground, 500 weight; full width in forms, 40px tall (44px coarse). Hover uses the opaque `--primary-hover` fill: 90% brand mixed in sRGB with 10% black in light mode or 10% white in dark mode, keeping the foreground and its contrast. Press nudges down 1px. While pending, the button is disabled but stays focusable and shows a spinning Remix loader icon.
 - **Ghost:** transparent, grey Mist fill on hover or while its menu is open; used for the language trigger, the password-visibility toggle and the top-bar controls (sidebar toggle, account trigger).
-- **Focus:** border turns to the ring colour, plus a 3px ring at 50% alpha. App layout controls (menu items, top-bar buttons, the account trigger) use an opaque 2px ring instead, which keeps at least 3:1 against panel and canvas.
+- **Focus:** border turns to the ring colour with an opaque 3px ring. App layout controls that specify a 2px ring retain that width. Forced colours use a solid system Highlight outline inside clipping bounds; selected states retain text/icons as well as colour.
 - **Link:** brand text, 500 weight, underline on hover with a 4px offset.
 
 ### Inputs / Fields
 
 - **Style:** 1px hairline stroke, transparent fill, 10px radius, 40px tall (44px coarse). Labels sit above in label type.
-- **Focus:** ring-colour border plus a 3px ring at 50% alpha; the caret follows the current brand.
-- **Error:** destructive border and a 3px destructive ring at 20% alpha; the message appears below in 14px destructive text.
+- **Focus:** ring-colour border plus an opaque 3px ring; the caret follows the current brand. Forced colours retain a solid system Highlight outline.
+- **Error:** destructive border and an opaque destructive ring while focused; the message appears below in 14px destructive text.
 - **Disabled:** 50% opacity on a faint input-tinted fill.
-- **Password:** a 40px ghost toggle (eye icon) sits flush inside the right edge; the password requirement list sits under the field, turning a grey hollow circle into a brand filled check as each rule is met.
+- **Password:** a 40px ghost toggle (eye icon) sits flush inside the right edge; the password requirement list sits under the field, turning a grey hollow circle into a success-role filled check as each rule is met.
 
 ### Cards / Containers
 
@@ -242,7 +259,7 @@ The radius scale derives from `--radius` (10px). Buttons, inputs, message boxes 
 
 ### Form Message
 
-A live region kept mounted above the form. The message is a 10px-rounded box with 12px by 10px padding: an error has a destructive 8% tint and a red warning icon, and an info message has a brand 8% tint and a brand-coloured information icon. Body text stays Ink.
+A live region kept mounted above the form. The message is a 10px-rounded box with 12px by 10px padding: an error has a destructive 8% tint and a red warning icon, and an info message has an effective-info8% tint and an info-coloured information icon. Body text stays Ink.
 
 ### Language Selector
 
@@ -311,7 +328,7 @@ The page title (Title type) and an optional Quiet Grey description up to 65 char
 
 Active Search tooltips and accessible names include the current draft or retained keyword. Long tokens wrap within the standard tooltip width and available viewport space, without changing the icon group's geometry or search disclosure behavior.
 
-`TenonTable` places its optional filter editor in a separate Card section above the table card, with a 16px gap. The table card contains the search toolbar, read feedback, native table and pagination, with a 12px corner, 1px border and Card surface. Its private grid retains native TanStack cell rendering, stable row IDs, column settings and the named focus container. Module tables supply columns, translated copy and row actions; one enum map serves default badges and generated filter options through the column's value type.
+`TenonTable` places its optional filter editor in a separate Card section above the table card, with a 16px gap. The table card contains the search toolbar, read feedback, native table and pagination, with Original14px corners from the base radius, a1px border and Card surface; finite recipes vary only its presentation. Its private grid retains native TanStack cell rendering, stable row IDs, column settings and the named focus container. Module tables supply columns, translated copy and row actions; one enum map serves default badges and generated filter options through the column's value type.
 
 The toolbar wraps with 16px horizontal and 8px vertical padding and 12px gaps between its main groups. Queryable fields add no unmatched toolbar quick controls. Supplementary custom content precedes the far-right built-in group with an 8px gap; `toolbar.extra` accepts any ReactNode, including interactive components and fragments. Built-in Search, Filters, Refresh, Settings and optional Full screen use adjoining 32px targets on fine pointers and 44px on coarse pointers, with no inter-icon gap. An icon-only collapsed row is 48px tall on desktop and 60px on coarse pointers; filters, custom content and wrapping can increase its natural height. Search starts as a magnifier icon; clicking reveals an inline input to its left and focuses it. The input and its Clear button retain 40px/44px heights; below 640px the expanded search occupies its own right-aligned row so the input remains usable and the other icons wrap below it. At wider widths the input can shrink and reaches at most 384px while the group can wrap. Opened Search/Filters and active Full screen colour only their glyph with Primary, without a persistent button tint. Enabled icon glyphs transition to Primary on hover or keyboard-visible focus over 150ms and keep their position/size; reduced-motion users receive immediate colour changes. Inactive glyphs return to neutral after interaction, while active glyphs retain Primary. Neutral background hover and system-coloured focus outlines remain. A collapsed keyword-bearing Search icon also uses Primary, with localized active-keyword wording in its tooltip and accessible name. A retained keyword uses a filled magnifier and an empty search the outlined glyph, keeping their states distinct in forced colours.
 
@@ -418,8 +435,8 @@ Remix Icon (`@remixicon/react`), 16px inside controls, always `aria-hidden` besi
 
 ### Don't:
 
-- **Don't** introduce a second accent hue; red and warning are semantic status colours.
-- **Don't** add a decorative theme, marketing slogans, product screenshots, invented imagery or claims to the brand panel or anywhere else.
+- **Don't** substitute primary for every information/positive state; use the independent semantic roles and retain text/icons/shapes.
+- **Don't** add arbitrary theme/CSS loaders, duplicate component/state owners, marketing slogans, invented imagery or company-brand claims. Optional recipes are Tenon adaptations, not exact company skins.
 - **Don't** build the mark or any brand graphic from Remix Icon glyphs.
 - **Don't** use flags for languages.
 - **Don't** introduce a new tinted surface without checking brand text against its final composited colour in both modes.

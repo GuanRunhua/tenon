@@ -39,6 +39,7 @@ it("enforces preference defaults, locale, uniqueness and the cascading user rela
     themeMode: DEFAULT_THEME_MODE,
     brandColor: DEFAULT_BRAND_COLOR,
     layout: {},
+    appearanceOptions: {},
     createdAt: expect.any(Date),
     updatedAt: expect.any(Date),
   });
@@ -113,8 +114,11 @@ it("constrains appearance scalars and JSON object shape in PostgreSQL", async ()
     ["layout", "[]", "user_preferences_layout_check"],
     ["layout", "null", "user_preferences_layout_check"],
     ["layout", "5", "user_preferences_layout_check"],
+    ["appearance_options", "[]", "user_preferences_appearance_options_check"],
+    ["appearance_options", "null", "user_preferences_appearance_options_check"],
+    ["appearance_options", "5", "user_preferences_appearance_options_check"],
   ] as const;
-  expect(failures).toHaveLength(6);
+  expect(failures).toHaveLength(9);
   for (const [column, value, constraint] of failures) {
     // Column names come only from this fixed test table; values stay parameterized.
     await expect(
@@ -124,7 +128,7 @@ it("constrains appearance scalars and JSON object shape in PostgreSQL", async ()
       ]),
     ).rejects.toMatchObject({ code: "23514", constraint });
   }
-  for (const column of ["theme_mode", "brand_color", "layout"]) {
+  for (const column of ["theme_mode", "brand_color", "layout", "appearance_options"]) {
     await expect(
       runtime.pool.query(`update user_preferences set ${column} = null where user_id = $1`, [
         user.id,

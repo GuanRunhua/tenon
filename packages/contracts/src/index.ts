@@ -74,7 +74,13 @@ export type {
   Appearance,
   ThemeMode,
   LayoutPreferences,
+  ThemeProfile,
+  AppearanceOptions,
 } from "./modules/account/schemas/preferences.schema.ts";
+export type {
+  FormPreferences,
+  FormPreferencesPatch,
+} from "./modules/account/schemas/form-preferences.schema.ts";
 export type { UpdatePreferencesInput } from "./modules/account/schemas/update-preferences.schema.ts";
 export {
   ROLE_STATUSES,

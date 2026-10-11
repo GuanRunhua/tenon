@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { Input } from "#/components/ui/input.tsx";
 import { RadioGroup } from "#/components/ui/radio-group.tsx";
+import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
 import { useAppearance } from "#/hooks/use-appearance.ts";
 import type { useChangeAppearance } from "#/hooks/use-change-appearance.ts";
 import { BRAND_PRESETS } from "#/lib/constants/appearance.constants.ts";
@@ -74,18 +75,24 @@ export function BrandColorField({
         }
       >
         {BRAND_PRESETS.map((preset) => (
-          <Radio.Root
-            key={preset.id}
-            value={preset.hex}
-            nativeButton
-            render={<button type="button" aria-label={t(`settings.${preset.id}`)} />}
-            className="settings-swatch"
-            style={{ color: preset.hex }}
-          >
-            <span className="settings-swatch-color" aria-hidden="true">
-              <RiCheckLine className="size-4.5" />
-            </span>
-          </Radio.Root>
+          <Tooltip key={preset.id}>
+            <Radio.Root
+              value={preset.hex}
+              nativeButton
+              render={
+                <TooltipTrigger
+                  render={<button type="button" aria-label={t(`settings.${preset.id}`)} />}
+                />
+              }
+              className="settings-swatch"
+              style={{ color: preset.hex }}
+            >
+              <span className="settings-swatch-color" aria-hidden="true">
+                <RiCheckLine className="size-4.5" />
+              </span>
+            </Radio.Root>
+            <TooltipContent>{t(`settings.${preset.id}`)}</TooltipContent>
+          </Tooltip>
         ))}
       </RadioGroup>
       <div className="flex items-center gap-3">

@@ -6,7 +6,15 @@ import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
+import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
+import {
+  applyAccountAppearance,
+  beginAppearanceChange,
+  previewAppearance,
+  finishAppearanceChange,
+} from "#/lib/instances/appearance.instance.ts";
+import { getThemePresetPatch } from "#/lib/utils/appearance-patch.util.ts";
 import type { TableAcknowledgement } from "#/routes/_app/-hooks/use-table-actions.ts";
 import { ResetUserPasswordDialog } from "#/routes/_app/users/-components/reset-user-password-dialog/reset-user-password-dialog.tsx";
 import { TENON_ERRORS } from "@tenon/exceptions";
@@ -22,6 +30,7 @@ let cache: QueryClient | undefined;
 afterEach(async () => {
   await act(async () => root?.unmount());
   cache?.clear();
+  applyAccountAppearance(null);
   document.body.replaceChildren();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -484,3 +493,64 @@ function requestPath(value: Parameters<typeof fetch>[0]) {
   }
   return value instanceof URL ? value.href : value.url;
 }
+
+it("keeps a mounted dirty form, its server error and focused input through theme and radius changes", async () => {
+  await mountDialogs();
+  applyAccountAppearance({
+    id: "theme-owner",
+    isPasswordSetupRequired: false,
+    appearance: DEFAULT_APPEARANCE,
+  });
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
+    url === "/api/rpc/user/create"
+      ? Response.json(
+          {
+            json: {
+              defined: true,
+              code: "EMAIL_BELONGS_TO_DELETED_USER",
+              message: "Deleted account",
+              data: {
+                tenon: {
+                  ...TENON_ERRORS.EMAIL_BELONGS_TO_DELETED_USER,
+                  data: { userId: "019a17e4-3c4b-7000-8000-000000000002" },
+                },
+              },
+            },
+          },
+          { status: 409 },
+        )
+      : Response.json({ json: { canResetPassword: true } }),
+  );
+  await act(async () => {
+    void NiceModal.show(CreateUserDialog, { onViewDeleted() {} });
+  });
+  await fill('input[autocomplete="off"]', "Retained draft");
+  await fill('input[type="email"]', "deleted@example.test");
+  await fill('input[autocomplete="new-password"]', "AbcD2345EfgH6789");
+  await act(async () => button("Create user").click());
+  await vi.waitFor(() => expect(document.body.textContent).toContain("View and restore"));
+  const input = document.querySelector<HTMLInputElement>('input[type="email"]');
+  if (!input) {
+    throw new Error("Expected real email field");
+  }
+  await act(async () => input.focus());
+  const dialog = document.querySelector('[role="dialog"]');
+  const previousError = document.body.textContent;
+  const operation = beginAppearanceChange();
+  if (!operation) {
+    throw new Error("Expected appearance operation");
+  }
+  await act(async () => {
+    previewAppearance(operation, getThemePresetPatch("baseline"));
+    previewAppearance(operation, { radius: 0, brandColor: "#7047eb" });
+    finishAppearanceChange(operation);
+  });
+  expect(document.querySelector('[role="dialog"]')).toBe(dialog);
+  expect(document.querySelector('input[type="email"]')).toBe(input);
+  expect(input.value).toBe("deleted@example.test");
+  expect(document.activeElement).toBe(input);
+  expect(document.body.textContent).toBe(previousError);
+  expect(document.querySelector<HTMLInputElement>('input[autocomplete="off"]')?.value).toBe(
+    "Retained draft",
+  );
+});

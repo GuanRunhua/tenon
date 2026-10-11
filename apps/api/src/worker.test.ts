@@ -260,15 +260,45 @@ test("passwords and sessions work from Node to workerd and back after a self-ser
   const appearance = await createRpcClient(requestWorker, { cookie }).account.updatePreferences({
     themeMode: "dark",
     brandColor: "#0d9488",
+    themeProfile: "enterprise-grid",
+    fontSize: null,
+    radius: 0,
+    isInfoFollowingPrimary: false,
+    infoColor: "#7c3aed",
+    form: { size: "medium", hasColon: false },
     layout: { tabs: false },
   });
   expectedUser.appearance = {
     ...expectedUser.appearance,
     themeMode: "dark",
     brandColor: "#0d9488",
+    themeProfile: "enterprise-grid",
+    fontSize: null,
+    radius: 0,
+    isInfoFollowingPrimary: false,
+    infoColor: "#7c3aed",
+    form: { size: "medium", hasColon: false },
     layout: { ...expectedUser.appearance.layout, tabs: false },
   };
   expect(appearance).toStrictEqual(expectedUser);
+  await expect(createRpcClient(runtime.request, { cookie }).account.me()).resolves.toStrictEqual(
+    expectedUser,
+  );
+
+  const cleared = await createRpcClient(requestWorker, { cookie }).account.updatePreferences({
+    form: { size: null },
+  });
+  expectedUser.appearance.form = { hasColon: false };
+  expect(cleared).toStrictEqual(expectedUser);
+  await expect(createRpcClient(runtime.request, { cookie }).account.me()).resolves.toStrictEqual(
+    expectedUser,
+  );
+  await expect(
+    createRpcClient(requestWorker, { cookie }).account.updatePreferences({
+      isWatermarkEnabled: true,
+      watermarkText: "",
+    }),
+  ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   await expect(createRpcClient(runtime.request, { cookie }).account.me()).resolves.toStrictEqual(
     expectedUser,
   );

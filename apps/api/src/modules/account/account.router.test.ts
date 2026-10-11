@@ -645,9 +645,11 @@ it("merges concurrent appearance fields, returns the full account and preserves 
     ...defaults,
     locale: "zh-CN",
     appearance: {
+      ...defaults.appearance,
       themeMode: "dark",
       brandColor: "#d946ef",
       layout: {
+        ...defaults.appearance.layout,
         tabs: false,
         breadcrumb: false,
         tabMaxWidth: 320,
@@ -691,6 +693,158 @@ it("merges concurrent appearance fields, returns the full account and preserves 
   expect(await runtime.db.query.users.findFirst({ where: { id: user.id } })).toStrictEqual(
     originalUser,
   );
+});
+
+it("atomically retains sparse Form intent and unrelated options through concurrent setting and clearing", async () => {
+  const { user, cookie } = await signIn();
+  const client = createRpcClient(runtime.request, { cookie });
+  const clearedFirst = await client.account.updatePreferences({ form: { size: null } });
+  expect(clearedFirst.appearance.form).toStrictEqual({});
+  await runtime.pool.query(
+    "update user_preferences set appearance_options = $1 where user_id = $2",
+    [
+      JSON.stringify({ retiredTheme: "legacy", formSize: "large", formLabelAlign: "right" }),
+      user.id,
+    ],
+  );
+  await Promise.all([
+    client.account.updatePreferences({ form: { size: null, hasColon: false } }),
+    client.account.updatePreferences({ form: { labelWidth: 112 }, radius: 0 }),
+    client.account.updatePreferences({
+      themeProfile: "baseline",
+      layout: { isSubpanelPinned: true },
+    }),
+    client.account.updateLocale({ locale: "zh-CN" }),
+  ]);
+  const saved = await client.account.me();
+  expect(saved.appearance.form).toStrictEqual({
+    labelAlign: "right",
+    labelWidth: 112,
+    hasColon: false,
+  });
+  expect(saved.appearance.radius).toBe(0);
+  expect(saved.appearance.themeProfile).toBe("baseline");
+  expect(saved.appearance.layout.isSubpanelPinned).toBe(true);
+  expect(saved.locale).toBe("zh-CN");
+  const stored = await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } });
+  expect(stored?.appearanceOptions).toStrictEqual({
+    retiredTheme: "legacy",
+    formLabelAlign: "right",
+    formLabelWidth: 112,
+    formHasColon: false,
+    radius: 0,
+    themeProfile: "baseline",
+  });
+  const reset = await client.account.updatePreferences({
+    form: {
+      layout: null,
+      labelWidth: null,
+      labelAlign: null,
+      requiredMark: null,
+      variant: null,
+      size: null,
+      labelWrap: null,
+      hasColon: null,
+    },
+  });
+  expect(reset.appearance.form).toStrictEqual({});
+  expect(reset.appearance.radius).toBe(0);
+  expect(reset.appearance.layout.isSubpanelPinned).toBe(true);
+  const row = await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } });
+  expect(row?.appearanceOptions).toStrictEqual({
+    retiredTheme: "legacy",
+    radius: 0,
+    themeProfile: "baseline",
+  });
+  await expect(client.account.updateLocale({ locale: "en" })).resolves.toStrictEqual({
+    ...reset,
+    locale: "en",
+  });
+});
+
+it("serializes the resulting watermark invariant and rolls back an invalid provisional first row", async () => {
+  const { user, cookie } = await signIn();
+  const client = createRpcClient(runtime.request, { cookie });
+  await expect(
+    client.account.updatePreferences({ isWatermarkEnabled: true, watermarkText: "" }),
+  ).rejects.toMatchObject({
+    code: "BAD_REQUEST",
+    data: {
+      tenon: {
+        code: "BAD_REQUEST",
+        data: { issues: [{ path: ["watermarkText"], code: "INVALID_VALUE" }] },
+      },
+    },
+  });
+  expect(
+    await runtime.db.query.userPreferences.findMany({ where: { userId: user.id } }),
+  ).toStrictEqual([]);
+  await client.account.updatePreferences({
+    isWatermarkEnabled: true,
+    watermarkText: "Visible",
+    hasWatermarkTime: true,
+  });
+  // Either individual change is legal, but accepting both would leave an enabled empty watermark.
+  const outcomes = await Promise.allSettled([
+    client.account.updatePreferences({ watermarkText: "" }),
+    client.account.updatePreferences({ hasWatermarkTime: false }),
+  ]);
+  expect(outcomes.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+  const rejected = outcomes.find((result) => result.status === "rejected");
+  expect(rejected).toMatchObject({ reason: { code: "BAD_REQUEST" } });
+  const saved = await client.account.me();
+  expect(saved.appearance.isWatermarkEnabled).toBe(true);
+  expect(Boolean(saved.appearance.watermarkText.trim()) || saved.appearance.hasWatermarkTime).toBe(
+    true,
+  );
+});
+
+it("does not invent watermark account-name content when the real name is empty", async () => {
+  const { user, cookie } = await signIn();
+  await runtime.db.update(users).set({ name: "  " }).where(eq(users.id, user.id));
+  const client = createRpcClient(runtime.request, { cookie });
+  await expect(
+    client.account.updatePreferences({
+      isWatermarkEnabled: true,
+      watermarkText: "",
+      hasWatermarkAccountName: true,
+    }),
+  ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  expect(
+    await runtime.db.query.userPreferences.findMany({ where: { userId: user.id } }),
+  ).toStrictEqual([]);
+  const saved = await client.account.updatePreferences({
+    isWatermarkEnabled: true,
+    watermarkText: "",
+    hasWatermarkAccountName: true,
+    hasWatermarkTime: true,
+  });
+  expect(saved.name).toBe("  ");
+  expect(saved.appearance.watermarkText).toBe("");
+  expect(saved.appearance.hasWatermarkAccountName).toBe(true);
+});
+
+it("keeps locale saves usable after a later empty name leaves a name-only watermark without output", async () => {
+  const { user, cookie } = await signIn();
+  const client = createRpcClient(runtime.request, { cookie });
+  const saved = await client.account.updatePreferences({
+    isWatermarkEnabled: true,
+    watermarkText: "",
+    hasWatermarkAccountName: true,
+  });
+  const before = await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } });
+  await runtime.db.update(users).set({ name: "" }).where(eq(users.id, user.id));
+  await expect(client.account.updateLocale({ locale: "zh-CN" })).resolves.toStrictEqual({
+    ...saved,
+    name: "",
+    locale: "zh-CN",
+  });
+  const after = await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } });
+  expect(after?.appearanceOptions).toStrictEqual(before?.appearanceOptions);
+  expect(after?.layout).toStrictEqual(before?.layout);
+  expect(after?.brandColor).toBe(before?.brandColor);
+  expect(after?.themeMode).toBe(before?.themeMode);
+  expect(after?.locale).toBe("zh-CN");
 });
 
 it("rejects invalid appearance patches and account states before writing preferences", async () => {
@@ -764,6 +918,84 @@ it("does not silently replace invalid persisted layout fields with defaults", as
       where: { userId: user.id },
     }),
   ).toStrictEqual({ layout: { tabStyle: "invalid" } });
+});
+
+it("preserves new option and Form leaves across concurrent first writes and returns complete acknowledgements", async () => {
+  const { user, cookie } = await signIn();
+  const client = createRpcClient(runtime.request, { cookie });
+  const defaults = await client.account.me();
+  await Promise.all([
+    client.account.updatePreferences({
+      infoColor: "#7c3aed",
+      isInfoFollowingPrimary: false,
+      form: { hasColon: false },
+    }),
+    client.account.updatePreferences({
+      themeProfile: "native-desk",
+      fontSize: 20,
+      form: { labelWidth: 112 },
+    }),
+    client.account.updatePreferences({ layout: { tabHeight: 28, isFooterVisible: true } }),
+    client.account.updateLocale({ locale: "zh-CN" }),
+  ]);
+  const expected = {
+    ...defaults,
+    locale: "zh-CN",
+    appearance: {
+      ...defaults.appearance,
+      infoColor: "#7c3aed",
+      isInfoFollowingPrimary: false,
+      themeProfile: "native-desk",
+      fontSize: 20,
+      form: { hasColon: false, labelWidth: 112 },
+      layout: { ...defaults.appearance.layout, tabHeight: 28, isFooterVisible: true },
+    },
+  };
+  await expect(client.account.me()).resolves.toStrictEqual(expected);
+  expect(
+    await runtime.db.query.userPreferences.findMany({ where: { userId: user.id } }),
+  ).toHaveLength(1);
+  const saved = await client.account.updatePreferences({
+    fontSize: null,
+    layout: { tabHeight: null },
+  });
+  expect(saved).toStrictEqual({
+    ...expected,
+    appearance: {
+      ...expected.appearance,
+      fontSize: null,
+      layout: { ...expected.appearance.layout, tabHeight: null },
+    },
+  });
+  await expect(client.account.updateLocale({ locale: "en" })).resolves.toStrictEqual({
+    ...saved,
+    locale: "en",
+  });
+});
+
+it("rejects malformed known stored appearance/Form values without deleting unknown or known data", async () => {
+  const { user, cookie } = await signIn();
+  const client = createRpcClient(runtime.request, { cookie });
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const invalidOptions = [
+    { themeProfile: "removed-profile", retiredTheme: "legacy" },
+    { formHasColon: null, retiredTheme: "legacy" },
+  ];
+  expect(invalidOptions).toHaveLength(2);
+  await runtime.db.insert(userPreferences).values({ userId: user.id });
+  for (const appearanceOptions of invalidOptions) {
+    await runtime.db
+      .update(userPreferences)
+      .set({ appearanceOptions })
+      .where(eq(userPreferences.userId, user.id));
+    await expect(client.account.me()).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+    const stored = await runtime.db.query.userPreferences.findFirst({
+      columns: { appearanceOptions: true },
+      where: { userId: user.id },
+    });
+    expect(stored?.appearanceOptions).toStrictEqual(appearanceOptions);
+  }
+  expect(log).toHaveBeenCalledTimes(2);
 });
 
 it("projects unknown stored layout keys away while keeping subsequent preference and locale saves usable", async () => {

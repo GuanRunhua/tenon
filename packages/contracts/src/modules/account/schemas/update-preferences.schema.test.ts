@@ -1,6 +1,16 @@
 import { expect, it } from "vite-plus/test";
 
-import { appearanceSchema, layoutPreferencesSchema } from "./preferences.schema.ts";
+import {
+  DEFAULT_APPEARANCE_OPTIONS,
+  DEFAULT_LAYOUT_PREFERENCES,
+} from "#/modules/account/constants/preferences.constants.ts";
+
+import {
+  appearanceSchema,
+  layoutPreferencesFieldsSchema,
+  layoutPreferencesSchema,
+  themeProfileSchema,
+} from "./preferences.schema.ts";
 import { updatePreferencesInputSchema } from "./update-preferences.schema.ts";
 
 it("keeps patches sparse while completing account appearance defaults", () => {
@@ -10,19 +20,134 @@ it("keeps patches sparse while completing account appearance defaults", () => {
   expect(appearanceSchema.parse({})).toStrictEqual({
     themeMode: "system",
     brandColor: "#245fd4",
-    layout: {
-      tabs: true,
-      tabStyle: "browser",
-      breadcrumb: true,
-      pageTransition: "fade-up",
-      tabMaxWidth: 200,
-      contentSurface: "canvas",
-    },
+    ...DEFAULT_APPEARANCE_OPTIONS,
+    form: {},
+    layout: DEFAULT_LAYOUT_PREFERENCES,
   });
   // Stored layouts from before a field existed read its default.
   expect(layoutPreferencesSchema.parse({ tabs: false }).contentSurface).toBe("canvas");
   expect(layoutPreferencesSchema.parse({ tabMaxWidth: 120 }).tabMaxWidth).toBe(120);
   expect(layoutPreferencesSchema.parse({ tabMaxWidth: 320 }).tabMaxWidth).toBe(320);
+});
+
+it("accepts exactly the four themes and six saved navigation modes independently of Form state", () => {
+  expect(themeProfileSchema.options).toStrictEqual([
+    "tenon-original",
+    "native-desk",
+    "baseline",
+    "enterprise-grid",
+  ]);
+  expect(layoutPreferencesFieldsSchema.shape.navigationMode.options).toStrictEqual([
+    "vertical",
+    "horizontal",
+    "top-hybrid-header-first",
+    "top-hybrid-sidebar-first",
+    "vertical-mix",
+    "vertical-hybrid-header-first",
+  ]);
+  for (const themeProfile of themeProfileSchema.options) {
+    const patch = { themeProfile, form: { requiredMark: "hidden", hasColon: false } };
+    expect(updatePreferencesInputSchema.parse(patch)).toStrictEqual(patch);
+  }
+  const endpointPatch = {
+    fontSize: 20,
+    radius: 16,
+    layout: {
+      headerHeight: 80,
+      sidebarExpandedWidth: 320,
+      sidebarCollapsedWidth: 64,
+      subpanelWidth: 200,
+      tabHeight: 56,
+      footerMinHeight: 96,
+    },
+    form: {
+      layout: "inline",
+      labelWidth: 240,
+      labelAlign: "right",
+      requiredMark: "tag",
+      variant: "underlined",
+      size: "large",
+      labelWrap: "ellipsis",
+      hasColon: false,
+    },
+  };
+  expect(updatePreferencesInputSchema.parse(endpointPatch)).toStrictEqual(endpointPatch);
+});
+
+it("preserves sparse Form ownership, explicit false/equal values and deletion instructions", () => {
+  const patch = { form: { hasColon: false, labelWidth: 112, size: null } };
+  expect(updatePreferencesInputSchema.parse(patch)).toStrictEqual(patch);
+  expect(appearanceSchema.parse({ form: { hasColon: false, labelWidth: 112 } }).form).toStrictEqual(
+    {
+      hasColon: false,
+      labelWidth: 112,
+    },
+  );
+  expect(appearanceSchema.parse({}).form).toStrictEqual({});
+  expect(appearanceSchema.safeParse({ form: { size: null } }).success).toBe(false);
+  const invalid = [
+    { form: {} },
+    { form: { hasColon: undefined } },
+    { form: { other: true } },
+    { form: { labelWidth: 79 } },
+    { form: { labelWidth: 241 } },
+    { form: { labelWidth: 113 } },
+    { form: { labelWidth: 112.5 } },
+    { form: null },
+  ];
+  expect(invalid).toHaveLength(8);
+  for (const input of invalid) {
+    expect(updatePreferencesInputSchema.safeParse(input).success).toBe(false);
+  }
+});
+
+it("validates independent appearance inputs and saved frame bounds without adding patch defaults", () => {
+  const patch = {
+    fontSize: null,
+    radius: 0,
+    isGrayscaleEnabled: false,
+    themeProfile: "baseline",
+    layout: {
+      tabHeight: null,
+      headerHeight: 48,
+      sidebarExpandedWidth: 200,
+      sidebarCollapsedWidth: 96,
+      subpanelWidth: 320,
+      footerMinHeight: 32,
+      isSubpanelPinned: false,
+    },
+  };
+  expect(updatePreferencesInputSchema.parse(patch)).toStrictEqual(patch);
+  const invalid = [
+    { radius: 1 },
+    { radius: 18 },
+    { fontSize: 13 },
+    { fontSize: 20.5 },
+    { themeProfile: "precision" },
+    { infoColor: "#ABCDEF" },
+    { layout: { tabHeight: 27 } },
+    { layout: { tabHeight: 29 } },
+    { layout: { headerHeight: 50 } },
+    { layout: { sidebarExpandedWidth: 201 } },
+    { layout: { sidebarCollapsedWidth: 56 } },
+    { layout: { subpanelWidth: 328 } },
+    { layout: { footerMinHeight: 34 } },
+    { watermarkText: "x".repeat(101) },
+    { watermarkText: "1\n2\n3\n4" },
+    { form: { hasColon: undefined }, radius: 2 },
+    { radius: undefined },
+  ];
+  expect(invalid).toHaveLength(17);
+  for (const input of invalid) {
+    expect(updatePreferencesInputSchema.safeParse(input).success).toBe(false);
+  }
+  // Astral characters count as one Unicode code point, and CRLF is one input line break.
+  expect(updatePreferencesInputSchema.parse({ watermarkText: "😀".repeat(100) })).toStrictEqual({
+    watermarkText: "😀".repeat(100),
+  });
+  expect(updatePreferencesInputSchema.parse({ watermarkText: "1\r\n2\r\n3" }).watermarkText).toBe(
+    "1\r\n2\r\n3",
+  );
 });
 
 it("rejects empty, unknown, null and malformed writes without filling omitted keys", () => {

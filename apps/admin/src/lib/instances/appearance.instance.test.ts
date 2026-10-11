@@ -20,9 +20,21 @@ async function createBrowserStore(
     addEventListener: (_event: string, listener: () => void) => listeners.add(listener),
     removeEventListener: (_event: string, listener: () => void) => listeners.delete(listener),
   };
+  const dataset: Record<string, string> = {};
   const root = {
+    dataset,
     classList: { toggle: vi.fn<(name: string, value: boolean) => void>() },
-    style: { colorScheme: "", setProperty: (key: string, value: string) => values.set(key, value) },
+    style: {
+      colorScheme: "",
+      fontSize: "",
+      setProperty: (key: string, value: string) => values.set(key, value),
+      removeProperty(key: string) {
+        values.delete(key);
+        if (key === "font-size") {
+          this.fontSize = "";
+        }
+      },
+    },
   };
   vi.stubGlobal("document", { documentElement: root });
   vi.stubGlobal("window", { matchMedia: () => media });
@@ -246,3 +258,55 @@ it.each(["unconfirmed", "completion"] as const)(
     expect(root.classList.toggle).not.toHaveBeenCalled();
   },
 );
+
+it("clears every account-only effect and caches only canonical Original-policy primary", async () => {
+  const { store, root, values, writeCache } = await createBrowserStore();
+  const appearance = {
+    ...DEFAULT_APPEARANCE,
+    themeProfile: "native-desk" as const,
+    brandColor: "#171717",
+    fontSize: 14,
+    radius: 0,
+    isGrayscaleEnabled: true,
+    isInfoFollowingPrimary: false,
+    infoColor: "#ff00ff",
+    isColorRecommendationEnabled: false,
+    form: { size: "large" as const },
+  };
+  store.applyAccountAppearance({ id: "owner", isPasswordSetupRequired: false, appearance });
+  expect(root.dataset.appearanceProfile).toBe("native-desk");
+  expect(values.get("--radius")).toBe("0px");
+  expect(root.style.fontSize).toBe("14px");
+  const cache = JSON.parse(writeCache.mock.calls.at(-1)?.[1] ?? "null");
+  expect(Object.keys(cache).sort()).toStrictEqual(["brandColor", "css", "themeMode", "version"]);
+  const { deriveBrandColors } = await import("#/lib/utils/brand-color.util.ts");
+  expect(cache.css).toStrictEqual(deriveBrandColors("#171717").css);
+  store.applyAccountAppearance(null);
+  const guest = store.getAppearanceSnapshot().appearance;
+  expect(guest).toStrictEqual({ ...DEFAULT_APPEARANCE, brandColor: "#171717" });
+  expect(root.dataset.appearanceProfile).toBe("tenon-original");
+  expect(root.dataset.grayscale).toBe("false");
+  expect(root.style.fontSize).toBe("");
+  expect(values.get("--radius")).toBe("10px");
+});
+
+it("recomputes same-primary colours when profile surfaces change without replacing the operation owner", async () => {
+  const { store, values } = await createBrowserStore();
+  store.applyAccountAppearance({
+    id: "owner",
+    isPasswordSetupRequired: false,
+    appearance: DEFAULT_APPEARANCE,
+  });
+  const before = store.getAppearanceSnapshot();
+  const operation = store.beginAppearanceChange();
+  if (!operation) {
+    throw new Error("Expected operation");
+  }
+  store.previewAppearance(operation, { themeProfile: "enterprise-grid" });
+  const after = store.getAppearanceSnapshot();
+  expect(after.roles).not.toBe(before.roles);
+  expect(after.appearance.brandColor).toBe(before.appearance.brandColor);
+  expect(values.get("--theme-muted-light")).toBe("oklch(0.935 0.004 165)");
+  expect(store.isAppearanceChangeCurrent(operation)).toBe(true);
+  store.finishAppearanceChange(operation);
+});

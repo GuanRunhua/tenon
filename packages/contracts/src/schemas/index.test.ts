@@ -9,9 +9,11 @@ it("exports form schemas and constants without loading @orpc/contract", async ()
 
   expect(Object.keys(schemas).sort()).toStrictEqual(
     [
+      "DEFAULT_APPEARANCE_OPTIONS",
       "DEFAULT_BRAND_COLOR",
       "DEFAULT_LAYOUT_PREFERENCES",
       "DEFAULT_THEME_MODE",
+      "FORM_PREFERENCE_STORAGE_KEYS",
       "PASSWORD_MAX_LENGTH",
       "PASSWORD_MIN_LENGTH",
       "USER_STATUSES",
@@ -42,9 +44,15 @@ it("exports form schemas and constants without loading @orpc/contract", async ()
       "setUserRolesInputSchema",
       "updateRoleInputSchema",
       "appearanceSchema",
+      "appearanceOptionsFieldsSchema",
+      "appearanceOptionsSchema",
       "brandColorSchema",
       "completePasswordSetupInputSchema",
       "createUserInputSchema",
+      "formPreferencesFieldsSchema",
+      "formPreferencesPatchSchema",
+      "formPreferencesSchema",
+      "layoutPreferencesFieldsSchema",
       "layoutPreferencesSchema",
       "localeSchema",
       "localizedTextSchema",
@@ -52,6 +60,7 @@ it("exports form schemas and constants without loading @orpc/contract", async ()
       "passwordSchema",
       "resetUserPasswordInputSchema",
       "themeModeSchema",
+      "themeProfileSchema",
       "updateLocaleInputSchema",
       "updatePreferencesInputSchema",
       "updateUserInputSchema",
@@ -59,6 +68,7 @@ it("exports form schemas and constants without loading @orpc/contract", async ()
       "userSchema",
       "userStatusSchema",
       "userTargetSchema",
+      "watermarkTextSchema",
     ].sort(),
   );
 });

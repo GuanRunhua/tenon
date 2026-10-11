@@ -5,6 +5,8 @@ import { useUpdatePreferences } from "#/lib/apis/account/update-preferences.api.
 import { createAppearanceEditor } from "#/lib/factories/appearance-editor.factory.ts";
 import type { AppearanceOperation } from "#/lib/factories/appearance-editor.factory.ts";
 import { isAppearanceChangeCurrent } from "#/lib/instances/appearance.instance.ts";
+import { getThemePresetPatch } from "#/lib/utils/appearance-patch.util.ts";
+import type { ThemeProfile } from "@tenon/contracts/schemas";
 
 // Preview immediately; account saves and the visual transition have independent acknowledgement paths.
 export function useChangeAppearance() {
@@ -26,6 +28,8 @@ export function useChangeAppearance() {
 
   return {
     changeAppearance: editor.changeAppearance,
+    applyThemePreset: (profile: ThemeProfile) =>
+      editor.changeAppearance(getThemePresetPatch(profile), { kind: "fade" }),
     previewChange: editor.previewChange,
     commitPreview: editor.commitPreview,
     isPreviewing: Boolean(previewOperation && isAppearanceChangeCurrent(previewOperation)),

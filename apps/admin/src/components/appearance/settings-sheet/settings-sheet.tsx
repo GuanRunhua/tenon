@@ -25,14 +25,28 @@ import { Switch } from "#/components/ui/switch.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
 import { useAppearance } from "#/hooks/use-appearance.ts";
 import { useChangeAppearance } from "#/hooks/use-change-appearance.ts";
-import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
 import { resolveDarkTheme } from "#/lib/instances/appearance.instance.ts";
 import type { AppearanceFailure } from "#/lib/instances/appearance.instance.ts";
-import { layoutPreferencesSchema, themeModeSchema } from "@tenon/contracts/schemas";
+import { getAppearanceResetPatch, getThemePresetPatch } from "#/lib/utils/appearance-patch.util.ts";
+import { cn } from "#/lib/utils/class-names.util.ts";
+import {
+  layoutPreferencesSchema,
+  themeModeSchema,
+  themeProfileSchema,
+} from "@tenon/contracts/schemas";
 
 import { BrandColorField } from "./brand-color-field.tsx";
 
 const THEME_ICONS = { light: RiSunLine, dark: RiMoonLine, system: RiComputerLine };
+const THEME_BUNDLE_FIELDS = [
+  "themeProfile",
+  "brandColor",
+  "infoColor",
+  "successColor",
+  "warningColor",
+  "errorColor",
+  "radius",
+] as const;
 
 // Enter the modal before Base UI hides the focused gear; its deferred initial focus then selects Close.
 function focusSettingsOnMount(element: HTMLDivElement | null) {
@@ -74,6 +88,10 @@ export function SettingsSheet() {
   // Saving makes controls read-only without blurring focus; only recovery and unavailable options disable them.
   const isContinuousReadOnly = isChanging && !change.isPreviewing;
   const saveStatus = getSaveStatus(isChanging, failure);
+  const themePreset = getThemePresetPatch(appearance.themeProfile);
+  const isThemeCustomized = THEME_BUNDLE_FIELDS.some(
+    (field) => appearance[field] !== themePreset[field],
+  );
 
   return (
     <Sheet
@@ -136,6 +154,58 @@ export function SettingsSheet() {
             <h3 id={`${id}-appearance`} className="text-xs font-medium text-muted-foreground">
               {t("settings.appearance")}
             </h3>
+            <fieldset className="grid gap-2">
+              <legend className="mb-2 font-medium">{t("settings.presetTheme")}</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {themeProfileSchema.options.map((profile) => {
+                  const isSelected = profile === appearance.themeProfile;
+                  return (
+                    <Button
+                      key={profile}
+                      type="button"
+                      variant="outline"
+                      aria-labelledby={`${id}-preset-${profile}`}
+                      aria-describedby={`${id}-preset-${profile}-description`}
+                      aria-pressed={isSelected}
+                      disabled={isReloadRequired}
+                      aria-disabled={isChanging || isReloadRequired}
+                      className={cn(
+                        "h-auto min-h-[44px] items-start justify-start gap-2 px-3 py-3 text-start whitespace-normal",
+                        isSelected &&
+                          "border-brand bg-brand-soft hover:bg-brand-soft dark:border-brand dark:bg-brand-soft dark:hover:bg-brand-soft",
+                      )}
+                      onClick={() => {
+                        if (!isChanging && !isReloadRequired) {
+                          void change.applyThemePreset(profile);
+                        }
+                      }}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span id={`${id}-preset-${profile}`} className="block font-medium">
+                          {t(`settings.themePresets.${profile}.name`)}
+                        </span>
+                        <span
+                          id={`${id}-preset-${profile}-description`}
+                          className="mt-1 block text-xs font-normal text-muted-foreground"
+                        >
+                          {t(`settings.themePresets.${profile}.description`)}
+                        </span>
+                      </span>
+                      {isSelected && <RiCheckLine aria-hidden="true" className="size-4 shrink-0" />}
+                    </Button>
+                  );
+                })}
+              </div>
+              <p className="text-xs text-muted-foreground" aria-live="polite">
+                {t("settings.currentTheme", {
+                  name: t(`settings.themePresets.${appearance.themeProfile}.name`),
+                })}
+                {isThemeCustomized && ` · ${t("settings.themeCustomized")}`}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {isThemeCustomized ? t("settings.reapplyTheme") : t("settings.presetThemeNote")}
+              </p>
+            </fieldset>
             <div className="flex flex-col gap-2">
               <span id={`${id}-theme`} className="font-medium">
                 {t("settings.themeMode")}
@@ -376,7 +446,9 @@ export function SettingsSheet() {
               variant="outline"
               aria-disabled={isChanging}
               className="h-10 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
-              onClick={() => void change.changeAppearance(DEFAULT_APPEARANCE, { kind: "fade" })}
+              onClick={() =>
+                void change.changeAppearance(getAppearanceResetPatch(), { kind: "fade" })
+              }
             >
               {t("settings.reset")}
             </Button>

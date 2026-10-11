@@ -43,8 +43,9 @@ function renderChangeHook(isGuest = false) {
   });
   vi.stubGlobal("document", {
     documentElement: {
+      dataset: {},
       classList: { toggle: () => {} },
-      style: { colorScheme: "", setProperty: () => {} },
+      style: { colorScheme: "", setProperty: () => {}, removeProperty: () => {}, fontSize: "" },
     },
   });
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });

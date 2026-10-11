@@ -147,7 +147,7 @@ export function ReferencePicker({
                   )}
                 </span>
                 {option.deleted && (
-                  <Badge variant="secondary" className="shrink-0 rounded-[6px]">
+                  <Badge variant="secondary" className="shrink-0 rounded-[min(6px,var(--radius))]">
                     {t("lists.referenceDeleted")}
                   </Badge>
                 )}

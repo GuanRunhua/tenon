@@ -10,7 +10,9 @@
 
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans: "Geist Variable", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-sans:
+    var(--appearance-font, "Geist Variable"), "PingFang SC", "Microsoft YaHei", "Noto Sans SC",
+    sans-serif;
   --color-brand: var(--brand);
   --color-brand-soft: var(--brand-soft);
   --color-brand-foreground: var(--brand-foreground);
@@ -38,6 +40,11 @@
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-strong: var(--success);
   /* Tinted small text mixes towards Ink to retain contrast over card and hovered row surfaces. */
   --color-destructive-strong: color-mix(in oklab, var(--destructive) 80%, var(--foreground));
   --color-warning-strong: color-mix(in oklab, var(--warning) 80%, var(--foreground));
@@ -57,11 +64,11 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  --radius-sm: calc(var(--radius) * var(--radius-small-factor, 0.6));
+  --radius-md: calc(var(--radius) * var(--radius-item-factor, 0.8));
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-xl: calc(var(--radius) * var(--radius-card-factor, 1.4));
+  --radius-2xl: calc(var(--radius) * var(--radius-guest-factor, 1.8));
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
   --animate-navigation-progress: navigation-progress 1.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
@@ -78,9 +85,9 @@
 
 :root {
   /* Derived from the default hex by deriveBrandColors; browser preferences override only these four values. */
-  --brand-light: oklch(0.51923596 0.19068165 262.045273);
+  --brand-light: oklch(0.51923595 0.19068165 262.045273);
   --brand-light-foreground: oklch(0.985 0 0);
-  --brand-dark: oklch(0.71923596 0.13729078 262.045273);
+  --brand-dark: oklch(0.73502758 0.13662633 262.045273);
   --brand-dark-foreground: oklch(0.2 0.04 262.045273);
   --brand: var(--brand-light);
   --brand-foreground: var(--brand-light-foreground);
@@ -111,7 +118,8 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
+  --radius: 10px;
+  --tab-corner: 10px;
   /* Signed-in app layout: a grey canvas under white panels that float with one soft shadow. */
   --canvas: oklch(0.972 0.004 262);
   --panel: oklch(1 0 0);
@@ -234,7 +242,7 @@
 }
 /* Keeps the first tab's concave foot off the panel's rounded corner. */
 [data-content-surface="panel"] .page-tabs[data-tab-style="browser"] .page-tab-scroller {
-  padding-left: 20px;
+  padding-left: calc(2 * var(--tab-corner));
 }
 .page-tabs {
   display: flex;
@@ -242,7 +250,7 @@
   align-items: flex-end;
   height: 2.5rem;
   min-width: 0;
-  padding-inline: calc(var(--float-radius) - 10px) 6px;
+  padding-inline: max(0px, calc(var(--float-radius) - var(--tab-corner))) 6px;
   font-size: 0.8125rem;
   font-weight: 500;
 }
@@ -280,7 +288,7 @@
   flex: none;
   height: 100%;
   min-width: 0;
-  border-radius: 10px 10px 0 0;
+  border-radius: var(--tab-corner) var(--tab-corner) 0 0;
   color: var(--chrome-tab-label);
   background: transparent;
   user-select: none;
@@ -296,7 +304,7 @@
 .page-tab[data-active="false"][data-armed="true"] {
   color: var(--foreground);
   background: color-mix(in srgb, var(--chrome-tab) 70%, transparent);
-  border-radius: 8px;
+  border-radius: min(8px, var(--radius));
 }
 /* A held finger arms the tab: it lifts before it can move, or opens its menu on release. */
 .page-tab[data-armed="true"] {
@@ -306,18 +314,26 @@
 .page-tabs[data-tab-style="browser"] .page-tab[data-active="true"]::after {
   position: absolute;
   bottom: 0;
-  width: 10px;
-  height: 10px;
+  width: var(--tab-corner);
+  height: var(--tab-corner);
   content: "";
   pointer-events: none;
 }
 .page-tabs[data-tab-style="browser"] .page-tab[data-active="true"]::before {
-  left: -10px;
-  background: radial-gradient(circle at 0 0, transparent 9.5px, var(--chrome-tab) 10px);
+  left: calc(-1 * var(--tab-corner));
+  background: radial-gradient(
+    circle at 0 0,
+    transparent calc(var(--tab-corner) - 0.5px),
+    var(--chrome-tab) var(--tab-corner)
+  );
 }
 .page-tabs[data-tab-style="browser"] .page-tab[data-active="true"]::after {
-  right: -10px;
-  background: radial-gradient(circle at 100% 0, transparent 9.5px, var(--chrome-tab) 10px);
+  right: calc(-1 * var(--tab-corner));
+  background: radial-gradient(
+    circle at 100% 0,
+    transparent calc(var(--tab-corner) - 0.5px),
+    var(--chrome-tab) var(--tab-corner)
+  );
 }
 .page-tabs[data-tab-style="browser"] .page-tab[data-active="false"]::after {
   position: absolute;
@@ -379,7 +395,7 @@
   width: 2rem;
   height: 100%;
   border: 0;
-  border-radius: 6px;
+  border-radius: min(6px, var(--radius));
   color: inherit;
   background: none;
   opacity: 0.8;
@@ -455,7 +471,7 @@
   z-index: 80;
   display: flex;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: var(--tab-corner);
   background: var(--popover);
   color: var(--foreground);
   box-shadow: 0 4px 16px var(--float-shadow-color);
@@ -486,21 +502,21 @@
 @media (pointer: coarse) {
   .page-tabs,
   .page-tab-arrow {
-    height: 2.75rem;
+    height: max(44px, 2.75rem);
   }
   .page-tab-arrow,
   .page-tab-close,
   .page-tab-overlay-close {
-    width: 2.75rem;
+    width: max(44px, 2.75rem);
   }
   .page-tab-activate {
-    min-width: 2.75rem;
+    min-width: max(44px, 2.75rem);
   }
   .page-tab-close {
-    height: 2.75rem;
+    height: max(44px, 2.75rem);
   }
   .page-tab-menu-item {
-    min-height: 2.75rem;
+    min-height: max(44px, 2.75rem);
   }
 }
 @media (forced-colors: active) {
@@ -546,7 +562,7 @@
   gap: 4px;
 }
 .page-tabs:not([data-tab-style="browser"]) .page-tab {
-  border-radius: 8px;
+  border-radius: min(8px, var(--radius));
 }
 .page-tabs:not([data-tab-style="browser"]) .page-tab[data-active="true"] {
   color: var(--brand);
@@ -622,7 +638,7 @@
   grid-auto-columns: 1fr;
   gap: 4px;
   padding: 4px;
-  border-radius: 12px;
+  border-radius: calc(var(--radius) * 1.2);
   background: var(--muted);
 }
 .settings-segment [role="radio"] {
@@ -633,7 +649,7 @@
   min-width: 0;
   height: 2.125rem;
   border: 0;
-  border-radius: 8px;
+  border-radius: min(8px, var(--radius));
   background: transparent;
   color: var(--secondary-foreground);
   font-weight: 500;
@@ -686,7 +702,7 @@
   height: 2.5rem;
   padding: 4px;
   border: 1px solid var(--input);
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: transparent;
 }
 .settings-color-input::-webkit-color-swatch-wrapper {
@@ -695,7 +711,7 @@
 .settings-color-input::-webkit-color-swatch,
 .settings-color-input::-moz-color-swatch {
   border: 0;
-  border-radius: 6px;
+  border-radius: min(6px, var(--radius));
 }
 .settings-switch[data-unchecked] {
   border-color: var(--muted-foreground);
@@ -704,7 +720,7 @@
 .settings-switch::after {
   top: 50%;
   bottom: auto;
-  height: 2.75rem;
+  height: max(44px, 2.75rem);
   translate: 0 -50%;
 }
 /* Light enough that every clamped brand range keeps 3:1 against it; the brand-edged thumb marks the value. */
@@ -712,7 +728,7 @@
   background: color-mix(in oklab, var(--muted-foreground) 25%, var(--panel));
 }
 .settings-slider > div {
-  min-height: 2.75rem;
+  min-height: max(44px, 2.75rem);
 }
 .settings-slider [data-slot="slider-thumb"] {
   width: 20px;
@@ -729,7 +745,7 @@
   min-height: 2.5rem;
   padding-inline: 12px;
   border: 1px solid var(--input);
-  border-radius: 10px;
+  border-radius: var(--radius);
   font-weight: 500;
 }
 .settings-radio-card:has([data-checked]) {
@@ -754,16 +770,16 @@
     padding-bottom: 0;
   }
   [data-content-surface] .page-tabs:not([data-tab-style="browser"]) {
-    height: 2.75rem;
+    height: max(44px, 2.75rem);
   }
   .settings-segment [role="radio"],
   .settings-radio-card {
-    min-height: 2.75rem;
+    min-height: max(44px, 2.75rem);
   }
   .settings-swatch,
   .settings-color-input {
-    width: 2.75rem;
-    height: 2.75rem;
+    width: max(44px, 2.75rem);
+    height: max(44px, 2.75rem);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1002,8 +1018,8 @@ html[data-vt="fade"]::view-transition-new(root) {
 }
 @media (pointer: coarse) {
   .theme-toggle {
-    min-width: 2.75rem;
-    height: 2.75rem;
+    min-width: max(44px, 2.75rem);
+    height: max(44px, 2.75rem);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1052,5 +1068,352 @@ html[data-vt="fade"]::view-transition-new(root) {
 @media (prefers-reduced-motion: no-preference) {
   .table-row-flash > td {
     animation: table-row-flash 1.2s ease-out;
+  }
+}
+
+/* Finite Latin faces never replace the system Chinese glyph fallback. */
+@font-face {
+  font-family: "Mona Sans VF";
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url("/fonts/mona-sans-vf.woff2") format("woff2");
+  unicode-range: U+0000-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20CF;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-sans-regular.woff2") format("woff2");
+  unicode-range: U+0000-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20CF;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-sans-medium.woff2") format("woff2");
+  unicode-range: U+0000-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20CF;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-sans-semibold.woff2") format("woff2");
+  unicode-range: U+0000-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20CF;
+}
+
+/* Paired variables reach body portals; a local dark region selects the same profile's dark pair. */
+:root[data-appearance-profile],
+[data-appearance-region="light"] {
+  --background: var(--theme-background-light);
+  --card: var(--theme-card-light);
+  --popover: var(--theme-popover-light);
+  --panel: var(--theme-panel-light);
+  --canvas: var(--theme-canvas-light);
+  --muted: var(--theme-muted-light);
+  --accent: var(--theme-accent-light);
+  --secondary: var(--theme-secondary-light);
+  --info: var(--info-light);
+  --success: var(--success-light);
+  --warning: var(--warning-light);
+  --destructive: var(--destructive-light);
+  --info-soft: color-mix(in srgb, var(--info) 8%, var(--panel));
+  --success-soft: color-mix(in srgb, var(--success) 10%, var(--panel));
+}
+:root[data-appearance-profile].dark,
+[data-appearance-region="dark"] {
+  --background: var(--theme-background-dark);
+  --card: var(--theme-card-dark);
+  --popover: var(--theme-popover-dark);
+  --panel: var(--theme-panel-dark);
+  --canvas: var(--theme-canvas-dark);
+  --muted: var(--theme-muted-dark);
+  --accent: var(--theme-accent-dark);
+  --secondary: var(--theme-secondary-dark);
+  --brand: var(--brand-dark);
+  --brand-foreground: var(--brand-dark-foreground);
+  --info: var(--info-dark);
+  --success: var(--success-dark);
+  --warning: var(--warning-dark);
+  --destructive: var(--destructive-dark);
+  --info-soft: color-mix(in srgb, var(--info) 8%, var(--panel));
+  --success-soft: color-mix(in srgb, var(--success) 18%, var(--panel));
+}
+[data-appearance-region="dark"] {
+  color-scheme: dark;
+  --primary-hover: color-mix(in srgb, var(--brand) 90%, white);
+  --foreground: oklch(0.985 0 0);
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent-foreground: var(--foreground);
+  --secondary-foreground: var(--foreground);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --brand-soft: color-mix(in srgb, var(--brand) 18%, var(--panel));
+  --float-shadow-color: oklch(0 0 0 / 0.32);
+}
+[data-appearance-region="light"] {
+  color-scheme: light;
+  --brand: var(--brand-light);
+  --brand-foreground: var(--brand-light-foreground);
+  --primary-hover: color-mix(in srgb, var(--brand) 90%, black);
+  --foreground: oklch(0.145 0 0);
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --muted-foreground: oklch(0.52 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --brand-soft: color-mix(in srgb, var(--brand) 10%, var(--panel));
+  --float-shadow-color: oklch(0.3 0.06 262 / 0.08);
+}
+/* Inherited aliases have already resolved on their owner; rebind them at the local region. */
+[data-appearance-region] {
+  --primary: var(--brand);
+  --primary-foreground: var(--brand-foreground);
+  --ring: var(--brand);
+  --sidebar: var(--panel);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--brand);
+  --sidebar-primary-foreground: var(--brand-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --float-shadow: 0 8px 28px var(--float-shadow-color);
+}
+:is([data-appearance-profile="baseline"], [data-appearance-profile="enterprise-grid"])
+  [data-appearance-region] {
+  --float-shadow: inset 0 0 0 1px var(--border);
+}
+:root[data-grayscale="true"] {
+  filter: grayscale(1);
+}
+:root[data-radius-zero="true"]
+  .page-tabs[data-tab-style="browser"]
+  .page-tab[data-active="true"]::before,
+:root[data-radius-zero="true"]
+  .page-tabs[data-tab-style="browser"]
+  .page-tab[data-active="true"]::after {
+  display: none;
+}
+
+/* These recipes group existing working regions without replacing fields, table engines or actions. */
+[data-appearance-profile="native-desk"] {
+  --appearance-font: "Mona Sans VF";
+  --float-gap: 8px;
+  & [data-slot="table-card"] {
+    border-color: transparent;
+    box-shadow:
+      inset 0 0 0 1px var(--border),
+      0 2px 10px var(--float-shadow-color);
+  }
+  & [data-slot="table-toolbar"] {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  & [data-slot="dialog-content"] {
+    padding: 0;
+    gap: 0;
+    border-radius: calc(var(--radius) * 1.5);
+  }
+  & [data-slot="dialog-header"] {
+    padding: 1.5rem;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  & [data-slot="dialog-content"] form > div {
+    padding: 1.5rem;
+  }
+  & [data-slot="dialog-content"] fieldset {
+    border-radius: calc(var(--radius) * 1.25);
+    background: var(--card);
+  }
+  & [data-slot="dialog-content"] fieldset > div + div {
+    border-top: 1px solid var(--border);
+    padding-block-start: 1.25rem;
+  }
+  & [data-slot="dialog-footer"] {
+    margin: 0;
+    padding: 1rem 1.5rem;
+    border-radius: 0 0 calc(var(--radius) * 1.5) calc(var(--radius) * 1.5);
+  }
+  & [data-slot="dropdown-menu-content"],
+  & [data-slot="context-menu-content"] {
+    padding: 0.5rem;
+    border-radius: calc(var(--radius) * 1.5);
+  }
+}
+[data-appearance-profile="baseline"] {
+  --float-gap: 0px;
+  --float-shadow: inset 0 0 0 1px var(--border);
+  & [data-slot="sidebar-wrapper"] > header,
+  & [data-slot="sidebar-inner"],
+  & .page-tabs {
+    border-radius: 0;
+    border-color: var(--border);
+  }
+  & [data-slot="table-card"] {
+    border-radius: var(--radius);
+    border-color: var(--border);
+  }
+  & [data-slot="table-toolbar"] {
+    border-bottom: 1px solid var(--border);
+  }
+  & [data-slot="dialog-content"] {
+    padding: 0;
+    gap: 0;
+    border: 1px solid var(--border);
+    box-shadow: 0 12px 32px var(--float-shadow-color);
+  }
+  & [data-slot="dialog-header"] {
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  & [data-slot="dialog-content"] form > div {
+    padding: 1.5rem;
+  }
+  & [data-slot="dialog-footer"] {
+    margin: 0;
+    padding: 1rem 1.5rem;
+    background: var(--card);
+    border-radius: 0 0 var(--radius) var(--radius);
+  }
+}
+[data-appearance-profile="enterprise-grid"] {
+  --appearance-font: "IBM Plex Sans";
+  --float-gap: 0px;
+  --float-shadow: inset 0 0 0 1px var(--border);
+  & [data-slot="sidebar-wrapper"] > header,
+  & [data-slot="sidebar-inner"],
+  & .page-tabs,
+  & [data-slot="table-card"] {
+    border-radius: 0;
+    border-color: var(--border);
+  }
+  & [data-slot="table-toolbar"] {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  & [data-slot="table-header"] {
+    background: var(--muted);
+  }
+  & [data-slot="table-cell"] {
+    border-inline-end: 1px solid var(--border);
+  }
+  & [data-slot="dialog-content"] {
+    padding: 0;
+    gap: 0;
+    border-radius: calc(var(--radius) * 2);
+  }
+  & [data-slot="dialog-header"] {
+    padding: 1.5rem;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  & [data-slot="dialog-content"] form > div {
+    padding: 1.5rem;
+  }
+  & [data-slot="dialog-footer"] {
+    margin: 0;
+    gap: 0;
+    padding: 0;
+    border-radius: 0;
+  }
+  & [data-slot="dialog-footer"] > button {
+    flex: 1;
+    margin: 0;
+    border-radius: 0;
+    min-height: max(3rem, 44px);
+  }
+}
+[data-appearance-profile="native-desk"] .page-heading {
+  font-size: 1.375rem;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+[data-appearance-profile="baseline"] .page-heading {
+  font-size: 1.5rem;
+  line-height: 1.333;
+  letter-spacing: 0;
+}
+[data-appearance-profile="enterprise-grid"] .page-heading {
+  font-size: 1.25rem;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+:root:lang(zh-CN) .page-heading {
+  letter-spacing: 0;
+}
+/* Shared geometry protects absolute targets even with a custom14px root, without resaving sizes. */
+@media (pointer: coarse) {
+  .group\/button,
+  [data-slot="button"],
+  [data-slot="input"],
+  [data-slot="select-trigger"],
+  [data-slot="dialog-close"],
+  [data-slot="sidebar-menu-button"],
+  [data-sidebar="menu-button"],
+  [data-sidebar="menu-sub-button"],
+  [role="menuitem"],
+  [role="menuitemcheckbox"],
+  [role="menuitemradio"],
+  [data-slot="sidebar-wrapper"] > header a[href="/"] {
+    min-height: 44px;
+  }
+  .group\/button,
+  [data-slot="button"],
+  [data-slot="dialog-close"],
+  [data-slot="sidebar-wrapper"] > header a[href="/"] {
+    min-width: 44px;
+  }
+}
+@media (max-width: 767px) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
+  textarea,
+  select {
+    font-size: max(16px, 1rem);
+  }
+}
+
+/* Readable opaque focus survives arbitrary raw colours; invalid controls use their semantic pair. */
+:root[data-appearance-profile]
+  :is(
+    [data-slot="input"],
+    [data-slot="textarea"],
+    [data-slot="select-trigger"],
+    [data-slot="button"],
+    .group\/button
+  ):focus-visible {
+  --tw-ring-color: var(--ring);
+}
+:root[data-appearance-profile] [aria-invalid="true"]:focus-visible {
+  --tw-ring-color: var(--destructive);
+}
+
+/* Forced colours remove rings; inset system outlines stay painted inside clipped controls. */
+@media (forced-colors: active) {
+  :root[data-appearance-profile]
+    :is(
+      .group\/button,
+      input:not([type="hidden"]),
+      textarea,
+      select,
+      a[href],
+      [role="combobox"],
+      [role="menuitem"],
+      [role="menuitemcheckbox"],
+      [role="menuitemradio"],
+      [role="option"]
+    ):focus-visible,
+  :root[data-appearance-profile] [data-slot="slider-thumb"]:has(input:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }

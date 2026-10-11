@@ -43,6 +43,17 @@ assert.deepEqual(schemas.updatePreferencesInputSchema.parse({ layout: { tabs: fa
   layout: { tabs: false },
 });
 assert.equal(schemas.appearanceSchema.parse({}).layout.tabMaxWidth, 200);
+assert.deepEqual(schemas.appearanceSchema.parse({}).form, {});
+assert.deepEqual(
+  schemas.updatePreferencesInputSchema.parse({
+    radius: 0,
+    fontSize: null,
+    form: { size: null, hasColon: false },
+  }),
+  { radius: 0, fontSize: null, form: { size: null, hasColon: false } },
+);
+assert.equal(schemas.appearanceSchema.safeParse({ form: { size: null } }).success, false);
+assert.equal(schemas.updatePreferencesInputSchema.safeParse({ form: {} }).success, false);
 assert.equal(contracts.passwordSchema, schemas.passwordSchema);
 assert.equal(typeof errors.base.input, "function");
 assert.deepEqual(
@@ -162,6 +173,34 @@ type _AccountOutput = Assert<
       appearance: {
         themeMode: "light" | "dark" | "system";
         brandColor: string;
+        infoColor: string;
+        successColor: string;
+        warningColor: string;
+        errorColor: string;
+        isColorRecommendationEnabled: boolean;
+        isInfoFollowingPrimary: boolean;
+        isGrayscaleEnabled: boolean;
+        isDarkSidebarEnabled: boolean;
+        fontSize: number | null;
+        radius: number;
+        themeProfile: "tenon-original" | "native-desk" | "baseline" | "enterprise-grid";
+        isThemeSwitchVisible: boolean;
+        isLanguageSwitchVisible: boolean;
+        isNavigationSearchVisible: boolean;
+        isWatermarkEnabled: boolean;
+        watermarkText: string;
+        hasWatermarkAccountName: boolean;
+        hasWatermarkTime: boolean;
+        form: {
+          layout?: "horizontal" | "vertical" | "inline";
+          labelWidth?: number;
+          labelAlign?: "left" | "right";
+          requiredMark?: "default" | "optional" | "hidden" | "tag";
+          variant?: "outlined" | "filled" | "borderless" | "underlined";
+          size?: "small" | "medium" | "large";
+          labelWrap?: "wrap" | "ellipsis";
+          hasColon?: boolean;
+        };
         layout: {
           tabs: boolean;
           tabStyle: "browser" | "solid" | "underline";
@@ -169,10 +208,49 @@ type _AccountOutput = Assert<
           pageTransition: "none" | "fade" | "fade-up" | "fade-scale";
           tabMaxWidth: number;
           contentSurface: "canvas" | "panel";
+          navigationMode:
+            | "vertical"
+            | "horizontal"
+            | "top-hybrid-header-first"
+            | "top-hybrid-sidebar-first"
+            | "vertical-mix"
+            | "vertical-hybrid-header-first";
+          headerHeight: number;
+          sidebarExpandedWidth: number;
+          sidebarCollapsedWidth: number;
+          subpanelWidth: number;
+          isSubpanelPinned: boolean;
+          scrollMode: "content" | "layout";
+          isHeaderAndTabsFixed: boolean;
+          tabHeight: number | null;
+          isMiddleClickCloseEnabled: boolean;
+          isTabRestorationEnabled: boolean;
+          isFooterVisible: boolean;
+          footerMinHeight: number;
+          isFooterFixed: boolean;
+          hasBreadcrumbIcons: boolean;
         };
       };
       permissions: Permission[];
     }
+  >
+>;
+type _FormDeletion = Assert<
+  Equal<
+    NonNullable<Inputs["account"]["updatePreferences"]["form"]>["hasColon"],
+    boolean | null | undefined
+  >
+>;
+type _FormRead = Assert<
+  Equal<Outputs["account"]["me"]["appearance"]["form"]["hasColon"], boolean | undefined>
+>;
+type _FontFollow = Assert<
+  Equal<Inputs["account"]["updatePreferences"]["fontSize"], number | null | undefined>
+>;
+type _TabAuto = Assert<
+  Equal<
+    NonNullable<Inputs["account"]["updatePreferences"]["layout"]>["tabHeight"],
+    number | null | undefined
   >
 >;
 type _PreferencesInput = Assert<

@@ -16,3 +16,21 @@ it("keeps page and document titles available outside the signed-in tabs provider
   expect(markup).toContain(">Public error</h1>");
   expect(markup).toContain("The page remains available.");
 });
+
+it("uses neutral tracking for Chinese and mixed titles even with English interface copy", () => {
+  const samples = [
+    ["Account settings", "tracking-tight"],
+    ["用户设置", "tracking-normal"],
+    ["Role 财务", "tracking-normal"],
+  ] as const;
+  expect(samples).toHaveLength(3);
+  for (const [title, tracking] of samples) {
+    const markup = renderToStaticMarkup(
+      <I18nextProvider i18n={createI18n()}>
+        <PageHeader title={title} />
+      </I18nextProvider>,
+    );
+    expect(markup.match(/<h1[^>]*class="([^"]*)"/)?.[1]).toContain(tracking);
+    expect(markup).toContain(`>${title}</h1>`);
+  }
+});

@@ -28,6 +28,7 @@ export const userPreferences = pgTable(
       .default("system"),
     brandColor: text().notNull().default("#245fd4"),
     layout: jsonb().notNull().default({}),
+    appearanceOptions: jsonb().notNull().default({}),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true })
       .notNull()
@@ -47,5 +48,9 @@ export const userPreferences = pgTable(
     ),
     check("user_preferences_brand_color_check", sql`${table.brandColor} ~ '^#[0-9a-f]{6}$'`),
     check("user_preferences_layout_check", sql`jsonb_typeof(${table.layout}) = 'object'`),
+    check(
+      "user_preferences_appearance_options_check",
+      sql`jsonb_typeof(${table.appearanceOptions}) = 'object'`,
+    ),
   ],
 );

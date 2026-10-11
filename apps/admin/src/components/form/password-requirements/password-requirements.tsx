@@ -35,7 +35,7 @@ export function PasswordRequirements({ password, isPasswordSetup }: PasswordRequ
           )}
         >
           {isMet ? (
-            <RiCheckboxCircleFill aria-hidden="true" className="size-4 shrink-0 text-brand" />
+            <RiCheckboxCircleFill aria-hidden="true" className="size-4 shrink-0 text-success" />
           ) : (
             <RiCheckboxBlankCircleLine aria-hidden="true" className="size-4 shrink-0" />
           )}

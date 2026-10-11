@@ -1,0 +1,2 @@
+ALTER TABLE "user_preferences" ADD COLUMN "appearance_options" jsonb DEFAULT '{}' NOT NULL;--> statement-breakpoint
+ALTER TABLE "user_preferences" ADD CONSTRAINT "user_preferences_appearance_options_check" CHECK (jsonb_typeof("appearance_options") = 'object');

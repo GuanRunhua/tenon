@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { DocumentTitle } from "#/components/layout/document-title/document-title.tsx";
 import { useOptionalPageTabsStore } from "#/hooks/use-page-tabs.ts";
+import { cn } from "#/lib/utils/class-names.util.ts";
 
 import { TabTitleReport } from "./tab-title-report.tsx";
 
@@ -20,7 +21,11 @@ export function PageHeader({ title, description, actions }: PageHeaderProps) {
       <div className="min-w-0 flex-1">
         <h1
           tabIndex={-1}
-          className="text-2xl font-semibold tracking-tight text-balance outline-none"
+          className={cn(
+            "page-heading text-2xl font-semibold text-balance outline-none",
+            // Business names can contain Chinese even when the interface language is English.
+            /\p{Script=Han}/u.test(title) ? "tracking-normal" : "tracking-tight",
+          )}
         >
           {title}
         </h1>

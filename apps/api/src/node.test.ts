@@ -16,6 +16,7 @@ import {
   TEST_ORIGIN,
 } from "#test/runtime.ts";
 import { userSearchConfig } from "@tenon/contracts";
+import { appearanceSchema } from "@tenon/contracts/schemas";
 
 // These process probes fail before using the database but still require valid startup configuration.
 const STARTUP_ENV = {
@@ -104,18 +105,7 @@ describe.each(NODE_ENTRIES)("Node entry %s", (entry) => {
         isPasswordSetupRequired: false,
         isSuperAdmin: false,
         locale: "en",
-        appearance: {
-          themeMode: "system",
-          brandColor: "#245fd4",
-          layout: {
-            tabs: true,
-            tabStyle: "browser",
-            breadcrumb: true,
-            pageTransition: "fade-up",
-            tabMaxWidth: 200,
-            contentSurface: "canvas",
-          },
-        },
+        appearance: appearanceSchema.parse({}),
         permissions: [],
       };
       await expect(createRpcClient(request, { cookie }).account.me()).resolves.toStrictEqual(
@@ -124,6 +114,29 @@ describe.each(NODE_ENTRIES)("Node entry %s", (entry) => {
       await expect(
         createRpcClient(runtime.request, { cookie }).account.me(),
       ).resolves.toStrictEqual(expectedAccount);
+      const preferenceClient = createRpcClient(request, { cookie });
+      const preferences = await preferenceClient.account.updatePreferences({
+        themeProfile: "native-desk",
+        fontSize: 14,
+        radius: 0,
+        infoColor: "#d946ef",
+        isInfoFollowingPrimary: false,
+        form: { size: "medium", hasColon: false },
+      });
+      expect(preferences.appearance).toStrictEqual({
+        ...expectedAccount.appearance,
+        themeProfile: "native-desk",
+        fontSize: 14,
+        radius: 0,
+        infoColor: "#d946ef",
+        isInfoFollowingPrimary: false,
+        form: { size: "medium", hasColon: false },
+      });
+      const cleared = await preferenceClient.account.updatePreferences({ form: { size: null } });
+      expect(cleared.appearance.form).toStrictEqual({ hasColon: false });
+      await expect(
+        createRpcClient(runtime.request, { cookie }).account.me(),
+      ).resolves.toStrictEqual(cleared);
       const adminEmail = `node-list-admin-${crypto.randomUUID()}@example.test`;
       await runtime.auth.api.createUser({
         body: { email: adminEmail, password, name: "List admin", data: { isSuperAdmin: true } },

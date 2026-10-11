@@ -249,6 +249,29 @@
     "close": "Close settings",
     "note": "Changes are saved automatically to your account.",
     "appearance": "Appearance",
+    "presetTheme": "Preset theme",
+    "presetThemeNote": "Apply colours, type, surfaces and corners. Other settings stay as you chose.",
+    "currentTheme": "Current: {{name}}",
+    "themeCustomized": "Customized",
+    "reapplyTheme": "Select the current theme again to restore its colours and corners.",
+    "themePresets": {
+      "tenon-original": {
+        "name": "Tenon Original",
+        "description": "Blue · floating panels"
+      },
+      "native-desk": {
+        "name": "Native Desk",
+        "description": "Purple · grouped surfaces"
+      },
+      "baseline": {
+        "name": "Baseline",
+        "description": "Black and white · ruled surfaces"
+      },
+      "enterprise-grid": {
+        "name": "Enterprise Grid",
+        "description": "Green · joined bands"
+      }
+    },
     "themeMode": "Theme mode",
     "brandColor": "Brand colour",
     "customColor": "Custom brand colour",

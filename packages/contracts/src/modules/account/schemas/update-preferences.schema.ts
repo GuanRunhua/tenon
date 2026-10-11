@@ -1,6 +1,8 @@
 import { z } from "zod";
 
+import { formPreferencesPatchSchema } from "./form-preferences.schema.ts";
 import {
+  appearanceOptionsFieldsSchema,
   brandColorSchema,
   layoutPreferencesFieldsSchema,
   themeModeSchema,
@@ -13,6 +15,8 @@ function hasPreferenceValue(value: object) {
 
 export const updatePreferencesInputSchema = z
   .strictObject({
+    ...appearanceOptionsFieldsSchema.partial().shape,
+    form: formPreferencesPatchSchema.optional(),
     themeMode: themeModeSchema.optional(),
     brandColor: brandColorSchema.optional(),
     layout: layoutPreferencesFieldsSchema.partial().refine(hasPreferenceValue).optional(),

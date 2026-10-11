@@ -5,7 +5,9 @@ import {
   DEFAULT_BRAND_COLORS,
   SYSTEM_THEME_QUERY,
 } from "#/lib/constants/appearance.constants.ts";
-import { isAppearanceCache } from "#/lib/schemas/appearance-cache.schema.ts";
+import { readAppearanceCache } from "#/lib/schemas/appearance-cache.schema.ts";
+
+import { deriveColorCore } from "./color-core.util.ts";
 
 type BootstrapSettings = {
   key: string;
@@ -18,13 +20,15 @@ type BootstrapSettings = {
 };
 
 // No free variables: the compiled function is serialized into the head before React or stylesheet paint.
-function applyInitialAppearance(settings: BootstrapSettings, validate: typeof isAppearanceCache) {
+function applyInitialAppearance(
+  settings: BootstrapSettings,
+  readCache: typeof readAppearanceCache,
+  derive: typeof deriveColorCore,
+) {
   let preference = settings.defaults;
   try {
     const cached: unknown = JSON.parse(localStorage.getItem(settings.key) ?? "null");
-    if (validate(cached, settings.version)) {
-      preference = cached;
-    }
+    preference = readCache(cached, settings.version, derive) ?? preference;
   } catch {
     // Storage failures must still reach the system/default application below.
   }
@@ -53,5 +57,5 @@ export function createAppearanceBootstrapScript() {
     systemQuery: SYSTEM_THEME_QUERY,
     defaults: { themeMode: DEFAULT_APPEARANCE.themeMode, css: DEFAULT_BRAND_COLORS.css },
   };
-  return `(${applyInitialAppearance.toString()})(${JSON.stringify(settings)},${isAppearanceCache.toString()});`;
+  return `(${applyInitialAppearance.toString()})(${JSON.stringify(settings)},${readAppearanceCache.toString()},${deriveColorCore.toString()});`;
 }

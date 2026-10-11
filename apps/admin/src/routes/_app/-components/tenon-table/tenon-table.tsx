@@ -408,6 +408,7 @@ export function TenonTable<
               </Collapsible.Panel>
             )}
             <section
+              data-slot="table-card"
               ref={cardRef}
               aria-label={label}
               className={cn(

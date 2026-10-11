@@ -26,7 +26,7 @@ type TableValueProps<TData> = {
 
 const TONE_CLASSES = {
   neutral: undefined,
-  positive: "bg-brand-soft text-brand-strong",
+  positive: "bg-success-soft text-success-strong",
   warning: "bg-warning/10 text-warning-strong dark:bg-warning/20",
   danger: "bg-destructive/10 text-destructive-strong dark:bg-destructive/20",
 } as const;
@@ -103,7 +103,7 @@ export function TableValue<TData>({
     return (
       <Badge
         variant="secondary"
-        className={cn("rounded-[6px]", TONE_CLASSES[option?.tone ?? "neutral"])}
+        className={cn("rounded-[min(6px,var(--radius))]", TONE_CLASSES[option?.tone ?? "neutral"])}
       >
         {Icon && <Icon className="size-3" aria-hidden="true" />}
         {option ? t(option.label) : text}

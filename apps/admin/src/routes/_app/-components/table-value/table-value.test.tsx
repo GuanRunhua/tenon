@@ -44,18 +44,14 @@ it("uses one enum map for translated labels, hidden icons and neutral/positive/w
   expect(badges).toHaveLength(5);
   expect(badges[0]?.textContent).toBe("Done");
   expect(badges[1]?.classList.contains("text-warning-strong")).toBe(true);
-  expect(badges[2]?.classList.contains("text-brand-strong")).toBe(true);
+  expect(badges[2]?.classList.contains("text-success-strong")).toBe(true);
   expect(badges[3]?.classList.contains("text-destructive-strong")).toBe(true);
   expect(badges[4]?.textContent).toBe("surprise");
   expect(badges[4]?.getAttribute("data-variant")).toBe("secondary");
   expect(container.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(2);
-  expect(Array.from(badges, (badge) => badge.classList.contains("rounded-[6px]"))).toStrictEqual([
-    true,
-    true,
-    true,
-    true,
-    true,
-  ]);
+  expect(
+    Array.from(badges, (badge) => badge.classList.contains("rounded-[min(6px,var(--radius))]")),
+  ).toStrictEqual([true, true, true, true, true]);
 });
 
 it("renders prototype-name strings as unmapped neutral values while retaining an explicit own entry", async () => {

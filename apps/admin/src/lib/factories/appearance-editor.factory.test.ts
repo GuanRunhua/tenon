@@ -12,7 +12,7 @@ import {
 } from "#/lib/instances/appearance.instance.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { appearanceSchema } from "@tenon/contracts/schemas";
-import type { UpdatePreferencesInput } from "@tenon/contracts/schemas";
+import type { Appearance, UpdatePreferencesInput } from "@tenon/contracts/schemas";
 import { TenonCommunicationException } from "@tenon/exceptions";
 
 import { createAppearanceEditor } from "./appearance-editor.factory.ts";
@@ -21,7 +21,7 @@ import type { AppearanceOperation } from "./appearance-editor.factory.ts";
 type Account = Awaited<ReturnType<typeof orpcClient.account.me>>;
 type SaveRequest = {
   patch: UpdatePreferencesInput;
-  resolve: () => void;
+  resolve: (appearance?: Appearance) => void;
   reject: (error: unknown) => void;
 };
 
@@ -36,8 +36,9 @@ function createEditor({ isGuest = false } = {}) {
   });
   vi.stubGlobal("document", {
     documentElement: {
+      dataset: {},
       classList: { toggle: () => {} },
-      style: { colorScheme: "", setProperty: () => {} },
+      style: { colorScheme: "", setProperty: () => {}, removeProperty: () => {}, fontSize: "" },
     },
   });
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
@@ -62,12 +63,14 @@ function createEditor({ isGuest = false } = {}) {
     const { promise, resolve, reject } = Promise.withResolvers<undefined>();
     requests.push({
       patch,
-      resolve: () => {
-        const appearance = appearanceSchema.parse({
-          ...account.appearance,
-          ...patch,
-          layout: { ...account.appearance.layout, ...patch.layout },
-        });
+      resolve: (acknowledged) => {
+        const appearance =
+          acknowledged ??
+          appearanceSchema.parse({
+            ...account.appearance,
+            ...patch,
+            layout: { ...account.appearance.layout, ...patch.layout },
+          });
         setCachedAccount(queryClient, { ...account, appearance });
         resolve(undefined);
       },
@@ -193,4 +196,43 @@ it("keeps a guest's continuous preview in the browser, through idle commit or un
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
   expect(getTabMaxWidth()).toBe(256);
   expect(save).not.toHaveBeenCalled();
+});
+
+it("coalesces set→clear→set raw Form intent even when effective size equals the project default", async () => {
+  const { editor, requests, save } = createEditor();
+  editor.previewChange({ form: { size: "medium", hasColon: false } });
+  editor.previewChange({ form: { size: null } });
+  editor.previewChange({ form: { size: "medium" } });
+  expect(getAppearanceSnapshot().appearance.form).toStrictEqual({
+    size: "medium",
+    hasColon: false,
+  });
+  const saving = editor.commitPreview();
+  expect(save).toHaveBeenCalledExactlyOnceWith({ form: { size: "medium", hasColon: false } });
+  requests[0]?.resolve({ ...DEFAULT_APPEARANCE, form: { size: "medium", hasColon: false } });
+  await saving;
+  editor.previewChange({ form: { size: null } });
+  const clearing = editor.commitPreview();
+  expect(requests[1]?.patch).toStrictEqual({ form: { size: null } });
+  requests[1]?.resolve({ ...DEFAULT_APPEARANCE, form: { hasColon: false } });
+  await clearing;
+  expect(getAppearanceSnapshot().appearance.form).toStrictEqual({ hasColon: false });
+});
+
+it("keeps a newer deletion through a slow full acknowledgement and flushes it after close", async () => {
+  const { editor, requests } = createEditor();
+  editor.previewChange({ form: { size: "large", hasColon: false } });
+  const first = editor.commitPreview();
+  editor.previewChange({ form: { size: null, labelWidth: 112 } });
+  editor.dispose();
+  requests[0]?.resolve({ ...DEFAULT_APPEARANCE, form: { size: "large", hasColon: false } });
+  await vi.waitFor(() => expect(requests).toHaveLength(2));
+  expect(getAppearanceSnapshot().appearance.form).toStrictEqual({
+    hasColon: false,
+    labelWidth: 112,
+  });
+  expect(requests[1]?.patch).toStrictEqual({ form: { size: null, labelWidth: 112 } });
+  requests[1]?.resolve({ ...DEFAULT_APPEARANCE, form: { hasColon: false, labelWidth: 112 } });
+  await first;
+  expect(getAppearanceSnapshot().isChanging).toBe(false);
 });

@@ -12,7 +12,7 @@ Export `DATABASE_URL` in the calling shell before running `pnpm check` at the ro
 
 Every new or changed procedure requires integration tests through oRPC against real PostgreSQL, without ORM mocks, covering the API-operation cases in the testing standard.
 
-In the current [account contract](../../packages/contracts/src/modules/account/account.contract.ts), `account.me` accepts no input and returns exactly `{ id, email, name, isPasswordSetupRequired, isSuperAdmin, locale, appearance, permissions }`; its [service](../../apps/api/src/modules/account/services/account.service.ts) consumes `DbExecutor` and the resolved actor. `account.updateLocale` requires full authentication, accepts only `{ locale: "en" | "zh-CN" }` and returns the same complete account shape. `appearance` contains themeMode, the original brandColor and completed layout preferences. `account.updatePreferences` also requires full authentication and returns that complete shape after an atomic partial update. Preserve the following applicable cases:
+In the current [account contract](../../packages/contracts/src/modules/account/account.contract.ts), `account.me` accepts no input and returns exactly `{ id, email, name, isPasswordSetupRequired, isSuperAdmin, locale, appearance, permissions }`; its [service](../../apps/api/src/modules/account/services/account.service.ts) consumes `DbExecutor` and the resolved actor. `account.updateLocale` requires full authentication, accepts only `{ locale: "en" | "zh-CN" }` and returns the same complete account shape. `appearance` contains themeMode, the five original role colours, completed layout/options and sparse personal Form overrides. `account.updatePreferences` also requires full authentication and returns that complete shape after an atomic partial update. Preserve the following applicable cases:
 
 | Condition | Required result |
 | --- | --- |
@@ -456,20 +456,62 @@ const acceptsText = ["PgText", "PgVarchar", "PgChar"].includes(column.columnType
 
 ## Account appearance contract
 
-### Scope and data
+### 1. Scope and trigger
 
-`account.me` and both preference mutations return the full account including `appearance: { themeMode, brandColor, layout }`. The contract owns the layout defaults and validates writes; [the database workflow](database-workflow.md#application-tables) records the sparse JSONB exception. Reading a missing preference row never inserts it. The initial theme is system and the brand hex is `#245fd4`.
+This cross-layer account contract covers preference reads, sparse writes, complete acknowledgements and the additive JSONB migration. Its consumers share the same defaults and raw override intent; derived CSS and project Form defaults are not persisted here.
 
-### Partial writes and access
+### 2. Signatures
 
-`account.updatePreferences` accepts themeMode, brandColor and a nonempty layout patch, with at least one actual field. Unknown fields at either level and a target userId are rejected. Input omission must not apply output defaults. Keep full authentication requirements, blocked account behavior and existing session recovery; no new permission or error code is introduced. Upserts merge submitted layout fields inside PostgreSQL and leave locale and authentication user fields unchanged.
+The existing operations remain `account.me(input) -> AccountMeOutput`, `account.updatePreferences(input: UpdatePreferencesInput) -> AccountMeOutput` and `account.updateLocale(input: UpdateLocaleInput) -> AccountMeOutput`. No operation accepts a target account ID. `user_preferences.appearance_options` is `jsonb NOT NULL DEFAULT '{}'` with an object-type CHECK; legacy scalar theme/primary columns and sparse layout JSONB remain.
 
-### Required evidence
+### 3. Read and write contracts
+
+`account.me` and both preference mutations return the full account. [Preference schemas](../../packages/contracts/src/modules/account/schemas/preferences.schema.ts) and [defaults](../../packages/contracts/src/modules/account/constants/preferences.constants.ts) own themeMode, five raw colour roles, four finite themeProfile IDs, font/radius/recommendation/link/gray/region/shortcut/watermark options and completed layout. Initial mode is system, primary `#245fd4`, profile `tenon-original`, font Follow browser (null) and radius10. [Form schemas](../../packages/contracts/src/modules/account/schemas/form-preferences.schema.ts) own eight optional raw personal overrides; reads default the object to `{}` without filling its leaves. The [database workflow](database-workflow.md#application-tables) records the additive appearance_options and sparse JSONB exceptions. Reading a missing row never inserts it.
+
+`account.updatePreferences` accepts optional default-free appearance leaves and nonempty layout/Form patches, with at least one actual field. Unknown keys, target userId, invalid enums/bounds/steps, empty or undefined-only nested/outer patches reject. Zero/false remain values. Form null deletes only the specified personal leaf; omission preserves and explicit equal-default/false remains override intent. Form null never appears in read/storage, while fontSize/tabHeight null are actual Follow/Auto values. Keep full authentication, blocked account and session recovery; no new permission/error code. Both mutations serialize writes through the preference-row transaction and return the complete ACK; appearance writes validate the merged watermark source before writing. Locale-only saves do not require repairing a name-only watermark after a later empty real account name. SQL set/delete preserves omitted and unknown stored keys, locale and auth-user records. An enabled watermark needs nonblank custom text, enabled time or enabled real nonblank account name; rejection rolls back a provisional first row and returns existing BAD_REQUEST issues. Custom text accepts100 Unicode code points and3 input lines without truncation; generated name/time are not stored text.
+
+These operations retain the existing database/authentication runtime configuration; they add no environment key. Missing known stored leaves receive read defaults; malformed known leaves fail validation. Unknown physical JSONB siblings survive writes but are absent from the public projection.
+
+### 4. Validation and error matrix
+
+| Condition | Observable result |
+| --- | --- |
+| Missing stored row or option | Completed read defaults; reading does not insert a row |
+| Unknown input, invalid enum/bound/step, empty or undefined-only patch | Existing BAD_REQUEST validation issues; no preference write |
+| Explicit `false`, legal `0`, or equal-default Form value | Persisted raw intent; not treated as omission |
+| Form leaf `null` | Only that personal leaf is removed; complete read has no null Form leaf |
+| Appearance update would empty an enabled watermark after merging | BAD_REQUEST issues; transaction and provisional first row roll back |
+| Later empty account name followed by locale-only update | Locale succeeds with complete ACK; appearance is preserved |
+| Concurrent disjoint preference changes | Serialized merge; neither write loses the other's leaves |
+| Malformed known stored option | Read fails validation; no silent reset/coercion |
+| Missing/blocked authentication | Existing account access errors; no cross-account write |
+
+### 5. Good, base and bad cases
+
+- Good: `{ form: { hasColon: false, labelWidth: 112 } }` retains both explicit overrides; a later `{ form: { labelWidth: null } }` removes only width. A concurrent colour or locale save remains present in the complete ACK.
+- Base: a legacy row with no appearance options reads Original/system/default roles and `form: {}`; the additive migration does not reset saved primary, mode or layout.
+- Bad: `{ form: {} }`, `{ radius: 3 }`, `{ userId: "other-account" }` and an appearance patch that removes the last enabled watermark source reject without partial writes.
+
+### 6. Required tests and assertion points
 
 - Exercise the actual oRPC boundary and PostgreSQL constraints: each field, defaults, missing rows, invalid input, account states, concurrent first saves, independent layout patches, locale interleaving, account isolation and readback through a second session. Seed an unknown stored layout key and prove reads plus both saves remain usable without relaxing write validation.
-- Repeat save/readback in the real bundled workerd smoke test and preserve Node/Worker session interoperability.
+- Cover new sparse options/Form first insert and disjoint set/delete races, explicit false/equal-default intent, full eight-key reset with unrelated physical keys retained, malformed known stored options/Form fields and tolerance of unknown stored keys. Two individually legal watermark changes must not jointly commit an invalid merged result; assert rollback/unchanged data and existing BAD_REQUEST issue paths. Empty real account names never gain an email fallback; a later empty name preserves preferences, and language saves still return a complete ACK without rewriting the appearance.
+- Repeat new profile/colour/font/radius/Form save/delete/readback and watermark rejection in source/built Node and real bundled workerd; preserve Node/Worker session interoperability.
 - Keep Admin public-client inference and packed contracts/schemas consumers concrete. An output change updates all complete-account fixtures; runtime-only tests cannot establish the type boundary.
 - Verify browser memory versus confirmed account state separately: guest/pending navigation, login override, sign-out retention, setup completion and late responses after an account switch. System changes resolve theme without persisting a new mode.
 - Distinguish an explicit rejection, an unconfirmed write, and an acknowledged write whose local completion fails. Unconfirmed outcomes offer reload and prevent another save; acknowledgement preserves the saved value and never repeats the write. Cancellation remains quiet. Validate the real browser feedback and write count, not just translated strings.
 
 The Admin guide owns first-paint, colour, theme animation and accessible-control checks. Run the root gate, build and Admin Wrangler dry run; local checks do not establish production deployment behavior.
+
+### 7. Wrong versus correct
+
+Wrong: expand a personal Form read to project defaults, drop equal-default/false values, or replace the JSONB object with the submitted patch. That loses inheritance intent or unrelated concurrent/unknown stored leaves.
+
+Correct: validate the sparse patch, lock and merge the current preference row, apply only submitted set/delete leaves, validate merged appearance sources and return the complete account. Keep the read's Form object sparse:
+
+```ts
+// Explicit override, even when equal to the project default.
+updatePreferencesInputSchema.parse({ form: { hasColon: false, labelWidth: 112 } });
+// Clear only width; hasColon remains an explicit personal choice.
+updatePreferencesInputSchema.parse({ form: { labelWidth: null } });
+```

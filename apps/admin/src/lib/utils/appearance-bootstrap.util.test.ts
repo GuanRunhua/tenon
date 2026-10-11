@@ -75,7 +75,7 @@ it("rejects invalid caches consistently and still applies default system dark wh
     null,
     "{",
     {},
-    { ...valid, version: APPEARANCE_CACHE_VERSION - 1 },
+    { ...valid, version: 1 },
     { ...valid, themeMode: "auto" },
     { ...valid, brandColor: "#ABCDEF" },
     { ...valid, css: { ...valid.css, light: "red; background:url(test)" } },
@@ -93,4 +93,24 @@ it("rejects invalid caches consistently and still applies default system dark wh
   }
   expect(runBootstrap(valid, true, true).classes.has("dark")).toBe(true);
   expect(runBootstrap(null, false).style.colorScheme).toBe("light");
+});
+
+it("migrates validv2 originals while ignoring obsolete CSS and rejects forgedv3 correspondence", () => {
+  const legacy = {
+    version: 2,
+    themeMode: "light",
+    brandColor: "#171717",
+    css: { light: "stale", dark: "stale" },
+  };
+  const result = runBootstrap(legacy, true);
+  expect(result.classes.has("dark")).toBe(false);
+  expect(result.properties.get("--brand-light")).toBe(deriveBrandColors("#171717").css.light);
+  const forged = {
+    version: APPEARANCE_CACHE_VERSION,
+    themeMode: "light",
+    brandColor: "#171717",
+    css: DEFAULT_BRAND_COLORS.css,
+  };
+  expect(appearanceCacheSchema.safeParse(forged).success).toBe(false);
+  expect(runBootstrap(forged, true).classes.has("dark")).toBe(true);
 });

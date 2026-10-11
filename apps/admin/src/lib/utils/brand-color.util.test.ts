@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vite-plus/test";
 
 import { BRAND_PRESETS } from "#/lib/constants/appearance.constants.ts";
+import { THEME_PROFILES } from "#/lib/constants/theme-profile.constants.ts";
+import { appearanceSchema } from "@tenon/contracts/schemas";
 
+import { deriveAppearanceColors } from "./appearance-colors.util.ts";
 import { deriveBrandColors } from "./brand-color.util.ts";
 
 // Independent matrix evaluation tests the serialized CSS, not internal solver state.
@@ -215,4 +218,87 @@ it("keeps all four contrast groups above 4.5 after final 8-bit rasterization", (
       expect(derived.actual[mode]).toBe(actualHex);
     }
   }
+});
+
+it("keeps semantic recipes readable on every selected material with recommendation off and grayscale", () => {
+  const profiles = Object.keys(THEME_PROFILES);
+  expect(profiles).toHaveLength(4);
+  for (const themeProfile of profiles) {
+    for (const isGrayscaleEnabled of [false, true]) {
+      for (const raw of ["#ffffff", "#ffff00", "#00ffff", "#ff00ff", "#000000"]) {
+        const appearance = appearanceSchema.parse({
+          themeProfile,
+          brandColor: raw,
+          infoColor: raw,
+          successColor: raw,
+          warningColor: raw,
+          errorColor: raw,
+          isColorRecommendationEnabled: false,
+          isInfoFollowingPrimary: false,
+          isGrayscaleEnabled,
+        });
+        const recipe = THEME_PROFILES[appearance.themeProfile];
+        const colors = deriveAppearanceColors(appearance);
+        const render = (rgb: number[]) => {
+          const raster = quantizeColor(rgb);
+          if (!isGrayscaleEnabled) {
+            return raster;
+          }
+          const gray = raster.reduce(
+            (sum, channel, index) => sum + channel * ([0.2126, 0.7152, 0.0722][index] ?? 0),
+            0,
+          );
+          const byte = Math.round(gray * 255) / 255;
+          return [byte, byte, byte];
+        };
+        for (const [name, role] of Object.entries(colors)) {
+          expect(role.original).toBe(raw);
+          for (const mode of ["light", "dark"] as const) {
+            const ink = readColor(role.css[mode]);
+            const foreground = readColor(
+              role.css[mode === "light" ? "lightForeground" : "darkForeground"],
+            );
+            expect(
+              measureContrast(render(ink), render(foreground)),
+              `${themeProfile} ${mode} ${name} foreground`,
+            ).toBeGreaterThanOrEqual(4.5);
+            for (const [surfaceName, coordinates] of Object.entries(recipe[mode])) {
+              const surface = readColor(`oklch(${coordinates.join(" ")})`);
+              expect(
+                measureContrast(render(ink), render(surface)),
+                `${themeProfile} ${mode} ${name} ${surfaceName}`,
+              ).toBeGreaterThanOrEqual(4.5);
+              let alpha = 0.1;
+              if (mode === "dark") {
+                alpha = name === "primary" ? 0.18 : 0.2;
+              }
+              const tint = ink.map(
+                (channel, index) => channel * alpha + (surface[index] ?? 0) * (1 - alpha),
+              );
+              expect(
+                measureContrast(render(ink), render(tint)),
+                `${themeProfile} ${mode} ${name} tinted ${surfaceName}`,
+              ).toBeGreaterThanOrEqual(4.5);
+            }
+          }
+        }
+      }
+    }
+  }
+});
+
+it("preserves valid achromatic emphasis and restores independent information when unlinked", () => {
+  const baseline = appearanceSchema.parse({
+    themeProfile: "baseline",
+    brandColor: "#171717",
+    infoColor: "#0284c7",
+  });
+  const linked = deriveAppearanceColors(baseline);
+  expect(linked.primary.actual.light).toBe("#171717");
+  expect(linked.primary.recommended).toBe("#171717");
+  expect(linked.info.actual).toStrictEqual(linked.primary.actual);
+  const separate = deriveAppearanceColors({ ...baseline, isInfoFollowingPrimary: false });
+  expect(separate.info.original).toBe("#0284c7");
+  expect(separate.info.actual.light).not.toBe(linked.info.actual.light);
+  expect(baseline.infoColor).toBe("#0284c7");
 });

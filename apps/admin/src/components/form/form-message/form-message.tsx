@@ -34,7 +34,7 @@ export function FormMessage({
         <p
           className={cn(
             "mb-5 flex gap-2.5 rounded-lg px-3 py-2.5 text-sm text-foreground",
-            tone === "error" ? "bg-destructive/8" : "bg-brand/8",
+            tone === "error" ? "bg-destructive/8" : "bg-info-soft",
             className,
           )}
         >
@@ -42,7 +42,7 @@ export function FormMessage({
             aria-hidden="true"
             className={cn(
               "mt-px size-4 shrink-0",
-              tone === "error" ? "text-destructive" : "text-brand",
+              tone === "error" ? "text-destructive" : "text-info",
             )}
           />
           <span>

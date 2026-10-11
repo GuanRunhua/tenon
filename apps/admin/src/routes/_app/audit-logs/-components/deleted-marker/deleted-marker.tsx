@@ -6,7 +6,7 @@ import { Badge } from "#/components/ui/badge.tsx";
 export function DeletedMarker() {
   const { t } = useTranslation(["audit-log"]);
   return (
-    <Badge variant="secondary" className="shrink-0 rounded-[6px]">
+    <Badge variant="secondary" className="shrink-0 rounded-[min(6px,var(--radius))]">
       {t("audit-log:labels.deleted")}
     </Badge>
   );

@@ -511,8 +511,9 @@ it("preserves a pending account's browser theme through revalidation and applies
   vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
   vi.stubGlobal("document", {
     documentElement: {
+      dataset: {},
       classList: { toggle: () => {} },
-      style: { colorScheme: "", setProperty: () => {} },
+      style: { colorScheme: "", setProperty: () => {}, removeProperty: () => {}, fontSize: "" },
     },
   });
   vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ json: pending }));
