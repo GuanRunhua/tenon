@@ -9,6 +9,7 @@ import {
 } from "#/common/constants/list-query.constants.ts";
 
 import { createListDateSchema, listDateTimeSchema } from "./list-date.schema.ts";
+import { uuidSetSchema } from "./uuid-set.schema.ts";
 
 // Declarations are trusted module configuration; request trees are validated by the schemas below.
 export type FilterField =
@@ -130,18 +131,11 @@ function createValueRuleSchema<Field extends string>(
       });
     }
     case VALUE_TYPES.REFERENCE: {
-      // UUID distinctness ignores letter case, as PostgreSQL compares UUID values. The bound
-      // matches other UUID set inputs, since enum choices bound their own lists but UUIDs do not.
+      // Enum choices bound their own lists; UUIDs take the shared UUID set bound.
       return z.strictObject({
         field: fieldSchema,
         operator: z.enum(FILTER_OPERATORS[VALUE_TYPES.REFERENCE]),
-        value: z
-          .array(z.uuid())
-          .min(1)
-          .max(100)
-          .refine(
-            (values) => new Set(values.map((value) => value.toLowerCase())).size === values.length,
-          ),
+        value: uuidSetSchema.min(1),
       });
     }
   }

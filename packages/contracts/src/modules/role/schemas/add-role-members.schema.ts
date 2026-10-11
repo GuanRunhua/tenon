@@ -1,11 +1,9 @@
-import { z } from "zod";
+import type { z } from "zod";
+
+import { uuidSetSchema } from "#/common/schemas/uuid-set.schema.ts";
 
 import { roleTargetSchema } from "./role-target.schema.ts";
 export const addRoleMembersInputSchema = roleTargetSchema.extend({
-  userIds: z
-    .array(z.uuid())
-    .min(1)
-    .max(100)
-    .refine((ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length),
+  userIds: uuidSetSchema.min(1),
 });
 export type AddRoleMembersInput = z.infer<typeof addRoleMembersInputSchema>;

@@ -11,7 +11,8 @@ import {
   TenonForbiddenException,
   TenonNotFoundException,
 } from "@tenon/exceptions";
-// Assignment readers share the live-role predicate and the stable public role-key order.
+// Assignment readers share the live-role predicate and the stable public role-key order. Keys are
+// the canonical lowercase IDs PostgreSQL returns, so callers holding input IDs lowercase them.
 export async function loadUserRoles(
   db: DbExecutor,
   userIds: readonly string[],
@@ -32,7 +33,7 @@ export async function loadUserRoles(
     .where(inArray(userRoles.userId, userIds))
     .orderBy(asc(roles.key));
   for (const { userId, ...role } of rows) {
-    const assigned = result.get(userId.toLowerCase()) ?? [];
+    const assigned = result.get(userId) ?? [];
     assigned.push(role);
     result.set(userId, assigned);
   }
