@@ -27,6 +27,7 @@ Table names are plural because `user` is a reserved word in PostgreSQL.
 - When several writes must succeed or fail together, the caller opens the transaction and passes it to every function that takes part.
 - Pass every value as a query parameter; never concatenate input into SQL.
 - Use `NOT EXISTS` for exclusion subqueries: a NULL in a `NOT IN` list makes the whole predicate NULL.
+- Join a related table when the result needs its columns through a to-one relation. Filter by related rows with `EXISTS`: it only tests for a match, so a one-to-many relation never multiplies result rows.
 - Write filters such as soft-delete conditions explicitly in each query rather than injecting them through a global hook.
 
 ## Migrations

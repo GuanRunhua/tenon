@@ -89,7 +89,8 @@
     "skipToContent": "跳到主要内容",
     "loading": "正在加载页面",
     "users": "用户",
-    "roles": "角色"
+    "roles": "角色",
+    "auditLogs": "操作日志"
   },
   "account": {
     "signOut": "退出登录",
@@ -187,7 +188,11 @@
     "all": "{{field}}：全部",
     "discardFilters": "放弃草稿",
     "cursorNavigation": "列表导航",
-    "dirtyFilters": "请先提交或放弃筛选草稿，再使用快捷筛选。"
+    "dirtyFilters": "请先提交或放弃筛选草稿，再使用快捷筛选。",
+    "referenceSearch": "搜索{{field}}",
+    "referenceNoMatches": "没有匹配项",
+    "referenceMore": "还有更多匹配项，请细化搜索。",
+    "referenceDeleted": "已删除"
   },
   "filterOperators": {
     "contains": "包含",
@@ -354,7 +359,8 @@
   },
   "permissionGroups": {
     "user": "用户",
-    "role": "角色"
+    "role": "角色",
+    "auditLog": "操作日志"
   },
   "permissions": {
     "user": {
@@ -367,6 +373,9 @@
     },
     "role": {
       "read": "查看角色"
+    },
+    "auditLog": {
+      "read": "查看操作日志"
     }
   }
 }

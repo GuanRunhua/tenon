@@ -15,9 +15,12 @@ import type { OrdinaryFilterValue } from "#/routes/_app/-types/list-search.types
 import { FILTER_TEXT_MAX_LENGTH, VALUE_TYPES } from "@tenon/contracts";
 import type { FilterField as FieldDefinition } from "@tenon/contracts";
 
+import { useReferenceField } from "../../hooks/use-reference-fields.ts";
 import { DateRangeFilter } from "../date-range-filter/date-range-filter.tsx";
+import { ReferencePicker } from "../reference-picker/reference-picker.tsx";
 
 type FilterFieldProps = {
+  name: string;
   field: FieldDefinition;
   label: string;
   value: OrdinaryFilterValue | undefined;
@@ -30,6 +33,7 @@ type FilterFieldProps = {
 
 // The same typed field controls serve ordinary forms and confirmed quick popovers.
 export function FilterField({
+  name,
   field,
   label,
   value,
@@ -45,6 +49,7 @@ export function FilterField({
     typeof value === "number" ? String(value) : "",
   );
   const [hasBadInput, setHasBadInput] = useState(false);
+  const reference = useReferenceField(name);
   const isInvalid = invalid || hasBadInput;
   const className = cn(
     "grid min-w-0 gap-2",
@@ -57,7 +62,28 @@ export function FilterField({
       "@min-[40rem]/normal-filter:flex @min-[40rem]/normal-filter:min-h-10 @min-[40rem]/normal-filter:items-center @min-[40rem]/normal-filter:pointer-coarse:min-h-11",
   );
   let control;
-  if (field.type === VALUE_TYPES.DATE_TIME) {
+  if (field.type === VALUE_TYPES.REFERENCE) {
+    // Owners offer a reference field only with its page source; without one there is no editor.
+    if (!reference?.source) {
+      return null;
+    }
+    control = (
+      <ReferencePicker
+        source={reference.source}
+        label={label}
+        value={
+          Array.isArray(value)
+            ? value.filter((item: unknown): item is string => typeof item === "string")
+            : []
+        }
+        resolveOption={reference.resolveOption}
+        onPick={reference.remember}
+        invalid={isInvalid}
+        describedBy={isInvalid ? errorId : undefined}
+        onChange={(ids) => onChange(ids.length ? ids : undefined)}
+      />
+    );
+  } else if (field.type === VALUE_TYPES.DATE_TIME) {
     const range = typeof value === "object" && value !== null && !Array.isArray(value) ? value : {};
     const from: unknown = Reflect.get(range, "from");
     const to: unknown = Reflect.get(range, "to");

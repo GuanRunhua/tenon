@@ -1,24 +1,40 @@
-import { RiEditLine, RiGroupLine, RiDeleteBinLine, RiArrowGoBackLine } from "@remixicon/react";
+import {
+  RiEditLine,
+  RiGroupLine,
+  RiDeleteBinLine,
+  RiArrowGoBackLine,
+  RiFileHistoryLine,
+} from "@remixicon/react";
 
 import type { RowActionsMenuItem } from "#/routes/_app/-components/row-actions-menu/row-actions-menu.tsx";
 import type { Role } from "@tenon/contracts";
 import { isAuthorized } from "@tenon/contracts/permissions";
 import type { AuthorizationContext, defineAbilityFor } from "@tenon/contracts/permissions";
-import { ROLE_POLICIES, USER_POLICIES } from "@tenon/contracts/policies";
+import { AUDIT_LOG_POLICIES, ROLE_POLICIES, USER_POLICIES } from "@tenon/contracts/policies";
 import type { AccessPolicy } from "@tenon/contracts/policies";
-export type RoleOperation = "update" | "members" | "delete" | "restore";
-// Member management reads the role's users through the user list.
+export type RoleOperation = "update" | "members" | "delete" | "restore" | "auditLog";
+// Member management reads the role's users through the user list; the operation log is read-only
+// navigation to the role's records.
 const ROLE_OPERATION_POLICIES = {
   update: ROLE_POLICIES.update,
   members: USER_POLICIES.list,
   delete: ROLE_POLICIES.delete,
   restore: ROLE_POLICIES.restore,
+  auditLog: AUDIT_LOG_POLICIES.list,
 } as const satisfies Record<RoleOperation, AccessPolicy>;
 const ICONS = {
   update: RiEditLine,
   members: RiGroupLine,
   delete: RiDeleteBinLine,
   restore: RiArrowGoBackLine,
+  auditLog: RiFileHistoryLine,
+};
+const GROUPS = {
+  update: "edit",
+  members: "edit",
+  delete: "remove",
+  restore: "edit",
+  auditLog: "history",
 };
 // Full catalog grants still cannot replace the explicit super-administrator flag.
 export function getRoleMenuItems(
@@ -30,8 +46,11 @@ export function getRoleMenuItems(
     onSelect: (operation: RoleOperation) => void;
   },
 ) {
+  // Deleted roles keep their history, so the separated operation log closes both menus.
   const operations: readonly RoleOperation[] =
-    role.status === "deleted" ? ["restore"] : ["update", "members", "delete"];
+    role.status === "deleted"
+      ? ["restore", "auditLog"]
+      : ["update", "members", "delete", "auditLog"];
   return operations
     .filter((operation) =>
       isAuthorized({ ability, isSuperAdmin }, ROLE_OPERATION_POLICIES[operation].authorization),
@@ -40,7 +59,7 @@ export function getRoleMenuItems(
       key: operation,
       label: actions.label(operation),
       icon: ICONS[operation],
-      group: operation === "delete" ? "remove" : "edit",
+      group: GROUPS[operation],
       tone: operation === "delete" ? "destructive" : undefined,
       onSelect: () => actions.onSelect(operation),
     }));

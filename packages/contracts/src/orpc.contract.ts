@@ -1,4 +1,5 @@
 import { accountContract } from "./modules/account/account.contract.ts";
+import { auditLogContract } from "./modules/audit-log/audit-log.contract.ts";
 import { roleContract } from "./modules/role/role.contract.ts";
 import { userContract } from "./modules/user/user.contract.ts";
 
@@ -7,4 +8,5 @@ export const orpcContract = {
   account: accountContract,
   user: userContract,
   role: roleContract,
+  auditLog: auditLogContract,
 };

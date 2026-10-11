@@ -20,6 +20,7 @@ it("declares a valid policy for every implemented procedure and only two setup e
     "setRoles",
     "update",
   ]);
+  expect(Object.keys(orpcRouter.auditLog)).toStrictEqual(["list"]);
   const paths: string[] = [];
   const setupPaths: string[] = [];
   const publicPaths: string[] = [];
@@ -41,6 +42,7 @@ it("declares a valid policy for every implemented procedure and only two setup e
     "account.signInOptions",
     "account.updateLocale",
     "account.updatePreferences",
+    "auditLog.list",
     "role.addMembers",
     "role.create",
     "role.delete",

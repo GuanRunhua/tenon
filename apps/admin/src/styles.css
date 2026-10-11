@@ -599,7 +599,8 @@
 }
 
 /* Settings follows the same floating geometry as the shell, including the phone's available width. */
-.settings-sheet[data-side="right"] {
+.settings-sheet[data-side="right"],
+.detail-sheet[data-side="right"] {
   inset: var(--float-gap) var(--float-gap) var(--float-gap) auto;
   width: min(24rem, calc(100% - 2 * var(--float-gap)));
   max-width: none;
@@ -610,6 +611,10 @@
   background: var(--panel);
   box-shadow: var(--float-shadow);
   overflow: hidden;
+}
+/* Read-only detail panels share that surface with room for longer recorded values. */
+.detail-sheet[data-side="right"] {
+  width: min(30rem, calc(100% - 2 * var(--float-gap)));
 }
 .settings-segment {
   display: grid;
@@ -763,6 +768,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .settings-sheet,
+  .detail-sheet,
   [data-slot="sheet-overlay"],
   .settings-switch,
   .settings-switch [data-slot="switch-thumb"] {

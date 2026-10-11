@@ -43,6 +43,10 @@ export function PermissionFields({ value, onChange }: PermissionFieldsProps) {
         label: t("common:permissionGroups.role"),
         description: t("permissionEditor.modules.role"),
       },
+      auditLog: {
+        label: t("common:permissionGroups.auditLog"),
+        description: t("permissionEditor.modules.auditLog"),
+      },
     } satisfies Record<PermissionModule, { label: string; description: string }>),
   );
   const query = keyword.trim().toLocaleLowerCase();

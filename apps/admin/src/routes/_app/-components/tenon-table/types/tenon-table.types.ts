@@ -118,6 +118,39 @@ export type TableFilterLabels<Definition extends TenonTableDefinition> = {
     AdvancedValue<Definition["filters"][Key]>
   >;
 };
+// One referenced row as the page labels it; the table only shows it and keeps its ID.
+export type ReferenceOption = {
+  id: string;
+  label: string;
+  description?: string;
+  deleted?: boolean;
+};
+// One keyword's answer, shaped after the page's own query hook result.
+export type ReferenceOptionsResult = {
+  options: readonly ReferenceOption[];
+  isLoading: boolean;
+  isError: boolean;
+  error: unknown;
+  hasMore?: boolean;
+  refetch?: () => unknown;
+};
+// A page-owned lookup for one reference field, keeping the table independent of any backend.
+export type ReferenceSource = {
+  // A stable module-level hook; every mounted picker calls it with its settled keyword.
+  useOptions: (keyword: string) => ReferenceOptionsResult;
+  // Rows the page already holds, such as current results, label selections no search returned.
+  knownOptions?: readonly ReferenceOption[];
+};
+type ReferenceFieldKey<Definition extends TenonTableDefinition> = {
+  [Key in Extract<keyof Definition["filters"], string>]: Definition["filters"][Key] extends {
+    type: typeof VALUE_TYPES.REFERENCE;
+  }
+    ? Key
+    : never;
+}[Extract<keyof Definition["filters"], string>];
+export type ReferenceSources<Definition extends TenonTableDefinition> = {
+  [Key in ReferenceFieldKey<Definition>]?: ReferenceSource;
+};
 type TablePage<Definition extends TenonTableDefinition, Pagination extends ListPagination> = {
   items: z.output<Definition["item"]>[];
   pagination: Pagination extends "cursor"
@@ -154,6 +187,8 @@ export type TenonTableProps<
       };
   empty?: { title: string; icon: TableIcon } | ReactNode;
   filterLabels?: TableFilterLabels<NoInfer<Definition>>;
+  // A reference field without a source is not offered by any filter editor.
+  referenceSources?: ReferenceSources<NoInfer<Definition>>;
   actions?: TableActions;
   settings?: TenonTableSettingsProp;
   height?: "viewport" | "auto";

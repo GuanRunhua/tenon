@@ -32,8 +32,8 @@ const RESERVED_KEYS = new Set([
   "before",
 ]);
 
-// Only finite, identity-preserving string enums can supply query choices through public Zod APIs.
-function getEnumValues(root: z.ZodType): readonly [string, ...string[]] {
+// Ordinary wrappers keep the inner field's query identity; the root still validates accepted values.
+function unwrapFieldSchema(root: z.ZodType): z.ZodType | undefined {
   let schema = root;
   while (
     schema instanceof z.ZodNullable ||
@@ -44,10 +44,16 @@ function getEnumValues(root: z.ZodType): readonly [string, ...string[]] {
   ) {
     const inner = schema.unwrap();
     if (!(inner instanceof z.ZodType)) {
-      throw new Error("Unsupported enum schema");
+      return undefined;
     }
     schema = inner;
   }
+  return schema;
+}
+
+// Only finite, identity-preserving string enums can supply query choices through public Zod APIs.
+function getEnumValues(root: z.ZodType): readonly [string, ...string[]] {
+  const schema = unwrapFieldSchema(root);
   if (!(schema instanceof z.ZodEnum)) {
     throw new Error("Unsupported enum schema");
   }
@@ -199,6 +205,13 @@ export function createSearchConfig<
         !isLocalizedTextSchema(schema))
     ) {
       throw new Error(`Invalid localized-text keyword field: ${key}`);
+    }
+    // References filter a UUID foreign key by membership; they are never matched or ordered as text.
+    if (
+      field.valueType === VALUE_TYPES.REFERENCE &&
+      (field.keyword || field.sort || !(unwrapFieldSchema(schema) instanceof z.ZodUUID))
+    ) {
+      throw new Error(`Invalid reference field: ${key}`);
     }
     if (field.valueType === VALUE_TYPES.DATE_TIME || field.valueType === VALUE_TYPES.DATE) {
       for (const suffix of ["from", "to"]) {

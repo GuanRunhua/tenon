@@ -96,3 +96,50 @@ it("keeps field capability and schema choices authoritative even when labels con
   ]);
   expect(result.some((field) => field.name === "hidden")).toBe(false);
 });
+
+it("offers reference membership only, edited as a set without static choices", () => {
+  const referenceConfig = createSearchConfig({
+    item: z.object({
+      id: z.uuid(),
+      name: z.string(),
+      actorId: z.uuid(),
+      targetId: z.uuid().nullable(),
+    }),
+    fields: {
+      name: { valueType: VALUE_TYPES.TEXT, sort: true },
+      actorId: { valueType: VALUE_TYPES.REFERENCE, search: true },
+      targetId: { valueType: VALUE_TYPES.REFERENCE, search: true },
+    },
+    defaultSort: "name",
+  });
+  const result = createQueryBuilderFields(
+    referenceConfig.filters,
+    { actorId: { label: "Actor" }, targetId: { label: "Target" } },
+    (operator) => operator,
+  );
+  expect(
+    result.map(({ name, operators, inputType, valueEditorType, values }) => ({
+      name,
+      operators,
+      inputType,
+      valueEditorType,
+      values,
+    })),
+  ).toStrictEqual([
+    {
+      name: "actorId",
+      operators: ["in", "notIn"].map((name) => ({ name, label: name })),
+      inputType: "text",
+      valueEditorType: "multiselect",
+      values: undefined,
+    },
+    {
+      name: "targetId",
+      operators: ["in", "notIn", "null", "notNull"].map((name) => ({ name, label: name })),
+      inputType: "text",
+      valueEditorType: "multiselect",
+      values: undefined,
+    },
+  ]);
+  expect(result.map((field) => field.defaultValue)).toStrictEqual(["", ""]);
+});

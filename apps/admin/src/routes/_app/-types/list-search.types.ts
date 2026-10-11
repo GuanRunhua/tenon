@@ -24,7 +24,9 @@ type FieldValue<
             NonNullable<z.output<Config["item"]>[Extract<Key, keyof z.output<Config["item"]>>]>,
             string
           >[]
-        : string;
+        : Config["filters"][Key]["type"] extends typeof VALUE_TYPES.REFERENCE
+          ? readonly string[]
+          : string;
 export type OrdinaryFilterValues<Config extends SearchConfig> = {
   [Key in SearchCapabilityKey<Config["fields"], "search">]?: FieldValue<Config, Key>;
 };
@@ -44,7 +46,9 @@ type FlatFields<Config extends SearchConfig> = {
             NonNullable<z.output<Config["item"]>[Extract<Key, keyof z.output<Config["item"]>>]>,
             string
           >[]
-    : FieldValue<Config, Key>;
+    : Config["filters"][Key]["type"] extends typeof VALUE_TYPES.REFERENCE
+      ? string | readonly string[]
+      : FieldValue<Config, Key>;
 } & {
   [
     Key in SearchCapabilityKey<

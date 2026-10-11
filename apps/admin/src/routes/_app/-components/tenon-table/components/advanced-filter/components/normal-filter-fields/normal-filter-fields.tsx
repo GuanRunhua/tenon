@@ -36,6 +36,7 @@ export function NormalFilterFields<Config extends SearchConfig>({
         return (
           <FilterField
             key={name}
+            name={name}
             field={field}
             label={labelField(name)}
             value={value}

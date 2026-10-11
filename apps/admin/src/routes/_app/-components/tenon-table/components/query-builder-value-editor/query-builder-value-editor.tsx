@@ -5,9 +5,12 @@ import { useValueEditor } from "react-querybuilder";
 import { Input } from "#/components/ui/input.tsx";
 import { FILTER_TEXT_MAX_LENGTH } from "@tenon/contracts";
 
+import { useReferenceField } from "../../hooks/use-reference-fields.ts";
 import { QueryBuilderSelector } from "../query-builder-selector/query-builder-selector.tsx";
+import { ReferencePicker } from "../reference-picker/reference-picker.tsx";
 
-// Adapted from the RQB shadcn registry: keep its range hook and editors for declared scalar types.
+// Adapted from the RQB shadcn registry: keep its range hook and editors for declared scalar types;
+// reference fields edit their ID set through the table's page-owned source.
 export function QueryBuilderValueEditor(props: ValueEditorProps) {
   const { t } = useTranslation(["common"]);
   const {
@@ -23,6 +26,7 @@ export function QueryBuilderValueEditor(props: ValueEditorProps) {
     validation,
   } = props;
   const { valueAsArray, multiValueHandler, inputTypeCoerced } = useValueEditor(props);
+  const reference = useReferenceField(props.field);
   if (operator === "null" || operator === "notNull") {
     return null;
   }
@@ -31,6 +35,35 @@ export function QueryBuilderValueEditor(props: ValueEditorProps) {
   const feedback = isInvalid ? (
     <span className="w-full text-xs text-destructive">{t("lists.incompleteRule")}</span>
   ) : null;
+  if (reference) {
+    const selected = Array.isArray(current)
+      ? current.filter((item: unknown): item is string => typeof item === "string")
+      : [];
+    // A retained rule whose field lost its page source still names its values, read-only.
+    return (
+      <div className="flex min-w-36 flex-1 flex-col gap-1">
+        {reference.source ? (
+          <ReferencePicker
+            source={reference.source}
+            label={props.fieldData.label}
+            value={selected}
+            resolveOption={reference.resolveOption}
+            onPick={reference.remember}
+            invalid={isInvalid}
+            onChange={(ids) => props.handleOnChange(ids)}
+          />
+        ) : (
+          <Input
+            readOnly
+            aria-label={title}
+            className="h-10 pointer-coarse:h-11"
+            value={selected.map((id) => reference.resolveOption(id).label).join(", ")}
+          />
+        )}
+        {feedback}
+      </div>
+    );
+  }
   if (type === "select" || type === "multiselect") {
     return (
       <div className="flex min-w-36 flex-col gap-1">

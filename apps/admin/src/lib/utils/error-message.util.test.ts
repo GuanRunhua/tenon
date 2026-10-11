@@ -4,7 +4,12 @@ import { z } from "zod";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { TENON_ERRORS, TenonCommunicationException, TenonRemoteException } from "@tenon/exceptions";
 
-import { getErrorMessage, getErrorMessageKey, getFieldErrorMessage } from "./error-message.util.ts";
+import {
+  getErrorCodeMessageKey,
+  getErrorMessage,
+  getErrorMessageKey,
+  getFieldErrorMessage,
+} from "./error-message.util.ts";
 
 const USER_ERROR_CASES = [
   {
@@ -71,6 +76,20 @@ it("translates registered identity in the active language and never uses remote 
   expect(getErrorMessageKey(new TenonCommunicationException("network"), "write")).toBe(
     "common:errors.writeUnconfirmed",
   );
+});
+
+it("translates a stored error code through the registry and falls back for unknown codes", async () => {
+  const i18n = createI18n();
+  const known = getErrorCodeMessageKey(TENON_ERRORS.EMAIL_TAKEN.code);
+  expect(known).toBe(
+    getErrorMessageKey(new TenonRemoteException({ ...TENON_ERRORS.EMAIL_TAKEN, data: undefined })),
+  );
+  expect(i18n.t(known)).toBe(TENON_ERRORS.EMAIL_TAKEN.message);
+  await i18n.changeLanguage("zh-CN");
+  expect(i18n.t(known)).toBe("此邮箱已被使用。");
+  for (const code of ["FUTURE_CODE", "toString", "__proto__", ""]) {
+    expect(getErrorCodeMessageKey(code)).toBe("common:errors.generic");
+  }
 });
 
 it("asks for a missing value and names an invalid email in the active language", async () => {

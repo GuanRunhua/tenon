@@ -7,6 +7,7 @@ import {
   RiArrowGoBackLine,
   RiShieldUserLine,
   RiMailSendLine,
+  RiFileHistoryLine,
 } from "@remixicon/react";
 
 import type { RowActionsMenuItem } from "#/routes/_app/-components/row-actions-menu/row-actions-menu.tsx";
@@ -14,7 +15,7 @@ import { getAllowedUserOperations } from "@tenon/contracts";
 import type { User, UserOperation } from "@tenon/contracts";
 import { isAuthorized } from "@tenon/contracts/permissions";
 import type { AuthorizationContext, defineAbilityFor } from "@tenon/contracts/permissions";
-import { USER_POLICIES } from "@tenon/contracts/policies";
+import { AUDIT_LOG_POLICIES, USER_POLICIES } from "@tenon/contracts/policies";
 import type { AccessPolicy } from "@tenon/contracts/policies";
 
 const USER_OPERATION_POLICIES = {
@@ -27,6 +28,12 @@ const USER_OPERATION_POLICIES = {
   setRoles: USER_POLICIES.setRoles,
   sendSetupEmail: USER_POLICIES.sendSetupEmail,
 } as const satisfies Record<UserOperation, AccessPolicy>;
+// Reading a user's records is navigation, not a user operation: no target rule limits it, so every
+// row, including deleted and protected users, offers it to readers of the log.
+const USER_MENU_POLICIES = {
+  ...USER_OPERATION_POLICIES,
+  auditLog: AUDIT_LOG_POLICIES.list,
+} as const satisfies Record<UserMenuOperation, AccessPolicy>;
 const ICONS = {
   update: RiEditLine,
   resetPassword: RiKey2Line,
@@ -36,6 +43,7 @@ const ICONS = {
   restore: RiArrowGoBackLine,
   setRoles: RiShieldUserLine,
   sendSetupEmail: RiMailSendLine,
+  auditLog: RiFileHistoryLine,
 };
 const GROUPS = {
   update: "edit",
@@ -46,6 +54,7 @@ const GROUPS = {
   restore: "remove",
   setRoles: "edit",
   sendSetupEmail: "edit",
+  auditLog: "history",
 };
 const MENU_ORDER = [
   "update",
@@ -56,9 +65,15 @@ const MENU_ORDER = [
   "enable",
   "delete",
   "restore",
+  "auditLog",
 ] as const;
 
-type UserMenuOperation = (typeof MENU_ORDER)[number];
+export type UserMenuOperation = (typeof MENU_ORDER)[number];
+
+// Contract operations follow the shared target rules; the Admin-only log entry has none.
+function isAllowedForTarget(operation: UserMenuOperation, allowed: readonly UserOperation[]) {
+  return operation === "auditLog" || allowed.includes(operation);
+}
 
 // The shared target rules limit operations; procedure grants further limit their visibility.
 export function getUserMenuItems(
@@ -72,9 +87,9 @@ export function getUserMenuItems(
 ) {
   const allowed = getAllowedUserOperations(target, actor.id);
   return MENU_ORDER.filter((operation) => {
-    const policy = USER_OPERATION_POLICIES[operation];
+    const policy = USER_MENU_POLICIES[operation];
     return (
-      allowed.includes(operation) &&
+      isAllowedForTarget(operation, allowed) &&
       isAuthorized({ ability, isSuperAdmin: actor.isSuperAdmin }, policy.authorization)
     );
   }).map((operation): RowActionsMenuItem => ({
@@ -89,7 +104,7 @@ export function getUserMenuItems(
 
 // The actions column follows the menu's policies; each row's state still filters its own menu.
 export function hasAnyUserOperation(actor: AuthorizationContext) {
-  return Object.values(USER_OPERATION_POLICIES).some((policy) =>
+  return Object.values(USER_MENU_POLICIES).some((policy) =>
     isAuthorized(actor, policy.authorization),
   );
 }

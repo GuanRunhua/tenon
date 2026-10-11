@@ -17,8 +17,10 @@ import type { z } from "zod";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import type { TableSearchController } from "#/routes/_app/-hooks/use-table-search.ts";
 import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
+import { Route as UsersRoute } from "#/routes/_app/users/index.tsx";
 import { userSearchConfig } from "@tenon/contracts";
 import { defineAbilityFor } from "@tenon/contracts/permissions";
+import type { Permission } from "@tenon/contracts/permissions";
 
 import { UserTable } from "./user-table.tsx";
 
@@ -292,4 +294,119 @@ it("renders role summaries for user.read without granting assignment or role cat
   ).toBe("{{名字}} $t(other) <strong>审核</strong> (reviewer)");
   expect(container.querySelector("strong")).toBeNull();
   expect(request).not.toHaveBeenCalled();
+});
+
+// Active, deleted and protected rows: the read-only log entry ignores the write target rules.
+const LOG_ROWS: z.output<typeof userSearchConfig.offsetOutput> = {
+  items: [
+    ...PAGE.items,
+    {
+      id: "019a17e4-3c4b-7000-8000-000000000003",
+      name: "Deleted Person",
+      email: "deleted@example.test",
+      status: "deleted",
+      isSuperAdmin: false,
+      roles: [],
+      createdAt: "2026-10-06T00:00:00Z",
+    },
+    {
+      id: "019a17e4-3c4b-7000-8000-000000000004",
+      name: "Protected Person",
+      email: "protected@example.test",
+      status: "active",
+      isSuperAdmin: true,
+      roles: [],
+      createdAt: "2026-10-05T00:00:00Z",
+    },
+  ],
+  pagination: { ...PAGE.pagination, total: 3 },
+};
+
+// The real Users page beside a stand-in log route that records the address it was opened with.
+async function mountUsersPage(permissions: readonly Permission[]) {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", () => ({
+    matches: true,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ json: LOG_ROWS }));
+  const i18n = createI18n();
+  await i18n.loadNamespaces(["user", "role"]);
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  cache = queryClient;
+  const page = UsersRoute.options.component;
+  if (!page) {
+    throw new Error("Expected the Users page component");
+  }
+  const rootRoute = createRootRoute();
+  const app = createRoute({
+    getParentRoute: () => rootRoute,
+    id: "_app",
+    beforeLoad: () => ({
+      me: { id: OWNER, isSuperAdmin: false },
+      ability: defineAbilityFor(permissions),
+    }),
+    component: Outlet,
+  });
+  const users = createRoute({
+    getParentRoute: () => app,
+    path: "users",
+    validateSearch: UsersRoute.options.validateSearch,
+    component: page,
+  });
+  const auditLogs = createRoute({
+    getParentRoute: () => app,
+    path: "audit-logs",
+    component: () => <p>Operation log page</p>,
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([app.addChildren([users, auditLogs])]),
+    history: createMemoryHistory({ initialEntries: ["/users"] }),
+  });
+  await router.load();
+  const container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () =>
+    root?.render(
+      <QueryClientProvider client={queryClient}>
+        <I18nextProvider i18n={i18n}>
+          <RouterProvider router={router} />
+        </I18nextProvider>
+      </QueryClientProvider>,
+    ),
+  );
+  await vi.waitFor(() =>
+    expect(container.querySelector("tbody")?.textContent).toContain("Protected Person"),
+  );
+  return { container, router };
+}
+
+it("opens the operation log filtered to any listed user only for log readers", async () => {
+  const hidden = await mountUsersPage(["user.read"]);
+  expect(hidden.container.querySelector("[data-row-action-id]")).toBeNull();
+  await act(async () => root?.unmount());
+  root = undefined;
+  document.body.replaceChildren();
+
+  expect(LOG_ROWS.items).toHaveLength(3);
+  for (const user of LOG_ROWS.items) {
+    const { container, router } = await mountUsersPage(["user.read", "auditLog.read"]);
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>(`[data-row-action-id="${user.id}"]`)?.click(),
+    );
+    const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    expect(items.map((item) => item.textContent)).toStrictEqual(["Operation log"]);
+    await act(async () => items[0]?.click());
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/audit-logs"));
+    expect({ ...router.state.location.search }).toStrictEqual({
+      targetType: "user",
+      targetId: user.id,
+    });
+    await act(async () => root?.unmount());
+    root = undefined;
+    document.body.replaceChildren();
+  }
 });

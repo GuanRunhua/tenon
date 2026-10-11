@@ -1,8 +1,9 @@
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { users } from "#/infra/db/schema/auth.table.ts";
 import { roles, userRoles } from "#/infra/db/schema/role.table.ts";
+import { relatedExists } from "#/infra/list-query/utils/related-exists.util.ts";
 import type { RoleSummary } from "@tenon/contracts";
 import {
   TENON_ERRORS,
@@ -41,7 +42,14 @@ export async function loadUserRoles(
 export function getUserRoleScope(table: typeof users, roleId: string | undefined) {
   return roleId === undefined
     ? undefined
-    : sql`exists (select 1 from ${userRoles} inner join ${roles} on ${roles.id} = ${userRoles.roleId} and ${roles.deletedAt} is null where ${userRoles.userId} = ${table.id} and ${userRoles.roleId} = ${roleId})`;
+    : relatedExists(
+        userRoles,
+        eq(userRoles.userId, table.id),
+        and(
+          eq(userRoles.roleId, roleId),
+          relatedExists(roles, eq(roles.id, userRoles.roleId), isNull(roles.deletedAt)),
+        ),
+      );
 }
 // Users lock before roles in SQL ID order, so concurrent deletion cannot leave a new assignment.
 export async function lockRoleMembers(db: DbExecutor, userIds: readonly string[]) {

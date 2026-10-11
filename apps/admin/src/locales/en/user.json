@@ -35,7 +35,8 @@
     "restore": "Restore",
     "forUser": "Actions for {{name}}",
     "setRoles": "Assign roles",
-    "sendSetupEmail": "Resend setup email"
+    "sendSetupEmail": "Resend setup email",
+    "auditLog": "Operation log"
   },
   "dialog": {
     "createTitle": "New user",

@@ -89,7 +89,8 @@
     "skipToContent": "Skip to main content",
     "loading": "Loading page",
     "users": "Users",
-    "roles": "Roles"
+    "roles": "Roles",
+    "auditLogs": "Operation log"
   },
   "account": {
     "signOut": "Sign out",
@@ -187,7 +188,11 @@
     "all": "{{field}}: All",
     "discardFilters": "Discard draft",
     "cursorNavigation": "List navigation",
-    "dirtyFilters": "Submit or discard the filter draft before using quick filters."
+    "dirtyFilters": "Submit or discard the filter draft before using quick filters.",
+    "referenceSearch": "Search {{field}}",
+    "referenceNoMatches": "No matches",
+    "referenceMore": "More matches exist. Refine your search.",
+    "referenceDeleted": "Deleted"
   },
   "filterOperators": {
     "contains": "Contains",
@@ -354,7 +359,8 @@
   },
   "permissionGroups": {
     "user": "Users",
-    "role": "Roles"
+    "role": "Roles",
+    "auditLog": "Operation log"
   },
   "permissions": {
     "user": {
@@ -367,6 +373,9 @@
     },
     "role": {
       "read": "Read roles"
+    },
+    "auditLog": {
+      "read": "Read operation log"
     }
   }
 }

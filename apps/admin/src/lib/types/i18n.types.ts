@@ -1,5 +1,6 @@
 import type { FlatNamespace } from "i18next";
 
+import type enAuditLog from "#/locales/en/audit-log.json";
 import type enAuth from "#/locales/en/auth.json";
 import type enCommon from "#/locales/en/common.json";
 import type enRole from "#/locales/en/role.json";
@@ -13,6 +14,7 @@ declare module "i18next" {
       auth: typeof enAuth;
       user: typeof enUser;
       role: typeof enRole;
+      "audit-log": typeof enAuditLog;
     };
     strictKeyChecks: true;
   }

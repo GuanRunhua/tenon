@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { userSearchConfig } from "@tenon/contracts";
+import { userSearchConfig, VALUE_TYPES } from "@tenon/contracts";
 
 import { countFilterRules, toFilterTree, toQueryBuilder } from "./filter-tree.util.ts";
 
@@ -64,4 +64,24 @@ it("seeds fresh RQB identities for each opening and keeps simple AND expressions
   expect(toFilterTree(first, userSearchConfig.filters).success).toBe(true);
   const result = toFilterTree(first, userSearchConfig.filters);
   expect(result.success && result.data).toStrictEqual(tree);
+});
+
+it("round trips reference membership and exclusion through RQB drafts", () => {
+  const fields = { actorId: { type: VALUE_TYPES.REFERENCE } } as const;
+  const actorIds = ["019a17e4-3c4b-7000-8000-000000000001", "019a17e4-3c4b-7000-8000-000000000002"];
+  const tree = {
+    combinator: "or",
+    rules: [
+      { field: "actorId", operator: "in", value: actorIds },
+      { field: "actorId", operator: "notIn", value: [actorIds[0]] },
+    ],
+  };
+  const result = toFilterTree(toQueryBuilder(tree, fields), fields);
+  expect(result.success && result.data).toStrictEqual(tree);
+  const empty = toQueryBuilder(tree, fields);
+  const [first] = empty.rules;
+  if (!first || "rules" in first) {
+    throw new Error("Missing reference rule");
+  }
+  expect(toFilterTree({ ...empty, rules: [{ ...first, value: [] }] }, fields).success).toBe(false);
 });

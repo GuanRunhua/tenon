@@ -185,6 +185,7 @@ export function QuickFilter({
           <PopoverTitle>{label}</PopoverTitle>
           <FilterField
             key={draftKey}
+            name={name}
             field={field}
             label={label}
             value={draft}

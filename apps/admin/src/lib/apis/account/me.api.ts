@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 
+import { clearAuditLogListCache } from "#/lib/apis/audit-log/get-audit-log-list.api.ts";
 import { clearRoleListCache } from "#/lib/apis/role/get-role-list.api.ts";
 import { clearUserListCache } from "#/lib/apis/user/get-user-list.api.ts";
 import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
@@ -135,6 +136,7 @@ export async function refreshAccountAfterWrite<Output>(
 export function removeCachedAccount(queryClient: QueryClient) {
   clearUserListCache(queryClient);
   clearRoleListCache(queryClient);
+  clearAuditLogListCache(queryClient);
   queryClient.removeQueries({ queryKey: orpcQuery.account.me.queryKey() });
   clearTabsCache();
   applyAccountAppearance(null);

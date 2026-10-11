@@ -1,19 +1,45 @@
-import { and, ilike, notIlike, or, sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
+import {
+  and,
+  eq,
+  gt,
+  gte,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  ne,
+  notIlike,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import type { ListField } from "#/infra/list-query/types/list-columns.types.ts";
 import { VALUE_TYPES } from "@tenon/contracts";
 import type { FilterTree, FilterFields, SearchField } from "@tenon/contracts";
 
 import { escapeLikePattern } from "./like-pattern.util.ts";
+import { relatedExists } from "./related-exists.util.ts";
 
 // A missing mapping is a declaration error, never permission to silently drop a filter.
 export function getListColumn(columns: Readonly<Record<string, ListField>>, field: string) {
   const column = columns[field];
-  if (!column || "expression" in column) {
+  if (!column || "expression" in column || "related" in column) {
     throw new Error(`Missing list column: ${field}`);
   }
   return column;
+}
+
+// Keywords may also match a related column; derived predicates never become keyword targets.
+export function getKeywordMapping(columns: Readonly<Record<string, ListField>>, field: string) {
+  const mapping = columns[field];
+  if (!mapping || "expression" in mapping) {
+    throw new Error(`Missing list column: ${field}`);
+  }
+  return mapping;
 }
 
 // The caller passes a validated contracts tree and columns belonging to the current SQL table alias.
@@ -30,56 +56,49 @@ export function compileFilterTree(
       return compileFilterTree(rule, filters, columns);
     }
     const mapping = columns[rule.field];
-    if (!mapping) {
+    if (!mapping || "related" in mapping) {
       throw new Error(`Missing list field: ${rule.field}`);
     }
-    const column = "expression" in mapping ? mapping.expression : mapping;
+    const column: SQLWrapper = "expression" in mapping ? mapping.expression : mapping;
     const field = filters[rule.field];
     if (!field) {
       throw new Error(`Undeclared filter: ${rule.field}`);
     }
     if (rule.operator === "null") {
-      return sql`${column} is null`;
+      return isNull(column);
     }
     if (rule.operator === "notNull") {
-      return sql`${column} is not null`;
+      return isNotNull(column);
     }
     if (!("value" in rule)) {
       throw new Error("Missing filter value");
     }
     const isText = field.type === VALUE_TYPES.TEXT;
     // A numeric parameter must not inherit an integer column's type: fractional bounds stay valid.
-    const value =
-      field.type === VALUE_TYPES.NUMBER ? sql`${rule.value}::numeric` : sql`${rule.value}`;
+    const value = field.type === VALUE_TYPES.NUMBER ? sql`${rule.value}::numeric` : rule.value;
     switch (rule.operator) {
       case "=":
-        return isText ? sql`lower(${column}) = lower(${rule.value})` : sql`${column} = ${value}`;
+        return isText ? sql`lower(${column}) = lower(${rule.value})` : eq(column, value);
       case "!=":
-        return isText ? sql`lower(${column}) != lower(${rule.value})` : sql`${column} != ${value}`;
+        return isText ? sql`lower(${column}) != lower(${rule.value})` : ne(column, value);
       case "<":
-        return sql`${column} < ${value}`;
+        return lt(column, value);
       case "<=":
-        return sql`${column} <= ${value}`;
+        return lte(column, value);
       case ">":
-        return sql`${column} > ${value}`;
+        return gt(column, value);
       case ">=":
-        return sql`${column} >= ${value}`;
+        return gte(column, value);
       case "between": {
         const [from, to] = rule.value;
         return field.type === VALUE_TYPES.DATE_TIME
-          ? sql`${column} >= ${from} and ${column} < ${to}`
-          : sql`${column} >= ${from}::numeric and ${column} <= ${to}::numeric`;
+          ? and(gte(column, from), lt(column, to))
+          : and(gte(column, sql`${from}::numeric`), lte(column, sql`${to}::numeric`));
       }
       case "in":
-        return sql`${column} in (${sql.join(
-          rule.value.map((item) => sql`${item}`),
-          sql`, `,
-        )})`;
+        return inArray(column, rule.value);
       case "notIn":
-        return sql`${column} not in (${sql.join(
-          rule.value.map((item) => sql`${item}`),
-          sql`, `,
-        )})`;
+        return notInArray(column, rule.value);
       default: {
         if (typeof rule.value !== "string") {
           throw new Error("Expected validated text filter");
@@ -115,10 +134,13 @@ export function compileKeyword(
   return (
     or(
       ...search.map((field) => {
-        const column = getListColumn(columns, field);
+        const mapping = getKeywordMapping(columns, field);
+        if ("related" in mapping) {
+          return relatedExists(mapping.related, mapping.on, ilike(mapping.column, pattern));
+        }
         return fields[field]?.keyword === "localizedText"
-          ? sql`exists (select 1 from jsonb_each_text(${column}) as translated(locale, value) where translated.value ilike ${pattern})`
-          : ilike(column, pattern);
+          ? sql`exists (select 1 from jsonb_each_text(${mapping}) as translated(locale, value) where translated.value ilike ${pattern})`
+          : ilike(mapping, pattern);
       }),
     ) ?? sql`false`
   );

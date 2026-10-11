@@ -52,14 +52,22 @@ type IsLocalizedText<Value> = [Value] extends [{ en: string }]
       ? true
       : false
   : false;
+// References name related rows by UUID string and enable membership filters only.
+type ReferenceFieldFor<Value> = [NonNullable<Value>] extends [never]
+  ? never
+  : NonNullable<Value> extends string
+    ? { valueType: "reference"; keyword?: false; search?: boolean; sort?: false }
+    : never;
 type FieldFor<Value> =
   IsLocalizedText<Value> extends true
     ? { valueType: "text"; keyword?: false | "localizedText"; search?: false; sort?: false }
-    : { valueType: ValueKind<Value>; sort?: boolean } & ([NonNullable<Value>] extends [never]
-        ? { keyword?: false }
-        : NonNullable<Value> extends string
-          ? { keyword?: boolean }
-          : { keyword?: false }) & { search?: boolean };
+    :
+        | ({ valueType: ValueKind<Value>; sort?: boolean } & ([NonNullable<Value>] extends [never]
+            ? { keyword?: false }
+            : NonNullable<Value> extends string
+              ? { keyword?: boolean }
+              : { keyword?: false }) & { search?: boolean })
+        | ReferenceFieldFor<Value>;
 export type SearchFields<Item extends ListItemSchema = ListItemSchema> = {
   [Key in ListFieldKey<Item>]?: FieldFor<z.output<Item>[Key]>;
 };

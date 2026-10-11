@@ -9,6 +9,11 @@ import type { FilterField, FilterTree, SearchConfig } from "@tenon/contracts";
 
 import { createCalendarFilterTreeSchema } from "./filter-tree.util.ts";
 
+// Enum and reference fields hold value sets; a single flat URL value is a one-member set meaning `in`.
+export function isMembershipField(field: FilterField) {
+  return field.type === VALUE_TYPES.ENUM || field.type === VALUE_TYPES.REFERENCE;
+}
+
 // Ordinary values are validated independently of row defaults and query-builder identities.
 export function getOrdinaryValueSchema(field: FilterField): z.ZodType<OrdinaryFilterValue> {
   switch (field.type) {
@@ -23,6 +28,15 @@ export function getOrdinaryValueSchema(field: FilterField): z.ZodType<OrdinaryFi
         .array(z.enum(field.values))
         .min(1)
         .refine((values) => new Set(values).size === values.length);
+    case VALUE_TYPES.REFERENCE:
+      // Mirrors the contract: at most one hundred UUIDs, distinct regardless of letter case.
+      return z
+        .array(z.uuid())
+        .min(1)
+        .max(100)
+        .refine(
+          (values) => new Set(values.map((value) => value.toLowerCase())).size === values.length,
+        );
     case VALUE_TYPES.DATE_TIME:
       return z
         .object({ from: z.iso.date().optional(), to: z.iso.date().optional() })
@@ -93,7 +107,7 @@ export function getOrdinaryFilterValues<Config extends SearchConfig>(
     } else {
       const value = Reflect.get(input, key);
       if (value !== undefined) {
-        values[key] = field.type === VALUE_TYPES.ENUM && !Array.isArray(value) ? [value] : value;
+        values[key] = isMembershipField(field) && !Array.isArray(value) ? [value] : value;
       }
     }
   }
@@ -134,7 +148,7 @@ export function toOrdinaryFilterTree<Config extends SearchConfig>(
       }
     } else {
       let operator: "in" | "contains" | "=" = "=";
-      if (field.type === VALUE_TYPES.ENUM) {
+      if (isMembershipField(field)) {
         operator = "in";
       } else if (field.type === VALUE_TYPES.TEXT) {
         operator = "contains";
@@ -151,7 +165,7 @@ export function toOrdinaryFilterTree<Config extends SearchConfig>(
     .safeParse(rules.length ? { combinator: "and", rules } : undefined);
 }
 
-// Emit only generated flat keys, with a scalar enum encoding for exactly one selected choice.
+// Emit only generated flat keys, with a scalar encoding for exactly one selected set member.
 export function toFlatFilterValues<Config extends SearchConfig>(values: unknown, config: Config) {
   const parsed = createOrdinaryFilterSchema(config).parse(values);
   const flat: Record<string, unknown> = {};

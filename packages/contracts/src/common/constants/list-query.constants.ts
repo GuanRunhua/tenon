@@ -13,6 +13,7 @@ export const VALUE_TYPES = {
   MONEY: "money",
   ENUM: "enum",
   BOOLEAN: "boolean",
+  REFERENCE: "reference",
 } as const;
 export const FILTER_OPERATORS = {
   [VALUE_TYPES.TEXT]: ["contains", "doesNotContain", "=", "!=", "beginsWith", "endsWith"],
@@ -20,5 +21,6 @@ export const FILTER_OPERATORS = {
   [VALUE_TYPES.DATE_TIME]: ["<", "<=", ">", ">=", "between"],
   [VALUE_TYPES.ENUM]: ["=", "!=", "in", "notIn"],
   [VALUE_TYPES.BOOLEAN]: ["="],
+  [VALUE_TYPES.REFERENCE]: ["in", "notIn"],
 } as const;
 export const NULL_OPERATORS = ["null", "notNull"] as const;

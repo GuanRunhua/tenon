@@ -325,3 +325,93 @@ it("keeps flat string catchall maps eligible for localized keywords", () => {
   });
   expect(config.search).toStrictEqual(["name"]);
 });
+
+it("accepts reference filters only on UUID fields without keyword or sort", () => {
+  const referenceItem = z.object({
+    id: z.uuid(),
+    actorId: z.uuid(),
+    targetId: z.uuid().nullable(),
+    name: z.string(),
+    count: z.number(),
+  });
+  const config = createSearchConfig({
+    item: referenceItem,
+    fields: {
+      actorId: { valueType: VALUE_TYPES.REFERENCE, search: true },
+      targetId: { valueType: VALUE_TYPES.REFERENCE, search: true },
+      name: { valueType: VALUE_TYPES.TEXT, sort: true },
+    },
+    defaultSort: "name",
+  });
+  expect(config.filters).toStrictEqual({
+    actorId: { type: "reference" },
+    targetId: { type: "reference", nullable: true },
+  });
+  expect(config.search).toStrictEqual([]);
+  expectTypeOf(config.filters.actorId.type).toEqualTypeOf<"reference">();
+  const filter = {
+    combinator: "and",
+    rules: [
+      { field: "actorId", operator: "notIn", value: [crypto.randomUUID()] },
+      { field: "targetId", operator: "null" },
+    ],
+  };
+  expect(config.cursorInput.parse({ pagination: "cursor", filter }).filter).toStrictEqual(filter);
+  expect(
+    config.input.safeParse({
+      filter: { combinator: "and", rules: [{ field: "actorId", operator: "null" }] },
+    }).success,
+  ).toBe(false);
+  const badSort: SearchFields<typeof referenceItem> = {
+    // @ts-expect-error References are never sort keys.
+    actorId: { valueType: VALUE_TYPES.REFERENCE, search: true, sort: true },
+  };
+  const badKeyword: SearchFields<typeof referenceItem> = {
+    // @ts-expect-error References are never keyword fields.
+    actorId: { valueType: VALUE_TYPES.REFERENCE, keyword: true },
+  };
+  const badNumber: SearchFields<typeof referenceItem> = {
+    // @ts-expect-error References name rows by string identifiers.
+    count: { valueType: VALUE_TYPES.REFERENCE, search: true },
+  };
+  void badSort;
+  void badKeyword;
+  void badNumber;
+});
+
+it("rejects untyped reference declarations on non-UUID fields or with keyword and sort claims", () => {
+  const declarations = [
+    { actorId: z.string(), claims: {} },
+    { actorId: z.email(), claims: {} },
+    { actorId: z.enum(["a", "b"]), claims: {} },
+    { actorId: z.uuid(), claims: { sort: true } },
+    { actorId: z.uuid(), claims: { keyword: true } },
+  ];
+  expect(declarations).toHaveLength(5);
+  for (const { actorId, claims } of declarations) {
+    expect(() =>
+      Reflect.apply(createSearchConfig, undefined, [
+        {
+          item: z.object({ id: z.uuid(), key: z.string(), actorId }),
+          fields: {
+            key: { valueType: VALUE_TYPES.TEXT, sort: true },
+            actorId: { valueType: VALUE_TYPES.REFERENCE, search: true, ...claims },
+          },
+          defaultSort: "key",
+        },
+      ]),
+    ).toThrow("Invalid reference field: actorId");
+  }
+  for (const actorId of [z.uuid().optional(), z.uuid().nullish().readonly(), z.uuidv7()]) {
+    expect(
+      createSearchConfig({
+        item: z.object({ id: z.uuid(), actorId }),
+        fields: {
+          id: { valueType: VALUE_TYPES.TEXT, sort: true },
+          actorId: { valueType: VALUE_TYPES.REFERENCE, search: true },
+        },
+        defaultSort: "id",
+      }).filters.actorId.type,
+    ).toBe(VALUE_TYPES.REFERENCE);
+  }
+});

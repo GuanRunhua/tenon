@@ -411,3 +411,89 @@ it("accepts ten rules spread across root and subgroups", () => {
   };
   expect(createFilterTreeSchema(filters).parse(tree)).toStrictEqual(tree);
 });
+
+const referenceFilters = {
+  actorId: { type: VALUE_TYPES.REFERENCE },
+  targetId: { type: VALUE_TYPES.REFERENCE, nullable: true },
+} as const;
+const referenceIds = [crypto.randomUUID(), crypto.randomUUID()] as const;
+
+it("accepts distinct UUID membership and nullable checks for reference fields", () => {
+  const schema = createFilterTreeSchema(referenceFilters);
+  const tree = {
+    combinator: "or",
+    rules: [
+      { field: "actorId", operator: "in", value: [...referenceIds] },
+      { field: "actorId", operator: "notIn", value: [referenceIds[0]] },
+      { field: "targetId", operator: "null" },
+      { field: "targetId", operator: "notNull" },
+    ],
+  };
+  expect(schema.parse(tree)).toStrictEqual(tree);
+});
+
+const invalidReferenceRules = [
+  {
+    name: "equality",
+    rule: { field: "actorId", operator: "=", value: referenceIds[0] },
+    issues: [{ path: ["rules", 0, "operator"], code: "INVALID_VALUE" }],
+  },
+  {
+    name: "scalar value",
+    rule: { field: "actorId", operator: "in", value: referenceIds[0] },
+    issues: [{ path: ["rules", 0, "value"], code: "INVALID_TYPE" }],
+  },
+  {
+    name: "empty array",
+    rule: { field: "actorId", operator: "in", value: [] },
+    issues: [{ path: ["rules", 0, "value"], code: "MIN_LENGTH", params: { min: 1 } }],
+  },
+  {
+    name: "non-UUID value",
+    rule: { field: "actorId", operator: "notIn", value: [referenceIds[0], "user-1"] },
+    issues: [
+      { path: ["rules", 0, "value", 1], code: "INVALID_FORMAT", params: { format: "uuid" } },
+    ],
+  },
+  {
+    name: "case-insensitive duplicate",
+    rule: {
+      field: "actorId",
+      operator: "in",
+      value: [referenceIds[0], referenceIds[0].toUpperCase()],
+    },
+    issues: [{ path: ["rules", 0, "value"], code: "INVALID_VALUE" }],
+  },
+  {
+    name: "null on required reference",
+    rule: { field: "actorId", operator: "null" },
+    issues: [{ path: ["rules", 0, "operator"], code: "INVALID_VALUE" }],
+  },
+  {
+    name: "set above one hundred values",
+    rule: {
+      field: "actorId",
+      operator: "notIn",
+      value: Array.from({ length: 101 }, () => crypto.randomUUID()),
+    },
+    issues: [{ path: ["rules", 0, "value"], code: "MAX_LENGTH", params: { max: 100 } }],
+  },
+];
+it("retains seven reference rejection cases", () => {
+  expect(invalidReferenceRules).toHaveLength(7);
+});
+it("accepts one hundred distinct reference values", () => {
+  const rule = {
+    field: "actorId",
+    operator: "in",
+    value: Array.from({ length: 100 }, () => crypto.randomUUID()),
+  };
+  expect(createFilterTreeSchema(referenceFilters).parse(treeWithRule(rule))).toStrictEqual(
+    treeWithRule(rule),
+  );
+});
+it.each(invalidReferenceRules)("rejects reference $name at its public path", ({ rule, issues }) => {
+  const result = createFilterTreeSchema(referenceFilters).safeParse(treeWithRule(rule));
+  expect(result.success).toBe(false);
+  expect(toValidationIssues(result.error?.issues ?? [])).toStrictEqual(issues);
+});

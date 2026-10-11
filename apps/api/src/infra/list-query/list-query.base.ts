@@ -8,7 +8,12 @@ import type { SearchConfig, LIST_PAGINATION } from "@tenon/contracts";
 import type { ListColumns } from "./types/list-columns.types.ts";
 import type { CursorCallbacks, ListQueryInput, OffsetCallbacks } from "./types/list-query.types.ts";
 import { createCursorCodec, isTimestampColumn } from "./utils/cursor-codec.util.ts";
-import { compileFilterTree, compileKeyword, getListColumn } from "./utils/filter-compiler.util.ts";
+import {
+  compileFilterTree,
+  compileKeyword,
+  getKeywordMapping,
+  getListColumn,
+} from "./utils/filter-compiler.util.ts";
 
 // PostgreSQL text operators accept text-family columns, including declared text enums, not native enums.
 function isTextColumn(column: PgColumn) {
@@ -24,9 +29,11 @@ export function createListQuery<Definition extends SearchConfig, Table extends P
   const originalFields = columns(originalTable);
   // Reject incompatible mappings before either pagination mode can generate invalid SQL.
   for (const field of definition.search) {
-    const column = getListColumn(originalFields, field);
+    const mapping = getKeywordMapping(originalFields, field);
+    // A related keyword column must satisfy the same text rule; localized maps stay physical.
+    const column = "related" in mapping ? mapping.column : mapping;
     if (definition.fields[field]?.keyword === "localizedText") {
-      if (column.columnType !== "PgJsonb") {
+      if ("related" in mapping || column.columnType !== "PgJsonb") {
         throw new Error(`Localized-text search field must map to a JSONB column: ${field}`);
       }
     } else if (!isTextColumn(column)) {
@@ -69,6 +76,9 @@ export function createListQuery<Definition extends SearchConfig, Table extends P
       }
       case VALUE_TYPES.BOOLEAN:
         isCompatible = column.dataType === "boolean";
+        break;
+      case VALUE_TYPES.REFERENCE:
+        isCompatible = column.dataType === "string uuid";
         break;
     }
     if (!isCompatible) {
@@ -182,11 +192,7 @@ export function createListQuery<Definition extends SearchConfig, Table extends P
         orderBy: (table) => orderBy(table, input.sort, isBefore),
         limit: input.pageSize + 1,
         cursorValue: (table) => {
-          const mapping = columns(table)[sortField];
-          if (!mapping || "expression" in mapping) {
-            throw new Error(`Missing cursor column: ${sortField}`);
-          }
-          const column = mapping;
+          const column = getListColumn(columns(table), sortField);
           return isTimestampColumn(column)
             ? sql<string>`to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`
             : sql`${column}`.mapWith(column);

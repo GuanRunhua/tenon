@@ -31,6 +31,7 @@ import { QuickFilter } from "./components/quick-filter/quick-filter.tsx";
 import { TableSettings } from "./components/table-settings/table-settings.tsx";
 import { TableTools } from "./components/table-tools/table-tools.tsx";
 import { FILTER_OPERATOR_KEYS } from "./constants/tenon-table.constants.ts";
+import { ReferenceFieldsContext, useReferenceFields } from "./hooks/use-reference-fields.ts";
 import { useTableFullscreen } from "./hooks/use-table-fullscreen.ts";
 import { useTableSettings } from "./hooks/use-table-settings.ts";
 import { useTableViewport } from "./hooks/use-table-viewport.ts";
@@ -49,6 +50,10 @@ export type {
   TenonTableSettings,
   TenonTableSettingsProp,
   EnumOptions,
+  ReferenceOption,
+  ReferenceOptionsResult,
+  ReferenceSource,
+  ReferenceSources,
   TableFilterLabels,
   TenonValueType,
   TenonTableProps,
@@ -66,6 +71,7 @@ export function TenonTable<
   toolbar,
   empty,
   filterLabels,
+  referenceSources,
   actions,
   settings,
   height = "viewport",
@@ -148,8 +154,19 @@ export function TenonTable<
     }
   }
   const labels: Record<string, FilterLabel<FilterValue> | undefined> = filterLabels ?? {};
-  // Namespaced enum keys resolve against the route's already-loaded module namespace.
+  const referenceFields = useReferenceFields(definition.filters, referenceSources ?? {});
+  // A reference field needs its page source to be offered; other fields always qualify.
+  function isOffered(name: string) {
+    const reference = referenceFields.get(name);
+    return reference === undefined || reference.source !== undefined;
+  }
+  // Namespaced enum keys resolve against the route's already-loaded module namespace;
+  // reference IDs use remembered, page-known or short-ID labels.
   function labelValue(name: string, value: FilterValue) {
+    const reference = referenceFields.get(name);
+    if (reference && typeof value === "string") {
+      return reference.resolveOption(value).label;
+    }
     const options = columnLabels.get(name)?.enumOptions;
     const metadata =
       options && Object.hasOwn(options, String(value)) ? options[String(value)] : undefined;
@@ -199,7 +216,7 @@ export function TenonTable<
   const advancedDefinition: FilterFields = Object.fromEntries(
     Object.entries(definition.filters).filter(([name]) => {
       const visibility = columnLabels.get(name)?.search;
-      return visibility !== false && visibility?.advancedFilter !== false;
+      return isOffered(name) && visibility !== false && visibility?.advancedFilter !== false;
     }),
   );
   const fields = createQueryBuilderFields(definition.filters, fieldLabels, (operator) =>
@@ -217,7 +234,12 @@ export function TenonTable<
   if (toolbar !== false && toolbar?.quickFilters !== false) {
     for (const [name, field] of Object.entries(definition.filters)) {
       const column = columnLabels.get(name);
-      if (!column?.isLeaf || column.search === false || column.search?.quickFilter === false) {
+      if (
+        !column?.isLeaf ||
+        column.search === false ||
+        column.search?.quickFilter === false ||
+        !isOffered(name)
+      ) {
         continue;
       }
       const descriptor = labels[name];
@@ -340,146 +362,148 @@ export function TenonTable<
   return (
     <TableActionsContext.Provider value={actions}>
       <SearchHighlightContext.Provider value={highlightContext}>
-        <Collapsible.Root
-          ref={boundaryRef}
-          open={showAdvanced && isExpanded}
-          className={cn(
-            "flex flex-col",
-            fullscreen &&
-              "fixed inset-(--float-gap) z-40 min-h-0 overflow-hidden rounded-(--float-radius) border border-transparent bg-panel shadow-float forced-colors:border-[CanvasText]",
-          )}
-        >
-          {showAdvanced && (
-            <Collapsible.Panel
-              inert={!isExpanded}
-              aria-hidden={!isExpanded}
-              className={cn(
-                "-mx-1 h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity] duration-180 ease-[cubic-bezier(0.16,1,0.3,1)] data-ending-style:h-0 data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:h-0 data-starting-style:opacity-0 motion-reduce:transition-none",
-                fullscreen && "max-h-[45%] shrink-0 overflow-y-auto",
-              )}
-            >
-              <div className="px-1 pt-1 pb-4">
-                <AdvancedFilter
-                  key={`${advancedDraftKey}:${JSON.stringify({ filter: search.filter, values: table.filterValues })}`}
-                  ref={panelRef}
-                  id={panelId}
-                  config={definition}
-                  filter={search.filter}
-                  values={table.filterValues}
-                  definition={advancedDefinition}
-                  fields={fields}
-                  labelField={labelField}
-                  labelValue={labelValue}
-                  onDirtyChange={setIsDraftDirty}
-                  onApply={(filter) => void table.setFilter(filter)}
-                  onApplyOrdinary={(values) => void table.setFilterValues(values)}
-                  onClear={(mode) => {
-                    if (mode === "builder") {
-                      void table.setFilter(undefined);
-                    } else if (search.filter === undefined) {
-                      void table.setFilterValues({});
-                    }
-                  }}
-                />
-              </div>
-            </Collapsible.Panel>
-          )}
-          <section
-            ref={cardRef}
-            aria-label={label}
+        <ReferenceFieldsContext value={referenceFields}>
+          <Collapsible.Root
+            ref={boundaryRef}
+            open={showAdvanced && isExpanded}
             className={cn(
-              "overflow-hidden rounded-xl border bg-card",
-              bounded && "flex min-h-0 flex-col",
-              fullscreen && "flex-1 rounded-none border-0 bg-panel",
+              "flex flex-col",
+              fullscreen &&
+                "fixed inset-(--float-gap) z-40 min-h-0 overflow-hidden rounded-(--float-radius) border border-transparent bg-panel shadow-float forced-colors:border-[CanvasText]",
             )}
-            style={bounded && !fullscreen ? { maxHeight: available } : undefined}
           >
-            {toolbar !== false && (
-              <ListToolbar
-                keyword={search.q ?? ""}
-                onKeywordChange={(q) => void commit({ q })}
-                placeholder={
-                  typeof toolbar?.search === "object" ? toolbar.search.placeholder : undefined
-                }
-                showSearch={toolbar?.search !== false && definition.search.length > 0}
-                searchState={table}
-                isExpanded={isExpanded}
-                conditionCount={conditionCount}
-                onToggle={toggleAdvanced}
-                showAdvanced={showAdvanced}
-                filterPanelId={panelId}
-                extra={toolbar?.extra}
-                tools={
-                  <TableTools
-                    tools={toolbar?.tools}
-                    isFetching={query.isFetching}
-                    onRefresh={() => void query.refetch()}
-                    fullscreen={fullscreen}
-                    onFullscreenChange={() => {
-                      captureFullscreenScroll();
-                      setIsFullscreen((value) => !value);
+            {showAdvanced && (
+              <Collapsible.Panel
+                inert={!isExpanded}
+                aria-hidden={!isExpanded}
+                className={cn(
+                  "-mx-1 h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity] duration-180 ease-[cubic-bezier(0.16,1,0.3,1)] data-ending-style:h-0 data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:h-0 data-starting-style:opacity-0 motion-reduce:transition-none",
+                  fullscreen && "max-h-[45%] shrink-0 overflow-y-auto",
+                )}
+              >
+                <div className="px-1 pt-1 pb-4">
+                  <AdvancedFilter
+                    key={`${advancedDraftKey}:${JSON.stringify({ filter: search.filter, values: table.filterValues })}`}
+                    ref={panelRef}
+                    id={panelId}
+                    config={definition}
+                    filter={search.filter}
+                    values={table.filterValues}
+                    definition={advancedDefinition}
+                    fields={fields}
+                    labelField={labelField}
+                    labelValue={labelValue}
+                    onDirtyChange={setIsDraftDirty}
+                    onApply={(filter) => void table.setFilter(filter)}
+                    onApplyOrdinary={(values) => void table.setFilterValues(values)}
+                    onClear={(mode) => {
+                      if (mode === "builder") {
+                        void table.setFilter(undefined);
+                      } else if (search.filter === undefined) {
+                        void table.setFilterValues({});
+                      }
                     }}
-                    fullscreenRef={fullscreenRef}
-                    settings={
-                      <TableSettings
-                        columns={columns}
-                        settings={columnSettings}
-                        isCapped={isPinCapped}
-                        enableColumnResizing={enableColumnResizing}
-                      />
-                    }
                   />
+                </div>
+              </Collapsible.Panel>
+            )}
+            <section
+              ref={cardRef}
+              aria-label={label}
+              className={cn(
+                "overflow-hidden rounded-xl border bg-card",
+                bounded && "flex min-h-0 flex-col",
+                fullscreen && "flex-1 rounded-none border-0 bg-panel",
+              )}
+              style={bounded && !fullscreen ? { maxHeight: available } : undefined}
+            >
+              {toolbar !== false && (
+                <ListToolbar
+                  keyword={search.q ?? ""}
+                  onKeywordChange={(q) => void commit({ q })}
+                  placeholder={
+                    typeof toolbar?.search === "object" ? toolbar.search.placeholder : undefined
+                  }
+                  showSearch={toolbar?.search !== false && definition.search.length > 0}
+                  searchState={table}
+                  isExpanded={isExpanded}
+                  conditionCount={conditionCount}
+                  onToggle={toggleAdvanced}
+                  showAdvanced={showAdvanced}
+                  filterPanelId={panelId}
+                  extra={toolbar?.extra}
+                  tools={
+                    <TableTools
+                      tools={toolbar?.tools}
+                      isFetching={query.isFetching}
+                      onRefresh={() => void query.refetch()}
+                      fullscreen={fullscreen}
+                      onFullscreenChange={() => {
+                        captureFullscreenScroll();
+                        setIsFullscreen((value) => !value);
+                      }}
+                      fullscreenRef={fullscreenRef}
+                      settings={
+                        <TableSettings
+                          columns={columns}
+                          settings={columnSettings}
+                          isCapped={isPinCapped}
+                          enableColumnResizing={enableColumnResizing}
+                        />
+                      }
+                    />
+                  }
+                />
+              )}
+              {readError && <div className="mx-4 mb-4 shrink-0">{readError}</div>}
+              <DataTable
+                items={query.data?.items ?? []}
+                columns={columns}
+                sortFields={[...sortFields.keys()]}
+                sort={columnSort(search.sort)}
+                defaultSort={columnSort(definition.defaultSort) ?? definition.defaultSort}
+                onSortChange={(sort) => void commitSort(sort)}
+                page={page}
+                pageSize={
+                  query.data?.pagination.pageSize ??
+                  search.pageSize ??
+                  definition.defaultPageSize ??
+                  DEFAULT_PAGE_SIZE
+                }
+                total={
+                  query.data && "total" in query.data.pagination
+                    ? query.data.pagination.total
+                    : undefined
+                }
+                isFetching={query.isFetching}
+                empty={emptyContent}
+                focusRef={actions?.registerTable}
+                label={label}
+                settings={columnSettings}
+                onPinCapChange={setIsPinCapped}
+                columnFilters={columnFilters}
+                bounded={bounded}
+                enableColumnResizing={
+                  enableColumnResizing && columnSettings.value.enableColumnResizing
                 }
               />
-            )}
-            {readError && <div className="mx-4 mb-4 shrink-0">{readError}</div>}
-            <DataTable
-              items={query.data?.items ?? []}
-              columns={columns}
-              sortFields={[...sortFields.keys()]}
-              sort={columnSort(search.sort)}
-              defaultSort={columnSort(definition.defaultSort) ?? definition.defaultSort}
-              onSortChange={(sort) => void commitSort(sort)}
-              page={page}
-              pageSize={
-                query.data?.pagination.pageSize ??
-                search.pageSize ??
-                definition.defaultPageSize ??
-                DEFAULT_PAGE_SIZE
-              }
-              total={
-                query.data && "total" in query.data.pagination
-                  ? query.data.pagination.total
-                  : undefined
-              }
-              isFetching={query.isFetching}
-              empty={emptyContent}
-              focusRef={actions?.registerTable}
-              label={label}
-              settings={columnSettings}
-              onPinCapChange={setIsPinCapped}
-              columnFilters={columnFilters}
-              bounded={bounded}
-              enableColumnResizing={
-                enableColumnResizing && columnSettings.value.enableColumnResizing
-              }
-            />
-            {query.data && (
-              <PaginationBar
-                mode={table.pagination}
-                pagination={query.data.pagination}
-                hasPosition={Boolean(search.after || search.before)}
-                onFirstPage={() =>
-                  void commit({ after: undefined, before: undefined, page: undefined })
-                }
-                onCursorChange={(anchor) => void commit(anchor)}
-                onPageChange={(page) => void commit({ page })}
-                onPageSizeChange={(pageSize) => void commit({ pageSize })}
-                disabled={query.isPlaceholderData}
-              />
-            )}
-          </section>
-        </Collapsible.Root>
+              {query.data && (
+                <PaginationBar
+                  mode={table.pagination}
+                  pagination={query.data.pagination}
+                  hasPosition={Boolean(search.after || search.before)}
+                  onFirstPage={() =>
+                    void commit({ after: undefined, before: undefined, page: undefined })
+                  }
+                  onCursorChange={(anchor) => void commit(anchor)}
+                  onPageChange={(page) => void commit({ page })}
+                  onPageSizeChange={(pageSize) => void commit({ pageSize })}
+                  disabled={query.isPlaceholderData}
+                />
+              )}
+            </section>
+          </Collapsible.Root>
+        </ReferenceFieldsContext>
       </SearchHighlightContext.Provider>
     </TableActionsContext.Provider>
   );

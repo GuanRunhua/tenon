@@ -1,5 +1,5 @@
 import { RiShieldUserLine, RiAddLine } from "@remixicon/react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { Can } from "#/components/layout/can/can.tsx";
@@ -39,6 +39,7 @@ function RolesPage() {
   const query = useGetRoleList(table.input);
   const actions = useTableActions({ query });
   const restore = useRestoreRole();
+  const navigate = useNavigate();
   function viewDeleted(keyword: string, roleId: string) {
     actions.onAcknowledged({ rowId: roleId, flashWhenVisible: true });
     void table.replaceSearch({ status: "deleted", q: keyword });
@@ -58,6 +59,9 @@ function RolesPage() {
         void actions.run(role.id, () => restore.mutateAsync({ roleId: role.id }), {
           success: <RoleNameFeedback kind="restore" name={role.name} />,
         });
+        break;
+      case "auditLog":
+        void navigate({ to: "/audit-logs", search: { targetType: "role", targetId: role.id } });
         break;
     }
   }

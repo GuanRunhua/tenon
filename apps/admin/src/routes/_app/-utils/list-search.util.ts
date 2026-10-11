@@ -13,6 +13,7 @@ import { createCalendarFilterTreeSchema } from "./filter-tree.util.ts";
 import {
   getOrdinaryFilterValues,
   getOrdinaryValueSchema,
+  isMembershipField,
   toOrdinaryFilterTree,
 } from "./ordinary-filter.util.ts";
 
@@ -131,7 +132,7 @@ export function createListSearchSchema<
         } else {
           const value = Reflect.get(input, key);
           const result = getOrdinaryValueSchema(field).safeParse(
-            field.type === VALUE_TYPES.ENUM && value !== undefined && !Array.isArray(value)
+            isMembershipField(field) && value !== undefined && !Array.isArray(value)
               ? [value]
               : value,
           );

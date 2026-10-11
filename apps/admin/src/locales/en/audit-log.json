@@ -1,0 +1,104 @@
+{
+  "page": {
+    "title": "Operation log",
+    "description": "Trace management changes to users and roles. Records cannot be edited or deleted."
+  },
+  "fields": {
+    "occurredAt": "Time",
+    "actor": "Actor",
+    "action": "Action",
+    "target": "Target",
+    "outcome": "Outcome",
+    "user": {
+      "name": "Name",
+      "email": "Email",
+      "disabled": "Disabled",
+      "deleted": "Deleted",
+      "passwordSetupRequired": "Password setup required",
+      "roles": "Roles"
+    },
+    "role": {
+      "key": "Key",
+      "name": {
+        "en": "English name",
+        "zh-CN": "Simplified Chinese name"
+      },
+      "permissions": "Permissions",
+      "deleted": "Deleted"
+    }
+  },
+  "extras": {
+    "addedUserIds": "Members added",
+    "removedUserIds": "Members removed",
+    "setupEmailRequested": "Setup email requested"
+  },
+  "actions": {
+    "user": {
+      "create": "Create user",
+      "update": "Rename user",
+      "disable": "Disable user",
+      "enable": "Enable user",
+      "delete": "Delete user",
+      "restore": "Restore user",
+      "resetPassword": "Reset password",
+      "setRoles": "Assign roles",
+      "sendSetupEmail": "Resend setup email"
+    },
+    "role": {
+      "create": "Create role",
+      "update": "Edit role",
+      "delete": "Delete role",
+      "restore": "Restore role",
+      "addMembers": "Add members",
+      "removeMember": "Remove member"
+    }
+  },
+  "targetTypes": {
+    "user": "User",
+    "role": "Role"
+  },
+  "outcomes": {
+    "success": "Succeeded",
+    "failure": "Failed"
+  },
+  "values": {
+    "yes": "Yes",
+    "no": "No"
+  },
+  "changes": {
+    "added": "Added",
+    "removed": "Removed",
+    "changedTo": "changed to",
+    "none": "No changes"
+  },
+  "labels": {
+    "search": "Search actor name or email…",
+    "noLogs": "No operation records yet",
+    "notCreated": "Not created",
+    "deleted": "Deleted",
+    "allActions": "All actions",
+    "allTargetTypes": "All targets",
+    "allOutcomes": "All outcomes"
+  },
+  "scope": {
+    "target": "Target:",
+    "clear": "Clear target condition"
+  },
+  "sheet": {
+    "changes": "Changes",
+    "details": "Record details",
+    "failure": "Failure reason",
+    "attemptedEmail": "Attempted email",
+    "attemptedKey": "Attempted key",
+    "occurredAt": "Time",
+    "actor": "Actor",
+    "actorId": "Actor ID",
+    "targetId": "Target ID",
+    "requestId": "Request ID",
+    "ipAddress": "IP address",
+    "userAgent": "User agent",
+    "copy": "Copy {{label}}",
+    "copied": "Copied {{label}}",
+    "close": "Close details"
+  }
+}

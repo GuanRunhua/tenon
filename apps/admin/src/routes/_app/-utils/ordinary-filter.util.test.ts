@@ -104,3 +104,76 @@ it("rejects partial dates and reversed ranges while allowing either calendar bou
   ).toBe(false);
   expect(toOrdinaryFilterTree({ createdAt: { to: "2026-10-01" } }, CONFIG).success).toBe(true);
 });
+
+const REFERENCE_CONFIG = createSearchConfig({
+  item: z.object({ id: z.uuid(), name: z.string(), actorId: z.uuid() }),
+  fields: {
+    name: { valueType: VALUE_TYPES.TEXT, sort: true },
+    actorId: { valueType: VALUE_TYPES.REFERENCE, search: true },
+  },
+  defaultSort: "name",
+});
+const ACTOR_ID = "019a17e4-3c4b-7000-8000-000000000001";
+const OTHER_ACTOR_ID = "019a17e4-3c4b-7000-8000-000000000002";
+
+it("treats reference values as UUID sets meaning membership, with a scalar flat form for one", () => {
+  const values = getOrdinaryFilterValues({ actorId: ACTOR_ID }, REFERENCE_CONFIG);
+  expect(values).toStrictEqual({ actorId: [ACTOR_ID] });
+  expectTypeOf(values.actorId).toEqualTypeOf<readonly string[] | undefined>();
+  expect(toFlatFilterValues(values, REFERENCE_CONFIG)).toStrictEqual({ actorId: ACTOR_ID });
+  const both = { actorId: [ACTOR_ID, OTHER_ACTOR_ID] };
+  expect(toFlatFilterValues(both, REFERENCE_CONFIG)).toStrictEqual(both);
+  expect(getOrdinaryFilterValues(both, REFERENCE_CONFIG)).toStrictEqual(both);
+  expect(toOrdinaryFilterTree(both, REFERENCE_CONFIG)).toStrictEqual({
+    success: true,
+    data: {
+      combinator: "and",
+      rules: [{ field: "actorId", operator: "in", value: [ACTOR_ID, OTHER_ACTOR_ID] }],
+    },
+  });
+});
+
+const invalidReferenceValues = [
+  { name: "an empty set", actorId: [] },
+  { name: "a non-UUID value", actorId: ["actor-1"] },
+  { name: "a case-insensitive duplicate", actorId: [ACTOR_ID, ACTOR_ID.toUpperCase()] },
+  {
+    name: "more than one hundred values",
+    actorId: Array.from(
+      { length: 101 },
+      (_, index) => `019a17e4-3c4b-7000-8000-${String(index).padStart(12, "0")}`,
+    ),
+  },
+];
+it("retains four rejected reference value sets", () => {
+  expect(invalidReferenceValues).toHaveLength(4);
+});
+it.each(invalidReferenceValues)("rejects a reference value set with $name", ({ actorId }) => {
+  expect(createOrdinaryFilterSchema(REFERENCE_CONFIG).safeParse({ actorId }).success).toBe(false);
+  expect(createListSearchSchema(REFERENCE_CONFIG).parse({ actorId })).toStrictEqual({});
+});
+
+it("normalizes flat reference URLs and keeps reference condition trees in both modes", () => {
+  const schema = createListSearchSchema(REFERENCE_CONFIG, { pagination: "cursor" });
+  expect(schema.parse({ actorId: [ACTOR_ID] })).toStrictEqual({ actorId: ACTOR_ID });
+  expect(schema.parse({ actorId: [ACTOR_ID, OTHER_ACTOR_ID] })).toStrictEqual({
+    actorId: [ACTOR_ID, OTHER_ACTOR_ID],
+  });
+  const hundred = Array.from(
+    { length: 100 },
+    (_, index) => `019a17e4-3c4b-7000-8000-${String(index).padStart(12, "0")}`,
+  );
+  expect(schema.parse({ actorId: hundred })).toStrictEqual({ actorId: hundred });
+  for (const operator of ["in", "notIn"]) {
+    const filter = {
+      combinator: "and",
+      rules: [{ field: "actorId", operator, value: [ACTOR_ID] }],
+    };
+    expect(schema.parse({ filter, actorId: OTHER_ACTOR_ID })).toStrictEqual({ filter });
+  }
+  expect(
+    schema.safeParse({
+      filter: { combinator: "and", rules: [{ field: "actorId", operator: "=", value: ACTOR_ID }] },
+    }).success,
+  ).toBe(false);
+});

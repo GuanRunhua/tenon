@@ -17,9 +17,11 @@ import { useGetRoleList } from "#/lib/apis/role/get-role-list.api.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
 import type { RoleOperation } from "#/routes/_app/roles/-utils/role-menu-items.util.ts";
+import { Route as RolesRoute } from "#/routes/_app/roles/index.tsx";
 import { roleSearchConfig } from "@tenon/contracts";
 import type { Role } from "@tenon/contracts";
 import { defineAbilityFor } from "@tenon/contracts/permissions";
+import type { Permission } from "@tenon/contracts/permissions";
 
 import { RoleTable } from "./role-table.tsx";
 
@@ -35,6 +37,14 @@ const ROLE: Role = {
   permissions: [],
   memberCount: 2,
   createdAt: "2026-10-01T00:00:00Z",
+};
+const DELETED_ROLE: Role = {
+  ...ROLE,
+  id: "019a17e4-3c4b-7000-8000-000000000011",
+  key: "retired",
+  name: { en: "Retired" },
+  status: "deleted",
+  memberCount: 0,
 };
 let root: ReturnType<typeof createRoot> | undefined;
 let cache: QueryClient | undefined;
@@ -178,3 +188,105 @@ it.each([false, true])(
     expect(onAction).toHaveBeenCalledWith("update", ROLE);
   },
 );
+
+// The real Roles page beside a stand-in log route that records the address it was opened with.
+async function mountRolesPage(permissions: readonly Permission[]) {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", () => ({
+    matches: true,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json({
+      json: {
+        items: [ROLE, DELETED_ROLE],
+        pagination: {
+          page: 1,
+          pageSize: 20,
+          total: 2,
+          pageCount: 1,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      },
+    }),
+  );
+  const i18n = createI18n();
+  await i18n.loadNamespaces(["role", "user"]);
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  cache = queryClient;
+  const page = RolesRoute.options.component;
+  if (!page) {
+    throw new Error("Expected the Roles page component");
+  }
+  const rootRoute = createRootRoute();
+  const app = createRoute({
+    getParentRoute: () => rootRoute,
+    id: "_app",
+    beforeLoad: () => ({
+      me: { id: OWNER, isSuperAdmin: false },
+      ability: defineAbilityFor(permissions),
+    }),
+    component: Outlet,
+  });
+  const roles = createRoute({
+    getParentRoute: () => app,
+    path: "roles",
+    validateSearch: RolesRoute.options.validateSearch,
+    component: page,
+  });
+  const auditLogs = createRoute({
+    getParentRoute: () => app,
+    path: "audit-logs",
+    component: () => <p>Operation log page</p>,
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([app.addChildren([roles, auditLogs])]),
+    history: createMemoryHistory({ initialEntries: ["/roles"] }),
+  });
+  await router.load();
+  const container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () =>
+    root?.render(
+      <QueryClientProvider client={queryClient}>
+        <I18nextProvider i18n={i18n}>
+          <RouterProvider router={router} />
+        </I18nextProvider>
+      </QueryClientProvider>,
+    ),
+  );
+  await vi.waitFor(() =>
+    expect(container.querySelector("tbody")?.textContent).toContain(DELETED_ROLE.key),
+  );
+  return { container, router };
+}
+
+it("opens the operation log filtered to an active or deleted role only for log readers", async () => {
+  const hidden = await mountRolesPage(["role.read"]);
+  expect(hidden.container.querySelector("[data-row-action-id]")).toBeNull();
+  await act(async () => root?.unmount());
+  root = undefined;
+  document.body.replaceChildren();
+
+  for (const role of [ROLE, DELETED_ROLE]) {
+    const { container, router } = await mountRolesPage(["role.read", "auditLog.read"]);
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>(`[data-row-action-id="${role.id}"]`)?.click(),
+    );
+    const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    expect(items.map((item) => item.textContent)).toStrictEqual(["Operation log"]);
+    await act(async () => items[0]?.click());
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/audit-logs"));
+    expect({ ...router.state.location.search }).toStrictEqual({
+      targetType: "role",
+      targetId: role.id,
+    });
+    await act(async () => root?.unmount());
+    root = undefined;
+    document.body.replaceChildren();
+  }
+});

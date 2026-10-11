@@ -18,8 +18,9 @@ import type {
 import { useStableRowActionCallback } from "#/routes/_app/-hooks/use-stable-row-action-callback.ts";
 import { USER_STATUS_OPTIONS } from "#/routes/_app/users/-constants/user-status.constants.ts";
 import { hasAnyUserOperation } from "#/routes/_app/users/-utils/user-menu-items.util.ts";
+import type { UserMenuOperation } from "#/routes/_app/users/-utils/user-menu-items.util.ts";
 import { userSearchConfig } from "@tenon/contracts";
-import type { User, UserOperation, ListPagination } from "@tenon/contracts";
+import type { User, ListPagination } from "@tenon/contracts";
 
 import { UserRowActions } from "./user-row-actions.tsx";
 
@@ -27,7 +28,7 @@ const COLUMN_HELPER = createColumnHelper<typeof TENON_TABLE_FEATURES, User>();
 type UserTableProps<Pagination extends ListPagination> = {
   table: TenonTableProps<typeof userSearchConfig, Pagination>["table"];
   query: TenonTableProps<typeof userSearchConfig, Pagination>["query"];
-  onAction: (operation: UserOperation, user: User) => void;
+  onAction: (operation: UserMenuOperation, user: User) => void;
   actions?: TenonTableProps<typeof userSearchConfig, Pagination>["actions"];
 };
 // Only public user fields reach the read-only table, with dates formatted in the active language.

@@ -12,7 +12,7 @@ it("denies access when the actor has no permission grants", () => {
   expect(ability.can("manage", "all")).toBe(false);
 });
 
-it("exposes exactly the seven catalog permissions", () => {
+it("exposes exactly the eight catalog permissions", () => {
   expect(PERMISSIONS).toStrictEqual([
     "user.read",
     "user.create",
@@ -21,10 +21,12 @@ it("exposes exactly the seven catalog permissions", () => {
     "user.delete",
     "user.resetPassword",
     "role.read",
+    "auditLog.read",
   ]);
-  expect(new Set(PERMISSIONS).size).toBe(7);
+  expect(new Set(PERMISSIONS).size).toBe(8);
   expect(Object.values(PERMISSION.USER)).toStrictEqual(PERMISSIONS.slice(0, 6));
-  expect(Object.values(PERMISSION.ROLE)).toStrictEqual(PERMISSIONS.slice(6));
+  expect(Object.values(PERMISSION.ROLE)).toStrictEqual(PERMISSIONS.slice(6, 7));
+  expect(Object.values(PERMISSION.AUDIT_LOG)).toStrictEqual(PERMISSIONS.slice(7));
   expectTypeOf<Permission>().toEqualTypeOf<
     | "user.read"
     | "user.create"
@@ -33,6 +35,7 @@ it("exposes exactly the seven catalog permissions", () => {
     | "user.delete"
     | "user.resetPassword"
     | "role.read"
+    | "auditLog.read"
   >();
   expectTypeOf<"user.unknown">().not.toExtend<Permission>();
 });
@@ -44,6 +47,7 @@ it("grants only each named operation without a wildcard or another module", () =
   for (const action of actions) {
     expect(ability.can(action, "user")).toBe(true);
     expect(ability.can(action, "role")).toBe(action === "read");
+    expect(ability.can(action, "auditLog")).toBe(action === "read");
   }
   expect(ability.can("unknown", "user")).toBe(false);
   expect(ability.can("manage", "all")).toBe(false);

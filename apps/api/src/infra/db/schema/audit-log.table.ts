@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   check,
   foreignKey,
+  index,
   jsonb,
   pgTableCreator,
   text,
@@ -42,5 +43,17 @@ export const auditLogs = pgTable(
       "audit_logs_outcome_error_code_check",
       sql`(${table.outcome} = 'success') = (${table.errorCode} is null)`,
     ),
+    // The list's default newest-first cursor order, one object's history and the actor relation.
+    // Drizzle Kit emits NULLS LAST for a bare desc(), which default `ORDER BY ... DESC` (NULLS
+    // FIRST) cannot scan in order; nullsFirst() emits PostgreSQL's plain DESC.
+    index("audit_logs_occurred_at_id_idx").on(
+      table.occurredAt.desc().nullsFirst(),
+      table.id.desc().nullsFirst(),
+    ),
+    index("audit_logs_target_id_occurred_at_idx").on(
+      table.targetId,
+      table.occurredAt.desc().nullsFirst(),
+    ),
+    index("audit_logs_actor_id_idx").on(table.actorId),
   ],
 );

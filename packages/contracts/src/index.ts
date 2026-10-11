@@ -104,6 +104,37 @@ export type {
   ListRolesInput,
   ListRolesOutput,
 } from "./modules/role/factories/role-search.factory.ts";
+export {
+  AUDIT_ACTIONS,
+  AUDIT_OUTCOMES,
+  AUDIT_TARGET_TYPES,
+} from "./modules/audit-log/constants/audit-actions.constants.ts";
+export type {
+  AuditAction,
+  AuditOutcome,
+  AuditTargetType,
+} from "./modules/audit-log/constants/audit-actions.constants.ts";
+export {
+  auditActionSchema,
+  auditTargetTypeSchema,
+  auditOutcomeSchema,
+  auditDetailsSchema,
+  auditTargetSchema,
+  auditReferencesSchema,
+  auditLogSchema,
+} from "./modules/audit-log/schemas/audit-log.schema.ts";
+export type {
+  AuditDetails,
+  AuditTarget,
+  AuditReferences,
+  AuditLog,
+} from "./modules/audit-log/schemas/audit-log.schema.ts";
+export { auditLogContract } from "./modules/audit-log/audit-log.contract.ts";
+export { auditLogSearchConfig } from "./modules/audit-log/factories/audit-log-search.factory.ts";
+export type {
+  ListAuditLogsInput,
+  ListAuditLogsOutput,
+} from "./modules/audit-log/factories/audit-log-search.factory.ts";
 export { setUserRolesInputSchema } from "#/modules/user/schemas/set-user-roles.schema.ts";
 export type { SetUserRolesInput } from "#/modules/user/schemas/set-user-roles.schema.ts";
 export {

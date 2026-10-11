@@ -611,6 +611,26 @@ test("user management in the real workerd bundle shares credentials, sessions, l
     { action: "user.disable", outcome: "success" },
     { action: "user.enable", outcome: "success" },
   ]);
+  const history = await workerAdmin.auditLog.list({
+    pagination: "cursor",
+    targetId: created.userId,
+    pageSize: 3,
+  });
+  expect(
+    history.items.map((item) => ({
+      action: item.action,
+      actorId: item.actorId,
+      target: item.target,
+    })),
+  ).toStrictEqual(
+    ["user.enable", "user.disable", "user.resetPassword"].map((action) => ({
+      action,
+      actorId: admin.id,
+      target: { type: "user", name: "Worker-created member", email, deleted: false },
+    })),
+  );
+  expect(history.pagination.hasNextPage).toBe(true);
+  expect(history.pagination.hasPreviousPage).toBe(false);
 });
 
 test("role writes in workerd change the next permission decision with the same cookie in both runtimes", async () => {

@@ -6,7 +6,12 @@ import { getRoleMenuItems, hasAnyRoleOperation } from "./role-menu-items.util.ts
 it("ordinary full grants never authorize super-admin writes, while member reads require user.read", () => {
   for (const isSuperAdmin of [false, true]) {
     for (const status of ["active", "deleted"] as const) {
-      for (const grants of [[], ["role.read"], PERMISSIONS] as const) {
+      for (const grants of [
+        [],
+        ["role.read"],
+        ["role.read", "auditLog.read"],
+        PERMISSIONS,
+      ] as const) {
         const items = getRoleMenuItems({ status }, isSuperAdmin, defineAbilityFor(grants), {
           label: (operation) => operation,
           onSelect() {},
@@ -27,6 +32,10 @@ it("ordinary full grants never authorize super-admin writes, while member reads 
             expected.push("delete");
           }
         }
+        // Active and deleted roles both end with their read-only operation log.
+        if (grants.some((key) => key === "auditLog.read")) {
+          expected.push("auditLog");
+        }
         expect(items).toStrictEqual(expected);
       }
     }
@@ -35,9 +44,15 @@ it("ordinary full grants never authorize super-admin writes, while member reads 
 
 it("shows the actions column exactly when some role operation policy passes", () => {
   for (const isSuperAdmin of [false, true]) {
-    for (const grants of [[], ["role.read"], ["user.read"], PERMISSIONS] as const) {
+    for (const grants of [
+      [],
+      ["role.read"],
+      ["user.read"],
+      ["auditLog.read"],
+      PERMISSIONS,
+    ] as const) {
       expect(hasAnyRoleOperation({ ability: defineAbilityFor(grants), isSuperAdmin })).toBe(
-        isSuperAdmin || grants.some((key) => key === "user.read"),
+        isSuperAdmin || grants.some((key) => key === "user.read" || key === "auditLog.read"),
       );
     }
   }

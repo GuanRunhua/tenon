@@ -20,8 +20,9 @@ import { beforeAll, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
 import { userPreferences } from "#/infra/db/schema/account.table.ts";
+import { auditLogs } from "#/infra/db/schema/audit-log.table.ts";
 import { users, rateLimits } from "#/infra/db/schema/auth.table.ts";
-import { roles } from "#/infra/db/schema/role.table.ts";
+import { roles, userRoles } from "#/infra/db/schema/role.table.ts";
 import { createTestRuntime } from "#test/runtime.ts";
 import { createSearchConfig, VALUE_TYPES, localizedTextSchema } from "@tenon/contracts";
 import type { FilterField } from "@tenon/contracts";
@@ -183,6 +184,11 @@ function createMappedDeclaration({ column, search, filter }: DeclarationCase) {
     [VALUE_TYPES.BOOLEAN]: createSearchConfig({
       item: z.object({ id: z.uuid(), candidate: z.boolean() }),
       fields: { ...fields, candidate: { valueType: VALUE_TYPES.BOOLEAN, search: true } },
+      defaultSort: "id",
+    }),
+    [VALUE_TYPES.REFERENCE]: createSearchConfig({
+      item: z.object({ id: z.uuid(), candidate: z.uuid().nullable() }),
+      fields: { ...fields, candidate: { valueType: VALUE_TYPES.REFERENCE, search: true } },
       defaultSort: "id",
     }),
   };
@@ -1335,3 +1341,317 @@ it("keeps localized value predicates alias-aware for count, relational rows and 
     expect(result.pagination.total).toBe(0);
   }
 });
+
+// Related mappings serve keyword matching only; ordering and filter keys reject them at compile time.
+function _assertRelatedKeywordOnly() {
+  type UserColumns = ListColumns<typeof userDefinition, typeof users>;
+  const related = { related: roles, on: sql`true`, column: roles.key };
+  const keyword: UserColumns = (table) => ({ ...userColumns(table), email: related });
+  // @ts-expect-error A sorted keyword field stays physical.
+  const sorted: UserColumns = (table) => ({ ...userColumns(table), name: related });
+  // @ts-expect-error A filter field cannot match through a related table.
+  const filtered: UserColumns = (table) => ({ ...userColumns(table), image: related });
+  return [keyword, sorted, filtered];
+}
+
+// Audit rows own their actors and target, so every assertion stays within this file's records.
+const auditTag = crypto.randomUUID();
+const auditActorIds = [crypto.randomUUID(), crypto.randomUUID()] as const;
+const auditTargetId = crypto.randomUUID();
+const auditIds: string[] = [];
+const auditDefinition = createSearchConfig({
+  item: z.object({
+    id: z.uuid(),
+    occurredAt: z.iso.datetime({ offset: true }),
+    actorId: z.uuid(),
+    targetId: z.uuid().nullable(),
+    actorName: z.string(),
+    actorEmail: z.string(),
+  }),
+  fields: {
+    occurredAt: { valueType: VALUE_TYPES.DATE_TIME, sort: true },
+    actorId: { valueType: VALUE_TYPES.REFERENCE, search: true },
+    targetId: { valueType: VALUE_TYPES.REFERENCE, search: true },
+    actorName: { valueType: VALUE_TYPES.TEXT, keyword: true },
+    actorEmail: { valueType: VALUE_TYPES.TEXT, keyword: true },
+  },
+  defaultSort: "-occurredAt",
+});
+const auditList = createListQuery(auditDefinition, auditLogs, (table) => ({
+  id: table.id,
+  occurredAt: table.occurredAt,
+  actorId: table.actorId,
+  targetId: table.targetId,
+  actorName: { related: users, on: eq(users.id, table.actorId), column: users.name },
+  actorEmail: { related: users, on: eq(users.id, table.actorId), column: users.email },
+}));
+beforeAll(async () => {
+  await runtime.db.insert(users).values([
+    {
+      id: auditActorIds[0],
+      name: String.raw`Audit%_\Actor ` + auditTag,
+      email: `literal-${auditTag}@audit.test`,
+    },
+    {
+      id: auditActorIds[1],
+      name: `AuditXXActor ${auditTag}`,
+      email: `other-${auditTag}@audit.test`,
+    },
+  ]);
+  // Newest first: the other actor's record, then the literal actor's targeted and untargeted records.
+  const rows = await runtime.db
+    .insert(auditLogs)
+    .values(
+      [
+        { actorId: auditActorIds[1], targetId: null, occurredAt: "2026-10-04T00:00:00.000003Z" },
+        {
+          actorId: auditActorIds[0],
+          targetId: auditTargetId,
+          occurredAt: "2026-10-04T00:00:00.000002Z",
+        },
+        { actorId: auditActorIds[0], targetId: null, occurredAt: "2026-10-04T00:00:00.000001Z" },
+      ].map(({ occurredAt, ...row }) => ({
+        ...row,
+        action: "user.update",
+        targetType: "user",
+        outcome: "success" as const,
+        requestId: auditTag,
+        occurredAt: sql`${occurredAt}::timestamptz`,
+      })),
+    )
+    .returning({ id: auditLogs.id });
+  auditIds.push(...rows.map(({ id }) => id));
+});
+
+// Run one compiled predicate through a core query and an aliased relational query with a relation.
+async function findAuditIds(rawInput: unknown) {
+  const query = auditList.compile(auditDefinition.input.parse(rawInput));
+  const core = await runtime.db
+    .select({ id: auditLogs.id })
+    .from(auditLogs)
+    .where(and(inArray(auditLogs.id, auditIds), query.where(auditLogs)))
+    .orderBy(...query.orderBy(auditLogs));
+  const relational = runtime.db.query.auditLogs.findMany({
+    columns: { id: true },
+    with: { actor: { columns: { name: true } } },
+    where: { RAW: (table) => and(inArray(table.id, auditIds), query.where(table)) ?? sql`false` },
+    orderBy: query.orderBy,
+  });
+  // The relational root is aliased; a correlation naming the original table would not resolve.
+  expect(relational.toSQL().sql).not.toContain('"audit_logs".');
+  expect((await relational).map(({ id }) => ({ id }))).toStrictEqual(core);
+  return core.map(({ id }) => auditIds.indexOf(id));
+}
+
+it("matches related keyword columns literally on core and aliased relational queries", async () => {
+  expect(await findAuditIds({ q: String.raw`audit%_\actor` })).toStrictEqual([1, 2]);
+  expect(await findAuditIds({ q: `OTHER-${auditTag}` })).toStrictEqual([0]);
+  expect(await findAuditIds({ q: auditTag })).toStrictEqual([0, 1, 2]);
+  expect(await findAuditIds({ q: "' or true --" })).toStrictEqual([]);
+});
+
+it("requires related keyword columns to be text and keeps localized keywords physical", () => {
+  const definition = createSearchConfig({
+    item: z.object({ id: z.uuid(), actorName: z.string() }),
+    fields: {
+      id: { valueType: VALUE_TYPES.TEXT, sort: true },
+      actorName: { valueType: VALUE_TYPES.TEXT, keyword: true },
+    },
+    defaultSort: "id",
+  });
+  const incompatible = [users.createdAt, users.id, users.emailVerified];
+  expect(incompatible).toHaveLength(3);
+  for (const column of incompatible) {
+    expect(() =>
+      createListQuery(definition, auditLogs, (table) => ({
+        id: table.id,
+        actorName: { related: users, on: eq(users.id, table.actorId), column },
+      })),
+    ).toThrow("Search field must map to a text column: actorName");
+  }
+  const localized = createSearchConfig({
+    item: z.object({ id: z.uuid(), name: localizedTextSchema }),
+    fields: {
+      id: { valueType: VALUE_TYPES.TEXT, sort: true },
+      name: { valueType: VALUE_TYPES.TEXT, keyword: "localizedText" },
+    },
+    defaultSort: "id",
+  });
+  expect(() =>
+    createListQuery(localized, userRoles, (table) => ({
+      id: table.userId,
+      name: { related: roles, on: eq(roles.id, table.roleId), column: roles.name },
+    })),
+  ).toThrow("Localized-text search field must map to a JSONB column: name");
+});
+
+it("shares the related keyword predicate across offset count, rows and cursor existence", async () => {
+  const offset = await auditList.paginateOffset(
+    auditDefinition.offsetInput.parse({ q: String.raw`audit%_\actor`, page: 99, pageSize: 1 }),
+    {
+      count: (where) =>
+        runtime.db.$count(auditLogs, and(inArray(auditLogs.id, auditIds), where(auditLogs))),
+      rows: async ({ where, orderBy, limit, offset }) => {
+        const rows = await runtime.db.query.auditLogs.findMany({
+          columns: auditItemColumns,
+          with: { actor: { columns: { name: true, email: true } } },
+          where: {
+            RAW: (table) => and(inArray(table.id, auditIds), where(table)) ?? sql`false`,
+          },
+          orderBy,
+          limit,
+          offset,
+        });
+        return rows.map(toAuditItem);
+      },
+    },
+  );
+  expect(offset).toMatchObject({
+    items: [{ id: auditIds[2] }],
+    pagination: { page: 2, total: 2, pageCount: 2 },
+  });
+  const first = await readAuditCursorPage({ pageSize: 1 });
+  expect(first.items.map(({ id }) => id)).toStrictEqual([auditIds[0]]);
+  // The other actor's anchor is outside the keyword scope, so existence must not count it.
+  const matching = await readAuditCursorPage({
+    q: String.raw`audit%_\actor`,
+    after: first.pagination.endCursor,
+  });
+  expect(matching.items.map(({ id }) => id)).toStrictEqual([auditIds[1], auditIds[2]]);
+  expect(matching.pagination.hasPreviousPage).toBe(false);
+  expect(matching.pagination.hasNextPage).toBe(false);
+  const previous = await readAuditCursorPage({
+    q: String.raw`audit%_\actor`,
+    before: matching.pagination.startCursor,
+  });
+  expect(previous.items).toStrictEqual([]);
+  expect(previous.pagination.hasNextPage).toBe(true);
+});
+
+const auditItemColumns = { id: true, occurredAt: true, actorId: true, targetId: true } as const;
+// Project relational rows and their loaded actor into the declared item, as a service would.
+function toAuditItem({
+  actor,
+  occurredAt,
+  ...row
+}: {
+  id: string;
+  occurredAt: Date;
+  actorId: string;
+  targetId: string | null;
+  actor: { name: string; email: string } | null;
+}) {
+  if (!actor) {
+    throw new Error("Expected an audit actor");
+  }
+  return {
+    ...row,
+    occurredAt: occurredAt.toISOString(),
+    actorName: actor.name,
+    actorEmail: actor.email,
+  };
+}
+
+// Rows use the relational alias and existence uses the core table, as an audit service would.
+async function readAuditCursorPage(rawInput: Record<string, unknown>) {
+  return auditList.paginateCursor(
+    auditDefinition.cursorInput.parse({ ...rawInput, pagination: "cursor" }),
+    {
+      rows: async ({ where, orderBy, limit, cursorValue }) => {
+        const rows = await runtime.db.query.auditLogs.findMany({
+          columns: auditItemColumns,
+          with: { actor: { columns: { name: true, email: true } } },
+          extras: { cursorValue },
+          where: { RAW: (table) => and(inArray(table.id, auditIds), where(table)) ?? sql`false` },
+          orderBy,
+          limit,
+        });
+        return rows.map(({ cursorValue: value, ...row }) => ({
+          item: toAuditItem(row),
+          cursorValue: value,
+        }));
+      },
+      exists: async (where) =>
+        (
+          await runtime.db
+            .select({ id: auditLogs.id })
+            .from(auditLogs)
+            .where(and(inArray(auditLogs.id, auditIds), where(auditLogs)))
+            .limit(1)
+        ).length > 0,
+    },
+  );
+}
+
+const acceptedReferenceColumns = [auditLogs.actorId, auditLogs.targetId, users.id];
+const rejectedReferenceColumns = [
+  users.name,
+  metadataColumns.varchar,
+  metadataColumns.nativeEnum,
+  rateLimits.count,
+  users.createdAt,
+];
+it("retains three UUID and five non-UUID reference mappings", () => {
+  expect(acceptedReferenceColumns).toHaveLength(3);
+  expect(rejectedReferenceColumns).toHaveLength(5);
+});
+it.each(acceptedReferenceColumns)("accepts a reference filter on UUID column $name", (column) => {
+  expect(() =>
+    createMappedDeclaration({ name: "reference", column, filter: { type: VALUE_TYPES.REFERENCE } }),
+  ).not.toThrow();
+});
+it.each(rejectedReferenceColumns)(
+  "rejects a reference filter on $columnType column $name at creation",
+  (column) => {
+    expect(() =>
+      createMappedDeclaration({
+        name: "reference",
+        column,
+        filter: { type: VALUE_TYPES.REFERENCE },
+      }),
+    ).toThrow("Incompatible reference filter column: candidate");
+  },
+);
+
+it("rejects a derived expression standing in for a reference filter", () => {
+  const definition = createSearchConfig({
+    item: z.object({ id: z.uuid(), actorId: z.uuid() }),
+    fields: {
+      id: { valueType: VALUE_TYPES.TEXT, sort: true },
+      actorId: { valueType: VALUE_TYPES.REFERENCE, search: true },
+    },
+    defaultSort: "id",
+  });
+  expect(() =>
+    createListQuery(definition, auditLogs, (table) => ({
+      id: table.id,
+      actorId: { type: VALUE_TYPES.TEXT, expression: sql`${table.actorId}::text` },
+    })),
+  ).toThrow("Incompatible derived filter: actorId");
+});
+
+const referenceCases = [
+  { field: "actorId", operator: "in", value: [auditActorIds[0]], indexes: [1, 2] },
+  {
+    field: "actorId",
+    operator: "in",
+    value: [auditActorIds[0].toUpperCase(), auditActorIds[1]],
+    indexes: [0, 1, 2],
+  },
+  { field: "actorId", operator: "notIn", value: [auditActorIds[0]], indexes: [0] },
+  { field: "targetId", operator: "in", value: [auditTargetId], indexes: [1] },
+  { field: "targetId", operator: "notIn", value: [auditTargetId], indexes: [] },
+  { field: "targetId", operator: "null", indexes: [0, 2] },
+  { field: "targetId", operator: "notNull", indexes: [1] },
+];
+it("retains seven reference operator cases", () => {
+  expect(referenceCases).toHaveLength(7);
+});
+it.each(referenceCases)(
+  "compiles reference $field $operator on core and aliased relational queries",
+  async ({ indexes, ...rule }) => {
+    expect(await findAuditIds({ filter: { combinator: "and", rules: [rule] } })).toStrictEqual(
+      indexes,
+    );
+  },
+);

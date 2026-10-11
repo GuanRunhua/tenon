@@ -72,6 +72,8 @@ In the current [account contract](../../packages/contracts/src/modules/account/a
 | [account.router.test.ts](../../apps/api/src/modules/account/account.router.test.ts) | Output fields, one session lookup, refreshed cookie, sign-out revocation, input rejection, errors/logging, blocked admin paths and sign-up; first-password setup, per-request account state with HTTP statuses, and sign-in options |
 | [user.router.test.ts](../../apps/api/src/modules/user/user.router.test.ts) | All ten procedures and the user-management cases below: access, outputs, states, concurrency, credentials, revocation, mail and audit |
 | [audit-log.service.test.ts](../../apps/api/src/modules/audit-log/services/audit-log.service.test.ts) and [audit-log.table.test.ts](../../apps/api/src/infra/db/schema/audit-log.table.test.ts) | Audit atomicity, rejection/fault classification, insert failures and table constraints |
+| [audit-log.router.test.ts](../../apps/api/src/modules/audit-log/audit-log.router.test.ts) | The [operation-log query contract](#operation-log-query-contract): access without read audits, rejected inputs, cursor walks, filters, actor reference, keyword, `targetId` scope, read-time names and tolerant historical details |
+| [list-query.base.test.ts](../../apps/api/src/infra/list-query/list-query.base.test.ts) | The [list-query contract](#list-query-contract), including related keyword fields on core and aliased queries and REFERENCE mappings/operators |
 | [account-access.util.test.ts](../../apps/api/src/infra/auth/utils/account-access.util.test.ts) and [permission.util.test.ts](../../apps/api/src/infra/auth/utils/permission.util.test.ts) | Target-only session/reset-token revocation, outer rollback and fresh super-admin grants |
 | [access.util.test.ts](../../apps/api/src/infra/auth/utils/access.util.test.ts), [orpc.base.test.ts](../../apps/api/src/infra/orpc/orpc.base.test.ts) and [error-status.constants.test.ts](../../apps/api/src/infra/orpc/constants/error-status.constants.test.ts) | Pure policy/state decisions, fresh-session/grant middleware and an HTTP status for every declared error code |
 | [app.test.ts](../../apps/api/src/app.test.ts) and [Worker tests](../../apps/api/src/worker.test.ts) | Valid/invalid request IDs, matched routes/fixed phases, original diagnostic text, public DTOs, excluded request snapshots and invalid output data |
@@ -80,13 +82,13 @@ In the current [account contract](../../packages/contracts/src/modules/account/a
 | [password.util.test.ts](../../apps/api/src/infra/auth/utils/password.util.test.ts) | Only one of two concurrent first-password completions succeeds; transactional credential creation/reset, real login and rollback |
 | [logger.factory.test.ts](../../apps/api/src/infra/log/logger.factory.test.ts) | Single-line JSON, child context, level filtering, error serialization and harmless sink failure |
 | [mailer.factory.test.ts](../../apps/api/src/infra/mail/mailer.factory.test.ts) | One JSON log line per message with the log provider; no provider when unset |
-| [orpc.router.test.ts](../../apps/api/src/modules/orpc.router.test.ts) | Twenty-two paths, ten user handlers, seven role handlers and their access values. Hidden contracts can appear without handlers: check both. Review still verifies metadata is declared once |
+| [orpc.router.test.ts](../../apps/api/src/modules/orpc.router.test.ts) | Twenty-three paths, ten user handlers, seven role handlers, the one audit-log handler and their access values. Hidden contracts can appear without handlers: check both. Review still verifies metadata is declared once |
 | [auth-error.util.test.ts](../../apps/api/src/infra/auth/utils/auth-error.util.test.ts) | Real Auth/app response baseline, synchronous callback ownership, original error/cause identity, concurrent request isolation, preconverted responses and initialization/onRequest failures |
 | [auth.factory.test.ts](../../apps/api/src/infra/auth/auth.factory.test.ts) | Physical schema, database-generated IDs and real rate-limit timestamp comparisons, updates and resets; the sign-in outcome per account state, the sign-in rate limit, protected account-state fields and password reset with and without a provider |
 | [account.table.test.ts](../../apps/api/src/infra/db/schema/account.table.test.ts) | Preference defaults, CHECK/NOT NULL/unique/foreign-key constraints and cascading deletion against PostgreSQL |
 | [super-admin.seed.test.ts](../../apps/api/src/infra/auth/seeds/super-admin.seed.test.ts) and [the seed entry test](../../apps/api/src/seed-super-admin.test.ts) | Seed creation and each refusal without changes; the command's exit codes and messages, each in its own database |
 | [node.test.ts](../../apps/api/src/node.test.ts) | Source and built ESM entries retain startup/listener/process diagnostics and repeated-signal shutdown; real HTTP health, database authentication, session interoperability and sign-out pass for both; built diagnostics map to original source |
-| [worker.test.ts](../../apps/api/src/worker.test.ts) | Real Vite+ Worker modules on workerd, health, sign-in, typed RPC, language/permissions, user create/list/reset/disable/enable and exact audits; Node↔Worker credentials/sessions; concurrent DTO/header/log correlation and config errors captured from workerd. A fixture bundle with the real app/auth factory and public SDK hooks also verifies native Auth responses and concurrent observation |
+| [worker.test.ts](../../apps/api/src/worker.test.ts) | Real Vite+ Worker modules on workerd, health, sign-in, typed RPC, language/permissions, user create/list/reset/disable/enable and exact audits, a target-scoped `auditLog.list` cursor page; Node↔Worker credentials/sessions; concurrent DTO/header/log correlation and config errors captured from workerd. A fixture bundle with the real app/auth factory and public SDK hooks also verifies native Auth responses and concurrent observation |
 
 ## Access policy contract
 
@@ -98,13 +100,13 @@ Shared policies govern all implemented RPC operations. The oRPC adapter resolves
 
 - `checkAccess(policy: unknown, { state: AccountState | null, permissions: readonly Permission[], isSuperAdmin: boolean })` in [access.util.ts](../../apps/api/src/infra/auth/utils/access.util.ts) returns `ACCESS_ALLOWED` or an existing access-error code.
 - `hasPermission(ability, permission)` and `isAuthorized({ ability, isSuperAdmin }, authorization)` are shared CASL predicates. NONE concerns privileges only; SUPER_ADMIN requires the flag.
-- Module constants declare `ACCOUNT_POLICIES`, `USER_POLICIES` and `ROLE_POLICIES`. Contracts reference them once through root-exported `access` / `getAccess`.
+- Module constants declare `ACCOUNT_POLICIES`, `USER_POLICIES`, `ROLE_POLICIES` and `AUDIT_LOG_POLICIES`. Contracts reference them once through root-exported `access` / `getAccess`.
 
 ### 3. Contracts
 
 Explicit public policies contain only `public: true`. Protected policies require `authorization` and may set `public: false` / `allowPendingPasswordSetup`. The strict schema rejects unknown fields, unknown authorization and public/protected mixtures, including own undefined protected fields on public objects. Missing policy is never the default protected policy.
 
-Only account.me and completePasswordSetup permit pending setup; preferences/locale require a completed account with authorization NONE. USER_STATUS preserves the four wire states. Catalog keys remain the seven existing values; sentinel requirements are not grantable role permissions. Pure permissions/policies/schema entries load without oRPC/Hono. No payload, error number, environment key or DB migration is added.
+Only account.me and completePasswordSetup permit pending setup; preferences/locale require a completed account with authorization NONE. USER_STATUS preserves the four wire states. The catalog holds eight keys, including `auditLog.read`; sentinel requirements are not grantable role permissions. Pure permissions/policies/schema entries load without oRPC/Hono. No payload, error number, environment key or DB migration is added.
 
 ### 4. Validation and error matrix
 
@@ -178,7 +180,7 @@ Invalidating the static `account.me` query alone leaves stale language data. Aft
 
 ### Scope
 
-Apply these checks to `user.*`, the shared object-operation matrix, administrative credentials/access revocation and audit writes. Admin roles pages and audit queries remain separate work. Apply the additive `audit_logs` migration before API, then Admin; application rollback retains the table and records.
+Apply these checks to `user.*`, the shared object-operation matrix, administrative credentials/access revocation and audit writes. Reading the records follows the [operation-log query contract](#operation-log-query-contract). Apply the additive `audit_logs` migration before API, then Admin; application rollback retains the table and records.
 
 ### Signatures
 
@@ -321,6 +323,35 @@ await lockRoleMembers(tx, input.userIds);
 
 The [membership service](../../apps/api/src/modules/role/services/role-membership.service.ts) owns the ordered user lock; the role service and setRoles path retain their distinct required lock modes.
 
+## Operation-log query contract
+
+### Scope and access
+
+Apply these checks to [auditLog.list](../../packages/contracts/src/modules/audit-log/audit-log.contract.ts) and its [service](../../apps/api/src/modules/audit-log/services/audit-log-list.service.ts), the only operation-log procedure. Records stay immutable: no edit, delete, export or purge path exists, and reading writes no audit record. Access is `auditLog.read` or a super administrator; a missing session or deleted actor gets `UNAUTHORIZED`, pending setup `PASSWORD_SETUP_REQUIRED`, disabled `ACCOUNT_DISABLED` and an ungranted account `FORBIDDEN`. A reader sees every record and field, including IP, User-Agent, failure emails and permission changes. Apply the index-only `audit-log-indexes` migration before API, then Admin.
+
+### Request and response
+
+- Input is `auditLogSearchConfig.cursorInput`: explicit `pagination: "cursor"`, default20/max100 size, default `-occurredAt` with `occurredAt` the only sort and matching-direction ID ties. Omitted or offset pagination, page keys, malformed cursors, a non-UUID `targetId`, undeclared sorts or filter fields and REFERENCE rules with another operator or non-UUID values are `BAD_REQUEST`.
+- Field expressions cover the half-open `occurredAt` range, `action` / `targetType` / `outcome` enum membership and `actorId` REFERENCE `in` / `notIn`, including grouped rules. Keyword matches the actor's current name or email literally and case-insensitively through the relation EXISTS.
+- The optional `targetId` UUID scope, set by Users and Roles row actions, applies identically to rows and both-direction cursor existence: an anchor taken outside the scope still pages only scoped rows with exact flags.
+- Output is `{ items, pagination }` with cursor metadata and exactly the `auditLogSchema` fields per item; the private cursor position stays outside items.
+
+### Resolution and details
+
+- Names resolve at read time: actor name, email and deleted state come from the `actor` relation; user/role targets, `addedUserIds` / `removedUserIds` and the role keys of a user's `roles` change resolve through the user and role summary services, one batched query per kind, including soft-deleted rows marked `deleted`. A renamed actor or target shows its current name.
+- `target` is null when `targetId` is null, such as a rejected creation named by `details.email` or `details.key`, or when the stored ID no longer resolves; the record still returns.
+- `details.changes` passes through as a generic field → `{ from, to }` map, so historical keys such as pre-JSONB `nameEn` remain readable. Known extras keep their types; unknown stored extras are dropped from the response and remain in storage.
+
+### Tests
+
+The log table is shared, so [audit-log.router.test.ts](../../apps/api/src/modules/audit-log/audit-log.router.test.ts) creates its own actors, targets and records and asserts only those rows. It covers the five rejected actor states and both accepted actors without read audits; ten counted rejected inputs; forward/backward walks through timestamp ties; each enum filter and half-open date bounds; actor `in`, `notIn` and grouped rules within one target scope; literal `%`/`_` keywords and a renamed actor; scope with anchors outside it; current, deleted and unresolvable targets, creation failures, `setRoles` keys and member IDs; and a raw-inserted legacy record with a `nameEn` change and an unknown extra. [Worker tests](../../apps/api/src/worker.test.ts) read one target-scoped cursor page in workerd.
+
+### Wrong versus correct
+
+Wrong: add the `targetId` condition only to the rows query. The opposite-side existence check then sees other targets' records and reports a page that the scoped list cannot reach.
+
+Correct: build one scoped predicate and pass it to both callbacks, as `listAuditLogs` does with `scopedWhere(table, where)`.
+
 ## List-query contract
 
 ### Scope
@@ -368,6 +399,8 @@ At `createListQuery` creation, inspect physical keyword/filter mappings produced
 | DATE/DATE_TIME display using timestamp filters | `PgTimestamp` or `PgTimestampString` with `withTimezone: true`; no `PgDate` querying                                     |
 | Enum filter                                    | Text-family columns above, `PgEnumColumn` or `PgEnumObjectColumn`; values must be a subset of `enumValues` when declared |
 | Boolean filter                                 | `dataType === "boolean"`                                                                                                 |
+| Related keyword `{ related, on, column }`      | `column` passes the ordinary keyword rule; never a localized-text keyword, filter, sort or id                            |
+| Reference filter                               | Physical `dataType === "string uuid"` column; no derived expression                                                      |
 
 Timestamp cursor sorts use the same timezone-aware predicate as date filters. Every cursor sort also remains non-null and codec-supported; the tie-breaker is a non-null UUID.
 
@@ -375,6 +408,7 @@ Timestamp cursor sorts use the same timezone-aware predicate as date filters. Ev
 | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
 | Search field outputs Date, boolean, number, only null/undefined or a string/number union                     | Type error in both source and packed consumers, before runtime                                                     |
 | Enum declaration has an empty values tuple, or `nullable: false`                                             | Type error; declarations are not untrusted request payloads                                                        |
+| REFERENCE declared on a non-string field or with keyword/sort; an untyped one on a non-UUID field            | Type error; `createSearchConfig` also throws naming the field                                                      |
 | Unknown filter field/operator, wrong value, extra tree key, excessive depth/rules or empty group             | BAD_REQUEST with the normalized issue path and registered validation rule                                          |
 | Invalid keyword, field expression or sort; non-integer page/pageSize                                         | BAD_REQUEST; no silent result-set fallback                                                                         |
 | Cursor with page, offset with anchors, or unknown mode                                                       | BAD_REQUEST before database callbacks                                                                              |
@@ -397,6 +431,7 @@ Timestamp cursor sorts use the same timezone-aware predicate as date filters. Ev
 
 - For each real list procedure, retain HTTP input/authentication/permission checks and prove identical full-expression/business scope for count, rows, cursor existence and offset retries. Users covers positive/negative/grouped status predicates, deleted precedence and recovery. No shared compiler test substitutes for module authorization.
 - Cover every enabled scalar/operator combination against PostgreSQL, including NULL exclusions, literal LIKE characters, SQL-looking text, fractional numeric bounds against integer columns, ISO offset/range boundaries, empty search fields and stable sort ties. Assert the size of each table-driven case set.
+- Related keyword fields match literally on core and aliased relational queries, correlating through the alias, and share one predicate across offset count, rows and cursor existence; a non-text related column fails at creation. REFERENCE filters accept only physical UUID columns, compile `in`/`notIn` against PostgreSQL and round-trip flat URL and condition-tree values in Admin. Assert the size of each mapping and operator case set.
 - Check physical/derived filter mappings at creation and selected cursor compatibility before callbacks, including text/native enums, enum subsets and Date/string timestamp modes. DATE display retains timestamp queries and MONEY display retains raw numeric queries; PgDate, currency transforms and new exact-money semantics remain unsupported. Assert case-set sizes; metadata-only fixtures need no database tables.
 - Assert offset output with `toStrictEqual` for normal, clamped, empty and out-of-range pages, and prove count/rows start concurrently. Assert generated cursors for long ASCII and Unicode sort values are accepted on the next request; walk forwards and backwards through duplicate values, deleted/missing anchors and both endpoints, with exact flags and no private cursor metadata in `items`.
 - Include database-generated timestamps and distinct microseconds within one displayed millisecond, plus date-profile/calendar boundaries. Codec tests cover Unicode/scalars/malformed tokens/sort mismatch. Source/packed checks reject incomplete columns, incompatible modes, undeclared inline/predeclared keys and non-string keyword outputs, preserving nullable/optional/enum inference. Verify generated enum choices, DATE/MONEY family mapping, normalized issue paths and precise offset/cursor page types; failing negative assertions require source/emitted diagnosis, not casts or widened types.

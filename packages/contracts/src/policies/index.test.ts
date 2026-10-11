@@ -9,6 +9,7 @@ it("exports module policies and permissions without loading a transport runtime"
   const permissions = await import("#/permissions/index.ts");
   expect(Object.keys(policies).sort()).toStrictEqual([
     "ACCOUNT_POLICIES",
+    "AUDIT_LOG_POLICIES",
     "ROLE_POLICIES",
     "USER_POLICIES",
     "accessPolicySchema",
@@ -23,5 +24,8 @@ it("exports module policies and permissions without loading a transport runtime"
   ]);
   expect(policies.USER_POLICIES.create).toStrictEqual({
     authorization: permissions.PERMISSION.USER.CREATE,
+  });
+  expect(policies.AUDIT_LOG_POLICIES).toStrictEqual({
+    list: { authorization: permissions.PERMISSION.AUDIT_LOG.READ },
   });
 });

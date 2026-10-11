@@ -9,3 +9,11 @@ it("exports the user-management interfaces for API and Admin consumers", () => {
     contracts.userSearchConfig.input,
   ]);
 });
+
+it("exports the cursor-only audit-log list for API and Admin consumers", () => {
+  expect(contracts.auditLogSearchConfig.item).toBe(contracts.auditLogSchema);
+  expect(contracts.orpcContract.auditLog.list["~orpc"].inputSchemas).toStrictEqual([
+    contracts.auditLogSearchConfig.cursorInput,
+  ]);
+  expect(contracts.AUDIT_TARGET_TYPES).toStrictEqual(["user", "role"]);
+});

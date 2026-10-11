@@ -9,7 +9,8 @@ export type FilterLabels<Fields extends FilterFields> = Readonly<
   Record<keyof Fields, { label: string; values?: Readonly<Record<string, string>> }>
 >;
 
-// Each field type picks its value editor; enum and boolean choices carry their translated labels.
+// Each field type picks its value editor; enum and boolean choices carry their translated labels,
+// and reference membership always edits a set.
 function getValueEditor(
   field: FilterField,
   labels: FilterLabels<FilterFields>[string],
@@ -34,6 +35,10 @@ function getValueEditor(
           label: labels.values?.[value] ?? value,
         })),
       };
+    }
+    case VALUE_TYPES.REFERENCE: {
+      // Referenced rows are chosen from a page-owned source, so no static choices exist here.
+      return { inputType: "text", valueEditorType: "multiselect", values: undefined };
     }
     case VALUE_TYPES.BOOLEAN: {
       return {

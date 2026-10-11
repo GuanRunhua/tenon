@@ -1,0 +1,34 @@
+import { RiCloseCircleLine } from "@remixicon/react";
+
+import type { EnumOptions } from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
+import type { AuditAction, AuditOutcome, AuditTargetType } from "@tenon/contracts";
+
+// One presentation map per recorded enum serves cells, the Sheet and generated filter labels.
+export const AUDIT_ACTION_OPTIONS = {
+  "user.create": { label: "audit-log:actions.user.create" },
+  "user.update": { label: "audit-log:actions.user.update" },
+  "user.disable": { label: "audit-log:actions.user.disable" },
+  "user.enable": { label: "audit-log:actions.user.enable" },
+  "user.delete": { label: "audit-log:actions.user.delete" },
+  "user.restore": { label: "audit-log:actions.user.restore" },
+  "user.resetPassword": { label: "audit-log:actions.user.resetPassword" },
+  "user.setRoles": { label: "audit-log:actions.user.setRoles" },
+  "user.sendSetupEmail": { label: "audit-log:actions.user.sendSetupEmail" },
+  "role.create": { label: "audit-log:actions.role.create" },
+  "role.update": { label: "audit-log:actions.role.update" },
+  "role.delete": { label: "audit-log:actions.role.delete" },
+  "role.restore": { label: "audit-log:actions.role.restore" },
+  "role.addMembers": { label: "audit-log:actions.role.addMembers" },
+  "role.removeMember": { label: "audit-log:actions.role.removeMember" },
+} as const satisfies EnumOptions<AuditAction>;
+
+export const AUDIT_TARGET_TYPE_OPTIONS = {
+  user: { label: "audit-log:targetTypes.user" },
+  role: { label: "audit-log:targetTypes.role" },
+} as const satisfies EnumOptions<AuditTargetType>;
+
+// Failures carry the status red and an icon, so the outcome never relies on colour alone.
+export const AUDIT_OUTCOME_OPTIONS = {
+  success: { label: "audit-log:outcomes.success" },
+  failure: { label: "audit-log:outcomes.failure", icon: RiCloseCircleLine, tone: "danger" },
+} as const satisfies EnumOptions<AuditOutcome>;

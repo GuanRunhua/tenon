@@ -129,6 +129,21 @@ function createValueRuleSchema<Field extends string>(
         value: z.boolean(),
       });
     }
+    case VALUE_TYPES.REFERENCE: {
+      // UUID distinctness ignores letter case, as PostgreSQL compares UUID values. The bound
+      // matches other UUID set inputs, since enum choices bound their own lists but UUIDs do not.
+      return z.strictObject({
+        field: fieldSchema,
+        operator: z.enum(FILTER_OPERATORS[VALUE_TYPES.REFERENCE]),
+        value: z
+          .array(z.uuid())
+          .min(1)
+          .max(100)
+          .refine(
+            (values) => new Set(values.map((value) => value.toLowerCase())).size === values.length,
+          ),
+      });
+    }
   }
 }
 

@@ -84,6 +84,16 @@ export function getErrorMessageKey(error: unknown, intent: "read" | "write" = "r
   return "common:errors.generic";
 }
 
+// Stored outcomes, such as an operation-log failure, keep only the code; unknown codes read as generic.
+export function getErrorCodeMessageKey(code: string) {
+  return isTenonErrorCode(code) ? ERROR_KEYS[code] : "common:errors.generic";
+}
+
+// A stored code is plain text; only registered codes may select registry copy.
+function isTenonErrorCode(code: string): code is TenonErrorCode {
+  return Object.hasOwn(ERROR_KEYS, code);
+}
+
 // Local validators and validated server issues share rule vocabulary; raw message text is never rendered.
 export function getFieldErrorMessage(errors: readonly unknown[], translate: TranslateField) {
   const error = errors[0];

@@ -1,4 +1,5 @@
 import type { Logger } from "#/infra/log/logger.factory.ts";
+import type { AuditAction, AuditTargetType } from "@tenon/contracts";
 
 export type AuditChange<Value> = { from: Value | null; to: Value };
 
@@ -10,11 +11,12 @@ export type AuditRequest = {
   log: Logger;
 };
 
+// Contracts list every action and target type, so readers can filter and label each recorded value.
 export type AuditOperationMetadata<
   FailureDetails extends Record<string, unknown> = Record<string, unknown>,
 > = {
-  action: string;
-  targetType: string;
+  action: AuditAction;
+  targetType: AuditTargetType;
   targetId?: string;
   failureDetails?: FailureDetails;
 };

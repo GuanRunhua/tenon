@@ -2,7 +2,7 @@
 status: accepted
 implementation: shared contracts, API list infrastructure and Admin list controllers
 date: 2026-10-04
-updated: 2026-10-09
+updated: 2026-10-11
 ---
 
 # Lists declare fields once and use flat URLs or a Tenon condition tree
@@ -10,6 +10,10 @@ updated: 2026-10-09
 Each list uses createSearchConfig to declare its public item schema and each field's valueType, keyword, search and sort capabilities once. The item owns keys/output types and enum choices; defaultSort selects an enabled sort key. Only returned fields can be queried, so conditions cannot expose hidden values. Admin derives URL validation, ordinary controls, RQB metadata and typed native data columns; page-owned options supply presentation. Quick and Normal share ordinary field values, while RQB identities stay at its editor edge. The config contains no selected pagination mode.
 
 The [localized-text extension](0003-localized-business-text.md) adds the explicit keyword mode `"localizedText"` for flat string maps with required English. It keeps TEXT presentation and physical alias-aware JSONB mappings; EXISTS/jsonb_each_text tests only values with the existing escaped pattern. Ordinary keyword:true remains text-only. The map mode enables neither field filtering nor sorting and changes no pagination/query-locale ownership.
+
+A keyword field may also live in a related table. Its API mapping `{ related, on, column }` compiles to an EXISTS subquery correlated through `on` to the callback's possibly aliased table, with the same escaped pattern. The result stays one predicate for rows, count and cursor existence, and a to-many relation never multiplies rows. Relation fields serve keyword search only: EXISTS yields no column to sort by, and negated or null relation filters need to-many semantics defined first, so both wait for a consumer. The operation log's actor name and email are the first relation keyword fields.
+
+REFERENCE fields pick related rows by ID: a UUID item field filtered only by `in` / `notIn` over at most 100 distinct values, never keyword or sort. Admin's Normal editor means "is any of" and writes repeated flat `<field>=<uuid>` values, like enum membership; the condition builder offers both operators with the same picker. Options come from a page-owned source, so the list contract gains no lookup procedure. The implemented to-one form maps to a physical UUID foreign key and compiles to `IN` / `NOT IN`. A to-many reference, built when a page first needs one (such as a Users role filter), compiles `in` to `EXISTS (link where id in …)` and `notIn` to `NOT EXISTS (…)`, so a row with no links matches "is none of".
 
 Ordinary form/quick submissions use readable field parameters: status=active, name=Alice and createdAt.from=2026-10-01&createdAt.to=2026-10-09. Multiple enum values use the Router's per-field array encoding. Flat conditions combine with AND. RQB always writes filter JSON, even for a simple AND; no automatic downgrade or reverse projection is needed.
 
@@ -33,4 +37,4 @@ The list helper receives the original table and an alias-aware field mapper. Phy
 
 DATE/DATE_TIME display semantics reuse the existing timezone-aware timestamp query family; MONEY display semantics reuse existing numeric queries in raw value units. No SQL-date, currency transformation or exact-money query family is introduced. Calendar ranges include both days and allow same-day/one-sided bounds, converting by local calendar day to half-open API instants rather than adding 24 hours. The [shared supported date profile](../../packages/contracts/AGENTS.md#list-declarations) preserves valid offsets/fractional precision and rejects unsupported representations before PostgreSQL.
 
-Users remains the default-offset consumer. Admin supports fixed cursor callers with previous/next/first-page recovery and size controls, without a runtime mode switch or second table prop. Native TanStack columns/settings/actions, Base UI controls, URL/memory independence and private-cache retirement remain owned by the [Admin guide](../../apps/admin/AGENTS.md#lists).
+Users remains the default-offset consumer and Roles selects offset. The operation log is Admin's first fixed cursor caller: its log grows without bound, so `auditLog.list` accepts cursor requests only. Admin supports fixed cursor callers with previous/next/first-page recovery and size controls, without a runtime mode switch or second table prop. Native TanStack columns/settings/actions, Base UI controls, URL/memory independence and private-cache retirement remain owned by the [Admin guide](../../apps/admin/AGENTS.md#lists).

@@ -22,7 +22,8 @@
     "delete": "Delete",
     "restore": "Restore",
     "addMembers": "Add members",
-    "removeMember": "Remove"
+    "removeMember": "Remove",
+    "auditLog": "Operation log"
   },
   "status": {
     "active": "Active",
@@ -101,7 +102,8 @@
     "clearSearch": "Clear permission search",
     "modules": {
       "user": "Manage accounts and their access.",
-      "role": "View permission sets. Role changes remain restricted to super administrators."
+      "role": "View permission sets. Role changes remain restricted to super administrators.",
+      "auditLog": "Trace management changes. Records cannot be edited or deleted."
     },
     "select": "Select all",
     "read": "Read only",
@@ -118,6 +120,9 @@
     },
     "role": {
       "read": "View roles. Viewing members also requires Read users; role changes remain restricted to super administrators."
+    },
+    "auditLog": {
+      "read": "View every operation-log record, including IP addresses, user agents and change details. Filtering by actor also requires Read users."
     }
   }
 }

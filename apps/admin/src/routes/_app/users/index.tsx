@@ -1,5 +1,5 @@
 import { RiUserLine, RiUserAddLine } from "@remixicon/react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Trans, useTranslation } from "react-i18next";
 
 import { Can } from "#/components/layout/can/can.tsx";
@@ -13,7 +13,7 @@ import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
 import { createListSearchSchema } from "#/routes/_app/-utils/list-search.util.ts";
 import { requirePermission } from "#/routes/_app/-utils/require-permission.util.ts";
 import { userSearchConfig } from "@tenon/contracts";
-import type { User, UserOperation } from "@tenon/contracts";
+import type { User } from "@tenon/contracts";
 import { PERMISSION } from "@tenon/contracts/permissions";
 import { USER_POLICIES } from "@tenon/contracts/policies";
 import { USER_STATUS } from "@tenon/contracts/schemas";
@@ -26,6 +26,7 @@ import { RenameUserDialog } from "./-components/rename-user-dialog/rename-user-d
 import { ResetUserPasswordDialog } from "./-components/reset-user-password-dialog/reset-user-password-dialog.tsx";
 import { SendUserSetupEmailDialog } from "./-components/send-user-setup-email-dialog/send-user-setup-email-dialog.tsx";
 import { UserTable } from "./-components/user-table/user-table.tsx";
+import type { UserMenuOperation } from "./-utils/user-menu-items.util.ts";
 
 const userListSearchSchema = createListSearchSchema(userSearchConfig);
 export const Route = createFileRoute("/_app/users/")({
@@ -47,8 +48,9 @@ function UsersPage() {
   const table = useTableSearch(userSearchConfig);
   const query = useGetUserList(table.input);
   const actions = useTableActions({ query });
-  // Permission-filtered menu items select the corresponding dialog or immediate mutation.
-  function selectAction(operation: UserOperation, user: User) {
+  const navigate = useNavigate();
+  // Permission-filtered menu items select the corresponding dialog, immediate mutation or page.
+  function selectAction(operation: UserMenuOperation, user: User) {
     switch (operation) {
       case "update":
         void actions.open(RenameUserDialog, { user });
@@ -77,6 +79,9 @@ function UsersPage() {
         void actions.run(user.id, () => restore.mutateAsync({ userId: user.id }), {
           success: <Trans ns="user" i18nKey="feedback.restore" values={{ name: user.name }} />,
         });
+        break;
+      case "auditLog":
+        void navigate({ to: "/audit-logs", search: { targetType: "user", targetId: user.id } });
         break;
     }
   }

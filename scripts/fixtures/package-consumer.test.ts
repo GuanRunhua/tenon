@@ -7,6 +7,8 @@ import type { InferRouterContractInputs, InferRouterContractOutputs } from "@orp
 import { z } from "zod";
 
 import type {
+  AuditAction,
+  AuditLog,
   FilterField,
   ValueType,
   SearchConfig,
@@ -56,8 +58,9 @@ assert.deepEqual(permissions.PERMISSIONS, [
   "user.delete",
   "user.resetPassword",
   "role.read",
+  "auditLog.read",
 ]);
-assert.equal(new Set(permissions.PERMISSIONS).size, 7);
+assert.equal(new Set(permissions.PERMISSIONS).size, 8);
 assert.deepEqual(schemas.USER_STATUSES, Object.values(schemas.USER_STATUS));
 assert.equal(
   permissions.hasPermission(
@@ -109,6 +112,7 @@ type _Authorization = Assert<
     | "user.delete"
     | "user.resetPassword"
     | "role.read"
+    | "auditLog.read"
     | "none"
     | "super-admin"
   >
@@ -343,7 +347,10 @@ type ListInputs = InferRouterContractInputs<typeof listProcedures>;
 type ListOutputs = InferRouterContractOutputs<typeof listProcedures>;
 type _ListPagination = Assert<Equal<ListPagination, "offset" | "cursor">>;
 type _ValueType = Assert<
-  Equal<ValueType, "text" | "number" | "date" | "dateTime" | "money" | "enum" | "boolean">
+  Equal<
+    ValueType,
+    "text" | "number" | "date" | "dateTime" | "money" | "enum" | "boolean" | "reference"
+  >
 >;
 type _EnumFilterValues = Assert<
   Equal<Extract<FilterField, { type: "enum" }>["values"], readonly [string, ...string[]]>
@@ -574,3 +581,46 @@ function checkPackedLocalizedFields() {
   void invalid;
 }
 void checkPackedLocalizedFields;
+
+// The operation log pages by cursor only and keeps its target scope beside the searchable fields.
+const auditTargetId = "019a17e4-3c4b-7000-8000-000000000011";
+assert.deepEqual(policies.AUDIT_LOG_POLICIES.list, {
+  authorization: permissions.PERMISSION.AUDIT_LOG.READ,
+});
+assert.equal(contracts.auditLogSearchConfig.cursorInput.safeParse({}).success, false);
+assert.equal(
+  contracts.auditLogSearchConfig.cursorInput.parse({
+    pagination: "cursor",
+    targetId: auditTargetId,
+  }).targetId,
+  auditTargetId,
+);
+assert.deepEqual(contracts.auditLogSearchConfig.filters.actorId, { type: "reference" });
+assert.deepEqual(contracts.auditLogSearchConfig.search, ["actorName", "actorEmail"]);
+assert.equal(schemas.auditDetailsSchema.safeParse({ legacy: true }).success, false);
+assert.equal(
+  schemas.auditDetailsSchema.safeParse({ changes: { nameEn: { from: null, to: "Editor" } } })
+    .success,
+  true,
+);
+assert.equal(schemas.AUDIT_ACTIONS.length, 15);
+type _AuditListMode = Assert<Equal<Inputs["auditLog"]["list"]["pagination"], "cursor">>;
+type _AuditTargetScope = Assert<Equal<Inputs["auditLog"]["list"]["targetId"], string | undefined>>;
+type _AuditListItems = Assert<Equal<Outputs["auditLog"]["list"]["items"][number], AuditLog>>;
+type _AuditListEndCursor = Assert<
+  Equal<Outputs["auditLog"]["list"]["pagination"]["endCursor"], string | null>
+>;
+type _AuditListAction = Assert<Equal<AuditLog["action"], AuditAction>>;
+type _AuditListSort = Assert<
+  Equal<Inputs["auditLog"]["list"]["sort"], "occurredAt" | "-occurredAt" | undefined>
+>;
+type _AuditPolicyKey = Assert<
+  Equal<typeof policies.AUDIT_LOG_POLICIES.list.authorization, "auditLog.read">
+>;
+// The checked cursor schema rejects offset positions at compile time as well.
+function checkPackedAuditLogMode() {
+  // @ts-expect-error The operation log is cursor-only.
+  const offsetRequest: Inputs["auditLog"]["list"] = { page: 1 };
+  void offsetRequest;
+}
+void checkPackedAuditLogMode;

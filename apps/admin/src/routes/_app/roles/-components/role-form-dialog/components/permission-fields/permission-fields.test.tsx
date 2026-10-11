@@ -180,7 +180,7 @@ it("shows partial module selection, supports selected-only empty recovery and ne
     expect(document.body.textContent).toContain("No selected permissions");
     await act(async () => editorButton("Show all permissions").click());
     expect(document.querySelectorAll("[data-permission-key]")).toHaveLength(6);
-    expect(document.body.textContent).toContain("0 of 7 selected");
+    expect(document.body.textContent).toContain("0 of 8 selected");
     await searchPermissions("not-a-permission");
     expect(document.body.textContent).toContain("No matching permissions");
     await act(async () => editorButton("Clear search and filters").click());

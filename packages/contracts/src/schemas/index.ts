@@ -62,6 +62,31 @@ export { addRoleMembersInputSchema } from "#/modules/role/schemas/add-role-membe
 export type { AddRoleMembersInput } from "#/modules/role/schemas/add-role-members.schema.ts";
 export { removeRoleMemberInputSchema } from "#/modules/role/schemas/remove-role-member.schema.ts";
 export type { RemoveRoleMemberInput } from "#/modules/role/schemas/remove-role-member.schema.ts";
+export {
+  AUDIT_ACTIONS,
+  AUDIT_OUTCOMES,
+  AUDIT_TARGET_TYPES,
+} from "#/modules/audit-log/constants/audit-actions.constants.ts";
+export type {
+  AuditAction,
+  AuditOutcome,
+  AuditTargetType,
+} from "#/modules/audit-log/constants/audit-actions.constants.ts";
+export {
+  auditActionSchema,
+  auditTargetTypeSchema,
+  auditOutcomeSchema,
+  auditDetailsSchema,
+  auditTargetSchema,
+  auditReferencesSchema,
+  auditLogSchema,
+} from "#/modules/audit-log/schemas/audit-log.schema.ts";
+export type {
+  AuditDetails,
+  AuditTarget,
+  AuditReferences,
+  AuditLog,
+} from "#/modules/audit-log/schemas/audit-log.schema.ts";
 export { setUserRolesInputSchema } from "#/modules/user/schemas/set-user-roles.schema.ts";
 export type { SetUserRolesInput } from "#/modules/user/schemas/set-user-roles.schema.ts";
 export {
