@@ -2,6 +2,8 @@ import { expect, expectTypeOf, it } from "vite-plus/test";
 import { z } from "zod";
 
 import { VALUE_TYPES } from "#/common/constants/list-query.constants.ts";
+import { localizedTextSchema } from "#/common/schemas/localized-text.schema.ts";
+import type { SearchFields, SearchCapabilityKey } from "#/common/types/list-query.types.ts";
 import { toValidationIssues } from "@tenon/exceptions";
 
 import { createSearchConfig } from "./search-config.factory.ts";
@@ -222,4 +224,104 @@ it("retains independent keyword constraints, defaults and opaque cursor position
     config.cursorInput.safeParse({ pagination: "cursor", after: "a", before: "b" }).success,
   ).toBe(false);
   expect(config.input.parse({ unrelated: "stripped" })).not.toHaveProperty("unrelated");
+});
+
+it("enables value-only localized keywords without filter or sort capabilities", () => {
+  const item = z.object({ id: z.uuid(), key: z.string(), name: localizedTextSchema });
+  const fields = {
+    key: { valueType: "text", keyword: true, sort: true },
+    name: { valueType: "text", keyword: "localizedText" },
+  } as const;
+  const config = createSearchConfig({ item, fields, defaultSort: "key" });
+  expect(config.search).toStrictEqual(["key", "name"]);
+  expect(config.filters).toStrictEqual({});
+  expect(config.sort).toStrictEqual(["key"]);
+  expectTypeOf<SearchCapabilityKey<typeof fields, "keyword">>().toEqualTypeOf<"key" | "name">();
+  expectTypeOf<z.output<typeof config.input>["sort"]>().toEqualTypeOf<"key" | "-key">();
+  expectTypeOf<z.output<typeof config.output>["items"][number]["name"]>().toEqualTypeOf<{
+    en: string;
+    "zh-CN"?: string;
+  }>();
+  const valid: SearchFields<typeof item> = fields;
+  const badBoolean: SearchFields<typeof item> = {
+    // @ts-expect-error Map keywords require the explicit localized-text mode.
+    name: { valueType: "text", keyword: true },
+  };
+  const badSort: SearchFields<typeof item> = {
+    // @ts-expect-error Localized maps do not enable sorting.
+    name: { valueType: "text", keyword: "localizedText", sort: true },
+  };
+  const badSearch: SearchFields<typeof item> = {
+    // @ts-expect-error Localized maps do not enable scalar filters.
+    name: { valueType: "text", keyword: "localizedText", search: true },
+  };
+  const incompatible = z.object({
+    id: z.uuid(),
+    name: z.object({ en: z.string(), nested: z.object({ value: z.string() }) }),
+  });
+  const badNested: SearchFields<typeof incompatible> = {
+    // @ts-expect-error A nested property makes a map ineligible.
+    name: { valueType: "text", keyword: "localizedText" },
+  };
+  void valid;
+  void badBoolean;
+  void badSort;
+  void badSearch;
+  void badNested;
+});
+
+it("rejects untyped incompatible localized declarations before exposing query metadata", () => {
+  const shapes = [
+    z.object({ en: z.string().optional() }),
+    z.object({ en: z.number() }),
+    z.object({ en: z.string(), nested: z.object({ text: z.string() }) }),
+    z.array(z.string()),
+    z.object({ en: z.string() }).catchall(z.number()),
+    z.looseObject({ en: z.string() }),
+  ];
+  expect(shapes).toHaveLength(6);
+  for (const name of shapes) {
+    expect(() =>
+      Reflect.apply(createSearchConfig, undefined, [
+        {
+          item: z.object({ id: z.uuid(), key: z.string(), name }),
+          fields: {
+            key: { valueType: "text", sort: true },
+            name: { valueType: "text", keyword: "localizedText" },
+          },
+          defaultSort: "key",
+        },
+      ]),
+    ).toThrow("Invalid localized-text keyword field: name");
+  }
+  for (const claims of [{ sort: true }, { search: true }, { valueType: "enum" }]) {
+    expect(() =>
+      Reflect.apply(createSearchConfig, undefined, [
+        {
+          item: z.object({ id: z.uuid(), key: z.string(), name: localizedTextSchema }),
+          fields: {
+            key: { valueType: "text", sort: true },
+            name: { valueType: "text", keyword: "localizedText", ...claims },
+          },
+          defaultSort: "key",
+        },
+      ]),
+    ).toThrow("Invalid localized-text keyword field: name");
+  }
+});
+
+it("keeps flat string catchall maps eligible for localized keywords", () => {
+  const config = createSearchConfig({
+    item: z.object({
+      id: z.uuid(),
+      key: z.string(),
+      name: z.object({ en: z.string() }).catchall(z.string()),
+    }),
+    fields: {
+      key: { valueType: "text", sort: true },
+      name: { valueType: "text", keyword: "localizedText" },
+    },
+    defaultSort: "key",
+  });
+  expect(config.search).toStrictEqual(["name"]);
 });

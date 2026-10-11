@@ -4,11 +4,11 @@ Read before adding a module or package, or a dependency between workspaces.
 
 ## Workspaces and release units
 
-| Workspace | Role | Release |
-| --- | --- | --- |
-| `apps/admin` | TanStack Start SPA | Separate build target; shared release policy below |
-| `apps/api` | Hono, oRPC, Better Auth and Drizzle on Node and Cloudflare Workers | Separate build target; shared release policy below |
-| `packages/contracts` | oRPC contracts, Zod schemas and the permission catalog | Private ESM/declaration build consumed by both apps |
+| Workspace             | Role                                                                  | Release                                                           |
+| --------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `apps/admin`          | TanStack Start SPA                                                    | Separate build target; shared release policy below                |
+| `apps/api`            | Hono, oRPC, Better Auth and Drizzle on Node and Cloudflare Workers    | Separate build target; shared release policy below                |
+| `packages/contracts`  | oRPC contracts, Zod schemas and the permission catalog                | Private ESM/declaration build consumed by both apps               |
 | `packages/exceptions` | Error registry, semantic exceptions, validation rules and public DTOs | Private ESM/declaration build consumed by contracts and both apps |
 
 Admin and API are separate build units. Until the first production release they ship and roll back together from the same commit; afterwards they ship separately and contract changes follow the [compatibility rules](coding-standards/api-design.md#compatibility).
@@ -31,12 +31,12 @@ Both shared packages use runtime-neutral `vp pack` builds (tsdown) and export on
 
 A module is a business capability: who does what to which thing. It keeps one name across contracts and API; Admin organizes code by route rather than by module ([layout](../AGENTS.md#files-and-layout)).
 
-| Module | Owns | Status |
-| --- | --- | --- |
-| `account` | The signed-in person: `me`, personal settings, first-password status | API: `me`, `updateLocale`, `updatePreferences`, `completePasswordSetup` and `signInOptions` exist; Admin has first-password setup, language selection and theme switching, other account pages planned |
-| `user` | Managing accounts: list, create, rename, disable, enable, soft delete, restore, reset initial passwords, role assignment and setup-mail requests | Contracts, API and Admin list/credential/state, role-assignment and resend setup-mail actions implemented |
-| `role` | Roles and the permissions assigned to them | Contracts, API and Admin list/create/edit/delete/restore/member operations implemented |
-| `audit-log` | Persisting management outcomes and exposing their operation history | Transactional user/role management writes implemented; query API and Admin pages planned |
+| Module      | Owns                                                                                                                                             | Status                                                                                                                                                                                                 |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `account`   | The signed-in person: `me`, personal settings, first-password status                                                                             | API: `me`, `updateLocale`, `updatePreferences`, `completePasswordSetup` and `signInOptions` exist; Admin has first-password setup, language selection and theme switching, other account pages planned |
+| `user`      | Managing accounts: list, create, rename, disable, enable, soft delete, restore, reset initial passwords, role assignment and setup-mail requests | Contracts, API and Admin list/credential/state, role-assignment and resend setup-mail actions implemented                                                                                              |
+| `role`      | Roles and the permissions assigned to them                                                                                                       | Contracts, API and Admin list/create/edit/delete/restore/member operations implemented                                                                                                                 |
+| `audit-log` | Persisting management outcomes and exposing their operation history                                                                              | Transactional user/role management writes implemented; query API and Admin pages planned                                                                                                               |
 
 - Sign-in, sign-out and password recovery belong to Better Auth, not to a module.
 - Before creating a module, confirm the capability does not belong to an existing one.
@@ -51,7 +51,7 @@ A module is a business capability: who does what to which thing. It keeps one na
 ## Internationalization
 
 - Developer-maintained system copy lives in version-controlled JSON language files and ships with the application. There is no administrator-facing editor for system copy.
-- Administrator-maintained business translations live in the database and can change without an application release. Custom role names use a required `roles.name_en` and nullable `roles.name_zh`. Chinese falls back to English; both displayed-name expressions are unique ignoring letter case, including deleted rows. A new supported language needs its column, migration and complete system-copy catalog. Other business fields choose storage according to their own requirements.
+- Administrator-maintained business translations live in the database and can change without an application release. Custom role names use a validated `roles.name` JSONB map with required English and optional Simplified Chinese. Read APIs return the complete map; Admin resolves it through the current router language order and English fallback. Explicit same-language names are unique ignoring letter case, including deleted rows; fallback does not reserve another language's name. A new supported language needs matched schemas/catalogs and its explicit-name expression index, without a new name column. [Localized business text](adr/0003-localized-business-text.md) owns the map, patch, search and transition contracts.
 - Signed-in language preferences belong to the account and persist across device sign-ins. Guest language uses browser memory with an English default; account language takes precedence after sign-in, and browser memory retains the language after sign-out. New accounts default to English.
 - Persistence uses the account-owned [user_preferences](../apps/api/src/infra/db/schema/account.table.ts) table with a unique `user_id` foreign key. It stores locale, theme mode, brand colour and sparse layout preferences; reads complete missing values with contract defaults, and the first save creates the row. Better Auth's user schema stays unchanged.
 - Admin uses i18next with react-i18next and JSON resources split by namespace, bundling only English `common` and loading each other language and namespace file on demand, with an instance per router and the [Admin language lifecycle](../apps/admin/AGENTS.md#internationalization). API and contracts currently have no translation runtime. Both system-copy catalogs must pass completeness checks, with English as the runtime fallback. Role-name requirements and fallback behavior are recorded in [Product](../PRODUCT.md#capabilities-and-constraints).

@@ -45,6 +45,8 @@ export {
   roleStatusSchema,
   roleKeySchema,
   roleNameSchema,
+  roleNameMapSchema,
+  roleNamePatchSchema,
   rolePermissionsSchema,
   roleSummarySchema,
   roleSchema,
@@ -62,3 +64,8 @@ export { removeRoleMemberInputSchema } from "#/modules/role/schemas/remove-role-
 export type { RemoveRoleMemberInput } from "#/modules/role/schemas/remove-role-member.schema.ts";
 export { setUserRolesInputSchema } from "#/modules/user/schemas/set-user-roles.schema.ts";
 export type { SetUserRolesInput } from "#/modules/user/schemas/set-user-roles.schema.ts";
+export {
+  localizedTextSchema,
+  localizedTextPatchSchema,
+} from "#/common/schemas/localized-text.schema.ts";
+export type { LocalizedText, LocalizedTextPatch } from "#/common/schemas/localized-text.schema.ts";

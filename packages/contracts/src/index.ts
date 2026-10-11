@@ -81,6 +81,8 @@ export {
   roleStatusSchema,
   roleKeySchema,
   roleNameSchema,
+  roleNameMapSchema,
+  roleNamePatchSchema,
   rolePermissionsSchema,
   roleSummarySchema,
   roleSchema,
@@ -104,3 +106,8 @@ export type {
 } from "./modules/role/factories/role-search.factory.ts";
 export { setUserRolesInputSchema } from "#/modules/user/schemas/set-user-roles.schema.ts";
 export type { SetUserRolesInput } from "#/modules/user/schemas/set-user-roles.schema.ts";
+export {
+  localizedTextSchema,
+  localizedTextPatchSchema,
+} from "#/common/schemas/localized-text.schema.ts";
+export type { LocalizedText, LocalizedTextPatch } from "#/common/schemas/localized-text.schema.ts";

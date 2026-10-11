@@ -40,6 +40,7 @@ async function mount() {
       </QueryClientProvider>,
     ),
   );
+  return { i18n };
 }
 // Base UI associates fields; the three concrete inputs keep their authored order.
 async function fill(index: number, value: string) {
@@ -74,8 +75,7 @@ it("keeps an edit key readonly and omits it from the update wire", async () => {
       role: {
         id: ROLE_ID,
         key: "editors",
-        nameEn: "Editors",
-        nameZh: null,
+        name: { en: "Editors" },
         status: "active",
         permissions: ["user.read"],
         memberCount: 8,
@@ -94,8 +94,7 @@ it("keeps an edit key readonly and omits it from the update wire", async () => {
   await vi.waitFor(() => expect(acknowledge).toHaveBeenCalledOnce());
   expect(input).toStrictEqual({
     roleId: ROLE_ID,
-    nameEn: "Reviewers",
-    nameZh: null,
+    name: { en: "Reviewers" },
     permissions: ["user.read"],
   });
   expect(document.querySelector("[role=alertdialog]")).toBeNull();
@@ -169,6 +168,8 @@ it("places a Chinese collision on its field and clears that server feedback afte
   );
   const field = document.querySelector('input[aria-invalid="true"]')?.parentElement;
   expect(field?.textContent).toContain("Simplified Chinese name");
+  await fill(1, "Other English");
+  expect(document.querySelectorAll('input[aria-invalid="true"]')).toHaveLength(1);
   await fill(0, "another-new-key");
   expect(document.querySelectorAll('input[aria-invalid="true"]')).toHaveLength(1);
   await fill(2, "Changed Chinese");
@@ -185,8 +186,7 @@ it("keeps permission search and navigation out of a valid edit draft and prevent
       role: {
         id: ROLE_ID,
         key: "editors",
-        nameEn: "Editors",
-        nameZh: null,
+        name: { en: "Editors" },
         status: "active",
         permissions: ["user.read"],
         memberCount: 0,
@@ -285,8 +285,220 @@ it("treats scoped selection as a dirty draft and saves only actual catalog grant
   await vi.waitFor(() => expect(acknowledge).toHaveBeenCalledOnce());
   expect(input).toStrictEqual({
     key: "preview-editors",
-    nameEn: "Preview editors",
+    name: { en: "Preview editors" },
     permissions: ["user.read", "user.create"],
   });
   expect(request).toHaveBeenCalledOnce();
+});
+
+it.each([
+  {
+    label: "English-only change",
+    original: { en: "Editors", "zh-CN": "编辑" },
+    english: " Reviewers ",
+    chinese: "编辑",
+    patch: { en: "Reviewers" },
+  },
+  {
+    label: "Chinese-only change",
+    original: { en: "Editors", "zh-CN": "编辑" },
+    english: "Editors",
+    chinese: " 审核 ",
+    patch: { "zh-CN": "审核" },
+  },
+  {
+    label: "clear Chinese",
+    original: { en: "Editors", "zh-CN": "编辑" },
+    english: "Editors",
+    chinese: " ",
+    patch: { "zh-CN": null },
+  },
+  {
+    label: "unchanged names",
+    original: { en: "Editors", "zh-CN": "编辑" },
+    english: "Editors",
+    chinese: "编辑",
+    patch: {},
+  },
+  {
+    label: "trim-only edits",
+    original: { en: "Editors", "zh-CN": "编辑" },
+    english: " Editors ",
+    chinese: " 编辑 ",
+    patch: {},
+  },
+  {
+    label: "blank absent Chinese",
+    original: { en: "Editors" },
+    english: "Editors",
+    chinese: " ",
+    patch: {},
+  },
+])("sends semantic per-language patches: $label", async ({ original, english, chinese, patch }) => {
+  await mount();
+  let input: unknown;
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
+    input = JSON.parse(typeof options?.body === "string" ? options.body : "null").json;
+    return Response.json({ json: { roleId: ROLE_ID } });
+  });
+  const acknowledge = vi.fn<() => void>();
+  await act(async () => {
+    void NiceModal.show(RoleFormDialog, {
+      role: {
+        id: ROLE_ID,
+        key: "editors",
+        name: original,
+        status: "active",
+        permissions: ["user.read"],
+        memberCount: 0,
+        createdAt: "2026-10-01T00:00:00Z",
+      },
+      onViewDeleted() {},
+      onAcknowledged: acknowledge,
+    });
+  });
+  expect(document.querySelectorAll<HTMLInputElement>('input[autocomplete="off"]')[2]?.value).toBe(
+    original["zh-CN"] ?? "",
+  );
+  await fill(1, "Temporary English");
+  await fill(2, "临时中文");
+  await fill(1, english);
+  await fill(2, chinese);
+  await act(async () => button("Save role").click());
+  await vi.waitFor(() => expect(acknowledge).toHaveBeenCalledOnce());
+  expect(input).toStrictEqual({ roleId: ROLE_ID, name: patch, permissions: ["user.read"] });
+});
+
+it("normalizes bilingual creation and rejects clearing English", async () => {
+  const { i18n } = await mount();
+  const request = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(Response.json({ json: { roleId: ROLE_ID } }));
+  await act(async () => {
+    void NiceModal.show(RoleFormDialog, { onViewDeleted() {} });
+  });
+  await fill(0, "new-editors");
+  await fill(1, " ");
+  await fill(2, " 编辑 ");
+  await act(async () => button("Save role").click());
+  expect(request).not.toHaveBeenCalled();
+  expect(
+    document
+      .querySelectorAll<HTMLInputElement>('input[autocomplete="off"]')[1]
+      ?.getAttribute("aria-invalid"),
+  ).toBe("true");
+  await act(async () => {
+    await i18n.loadLanguages("zh-CN");
+    await i18n.changeLanguage("zh-CN");
+  });
+  expect(document.querySelectorAll<HTMLInputElement>('input[autocomplete="off"]')[2]?.value).toBe(
+    " 编辑 ",
+  );
+  await act(async () => {
+    await i18n.changeLanguage("en");
+  });
+  await fill(1, " Editors ");
+  await act(async () => button("Save role").click());
+  await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
+  const body = request.mock.calls[0]?.[1]?.body;
+  if (typeof body !== "string") {
+    throw new Error("Expected a serialized Role input");
+  }
+  const input = JSON.parse(body).json;
+  expect(input).toStrictEqual({
+    key: "new-editors",
+    name: { en: "Editors", "zh-CN": "编辑" },
+    permissions: [],
+  });
+});
+
+it("binds nested BAD_REQUEST to collapsed actual-value controls and permanently retires each error", async () => {
+  await mount();
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json(
+      {
+        json: {
+          defined: true,
+          code: "BAD_REQUEST",
+          message: "Invalid",
+          data: {
+            tenon: {
+              ...TENON_ERRORS.BAD_REQUEST,
+              data: {
+                issues: [
+                  { path: ["name", "en"], code: "MAX_LENGTH", params: { max: 64 } },
+                  { path: ["name", "zh-CN"], code: "MAX_LENGTH", params: { max: 64 } },
+                ],
+              },
+            },
+          },
+        },
+      },
+      { status: 400 },
+    ),
+  );
+  await act(async () => {
+    void NiceModal.show(RoleFormDialog, {
+      role: {
+        id: ROLE_ID,
+        key: "editors",
+        name: { en: "Editors", "zh-CN": "编辑" },
+        status: "active",
+        permissions: [],
+        memberCount: 0,
+        createdAt: "2026-10-01T00:00:00Z",
+      },
+      onViewDeleted() {},
+    });
+  });
+  await act(async () => button("Save role").click());
+  await vi.waitFor(() =>
+    expect(document.querySelectorAll('input[aria-invalid="true"]')).toHaveLength(2),
+  );
+  expect(document.querySelector('[aria-label="Role details"]')?.getAttribute("aria-expanded")).toBe(
+    "true",
+  );
+  await fill(1, "Reviewers");
+  await fill(1, "Editors");
+  expect(document.querySelectorAll('input[aria-invalid="true"]')).toHaveLength(1);
+  await fill(2, "审核");
+  await fill(2, "编辑");
+  expect(document.querySelectorAll('input[aria-invalid="true"]')).toHaveLength(0);
+});
+
+it("recovers a deleted Chinese reservation using only the explicit Chinese value", async () => {
+  await mount();
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json(
+      {
+        json: {
+          defined: true,
+          code: "ROLE_NAME_BELONGS_TO_DELETED_ROLE",
+          message: "Reserved",
+          data: {
+            tenon: {
+              ...TENON_ERRORS.ROLE_NAME_BELONGS_TO_DELETED_ROLE,
+              data: { locale: "zh-CN", roleId: ROLE_ID },
+            },
+          },
+        },
+      },
+      { status: 409 },
+    ),
+  );
+  const recover = vi.fn<(keyword: string, roleId: string) => void>();
+  await act(async () => {
+    void NiceModal.show(RoleFormDialog, { onViewDeleted: recover });
+  });
+  await fill(0, "new-editors");
+  await fill(1, "Unrelated English");
+  await fill(2, " 保留中文 ");
+  await act(async () => button("Save role").click());
+  await vi.waitFor(() =>
+    expect(document.querySelector('input[aria-invalid="true"]')).not.toBeNull(),
+  );
+  await fill(1, "Changed English");
+  expect(document.body.textContent).toContain("View deleted roles and restore");
+  await act(async () => button("View deleted roles and restore").click());
+  expect(recover).toHaveBeenCalledWith("保留中文", ROLE_ID);
 });

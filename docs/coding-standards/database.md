@@ -12,12 +12,12 @@ Applies to relational schemas, queries and migrations. Examples use PostgreSQL.
 
 ## Naming
 
-| Item | Rule | Example |
-| --- | --- | --- |
-| Tables | Plural snake_case | `users`, `user_roles` |
-| Columns | snake_case | `created_at` |
-| Foreign-key columns | `<singular table>_id` | `user_id` |
-| Indexes and constraints | `<table>_<column>_<kind>`, kind `idx`, `key`, `check` or `fkey` | `users_email_key` |
+| Item                    | Rule                                                            | Example               |
+| ----------------------- | --------------------------------------------------------------- | --------------------- |
+| Tables                  | Plural snake_case                                               | `users`, `user_roles` |
+| Columns                 | snake_case                                                      | `created_at`          |
+| Foreign-key columns     | `<singular table>_id`                                           | `user_id`             |
+| Indexes and constraints | `<table>_<column>_<kind>`, kind `idx`, `key`, `check` or `fkey` | `users_email_key`     |
 
 Table names are plural because `user` is a reserved word in PostgreSQL.
 
@@ -35,3 +35,4 @@ Table names are plural because `user` is a reserved word in PostgreSQL.
 - Write a data migration or other hand-written SQL as its own migration.
 - Run migrations as a separate step before releasing the application, over a direct database connection. Application startup and request handling never run migrations.
 - Spread a destructive change over two releases: first add the new structure while old code still works, then remove the old structure after the old version is gone.
+- The undeployed Role-creation baseline has a user-approved, scoped correction, recorded in the [localized business text decision](../adr/0003-localized-business-text.md#initial-role-schema-baseline): its original SQL/snapshot define the final schema directly, including the validator. This exception to committed-file immutability and separate hand-written SQL does not change the general rules or authorize modifying existing databases.

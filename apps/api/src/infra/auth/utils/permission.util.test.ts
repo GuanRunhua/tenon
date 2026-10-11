@@ -41,7 +41,7 @@ it("grants a catalog union only from live memberships and refreshes it with one 
     .values(
       Array.from({ length: 3 }, () => {
         const key = crypto.randomUUID();
-        return { key, nameEn: key };
+        return { key, name: { en: key } };
       }),
     )
     .returning();

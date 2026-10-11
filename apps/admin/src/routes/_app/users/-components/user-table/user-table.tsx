@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "#/components/ui/badge.tsx";
+import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { SearchHighlight } from "#/routes/_app/-components/search-highlight/search-highlight.tsx";
 import {
   TenonTable,
@@ -39,7 +40,8 @@ export function UserTable<Pagination extends ListPagination = "offset">({
   const handleAction = useStableRowActionCallback(onAction);
   const { me, ability } = getRouteApi("/_app").useRouteContext();
   const hasActions = hasAnyUserOperation({ ability, isSuperAdmin: me.isSuperAdmin });
-  const { t, i18n } = useTranslation(["user", "common"]);
+  const localize = useLocalizedText();
+  const { t } = useTranslation(["user", "common"]);
   const columns = useMemo(
     () =>
       COLUMN_HELPER.columns([
@@ -90,8 +92,13 @@ export function UserTable<Pagination extends ListPagination = "offset">({
             return roles.length ? (
               <div className="flex flex-wrap gap-1">
                 {roles.map((role) => (
-                  <Badge key={role.id} variant="outline">
-                    {i18n.language === "zh-CN" ? (role.nameZh ?? role.nameEn) : role.nameEn}
+                  <Badge
+                    key={role.id}
+                    variant="outline"
+                    title={`${localize(role.name)} (${role.key})`}
+                  >
+                    {localize(role.name)}
+                    <span className="sr-only"> ({role.key})</span>
                   </Badge>
                 ))}
               </div>
@@ -116,7 +123,7 @@ export function UserTable<Pagination extends ListPagination = "offset">({
             ]
           : []),
       ]),
-    [t, i18n.language, me.id, hasActions, handleAction],
+    [t, localize, me.id, hasActions, handleAction],
   );
   return (
     <TenonTable

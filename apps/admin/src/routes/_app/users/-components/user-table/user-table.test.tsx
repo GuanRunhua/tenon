@@ -250,7 +250,8 @@ it("renders role summaries for user.read without granting assignment or role cat
   if (!item) {
     throw new Error("Expected the Users fixture");
   }
-  const { container } = await mount({
+  const request = vi.spyOn(globalThis, "fetch");
+  const { container, i18n } = await mount({
     ...PAGE,
     items: [
       {
@@ -259,8 +260,7 @@ it("renders role summaries for user.read without granting assignment or role cat
           {
             id: "019a17e4-3c4b-7000-8000-000000000010",
             key: "reviewer",
-            nameEn: "Reviewer",
-            nameZh: null,
+            name: { en: "Reviewer", "zh-CN": "{{名字}} $t(other) <strong>审核</strong>" },
           },
         ],
       },
@@ -280,4 +280,16 @@ it("renders role summaries for user.read without granting assignment or role cat
   expect(document.body.textContent).toContain("Reviewer");
   expect(document.body.textContent).not.toContain("Assign roles");
   expect(document.body.textContent).not.toContain("Resend setup email");
+  const roleBadge = container.querySelector('[title="Reviewer (reviewer)"]');
+  expect(roleBadge?.textContent).toBe("Reviewer (reviewer)");
+  await act(async () => {
+    await i18n.loadLanguages("zh-CN");
+    await i18n.changeLanguage("zh-CN");
+  });
+  expect(
+    container.querySelector('[title="{{名字}} $t(other) <strong>审核</strong> (reviewer)"]')
+      ?.textContent,
+  ).toBe("{{名字}} $t(other) <strong>审核</strong> (reviewer)");
+  expect(container.querySelector("strong")).toBeNull();
+  expect(request).not.toHaveBeenCalled();
 });

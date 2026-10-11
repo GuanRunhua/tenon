@@ -7,6 +7,7 @@ import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { useAddRoleMembers } from "#/lib/apis/role/add-role-members.api.ts";
 import { useGetUserList } from "#/lib/apis/user/get-user-list.api.ts";
 import { getErrorMessage, getFieldErrorMessage } from "#/lib/utils/error-message.util.ts";
@@ -18,7 +19,8 @@ import { USER_STATUS, addRoleMembersInputSchema } from "@tenon/contracts/schemas
 export const AddRoleMembersDialog = NiceModal.create(
   ({ role, ...dialog }: TableDialogProps<{ role: Role }>) => {
     const pickerId = useId();
-    const { t, i18n } = useTranslation(["role", "common"]);
+    const localize = useLocalizedText();
+    const { t } = useTranslation(["role", "common"]);
     const [page, setPage] = useState(1);
     const [keyword, setKeyword] = useState("");
     const [known, setKnown] = useState(() => new Map<string, User>());
@@ -51,7 +53,7 @@ export const AddRoleMembersDialog = NiceModal.create(
         {...dialog}
         form={form}
         title={t("dialog.addTitle", {
-          name: i18n.language === "zh-CN" ? (role.nameZh ?? role.nameEn) : role.nameEn,
+          name: localize(role.name),
         })}
         description={t("dialog.addDescription")}
         submitLabel={t("actions.addMembers")}

@@ -20,9 +20,12 @@ export function getFormErrors<Fields extends Record<string, FormFieldError[]>>(
       if (data.success && data.data.issues.length > 0) {
         let hasUnboundIssue = false;
         for (const issue of data.data.issues) {
-          const field = Object.keys(fields).find(
-            (name) => issue.path.length === 1 && issue.path[0] === name,
-          );
+          const path =
+            issue.path.length > 0 &&
+            issue.path.every((segment) => typeof segment === "string" && segment.length > 0)
+              ? issue.path.join(".")
+              : undefined;
+          const field = Object.keys(fields).find((name) => name === path);
           if (field !== undefined) {
             fields[field]?.push(issue);
           } else {

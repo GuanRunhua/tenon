@@ -94,6 +94,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | New or changed behavior, tests, or test execution | [testing](docs/coding-standards/testing.md) |
 | RPC procedure, schema, error code, permission or access, as producer or consumer | [contracts rules](packages/contracts/AGENTS.md), [API design](docs/coding-standards/api-design.md) |
 | List search, filtering, sorting or pagination | [List query decision](docs/adr/0002-list-query-contract.md) |
+| Localized business text, locale maps or translation patches | [Localized business text decision](docs/adr/0003-localized-business-text.md) |
 | Exception hierarchy, public error payload or transport error adapters | [Exceptions rules](packages/exceptions/AGENTS.md), [Error architecture decision](docs/adr/0001-transport-independent-errors.md) |
 | Tables, queries, migrations, auth schema regeneration | [database standard](docs/coding-standards/database.md), [database workflow](docs/api/database-workflow.md) |
 | API runtime entries, configuration, auth setup, logging | [API runtime](docs/api/runtime.md) |

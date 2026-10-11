@@ -651,7 +651,7 @@ test("role writes in workerd change the next permission decision with the same c
   const key = crypto.randomUUID();
   const role = await workerAdmin.role.create({
     key,
-    nameEn: key,
+    name: { en: key, "zh-CN": "中文" + key },
     permissions: [PERMISSION.ROLE.READ],
   });
   expect(role).toStrictEqual({ roleId: expect.any(String) });
@@ -663,13 +663,39 @@ test("role writes in workerd change the next permission decision with the same c
     permissions: ["role.read"],
     memberCount: 1,
   });
+  expect((await workerAdmin.role.list({ q: "中文" + key })).items[0]?.name).toStrictEqual({
+    en: key,
+    "zh-CN": "中文" + key,
+  });
+  for (const pagination of ["offset", "cursor"] as const) {
+    expect(
+      (await workerAdmin.user.list({ q: user.email, pagination })).items[0]?.roles,
+    ).toStrictEqual([{ id: role.roleId, key, name: { en: key, "zh-CN": "中文" + key } }]);
+  }
+  await workerAdmin.role.update({
+    roleId: role.roleId,
+    name: { en: "Changed-" + key },
+    permissions: ["role.read"],
+  });
+  expect((await nodeMember.role.list({ q: key })).items[0]?.name).toStrictEqual({
+    en: "Changed-" + key,
+    "zh-CN": "中文" + key,
+  });
+  await workerAdmin.role.update({
+    roleId: role.roleId,
+    name: { "zh-CN": null },
+    permissions: ["role.read"],
+  });
+  expect((await workerMember.role.list({ q: key })).items[0]?.name).toStrictEqual({
+    en: "Changed-" + key,
+  });
+  expect((await workerAdmin.role.list({ q: "中文" + key })).items).toStrictEqual([]);
   await expect(workerMember.role.delete({ roleId: role.roleId })).rejects.toMatchObject({
     code: "FORBIDDEN",
   });
   await workerAdmin.role.update({
     roleId: role.roleId,
-    nameEn: key,
-    nameZh: null,
+    name: {},
     permissions: [],
   });
   await expect(workerMember.role.list({ q: key })).rejects.toMatchObject({ code: "FORBIDDEN" });

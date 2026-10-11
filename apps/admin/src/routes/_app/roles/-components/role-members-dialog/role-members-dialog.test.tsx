@@ -8,6 +8,8 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { AddRoleMembersDialog } from "#/routes/_app/roles/-components/add-role-members-dialog/add-role-members-dialog.tsx";
+import { DeleteRoleDialog } from "#/routes/_app/roles/-components/delete-role-dialog/delete-role-dialog.tsx";
+import { RemoveRoleMemberDialog } from "#/routes/_app/roles/-components/remove-role-member-dialog/remove-role-member-dialog.tsx";
 
 import { RoleMembersDialog } from "./role-members-dialog.tsx";
 const actor = vi.hoisted(() => ({ hasUserRead: true, isSuperAdmin: false }));
@@ -25,8 +27,7 @@ vi.mock("@tanstack/react-router", async () => {
 const ROLE = {
   id: "019a17e4-3c4b-7000-8000-000000000010",
   key: "readers",
-  nameEn: "Readers",
-  nameZh: null,
+  name: { en: "Readers" },
   status: "active",
   permissions: [],
   memberCount: 11,
@@ -70,6 +71,7 @@ async function mount() {
       </QueryClientProvider>,
     ),
   );
+  return { i18n };
 }
 // Dialog navigation remains local rather than replacing the Roles page address.
 function button(label: string) {
@@ -164,7 +166,7 @@ it("keeps Next available when every candidate on a page is excluded", async () =
                   ...USER,
                   id: "019a17e4-3c4b-7000-8000-000000000021",
                   name: "Existing member",
-                  roles: [{ id: ROLE.id, key: ROLE.key, nameEn: ROLE.nameEn, nameZh: null }],
+                  roles: [{ id: ROLE.id, key: ROLE.key, name: ROLE.name }],
                 },
               ]
             : [{ ...USER, name: "Later eligible user" }],
@@ -201,3 +203,66 @@ function requestPath(value: Parameters<typeof fetch>[0]) {
   }
   return value instanceof URL ? value.href : value.url;
 }
+
+it.each(["members", "add", "remove", "delete"] as const)(
+  "updates literal role names in %s dialog titles/descriptions without language-only reads",
+  async (kind) => {
+    actor.hasUserRead = true;
+    actor.isSuperAdmin = true;
+    const { i18n } = await mount();
+    const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
+      const input = JSON.parse(typeof options?.body === "string" ? options.body : "null").json;
+      return Response.json({
+        json: {
+          items: [],
+          pagination: {
+            page: 1,
+            pageSize: input.pageSize,
+            total: 0,
+            pageCount: 0,
+            hasNextPage: false,
+            hasPreviousPage: false,
+          },
+        },
+      });
+    });
+    const name = {
+      en: "{{name}} $t(other) <strong>Editor</strong>",
+      "zh-CN": "{{名字}} $t(other) <strong>编辑</strong>",
+    };
+    const role = { ...ROLE, name, permissions: [] };
+    await act(async () => {
+      switch (kind) {
+        case "members":
+          void NiceModal.show(RoleMembersDialog, { role });
+          break;
+        case "add":
+          void NiceModal.show(AddRoleMembersDialog, { role });
+          break;
+        case "remove":
+          void NiceModal.show(RemoveRoleMemberDialog, { role, user: { ...USER, roles: [] } });
+          break;
+        case "delete":
+          void NiceModal.show(DeleteRoleDialog, { role });
+          break;
+      }
+    });
+    await vi.waitFor(() => expect(document.body.textContent).toContain(name.en));
+    const reads = kind === "members" || kind === "add" ? 1 : 0;
+    await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(reads));
+    await act(async () => {
+      await i18n.loadLanguages("zh-CN");
+      await i18n.changeLanguage("zh-CN");
+    });
+    expect(document.body.textContent).toContain(name["zh-CN"]);
+    expect(document.querySelector("strong")).toBeNull();
+    expect(request).toHaveBeenCalledTimes(reads);
+    expect(
+      Boolean(
+        document.querySelector(
+          `[aria-label="${i18n.t("role:dialog.membersTitle", { name: name["zh-CN"] })}"]`,
+        ),
+      ),
+    ).toBe(kind === "members");
+  },
+);

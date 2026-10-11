@@ -42,9 +42,8 @@ function mount(cache: QueryClient) {
       deleteUser = useDeleteUser(),
       email = useSendUserSetupEmail();
     capture([
-      () => create.mutateAsync({ key: "editors", nameEn: "Editors", permissions: [] }),
-      () =>
-        update.mutateAsync({ roleId: ROLE_ID, nameEn: "Editors", nameZh: null, permissions: [] }),
+      () => create.mutateAsync({ key: "editors", name: { en: "Editors" }, permissions: [] }),
+      () => update.mutateAsync({ roleId: ROLE_ID, name: { en: "Editors" }, permissions: [] }),
       () => remove.mutateAsync({ roleId: ROLE_ID }),
       () => restore.mutateAsync({ roleId: ROLE_ID }),
       () => add.mutateAsync({ roleId: ROLE_ID, userIds: [USER_ID] }),

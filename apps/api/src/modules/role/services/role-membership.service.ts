@@ -24,8 +24,7 @@ export async function loadUserRoles(
       userId: userRoles.userId,
       id: roles.id,
       key: roles.key,
-      nameEn: roles.nameEn,
-      nameZh: roles.nameZh,
+      name: roles.name,
     })
     .from(userRoles)
     .innerJoin(roles, and(eq(userRoles.roleId, roles.id), isNull(roles.deletedAt)))

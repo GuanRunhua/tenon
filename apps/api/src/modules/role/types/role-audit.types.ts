@@ -5,8 +5,8 @@ import type {
 } from "#/modules/audit-log/types/audit-log.types.ts";
 export type RoleAuditChanges = Partial<{
   key: AuditChange<string>;
-  nameEn: AuditChange<string>;
-  nameZh: AuditChange<string | null>;
+  "name.en": AuditChange<string | null>;
+  "name.zh-CN": AuditChange<string | null>;
   permissions: AuditChange<string[]>;
   deleted: AuditChange<boolean>;
 }>;

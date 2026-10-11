@@ -10,13 +10,13 @@ Run from the repository root.
 
 Run `pnpm build:packages` after installation or shared-package changes before `db:auth` or `db:seed`, which load the built contracts and exceptions. Migration generation/application reads only the database schema and does not need those artifacts.
 
-| Task | Command | Needs a database |
-| --- | --- | --- |
-| Generate a migration from schema changes | `pnpm --filter api db:generate` | No |
-| Create an empty migration for data or hand-written SQL | `pnpm --filter api db:generate --custom` | No |
-| Apply migrations | `pnpm --filter api db:migrate` | Yes, over a direct connection rather than Hyperdrive |
-| Regenerate the Better Auth schema | `pnpm --filter api db:auth` | No |
-| Seed the first super administrator | `pnpm --filter api db:seed` | Yes, migrated |
+| Task                                                   | Command                                  | Needs a database                                     |
+| ------------------------------------------------------ | ---------------------------------------- | ---------------------------------------------------- |
+| Generate a migration from schema changes               | `pnpm --filter api db:generate`          | No                                                   |
+| Create an empty migration for data or hand-written SQL | `pnpm --filter api db:generate --custom` | No                                                   |
+| Apply migrations                                       | `pnpm --filter api db:migrate`           | Yes, over a direct connection rather than Hyperdrive |
+| Regenerate the Better Auth schema                      | `pnpm --filter api db:auth`              | No                                                   |
+| Seed the first super administrator                     | `pnpm --filter api db:seed`              | Yes, migrated                                        |
 
 `drizzle.config.ts` also loads `apps/api/.env.local`; an exported variable takes precedence. It refuses to run while a leftover `apps/api/.env` exists, because Drizzle Kit loads that file first and it would win over `.env.local`. Generation reads only the schema and migration snapshots, so it works without `DATABASE_URL` or a running database.
 
@@ -31,6 +31,8 @@ Run `pnpm build:packages` after installation or shared-package changes before `d
 
 Committed migrations, data migrations and destructive changes follow the [migration rules](../coding-standards/database.md#migrations).
 
+The [original Role schema](../adr/0003-localized-business-text.md#initial-role-schema-baseline) directly creates the final JSONB names and validator under the user-approved preproduction baseline correction. Fresh database initialization needs no Role-name upgrade files or data conversion. Existing development databases are not modified by this source change. Verify the canonical snapshot against the preceding schema and fresh initialization through the installed Kit command and ORM test fixture.
+
 ## Application tables
 
 Use [user_preferences](../../apps/api/src/infra/db/schema/account.table.ts) as the non-auth table example: database-generated UUIDv7, timezone-aware timestamps, named constraints and a real foreign key. Its optional one-to-one user relationship lives in [relations.ts](../../apps/api/src/infra/db/relations.ts). The account module owns language and appearance preferences; Better Auth regeneration does not touch this table. Missing rows return English, system theme, the default blue and completed layout defaults without creating a row. The first preference save atomically upserts the actor's row, so no account-creation hook or backfill is needed.
@@ -38,6 +40,8 @@ Use [user_preferences](../../apps/api/src/infra/db/schema/account.table.ts) as t
 Theme mode and brand colour have database defaults, NOT NULL and CHECK constraints. Layout stores only explicitly written fields in a JSONB object, defaults to `{}` and has an object-shape CHECK. Its field defaults and validation are owned by the shared contract: this is an intentional exception to the database standard's per-field defaults and constraints, because there is one contract-validated business writer and defaults must remain shared with browser consumers. Before adding a writer that bypasses that contract, or SQL queries depending on layout fields, add the relevant database constraints/defaults or promote those fields to columns.
 
 Partial layout updates merge JSONB in the upsert statement; they never read, spread and overwrite the whole object in application code. Input patch schemas do not apply output defaults to omitted fields. Both language and appearance updates return the complete preference columns from the write so their account responses do not reuse a stale pre-write appearance.
+
+Role names use a different, full-map contract: required English, optional supported translations, and no stored null values. `roles_name_is_valid(jsonb)` checks every text entry's shape/trim/length without depending on a changing locale registry; the API owns supported write keys. Explicit-value expression indexes reserve names per language, including deleted roles. Updates merge text and delete requested optional keys atomically against the current column, preserving omitted languages; reads return the full map unchanged. Audit deletion values remain null in the log only.
 
 Stored layout reads project only the current contract's fields, dropping unknown keys from responses while preserving them in JSONB. This keeps accounts readable after a layout field is removed or the API is rolled back. Known fields still require valid values; preference write inputs reject unknown fields at both levels.
 

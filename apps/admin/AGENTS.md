@@ -19,6 +19,8 @@ Router startup, session guards, account cache or login transitions: read [SPA lo
 
 ## Internationalization
 
+Database-maintained business maps use the ambient useLocalizedText resolver; fixed copy remains typed t. Preserve actual-value inputs, language patches/null clearing, literal/reactive feedback and locale-free list ownership as [localized business text](../../docs/adr/0003-localized-business-text.md) and [application internationalization](../../docs/admin/application.md#internationalization) specify.
+
 Translations, document titles or language changes: read [internationalization](../../docs/admin/application.md#internationalization).
 
 ## Appearance

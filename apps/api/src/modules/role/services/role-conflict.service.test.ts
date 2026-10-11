@@ -23,14 +23,19 @@ it("retains observed role conflicts when their winner changes before the post-ro
     const key = crypto.randomUUID();
     const nameEn = crypto.randomUUID();
     const nameZh = crypto.randomUUID();
-    const [winner] = await db.insert(roles).values({ key, nameEn, nameZh }).returning();
+    const [winner] = await db
+      .insert(roles)
+      .values({ key, name: { en: nameEn, "zh-CN": nameZh } })
+      .returning();
     if (!winner) {
       throw new Error("Missing conflict fixture");
     }
     const input = {
       key: constraint === "roles_key_key" ? key : crypto.randomUUID(),
-      nameEn: constraint === "roles_name_en_key" ? nameEn.toUpperCase() : crypto.randomUUID(),
-      nameZh: constraint === "roles_name_zh_key" ? nameZh.toUpperCase() : crypto.randomUUID(),
+      name: {
+        en: constraint === "roles_name_en_key" ? nameEn.toUpperCase() : crypto.randomUUID(),
+        "zh-CN": constraint === "roles_name_zh_key" ? nameZh.toUpperCase() : crypto.randomUUID(),
+      },
     };
     const cause = await db
       .insert(roles)
@@ -62,7 +67,7 @@ it("retains observed role conflicts when their winner changes before the post-ro
     } else {
       await db
         .update(roles)
-        .set({ nameEn: crypto.randomUUID(), nameZh: crypto.randomUUID() })
+        .set({ name: { en: crypto.randomUUID(), "zh-CN": crypto.randomUUID() } })
         .where(eq(roles.id, winner.id));
     }
     const fallback = await assertRoleUnique(db, input, undefined, { cause }).then(
@@ -90,13 +95,16 @@ it("retains observed role conflicts when their winner changes before the post-ro
 
 it("does not reinterpret unknown errors or unrelated unique constraints as role conflicts", async () => {
   const key = crypto.randomUUID();
-  const [winner] = await db.insert(roles).values({ key, nameEn: key }).returning();
+  const [winner] = await db
+    .insert(roles)
+    .values({ key, name: { en: key } })
+    .returning();
   if (!winner) {
     throw new Error("Missing unrelated constraint fixture");
   }
   const cause = await db
     .insert(roles)
-    .values({ id: winner.id, key: crypto.randomUUID(), nameEn: crypto.randomUUID() })
+    .values({ id: winner.id, key: crypto.randomUUID(), name: { en: crypto.randomUUID() } })
     .then(
       () => undefined,
       (error: unknown) => error,
@@ -112,7 +120,7 @@ it("does not reinterpret unknown errors or unrelated unique constraints as role 
   expect(errors).toHaveLength(5);
   for (const error of errors) {
     await expect(
-      assertRoleUnique(db, { nameEn: crypto.randomUUID() }, undefined, { cause: error }),
+      assertRoleUnique(db, { name: { en: crypto.randomUUID() } }, undefined, { cause: error }),
     ).rejects.toBe(error);
   }
 });

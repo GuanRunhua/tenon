@@ -3,7 +3,7 @@ import type { SQL } from "drizzle-orm";
 
 import type { ListField } from "#/infra/list-query/types/list-columns.types.ts";
 import { VALUE_TYPES } from "@tenon/contracts";
-import type { FilterTree, FilterFields } from "@tenon/contracts";
+import type { FilterTree, FilterFields, SearchField } from "@tenon/contracts";
 
 import { escapeLikePattern } from "./like-pattern.util.ts";
 
@@ -105,16 +105,21 @@ export function compileFilterTree(
 export function compileKeyword(
   keyword: string | undefined,
   search: readonly string[],
+  fields: Readonly<Record<string, SearchField>>,
   columns: Readonly<Record<string, ListField>>,
 ): SQL {
   if (!keyword) {
     return sql`true`;
   }
+  const pattern = `%${escapeLikePattern(keyword)}%`;
   return (
     or(
-      ...search.map((field) =>
-        ilike(getListColumn(columns, field), `%${escapeLikePattern(keyword)}%`),
-      ),
+      ...search.map((field) => {
+        const column = getListColumn(columns, field);
+        return fields[field]?.keyword === "localizedText"
+          ? sql`exists (select 1 from jsonb_each_text(${column}) as translated(locale, value) where translated.value ilike ${pattern})`
+          : ilike(column, pattern);
+      }),
     ) ?? sql`false`
   );
 }

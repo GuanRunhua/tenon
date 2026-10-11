@@ -1693,7 +1693,10 @@ describe("role assignment and setup email", () => {
   }
   async function seedRole(permissions: readonly string[] = []) {
     const key = crypto.randomUUID();
-    const [role] = await runtime.db.insert(roles).values({ key, nameEn: key }).returning();
+    const [role] = await runtime.db
+      .insert(roles)
+      .values({ key, name: { en: key, "zh-CN": "中文" + key } })
+      .returning();
     if (!role) {
       throw new Error("Missing role fixture");
     }
@@ -1814,7 +1817,7 @@ describe("role assignment and setup email", () => {
     expect(list.items[0]?.roles).toStrictEqual(
       [first, second]
         .toSorted((a, b) => a.key.localeCompare(b.key))
-        .map((role) => ({ id: role.id, key: role.key, nameEn: role.nameEn, nameZh: null })),
+        .map((role) => ({ id: role.id, key: role.key, name: role.name })),
     );
     const rolePage = userSearchConfig.offsetOutput.parse(
       await rpc().client.user.list({
@@ -2209,7 +2212,7 @@ describe("role assignment and setup email", () => {
     expect(start.items[0]?.roles).toStrictEqual(
       [role, otherRole]
         .toSorted((a, b) => a.key.localeCompare(b.key))
-        .map(({ id, key, nameEn, nameZh }) => ({ id, key, nameEn, nameZh })),
+        .map(({ id, key, name }) => ({ id, key, name })),
     );
     expect(start.items[0]).not.toHaveProperty("cursorValue");
     expect(start.pagination.hasPreviousPage).toBe(false);

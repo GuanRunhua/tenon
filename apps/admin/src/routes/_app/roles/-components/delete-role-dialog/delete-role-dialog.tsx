@@ -1,16 +1,19 @@
 import NiceModal from "@ebay/nice-modal-react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 
+import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { useDeleteRole } from "#/lib/apis/role/delete-role.api.ts";
 import { ConfirmDialog } from "#/routes/_app/-components/confirm-dialog/confirm-dialog.tsx";
 import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts";
+import { RoleNameFeedback } from "#/routes/_app/roles/-components/role-name-feedback/role-name-feedback.tsx";
 import type { Role } from "@tenon/contracts";
 // Deletion clears assignments permanently even when the role itself is later restored.
 export const DeleteRoleDialog = NiceModal.create(
   ({ role, ...dialog }: TableDialogProps<{ role: Role }>) => {
-    const { t, i18n } = useTranslation(["role", "common"]);
+    const localize = useLocalizedText();
+    const { t } = useTranslation(["role", "common"]);
     const mutation = useDeleteRole();
-    const name = i18n.language === "zh-CN" ? (role.nameZh ?? role.nameEn) : role.nameEn;
+    const name = localize(role.name);
     return (
       <ConfirmDialog
         {...dialog}
@@ -22,7 +25,7 @@ export const DeleteRoleDialog = NiceModal.create(
           const output = await mutation.mutateAsync({ roleId: role.id });
           acknowledge({
             rowId: output.roleId,
-            message: <Trans ns="role" i18nKey="feedback.delete" values={{ name }} />,
+            message: <RoleNameFeedback kind="delete" name={role.name} />,
           });
         }}
       >

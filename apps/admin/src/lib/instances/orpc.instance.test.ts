@@ -70,7 +70,7 @@ it("preserves the user list public contract output and query cache types", async
   expectTypeOf<keyof List["items"][number]>().toEqualTypeOf<keyof User>();
   expectTypeOf<List["items"][number]["status"]>().toEqualTypeOf<UserStatus>();
   expectTypeOf<List["items"][number]["roles"]>().toEqualTypeOf<
-    { id: string; key: string; nameEn: string; nameZh: string | null }[]
+    { id: string; key: string; name: { en: string; "zh-CN"?: string } }[]
   >();
   expectTypeOf<Parameters<typeof orpcClient.user.list>[0]>()
     .toHaveProperty("roles")

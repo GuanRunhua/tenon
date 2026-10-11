@@ -13,9 +13,12 @@ import type {
   CreateRoleInput,
   RemoveRoleMemberInput,
   RoleTarget,
+  LocalizedText,
+  Locale,
   UpdateRoleInput,
 } from "@tenon/contracts";
 import { PERMISSIONS } from "@tenon/contracts/permissions";
+import { localeSchema } from "@tenon/contracts/schemas";
 import {
   TENON_ERRORS,
   TenonConflictException,
@@ -31,8 +34,7 @@ async function lockRole(db: DbExecutor, roleId: string, isDeleted = false) {
     .select({
       id: roles.id,
       key: roles.key,
-      nameEn: roles.nameEn,
-      nameZh: roles.nameZh,
+      name: roles.name,
       deletedAt: roles.deletedAt,
     })
     .from(roles)
@@ -62,7 +64,7 @@ async function replaceRolePermissions(
 // A savepoint restores a usable transaction before querying the winner of a uniqueness race.
 async function writeUniqueRole<Result>(
   db: DbExecutor,
-  input: { key?: string; nameEn: string; nameZh?: string | null },
+  input: { key?: string; name: LocalizedText },
   excludingRoleId: string | undefined,
   write: (tx: DbExecutor) => Promise<Result>,
 ): Promise<Result> {
@@ -88,8 +90,8 @@ export async function createRole(db: DbExecutor, request: AuditRequest, input: C
       const role = await writeUniqueRole(tx, input, undefined, async (savepoint) => {
         const [created] = await savepoint
           .insert(roles)
-          .values({ key: input.key, nameEn: input.nameEn, nameZh: input.nameZh ?? null })
-          .returning({ id: roles.id });
+          .values({ key: input.key, name: input.name })
+          .returning({ id: roles.id, name: roles.name });
         if (!created) {
           throw new TenonInternalException({ message: "Role insert returned no row" });
         }
@@ -101,8 +103,10 @@ export async function createRole(db: DbExecutor, request: AuditRequest, input: C
         targetId: role.id,
         changes: {
           key: { from: null, to: input.key },
-          nameEn: { from: null, to: input.nameEn },
-          ...(input.nameZh === undefined ? {} : { nameZh: { from: null, to: input.nameZh } }),
+          "name.en": { from: null, to: role.name.en },
+          ...(role.name["zh-CN"] === undefined
+            ? {}
+            : { "name.zh-CN": { from: null, to: role.name["zh-CN"] } }),
           permissions: { from: null, to: [...input.permissions].sort() },
         },
       };
@@ -130,22 +134,59 @@ export async function updateRole(db: DbExecutor, request: AuditRequest, input: U
         .filter((key) => PERMISSIONS.some((permission) => permission === key))
         .sort();
       const after = [...input.permissions].sort();
-      await writeUniqueRole(tx, input, input.roleId, async (savepoint) => {
-        await savepoint
-          .update(roles)
-          .set({ nameEn: input.nameEn, nameZh: input.nameZh, updatedAt: sql`now()` })
-          .where(eq(roles.id, input.roleId));
-        await replaceRolePermissions(savepoint, input.roleId, input.permissions);
-      });
+      const texts: Partial<LocalizedText> = {};
+      const deletedKeys: Exclude<Locale, "en">[] = [];
+      for (const locale of localeSchema.options) {
+        const value = input.name[locale];
+        if (value === null && locale !== "en") {
+          deletedKeys.push(locale);
+        } else if (typeof value === "string") {
+          texts[locale] = value;
+        }
+      }
+      const candidate = { ...previous.name, ...texts };
+      for (const locale of deletedKeys) {
+        delete candidate[locale];
+      }
+      const updated = await writeUniqueRole(
+        tx,
+        { name: candidate },
+        input.roleId,
+        async (savepoint) => {
+          // Scalar-bound ARRAY elements avoid Drizzle expanding a JS array into an SQL tuple.
+          const deleted = sql`array[${sql.join(
+            deletedKeys.map((key) => sql`${key}`),
+            sql`, `,
+          )}]::text[]`;
+          const [role] = await savepoint
+            .update(roles)
+            .set({
+              name: sql`(${roles.name} || ${JSON.stringify(texts)}::jsonb) - ${deleted}`,
+              updatedAt: sql`now()`,
+            })
+            .where(eq(roles.id, input.roleId))
+            .returning({ name: roles.name });
+          if (!role) {
+            throw new TenonInternalException({ message: "Role update returned no row" });
+          }
+          await replaceRolePermissions(savepoint, input.roleId, input.permissions);
+          return role;
+        },
+      );
       return {
         result: { roleId: input.roleId },
         changes: {
-          ...(previous.nameEn === input.nameEn
+          ...(previous.name.en === updated.name.en
             ? {}
-            : { nameEn: { from: previous.nameEn, to: input.nameEn } }),
-          ...(previous.nameZh === input.nameZh
+            : { "name.en": { from: previous.name.en, to: updated.name.en } }),
+          ...(previous.name["zh-CN"] === updated.name["zh-CN"]
             ? {}
-            : { nameZh: { from: previous.nameZh, to: input.nameZh } }),
+            : {
+                "name.zh-CN": {
+                  from: previous.name["zh-CN"] ?? null,
+                  to: updated.name["zh-CN"] ?? null,
+                },
+              }),
           ...(JSON.stringify(before) === JSON.stringify(after)
             ? {}
             : { permissions: { from: before, to: after } }),
@@ -172,11 +213,7 @@ export async function changeRoleState(
     async (tx): Promise<RoleAuditedOperationResult<RoleTarget>> => {
       const role = await lockRole(tx, roleId, operation === "restore");
       if (operation === "restore") {
-        await assertRoleUnique(
-          tx,
-          { key: role.key, nameEn: role.nameEn, nameZh: role.nameZh },
-          roleId,
-        );
+        await assertRoleUnique(tx, { key: role.key, name: role.name }, roleId);
       }
       const removed =
         operation === "delete"

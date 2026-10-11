@@ -21,6 +21,7 @@ Applies to RPC and HTTP contracts and to the clients that consume them.
 ## List queries
 
 - Declare the public item schema and each field's value type, keyword/filter/sort capabilities once with `createSearchConfig`. Queryable keys belong to the returned item; ordinary, quick and advanced entries share the same declared field semantics. UI visibility cannot grant API capability.
+- Localized-text keyword fields explicitly declare `keyword: "localizedText"`: search translation values, preserving the complete returned map. This mode adds no translated-field filter/sort or locale query parameter. [Localized business text](../adr/0003-localized-business-text.md) owns the map/update/fallback contract.
 - Inputs share `pageSize`, `sort`, `q` and the validated Tenon `filter` expression. Callers choose `pagination`: omitted or `offset` adds `page`; explicit `cursor` adds mutually exclusive `after` and `before`, including an anchorless first call. Config does not select a mode. Reject mode-incompatible keys and unknown modes. Sorting selects one enabled field, with a leading `-` for descending order and an `id` tie-breaker in the same direction.
 - Admin form/quick URLs use flat field values and inclusive `field.from`/`field.to` calendar bounds; RQB always writes `filter` JSON. A present `filter` silently takes precedence over flat field criteria, retaining independent keyword/sort/size/navigation and foreign state. Invalid `filter` never authorizes a broader fallback. Editor/URL conversion and state ownership live in the [Admin list contract](../../apps/admin/AGENTS.md#lists).
 - Result-set parameters take effect or fail validation: reject invalid field expressions, keywords, sorting and cursors. Strip undeclared outer keys, but reject undeclared keys inside filter groups and rules so unsupported semantics are never silently removed.
@@ -55,9 +56,9 @@ From the first production release, clients and servers are released independentl
 
 ## Naming
 
-| Item | Rule | Example |
-| --- | --- | --- |
-| Modules | Singular kebab-case directory; camelCase contract key | `audit-log/`, `auditLog` |
-| Operations | camelCase verb | `user.list`, `user.disable` |
-| Permission keys | `<module>.<action>` | `user.read`, `user.disable` |
-| Error codes | UPPER_SNAKE | `NOT_FOUND`, `EMAIL_TAKEN` |
+| Item            | Rule                                                  | Example                     |
+| --------------- | ----------------------------------------------------- | --------------------------- |
+| Modules         | Singular kebab-case directory; camelCase contract key | `audit-log/`, `auditLog`    |
+| Operations      | camelCase verb                                        | `user.list`, `user.disable` |
+| Permission keys | `<module>.<action>`                                   | `user.read`, `user.disable` |
+| Error codes     | UPPER_SNAKE                                           | `NOT_FOUND`, `EMAIL_TAKEN`  |

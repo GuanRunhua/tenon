@@ -137,6 +137,34 @@ describe.each(NODE_ENTRIES)("Node entry %s", (entry) => {
       );
       expect(adminSignIn.status).toBe(200);
       const listClient = createRpcClient(request, { cookie: getSessionCookie(adminSignIn) });
+      const roleKey = crypto.randomUUID();
+      const roleName = { en: "Runtime-" + roleKey, "zh-CN": "运行-" + roleKey };
+      const role = await listClient.role.create({ key: roleKey, name: roleName, permissions: [] });
+      expect((await listClient.role.list({ q: roleName["zh-CN"] })).items[0]?.name).toStrictEqual(
+        roleName,
+      );
+      await listClient.user.setRoles({ userId: user.id, roleIds: [role.roleId] });
+      for (const pagination of ["offset", "cursor"] as const) {
+        const summary = (await listClient.user.list({ q: email, pagination })).items[0]?.roles;
+        expect(summary).toStrictEqual([{ id: role.roleId, key: roleKey, name: roleName }]);
+      }
+      await listClient.role.update({
+        roleId: role.roleId,
+        name: { en: "Renamed-" + roleKey },
+        permissions: [],
+      });
+      expect((await listClient.role.list({ q: roleKey })).items[0]?.name).toStrictEqual({
+        en: "Renamed-" + roleKey,
+        "zh-CN": roleName["zh-CN"],
+      });
+      await listClient.role.update({
+        roleId: role.roleId,
+        name: { "zh-CN": null },
+        permissions: [],
+      });
+      expect((await listClient.role.list({ q: roleKey })).items[0]?.name).toStrictEqual({
+        en: "Renamed-" + roleKey,
+      });
       const prefix = crypto.randomUUID();
       const inserted = await runtime.db
         .insert(users)

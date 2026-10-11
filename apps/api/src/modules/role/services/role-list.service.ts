@@ -9,8 +9,7 @@ import { PERMISSIONS } from "@tenon/contracts/permissions";
 const ROLE_LIST = createListQuery(roleSearchConfig, roles, (table) => ({
   id: table.id,
   key: table.key,
-  nameEn: table.nameEn,
-  nameZh: table.nameZh,
+  name: table.name,
   createdAt: table.createdAt,
   status: {
     type: VALUE_TYPES.ENUM,
@@ -42,8 +41,7 @@ export async function listRoles(db: DbExecutor, input: ListRolesInput) {
         columns: {
           id: true,
           key: true,
-          nameEn: true,
-          nameZh: true,
+          name: true,
           deletedAt: true,
           createdAt: true,
         },
@@ -60,8 +58,7 @@ export async function listRoles(db: DbExecutor, input: ListRolesInput) {
       return rows.map((row) => ({
         id: row.id,
         key: row.key,
-        nameEn: row.nameEn,
-        nameZh: row.nameZh,
+        name: row.name,
         status: row.deletedAt ? ("deleted" as const) : ("active" as const),
         permissions: PERMISSIONS.filter((permission) =>
           row.permissions.some((stored) => stored.permission === permission),

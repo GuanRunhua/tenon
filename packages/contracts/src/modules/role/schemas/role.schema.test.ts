@@ -35,7 +35,7 @@ it("requires each write's module read, permitting empty and read-only grants", (
     expect(rolePermissionsSchema.safeParse([PERMISSION.USER.READ, permission]).success).toBe(true);
     const result = createRoleInputSchema.safeParse({
       key: "ab",
-      nameEn: "Role",
+      name: { en: "Role" },
       permissions: [permission],
     });
     expect(result.success).toBe(false);
@@ -57,24 +57,24 @@ it("requires each write's module read, permitting empty and read-only grants", (
 });
 it("keeps role writes strict, immutable keys and distinct bounded member sets", () => {
   expect(
-    createRoleInputSchema.parse({ key: "ab", nameEn: " Role ", permissions: [] }),
-  ).toStrictEqual({ key: "ab", nameEn: "Role", permissions: [] });
-  expect(
-    updateRoleInputSchema.safeParse({ roleId, nameEn: "Role", nameZh: null, permissions: [] })
-      .success,
-  ).toBe(true);
+    createRoleInputSchema.parse({ key: "ab", name: { en: " Role " }, permissions: [] }),
+  ).toStrictEqual({ key: "ab", name: { en: "Role" }, permissions: [] });
+  expect(updateRoleInputSchema.safeParse({ roleId, name: {}, permissions: [] }).success).toBe(true);
   expect(
     updateRoleInputSchema.safeParse({
       roleId,
       key: "ab",
-      nameEn: "Role",
-      nameZh: null,
+      name: {},
       permissions: [],
     }).success,
   ).toBe(false);
   expect(
-    createRoleInputSchema.safeParse({ key: "ab", nameEn: "Role", permissions: [], extra: true })
-      .success,
+    createRoleInputSchema.safeParse({
+      key: "ab",
+      name: { en: "Role" },
+      permissions: [],
+      extra: true,
+    }).success,
   ).toBe(false);
   expect(addRoleMembersInputSchema.safeParse({ roleId, userIds: [] }).success).toBe(false);
   expect(addRoleMembersInputSchema.safeParse({ roleId, userIds: [roleId, roleId] }).success).toBe(
@@ -104,14 +104,38 @@ it("does not revalidate obsolete dependencies on role output", () => {
     roleSchema.safeParse({
       id: roleId,
       key: "ab",
-      nameEn: "Role",
-      nameZh: null,
+      name: { en: "Role" },
       status: "active",
       permissions: [PERMISSION.USER.CREATE],
       memberCount: 0,
       createdAt: "2026-10-07T00:00:00Z",
     }).success,
   ).toBe(true);
+});
+it("preserves SQL-valid Unicode names and counts input bounds in Unicode code points", () => {
+  const name = { en: "🧩".repeat(40), "zh-CN": "🎯".repeat(40) };
+  const role = roleSchema.parse({
+    id: roleId,
+    key: "ab",
+    name,
+    status: "active",
+    permissions: [],
+    memberCount: 0,
+    createdAt: "2026-10-07T00:00:00Z",
+  });
+  expect(role.name).toStrictEqual(name);
+  expect(createRoleInputSchema.parse({ key: "ab", name, permissions: [] }).name).toStrictEqual(
+    name,
+  );
+  expect(updateRoleInputSchema.parse({ roleId, name, permissions: [] }).name).toStrictEqual(name);
+  const tooLong = [{ en: "🧩".repeat(65) }, { en: "Valid", "zh-CN": "🎯".repeat(65) }];
+  expect(tooLong).toHaveLength(2);
+  for (const name of tooLong) {
+    expect(createRoleInputSchema.safeParse({ key: "ab", name, permissions: [] }).success).toBe(
+      false,
+    );
+    expect(updateRoleInputSchema.safeParse({ roleId, name, permissions: [] }).success).toBe(false);
+  }
 });
 it("declares only role reading and super-admin writes with offset list defaults", () => {
   expect(Object.keys(roleContract)).toStrictEqual([
@@ -155,4 +179,49 @@ it("uses validated role status expressions and keeps the RPC offset-only", () =>
     }).success,
   ).toBe(false);
   expect(roleSearchConfig.offsetInput.parse({ status: "deleted" })).not.toHaveProperty("status");
+});
+
+it("normalizes full name maps and patches without materializing absent translations", () => {
+  expect(
+    createRoleInputSchema.parse({
+      key: "ab",
+      name: { en: " Editor ", "zh-CN": " 编辑 " },
+      permissions: [],
+    }).name,
+  ).toStrictEqual({ en: "Editor", "zh-CN": "编辑" });
+  expect(
+    createRoleInputSchema.parse({ key: "ab", name: { en: "Editor" }, permissions: [] }).name,
+  ).toStrictEqual({ en: "Editor" });
+  for (const name of [
+    {},
+    { en: null },
+    { en: " " },
+    { en: "x".repeat(65) },
+    { en: "Editor", "zh-CN": null },
+    { en: "Editor", "zh-CN": " " },
+    { en: "Editor", fr: "Editeur" },
+    { en: 1 },
+    ["Editor"],
+    { en: { text: "Editor" } },
+  ]) {
+    expect(createRoleInputSchema.safeParse({ key: "ab", name, permissions: [] }).success).toBe(
+      false,
+    );
+  }
+  expect(
+    updateRoleInputSchema.parse({ roleId, name: { "zh-CN": null }, permissions: [] }).name,
+  ).toStrictEqual({ "zh-CN": null });
+  expect(
+    updateRoleInputSchema.parse({ roleId, name: { en: " Editor " }, permissions: [] }).name,
+  ).toStrictEqual({ en: "Editor" });
+  expect(updateRoleInputSchema.parse({ roleId, name: {}, permissions: [] }).name).toStrictEqual({});
+  for (const name of [{ en: null }, { en: "" }, { "zh-CN": "" }, { fr: null }, { "zh-CN": [] }]) {
+    expect(updateRoleInputSchema.safeParse({ roleId, name, permissions: [] }).success).toBe(false);
+  }
+  expect(updateRoleInputSchema.safeParse({ roleId, permissions: [] }).success).toBe(false);
+  expect(
+    createRoleInputSchema.safeParse({ key: "ab", nameEn: "Editor", permissions: [] }).success,
+  ).toBe(false);
+  expect(roleSearchConfig.search).toStrictEqual(["key", "name"]);
+  expect(roleSearchConfig.offsetInput.safeParse({ sort: "name" }).success).toBe(false);
 });

@@ -35,7 +35,7 @@ export type ListQueryParameter =
   | "before";
 export type SearchField = {
   valueType: ValueType;
-  keyword?: boolean;
+  keyword?: boolean | "localizedText";
   search?: boolean;
   sort?: boolean;
 };
@@ -45,13 +45,21 @@ type ValueKind<Value> =
   | (NonNullable<Value> extends string | number ? "number" | "money" : never)
   | (NonNullable<Value> extends string ? "enum" : never)
   | (NonNullable<Value> extends boolean ? "boolean" : never);
-type FieldFor<Value> = { valueType: ValueKind<Value>; sort?: boolean } & ([
-  NonNullable<Value>,
-] extends [never]
-  ? { keyword?: false }
-  : NonNullable<Value> extends string
-    ? { keyword?: boolean }
-    : { keyword?: false }) & { search?: boolean };
+type IsLocalizedText<Value> = [Value] extends [{ en: string }]
+  ? Value extends readonly unknown[]
+    ? false
+    : [Exclude<Value[keyof Value], string | undefined>] extends [never]
+      ? true
+      : false
+  : false;
+type FieldFor<Value> =
+  IsLocalizedText<Value> extends true
+    ? { valueType: "text"; keyword?: false | "localizedText"; search?: false; sort?: false }
+    : { valueType: ValueKind<Value>; sort?: boolean } & ([NonNullable<Value>] extends [never]
+        ? { keyword?: false }
+        : NonNullable<Value> extends string
+          ? { keyword?: boolean }
+          : { keyword?: false }) & { search?: boolean };
 export type SearchFields<Item extends ListItemSchema = ListItemSchema> = {
   [Key in ListFieldKey<Item>]?: FieldFor<z.output<Item>[Key]>;
 };
@@ -61,7 +69,12 @@ export type SearchSortKey<Fields> = Extract<
 >;
 export type SearchCapabilityKey<Fields, Capability extends "keyword" | "search" | "sort"> = Extract<
   {
-    [Key in keyof Fields]: Fields[Key] extends Record<Capability, true> ? Key : never;
+    [Key in keyof Fields]: Fields[Key] extends Record<
+      Capability,
+      Capability extends "keyword" ? true | "localizedText" : true
+    >
+      ? Key
+      : never;
   }[keyof Fields],
   string
 >;

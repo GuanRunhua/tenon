@@ -10,6 +10,7 @@ import type {
   FilterField,
   ValueType,
   SearchConfig,
+  SearchFields,
   ListPagination,
   User,
   UserStatus,
@@ -225,7 +226,7 @@ type _UserRow = Assert<
       email: string;
       status: UserStatus;
       isSuperAdmin: boolean;
-      roles: { id: string; key: string; nameEn: string; nameZh: string | null }[];
+      roles: { id: string; key: string; name: { en: string; "zh-CN"?: string } }[];
       createdAt: string;
     }
   >
@@ -513,3 +514,63 @@ function checkPackedMemberScope() {
   void invalidRoleMode;
 }
 void checkPackedMemberScope;
+
+assert.deepEqual(schemas.roleNameMapSchema.parse({ en: " Editor " }), { en: "Editor" });
+assert.deepEqual(schemas.roleNamePatchSchema.parse({ "zh-CN": null }), { "zh-CN": null });
+assert.deepEqual(contracts.roleSearchConfig.search, ["key", "name"]);
+assert.throws(
+  () =>
+    Reflect.apply(contracts.createSearchConfig, undefined, [
+      {
+        item: z.object({
+          id: z.uuid(),
+          key: z.string(),
+          name: z.object({ en: z.string() }).catchall(z.number()),
+        }),
+        fields: {
+          key: { valueType: "text", sort: true },
+          name: { valueType: "text", keyword: "localizedText" },
+        },
+        defaultSort: "key",
+      },
+    ]),
+  /Invalid localized-text keyword field: name/,
+);
+type _RoleNameInput = Assert<
+  Equal<Inputs["role"]["create"]["name"], { en: string; "zh-CN"?: string }>
+>;
+type _RoleNamePatch = Assert<
+  Equal<Inputs["role"]["update"]["name"], { en?: string; "zh-CN"?: string | null }>
+>;
+type _RoleNameOutput = Assert<
+  Equal<Outputs["role"]["list"]["items"][number]["name"], { en: string; "zh-CN"?: string }>
+>;
+type _RoleKeywordKeys = Assert<
+  Equal<(typeof contracts.roleSearchConfig.search)[number], "key" | "name">
+>;
+function checkPackedLocalizedFields() {
+  const item = z.object({
+    id: z.uuid(),
+    key: z.string(),
+    name: schemas.localizedTextSchema,
+    nested: z.object({ en: z.string(), child: z.number() }),
+  });
+  const config = contracts.createSearchConfig({
+    item,
+    fields: {
+      key: { valueType: "text", sort: true },
+      name: { valueType: "text", keyword: "localizedText" },
+    },
+    defaultSort: "key",
+  });
+  type _PackedKeyword = Assert<Equal<(typeof config.search)[number], "name">>;
+  type _PackedSort = Assert<Equal<(typeof config.sort)[number], "key">>;
+  const invalid: SearchFields<typeof item> = {
+    // @ts-expect-error Flat multilingual maps cannot enable scalar sorting.
+    name: { valueType: "text", keyword: "localizedText", sort: true },
+    // @ts-expect-error Nested/numeric maps cannot enable localized keywords.
+    nested: { valueType: "text", keyword: "localizedText" },
+  };
+  void invalid;
+}
+void checkPackedLocalizedFields;

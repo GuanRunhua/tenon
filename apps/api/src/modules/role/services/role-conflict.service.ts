@@ -2,6 +2,7 @@ import { and, eq, ne, or, sql } from "drizzle-orm";
 
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { roles } from "#/infra/db/schema/role.table.ts";
+import type { LocalizedText } from "@tenon/contracts";
 import { TENON_ERRORS, TenonConflictException } from "@tenon/exceptions";
 // Only the three role uniqueness constraints represent a declared business conflict.
 function findRoleUniqueConstraint(error: unknown) {
@@ -22,7 +23,7 @@ function findRoleUniqueConstraint(error: unknown) {
 // PostgreSQL chooses precise collisions; an observed uniqueness failure survives a winner changing later.
 export async function assertRoleUnique(
   db: DbExecutor,
-  input: { key?: string; nameEn: string; nameZh?: string | null },
+  input: { key?: string; name: LocalizedText },
   excludingRoleId?: string,
   options?: { cause: unknown },
 ) {
@@ -32,8 +33,11 @@ export async function assertRoleUnique(
     throw cause;
   }
   const keyMatches = input.key === undefined ? sql<boolean>`false` : eq(roles.key, input.key);
-  const enMatches = sql<boolean>`lower(${roles.nameEn}) = lower(${input.nameEn})`;
-  const zhMatches = sql<boolean>`lower(coalesce(${roles.nameZh}, ${roles.nameEn})) = lower(${input.nameZh ?? input.nameEn})`;
+  const enMatches = sql<boolean>`lower(${roles.name}->>'en') = lower(${input.name.en})`;
+  const zhMatches =
+    input.name["zh-CN"] === undefined
+      ? sql<boolean>`false`
+      : sql<boolean>`lower(${roles.name}->>'zh-CN') = lower(${input.name["zh-CN"]})`;
   const collisions = await db
     .select({ id: roles.id, deletedAt: roles.deletedAt, keyMatches, enMatches, zhMatches })
     .from(roles)

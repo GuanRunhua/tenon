@@ -1,6 +1,6 @@
 import { RiShieldUserLine, RiAddLine } from "@remixicon/react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 
 import { Can } from "#/components/layout/can/can.tsx";
 import { PageHeader } from "#/components/layout/page-header/page-header.tsx";
@@ -19,6 +19,7 @@ import { ROLE_POLICIES } from "@tenon/contracts/policies";
 import { DeleteRoleDialog } from "./-components/delete-role-dialog/delete-role-dialog.tsx";
 import { RoleFormDialog } from "./-components/role-form-dialog/role-form-dialog.tsx";
 import { RoleMembersDialog } from "./-components/role-members-dialog/role-members-dialog.tsx";
+import { RoleNameFeedback } from "./-components/role-name-feedback/role-name-feedback.tsx";
 import { RoleTable } from "./-components/role-table/role-table.tsx";
 import type { RoleOperation } from "./-utils/role-menu-items.util.ts";
 export const Route = createFileRoute("/_app/roles/")({
@@ -33,7 +34,7 @@ export const Route = createFileRoute("/_app/roles/")({
 });
 // A single list owns URL state; every popup keeps its own local search and navigation.
 function RolesPage() {
-  const { t, i18n } = useTranslation(["role", "common"]);
+  const { t } = useTranslation(["role", "common"]);
   const table = useTableSearch(roleSearchConfig);
   const query = useGetRoleList(table.input);
   const actions = useTableActions({ query });
@@ -55,15 +56,7 @@ function RolesPage() {
         break;
       case "restore":
         void actions.run(role.id, () => restore.mutateAsync({ roleId: role.id }), {
-          success: (
-            <Trans
-              ns="role"
-              i18nKey="feedback.restore"
-              values={{
-                name: i18n.language === "zh-CN" ? (role.nameZh ?? role.nameEn) : role.nameEn,
-              }}
-            />
-          ),
+          success: <RoleNameFeedback kind="restore" name={role.name} />,
         });
         break;
     }

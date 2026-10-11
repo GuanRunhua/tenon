@@ -32,8 +32,7 @@ const USER = {
     {
       id: "019a17e4-3c4b-7000-8000-000000000010",
       key: "off-page",
-      nameEn: "Off-page role",
-      nameZh: null,
+      name: { en: "Off-page role" },
     },
   ],
   createdAt: "2026-10-01T00:00:00Z",
@@ -153,7 +152,7 @@ it("seeds off-page roles and submits clear-to-empty replacement exactly once", a
     });
   });
   await vi.waitFor(() =>
-    expect(document.querySelector('[aria-label="Remove Off-page role"]')).not.toBeNull(),
+    expect(document.querySelector('[aria-label="Remove Off-page role (off-page)"]')).not.toBeNull(),
   );
   await act(async () => button("Clear selection").click());
   await act(async () => button("Assign roles").click());

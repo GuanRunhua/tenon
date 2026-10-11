@@ -8,8 +8,7 @@ export const roleSearchConfig = createSearchConfig({
   item: roleSchema,
   fields: {
     key: { valueType: VALUE_TYPES.TEXT, keyword: true, sort: true },
-    nameEn: { valueType: VALUE_TYPES.TEXT, keyword: true },
-    nameZh: { valueType: VALUE_TYPES.TEXT, keyword: true },
+    name: { valueType: VALUE_TYPES.TEXT, keyword: "localizedText" },
     status: { valueType: VALUE_TYPES.ENUM, search: true },
     createdAt: { valueType: VALUE_TYPES.DATE_TIME, sort: true },
   },

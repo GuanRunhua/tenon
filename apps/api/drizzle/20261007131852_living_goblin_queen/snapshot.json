@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "03a2295e-c26f-46fc-82f0-344272e5316a",
+  "id": "96187853-c8bf-47e9-b46d-de20ada39960",
   "prevIds": [
     "996cab97-5576-43ba-8cc5-0825446b8c83"
   ],
@@ -990,27 +990,14 @@
       "table": "roles"
     },
     {
-      "type": "text",
+      "type": "jsonb",
       "typeSchema": null,
       "notNull": true,
       "dimensions": 0,
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "name_en",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "roles"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "name_zh",
+      "name": "name",
       "entityType": "columns",
       "schema": "public",
       "table": "roles"
@@ -1160,7 +1147,7 @@
       "nameExplicit": true,
       "columns": [
         {
-          "value": "lower(\"name_en\")",
+          "value": "lower(\"name\"->>'en')",
           "isExpression": true,
           "asc": true,
           "nullsFirst": false,
@@ -1181,7 +1168,7 @@
       "nameExplicit": true,
       "columns": [
         {
-          "value": "lower(coalesce(\"name_zh\", \"name_en\"))",
+          "value": "lower(\"name\"->>'zh-CN')",
           "isExpression": true,
           "asc": true,
           "nullsFirst": false,
@@ -1552,15 +1539,8 @@
       "table": "roles"
     },
     {
-      "value": "char_length(\"name_en\") between 1 and 64 and \"name_en\" = btrim(\"name_en\")",
-      "name": "roles_name_en_check",
-      "entityType": "checks",
-      "schema": "public",
-      "table": "roles"
-    },
-    {
-      "value": "\"name_zh\" is null or (char_length(\"name_zh\") between 1 and 64 and \"name_zh\" = btrim(\"name_zh\"))",
-      "name": "roles_name_zh_check",
+      "value": "roles_name_is_valid(\"name\")",
+      "name": "roles_name_check",
       "entityType": "checks",
       "schema": "public",
       "table": "roles"

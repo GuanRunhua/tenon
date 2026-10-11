@@ -287,3 +287,70 @@ it("locks an acknowledged form after a later local failure and changes Cancel to
   await act(async () => button("Save").click());
   expect(submit).toHaveBeenCalledOnce();
 });
+
+it("binds exact nested controls and whole arrays, retaining other paths at form level and retiring edits permanently", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  let change: ((name: "name.en" | "name.zh-CN", value: string) => void) | undefined;
+  const issues = [
+    { path: ["name", "en"], code: "INVALID_VALUE" },
+    { path: ["name", "zh-CN"], code: "INVALID_VALUE" },
+    { path: ["permissions"], code: "INVALID_VALUE" },
+    { path: ["permissions", 0], code: "INVALID_VALUE" },
+    { path: ["name", "fr"], code: "INVALID_VALUE" },
+    { path: [], code: "INVALID_VALUE" },
+  ];
+  const Example = NiceModal.create(() => {
+    const form = useForm({
+      defaultValues: { name: { en: "Editor", "zh-CN": "编辑" }, permissions: ["user.read"] },
+    });
+    useEffect(() => {
+      change = (name, value) => form.setFieldValue(name, value);
+    });
+    return (
+      <FormDialog
+        form={form}
+        title="Edit role"
+        submitLabel="Save"
+        onSubmit={async () => {
+          throw new TenonRemoteException({ ...TENON_ERRORS.BAD_REQUEST, data: { issues } });
+        }}
+      >
+        {(["name.en", "name.zh-CN", "permissions"] as const).map((name) => (
+          <form.Field key={name} name={name}>
+            {(field) => (
+              <div data-field={name}>
+                <span>{String(field.state.value)}</span>
+                {field.state.meta.errors.length > 0 && <span data-nested-error>Rejected</span>}
+              </div>
+            )}
+          </form.Field>
+        ))}
+      </FormDialog>
+    );
+  });
+  const container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () =>
+    root?.render(
+      <I18nextProvider i18n={createI18n()}>
+        <NiceModal.Provider />
+      </I18nextProvider>,
+    ),
+  );
+  await act(async () => {
+    void NiceModal.show(Example);
+  });
+  await act(async () => button("Save").click());
+  expect(document.querySelectorAll("[data-nested-error]")).toHaveLength(3);
+  expect(document.body.textContent).toContain("Check your input and try again.");
+  await act(async () => change?.("name.en", "Reviewers"));
+  await act(async () => change?.("name.en", "Editor"));
+  expect(document.querySelector('[data-field="name.en"] [data-nested-error]')).toBeNull();
+  expect(document.querySelector('[data-field="name.zh-CN"] [data-nested-error]')).not.toBeNull();
+  await act(async () => change?.("name.zh-CN", "审核"));
+  await act(async () => change?.("name.zh-CN", "编辑"));
+  expect(document.querySelectorAll("[data-nested-error]")).toHaveLength(1);
+  expect(document.querySelector('[data-field="permissions"] [data-nested-error]')).not.toBeNull();
+  expect(document.body.textContent).toContain("Check your input and try again.");
+});

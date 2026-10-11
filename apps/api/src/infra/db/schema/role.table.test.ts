@@ -6,52 +6,75 @@ beforeAll(() => {
   return () => pool.end();
 });
 
-it("enforces role defaults, checks, deleted-name reservations and expression uniqueness physically", async () => {
+it("enforces flat names, required English and explicit-only deleted reservations physically", async () => {
   const tag = crypto.randomUUID();
-  const result = await pool.query("insert into roles (key, name_en) values ($1, $2) returning *", [
-    tag,
-    tag,
-  ]);
-  const role = result.rows[0];
+  const name = { en: tag, "zh-CN": "中文" + tag };
+  const role = (
+    await pool.query("insert into roles (key,name) values ($1,$2) returning *", [tag, name])
+  ).rows[0];
   expect(role.id[14]).toBe("7");
-  expect(role.name_zh).toBeNull();
+  expect(role.name).toStrictEqual(name);
   expect(role.deleted_at).toBeNull();
-  const checks = [
-    ["a", "Valid", null, "roles_key_check"],
-    ["a_b", "Valid", null, "roles_key_check"],
-    ["a".repeat(65), "Valid", null, "roles_key_check"],
-    [crypto.randomUUID(), " ", null, "roles_name_en_check"],
-    [crypto.randomUUID(), "x".repeat(65), null, "roles_name_en_check"],
-    [crypto.randomUUID(), "Untrimmed ", null, "roles_name_en_check"],
-    [crypto.randomUUID(), "Valid", " ", "roles_name_zh_check"],
-  ] as const;
-  expect(checks).toHaveLength(7);
-  for (const [key, nameEn, nameZh, constraint] of checks) {
+  const invalidNames = [
+    null,
+    {},
+    [],
+    "Editor",
+    { "zh-CN": "编辑" },
+    { en: null },
+    { en: 1 },
+    { en: "" },
+    { en: " " },
+    { en: "x".repeat(65) },
+    { en: "🧩".repeat(65) },
+    { en: "Untrimmed " },
+    { en: "Valid", "zh-CN": null },
+    { en: "Valid", "zh-CN": " " },
+    { en: "Valid", "zh-CN": "x".repeat(65) },
+    { en: "Valid", "zh-CN": "🎯".repeat(65) },
+    { en: "Valid", "zh-CN": { text: "Bad" } },
+    { en: "Valid", extra: [] },
+  ];
+  expect(invalidNames).toHaveLength(18);
+  for (const name of invalidNames) {
     await expect(
-      pool.query("insert into roles (key,name_en,name_zh) values ($1,$2,$3)", [
-        key,
-        nameEn,
-        nameZh,
+      pool.query("insert into roles(key,name) values ($1,$2::jsonb)", [
+        crypto.randomUUID(),
+        name === null ? null : JSON.stringify(name),
       ]),
-    ).rejects.toMatchObject({ code: "23514", constraint });
+    ).rejects.toMatchObject({ code: name === null ? "23502" : "23514" });
+  }
+  for (const key of ["a", "a_b", "a".repeat(65)]) {
+    await expect(
+      pool.query("insert into roles(key,name) values($1,$2)", [key, { en: crypto.randomUUID() }]),
+    ).rejects.toMatchObject({ code: "23514", constraint: "roles_key_check" });
   }
   await pool.query("update roles set deleted_at=now() where id=$1", [role.id]);
   await expect(
-    pool.query("insert into roles (key,name_en) values ($1,$2)", [tag, crypto.randomUUID()]),
+    pool.query("insert into roles(key,name) values($1,$2)", [tag, { en: crypto.randomUUID() }]),
   ).rejects.toMatchObject({ code: "23505", constraint: "roles_key_key" });
   await expect(
-    pool.query("insert into roles (key,name_en) values ($1,$2)", [
+    pool.query("insert into roles(key,name) values($1,$2)", [
       crypto.randomUUID(),
-      tag.toUpperCase(),
+      { en: tag.toUpperCase() },
     ]),
   ).rejects.toMatchObject({ code: "23505", constraint: "roles_name_en_key" });
   await expect(
-    pool.query("insert into roles (key,name_en,name_zh) values ($1,$2,$3)", [
+    pool.query("insert into roles(key,name) values($1,$2)", [
       crypto.randomUUID(),
-      crypto.randomUUID(),
-      tag.toUpperCase(),
+      { en: crypto.randomUUID(), "zh-CN": name["zh-CN"].toUpperCase() },
     ]),
   ).rejects.toMatchObject({ code: "23505", constraint: "roles_name_zh_key" });
+  // Missing Chinese does not reserve the English fallback in the Chinese index.
+  const fallback = crypto.randomUUID();
+  await pool.query("insert into roles(key,name) values($1,$2)", [
+    crypto.randomUUID(),
+    { en: fallback },
+  ]);
+  await pool.query("insert into roles(key,name) values($1,$2)", [
+    crypto.randomUUID(),
+    { en: crypto.randomUUID(), "zh-CN": fallback.toUpperCase() },
+  ]);
   const columns = await pool.query(
     "select data_type from information_schema.columns where table_name='roles' and column_name in ('created_at','updated_at','deleted_at')",
   );
@@ -61,7 +84,10 @@ it("enforces role defaults, checks, deleted-name reservations and expression uni
 it("enforces membership and permission primary keys, foreign keys and cascades", async () => {
   const tag = crypto.randomUUID();
   const role = (
-    await pool.query("insert into roles (key,name_en) values ($1,$1) returning id", [tag])
+    await pool.query(
+      "insert into roles (key,name) values ($1,jsonb_build_object('en',$1::text)) returning id",
+      [tag],
+    )
   ).rows[0];
   const user = (
     await pool.query("insert into users (name,email) values ('Physical',$1) returning id", [
@@ -105,9 +131,10 @@ it("enforces membership and permission primary keys, foreign keys and cascades",
     (await pool.query("select * from role_permissions where role_id=$1", [role.id])).rows,
   ).toStrictEqual([]);
   const nextRole = (
-    await pool.query("insert into roles (key,name_en) values ($1,$1) returning id", [
-      crypto.randomUUID(),
-    ])
+    await pool.query(
+      "insert into roles (key,name) values ($1,jsonb_build_object('en',$1::text)) returning id",
+      [crypto.randomUUID()],
+    )
   ).rows[0];
   await pool.query("insert into user_roles (user_id,role_id) values ($1,$2)", [
     user.id,

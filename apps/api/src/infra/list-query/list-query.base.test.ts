@@ -1,6 +1,8 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   bigint,
+  json,
+  jsonb,
   char,
   date,
   doublePrecision,
@@ -19,8 +21,9 @@ import { z } from "zod";
 
 import { userPreferences } from "#/infra/db/schema/account.table.ts";
 import { users, rateLimits } from "#/infra/db/schema/auth.table.ts";
+import { roles } from "#/infra/db/schema/role.table.ts";
 import { createTestRuntime } from "#test/runtime.ts";
-import { createSearchConfig, VALUE_TYPES } from "@tenon/contracts";
+import { createSearchConfig, VALUE_TYPES, localizedTextSchema } from "@tenon/contracts";
 import type { FilterField } from "@tenon/contracts";
 import { TenonValidationException } from "@tenon/exceptions";
 
@@ -126,6 +129,8 @@ const userColumns = (table: typeof users) => ({
 // These declarations exercise installed Drizzle metadata only; no table or enum is created in PostgreSQL.
 const metadataStatus = pgEnum("list_metadata_status", ["active", "disabled"]);
 const metadataColumns = pgTable("list_metadata_columns", {
+  json: json(),
+  jsonb: jsonb(),
   varchar: varchar({ length: 80 }),
   char: char({ length: 8 }),
   nativeEnum: metadataStatus(),
@@ -1241,4 +1246,92 @@ it("pages through integer sort positions with service-owned projections", async 
       endCursor: expect.any(String),
     },
   });
+});
+
+it("requires physical JSONB for localized keywords and text for ordinary keywords", () => {
+  const localized = createSearchConfig({
+    item: z.object({ id: z.uuid(), name: localizedTextSchema }),
+    fields: {
+      id: { valueType: "text", sort: true },
+      name: { valueType: "text", keyword: "localizedText" },
+    },
+    defaultSort: "id",
+  });
+  expect(() =>
+    createListQuery(localized, roles, (table) => ({ id: table.id, name: table.name })),
+  ).not.toThrow();
+  const incompatible = [roles.key, metadataColumns.json, users.id];
+  expect(incompatible).toHaveLength(3);
+  for (const name of incompatible) {
+    expect(() => createListQuery(localized, roles, (table) => ({ id: table.id, name }))).toThrow(
+      "Localized-text search field must map to a JSONB column: name",
+    );
+  }
+  const ordinary = createSearchConfig({
+    item: z.object({ id: z.uuid(), name: z.string() }),
+    fields: { id: { valueType: "text", sort: true }, name: { valueType: "text", keyword: true } },
+    defaultSort: "id",
+  });
+  expect(() =>
+    createListQuery(ordinary, roles, (table) => ({ id: table.id, name: table.name })),
+  ).toThrow("Search field must map to a text column: name");
+});
+
+it("keeps localized value predicates alias-aware for count, relational rows and retries", async () => {
+  const tag = crypto.randomUUID();
+  const fixtureNames = [
+    { en: "Glyph-" + tag, "zh-CN": "文字-" + tag },
+    { en: String.raw`Needle%_\Z-` + tag, "zh-CN": "Needle-" + tag },
+  ];
+  const fixtures = await runtime.db
+    .insert(roles)
+    .values(fixtureNames.map((name) => ({ key: crypto.randomUUID(), name })))
+    .returning({ id: roles.id });
+  const ids = fixtures.map((row) => row.id);
+  const config = createSearchConfig({
+    item: z.object({ id: z.uuid(), key: z.string(), name: localizedTextSchema }),
+    fields: {
+      key: { valueType: "text", keyword: true, sort: true },
+      name: { valueType: "text", keyword: "localizedText" },
+    },
+    defaultSort: "key",
+  });
+  const list = createListQuery(config, roles, (table) => ({
+    id: table.id,
+    key: table.key,
+    name: table.name,
+  }));
+  const callbacks = {
+    count: (where: (table: typeof roles) => ReturnType<typeof sql>) =>
+      runtime.db.$count(roles, and(inArray(roles.id, ids), where(roles))),
+    rows: async ({
+      where,
+      orderBy,
+      limit,
+      offset,
+    }: Parameters<Parameters<typeof list.paginateOffset>[1]["rows"]>[0]) =>
+      runtime.db.query.roles.findMany({
+        columns: { id: true, key: true, name: true },
+        where: { RAW: (table) => and(inArray(table.id, ids), where(table)) ?? sql`false` },
+        orderBy,
+        limit,
+        offset,
+      }),
+  };
+  const matching = await list.paginateOffset(
+    config.offsetInput.parse({ q: "needle", page: 99, pageSize: 1 }),
+    callbacks,
+  );
+  expect(matching.pagination).toMatchObject({ total: 1, page: 1, pageCount: 1 });
+  expect(matching.items[0]?.name).toStrictEqual(fixtureNames[1]);
+  const literal = await list.paginateOffset(
+    config.offsetInput.parse({ q: "%_\\", pageSize: 100 }),
+    callbacks,
+  );
+  expect(literal.items[0]?.name).toStrictEqual(fixtureNames[1]);
+  for (const q of ["en", "zh-CN", '"', ":", "' or true --"]) {
+    const result = await list.paginateOffset(config.offsetInput.parse({ q }), callbacks);
+    expect(result.items).toStrictEqual([]);
+    expect(result.pagination.total).toBe(0);
+  }
 });

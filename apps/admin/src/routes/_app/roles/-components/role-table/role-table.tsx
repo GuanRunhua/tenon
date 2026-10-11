@@ -4,6 +4,7 @@ import { createColumnHelper } from "@tanstack/react-table";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import {
   TenonTable,
   createTableColumns,
@@ -28,7 +29,8 @@ type RoleTableProps = {
 };
 // Counts and localized names stay presentation of the declared role row, without virtual query fields.
 export function RoleTable({ table, query, actions, onAction }: RoleTableProps) {
-  const { t, i18n } = useTranslation(["role", "common"]);
+  const localize = useLocalizedText();
+  const { t } = useTranslation(["role", "common"]);
   const { me, ability } = getRouteApi("/_app").useRouteContext();
   const handleAction = useStableRowActionCallback(onAction);
   const hasActions = hasAnyRoleOperation({ ability, isSuperAdmin: me.isSuperAdmin });
@@ -37,13 +39,10 @@ export function RoleTable({ table, query, actions, onAction }: RoleTableProps) {
       COLUMN_HELPER.columns([
         ...createTableColumns(roleSearchConfig, {
           key: { header: t("fields.key"), enableHiding: false },
-          nameEn: {
+          name: {
             header: t("fields.name"),
             cell: ({ row }) => {
-              const name =
-                i18n.language === "zh-CN"
-                  ? (row.original.nameZh ?? row.original.nameEn)
-                  : row.original.nameEn;
+              const name = localize(row.original.name);
               return (
                 <span className="block truncate" title={name}>
                   {name}
@@ -82,7 +81,7 @@ export function RoleTable({ table, query, actions, onAction }: RoleTableProps) {
             ]
           : []),
       ]),
-    [t, i18n.language, hasActions, handleAction],
+    [t, localize, hasActions, handleAction],
   );
   return (
     <TenonTable

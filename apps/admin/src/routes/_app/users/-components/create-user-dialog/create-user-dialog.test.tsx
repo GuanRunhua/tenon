@@ -227,8 +227,7 @@ it.each(["roles", "email"] as const)(
               {
                 id: ROLE_ID,
                 key: "editors",
-                nameEn: "Editors",
-                nameZh: null,
+                name: { en: "Editors" },
                 status: "active",
                 permissions: [],
                 memberCount: 0,
@@ -270,8 +269,12 @@ it.each(["roles", "email"] as const)(
     await fill('input[autocomplete="off"]', "New Person");
     await fill('input[type="email"]', "new@example.test");
     await fill('input[autocomplete="new-password"]', "AbcD2345EfgH6789");
-    await vi.waitFor(() => expect(document.querySelector('[aria-label="Editors"]')).not.toBeNull());
-    await act(async () => document.querySelector<HTMLElement>('[aria-label="Editors"]')?.click());
+    await vi.waitFor(() =>
+      expect(document.querySelector('[aria-label="Editors (editors)"]')).not.toBeNull(),
+    );
+    await act(async () =>
+      document.querySelector<HTMLElement>('[aria-label="Editors (editors)"]')?.click(),
+    );
     const mail = Array.from(document.querySelectorAll<HTMLElement>('[role="checkbox"]')).find(
       (element) => element.closest("label")?.textContent?.includes("Send a setup email"),
     );
@@ -287,7 +290,8 @@ it.each(["roles", "email"] as const)(
       stage === "roles" ? 0 : 1,
     );
     expect(
-      document.querySelector('[aria-label="Editors"]')?.getAttribute("aria-disabled") === "true",
+      document.querySelector('[aria-label="Editors (editors)"]')?.getAttribute("aria-disabled") ===
+        "true",
     ).toBe(stage === "email");
     const createBody = request.mock.calls.find(([url]) =>
       requestPath(url).endsWith("user/create"),
@@ -340,8 +344,7 @@ it.each(["roles", "email"] as const)(
               {
                 id: ROLE_ID,
                 key: "editors",
-                nameEn: "Editors",
-                nameZh: null,
+                name: { en: "Editors" },
                 status: "active",
                 permissions: [],
                 memberCount: 0,
@@ -371,8 +374,12 @@ it.each(["roles", "email"] as const)(
     await fill('input[autocomplete="off"]', "New Person");
     await fill('input[type="email"]', "new@example.test");
     await fill('input[autocomplete="new-password"]', "AbcD2345EfgH6789");
-    await vi.waitFor(() => expect(document.querySelector('[aria-label="Editors"]')).not.toBeNull());
-    await act(async () => document.querySelector<HTMLElement>('[aria-label="Editors"]')?.click());
+    await vi.waitFor(() =>
+      expect(document.querySelector('[aria-label="Editors (editors)"]')).not.toBeNull(),
+    );
+    await act(async () =>
+      document.querySelector<HTMLElement>('[aria-label="Editors (editors)"]')?.click(),
+    );
     const mail = Array.from(document.querySelectorAll<HTMLElement>('[role="checkbox"]')).find(
       (element) => element.closest("label")?.textContent?.includes("Send a setup email"),
     );

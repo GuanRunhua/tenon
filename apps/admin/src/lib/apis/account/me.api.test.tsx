@@ -280,8 +280,7 @@ it("all six grant-affecting native mutation hooks refresh account.me without rej
       () =>
         update.mutateAsync({
           roleId: ACCOUNT.id,
-          nameEn: "Readers",
-          nameZh: null,
+          name: { en: "Readers", "zh-CN": null },
           permissions: [],
         }),
       () => remove.mutateAsync({ roleId: ACCOUNT.id }),

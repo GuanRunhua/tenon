@@ -11,6 +11,7 @@ For toolbar, filter-panel presentation, column settings, sizing, values and view
 - Derive route validateSearch with [createListSearchSchema](../../apps/admin/src/routes/_app/-utils/list-search.util.ts) from the concrete shared config and fixed caller mode. useTableSearch owns normalized search/input, partial setSearch, complete replaceSearch, clearFilters and conditional offset correction. Omitted options use offset; { pagination: "cursor" } selects cursor, and { syncToUrl: false } retains independent mounted state without URL writes. Keep inferred concrete config/caller types rather than widening to the structural SearchConfig boundary.
 - Import the card, createTableColumns, props/metadata types and TENON_TABLE_FEATURES from tenon-table.tsx. Private components keep their existing components/<name>/<name>.tsx layout and colocated tests; shared hooks/types/constants/utils/factories remain at the table owner. Generate native data columns from item-keyed page options; use native helper composition for actions/group/function-accessor columns. Page options supply headers, enum presentation, widths, formats and typed cell/currency callbacks without repeating field kinds. Keep native row/cell identity, permissions, settings and query result handling. Existing toolbar/empty/tools/height/actions options retain their behavior; no pagination or test-only draft props are added.
 - Derive keyword eligibility, field editors/operators, enum legal values and sort authority from createSearchConfig. ColumnMeta.search is false or { quickFilter?, advancedFilter? }; omitted flags inherit enabled field search, and advancedFilter governs the one Normal/RQB panel. Metadata cannot grant capability or erase retained criteria. String headers/meta.label and existing filterLabels supply presentation; enum maps label schema-owned choices and never become legal-value authority. Native custom columns retain valueType metadata and full-row/cell/nullable-enum type constraints; generated columns materialize it from shared fields.
+- Localized business maps opt into keyword: "localizedText" through shared config; this enables value-only server keyword search with TEXT presentation, never a flat field filter or sort. Custom cells use the shared locale resolver, retaining maps in Query/picker snapshots. Role requests/cache/URLs contain no locale; the resolver adds no translation request. The existing signed-in locale save invalidates the Router and may refresh the same list through its ordinary query lifecycle. Existing off-page picker snapshots keep their current refresh lifetime.
 - Place quick entries beside applicable visible leaf header labels as accessible filter-icon menus, with sort/filter buttons as siblings. Enum toggles support multiple schema-owned choices and commit immediately; clear removes that field only. Date ranges reuse the common range editor and require confirmation; other scalar controls preserve zero/false/empty/literal-all values. Queryable fields omitted from table columns remain in the panel, with no unmatched/group toolbar quick control. Global flags and meta.search hide entries without clearing applied values. Headers remain usable during pending/new-address failures without fabricated response data.
 - The controller/card reuse toListInput, Tenon tree/calendar validation and existing navigation/correction helpers; RQB adaptation stays at its editor edge. Unsupported ordinary URL values follow field-owned normalization, while invalid filter never becomes a dropped-tree/broader fallback or revives ignored flat values. The owning [Users API](../../apps/admin/src/lib/apis/user/get-user-list.api.ts) keeps generated keys, checked per-mode page schemas, Query context/signal, freshness and auth retirement. Rebuild native options from its generated key/original query function instead of spreading SDK union-correlated callbacks.
 
@@ -27,17 +28,17 @@ For toolbar, filter-panel presentation, column settings, sizing, values and view
 
 ## 4. Validation and error matrix
 
-| Condition | Result |
-| --- | --- |
-| Invalid list-owned ordinary URL value | Drop that value and replace only the owned slice; retain foreign values. |
+| Condition                                                             | Result                                                                                      |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Invalid list-owned ordinary URL value                                 | Drop that value and replace only the owned slice; retain foreign values.                    |
 | Invalid filter JSON/tree or converted filter date outside API profile | Retain validation failure; execute no broader fallback and revive no ignored flat criteria. |
-| Incomplete or over-limit draft | Retain editing state and show validation; valid empty Normal search may replace filter. |
-| RQB to Normal switch | Start empty ordinary draft; preserve applied filter/results until valid Normal Search. |
-| Pending new address with placeholder rows | Show previous rows/loading; do not correct pagination. |
-| Failed, fetching, unfetched-after-mount or obsolete-input response | Leave current state unchanged; use native read-error states. |
-| Fresh successful effective page/size differs | Replace owned pagination and reuse the effective-key response. |
-| New-address read failure | Show structured error/reference and Retry without previous-address rows. |
-| Same-address refresh failure | Retain its own successful Query data and refresh-error/Retry presentation. |
+| Incomplete or over-limit draft                                        | Retain editing state and show validation; valid empty Normal search may replace filter.     |
+| RQB to Normal switch                                                  | Start empty ordinary draft; preserve applied filter/results until valid Normal Search.      |
+| Pending new address with placeholder rows                             | Show previous rows/loading; do not correct pagination.                                      |
+| Failed, fetching, unfetched-after-mount or obsolete-input response    | Leave current state unchanged; use native read-error states.                                |
+| Fresh successful effective page/size differs                          | Replace owned pagination and reuse the effective-key response.                              |
+| New-address read failure                                              | Show structured error/reference and Retry without previous-address rows.                    |
+| Same-address refresh failure                                          | Retain its own successful Query data and refresh-error/Retry presentation.                  |
 
 ## 5. Base, good and bad cases
 

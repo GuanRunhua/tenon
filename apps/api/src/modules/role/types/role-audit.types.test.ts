@@ -9,7 +9,7 @@ import type {
 } from "./role-audit.types.ts";
 it("limits role history to metadata, permission changes and actual member identifiers", () => {
   expectTypeOf<keyof RoleAuditChanges>().toEqualTypeOf<
-    "key" | "nameEn" | "nameZh" | "permissions" | "deleted"
+    "key" | "name.en" | "name.zh-CN" | "permissions" | "deleted"
   >();
   expectTypeOf<NonNullable<RoleAuditedOperationResult<RoleTarget>["details"]>>().toEqualTypeOf<{
     addedUserIds?: string[];

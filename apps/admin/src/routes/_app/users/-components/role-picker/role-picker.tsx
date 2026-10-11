@@ -5,6 +5,7 @@ import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { useGetRoleList } from "#/lib/apis/role/get-role-list.api.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import type { RoleSummary } from "@tenon/contracts";
@@ -22,7 +23,8 @@ export function RolePicker({
   disabled = false,
 }: RolePickerProps) {
   const pickerId = useId();
-  const { t, i18n } = useTranslation(["role", "common"]);
+  const localize = useLocalizedText();
+  const { t } = useTranslation(["role", "common"]);
   const [page, setPage] = useState(1);
   const [keyword, setKeyword] = useState("");
   const [known, setKnown] = useState(() => new Map(initialRoles.map((role) => [role.id, role])));
@@ -39,9 +41,6 @@ export function RolePicker({
   }
   const rows = query.data?.items ?? [];
   const pagination = query.data?.pagination;
-  function name(role: RoleSummary) {
-    return i18n.language === "zh-CN" ? (role.nameZh ?? role.nameEn) : role.nameEn;
-  }
   return (
     <div className="grid gap-3">
       <Input
@@ -61,7 +60,7 @@ export function RolePicker({
         </span>
         {value.map((id) => {
           const role = rows.find((item) => item.id === id) ?? known.get(id);
-          const label = role ? name(role) : id;
+          const label = role ? `${localize(role.name)} (${role.key})` : id;
           return (
             <Button
               className="h-10 pointer-coarse:h-11"
@@ -113,7 +112,7 @@ export function RolePicker({
           >
             <Checkbox
               id={`${pickerId}-${role.id}`}
-              aria-label={name(role)}
+              aria-label={`${localize(role.name)} (${role.key})`}
               checked={value.includes(role.id)}
               disabled={disabled || (!value.includes(role.id) && value.length >= 100)}
               onCheckedChange={(checked) => {
@@ -124,7 +123,7 @@ export function RolePicker({
               }}
             />
             <span className="min-w-0">
-              <span className="block truncate">{name(role)}</span>
+              <span className="block truncate">{localize(role.name)}</span>
               <span className="text-xs text-muted-foreground">{role.key}</span>
             </span>
           </label>

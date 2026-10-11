@@ -78,6 +78,38 @@ function getEnumValues(root: z.ZodType): readonly [string, ...string[]] {
   return [first, ...rest];
 }
 
+// Localized keywords accept flat string objects with mandatory English, never filter/sort claims.
+function isLocalizedTextSchema(schema: z.ZodType): boolean {
+  if (!(schema instanceof z.ZodObject) || schema.shape.en?.safeParse(undefined).success !== false) {
+    return false;
+  }
+  const values = Object.values(schema.shape);
+  const { catchall } = schema.def;
+  if (catchall !== undefined && !(catchall instanceof z.ZodNever)) {
+    values.push(catchall);
+  }
+  return (
+    Object.hasOwn(schema.shape, "en") &&
+    values.every((value) => {
+      if (!(value instanceof z.ZodType)) {
+        return false;
+      }
+      let field = value;
+      while (field instanceof z.ZodOptional || field instanceof z.ZodReadonly) {
+        const inner = field.unwrap();
+        if (!(inner instanceof z.ZodType)) {
+          return false;
+        }
+        field = inner;
+      }
+      return (
+        field instanceof z.ZodString ||
+        (field instanceof z.ZodEnum && field.options.every((value) => typeof value === "string"))
+      );
+    })
+  );
+}
+
 // Presentation aliases retain the existing numeric and zoned-timestamp query families.
 function getFilterType(valueType: SearchField["valueType"]): FilterField["type"] {
   if (valueType === VALUE_TYPES.DATE) {
@@ -145,7 +177,7 @@ export function createSearchConfig<
       ): entry is [
         SearchCapabilityKey<Fields, "keyword">,
         NonNullable<Fields[SearchCapabilityKey<Fields, "keyword">]>,
-      ] => entry[1].keyword === true,
+      ] => entry[1].keyword === true || entry[1].keyword === "localizedText",
     )
     .map(([key]) => key);
   const sort: SearchSortKey<Fields>[] = entries
@@ -158,6 +190,15 @@ export function createSearchConfig<
     const schema = config.item.shape[key];
     if (!(schema instanceof z.ZodType) || RESERVED_KEYS.has(key)) {
       throw new Error(`Search field key collision: ${key}`);
+    }
+    if (
+      field.keyword === "localizedText" &&
+      (field.valueType !== VALUE_TYPES.TEXT ||
+        field.search ||
+        field.sort ||
+        !isLocalizedTextSchema(schema))
+    ) {
+      throw new Error(`Invalid localized-text keyword field: ${key}`);
     }
     if (field.valueType === VALUE_TYPES.DATE_TIME || field.valueType === VALUE_TYPES.DATE) {
       for (const suffix of ["from", "to"]) {

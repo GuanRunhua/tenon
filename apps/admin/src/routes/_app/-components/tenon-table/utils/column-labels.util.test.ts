@@ -2,7 +2,7 @@ import { createColumnHelper } from "@tanstack/react-table";
 import { expect, it } from "vite-plus/test";
 import { z } from "zod";
 
-import { createSearchConfig, VALUE_TYPES } from "@tenon/contracts";
+import { createSearchConfig, roleSearchConfig, VALUE_TYPES } from "@tenon/contracts";
 
 import { createTableColumns } from "../factories/table-columns.factory.ts";
 import type { TENON_TABLE_FEATURES } from "../tenon-table.tsx";
@@ -74,4 +74,12 @@ it("reads string labels and enum metadata from complete nested column definition
     enumOptions: { ready: { label: "common:actions.done" } },
   });
   expect(labels.get("group")?.isLeaf).toBe(false);
+});
+
+it("labels the raw Role name map column by its field key", () => {
+  const labels = getColumnLabels(
+    createTableColumns(roleSearchConfig, { name: { header: "Name" } }),
+  );
+  expect(labels.get("name")?.id).toBe("name");
+  expect(labels.get("name")?.label).toBe("Name");
 });

@@ -24,7 +24,12 @@ export function createListQuery<Definition extends SearchConfig, Table extends P
   const originalFields = columns(originalTable);
   // Reject incompatible mappings before either pagination mode can generate invalid SQL.
   for (const field of definition.search) {
-    if (!isTextColumn(getListColumn(originalFields, field))) {
+    const column = getListColumn(originalFields, field);
+    if (definition.fields[field]?.keyword === "localizedText") {
+      if (column.columnType !== "PgJsonb") {
+        throw new Error(`Localized-text search field must map to a JSONB column: ${field}`);
+      }
+    } else if (!isTextColumn(column)) {
       throw new Error(`Search field must map to a text column: ${field}`);
     }
   }
@@ -102,7 +107,7 @@ export function createListQuery<Definition extends SearchConfig, Table extends P
       where: (table: Table) =>
         and(
           compileFilterTree(input.filter, definition.filters, columns(table)),
-          compileKeyword(input.q, definition.search, columns(table)),
+          compileKeyword(input.q, definition.search, definition.fields, columns(table)),
         ) ?? sql`true`,
       orderBy: (table: Table) => orderBy(table, input.sort),
     };

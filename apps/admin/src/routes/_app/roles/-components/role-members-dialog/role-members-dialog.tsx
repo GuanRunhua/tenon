@@ -14,6 +14,7 @@ import {
   DialogFooter,
 } from "#/components/ui/dialog.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { useGetUserList } from "#/lib/apis/user/get-user-list.api.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { useTableActions } from "#/routes/_app/-hooks/use-table-actions.ts";
@@ -41,7 +42,8 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
   const actor = { ability, isSuperAdmin: me.isSuperAdmin };
   const canAddMembers = isAuthorized(actor, ROLE_POLICIES.addMembers.authorization);
   const canRemoveMembers = isAuthorized(actor, ROLE_POLICIES.removeMember.authorization);
-  const { t, i18n } = useTranslation(["role", "user", "common"]);
+  const localize = useLocalizedText();
+  const { t } = useTranslation(["role", "user", "common"]);
   const [page, setPage] = useState(1);
   const [keyword, setKeyword] = useState("");
   const query = useGetUserList({ roles: role.id, pageSize: 10, page, q: keyword || undefined });
@@ -73,7 +75,7 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
     modal.resolve();
     void modal.hide();
   }
-  const name = i18n.language === "zh-CN" ? (role.nameZh ?? role.nameEn) : role.nameEn;
+  const name = localize(role.name);
   return (
     <Dialog
       open={modal.visible}

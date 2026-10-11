@@ -4,26 +4,30 @@ import NiceModal from "@ebay/nice-modal-react";
 import { RiArrowDownSLine } from "@remixicon/react";
 import { revalidateLogic, useForm, useStore } from "@tanstack/react-form";
 import { useEffect, useRef, useState } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { useCreateRole } from "#/lib/apis/role/create-role.api.ts";
 import { useUpdateRole } from "#/lib/apis/role/update-role.api.ts";
 import { getErrorMessage, getFieldErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { FormDialog } from "#/routes/_app/-components/form-dialog/form-dialog.tsx";
 import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts";
+import { RoleNameFeedback } from "#/routes/_app/roles/-components/role-name-feedback/role-name-feedback.tsx";
 import type { Role } from "@tenon/contracts";
 import { createRoleInputSchema, updateRoleInputSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 
 import { PermissionFields } from "./components/permission-fields/permission-fields.tsx";
 const formSchema = createRoleInputSchema.extend({
-  nameZh: z
-    .string()
-    .trim()
-    .pipe(z.union([createRoleInputSchema.shape.nameZh.unwrap(), z.literal("")])),
+  name: createRoleInputSchema.shape.name.extend({
+    "zh-CN": z
+      .string()
+      .trim()
+      .pipe(z.union([createRoleInputSchema.shape.name.shape["zh-CN"].unwrap(), z.literal("")])),
+  }),
 });
 type RoleFormDialogProps = TableDialogProps<{
   role?: Role;
@@ -33,19 +37,20 @@ type RoleFormDialogProps = TableDialogProps<{
 export const RoleFormDialog = NiceModal.create(
   ({ role, onViewDeleted, ...dialog }: RoleFormDialogProps) => {
     const modal = NiceModal.useModal();
-    const { t, i18n } = useTranslation(["role", "common"]);
+    const localize = useLocalizedText();
+    const { t } = useTranslation(["role", "common"]);
     const create = useCreateRole();
     const update = useUpdateRole();
     const [isBasicsOpen, setIsBasicsOpen] = useState(role === undefined);
     const basicInputs = useRef(new Map<string, HTMLInputElement>());
     const [collision, setCollision] = useState<{
-      field: "nameEn" | "nameZh";
+      field: "name.en" | "name.zh-CN";
       error: TenonRemoteException;
     }>();
     const [deleted, setDeleted] = useState<{
       roleId: string;
       keyword: string;
-      field: "key" | "nameEn" | "nameZh";
+      field: "key" | "name.en" | "name.zh-CN";
     }>();
     const isMounted = useRef(false);
     useEffect(() => {
@@ -57,37 +62,20 @@ export const RoleFormDialog = NiceModal.create(
     const form = useForm({
       defaultValues: {
         key: role?.key ?? "",
-        nameEn: role?.nameEn ?? "",
-        nameZh: role?.nameZh ?? "",
+        name: { en: role?.name.en ?? "", "zh-CN": role?.name["zh-CN"] ?? "" },
         permissions: role?.permissions ?? [],
       },
       validationLogic: revalidateLogic(),
       validators: { onDynamic: formSchema },
       listeners: {
         onChange: ({ fieldApi }) => {
-          setCollision((previous) =>
-            previous &&
-            (previous.field === fieldApi.name ||
-              (previous.field === "nameZh" &&
-                fieldApi.name === "nameEn" &&
-                fieldApi.form.state.values.nameZh.trim() === ""))
-              ? undefined
-              : previous,
-          );
-          setDeleted((previous) =>
-            previous &&
-            (previous.field === fieldApi.name ||
-              (previous.field === "nameZh" &&
-                fieldApi.name === "nameEn" &&
-                fieldApi.form.state.values.nameZh.trim() === ""))
-              ? undefined
-              : previous,
-          );
+          setCollision((previous) => (previous?.field === fieldApi.name ? undefined : previous));
+          setDeleted((previous) => (previous?.field === fieldApi.name ? undefined : previous));
         },
       },
     });
     const invalidBasic = useStore(form.store, (state) =>
-      (["key", "nameEn", "nameZh"] as const).find(
+      (["key", "name.en", "name.zh-CN"] as const).find(
         (name) => (state.fieldMeta[name]?.errors.length ?? 0) > 0,
       ),
     );
@@ -123,7 +111,7 @@ export const RoleFormDialog = NiceModal.create(
         title={
           role
             ? t("dialog.editTitle", {
-                name: i18n.language === "zh-CN" ? (role.nameZh ?? role.nameEn) : role.nameEn,
+                name: localize(role.name),
               })
             : t("dialog.createTitle")
         }
@@ -134,35 +122,37 @@ export const RoleFormDialog = NiceModal.create(
         }
         submitLabel={t("dialog.save")}
         fieldErrors={{ ROLE_KEY_TAKEN: "key", ROLE_KEY_BELONGS_TO_DELETED_ROLE: "key" }}
-        onSubmit={async (value, acknowledge) => {
+        onSubmit={async (rawValue, acknowledge) => {
+          // FormDialog submits raw values; compare normalized translations rather than dirty flags.
+          const value = formSchema.parse(rawValue);
+          const name = {
+            en: value.name.en,
+            ...(value.name["zh-CN"] ? { "zh-CN": value.name["zh-CN"] } : {}),
+          };
           try {
-            const nameZh = value.nameZh.trim();
             const result = role
               ? await update.mutateAsync(
                   updateRoleInputSchema.parse({
                     roleId: role.id,
-                    nameEn: value.nameEn,
-                    nameZh: nameZh || null,
+                    name: {
+                      ...(name.en !== role.name.en.trim() ? { en: name.en } : {}),
+                      ...(name["zh-CN"] !== role.name["zh-CN"]?.trim()
+                        ? { "zh-CN": name["zh-CN"] ?? null }
+                        : {}),
+                    },
                     permissions: value.permissions,
                   }),
                 )
               : await create.mutateAsync(
                   createRoleInputSchema.parse({
                     key: value.key,
-                    nameEn: value.nameEn,
-                    ...(nameZh ? { nameZh } : {}),
+                    name,
                     permissions: value.permissions,
                   }),
                 );
             acknowledge({
               rowId: result.roleId,
-              message: (
-                <Trans
-                  ns="role"
-                  i18nKey={role ? "feedback.update" : "feedback.create"}
-                  values={{ name: value.nameEn.trim() }}
-                />
-              ),
+              message: <RoleNameFeedback kind={role ? "update" : "create"} name={name} />,
             });
           } catch (error) {
             if (!isMounted.current) {
@@ -174,18 +164,19 @@ export const RoleFormDialog = NiceModal.create(
                 error.code === TENON_ERRORS.ROLE_NAME_BELONGS_TO_DELETED_ROLE.code
               ) {
                 const data = z
-                  .object({ locale: z.enum(["en", "zh-CN"]), roleId: z.uuid().optional() })
+                  .union([
+                    TENON_ERRORS.ROLE_NAME_TAKEN.data,
+                    TENON_ERRORS.ROLE_NAME_BELONGS_TO_DELETED_ROLE.data,
+                  ])
                   .safeParse(error.data);
                 if (data.success) {
-                  setCollision({ field: data.data.locale === "en" ? "nameEn" : "nameZh", error });
-                  if (data.data.roleId) {
+                  const field = data.data.locale === "en" ? "name.en" : "name.zh-CN";
+                  setCollision({ field, error });
+                  if ("roleId" in data.data) {
                     setDeleted({
                       roleId: data.data.roleId,
-                      field: data.data.locale === "en" ? "nameEn" : "nameZh",
-                      keyword:
-                        data.data.locale === "en"
-                          ? value.nameEn.trim()
-                          : value.nameZh.trim() || value.nameEn.trim(),
+                      field,
+                      keyword: value.name[data.data.locale],
                     });
                   }
                   return;
@@ -239,7 +230,13 @@ export const RoleFormDialog = NiceModal.create(
             className="max-h-40 overflow-y-auto overscroll-contain sm:max-h-[28dvh]"
           >
             <div className="grid gap-3 border-t p-3 md:grid-cols-3">
-              {(["key", "nameEn", "nameZh"] as const).map((name) => (
+              {(
+                [
+                  { name: "key", label: "key" },
+                  { name: "name.en", label: "nameEn" },
+                  { name: "name.zh-CN", label: "nameZh" },
+                ] as const
+              ).map(({ name, label }) => (
                 <form.Field key={name} name={name}>
                   {(field) => (
                     <Field.Root
@@ -247,7 +244,7 @@ export const RoleFormDialog = NiceModal.create(
                       invalid={field.state.meta.errors.length > 0 || collision?.field === name}
                     >
                       <Field.Label className="text-sm font-medium">
-                        {t(`fields.${name}`)}
+                        {t(`fields.${label}`)}
                       </Field.Label>
                       <Input
                         ref={(element) => {

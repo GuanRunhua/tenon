@@ -3,6 +3,7 @@ import {
   check,
   foreignKey,
   index,
+  jsonb,
   pgTableCreator,
   primaryKey,
   text,
@@ -10,6 +11,8 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+
+import type { LocalizedText } from "@tenon/contracts/schemas";
 
 import { users } from "./auth.table.ts";
 const pgTable = pgTableCreator((name) => name, "snake_case");
@@ -20,8 +23,7 @@ export const roles = pgTable(
       .primaryKey()
       .default(sql`uuidv7()`),
     key: text().notNull().unique("roles_key_key"),
-    nameEn: text().notNull(),
-    nameZh: text(),
+    name: jsonb().$type<LocalizedText>().notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp({ withTimezone: true }),
@@ -31,16 +33,9 @@ export const roles = pgTable(
       "roles_key_check",
       sql`${table.key} ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(${table.key}) between 2 and 64`,
     ),
-    check(
-      "roles_name_en_check",
-      sql`char_length(${table.nameEn}) between 1 and 64 and ${table.nameEn} = btrim(${table.nameEn})`,
-    ),
-    check(
-      "roles_name_zh_check",
-      sql`${table.nameZh} is null or (char_length(${table.nameZh}) between 1 and 64 and ${table.nameZh} = btrim(${table.nameZh}))`,
-    ),
-    uniqueIndex("roles_name_en_key").on(sql`lower(${table.nameEn})`),
-    uniqueIndex("roles_name_zh_key").on(sql`lower(coalesce(${table.nameZh}, ${table.nameEn}))`),
+    check("roles_name_check", sql`roles_name_is_valid(${table.name})`),
+    uniqueIndex("roles_name_en_key").on(sql`lower(${table.name}->>'en')`),
+    uniqueIndex("roles_name_zh_key").on(sql`lower(${table.name}->>'zh-CN')`),
   ],
 );
 export const rolePermissions = pgTable(
