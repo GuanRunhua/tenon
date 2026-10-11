@@ -209,10 +209,10 @@ export function createAppearanceEditor({
   async function changeAppearance(
     patch: UpdatePreferencesInput,
     transition: Parameters<typeof runThemeTransition>[0],
-  ) {
+  ): Promise<boolean> {
     const operation = beginAppearanceChange();
     if (!operation) {
-      return;
+      return false;
     }
     const cacheIdentity = getAccountCacheIdentity(queryClient);
     const isCurrent = () => isOwnerCurrent(queryClient, operation, cacheIdentity);
@@ -226,11 +226,12 @@ export function createAppearanceEditor({
       (error: unknown) => ({ isSuccess: false as const, error }),
     );
     let hasSaved = false;
+    let didAcknowledge = false;
     try {
       if (operation.canSave) {
         await save(patch);
         if (!isCurrent()) {
-          return;
+          return false;
         }
         hasSaved = true;
       }
@@ -247,7 +248,7 @@ export function createAppearanceEditor({
       // Finish or skip the snapshot before rolling back, so a late callback cannot restore a failed preview.
       await visual;
       if (!isCurrent()) {
-        return;
+        return false;
       }
       const confirmed = operation.canSave
         ? (getCachedAccount(queryClient)?.appearance ?? operation.before)
@@ -255,8 +256,10 @@ export function createAppearanceEditor({
       rejectAppearanceChange(operation, confirmed, toAppearanceFailure(error, hasSaved));
     } finally {
       await visual;
+      didAcknowledge = hasSaved && isCurrent();
       finishAppearanceChange(operation);
     }
+    return didAcknowledge;
   }
 
   return { changeAppearance, previewChange, commitPreview, handleCacheChange, dispose };

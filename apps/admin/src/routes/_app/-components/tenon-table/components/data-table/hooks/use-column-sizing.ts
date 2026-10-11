@@ -40,11 +40,7 @@ export function useColumnSizing(settings: ReturnType<typeof useTableSettings>, w
     undefined,
   );
   const baseSizes = liveSizes ?? settings.value.sizes;
-  const applied = getAppliedTablePinning(
-    { ...settings.value, sizes: baseSizes },
-    settings.desktop,
-    width,
-  );
+  const applied = getAppliedTablePinning({ ...settings.value, sizes: baseSizes }, width);
   const sizes = getTableColumnSizes(
     settings.defaults,
     { ...settings.value, sizes: baseSizes, pinning: applied.pinning },

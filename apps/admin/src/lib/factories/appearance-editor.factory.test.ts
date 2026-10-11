@@ -236,3 +236,59 @@ it("keeps a newer deletion through a slow full acknowledgement and flushes it af
   await first;
   expect(getAppearanceSnapshot().isChanging).toBe(false);
 });
+
+it("reports only current authenticated acknowledgements to confirmed reset and preset consumers", async () => {
+  const { editor, requests, queryClient } = createEditor();
+  const saving = editor.changeAppearance({ radius: 0 }, { kind: "immediate" });
+  expect(await editor.changeAppearance({ radius: 16 }, { kind: "immediate" })).toBe(false);
+  requests[0]?.resolve();
+  expect(await saving).toBe(true);
+  const rejected = editor.changeAppearance({ radius: 2 }, { kind: "immediate" });
+  requests[1]?.reject(new Error("Rejected"));
+  expect(await rejected).toBe(false);
+  const retired = editor.changeAppearance({ radius: 4 }, { kind: "immediate" });
+  removeCachedAccount(queryClient);
+  requests[2]?.resolve();
+  expect(await retired).toBe(false);
+});
+
+it("does not report a guest local preview as a server acknowledgement", async () => {
+  const { editor, save } = createEditor({ isGuest: true });
+  expect(await editor.changeAppearance({ themeMode: "dark" }, { kind: "immediate" })).toBe(false);
+  expect(save).not.toHaveBeenCalled();
+});
+
+it("reports a real ACK despite native visual completion failure and retains reload recovery without repeating the write", async () => {
+  const { editor, requests, save } = createEditor();
+  vi.stubGlobal("window", {
+    innerWidth: 1440,
+    innerHeight: 900,
+    matchMedia: () => ({ matches: false }),
+  });
+  vi.stubGlobal("document", {
+    documentElement: document.documentElement,
+    startViewTransition: (update: () => void) => {
+      update();
+      throw new Error("Native completion failed after update");
+    },
+  });
+  const saving = editor.changeAppearance({ radius: 0 }, { kind: "fade" });
+  requests[0]?.resolve();
+  expect(await saving).toBe(true);
+  expect(getAppearanceSnapshot().failure?.kind).toBe("completion");
+  expect(getAppearanceSnapshot().appearance.radius).toBe(0);
+  expect(await editor.changeAppearance({ radius: 0 }, { kind: "fade" })).toBe(false);
+  expect(save).toHaveBeenCalledOnce();
+});
+
+it("returns false for uncertain and quiet-cancelled discrete writes", async () => {
+  const { editor, requests } = createEditor();
+  const cancelled = editor.changeAppearance({ radius: 0 }, { kind: "immediate" });
+  requests[0]?.reject(new TenonCommunicationException("cancelled"));
+  expect(await cancelled).toBe(false);
+  expect(getAppearanceSnapshot().failure).toBeUndefined();
+  const uncertain = editor.changeAppearance({ radius: 0 }, { kind: "immediate" });
+  requests[1]?.reject(new TenonCommunicationException("network"));
+  expect(await uncertain).toBe(false);
+  expect(getAppearanceSnapshot().failure?.kind).toBe("unconfirmed");
+});

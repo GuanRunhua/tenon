@@ -3,6 +3,8 @@ import type { CSSProperties } from "react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Watermark } from "#/components/appearance/watermark/watermark.tsx";
+import { LocaleChangeProvider } from "#/components/locale/locale-change-provider/locale-change-provider.tsx";
 import { SidebarProvider } from "#/components/ui/sidebar.tsx";
 import { TooltipProvider } from "#/components/ui/tooltip.tsx";
 import { useActivePagePath, usePageTabs } from "#/hooks/use-page-tabs.ts";
@@ -66,45 +68,48 @@ export function AppLayout() {
     <LazyMotion features={domMax} strict>
       <MotionConfig reducedMotion="user">
         <TooltipProvider>
-          <AppFrameContext.Provider value={frame}>
-            <SidebarProvider
-              ref={frameRef}
-              open={open}
-              onOpenChange={changeOpen}
-              openMobile={mobileOpen}
-              onOpenMobileChange={setMobileOpen}
-              hasSideNavigation={projection.hasSide}
-              style={style}
-              data-app-frame=""
-              data-navigation-mode={layout.navigationMode}
-              data-scroll-mode={layout.scrollMode}
-              data-top-fixed={isTopFixed}
-              data-has-side={!isMobile && projection.hasSide}
-              data-scroll-restoration-id={
-                layout.scrollMode === "layout" ? MAIN_CONTENT_ID : INACTIVE_PAGE_SCROLL_ID
-              }
-              className="app-frame h-dvh min-h-0 flex-col bg-canvas"
-            >
-              <a
-                href={`#${MAIN_CONTENT_ID}`}
-                className="fixed top-3 left-3 z-50 inline-flex h-10 -translate-y-[calc(100%+1rem)] items-center rounded-lg bg-brand px-3 font-medium text-brand-foreground outline-offset-2 outline-ring focus:translate-y-0 focus-visible:outline-2 motion-safe:transition-transform pointer-coarse:h-11"
-                onClick={(event) => {
-                  event.preventDefault();
-                  mainRef.current?.focus();
-                }}
+          <LocaleChangeProvider>
+            <AppFrameContext.Provider value={frame}>
+              <SidebarProvider
+                ref={frameRef}
+                open={open}
+                onOpenChange={changeOpen}
+                openMobile={mobileOpen}
+                onOpenMobileChange={setMobileOpen}
+                hasSideNavigation={projection.hasSide}
+                style={style}
+                data-app-frame=""
+                data-navigation-mode={layout.navigationMode}
+                data-scroll-mode={layout.scrollMode}
+                data-top-fixed={isTopFixed}
+                data-has-side={!isMobile && projection.hasSide}
+                data-scroll-restoration-id={
+                  layout.scrollMode === "layout" ? MAIN_CONTENT_ID : INACTIVE_PAGE_SCROLL_ID
+                }
+                className="app-frame h-dvh min-h-0 flex-col bg-canvas"
               >
-                {t("navigation.skipToContent")}
-              </a>
-              <AppHeader />
-              <div className="app-frame-body flex min-h-0 flex-1">
-                <AppSidebar />
-                <Subpanel />
-                <ContentColumn mainRef={mainRef}>
-                  <PageContent key={contentKey} />
-                </ContentColumn>
-              </div>
-            </SidebarProvider>
-          </AppFrameContext.Provider>
+                <a
+                  href={`#${MAIN_CONTENT_ID}`}
+                  className="fixed top-3 left-3 z-50 inline-flex h-10 -translate-y-[calc(100%+1rem)] items-center rounded-lg bg-brand px-3 font-medium text-brand-foreground outline-offset-2 outline-ring focus:translate-y-0 focus-visible:outline-2 motion-safe:transition-transform pointer-coarse:h-11"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    mainRef.current?.focus();
+                  }}
+                >
+                  {t("navigation.skipToContent")}
+                </a>
+                <Watermark />
+                <AppHeader />
+                <div className="app-frame-body flex min-h-0 flex-1">
+                  <AppSidebar />
+                  <Subpanel />
+                  <ContentColumn mainRef={mainRef}>
+                    <PageContent key={contentKey} />
+                  </ContentColumn>
+                </div>
+              </SidebarProvider>
+            </AppFrameContext.Provider>
+          </LocaleChangeProvider>
         </TooltipProvider>
       </MotionConfig>
     </LazyMotion>

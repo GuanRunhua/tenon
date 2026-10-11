@@ -2330,3 +2330,101 @@ it("keeps the named table focused when a real menu popup finishes its exit after
   expect(document.activeElement?.getAttribute("tabindex")).toBe("-1");
   parent?.append(trigger);
 });
+
+it("caps phone pins from the actual scrollport observer, restores wide pins and persists only the completed native width gesture", async () => {
+  let measuredWidth = 900;
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => measuredWidth);
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  let notify: (() => void) | undefined;
+  class PhoneObserver implements ResizeObserver {
+    callback: ResizeObserverCallback;
+    constructor(callback: ResizeObserverCallback) {
+      this.callback = callback;
+    }
+    observe(target: Element) {
+      if (target.getAttribute("data-slot") === "table-container") {
+        notify = () =>
+          this.callback(
+            [
+              {
+                target,
+                contentRect: new DOMRect(0, 0, measuredWidth, 0),
+                borderBoxSize: [],
+                contentBoxSize: [],
+                devicePixelContentBoxSize: [],
+              },
+            ],
+            this,
+          );
+      }
+    }
+    unobserve() {}
+    disconnect() {}
+  }
+  vi.stubGlobal("ResizeObserver", PhoneObserver);
+  const saved: TenonTableSettings = {
+    sizes: { title: 240, status: 200 },
+    order: ["title", "status"],
+    pinning: { start: ["title"], end: ["status"] },
+  };
+  const bytes = JSON.stringify(saved);
+  const onChange = vi.fn<(next: TenonTableSettings | null) => void>();
+  const fixture = await mountCard({ settings: { value: saved, onChange } });
+  await waitForCard(() =>
+    expect(fixture.container.querySelector("tbody")?.textContent).toContain("First record"),
+  );
+  function cells() {
+    return [...fixture.container.querySelectorAll<HTMLElement>("tbody tr:first-child td")].filter(
+      (cell) => !cell.hasAttribute("data-spacer"),
+    );
+  }
+  expect(cells().map((cell) => cell.style.position)).toStrictEqual(["sticky", "sticky"]);
+  await act(async () => {
+    measuredWidth = 300;
+    notify?.();
+  });
+  expect(cells().map((cell) => cell.style.position)).toStrictEqual(["", "sticky"]);
+  expect(fixture.container.querySelector("table")?.style.getPropertyValue("--col-1-size")).toBe(
+    "200px",
+  );
+  await act(async () => {
+    measuredWidth = 180;
+    notify?.();
+  });
+  expect(cells().map((cell) => cell.style.position)).toStrictEqual(["", ""]);
+  await act(async () => {
+    measuredWidth = 900;
+    notify?.();
+  });
+  expect(cells().map((cell) => cell.style.position)).toStrictEqual(["sticky", "sticky"]);
+  expect(onChange).not.toHaveBeenCalled();
+  expect(JSON.stringify(saved)).toBe(bytes);
+  const handle = fixture.container.querySelector<HTMLElement>(
+    '[role="separator"][aria-label="Resize Record title"]',
+  );
+  await act(async () =>
+    handle?.dispatchEvent(new MouseEvent("mousedown", { clientX: 100, bubbles: true })),
+  );
+  await act(async () =>
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX: 132, bubbles: true })),
+  );
+  await act(async () => {
+    measuredWidth = 300;
+    notify?.();
+  });
+  expect(cells().map((cell) => cell.style.position)).toStrictEqual(["", "sticky"]);
+  expect(onChange).not.toHaveBeenCalled();
+  await act(async () =>
+    document.dispatchEvent(new MouseEvent("mouseup", { clientX: 132, bubbles: true })),
+  );
+  expect(onChange).toHaveBeenCalledOnce();
+  expect(onChange.mock.calls[0]?.[0]?.sizes).toStrictEqual({ title: 272, status: 200 });
+  expect(onChange.mock.calls[0]?.[0]?.pinning).toStrictEqual(saved.pinning);
+  expect(onChange.mock.calls[0]?.[0]?.order).toStrictEqual(saved.order);
+  expect(JSON.stringify(saved)).toBe(bytes);
+  expect(fixture.request).toHaveBeenCalledOnce();
+});

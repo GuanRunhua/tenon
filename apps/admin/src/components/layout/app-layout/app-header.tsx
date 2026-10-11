@@ -13,6 +13,7 @@ import { cn } from "#/lib/utils/class-names.util.ts";
 import { AccountMenu } from "./account-menu.tsx";
 import { AppBreadcrumb } from "./app-breadcrumb.tsx";
 import { HeaderNavigation } from "./components/header-navigation/header-navigation.tsx";
+import { NavigationSearch } from "./components/navigation-search/navigation-search.tsx";
 import { useAppFrame } from "./hooks/use-app-frame.ts";
 
 // The full-width top-bar card above the sidebar and content: the sidebar toggle, the brand linking
@@ -88,8 +89,9 @@ export function AppHeader() {
             </div>
           )}
         <div data-app-utilities="" className="ml-auto flex shrink-0 items-center gap-0.5">
-          <ThemeToggle />
-          <LanguageSelector isCompact />
+          <NavigationSearch />
+          {appearance.isThemeSwitchVisible && <ThemeToggle />}
+          {appearance.isLanguageSwitchVisible && <LanguageSelector isCompact />}
           <SettingsSheet />
           <AccountMenu />
         </div>

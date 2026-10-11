@@ -156,35 +156,35 @@ it("keeps absent ids when current settings are written back", () => {
   expect(merged.sizes?.secret).toBe(123);
   expect(merged.density).toBe("comfortable");
 });
-it("respects saved start/end pins on narrow screens", () => {
+it("caps oversized saved start/end pins on narrow screens without dropping their intent", () => {
   const saved = reconcileTableSettings(DEFAULTS, {
     pinning: { start: ["actions"], end: ["title"] },
   });
-  expect(getAppliedTablePinning(saved, false, 332)).toStrictEqual({
-    pinning: { start: ["actions"], end: ["title"] },
-    isCapped: false,
+  expect(getAppliedTablePinning(saved, 332)).toStrictEqual({
+    pinning: { start: ["actions"], end: [] },
+    isCapped: true,
   });
 });
 it("keeps explicitly unpinned Actions unpinned on narrow screens", () => {
   const saved = reconcileTableSettings(DEFAULTS, { pinning: { start: [], end: [] } });
-  expect(getAppliedTablePinning(saved, false, 332)).toStrictEqual({
+  expect(getAppliedTablePinning(saved, 332)).toStrictEqual({
     pinning: { start: [], end: [] },
     isCapped: false,
   });
 });
 it("uses reconciled defaults only without saved choices and filters hidden/disallowed pins", () => {
-  expect(getAppliedTablePinning(reconcileTableSettings(DEFAULTS, null), false, 332)).toStrictEqual({
-    pinning: { start: ["title"], end: ["actions"] },
-    isCapped: false,
+  expect(getAppliedTablePinning(reconcileTableSettings(DEFAULTS, null), 332)).toStrictEqual({
+    pinning: { start: [], end: ["actions"] },
+    isCapped: true,
   });
   const saved = reconcileTableSettings(DEFAULTS, {
     hidden: ["added"],
     pinning: { start: ["added", "status"], end: ["title"] },
   });
   expect(saved.pinning).toStrictEqual({ start: ["added"], end: ["title"] });
-  expect(getAppliedTablePinning(saved, false, 332)).toStrictEqual({
-    pinning: { start: [], end: ["title"] },
-    isCapped: false,
+  expect(getAppliedTablePinning(saved, 332)).toStrictEqual({
+    pinning: { start: [], end: [] },
+    isCapped: true,
   });
 });
 it("caps the inner pin of the wider section without changing saved choices", () => {
@@ -196,12 +196,12 @@ it("caps the inner pin of the wider section without changing saved choices", () 
     ]),
   );
   const saved = reconcileTableSettings(defaults, { pinning: { start: ["a", "b"], end: ["c"] } });
-  expect(getAppliedTablePinning(saved, true, 600)).toStrictEqual({
+  expect(getAppliedTablePinning(saved, 600)).toStrictEqual({
     pinning: { start: ["a"], end: ["c"] },
     isCapped: true,
   });
   expect(saved.pinning.start).toStrictEqual(["a", "b"]);
-  expect(getAppliedTablePinning(saved, true, 300).pinning).toStrictEqual({
+  expect(getAppliedTablePinning(saved, 300).pinning).toStrictEqual({
     start: [],
     end: ["c"],
   });
@@ -212,4 +212,24 @@ it("pins at the inner edge and unpins without changing the manual order", () => 
   expect(pinned.pinning.end).toStrictEqual(["added", "actions"]);
   expect(pinTableColumn(pinned, "added", "start").pinning.start).toStrictEqual(["title", "added"]);
   expect(pinTableColumn(pinned, "added", false).order).toStrictEqual(settings.order);
+});
+
+it("leaves a third of a phone scrollport free without writing saved pin intent", () => {
+  const defaults = getTableSettingsDefaults(
+    HELPER.columns([
+      HELPER.display({ id: "a", size: 200 }),
+      HELPER.display({ id: "b", size: 200 }),
+      HELPER.display({ id: "c", size: 200 }),
+    ]),
+  );
+  const saved = reconcileTableSettings(defaults, { pinning: { start: ["a", "b"], end: ["c"] } });
+  const before = JSON.stringify(saved);
+  expect(getAppliedTablePinning(saved, 300)).toStrictEqual({
+    pinning: { start: [], end: ["c"] },
+    isCapped: true,
+  });
+  expect(getAppliedTablePinning(saved, 180).pinning).toStrictEqual({ start: [], end: [] });
+  expect(JSON.stringify(saved)).toBe(before);
+  expect(getAppliedTablePinning(saved, 0).pinning).toStrictEqual(saved.pinning);
+  expect(getAppliedTablePinning(saved, 1200).pinning).toStrictEqual(saved.pinning);
 });

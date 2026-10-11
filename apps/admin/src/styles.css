@@ -1364,6 +1364,7 @@ html[data-vt="fade"]::view-transition-new(root) {
   [role="menuitem"],
   [role="menuitemcheckbox"],
   [role="menuitemradio"],
+  [role="option"],
   [data-slot="sidebar-wrapper"] > header a[href="/"] {
     min-height: 44px;
   }
@@ -1898,4 +1899,63 @@ html[data-vt="fade"]::view-transition-new(root) {
 }
 .app-rail-entry {
   height: auto;
+}
+
+/* Settings navigation and recovery stay stationary; each mounted group owns its browse position. */
+.settings-group-list {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  overflow-x: auto;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.settings-group-tab {
+  flex: 1 0 auto;
+  min-height: 40px;
+  padding: 8px;
+  border-radius: var(--radius-md);
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+.settings-group-tab[data-active] {
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 600;
+}
+.settings-group-tab:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.settings-group-panel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.settings-group-panel[hidden] {
+  display: none;
+}
+@media (pointer: coarse) {
+  .settings-group-tab {
+    min-height: 44px;
+  }
+}
+.app-watermark {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0.12;
+  mix-blend-mode: difference;
+  forced-color-adjust: none;
+  background-repeat: repeat;
+}
+@media (forced-colors: active) {
+  .settings-group-tab[data-active],
+  .settings-group-tab:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }

@@ -1,10 +1,9 @@
 import { RiGlobalLine } from "@remixicon/react";
-import { useQueryClient } from "@tanstack/react-query";
-import { useRouteContext, useRouter } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
+import { LocaleChangeProvider } from "#/components/locale/locale-change-provider/locale-change-provider.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
   DropdownMenu,
@@ -15,143 +14,59 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
-import { getAccountCacheIdentity, getCachedAccount } from "#/lib/apis/account/me.api.ts";
-import { useUpdateLocale } from "#/lib/apis/account/update-locale.api.ts";
+import { useOptionalLocaleChange } from "#/hooks/use-locale-change.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
-import { getErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
-import { applyLocale, loadLocale } from "#/lib/utils/locale.util.ts";
-import { localeSchema } from "@tenon/contracts";
-import { TenonCommunicationException } from "@tenon/exceptions";
 
-// Both layouts use a fixed-width globe trigger; the signed-in top bar uses its compact 36px form.
-type LanguageSelectorProps = { isCompact?: boolean };
-
-// Save only available language resources and distinguish an accepted save from a failed UI refresh.
-export function LanguageSelector({ isCompact = false }: LanguageSelectorProps) {
+type LanguageSelectorProps = { isCompact?: boolean; isLabelVisible?: boolean };
+// Signed-in consumers use the frame owner; the guest layout retains its original local wrapper.
+export function LanguageSelector(props: LanguageSelectorProps) {
+  const owner = useOptionalLocaleChange();
+  return owner ? (
+    <LanguageControl {...props} />
+  ) : (
+    <LocaleChangeProvider>
+      <LanguageControl {...props} />
+    </LocaleChangeProvider>
+  );
+}
+function LanguageControl({ isCompact = false, isLabelVisible = false }: LanguageSelectorProps) {
+  const owner = useOptionalLocaleChange();
   const { t, i18n } = useTranslation(["common"]);
-  // The application and guest layouts both put the current account in route context.
-  const { me } = useRouteContext({ strict: false });
-  const router = useRouter();
-  const queryClient = useQueryClient();
-  const isChanging = useRef(false);
-  const mutation = useUpdateLocale();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isLoadFailed, setIsLoadFailed] = useState(false);
-  const [hasCompletionFailed, setHasCompletionFailed] = useState(false);
+  if (!owner) {
+    throw new Error("Language selector requires its locale owner");
+  }
   const items = [
     { value: "zh-CN", label: t("language.chinese") },
     { value: "en", label: t("language.english") },
   ];
   const current = items.find((item) => item.value === i18n.language)?.label;
-
-  // Once a save is acknowledged, a failed layout refresh offers reload rather than another write.
-  async function changeLocale(value: unknown) {
-    const parsed = localeSchema.safeParse(value);
-    if (
-      !parsed.success ||
-      parsed.data === i18n.language ||
-      isChanging.current ||
-      hasCompletionFailed ||
-      isUnconfirmedWrite(mutation.error)
-    ) {
-      return;
-    }
-    const origin = getAccountCacheIdentity(queryClient);
-    const isCurrentOperation = () =>
-      getAccountCacheIdentity(queryClient) === origin &&
-      getCachedAccount(queryClient)?.id === me?.id;
-    if (!isCurrentOperation()) {
-      return;
-    }
-    isChanging.current = true;
-    // A new choice clears the previous failure, whether a failed save or a failed file load.
-    setIsLoadFailed(false);
-    mutation.reset();
-    let hasSaved = false;
-    try {
-      // A language whose files fail to load is neither saved nor applied; report it like a failed
-      // save. The API saves a language only after first-password setup; until then it stays in the
-      // browser.
-      if (me && !me.isPasswordSetupRequired) {
-        try {
-          await loadLocale(i18n, parsed.data);
-        } catch {
-          if (isCurrentOperation()) {
-            setIsLoadFailed(true);
-            setIsMenuOpen(true);
-          }
-          return;
-        }
-        if (!isCurrentOperation()) {
-          return;
-        }
-        await mutation.mutateAsync({ locale: parsed.data });
-        hasSaved = true;
-        if (!isCurrentOperation()) {
-          return;
-        }
-        // The saved account replaced the cached one; rerun the layout to apply its language.
-        await router.invalidate();
-      } else {
-        try {
-          await applyLocale(i18n, parsed.data, isCurrentOperation);
-        } catch {
-          if (isCurrentOperation()) {
-            setIsLoadFailed(true);
-            setIsMenuOpen(true);
-          }
-          return;
-        }
-      }
-      if (isCurrentOperation()) {
-        setIsMenuOpen(false);
-      }
-    } catch (error) {
-      if (!isCurrentOperation()) {
-        return;
-      }
-      // Mutation failures retain their own error; a later refresh failure must not imply the save failed.
-      if (hasSaved) {
-        setHasCompletionFailed(true);
-      }
-      const isCancelled =
-        error instanceof TenonCommunicationException && error.reason === "cancelled";
-      setIsMenuOpen(!isCancelled);
-    } finally {
-      isChanging.current = false;
-    }
-  }
-
-  let errorMessage: string | undefined;
-  if (hasCompletionFailed) {
-    errorMessage = t("errors.completionFailed");
-  } else if (isLoadFailed) {
-    errorMessage = t("errors.generic");
-  } else if (mutation.isError) {
-    errorMessage = getErrorMessage(mutation.error, t, "write");
-  }
-
+  const { errorMessage } = owner;
   return (
     <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-sm">
-      {mutation.isPending && <output className="sr-only">{t("language.saving")}</output>}
+      {owner.isBusy && <output className="sr-only">{t("language.saving")}</output>}
       <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
         <DropdownMenuTrigger
           openOnHover
-          disabled={mutation.isPending}
+          disabled={owner.isBusy}
           aria-label={t("language.current", { language: current })}
-          aria-busy={mutation.isPending}
+          aria-busy={owner.isBusy}
           render={
             <Button
               type="button"
+              data-form-control={isLabelVisible ? "" : undefined}
               variant="ghost"
               className={cn(
-                "size-10 p-0 data-popup-open:bg-muted pointer-coarse:size-11",
+                isLabelVisible
+                  ? "h-10 gap-2 px-3 pointer-coarse:min-h-11"
+                  : "size-10 p-0 data-popup-open:bg-muted pointer-coarse:size-11",
                 isCompact && "size-9 focus-visible:ring-2 focus-visible:ring-ring",
               )}
             />
           }
         >
           <RiGlobalLine aria-hidden="true" />
+          {isLabelVisible && current}
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="end"
@@ -160,30 +75,37 @@ export function LanguageSelector({ isCompact = false }: LanguageSelectorProps) {
           <DropdownMenuRadioGroup
             aria-label={t("language.label")}
             value={i18n.language}
-            onValueChange={(value) => void changeLocale(value)}
+            onValueChange={(value) =>
+              void owner.changeLocale(value).then((result) => {
+                if (result === "completed" || result === "cancelled") {
+                  setIsMenuOpen(false);
+                }
+                if (result === "failed") {
+                  setIsMenuOpen(true);
+                }
+              })
+            }
           >
             {items.map((item) => (
               <DropdownMenuRadioItem
                 key={item.value}
                 value={item.value}
                 closeOnClick={false}
-                disabled={
-                  mutation.isPending || hasCompletionFailed || isUnconfirmedWrite(mutation.error)
-                }
+                disabled={owner.isBusy || owner.isReadOnly}
                 className="min-h-9 pointer-coarse:min-h-11 data-checked:font-medium data-checked:text-brand"
               >
                 {item.label}
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
-          {errorMessage && (
+          {!isLabelVisible && errorMessage && (
             <>
               <DropdownMenuSeparator />
               <div role="alert" className="px-2 py-2 text-sm whitespace-normal text-destructive">
                 <p>{errorMessage}</p>
-                {!hasCompletionFailed && !isLoadFailed && <ErrorReference error={mutation.error} />}
+                {owner.hasErrorReference && <ErrorReference error={owner.error} />}
               </div>
-              {(hasCompletionFailed || isLoadFailed || isUnconfirmedWrite(mutation.error)) && (
+              {owner.isReloadRequired && (
                 <DropdownMenuItem
                   className="min-h-9 pointer-coarse:min-h-11"
                   onClick={() => window.location.reload()}
@@ -195,6 +117,22 @@ export function LanguageSelector({ isCompact = false }: LanguageSelectorProps) {
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+      {isLabelVisible && errorMessage && (
+        <div className="w-full text-sm text-destructive" role="alert">
+          <p>{errorMessage}</p>
+          {owner.hasErrorReference && <ErrorReference error={owner.error} />}
+          {owner.isReloadRequired && (
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-2 pointer-coarse:min-h-11"
+              onClick={() => window.location.reload()}
+            >
+              {t("navigation.reload")}
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+
 import { Field } from "@base-ui/react/field";
 import { RiHome5Line, RiSettings3Line, RiShieldUserLine, RiTeamLine } from "@remixicon/react";
 import { useForm } from "@tanstack/react-form";
@@ -451,6 +453,14 @@ async function mountFrame(
     submitted,
     setLayout,
     setAppearance,
+    setAccount: async (patch: Partial<typeof account>) => {
+      account = { ...account, ...patch };
+      await act(async () => {
+        setCachedAccount(queryClient, account);
+        applyAccountAppearance(account);
+        await router.invalidate();
+      });
+    },
     i18n,
     queryClient,
     frame: () => {
@@ -1273,4 +1283,316 @@ it("keeps an outside input and a new route h1 focused when floating navigation c
     ),
   );
   expect(document.activeElement).toBe(trigger);
+});
+
+async function searchShortcut() {
+  await act(async () =>
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, cancelable: true }),
+    ),
+  );
+}
+async function searchInput(value: string) {
+  const input = document.querySelector<HTMLInputElement>('input[role="combobox"]');
+  if (!input) {
+    throw new Error("Expected actual search combobox");
+  }
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  return input;
+}
+
+it("keeps hidden search available with Meta/Ctrl K, includes actual overview and deep pages, and handles primitive keyboard navigation", async () => {
+  const fixture = await mountFrame({ navigationMode: "horizontal" });
+  await fixture.setAppearance({
+    ...fixture.frame().appearance,
+    isNavigationSearchVisible: false,
+    isThemeSwitchVisible: false,
+    isLanguageSwitchVisible: false,
+  });
+  const header = fixture.container.querySelector("header");
+  expect(header?.querySelector('[aria-label="Search pages"]')).toBeNull();
+  expect(header?.querySelector(".theme-toggle")).toBeNull();
+  expect(header?.querySelector('[aria-label^="Language"]')).toBeNull();
+  await searchShortcut();
+  await vi.waitFor(() => expect(document.querySelector('input[role="combobox"]')).not.toBeNull());
+  const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')];
+  expect(options).toHaveLength(fixture.frame().projection.pages.length);
+  expect(options).toHaveLength(5);
+  const input = await searchInput("Users");
+  await vi.waitFor(() => expect(document.querySelectorAll('[role="option"]')).toHaveLength(2));
+  await act(async () => {
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }),
+    );
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+    );
+  });
+  await vi.waitFor(() =>
+    expect(fixture.router.state.resolvedLocation?.pathname).toBe("/settings/detail"),
+  );
+  await vi.waitFor(() => expect(document.querySelector('input[role="combobox"]')).toBeNull());
+  await vi.waitFor(() =>
+    expect(document.activeElement).toBe(fixture.container.querySelector("h1")),
+  );
+});
+
+it("does not take a dirty Form or actual modal/owned popup focus, and filters permissions through the existing projection", async () => {
+  const fixture = await mountFrame({ navigationMode: "vertical-mix" });
+  const input = fixture.container.querySelector<HTMLInputElement>("[data-form-field] input");
+  if (!input) {
+    throw new Error("Expected actual business input");
+  }
+  await act(async () => input.focus());
+  await searchShortcut();
+  expect(document.querySelector('input[role="combobox"]')).toBeNull();
+  expect(document.activeElement).toBe(input);
+  const trigger = fixture.container.querySelector<HTMLElement>('[data-nav-entry="section:system"]');
+  await act(async () => trigger?.click());
+  expect(document.querySelector('[data-app-subpanel][role="dialog"]')).not.toBeNull();
+  await searchShortcut();
+  expect(document.querySelector('input[role="combobox"]')).toBeNull();
+  await act(async () => fixture.frame().closeFloating());
+  await fixture.setAccount({ permissions: [] });
+  await act(async () => fixture.container.querySelector<HTMLElement>("h1")?.focus());
+  await searchShortcut();
+  await vi.waitFor(() => expect(document.querySelector('input[role="combobox"]')).not.toBeNull());
+  expect(document.querySelectorAll('[role="option"]')).toHaveLength(3);
+  const search = await searchInput("no such page");
+  expect(document.querySelector('input[role="combobox"]')).toBe(search);
+  expect(document.querySelectorAll('[role="option"]')).toHaveLength(0);
+  expect(document.body.textContent).toContain("No matching pages");
+});
+
+it("closes selecting the current page and gives a useful current h1 focus even when Router navigation is a noop", async () => {
+  const fixture = await mountFrame();
+  await act(async () => fixture.router.navigate({ href: "/users" }));
+  const locationKey = fixture.router.state.resolvedLocation?.state.__TSR_key;
+  await searchShortcut();
+  const input = await searchInput("Users");
+  await act(async () =>
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+    ),
+  );
+  await vi.waitFor(() => expect(document.querySelector('input[role="combobox"]')).toBeNull());
+  expect(fixture.router.state.resolvedLocation?.pathname).toBe("/users");
+  expect(fixture.router.state.resolvedLocation?.state.__TSR_key).toBe(locationKey);
+  await vi.waitFor(() =>
+    expect(document.activeElement).toBe(fixture.container.querySelector("h1")),
+  );
+});
+
+it("returns cancelled search to its original connected focus and retires open search for pending setup", async () => {
+  const fixture = await mountFrame();
+  const target = fixture.container.querySelector<HTMLElement>("h1");
+  await act(async () => target?.focus());
+  await searchShortcut();
+  const input = await searchInput("Home");
+  await act(async () =>
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+    ),
+  );
+  await vi.waitFor(() => expect(document.querySelector('input[role="combobox"]')).toBeNull());
+  await vi.waitFor(() => expect(document.activeElement).toBe(target));
+  await searchShortcut();
+  await vi.waitFor(() => expect(document.querySelector('input[role="combobox"]')).not.toBeNull());
+  await fixture.setAccount({ isPasswordSetupRequired: true });
+  await vi.waitFor(() => expect(document.querySelector('input[role="combobox"]')).toBeNull());
+});
+
+it("keeps wide-collapse intent when authentication retires after the editor ACK but before the reset consumer resumes", async () => {
+  const fixture = await mountFrame();
+  await act(async () => fixture.frame().changeOpen(false));
+  expect(localStorage.getItem("tenon.sidebar")).toBe("collapsed");
+  const account = getCachedAccount(fixture.queryClient);
+  if (!account) {
+    throw new Error("Expected authenticated Query owner");
+  }
+  const pending = Promise.withResolvers<Response>();
+  const request = vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
+  const settings = fixture.container.querySelector<HTMLButtonElement>(
+    '[aria-label="Interface settings"]',
+  );
+  await act(async () => settings?.click());
+  const reset = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+    (button) => button.textContent === "Restore defaults",
+  );
+  await act(async () => reset?.click());
+  await act(async () =>
+    document.querySelector<HTMLButtonElement>('[data-slot="alert-dialog-action"]')?.click(),
+  );
+  await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
+  const { getAppearanceSnapshot, subscribeAppearance } =
+    await import("#/lib/instances/appearance.instance.ts");
+  const { removeCachedAccount } = await import("#/lib/apis/account/me.api.ts");
+  let retired = false;
+  const unsubscribe = subscribeAppearance(() => {
+    if (!retired && !getAppearanceSnapshot().isChanging) {
+      retired = true;
+      removeCachedAccount(fixture.queryClient);
+      setCachedAccount(fixture.queryClient, account);
+      applyAccountAppearance(account);
+    }
+  });
+  try {
+    await act(async () =>
+      pending.resolve(
+        Response.json({ json: { ...account, appearance: appearanceSchema.parse({}) } }),
+      ),
+    );
+    await vi.waitFor(() => expect(retired).toBe(true));
+    expect(localStorage.getItem("tenon.sidebar")).toBe("collapsed");
+    expect(request).toHaveBeenCalledOnce();
+  } finally {
+    unsubscribe();
+  }
+});
+
+it("confirms whole reset through the actual Sheet ACK without resetting dirty business Form, Query, tabs or full URL", async () => {
+  const fixture = await mountFrame({ scrollMode: "layout", isFooterVisible: true }, true);
+  await fixture.setAppearance({
+    ...fixture.frame().appearance,
+    themeProfile: "enterprise-grid",
+    fontSize: 14,
+    radius: 0,
+    form: { layout: "inline", hasColon: false },
+  });
+  const input = fixture.container.querySelector<HTMLInputElement>("[data-form-field] input");
+  if (!input) {
+    throw new Error("Expected actual business input");
+  }
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "x");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.closest("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    fixture.frame().changeOpen(false);
+  });
+  const tabs = fixture.tabs();
+  const href = fixture.router.state.resolvedLocation?.href;
+  const page = fixture.queryClient.getQueryData(["frame-table"]);
+  const account = getCachedAccount(fixture.queryClient);
+  if (!account) {
+    throw new Error("Expected authenticated owner");
+  }
+  const request = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(
+      Response.json({ json: { ...account, appearance: appearanceSchema.parse({}) } }),
+    );
+  await act(async () =>
+    fixture.container
+      .querySelector<HTMLButtonElement>('[aria-label="Interface settings"]')
+      ?.click(),
+  );
+  await act(async () =>
+    [...document.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent === "Restore defaults")
+      ?.click(),
+  );
+  await act(async () =>
+    document.querySelector<HTMLButtonElement>('[data-slot="alert-dialog-action"]')?.click(),
+  );
+  await vi.waitFor(() => expect(localStorage.getItem("tenon.sidebar")).toBe("expanded"));
+  expect(request).toHaveBeenCalledOnce();
+  expect(fixture.container.querySelector("[data-form-field] input")).toBe(input);
+  expect(input.value).toBe("x");
+  expect(fixture.container.textContent).toContain("Too short");
+  expect(fixture.tabs()).toBe(tabs);
+  expect(fixture.router.state.resolvedLocation?.href).toBe(href);
+  expect(fixture.queryClient.getQueryData(["frame-table"])).toBe(page);
+  expect(getCachedAccount(fixture.queryClient)?.locale).toBe(account.locale);
+  expect(fixture.mounted).toHaveBeenCalledOnce();
+});
+
+it("searches the existing translated ancestor trail and navigates a deep page by primitive pointer selection", async () => {
+  const fixture = await mountFrame();
+  await searchShortcut();
+  await searchInput("System Users");
+  await vi.waitFor(() => expect(document.querySelectorAll('[role="option"]')).toHaveLength(2));
+  const deep = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((option) =>
+    option.textContent?.includes("System / System"),
+  );
+  expect(deep).not.toBeUndefined();
+  await act(async () => deep?.click());
+  await vi.waitFor(() =>
+    expect(fixture.router.state.resolvedLocation?.pathname).toBe("/settings/detail"),
+  );
+  await vi.waitFor(() => expect(document.querySelector('input[role="combobox"]')).toBeNull());
+});
+
+it("associates a native Auto tab-height range with actual body height and preserves the same control through geometry changes", async () => {
+  const fixture = await mountFrame();
+  const request = vi.spyOn(globalThis, "fetch");
+  await act(async () =>
+    fixture.container
+      .querySelector<HTMLButtonElement>('[aria-label="Interface settings"]')
+      ?.click(),
+  );
+  await act(async () =>
+    [...document.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent === "Layout")
+      ?.click(),
+  );
+  const field = [...document.querySelectorAll<HTMLElement>("[data-form-field]")].find(
+    (element) => element.querySelector("[data-form-label-name]")?.textContent === "Tab height",
+  );
+  const range = field?.querySelector<HTMLInputElement>('input[type="range"]');
+  if (!range) {
+    throw new Error("Expected native tab-height range");
+  }
+  const ids = range.getAttribute("aria-describedby");
+  function describedText() {
+    return (range?.getAttribute("aria-describedby") ?? "")
+      .split(/\s+/)
+      .map((id) => document.getElementById(id)?.textContent ?? "")
+      .join(" ");
+  }
+  expect(describedText()).toContain("Auto");
+  expect(describedText()).toContain("Actual 40 px");
+  expect(describedText()).toContain("tab body");
+  await act(async () => {
+    tabBodyHeight = 78;
+    for (const notify of resizeListeners) {
+      notify();
+    }
+  });
+  expect(field?.querySelector('input[type="range"]')).toBe(range);
+  expect(range.getAttribute("aria-describedby")).toBe(ids);
+  expect(describedText()).toContain("Actual 78 px");
+  expect(fixture.frame().layout.tabHeight).toBeNull();
+  expect(request).not.toHaveBeenCalled();
+});
+
+it("covers real search options with the shared absolute coarse floor at root14 while keeping primitive selection", async () => {
+  const fixture = await mountFrame();
+  await fixture.setAppearance({ ...fixture.frame().appearance, fontSize: 14 });
+  await searchShortcut();
+  await searchInput("Users");
+  const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')].filter(
+    (option) => !option.closest("[hidden], [inert], [data-closed]"),
+  );
+  expect(options).toHaveLength(2);
+  const css = readFileSync("src/styles.css", "utf8");
+  const selectors = [...css.matchAll(/@media\s*\(pointer:\s*coarse\)\s*\{([\s\S]*?)\n\}/g)].flatMap(
+    (block) =>
+      [...(block[1] ?? "").matchAll(/([^{}]+)\{[^{}]*min-height:\s*44px;[^{}]*\}/g)].flatMap(
+        (rule) =>
+          (rule[1] ?? "")
+            .trim()
+            .split(",")
+            .map((selector) => selector.trim()),
+      ),
+  );
+  expect(options.every((option) => selectors.some((selector) => option.matches(selector)))).toBe(
+    true,
+  );
+  await act(async () => options[1]?.click());
+  await vi.waitFor(() =>
+    expect(fixture.router.state.resolvedLocation?.pathname).toBe("/settings/detail"),
+  );
 });

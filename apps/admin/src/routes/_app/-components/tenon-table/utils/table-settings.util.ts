@@ -204,12 +204,8 @@ export function mergeTableSettings(
   };
 }
 
-// Apply saved pins in every viewport; wider ones release inner pins until space remains.
-export function getAppliedTablePinning(
-  settings: ReconciledTableSettings,
-  desktop: boolean,
-  width: number,
-) {
+// Apply temporary pins within two thirds of every measured viewport; saved intent stays intact.
+export function getAppliedTablePinning(settings: ReconciledTableSettings, width: number) {
   const visible = (id: string) => !settings.hidden.includes(id);
   const pinning = {
     start: settings.pinning.start.filter(visible),
@@ -217,7 +213,7 @@ export function getAppliedTablePinning(
   };
   const total = (ids: string[]) => ids.reduce((sum, id) => sum + (settings.sizes[id] ?? 0), 0);
   let isCapped = false;
-  if (desktop && width > 0) {
+  if (width > 0) {
     while (total(pinning.start) + total(pinning.end) > (width * 2) / 3) {
       if (total(pinning.start) >= total(pinning.end)) {
         pinning.start.pop();
