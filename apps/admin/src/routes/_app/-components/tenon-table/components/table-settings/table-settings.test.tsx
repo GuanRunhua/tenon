@@ -169,7 +169,15 @@ function controlName(element: Element) {
   return labels
     ? labels
         .split(" ")
-        .map((id) => document.getElementById(id)?.textContent ?? "")
+        .map((id) => {
+          const label = document.getElementById(id)?.cloneNode(true);
+          if (!(label instanceof HTMLElement)) {
+            return "";
+          }
+          // Accessible names exclude decorative Form marks/colons and other aria-hidden content.
+          label.querySelectorAll('[aria-hidden="true"]').forEach((node) => node.remove());
+          return label.textContent ?? "";
+        })
         .join(" ")
     : element.getAttribute("aria-label");
 }
@@ -631,4 +639,15 @@ it("supports pointer drag/cancel and keyboard pickup/cancel entirely in the loca
   await click("Save");
   expect(fixture.result().value.order).toStrictEqual(["email", "name", "status", "actions"]);
   expect(fixture.changed).toHaveBeenCalledOnce();
+});
+
+it("retains the selected column context in Base UI input names", async () => {
+  await mount();
+  const width = document.querySelector('input[aria-label="Name base width"]');
+  const weight = document.querySelector('input[aria-label="Name growth weight"]');
+  if (!width || !weight) {
+    throw new Error("Expected width and growth fields");
+  }
+  expect(controlName(width)?.trim()).toBe("Name base width");
+  expect(controlName(weight)?.trim()).toBe("Name growth weight");
 });

@@ -1,9 +1,9 @@
-import { Field } from "@base-ui/react/field";
 import { Radio } from "@base-ui/react/radio";
 import { RiCheckLine } from "@remixicon/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { RadioGroup } from "#/components/ui/radio-group.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
@@ -59,10 +59,7 @@ export function BrandColorField({
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <span id={`${id}-brand`} className="font-medium">
-        {t("settings.brandColor")}
-      </span>
+    <FormField label={t("settings.brandColor")} labelId={`${id}-brand`} required={false} isGroup>
       <RadioGroup
         aria-labelledby={`${id}-brand`}
         className="flex flex-wrap gap-1.5"
@@ -97,6 +94,7 @@ export function BrandColorField({
       </RadioGroup>
       <div className="flex items-center gap-3">
         <input
+          data-form-color-accessory=""
           ref={colorRef}
           type="color"
           aria-label={t("settings.customColor")}
@@ -107,9 +105,14 @@ export function BrandColorField({
           onInput={(event) => previewChange({ brandColor: event.currentTarget.value })}
           onBlur={() => void commitPreview()}
         />
-        <Field.Root className="min-w-0 flex-1" invalid={isInvalid}>
-          <Field.Label className="sr-only">{t("settings.hex")}</Field.Label>
+        <FormField
+          label={t("settings.hex")}
+          required
+          invalid={isInvalid}
+          className="min-w-0 flex-1 [&>.tenon-form-control-group]:col-span-full [&>.tenon-form-label]:sr-only"
+        >
           <Input
+            required
             value={hex}
             disabled={isReloadRequired}
             readOnly={isChanging}
@@ -129,7 +132,7 @@ export function BrandColorField({
               }
             }}
           />
-        </Field.Root>
+        </FormField>
       </div>
       {isInvalid && (
         <p id={`${id}-error`} className="text-xs text-destructive" role="alert">
@@ -153,6 +156,6 @@ export function BrandColorField({
       {(colors.isAdjusted.light || colors.isAdjusted.dark) && (
         <p className="text-xs text-muted-foreground">{t("settings.adjusted")}</p>
       )}
-    </div>
+    </FormField>
   );
 }

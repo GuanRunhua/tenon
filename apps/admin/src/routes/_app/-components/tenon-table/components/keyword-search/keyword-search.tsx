@@ -3,6 +3,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
@@ -83,8 +84,12 @@ export function KeywordSearch({ value, onChange, placeholder, state }: KeywordSe
             : "-my-2 w-0 opacity-0 duration-150 pointer-coarse:-my-1",
         )}
       >
-        <div className="relative my-1 mr-2 ml-1 min-w-0">
+        <FormPresentation
+          profile={{ layout: "inline" }}
+          className="relative my-1 mr-2 ml-1 min-w-0"
+        >
           <Input
+            data-form-has-accessory=""
             ref={inputRef}
             id={inputId}
             type="search"
@@ -108,6 +113,7 @@ export function KeywordSearch({ value, onChange, placeholder, state }: KeywordSe
               type="button"
               variant="ghost"
               size="icon"
+              data-form-accessory=""
               className="absolute top-0 right-0 size-10 shrink-0 pointer-coarse:size-11"
               aria-label={t("lists.clearSearch")}
               onClick={() => {
@@ -118,7 +124,7 @@ export function KeywordSearch({ value, onChange, placeholder, state }: KeywordSe
               <RiCloseLine aria-hidden="true" className={TABLE_ICON_FEEDBACK_CLASSES} />
             </Button>
           )}
-        </div>
+        </FormPresentation>
       </div>
       <Tooltip>
         <TooltipTrigger

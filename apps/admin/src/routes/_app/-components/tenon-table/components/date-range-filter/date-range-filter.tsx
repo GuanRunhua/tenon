@@ -1,4 +1,3 @@
-import { Field } from "@base-ui/react/field";
 import { RiCalendarLine } from "@remixicon/react";
 import { format, isValid, parseISO } from "date-fns";
 import { useRef, useState } from "react";
@@ -6,6 +5,8 @@ import type { SyntheticEvent } from "react";
 import { enUS, zhCN } from "react-day-picker/locale";
 import { useTranslation } from "react-i18next";
 
+import { FormField } from "#/components/form/form-field/form-field.tsx";
+import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Calendar } from "#/components/ui/calendar.tsx";
 import { Input } from "#/components/ui/input.tsx";
@@ -86,6 +87,7 @@ export function DateRangeFilter({
       <PopoverTrigger
         render={
           <Button
+            data-form-control=""
             ref={triggerRef}
             type="button"
             variant="outline"
@@ -140,7 +142,10 @@ export function DateRangeFilter({
               "forced-colors:outline-solid forced-colors:outline-[Highlight] forced-colors:-outline-offset-2 forced-colors:data-[range-start=true]:outline-2 forced-colors:data-[range-end=true]:outline-2 forced-colors:data-[range-middle=true]:outline-1 forced-colors:data-[selected-single=true]:outline-2",
           }}
         />
-        <div className="grid grid-cols-1 gap-2 border-t p-3 @min-[20rem]/date-range:grid-cols-2">
+        <FormPresentation
+          profile={{ layout: "vertical" }}
+          className="grid grid-cols-1 gap-2 border-t p-3 @min-[20rem]/date-range:grid-cols-2"
+        >
           {[
             { bound: "from", ref: fromRef },
             { bound: "to", ref: toRef },
@@ -154,10 +159,15 @@ export function DateRangeFilter({
               onValueChange(index === 0 ? [next, value[1]] : [value[0], next]);
             }
             return (
-              <Field.Root key={item.bound} invalid={invalid} className="grid min-w-0 gap-2">
-                <Field.Label className="text-xs text-muted-foreground">
-                  {t(index === 0 ? "lists.from" : "lists.to")}
-                </Field.Label>
+              <FormField
+                key={item.bound}
+                label={t(index === 0 ? "lists.from" : "lists.to")}
+                accessibleLabel={t(index === 0 ? "lists.dateFrom" : "lists.dateTo", {
+                  field: label,
+                })}
+                required={false}
+                invalid={invalid}
+              >
                 <Input
                   ref={item.ref}
                   form={nativeFormId}
@@ -170,10 +180,11 @@ export function DateRangeFilter({
                   onKeyUp={handleDateInput}
                   onBlur={handleDateInput}
                 />
-              </Field.Root>
+              </FormField>
             );
           })}
           <Button
+            data-form-action=""
             type="button"
             variant="ghost"
             className={cn(
@@ -184,7 +195,7 @@ export function DateRangeFilter({
           >
             {t("lists.clearDateRange")}
           </Button>
-        </div>
+        </FormPresentation>
       </PopoverContent>
     </Popover>
   );

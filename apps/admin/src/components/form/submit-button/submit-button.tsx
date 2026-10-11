@@ -24,6 +24,7 @@ export function SubmitButton({
     // Focus stays on the button while it waits, so keyboard users keep their place.
     <Button
       type="submit"
+      data-form-action=""
       variant={variant}
       disabled={isPending || isDisabled}
       focusableWhenDisabled

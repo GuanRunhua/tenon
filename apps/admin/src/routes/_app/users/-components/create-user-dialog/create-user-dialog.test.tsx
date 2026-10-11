@@ -553,4 +553,74 @@ it("keeps a mounted dirty form, its server error and focused input through theme
   expect(document.querySelector<HTMLInputElement>('input[autocomplete="off"]')?.value).toBe(
     "Retained draft",
   );
+  vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.hasAttribute("data-form-label-name") ? 200 : 0;
+  });
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.hasAttribute("data-form-label-name") ? 112 : 0;
+  });
+  const presentation = beginAppearanceChange();
+  if (!presentation) {
+    throw new Error("Expected presentation operation");
+  }
+  await act(async () => {
+    previewAppearance(presentation, {
+      form: {
+        layout: "inline",
+        labelAlign: "right",
+        requiredMark: "tag",
+        variant: "underlined",
+        size: "large",
+        labelWrap: "ellipsis",
+        hasColon: false,
+      },
+    });
+    finishAppearanceChange(presentation);
+  });
+  expect(document.querySelector('input[type="email"]')).toBe(input);
+  expect(document.activeElement).toBe(input);
+  expect(input.value).toBe("deleted@example.test");
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+  expect(input.closest<HTMLElement>("[data-form-field]")?.dataset.formVariant).toBe("underlined");
+  expect(document.body.textContent).toContain("View and restore");
+  await vi.waitFor(() =>
+    expect(document.querySelector('[data-slot="tooltip-content"][data-open]')).not.toBeNull(),
+  );
+  await act(async () =>
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+  );
+  await vi.waitFor(() =>
+    expect(document.querySelector('[data-slot="tooltip-content"][data-open]')).toBeNull(),
+  );
+  expect(document.querySelector('[role="dialog"]')).toBe(dialog);
+  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+  expect(document.activeElement).toBe(input);
+  expect(input.value).toBe("deleted@example.test");
+  const calls: unknown[] = [];
+  vi.mocked(fetch).mockImplementation(async (url, options) => {
+    if (url === "/api/rpc/user/create") {
+      if (typeof options?.body !== "string") {
+        throw new Error("Expected the native RPC JSON body");
+      }
+      calls.push(JSON.parse(options.body));
+      return Response.json({ json: { userId: "019a17e4-3c4b-7000-8000-000000000003" } });
+    }
+    return Response.json({ json: { canResetPassword: true } });
+  });
+  await fill('input[type="email"]', "accepted@example.test");
+  await act(async () => button("Create user").click());
+  await vi.waitFor(() => expect(document.body.textContent).toContain("User created"));
+  expect(calls).toStrictEqual([
+    {
+      json: {
+        name: "Retained draft",
+        email: "accepted@example.test",
+        password: "AbcD2345EfgH6789",
+      },
+    },
+  ]);
 });

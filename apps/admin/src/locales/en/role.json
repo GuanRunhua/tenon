@@ -7,7 +7,7 @@
     "key": "Key",
     "name": "Name",
     "nameEn": "English name",
-    "nameZh": "Simplified Chinese name (optional)",
+    "nameZh": "Simplified Chinese name",
     "permissions": "Permissions",
     "permissionCount": "Permissions",
     "memberCount": "Members",

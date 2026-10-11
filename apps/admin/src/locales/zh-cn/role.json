@@ -7,7 +7,7 @@
     "key": "角色标识",
     "name": "名称",
     "nameEn": "英文名称",
-    "nameZh": "简体中文名称（可选）",
+    "nameZh": "简体中文名称",
     "permissions": "权限",
     "permissionCount": "权限数",
     "memberCount": "成员数",

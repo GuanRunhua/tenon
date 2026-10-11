@@ -2,6 +2,7 @@ import { RiFilterFill, RiFilterLine } from "@remixicon/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
   DropdownMenu,
@@ -183,34 +184,37 @@ export function QuickFilter({
         </TooltipTrigger>
         <PopoverContent align="end" className="w-[min(22rem,calc(100vw-2rem))]">
           <PopoverTitle>{label}</PopoverTitle>
-          <FilterField
-            key={draftKey}
-            name={name}
-            field={field}
-            label={label}
-            value={draft}
-            invalid={!result.success}
-            onChange={setDraft}
-            onValidityChange={(valid) => setBadNative(!valid)}
-            labelValue={labelValue}
-          />
-          <Button
-            type="button"
-            className="h-10 pointer-coarse:h-11"
-            disabled={badNative || !result.success}
-            onClick={() => {
-              if (commit(draft)) {
-                setOpen(false);
-              }
-            }}
-          >
-            {t("lists.apply")}
-          </Button>
-          {hasError && (
-            <output role="alert" className="text-sm text-destructive">
-              {t("lists.limit", { count: MAX_FILTER_RULES })}
-            </output>
-          )}
+          <FormPresentation profile={{ layout: "inline" }} className="grid gap-2">
+            <FilterField
+              key={draftKey}
+              name={name}
+              field={field}
+              label={label}
+              value={draft}
+              invalid={!result.success}
+              onChange={setDraft}
+              onValidityChange={(valid) => setBadNative(!valid)}
+              labelValue={labelValue}
+            />
+            <Button
+              type="button"
+              data-form-action=""
+              className="h-10 pointer-coarse:h-11"
+              disabled={badNative || !result.success}
+              onClick={() => {
+                if (commit(draft)) {
+                  setOpen(false);
+                }
+              }}
+            >
+              {t("lists.apply")}
+            </Button>
+            {hasError && (
+              <output role="alert" className="text-sm text-destructive">
+                {t("lists.limit", { count: MAX_FILTER_RULES })}
+              </output>
+            )}
+          </FormPresentation>
         </PopoverContent>
       </Popover>
       <TooltipContent>{description}</TooltipContent>

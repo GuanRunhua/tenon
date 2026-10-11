@@ -1,4 +1,3 @@
-import { Field } from "@base-ui/react/field";
 import { useForm } from "@tanstack/react-form";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -6,7 +5,9 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { CompletedAction } from "#/components/errors/completed-action/completed-action.tsx";
+import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
+import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { PasswordField } from "#/components/form/password-field/password-field.tsx";
 import { PasswordRequirements } from "#/components/form/password-requirements/password-requirements.tsx";
 import { SubmitButton } from "#/components/form/submit-button/submit-button.tsx";
@@ -98,65 +99,64 @@ function PasswordSetupPage() {
         ) : (
           <>
             <FormMessage tone="error" error={formError} />
-            <form
-              noValidate
-              className="grid gap-5"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void form.handleSubmit();
-              }}
-            >
-              {/* Password managers save the new password under this account name. */}
-              <Field.Root className="grid gap-2">
-                <Field.Label className="text-sm font-medium">
-                  {t("common:fields.email")}
-                </Field.Label>
-                <Input
-                  type="email"
-                  autoComplete="username"
-                  readOnly
-                  value={me.email}
-                  className="h-10 bg-muted/60 pointer-coarse:h-11"
-                />
-              </Field.Root>
-              <form.Field name="newPassword">
-                {(field) => (
-                  <PasswordField
-                    label={t("common:fields.newPassword")}
-                    value={field.state.value}
-                    onValueChange={field.handleChange}
-                    onBlur={field.handleBlur}
-                    autoComplete="new-password"
-                    enterKeyHint="next"
-                    error={getFieldErrorMessage(field.state.meta.errors, t)}
-                    disabled={completeSetup.isPending}
-                    description={
-                      <PasswordRequirements password={field.state.value} isPasswordSetup />
-                    }
-                  />
-                )}
-              </form.Field>
-              <form.Field name="confirmPassword">
-                {(field) => (
-                  <PasswordField
-                    label={t("common:fields.confirmPassword")}
-                    value={field.state.value}
-                    onValueChange={field.handleChange}
-                    onBlur={field.handleBlur}
-                    autoComplete="new-password"
-                    enterKeyHint="go"
-                    error={getFieldErrorMessage(field.state.meta.errors, t)}
-                    disabled={completeSetup.isPending}
-                  />
-                )}
-              </form.Field>
-              <SubmitButton
-                isPending={completeSetup.isPending}
-                isDisabled={isUnconfirmedWrite(completeSetup.error)}
+            <FormPresentation profile={{ layout: "vertical" }} className="contents">
+              <form
+                noValidate
+                className="grid gap-5"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void form.handleSubmit();
+                }}
               >
-                {t("passwordSetup.submit")}
-              </SubmitButton>
-            </form>
+                {/* Password managers save the new password under this account name. */}
+                <FormField label={t("common:fields.email")} required={false}>
+                  <Input
+                    type="email"
+                    autoComplete="username"
+                    readOnly
+                    value={me.email}
+                    className="h-10 bg-muted/60 pointer-coarse:h-11"
+                  />
+                </FormField>
+                <form.Field name="newPassword">
+                  {(field) => (
+                    <PasswordField
+                      label={t("common:fields.newPassword")}
+                      value={field.state.value}
+                      onValueChange={field.handleChange}
+                      onBlur={field.handleBlur}
+                      autoComplete="new-password"
+                      enterKeyHint="next"
+                      error={getFieldErrorMessage(field.state.meta.errors, t)}
+                      disabled={completeSetup.isPending}
+                      description={
+                        <PasswordRequirements password={field.state.value} isPasswordSetup />
+                      }
+                    />
+                  )}
+                </form.Field>
+                <form.Field name="confirmPassword">
+                  {(field) => (
+                    <PasswordField
+                      label={t("common:fields.confirmPassword")}
+                      value={field.state.value}
+                      onValueChange={field.handleChange}
+                      onBlur={field.handleBlur}
+                      autoComplete="new-password"
+                      enterKeyHint="go"
+                      error={getFieldErrorMessage(field.state.meta.errors, t)}
+                      disabled={completeSetup.isPending}
+                    />
+                  )}
+                </form.Field>
+                <SubmitButton
+                  isPending={completeSetup.isPending}
+                  isDisabled={isUnconfirmedWrite(completeSetup.error)}
+                >
+                  {t("passwordSetup.submit")}
+                </SubmitButton>
+              </form>
+            </FormPresentation>
           </>
         )}
       </CardContent>

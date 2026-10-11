@@ -192,6 +192,26 @@ it("keeps Next available when every candidate on a page is excluded", async () =
   await vi.waitFor(() =>
     expect(document.querySelector('[aria-label="Later eligible user"]')).not.toBeNull(),
   );
+  await act(async () => button("Add members").click());
+  await vi.waitFor(() =>
+    expect(document.querySelector('[role="group"][aria-invalid="true"]')).not.toBeNull(),
+  );
+  const group = document.querySelector('[role="group"][aria-invalid="true"]');
+  const descriptions = group
+    ?.getAttribute("aria-describedby")
+    ?.split(" ")
+    .map((id) => document.getElementById(id)?.textContent);
+  expect(descriptions?.[0]).toBe("Required");
+  expect(descriptions).toHaveLength(2);
+  expect(descriptions?.[1]).toBeTruthy();
+  const candidate = group?.querySelector<HTMLElement>(
+    '[role="checkbox"][aria-label="Later eligible user"]',
+  );
+  expect(candidate?.getAttribute("aria-labelledby")).not.toBe(
+    group?.getAttribute("aria-labelledby"),
+  );
+  await act(async () => candidate?.click());
+  await vi.waitFor(() => expect(group?.getAttribute("aria-invalid")).toBe("false"));
   expect(inputs).toHaveLength(2);
   expect(location.href).toBe(locationBefore);
 });

@@ -435,6 +435,14 @@ it("edits none-of rules with the picker in the condition builder", async () => {
   const apply = findButton(fixture.container, "Apply");
   expect(apply.disabled).toBe(true);
   expect(fixture.container.textContent).toContain("Complete this rule.");
+  const valueGroup = fixture.container.querySelector('[role="group"][aria-invalid="true"]');
+  expect(
+    valueGroup
+      ?.getAttribute("aria-describedby")
+      ?.split(" ")
+      .map((id) => document.getElementById(id)?.textContent),
+  ).toContain("Complete this rule.");
+  expect(valueGroup?.querySelector(PICKER)?.getAttribute("aria-label")).toBe("Actor");
   await pick(fixture.container, "grace", "Grace Hopper");
   await settle(() => expect(apply.disabled).toBe(false));
   await act(async () => apply.click());

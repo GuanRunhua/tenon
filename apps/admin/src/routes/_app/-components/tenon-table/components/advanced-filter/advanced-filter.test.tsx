@@ -6,7 +6,9 @@ import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
+import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
+import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
 import type { OrdinaryFilterValues } from "#/routes/_app/-types/list-search.types.ts";
 import { toInstantFilterTree } from "#/routes/_app/-utils/filter-tree.util.ts";
 import { toOrdinaryFilterTree } from "#/routes/_app/-utils/ordinary-filter.util.ts";
@@ -50,6 +52,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root?.unmount());
   root = undefined;
+  applyAccountAppearance(null);
   document.body.replaceChildren();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -524,4 +527,94 @@ it("selects an empty ordinary draft from an applied OR without changing committe
   expect(fixture.onApplyBuilder).not.toHaveBeenCalled();
   await act(async () => button(fixture.container, "Search").click());
   expect(fixture.onApply).toHaveBeenCalledWith({});
+});
+
+it("keeps the date endpoints' field context and scopes Clear to the actual Form size", async () => {
+  const fixture = await mountFilter();
+  await act(async () =>
+    applyAccountAppearance({
+      id: "one",
+      isPasswordSetupRequired: false,
+      appearance: { ...DEFAULT_APPEARANCE, form: { size: "large" } },
+    }),
+  );
+  const popup = await openDateRange(fixture.container);
+  for (const bound of ["from", "to"]) {
+    const input = popup.querySelector(`input[aria-label="Created at ${bound}"]`);
+    const labelId = input?.getAttribute("aria-labelledby");
+    if (!labelId) {
+      throw new Error("Expected Base UI's real label association");
+    }
+    const label = document.getElementById(labelId)?.cloneNode(true);
+    if (!(label instanceof HTMLElement)) {
+      throw new Error("Expected a real endpoint label");
+    }
+    label.querySelectorAll('[aria-hidden="true"]').forEach((node) => node.remove());
+    expect(label.textContent?.trim()).toBe(`Created at ${bound}`);
+  }
+});
+
+it("keeps Clear in the portalled large Form action scope", async () => {
+  const fixture = await mountFilter();
+  await act(async () =>
+    applyAccountAppearance({
+      id: "one",
+      isPasswordSetupRequired: false,
+      appearance: { ...DEFAULT_APPEARANCE, form: { size: "large" } },
+    }),
+  );
+  const popup = await openDateRange(fixture.container);
+  const clear = [...popup.querySelectorAll<HTMLButtonElement>("button")].find(
+    (item) => item.textContent === "Clear range",
+  );
+  expect(clear?.hasAttribute("data-form-action")).toBe(true);
+  expect(
+    clear
+      ?.closest<HTMLElement>("[data-form-presentation]")
+      ?.style.getPropertyValue("--form-control-height"),
+  ).toBe("3rem");
+});
+
+// The actual lazy builder creates its rule through the same native controls as the table.
+async function mountBuilderRule(fieldName: string) {
+  const fixture = await mountFilter();
+  await act(async () => button(fixture.container, "Condition builder").click());
+  await vi.waitFor(() => button(fixture.container, "Add rule"));
+  await act(async () => button(fixture.container, "Add rule").click());
+  await choose("Field", fieldName);
+  return fixture;
+}
+
+it("associates invalid range feedback with the real endpoint group and clears it on correction", async () => {
+  const fixture = await mountBuilderRule("Amount");
+  await choose("Comparison", "between");
+  const group = fixture.container.querySelector('[role="group"][aria-invalid="true"]');
+  expect(group?.querySelectorAll('input[type="number"]')).toHaveLength(2);
+  expect(
+    group
+      ?.getAttribute("aria-describedby")
+      ?.split(" ")
+      .map((id) => document.getElementById(id)?.textContent),
+  ).toContain("Complete this rule.");
+  const inputs = group?.querySelectorAll<HTMLInputElement>('input[type="number"]');
+  await fill(inputs?.[0] ?? null, "1");
+  await fill(inputs?.[1] ?? null, "3");
+  expect(group?.getAttribute("aria-invalid")).toBe("false");
+  expect(fixture.onApplyBuilder).not.toHaveBeenCalled();
+});
+
+it("associates invalid enum feedback with its real Select and clears it on correction", async () => {
+  const fixture = await mountBuilderRule("State");
+  await choose("Comparison", "in");
+  const trigger = fixture.container.querySelector('button[aria-label="Value"]');
+  expect(trigger?.getAttribute("aria-invalid")).toBe("true");
+  expect(
+    trigger
+      ?.getAttribute("aria-describedby")
+      ?.split(" ")
+      .map((id) => document.getElementById(id)?.textContent),
+  ).toContain("Complete this rule.");
+  await choose("Value", "Active");
+  expect(trigger?.getAttribute("aria-invalid")).not.toBe("true");
+  expect(fixture.onApplyBuilder).not.toHaveBeenCalled();
 });

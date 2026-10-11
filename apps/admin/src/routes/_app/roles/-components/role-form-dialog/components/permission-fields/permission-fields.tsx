@@ -3,6 +3,7 @@ import { cn } from "cn";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { Input } from "#/components/ui/input.tsx";
@@ -147,12 +148,13 @@ export function PermissionFields({ value, onChange }: PermissionFieldsProps) {
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <div className="relative min-w-0 flex-1">
+        <FormPresentation profile={{ layout: "inline" }} className="relative min-w-0 flex-1">
           <RiSearchLine
-            className="pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground"
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
           />
           <Input
+            data-form-has-accessory=""
             ref={searchInput}
             type="search"
             autoComplete="off"
@@ -169,6 +171,7 @@ export function PermissionFields({ value, onChange }: PermissionFieldsProps) {
           />
           {keyword && (
             <Button
+              data-form-accessory=""
               type="button"
               variant="ghost"
               size="icon"
@@ -182,7 +185,7 @@ export function PermissionFields({ value, onChange }: PermissionFieldsProps) {
               <RiCloseLine aria-hidden="true" />
             </Button>
           )}
-        </div>
+        </FormPresentation>
         <label className="flex min-h-10 cursor-pointer items-center gap-2 px-1 text-sm pointer-coarse:min-h-11">
           <Checkbox
             aria-label={t("permissionEditor.selectedOnly")}

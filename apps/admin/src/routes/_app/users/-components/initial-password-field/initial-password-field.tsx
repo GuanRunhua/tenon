@@ -19,7 +19,7 @@ export function InitialPasswordField(props: InitialPasswordFieldProps) {
   const [isVisible, setIsVisible] = useState(false);
   const { t } = useTranslation(["user", "common"]);
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+    <>
       <PasswordField
         {...props}
         isVisible={isVisible}
@@ -28,20 +28,23 @@ export function InitialPasswordField(props: InitialPasswordFieldProps) {
         autoComplete="new-password"
         enterKeyHint="go"
         description={t("password.rule", { min: PASSWORD_MIN_LENGTH, max: PASSWORD_MAX_LENGTH })}
+        accessory={
+          <Button
+            type="button"
+            variant="outline"
+            disabled={props.disabled}
+            data-form-action=""
+            className="shrink-0 focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() => {
+              props.onValueChange(generatePassword());
+              setIsVisible(true);
+            }}
+          >
+            <RiShuffleLine aria-hidden="true" />
+            {t("password.generate")}
+          </Button>
+        }
       />
-      <Button
-        type="button"
-        variant="outline"
-        disabled={props.disabled}
-        className="mt-7 h-10 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
-        onClick={() => {
-          props.onValueChange(generatePassword());
-          setIsVisible(true);
-        }}
-      >
-        <RiShuffleLine aria-hidden="true" />
-        {t("password.generate")}
-      </Button>
-    </div>
+    </>
   );
 }

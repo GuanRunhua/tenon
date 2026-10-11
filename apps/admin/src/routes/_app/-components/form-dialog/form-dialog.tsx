@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
+import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { SubmitButton } from "#/components/form/submit-button/submit-button.tsx";
 import {
   AlertDialog,
@@ -334,48 +335,51 @@ export function FormDialog<
             )}
           </>
         ) : (
-          <form
-            noValidate
-            className="contents"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void submit();
-            }}
-          >
-            <div className={bodyClassName}>
-              <FormMessage
-                tone="error"
-                error={error}
-                message={isUnconfirmedWrite(error) ? t("errors.listWriteUnconfirmed") : undefined}
-                recovery={<></>}
-              />
-              <fieldset
-                disabled={isPending || isAcknowledged}
-                className={fieldsClassName ?? "grid gap-5"}
-              >
-                {children}
-              </fieldset>
-            </div>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                className="h-10 pointer-coarse:h-11"
-                disabled={isPending}
-                onClick={requestClose}
-              >
-                {t(isAcknowledged ? "actions.close" : "actions.cancel")}
-              </Button>
-              <SubmitButton
-                className="sm:w-auto"
-                variant={submitTone}
-                isPending={isPending}
-                isDisabled={isAcknowledged || submitDisabled || !canSubmit}
-              >
-                {submitLabel}
-              </SubmitButton>
-            </DialogFooter>
-          </form>
+          <FormPresentation className="contents">
+            <form
+              noValidate
+              className="contents"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void submit();
+              }}
+            >
+              <div className={bodyClassName}>
+                <FormMessage
+                  tone="error"
+                  error={error}
+                  message={isUnconfirmedWrite(error) ? t("errors.listWriteUnconfirmed") : undefined}
+                  recovery={<></>}
+                />
+                <fieldset
+                  disabled={isPending || isAcknowledged}
+                  className={fieldsClassName ?? "grid gap-5"}
+                >
+                  {children}
+                </fieldset>
+              </div>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  data-form-action=""
+                  variant="outline"
+                  className="h-10 pointer-coarse:h-11"
+                  disabled={isPending}
+                  onClick={requestClose}
+                >
+                  {t(isAcknowledged ? "actions.close" : "actions.cancel")}
+                </Button>
+                <SubmitButton
+                  className="sm:w-auto"
+                  variant={submitTone}
+                  isPending={isPending}
+                  isDisabled={isAcknowledged || submitDisabled || !canSubmit}
+                >
+                  {submitLabel}
+                </SubmitButton>
+              </DialogFooter>
+            </form>
+          </FormPresentation>
         )}
       </DialogContent>
       <AlertDialog open={isDiscardOpen} onOpenChange={setIsDiscardOpen}>

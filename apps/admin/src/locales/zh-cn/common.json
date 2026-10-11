@@ -1,4 +1,5 @@
 {
+  "form": { "required": "必填", "optional": "选填" },
   "brand": {
     "name": "Tenon 管理后台",
     "documentTitle": "{{page}} · {{name}}"

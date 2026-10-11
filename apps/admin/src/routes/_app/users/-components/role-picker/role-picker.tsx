@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
+import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { Input } from "#/components/ui/input.tsx";
@@ -43,17 +44,19 @@ export function RolePicker({
   const pagination = query.data?.pagination;
   return (
     <div className="grid gap-3">
-      <Input
-        className="h-10 pointer-coarse:h-11"
-        aria-label={t("labels.searchRoles")}
-        placeholder={t("labels.searchRoles")}
-        value={keyword}
-        disabled={disabled}
-        onChange={(event) => {
-          setKeyword(event.target.value);
-          setPage(1);
-        }}
-      />
+      <FormPresentation profile={{ layout: "inline" }} className="contents">
+        <Input
+          className="h-10 pointer-coarse:h-11"
+          aria-label={t("labels.searchRoles")}
+          placeholder={t("labels.searchRoles")}
+          value={keyword}
+          disabled={disabled}
+          onChange={(event) => {
+            setKeyword(event.target.value);
+            setPage(1);
+          }}
+        />
+      </FormPresentation>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted-foreground">
           {t("labels.selected", { count: value.length })}
@@ -63,6 +66,7 @@ export function RolePicker({
           const label = role ? `${localize(role.name)} (${role.key})` : id;
           return (
             <Button
+              data-form-action=""
               className="h-10 pointer-coarse:h-11"
               key={id}
               type="button"
@@ -78,6 +82,7 @@ export function RolePicker({
         })}
         {value.length > 0 && (
           <Button
+            data-form-action=""
             className="h-10 pointer-coarse:h-11"
             type="button"
             variant="link"
@@ -95,6 +100,7 @@ export function RolePicker({
       />
       {query.isError && (
         <Button
+          data-form-action=""
           className="h-10 pointer-coarse:h-11"
           type="button"
           variant="outline"
@@ -140,6 +146,7 @@ export function RolePicker({
           </span>
           <div className="flex gap-2">
             <Button
+              data-form-action=""
               className="h-10 pointer-coarse:h-11"
               type="button"
               variant="outline"
@@ -149,6 +156,7 @@ export function RolePicker({
               {t("labels.previous")}
             </Button>
             <Button
+              data-form-action=""
               className="h-10 pointer-coarse:h-11"
               type="button"
               variant="outline"

@@ -1417,3 +1417,210 @@ html[data-vt="fade"]::view-transition-new(root) {
     outline-offset: -2px;
   }
 }
+
+/* Resolved Form recipes are inherited by controls; theme decoration never selects these values. */
+.tenon-form-presentation,
+.tenon-form-field {
+  --form-control-background: transparent;
+  --form-control-border: var(--input);
+  --form-control-border-width: 1px;
+  --form-control-bottom-width: 1px;
+  --form-control-radius: var(--radius);
+  min-width: 0;
+}
+:is(.tenon-form-presentation, .tenon-form-field)[data-form-variant="filled"] {
+  --form-control-background: var(--muted);
+  --form-control-border: transparent;
+}
+:is(.tenon-form-presentation, .tenon-form-field)[data-form-variant="borderless"] {
+  --form-control-border: transparent;
+}
+:is(.tenon-form-presentation, .tenon-form-field)[data-form-variant="underlined"] {
+  --form-control-border-width: 0px;
+  --form-control-bottom-width: 1px;
+  --form-control-radius: 0px;
+}
+.tenon-form-field {
+  display: grid;
+  grid-template-columns: minmax(0, var(--form-label-width)) minmax(0, 1fr);
+  gap: 0.5rem 0.75rem;
+  align-items: start;
+}
+.tenon-form-field[data-form-effective-layout="inline"] {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.tenon-form-field:is(
+  [data-form-effective-layout="vertical"],
+  [data-form-effective-layout="stacked"]
+) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.tenon-form-label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+  min-width: 0;
+  padding-block: max(0px, calc((var(--form-control-height) - 1.25rem) / 2));
+  font-size: 0.875rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.tenon-form-field[data-form-label-align="right"][data-form-effective-layout="horizontal"]
+  > .tenon-form-label {
+  justify-content: flex-end;
+  text-align: end;
+}
+.tenon-form-field:is(
+    [data-form-effective-layout="vertical"],
+    [data-form-effective-layout="stacked"]
+  )
+  > .tenon-form-label {
+  padding-block: 0;
+}
+/* Retain the glyph for natural-width measurement while suppressing stacked/vertical punctuation. */
+.tenon-form-field[data-form-effective-colon="false"] > .tenon-form-label > [data-form-colon-mark] {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
+.tenon-form-label-text,
+.tenon-form-label-text > span {
+  display: block;
+  min-width: 0;
+}
+.tenon-form-field[data-form-effective-wrap="ellipsis"] .tenon-form-label-text > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-form-mark] {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+[data-form-mark][data-tag="true"] {
+  border: 1px solid var(--border);
+  border-radius: min(var(--radius), 4px);
+  padding: 0.0625rem 0.25rem;
+}
+.tenon-form-field[data-form-required="true"] [data-form-mark] {
+  color: var(--destructive);
+}
+.tenon-form-control-group {
+  display: grid;
+  min-width: 0;
+  gap: 0.5rem;
+}
+:is(.tenon-form-presentation, .tenon-form-field)
+  :is(
+    [data-slot="input"],
+    [data-slot="textarea"],
+    [data-slot="select-trigger"],
+    [data-form-control],
+    [data-slot="input-group"]
+  ) {
+  min-height: var(--form-control-height);
+  height: auto;
+  padding-block: 0.25rem;
+  border-width: var(--form-control-border-width);
+  border-bottom-width: var(--form-control-bottom-width);
+  border-radius: var(--form-control-radius);
+  background-color: var(--form-control-background);
+  font-size: 0.875rem;
+}
+:is(.tenon-form-presentation, .tenon-form-field)
+  :is(
+    [data-slot="input"],
+    [data-slot="textarea"],
+    [data-slot="select-trigger"],
+    [data-form-control],
+    [data-slot="input-group"]
+  ):not(:focus-visible):not([aria-invalid="true"]) {
+  border-color: var(--form-control-border);
+  box-shadow: none;
+}
+:is(.tenon-form-presentation, .tenon-form-field)
+  :is(
+    [data-slot="input"],
+    [data-slot="textarea"],
+    [data-slot="select-trigger"],
+    [data-form-control],
+    [data-slot="input-group"]
+  ):is(:disabled, [aria-disabled="true"], [readonly]) {
+  background-color: var(--muted);
+}
+:is(.tenon-form-presentation, .tenon-form-field) [data-form-action] {
+  min-height: var(--form-control-height);
+  height: auto;
+}
+:is(.tenon-form-presentation, .tenon-form-field) [data-form-accessory] {
+  min-height: var(--form-control-height);
+  min-width: var(--form-control-height);
+  height: 100%;
+}
+:is(.tenon-form-presentation, .tenon-form-field) [data-form-has-accessory] {
+  padding-inline-end: calc(var(--form-control-height) + 0.5rem);
+}
+.tenon-form-field [data-form-color-accessory] {
+  flex: none;
+  width: var(--form-control-height);
+  height: var(--form-control-height);
+}
+@media (width < 768px) {
+  :is(.tenon-form-presentation, .tenon-form-field)
+    :is(
+      [data-slot="input"],
+      [data-slot="textarea"],
+      [data-slot="select-trigger"],
+      [data-form-control],
+      [data-slot="input-group"]
+    ) {
+    font-size: max(1rem, 16px);
+  }
+}
+@media (pointer: coarse) {
+  :is(.tenon-form-presentation, .tenon-form-field)
+    :is(
+      [data-slot="input"],
+      [data-slot="textarea"],
+      [data-slot="select-trigger"],
+      [data-form-control],
+      [data-slot="input-group"],
+      [data-form-action],
+      [data-form-accessory]
+    ) {
+    min-height: max(var(--form-control-height), 44px);
+  }
+  :is(.tenon-form-presentation, .tenon-form-field) [data-form-accessory] {
+    min-width: max(var(--form-control-height), 44px);
+  }
+  :is(.tenon-form-presentation, .tenon-form-field) [data-form-has-accessory] {
+    padding-inline-end: calc(max(var(--form-control-height), 44px) + 0.5rem);
+  }
+  .tenon-form-field [data-form-color-accessory] {
+    width: max(var(--form-control-height), 44px);
+    height: max(var(--form-control-height), 44px);
+  }
+}
+
+/* A joined theme footer retains its seams, while the resolved Form size owns the action height. */
+[data-form-presentation][data-form-size] [data-slot="dialog-footer"] > [data-form-action] {
+  min-height: var(--form-control-height);
+  height: auto;
+}
+.tenon-form-presentation [data-slot="input-group-control"] {
+  font-size: 0.875rem;
+  min-height: var(--form-control-height);
+}
+@media (width < 768px) {
+  .tenon-form-presentation [data-slot="input-group-control"] {
+    font-size: max(1rem, 16px);
+  }
+}
+@media (pointer: coarse) {
+  [data-form-presentation][data-form-size] [data-slot="dialog-footer"] > [data-form-action],
+  .tenon-form-presentation [data-slot="input-group-control"] {
+    min-height: max(var(--form-control-height), 44px);
+  }
+}

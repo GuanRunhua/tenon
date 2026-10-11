@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
+import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
@@ -203,6 +204,7 @@ export const RoleFormDialog = NiceModal.create(
           <Collapsible.Trigger
             render={
               <Button
+                data-form-action=""
                 type="button"
                 variant="ghost"
                 className="h-10 w-full justify-between px-3 pointer-coarse:h-11"
@@ -239,14 +241,13 @@ export const RoleFormDialog = NiceModal.create(
               ).map(({ name, label }) => (
                 <form.Field key={name} name={name}>
                   {(field) => (
-                    <Field.Root
-                      className="grid gap-2"
+                    <FormField
+                      label={t(`fields.${label}`)}
+                      required={name !== "name.zh-CN"}
                       invalid={field.state.meta.errors.length > 0 || collision?.field === name}
                     >
-                      <Field.Label className="text-sm font-medium">
-                        {t(`fields.${label}`)}
-                      </Field.Label>
                       <Input
+                        required={name !== "name.zh-CN"}
                         ref={(element) => {
                           if (element) {
                             basicInputs.current.set(name, element);
@@ -268,7 +269,7 @@ export const RoleFormDialog = NiceModal.create(
                             : getFieldErrorMessage(field.state.meta.errors, t)}
                         </Field.Error>
                       )}
-                    </Field.Root>
+                    </FormField>
                   )}
                 </form.Field>
               ))}
@@ -277,18 +278,25 @@ export const RoleFormDialog = NiceModal.create(
         </Collapsible.Root>
         <form.Field name="permissions">
           {(field) => (
-            <div className="flex min-h-0 flex-1 flex-col gap-2">
+            <FormField
+              label={t("fields.permissions")}
+              required={false}
+              isGroup
+              error={
+                field.state.meta.errors.length > 0
+                  ? getFieldErrorMessage(field.state.meta.errors, t)
+                  : undefined
+              }
+              invalid={field.state.meta.errors.length > 0}
+              className="min-h-0 flex-1 [&>.tenon-form-control-group]:min-h-0 [&>.tenon-form-control-group]:grid-rows-[minmax(0,1fr)_auto]"
+            >
               <PermissionFields value={field.state.value} onChange={field.handleChange} />
-              {field.state.meta.errors.length > 0 && (
-                <p className="text-sm text-destructive">
-                  {getFieldErrorMessage(field.state.meta.errors, t)}
-                </p>
-              )}
-            </div>
+            </FormField>
           )}
         </form.Field>
         {deleted && (
           <Button
+            data-form-action=""
             className="h-10 pointer-coarse:h-11"
             type="button"
             variant="link"

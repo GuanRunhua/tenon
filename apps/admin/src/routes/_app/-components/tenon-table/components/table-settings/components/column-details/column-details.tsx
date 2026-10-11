@@ -1,6 +1,8 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
+import { FormField } from "#/components/form/form-field/form-field.tsx";
+import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { Input } from "#/components/ui/input.tsx";
 
@@ -46,10 +48,12 @@ export function ColumnDetails({ column, label, draft, onChange }: ColumnDetailsP
       <h3 id={`${fieldId}-name`} className="text-sm font-semibold">
         {label}
       </h3>
-      <div className="space-y-2">
-        <label htmlFor={`${fieldId}-width`} className="block text-sm font-medium">
-          {t("table.settings.baseWidth")}
-        </label>
+      <FormField
+        label={t("table.settings.baseWidth")}
+        accessibleLabel={t("table.settings.widthLabel", { column: label })}
+        required
+        invalid={hasInvalidWidth}
+      >
         <div className="flex items-center gap-2">
           <Input
             id={`${fieldId}-width`}
@@ -87,9 +91,13 @@ export function ColumnDetails({ column, label, draft, onChange }: ColumnDetailsP
             { min: column.minSize, max: column.maxSize, width },
           )}
         </p>
-      </div>
-      <div className="space-y-3 border-t pt-5">
-        <label className="flex min-h-10 items-center gap-2 pointer-coarse:min-h-11">
+      </FormField>
+      <FormPresentation className="space-y-3 border-t pt-5">
+        <FormField
+          label={t("table.settings.autoFill")}
+          labelId={`${fieldId}-grow`}
+          required={false}
+        >
           <Checkbox
             aria-labelledby={`${fieldId}-name ${fieldId}-grow`}
             checked={isAutomatic}
@@ -105,43 +113,48 @@ export function ColumnDetails({ column, label, draft, onChange }: ColumnDetailsP
               })
             }
           />
-          <span id={`${fieldId}-grow`} className="text-sm font-medium">
-            {t("table.settings.autoFill")}
-          </span>
-        </label>
-        <p className="text-sm text-muted-foreground">{growthDescription}</p>
-        <label htmlFor={`${fieldId}-weight`} className="block text-sm font-medium">
-          {t("table.settings.growthWeight")}
-        </label>
-        <Input
-          id={`${fieldId}-weight`}
-          type="number"
-          min="0"
-          step="any"
-          disabled={!isAutomatic || isPinned || isFixed}
-          value={Number.isFinite(growth) ? growth : ""}
-          aria-label={t("table.settings.weightLabel", { column: label })}
-          aria-invalid={hasInvalidGrowth}
-          className="h-10 w-28 tabular-nums pointer-coarse:h-11"
-          onChange={(event) =>
-            onChange({
-              ...draft,
-              grow: {
-                ...draft.grow,
-                [column.id]:
-                  event.target.value === "" || Number(event.target.value) <= 0
-                    ? NaN
-                    : Number(event.target.value),
-              },
-            })
-          }
-        />
-        <p className={`text-sm ${hasInvalidGrowth ? "text-destructive" : "text-muted-foreground"}`}>
-          {t(
-            hasInvalidGrowth ? "table.settings.invalidWeight" : "table.settings.weightDescription",
-          )}
-        </p>
-      </div>
+          <p className="text-sm text-muted-foreground">{growthDescription}</p>
+        </FormField>
+        <FormField
+          label={t("table.settings.growthWeight")}
+          accessibleLabel={t("table.settings.weightLabel", { column: label })}
+          required={isAutomatic && !isPinned && !isFixed}
+          invalid={hasInvalidGrowth}
+        >
+          <Input
+            id={`${fieldId}-weight`}
+            type="number"
+            min="0"
+            step="any"
+            disabled={!isAutomatic || isPinned || isFixed}
+            value={Number.isFinite(growth) ? growth : ""}
+            aria-label={t("table.settings.weightLabel", { column: label })}
+            aria-invalid={hasInvalidGrowth}
+            className="h-10 w-28 tabular-nums pointer-coarse:h-11"
+            onChange={(event) =>
+              onChange({
+                ...draft,
+                grow: {
+                  ...draft.grow,
+                  [column.id]:
+                    event.target.value === "" || Number(event.target.value) <= 0
+                      ? NaN
+                      : Number(event.target.value),
+                },
+              })
+            }
+          />
+          <p
+            className={`text-sm ${hasInvalidGrowth ? "text-destructive" : "text-muted-foreground"}`}
+          >
+            {t(
+              hasInvalidGrowth
+                ? "table.settings.invalidWeight"
+                : "table.settings.weightDescription",
+            )}
+          </p>
+        </FormField>
+      </FormPresentation>
     </aside>
   );
 }

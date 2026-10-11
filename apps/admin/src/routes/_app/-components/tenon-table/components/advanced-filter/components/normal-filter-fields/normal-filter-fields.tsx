@@ -41,7 +41,6 @@ export function NormalFilterFields<Config extends SearchConfig>({
             label={labelField(name)}
             value={value}
             invalid={invalid}
-            horizontal
             labelValue={(value) => labelValue(name, value)}
             onChange={(value) => onChange({ ...values, [name]: value })}
             onValidityChange={(valid) => onValidityChange(name, valid)}

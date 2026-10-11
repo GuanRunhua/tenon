@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
+import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
   Dialog,
@@ -96,16 +97,18 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
           <DialogTitle>{t("role:dialog.membersTitle", { name })}</DialogTitle>
           <DialogDescription>{t("role:dialog.membersDescription")}</DialogDescription>
         </DialogHeader>
-        <Input
-          className="h-10 pointer-coarse:h-11"
-          aria-label={t("role:labels.searchUsers")}
-          placeholder={t("role:labels.searchUsers")}
-          value={keyword}
-          onChange={(event) => {
-            setKeyword(event.target.value);
-            setPage(1);
-          }}
-        />
+        <FormPresentation profile={{ layout: "inline" }} className="contents">
+          <Input
+            className="h-10 pointer-coarse:h-11"
+            aria-label={t("role:labels.searchUsers")}
+            placeholder={t("role:labels.searchUsers")}
+            value={keyword}
+            onChange={(event) => {
+              setKeyword(event.target.value);
+              setPage(1);
+            }}
+          />
+        </FormPresentation>
         {canAddMembers && (
           <Button
             className="h-10 pointer-coarse:h-11"

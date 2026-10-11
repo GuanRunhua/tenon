@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { EmailField } from "#/components/form/email-field/email-field.tsx";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
+import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { SubmitButton } from "#/components/form/submit-button/submit-button.tsx";
 import { DocumentTitle } from "#/components/layout/document-title/document-title.tsx";
 import { CardContent, CardDescription, CardHeader } from "#/components/ui/card.tsx";
@@ -67,33 +68,35 @@ function ForgotPasswordPage() {
             />
           )}
         </FormMessage>
-        <form
-          noValidate
-          className="grid gap-5"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void form.handleSubmit();
-          }}
-        >
-          <form.Field name="email">
-            {(field) => (
-              <EmailField
-                value={field.state.value}
-                onValueChange={field.handleChange}
-                onBlur={field.handleBlur}
-                error={getFieldErrorMessage(field.state.meta.errors, t)}
-                disabled={requestReset.isPending}
-                enterKeyHint="send"
-              />
-            )}
-          </form.Field>
-          <SubmitButton
-            isPending={requestReset.isPending}
-            isDisabled={isUnconfirmedWrite(requestReset.error)}
+        <FormPresentation profile={{ layout: "vertical" }} className="contents">
+          <form
+            noValidate
+            className="grid gap-5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void form.handleSubmit();
+            }}
           >
-            {t("forgotPassword.submit")}
-          </SubmitButton>
-        </form>
+            <form.Field name="email">
+              {(field) => (
+                <EmailField
+                  value={field.state.value}
+                  onValueChange={field.handleChange}
+                  onBlur={field.handleBlur}
+                  error={getFieldErrorMessage(field.state.meta.errors, t)}
+                  disabled={requestReset.isPending}
+                  enterKeyHint="send"
+                />
+              )}
+            </form.Field>
+            <SubmitButton
+              isPending={requestReset.isPending}
+              isDisabled={isUnconfirmedWrite(requestReset.error)}
+            >
+              {t("forgotPassword.submit")}
+            </SubmitButton>
+          </form>
+        </FormPresentation>
         <p className="mt-6 text-center text-sm">
           <Link
             to="/sign-in"

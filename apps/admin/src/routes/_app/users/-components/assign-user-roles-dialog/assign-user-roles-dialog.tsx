@@ -2,6 +2,7 @@ import NiceModal from "@ebay/nice-modal-react";
 import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { Trans, useTranslation } from "react-i18next";
 
+import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { Can } from "#/components/layout/can/can.tsx";
 import { useSetUserRoles } from "#/lib/apis/user/set-user-roles.api.ts";
 import { getFieldErrorMessage } from "#/lib/utils/error-message.util.ts";
@@ -45,18 +46,23 @@ function AssignmentForm({ user, ...dialog }: TableDialogProps<{ user: User }>) {
     >
       <form.Field name="roleIds">
         {(field) => (
-          <div className="grid gap-2">
+          <FormField
+            label={t("user:fields.roles")}
+            required={false}
+            isGroup
+            error={
+              field.state.meta.errors.length > 0
+                ? getFieldErrorMessage(field.state.meta.errors, t)
+                : undefined
+            }
+            invalid={field.state.meta.errors.length > 0}
+          >
             <RolePicker
               value={field.state.value}
               onChange={field.handleChange}
               initialRoles={user.roles}
             />
-            {field.state.meta.errors.length > 0 && (
-              <p className="text-sm text-destructive">
-                {getFieldErrorMessage(field.state.meta.errors, t)}
-              </p>
-            )}
-          </div>
+          </FormField>
         )}
       </form.Field>
     </FormDialog>

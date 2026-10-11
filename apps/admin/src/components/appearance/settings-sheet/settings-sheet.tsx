@@ -10,6 +10,8 @@ import {
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { FormField } from "#/components/form/form-field/form-field.tsx";
+import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { RadioGroup, RadioGroupItem } from "#/components/ui/radio-group.tsx";
 import {
@@ -148,14 +150,13 @@ export function SettingsSheet() {
             <RiCloseLine aria-hidden="true" className="size-4.5" />
           </SheetClose>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-7 overflow-y-auto p-5">
+        <FormPresentation className="flex min-h-0 flex-1 flex-col gap-7 overflow-y-auto p-5">
           <SheetDescription>{t("settings.note")}</SheetDescription>
           <section className="flex flex-col gap-4" aria-labelledby={`${id}-appearance`}>
             <h3 id={`${id}-appearance`} className="text-xs font-medium text-muted-foreground">
               {t("settings.appearance")}
             </h3>
-            <fieldset className="grid gap-2">
-              <legend className="mb-2 font-medium">{t("settings.presetTheme")}</legend>
+            <FormField label={t("settings.presetTheme")} required={false} isGroup>
               <div className="grid grid-cols-2 gap-2">
                 {themeProfileSchema.options.map((profile) => {
                   const isSelected = profile === appearance.themeProfile;
@@ -205,11 +206,13 @@ export function SettingsSheet() {
               <p className="text-xs text-muted-foreground">
                 {isThemeCustomized ? t("settings.reapplyTheme") : t("settings.presetThemeNote")}
               </p>
-            </fieldset>
-            <div className="flex flex-col gap-2">
-              <span id={`${id}-theme`} className="font-medium">
-                {t("settings.themeMode")}
-              </span>
+            </FormField>
+            <FormField
+              label={t("settings.themeMode")}
+              labelId={`${id}-theme`}
+              required={false}
+              isGroup
+            >
               <RadioGroup
                 ref={themeGroupRef}
                 className="settings-segment"
@@ -244,7 +247,13 @@ export function SettingsSheet() {
                       value={mode}
                       data-theme-mode={mode}
                       nativeButton
-                      render={<button type="button" aria-label={t(`appearance.${mode}`)} />}
+                      render={
+                        <button
+                          type="button"
+                          data-form-action=""
+                          aria-label={t(`appearance.${mode}`)}
+                        />
+                      }
                     >
                       <Icon aria-hidden="true" className="size-4" />
                       {t(`appearance.${mode}`)}
@@ -252,7 +261,7 @@ export function SettingsSheet() {
                   );
                 })}
               </RadioGroup>
-            </div>
+            </FormField>
             <BrandColorField
               {...change}
               isReloadRequired={isReloadRequired}
@@ -264,13 +273,12 @@ export function SettingsSheet() {
               {t("settings.layout")}
             </h3>
             {(["tabs", "breadcrumb"] as const).map((key) => (
-              <div
+              <FormField
                 key={key}
-                className="flex min-h-10 items-center justify-between gap-3 pointer-coarse:min-h-11"
+                label={t(`settings.${key}`)}
+                labelId={`${id}-${key}-label`}
+                required={false}
               >
-                <label id={`${id}-${key}-label`} htmlFor={`${id}-${key}`}>
-                  {t(`settings.${key}`)}
-                </label>
                 <Switch
                   id={`${id}-${key}`}
                   nativeButton
@@ -287,12 +295,14 @@ export function SettingsSheet() {
                     )
                   }
                 />
-              </div>
+              </FormField>
             ))}
-            <div className="flex flex-col gap-2">
-              <span id={`${id}-style`} className="font-medium">
-                {t("settings.tabStyle")}
-              </span>
+            <FormField
+              label={t("settings.tabStyle")}
+              labelId={`${id}-style`}
+              required={false}
+              isGroup
+            >
               <RadioGroup
                 className="settings-segment"
                 aria-labelledby={`${id}-style`}
@@ -312,17 +322,25 @@ export function SettingsSheet() {
                     key={style}
                     value={style}
                     nativeButton
-                    render={<button type="button" aria-label={t(`settings.${style}`)} />}
+                    render={
+                      <button
+                        type="button"
+                        data-form-action=""
+                        aria-label={t(`settings.${style}`)}
+                      />
+                    }
                   >
                     {t(`settings.${style}`)}
                   </Radio.Root>
                 ))}
               </RadioGroup>
-            </div>
-            <div className="flex flex-col gap-2">
-              <span id={`${id}-surface`} className="font-medium">
-                {t("settings.contentSurface")}
-              </span>
+            </FormField>
+            <FormField
+              label={t("settings.contentSurface")}
+              labelId={`${id}-surface`}
+              required={false}
+              isGroup
+            >
               {/* Independent of tabs: the panel surface keeps its content panel with tabs off. */}
               <RadioGroup
                 className="settings-segment"
@@ -347,18 +365,26 @@ export function SettingsSheet() {
                     key={surface}
                     value={surface}
                     nativeButton
-                    render={<button type="button" aria-label={t(`settings.${surface}`)} />}
+                    render={
+                      <button
+                        type="button"
+                        data-form-action=""
+                        aria-label={t(`settings.${surface}`)}
+                      />
+                    }
                   >
                     {t(`settings.${surface}`)}
                   </Radio.Root>
                 ))}
               </RadioGroup>
-            </div>
-            <div className="flex flex-col gap-1">
+            </FormField>
+            <FormField
+              label={t("settings.tabMaxWidth")}
+              labelId={`${id}-width`}
+              required={false}
+              isGroup
+            >
               <div className="flex items-center justify-between gap-3">
-                <span id={`${id}-width`} className="font-medium">
-                  {t("settings.tabMaxWidth")}
-                </span>
                 {/* The slider announces its own value; a live output would announce each step twice. */}
                 <output aria-live="off" className="text-xs text-muted-foreground tabular-nums">
                   {t("settings.widthValue", { width: appearance.layout.tabMaxWidth })}
@@ -383,11 +409,13 @@ export function SettingsSheet() {
                 }}
                 onValueCommitted={() => void change.commitPreview()}
               />
-            </div>
-            <div className="flex flex-col gap-2">
-              <span id={`${id}-transition`} className="font-medium">
-                {t("settings.pageTransition")}
-              </span>
+            </FormField>
+            <FormField
+              label={t("settings.pageTransition")}
+              labelId={`${id}-transition`}
+              required={false}
+              isGroup
+            >
               <RadioGroup
                 className="grid grid-cols-2 gap-2"
                 aria-labelledby={`${id}-transition`}
@@ -421,10 +449,10 @@ export function SettingsSheet() {
                   </label>
                 ))}
               </RadioGroup>
-            </div>
+            </FormField>
           </section>
-        </div>
-        <div className="flex shrink-0 items-center justify-between gap-3 border-t px-5 py-3.5">
+        </FormPresentation>
+        <FormPresentation className="flex shrink-0 items-center justify-between gap-3 border-t px-5 py-3.5">
           <output className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
             {saveStatus === "settings.saved" && (
               <RiCheckLine aria-hidden="true" className="size-4" />
@@ -435,6 +463,7 @@ export function SettingsSheet() {
             <Button
               type="button"
               variant="outline"
+              data-form-action=""
               className="h-10 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
               onClick={() => window.location.reload()}
             >
@@ -445,6 +474,7 @@ export function SettingsSheet() {
               type="button"
               variant="outline"
               aria-disabled={isChanging}
+              data-form-action=""
               className="h-10 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
               onClick={() =>
                 void change.changeAppearance(getAppearanceResetPatch(), { kind: "fade" })
@@ -453,7 +483,7 @@ export function SettingsSheet() {
               {t("settings.reset")}
             </Button>
           )}
-        </div>
+        </FormPresentation>
       </SheetContent>
     </Sheet>
   );

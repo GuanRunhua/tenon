@@ -1,6 +1,7 @@
 import { Field } from "@base-ui/react/field";
 import { useTranslation } from "react-i18next";
 
+import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { getUserFieldError } from "#/routes/_app/users/-utils/user-form-error.util.ts";
 
@@ -14,9 +15,9 @@ type UserNameFieldProps = {
 export function UserNameField({ value, onChange, onBlur, errors }: UserNameFieldProps) {
   const { t } = useTranslation(["user", "common"]);
   return (
-    <Field.Root invalid={errors.length > 0} className="grid gap-2">
-      <Field.Label className="text-sm font-medium">{t("fields.name")}</Field.Label>
+    <FormField label={t("fields.name")} required invalid={errors.length > 0}>
       <Input
+        required
         autoComplete="off"
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -28,6 +29,6 @@ export function UserNameField({ value, onChange, onBlur, errors }: UserNameField
           {getUserFieldError(errors, t)}
         </Field.Error>
       )}
-    </Field.Root>
+    </FormField>
   );
 }

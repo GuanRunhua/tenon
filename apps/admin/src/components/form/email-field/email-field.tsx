@@ -2,6 +2,7 @@ import { Field } from "@base-ui/react/field";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
+import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { Input } from "#/components/ui/input.tsx";
 
 type EmailFieldProps = {
@@ -32,9 +33,9 @@ export function EmailField({
     }
   }, [autoFocus]);
   return (
-    <Field.Root invalid={error !== undefined} disabled={disabled} className="grid gap-2">
-      <Field.Label className="text-sm font-medium">{t("fields.email")}</Field.Label>
+    <FormField label={t("fields.email")} required invalid={error !== undefined} disabled={disabled}>
       <Input
+        required
         ref={inputRef}
         type="email"
         autoComplete="username"
@@ -53,6 +54,6 @@ export function EmailField({
           {error}
         </Field.Error>
       )}
-    </Field.Root>
+    </FormField>
   );
 }

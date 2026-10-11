@@ -1,4 +1,5 @@
 {
+  "form": { "required": "Required", "optional": "Optional" },
   "brand": {
     "name": "Tenon Admin",
     "documentTitle": "{{page}} · {{name}}"

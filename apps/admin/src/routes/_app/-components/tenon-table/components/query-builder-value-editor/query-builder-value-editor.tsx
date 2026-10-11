@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { ValueEditorProps } from "react-querybuilder";
 import { useValueEditor } from "react-querybuilder";
 
+import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { FILTER_TEXT_MAX_LENGTH } from "@tenon/contracts";
 
@@ -32,16 +33,21 @@ export function QueryBuilderValueEditor(props: ValueEditorProps) {
   }
   const current: unknown = value;
   const isInvalid = validation === false || (typeof validation === "object" && !validation.valid);
-  const feedback = isInvalid ? (
-    <span className="w-full text-xs text-destructive">{t("lists.incompleteRule")}</span>
-  ) : null;
+  const feedback = isInvalid ? t("lists.incompleteRule") : undefined;
   if (reference) {
     const selected = Array.isArray(current)
       ? current.filter((item: unknown): item is string => typeof item === "string")
       : [];
     // A retained rule whose field lost its page source still names its values, read-only.
     return (
-      <div className="flex min-w-36 flex-1 flex-col gap-1">
+      <FormField
+        label={title ?? t("lists.value")}
+        required
+        isGroup
+        invalid={isInvalid}
+        error={feedback}
+        className="min-w-36 flex-1"
+      >
         {reference.source ? (
           <ReferencePicker
             source={reference.source}
@@ -60,8 +66,7 @@ export function QueryBuilderValueEditor(props: ValueEditorProps) {
             value={selected.map((id) => reference.resolveOption(id).label).join(", ")}
           />
         )}
-        {feedback}
-      </div>
+      </FormField>
     );
   }
   if (type === "select" || type === "multiselect") {
@@ -69,18 +74,25 @@ export function QueryBuilderValueEditor(props: ValueEditorProps) {
       <div className="flex min-w-36 flex-col gap-1">
         <QueryBuilderSelector
           {...props}
+          error={feedback}
           options={values}
           multiple={type === "multiselect"}
           value={typeof current === "boolean" ? String(current) : value}
           testID={testID}
         />
-        {feedback}
       </div>
     );
   }
   if (operator === "between") {
     return (
-      <div className={`${className} flex min-w-48 flex-1 flex-wrap items-start gap-2`}>
+      <FormField
+        label={title ?? t("lists.value")}
+        required
+        isGroup
+        invalid={isInvalid}
+        error={feedback}
+        className={`${className} min-w-48 flex-1 [&>.tenon-form-control-group]:flex [&>.tenon-form-control-group]:flex-wrap`}
+      >
         {["from", "to"].map((bound, index) => (
           <Input
             key={bound}
@@ -93,12 +105,18 @@ export function QueryBuilderValueEditor(props: ValueEditorProps) {
             onChange={(event) => multiValueHandler(event.target.value, index)}
           />
         ))}
-        {feedback}
-      </div>
+      </FormField>
     );
   }
   return (
-    <div className="flex min-w-36 flex-1 flex-col gap-1">
+    <FormField
+      label={title ?? t("lists.value")}
+      required
+      isGroup
+      invalid={isInvalid}
+      error={feedback}
+      className="min-w-36 flex-1"
+    >
       <Input
         type={inputTypeCoerced}
         aria-label={title}
@@ -115,7 +133,6 @@ export function QueryBuilderValueEditor(props: ValueEditorProps) {
           )
         }
       />
-      {feedback}
-    </div>
+    </FormField>
   );
 }

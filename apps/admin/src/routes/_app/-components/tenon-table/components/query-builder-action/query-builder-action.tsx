@@ -19,6 +19,7 @@ export function QueryBuilderAction(props: ActionProps) {
     state.ruleCount >= MAX_FILTER_RULES;
   return (
     <Button
+      data-form-action=""
       type="button"
       variant="outline"
       className={`${className} h-10 pointer-coarse:h-11`}

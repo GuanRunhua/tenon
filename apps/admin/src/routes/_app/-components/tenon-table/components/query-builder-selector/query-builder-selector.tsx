@@ -1,6 +1,8 @@
+import { useTranslation } from "react-i18next";
 import type { FullOption, FullOptionList, VersatileSelectorProps } from "react-querybuilder";
 import { isOptionGroupArray, useValueSelector } from "react-querybuilder";
 
+import { FormField } from "#/components/form/form-field/form-field.tsx";
 import {
   Select,
   SelectContent,
@@ -10,7 +12,8 @@ import {
 } from "#/components/ui/select.tsx";
 
 // Adapted from RQB's shadcn registry: Base UI receives labels and only the value reaches RQB.
-export function QueryBuilderSelector(props: VersatileSelectorProps) {
+export function QueryBuilderSelector(props: VersatileSelectorProps & { error?: string }) {
+  const { t } = useTranslation(["common"]);
   const { options, value, multiple, listsAsArrays, disabled, title, className, testID } = props;
   const { onChange, val } = useValueSelector({
     handleOnChange: (next) => props.handleOnChange(next),
@@ -44,32 +47,46 @@ export function QueryBuilderSelector(props: VersatileSelectorProps) {
       ? selected.filter((item: unknown): item is string => typeof item === "string")
       : [];
     return (
+      <FormField
+        label={title ?? t("lists.field")}
+        required
+        invalid={props.error !== undefined}
+        error={props.error}
+      >
+        <Select
+          multiple
+          items={items}
+          value={values}
+          onValueChange={(next) => onChange(next)}
+          disabled={disabled}
+        >
+          {trigger}
+          {contents}
+        </Select>
+      </FormField>
+    );
+  }
+  return (
+    <FormField
+      label={title ?? t("lists.field")}
+      required
+      invalid={props.error !== undefined}
+      error={props.error}
+    >
       <Select
-        multiple
         items={items}
-        value={values}
-        onValueChange={(next) => onChange(next)}
+        value={typeof val === "string" ? val : ""}
+        onValueChange={(next) => {
+          if (next !== null) {
+            onChange(next);
+          }
+        }}
         disabled={disabled}
       >
         {trigger}
         {contents}
       </Select>
-    );
-  }
-  return (
-    <Select
-      items={items}
-      value={typeof val === "string" ? val : ""}
-      onValueChange={(next) => {
-        if (next !== null) {
-          onChange(next);
-        }
-      }}
-      disabled={disabled}
-    >
-      {trigger}
-      {contents}
-    </Select>
+    </FormField>
   );
 }
 

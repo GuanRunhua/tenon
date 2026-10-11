@@ -8,6 +8,7 @@ import { CompletedAction } from "#/components/errors/completed-action/completed-
 import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
 import { EmailField } from "#/components/form/email-field/email-field.tsx";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
+import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { PasswordField } from "#/components/form/password-field/password-field.tsx";
 import { SubmitButton } from "#/components/form/submit-button/submit-button.tsx";
 import { DocumentTitle } from "#/components/layout/document-title/document-title.tsx";
@@ -103,84 +104,86 @@ function SignInPage() {
             >
               {reason && t(REASON_KEYS[reason])}
             </FormMessage>
-            <form
-              noValidate
-              className="grid gap-5"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void form.handleSubmit();
-              }}
-            >
-              <form.Field name="email">
-                {(field) => (
-                  <EmailField
-                    value={field.state.value}
-                    onValueChange={field.handleChange}
-                    onBlur={field.handleBlur}
-                    error={getFieldErrorMessage(field.state.meta.errors, t)}
-                    disabled={signIn.isPending}
-                    enterKeyHint="next"
-                  />
-                )}
-              </form.Field>
-              <div className="grid gap-3">
-                <form.Field name="password">
+            <FormPresentation profile={{ layout: "vertical" }} className="contents">
+              <form
+                noValidate
+                className="grid gap-5"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void form.handleSubmit();
+                }}
+              >
+                <form.Field name="email">
                   {(field) => (
-                    <PasswordField
-                      label={t("common:fields.password")}
+                    <EmailField
                       value={field.state.value}
                       onValueChange={field.handleChange}
                       onBlur={field.handleBlur}
-                      autoComplete="current-password"
-                      enterKeyHint="go"
                       error={getFieldErrorMessage(field.state.meta.errors, t)}
                       disabled={signIn.isPending}
+                      enterKeyHint="next"
                     />
                   )}
                 </form.Field>
-                {/* A future "Remember me" checkbox takes the start of this row. It reserves the link's
+                <div className="grid gap-3">
+                  <form.Field name="password">
+                    {(field) => (
+                      <PasswordField
+                        label={t("common:fields.password")}
+                        value={field.state.value}
+                        onValueChange={field.handleChange}
+                        onBlur={field.handleBlur}
+                        autoComplete="current-password"
+                        enterKeyHint="go"
+                        error={getFieldErrorMessage(field.state.meta.errors, t)}
+                        disabled={signIn.isPending}
+                      />
+                    )}
+                  </form.Field>
+                  {/* A future "Remember me" checkbox takes the start of this row. It reserves the link's
                 touch height so the form does not shift when sign-in options arrive. */}
-                <div className="flex min-h-5 items-center justify-end text-sm pointer-coarse:min-h-11">
-                  {signInOptions.data?.canResetPassword ? (
-                    <Link
-                      to="/forgot-password"
-                      className="inline-flex items-center font-medium text-brand underline-offset-4 hover:underline pointer-coarse:min-h-11"
+                  <div className="flex min-h-5 items-center justify-end text-sm pointer-coarse:min-h-11">
+                    {signInOptions.data?.canResetPassword ? (
+                      <Link
+                        to="/forgot-password"
+                        className="inline-flex items-center font-medium text-brand underline-offset-4 hover:underline pointer-coarse:min-h-11"
+                      >
+                        {t("signIn.forgotPassword")}
+                      </Link>
+                    ) : (
+                      signInOptions.data && (
+                        <p className="text-muted-foreground">{t("signIn.contactAdministrator")}</p>
+                      )
+                    )}
+                  </div>
+                </div>
+                {signInOptions.isError && getErrorMessage(signInOptions.error, t) && (
+                  <div role="alert" className="text-sm text-destructive">
+                    <p>
+                      {signInOptions.data
+                        ? t("common:errors.backgroundRefresh")
+                        : getErrorMessage(signInOptions.error, t)}
+                      <ErrorReference error={signInOptions.error} />
+                    </p>
+                    <Button
+                      type="button"
+                      variant="link"
+                      className="h-auto p-0"
+                      onClick={() => void signInOptions.refetch()}
                     >
-                      {t("signIn.forgotPassword")}
-                    </Link>
-                  ) : (
-                    signInOptions.data && (
-                      <p className="text-muted-foreground">{t("signIn.contactAdministrator")}</p>
-                    )
-                  )}
-                </div>
-              </div>
-              {signInOptions.isError && getErrorMessage(signInOptions.error, t) && (
-                <div role="alert" className="text-sm text-destructive">
-                  <p>
-                    {signInOptions.data
-                      ? t("common:errors.backgroundRefresh")
-                      : getErrorMessage(signInOptions.error, t)}
-                    <ErrorReference error={signInOptions.error} />
-                  </p>
-                  <Button
-                    type="button"
-                    variant="link"
-                    className="h-auto p-0"
-                    onClick={() => void signInOptions.refetch()}
-                  >
-                    {t("common:navigation.retry")}
-                  </Button>
-                </div>
-              )}
-              <SubmitButton
-                isPending={signIn.isPending}
-                isDisabled={isUnconfirmedWrite(signIn.error)}
-              >
-                {t("signIn.submit")}
-              </SubmitButton>
-              {/* Future third-party sign-in buttons follow the button, after an "or" divider. */}
-            </form>
+                      {t("common:navigation.retry")}
+                    </Button>
+                  </div>
+                )}
+                <SubmitButton
+                  isPending={signIn.isPending}
+                  isDisabled={isUnconfirmedWrite(signIn.error)}
+                >
+                  {t("signIn.submit")}
+                </SubmitButton>
+                {/* Future third-party sign-in buttons follow the button, after an "or" divider. */}
+              </form>
+            </FormPresentation>
           </>
         )}
       </CardContent>

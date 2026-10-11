@@ -1,7 +1,8 @@
-import { Field } from "@base-ui/react/field";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { FormField } from "#/components/form/form-field/form-field.tsx";
+import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import {
   Select,
@@ -10,7 +11,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "#/components/ui/select.tsx";
-import { cn } from "#/lib/utils/class-names.util.ts";
 import type { OrdinaryFilterValue } from "#/routes/_app/-types/list-search.types.ts";
 import { FILTER_TEXT_MAX_LENGTH, VALUE_TYPES } from "@tenon/contracts";
 import type { FilterField as FieldDefinition } from "@tenon/contracts";
@@ -28,7 +28,6 @@ type FilterFieldProps = {
   onChange: (value: OrdinaryFilterValue | undefined) => void;
   onValidityChange?: (valid: boolean) => void;
   labelValue: (value: string | boolean) => string;
-  horizontal?: boolean;
 };
 
 // The same typed field controls serve ordinary forms and confirmed quick popovers.
@@ -41,7 +40,6 @@ export function FilterField({
   onChange,
   onValidityChange,
   labelValue,
-  horizontal = false,
 }: FilterFieldProps) {
   const { t } = useTranslation(["common"]);
   const errorId = useId();
@@ -51,16 +49,6 @@ export function FilterField({
   const [hasBadInput, setHasBadInput] = useState(false);
   const reference = useReferenceField(name);
   const isInvalid = invalid || hasBadInput;
-  const className = cn(
-    "grid min-w-0 gap-2",
-    horizontal &&
-      "@min-[40rem]/normal-filter:grid-cols-[auto_minmax(0,1fr)] @min-[40rem]/normal-filter:items-start @min-[40rem]/normal-filter:gap-x-3",
-  );
-  const labelClass = cn(
-    "text-sm font-medium",
-    horizontal &&
-      "@min-[40rem]/normal-filter:flex @min-[40rem]/normal-filter:min-h-10 @min-[40rem]/normal-filter:items-center @min-[40rem]/normal-filter:pointer-coarse:min-h-11",
-  );
   let control;
   if (field.type === VALUE_TYPES.REFERENCE) {
     // Owners offer a reference field only with its page source; without one there is no editor.
@@ -207,21 +195,15 @@ export function FilterField({
     );
   }
   return (
-    <Field.Root invalid={isInvalid} className={className}>
-      <Field.Label className={labelClass}>
-        {label}
-        {horizontal && (
-          <span aria-hidden className="hidden @min-[40rem]/normal-filter:inline">
-            :
+    <FormPresentation profile={{ layout: "inline" }} className="contents">
+      <FormField label={label} required={false} invalid={isInvalid}>
+        {control}
+        {isInvalid && (
+          <span id={errorId} className="text-xs text-destructive">
+            {t("lists.invalidFilterValue")}
           </span>
         )}
-      </Field.Label>
-      {control}
-      {isInvalid && (
-        <span id={errorId} className="text-xs text-destructive">
-          {t("lists.invalidFilterValue")}
-        </span>
-      )}
-    </Field.Root>
+      </FormField>
+    </FormPresentation>
   );
 }

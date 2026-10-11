@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 
@@ -19,6 +20,7 @@ type PasswordFieldProps = {
   error?: string;
   disabled: boolean;
   description?: ReactNode;
+  accessory?: ReactNode;
 };
 
 export function PasswordField({
@@ -31,6 +33,7 @@ export function PasswordField({
   error,
   disabled,
   description,
+  accessory,
   isVisible: controlledVisible,
   onVisibilityChange,
 }: PasswordFieldProps) {
@@ -38,32 +41,37 @@ export function PasswordField({
   const [localVisible, setLocalVisible] = useState(false);
   const isVisible = controlledVisible ?? localVisible;
   return (
-    <Field.Root invalid={error !== undefined} disabled={disabled} className="grid gap-2">
-      <Field.Label className="text-sm font-medium">{label}</Field.Label>
-      <div className="relative">
-        <Input
-          type={isVisible ? "text" : "password"}
-          autoComplete={autoComplete}
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          enterKeyHint={enterKeyHint}
-          value={value}
-          onChange={(event) => onValueChange(event.target.value)}
-          onBlur={onBlur}
-          className="h-10 pr-11 pointer-coarse:h-11 pointer-coarse:pr-12"
-        />
-        <Button
-          type="button"
-          variant="ghost"
-          aria-label={t(isVisible ? "fields.hidePassword" : "fields.showPassword")}
-          aria-pressed={isVisible}
-          disabled={disabled}
-          onClick={() => (onVisibilityChange ?? setLocalVisible)(!isVisible)}
-          className="absolute top-0 right-0 h-full w-10 rounded-l-none px-0 text-muted-foreground pointer-coarse:w-11"
-        >
-          {isVisible ? <RiEyeOffLine aria-hidden="true" /> : <RiEyeLine aria-hidden="true" />}
-        </Button>
+    <FormField label={label} required invalid={error !== undefined} disabled={disabled}>
+      <div className="flex min-w-0 flex-wrap items-start gap-2">
+        <div className="relative min-w-0 flex-1 basis-[min(100%,12em)]">
+          <Input
+            required
+            data-form-has-accessory=""
+            type={isVisible ? "text" : "password"}
+            autoComplete={autoComplete}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint={enterKeyHint}
+            value={value}
+            onChange={(event) => onValueChange(event.target.value)}
+            onBlur={onBlur}
+            className="h-10 pr-11 pointer-coarse:h-11 pointer-coarse:pr-12"
+          />
+          <Button
+            type="button"
+            data-form-accessory=""
+            variant="ghost"
+            aria-label={t(isVisible ? "fields.hidePassword" : "fields.showPassword")}
+            aria-pressed={isVisible}
+            disabled={disabled}
+            onClick={() => (onVisibilityChange ?? setLocalVisible)(!isVisible)}
+            className="absolute top-0 right-0 h-full w-10 rounded-l-none px-0 text-muted-foreground pointer-coarse:w-11"
+          >
+            {isVisible ? <RiEyeOffLine aria-hidden="true" /> : <RiEyeLine aria-hidden="true" />}
+          </Button>
+        </div>
+        {accessory}
       </div>
       {description && (
         <Field.Description render={<div />} className="text-sm text-muted-foreground">
@@ -75,6 +83,6 @@ export function PasswordField({
           {error}
         </Field.Error>
       )}
-    </Field.Root>
+    </FormField>
   );
 }

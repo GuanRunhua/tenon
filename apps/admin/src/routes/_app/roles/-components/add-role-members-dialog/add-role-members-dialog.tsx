@@ -3,7 +3,9 @@ import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
+import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
+import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { Input } from "#/components/ui/input.tsx";
@@ -70,16 +72,18 @@ export const AddRoleMembersDialog = NiceModal.create(
           }
         }}
       >
-        <Input
-          className="h-10 pointer-coarse:h-11"
-          aria-label={t("labels.searchUsers")}
-          placeholder={t("labels.searchUsers")}
-          value={keyword}
-          onChange={(event) => {
-            setKeyword(event.target.value);
-            setPage(1);
-          }}
-        />
+        <FormPresentation profile={{ layout: "inline" }} className="contents">
+          <Input
+            className="h-10 pointer-coarse:h-11"
+            aria-label={t("labels.searchUsers")}
+            placeholder={t("labels.searchUsers")}
+            value={keyword}
+            onChange={(event) => {
+              setKeyword(event.target.value);
+              setPage(1);
+            }}
+          />
+        </FormPresentation>
         <FormMessage
           tone="error"
           error={query.error}
@@ -87,6 +91,7 @@ export const AddRoleMembersDialog = NiceModal.create(
         />
         {query.isError && (
           <Button
+            data-form-action=""
             className="h-10 pointer-coarse:h-11"
             type="button"
             variant="outline"
@@ -97,13 +102,24 @@ export const AddRoleMembersDialog = NiceModal.create(
         )}
         <form.Field name="userIds">
           {(field) => (
-            <div className="grid gap-3">
+            <FormField
+              label={t("actions.members")}
+              required
+              isGroup
+              error={
+                field.state.meta.errors.length > 0
+                  ? getFieldErrorMessage(field.state.meta.errors, t)
+                  : undefined
+              }
+              invalid={field.state.meta.errors.length > 0}
+            >
               <div className="flex flex-wrap gap-2">
                 <span className="text-sm text-muted-foreground">
                   {t("labels.selected", { count: field.state.value.length })}
                 </span>
                 {field.state.value.map((id) => (
                   <Button
+                    data-form-action=""
                     className="h-10 pointer-coarse:h-11"
                     key={id}
                     type="button"
@@ -159,12 +175,7 @@ export const AddRoleMembersDialog = NiceModal.create(
                 )}
                 {query.isPending && <p className="p-3">{t("labels.loading")}</p>}
               </div>
-              {field.state.meta.errors.length > 0 && (
-                <p className="text-sm text-destructive">
-                  {getFieldErrorMessage(field.state.meta.errors, t)}
-                </p>
-              )}
-            </div>
+            </FormField>
           )}
         </form.Field>
         {pagination && (
@@ -176,6 +187,7 @@ export const AddRoleMembersDialog = NiceModal.create(
               })}
             </span>
             <Button
+              data-form-action=""
               className="h-10 pointer-coarse:h-11"
               type="button"
               variant="outline"
@@ -185,6 +197,7 @@ export const AddRoleMembersDialog = NiceModal.create(
               {t("labels.previous")}
             </Button>
             <Button
+              data-form-action=""
               className="h-10 pointer-coarse:h-11"
               type="button"
               variant="outline"

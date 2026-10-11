@@ -166,7 +166,7 @@ it("places a Chinese collision on its field and clears that server feedback afte
   await vi.waitFor(() =>
     expect(document.querySelectorAll('input[aria-invalid="true"]')).toHaveLength(1),
   );
-  const field = document.querySelector('input[aria-invalid="true"]')?.parentElement;
+  const field = document.querySelector('input[aria-invalid="true"]')?.closest("[data-form-field]");
   expect(field?.textContent).toContain("Simplified Chinese name");
   await fill(1, "Other English");
   expect(document.querySelectorAll('input[aria-invalid="true"]')).toHaveLength(1);

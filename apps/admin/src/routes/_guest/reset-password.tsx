@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { CompletedAction } from "#/components/errors/completed-action/completed-action.tsx";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
+import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { PasswordField } from "#/components/form/password-field/password-field.tsx";
 import { PasswordRequirements } from "#/components/form/password-requirements/password-requirements.tsx";
 import { SubmitButton } from "#/components/form/submit-button/submit-button.tsx";
@@ -97,50 +98,52 @@ function ResetPasswordPage() {
                 {t("resetPassword.requestNewLink")}
               </Link>
             ) : (
-              <form
-                noValidate
-                className="grid gap-5"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void form.handleSubmit();
-                }}
-              >
-                <form.Field name="newPassword">
-                  {(field) => (
-                    <PasswordField
-                      label={t("common:fields.newPassword")}
-                      value={field.state.value}
-                      onValueChange={field.handleChange}
-                      onBlur={field.handleBlur}
-                      autoComplete="new-password"
-                      enterKeyHint="next"
-                      error={getFieldErrorMessage(field.state.meta.errors, t)}
-                      disabled={resetPassword.isPending}
-                      description={<PasswordRequirements password={field.state.value} />}
-                    />
-                  )}
-                </form.Field>
-                <form.Field name="confirmPassword">
-                  {(field) => (
-                    <PasswordField
-                      label={t("common:fields.confirmPassword")}
-                      value={field.state.value}
-                      onValueChange={field.handleChange}
-                      onBlur={field.handleBlur}
-                      autoComplete="new-password"
-                      enterKeyHint="go"
-                      error={getFieldErrorMessage(field.state.meta.errors, t)}
-                      disabled={resetPassword.isPending}
-                    />
-                  )}
-                </form.Field>
-                <SubmitButton
-                  isPending={resetPassword.isPending}
-                  isDisabled={isUnconfirmedWrite(resetPassword.error)}
+              <FormPresentation profile={{ layout: "vertical" }} className="contents">
+                <form
+                  noValidate
+                  className="grid gap-5"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void form.handleSubmit();
+                  }}
                 >
-                  {t("resetPassword.submit")}
-                </SubmitButton>
-              </form>
+                  <form.Field name="newPassword">
+                    {(field) => (
+                      <PasswordField
+                        label={t("common:fields.newPassword")}
+                        value={field.state.value}
+                        onValueChange={field.handleChange}
+                        onBlur={field.handleBlur}
+                        autoComplete="new-password"
+                        enterKeyHint="next"
+                        error={getFieldErrorMessage(field.state.meta.errors, t)}
+                        disabled={resetPassword.isPending}
+                        description={<PasswordRequirements password={field.state.value} />}
+                      />
+                    )}
+                  </form.Field>
+                  <form.Field name="confirmPassword">
+                    {(field) => (
+                      <PasswordField
+                        label={t("common:fields.confirmPassword")}
+                        value={field.state.value}
+                        onValueChange={field.handleChange}
+                        onBlur={field.handleBlur}
+                        autoComplete="new-password"
+                        enterKeyHint="go"
+                        error={getFieldErrorMessage(field.state.meta.errors, t)}
+                        disabled={resetPassword.isPending}
+                      />
+                    )}
+                  </form.Field>
+                  <SubmitButton
+                    isPending={resetPassword.isPending}
+                    isDisabled={isUnconfirmedWrite(resetPassword.error)}
+                  >
+                    {t("resetPassword.submit")}
+                  </SubmitButton>
+                </form>
+              </FormPresentation>
             )}
           </>
         )}

@@ -6,6 +6,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { EmailField } from "#/components/form/email-field/email-field.tsx";
+import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { useCreateUser } from "#/lib/apis/user/create-user.api.ts";
@@ -228,6 +229,7 @@ export const CreateUserDialog = NiceModal.create(
                 />
                 {deletedTarget && (
                   <Button
+                    data-form-action=""
                     className="h-10 pointer-coarse:h-11"
                     type="button"
                     variant="link"
@@ -259,20 +261,25 @@ export const CreateUserDialog = NiceModal.create(
         {canAssignRoles && (
           <form.Field name="roleIds">
             {(field) => (
-              <div className="grid gap-2">
-                <span className="text-sm font-medium">{t("fields.roles")}</span>
+              <FormField
+                label={t("fields.roles")}
+                required={false}
+                isGroup
+                error={
+                  field.state.meta.errors.length > 0
+                    ? getUserFieldError(field.state.meta.errors, t)
+                    : undefined
+                }
+                invalid={field.state.meta.errors.length > 0}
+              >
                 <RolePicker
                   value={field.state.value}
                   onChange={field.handleChange}
                   disabled={progress?.rolesComplete === true}
                 />
-                {field.state.meta.errors.length > 0 && (
-                  <p className="text-sm text-destructive">
-                    {getUserFieldError(field.state.meta.errors, t)}
-                  </p>
-                )}
                 {progress && !progress.rolesComplete && field.state.value.length > 0 && (
                   <Button
+                    data-form-action=""
                     className="h-10 pointer-coarse:h-11"
                     type="button"
                     variant="outline"
@@ -281,7 +288,7 @@ export const CreateUserDialog = NiceModal.create(
                     {t("dialog.skipRoles")}
                   </Button>
                 )}
-              </div>
+              </FormField>
             )}
           </form.Field>
         )}
@@ -298,6 +305,7 @@ export const CreateUserDialog = NiceModal.create(
                 </fieldset>
                 {progress && field.state.value && !progress.emailComplete && (
                   <Button
+                    data-form-action=""
                     className="h-10 pointer-coarse:h-11"
                     type="button"
                     variant="outline"

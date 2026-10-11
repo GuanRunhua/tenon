@@ -2,6 +2,7 @@ import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -85,6 +86,7 @@ export function ReferencePicker({
       itemToStringLabel={(id) => getOption(id).label}
     >
       <ComboboxTrigger
+        data-form-control=""
         type="button"
         aria-label={label}
         aria-invalid={invalid}
@@ -112,11 +114,16 @@ export function ReferencePicker({
           "pointer-coarse:*:data-[slot=input-group]:h-11 pointer-coarse:**:data-[slot=input-group-control]:h-full",
         )}
       >
-        <ComboboxInput
-          showTrigger={false}
-          aria-label={t("lists.referenceSearch", { field: label })}
-          placeholder={t("lists.referenceSearch", { field: label })}
-        />
+        <FormPresentation
+          profile={{ layout: "inline" }}
+          className="contents [&>[data-slot=input-group]]:m-1 [&>[data-slot=input-group]]:mb-0"
+        >
+          <ComboboxInput
+            showTrigger={false}
+            aria-label={t("lists.referenceSearch", { field: label })}
+            placeholder={t("lists.referenceSearch", { field: label })}
+          />
+        </FormPresentation>
         <ComboboxPrimitive.Status className="px-3 pt-2 text-xs text-muted-foreground empty:p-0">
           {status}
         </ComboboxPrimitive.Status>

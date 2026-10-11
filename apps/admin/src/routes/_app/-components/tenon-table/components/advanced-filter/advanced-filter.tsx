@@ -5,6 +5,7 @@ import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 import type { Field } from "react-querybuilder";
 
+import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { cn } from "#/lib/utils/class-names.util.ts";
 import type {
@@ -134,134 +135,144 @@ export function AdvancedFilter<Config extends SearchConfig>({
         "forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight] forced-colors:focus-visible:outline-solid",
       )}
     >
-      <form
-        id={`${id}-form`}
-        ref={formRef}
-        onSubmit={(event) => {
-          event.preventDefault();
-          void form.handleSubmit();
-        }}
-      >
-        <Tabs.Root
-          value={mode}
-          onValueChange={(next: unknown, details) => {
-            if (next === "builder" && mode === "normal") {
-              if (
-                !normalResult.success ||
-                badNative.size > 0 ||
-                formRef.current?.reportValidity() === false
-              ) {
-                details.cancel();
-                setHasTransitionError(true);
-                return;
-              }
-              setBuilder(toQueryBuilder(normalResult.data, config.filters));
-            } else if (next === "normal" && filter) {
-              form.setFieldValue("values", {});
-              setBadNative(new Set());
-              setResetKey((key) => key + 1);
-            }
-            if (next === "normal" || next === "builder") {
-              setHasTransitionError(false);
-              setMode(next);
-            }
+      <FormPresentation profile={{ layout: "inline" }} className="contents">
+        <form
+          id={`${id}-form`}
+          ref={formRef}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void form.handleSubmit();
           }}
         >
-          <Tabs.List
-            activateOnFocus
-            aria-label={t("lists.filterMode")}
-            className="mb-5 flex flex-wrap gap-1 border-b"
-          >
-            {[
-              { value: "normal", label: t("lists.normalFilters") },
-              { value: "builder", label: t("lists.conditionBuilder") },
-            ].map((tab) => (
-              <Tabs.Tab
-                key={tab.value}
-                type="button"
-                value={tab.value}
-                className={cn(
-                  "min-h-10 border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground pointer-coarse:min-h-11 data-active:border-primary data-active:text-primary",
-                  "outline-ring focus-visible:outline-2 focus-visible:-outline-offset-2 forced-colors:focus-visible:outline-[Highlight] forced-colors:data-active:border-[Highlight]",
-                )}
-              >
-                {tab.label}
-              </Tabs.Tab>
-            ))}
-          </Tabs.List>
-          <Tabs.Panel value="normal" className="@container/normal-filter">
-            <NormalFilterFields
-              key={resetKey}
-              config={config}
-              fields={definition}
-              values={ordinary}
-              onChange={(next) => form.setFieldValue("values", next)}
-              labelField={labelField}
-              labelValue={labelValue}
-              onValidityChange={(name, valid) =>
-                setBadNative((current) => {
-                  const next = new Set(current);
-                  if (valid) {
-                    next.delete(name);
-                  } else {
-                    next.add(name);
-                  }
-                  return next;
-                })
+          <Tabs.Root
+            value={mode}
+            onValueChange={(next: unknown, details) => {
+              if (next === "builder" && mode === "normal") {
+                if (
+                  !normalResult.success ||
+                  badNative.size > 0 ||
+                  formRef.current?.reportValidity() === false
+                ) {
+                  details.cancel();
+                  setHasTransitionError(true);
+                  return;
+                }
+                setBuilder(toQueryBuilder(normalResult.data, config.filters));
+              } else if (next === "normal" && filter) {
+                form.setFieldValue("values", {});
+                setBadNative(new Set());
+                setResetKey((key) => key + 1);
               }
-            />
-          </Tabs.Panel>
-          <Tabs.Panel value="builder">
-            {builder && (
-              <Suspense fallback={<output>{t("lists.loading")}</output>}>
-                <ConditionBuilder
-                  fields={fields}
-                  query={builder}
-                  definition={config.filters}
-                  visibleFields={Object.keys(definition)}
-                  onChange={setBuilder}
-                />
-              </Suspense>
-            )}
-          </Tabs.Panel>
-        </Tabs.Root>
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-sm text-muted-foreground">
-            {mode === "builder" && <p>{t("lists.limit", { count: MAX_FILTER_RULES })}</p>}
-            {(!valid || hasTransitionError) && (
-              <output className="mt-1 text-destructive">
-                {t(mode === "builder" ? "lists.incomplete" : "lists.incompleteFilters")}
-              </output>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {dirty && (
+              if (next === "normal" || next === "builder") {
+                setHasTransitionError(false);
+                setMode(next);
+              }
+            }}
+          >
+            <Tabs.List
+              activateOnFocus
+              aria-label={t("lists.filterMode")}
+              className="mb-5 flex flex-wrap gap-1 border-b"
+            >
+              {[
+                { value: "normal", label: t("lists.normalFilters") },
+                { value: "builder", label: t("lists.conditionBuilder") },
+              ].map((tab) => (
+                <Tabs.Tab
+                  key={tab.value}
+                  type="button"
+                  data-form-action=""
+                  value={tab.value}
+                  className={cn(
+                    "min-h-10 border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground pointer-coarse:min-h-11 data-active:border-primary data-active:text-primary",
+                    "outline-ring focus-visible:outline-2 focus-visible:-outline-offset-2 forced-colors:focus-visible:outline-[Highlight] forced-colors:data-active:border-[Highlight]",
+                  )}
+                >
+                  {tab.label}
+                </Tabs.Tab>
+              ))}
+            </Tabs.List>
+            <Tabs.Panel value="normal" className="@container/normal-filter">
+              <NormalFilterFields
+                key={resetKey}
+                config={config}
+                fields={definition}
+                values={ordinary}
+                onChange={(next) => form.setFieldValue("values", next)}
+                labelField={labelField}
+                labelValue={labelValue}
+                onValidityChange={(name, valid) =>
+                  setBadNative((current) => {
+                    const next = new Set(current);
+                    if (valid) {
+                      next.delete(name);
+                    } else {
+                      next.add(name);
+                    }
+                    return next;
+                  })
+                }
+              />
+            </Tabs.Panel>
+            <Tabs.Panel value="builder">
+              {builder && (
+                <Suspense fallback={<output>{t("lists.loading")}</output>}>
+                  <ConditionBuilder
+                    fields={fields}
+                    query={builder}
+                    definition={config.filters}
+                    visibleFields={Object.keys(definition)}
+                    onChange={setBuilder}
+                  />
+                </Suspense>
+              )}
+            </Tabs.Panel>
+          </Tabs.Root>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="text-sm text-muted-foreground">
+              {mode === "builder" && <p>{t("lists.limit", { count: MAX_FILTER_RULES })}</p>}
+              {(!valid || hasTransitionError) && (
+                <output className="mt-1 text-destructive">
+                  {t(mode === "builder" ? "lists.incomplete" : "lists.incompleteFilters")}
+                </output>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {dirty && (
+                <Button
+                  type="button"
+                  data-form-action=""
+                  variant="ghost"
+                  className="h-10 pointer-coarse:h-11"
+                  onClick={() => resetDraft(false)}
+                >
+                  {t("lists.discardFilters")}
+                </Button>
+              )}
               <Button
                 type="button"
-                variant="ghost"
+                data-form-action=""
+                variant="outline"
                 className="h-10 pointer-coarse:h-11"
-                onClick={() => resetDraft(false)}
+                onClick={() => {
+                  resetDraft(true);
+                  onClear(mode);
+                }}
               >
-                {t("lists.discardFilters")}
+                {t("lists.clear")}
               </Button>
-            )}
-            <Button
-              type="button"
-              variant="outline"
-              className="h-10 pointer-coarse:h-11"
-              onClick={() => {
-                resetDraft(true);
-                onClear(mode);
-              }}
-            >
-              {t("lists.clear")}
-            </Button>
-            <Button type="submit" className="h-10 pointer-coarse:h-11" disabled={!valid}>
-              {t(mode === "normal" ? "lists.search" : "lists.apply")}
-            </Button>
+              <Button
+                data-form-action=""
+                type="submit"
+                className="h-10 pointer-coarse:h-11"
+                disabled={!valid}
+              >
+                {t(mode === "normal" ? "lists.search" : "lists.apply")}
+              </Button>
+            </div>
           </div>
-        </div>
-      </form>
+        </form>
+      </FormPresentation>
     </section>
   );
 }
