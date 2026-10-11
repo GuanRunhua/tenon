@@ -144,6 +144,8 @@ export function TabBar() {
     <nav
       aria-label={t("tabs.openPages")}
       className="page-tabs"
+      data-app-tabs=""
+      data-custom-height={appearance.layout.tabHeight !== null}
       data-tab-style={appearance.layout.tabStyle}
     >
       {edges.hasOverflow && (

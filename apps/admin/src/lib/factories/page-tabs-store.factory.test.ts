@@ -44,7 +44,11 @@ afterEach(() => {
 });
 
 // The real router and Query cache with one fixture page under the signed-in layout.
-async function createStore(savedTabs: readonly PageTab[] = [A, B], href = A.href) {
+async function createStore(
+  savedTabs: readonly PageTab[] = [A, B],
+  href = A.href,
+  account = ACCOUNT,
+) {
   const app = Object.values(routeTree.children ?? {}).find((route) => route.options.id === "/_app");
   const children = app?.children;
   if (!app || !children) {
@@ -66,12 +70,25 @@ async function createStore(savedTabs: readonly PageTab[] = [A, B], href = A.href
     scrollRestoration: false,
   });
   const { queryClient } = router.options.context;
-  setCachedAccount(queryClient, ACCOUNT);
+  setCachedAccount(queryClient, account);
   writeTabsCache(ACCOUNT.id, savedTabs);
   await router.load();
   cleanups.push(() => queryClient.clear());
   return { router, queryClient, ...createPageTabsStore(router, ACCOUNT.id) };
 }
+
+it("does not restore prior addresses when the actual account disables session restoration", async () => {
+  const account = {
+    ...ACCOUNT,
+    appearance: appearanceSchema.parse({ layout: { isTabRestorationEnabled: false } }),
+  };
+  const { store, queryClient } = await createStore([A, B], A.href, account);
+  expect(paths(store.getState().tabs)).toEqual(["/", A.path]);
+  setCachedAccount(queryClient, ACCOUNT);
+  expect(paths(store.getState().tabs)).toEqual(["/", A.path]);
+  store.getState().openTab(B);
+  expect(paths(store.getState().tabs)).toEqual(["/", A.path, B.path]);
+});
 
 function paths(tabs: readonly PageTab[]) {
   return tabs.map((tab) => tab.path);

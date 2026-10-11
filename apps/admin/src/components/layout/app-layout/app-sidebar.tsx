@@ -1,5 +1,5 @@
 import { RiArrowDownSLine, RiCloseLine } from "@remixicon/react";
-import { Link, useMatches } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { m } from "motion/react";
 import { useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
@@ -30,9 +30,10 @@ import {
 } from "#/components/ui/sidebar.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
 import { cn } from "#/lib/utils/class-names.util.ts";
-import type { NavItem } from "#/lib/utils/navigation.util.ts";
+import type { NavItem, NavSection } from "#/lib/utils/navigation.util.ts";
 
-import { useNavigation } from "./hooks/use-navigation.ts";
+import { NavigationRail } from "./components/navigation-rail/navigation-rail.tsx";
+import { useAppFrame } from "./hooks/use-app-frame.ts";
 import { NavMenuItems } from "./nav-menu-items.tsx";
 
 // Rows of at least 40px (44px on touch) that grow when a name wraps, centred 40px squares in the
@@ -81,17 +82,19 @@ const SUB_LABEL_CLASS = cn(
 // keeps that item current.
 export function AppSidebar() {
   const { t } = useTranslation(["common"]);
-  const sections = useNavigation();
-  // Widened to plain IDs, which menu items carry.
-  const matchedIds: readonly string[] = useMatches({
-    select: (matches) => matches.map((match) => match.routeId),
-  });
+  const frame = useAppFrame();
+  const sections = frame.isMobile ? frame.sections : frame.projection.sideSections;
+  const matchedIds = frame.matchedIds;
+  if (!frame.isMobile && !frame.projection.hasSide) {
+    return null;
+  }
   return (
     // The desktop panel starts below the full-width header, which carries the brand.
     <Sidebar
       variant="floating"
       collapsible="icon"
       mobileTitle={t("navigation.main")}
+      appearanceRegion={frame.sideRegion}
       className="top-(--app-header-bottom) h-auto"
     >
       <DrawerHeader />
@@ -111,46 +114,66 @@ export function AppSidebar() {
             "icon-rail:min-w-0 icon-rail:gap-2.5 icon-rail:px-0",
           )}
         >
-          {sections.map((section) => (
-            <SidebarGroup
-              key={section.id}
-              className={cn(
-                // The enclosing nav owns expanded group padding.
-                "p-0",
-                // Rail groups use separators after the first section.
-                "icon-rail:not-first:border-t icon-rail:not-first:pt-2.5",
-              )}
-            >
-              {section.title && (
-                <SidebarGroupLabel
-                  className={cn(
-                    // Expanded group headings reserve one quiet label row.
-                    "h-6.5 px-2.5 text-muted-foreground",
-                    // Remove that row from the collapsed rail's flow.
-                    "icon-rail:-mt-6.5",
-                  )}
-                >
-                  {t(section.title)}
-                </SidebarGroupLabel>
-              )}
-              <SidebarMenu className="gap-0.5">
-                {section.items.map((item) =>
-                  item.children.length > 0 ? (
-                    <NavParentItem key={item.id} item={item} matchedIds={matchedIds} />
-                  ) : (
-                    <NavLinkItem
-                      key={item.id}
-                      item={item}
-                      isCurrent={matchedIds.includes(item.id)}
-                    />
-                  ),
-                )}
-              </SidebarMenu>
-            </SidebarGroup>
-          ))}
+          {!frame.isMobile && frame.projection.railEntries.length > 0 ? (
+            <NavigationRail />
+          ) : (
+            <SideTree sections={sections} matchedIds={matchedIds} />
+          )}
         </nav>
       </SidebarContent>
     </Sidebar>
+  );
+}
+
+type SideTreeProps = {
+  sections: readonly NavSection[];
+  matchedIds: readonly string[];
+  isFullTree?: boolean;
+};
+
+export function SideTree({ sections, matchedIds, isFullTree = false }: SideTreeProps) {
+  const { t } = useTranslation(["common"]);
+  return (
+    <>
+      {sections.map((section) => (
+        <SidebarGroup
+          key={section.id}
+          className={cn(
+            // The enclosing nav owns expanded group padding.
+            "p-0",
+            // Rail groups use separators after the first section.
+            "icon-rail:not-first:border-t icon-rail:not-first:pt-2.5",
+          )}
+        >
+          {section.title && (
+            <SidebarGroupLabel
+              className={cn(
+                // Expanded group headings reserve one quiet label row.
+                "h-6.5 px-2.5 text-muted-foreground",
+                // Remove that row from the collapsed rail's flow.
+                "icon-rail:-mt-6.5",
+              )}
+            >
+              {t(section.title)}
+            </SidebarGroupLabel>
+          )}
+          <SidebarMenu className="gap-0.5">
+            {section.items.map((item) =>
+              item.children.length > 0 ? (
+                <NavParentItem
+                  key={item.id}
+                  item={item}
+                  matchedIds={matchedIds}
+                  isFullTree={isFullTree}
+                />
+              ) : (
+                <NavLinkItem key={item.id} item={item} isCurrent={matchedIds.includes(item.id)} />
+              ),
+            )}
+          </SidebarMenu>
+        </SidebarGroup>
+      ))}
+    </>
   );
 }
 
@@ -191,6 +214,7 @@ type NavLinkItemProps = { item: NavItem; isCurrent: boolean };
 function NavLinkItem({ item, isCurrent }: NavLinkItemProps) {
   const { t } = useTranslation(["common"]);
   const { setOpenMobile } = useSidebar();
+  const frame = useAppFrame();
   const labelRef = useRef<HTMLSpanElement>(null);
   const title = t(item.title);
   return (
@@ -205,7 +229,10 @@ function NavLinkItem({ item, isCurrent }: NavLinkItemProps) {
                 <Link
                   to={item.to}
                   activeOptions={{ exact: true }}
-                  onClick={() => setOpenMobile(false)}
+                  onClick={() => {
+                    setOpenMobile(false);
+                    frame.closeFloating();
+                  }}
                 />
               }
             />
@@ -222,21 +249,22 @@ function NavLinkItem({ item, isCurrent }: NavLinkItemProps) {
   );
 }
 
-type NavParentItemProps = { item: NavItem; matchedIds: readonly string[] };
+type NavParentItemProps = { item: NavItem; matchedIds: readonly string[]; isFullTree?: boolean };
 
 // A top-level item with sub-items: a disclosure in the expanded sidebar and drawer, a menu that
 // opens to the right on hover or activation in the icon rail, with deeper parents as submenus.
 // It carries the current marker while the current page is out of view inside it.
-function NavParentItem({ item, matchedIds }: NavParentItemProps) {
+function NavParentItem({ item, matchedIds, isFullTree = false }: NavParentItemProps) {
   const { t } = useTranslation(["common"]);
   const { state, isMobile } = useSidebar();
+  const frame = useAppFrame();
   const labelRef = useRef<HTMLSpanElement>(null);
   // A parent's route is an ancestor of every page under it.
   const hasCurrent = matchedIds.includes(item.id);
   const [isOpen, setIsOpen] = useParentDisclosure(hasCurrent);
   const title = t(item.title);
 
-  if (state === "collapsed" && !isMobile) {
+  if (state === "collapsed" && !isMobile && !isFullTree) {
     return (
       <SidebarMenuItem>
         <DropdownMenu>
@@ -249,11 +277,17 @@ function NavParentItem({ item, matchedIds }: NavParentItemProps) {
             side="right"
             align="start"
             sideOffset={8}
-            className="w-auto min-w-44"
+            className={cn("w-auto min-w-44", frame.sideRegion === "dark" && "dark")}
+            data-appearance-region={frame.sideRegion}
+            style={{ colorScheme: frame.sideRegion }}
           >
             <DropdownMenuGroup>
               <DropdownMenuLabel>{title}</DropdownMenuLabel>
-              <NavMenuItems items={item.children} matchedIds={matchedIds} />
+              <NavMenuItems
+                items={item.children}
+                matchedIds={matchedIds}
+                region={frame.sideRegion}
+              />
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -314,6 +348,7 @@ type NavSubLinkItemProps = { item: NavItem; isCurrent: boolean };
 function NavSubLinkItem({ item, isCurrent }: NavSubLinkItemProps) {
   const { t } = useTranslation(["common"]);
   const { setOpenMobile } = useSidebar();
+  const frame = useAppFrame();
   const labelRef = useRef<HTMLSpanElement>(null);
   const title = t(item.title);
   return (
@@ -328,7 +363,10 @@ function NavSubLinkItem({ item, isCurrent }: NavSubLinkItemProps) {
                 <Link
                   to={item.to}
                   activeOptions={{ exact: true }}
-                  onClick={() => setOpenMobile(false)}
+                  onClick={() => {
+                    setOpenMobile(false);
+                    frame.closeFloating();
+                  }}
                 />
               }
             />
@@ -401,6 +439,7 @@ type NavLabelTooltipProps = {
 // is. The row renders the `TooltipTrigger` itself.
 function NavLabelTooltip({ title, labelRef, children }: NavLabelTooltipProps) {
   const { state, isMobile } = useSidebar();
+  const frame = useAppFrame();
   const [isOpen, setIsOpen] = useState(false);
   const isRail = state === "collapsed" && !isMobile;
   return (
@@ -412,7 +451,13 @@ function NavLabelTooltip({ title, labelRef, children }: NavLabelTooltipProps) {
       }}
     >
       {children}
-      <TooltipContent side="right" align="center">
+      <TooltipContent
+        side="right"
+        align="center"
+        data-appearance-region={frame.sideRegion}
+        className={frame.sideRegion === "dark" ? "dark" : undefined}
+        style={{ colorScheme: frame.sideRegion }}
+      >
         {title}
       </TooltipContent>
     </Tooltip>

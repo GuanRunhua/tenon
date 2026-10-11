@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import NiceModal from "@ebay/nice-modal-react";
+import { RiHome5Line } from "@remixicon/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -27,6 +28,7 @@ import { DialogProvider } from "./dialog-provider.tsx";
 
 let root: ReturnType<typeof createRoot> | undefined;
 let queryClient: QueryClient | undefined;
+const scrollByDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollBy");
 afterEach(async () => {
   await act(async () => root?.unmount());
   root = undefined;
@@ -36,6 +38,11 @@ afterEach(async () => {
   document.body.replaceChildren();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  if (scrollByDescriptor) {
+    Object.defineProperty(HTMLElement.prototype, "scrollBy", scrollByDescriptor);
+  } else {
+    Reflect.deleteProperty(HTMLElement.prototype, "scrollBy");
+  }
 });
 
 it("preserves tablet sidebar state across pages while retiring dialogs without StrictMode leaks", async () => {
@@ -53,6 +60,14 @@ it("preserves tablet sidebar state across pages while retiring dialogs without S
     },
   );
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  Object.defineProperty(HTMLElement.prototype, "scrollBy", {
+    configurable: true,
+    value: function (this: HTMLElement, options: ScrollToOptions) {
+      this.scrollLeft += options.left ?? 0;
+      this.scrollTop += options.top ?? 0;
+      this.dispatchEvent(new Event("scroll"));
+    },
+  });
   const i18n = createI18n();
   const cache = new QueryClient();
   queryClient = cache;
@@ -105,7 +120,7 @@ it("preserves tablet sidebar state across pages while retiring dialogs without S
   const first = createRoute({
     getParentRoute: () => app,
     path: "/",
-    staticData: { title: "navigation.home" },
+    staticData: { title: "navigation.home", nav: { icon: RiHome5Line, group: "home", order: 0 } },
     component: () => <h1 tabIndex={-1}>Home</h1>,
   });
   const second = createRoute({

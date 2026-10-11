@@ -15,8 +15,6 @@ import { Skeleton } from "#/components/ui/skeleton.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
 import { useIsMobile } from "#/hooks/use-mobile.ts";
 
-const SIDEBAR_COOKIE_NAME = "sidebar_state";
-const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
 const SIDEBAR_WIDTH = "16rem";
 const SIDEBAR_WIDTH_MOBILE = "18rem";
 const SIDEBAR_WIDTH_ICON = "3rem";
@@ -47,17 +45,40 @@ function SidebarProvider({
   defaultOpen = true,
   open: openProp,
   onOpenChange: setOpenProp,
+  openMobile: openMobileProp,
+  onOpenMobileChange: setOpenMobileProp,
   className,
   style,
   children,
+  hasSideNavigation = true,
   ...props
 }: React.ComponentProps<"div"> & {
   defaultOpen?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  openMobile?: boolean;
+  onOpenMobileChange?: (open: boolean) => void;
+  hasSideNavigation?: boolean;
 }) {
   const isMobile = useIsMobile();
-  const [openMobile, setOpenMobile] = React.useState(false);
+  const [internalOpenMobile, setInternalOpenMobile] = React.useState(false);
+  const openMobile = openMobileProp ?? internalOpenMobile;
+  const setOpenMobile = React.useCallback(
+    (value: React.SetStateAction<boolean>) => {
+      const next = typeof value === "function" ? value(openMobile) : value;
+      if (setOpenMobileProp) {
+        setOpenMobileProp(next);
+      } else {
+        setInternalOpenMobile(next);
+      }
+    },
+    [openMobile, setOpenMobileProp],
+  );
+  const [previousIsMobile, setPreviousIsMobile] = React.useState(isMobile);
+  if (previousIsMobile !== isMobile) {
+    setPreviousIsMobile(isMobile);
+    setInternalOpenMobile(false);
+  }
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
@@ -71,9 +92,6 @@ function SidebarProvider({
       } else {
         _setOpen(openState);
       }
-
-      // This sets the cookie to keep the sidebar state.
-      document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
     },
     [setOpenProp, open],
   );
@@ -86,7 +104,20 @@ function SidebarProvider({
   // Adds a keyboard shortcut to toggle the sidebar.
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === SIDEBAR_KEYBOARD_SHORTCUT && (event.metaKey || event.ctrlKey)) {
+      if (
+        (isMobile || hasSideNavigation) &&
+        !event.defaultPrevented &&
+        !event.isComposing &&
+        !event.repeat &&
+        !event.shiftKey &&
+        !event.altKey &&
+        event.key.toLowerCase() === SIDEBAR_KEYBOARD_SHORTCUT &&
+        (event.metaKey || event.ctrlKey) &&
+        !(
+          event.target instanceof HTMLElement &&
+          event.target.closest('input, textarea, [contenteditable="true"]')
+        )
+      ) {
         event.preventDefault();
         toggleSidebar();
       }
@@ -94,7 +125,7 @@ function SidebarProvider({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [toggleSidebar]);
+  }, [toggleSidebar, isMobile, hasSideNavigation]);
 
   // We add a state so that we can do data-state="expanded" or "collapsed".
   // This makes it easier to style the sidebar with Tailwind classes.
@@ -144,12 +175,14 @@ function Sidebar({
   children,
   dir,
   mobileTitle = "Sidebar",
+  appearanceRegion,
   ...props
 }: React.ComponentProps<"div"> & {
   side?: "left" | "right";
   variant?: "sidebar" | "floating" | "inset";
   collapsible?: "offcanvas" | "icon" | "none";
   mobileTitle?: string;
+  appearanceRegion?: "light" | "dark";
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
 
@@ -176,14 +209,17 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
+          data-appearance-region={appearanceRegion}
           className={cn(
             "w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden",
+            appearanceRegion === "dark" && "dark",
             variant === "floating" &&
               "rounded-(--float-radius) border border-transparent shadow-float data-[side=left]:inset-y-(--float-gap) data-[side=left]:left-(--float-gap) data-[side=left]:h-auto data-[side=left]:w-[min(17.5rem,calc(100%-3*var(--float-gap)-1.5rem))] motion-reduce:transition-none",
           )}
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
+              colorScheme: appearanceRegion,
             } as React.CSSProperties
           }
           side={side}
@@ -221,6 +257,7 @@ function Sidebar({
       <div
         data-slot="sidebar-container"
         data-side={side}
+        data-appearance-region={appearanceRegion}
         className={cn(
           "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] md:flex",
           // Adjust the padding for floating and inset variants.
@@ -228,6 +265,7 @@ function Sidebar({
             ? "p-(--float-gap) group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+2*var(--float-gap))]"
             : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
           className,
+          appearanceRegion === "dark" && "dark",
         )}
         {...props}
       >
@@ -354,7 +392,7 @@ function SidebarContent({ className, ...props }: React.ComponentProps<"div">) {
       data-slot="sidebar-content"
       data-sidebar="content"
       className={cn(
-        "no-scrollbar flex min-h-0 flex-1 flex-col gap-0 overflow-auto group-data-[collapsible=icon]:overflow-hidden",
+        "no-scrollbar flex min-h-0 flex-1 flex-col gap-0 overflow-x-hidden overflow-y-auto",
         className,
       )}
       {...props}

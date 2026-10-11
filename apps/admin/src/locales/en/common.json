@@ -1,5 +1,8 @@
 {
-  "form": { "required": "Required", "optional": "Optional" },
+  "form": {
+    "required": "Required",
+    "optional": "Optional"
+  },
   "brand": {
     "name": "Tenon Admin",
     "documentTitle": "{{page}} · {{name}}"
@@ -91,7 +94,11 @@
     "loading": "Loading page",
     "users": "Users",
     "roles": "Roles",
-    "auditLogs": "Operation log"
+    "auditLogs": "Operation log",
+    "more": "More",
+    "submenu": "Submenu",
+    "pinSubmenu": "Pin submenu",
+    "unpinSubmenu": "Unpin submenu"
   },
   "account": {
     "signOut": "Sign out",

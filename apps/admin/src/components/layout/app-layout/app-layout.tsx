@@ -1,55 +1,41 @@
 import { domMax, LazyMotion, MotionConfig } from "motion/react";
 import type { CSSProperties } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { SidebarProvider } from "#/components/ui/sidebar.tsx";
 import { TooltipProvider } from "#/components/ui/tooltip.tsx";
-import { useMediaQuery } from "#/hooks/use-media-query.ts";
 import { useActivePagePath, usePageTabs } from "#/hooks/use-page-tabs.ts";
-import { MAIN_CONTENT_ID } from "#/lib/constants/navigation.constants.ts";
+import { INACTIVE_PAGE_SCROLL_ID, MAIN_CONTENT_ID } from "#/lib/constants/navigation.constants.ts";
 
 import { AppHeader } from "./app-header.tsx";
 import { AppSidebar } from "./app-sidebar.tsx";
+import { Subpanel } from "./components/subpanel/subpanel.tsx";
 import { ContentColumn } from "./content-column.tsx";
+import { AppFrameContext, useCreateAppFrame } from "./hooks/use-app-frame.ts";
 import { PageContent } from "./page-content.tsx";
 
-const SIDEBAR_STORAGE_KEY = "tenon.sidebar";
-
-// The floating panel is 16rem wide; the sidebar width includes the gap around it. The icon rail's
-// panel is 64px, which centres a 40px item with 12px on each side (10px around 44px on touch). The
-// fixed sidebar starts below the header's 56px card, which includes its 1px borders.
-const SIDEBAR_SIZES: CSSProperties & Record<`--${string}`, string> = {
-  "--sidebar-width": "calc(16rem + 2 * var(--float-gap))",
-  "--sidebar-width-icon": "4rem",
-  "--app-header-bottom": "calc(var(--float-gap) + 3.5rem)",
-};
-
-// The signed-in layout on a grey canvas: a full-width floating header with the brand, then the
-// floating sidebar beside the content column. From 1024px the sidebar opens by default and
-// remembers a manual collapse; between 768px and 1024px it starts as the icon rail and expands only
-// until reload; below 768px it is a drawer.
+// One mounted frame; mode/profile/geometry never enter the page or session identity.
 export function AppLayout() {
   const { t } = useTranslation(["common"]);
-  // Only an explicit refresh replaces the page; other tab changes never re-render the layout.
+  const frame = useCreateAppFrame();
+  const {
+    mainRef,
+    frameRef,
+    layout,
+    geometry,
+    open,
+    changeOpen,
+    mobileOpen,
+    setMobileOpen,
+    projection,
+    isTopFixed,
+    isMobile,
+  } = frame;
   const refreshEpoch = usePageTabs((state) => state.refreshEpoch);
-  const isDesktop = useMediaQuery("(min-width: 1024px)");
-  const [isDesktopOpen, setIsDesktopOpen] = useState(readDesktopOpen);
-  const [isTabletOpen, setIsTabletOpen] = useState(false);
-  // Crossing the 1024px breakpoint drops a temporary tablet expansion.
-  const [isDesktopBefore, setIsDesktopBefore] = useState(isDesktop);
-  if (isDesktopBefore !== isDesktop) {
-    setIsDesktopBefore(isDesktop);
-    setIsTabletOpen(false);
-  }
-  const mainRef = useRef<HTMLElement>(null);
-  // The rendered page's path; it changes in the same render as the page, unlike the location,
-  // which changes when navigation starts.
   const pagePath = useActivePagePath();
   const contentKey = `${pagePath}:${refreshEpoch}`;
   const previousContentKey = useRef(contentKey);
-  // Navigation and explicit refresh replace this content; focus the new heading after either.
-  // Initial loading and ordinary preference/title updates keep the browser's existing focus.
   useEffect(() => {
     if (previousContentKey.current === contentKey) {
       return;
@@ -57,68 +43,70 @@ export function AppLayout() {
     previousContentKey.current = contentKey;
     const target = mainRef.current?.querySelector("h1") ?? mainRef.current;
     target?.focus({ preventScroll: true });
-  }, [contentKey]);
-
-  // Collapsing on a wide screen is remembered; a tablet expansion stays in component state.
-  function changeOpen(isOpen: boolean) {
-    if (isDesktop) {
-      setIsDesktopOpen(isOpen);
-      writeDesktopOpen(isOpen);
-    } else {
-      setIsTabletOpen(isOpen);
-    }
-  }
-
+  }, [contentKey, mainRef]);
+  const style: CSSProperties & Record<`--${string}`, string> = {
+    "--app-header-stored-height": `${layout.headerHeight}px`,
+    "--app-header-height": `${geometry.headerHeight}px`,
+    "--app-header-bottom": `${geometry.headerBottom}px`,
+    "--app-tabs-height": `${geometry.tabsHeight}px`,
+    "--side-expanded-stored": `${layout.sidebarExpandedWidth}px`,
+    "--side-collapsed-stored": `${layout.sidebarCollapsedWidth}px`,
+    "--subpanel-stored-width": `${layout.subpanelWidth}px`,
+    "--sidebar-width": "calc(var(--side-expanded-width) + 2 * var(--float-gap))",
+    "--sidebar-width-icon": "var(--side-collapsed-width)",
+    "--app-side-actual-width": `${geometry.sidebarWidth}px`,
+    "--app-tab-height": layout.tabHeight === null ? "2.5rem" : `${layout.tabHeight}px`,
+    "--app-footer-min-height": `${layout.footerMinHeight}px`,
+    "--app-footer-reserve":
+      layout.isFooterVisible && layout.isFooterFixed
+        ? `${geometry.footerHeight + geometry.floatGap}px`
+        : "0px",
+  };
   return (
     <LazyMotion features={domMax} strict>
       <MotionConfig reducedMotion="user">
         <TooltipProvider>
-          <SidebarProvider
-            open={isDesktop ? isDesktopOpen : isTabletOpen}
-            onOpenChange={changeOpen}
-            style={SIDEBAR_SIZES}
-            className="h-dvh min-h-0 flex-col bg-canvas"
-          >
-            <a
-              href={`#${MAIN_CONTENT_ID}`}
-              className="fixed top-3 left-3 z-50 inline-flex h-10 -translate-y-[calc(100%+1rem)] items-center rounded-lg bg-brand px-3 font-medium text-brand-foreground outline-offset-2 outline-ring focus:translate-y-0 focus-visible:outline-2 motion-safe:transition-transform pointer-coarse:h-11"
-              onClick={(event) => {
-                // Move focus without a hash change, which the router would treat as navigation.
-                event.preventDefault();
-                mainRef.current?.focus();
-              }}
+          <AppFrameContext.Provider value={frame}>
+            <SidebarProvider
+              ref={frameRef}
+              open={open}
+              onOpenChange={changeOpen}
+              openMobile={mobileOpen}
+              onOpenMobileChange={setMobileOpen}
+              hasSideNavigation={projection.hasSide}
+              style={style}
+              data-app-frame=""
+              data-navigation-mode={layout.navigationMode}
+              data-scroll-mode={layout.scrollMode}
+              data-top-fixed={isTopFixed}
+              data-has-side={!isMobile && projection.hasSide}
+              data-scroll-restoration-id={
+                layout.scrollMode === "layout" ? MAIN_CONTENT_ID : INACTIVE_PAGE_SCROLL_ID
+              }
+              className="app-frame h-dvh min-h-0 flex-col bg-canvas"
             >
-              {t("navigation.skipToContent")}
-            </a>
-            <AppHeader />
-            <div className="flex min-h-0 flex-1">
-              <AppSidebar />
-              <ContentColumn mainRef={mainRef}>
-                {/* Keyed by page and explicit refresh, so each enters once; errors and 404 render here too. */}
-                <PageContent key={contentKey} />
-              </ContentColumn>
-            </div>
-          </SidebarProvider>
+              <a
+                href={`#${MAIN_CONTENT_ID}`}
+                className="fixed top-3 left-3 z-50 inline-flex h-10 -translate-y-[calc(100%+1rem)] items-center rounded-lg bg-brand px-3 font-medium text-brand-foreground outline-offset-2 outline-ring focus:translate-y-0 focus-visible:outline-2 motion-safe:transition-transform pointer-coarse:h-11"
+                onClick={(event) => {
+                  event.preventDefault();
+                  mainRef.current?.focus();
+                }}
+              >
+                {t("navigation.skipToContent")}
+              </a>
+              <AppHeader />
+              <div className="app-frame-body flex min-h-0 flex-1">
+                <AppSidebar />
+                <Subpanel />
+                <ContentColumn mainRef={mainRef}>
+                  <PageContent key={contentKey} />
+                </ContentColumn>
+              </div>
+            </SidebarProvider>
+          </AppFrameContext.Provider>
         </TooltipProvider>
       </MotionConfig>
     </LazyMotion>
   );
-}
-
-// Blocked storage falls back to an open sidebar; the preference is only a convenience.
-function readDesktopOpen() {
-  try {
-    return localStorage.getItem(SIDEBAR_STORAGE_KEY) !== "collapsed";
-  } catch {
-    return true;
-  }
-}
-
-// Remembers a wide-screen collapse across reloads; a tablet expansion never reaches it.
-function writeDesktopOpen(isOpen: boolean) {
-  try {
-    localStorage.setItem(SIDEBAR_STORAGE_KEY, isOpen ? "expanded" : "collapsed");
-  } catch {
-    // Remembering the sidebar is optional; the toggle still works for this page.
-  }
 }

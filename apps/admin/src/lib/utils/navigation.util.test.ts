@@ -91,6 +91,7 @@ describe("buildNavigation", () => {
       {
         id: "system",
         title: "navigation.systemGroup",
+        icon: RiSettings3Line,
         items: [
           {
             id: "/_app/roles",
@@ -164,6 +165,7 @@ describe("buildNavigation", () => {
       {
         id: "system",
         title: "navigation.systemGroup",
+        icon: RiSettings3Line,
         items: [
           {
             id: "/_app/settings",

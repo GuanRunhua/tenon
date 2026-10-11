@@ -1,14 +1,25 @@
 import { useLayoutEffect, useState } from "react";
 import type { RefObject } from "react";
 
-import { MAIN_CONTENT_ID } from "#/lib/constants/navigation.constants.ts";
+import {
+  getPageScrollElement,
+  useOptionalAppFrame,
+} from "#/components/layout/app-layout/hooks/use-app-frame.ts";
 
 // The list owns its geometry; main and real ancestors provide layout without a page-supplied size.
 export function useTableViewport(cardRef: RefObject<HTMLElement | null>, enabled: boolean) {
+  const frame = useOptionalAppFrame();
+  const scrollMode = frame?.layout.scrollMode;
+  const headerHeight = frame?.geometry.headerHeight;
+  const tabsHeight = frame?.geometry.tabsHeight;
+  const footerReserve =
+    frame?.layout.isFooterVisible && frame.layout.isFooterFixed
+      ? frame.geometry.footerHeight + frame.geometry.floatGap
+      : 0;
   const [available, setAvailable] = useState<number>();
   useLayoutEffect(() => {
     const card = cardRef.current;
-    const main = document.getElementById(MAIN_CONTENT_ID);
+    const main = getPageScrollElement();
     if (!enabled || !card || !main) {
       return;
     }
@@ -23,7 +34,8 @@ export function useTableViewport(cardRef: RefObject<HTMLElement | null>, enabled
           : 0;
       const top =
         card.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
-      const next = Math.max(320, main.clientHeight - top - bottom - parentBottom);
+      const reserve = scrollMode === "layout" ? footerReserve : Math.max(0, footerReserve - bottom);
+      const next = Math.max(320, main.clientHeight - top - bottom - parentBottom - reserve);
       setAvailable((previous) => (previous === next ? previous : next));
     };
     measure();
@@ -39,6 +51,6 @@ export function useTableViewport(cardRef: RefObject<HTMLElement | null>, enabled
       observer.observe(parent);
     }
     return () => observer.disconnect();
-  }, [cardRef, enabled]);
+  }, [cardRef, enabled, scrollMode, footerReserve, headerHeight, tabsHeight]);
   return enabled ? available : undefined;
 }

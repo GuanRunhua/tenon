@@ -637,6 +637,27 @@ it.each(SCROLL_COMPLETIONS)(
   },
 );
 
+it("captures, locks and restores the actual layout scroll owner without changing main or query", async () => {
+  const fixture = await mountTools({ toolbar: { tools: { fullscreen: true } } });
+  const main = fixture.container.querySelector<HTMLElement>("main");
+  const owner = main?.parentElement;
+  if (!main || !owner) {
+    throw new Error("Expected retained layout owner");
+  }
+  owner.dataset.scrollRestorationId = MAIN_CONTENT_ID;
+  owner.scrollTop = 160;
+  main.scrollTop = 8;
+  const before = fixture.result().table.search;
+  const toggle = await clickControl(fixture.container, 'button[aria-label="Full screen"]');
+  expect(owner.style.overflow).toBe("hidden");
+  expect(main.style.overflow).toBe("");
+  owner.scrollTop = 0;
+  await act(async () => toggle.click());
+  expect(owner.scrollTop).toBe(160);
+  expect(main.scrollTop).toBe(8);
+  expect(fixture.result().table.search).toStrictEqual(before);
+});
+
 it("leaves a new route's main scroll untouched when the fullscreen owner unmounts", async () => {
   const fixture = await mountTools({ toolbar: { tools: { fullscreen: true } } });
   const main = fixture.container.querySelector("main");

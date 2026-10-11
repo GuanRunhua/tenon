@@ -1,7 +1,10 @@
 import { useEffect, useRef } from "react";
 import type { RefObject } from "react";
 
-import { MAIN_CONTENT_ID } from "#/lib/constants/navigation.constants.ts";
+import {
+  getPageScrollElement,
+  useOptionalAppFrame,
+} from "#/components/layout/app-layout/hooks/use-app-frame.ts";
 
 const POPUP_SELECTOR = '[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]';
 
@@ -12,23 +15,36 @@ export function useTableFullscreen(
   toggleRef: RefObject<HTMLButtonElement | null>,
   onExit: () => void,
 ) {
+  const frame = useOptionalAppFrame();
+  const scrollMode = frame?.layout.scrollMode;
   const scrollRef = useRef<{
     boundary: HTMLElement;
-    main: HTMLElement;
+    owner: HTMLElement;
     scrollTop: number;
   } | null>(null);
   // Capture inside the real gesture before fixed positioning removes the list from normal flow.
   function captureScroll() {
     const boundary = boundaryRef.current;
-    const main = document.getElementById(MAIN_CONTENT_ID);
-    if (!enabled && boundary && main) {
-      scrollRef.current = { boundary, main, scrollTop: main.scrollTop };
+    const owner = getPageScrollElement();
+    if (!enabled && boundary && owner) {
+      scrollRef.current = { boundary, owner, scrollTop: owner.scrollTop };
     }
   }
   useEffect(() => {
     const boundary = boundaryRef.current;
     const toggle = toggleRef.current;
+    const main = getPageScrollElement();
+    const captured = scrollRef.current;
+    if (main && captured?.boundary === boundary && captured.owner !== main) {
+      // The fixed composite can clamp either owner; retain the value captured before the real gesture.
+      scrollRef.current = { ...captured, owner: main };
+    }
     if (!enabled || !boundary) {
+      const scroll = scrollRef.current;
+      if (scroll?.boundary === boundary && boundary?.isConnected && main === scroll.owner) {
+        main.scrollTop = scroll.scrollTop;
+      }
+      scrollRef.current = null;
       return;
     }
     const inert = new Map<HTMLElement, string | null>();
@@ -44,7 +60,6 @@ export function useTableFullscreen(
       }
       ancestor = ancestor.parentElement;
     }
-    const main = document.getElementById(MAIN_CONTENT_ID);
     // A shorthand write replaces longhands in browsers; retain each value and its own priority.
     const overflow = ["overflow", "overflow-x", "overflow-y"].map((property) => ({
       property,
@@ -140,16 +155,19 @@ export function useTableFullscreen(
       }
       const scroll = scrollRef.current;
       if (scroll?.boundary === boundary) {
-        scrollRef.current = null;
-        // A new route owns main's scroll after unmount; only the retained composite restores it.
-        if (boundary.isConnected && scroll.main.isConnected) {
-          scroll.main.scrollTop = scroll.scrollTop;
+        const currentOwner = getPageScrollElement();
+        // An owner handoff retains capture for the new effect; a route unmount cannot restore it.
+        if (!boundary.isConnected || currentOwner === scroll.owner) {
+          scrollRef.current = null;
+          if (boundary.isConnected && scroll.owner.isConnected) {
+            scroll.owner.scrollTop = scroll.scrollTop;
+          }
         }
       }
       if (toggle?.isConnected) {
         toggle.focus({ preventScroll: true });
       }
     };
-  }, [enabled, boundaryRef, toggleRef, onExit]);
+  }, [enabled, boundaryRef, toggleRef, onExit, scrollMode]);
   return captureScroll;
 }

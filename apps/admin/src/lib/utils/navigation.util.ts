@@ -22,7 +22,12 @@ export type NavItem = {
   children: NavItem[];
 };
 
-export type NavSection = { id: NavGroupId; title?: ParseKeys<"common">; items: NavItem[] };
+export type NavSection = {
+  id: NavGroupId;
+  title?: ParseKeys<"common">;
+  icon?: RemixiconComponentType;
+  items: NavItem[];
+};
 
 // Builds the sidebar from the routes' `staticData.nav`: groups in `NAV_GROUPS` order, items and
 // sub-items by `order` at every depth, groups without items dropped. A misdeclared menu throws, so

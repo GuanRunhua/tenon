@@ -1,11 +1,11 @@
 import type { ReactNode, RefObject } from "react";
 
 import { TabBar } from "#/components/layout/tab-bar/tab-bar.tsx";
-import { useSidebar } from "#/components/ui/sidebar.tsx";
-import { useAppearance } from "#/hooks/use-appearance.ts";
-import { MAIN_CONTENT_ID } from "#/lib/constants/navigation.constants.ts";
+import { INACTIVE_PAGE_SCROLL_ID, MAIN_CONTENT_ID } from "#/lib/constants/navigation.constants.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
 
+import { AppFooter } from "./components/app-footer/app-footer.tsx";
+import { useAppFrame } from "./hooks/use-app-frame.ts";
 import { NavigationProgress } from "./navigation-progress.tsx";
 
 type ContentColumnProps = { mainRef: RefObject<HTMLElement | null>; children: ReactNode };
@@ -15,17 +15,17 @@ type ContentColumnProps = { mainRef: RefObject<HTMLElement | null>; children: Re
 // floating panel that the selected tab joins. The page arrives as children from the layout, so an
 // appearance change re-renders this column without re-rendering the page.
 export function ContentColumn({ mainRef, children }: ContentColumnProps) {
-  const { isMobile } = useSidebar();
-  const { appearance } = useAppearance();
+  const { isMobile, appearance, contentRef } = useAppFrame();
   const { contentSurface } = appearance.layout;
   // Same breakpoint as the sidebar drawer, so no width shows neither layout.
   const hasTabs = !isMobile && appearance.layout.tabs;
   const isPanel = contentSurface === "panel";
   return (
     <div
+      ref={contentRef}
       data-content-surface={contentSurface}
       className={cn(
-        "flex min-w-0 flex-1 flex-col pt-(--float-gap) pr-(--float-gap) max-md:pl-(--float-gap)",
+        "app-content-column flex min-w-0 flex-1 flex-col pt-(--float-gap) pr-(--float-gap) max-md:pl-(--float-gap)",
         isPanel && "pb-(--float-gap)",
       )}
     >
@@ -34,7 +34,7 @@ export function ContentColumn({ mainRef, children }: ContentColumnProps) {
           inset outline rather than a border, so content starts where it does on the canvas. */}
       <div
         className={cn(
-          "relative flex min-h-0 flex-1 flex-col",
+          "app-content-body relative flex min-h-0 flex-1 flex-col",
           isPanel &&
             "overflow-hidden rounded-(--float-radius) bg-panel shadow-float outline-1 -outline-offset-1 outline-transparent",
         )}
@@ -44,10 +44,13 @@ export function ContentColumn({ mainRef, children }: ContentColumnProps) {
           ref={mainRef}
           id={MAIN_CONTENT_ID}
           tabIndex={-1}
-          data-scroll-restoration-id={MAIN_CONTENT_ID}
-          className="min-h-0 flex-1 overflow-y-auto outline-none"
+          data-scroll-restoration-id={
+            appearance.layout.scrollMode === "content" ? MAIN_CONTENT_ID : INACTIVE_PAGE_SCROLL_ID
+          }
+          className="app-content-main min-h-0 flex-1 outline-none"
         >
           {children}
+          {appearance.layout.isFooterVisible && <AppFooter />}
         </main>
       </div>
     </div>

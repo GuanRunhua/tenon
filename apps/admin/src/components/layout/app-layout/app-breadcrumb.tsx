@@ -21,6 +21,7 @@ import { NAV_GROUPS } from "#/lib/constants/navigation.constants.ts";
 import { findNavItem } from "#/lib/utils/navigation.util.ts";
 import type { NavItem } from "#/lib/utils/navigation.util.ts";
 
+import { useAppFrame } from "./hooks/use-app-frame.ts";
 import { useNavigation } from "./hooks/use-navigation.ts";
 import { NavMenuItems } from "./nav-menu-items.tsx";
 
@@ -31,6 +32,7 @@ import { NavMenuItems } from "./nav-menu-items.tsx";
 // page heading names the page.
 export function AppBreadcrumb() {
   const { t } = useTranslation(["common"]);
+  const { layout } = useAppFrame();
   const activePath = useActivePagePath();
   const entityTitle = usePageTabs((state) => state.titles[activePath]);
   const sections = useNavigation();
@@ -46,12 +48,18 @@ export function AppBreadcrumb() {
   const matchedIds: readonly string[] = crumbs.map((crumb) => crumb.routeId);
   const group = NAV_GROUPS.find(({ id }) => id === crumbs[0]?.nav?.group);
   const groupTitle = group && "title" in group ? group.title : undefined;
+  const GroupIcon = group && "icon" in group ? group.icon : undefined;
   return (
     <Breadcrumb aria-label={t("navigation.breadcrumb")} className="min-w-0">
       <BreadcrumbList className="flex-nowrap">
         {groupTitle && (
           <>
-            <BreadcrumbItem>{t(groupTitle)}</BreadcrumbItem>
+            <BreadcrumbItem>
+              {layout.hasBreadcrumbIcons && GroupIcon && (
+                <GroupIcon aria-hidden="true" className="size-4 shrink-0" />
+              )}
+              {t(groupTitle)}
+            </BreadcrumbItem>
             <BreadcrumbSeparator />
           </>
         )}
@@ -59,22 +67,33 @@ export function AppBreadcrumb() {
           const isPage = index === crumbs.length - 1;
           const menuItem = isPage ? undefined : findNavItem(sections, crumb.routeId);
           const parentItem = menuItem && menuItem.children.length > 0 ? menuItem : undefined;
+          const Icon = layout.hasBreadcrumbIcons ? crumb.nav?.icon : undefined;
           return (
             <Fragment key={crumb.id}>
               {index > 0 && <BreadcrumbSeparator />}
               <BreadcrumbItem className="min-w-0">
                 {isPage && (
-                  <BreadcrumbPage className="truncate font-medium">
-                    {(crumb.pathname === activePath && entityTitle) || t(crumb.title)}
+                  <BreadcrumbPage className="flex min-w-0 items-center gap-1.5 font-medium">
+                    {Icon && <Icon aria-hidden="true" className="size-4 shrink-0" />}
+                    <span className="truncate">
+                      {(crumb.pathname === activePath && entityTitle) || t(crumb.title)}
+                    </span>
                   </BreadcrumbPage>
                 )}
-                {parentItem && <ParentCrumb item={parentItem} matchedIds={matchedIds} />}
+                {parentItem && (
+                  <ParentCrumb
+                    item={parentItem}
+                    matchedIds={matchedIds}
+                    hasIcon={layout.hasBreadcrumbIcons}
+                  />
+                )}
                 {!isPage && !parentItem && (
                   <BreadcrumbLink
                     className="truncate rounded-sm ring-ring outline-none focus-visible:ring-2 pointer-coarse:py-3"
                     // Exact, so an ancestor page's link is not marked as the current page.
                     render={<Link to={crumb.pathname} activeOptions={{ exact: true }} />}
                   >
+                    {Icon && <Icon aria-hidden="true" className="size-4 shrink-0" />}
                     {t(crumb.title)}
                   </BreadcrumbLink>
                 )}
@@ -87,11 +106,11 @@ export function AppBreadcrumb() {
   );
 }
 
-type ParentCrumbProps = { item: NavItem; matchedIds: readonly string[] };
+type ParentCrumbProps = { item: NavItem; matchedIds: readonly string[]; hasIcon: boolean };
 
 // A menu parent's crumb: a menu of its visible sub-items that opens on hover, click or the keyboard,
 // with deeper parents as submenus and the current page marked.
-function ParentCrumb({ item, matchedIds }: ParentCrumbProps) {
+function ParentCrumb({ item, matchedIds, hasIcon }: ParentCrumbProps) {
   const { t } = useTranslation(["common"]);
   return (
     <DropdownMenu>
@@ -99,6 +118,7 @@ function ParentCrumb({ item, matchedIds }: ParentCrumbProps) {
         openOnHover
         className="flex min-w-0 items-center gap-0.5 rounded-sm ring-ring transition-colors outline-none hover:text-foreground focus-visible:ring-2 data-popup-open:text-foreground pointer-coarse:py-3"
       >
+        {hasIcon && <item.icon aria-hidden="true" className="size-4 shrink-0" />}
         <span className="truncate">{t(item.title)}</span>
         <RiArrowDownSLine aria-hidden="true" className="size-3.5 shrink-0" />
       </DropdownMenuTrigger>

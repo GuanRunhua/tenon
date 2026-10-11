@@ -203,7 +203,7 @@ export function TabItem({
           }
         }}
         onAuxClick={(event) => {
-          if (event.button === 1 && !isHome) {
+          if (event.button === 1 && !isHome && appearance.layout.isMiddleClickCloseEnabled) {
             event.preventDefault();
             void closeTabs(path, "one");
           }

@@ -27,7 +27,10 @@ type TabOperation = {
 // Restores the account's saved tabs that still match a titled application page, then the page shown.
 function restoreTabs(router: AppRouter, accountId: string) {
   const seen = new Set<string>();
-  const restored = readTabsCache(accountId).flatMap((tab) => {
+  const account = getCachedAccount(router.options.context.queryClient);
+  const savedTabs =
+    account?.appearance.layout.isTabRestorationEnabled === false ? [] : readTabsCache(accountId);
+  const restored = savedTabs.flatMap((tab) => {
     const resolved = resolvePageTab(router, tab.href);
     if (resolved?.tab.path !== tab.path || seen.has(tab.path)) {
       return [];
