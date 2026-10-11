@@ -1,4 +1,6 @@
 // Every audited management write names one of these actions; writers cannot record an unlisted one.
+// Append-only, like the target types: stored records keep their keys and reads reject unknown
+// ones, so a rename adds the new key and keeps the old.
 export const AUDIT_ACTIONS = [
   "user.create",
   "user.update",
