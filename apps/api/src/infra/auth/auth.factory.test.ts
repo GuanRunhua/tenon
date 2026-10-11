@@ -350,6 +350,10 @@ it("mails a working reset link that sets the password, revokes sessions and clea
   const token = redirect.searchParams.get("token");
   expect(token).toBeTruthy();
 
+  await runtime.db
+    .update(users)
+    .set({ updatedAt: new Date(0) })
+    .where(eq(users.id, account.id));
   const newPassword = crypto.randomUUID();
   const reset = await mailRuntime.request(
     createAuthRequest("/api/auth/reset-password", { newPassword, token }),
@@ -359,12 +363,12 @@ it("mails a working reset link that sets the password, revokes sessions and clea
   await expect(
     createRpcClient(mailRuntime.request, { cookie: getSessionCookie(first) }).account.me(),
   ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-  await expect(
-    runtime.db.query.users.findFirst({
-      columns: { isPasswordSetupRequired: true },
-      where: { id: account.id },
-    }),
-  ).resolves.toStrictEqual({ isPasswordSetupRequired: false });
+  const stored = await runtime.db.query.users.findFirst({
+    columns: { isPasswordSetupRequired: true, updatedAt: true },
+    where: { id: account.id },
+  });
+  expect(stored).toStrictEqual({ isPasswordSetupRequired: false, updatedAt: expect.any(Date) });
+  expect(stored?.updatedAt.getTime()).toBeGreaterThan(0);
   expect((await signIn(account.email, account.password)).status).toBe(401);
   expect((await signIn(account.email, newPassword)).status).toBe(200);
 

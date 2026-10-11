@@ -161,10 +161,7 @@ export async function updateUser(db: DbExecutor, request: AuditRequest, input: U
     } satisfies UserAuditOperationMetadata,
     async (tx): Promise<UserAuditedOperationResult<UserTarget>> => {
       const target = await lockUser(tx, input.userId, request.actorId, "update");
-      await tx
-        .update(users)
-        .set({ name: input.name, updatedAt: sql`now()` })
-        .where(eq(users.id, target.id));
+      await tx.update(users).set({ name: input.name }).where(eq(users.id, target.id));
       return {
         result: { userId: target.id },
         changes: target.name === input.name ? {} : { name: { from: target.name, to: input.name } },
@@ -194,10 +191,7 @@ export async function changeUserState(
       const isMarked = operation === "disable" || operation === "delete";
       const timestamp = isMarked ? sql`now()` : null;
       const state = isDisablement ? { disabledAt: timestamp } : { deletedAt: timestamp };
-      await tx
-        .update(users)
-        .set({ ...state, updatedAt: sql`now()` })
-        .where(eq(users.id, userId));
+      await tx.update(users).set(state).where(eq(users.id, userId));
       if (operation === "disable" || operation === "delete") {
         await revokeAccountAccess(tx, userId);
       }

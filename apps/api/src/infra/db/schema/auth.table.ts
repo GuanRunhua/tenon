@@ -1,7 +1,8 @@
 // Generated with pnpm db:auth, then normalized for the project database contract.
 // After regeneration: keep UUID primary keys with uuidv7() defaults and UUID userId
 // foreign keys; use timestamptz for all dates and the epoch-millisecond column
-// mapping below for lastRequest; replace JS update defaults with database defaults;
+// mapping below for lastRequest; replace JS insert defaults with database defaults and
+// rewrite the updatedAt update hook as $onUpdateFn(() => sql`now()`);
 // use the snake_case table factory and index names; move generated relations into ../relations.ts.
 import { sql } from "drizzle-orm";
 import {
@@ -33,7 +34,10 @@ export const users = pgTable("users", {
   emailVerified: boolean().default(false).notNull(),
   image: text("image"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .defaultNow()
+    .notNull()
+    .$onUpdateFn(() => sql`now()`),
   role: text("role"),
   banned: boolean("banned").default(false),
   banReason: text("ban_reason"),
@@ -53,7 +57,10 @@ export const sessions = pgTable(
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     token: text("token").notNull().unique(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull()
+      .$onUpdateFn(() => sql`now()`),
     ipAddress: text("ip_address"),
     userAgent: text("user_agent"),
     userId: uuid("user_id")
@@ -83,7 +90,10 @@ export const accounts = pgTable(
     scope: text("scope"),
     password: text("password"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull()
+      .$onUpdateFn(() => sql`now()`),
   },
   (table) => [index("accounts_user_id_idx").on(table.userId)],
 );
@@ -98,7 +108,10 @@ export const verifications = pgTable(
     value: text("value").notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull()
+      .$onUpdateFn(() => sql`now()`),
   },
   (table) => [index("verifications_identifier_idx").on(table.identifier)],
 );

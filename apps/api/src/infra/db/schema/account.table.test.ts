@@ -84,6 +84,19 @@ it("enforces preference defaults, locale, uniqueness and the cascading user rela
   ).toStrictEqual([]);
 });
 
+it("stamps updated_at with database time unless the update sets it", () => {
+  const { db } = runtime;
+  expect(db.update(userPreferences).set({ locale: "en" }).toSQL().sql).toBe(
+    'update "user_preferences" set "locale" = $1, "updated_at" = now()',
+  );
+  expect(
+    db
+      .update(userPreferences)
+      .set({ locale: "en", updatedAt: new Date(0) })
+      .toSQL().sql,
+  ).toBe('update "user_preferences" set "locale" = $1, "updated_at" = $2');
+});
+
 it("constrains appearance scalars and JSON object shape in PostgreSQL", async () => {
   const [user] = await runtime.db
     .insert(users)

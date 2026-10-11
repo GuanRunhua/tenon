@@ -1,5 +1,9 @@
 import { Pool } from "pg";
 import { beforeAll, expect, inject, it } from "vite-plus/test";
+
+import { createDb } from "#/infra/db/db.factory.ts";
+
+import { roles } from "./role.table.ts";
 let pool: Pool;
 beforeAll(() => {
   pool = new Pool({ connectionString: inject("databaseUrl") });
@@ -80,6 +84,18 @@ it("enforces flat names, required English and explicit-only deleted reservations
   );
   expect(columns.rows).toHaveLength(3);
   expect(columns.rows.every((row) => row.data_type === "timestamp with time zone")).toBe(true);
+});
+it("stamps updated_at with database time unless the update sets it", () => {
+  const db = createDb(pool);
+  expect(db.update(roles).set({ key: "editor" }).toSQL().sql).toBe(
+    'update "roles" set "key" = $1, "updated_at" = now()',
+  );
+  expect(
+    db
+      .update(roles)
+      .set({ key: "editor", updatedAt: new Date(0) })
+      .toSQL().sql,
+  ).toBe('update "roles" set "key" = $1, "updated_at" = $2');
 });
 it("enforces membership and permission primary keys, foreign keys and cascades", async () => {
   const tag = crypto.randomUUID();

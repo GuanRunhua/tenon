@@ -1,4 +1,4 @@
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 
 import type { Auth } from "#/infra/auth/auth.factory.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
@@ -53,7 +53,7 @@ export async function insertCredentialUser(
 export async function setInitialPassword(db: DbExecutor, userId: string, passwordHash: string) {
   const credentials = await db
     .update(accounts)
-    .set({ password: passwordHash, updatedAt: sql`now()` })
+    .set({ password: passwordHash })
     .where(and(eq(accounts.userId, userId), eq(accounts.providerId, "credential")))
     .returning({ id: accounts.id });
   if (credentials.length === 0) {
@@ -64,10 +64,7 @@ export async function setInitialPassword(db: DbExecutor, userId: string, passwor
       password: passwordHash,
     });
   }
-  await db
-    .update(users)
-    .set({ isPasswordSetupRequired: true, updatedAt: sql`now()` })
-    .where(eq(users.id, userId));
+  await db.update(users).set({ isPasswordSetupRequired: true }).where(eq(users.id, userId));
 }
 
 // Replaces the credential password, ends first-password setup and signs out every other session
@@ -95,13 +92,10 @@ export async function completeInitialPassword(
     if (!session) {
       throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
     }
-    await tx
-      .update(users)
-      .set({ isPasswordSetupRequired: false, updatedAt: sql`now()` })
-      .where(eq(users.id, userId));
+    await tx.update(users).set({ isPasswordSetupRequired: false }).where(eq(users.id, userId));
     await tx
       .update(accounts)
-      .set({ password: passwordHash, updatedAt: sql`now()` })
+      .set({ password: passwordHash })
       .where(and(eq(accounts.userId, userId), eq(accounts.providerId, "credential")));
     await tx
       .delete(sessions)

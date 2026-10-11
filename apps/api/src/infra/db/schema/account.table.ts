@@ -29,7 +29,10 @@ export const userPreferences = pgTable(
     brandColor: text().notNull().default("#245fd4"),
     layout: jsonb().notNull().default({}),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdateFn(() => sql`now()`),
   },
   (table) => [
     foreignKey({

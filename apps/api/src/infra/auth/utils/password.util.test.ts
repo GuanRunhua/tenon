@@ -3,7 +3,7 @@ import { Client } from "pg";
 import { beforeAll, expect, it, vi } from "vite-plus/test";
 
 import { createDb } from "#/infra/db/db.factory.ts";
-import { users } from "#/infra/db/schema/auth.table.ts";
+import { accounts, users } from "#/infra/db/schema/auth.table.ts";
 import { createAuthRequest, createTestRuntime } from "#test/runtime.ts";
 
 import { revokeAccountAccess } from "./account-access.util.ts";
@@ -226,6 +226,10 @@ it("sets a fresh initial credential without clearing disablement or changing ano
     .update(users)
     .set({ disabledAt, updatedAt: oldTimestamp })
     .where(eq(users.id, user.id));
+  await runtime.db
+    .update(accounts)
+    .set({ updatedAt: oldTimestamp })
+    .where(eq(accounts.userId, user.id));
   const { user: other } = await runtime.auth.api.createUser({
     body: {
       name: "Other member",
@@ -249,6 +253,7 @@ it("sets a fresh initial credential without clearing disablement or changing ano
   expect(
     await passwordUtils.verifyPassword(runtime.auth, credential?.password ?? "", password),
   ).toBe(true);
+  expect(credential?.updatedAt.getTime()).toBeGreaterThan(oldTimestamp.getTime());
   expect(await runtime.db.query.accounts.findFirst({ where: { userId: other.id } })).toStrictEqual(
     otherBefore,
   );

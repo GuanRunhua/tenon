@@ -162,7 +162,6 @@ export async function updateRole(db: DbExecutor, request: AuditRequest, input: U
             .update(roles)
             .set({
               name: sql`(${roles.name} || ${JSON.stringify(texts)}::jsonb) - ${deleted}`,
-              updatedAt: sql`now()`,
             })
             .where(eq(roles.id, input.roleId))
             .returning({ name: roles.name });
@@ -224,7 +223,7 @@ export async function changeRoleState(
           : [];
       await tx
         .update(roles)
-        .set({ deletedAt: operation === "delete" ? sql`now()` : null, updatedAt: sql`now()` })
+        .set({ deletedAt: operation === "delete" ? sql`now()` : null })
         .where(eq(roles.id, roleId));
       return {
         result: { roleId },

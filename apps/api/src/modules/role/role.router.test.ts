@@ -126,6 +126,20 @@ async function seedUser(fields: Partial<typeof users.$inferInsert> = {}) {
 function audit(requestId: string) {
   return runtime.db.query.auditLogs.findMany({ where: { requestId } });
 }
+// Backdates a role so the next write must advance updated_at on its own.
+async function backdateRole(roleId: string) {
+  await runtime.db
+    .update(roles)
+    .set({ updatedAt: new Date(0) })
+    .where(eq(roles.id, roleId));
+}
+async function readRoleUpdatedAt(roleId: string) {
+  const role = await runtime.db.query.roles.findFirst({
+    columns: { updatedAt: true },
+    where: { id: roleId },
+  });
+  return role?.updatedAt.getTime();
+}
 const OPERATIONS = [
   "list",
   "create",
@@ -249,6 +263,7 @@ it("creates, updates, manages members, deletes and restores with precise audited
       },
     },
   ]);
+  await backdateRole(roleId);
   const updated = rpc();
   await expect(
     updated.client.role.update({
@@ -257,6 +272,7 @@ it("creates, updates, manages members, deletes and restores with precise audited
       permissions: ["role.read"],
     }),
   ).resolves.toStrictEqual({ roleId });
+  expect(await readRoleUpdatedAt(roleId)).toBeGreaterThan(0);
   expect((await audit(updated.requestId))[0]?.details).toStrictEqual({
     changes: {
       "name.en": { from: key, to: `${key}-edited` },
@@ -310,8 +326,10 @@ it("creates, updates, manages members, deletes and restores with precise audited
     removedUserIds: [],
   });
   await rpc().client.role.addMembers({ roleId, userIds: [member.id] });
+  await backdateRole(roleId);
   const deleted = rpc();
   await deleted.client.role.delete({ roleId });
+  expect(await readRoleUpdatedAt(roleId)).toBeGreaterThan(0);
   expect((await audit(deleted.requestId))[0]?.details).toStrictEqual({
     changes: { deleted: { from: false, to: true } },
     removedUserIds: [member.id],
@@ -334,8 +352,10 @@ it("creates, updates, manages members, deletes and restores with precise audited
     memberCount: 0,
     permissions: ["role.read"],
   });
+  await backdateRole(roleId);
   const restored = rpc();
   await restored.client.role.restore({ roleId });
+  expect(await readRoleUpdatedAt(roleId)).toBeGreaterThan(0);
   expect((await audit(restored.requestId))[0]?.details).toStrictEqual({
     changes: { deleted: { from: true, to: false } },
   });

@@ -51,6 +51,6 @@ Stored layout reads project only the current contract's fields, dropping unknown
 
 1. Database-generated UUIDv7 primary keys and UUID `userId` foreign keys.
 2. `timestamp with time zone` for every date. Better Auth's numeric `lastRequest` keeps the `customType` that converts epoch milliseconds to and from an ISO timestamp while the column stays `timestamp with time zone`.
-3. Database defaults in place of JavaScript update defaults.
+3. Database defaults in place of JavaScript insert defaults. Keep Better Auth's generated update hook on `updatedAt`, rewritten as ``$onUpdateFn(() => sql`now()`)``.
 4. The `pgTableCreator((name) => name, "snake_case")` table factory and normalized index names. Keep the factory: the installed Drizzle runtime and Kit no longer accept a `casing` option.
 5. Generated relations moved to `relations.ts`.

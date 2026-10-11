@@ -25,7 +25,10 @@ export const roles = pgTable(
     key: text().notNull().unique("roles_key_key"),
     name: jsonb().$type<LocalizedText>().notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdateFn(() => sql`now()`),
     deletedAt: timestamp({ withTimezone: true }),
   },
   (table) => [

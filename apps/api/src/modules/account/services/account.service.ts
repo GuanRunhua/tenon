@@ -107,7 +107,6 @@ async function savePreferences(db: DbExecutor, actor: Actor | null, patch: Prefe
           patch.layout === undefined
             ? undefined
             : sql`${userPreferences.layout} || ${JSON.stringify(patch.layout)}::jsonb`,
-        updatedAt: sql`now()`,
       },
     })
     .returning(PREFERENCE_COLUMNS);

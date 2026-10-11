@@ -1,7 +1,7 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { APIError, BASE_ERROR_CODES, betterAuth } from "better-auth";
 import { admin } from "better-auth/plugins";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import type { Db } from "#/infra/db/db.factory.ts";
@@ -57,7 +57,7 @@ export function createAuth(db: Db, config: Config, sendMail: SendMail | undefine
       onPasswordReset: async ({ user }) => {
         await db
           .update(schema.users)
-          .set({ isPasswordSetupRequired: false, updatedAt: sql`now()` })
+          .set({ isPasswordSetupRequired: false })
           .where(eq(schema.users.id, user.id));
       },
       revokeSessionsOnPasswordReset: true,

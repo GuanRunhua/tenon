@@ -8,7 +8,7 @@ Applies to relational schemas, queries and migrations. Examples use PostgreSQL.
 - Back every relation with a real foreign key. Model many-to-many relations as an explicit join table with two foreign keys.
 - Let the database generate primary keys; prefer time-ordered UUIDs such as UUIDv7.
 - Store every point in time as `timestamp with time zone`.
-- Update statements set `updated_at` explicitly.
+- Stamp `updated_at` with database time through one update hook in the ORM schema, not a setter in each update statement; a statement that sets it explicitly overrides the hook.
 
 ## Naming
 

@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeAll, expect, it, vi } from "vite-plus/test";
 
 import { userPreferences } from "#/infra/db/schema/account.table.ts";
-import { sessions, users } from "#/infra/db/schema/auth.table.ts";
+import { accounts, sessions, users } from "#/infra/db/schema/auth.table.ts";
 import { createLogger } from "#/infra/log/logger.factory.ts";
 import {
   createAuthRequest,
@@ -312,10 +312,28 @@ it("completes first-password setup, keeps the calling session and revokes the ot
   const otherClient = createRpcClient(runtime.request, { cookie: getSessionCookie(other) });
   await expect(otherClient.account.me()).resolves.toMatchObject({ isPasswordSetupRequired: true });
   expect(await countSessions(user.id)).toBe(2);
+  await runtime.db
+    .update(users)
+    .set({ updatedAt: new Date(0) })
+    .where(eq(users.id, user.id));
+  await runtime.db
+    .update(accounts)
+    .set({ updatedAt: new Date(0) })
+    .where(eq(accounts.userId, user.id));
 
   const client = createRpcClient(runtime.request, { cookie });
   const newPassword = crypto.randomUUID();
   await expect(client.account.completePasswordSetup({ newPassword })).resolves.toBeUndefined();
+  const stamped = await runtime.db.query.users.findFirst({
+    columns: { updatedAt: true },
+    where: { id: user.id },
+  });
+  expect(stamped?.updatedAt.getTime()).toBeGreaterThan(0);
+  const credential = await runtime.db.query.accounts.findFirst({
+    columns: { updatedAt: true },
+    where: { userId: user.id, providerId: "credential" },
+  });
+  expect(credential?.updatedAt.getTime()).toBeGreaterThan(0);
 
   await expect(client.account.me()).resolves.toStrictEqual({
     id: user.id,
