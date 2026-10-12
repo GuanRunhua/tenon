@@ -263,9 +263,7 @@
     "appearance": "外观",
     "presetTheme": "预设主题",
     "presetThemeNote": "应用配色、字体、界面材质与圆角，保留其他设置。",
-    "currentTheme": "当前主题：{{name}}",
     "themeCustomized": "已自定义",
-    "reapplyTheme": "再次选择当前主题，可恢复它的配色与圆角。",
     "themePresets": {
       "tenon-original": {
         "name": "Tenon Original",
@@ -362,12 +360,7 @@
     "mobileNavigationNote": "保存的布局用于宽屏，手机使用完整导航抽屉。",
     "retainedUnavailable": "保存值会保留，当前布局或视口不适用。",
     "auto": "自动",
-    "pixels": "{{value}} px",
     "actualPixels": "实际 {{value}} px",
-    "followProject": "跟随项目",
-    "personal": "个人值",
-    "projectDefault": "项目默认：{{value}}",
-    "widthSource": "宽度来源",
     "widthNote": "仅配置为水平排列的表单使用该宽度，窄字段会自动上下排列。",
     "formNote": "每个属性可独立跟随项目或选择个人值；表单可声明自己的值。",
     "colonNote": "跟随项目时使用冒号；垂直和上下排列的标签会隐藏装饰冒号。",
@@ -445,13 +438,33 @@
     "darkSidebarThemeNote": "侧边导航已经使用整体深色主题。选择整体浅色主题后可编辑此选项，保存的选择会保留。",
     "darkSidebarRegionNote": "当前没有显示侧边区域。显示侧边导航或子面板后此选项生效，保存的选择会保留。",
     "layoutBlocks": {
-      "navigation": "导航和侧边区域",
       "header": "顶栏",
       "tabs": "页签",
       "content": "内容和滚动",
       "footer": "页脚",
-      "utilities": "顶栏工具"
-    }
+      "utilities": "顶栏工具",
+      "side": "侧边区域"
+    },
+    "moreAbout": "关于{{label}}",
+    "followProjectWith": "跟随项目（{{value}}）",
+    "sections": {
+      "basics": "基础配置",
+      "colors": "主题颜色",
+      "formLabels": "标签与排列",
+      "formControls": "控件",
+      "languageMotion": "语言与动态",
+      "watermark": "水印"
+    },
+    "follow": "跟随",
+    "invalidNumber": "请输入 {{min}}–{{max}}，步长为 {{step}}。",
+    "decreaseValue": "减小{{label}}",
+    "increaseValue": "增大{{label}}",
+    "labelWidthOff": "标签宽度用于水平排列，保存值会保留。",
+    "followPrimary": "跟随主色",
+    "reducedMotionNote": "设备已减少动态效果，页面将直接显示；允许动态效果后会使用保存的选择。",
+    "apply": "应用",
+    "reapply": "重新应用",
+    "current": "当前"
   },
   "table": {
     "density": {

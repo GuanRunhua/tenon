@@ -1525,7 +1525,7 @@ it("searches the existing translated ancestor trail and navigates a deep page by
   await vi.waitFor(() => expect(document.querySelector('input[role="combobox"]')).toBeNull());
 });
 
-it("associates a native Auto tab-height range with actual body height and preserves the same control through geometry changes", async () => {
+it("associates an Auto tab-height number field with actual body height and preserves the same control through geometry changes", async () => {
   const fixture = await mountFrame();
   const request = vi.spyOn(globalThis, "fetch");
   await act(async () =>
@@ -1538,16 +1538,16 @@ it("associates a native Auto tab-height range with actual body height and preser
       .find((button) => button.textContent === "Layout")
       ?.click(),
   );
-  const field = [...document.querySelectorAll<HTMLElement>("[data-form-field]")].find(
-    (element) => element.querySelector("[data-form-label-name]")?.textContent === "Tab height",
+  const row = [...document.querySelectorAll<HTMLElement>("[data-settings-row]")].find(
+    (element) => element.querySelector("[data-settings-label]")?.textContent === "Tab height",
   );
-  const range = field?.querySelector<HTMLInputElement>('input[type="range"]');
-  if (!range) {
-    throw new Error("Expected native tab-height range");
+  const numberInput = row?.querySelector<HTMLInputElement>("input[data-form-control]");
+  if (!numberInput) {
+    throw new Error("Expected tab-height number field");
   }
-  const ids = range.getAttribute("aria-describedby");
+  const ids = numberInput.getAttribute("aria-describedby");
   function describedText() {
-    return (range?.getAttribute("aria-describedby") ?? "")
+    return (numberInput?.getAttribute("aria-describedby") ?? "")
       .split(/\s+/)
       .map((id) => document.getElementById(id)?.textContent ?? "")
       .join(" ");
@@ -1561,8 +1561,8 @@ it("associates a native Auto tab-height range with actual body height and preser
       notify();
     }
   });
-  expect(field?.querySelector('input[type="range"]')).toBe(range);
-  expect(range.getAttribute("aria-describedby")).toBe(ids);
+  expect(row?.querySelector("input[data-form-control]")).toBe(numberInput);
+  expect(numberInput.getAttribute("aria-describedby")).toBe(ids);
   expect(describedText()).toContain("Actual 78 px");
   expect(fixture.frame().layout.tabHeight).toBeNull();
   expect(request).not.toHaveBeenCalled();

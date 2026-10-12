@@ -133,7 +133,7 @@ export const appearanceOptionsFieldsSchema = z.strictObject({
   isGrayscaleEnabled: z.boolean(),
   isDarkSidebarEnabled: z.boolean(),
   fontSize: z.int().min(14).max(20).nullable(),
-  radius: z.int().min(0).max(16).multipleOf(2),
+  radius: z.int().min(0).max(24).multipleOf(2),
   themeProfile: themeProfileSchema,
   isThemeSwitchVisible: z.boolean(),
   isLanguageSwitchVisible: z.boolean(),

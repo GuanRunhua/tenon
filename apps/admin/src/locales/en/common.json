@@ -263,9 +263,7 @@
     "appearance": "Appearance",
     "presetTheme": "Preset theme",
     "presetThemeNote": "Apply colours, type, surfaces and corners. Other settings stay as you chose.",
-    "currentTheme": "Current: {{name}}",
     "themeCustomized": "Customized",
-    "reapplyTheme": "Select the current theme again to restore its colours and corners.",
     "themePresets": {
       "tenon-original": {
         "name": "Tenon Original",
@@ -362,12 +360,7 @@
     "mobileNavigationNote": "Saved for wide screens. Mobile uses the complete navigation drawer.",
     "retainedUnavailable": "Retained; unavailable in the current layout or viewport.",
     "auto": "Auto",
-    "pixels": "{{value}} px",
     "actualPixels": "Actual {{value}} px",
-    "followProject": "Follow project",
-    "personal": "Personal value",
-    "projectDefault": "Project default: {{value}}",
-    "widthSource": "Width source",
     "widthNote": "Only configured horizontal forms use this width. Narrow fields stack automatically.",
     "formNote": "Each property follows the project until you choose a personal value. A form may declare its own value.",
     "colonNote": "Follow uses a colon. Vertical and stacked labels suppress the decorative colon.",
@@ -445,13 +438,33 @@
     "darkSidebarThemeNote": "Side navigation already uses the overall dark theme. Choose a light overall theme to edit this option; the saved choice is retained.",
     "darkSidebarRegionNote": "No side region is currently shown. This choice applies when side navigation or a subpanel is shown; the saved choice is retained.",
     "layoutBlocks": {
-      "navigation": "Navigation and side regions",
       "header": "Header",
       "tabs": "Page tabs",
       "content": "Content and scrolling",
       "footer": "Footer",
-      "utilities": "Header tools"
-    }
+      "utilities": "Header tools",
+      "side": "Side regions"
+    },
+    "moreAbout": "About {{label}}",
+    "followProjectWith": "Follow project ({{value}})",
+    "sections": {
+      "basics": "Basics",
+      "colors": "Theme colours",
+      "formLabels": "Labels and arrangement",
+      "formControls": "Controls",
+      "languageMotion": "Language and motion",
+      "watermark": "Watermark"
+    },
+    "follow": "Follow",
+    "invalidNumber": "Enter {{min}}–{{max}} in steps of {{step}}.",
+    "decreaseValue": "Decrease {{label}}",
+    "increaseValue": "Increase {{label}}",
+    "labelWidthOff": "Label width applies to horizontal forms. Its saved value is retained.",
+    "followPrimary": "Follow primary",
+    "reducedMotionNote": "Your device reduces motion. Pages enter without animation; your saved choice applies when motion is allowed.",
+    "apply": "Apply",
+    "reapply": "Reapply",
+    "current": "Current"
   },
   "table": {
     "density": {

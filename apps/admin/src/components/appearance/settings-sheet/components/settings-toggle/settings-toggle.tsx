@@ -1,10 +1,9 @@
-import { Field } from "@base-ui/react/field";
-import { useId } from "react";
-
-import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { Switch } from "#/components/ui/switch.tsx";
 
 import type { SettingsControlAvailability } from "../../types/settings-controls.types.ts";
+import { SettingsRow } from "../settings-row/settings-row.tsx";
+
+// Keep the existing Switch/save boundary while the row owns its label and descriptions.
 export function SettingsToggle({
   label,
   checked,
@@ -12,29 +11,26 @@ export function SettingsToggle({
   disabled,
   readOnly,
   reason,
+  reasonId,
+  note,
 }: SettingsControlAvailability & {
   label: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
 }) {
-  const id = useId();
-  const helpId = `${id}-help`;
   return (
-    <FormField label={label} labelId={id} required={false} disabled={disabled}>
-      <Switch
-        nativeButton
-        render={<button type="button" aria-labelledby={id} />}
-        checked={checked}
-        disabled={disabled}
-        readOnly={readOnly}
-        className="settings-switch"
-        onCheckedChange={onChange}
-      />
-      {reason && (
-        <Field.Description id={helpId} render={<p />} className="text-xs text-muted-foreground">
-          {reason}
-        </Field.Description>
+    <SettingsRow label={label} note={note} reason={reason} reasonId={reasonId}>
+      {({ labelId, describedBy }) => (
+        <Switch
+          nativeButton
+          render={<button type="button" aria-labelledby={labelId} aria-describedby={describedBy} />}
+          checked={checked}
+          disabled={disabled}
+          readOnly={readOnly}
+          className="settings-switch"
+          onCheckedChange={onChange}
+        />
       )}
-    </FormField>
+    </SettingsRow>
   );
 }

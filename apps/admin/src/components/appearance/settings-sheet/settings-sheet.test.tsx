@@ -15,6 +15,10 @@ import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
+import { FormField } from "#/components/form/form-field/form-field.tsx";
+import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
+import { Input } from "#/components/ui/input.tsx";
+import * as sheetPrimitives from "#/components/ui/sheet.tsx";
 import { TooltipProvider } from "#/components/ui/tooltip.tsx";
 import {
   getCachedAccount,
@@ -28,6 +32,7 @@ import {
   getAppearanceSnapshot,
 } from "#/lib/instances/appearance.instance.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
+import { applyAppearancePatch } from "#/lib/utils/appearance-patch.util.ts";
 import { appearanceSchema, updatePreferencesInputSchema } from "@tenon/contracts/schemas";
 import type { Appearance } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
@@ -53,11 +58,18 @@ afterEach(async () => {
 // Real controls/editor/mutation use the existing account boundary; only browser APIs and HTTP are fixtures.
 async function mountSettings(appearance: Appearance = DEFAULT_APPEARANCE) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: query.includes("reduced-motion"),
-    addEventListener() {},
-    removeEventListener() {},
-  }));
+  const mediaQueries = new Map<string, EventTarget & { matches: boolean }>();
+  vi.stubGlobal("matchMedia", (query: string) => {
+    let list = mediaQueries.get(query);
+    if (!list) {
+      list = Object.assign(new EventTarget(), {
+        matches: query.includes("reduced-motion"),
+        media: query,
+      });
+      mediaQueries.set(query, list);
+    }
+    return list;
+  });
   const account: Account = {
     id: crypto.randomUUID(),
     email: "themes@example.test",
@@ -82,7 +94,16 @@ async function mountSettings(appearance: Appearance = DEFAULT_APPEARANCE) {
     getParentRoute: () => route,
     path: "/",
     beforeLoad: () => ({ me: getCachedAccount(cache) }),
-    component: SettingsSheet,
+    component: () => (
+      <>
+        <FormPresentation id="business-form">
+          <FormField label="Business name" required>
+            <Input defaultValue="Unsaved name" />
+          </FormField>
+        </FormPresentation>
+        <SettingsSheet />
+      </>
+    ),
   });
   const router = createRouter({
     routeTree: route.addChildren([page]),
@@ -107,9 +128,12 @@ async function mountSettings(appearance: Appearance = DEFAULT_APPEARANCE) {
   );
   await act(async () => button("Interface settings").click());
   await vi.waitFor(() =>
-    expect(document.querySelector('[role="dialog"]')?.hasAttribute("data-open")).toBe(true),
+    expect(document.querySelector('[data-slot="sheet-content"]')?.hasAttribute("data-open")).toBe(
+      true,
+    ),
   );
   await act(async () => button("Close settings").focus());
+  await openColor();
   return { account, cache, i18n };
 }
 
@@ -132,6 +156,30 @@ function button(name: string) {
     throw new Error(`Expected button ${name}`);
   }
   return result;
+}
+
+function presetCard(name: string) {
+  const card = [...document.querySelectorAll<HTMLElement>(".settings-preset-card")].find(
+    (element) => element.querySelector(".settings-preset-name")?.textContent === name,
+  );
+  if (!card) {
+    throw new Error(`Expected preset card ${name}`);
+  }
+  return card;
+}
+function presetAction(name: string) {
+  const action = presetCard(name).querySelector<HTMLButtonElement>("button");
+  if (!action) {
+    throw new Error(`Expected Apply/Reapply ${name}`);
+  }
+  return action;
+}
+function entryGroup() {
+  const control = field("Page entry animation").querySelector<HTMLElement>('[role="radiogroup"]');
+  if (!control) {
+    throw new Error("Expected page entry radio group");
+  }
+  return control;
 }
 
 // Inspect the actual public request before returning a complete server-shaped acknowledgement.
@@ -161,12 +209,12 @@ it("applies one complete preset and keeps independent account intent while pendi
   const pending = Promise.withResolvers<Response>();
   const request = vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
   await act(async () => button("Presets").click());
-  const native = button("Native Desk");
+  const native = presetAction("Native Desk");
   await act(async () => {
     native.focus();
     native.click();
     native.click();
-    button("Baseline").click();
+    presetAction("Baseline").click();
   });
   await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
   expect(native.disabled).toBe(false);
@@ -188,8 +236,8 @@ it("applies one complete preset and keeps independent account intent while pendi
     pending.resolve(Response.json({ json: { ...account, appearance: confirmed } })),
   );
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
-  expect(button("Native Desk").getAttribute("aria-pressed")).toBe("true");
-  expect(button("Baseline").getAttribute("aria-pressed")).toBe("false");
+  expect(presetCard("Native Desk").getAttribute("data-current")).toBe("true");
+  expect(presetCard("Baseline").getAttribute("data-current")).toBe("false");
   expect(getCachedAccount(cache)?.locale).toBe(account.locale);
   expect(getCachedAccount(cache)?.appearance).toStrictEqual(confirmed);
   expect(confirmed.form).toStrictEqual(before.form);
@@ -222,14 +270,15 @@ it("reapplies the same selected profile after a real hex edit and restores only 
     });
   });
   await act(async () => button("Presets").click());
-  await act(async () => button("Native Desk").click());
+  await act(async () => presetAction("Native Desk").click());
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
   const preset = getCachedAccount(cache)?.appearance;
   if (!preset) {
     throw new Error("Expected confirmed theme");
   }
   await act(async () => button("Appearance").click());
-  const hex = document.querySelector<HTMLInputElement>('input[autocomplete="off"]');
+  await openColor();
+  const hex = document.querySelector<HTMLInputElement>('input[autocomplete="off"][required]');
   if (!hex) {
     throw new Error("Expected real hex control");
   }
@@ -242,10 +291,10 @@ it("reapplies the same selected profile after a real hex edit and restores only 
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
   expect(patches).toHaveLength(2);
   expect(patches[1]).toStrictEqual({ brandColor: "#ce2854" });
-  expect(button("Native Desk").getAttribute("aria-pressed")).toBe("true");
+  expect(presetCard("Native Desk").getAttribute("data-current")).toBe("true");
   expect(document.body.textContent).toContain("Customized");
   await act(async () => button("Presets").click());
-  await act(async () => button("Native Desk").click());
+  await act(async () => presetAction("Native Desk").click());
   await vi.waitFor(() => expect(patches).toHaveLength(3));
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
   expect(getCachedAccount(cache)?.appearance).toStrictEqual(preset);
@@ -257,14 +306,14 @@ it("shows raw customization while information follows primary and localizes feed
   const appearance = appearanceSchema.parse({ infoColor: "#8422cc", isGrayscaleEnabled: true });
   const { account, cache, i18n } = await mountSettings(appearance);
   const request = vi.spyOn(globalThis, "fetch");
-  expect(button("Tenon Original").getAttribute("aria-pressed")).toBe("true");
+  expect(presetCard("Tenon Original").getAttribute("data-current")).toBe("true");
   expect(document.body.textContent).toContain("Customized");
   await act(async () => {
     await i18n.changeLanguage("zh-CN");
   });
-  expect(document.body.textContent).toContain("当前主题：Tenon Original");
+  expect(document.body.textContent).toContain("当前 · 已自定义");
   expect(document.body.textContent).toContain("已自定义");
-  expect(button("Tenon Original").getAttribute("aria-pressed")).toBe("true");
+  expect(presetCard("Tenon Original").getAttribute("data-current")).toBe("true");
   expect(getCachedAccount(cache)).toStrictEqual(account);
   expect(request).not.toHaveBeenCalled();
 });
@@ -330,9 +379,9 @@ it("restores acknowledged selection after rejection and lets the user retry the 
       }),
     );
   await act(async () => button("Presets").click());
-  await act(async () => button("Baseline").click());
+  await act(async () => presetAction("Baseline").click());
   await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
-  expect(button("Baseline").getAttribute("aria-pressed")).toBe("true");
+  expect(presetCard("Baseline").getAttribute("data-current")).toBe("true");
   await act(async () =>
     pending.resolve(
       Response.json(
@@ -349,13 +398,13 @@ it("restores acknowledged selection after rejection and lets the user retry the 
     ),
   );
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
-  expect(button("Tenon Original").getAttribute("aria-pressed")).toBe("true");
-  expect(button("Baseline").disabled).toBe(false);
+  expect(presetCard("Tenon Original").getAttribute("data-current")).toBe("true");
+  expect(presetAction("Baseline").disabled).toBe(false);
   expect(document.body.textContent).toContain("Could not finish saving");
-  await act(async () => button("Baseline").click());
+  await act(async () => presetAction("Baseline").click());
   await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2));
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
-  expect(button("Baseline").getAttribute("aria-pressed")).toBe("true");
+  expect(presetCard("Baseline").getAttribute("data-current")).toBe("true");
 });
 
 it("keeps uncertain writes locked behind the existing reload recovery without repeating a preset", async () => {
@@ -364,12 +413,12 @@ it("keeps uncertain writes locked behind the existing reload recovery without re
     .spyOn(globalThis, "fetch")
     .mockResolvedValue(new Response("Lost acknowledgement", { status: 502 }));
   await act(async () => button("Presets").click());
-  await act(async () => button("Enterprise Grid").click());
+  await act(async () => presetAction("Enterprise Grid").click());
   await vi.waitFor(() => expect(getAppearanceSnapshot().failure?.kind).toBe("unconfirmed"));
-  expect(button("Tenon Original").getAttribute("aria-pressed")).toBe("true");
-  expect(button("Enterprise Grid").disabled).toBe(true);
+  expect(presetCard("Tenon Original").getAttribute("data-current")).toBe("true");
+  expect(presetAction("Enterprise Grid").disabled).toBe(true);
   expect(button("Reload page").disabled).toBe(false);
-  await act(async () => button("Enterprise Grid").click());
+  await act(async () => presetAction("Enterprise Grid").click());
   expect(request).toHaveBeenCalledOnce();
 });
 
@@ -391,7 +440,10 @@ async function selectChoice(label: string, value: string) {
   await act(async () => button(label).click());
   const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
     (element) =>
-      element.textContent?.trim() === value && !element.closest("[hidden], [inert], [data-closed]"),
+      (element.textContent?.trim() === value ||
+        (value === "Follow project" &&
+          element.textContent?.trim().startsWith("Follow project ("))) &&
+      !element.closest("[hidden], [inert], [data-closed]"),
   );
   if (!option) {
     throw new Error(`Expected option ${value}`);
@@ -399,12 +451,12 @@ async function selectChoice(label: string, value: string) {
   await act(async () => option.click());
 }
 
-it("keeps all five group nodes, independent browse positions and invalid drafts while personal Form controls reshape them", async () => {
+it("keeps all five group nodes, independent browse positions and invalid drafts", async () => {
   await mountSettings(appearanceSchema.parse({ isInfoFollowingPrimary: false }));
   const request = vi.spyOn(globalThis, "fetch");
   const panels = [...document.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
   expect(panels).toHaveLength(5);
-  const color = document.querySelector<HTMLInputElement>('input[autocomplete="off"]');
+  const color = document.querySelector<HTMLInputElement>('input[autocomplete="off"][required]');
   if (!color) {
     throw new Error("Expected color input");
   }
@@ -440,11 +492,74 @@ it("keeps all five group nodes, independent browse positions and invalid drafts 
       true,
     ),
   );
-  expect(document.querySelector('input[autocomplete="off"]')).toBe(color);
+  expect(document.querySelector('input[autocomplete="off"][required]')).toBe(color);
   expect(document.querySelector("textarea")).toBe(textarea);
   await act(async () => button("Interface settings").click());
   expect(textarea.value).toBe("😀".repeat(101));
   expect(color.value).toBe("invalid hex");
+  expect(request).not.toHaveBeenCalled();
+});
+
+it("keeps the Sheet's complete fixed presentation while business fields follow personal Form changes", async () => {
+  const { account, cache } = await mountSettings();
+  const scopes = [
+    ...document.querySelectorAll<HTMLElement>(".settings-sheet [data-form-presentation]"),
+  ];
+  const fields = [...document.querySelectorAll<HTMLElement>(".settings-sheet [data-form-field]")];
+  const rows = [...document.querySelectorAll<HTMLElement>(".settings-sheet [data-settings-row]")];
+  expect(scopes).toHaveLength(6);
+  expect(rows.length).toBeGreaterThan(0);
+  const business = field("Business name");
+  const input = business.querySelector("input");
+  expect(input?.value).toBe("Unsaved name");
+  const request = vi.spyOn(globalThis, "fetch");
+  const personal = appearanceSchema.parse({
+    ...account.appearance,
+    form: {
+      layout: "vertical",
+      labelWidth: 240,
+      labelAlign: "right",
+      requiredMark: "tag",
+      variant: "filled",
+      size: "large",
+      labelWrap: "ellipsis",
+      hasColon: true,
+    },
+  });
+  await act(async () => {
+    setCachedAccount(cache, { ...account, appearance: personal });
+    applyAccountAppearance({ ...account, appearance: personal });
+  });
+  const currentScopes = [...document.querySelectorAll(".settings-sheet [data-form-presentation]")];
+  expect(scopes.every((scope, index) => scope === currentScopes[index])).toBe(true);
+  for (const scope of scopes) {
+    expect(scope.getAttribute("data-form-size")).toBe("small");
+    expect(scope.getAttribute("data-form-variant")).toBe("outlined");
+    expect(scope.style.getPropertyValue("--form-control-height")).toBe("2rem");
+  }
+  for (const row of rows) {
+    expect(row.isConnected).toBe(true);
+    expect(["inline", "stacked"]).toContain(row.getAttribute("data-layout"));
+  }
+  for (const row of fields) {
+    expect(row.isConnected).toBe(true);
+    expect(row.getAttribute("data-form-layout")).toBe("horizontal");
+    expect(row.style.getPropertyValue("--form-label-width")).toBe("112px");
+    expect(row.getAttribute("data-form-label-align")).toBe("left");
+    expect(row.getAttribute("data-form-wrap")).toBe("wrap");
+    expect(row.getAttribute("data-form-colon")).toBe("false");
+    expect(row.querySelector("[data-form-mark], [data-form-colon-mark]")).toBeNull();
+  }
+  expect(business.getAttribute("data-form-layout")).toBe("vertical");
+  expect(business.style.getPropertyValue("--form-label-width")).toBe("240px");
+  expect(business.getAttribute("data-form-label-align")).toBe("right");
+  expect(business.getAttribute("data-form-wrap")).toBe("ellipsis");
+  expect(business.getAttribute("data-form-colon")).toBe("true");
+  expect(business.querySelector("[data-form-mark]")?.textContent).toBe("Required");
+  expect(business.getAttribute("data-form-variant")).toBe("filled");
+  expect(business.getAttribute("data-form-size")).toBe("large");
+  expect(business.querySelector("input")).toBe(input);
+  expect(input?.value).toBe("Unsaved name");
   expect(request).not.toHaveBeenCalled();
 });
 
@@ -499,7 +614,7 @@ it("confirms a same-value whole reset once, clears inactive drafts only after cu
   const before = getAppearanceSnapshot().appearance;
   const pending = Promise.withResolvers<Response>();
   const request = vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
-  const color = document.querySelector<HTMLInputElement>('input[autocomplete="off"]');
+  const color = document.querySelector<HTMLInputElement>('input[autocomplete="off"][required]');
   if (!color) {
     throw new Error("Expected color draft");
   }
@@ -552,7 +667,7 @@ it("confirms a same-value whole reset once, clears inactive drafts only after cu
 });
 
 it("preset ACK clears only colour drafts and keeps the non-bundle watermark draft", async () => {
-  const { account } = await mountSettings();
+  const { account } = await mountSettings(appearanceSchema.parse({ radius: 8 }));
   const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) =>
     Response.json({
       json: {
@@ -561,7 +676,7 @@ it("preset ACK clears only colour drafts and keeps the non-bundle watermark draf
       },
     }),
   );
-  const color = document.querySelector<HTMLInputElement>('input[autocomplete="off"]');
+  const color = document.querySelector<HTMLInputElement>('input[autocomplete="off"][required]');
   if (!color) {
     throw new Error("Expected color draft");
   }
@@ -575,7 +690,7 @@ it("preset ACK clears only colour drafts and keeps the non-bundle watermark draf
   await inputValue(textarea, "a\nb\nc\nd");
   await act(async () => textarea.blur());
   await group("Presets");
-  await act(async () => button("Tenon Original").click());
+  await act(async () => presetAction("Tenon Original").click());
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
   expect(color.value).toBe(account.appearance.brandColor.toUpperCase());
   expect(textarea.value).toBe("a\nb\nc\nd");
@@ -607,13 +722,19 @@ it("exposes all eight independent Form properties, saves default-equal values an
     { label: "Control size", value: "Medium", expected: { size: "medium" } },
     { label: "Label wrapping", value: "Wrap", expected: { labelWrap: "wrap" } },
     { label: "Label colon", value: "On", expected: { hasColon: true } },
-    { label: "Width source", value: "Personal value", expected: { labelWidth: 112 } },
   ];
   for (const choice of choices) {
     await selectChoice(choice.label, choice.value);
     await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
     expect(patches.at(-1)).toStrictEqual({ form: choice.expected });
   }
+  const width = field("Label width").querySelector<HTMLInputElement>("input");
+  if (!width) {
+    throw new Error("Expected label width input");
+  }
+  await act(async () => button("Label width Follow").click());
+  await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
+  expect(patches.at(-1)).toStrictEqual({ form: { labelWidth: 112 } });
   expect(getCachedAccount(cache)?.appearance.form).toStrictEqual({
     layout: "horizontal",
     labelWidth: 112,
@@ -631,6 +752,9 @@ it("exposes all eight independent Form properties, saves default-equal values an
       form: Object.fromEntries(Object.keys(choice.expected).map((key) => [key, null])),
     });
   }
+  await act(async () => button("Label width Follow").click());
+  await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
+  expect(patches.at(-1)).toStrictEqual({ form: { labelWidth: null } });
   expect(getCachedAccount(cache)?.appearance.form).toStrictEqual({});
   expect(patches).toHaveLength(16);
 });
@@ -677,7 +801,7 @@ it.each(["rejected", "uncertain"] as const)(
     await mountSettings(
       appearanceSchema.parse({ brandColor: "#aa1122", themeProfile: "baseline" }),
     );
-    const color = document.querySelector<HTMLInputElement>('input[autocomplete="off"]');
+    const color = document.querySelector<HTMLInputElement>('input[autocomplete="off"][required]');
     if (!color) {
       throw new Error("Expected colour draft");
     }
@@ -686,7 +810,7 @@ it.each(["rejected", "uncertain"] as const)(
     const response = Promise.withResolvers<Response>();
     const request = vi.spyOn(globalThis, "fetch").mockReturnValue(response.promise);
     await group("Presets");
-    await act(async () => button("Native Desk").click());
+    await act(async () => presetAction("Native Desk").click());
     await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
     const rejection =
       outcome === "uncertain"
@@ -716,7 +840,7 @@ it.each(["rejected", "uncertain"] as const)(
     await mountSettings(
       appearanceSchema.parse({ brandColor: "#aa1122", watermarkText: "Saved custom text" }),
     );
-    const color = document.querySelector<HTMLInputElement>('input[autocomplete="off"]');
+    const color = document.querySelector<HTMLInputElement>('input[autocomplete="off"][required]');
     if (!color) {
       throw new Error("Expected colour draft");
     }
@@ -769,13 +893,29 @@ function descriptions(control: HTMLElement) {
     .join(" ");
 }
 function field(label: string) {
-  const result = [...document.querySelectorAll<HTMLElement>("[data-form-field]")].find(
-    (element) => element.querySelector("[data-form-label-name]")?.textContent === label,
+  const result = [
+    ...document.querySelectorAll<HTMLElement>("[data-form-field], [data-settings-row]"),
+  ].find(
+    (element) =>
+      (element.querySelector("[data-form-label-name]")?.textContent ??
+        element.querySelector("[data-settings-label]")?.textContent) === label,
   );
   if (!result) {
     throw new Error(`Expected field ${label}`);
   }
   return result;
+}
+
+// The actual swatch opens its retained editor before interacting with the HEX/preset controls.
+async function openColor(label = "Brand colour") {
+  const trigger = field(label).querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]');
+  if (!trigger) {
+    throw new Error(`Expected colour swatch ${label}`);
+  }
+  if (trigger.getAttribute("aria-expanded") !== "true") {
+    await act(async () => trigger.click());
+  }
+  await vi.waitFor(() => expect(trigger.getAttribute("aria-expanded")).toBe("true"));
 }
 
 it.each(["😀".repeat(101), "a\nb\nc\nd", ""])(
@@ -809,15 +949,15 @@ it.each(["😀".repeat(101), "a\nb\nc\nd", ""])(
   },
 );
 
-it("associates existing Settings choice, switch and native range descriptions without replacing their owners", async () => {
+it("associates existing Settings choice, switch and number descriptions without replacing their owners", async () => {
   await mountSettings();
-  const range = field("Text size").querySelector<HTMLInputElement>('input[type="range"]');
+  const range = field("Text size").querySelector<HTMLInputElement>("input");
   if (!range) {
-    throw new Error("Expected native range");
+    throw new Error("Expected number field");
   }
   expect(descriptions(range)).toContain("Auto");
   await group("General");
-  expect(descriptions(button("Page entry animation"))).not.toBe("");
+  expect(descriptions(entryGroup())).not.toBe("");
   const nameSwitch = button("Include account name");
   await group("Layout");
   const unavailable = button("Keep header and tabs fixed");
@@ -825,6 +965,300 @@ it("associates existing Settings choice, switch and native range descriptions wi
   expect(descriptions(unavailable)).not.toBe("");
   await group("General");
   expect(button("Include account name")).toBe(nameSwitch);
+});
+
+it("exposes notes with their info popup closed and shares one reason across consecutive disabled rows", async () => {
+  await mountSettings(appearanceSchema.parse({ layout: { tabs: false } }));
+  await group("General");
+  const note = descriptions(entryGroup());
+  expect(note).toContain("next enter a page");
+  expect(document.querySelector('[data-slot="popover-content"][data-open]')).toBeNull();
+  const info = button("About Page entry animation");
+  const matches = info.matches.bind(info);
+  vi.spyOn(info, "matches").mockImplementation((selector) =>
+    selector === ":focus-visible" ? true : matches(selector),
+  );
+  await act(async () => info.focus());
+  await vi.waitFor(() =>
+    expect(
+      document.querySelector('[data-slot="popover-content"][data-open]')?.textContent,
+    ).toContain("next enter a page"),
+  );
+  await act(async () =>
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+  );
+  await group("Layout");
+  const controls = [
+    button("Tab style"),
+    button("Middle click closes tabs"),
+    button("Restore tabs next session"),
+  ];
+  const reason = descriptions(button("Tab style"));
+  expect(reason).toContain("Turn on page tabs");
+  for (const control of controls) {
+    expect(descriptions(control)).toContain("Turn on page tabs");
+  }
+  const lines = [
+    ...document.querySelectorAll(".settings-row-reason, [data-slot=field-description]"),
+  ].filter((element) => element.textContent?.startsWith("Turn on page tabs"));
+  expect(lines).toHaveLength(1);
+});
+
+it("opens an info note on the first pointer focus and click sequence", async () => {
+  await mountSettings();
+  await group("General");
+  const info = button("About Page entry animation");
+  const matches = info.matches.bind(info);
+  vi.spyOn(info, "matches").mockImplementation((selector) =>
+    selector === ":focus-visible" ? false : matches(selector),
+  );
+  await act(async () => info.focus());
+  expect(document.querySelector('[data-slot="popover-content"][data-open]')).toBeNull();
+  await act(async () => info.click());
+  await vi.waitFor(() =>
+    expect(
+      document.querySelector('[data-slot="popover-content"][data-open]')?.textContent,
+    ).toContain("next enter a page"),
+  );
+});
+
+it("coalesces rapid NumberField steps once and respects both radius bounds", async () => {
+  const { account, cache } = await mountSettings(appearanceSchema.parse({ radius: 18 }));
+  const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
+    const current = getCachedAccount(cache) ?? account;
+    return Response.json({
+      json: {
+        ...current,
+        appearance: applyAppearancePatch(current.appearance, requestPatch(options)),
+      },
+    });
+  });
+  const increment = button("Increase Corner radius");
+  for (let index = 0; index < 3; index += 1) {
+    await act(async () => increment.click());
+  }
+  expect(getAppearanceSnapshot().appearance.radius).toBe(24);
+  expect(increment.disabled).toBe(true);
+  expect(request).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
+  expect(requestPatch(request.mock.calls[0]?.[1])).toStrictEqual({ radius: 24 });
+  await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
+  const input = field("Corner radius").querySelector<HTMLInputElement>("input");
+  if (!input) {
+    throw new Error("Expected radius input");
+  }
+  await inputValue(input, "26");
+  expect(getAppearanceSnapshot().appearance.radius).toBe(24);
+  await act(async () => input.blur());
+  expect(input.value).toBe("24");
+  expect(request).toHaveBeenCalledOnce();
+  await inputValue(input, "0");
+  await act(async () =>
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
+  );
+  await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  expect(button("Decrease Corner radius").disabled).toBe(true);
+  expect(requestPatch(request.mock.calls[1]?.[1])).toStrictEqual({ radius: 0 });
+});
+
+it("activates Auto on the first numeric edit and round-trips explicit values and null Follow intent", async () => {
+  const { account, cache } = await mountSettings();
+  const patches: ReturnType<typeof requestPatch>[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
+    const current = getCachedAccount(cache) ?? account;
+    const patch = requestPatch(options);
+    patches.push(patch);
+    return Response.json({
+      json: { ...current, appearance: applyAppearancePatch(current.appearance, patch) },
+    });
+  });
+  const input = field("Text size").querySelector<HTMLInputElement>("input");
+  if (!input) {
+    throw new Error("Expected text-size input");
+  }
+  expect(input.readOnly).toBe(true);
+  await act(async () =>
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "1", bubbles: true })),
+  );
+  expect(input.readOnly).toBe(false);
+  await inputValue(input, "18");
+  await act(async () =>
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
+  );
+  await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
+  expect(patches.at(-1)).toStrictEqual({ fontSize: 18 });
+  await act(async () => {
+    button("Text size Auto").focus();
+    button("Text size Auto").click();
+  });
+  await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
+  expect(patches.at(-1)).toStrictEqual({ fontSize: null });
+  expect(input.readOnly).toBe(true);
+  await group("Form");
+  const width = field("Label width").querySelector<HTMLInputElement>("input");
+  if (!width) {
+    throw new Error("Expected width input");
+  }
+  await act(async () =>
+    width.dispatchEvent(new KeyboardEvent("keydown", { key: "2", bubbles: true })),
+  );
+  await inputValue(width, "240");
+  await act(async () =>
+    width.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
+  );
+  await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
+  expect(patches.at(-1)).toStrictEqual({ form: { labelWidth: 240 } });
+  await act(async () => {
+    button("Label width Follow").focus();
+    button("Label width Follow").click();
+  });
+  await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
+  expect(patches.at(-1)).toStrictEqual({ form: { labelWidth: null } });
+  expect(patches).toStrictEqual([
+    { fontSize: 18 },
+    { fontSize: null },
+    { form: { labelWidth: 240 } },
+    { form: { labelWidth: null } },
+  ]);
+});
+
+it("keeps keyboard small/large steps on-grid and refuses typed off-grid and empty number writes", async () => {
+  const { account, cache } = await mountSettings(
+    appearanceSchema.parse({ form: { labelWidth: 112 } }),
+  );
+  const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
+    const current = getCachedAccount(cache) ?? account;
+    return Response.json({
+      json: {
+        ...current,
+        appearance: applyAppearancePatch(current.appearance, requestPatch(options)),
+      },
+    });
+  });
+  await group("Form");
+  const input = field("Label width").querySelector<HTMLInputElement>("input");
+  if (!input) {
+    throw new Error("Expected width input");
+  }
+  await act(async () =>
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })),
+  );
+  expect(getAppearanceSnapshot().appearance.form.labelWidth).toBe(120);
+  await act(async () =>
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "PageUp", bubbles: true })),
+  );
+  expect(getAppearanceSnapshot().appearance.form.labelWidth).toBe(160);
+  expect(request).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
+  await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
+  expect(requestPatch(request.mock.calls[0]?.[1])).toStrictEqual({ form: { labelWidth: 160 } });
+  for (const value of ["201", ""]) {
+    await inputValue(input, value);
+    await act(async () =>
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
+    );
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(descriptions(input)).toContain("steps of 8");
+  }
+  await new Promise((resolve) => setTimeout(resolve, 550));
+  expect(request).toHaveBeenCalledOnce();
+  expect(getAppearanceSnapshot().appearance.form.labelWidth).toBe(160);
+});
+
+it("takes the first pasted numeric edit out of Auto through the primitive", async () => {
+  const { account, cache } = await mountSettings();
+  const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
+    const current = getCachedAccount(cache) ?? account;
+    return Response.json({
+      json: {
+        ...current,
+        appearance: applyAppearancePatch(current.appearance, requestPatch(options)),
+      },
+    });
+  });
+  const input = field("Text size").querySelector<HTMLInputElement>("input");
+  if (!input) {
+    throw new Error("Expected text size input");
+  }
+  expect(input.readOnly).toBe(true);
+  await act(async () => {
+    input.focus();
+    input.select();
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "v", ctrlKey: true, bubbles: true }));
+  });
+  expect(input.readOnly).toBe(false);
+  const paste = new Event("paste", { bubbles: true, cancelable: true });
+  Object.defineProperty(paste, "clipboardData", { value: { getData: () => "18" } });
+  await act(async () => input.dispatchEvent(paste));
+  expect(getAppearanceSnapshot().appearance.fontSize).toBe(18);
+  await act(async () =>
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
+  );
+  await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
+  expect(requestPatch(request.mock.calls[0]?.[1])).toStrictEqual({ fontSize: 18 });
+});
+
+it("toggles Auto off with its displayed default, then restores null without an extra blur write", async () => {
+  const { account, cache } = await mountSettings();
+  const patches: ReturnType<typeof requestPatch>[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
+    const current = getCachedAccount(cache) ?? account;
+    const patch = requestPatch(options);
+    patches.push(patch);
+    return Response.json({
+      json: { ...current, appearance: applyAppearancePatch(current.appearance, patch) },
+    });
+  });
+  const auto = button("Text size Auto");
+  expect(auto.getAttribute("aria-pressed")).toBe("true");
+  await act(async () => auto.click());
+  await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
+  expect(auto.getAttribute("aria-pressed")).toBe("false");
+  expect(patches.at(-1)).toStrictEqual({ fontSize: 16 });
+  await act(async () => auto.click());
+  await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
+  expect(auto.getAttribute("aria-pressed")).toBe("true");
+  const input = field("Text size").querySelector<HTMLInputElement>("input");
+  if (!input) {
+    throw new Error("Expected text size input");
+  }
+  await act(async () => {
+    input.focus();
+    auto.focus();
+  });
+  await new Promise((resolve) => setTimeout(resolve, 550));
+  expect(patches).toStrictEqual([{ fontSize: 16 }, { fontSize: null }]);
+});
+
+it("retains the same invalid HEX node across popover close/reopen, exposes the closed error and lets Escape close only its popup", async () => {
+  await mountSettings();
+  const request = vi.spyOn(globalThis, "fetch");
+  const hex = document.querySelector<HTMLInputElement>('input[autocomplete="off"][required]');
+  if (!hex) {
+    throw new Error("Expected retained HEX input");
+  }
+  await inputValue(hex, "12");
+  await act(async () =>
+    hex.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
+  );
+  await act(async () =>
+    hex.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+  );
+  const trigger = field("Brand colour").querySelector<HTMLButtonElement>(
+    'button[aria-haspopup="dialog"]',
+  );
+  await vi.waitFor(() => expect(trigger?.getAttribute("aria-expanded")).toBe("false"));
+  expect(document.querySelector('[data-slot="sheet-content"]')?.hasAttribute("data-open")).toBe(
+    true,
+  );
+  expect(field("Brand colour").querySelector('[role="alert"]')?.textContent).toContain(
+    "This draft is not saved",
+  );
+  expect(trigger?.hasAttribute("data-invalid")).toBe(true);
+  await openColor();
+  expect(document.querySelector('input[autocomplete="off"][required]')).toBe(hex);
+  expect(hex.value).toBe("12");
+  expect(request).not.toHaveBeenCalled();
 });
 
 it("covers actual Select options with the shared absolute coarse 44px source floor at root14", async () => {
@@ -849,4 +1283,583 @@ it("covers actual Select options with the shared absolute coarse 44px source flo
   expect(options.every((option) => selectors.some((selector) => option.matches(selector)))).toBe(
     true,
   );
+});
+
+it("retires numeric errors with canonical blur and clears same-value reset and owner drafts only at their actual boundary", async () => {
+  const { account, cache } = await mountSettings();
+  await group("Form");
+  const row = field("Label width");
+  const number = () => row.querySelector<HTMLInputElement>("input");
+  const input = number();
+  if (!input) {
+    throw new Error("Expected numeric input");
+  }
+  await act(async () => {
+    input.focus();
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "2", bubbles: true }));
+  });
+  await inputValue(input, "201");
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+  await act(async () => input.blur());
+  expect(input.value).toBe("112");
+  expect(input.getAttribute("aria-invalid")).not.toBe("true");
+  expect(descriptions(input)).not.toContain("steps of 8");
+  const pending = Promise.withResolvers<Response>();
+  const request = vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
+  await act(async () => {
+    input.focus();
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "2", bubbles: true }));
+  });
+  await inputValue(input, "201");
+  const restore = button("Restore defaults");
+  const beforeReset = getAppearanceSnapshot().appearance;
+  await act(async () => {
+    restore.focus();
+    restore.click();
+  });
+  await vi.waitFor(() => expect(document.activeElement).toBe(button("Cancel")));
+  const cancel = button("Cancel");
+  await act(async () => {
+    cancel.focus();
+    cancel.click();
+  });
+  await vi.waitFor(() => expect(document.activeElement).toBe(restore));
+  // Moving focus into the dialog legitimately canonicalizes invalid numeric text on blur.
+  expect(input.getAttribute("aria-invalid")).not.toBe("true");
+  expect(input.value).toBe("112");
+  expect(number()).toBe(input);
+  expect(getAppearanceSnapshot().appearance).toBe(beforeReset);
+  expect(request).not.toHaveBeenCalled();
+  await act(async () => {
+    restore.focus();
+    restore.click();
+  });
+  await vi.waitFor(() => expect(document.activeElement).toBe(button("Cancel")));
+  const confirm = document.querySelector<HTMLButtonElement>('[data-slot="alert-dialog-action"]');
+  if (!confirm) {
+    throw new Error("Expected reset confirmation");
+  }
+  await act(async () => {
+    confirm.focus();
+    confirm.click();
+  });
+  await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
+  expect(input.value).toBe("112");
+  expect(input.getAttribute("aria-invalid")).not.toBe("true");
+  expect(number()).toBe(input);
+  await act(async () =>
+    pending.resolve(Response.json({ json: { ...account, appearance: DEFAULT_APPEARANCE } })),
+  );
+  await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
+  expect(field("Label width")).toBe(row);
+  const restored = number();
+  if (!restored) {
+    throw new Error("Expected reset numeric input");
+  }
+  expect(restored).not.toBe(input);
+  expect(restored.value).toBe("112");
+  expect(restored.getAttribute("aria-invalid")).not.toBe("true");
+  await act(async () => {
+    restored.focus();
+    restored.dispatchEvent(new KeyboardEvent("keydown", { key: "2", bubbles: true }));
+  });
+  await inputValue(restored, "201");
+  const next = { ...account, id: crypto.randomUUID(), appearance: DEFAULT_APPEARANCE };
+  await act(async () => {
+    removeCachedAccount(cache);
+    setCachedAccount(cache, next);
+    applyAccountAppearance(next);
+  });
+  await vi.waitFor(() => expect(number()?.value).toBe("112"));
+  expect(number()?.getAttribute("aria-invalid")).not.toBe("true");
+  expect(field("Label width")).toBe(row);
+  expect(request).toHaveBeenCalledOnce();
+});
+
+it("keeps a shared disabled reason anchored when its first numeric row has a local error", async () => {
+  const { account, cache } = await mountSettings(
+    appearanceSchema.parse({ layout: { isFooterVisible: true } }),
+  );
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) =>
+    Response.json({
+      json: {
+        ...account,
+        appearance: applyAppearancePatch(
+          getCachedAccount(cache)?.appearance ?? account.appearance,
+          requestPatch(options),
+        ),
+      },
+    }),
+  );
+  await group("Layout");
+  const input = field("Footer minimum height").querySelector<HTMLInputElement>("input");
+  if (!input) {
+    throw new Error("Expected footer number");
+  }
+  await inputValue(input, "33");
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+  await act(async () => button("Show footer").click());
+  await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
+  const fixed = button("Keep footer fixed");
+  expect(fixed.disabled).toBe(true);
+  expect(descriptions(fixed)).toContain("footer");
+  expect(descriptions(fixed)).not.toContain("steps of 4");
+  for (const id of (fixed.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(Boolean)) {
+    expect(document.getElementById(id)).not.toBeNull();
+  }
+  expect(descriptions(input)).toContain("steps of 4");
+  expect(descriptions(input)).toContain("footer");
+});
+
+it("selects all six navigation thumbnails with one immediate patch and preserves radio keyboard selection", async () => {
+  const { account, cache } = await mountSettings();
+  const patches: ReturnType<typeof requestPatch>[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
+    const patch = requestPatch(options);
+    patches.push(patch);
+    return Response.json({
+      json: {
+        ...account,
+        appearance: applyAppearancePatch(
+          getCachedAccount(cache)?.appearance ?? account.appearance,
+          patch,
+        ),
+      },
+    });
+  });
+  await group("Layout");
+  const tiles = [
+    ...document.querySelectorAll<HTMLButtonElement>('.settings-navigation-grid [role="radio"]'),
+  ];
+  expect(tiles).toHaveLength(6);
+  for (const tile of [...tiles.slice(1), tiles[0]]) {
+    if (!tile) {
+      throw new Error("Expected navigation tile");
+    }
+    const mode = tile.querySelector<HTMLElement>(".settings-layout-thumbnail")?.dataset.mode;
+    await act(async () => tile.click());
+    await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
+    expect(tile.getAttribute("aria-checked")).toBe("true");
+    expect(patches.at(-1)).toStrictEqual({ layout: { navigationMode: mode } });
+  }
+  expect(patches).toHaveLength(6);
+  const first = tiles[0];
+  if (!first) {
+    throw new Error("Expected navigation radio");
+  }
+  await act(async () => {
+    first.focus();
+    first.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+  });
+  await vi.waitFor(() => expect(patches).toHaveLength(7));
+  expect(patches.at(-1)).toStrictEqual({ layout: { navigationMode: "vertical-mix" } });
+});
+
+it("keeps all four entry choices selectable under reduced motion and exposes the device note", async () => {
+  const { account, cache } = await mountSettings();
+  const patches: ReturnType<typeof requestPatch>[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
+    const patch = requestPatch(options);
+    patches.push(patch);
+    return Response.json({
+      json: {
+        ...account,
+        appearance: applyAppearancePatch(
+          getCachedAccount(cache)?.appearance ?? account.appearance,
+          patch,
+        ),
+      },
+    });
+  });
+  await group("General");
+  expect(descriptions(entryGroup())).toContain("Your device reduces motion");
+  const tiles = [...entryGroup().querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+  expect(tiles).toHaveLength(4);
+  for (const tile of [...tiles.slice(1), tiles[0]]) {
+    if (!tile) {
+      throw new Error("Expected entry tile");
+    }
+    const value = tile.querySelector<HTMLElement>("[data-entry]")?.dataset.entry;
+    await act(async () => tile.click());
+    await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
+    expect(tile.disabled).toBe(false);
+    expect(patches.at(-1)).toStrictEqual({ layout: { pageTransition: value } });
+  }
+  expect(patches).toHaveLength(4);
+});
+
+it("presents a clean Current card, turns raw customization into Reapply and keeps five readable dots", async () => {
+  const { account, cache } = await mountSettings();
+  const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) =>
+    Response.json({
+      json: {
+        ...account,
+        appearance: applyAppearancePatch(
+          getCachedAccount(cache)?.appearance ?? account.appearance,
+          requestPatch(options),
+        ),
+      },
+    }),
+  );
+  await group("Presets");
+  const original = presetCard("Tenon Original");
+  expect(original.querySelector("button")).toBeNull();
+  expect(original.querySelector(".settings-preset-badge")?.textContent).toBe("Current");
+  expect(original.querySelectorAll(".settings-preset-dots > span")).toHaveLength(5);
+  await act(async () => presetAction("Baseline").click());
+  await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
+  expect(presetCard("Baseline").querySelector("button")).toBeNull();
+  await group("Appearance");
+  await act(async () => button("Increase Corner radius").click());
+  await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
+  await group("Presets");
+  expect(presetAction("Baseline").textContent).toBe("Reapply");
+  expect(presetCard("Baseline").textContent).toContain("Customized");
+  await act(async () => presetAction("Baseline").click());
+  await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(3));
+  await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
+  expect(presetCard("Baseline").textContent).not.toContain("Customized");
+  expect(presetCard("Baseline").querySelector("button")).toBeNull();
+});
+
+it("updates the device reduced-motion note from actual media changes without changing saved entry intent", async () => {
+  await mountSettings();
+  await group("General");
+  const request = vi.spyOn(globalThis, "fetch");
+  const saved = getAppearanceSnapshot().appearance.layout.pageTransition;
+  const radioGroup = entryGroup();
+  const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+  expect(descriptions(radioGroup)).toContain("Your device reduces motion");
+  await act(async () => {
+    Object.defineProperty(media, "matches", { value: false, configurable: true });
+    media.dispatchEvent(new Event("change"));
+  });
+  expect(descriptions(radioGroup)).not.toContain("Your device reduces motion");
+  await act(async () => {
+    Object.defineProperty(media, "matches", { value: true, configurable: true });
+    media.dispatchEvent(new Event("change"));
+  });
+  expect(descriptions(radioGroup)).toContain("Your device reduces motion");
+  expect(entryGroup()).toBe(radioGroup);
+  expect(getAppearanceSnapshot().appearance.layout.pageTransition).toBe(saved);
+  expect(request).not.toHaveBeenCalled();
+});
+
+it("gives the reduced-motion override enough CSS priority to retire every entry variant", async () => {
+  await mountSettings();
+  const css = readFileSync("src/styles.css", "utf8");
+  const reduced = [
+    ...css.matchAll(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?)\n\}/g),
+  ].find((block) => block[1]?.includes(".settings-entry-content"));
+  if (!reduced) {
+    throw new Error("Expected entry reduced-motion rule");
+  }
+  const override = /([^{}]+)\{([^{}]+)\}/.exec(reduced[1] ?? "");
+  const selector = override?.[1]?.trim();
+  if (!selector) {
+    throw new Error("Expected override selector");
+  }
+  const declaration = override?.[2] ?? "";
+  expect(declaration).toMatch(/animation:\s*none;/);
+  expect(declaration).toMatch(/opacity:\s*1;/);
+  expect(declaration).toMatch(/transform:\s*none;/);
+  // The bounded entry selectors contain only classes/attributes. Compare their specificity,
+  // since source order alone cannot override the three more-specific animation-name rules.
+  const priority = (value: string) => (value.match(/\.[\w-]+|\[[^\]]+\]/g) ?? []).length;
+  const variants = [
+    ...css.matchAll(
+      /(\.settings-entry-content\[data-entry="[^"]+"\])\s*\{[^}]*animation-name:[^}]+\}/g,
+    ),
+  ];
+  expect(variants).toHaveLength(3);
+  for (const variant of variants) {
+    expect(priority(selector)).toBeGreaterThanOrEqual(priority(variant[1] ?? ""));
+    expect(reduced.index).toBeGreaterThan(variant.index);
+  }
+  for (const tile of document.querySelectorAll(".settings-entry-content")) {
+    expect(tile.matches(selector)).toBe(true);
+  }
+});
+
+it.each([
+  { name: "direct", retarget: false },
+  { name: "platform-retargeted", retarget: true },
+])(
+  "keeps $name repeat preset press inside the Sheet through pending snapshot completion",
+  async ({ retarget }) => {
+    const closeEvents: {
+      reason: string;
+      eventType: string;
+      documentTarget: boolean;
+      canceled: boolean;
+    }[] = [];
+    const actualSheet = sheetPrimitives.Sheet;
+    // Observe the existing public callback while delegating to the actual Base UI Sheet.
+    vi.spyOn(sheetPrimitives, "Sheet").mockImplementation((props) =>
+      actualSheet({
+        ...props,
+        onOpenChange: (open, details) => {
+          props.onOpenChange?.(open, details);
+          if (!open) {
+            closeEvents.push({
+              reason: details.reason,
+              eventType: details.event.type,
+              documentTarget: details.event.target === document.documentElement,
+              canceled: details.isCanceled,
+            });
+          }
+        },
+      }),
+    );
+    const { account } = await mountSettings(appearanceSchema.parse({ themeMode: "light" }));
+    const swatch = field("Brand colour").querySelector<HTMLButtonElement>(
+      'button[aria-haspopup="dialog"]',
+    );
+    if (!swatch) {
+      throw new Error("Expected fixture colour trigger");
+    }
+    await act(async () => swatch.click());
+    await vi.waitFor(() => expect(swatch.getAttribute("aria-expanded")).toBe("false"));
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    await act(async () => {
+      Object.defineProperty(media, "matches", { value: false, configurable: true });
+      media.dispatchEvent(new Event("change"));
+    });
+    const ready = Promise.withResolvers<void>();
+    const finished = Promise.withResolvers<void>();
+    const updated = Promise.withResolvers<void>();
+    let update: (() => void) | undefined;
+    const original = Object.getOwnPropertyDescriptor(document, "startViewTransition");
+    const start = vi.fn<
+      (
+        callback: () => void,
+      ) => Pick<ViewTransition, "ready" | "finished" | "updateCallbackDone" | "skipTransition">
+    >((callback) => {
+      update = () => {
+        callback();
+        updated.resolve();
+      };
+      return {
+        ready: ready.promise,
+        finished: finished.promise,
+        updateCallbackDone: updated.promise,
+        skipTransition: vi.fn<() => void>(),
+      };
+    });
+    Object.defineProperty(document, "startViewTransition", { configurable: true, value: start });
+    const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) =>
+      Response.json({
+        json: {
+          ...account,
+          appearance: applyAppearancePatch(account.appearance, requestPatch(options)),
+        },
+      }),
+    );
+    await act(async () => button("Presets").click());
+    const action = presetAction("Native Desk");
+    const sheet = document.querySelector<HTMLElement>('[data-slot="sheet-content"]');
+    if (!sheet) {
+      throw new Error("Expected real Sheet popup");
+    }
+    const press = (target: HTMLElement) => {
+      target.dispatchEvent(
+        new MouseEvent("pointerdown", { bubbles: true, composed: true, button: 0 }),
+      );
+      target.dispatchEvent(
+        new MouseEvent("mousedown", { bubbles: true, composed: true, button: 0 }),
+      );
+      if (target !== document.documentElement) {
+        target.focus();
+      }
+      target.dispatchEvent(
+        new MouseEvent("pointerup", { bubbles: true, composed: true, button: 0 }),
+      );
+      target.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, composed: true, button: 0 }));
+      target.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, composed: true, button: 0, detail: 1 }),
+      );
+    };
+    try {
+      await act(async () => press(action));
+      expect(start).toHaveBeenCalledOnce();
+      await act(async () => update?.());
+      await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
+      expect(getAppearanceSnapshot().isChanging).toBe(true);
+      expect(document.documentElement.dataset.vt).toBe("fade");
+      // CSS View Transitions §7.1.1 requires documentElement pointer hit targets during rendering
+      // suppression. Replay that platform contract, not a jsdom pixel/snapshot hit-test claim.
+      await act(async () => press(retarget ? document.documentElement : action));
+      expect(request).toHaveBeenCalledOnce();
+      expect({ open: sheet.hasAttribute("data-open"), closeEvents }).toStrictEqual({
+        open: true,
+        closeEvents: retarget
+          ? [{ reason: "outside-press", eventType: "click", documentTarget: true, canceled: true }]
+          : [],
+      });
+      expect(presetAction("Native Desk")).toBe(action);
+      expect(document.activeElement).toBe(action);
+      const pendingBackdrop = document.querySelector<HTMLElement>('[data-slot="sheet-overlay"]');
+      if (!pendingBackdrop) {
+        throw new Error("Expected actual backdrop");
+      }
+      await act(async () => press(pendingBackdrop));
+      await vi.waitFor(() => expect(sheet.hasAttribute("data-open")).toBe(false));
+      expect(getAppearanceSnapshot().isChanging).toBe(true);
+      expect(closeEvents.at(-1)).toStrictEqual({
+        reason: "outside-press",
+        eventType: "click",
+        documentTarget: false,
+        canceled: false,
+      });
+      await act(async () => button("Interface settings").click());
+      await vi.waitFor(() => expect(sheet.hasAttribute("data-open")).toBe(true));
+      await act(async () => {
+        ready.resolve();
+        finished.resolve();
+      });
+      await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
+      expect(getAppearanceSnapshot().appearance.themeProfile).toBe("native-desk");
+      expect(document.querySelector('[data-slot="sheet-content"]')).toBe(sheet);
+      expect(sheet.hasAttribute("data-open")).toBe(true);
+      await act(async () => button("Close settings").focus());
+      await act(async () =>
+        button("Close settings").dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+        ),
+      );
+      await vi.waitFor(() => expect(sheet.hasAttribute("data-open")).toBe(false));
+      await act(async () => button("Interface settings").click());
+      await vi.waitFor(() => expect(sheet.hasAttribute("data-open")).toBe(true));
+      await act(async () => {
+        button("Close settings").focus();
+        button("Close settings").click();
+      });
+      await vi.waitFor(() => expect(sheet.hasAttribute("data-open")).toBe(false));
+      await act(async () => button("Interface settings").click());
+      await vi.waitFor(() => expect(sheet.hasAttribute("data-open")).toBe(true));
+      await act(async () => press(document.documentElement));
+      await vi.waitFor(() => expect(sheet.hasAttribute("data-open")).toBe(false));
+      expect(closeEvents.at(-1)).toStrictEqual({
+        reason: "outside-press",
+        eventType: "click",
+        documentTarget: true,
+        canceled: false,
+      });
+      await act(async () => button("Interface settings").click());
+      await vi.waitFor(() => expect(sheet.hasAttribute("data-open")).toBe(true));
+      const backdrop = document.querySelector<HTMLElement>('[data-slot="sheet-overlay"]');
+      if (!backdrop) {
+        throw new Error("Expected actual backdrop");
+      }
+      await act(async () => press(backdrop));
+      await vi.waitFor(() => expect(sheet.hasAttribute("data-open")).toBe(false));
+      expect(request).toHaveBeenCalledOnce();
+    } finally {
+      await act(async () => {
+        update?.();
+        ready.resolve();
+        finished.resolve();
+      });
+      if (original) {
+        Object.defineProperty(document, "startViewTransition", original);
+      } else {
+        Reflect.deleteProperty(document, "startViewTransition");
+      }
+    }
+  },
+);
+
+it("changes Drawer Mode immediately without snapshots or visual completion waits and keeps a repeated Dark press open", async () => {
+  const { account } = await mountSettings(appearanceSchema.parse({ themeMode: "light" }));
+  const swatch = field("Brand colour").querySelector<HTMLButtonElement>(
+    'button[aria-haspopup="dialog"]',
+  );
+  if (!swatch) {
+    throw new Error("Expected colour trigger");
+  }
+  await act(async () => swatch.click());
+  const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+  await act(async () => {
+    Object.defineProperty(media, "matches", { value: false, configurable: true });
+    media.dispatchEvent(new Event("change"));
+  });
+  const ready = Promise.withResolvers<void>();
+  const finished = Promise.withResolvers<void>();
+  const updated = Promise.withResolvers<void>();
+  const pending = Promise.withResolvers<Response>();
+  const original = Object.getOwnPropertyDescriptor(document, "startViewTransition");
+  let update: (() => void) | undefined;
+  const start = vi.fn<
+    (
+      callback: () => void,
+    ) => Pick<ViewTransition, "ready" | "finished" | "updateCallbackDone" | "skipTransition">
+  >((callback) => {
+    update = () => {
+      callback();
+      updated.resolve();
+    };
+    return {
+      ready: ready.promise,
+      finished: finished.promise,
+      updateCallbackDone: updated.promise,
+      skipTransition: vi.fn<() => void>(),
+    };
+  });
+  Object.defineProperty(document, "startViewTransition", { configurable: true, value: start });
+  const request = vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
+  const dark = button("Dark");
+  const sheet = document.querySelector('[data-slot="sheet-content"]');
+  const press = () => {
+    for (const type of ["pointerdown", "mousedown"]) {
+      dark.dispatchEvent(new MouseEvent(type, { bubbles: true, composed: true, button: 0 }));
+    }
+    dark.focus();
+    for (const type of ["pointerup", "mouseup", "click"]) {
+      dark.dispatchEvent(
+        new MouseEvent(type, { bubbles: true, composed: true, button: 0, detail: 1 }),
+      );
+    }
+  };
+  try {
+    await act(async () => press());
+    expect(start).not.toHaveBeenCalled();
+    expect(getAppearanceSnapshot().appearance.themeMode).toBe("dark");
+    expect(dark.hasAttribute("data-checked")).toBe(true);
+    await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
+    await act(async () => press());
+    expect(request).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(dark);
+    expect(sheet?.hasAttribute("data-open")).toBe(true);
+    await act(async () =>
+      pending.resolve(
+        Response.json({
+          json: {
+            ...account,
+            appearance: applyAppearancePatch(account.appearance, { themeMode: "dark" }),
+          },
+        }),
+      ),
+    );
+    // The unused browser finished promise remains unresolved: ACK alone releases this gesture.
+    await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
+    expect(start).not.toHaveBeenCalled();
+    expect(request).toHaveBeenCalledOnce();
+    expect(button("Dark")).toBe(dark);
+    expect(document.querySelector('[data-slot="sheet-content"]')).toBe(sheet);
+    expect(document.activeElement).toBe(dark);
+    expect(sheet?.hasAttribute("data-open")).toBe(true);
+  } finally {
+    await act(async () => {
+      update?.();
+      ready.resolve();
+      finished.resolve();
+      pending.resolve(Response.json({ json: account }));
+    });
+    if (original) {
+      Object.defineProperty(document, "startViewTransition", original);
+    } else {
+      Reflect.deleteProperty(document, "startViewTransition");
+    }
+  }
 });

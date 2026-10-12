@@ -1,0 +1,159 @@
+import { Radio } from "@base-ui/react/radio";
+import { RiComputerLine, RiMoonLine, RiSunLine } from "@remixicon/react";
+import { useTranslation } from "react-i18next";
+
+import { SegmentItem } from "#/components/form/segment/components/segment-item/segment-item.tsx";
+import { Segment } from "#/components/form/segment/segment.tsx";
+import { useOptionalAppFrame } from "#/components/layout/app-layout/hooks/use-app-frame.ts";
+import { RadioGroup } from "#/components/ui/radio-group.tsx";
+import { useAppearance } from "#/hooks/use-appearance.ts";
+import type { useChangeAppearance } from "#/hooks/use-change-appearance.ts";
+import { themeModeSchema } from "@tenon/contracts/schemas";
+
+import { ColorField } from "../color-field/color-field.tsx";
+import { SettingsNumber } from "../settings-number/settings-number.tsx";
+import { SettingsSection } from "../settings-section/settings-section.tsx";
+import { SettingsToggle } from "../settings-toggle/settings-toggle.tsx";
+
+const THEME_ICONS = { light: RiSunLine, dark: RiMoonLine, system: RiComputerLine };
+type AppearanceSettingsProps = {
+  change: ReturnType<typeof useChangeAppearance>;
+  isReloadRequired: boolean;
+  draftEpoch: number;
+};
+
+// The group reads live appearance; its editor and acknowledged draft epoch remain owned by the Sheet.
+export function AppearanceSettings({
+  change,
+  isReloadRequired,
+  draftEpoch,
+}: AppearanceSettingsProps) {
+  const { t } = useTranslation(["common"]);
+  const { appearance, isDark, isChanging } = useAppearance();
+  const frame = useOptionalAppFrame();
+  const isContinuousReadOnly = isChanging && !change.isPreviewing;
+  return (
+    <>
+      <SettingsSection title={t("settings.themeMode")}>
+        <RadioGroup
+          render={<Segment />}
+          className="settings-segment"
+          aria-label={t("settings.themeMode")}
+          value={appearance.themeMode}
+          disabled={isReloadRequired}
+          readOnly={isChanging}
+          aria-disabled={isChanging || isReloadRequired}
+          onValueChange={(value) => {
+            const mode = themeModeSchema.parse(value);
+            void change.changeAppearance({ themeMode: mode }, { kind: "immediate" });
+          }}
+        >
+          {themeModeSchema.options.map((mode) => {
+            const Icon = THEME_ICONS[mode];
+            return (
+              <Radio.Root
+                key={mode}
+                value={mode}
+                data-theme-mode={mode}
+                nativeButton
+                render={(props, state) => (
+                  <SegmentItem
+                    {...props}
+                    selected={state.checked}
+                    type="button"
+                    data-form-action=""
+                    aria-label={t(`appearance.${mode}`)}
+                  />
+                )}
+              >
+                <Icon aria-hidden="true" className="size-4" />
+                {t(`appearance.${mode}`)}
+              </Radio.Root>
+            );
+          })}
+        </RadioGroup>
+
+        {(["isDarkSidebarEnabled", "isGrayscaleEnabled"] as const).map((key) => (
+          <SettingsToggle
+            key={key}
+            label={t(`settings.${key}`)}
+            checked={appearance[key]}
+            disabled={
+              isReloadRequired ||
+              (key === "isDarkSidebarEnabled" && !frame?.applicability.darkSidebar)
+            }
+            readOnly={isChanging}
+            reason={
+              key === "isDarkSidebarEnabled" && !frame?.applicability.darkSidebar
+                ? t(isDark ? "settings.darkSidebarThemeNote" : "settings.darkSidebarRegionNote")
+                : undefined
+            }
+            onChange={(checked) =>
+              void change.changeAppearance({ [key]: checked }, { kind: "immediate" })
+            }
+          />
+        ))}
+      </SettingsSection>
+      <SettingsSection title={t("settings.sections.basics")}>
+        <SettingsNumber
+          label={t("settings.fontSize")}
+          value={appearance.fontSize}
+          actual={
+            typeof document === "undefined"
+              ? undefined
+              : Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || undefined
+          }
+          min={14}
+          max={20}
+          step={1}
+          disabled={isReloadRequired}
+          readOnly={isContinuousReadOnly}
+          onPreview={(value) => change.previewChange({ fontSize: value })}
+          onCommit={() => void change.commitPreview()}
+          onAuto={() => void change.changeAppearance({ fontSize: null }, { kind: "immediate" })}
+          note={t("settings.fontSizeNote")}
+          defaultValue={16}
+        />
+        <SettingsNumber
+          label={t("settings.radius")}
+          isThemeBundle
+          value={appearance.radius}
+          min={0}
+          max={24}
+          step={2}
+          disabled={isReloadRequired}
+          readOnly={isContinuousReadOnly}
+          onPreview={(value) => change.previewChange({ radius: value })}
+          onCommit={() => void change.commitPreview()}
+        />
+      </SettingsSection>
+      <SettingsSection title={t("settings.sections.colors")}>
+        <SettingsToggle
+          label={t("settings.isColorRecommendationEnabled")}
+          checked={appearance.isColorRecommendationEnabled}
+          disabled={isReloadRequired}
+          readOnly={isChanging}
+          onChange={(checked) =>
+            void change.changeAppearance(
+              { isColorRecommendationEnabled: checked },
+              { kind: "immediate" },
+            )
+          }
+        />
+        {(["brandColor", "infoColor", "successColor", "warningColor", "errorColor"] as const).map(
+          (colorKey) => (
+            <ColorField
+              key={colorKey}
+              colorKey={colorKey}
+              draftEpoch={draftEpoch}
+              {...change}
+              isReloadRequired={isReloadRequired}
+              isContinuousReadOnly={isContinuousReadOnly}
+              isUnavailable={colorKey === "infoColor" && appearance.isInfoFollowingPrimary}
+            />
+          ),
+        )}
+      </SettingsSection>
+    </>
+  );
+}

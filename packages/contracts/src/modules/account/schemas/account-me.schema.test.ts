@@ -39,3 +39,21 @@ it("rejects unknown permission keys instead of granting them", () => {
     accountMeOutputSchema.safeParse({ ...ACCOUNT, permissions: ["user.unknown"] }).success,
   ).toBe(false);
 });
+
+it("accepts the expanded radius in complete account reads and rejects values outside its integer grid", () => {
+  for (const radius of [0, 18, 24]) {
+    const account = { ...ACCOUNT, permissions: [], appearance: { ...ACCOUNT.appearance, radius } };
+    expect(accountMeOutputSchema.parse(account)).toStrictEqual(account);
+  }
+  const invalid = [26, -2, 1, 1.5];
+  expect(invalid).toHaveLength(4);
+  for (const radius of invalid) {
+    expect(
+      accountMeOutputSchema.safeParse({
+        ...ACCOUNT,
+        permissions: [],
+        appearance: { ...ACCOUNT.appearance, radius },
+      }).success,
+    ).toBe(false);
+  }
+});

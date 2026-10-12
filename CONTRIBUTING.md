@@ -2,7 +2,7 @@
 
 ## Branches and worktrees
 
-- `main` is the integration branch. Name branches `<type>/<short-description>`, such as `feat/user-disable`. Below, `<slug>` is the branch name with `/` replaced by `-`, and `<db-slug>` is `<slug>` with `-` replaced by `_`.
+- `main` is the integration branch. Name branches `<type>/<short-description>`, such as `feat/user-disable`. `<type>` is one of the [commit types](#commits) for the branch's main change: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `chore` or `ci`. Never use an agent or tool name as the prefix, such as `codex/`, `claude/` or `cursor/`. Rename a branch that a tool created with such a prefix (`git branch -m <type>/<short-description>`) before it is pushed or merged. Below, `<slug>` is the branch name with `/` replaced by `-`, and `<db-slug>` is `<slug>` with `-` replaced by `_`.
 - Use a worktree only when the user asks for one. When a task that will produce commits starts while the current branch has uncommitted changes (`git status --porcelain` prints anything), ask whether to use a worktree. Otherwise branch in the main checkout with `git switch -c <branch>`. Either way, work reaches `main` only through [the merge below](#merge-and-clean-up).
 - A worktree holds one task on one branch. Create worktrees beside the repository at `../<repository directory>.worktrees/<slug>`, never inside it, so tools that index the repository see only the main checkout.
 - One agent writes in a worktree at a time; read-only reviewers may share it. Parallel work gets its own worktree.

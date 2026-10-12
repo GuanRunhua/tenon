@@ -51,7 +51,7 @@ it("accepts exactly the four themes and six saved navigation modes independently
   }
   const endpointPatch = {
     fontSize: 20,
-    radius: 16,
+    radius: 24,
     layout: {
       headerHeight: 80,
       sidebarExpandedWidth: 320,
@@ -118,9 +118,15 @@ it("validates independent appearance inputs and saved frame bounds without addin
     },
   };
   expect(updatePreferencesInputSchema.parse(patch)).toStrictEqual(patch);
+  for (const radius of [0, 18, 24]) {
+    expect(updatePreferencesInputSchema.parse({ radius })).toStrictEqual({ radius });
+    expect(appearanceSchema.parse({ radius }).radius).toBe(radius);
+  }
   const invalid = [
     { radius: 1 },
-    { radius: 18 },
+    { radius: 26 },
+    { radius: -2 },
+    { radius: 1.5 },
     { fontSize: 13 },
     { fontSize: 20.5 },
     { themeProfile: "precision" },
@@ -137,7 +143,7 @@ it("validates independent appearance inputs and saved frame bounds without addin
     { form: { hasColon: undefined }, radius: 2 },
     { radius: undefined },
   ];
-  expect(invalid).toHaveLength(17);
+  expect(invalid).toHaveLength(19);
   for (const input of invalid) {
     expect(updatePreferencesInputSchema.safeParse(input).success).toBe(false);
   }

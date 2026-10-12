@@ -1,4 +1,3 @@
-import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useOptionalAppFrame } from "#/components/layout/app-layout/hooks/use-app-frame.ts";
@@ -6,20 +5,25 @@ import { useAppearance } from "#/hooks/use-appearance.ts";
 import type { useChangeAppearance } from "#/hooks/use-change-appearance.ts";
 import { layoutPreferencesFieldsSchema } from "@tenon/contracts/schemas";
 
+import { useSharedReasons } from "../../hooks/use-shared-reasons.ts";
+import { NavigationLayoutPicker } from "../navigation-layout-picker/navigation-layout-picker.tsx";
 import { SettingsChoice } from "../settings-choice/settings-choice.tsx";
 import { SettingsNumber } from "../settings-number/settings-number.tsx";
+import { SettingsSection } from "../settings-section/settings-section.tsx";
 import { SettingsToggle } from "../settings-toggle/settings-toggle.tsx";
 
-type Props = { change: ReturnType<typeof useChangeAppearance>; isReloadRequired: boolean };
-export function LayoutSettings({ change, isReloadRequired }: Props) {
+type LayoutSettingsProps = {
+  change: ReturnType<typeof useChangeAppearance>;
+  isReloadRequired: boolean;
+};
+export function LayoutSettings({ change, isReloadRequired }: LayoutSettingsProps) {
   const { t } = useTranslation(["common"]);
   const { appearance, isChanging } = useAppearance();
   const frame = useOptionalAppFrame();
   const layout = appearance.layout;
   const availability = { disabled: isReloadRequired, readOnly: isChanging };
   const continuous = { disabled: isReloadRequired, readOnly: isChanging && !change.isPreviewing };
-  const id = useId();
-  const choices = ["navigationMode", "tabStyle", "contentSurface", "scrollMode"] as const;
+  const choices = ["tabStyle", "contentSurface", "scrollMode"] as const;
   const toggles = [
     "isSubpanelPinned",
     "tabs",
@@ -101,9 +105,6 @@ export function LayoutSettings({ change, isReloadRequired }: Props) {
     return true;
   }
   function getChoiceReason(key: (typeof choices)[number]) {
-    if (key === "navigationMode" && frame?.isMobile) {
-      return t("settings.mobileNavigationNote");
-    }
     if (key === "tabStyle" && !layout.tabs) {
       return t("settings.tabsOffNote");
     }
@@ -127,9 +128,6 @@ export function LayoutSettings({ change, isReloadRequired }: Props) {
         return t("settings.panelUnavailableNote");
       }
       return t("settings.sideUnavailableNote");
-    }
-    if (key === "tabHeight") {
-      return t("settings.tabBodyNote");
     }
     return undefined;
   }
@@ -155,11 +153,40 @@ export function LayoutSettings({ change, isReloadRequired }: Props) {
       }
       return t("settings.tabsOffNote");
     }
-    if (key === "isTabRestorationEnabled") {
-      return t("settings.restorationNote");
-    }
     return undefined;
   }
+  function dimensionReason(key: (typeof numbers)[number]["key"]) {
+    return getNumberReason(key, numbers.find((item) => item.key === key)?.eligible);
+  }
+  const reasons = useSharedReasons([
+    {
+      sidebarExpandedWidth: dimensionReason("sidebarExpandedWidth"),
+      sidebarCollapsedWidth: dimensionReason("sidebarCollapsedWidth"),
+      subpanelWidth: dimensionReason("subpanelWidth"),
+      isSubpanelPinned: getToggleReason("isSubpanelPinned"),
+    },
+    { headerHeight: dimensionReason("headerHeight") },
+    {
+      tabs: getToggleReason("tabs"),
+      tabStyle: getChoiceReason("tabStyle"),
+      tabMaxWidth: dimensionReason("tabMaxWidth"),
+      tabHeight: dimensionReason("tabHeight"),
+      isMiddleClickCloseEnabled: getToggleReason("isMiddleClickCloseEnabled"),
+      isTabRestorationEnabled: getToggleReason("isTabRestorationEnabled"),
+    },
+    {
+      contentSurface: getChoiceReason("contentSurface"),
+      breadcrumb: getToggleReason("breadcrumb"),
+      hasBreadcrumbIcons: getToggleReason("hasBreadcrumbIcons"),
+      scrollMode: getChoiceReason("scrollMode"),
+      isHeaderAndTabsFixed: getToggleReason("isHeaderAndTabsFixed"),
+    },
+    {
+      isFooterVisible: getToggleReason("isFooterVisible"),
+      footerMinHeight: dimensionReason("footerMinHeight"),
+      isFooterFixed: getToggleReason("isFooterFixed"),
+    },
+  ]);
   function renderChoice(key: (typeof choices)[number]) {
     return (
       <SettingsChoice
@@ -172,7 +199,7 @@ export function LayoutSettings({ change, isReloadRequired }: Props) {
           label: t(`settings.options.${value}`),
         }))}
         disabled={isReloadRequired || (key === "tabStyle" && !layout.tabs)}
-        reason={getChoiceReason(key)}
+        {...reasons[key]}
         onChange={(value) =>
           void change.changeAppearance(
             { layout: { [key]: layoutPreferencesFieldsSchema.shape[key].parse(value) } },
@@ -182,6 +209,7 @@ export function LayoutSettings({ change, isReloadRequired }: Props) {
       />
     );
   }
+  const defaultTabHeight = layout.tabStyle === "browser" ? 40 : 34;
   function renderNumber(key: (typeof numbers)[number]["key"]) {
     const item = numbers.find((number) => number.key === key);
     if (!item) {
@@ -195,7 +223,9 @@ export function LayoutSettings({ change, isReloadRequired }: Props) {
         label={t(`settings.${key}`)}
         value={layout[key]}
         disabled={isReloadRequired || !item.eligible}
-        reason={getNumberReason(key, item.eligible)}
+        {...reasons[key]}
+        note={key === "tabHeight" ? t("settings.tabBodyNote") : undefined}
+        defaultValue={key === "tabHeight" ? defaultTabHeight : undefined}
         onPreview={(value) => change.previewChange({ layout: { [key]: value } })}
         onCommit={() => void change.commitPreview()}
         onAuto={
@@ -215,7 +245,8 @@ export function LayoutSettings({ change, isReloadRequired }: Props) {
         label={t(`settings.${key}`)}
         checked={layout[key]}
         disabled={isReloadRequired || !isToggleEligible(key)}
-        reason={getToggleReason(key)}
+        {...reasons[key]}
+        note={key === "isTabRestorationEnabled" ? t("settings.restorationNote") : undefined}
         onChange={(checked) =>
           void change.changeAppearance({ layout: { [key]: checked } }, { kind: "immediate" })
         }
@@ -224,55 +255,39 @@ export function LayoutSettings({ change, isReloadRequired }: Props) {
   }
   return (
     <>
-      <section className="flex flex-col gap-4" aria-labelledby={`${id}-navigation`}>
-        <h3 id={`${id}-navigation`} className="text-sm font-medium text-muted-foreground">
-          {t("settings.layoutBlocks.navigation")}
-        </h3>
-        {renderChoice("navigationMode")}
+      <SettingsSection title={t("settings.navigationMode")}>
+        <NavigationLayoutPicker change={change} isReloadRequired={isReloadRequired} />
+      </SettingsSection>
+      <SettingsSection title={t("settings.layoutBlocks.side")}>
         {renderNumber("sidebarExpandedWidth")}
         {renderNumber("sidebarCollapsedWidth")}
         {renderNumber("subpanelWidth")}
         {renderToggle("isSubpanelPinned")}
-      </section>
-      <section className="flex flex-col gap-4" aria-labelledby={`${id}-header`}>
-        <h3 id={`${id}-header`} className="text-sm font-medium text-muted-foreground">
-          {t("settings.layoutBlocks.header")}
-        </h3>
+      </SettingsSection>
+      <SettingsSection title={t("settings.layoutBlocks.header")}>
         {renderNumber("headerHeight")}
-      </section>
-      <section className="flex flex-col gap-4" aria-labelledby={`${id}-tabs`}>
-        <h3 id={`${id}-tabs`} className="text-sm font-medium text-muted-foreground">
-          {t("settings.layoutBlocks.tabs")}
-        </h3>
+      </SettingsSection>
+      <SettingsSection title={t("settings.layoutBlocks.tabs")}>
         {renderToggle("tabs")}
         {renderChoice("tabStyle")}
         {renderNumber("tabMaxWidth")}
         {renderNumber("tabHeight")}
         {renderToggle("isMiddleClickCloseEnabled")}
         {renderToggle("isTabRestorationEnabled")}
-      </section>
-      <section className="flex flex-col gap-4" aria-labelledby={`${id}-content`}>
-        <h3 id={`${id}-content`} className="text-sm font-medium text-muted-foreground">
-          {t("settings.layoutBlocks.content")}
-        </h3>
+      </SettingsSection>
+      <SettingsSection title={t("settings.layoutBlocks.content")}>
         {renderChoice("contentSurface")}
         {renderToggle("breadcrumb")}
         {renderToggle("hasBreadcrumbIcons")}
         {renderChoice("scrollMode")}
         {renderToggle("isHeaderAndTabsFixed")}
-      </section>
-      <section className="flex flex-col gap-4" aria-labelledby={`${id}-footer`}>
-        <h3 id={`${id}-footer`} className="text-sm font-medium text-muted-foreground">
-          {t("settings.layoutBlocks.footer")}
-        </h3>
+      </SettingsSection>
+      <SettingsSection title={t("settings.layoutBlocks.footer")}>
         {renderToggle("isFooterVisible")}
         {renderNumber("footerMinHeight")}
         {renderToggle("isFooterFixed")}
-      </section>
-      <section className="flex flex-col gap-4" aria-labelledby={`${id}-utilities`}>
-        <h3 id={`${id}-utilities`} className="text-sm font-medium text-muted-foreground">
-          {t("settings.layoutBlocks.utilities")}
-        </h3>
+      </SettingsSection>
+      <SettingsSection title={t("settings.layoutBlocks.utilities")}>
         {(
           ["isThemeSwitchVisible", "isLanguageSwitchVisible", "isNavigationSearchVisible"] as const
         ).map((key) => (
@@ -286,7 +301,7 @@ export function LayoutSettings({ change, isReloadRequired }: Props) {
             }
           />
         ))}
-      </section>
+      </SettingsSection>
     </>
   );
 }

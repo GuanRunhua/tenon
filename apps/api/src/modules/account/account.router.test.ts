@@ -618,6 +618,19 @@ it("keeps locale writes behind account RPC when generic auth user updates includ
   await expect(client.account.me()).resolves.toMatchObject({ locale: "zh-CN" });
 });
 
+it("saves radius 24 through PostgreSQL and keeps it after rejecting 26", async () => {
+  const { cookie } = await signIn();
+  const client = createRpcClient(runtime.request, { cookie });
+  const before = await client.account.me();
+  const expected = { ...before, appearance: { ...before.appearance, radius: 24 } };
+  await expect(client.account.updatePreferences({ radius: 24 })).resolves.toStrictEqual(expected);
+  await expect(client.account.me()).resolves.toStrictEqual(expected);
+  await expect(client.account.updatePreferences({ radius: 26 })).rejects.toMatchObject({
+    code: "BAD_REQUEST",
+  });
+  await expect(client.account.me()).resolves.toStrictEqual(expected);
+});
+
 it("merges concurrent appearance fields, returns the full account and preserves language and other accounts", async () => {
   const { user, cookie, email, password } = await signIn();
   const other = await signIn();
