@@ -163,6 +163,7 @@
     "conditions": "Conditions: {{count}}",
     "apply": "Apply",
     "clear": "Clear filters",
+    "combinator": "Match mode",
     "and": "Match all",
     "or": "Match any",
     "field": "Field",

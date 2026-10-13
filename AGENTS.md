@@ -27,6 +27,7 @@ Single-tenant admin foundation: a TanStack Start SPA (`apps/admin`), a Hono/oRPC
 6. Regenerate `apps/admin/src/route-tree.gen.ts` through its tooling rather than editing it. Add a new migration under `apps/api/drizzle/` rather than modifying a committed one.
 7. During iteration, validate the affected scope as [test execution](docs/coding-standards/testing.md#execution) defines. Run root `pnpm check` at task closeout or before committing, rather than after every incremental fix or UI refinement. Build, deployment or Worker changes also pass `pnpm build` and the Admin Wrangler dry run in [deploy/README.md](deploy/README.md#cloudflare-build-validation). Report each check you could not run and its missing prerequisite.
 8. Name and place every file as [Files and layout](#files-and-layout) says, matching the files beside it.
+9. Choose UI form composition by purpose: business data-entry flows use forms; standalone search, filter and tool inputs use direct controls. Prefer shadcn or library defaults and follow [Controls and forms](docs/coding-standards/frontend.md#controls-and-forms) before adding wrappers or styling overrides.
 
 ## Files and layout
 

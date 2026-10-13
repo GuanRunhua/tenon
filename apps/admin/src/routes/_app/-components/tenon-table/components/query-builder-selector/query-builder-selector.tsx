@@ -1,8 +1,7 @@
-import { useTranslation } from "react-i18next";
+import { useId } from "react";
 import type { FullOption, FullOptionList, VersatileSelectorProps } from "react-querybuilder";
 import { isOptionGroupArray, useValueSelector } from "react-querybuilder";
 
-import { FormField } from "#/components/form/form-field/form-field.tsx";
 import {
   Select,
   SelectContent,
@@ -13,7 +12,7 @@ import {
 
 // Adapted from RQB's shadcn registry: Base UI receives labels and only the value reaches RQB.
 export function QueryBuilderSelector(props: VersatileSelectorProps & { error?: string }) {
-  const { t } = useTranslation(["common"]);
+  const errorId = useId();
   const { options, value, multiple, listsAsArrays, disabled, title, className, testID } = props;
   const { onChange, val } = useValueSelector({
     handleOnChange: (next) => props.handleOnChange(next),
@@ -34,25 +33,23 @@ export function QueryBuilderSelector(props: VersatileSelectorProps & { error?: s
   const trigger = (
     <SelectTrigger
       type="button"
-      className={`${className} h-10 min-w-36 pointer-coarse:h-11`}
+      size="sm"
+      className={className}
       aria-label={title}
+      aria-invalid={props.error !== undefined}
+      aria-describedby={props.error ? errorId : undefined}
       data-testid={testID}
     >
       <SelectValue />
     </SelectTrigger>
   );
-  if (multiple) {
-    const selected: unknown = val;
-    const values = Array.isArray(selected)
-      ? selected.filter((item: unknown): item is string => typeof item === "string")
-      : [];
-    return (
-      <FormField
-        label={title ?? t("lists.field")}
-        required
-        invalid={props.error !== undefined}
-        error={props.error}
-      >
+  const selected: unknown = val;
+  const values = Array.isArray(selected)
+    ? selected.filter((item: unknown): item is string => typeof item === "string")
+    : [];
+  return (
+    <>
+      {multiple ? (
         <Select
           multiple
           items={items}
@@ -63,30 +60,27 @@ export function QueryBuilderSelector(props: VersatileSelectorProps & { error?: s
           {trigger}
           {contents}
         </Select>
-      </FormField>
-    );
-  }
-  return (
-    <FormField
-      label={title ?? t("lists.field")}
-      required
-      invalid={props.error !== undefined}
-      error={props.error}
-    >
-      <Select
-        items={items}
-        value={typeof val === "string" ? val : ""}
-        onValueChange={(next) => {
-          if (next !== null) {
-            onChange(next);
-          }
-        }}
-        disabled={disabled}
-      >
-        {trigger}
-        {contents}
-      </Select>
-    </FormField>
+      ) : (
+        <Select
+          items={items}
+          value={typeof val === "string" ? val : ""}
+          onValueChange={(next) => {
+            if (next !== null) {
+              onChange(next);
+            }
+          }}
+          disabled={disabled}
+        >
+          {trigger}
+          {contents}
+        </Select>
+      )}
+      {props.error && (
+        <p id={errorId} className="text-sm text-destructive">
+          {props.error}
+        </p>
+      )}
+    </>
   );
 }
 

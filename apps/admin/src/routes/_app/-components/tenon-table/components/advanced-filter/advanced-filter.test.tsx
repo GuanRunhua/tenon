@@ -515,6 +515,51 @@ it("resets native partial controls when explicitly clearing the filter draft", a
   expect(fixture.container.textContent).not.toContain("Enter a valid value.");
 });
 
+it("names AND and OR by match mode while locale changes retain the builder draft", async () => {
+  await act(async () => {
+    await import("./components/condition-builder/condition-builder.tsx");
+  });
+  const fixture = await mountFilter(
+    {},
+    { combinator: "or", rules: [{ field: "name", operator: "contains", value: "Ada" }] },
+  );
+  await vi.waitFor(() =>
+    expect(fixture.container.querySelector('[data-testid="combinators"]')).not.toBeNull(),
+  );
+  // The plain registry control retains its neutral accessible name without a business Form label.
+  function expectMatchMode(label: string, selected: string) {
+    const trigger = fixture.container.querySelector<HTMLButtonElement>(
+      'button[data-testid="combinators"]',
+    );
+    if (!trigger) {
+      throw new Error("Expected actual combinator control");
+    }
+    expect(trigger.getAttribute("aria-labelledby")).toBeNull();
+    expect(trigger.getAttribute("aria-label")).toBe(label);
+    expect(trigger.textContent).toBe(selected);
+  }
+  expectMatchMode("Match mode", "Match any");
+  await act(async () => {
+    await fixture.i18n.changeLanguage("zh-CN");
+  });
+  expectMatchMode("匹配方式", "任一满足");
+  expect(fixture.container.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe(
+    "Ada",
+  );
+  await choose("匹配方式", "全部满足");
+  expectMatchMode("匹配方式", "全部满足");
+  await act(async () => {
+    await fixture.i18n.changeLanguage("en");
+  });
+  expectMatchMode("Match mode", "Match all");
+  await act(async () => button(fixture.container, "Apply").click());
+  expect(fixture.onApplyBuilder).toHaveBeenCalledWith({
+    combinator: "and",
+    rules: [{ field: "name", operator: "contains", value: "Ada" }],
+  });
+  expect(fixture.onApply).not.toHaveBeenCalled();
+});
+
 it("selects an empty ordinary draft from an applied OR without changing committed conditions", async () => {
   const fixture = await mountFilter(
     {},
@@ -585,10 +630,34 @@ async function mountBuilderRule(fieldName: string) {
   return fixture;
 }
 
+it("keeps real condition controls outside personal Form presentation while preserving normal fields", async () => {
+  const fixture = await mountBuilderRule("Amount");
+  await act(async () =>
+    applyAccountAppearance({
+      id: "one",
+      isPasswordSetupRequired: false,
+      appearance: { ...DEFAULT_APPEARANCE, form: { size: "large", layout: "vertical" } },
+    }),
+  );
+  const matchMode = fixture.container.querySelector('button[aria-label="Match mode"]');
+  expect(matchMode?.textContent).toBe("Match all");
+  expect(matchMode?.closest("[data-form-field], [data-form-presentation]")).toBeNull();
+  const value = fixture.container.querySelector('input[aria-label="Value"]');
+  expect(value?.closest("[data-form-field], [data-form-presentation]")).toBeNull();
+  expect(button(fixture.container, "Add rule").hasAttribute("data-form-action")).toBe(false);
+  expect(button(fixture.container, "Add rule").closest("[data-form-presentation]")).toBeNull();
+  await act(async () => button(fixture.container, "Normal filters").click());
+  expect(
+    fixture.container
+      .querySelector('input[aria-label="Name"]')
+      ?.closest("[data-form-presentation]"),
+  ).not.toBeNull();
+});
+
 it("associates invalid range feedback with the real endpoint group and clears it on correction", async () => {
   const fixture = await mountBuilderRule("Amount");
   await choose("Comparison", "between");
-  const group = fixture.container.querySelector('[role="group"][aria-invalid="true"]');
+  const group = fixture.container.querySelector('[role="group"][aria-label="Value"]');
   expect(group?.querySelectorAll('input[type="number"]')).toHaveLength(2);
   expect(
     group
@@ -597,9 +666,13 @@ it("associates invalid range feedback with the real endpoint group and clears it
       .map((id) => document.getElementById(id)?.textContent),
   ).toContain("Complete this rule.");
   const inputs = group?.querySelectorAll<HTMLInputElement>('input[type="number"]');
+  expect(inputs?.[0]?.getAttribute("aria-invalid")).toBe("true");
+  expect(inputs?.[1]?.getAttribute("aria-invalid")).toBe("true");
   await fill(inputs?.[0] ?? null, "1");
   await fill(inputs?.[1] ?? null, "3");
-  expect(group?.getAttribute("aria-invalid")).toBe("false");
+  expect(inputs?.[0]?.getAttribute("aria-invalid")).toBe("false");
+  expect(inputs?.[1]?.getAttribute("aria-invalid")).toBe("false");
+  expect(group?.getAttribute("aria-describedby")).toBeNull();
   expect(fixture.onApplyBuilder).not.toHaveBeenCalled();
 });
 

@@ -10,13 +10,26 @@ Applies to web UI code. Library names are examples.
 - Keep event handlers with the state they depend on, preserving state ownership and update timing when moving that logic.
 - Place shared declarations at the nearest common owner of their actual consumers, creating supporting files and directories with their first real use.
 
+## Controls and forms
+
+- Choose form composition by the user's task: a business data-entry and submission flow, such as creating or editing a user or role, uses a form library and its field bindings.
+- Render standalone search, filter, condition-editor and tool inputs with direct UI controls; an input does not itself require a form library, field wrapper or inherited form presentation.
+- Keep a native HTML `form` when it provides useful submission semantics, such as Enter-to-search, without automatically adding form-library state or presentation wrappers.
+- Prefer shadcn components or the library's official controls and registry adapters, retaining their default appearance, interaction and state handling.
+- Use supported component props for size, variant and composition before overriding styles or adding a wrapper.
+- Add wrappers or styling overrides only for a confirmed business requirement, necessary layout or accessibility gap; remove declarations that merely repeat the primitive's defaults.
+- Keep Tailwind utilities focused on necessary layout and specific adaptations, rather than recreating the component's height, borders, radius, typography and states.
+- Preserve accessible names, required validation, invalid states, error descriptions, keyboard behavior and touch targets when using plain controls.
+
+For example, a toolbar search uses a plain Input with an accessible name; a condition editor uses its library's controls with necessary value adapters; a create-user dialog uses a form with field validation and submission feedback.
+
 ## State ownership
 
 | State | Owner |
 | --- | --- |
 | Server data | A server-state cache, such as TanStack Query |
 | Shareable filters, pagination, sorting and tabs | URL search parameters, validated with a schema |
-| Forms | A form library, validated with the shared contract schemas |
+| Business form values, errors and submission | A form library, validated with the shared contract schemas |
 | A component's own UI state | Component state |
 | Client state shared across components or pages | A zustand store, after confirming the sharing is needed; a store that belongs to a mounted subtree, such as a signed-in session, is created per mount and passed through React context |
 
@@ -43,7 +56,7 @@ Applies to web UI code. Library names are examples.
 ## Accessibility
 
 - Build interactive elements from accessible component primitives.
-- Give icon-only buttons an accessible name, and associate every form control with a label.
+- Give icon-only buttons and inputs accessible names, using visible labels or appropriate ARIA associations; plain controls retain the same accessibility requirements as form-bound fields.
 
 ## Configuration and text
 

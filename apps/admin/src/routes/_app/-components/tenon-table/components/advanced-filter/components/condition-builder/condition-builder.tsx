@@ -79,7 +79,7 @@ export default function ConditionBuilder({
           fields: { title: t("lists.field") },
           operators: { title: t("lists.operator") },
           value: { title: t("lists.value") },
-          combinators: { title: t("lists.and") },
+          combinators: { title: t("lists.combinator") },
           addRule: { label: t("lists.addRule"), title: t("lists.addRule") },
           addGroup: { label: t("lists.addGroup"), title: t("lists.addGroup") },
           removeRule: { label: t("lists.removeRule"), title: t("lists.removeRule") },

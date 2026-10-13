@@ -8,6 +8,7 @@ TanStack Start SPA consuming shared contracts. The root [AGENTS.md](../../AGENTS
 - Put signed-in pages under `_app` and guest pages under `_guest`. Route-only helpers use `-`-prefixed kind directories; regenerate `src/route-tree.gen.ts` through tooling.
 - API calls belong in `src/lib/apis/<owner>/`; pages own navigation and form feedback. UI visibility grants no permission.
 - Use Base UI/shadcn primitives, project theme tokens and existing per-component folders. The root [file rules](../../AGENTS.md#files-and-layout) and [imports](../../docs/conventions.md#imports) own placement and boundaries.
+- Before choosing a form wrapper or customizing a control, apply [Controls and forms](../../docs/coding-standards/frontend.md#controls-and-forms). Shared Form presentation serves business forms; an input alone does not opt into it.
 
 ## Structure
 
@@ -53,7 +54,7 @@ RPC errors, fetch cancellation, references or retry handling: read [errors and r
 
 ## Components
 
-Component conventions, generated primitive adaptations, icons or styling: read [components](../../docs/admin/application.md#components), [component organization](../../docs/coding-standards/frontend.md#component-organization) and [DESIGN.md](DESIGN.md).
+Component conventions, form composition, generated primitive adaptations, icons or styling: read [Controls and forms](../../docs/coding-standards/frontend.md#controls-and-forms), [components](../../docs/admin/application.md#components), [component organization](../../docs/coding-standards/frontend.md#component-organization) and [DESIGN.md](DESIGN.md).
 
 ## Configuration
 

@@ -163,6 +163,7 @@
     "conditions": "{{count}} 个条件",
     "apply": "应用",
     "clear": "清除筛选",
+    "combinator": "匹配方式",
     "and": "全部满足",
     "or": "任一满足",
     "field": "字段",
