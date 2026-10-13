@@ -807,6 +807,17 @@ it("gates the existing auxiliary close while retaining Home and the mounted sess
   expect(fixture.router.state.location.href).toBe("/users?q=retained");
 });
 
+it("binds desktop sidebar text inside its local appearance region", async () => {
+  const fixture = await mountFrame();
+  await fixture.setAppearance({ ...fixture.frame().appearance, isDarkSidebarEnabled: true });
+  const sidebar = fixture.container.querySelector<HTMLElement>('[data-slot="sidebar-container"]');
+  expect(document.documentElement.classList.contains("dark")).toBe(false);
+  expect(sidebar?.dataset.appearanceRegion).toBe("dark");
+  // A parent outside the region resolves its text colour against the overall light mode.
+  expect(sidebar?.classList.contains("text-sidebar-foreground")).toBe(true);
+  expect(sidebar?.querySelector('[aria-current="page"]')?.textContent).toBe("Users");
+});
+
 it("owns floating and drawer portals, dismisses on Escape and anchor exit, and preserves saved pin", async () => {
   const fixture = await mountFrame({ navigationMode: "vertical-mix", subpanelWidth: 288 });
   await fixture.setAppearance({ ...fixture.frame().appearance, isDarkSidebarEnabled: true });

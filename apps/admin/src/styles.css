@@ -220,6 +220,16 @@
   input {
     @apply caret-brand;
   }
+  [role="switch"]:not(
+    :disabled,
+    [data-disabled],
+    [aria-disabled="true"],
+    [data-readonly],
+    [aria-readonly="true"],
+    [aria-busy="true"]
+  ) {
+    cursor: pointer;
+  }
 }
 
 /* Canvas surface: the page tabs are their own floating panel at the top of the content column. */
