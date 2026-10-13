@@ -18,6 +18,8 @@ Applies to RPC and HTTP contracts and to the clients that consume them.
 - Every operation declares an output schema that lists every returned field explicitly.
 - Keep persistence models separate from public data, so a new column never reaches the API by accident.
 
+For wire/model conversion and API-backed forms, follow [form data flow](form-data-flow.md); that standard owns codec placement, model validation and cache representation.
+
 ## List queries
 
 - Declare the public item schema and each field's value type, keyword/filter/sort capabilities once with `createSearchConfig`. Queryable keys belong to the returned item; ordinary, quick and advanced entries share the same declared field semantics. UI visibility cannot grant API capability.

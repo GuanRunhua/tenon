@@ -27,6 +27,7 @@ Applies to web UI code. Library names are examples.
 
 ## Data access
 
+- Follow [form data flow](form-data-flow.md) when forms consume decoded API models or submit values whose wire representation differs.
 - Components read and write server data through query and mutation hooks, never through direct `fetch` calls.
 - A hook that touches server data wraps the server-state cache rather than tracking request state itself.
 - After a successful write, invalidate the affected queries by their keys.

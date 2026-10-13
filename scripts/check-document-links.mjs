@@ -13,7 +13,14 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
-const EXCLUDED_DIRECTORIES = new Set(["node_modules", "dist", "build", "coverage", "skills"]);
+const EXCLUDED_DIRECTORIES = new Set([
+  "node_modules",
+  "dist",
+  "build",
+  "coverage",
+  "skills",
+  "workspace-docs",
+]);
 const INLINE_TAIL = /^(?:\s+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^)\\])*\)))?\s*\)/;
 const REFERENCE_TAIL =
   /^(?:[ \t]+(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^)\\])*\)))?[ \t]*$/;
@@ -204,7 +211,7 @@ function runSelfTests() {
   }
   const directory = mkdtempSync(join(tmpdir(), "tenon-document-links-"));
   try {
-    for (const name of ["docs", ".trellis", "node_modules", "dist"]) {
+    for (const name of ["docs", ".trellis", "node_modules", "dist", "workspace-docs"]) {
       mkdirSync(join(directory, name));
     }
     for (const name of [
@@ -214,6 +221,7 @@ function runSelfTests() {
       ".trellis/README.md",
       "node_modules/README.md",
       "dist/README.md",
+      "workspace-docs/README.md",
       "AGENTS.local.md",
     ]) {
       writeFileSync(

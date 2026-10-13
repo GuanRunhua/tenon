@@ -11,6 +11,7 @@ Reusable rules for any TypeScript web project, for developers and AI agents. The
 | API design | [api-design.md](api-design.md) | RPC/HTTP contracts and their consumers |
 | Database | [database.md](database.md) | Schemas, queries, migrations |
 | Frontend | [frontend.md](frontend.md) | Web UI |
+| Form data flow | [form-data-flow.md](form-data-flow.md) | API/model conversion, form submission and cached models |
 
 ## Precedence
 

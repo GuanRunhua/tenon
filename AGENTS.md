@@ -93,6 +93,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | Any code | [general](docs/coding-standards/general.md), [naming](docs/coding-standards/naming.md), [TypeScript](docs/coding-standards/typescript.md), [project conventions](docs/conventions.md) |
 | New or changed behavior, tests, or test execution | [testing](docs/coding-standards/testing.md) |
 | RPC procedure, schema, error code, permission or access, as producer or consumer | [contracts rules](packages/contracts/AGENTS.md), [API design](docs/coding-standards/api-design.md) |
+| Codecs, API/model conversion, form submission or cached model shapes | [Form data flow](docs/coding-standards/form-data-flow.md) |
 | List search, filtering, sorting or pagination | [List query decision](docs/adr/0002-list-query-contract.md) |
 | Localized business text, locale maps or translation patches | [Localized business text decision](docs/adr/0003-localized-business-text.md) |
 | Exception hierarchy, public error payload or transport error adapters | [Exceptions rules](packages/exceptions/AGENTS.md), [Error architecture decision](docs/adr/0001-transport-independent-errors.md) |
