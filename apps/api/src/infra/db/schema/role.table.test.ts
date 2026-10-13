@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { Pool } from "pg";
 import { beforeAll, expect, inject, it } from "vite-plus/test";
 
@@ -8,6 +9,118 @@ let pool: Pool;
 beforeAll(() => {
   pool = new Pool({ connectionString: inject("databaseUrl") });
   return () => pool.end();
+});
+
+it("validates every translation against configured inclusive character bounds", async () => {
+  const db = createDb(pool);
+  const cases = [
+    { translations: { en: "ab", "zh-CN": "中译" }, min: 2, max: 4, valid: true },
+    { translations: { en: "abcd", "zh-CN": "四个汉字" }, min: 2, max: 4, valid: true },
+    { translations: { en: "a" }, min: 2, max: 4, valid: false },
+    { translations: { en: "abcde" }, min: 2, max: 4, valid: false },
+    { translations: { en: "abc", "zh-CN": "中" }, min: 2, max: 4, valid: false },
+    { translations: { en: "abc", "zh-CN": "五个字中文" }, min: 2, max: 4, valid: false },
+    { translations: { en: "🧩🎯" }, min: 2, max: 4, valid: true },
+    { translations: { en: "🧩🎯🧩🎯" }, min: 2, max: 4, valid: true },
+    { translations: { en: "🧩" }, min: 2, max: 4, valid: false },
+    { translations: { en: "🧩🎯🧩🎯🧩" }, min: 2, max: 4, valid: false },
+    { translations: { en: "x" }, min: 1, max: 1, valid: true },
+    { translations: { en: "ok", fr: "oui" }, min: 2, max: 3, valid: true },
+    { translations: { en: "x".repeat(128) }, min: 1, max: 128, valid: true },
+  ];
+  expect(cases).toHaveLength(13);
+  for (const { translations, min, max, valid } of cases) {
+    const result = await db.execute(sql`
+      select localized_text_is_valid(${JSON.stringify(translations)}::jsonb, ${min}, ${max}) as valid
+    `);
+    expect(result.rows[0]?.valid).toBe(valid);
+  }
+});
+
+it("returns false for NULL, malformed maps and invalid or NULL bounds", async () => {
+  const db = createDb(pool);
+  const invalidBounds = [
+    { min: 0, max: 64 },
+    { min: -1, max: 64 },
+    { min: 2, max: 1 },
+    { min: 1, max: 0 },
+    { min: null, max: 64 },
+    { min: 1, max: null },
+    { min: null, max: null },
+  ];
+  expect(invalidBounds).toHaveLength(7);
+  for (const { min, max } of invalidBounds) {
+    const result = await db.execute(sql`
+      select localized_text_is_valid('{"en":"Valid"}'::jsonb, ${min}::integer, ${max}::integer) as valid
+    `);
+    expect(result.rows[0]?.valid).toBe(false);
+  }
+  const invalidMaps = [
+    null,
+    {},
+    [],
+    "Editor",
+    true,
+    1,
+    { "zh-CN": "编辑" },
+    { en: null },
+    { en: "" },
+    { en: " Valid" },
+    { en: "Valid", "zh-CN": null },
+    { en: "Valid", "zh-CN": { text: "Bad" } },
+    { en: "Valid", extra: [] },
+  ];
+  expect(invalidMaps).toHaveLength(13);
+  for (const translations of invalidMaps) {
+    const result = await db.execute(sql`
+      select localized_text_is_valid(${JSON.stringify(translations)}::jsonb, 1, 64) as valid
+    `);
+    expect(result.rows[0]?.valid).toBe(false);
+  }
+  const result = await db.execute(sql`select localized_text_is_valid(NULL, 1, 64) as valid`);
+  expect(result.rows[0]?.valid).toBe(false);
+});
+
+it("shares the installed validator between field CHECKs with distinct limits", async () => {
+  const client = await pool.connect();
+  try {
+    await client.query(`
+      create temporary table localized_text_fields (
+        title jsonb not null check (localized_text_is_valid(title, 2, 4)),
+        description jsonb check (description is null or localized_text_is_valid(description, 1, 8))
+      )
+    `);
+    await client.query("insert into localized_text_fields values ($1, $2)", [
+      { en: "ab" },
+      { en: "abcdefgh" },
+    ]);
+    await client.query("insert into localized_text_fields values ($1, NULL)", [{ en: "abcd" }]);
+    const invalidFields = [
+      { title: { en: "a" }, description: { en: "Valid" } },
+      { title: { en: "abcde" }, description: { en: "Valid" } },
+      { title: { en: "ab" }, description: { en: "abcdefghi" } },
+      { title: { en: "ab" }, description: { en: "" } },
+      { title: { en: "ab" }, description: { en: "Valid", "zh-CN": null } },
+    ];
+    expect(invalidFields).toHaveLength(5);
+    for (const { title, description } of invalidFields) {
+      await expect(
+        client.query("insert into localized_text_fields values ($1, $2)", [title, description]),
+      ).rejects.toMatchObject({ code: "23514" });
+    }
+    expect(
+      (await client.query("select * from localized_text_fields order by title->>'en'")).rows,
+    ).toStrictEqual([
+      { title: { en: "ab" }, description: { en: "abcdefgh" } },
+      { title: { en: "abcd" }, description: null },
+    ]);
+  } finally {
+    try {
+      await client.query("drop table if exists localized_text_fields");
+    } finally {
+      client.release();
+    }
+  }
 });
 
 it("enforces flat names, required English and explicit-only deleted reservations physically", async () => {

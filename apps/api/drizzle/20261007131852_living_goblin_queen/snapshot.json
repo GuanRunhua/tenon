@@ -1539,7 +1539,7 @@
       "table": "roles"
     },
     {
-      "value": "roles_name_is_valid(\"name\")",
+      "value": "localized_text_is_valid(\"name\", 1, 64)",
       "name": "roles_name_check",
       "entityType": "checks",
       "schema": "public",

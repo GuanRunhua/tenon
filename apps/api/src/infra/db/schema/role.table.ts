@@ -36,7 +36,7 @@ export const roles = pgTable(
       "roles_key_check",
       sql`${table.key} ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(${table.key}) between 2 and 64`,
     ),
-    check("roles_name_check", sql`roles_name_is_valid(${table.name})`),
+    check("roles_name_check", sql`localized_text_is_valid(${table.name}, 1, 64)`),
     uniqueIndex("roles_name_en_key").on(sql`lower(${table.name}->>'en')`),
     uniqueIndex("roles_name_zh_key").on(sql`lower(${table.name}->>'zh-CN')`),
   ],

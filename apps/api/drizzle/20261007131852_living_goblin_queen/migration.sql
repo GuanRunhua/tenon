@@ -1,10 +1,12 @@
-CREATE FUNCTION roles_name_is_valid(names jsonb) RETURNS boolean
+-- CHECK accepts SQL NULL, so invalid maps and bounds must return false.
+CREATE FUNCTION localized_text_is_valid(translations jsonb, min_length integer, max_length integer) RETURNS boolean
 LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
-  SELECT CASE WHEN jsonb_typeof(names) = 'object' THEN
-    names ? 'en' AND NOT EXISTS (
-      SELECT 1 FROM jsonb_each(names) AS translated(locale, value)
+  SELECT CASE WHEN jsonb_typeof(translations) = 'object'
+    AND min_length >= 1 AND max_length >= min_length THEN
+    translations ? 'en' AND NOT EXISTS (
+      SELECT 1 FROM jsonb_each(translations) AS translated(locale, value)
       WHERE jsonb_typeof(value) <> 'string'
-         OR char_length(value #>> '{}') NOT BETWEEN 1 AND 64
+         OR char_length(value #>> '{}') NOT BETWEEN min_length AND max_length
          OR (value #>> '{}') <> btrim(value #>> '{}')
     ) ELSE false END;
 $$;
@@ -24,7 +26,7 @@ CREATE TABLE "roles" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"deleted_at" timestamp with time zone,
 	CONSTRAINT "roles_key_check" CHECK ("key" ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length("key") between 2 and 64),
-	CONSTRAINT "roles_name_check" CHECK (roles_name_is_valid("name"))
+	CONSTRAINT "roles_name_check" CHECK (localized_text_is_valid("name", 1, 64))
 );
 --> statement-breakpoint
 CREATE TABLE "user_roles" (
