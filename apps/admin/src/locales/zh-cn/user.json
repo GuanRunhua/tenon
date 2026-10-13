@@ -86,7 +86,6 @@
     "delete": "已删除 {{name}}",
     "restore": "已恢复 {{name}}",
     "stateChanged": "该用户的状态已变化。请刷新列表查看当前账号。",
-    "refreshFailed": "操作已完成，但列表未能刷新。",
     "viewRestore": "查看并恢复",
     "setRoles": "已更新{{name}}的角色",
     "sendSetupEmail": "已向{{name}}发送设置邮件"

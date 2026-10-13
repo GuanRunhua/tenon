@@ -254,6 +254,61 @@ it("discloses the retained active keyword with focus without submitting or rerea
   expect(change).not.toHaveBeenCalled();
 });
 
+it("uses a compact standalone input with the generated default size and native clear button", async () => {
+  const { input, trigger, container } = await mountKeywordSearch();
+  await act(async () => trigger.click());
+  expect(input.closest("[data-form-presentation]")).toBeNull();
+  expect(input.hasAttribute("data-form-has-accessory")).toBe(false);
+  expect(input.classList.contains("h-8")).toBe(true);
+  expect(input.classList.contains("h-10")).toBe(false);
+  expect(input.classList.contains("border-input")).toBe(true);
+  expect(input.classList.contains("rounded-lg")).toBe(true);
+  expect(input.classList.contains("pr-8")).toBe(true);
+  expect(input.classList.contains("pointer-coarse:pr-[max(44px,2rem)]")).toBe(true);
+  expect(input.closest('[aria-hidden="false"]')?.classList.contains("w-[calc(15rem+12px)]")).toBe(
+    true,
+  );
+  const clear = container.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]');
+  expect(clear?.hasAttribute("data-form-accessory")).toBe(false);
+  expect(clear?.classList.contains("size-8")).toBe(true);
+  expect(clear?.classList.contains("size-10")).toBe(false);
+});
+
+it("adds an expanded collapse mark while keeping the same outline glyph and independent Clear", async () => {
+  const { input, trigger, container, change, router } = await mountKeywordSearch();
+  const outline = trigger.querySelector("svg path")?.getAttribute("d");
+  expect(outline).toBeTruthy();
+  expect(trigger.querySelectorAll("svg")).toHaveLength(1);
+  await act(async () => trigger.click());
+  expect(trigger.querySelectorAll("svg")).toHaveLength(2);
+  expect(trigger.querySelectorAll("svg")[1]?.getAttribute("aria-hidden")).toBe("true");
+  expect(trigger.getAttribute("aria-label")).toBe("Hide search (active: Alpha)");
+  await act(async () => trigger.click());
+  expect(input.value).toBe("Alpha");
+  expect(trigger.querySelectorAll("svg")).toHaveLength(1);
+  expect(change).not.toHaveBeenCalled();
+  await act(async () => trigger.click());
+  const clear = container.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]');
+  if (!clear) {
+    throw new Error("Expected independent keyword Clear");
+  }
+  vi.useFakeTimers();
+  await act(async () => clear.click());
+  expect(trigger.querySelector("svg path")?.getAttribute("d")).toBe(outline);
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  expect(input.value).toBe("");
+  expect(document.activeElement).toBe(input);
+  await act(async () => vi.advanceTimersByTimeAsync(300));
+  expect(change).toHaveBeenCalledExactlyOnceWith("");
+  await act(async () => {
+    await router.navigate({
+      href: "/records/one?status=ready&enabled=false&rank=0&code=&childTab=activity#details",
+    });
+  });
+  expect(trigger.getAttribute("aria-label")).toBe("Hide search");
+  expect(trigger.querySelector("svg path")?.getAttribute("d")).toBe(outline);
+});
+
 it("names a trimmed pending keyword and retains the committed keyword while clearing", async () => {
   const { input, trigger, change } = await mountKeywordSearch();
   await act(async () => trigger.click());

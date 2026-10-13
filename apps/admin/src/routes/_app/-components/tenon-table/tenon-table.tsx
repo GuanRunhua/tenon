@@ -348,16 +348,9 @@ export function TenonTable<
       </Button>
     </div>
   ) : null;
-  const pending = (
-    <output className="block px-4 py-16 text-center text-sm text-muted-foreground">
-      {t("common:lists.loading")}
-    </output>
-  );
   let emptyContent: ReactNode = null;
-  if (query.data) {
+  if (query.data && !query.isFetching && !query.isPlaceholderData) {
     emptyContent = renderEmpty();
-  } else if (query.isPending) {
-    emptyContent = pending;
   }
   return (
     <TableActionsContext.Provider value={actions}>
@@ -477,6 +470,7 @@ export function TenonTable<
                     : undefined
                 }
                 isFetching={query.isFetching}
+                isPending={query.isPending}
                 empty={emptyContent}
                 focusRef={actions?.registerTable}
                 label={label}

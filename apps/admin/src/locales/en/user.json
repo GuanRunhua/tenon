@@ -86,7 +86,6 @@
     "delete": "Deleted {{name}}",
     "restore": "Restored {{name}}",
     "stateChanged": "This user's status has changed. Refresh the list to see the current account.",
-    "refreshFailed": "The operation completed, but the list could not be refreshed.",
     "viewRestore": "View and restore",
     "setRoles": "Updated roles for {{name}}",
     "sendSetupEmail": "Sent a setup email to {{name}}"

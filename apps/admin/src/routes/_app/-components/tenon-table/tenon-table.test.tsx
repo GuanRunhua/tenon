@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import NiceModal from "@ebay/nice-modal-react";
-import { keepPreviousData, QueryClientProvider } from "@tanstack/react-query";
+import { keepPreviousData, onlineManager, QueryClientProvider } from "@tanstack/react-query";
 import type { QueryFunction, QueryFunctionContext, UseQueryOptions } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -19,6 +19,7 @@ import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeAll, beforeEach, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
+import { Toaster, toast } from "#/components/ui/toast.tsx";
 import { usePaginatedQuery } from "#/lib/apis/hooks/use-paginated-query.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
@@ -138,6 +139,7 @@ afterEach(async () => {
   await act(async () => root?.unmount());
   root = undefined;
   cache?.clear();
+  onlineManager.setOnline(true);
   document.body.replaceChildren();
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -161,6 +163,7 @@ async function mountCard({
   columns = COLUMNS,
   settings,
   enableColumnResizing,
+  withToasts = false,
 }: {
   search?: Record<string, unknown>;
   memory?: boolean;
@@ -171,6 +174,7 @@ async function mountCard({
   columns?: TenonTableProps<typeof DEFINITION>["columns"];
   settings?: TenonTableProps<typeof DEFINITION>["settings"];
   enableColumnResizing?: TenonTableProps<typeof DEFINITION>["enableColumnResizing"];
+  withToasts?: boolean;
 } = {}) {
   const request = vi
     .fn<(input: Input, context: QueryFunctionContext<Key>) => Promise<Page>>()
@@ -244,7 +248,13 @@ async function mountCard({
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={queryClient}>
         <NiceModal.Provider>
-          <RouterProvider router={router} />
+          {withToasts ? (
+            <Toaster>
+              <RouterProvider router={router} />
+            </Toaster>
+          ) : (
+            <RouterProvider router={router} />
+          )}
         </NiceModal.Provider>
       </QueryClientProvider>
     </I18nextProvider>
@@ -1139,6 +1149,10 @@ it("keeps first-load pending distinct from an empty response", async () => {
   expect(fixture.container.textContent).not.toContain("Total:");
   expect(fixture.container.textContent).not.toContain("No records yet");
   expect(fixture.container.textContent).toContain("Loading");
+  expect(fixture.container.querySelectorAll('tbody [data-slot="skeleton"]')).toHaveLength(10);
+  expect(fixture.container.querySelectorAll("tbody tr")).toHaveLength(5);
+  expect(fixture.container.querySelector("tbody")?.getAttribute("aria-hidden")).toBe("true");
+  expect(fixture.container.querySelector("[data-row-action-id]")).toBeNull();
   await act(async () =>
     pending.resolve({
       ...PAGE,
@@ -1147,6 +1161,244 @@ it("keeps first-load pending distinct from an empty response", async () => {
     }),
   );
   await waitForCard(() => expect(fixture.container.textContent).toContain("No records yet"));
+  expect(fixture.container.querySelector('[data-slot="skeleton"]')).toBeNull();
+  expect(fixture.container.querySelector('[data-slot="table-progress"]')).toBeNull();
+});
+
+it("retains first-load skeleton and status while the native Query request is paused", async () => {
+  onlineManager.setOnline(false);
+  const pending = Promise.withResolvers<Page>();
+  const fixture = await mountCard({ response: pending.promise });
+  expect(fixture.result().query.isPending).toBe(true);
+  expect(fixture.result().query.isFetching).toBe(false);
+  expect(fixture.result().query.fetchStatus).toBe("paused");
+  expect(fixture.request).not.toHaveBeenCalled();
+  expect(fixture.container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(10);
+  const group = fixture.container.querySelector('[role="group"][aria-label="Records"]');
+  expect(group?.getAttribute("aria-busy")).toBe("true");
+  expect(group?.querySelector("output")?.textContent).toContain("Loading");
+  expect(fixture.container.querySelector('[data-slot="table-progress"]')).toBeNull();
+  await act(async () => onlineManager.setOnline(true));
+  await waitForCard(() => expect(fixture.request).toHaveBeenCalledOnce());
+  await act(async () => pending.reject(new TenonCommunicationException("network")));
+  await waitForCard(() => expect(fixture.result().query.isError).toBe(true));
+  expect(fixture.container.querySelector('[data-slot="skeleton"]')).toBeNull();
+  expect(fixture.container.querySelector('[role="alert"]')).not.toBeNull();
+  expect(fixture.container.textContent).not.toContain("No records yet");
+});
+
+it.each([true, false])(
+  "shows pending instead of empty copy across a zero-row address change (filtered=%s)",
+  async (filtered) => {
+    const emptyPage = {
+      ...PAGE,
+      items: [],
+      pagination: { ...PAGE.pagination, total: 0, pageCount: 0 },
+    };
+    const fixture = await mountCard({
+      search: filtered ? { status: "queued" } : {},
+      response: Promise.resolve(emptyPage),
+    });
+    await waitForCard(() => expect(fixture.result().query.isSuccess).toBe(true));
+    expect(fixture.container.textContent).toContain(
+      filtered ? "No matching results" : "No records yet",
+    );
+    const pending = Promise.withResolvers<Page>();
+    fixture.request.mockReturnValueOnce(pending.promise);
+    await act(async () => {
+      if (filtered) {
+        const clear = [...fixture.container.querySelectorAll("button")].find(
+          (button) => button.textContent === "Clear filters",
+        );
+        if (!clear) {
+          throw new Error("Expected filtered-empty recovery");
+        }
+        clear.click();
+      } else {
+        await fixture.result().table.setSearch({ status: "ready" });
+      }
+    });
+    await waitForCard(() => expect(fixture.result().query.isPlaceholderData).toBe(true));
+    expect(fixture.container.querySelectorAll('tbody [data-slot="skeleton"]')).toHaveLength(10);
+    expect(
+      fixture.container.querySelector('[role="group"][aria-label="Records"] > output')?.textContent,
+    ).toContain("Loading");
+    expect(fixture.container.textContent).not.toContain("No records yet");
+    expect(fixture.container.textContent).not.toContain("No matching results");
+    expect(
+      [...fixture.container.querySelectorAll("button")].some(
+        (button) => button.textContent === "Clear filters",
+      ),
+    ).toBe(false);
+    await act(async () => pending.resolve(filtered ? emptyPage : PAGE));
+    await waitForCard(() => expect(fixture.result().query.isPlaceholderData).toBe(false));
+    expect(fixture.container.querySelector('[data-slot="skeleton"]')).toBeNull();
+    expect(fixture.container.textContent).toContain(filtered ? "No records yet" : "First record");
+    expect(fixture.result().table.search.status).toBe(filtered ? undefined : "ready");
+  },
+);
+
+it("defers custom empty content until the new zero-row address is confirmed", async () => {
+  const emptyPage = {
+    ...PAGE,
+    items: [],
+    pagination: { ...PAGE.pagination, total: 0, pageCount: 0 },
+  };
+  const fixture = await mountCard({
+    response: Promise.resolve(emptyPage),
+    empty: <p>Custom empty</p>,
+  });
+  await waitForCard(() => expect(fixture.container.textContent).toContain("Custom empty"));
+  const pending = Promise.withResolvers<Page>();
+  fixture.request.mockReturnValueOnce(pending.promise);
+  await act(async () => fixture.result().table.setSearch({ status: "queued" }));
+  await waitForCard(() => expect(fixture.result().query.isPlaceholderData).toBe(true));
+  expect(fixture.container.querySelectorAll('tbody [data-slot="skeleton"]')).toHaveLength(10);
+  expect(
+    fixture.container.querySelector('[role="group"][aria-label="Records"] > output')?.textContent,
+  ).toContain("Loading");
+  expect(fixture.container.textContent).not.toContain("Custom empty");
+  await act(async () => pending.resolve(emptyPage));
+  await waitForCard(() => expect(fixture.result().query.isPlaceholderData).toBe(false));
+  expect(fixture.container.textContent).toContain("Custom empty");
+});
+
+it("keeps skeleton cells within native visible columns, pins and density without invoking real cells", async () => {
+  const pending = Promise.withResolvers<Page>();
+  const cell = vi.fn<() => string>(() => "Rendered record");
+  const columns = COLUMN_HELPER.columns([
+    COLUMN_HELPER.accessor("title", { header: "Title", cell }),
+    COLUMN_HELPER.accessor("priority", { header: "Priority", meta: { valueType: "number" } }),
+    COLUMN_HELPER.accessor("status", { header: "Status" }),
+  ]);
+  const fixture = await mountCard({
+    columns,
+    response: pending.promise,
+    settings: {
+      value: {
+        order: ["priority", "title", "status"],
+        hidden: ["status"],
+        density: "compact",
+        pinning: { start: [], end: ["title"] },
+      },
+      onChange: () => {},
+    },
+  });
+  const cells = [
+    ...fixture.container.querySelectorAll<HTMLTableCellElement>("tbody tr:first-child td"),
+  ];
+  expect(cells).toHaveLength(2);
+  expect(cells.every((entry) => entry.classList.contains("py-2"))).toBe(true);
+  expect(cells[0]?.classList.contains("text-end")).toBe(true);
+  expect(cells[1]?.style.position).toBe("sticky");
+  expect(cells[1]?.style.width).toBe("var(--col-0-size)");
+  expect(fixture.container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(10);
+  expect(cell).not.toHaveBeenCalled();
+  await act(async () => pending.resolve(PAGE));
+  await waitForCard(() => expect(fixture.container.textContent).toContain("Rendered record"));
+  expect(fixture.container.querySelector('[data-slot="skeleton"]')).toBeNull();
+});
+
+it("keeps retained real cells memoized during a live native resize", async () => {
+  const cell = vi.fn<() => string>(() => "Rendered record");
+  const fixture = await mountCard({
+    columns: COLUMN_HELPER.columns([COLUMN_HELPER.accessor("title", { header: "Title", cell })]),
+    toolbar: false,
+  });
+  await waitForCard(() => expect(fixture.container.textContent).toContain("Rendered record"));
+  const renders = cell.mock.calls.length;
+  const handle = fixture.container.querySelector('[role="separator"][aria-label="Resize Title"]');
+  if (!(handle instanceof HTMLElement)) {
+    throw new Error("Expected native resize handle");
+  }
+  await act(async () =>
+    handle.dispatchEvent(new MouseEvent("mousedown", { clientX: 100, bubbles: true })),
+  );
+  await act(async () =>
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX: 132, bubbles: true })),
+  );
+  expect(cell).toHaveBeenCalledTimes(renders);
+  await act(async () =>
+    document.dispatchEvent(new MouseEvent("mouseup", { clientX: 132, bubbles: true })),
+  );
+});
+
+it.each(["keyword", "sort", "page"])(
+  "retains row nodes with indeterminate Primary progress during a %s request",
+  async (change) => {
+    const fixture = await mountCard();
+    await waitForCard(() => expect(fixture.container.textContent).toContain("First record"));
+    const row = fixture.container.querySelector("tbody tr");
+    const pending = Promise.withResolvers<Page>();
+    fixture.request.mockReturnValueOnce(pending.promise);
+    await act(async () => {
+      if (change === "keyword") {
+        await fixture.result().table.setSearch({ q: "Second" });
+      } else if (change === "sort") {
+        await fixture.result().table.setSearch({ sort: "-title" });
+      } else {
+        await fixture.result().table.setSearch({ page: 2 });
+      }
+    });
+    await waitForCard(() => expect(fixture.result().query.isPlaceholderData).toBe(true));
+    expect(fixture.container.querySelector("tbody tr")).toBe(row);
+    expect(row?.textContent).toContain("First record");
+    expect(fixture.container.querySelector('[data-slot="skeleton"]')).toBeNull();
+    const progress = fixture.container.querySelector('[data-slot="table-progress"] > div');
+    expect(progress?.classList.contains("bg-primary")).toBe(true);
+    expect(progress?.classList.contains("animate-navigation-progress")).toBe(true);
+    expect(progress?.classList.contains("motion-reduce:animate-none")).toBe(true);
+    await act(async () =>
+      pending.resolve({
+        ...PAGE,
+        pagination: {
+          ...PAGE.pagination,
+          page: change === "page" ? 2 : 1,
+          pageCount: change === "page" ? 2 : 1,
+          total: change === "page" ? 51 : 1,
+          hasPreviousPage: change === "page",
+        },
+      }),
+    );
+    await waitForCard(() => expect(fixture.result().query.isFetching).toBe(false));
+    expect(fixture.container.querySelector('[data-slot="table-progress"]')).toBeNull();
+  },
+);
+
+it("shows skeletons while refreshing its own zero-row response, then restores confirmed empty or failure", async () => {
+  const emptyPage = {
+    ...PAGE,
+    items: [],
+    pagination: { ...PAGE.pagination, total: 0, pageCount: 0 },
+  };
+  const fixture = await mountCard({
+    search: { status: "queued" },
+    response: Promise.resolve(emptyPage),
+  });
+  await waitForCard(() => expect(fixture.container.textContent).toContain("No matching results"));
+  const pending = Promise.withResolvers<Page>();
+  fixture.request.mockReturnValueOnce(pending.promise);
+  let fetching: ReturnType<Query["refetch"]> | undefined;
+  await act(async () => {
+    fetching = fixture.result().query.refetch();
+  });
+  await waitForCard(() => expect(fixture.result().query.isFetching).toBe(true));
+  expect(fixture.result().query.isPlaceholderData).toBe(false);
+  expect(fixture.container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(10);
+  expect(fixture.container.textContent).not.toContain("No matching results");
+  expect(
+    [...fixture.container.querySelectorAll("button")].some(
+      (button) => button.textContent === "Clear filters",
+    ),
+  ).toBe(false);
+  await act(async () => {
+    pending.reject(new TenonCommunicationException("network"));
+    await fetching;
+  });
+  await waitForCard(() => expect(fixture.result().query.isError).toBe(true));
+  expect(fixture.container.querySelector('[data-slot="skeleton"]')).toBeNull();
+  expect(fixture.container.textContent).toContain("No matching results");
+  expect(fixture.container.querySelector('[role="alert"]')?.textContent).toContain("Try again");
 });
 
 it.each([false, true])(
@@ -2164,6 +2416,87 @@ it("rerenders only the affected row for flash and busy changes and registers the
   expect(document.activeElement?.getAttribute("aria-label")).toBe("Records");
 });
 
+it.each(["Enable", "Restore"])(
+  "returns focus to the usable row trigger after an unconfirmed immediate %s failure",
+  async (operation) => {
+    const pending = Promise.withResolvers<void>();
+    const write = vi.fn<() => Promise<void>>(() => pending.promise);
+    const feedback = vi.spyOn(toast, "add");
+    let running: Promise<void> | undefined;
+    const columns = COLUMN_HELPER.columns([
+      COLUMN_HELPER.accessor("title", { header: "Record title" }),
+      COLUMN_HELPER.display({
+        id: "actions",
+        cell: ({ row }) => (
+          <RowActionsMenu
+            rowId={row.id}
+            label={row.original.title}
+            items={[
+              {
+                key: operation,
+                label: operation,
+                onSelect: () => {
+                  running = fixture.result().actions.run(row.id, write, { success: "Saved" });
+                },
+              },
+            ]}
+          />
+        ),
+      }),
+    ]);
+    const first = PAGE.items[0];
+    if (!first) {
+      throw new Error("Expected first fixture row");
+    }
+    const fixture = await mountCard({
+      columns,
+      withToasts: true,
+      response: Promise.resolve({
+        ...PAGE,
+        items: [first, { ...first, id: "two", title: "Second record" }],
+        pagination: { ...PAGE.pagination, total: 2 },
+      }),
+    });
+    await waitForCard(() => expect(fixture.result().query.isSuccess).toBe(true));
+    const trigger = fixture.container.querySelector<HTMLButtonElement>(
+      '[data-row-action-id="one"]',
+    );
+    const second = fixture.container.querySelector<HTMLButtonElement>('[data-row-action-id="two"]');
+    if (!trigger || !second) {
+      throw new Error("Expected actual row menu triggers");
+    }
+    await act(async () => trigger.click());
+    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (element) => element.textContent === operation,
+    );
+    if (!item) {
+      throw new Error("Expected immediate action in the real menu");
+    }
+    await act(async () => item.click());
+    expect(trigger.disabled).toBe(true);
+    expect(trigger.getAttribute("aria-busy")).toBe("true");
+    expect(second.disabled).toBe(false);
+    expect(second.getAttribute("aria-busy")).toBe("false");
+    expect(write).toHaveBeenCalledOnce();
+    await act(async () => {
+      pending.reject(new TenonCommunicationException("network"));
+      await running;
+    });
+    await waitForCard(() => expect(document.querySelector('[role="menu"]')).toBeNull());
+    await waitForCard(() => expect(document.activeElement).toBe(trigger));
+    expect(trigger.disabled).toBe(false);
+    expect(trigger.getAttribute("aria-busy")).toBe("false");
+    expect(feedback).toHaveBeenCalledOnce();
+    expect(feedback).toHaveBeenCalledWith(expect.objectContaining({ type: "error", timeout: 0 }));
+    expect(document.querySelector('[data-slot="toast-description"]')?.textContent).toContain(
+      "We could not confirm the change. Refresh the list to check.",
+    );
+    await act(async () => trigger.click());
+    await waitForCard(() => expect(document.querySelector('[role="menu"]')).not.toBeNull());
+    expect(write).toHaveBeenCalledOnce();
+  },
+);
+
 it.each(["immediate", "confirmation"] as const)(
   "keeps focus on the actual table when a %s write removes the action row",
   async (mode) => {
@@ -2259,6 +2592,10 @@ it.each(["immediate", "confirmation"] as const)(
       '[tabindex="-1"][aria-label="Records"]',
     );
     expect(table).not.toBeNull();
+    expect(table?.getAttribute("role")).toBe("group");
+    expect(table?.getAttribute("aria-label")).toBe("Records");
+    expect(table?.querySelector("table")).not.toBeNull();
+    expect(table?.closest('section[aria-label="Records"]')).not.toBeNull();
     // Operation completion precedes the primitive's final focus lifecycle; wait for its actual result.
     await waitForCard(() => expect(document.activeElement).toBe(table));
     await act(
@@ -2327,6 +2664,7 @@ it("keeps the named table focused when a real menu popup finishes its exit after
       ),
   );
   expect(document.activeElement?.getAttribute("aria-label")).toBe("Records");
+  expect(document.activeElement?.getAttribute("role")).toBe("group");
   expect(document.activeElement?.getAttribute("tabindex")).toBe("-1");
   parent?.append(trigger);
 });

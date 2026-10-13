@@ -1,9 +1,10 @@
 import { FlexRender, functionalUpdate, useTable } from "@tanstack/react-table";
-import type { ColumnDef, Row } from "@tanstack/react-table";
+import type { Column, ColumnDef, Row } from "@tanstack/react-table";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Skeleton } from "#/components/ui/skeleton.tsx";
 import { Table, TableBody, TableRow, TableCell } from "#/components/ui/table.tsx";
 import { cn } from "#/lib/utils/class-names.util.ts";
 import { useTableRowState } from "#/routes/_app/-hooks/use-table-actions-context.ts";
@@ -37,6 +38,7 @@ type DataTableProps<Data extends { id: string }> = {
   pageSize: number;
   total: number | undefined;
   isFetching: boolean;
+  isPending: boolean;
   empty: ReactNode;
   settings: ReturnType<typeof useTableSettings>;
   onPinCapChange?: (isCapped: boolean) => void;
@@ -58,6 +60,7 @@ export function DataTable<Data extends { id: string }>({
   pageSize,
   total,
   isFetching,
+  isPending,
   empty,
   settings,
   onPinCapChange,
@@ -190,6 +193,7 @@ export function DataTable<Data extends { id: string }>({
     hasSpacer,
   ]);
   const rows = table.getRowModel().rows;
+  const isLoading = (isPending || isFetching) && rows.length === 0;
   const body = useMemo(
     () => (
       <TableRows
@@ -217,9 +221,10 @@ export function DataTable<Data extends { id: string }>({
   return (
     <div
       ref={focusRef}
+      role="group"
       tabIndex={-1}
       aria-label={label}
-      aria-busy={isFetching}
+      aria-busy={isPending || isFetching}
       className={cn(
         "relative outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         // The generated wrapper owns both axes so sticky headers and column pins share one scrollport.
@@ -227,13 +232,15 @@ export function DataTable<Data extends { id: string }>({
           "flex min-h-0 flex-1 flex-col [&>[data-slot=table-container]]:min-h-0 [&>[data-slot=table-container]]:flex-1 [&>[data-slot=table-container]]:overflow-auto",
       )}
     >
-      <div
-        className={cn(
-          "absolute inset-x-0 top-0 z-40 h-0.5 bg-brand transition-opacity",
-          isFetching ? "opacity-100" : "opacity-0",
-        )}
-        aria-hidden="true"
-      />
+      {isFetching && (
+        <div
+          data-slot="table-progress"
+          className="pointer-events-none absolute inset-x-0 top-0 z-40 h-0.5 overflow-hidden"
+          aria-hidden="true"
+        >
+          <div className="h-full w-1/3 animate-navigation-progress bg-primary motion-reduce:w-full motion-reduce:animate-none" />
+        </div>
+      )}
       <Table
         ref={element}
         data-density={settings.density}
@@ -262,13 +269,81 @@ export function DataTable<Data extends { id: string }>({
           hasSpacer={hasSpacer}
           trailingDisplayColumnId={trailingDisplayColumnId}
         />
-        {body}
+        {isLoading ? (
+          <SkeletonRows
+            columns={visible}
+            defaults={settings.defaults}
+            density={settings.density}
+            hasSpacer={hasSpacer}
+            trailingDisplayColumnId={trailingDisplayColumnId}
+          />
+        ) : (
+          body
+        )}
       </Table>
-      <output className="sr-only">{isFetching ? t("lists.loading") : null}</output>
+      <output className="sr-only">{isPending || isFetching ? t("lists.loading") : null}</output>
     </div>
   );
 }
 const DENSITY_PADDING = { compact: "py-2", standard: "py-3", comfortable: "py-4" } as const;
+type SkeletonRowsProps<Data extends { id: string }> = {
+  columns: Column<typeof TENON_TABLE_FEATURES, Data>[];
+  defaults: TableSettingsDefaults;
+  density: NonNullable<TenonTableSettings["density"]>;
+  hasSpacer: boolean;
+  trailingDisplayColumnId?: string;
+};
+// Decorative pending cells follow native column layout without constructing response rows.
+function SkeletonRows<Data extends { id: string }>({
+  columns,
+  defaults,
+  density,
+  hasSpacer,
+  trailingDisplayColumnId,
+}: SkeletonRowsProps<Data>) {
+  return (
+    <TableBody aria-hidden="true">
+      {[0, 1, 2, 3, 4].map((row) => {
+        const endIndex = columns.findIndex((column) => column.getIsPinned() === "end");
+        const beforeEnd = endIndex < 0 ? columns.length : endIndex;
+        return (
+          <TableRow key={row}>
+            {columns.flatMap((column, index) => [
+              hasSpacer && index === beforeEnd ? (
+                <TableCell key="spacer" data-spacer="" className="bg-card p-0" />
+              ) : null,
+              <TableCell
+                key={column.id}
+                colSpan={column.id === trailingDisplayColumnId ? 2 : undefined}
+                className={cn(
+                  "overflow-hidden bg-card px-4",
+                  DENSITY_PADDING[density],
+                  getPinClass(column),
+                  getColumnPresentation(column).className,
+                )}
+                style={
+                  column.id === trailingDisplayColumnId
+                    ? undefined
+                    : getColumnStyle(column, defaults)
+                }
+              >
+                <Skeleton
+                  className={cn(
+                    "h-5 w-3/4 motion-reduce:animate-none",
+                    getColumnPresentation(column).align === "end" && "ms-auto",
+                  )}
+                />
+              </TableCell>,
+            ])}
+            {hasSpacer && !trailingDisplayColumnId && beforeEnd === columns.length && (
+              <TableCell data-spacer="" className="bg-card p-0" />
+            )}
+          </TableRow>
+        );
+      })}
+    </TableBody>
+  );
+}
 // Sizing never re-renders body rows; widths/offsets flow through inherited CSS variables.
 function TableRows<Data extends { id: string }>({
   rows,
@@ -336,7 +411,7 @@ function TableRows<Data extends { id: string }>({
       {rows.length === 0 && empty !== null && empty !== undefined && (
         <TableRow>
           <TableCell colSpan={visibleColumnCount + (hasSpacer ? 1 : 0)} className="p-0">
-            {/* Empty and pending feedback follow the scrollport, including horizontal scrolling. */}
+            {/* Empty recovery follows the scrollport, including horizontal scrolling. */}
             <div className="sticky left-0 w-(--table-viewport-width) whitespace-normal">
               {empty}
             </div>

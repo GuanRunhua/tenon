@@ -225,6 +225,8 @@ Writes return exactly `{ userId }`. Shared object rules use `getAllowedUserOpera
 | Business rejection's audit insert fails                                       | Original rejection survives; one technical diagnostic for the audit failure                                                                                                                                    |
 | Unexpected, internal or validation fault inside a write                       | Rollback, normal error-boundary handling and no business-failure audit                                                                                                                                         |
 
+Accepted native-auth concurrency limit: Better Auth sign-in, password change and recovery do not share the administrative target-user row lock, so an already in-flight request can finish after access revocation or password reset. The first-password setup protection above is separate. No measured duration bounds this accepted window; future security-event auditing improves observation rather than preventing the race.
+
 ### Good, base and bad cases
 
 - Good: create a pending account, sign in with its initial password and complete setup; reset, disable and delete each revoke its sessions and existing reset links. Enable and restore revive no old access; restore retains disabled/pending flags.

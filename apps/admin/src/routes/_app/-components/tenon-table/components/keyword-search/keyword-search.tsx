@@ -1,9 +1,8 @@
-import { RiSearchFill, RiSearchLine, RiCloseLine } from "@remixicon/react";
+import { RiSearchLine, RiCloseLine } from "@remixicon/react";
 import { useRouterState } from "@tanstack/react-router";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
@@ -59,8 +58,6 @@ export function KeywordSearch({ value, onChange, placeholder, state }: KeywordSe
     triggerRef.current?.focus();
   }
   const hasKeyword = Boolean(current.trim() || value);
-  // The glyph retains the active indication when forced colours flatten button backgrounds.
-  const SearchIcon = hasKeyword ? RiSearchFill : RiSearchLine;
   const actionLabel = t(isExpanded ? "lists.hideSearch" : "lists.showSearch");
   const triggerLabel = hasKeyword
     ? t("lists.activeSearch", { action: actionLabel, keyword: current.trim() || value })
@@ -80,16 +77,12 @@ export function KeywordSearch({ value, onChange, placeholder, state }: KeywordSe
           "min-w-0 overflow-hidden transition-[width,opacity] duration-180 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
           // Collapse the hidden field's footprint without shrinking its exit paint.
           isExpanded
-            ? "-my-1 w-[calc(12rem+12px)] opacity-100 md:w-[calc(24rem+12px)]"
+            ? "-my-1 w-[calc(15rem+12px)] opacity-100"
             : "-my-2 w-0 opacity-0 duration-150 pointer-coarse:-my-1",
         )}
       >
-        <FormPresentation
-          profile={{ layout: "inline" }}
-          className="relative my-1 mr-2 ml-1 min-w-0"
-        >
+        <div className="relative my-1 mr-2 ml-1 min-w-0">
           <Input
-            data-form-has-accessory=""
             ref={inputRef}
             id={inputId}
             type="search"
@@ -97,7 +90,7 @@ export function KeywordSearch({ value, onChange, placeholder, state }: KeywordSe
             maxLength={KEYWORD_MAX_LENGTH}
             aria-label={t("lists.search")}
             placeholder={placeholder ?? t("lists.searchPlaceholder")}
-            className="h-10 pr-10 pointer-coarse:h-11 [&::-webkit-search-cancel-button]:appearance-none"
+            className="pr-8 pointer-coarse:pr-[max(44px,2rem)] [&::-webkit-search-cancel-button]:appearance-none"
             onChange={(event) =>
               setDraft({ source, sourceValue: value, value: event.target.value })
             }
@@ -113,8 +106,7 @@ export function KeywordSearch({ value, onChange, placeholder, state }: KeywordSe
               type="button"
               variant="ghost"
               size="icon"
-              data-form-accessory=""
-              className="absolute top-0 right-0 size-10 shrink-0 pointer-coarse:size-11"
+              className="absolute top-0 right-0"
               aria-label={t("lists.clearSearch")}
               onClick={() => {
                 setDraft({ source, sourceValue: value, value: "" });
@@ -124,7 +116,7 @@ export function KeywordSearch({ value, onChange, placeholder, state }: KeywordSe
               <RiCloseLine aria-hidden="true" className={TABLE_ICON_FEEDBACK_CLASSES} />
             </Button>
           )}
-        </FormPresentation>
+        </div>
       </div>
       <Tooltip>
         <TooltipTrigger
@@ -152,13 +144,21 @@ export function KeywordSearch({ value, onChange, placeholder, state }: KeywordSe
             />
           }
         >
-          <SearchIcon
-            aria-hidden="true"
-            className={cn(
-              TABLE_ICON_FEEDBACK_CLASSES,
-              (isExpanded || hasKeyword) && "text-primary",
+          <span aria-hidden="true" className="relative size-4">
+            <RiSearchLine
+              aria-hidden="true"
+              className={cn(
+                TABLE_ICON_FEEDBACK_CLASSES,
+                (isExpanded || hasKeyword) && "text-primary",
+              )}
+            />
+            {isExpanded && (
+              <RiCloseLine
+                aria-hidden="true"
+                className="absolute -top-1 -right-1 size-2.5 text-primary"
+              />
             )}
-          />
+          </span>
         </TooltipTrigger>
         <TooltipContent className="max-w-[min(var(--container-xs),var(--available-width))] break-all">
           {triggerLabel}

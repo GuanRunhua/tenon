@@ -21,8 +21,8 @@ import { getSafeReturnPath } from "#/lib/utils/return-path.util.ts";
 import {
   NEW_PASSWORD_FORM_OPTIONS,
   NEW_PASSWORD_FIELDS,
-  getPasswordFormErrors,
 } from "./-constants/new-password-form.constants.ts";
+import { getPasswordFormErrors } from "./-utils/password-form-error.util.ts";
 
 export const Route = createFileRoute("/_guest/password-setup")({
   validateSearch: z.object({ redirect: z.string().optional().catch(undefined) }),
