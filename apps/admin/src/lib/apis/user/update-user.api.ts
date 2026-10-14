@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { refreshAccountAfterWrite } from "#/lib/apis/account/me.api.ts";
+import { invalidateCurrentAccount } from "#/lib/apis/account/me.api.ts";
 import { orpcClient, orpcQuery } from "#/lib/instances/orpc.instance.ts";
 import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
 
@@ -19,13 +19,17 @@ export function useUpdateUser() {
   } = useMutation<Output, TenonClientError, Promise<Output>>({
     mutationKey: orpcQuery.user.update.mutationOptions().mutationKey,
     mutationFn: (result) => result,
-    onSuccess: () => invalidateUserLists(queryClient),
+    onSuccess: () => {
+      // Editing the caller's own record changes the account name; the read never holds the write.
+      invalidateCurrentAccount(queryClient);
+      return invalidateUserLists(queryClient);
+    },
     retry: false,
     networkMode: "always",
     gcTime: 0,
   });
   function mutateAsync(input: Input) {
-    return track(refreshAccountAfterWrite(queryClient, () => orpcClient.user.update(input)));
+    return track(orpcClient.user.update(input));
   }
   return { ...state, mutateAsync };
 }

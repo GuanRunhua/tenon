@@ -6,7 +6,7 @@ import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
 import { appearanceSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
-import { clearAccountSessionsCache, getAccountSessionsQueryOptions } from "./get-sessions.api.ts";
+import { getAccountSessionsQueryOptions } from "./get-sessions.api.ts";
 import { setCachedAccount } from "./me.api.ts";
 import { useRevokeOtherSessions } from "./revoke-other-sessions.api.ts";
 import { useRevokeSession } from "./revoke-session.api.ts";
@@ -25,7 +25,7 @@ const ACCOUNT = {
 };
 afterEach(() => vi.restoreAllMocks());
 function mount() {
-  const onAuthError = vi.fn<() => void>();
+  const onAuthError = vi.fn<Parameters<typeof createQueryClient>[0]["onAuthError"]>();
   const cache = createQueryClient({ onAuthError });
   setCachedAccount(cache, ACCOUNT);
   const capture =
@@ -81,19 +81,11 @@ it.each(["one", "others"] as const)(
   },
 );
 it.each(["one", "others"] as const)(
-  "rejects %s before invalidation, and retires a late auth failure before recovery",
+  "sends a %s write's authentication failure to global session recovery without invalidating devices",
   async (kind) => {
     const { cache, hooks, onAuthError } = mount();
     const invalidate = vi.spyOn(cache, "invalidateQueries");
-    const late = Promise.withResolvers<Response>();
-    const request = vi.spyOn(globalThis, "fetch").mockImplementation(async () => late.promise);
-    const write =
-      kind === "one"
-        ? hooks.one.mutateAsync({ sessionId: SESSION_ID })
-        : hooks.others.mutateAsync();
-    const outcome = write.catch((error: unknown) => error);
-    clearAccountSessionsCache(cache);
-    late.resolve(
+    const request = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       Response.json(
         {
           json: {
@@ -106,28 +98,14 @@ it.each(["one", "others"] as const)(
         { status: 401 },
       ),
     );
-    await expect(outcome).resolves.toMatchObject({ reason: "cancelled" });
-    expect(onAuthError).not.toHaveBeenCalled();
-    expect(invalidate).not.toHaveBeenCalled();
-    expect(request).toHaveBeenCalledOnce();
-    cache.clear();
-  },
-);
-it.each(["one", "others"] as const)(
-  "keeps a late confirmed %s ACK without invalidating a replacement device family",
-  async (kind) => {
-    const { cache, hooks } = mount();
-    const invalidate = vi.spyOn(cache, "invalidateQueries");
-    const late = Promise.withResolvers<Response>();
-    vi.spyOn(globalThis, "fetch").mockImplementation(async () => late.promise);
     const write =
       kind === "one"
         ? hooks.one.mutateAsync({ sessionId: SESSION_ID })
         : hooks.others.mutateAsync();
-    clearAccountSessionsCache(cache);
-    late.resolve(new Response(null));
-    await write;
+    await expect(write).rejects.toMatchObject({ code: TENON_ERRORS.UNAUTHORIZED.code });
+    expect(onAuthError).toHaveBeenCalledExactlyOnceWith(TENON_ERRORS.UNAUTHORIZED.code, undefined);
     expect(invalidate).not.toHaveBeenCalled();
+    expect(request).toHaveBeenCalledOnce();
     cache.clear();
   },
 );

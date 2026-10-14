@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
-import { removeCachedAccount, setCachedAccount } from "#/lib/apis/account/me.api.ts";
+import { leaveSession, setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import {
   APPEARANCE_COMMIT_DELAY,
   DEFAULT_APPEARANCE,
@@ -17,6 +17,11 @@ import { TenonCommunicationException } from "@tenon/exceptions";
 
 import { createAppearanceEditor } from "./appearance-editor.factory.ts";
 import type { AppearanceOperation } from "./appearance-editor.factory.ts";
+
+// Node has no document navigation; a session end is observed as a requested page load.
+vi.mock("#/lib/utils/page-load.util.ts", () => ({
+  startPageLoad: vi.fn<(href: string) => void>(),
+}));
 
 type Account = Awaited<ReturnType<typeof orpcClient.account.me>>;
 type SaveRequest = {
@@ -151,11 +156,11 @@ it("publishes the continuous operation only while it is current", async () => {
   expect(getPreviewOperation()).toBeUndefined();
 });
 
-it("drops a delayed intent once the account cache changes owner", async () => {
+it("drops a delayed intent once the session ends", async () => {
   vi.useFakeTimers();
   const { editor, save, queryClient, getPreviewOperation } = createEditor();
   editor.previewChange({ layout: { tabMaxWidth: 248 } });
-  removeCachedAccount(queryClient);
+  leaveSession(queryClient, "/sign-in");
   editor.handleCacheChange();
   expect(getPreviewOperation()).toBeUndefined();
   await vi.advanceTimersByTimeAsync(APPEARANCE_COMMIT_DELAY);
@@ -248,7 +253,7 @@ it("reports only current authenticated acknowledgements to confirmed reset and p
   requests[1]?.reject(new Error("Rejected"));
   expect(await rejected).toBe(false);
   const retired = editor.changeAppearance({ radius: 4 }, { kind: "immediate" });
-  removeCachedAccount(queryClient);
+  leaveSession(queryClient, "/sign-in");
   requests[2]?.resolve();
   expect(await retired).toBe(false);
 });

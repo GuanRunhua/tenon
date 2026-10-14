@@ -20,7 +20,7 @@ import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { useCurrentAccount } from "#/hooks/use-current-account.ts";
 import { usePageTabsStore } from "#/hooks/use-page-tabs.ts";
-import { getAccountCacheIdentity } from "#/lib/apis/account/me.api.ts";
+import { getCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { useUpdateProfile } from "#/lib/apis/account/update-profile.api.ts";
 import { getFieldErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { getFormErrors } from "#/lib/utils/form-error.util.ts";
@@ -31,8 +31,7 @@ import { updateProfileInputSchema } from "@tenon/contracts/schemas";
 // The mounted form owns its draft; presentation and preference replies never reinitialize it.
 export function AccountProfile({ isCompact }: { isCompact: boolean }) {
   const { t, i18n } = useTranslation(["account", "common"]);
-  const { account, identity } = useCurrentAccount();
-  const [owner] = useState(identity);
+  const { account } = useCurrentAccount();
   const queryClient = useQueryClient();
   const tabs = usePageTabsStore();
   const update = useUpdateProfile();
@@ -61,9 +60,6 @@ export function AccountProfile({ isCompact }: { isCompact: boolean }) {
       setError(undefined);
       try {
         const acknowledged = await update.mutateAsync(value);
-        if (getAccountCacheIdentity(queryClient) !== owner) {
-          return;
-        }
         form.reset({ name: acknowledged.name });
         setIsSaved(true);
       } catch (failure) {
@@ -79,12 +75,12 @@ export function AccountProfile({ isCompact }: { isCompact: boolean }) {
   });
   const isDirty = useSelector(form.store, (state) => state.isDirty);
   const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
+  // A session end removes the account before its page load, so the draft raises no leave prompt.
   const hasDraft = useCallback(
     () =>
-      owner !== undefined &&
-      owner === getAccountCacheIdentity(queryClient) &&
+      getCachedAccount(queryClient) !== undefined &&
       (form.state.isDirty || form.state.isSubmitting),
-    [owner, queryClient, form],
+    [queryClient, form],
   );
   const shouldBlock = useCallback<ShouldBlockFn>(
     ({ current, next }) => {

@@ -16,7 +16,7 @@ Routes, navigation, breadcrumbs or file placement: read [application structure](
 
 ## SPA loading and authentication
 
-Router startup, session guards, account cache, login transitions or password rotation: read [SPA loading and authentication](../../docs/admin/application.md#spa-loading-and-authentication).
+Router startup, layout redirects, account cache, session recovery or sign-out, login transitions or password rotation: read [SPA loading and authentication](../../docs/admin/application.md#spa-loading-and-authentication).
 
 ## My account
 

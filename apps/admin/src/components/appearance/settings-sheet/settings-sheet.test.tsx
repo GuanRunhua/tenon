@@ -1286,8 +1286,8 @@ it("covers actual Select options with the shared absolute coarse 44px source flo
   );
 });
 
-it("retires numeric errors with canonical blur and clears same-value reset and owner drafts only at their actual boundary", async () => {
-  const { account, cache } = await mountSettings();
+it("retires numeric errors with canonical blur and clears same-value reset drafts only at their actual boundary", async () => {
+  const { account } = await mountSettings();
   await group("Form");
   const row = field("Label width");
   const number = () => row.querySelector<HTMLInputElement>("input");
@@ -1360,20 +1360,6 @@ it("retires numeric errors with canonical blur and clears same-value reset and o
   expect(restored).not.toBe(input);
   expect(restored.value).toBe("112");
   expect(restored.getAttribute("aria-invalid")).not.toBe("true");
-  await act(async () => {
-    restored.focus();
-    restored.dispatchEvent(new KeyboardEvent("keydown", { key: "2", bubbles: true }));
-  });
-  await inputValue(restored, "201");
-  const next = { ...account, id: crypto.randomUUID(), appearance: DEFAULT_APPEARANCE };
-  await act(async () => {
-    removeCachedAccount(cache);
-    setCachedAccount(cache, next);
-    applyAccountAppearance(next);
-  });
-  await vi.waitFor(() => expect(number()?.value).toBe("112"));
-  expect(number()?.getAttribute("aria-invalid")).not.toBe("true");
-  expect(field("Label width")).toBe(row);
   expect(request).toHaveBeenCalledOnce();
 });
 

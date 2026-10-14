@@ -112,7 +112,7 @@ it("sends the target scope and actor reference filter and keys each scope separa
   );
   const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ json: PAGE }));
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  await expect(cache.fetchQuery(options)).resolves.toStrictEqual(PAGE);
+  await expect(cache.query(options)).resolves.toStrictEqual(PAGE);
   const body = fetch.mock.calls[0]?.[1]?.body;
   if (typeof body !== "string") {
     throw new Error("Expected the native SDK serialized request body");
@@ -145,7 +145,7 @@ it("rejects an offset-shaped response at the native SDK Query boundary", async (
     .mockResolvedValue(Response.json({ json: OFFSET_PAGE }));
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const options = getAuditLogListQueryOptions({ pagination: "cursor" });
-  await expect(cache.fetchQuery(options)).rejects.toMatchObject({ name: "ZodError" });
+  await expect(cache.query(options)).rejects.toMatchObject({ name: "ZodError" });
   expect(cache.getQueryData(options.queryKey)).toBeUndefined();
   expect(fetch).toHaveBeenCalledOnce();
   cache.clear();
@@ -171,7 +171,7 @@ it("retires every private record address at an authentication boundary and keeps
   const pending = Promise.withResolvers<Response>();
   const fetch = vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
   const options = getAuditLogListQueryOptions({ pagination: "cursor", targetId: TARGET_ID });
-  const result = cache.fetchQuery(options).catch((error: unknown) => error);
+  const result = cache.query(options).catch((error: unknown) => error);
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
   const anchored = getAuditLogListQueryOptions({ pagination: "cursor", after: "position" });
   cache.setQueryData(anchored.queryKey, PAGE);

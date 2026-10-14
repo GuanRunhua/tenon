@@ -1,34 +1,38 @@
-import { notifyManager } from "@tanstack/react-query";
-import { useRouteContext, useRouter } from "@tanstack/react-router";
+import { useRouteContext, useRouter, useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
+import { useStore } from "zustand";
 
-import { getAccountCacheIdentity } from "#/lib/apis/account/me.api.ts";
-
-import { PageTabsSession } from "./page-tabs-session.tsx";
+import { PageTabsContext } from "#/hooks/use-page-tabs.ts";
+import { createPageTabsStore } from "#/lib/factories/page-tabs-store.factory.ts";
+import { getCommittedPage } from "#/lib/utils/tabs-router.util.ts";
 
 type PageTabsProviderProps = { children: ReactNode };
 
-// A new account Query is a new session even for the same account; preference updates retain this
-// owner. Sign-out only removes the Query while the layout is leaving: the old store already refuses
-// every action, so the layout is not remounted just to show an empty session on its way out.
+// One layout mount is one signed-in session: a session ends with a full page load and sign-in mounts
+// the layout afresh, so its store is created once and never replaced. This owner is mounted above
+// layout visibility, so hiding the bar never stops route tracking. It feeds the store committed
+// pages and rethrows its failures to the layout's error boundary; consumers subscribe to the store
+// directly, so a tab change never re-renders the whole layout.
 export function PageTabsProvider({ children }: PageTabsProviderProps) {
   const router = useRouter();
-  const { queryClient } = router.options.context;
   const { me } = useRouteContext({ from: "/_app" });
-  const subscribe = useCallback(
-    // Match Query's React subscriptions: observers can notify the cache while a child renders.
-    (notify: () => void) => queryClient.getQueryCache().subscribe(notifyManager.batchCalls(notify)),
-    [queryClient],
-  );
-  const identity = useSyncExternalStore(
-    subscribe,
-    () => getAccountCacheIdentity(queryClient),
-    () => getAccountCacheIdentity(queryClient),
-  );
-  const [owner, setOwner] = useState({ identity, accountId: me.id, generation: 0 });
-  if (identity !== undefined && (owner.identity !== identity || owner.accountId !== me.id)) {
-    setOwner({ identity, accountId: me.id, generation: owner.generation + 1 });
+  const [{ store, attach }] = useState(() => createPageTabsStore(router, me.id));
+  const committed = useRouterState({ select: getCommittedPage, structuralSharing: true });
+  const committedPath = committed?.tab.path;
+  const committedHref = committed?.tab.href;
+  const error = useStore(store, (state) => state.error);
+
+  useEffect(attach, [attach]);
+
+  useEffect(() => {
+    if (committedPath !== undefined && committedHref !== undefined) {
+      store.getState().openTab({ path: committedPath, href: committedHref });
+    }
+  }, [committedHref, committedPath, store]);
+
+  if (error !== undefined) {
+    throw error;
   }
-  return <PageTabsSession key={owner.generation}>{children}</PageTabsSession>;
+  return <PageTabsContext value={store}>{children}</PageTabsContext>;
 }

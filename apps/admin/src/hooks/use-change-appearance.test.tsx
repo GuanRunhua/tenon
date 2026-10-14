@@ -2,11 +2,7 @@ import { createMemoryHistory, RouterContextProvider } from "@tanstack/react-rout
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
-import {
-  getCachedAccount,
-  removeCachedAccount,
-  setCachedAccount,
-} from "#/lib/apis/account/me.api.ts";
+import { getCachedAccount, leaveSession, setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import {
   APPEARANCE_COMMIT_DELAY,
   DEFAULT_APPEARANCE,
@@ -20,6 +16,10 @@ import { getRouter } from "#/router.tsx";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { useChangeAppearance } from "./use-change-appearance.ts";
+
+// Node has no document navigation; a session end is observed as a requested page load.
+const { startPageLoad } = vi.hoisted(() => ({ startPageLoad: vi.fn<(href: string) => void>() }));
+vi.mock("#/lib/utils/page-load.util.ts", () => ({ startPageLoad }));
 
 // Seed the real account cache and browser store; only browser APIs and the navigation outcome are fixtures.
 function renderChangeHook(isGuest = false) {
@@ -75,6 +75,7 @@ function renderChangeHook(isGuest = false) {
 
 afterEach(() => {
   applyAccountAppearance(null);
+  startPageLoad.mockReset();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -210,18 +211,20 @@ it("keeps a newer preview through a late acknowledgement and saves only the late
   queryClient.clear();
 });
 
-it("drops delayed intents on a same-account new login", async () => {
+it("sends no delayed intent once the session ends, while its page load is pending", async () => {
   vi.useFakeTimers();
-  const { previewChange, commitPreview, account, queryClient } = renderChangeHook();
+  const { previewChange, commitPreview, queryClient } = renderChangeHook();
   const fetch = vi.spyOn(globalThis, "fetch");
   previewChange({ layout: { tabMaxWidth: 248 } });
-  removeCachedAccount(queryClient);
-  setCachedAccount(queryClient, account);
-  applyAccountAppearance(account);
+  leaveSession(queryClient, "/sign-in");
   await vi.advanceTimersByTimeAsync(APPEARANCE_COMMIT_DELAY);
   await commitPreview();
   expect(fetch).not.toHaveBeenCalled();
-  expect(getAppearanceSnapshot().appearance).toStrictEqual(account.appearance);
+  expect(startPageLoad).toHaveBeenCalledExactlyOnceWith("/sign-in");
+  expect(getAppearanceSnapshot()).toMatchObject({ accountId: null, isChanging: false });
+  expect(getAppearanceSnapshot().appearance.layout.tabMaxWidth).toBe(
+    DEFAULT_APPEARANCE.layout.tabMaxWidth,
+  );
   queryClient.clear();
 });
 
@@ -417,7 +420,7 @@ it("rolls back explicit rejection to the latest confirmed account, permits retry
   queryClient.clear();
 });
 
-it("locks an unconfirmed response until reload and discards a previous account's late response", async () => {
+it("locks an unconfirmed response until reload", async () => {
   const { changeAppearance, queryClient, account } = renderChangeHook();
   const fetch = vi
     .spyOn(globalThis, "fetch")
@@ -427,24 +430,6 @@ it("locks an unconfirmed response until reload and discards a previous account's
   expect(getAppearanceSnapshot().failure?.kind).toBe("unconfirmed");
   await changeAppearance({ themeMode: "dark" }, { kind: "immediate" });
   expect(fetch).toHaveBeenCalledOnce();
-  const next = { ...account, id: crypto.randomUUID() };
-  removeCachedAccount(queryClient);
-  setCachedAccount(queryClient, next);
-  applyAccountAppearance(next);
-  const pending = Promise.withResolvers<Response>();
-  fetch.mockReturnValueOnce(pending.promise);
-  const changing = changeAppearance({ themeMode: "dark" }, { kind: "immediate" });
-  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
-  removeCachedAccount(queryClient);
-  setCachedAccount(queryClient, account);
-  applyAccountAppearance(account);
-  pending.resolve(
-    Response.json({ json: { ...next, appearance: { ...next.appearance, themeMode: "dark" } } }),
-  );
-  await changing;
-  expect(getCachedAccount(queryClient)).toStrictEqual(account);
-  expect(getAppearanceSnapshot().appearance).toStrictEqual(account.appearance);
-  expect(getAppearanceSnapshot().failure).toBeUndefined();
   queryClient.clear();
 });
 
@@ -458,24 +443,30 @@ it("keeps guest changes entirely in the browser", async () => {
   queryClient.clear();
 });
 
-it("reapplies a same-account login after removal without keeping the old pending preview", async () => {
+it("applies no acknowledgement that arrives after the session ended", async () => {
   const { changeAppearance, queryClient, account } = renderChangeHook();
   const pending = Promise.withResolvers<Response>();
   const fetch = vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
   const changing = changeAppearance({ themeMode: "dark" }, { kind: "immediate" });
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-  removeCachedAccount(queryClient);
-  setCachedAccount(queryClient, account);
-  applyAccountAppearance(account);
+  expect(getAppearanceSnapshot().appearance.themeMode).toBe("dark");
+  leaveSession(queryClient, "/sign-in");
   pending.resolve(
     Response.json({
-      json: { ...account, appearance: { ...account.appearance, themeMode: "dark" } },
+      json: {
+        ...account,
+        appearance: { ...account.appearance, themeMode: "dark", brandColor: "#ce2854" },
+      },
     }),
   );
-  await changing;
-  expect(getAppearanceSnapshot().appearance).toStrictEqual(account.appearance);
-  expect(getCachedAccount(queryClient)).toStrictEqual(account);
-  expect(getAppearanceSnapshot().isChanging).toBe(false);
+  expect(await changing).toBe(false);
+  expect(getAppearanceSnapshot()).toMatchObject({
+    accountId: null,
+    isChanging: false,
+    failure: undefined,
+  });
+  expect(getAppearanceSnapshot().appearance.brandColor).toBe(account.appearance.brandColor);
+  expect(startPageLoad).toHaveBeenCalledExactlyOnceWith("/sign-in");
   queryClient.clear();
 });
 

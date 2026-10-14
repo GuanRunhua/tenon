@@ -1,11 +1,7 @@
 import { createMemoryHistory, createRoute } from "@tanstack/react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import {
-  getAccountCacheIdentity,
-  removeCachedAccount,
-  setCachedAccount,
-} from "#/lib/apis/account/me.api.ts";
+import { removeCachedAccount, setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { routeTree } from "#/route-tree.gen.ts";
 import { getRouter } from "#/router.tsx";
@@ -255,22 +251,18 @@ it("restores committed encoded and trailing-slash addresses without losing their
   }
 });
 
-it("retires tabs and the query identity even when the same account signs in again", () => {
+it("keeps tabs through account updates and retires them when the same account signs in again", () => {
   const router = createTabsRouter();
   const queryClient = router.options.context.queryClient;
-  const before = getAccountCacheIdentity(queryClient);
   writeTabsCache(ACCOUNT.id, [
     { path: "/", href: "/" },
     { path: "/a", href: "/a" },
   ]);
   setCachedAccount(queryClient, { ...ACCOUNT, locale: "zh-CN" });
-  expect(getAccountCacheIdentity(queryClient)).toBe(before);
   expect(readTabsCache(ACCOUNT.id)).toHaveLength(2);
   removeCachedAccount(queryClient);
   expect(readTabsCache(ACCOUNT.id)).toStrictEqual([]);
-  expect(getAccountCacheIdentity(queryClient)).toBeUndefined();
   setCachedAccount(queryClient, ACCOUNT);
-  expect(getAccountCacheIdentity(queryClient)).not.toBe(before);
   expect(readTabsCache(ACCOUNT.id)).toStrictEqual([]);
 });
 

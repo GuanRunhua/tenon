@@ -6,17 +6,21 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { usePageTabsStore } from "#/hooks/use-page-tabs.ts";
 import { invalidateAccountSessions } from "#/lib/apis/account/get-sessions.api.ts";
-import {
-  getAccountCacheIdentity,
-  getCachedAccount,
-  setCachedAccount,
-} from "#/lib/apis/account/me.api.ts";
+import { getCachedAccount, setCachedAccount } from "#/lib/apis/account/me.api.ts";
+import { TABS_STORAGE_KEY } from "#/lib/constants/tabs.constants.ts";
+import { getAppearanceSnapshot } from "#/lib/instances/appearance.instance.ts";
 import { message } from "#/lib/instances/message.instance.ts";
+import { startPageLoad } from "#/lib/utils/page-load.util.ts";
 import { getRouter } from "#/router.tsx";
 import { appearanceSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS, VALIDATION_RULES } from "@tenon/exceptions";
 
 import { Route } from "./index.tsx";
+
+// jsdom does not implement document navigation; session ends are observed as requested page loads.
+vi.mock("#/lib/utils/page-load.util.ts", () => ({
+  startPageLoad: vi.fn<(href: string) => void>(),
+}));
 
 const ACCOUNT = {
   id: "019a17e4-3c4b-7000-8000-000000000001",
@@ -42,6 +46,7 @@ afterEach(async () => {
     cleanup();
   }
   document.body.replaceChildren();
+  vi.mocked(startPageLoad).mockReset();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -411,7 +416,6 @@ it("blocks an open device confirmation after a failed background read and restor
 it("keeps a dirty draft on background account updates and canceled section navigation; save refreshes live presentation", async () => {
   const router = await mount();
   expect(document.body.textContent).toContain("Oct 14, 2026");
-  const identity = getAccountCacheIdentity(router.options.context.queryClient);
   const input = await changeName("Local draft");
   expect(input.required).toBe(true);
   input.focus();
@@ -446,7 +450,6 @@ it("keeps a dirty draft on background account updates and canceled section navig
   await vi.waitFor(() =>
     expect(getCachedAccount(router.options.context.queryClient)?.name).toBe("Confirmed"),
   );
-  expect(getAccountCacheIdentity(router.options.context.queryClient)).toBe(identity);
   await act(async () => router.navigate({ to: "/" }));
   await vi.waitFor(() => expect(document.body.textContent).toContain("Confirmed"));
   const menu = document.querySelector<HTMLButtonElement>('button[aria-label="Account"]');
@@ -478,6 +481,105 @@ it("protects native beforeunload through the actual browser history while Profil
   expect(document.querySelector<HTMLInputElement>('input[name="name"]')?.value).toBe(
     "Unsaved browser draft",
   );
+});
+
+// Native Auth requests carry an absolute URL; RPC requests use the relative proxy path.
+function getRequestPath(url: RequestInfo | URL) {
+  return new URL(url instanceof Request ? url.url : url, "http://localhost").pathname;
+}
+
+async function openAccountMenu() {
+  const menu = document.querySelector<HTMLButtonElement>('button[aria-label="Account"]');
+  if (!menu) {
+    throw new Error("Expected actual header Account menu");
+  }
+  await act(async () => menu.click());
+  await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).not.toBeNull());
+}
+
+function menuItem(label: string) {
+  const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+    (element) => element.textContent === label,
+  );
+  if (!item) {
+    throw new Error(`Expected ${label} menu item`);
+  }
+  return item;
+}
+
+it("signs out a dirty Profile with one sign-in page load, clearing tabs and appearance without a leave prompt", async () => {
+  const router = await mount(900, "/account?section=profile", [], true);
+  await changeName("Unsaved before sign-out");
+  const ordinaryUnload = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(ordinaryUnload);
+  expect(ordinaryUnload.defaultPrevented).toBe(true);
+  expect(sessionStorage.getItem(TABS_STORAGE_KEY)).not.toBeNull();
+  expect(getAppearanceSnapshot()).toMatchObject({ accountId: ACCOUNT.id, canSave: true });
+  const prompts: boolean[] = [];
+  vi.mocked(startPageLoad).mockImplementation(() => {
+    // The browser asks beforeunload listeners as the document load starts.
+    const unload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+    prompts.push(unload.defaultPrevented);
+  });
+  const signOuts: string[] = [];
+  vi.mocked(fetch).mockImplementation(async (url) => {
+    const path = getRequestPath(url);
+    if (path === "/api/auth/sign-out") {
+      signOuts.push(path);
+      return Response.json({ success: true });
+    }
+    throw new Error("Unexpected request");
+  });
+
+  await openAccountMenu();
+  await act(async () => menuItem("Sign out").click());
+
+  await vi.waitFor(() => expect(startPageLoad).toHaveBeenCalled());
+  expect(vi.mocked(startPageLoad).mock.calls).toStrictEqual([["/sign-in"]]);
+  expect(signOuts).toHaveLength(1);
+  expect(prompts).toStrictEqual([false]);
+  expect(sessionStorage.getItem(TABS_STORAGE_KEY)).toBeNull();
+  expect(getAppearanceSnapshot()).toMatchObject({ accountId: null, canSave: false });
+  expect(getCachedAccount(router.options.context.queryClient)).toBeUndefined();
+  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+  expect(router.state.location.pathname).toBe("/account");
+});
+
+it("keeps sign-out failures in the menu, with reload recovery for an unconfirmed one and no page load", async () => {
+  const router = await mount();
+  let attempts = 0;
+  vi.mocked(fetch).mockImplementation(async (url) => {
+    if (getRequestPath(url) !== "/api/auth/sign-out") {
+      throw new Error("Unexpected request");
+    }
+    attempts++;
+    if (attempts === 1) {
+      return new Response(null, { status: 500 });
+    }
+    throw new TypeError("Failed to fetch");
+  });
+
+  await openAccountMenu();
+  await act(async () => menuItem("Sign out").click());
+  await vi.waitFor(() =>
+    expect(document.querySelector('[role="menu"] [role="alert"]')).not.toBeNull(),
+  );
+  expect(menuItem("Sign out").hasAttribute("data-disabled")).toBe(false);
+  expect(
+    [...document.querySelectorAll('[role="menuitem"]')].some(
+      (item) => item.textContent === "Reload page",
+    ),
+  ).toBe(false);
+
+  await act(async () => menuItem("Sign out").click());
+  await vi.waitFor(() => expect(menuItem("Reload page")).toBeDefined());
+  expect(document.querySelector('[role="menu"] [role="alert"]')).not.toBeNull();
+  expect(menuItem("Sign out").hasAttribute("data-disabled")).toBe(true);
+  expect(attempts).toBe(2);
+  expect(startPageLoad).not.toHaveBeenCalled();
+  expect(getCachedAccount(router.options.context.queryClient)).toStrictEqual(ACCOUNT);
+  expect(sessionStorage.getItem(TABS_STORAGE_KEY)).not.toBeNull();
 });
 
 async function fillPassword(autoComplete: string, value: string, index = 0) {

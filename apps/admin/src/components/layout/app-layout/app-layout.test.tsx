@@ -1417,54 +1417,6 @@ it("returns cancelled search to its original connected focus and retires open se
   await vi.waitFor(() => expect(document.querySelector('input[role="combobox"]')).toBeNull());
 });
 
-it("keeps wide-collapse intent when authentication retires after the editor ACK but before the reset consumer resumes", async () => {
-  const fixture = await mountFrame();
-  await act(async () => fixture.frame().changeOpen(false));
-  expect(localStorage.getItem("tenon.sidebar")).toBe("collapsed");
-  const account = getCachedAccount(fixture.queryClient);
-  if (!account) {
-    throw new Error("Expected authenticated Query owner");
-  }
-  const pending = Promise.withResolvers<Response>();
-  const request = vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
-  const settings = fixture.container.querySelector<HTMLButtonElement>(
-    '[aria-label="Interface settings"]',
-  );
-  await act(async () => settings?.click());
-  const reset = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
-    (button) => button.textContent === "Restore defaults",
-  );
-  await act(async () => reset?.click());
-  await act(async () =>
-    document.querySelector<HTMLButtonElement>('[data-slot="alert-dialog-action"]')?.click(),
-  );
-  await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
-  const { getAppearanceSnapshot, subscribeAppearance } =
-    await import("#/lib/instances/appearance.instance.ts");
-  const { removeCachedAccount } = await import("#/lib/apis/account/me.api.ts");
-  let retired = false;
-  const unsubscribe = subscribeAppearance(() => {
-    if (!retired && !getAppearanceSnapshot().isChanging) {
-      retired = true;
-      removeCachedAccount(fixture.queryClient);
-      setCachedAccount(fixture.queryClient, account);
-      applyAccountAppearance(account);
-    }
-  });
-  try {
-    await act(async () =>
-      pending.resolve(
-        Response.json({ json: { ...account, appearance: appearanceSchema.parse({}) } }),
-      ),
-    );
-    await vi.waitFor(() => expect(retired).toBe(true));
-    expect(localStorage.getItem("tenon.sidebar")).toBe("collapsed");
-    expect(request).toHaveBeenCalledOnce();
-  } finally {
-    unsubscribe();
-  }
-});
-
 it("confirms whole reset through the actual Sheet ACK without resetting dirty business Form, Query, tabs or full URL", async () => {
   const fixture = await mountFrame({ scrollMode: "layout", isFooterVisible: true }, true);
   await fixture.setAppearance({

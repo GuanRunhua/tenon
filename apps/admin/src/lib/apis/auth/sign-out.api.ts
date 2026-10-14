@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { removeCachedAccount } from "#/lib/apis/account/me.api.ts";
+import { leaveSession } from "#/lib/apis/account/me.api.ts";
 import { authClient } from "#/lib/instances/auth.instance.ts";
 import { AUTH_FETCH_OPTIONS } from "#/lib/utils/auth-exception.util.ts";
 
@@ -9,16 +9,13 @@ export async function signOut() {
   await authClient.signOut({}, AUTH_FETCH_OPTIONS);
 }
 
-// Clear authenticated account data after acknowledgement, while allowing the caller to finish navigation.
-export function useSignOut(options: { onSuccess?: () => Promise<void> } = {}) {
+// Only an acknowledged sign-out leaves the session; a failed one stays with its caller's feedback.
+export function useSignOut() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: signOut,
-    // A static account query does not refetch; remove it so the guest layout loads signed out.
+    // Sign-in loads as a new page, so the guest layout reads the signed-out account afresh.
     // Browser language memory stays, so sign-in keeps the language used before sign-out.
-    onSuccess: async () => {
-      removeCachedAccount(queryClient);
-      await options.onSuccess?.();
-    },
+    onSuccess: () => leaveSession(queryClient, "/sign-in"),
   });
 }

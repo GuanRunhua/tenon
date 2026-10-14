@@ -1,6 +1,5 @@
 import { Tabs } from "@base-ui/react/tabs";
 import { RiCheckLine, RiCloseLine, RiSettings3Line } from "@remixicon/react";
-import { useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -30,9 +29,6 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
 import { useAppearance } from "#/hooks/use-appearance.ts";
 import { useChangeAppearance } from "#/hooks/use-change-appearance.ts";
-import { useCurrentAccount } from "#/hooks/use-current-account.ts";
-import { getAccountCacheIdentity, getCachedAccount } from "#/lib/apis/account/me.api.ts";
-import { getAppearanceSnapshot } from "#/lib/instances/appearance.instance.ts";
 import type { AppearanceFailure } from "#/lib/instances/appearance.instance.ts";
 import { getAppearanceResetPatch } from "#/lib/utils/appearance-patch.util.ts";
 
@@ -69,67 +65,32 @@ export function SettingsSheet() {
   const { isChanging, failure } = useAppearance();
   const change = useChangeAppearance();
   const frame = useOptionalAppFrame();
-  const queryClient = useQueryClient();
   const groupPanels = useRef<Record<string, HTMLDivElement | null>>({});
   const groupScroll = useRef<Record<string, number>>({});
-  const scrollIdentity = useRef<object | undefined>(undefined);
-  const { identity } = useCurrentAccount();
-  const [previousIdentity, setPreviousIdentity] = useState(identity);
   const [colorDraftEpoch, setColorDraftEpoch] = useState(0);
   const [generalDraftEpoch, setGeneralDraftEpoch] = useState(0);
   const [group, setGroup] = useState("appearance");
   const [isResetOpen, setIsResetOpen] = useState(false);
-  if (previousIdentity !== identity) {
-    setPreviousIdentity(identity);
-    setColorDraftEpoch((epoch) => epoch + 1);
-    setGeneralDraftEpoch((epoch) => epoch + 1);
-    setIsResetOpen(false);
-    setGroup("appearance");
-  }
   const closeRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const isReloadRequired = Boolean(failure && failure.kind !== "rejected");
   const saveStatus = getSaveStatus(isChanging, failure);
 
   useLayoutEffect(() => {
-    if (scrollIdentity.current !== identity) {
-      scrollIdentity.current = identity;
-      groupScroll.current = {};
-      for (const panel of Object.values(groupPanels.current)) {
-        if (panel) {
-          panel.scrollTop = 0;
-        }
-      }
-    }
     const panel = groupPanels.current[group];
     if (isOpen && panel) {
       panel.scrollTop = groupScroll.current[group] ?? 0;
     }
-  }, [group, isOpen, identity]);
-  function isAcknowledgedOwner(identity: object | undefined, accountId: string | undefined) {
-    const current = getAppearanceSnapshot();
-    return Boolean(
-      identity &&
-      accountId &&
-      getAccountCacheIdentity(queryClient) === identity &&
-      getCachedAccount(queryClient)?.id === accountId &&
-      current.canSave &&
-      current.accountId === accountId,
-    );
-  }
+  }, [group, isOpen]);
+  // The editor reports only an acknowledgement of its still-current operation; a session end
+  // revokes that operation.
   async function applyPreset(profile: Parameters<typeof change.applyThemePreset>[0]) {
-    const identity = getAccountCacheIdentity(queryClient);
-    const accountId = getCachedAccount(queryClient)?.id;
-    const acknowledged = await change.applyThemePreset(profile);
-    if (acknowledged && isAcknowledgedOwner(identity, accountId)) {
+    if (await change.applyThemePreset(profile)) {
       setColorDraftEpoch((epoch) => epoch + 1);
     }
   }
   async function resetAppearance() {
-    const identity = getAccountCacheIdentity(queryClient);
-    const accountId = getCachedAccount(queryClient)?.id;
-    const acknowledged = await change.changeAppearance(getAppearanceResetPatch(), { kind: "fade" });
-    if (acknowledged && isAcknowledgedOwner(identity, accountId)) {
+    if (await change.changeAppearance(getAppearanceResetPatch(), { kind: "fade" })) {
       setColorDraftEpoch((epoch) => epoch + 1);
       setGeneralDraftEpoch((epoch) => epoch + 1);
       frame?.resetWideCollapse();
@@ -262,7 +223,6 @@ export function SettingsSheet() {
               <SettingsPanelContext.Provider
                 value={{
                   isActive: isOpen && group === value,
-                  identity,
                   generalDraftEpoch,
                   colorDraftEpoch,
                 }}

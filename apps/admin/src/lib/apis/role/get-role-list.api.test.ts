@@ -37,8 +37,8 @@ it("normalizes offset defaults and validates the selected response mode", async 
         },
       }),
     );
-  await expect(cache.fetchQuery(getRoleListQueryOptions({}))).resolves.toStrictEqual(PAGE);
-  await expect(cache.fetchQuery(getRoleListQueryOptions({ q: "other" }))).rejects.toMatchObject({
+  await expect(cache.query(getRoleListQueryOptions({}))).resolves.toStrictEqual(PAGE);
+  await expect(cache.query(getRoleListQueryOptions({ q: "other" }))).rejects.toMatchObject({
     name: "ZodError",
   });
   cache.clear();
@@ -48,7 +48,7 @@ it("retires every private role address while keeping public data", async () => {
   const pending = Promise.withResolvers<Response>();
   const fetch = vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
   const options = getRoleListQueryOptions({ page: 99 });
-  const result = cache.fetchQuery(options).catch((error: unknown) => error);
+  const result = cache.query(options).catch((error: unknown) => error);
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
   cache.setQueryData(getRoleListQueryOptions({ q: "saved" }).queryKey, PAGE);
   cache.setQueryData(["public"], true);

@@ -1,18 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import {
-  clearAccountSessionsCache,
-  getAccountSessionsQueryOptions,
-} from "#/lib/apis/account/get-sessions.api.ts";
-import {
-  getAccountCacheIdentity,
-  retireCurrentAccountReads,
-  refreshCurrentAccount,
-} from "#/lib/apis/account/me.api.ts";
+import { resetAccountSessions } from "#/lib/apis/account/get-sessions.api.ts";
+import { invalidateCurrentAccount } from "#/lib/apis/account/me.api.ts";
 import { authClient } from "#/lib/instances/auth.instance.ts";
 import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
 import { AUTH_FETCH_OPTIONS } from "#/lib/utils/auth-exception.util.ts";
-import { TenonCommunicationException } from "@tenon/exceptions";
 
 type Input = Pick<
   Parameters<typeof authClient.changePassword>[0],
@@ -29,15 +21,19 @@ export function useChangePassword() {
   } = useMutation<void, TenonClientError, Promise<void>>({
     mutationKey: ["auth", "change-password"],
     mutationFn: (result) => result,
+    // Rotation keeps this device signed in with a new session and signs the others out. Reads sent
+    // with the old cookie are cancelled, and any 401 that still arrives is verified as stale by
+    // session recovery; the device list rereads from empty. Read failures keep the ACK, with their
+    // Query owners offering recovery.
+    onSuccess: () => {
+      invalidateCurrentAccount(queryClient);
+      void resetAccountSessions(queryClient);
+    },
     retry: false,
     networkMode: "always",
     gcTime: 0,
   });
   function mutateAsync(input: Input) {
-    const owner = getAccountCacheIdentity(queryClient);
-    if (!owner) {
-      return track(Promise.reject(new TenonCommunicationException("cancelled")));
-    }
     const result = authClient
       .changePassword(
         {
@@ -47,24 +43,7 @@ export function useChangePassword() {
         },
         AUTH_FETCH_OPTIONS,
       )
-      .then(
-        () => {
-          if (getAccountCacheIdentity(queryClient) !== owner) {
-            return;
-          }
-          retireCurrentAccountReads(queryClient);
-          clearAccountSessionsCache(queryClient);
-          // Read failures retain the password ACK; their existing Query owners supply read recovery.
-          void refreshCurrentAccount(queryClient, { afterMutation: true }).catch(() => {});
-          void queryClient.fetchQuery(getAccountSessionsQueryOptions()).catch(() => {});
-        },
-        (error: unknown) => {
-          if (getAccountCacheIdentity(queryClient) !== owner) {
-            throw new TenonCommunicationException("cancelled", { cause: error });
-          }
-          throw error;
-        },
-      );
+      .then(() => undefined);
     return track(result);
   }
   return { ...state, mutateAsync };

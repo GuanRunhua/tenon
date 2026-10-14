@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { SetStateAction } from "react";
 
-import { getAccountCacheIdentity, getCachedAccount } from "#/lib/apis/account/me.api.ts";
+import { getCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { APPEARANCE_COMMIT_DELAY } from "#/lib/constants/appearance.constants.ts";
 import {
   beginAppearanceChange,
@@ -22,7 +22,6 @@ import { TenonCommunicationException } from "@tenon/exceptions";
 export type AppearanceOperation = NonNullable<ReturnType<typeof beginAppearanceChange>>;
 type PreviewChange = {
   operation: AppearanceOperation;
-  cacheIdentity: object | undefined;
   dirty: UpdatePreferencesInput | undefined;
   timer: ReturnType<typeof setTimeout> | undefined;
   saving: Promise<void> | undefined;
@@ -30,27 +29,13 @@ type PreviewChange = {
 };
 type AppearanceEditorOptions = {
   queryClient: QueryClient;
-  // The account preference mutation: it owns the session guard and replaces the cached account.
+  // The account preference mutation: its acknowledgement replaces the cached account.
   save: (patch: UpdatePreferencesInput) => Promise<unknown>;
   // Publishes the continuous operation for rendering; only the editor changes it.
   setPreviewOperation: (update: SetStateAction<AppearanceOperation | undefined>) => void;
 };
 
 export type AppearanceEditor = ReturnType<typeof createAppearanceEditor>;
-
-// An operation belongs to the cache object it started with, even across same-account logins.
-function isOwnerCurrent(
-  queryClient: QueryClient,
-  operation: AppearanceOperation,
-  cacheIdentity: object | undefined,
-) {
-  return (
-    isAppearanceChangeCurrent(operation) &&
-    (!operation.canSave ||
-      (getAccountCacheIdentity(queryClient) === cacheIdentity &&
-        getCachedAccount(queryClient)?.id === operation.accountId))
-  );
-}
 
 // Cancellation is quiet; a failure after acknowledgement must never invite the write again.
 function toAppearanceFailure(error: unknown, hasSaved: boolean): AppearanceFailure | undefined {
@@ -78,8 +63,9 @@ export function createAppearanceEditor({
 }: AppearanceEditorOptions) {
   let preview: PreviewChange | undefined;
 
+  // Only an account transition, including a session end, revokes the operation before it finishes.
   function isPreviewCurrent(candidate: PreviewChange) {
-    return isOwnerCurrent(queryClient, candidate.operation, candidate.cacheIdentity);
+    return isAppearanceChangeCurrent(candidate.operation);
   }
 
   function releasePreview(candidate: PreviewChange) {
@@ -170,7 +156,6 @@ export function createAppearanceEditor({
       }
       candidate = {
         operation,
-        cacheIdentity: getAccountCacheIdentity(queryClient),
         dirty: undefined,
         timer: undefined,
         saving: undefined,
@@ -186,7 +171,7 @@ export function createAppearanceEditor({
     candidate.timer = setTimeout(() => void commitPreview(), APPEARANCE_COMMIT_DELAY);
   }
 
-  // Authentication removal invalidates the operation synchronously; stop its delayed intent too.
+  // An account transition revokes the operation synchronously; stop its delayed intent too.
   function handleCacheChange() {
     if (preview && !isPreviewCurrent(preview)) {
       releasePreview(preview);
@@ -214,8 +199,7 @@ export function createAppearanceEditor({
     if (!operation) {
       return false;
     }
-    const cacheIdentity = getAccountCacheIdentity(queryClient);
-    const isCurrent = () => isOwnerCurrent(queryClient, operation, cacheIdentity);
+    const isCurrent = () => isAppearanceChangeCurrent(operation);
     // Handle visual rejection immediately, even if the request is still pending.
     const visual = runThemeTransition(transition, () => {
       if (isCurrent()) {

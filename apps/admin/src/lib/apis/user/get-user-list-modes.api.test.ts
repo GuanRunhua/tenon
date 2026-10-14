@@ -56,8 +56,8 @@ it("rejects a response in the other mode at the native SDK Query boundary", asyn
     }),
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  await expect(
-    client.fetchQuery(getUserListQueryOptions({ pagination: "cursor" })),
-  ).rejects.toThrow(/startCursor/);
+  await expect(client.query(getUserListQueryOptions({ pagination: "cursor" }))).rejects.toThrow(
+    /startCursor/,
+  );
   client.clear();
 });

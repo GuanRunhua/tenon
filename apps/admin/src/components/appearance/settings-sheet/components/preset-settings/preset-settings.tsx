@@ -1,11 +1,9 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "#/components/ui/button.tsx";
 import { useAppearance } from "#/hooks/use-appearance.ts";
 import type { useChangeAppearance } from "#/hooks/use-change-appearance.ts";
-import { getAccountCacheIdentity } from "#/lib/apis/account/me.api.ts";
 import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
 import { getProfileSurfaces, THEME_PROFILES } from "#/lib/constants/theme-profile.constants.ts";
 import { getAppearanceSnapshot } from "#/lib/instances/appearance.instance.ts";
@@ -14,7 +12,6 @@ import { deriveColorCore } from "#/lib/utils/color-core.util.ts";
 import { themeProfileSchema } from "@tenon/contracts/schemas";
 import type { ThemeProfile } from "@tenon/contracts/schemas";
 
-import { useSettingsPanel } from "../../hooks/use-settings-panel.ts";
 import { SettingsSection } from "../settings-section/settings-section.tsx";
 
 const THEME_BUNDLE_FIELDS = [
@@ -33,18 +30,12 @@ type PresetSettingsProps = {
   ) => Promise<void>;
 };
 
-// Comparison and pending focus are presentation-only; the Sheet verifies ACK ownership.
+// Comparison and pending focus are presentation-only; the Sheet consumes the acknowledgement.
 export function PresetSettings({ isReloadRequired, applyPreset }: PresetSettingsProps) {
   const { t } = useTranslation(["common"]);
   const { appearance, isChanging, isDark } = useAppearance();
-  const { identity } = useSettingsPanel();
-  const queryClient = useQueryClient();
   const id = useId();
-  const [pending, setPending] = useState<{
-    profile: ThemeProfile;
-    action: "apply" | "reapply";
-    identity: object | undefined;
-  }>();
+  const [pending, setPending] = useState<{ profile: ThemeProfile; action: "apply" | "reapply" }>();
   const surfaces = getProfileSurfaces(appearance.themeProfile);
   const mode = isDark ? "dark" : "light";
   const roleColours = [
@@ -61,14 +52,13 @@ export function PresetSettings({ isReloadRequired, applyPreset }: PresetSettings
     if (isChanging || isReloadRequired) {
       return;
     }
-    const operation = { profile, action, identity };
+    const operation = { profile, action };
     setPending(operation);
     await applyPreset(profile);
     const current = getAppearanceSnapshot().appearance;
     const expected = getThemePresetPatch(profile);
     // A clean card replaces its action with Current after ACK; move focus within that same card.
     if (
-      getAccountCacheIdentity(queryClient) === identity &&
       current.themeProfile === profile &&
       THEME_BUNDLE_FIELDS.every((field) => current[field] === expected[field]) &&
       document.activeElement === trigger
@@ -87,10 +77,7 @@ export function PresetSettings({ isReloadRequired, applyPreset }: PresetSettings
           const isCurrent = profile === appearance.themeProfile;
           const isCustomized =
             isCurrent && THEME_BUNDLE_FIELDS.some((field) => appearance[field] !== expected[field]);
-          const pendingAction =
-            pending && pending.identity === identity && pending.profile === profile
-              ? pending.action
-              : undefined;
+          const pendingAction = pending?.profile === profile ? pending.action : undefined;
           let action = pendingAction;
           if (!action && (!isCurrent || isCustomized)) {
             action = isCurrent ? "reapply" : "apply";

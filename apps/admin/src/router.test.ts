@@ -1,23 +1,41 @@
-import { MutationObserver } from "@tanstack/react-query";
+import { MutationObserver, QueryObserver } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { TABS_STORAGE_KEY } from "#/lib/constants/tabs.constants.ts";
+import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
 import { appearanceSchema } from "@tenon/contracts/schemas";
-import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
+import { TENON_ERRORS, TenonCommunicationException, TenonRemoteException } from "@tenon/exceptions";
 
 import { getRouter } from "./router.tsx";
 
-const { signOut } = vi.hoisted(() => ({
+// Native Auth runs with `throw: true`: get-session resolves the session or null, and rejects on failure.
+const { signOut, getSession } = vi.hoisted(() => ({
   signOut: vi.fn<() => Promise<{ data: { success: boolean }; error: null }>>(async () => ({
     data: { success: true },
     error: null,
   })),
+  getSession: vi.fn<() => Promise<{ session: { id: string } } | null>>(async () => null),
 }));
-vi.mock("#/lib/instances/auth.instance.ts", () => ({ authClient: { signOut } }));
+vi.mock("#/lib/instances/auth.instance.ts", () => ({ authClient: { signOut, getSession } }));
+// Node has no document navigation; session ends are observed as requested page loads.
+const { startPageLoad } = vi.hoisted(() => ({ startPageLoad: vi.fn<(href: string) => void>() }));
+vi.mock("#/lib/utils/page-load.util.ts", () => ({ startPageLoad }));
+// Spies keep the real appearance behavior and observe its reset without initializing the singleton,
+// whose first browser read the pending-theme test below depends on.
+vi.mock("#/lib/instances/appearance.instance.ts", { spy: true });
 
-beforeEach(() => vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} }));
+const LIVE_SESSION = { session: { id: "current-cookie-session" } };
+
+beforeEach(() => {
+  signOut.mockReset();
+  getSession.mockReset();
+  startPageLoad.mockReset();
+  vi.mocked(applyAccountAppearance).mockClear();
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
+});
 afterEach(() => vi.unstubAllGlobals());
 
 const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
@@ -62,6 +80,33 @@ async function waitForPage(router: ReturnType<typeof getRouter>, routeId: string
   await vi.waitFor(() => {
     expect(router.state.matches.at(-1)).toMatchObject({ routeId, status: "success" });
   });
+}
+
+// Stored tabs outlive a page load, so a session end must remove them.
+function stubTabsStorage() {
+  const storage = new Map([[TABS_STORAGE_KEY, "stored tabs"]]);
+  vi.stubGlobal("sessionStorage", {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      storage.set(key, value);
+    },
+    removeItem: (key: string) => {
+      storage.delete(key);
+    },
+  });
+  return storage;
+}
+
+// What outlives the page is cleared before the single requested page load.
+async function expectSessionLeft(storage: Map<string, string>, href: string) {
+  await vi.waitFor(() => expect(startPageLoad).toHaveBeenCalled());
+  expect(startPageLoad.mock.calls).toStrictEqual([[href]]);
+  expect(storage.has(TABS_STORAGE_KEY)).toBe(false);
+  const appearance = vi.mocked(applyAccountAppearance).mock;
+  expect(appearance.lastCall).toStrictEqual([null]);
+  expect(appearance.invocationCallOrder.at(-1)).toBeLessThan(
+    startPageLoad.mock.invocationCallOrder[0] ?? 0,
+  );
 }
 
 describe("current-user route context", () => {
@@ -386,7 +431,8 @@ describe("sign-in routing", () => {
 });
 
 describe("session lifecycle", () => {
-  it("returns an expired session to sign-in with its location and removes the cached account", async () => {
+  it("loads sign-in as a new page with the expired session's location after clearing its traces", async () => {
+    const storage = stubTabsStorage();
     const router = createClientRouter("/?tab=users");
     const { queryClient } = router.options.context;
     queryClient.setQueryData(orpcQuery.account.me.queryKey(), ACCOUNT);
@@ -400,43 +446,40 @@ describe("session lifecycle", () => {
       }),
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
 
-    await waitForPage(router, "/_guest/sign-in");
-    expect(readSearch(router)).toStrictEqual({
-      reason: "expired",
-      redirect: "/?tab=users",
-    });
+    await expectSessionLeft(storage, "/sign-in?reason=expired&redirect=%2F%3Ftab%3Dusers");
+    expect(getSession).toHaveBeenCalledOnce();
+    expect(signOut).not.toHaveBeenCalled();
     expect(queryClient.getQueryData(orpcQuery.account.me.queryKey())).toBeUndefined();
-    expect(
-      router.state.matches.find((match) => match.routeId === "/_guest")?.context.me,
-    ).toBeNull();
+    expect(router.state.location.href).toBe("/?tab=users");
     queryClient.clear();
   });
 
-  it("signs out a disabled account, removes the cached account and explains why", async () => {
-    signOut.mockClear();
+  it("signs out a disabled account, then loads sign-in as a new page that explains why", async () => {
+    const storage = stubTabsStorage();
     const router = createClientRouter("/");
     const { queryClient } = router.options.context;
     queryClient.setQueryData(orpcQuery.account.me.queryKey(), ACCOUNT);
     await router.load();
     await waitForPage(router, "/_app/");
-    vi.spyOn(globalThis, "fetch").mockImplementation(async () => rejectRpc("UNAUTHORIZED", 401));
 
     await expect(
-      queryClient.fetchQuery({
+      queryClient.query({
         queryKey: ["disabled-probe"],
         queryFn: () => Promise.reject(new TenonRemoteException(TENON_ERRORS.ACCOUNT_DISABLED)),
       }),
     ).rejects.toMatchObject({ code: "ACCOUNT_DISABLED" });
 
-    await waitForPage(router, "/_guest/sign-in");
+    await expectSessionLeft(storage, "/sign-in?reason=disabled");
+    expect(getSession).toHaveBeenCalledOnce();
     expect(signOut).toHaveBeenCalledOnce();
-    expect(readSearch(router)).toStrictEqual({ reason: "disabled" });
+    expect(signOut.mock.invocationCallOrder[0]).toBeLessThan(
+      startPageLoad.mock.invocationCallOrder[0] ?? 0,
+    );
     expect(queryClient.getQueryData(orpcQuery.account.me.queryKey())).toBeUndefined();
     queryClient.clear();
   });
 
   it("deduplicates concurrent query and mutation session recovery", async () => {
-    signOut.mockClear();
     const result = Promise.withResolvers<Awaited<ReturnType<typeof signOut>>>();
     signOut.mockReturnValueOnce(result.promise);
     const router = createClientRouter("/");
@@ -444,10 +487,9 @@ describe("session lifecycle", () => {
     queryClient.setQueryData(orpcQuery.account.me.queryKey(), ACCOUNT);
     await router.load();
     const error = new TenonRemoteException(TENON_ERRORS.ACCOUNT_DISABLED);
-    vi.spyOn(globalThis, "fetch").mockImplementation(async () => rejectRpc("UNAUTHORIZED", 401));
     await Promise.all([
       expect(
-        queryClient.fetchQuery({
+        queryClient.query({
           queryKey: ["concurrent-disabled"],
           queryFn: async () => {
             throw error;
@@ -462,15 +504,16 @@ describe("session lifecycle", () => {
         }).mutate(),
       ).rejects.toBe(error),
     ]);
-    expect(signOut).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(signOut).toHaveBeenCalledOnce());
+    expect(getSession).toHaveBeenCalledOnce();
+    expect(startPageLoad).not.toHaveBeenCalled();
     result.resolve({ data: { success: true }, error: null });
-    await waitForPage(router, "/_guest/sign-in");
-    expect(readSearch(router)).toStrictEqual({ reason: "disabled" });
+    await vi.waitFor(() => expect(startPageLoad).toHaveBeenCalled());
+    expect(startPageLoad.mock.calls).toStrictEqual([["/sign-in?reason=disabled"]]);
     queryClient.clear();
   });
 
   it("keeps the original failure observable and permits manual recovery after sign-out fails", async () => {
-    signOut.mockClear();
     signOut.mockRejectedValueOnce(new TypeError("recovery failure"));
     const router = createClientRouter("/");
     const { queryClient } = router.options.context;
@@ -484,11 +527,178 @@ describe("session lifecycle", () => {
     });
     await expect(operation.mutate()).rejects.toBe(error);
     expect(operation.getCurrentResult().error).toBe(error);
+    await vi.waitFor(() => expect(signOut).toHaveBeenCalledOnce());
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(queryClient.getQueryData(orpcQuery.account.me.queryKey())).toStrictEqual(ACCOUNT);
-    vi.spyOn(globalThis, "fetch").mockImplementation(async () => rejectRpc("UNAUTHORIZED", 401));
+    expect(startPageLoad).not.toHaveBeenCalled();
     await expect(operation.mutate()).rejects.toBe(error);
-    await waitForPage(router, "/_guest/sign-in");
+    await vi.waitFor(() => expect(startPageLoad).toHaveBeenCalled());
+    expect(startPageLoad.mock.calls).toStrictEqual([["/sign-in?reason=disabled"]]);
     expect(signOut).toHaveBeenCalledTimes(2);
+    queryClient.clear();
+  });
+
+  it("keeps a live session after a stale session failure and refetches the failed query", async () => {
+    const definitions = [TENON_ERRORS.UNAUTHORIZED, TENON_ERRORS.ACCOUNT_DISABLED];
+    expect(definitions).toHaveLength(2);
+    for (const definition of definitions) {
+      getSession.mockReset();
+      getSession.mockResolvedValue(LIVE_SESSION);
+      const router = createClientRouter("/?tab=users");
+      const { queryClient } = router.options.context;
+      queryClient.setQueryData(orpcQuery.account.me.queryKey(), ACCOUNT);
+      await router.load();
+      await waitForPage(router, "/_app/");
+      const queryFn = vi
+        .fn<() => Promise<string>>()
+        .mockRejectedValueOnce(new TenonRemoteException(definition))
+        .mockResolvedValueOnce("current");
+      const observer = new QueryObserver(queryClient, { queryKey: ["stale-read"], queryFn });
+      const unsubscribe = observer.subscribe(() => {});
+
+      await vi.waitFor(() => expect(observer.getCurrentResult().data).toBe("current"));
+
+      expect(queryFn).toHaveBeenCalledTimes(2);
+      expect(getSession).toHaveBeenCalledOnce();
+      expect(signOut).not.toHaveBeenCalled();
+      expect(startPageLoad).not.toHaveBeenCalled();
+      expect(router.state.location.href).toBe("/?tab=users");
+      expect(queryClient.getQueryData(orpcQuery.account.me.queryKey())).toStrictEqual(ACCOUNT);
+      unsubscribe();
+      queryClient.clear();
+    }
+  });
+
+  it("refetches once and verifies once when a live session's query keeps failing", async () => {
+    getSession.mockResolvedValue(LIVE_SESSION);
+    const router = createClientRouter("/");
+    const { queryClient } = router.options.context;
+    queryClient.setQueryData(orpcQuery.account.me.queryKey(), ACCOUNT);
+    await router.load();
+    await waitForPage(router, "/_app/");
+    const error = new TenonRemoteException(TENON_ERRORS.UNAUTHORIZED);
+    const queryFn = vi.fn<() => Promise<string>>().mockRejectedValue(error);
+    const observer = new QueryObserver(queryClient, { queryKey: ["rejected-read"], queryFn });
+    const unsubscribe = observer.subscribe(() => {});
+
+    await vi.waitFor(() => expect(queryFn).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(observer.getCurrentResult().fetchStatus).toBe("idle"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(queryFn).toHaveBeenCalledTimes(2);
+    expect(observer.getCurrentResult().error).toBe(error);
+    expect(getSession).toHaveBeenCalledOnce();
+    expect(signOut).not.toHaveBeenCalled();
+    expect(startPageLoad).not.toHaveBeenCalled();
+    expect(queryClient.getQueryData(orpcQuery.account.me.queryKey())).toStrictEqual(ACCOUNT);
+    unsubscribe();
+    queryClient.clear();
+  });
+
+  it("verifies simultaneous session failures with one get-session request", async () => {
+    const verification = Promise.withResolvers<typeof LIVE_SESSION>();
+    getSession.mockReturnValueOnce(verification.promise);
+    const router = createClientRouter("/");
+    const { queryClient } = router.options.context;
+    queryClient.setQueryData(orpcQuery.account.me.queryKey(), ACCOUNT);
+    await router.load();
+    await waitForPage(router, "/_app/");
+    const error = new TenonRemoteException(TENON_ERRORS.UNAUTHORIZED);
+    const reads = ["first", "second"].map((name) => {
+      const queryFn = vi
+        .fn<() => Promise<string>>()
+        .mockRejectedValueOnce(error)
+        .mockResolvedValueOnce(name);
+      const observer = new QueryObserver(queryClient, {
+        queryKey: ["simultaneous", name],
+        queryFn,
+      });
+      return { name, queryFn, observer, unsubscribe: observer.subscribe(() => {}) };
+    });
+    const write = new MutationObserver(queryClient, {
+      mutationFn: async () => {
+        throw error;
+      },
+    });
+
+    await expect(write.mutate()).rejects.toBe(error);
+    await vi.waitFor(() => {
+      for (const read of reads) {
+        expect(read.observer.getCurrentResult().error).toBe(error);
+      }
+    });
+    expect(getSession).toHaveBeenCalledOnce();
+    verification.resolve(LIVE_SESSION);
+
+    await vi.waitFor(() => {
+      for (const read of reads) {
+        expect(read.observer.getCurrentResult().data).toBe(read.name);
+      }
+    });
+    expect(reads.map((read) => read.queryFn.mock.calls.length)).toStrictEqual([2, 2]);
+    expect(getSession).toHaveBeenCalledOnce();
+    expect(signOut).not.toHaveBeenCalled();
+    expect(startPageLoad).not.toHaveBeenCalled();
+    expect(write.getCurrentResult().error).toBe(error);
+    expect(router.state.location.href).toBe("/");
+    expect(queryClient.getQueryData(orpcQuery.account.me.queryKey())).toStrictEqual(ACCOUNT);
+    for (const read of reads) {
+      read.unsubscribe();
+    }
+    queryClient.clear();
+  });
+
+  it("keeps the session when get-session fails and verifies again on a later failure", async () => {
+    getSession.mockRejectedValueOnce(new TenonCommunicationException("network"));
+    const router = createClientRouter("/");
+    const { queryClient } = router.options.context;
+    queryClient.setQueryData(orpcQuery.account.me.queryKey(), ACCOUNT);
+    await router.load();
+    await waitForPage(router, "/_app/");
+    const error = new TenonRemoteException(TENON_ERRORS.UNAUTHORIZED);
+    const operation = new MutationObserver(queryClient, {
+      mutationFn: async () => {
+        throw error;
+      },
+    });
+
+    await expect(operation.mutate()).rejects.toBe(error);
+    await vi.waitFor(() => expect(getSession).toHaveBeenCalledOnce());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(signOut).not.toHaveBeenCalled();
+    expect(startPageLoad).not.toHaveBeenCalled();
+    expect(queryClient.getQueryData(orpcQuery.account.me.queryKey())).toStrictEqual(ACCOUNT);
+    await expect(operation.mutate()).rejects.toBe(error);
+    await vi.waitFor(() => expect(startPageLoad).toHaveBeenCalled());
+    expect(startPageLoad.mock.calls).toStrictEqual([["/sign-in?reason=expired&redirect=%2F"]]);
+    expect(getSession).toHaveBeenCalledTimes(2);
+    queryClient.clear();
+  });
+
+  it("leaves session failures of a mutation that opts out to its page without verification", async () => {
+    const router = createClientRouter("/");
+    const { queryClient } = router.options.context;
+    queryClient.setQueryData(orpcQuery.account.me.queryKey(), ACCOUNT);
+    await router.load();
+    await waitForPage(router, "/_app/");
+    const error = new TenonRemoteException(TENON_ERRORS.UNAUTHORIZED);
+
+    await expect(
+      new MutationObserver(queryClient, {
+        mutationFn: async () => {
+          throw error;
+        },
+        meta: { sessionRecovery: false },
+      }).mutate(),
+    ).rejects.toBe(error);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(getSession).not.toHaveBeenCalled();
+    expect(signOut).not.toHaveBeenCalled();
+    expect(startPageLoad).not.toHaveBeenCalled();
+    expect(router.state.location.href).toBe("/");
+    expect(queryClient.getQueryData(orpcQuery.account.me.queryKey())).toStrictEqual(ACCOUNT);
     queryClient.clear();
   });
 });

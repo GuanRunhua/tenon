@@ -70,7 +70,26 @@ it("reserves central recovery for business session failures", async () => {
       }).mutate(),
     ).rejects.toBe(error);
   }
-  expect(onAuthError.mock.calls).toStrictEqual([["UNAUTHORIZED"], ["ACCOUNT_DISABLED"]]);
+  expect(onAuthError.mock.calls).toStrictEqual([
+    ["UNAUTHORIZED", undefined],
+    ["ACCOUNT_DISABLED", undefined],
+  ]);
+  client.clear();
+});
+
+it("names the failing query so recovery can refetch it after verifying the session", async () => {
+  const onAuthError = vi.fn<Parameters<typeof createQueryClient>[0]["onAuthError"]>();
+  const client = createQueryClient({ onAuthError });
+  const error = new TenonRemoteException(TENON_ERRORS.UNAUTHORIZED);
+  await expect(
+    client.query({
+      queryKey: ["stale-read", { page: 2 }],
+      queryFn: async () => {
+        throw error;
+      },
+    }),
+  ).rejects.toBe(error);
+  expect(onAuthError.mock.calls).toStrictEqual([["UNAUTHORIZED", ["stale-read", { page: 2 }]]]);
   client.clear();
 });
 

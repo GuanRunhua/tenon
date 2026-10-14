@@ -26,7 +26,7 @@ type AppearanceSnapshot = {
   isChanging: boolean;
   failure: AppearanceFailure | undefined;
 };
-type AppearanceOperation = { before: Appearance; accountId: string | null; canSave: boolean };
+type AppearanceOperation = { before: Appearance; canSave: boolean };
 type AppearanceAccount = { id: string; isPasswordSetupRequired: boolean; appearance: Appearance };
 
 const SERVER_SNAPSHOT: AppearanceSnapshot = {
@@ -259,11 +259,7 @@ export function beginAppearanceChange() {
   ) {
     return undefined;
   }
-  operation = {
-    before: snapshot.appearance,
-    accountId: snapshot.accountId,
-    canSave: snapshot.canSave,
-  };
+  operation = { before: snapshot.appearance, canSave: snapshot.canSave };
   publish({ ...snapshot, isChanging: true, failure: undefined });
   return operation;
 }

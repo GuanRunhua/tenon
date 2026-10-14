@@ -10,10 +10,8 @@ import { createWatermarkTile } from "./utils/watermark-tile.util.ts";
 // Body ownership avoids transformed frame ancestors; difference blending adapts to each real backdrop.
 export function Watermark() {
   const { appearance, canSave, accountId } = useAppearance();
-  const { account, identity } = useCurrentAccount();
-  const isEligible = Boolean(
-    identity && canSave && account?.id === accountId && !account?.isPasswordSetupRequired,
-  );
+  const { account } = useCurrentAccount();
+  const isEligible = canSave && account?.id === accountId && !account?.isPasswordSetupRequired;
   const isActive = isEligible && appearance.isWatermarkEnabled;
   const time = useMinuteTime(isActive && appearance.hasWatermarkTime);
   const lines = [
@@ -41,7 +39,7 @@ export function Watermark() {
     render();
     document.fonts?.addEventListener("loadingdone", render);
     return () => document.fonts?.removeEventListener("loadingdone", render);
-  }, [isActive, text, identity, appearance.themeProfile]);
+  }, [isActive, text, appearance.themeProfile]);
   if (!isActive || !text.trim()) {
     return null;
   }

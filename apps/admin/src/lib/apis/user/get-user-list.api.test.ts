@@ -153,7 +153,7 @@ it.each(WRONG_MODE_CASES)("rejects a wrong-mode response for a checked %s caller
   const options = getUserListQueryOptions(
     mode === "cursor" ? { pagination: "cursor" } : { pagination: "offset" },
   );
-  await expect(cache.fetchQuery(options)).rejects.toMatchObject({ name: "ZodError" });
+  await expect(cache.query(options)).rejects.toMatchObject({ name: "ZodError" });
   expect(cache.getQueryData(options.queryKey)).toBeUndefined();
   expect(fetch).toHaveBeenCalledOnce();
   cache.clear();
@@ -203,7 +203,7 @@ it.each(ROLE_REQUEST_MODES)(
         Response.json({ json: pagination === "cursor" ? CURSOR_PAGE : FIRST_PAGE }),
       );
     const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    await cache.fetchQuery(options);
+    await cache.query(options);
     const body = fetch.mock.calls[0]?.[1]?.body;
     if (typeof body !== "string") {
       throw new Error("Expected the native SDK serialized request body");

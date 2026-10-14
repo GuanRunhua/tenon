@@ -12,13 +12,8 @@ type SettingsInfoProps = { label: string; note: string };
 // Pointer focus leaves activation to the primitive; keyboard focus discovers the note directly.
 export function SettingsInfo({ label, note }: SettingsInfoProps) {
   const { t } = useTranslation(["common"]);
-  const { isActive, identity } = useSettingsPanel();
-  const [previousIdentity, setPreviousIdentity] = useState(identity);
+  const { isActive } = useSettingsPanel();
   const [isOpen, setIsOpen] = useState(false);
-  if (previousIdentity !== identity) {
-    setPreviousIdentity(identity);
-    setIsOpen(false);
-  }
   if (!isActive && isOpen) {
     setIsOpen(false);
   }

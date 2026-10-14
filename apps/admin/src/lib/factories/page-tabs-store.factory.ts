@@ -1,7 +1,7 @@
 import { flushSync } from "react-dom";
 import { createStore } from "zustand";
 
-import { getAccountCacheIdentity, getCachedAccount } from "#/lib/apis/account/me.api.ts";
+import { getCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { HOME_TAB } from "#/lib/constants/tabs.constants.ts";
 import type {
   PageTab,
@@ -45,10 +45,10 @@ function restoreTabs(router: AppRouter, accountId: string) {
 }
 
 // One signed-in session's tab store. `attach` starts persistence and returns its cleanup; every
-// asynchronous completion and storage write must still own the same authenticated session.
+// asynchronous completion and storage write still needs the store's account cached, which a session
+// end removes before its page load.
 export function createPageTabsStore(router: AppRouter, accountId: string) {
   const { queryClient, i18n } = router.options.context;
-  const identity = getAccountCacheIdentity(queryClient);
   // Unique per store, so neither an earlier page load's nor an earlier session's history entry matches.
   const navigationPrefix = `${performance.timeOrigin}:${performance.now()}`;
   let navigationCount = 0;
@@ -67,12 +67,7 @@ export function createPageTabsStore(router: AppRouter, accountId: string) {
   }
 
   function ownsSession() {
-    return (
-      isAttached &&
-      identity !== undefined &&
-      getAccountCacheIdentity(queryClient) === identity &&
-      getCachedAccount(queryClient)?.id === accountId
-    );
+    return isAttached && getCachedAccount(queryClient)?.id === accountId;
   }
 
   const store = createStore<PageTabsState>()((set, get) => {

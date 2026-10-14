@@ -1,7 +1,7 @@
 import { createMemoryHistory, createRoute } from "@tanstack/react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { removeCachedAccount, setCachedAccount } from "#/lib/apis/account/me.api.ts";
+import { leaveSession, setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { TABS_STORAGE_KEY } from "#/lib/constants/tabs.constants.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import type { PageTab } from "#/lib/types/tabs.types.ts";
@@ -11,6 +11,10 @@ import { getRouter } from "#/router.tsx";
 import { appearanceSchema } from "@tenon/contracts/schemas";
 
 import { createPageTabsStore } from "./page-tabs-store.factory.ts";
+
+// Node has no document navigation; a session end is observed as a requested page load.
+const { startPageLoad } = vi.hoisted(() => ({ startPageLoad: vi.fn<(href: string) => void>() }));
+vi.mock("#/lib/utils/page-load.util.ts", () => ({ startPageLoad }));
 
 const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
   id: "019a17e4-3c4b-7000-8000-000000000002",
@@ -41,6 +45,7 @@ afterEach(() => {
   for (const cleanup of cleanups.splice(0).reverse()) {
     cleanup();
   }
+  startPageLoad.mockReset();
   vi.unstubAllGlobals();
 });
 
@@ -114,12 +119,13 @@ it("persists the cleaned restored list when attached and every change until deta
   expect(paths(readTabsCache(ACCOUNT.id))).toStrictEqual(["/", A.path, B.path]);
 });
 
-it("refuses actions and storage writes once sign-out removes the account Query", async () => {
+it("refuses actions and storage writes once the session ends, while its page load is pending", async () => {
   const { store, attach, queryClient } = await createStore();
   attach();
 
-  removeCachedAccount(queryClient);
+  leaveSession(queryClient, "/sign-in");
   expect(storage.has(TABS_STORAGE_KEY)).toBe(false);
+  expect(startPageLoad).toHaveBeenCalledExactlyOnceWith("/sign-in");
 
   await store.getState().closeTabs(B.path, "one");
   store.getState().reportTitle(A.path, "Alpha");

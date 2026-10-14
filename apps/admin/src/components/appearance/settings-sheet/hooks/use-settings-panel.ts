@@ -1,10 +1,7 @@
 import { createContext, useContext } from "react";
 
-import type { useCurrentAccount } from "#/hooks/use-current-account.ts";
-
 type SettingsPanelScope = {
   isActive: boolean;
-  identity: ReturnType<typeof useCurrentAccount>["identity"];
   generalDraftEpoch: number;
   colorDraftEpoch: number;
 };

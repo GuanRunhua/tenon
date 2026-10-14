@@ -12,11 +12,7 @@ import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { LanguageSelector } from "#/components/locale/language-selector/language-selector.tsx";
-import {
-  getCachedAccount,
-  removeCachedAccount,
-  setCachedAccount,
-} from "#/lib/apis/account/me.api.ts";
+import { getCachedAccount, setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { applyLocale } from "#/lib/utils/locale.util.ts";
@@ -168,26 +164,6 @@ it("keeps uncertain recovery visible in General after Header disappears without 
     ),
   ).toBe(true);
   expect(request).toHaveBeenCalledOnce();
-});
-it("discards retired same-account locale writes without refreshing the new owner", async () => {
-  const fixture = await mount();
-  fixture.i18n.addResourceBundle("zh-CN", "common", enCommon);
-  const pending = Promise.withResolvers<Response>();
-  const request = vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
-  const invalidate = vi.spyOn(fixture.router, "invalidate");
-  await chooseChinese();
-  await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
-  await act(async () => {
-    removeCachedAccount(fixture.queryClient);
-    setCachedAccount(fixture.queryClient, fixture.account);
-  });
-  await act(async () =>
-    pending.resolve(Response.json({ json: { ...fixture.account, locale: "zh-CN" } })),
-  );
-  await vi.waitFor(() => expect(triggers().every((button) => !button.disabled)).toBe(true));
-  expect(invalidate).not.toHaveBeenCalled();
-  expect(fixture.i18n.language).toBe("en");
-  expect(getCachedAccount(fixture.queryClient)?.locale).toBe("en");
 });
 it("shares completion recovery after an acknowledged locale save and never offers another write", async () => {
   const fixture = await mount();

@@ -1,9 +1,7 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useRouteContext, useRouter } from "@tanstack/react-router";
 import { createContext, useContext, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { getAccountCacheIdentity, getCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { useUpdateLocale } from "#/lib/apis/account/update-locale.api.ts";
 import { getErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { applyLocale, loadLocale } from "#/lib/utils/locale.util.ts";
@@ -16,7 +14,6 @@ export function useCreateLocaleChange() {
   // The application and guest layouts both put the current account in route context.
   const { me } = useRouteContext({ strict: false });
   const router = useRouter();
-  const queryClient = useQueryClient();
   const isChanging = useRef(false);
   const mutation = useUpdateLocale();
   const [isBusy, setIsBusy] = useState(false);
@@ -34,13 +31,6 @@ export function useCreateLocaleChange() {
     ) {
       return "ignored";
     }
-    const origin = getAccountCacheIdentity(queryClient);
-    const isCurrentOperation = () =>
-      getAccountCacheIdentity(queryClient) === origin &&
-      getCachedAccount(queryClient)?.id === me?.id;
-    if (!isCurrentOperation()) {
-      return "ignored";
-    }
     isChanging.current = true;
     setIsBusy(true);
     // A new choice clears the previous failure, whether a failed save or a failed file load.
@@ -55,36 +45,23 @@ export function useCreateLocaleChange() {
         try {
           await loadLocale(i18n, parsed.data);
         } catch {
-          if (isCurrentOperation()) {
-            setIsLoadFailed(true);
-          }
-          return isCurrentOperation() ? "failed" : "ignored";
-        }
-        if (!isCurrentOperation()) {
-          return "ignored";
+          setIsLoadFailed(true);
+          return "failed";
         }
         await mutation.mutateAsync({ locale: parsed.data });
         hasSaved = true;
-        if (!isCurrentOperation()) {
-          return "ignored";
-        }
         // The saved account replaced the cached one; rerun the layout to apply its language.
         await router.invalidate();
       } else {
         try {
-          await applyLocale(i18n, parsed.data, isCurrentOperation);
+          await applyLocale(i18n, parsed.data);
         } catch {
-          if (isCurrentOperation()) {
-            setIsLoadFailed(true);
-          }
-          return isCurrentOperation() ? "failed" : "ignored";
+          setIsLoadFailed(true);
+          return "failed";
         }
       }
-      return isCurrentOperation() ? "completed" : "ignored";
+      return "completed";
     } catch (error) {
-      if (!isCurrentOperation()) {
-        return "ignored";
-      }
       // Mutation failures retain their own error; a later refresh failure must not imply the save failed.
       if (hasSaved) {
         setHasCompletionFailed(true);

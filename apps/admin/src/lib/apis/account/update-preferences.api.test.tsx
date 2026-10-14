@@ -5,9 +5,10 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
+import { PERMISSION } from "@tenon/contracts/permissions";
 import { TENON_ERRORS, TenonCommunicationException } from "@tenon/exceptions";
 
-import { getCachedAccount, removeCachedAccount, setCachedAccount } from "./me.api.ts";
+import { getCachedAccount, meQueryOptions, setCachedAccount } from "./me.api.ts";
 import { useUpdateLocale } from "./update-locale.api.ts";
 import { useUpdatePreferences } from "./update-preferences.api.ts";
 
@@ -80,95 +81,56 @@ it("serializes language and appearance writes and caches the latest complete acc
   queryClient.clear();
 });
 
-it("does not resurrect a removed cache or overwrite a new login, including the same account", async () => {
-  const cases = ["signed-out", "different-account", "same-account"] as const;
-  expect(cases).toHaveLength(3);
-  for (const kind of cases) {
-    const queryClient = new QueryClient();
-    setCachedAccount(queryClient, ACCOUNT);
-    const { preferences } = renderMutations(queryClient);
-    const pending = Promise.withResolvers<Response>();
-    const fetch = vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
-    const writing = preferences.mutateAsync({ themeMode: "dark" });
-    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
-    removeCachedAccount(queryClient);
-    const replacement = {
-      ...ACCOUNT,
-      id: kind === "different-account" ? "019a17e4-3c4b-7000-8000-000000000002" : ACCOUNT.id,
-    };
-    if (kind !== "signed-out") {
-      setCachedAccount(queryClient, replacement);
-    }
-    pending.resolve(
-      Response.json({
-        json: { ...ACCOUNT, appearance: { ...DEFAULT_APPEARANCE, themeMode: "dark" } },
-      }),
-    );
-    await writing;
-    expect(getCachedAccount(queryClient)).toStrictEqual(
-      kind === "signed-out" ? undefined : replacement,
-    );
-    fetch.mockRestore();
-    queryClient.clear();
-  }
-});
-
-it("cancels queued preference requests when their original session has ended", async () => {
+it("keeps a preference ACK over a read begun before it and replaces an earlier read entirely", async () => {
   const cases = [
-    ["appearance", "signed-out"],
-    ["appearance", "different-account"],
-    ["appearance", "same-account"],
-    ["locale", "signed-out"],
-    ["locale", "different-account"],
-    ["locale", "same-account"],
+    ["appearance", "read-last"],
+    ["appearance", "write-last"],
+    ["locale", "read-last"],
+    ["locale", "write-last"],
   ] as const;
-  expect(cases).toHaveLength(6);
-  for (const [kind, nextSession] of cases) {
-    const queryClient = new QueryClient();
+  expect(cases).toHaveLength(4);
+  for (const [kind, order] of cases) {
+    const queryClient = createQueryClient({ onAuthError() {} });
     setCachedAccount(queryClient, ACCOUNT);
     const { preferences, locale } = renderMutations(queryClient);
-    const first = Promise.withResolvers<Response>();
+    const read = Promise.withResolvers<Response>();
+    const write = Promise.withResolvers<Response>();
     const fetch = vi
       .spyOn(globalThis, "fetch")
-      .mockReturnValueOnce(first.promise)
-      .mockResolvedValue(Response.json({ json: ACCOUNT }));
-    const writing =
-      kind === "appearance"
-        ? locale.mutateAsync({ locale: "zh-CN" })
-        : preferences.mutateAsync({ themeMode: "dark" });
+      .mockImplementation(async (url) =>
+        url === "/api/rpc/account/me" ? read.promise : write.promise,
+      );
+    const reading = queryClient.query({ ...meQueryOptions, staleTime: 0 });
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-    const queued =
+    const writing =
       kind === "appearance"
         ? preferences.mutateAsync({ themeMode: "dark" })
         : locale.mutateAsync({ locale: "zh-CN" });
-    const settled = queued.then(
-      () => undefined,
-      (error: unknown) => error,
-    );
-    await vi.waitFor(() => {
-      expect(
-        queryClient
-          .getMutationCache()
-          .getAll()
-          .filter((mutation) => mutation.state.isPaused),
-      ).toHaveLength(1);
-    });
-    removeCachedAccount(queryClient);
-    const replacement = {
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    // The server computes the ACK at commit, so it also carries grants changed after the read began.
+    const acknowledged = {
       ...ACCOUNT,
-      id: nextSession === "different-account" ? "019a17e4-3c4b-7000-8000-000000000002" : ACCOUNT.id,
+      permissions: [PERMISSION.USER.READ],
+      ...(kind === "appearance"
+        ? { appearance: { ...ACCOUNT.appearance, themeMode: "dark" } }
+        : { locale: "zh-CN" }),
     };
-    if (nextSession !== "signed-out") {
-      setCachedAccount(queryClient, replacement);
+    let nameBeforeAck: string | undefined;
+    if (order === "read-last") {
+      nameBeforeAck = getCachedAccount(queryClient)?.name;
+      write.resolve(Response.json({ json: acknowledged }));
+      await writing;
+      read.resolve(Response.json({ json: { ...ACCOUNT, name: "Older read" } }));
+    } else {
+      read.resolve(Response.json({ json: { ...ACCOUNT, name: "Earlier read" } }));
+      await reading;
+      nameBeforeAck = getCachedAccount(queryClient)?.name;
+      write.resolve(Response.json({ json: acknowledged }));
     }
-    first.resolve(Response.json({ json: ACCOUNT }));
-    await writing;
-    expect(await settled).toBeInstanceOf(TenonCommunicationException);
-    expect(await settled).toMatchObject({ reason: "cancelled" });
-    expect(fetch).toHaveBeenCalledOnce();
-    expect(getCachedAccount(queryClient)).toStrictEqual(
-      nextSession === "signed-out" ? undefined : replacement,
-    );
+    await Promise.all([reading, writing]);
+    expect(nameBeforeAck).toBe(order === "read-last" ? ACCOUNT.name : "Earlier read");
+    expect(getCachedAccount(queryClient)).toStrictEqual(acknowledged);
+    expect(fetch).toHaveBeenCalledTimes(2);
     queryClient.clear();
     fetch.mockRestore();
   }
@@ -201,49 +163,7 @@ it("reports offline preference writes immediately instead of silently resuming t
   }
 });
 
-it("does not recover the new session for a previous session's late authentication error", async () => {
-  const cases = [
-    ["appearance", TENON_ERRORS.UNAUTHORIZED],
-    ["appearance", TENON_ERRORS.ACCOUNT_DISABLED],
-    ["locale", TENON_ERRORS.UNAUTHORIZED],
-    ["locale", TENON_ERRORS.ACCOUNT_DISABLED],
-  ] as const;
-  expect(cases).toHaveLength(4);
-  for (const [kind, error] of cases) {
-    const recovery = vi.fn<Parameters<typeof createQueryClient>[0]["onAuthError"]>();
-    const queryClient = createQueryClient({ onAuthError: recovery });
-    setCachedAccount(queryClient, ACCOUNT);
-    const { preferences, locale } = renderMutations(queryClient);
-    const pending = Promise.withResolvers<Response>();
-    const fetch = vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
-    const writing =
-      kind === "appearance"
-        ? preferences.mutateAsync({ themeMode: "dark" })
-        : locale.mutateAsync({ locale: "zh-CN" });
-    const settled = writing.catch((failure: unknown) => failure);
-    await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-    removeCachedAccount(queryClient);
-    const replacement = { ...ACCOUNT, id: "019a17e4-3c4b-7000-8000-000000000002" };
-    setCachedAccount(queryClient, replacement);
-    pending.resolve(
-      Response.json(
-        {
-          json: { defined: true, code: error.code, message: error.message, data: { tenon: error } },
-        },
-        { status: error.code === TENON_ERRORS.UNAUTHORIZED.code ? 401 : 403 },
-      ),
-    );
-    const failure = await settled;
-    expect(recovery).not.toHaveBeenCalled();
-    expect(failure).toBeInstanceOf(TenonCommunicationException);
-    expect(failure).toMatchObject({ reason: "cancelled" });
-    expect(getCachedAccount(queryClient)).toStrictEqual(replacement);
-    queryClient.clear();
-    fetch.mockRestore();
-  }
-});
-
-it("still sends current-session authentication failures through global recovery", async () => {
+it("sends preference authentication failures to global session recovery", async () => {
   const cases = [
     ["appearance", TENON_ERRORS.UNAUTHORIZED],
     ["appearance", TENON_ERRORS.ACCOUNT_DISABLED],
@@ -269,7 +189,7 @@ it("still sends current-session authentication failures through global recovery"
         ? preferences.mutateAsync({ themeMode: "dark" })
         : locale.mutateAsync({ locale: "zh-CN" });
     await expect(writing).rejects.toMatchObject({ code: error.code });
-    expect(recovery).toHaveBeenCalledExactlyOnceWith(error.code);
+    expect(recovery).toHaveBeenCalledExactlyOnceWith(error.code, undefined);
     queryClient.clear();
     fetch.mockRestore();
   }

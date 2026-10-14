@@ -1,4 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
+import type { QueryKey } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { I18nextProvider } from "react-i18next";
 
@@ -7,7 +8,8 @@ import { PageNotFound } from "#/components/errors/page-not-found/page-not-found.
 import { RouteError } from "#/components/errors/route-error/route-error.tsx";
 import { MessageViewport } from "#/components/layout/message-viewport/message-viewport.tsx";
 import { Toaster } from "#/components/ui/toast.tsx";
-import { getCachedAccount, removeCachedAccount } from "#/lib/apis/account/me.api.ts";
+import { getCachedAccount, leaveSession } from "#/lib/apis/account/me.api.ts";
+import { loadSession } from "#/lib/apis/auth/get-session.api.ts";
 import { signOut } from "#/lib/apis/auth/sign-out.api.ts";
 import { MAIN_CONTENT_ID } from "#/lib/constants/navigation.constants.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
@@ -19,22 +21,25 @@ import { routeTree } from "./route-tree.gen.ts";
 // Router-local caches and recovery state keep independent browser roots isolated.
 export function getRouter() {
   let sessionRecovery: Promise<void> | undefined;
+  // Queries that failed while one recovery verifies the session; a live session refetches them.
+  let failedQueryKeys: QueryKey[] = [];
   const queryClient = createQueryClient({
-    onAuthError: (code) => {
-      if (
-        sessionRecovery ||
-        (code === TENON_ERRORS.UNAUTHORIZED.code && !getCachedAccount(queryClient))
-      ) {
+    onAuthError: (code, queryKey) => {
+      if (code === TENON_ERRORS.UNAUTHORIZED.code && !getCachedAccount(queryClient)) {
         return;
       }
-      sessionRecovery = (
-        code === TENON_ERRORS.ACCOUNT_DISABLED.code ? endDisabledSession() : endExpiredSession()
+      if (queryKey) {
+        failedQueryKeys.push(queryKey);
+      }
+      sessionRecovery ??= recoverSession(
+        code === TENON_ERRORS.ACCOUNT_DISABLED.code ? endDisabledSession : endExpiredSession,
       )
         .catch(() => {
           // The original request still owns its visible failure; a failed recovery can be attempted manually.
         })
         .finally(() => {
           sessionRecovery = undefined;
+          failedQueryKeys = [];
         });
     },
   });
@@ -64,20 +69,36 @@ export function getRouter() {
     ),
   });
 
+  // A reply sent with an older cookie, such as one begun before password rotation, must not end the
+  // current session: only a session native Auth no longer finds ends. A failed check keeps it.
+  async function recoverSession(endSession: () => Promise<void>) {
+    if (!(await loadSession())) {
+      await endSession();
+      return;
+    }
+    // Awaiting the refetch keeps its own failure inside this recovery, so a server that keeps
+    // rejecting the request cannot start a verification loop.
+    const queryKeys = failedQueryKeys;
+    failedQueryKeys = [];
+    await Promise.all(
+      queryKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey, exact: true })),
+    );
+  }
+
   // The layouts resolve a first unauthenticated visit; only an established session expires here.
   async function endExpiredSession() {
-    removeCachedAccount(queryClient);
-    await router.navigate({
+    const { href } = router.buildLocation({
       to: "/sign-in",
       search: { reason: "expired", redirect: router.state.location.href },
     });
+    leaveSession(queryClient, href);
   }
 
   // The API rejects a disabled account's session on every request; end it so sign-in loads as a guest.
   async function endDisabledSession() {
     await signOut();
-    removeCachedAccount(queryClient);
-    await router.navigate({ to: "/sign-in", search: { reason: "disabled" } });
+    const { href } = router.buildLocation({ to: "/sign-in", search: { reason: "disabled" } });
+    leaveSession(queryClient, href);
   }
 
   return router;

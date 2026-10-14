@@ -6,13 +6,8 @@ import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { appearanceSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
-import { getAccountSessionsQueryOptions, clearAccountSessionsCache } from "./get-sessions.api.ts";
-import {
-  getAccountCacheIdentity,
-  getCachedAccount,
-  removeCachedAccount,
-  setCachedAccount,
-} from "./me.api.ts";
+import { getAccountSessionsQueryOptions, resetAccountSessions } from "./get-sessions.api.ts";
+import { getCachedAccount, removeCachedAccount, setCachedAccount } from "./me.api.ts";
 
 const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
   id: "019a17e4-3c4b-7000-8000-000000000001",
@@ -42,7 +37,7 @@ it("caches only validated safe session fields using the generated native query",
     .spyOn(globalThis, "fetch")
     .mockResolvedValue(Response.json({ json: { items: [{ ...SESSION, token: "private" }] } }));
   const options = getAccountSessionsQueryOptions();
-  expect(await cache.fetchQuery(options)).toStrictEqual({ items: [SESSION] });
+  expect(await cache.query(options)).toStrictEqual({ items: [SESSION] });
   expect(request.mock.calls[0]?.[0]).toBe("/api/rpc/account/listSessions");
   expect(cache.getQueryData(options.queryKey)).toStrictEqual({ items: [SESSION] });
   cache.clear();
@@ -62,12 +57,11 @@ it("retires private device data through authentication removal including same-us
 });
 
 it.each(["success", "unauthorized"] as const)(
-  "discards an old session read's %s after password rotation without retiring account identity",
+  "keeps the rotated device list when an old-cookie read's %s arrives after rotation",
   async (outcome) => {
     const onAuthError = vi.fn<() => void>();
     const cache = createQueryClient({ onAuthError });
     setCachedAccount(cache, ACCOUNT);
-    const identity = getAccountCacheIdentity(cache);
     const pending = Promise.withResolvers<Response>();
     const fresh = { items: [{ ...SESSION, id: "019a17e4-3c4b-7000-8000-000000000003" }] };
     const request = vi
@@ -77,8 +71,9 @@ it.each(["success", "unauthorized"] as const)(
     const observer = new QueryObserver(cache, getAccountSessionsQueryOptions());
     const unsubscribe = observer.subscribe(() => {});
     await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
-    clearAccountSessionsCache(cache);
-    await cache.fetchQuery(getAccountSessionsQueryOptions());
+    // What a password ACK does: reset cancels the old-cookie read and rereads for the observer from empty.
+    await resetAccountSessions(cache);
+    expect(cache.getQueryData(getAccountSessionsQueryOptions().queryKey)).toStrictEqual(fresh);
     pending.resolve(
       outcome === "success"
         ? Response.json({ json: { items: [SESSION] } })
@@ -96,9 +91,9 @@ it.each(["success", "unauthorized"] as const)(
     );
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(cache.getQueryData(getAccountSessionsQueryOptions().queryKey)).toStrictEqual(fresh);
-    expect(getAccountCacheIdentity(cache)).toBe(identity);
     expect(getCachedAccount(cache)).toStrictEqual(ACCOUNT);
     expect(onAuthError).not.toHaveBeenCalled();
+    expect(request).toHaveBeenCalledTimes(2);
     unsubscribe();
     cache.clear();
   },

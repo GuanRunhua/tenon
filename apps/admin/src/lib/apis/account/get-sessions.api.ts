@@ -3,51 +3,28 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
 import { listSessionsOutputSchema } from "@tenon/contracts/schemas";
-import { TenonCommunicationException } from "@tenon/exceptions";
 
-const SESSION_CACHE_GENERATIONS = new WeakMap<QueryClient, object>();
-
-// A device-read generation can retire during password rotation while account, tabs and appearance stay mounted.
-export function getAccountSessionsCacheIdentity(queryClient: QueryClient) {
-  let identity = SESSION_CACHE_GENERATIONS.get(queryClient);
-  if (!identity) {
-    identity = {};
-    SESSION_CACHE_GENERATIONS.set(queryClient, identity);
-  }
-  return identity;
-}
-
-// Preserve the generated key/full context and reject retired replies before global auth recovery sees them.
-// Account removal rotates this generation first, so it alone retires replies from any older owner.
+// Preserve the generated key/full context; the cache holds only the validated safe session fields.
 export function getAccountSessionsQueryOptions() {
   const original = orpcQuery.account.listSessions.queryOptions();
   return queryOptions({
     queryKey: original.queryKey,
     staleTime: 0,
-    queryFn: async (context: Parameters<typeof original.queryFn>[0]) => {
-      const generation = getAccountSessionsCacheIdentity(context.client);
-      const isCurrent = () =>
-        !context.signal.aborted && generation === getAccountSessionsCacheIdentity(context.client);
-      try {
-        const response = await original.queryFn(context);
-        if (!isCurrent()) {
-          throw new TenonCommunicationException("cancelled");
-        }
-        return listSessionsOutputSchema.parse(response);
-      } catch (error) {
-        if (!isCurrent()) {
-          throw new TenonCommunicationException("cancelled", { cause: error });
-        }
-        throw error;
-      }
-    },
+    queryFn: async (context: Parameters<typeof original.queryFn>[0]) =>
+      listSessionsOutputSchema.parse(await original.queryFn(context)),
   });
 }
 
-// Auth removal and successful password rotation discard old UUID/isCurrent snapshots and outstanding reads.
+// Authentication removal discards the previous account's device snapshot.
 export function clearAccountSessionsCache(queryClient: QueryClient) {
-  SESSION_CACHE_GENERATIONS.set(queryClient, {});
   queryClient.removeQueries({ queryKey: orpcQuery.account.listSessions.key() });
+}
+
+// Password rotation changes the current device and signs the others out, so the old list is never
+// shown again: resetting cancels reads sent with the old cookie, observers reread from an empty list
+// and unobserved copies are dropped.
+export function resetAccountSessions(queryClient: QueryClient) {
+  return queryClient.resetQueries({ queryKey: orpcQuery.account.listSessions.key() });
 }
 
 // Confirmed device writes refresh this family's observers without changing their page or account owner.

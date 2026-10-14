@@ -1,9 +1,7 @@
 import { RiUserLine, RiLogoutBoxRLine } from "@remixicon/react";
-import { Link, useNavigate, useRouteContext } from "@tanstack/react-router";
-import { useState } from "react";
+import { Link, useRouteContext } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
-import { CompletedAction } from "#/components/errors/completed-action/completed-action.tsx";
 import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -20,26 +18,14 @@ import { useSignOut } from "#/lib/apis/auth/sign-out.api.ts";
 import { getErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 
 // The signed-in account and sign-out. The menu stays open while signing out, so a failure shows
-// beside the action; a completed sign-out only retries navigation and never signs out again.
+// beside the action; an acknowledged sign-out loads sign-in as a new page and never repeats.
 export function AccountMenu() {
   const { t } = useTranslation(["common"]);
   const { me: initialAccount } = useRouteContext({ from: "/_app" });
   const { account } = useCurrentAccount();
   const me = account ?? initialAccount;
-  const navigate = useNavigate();
-  const [hasCompleted, setHasCompleted] = useState(false);
-  // Continue after server acknowledgement without sending another sign-out request.
-  async function continueToPage() {
-    await navigate({ to: "/sign-in" });
-  }
-  const signOut = useSignOut({
-    onSuccess: async () => {
-      setHasCompleted(true);
-      await continueToPage();
-    },
-  });
-  const errorMessage =
-    !hasCompleted && signOut.isError ? getErrorMessage(signOut.error, t, "write") : undefined;
+  const signOut = useSignOut();
+  const errorMessage = signOut.isError ? getErrorMessage(signOut.error, t, "write") : undefined;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -75,32 +61,22 @@ export function AccountMenu() {
             {t("navigation.account")}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          {hasCompleted ? (
-            <div className="p-2">
-              <CompletedAction
-                isPending={signOut.isPending}
-                hasFailed={signOut.isError}
-                onContinue={continueToPage}
-              />
-            </div>
-          ) : (
-            <DropdownMenuItem
-              closeOnClick={false}
-              disabled={signOut.isPending || isUnconfirmedWrite(signOut.error)}
-              className="min-h-9 gap-2.5 px-2 pointer-coarse:min-h-11"
-              onClick={() => signOut.mutate()}
-            >
-              <RiLogoutBoxRLine aria-hidden="true" className="text-muted-foreground" />
-              {t("account.signOut")}
-            </DropdownMenuItem>
-          )}
+          <DropdownMenuItem
+            closeOnClick={false}
+            disabled={signOut.isPending || signOut.isSuccess || isUnconfirmedWrite(signOut.error)}
+            className="min-h-9 gap-2.5 px-2 pointer-coarse:min-h-11"
+            onClick={() => signOut.mutate()}
+          >
+            <RiLogoutBoxRLine aria-hidden="true" className="text-muted-foreground" />
+            {t("account.signOut")}
+          </DropdownMenuItem>
           {errorMessage && (
             <p role="alert" className="max-w-64 px-2 py-1.5 text-sm text-destructive">
               {errorMessage}
               <ErrorReference error={signOut.error} />
             </p>
           )}
-          {!hasCompleted && isUnconfirmedWrite(signOut.error) && (
+          {isUnconfirmedWrite(signOut.error) && (
             <DropdownMenuItem
               className="min-h-9 px-2 pointer-coarse:min-h-11"
               onClick={() => window.location.reload()}

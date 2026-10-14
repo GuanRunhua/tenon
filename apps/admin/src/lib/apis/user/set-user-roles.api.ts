@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { refreshAccountAfterWrite } from "#/lib/apis/account/me.api.ts";
+import { invalidateCurrentAccount } from "#/lib/apis/account/me.api.ts";
 import { invalidateRoleLists } from "#/lib/apis/role/get-role-list.api.ts";
 import { orpcClient, orpcQuery } from "#/lib/instances/orpc.instance.ts";
 import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
@@ -20,14 +20,17 @@ export function useSetUserRoles() {
   } = useMutation<Output, TenonClientError, Promise<Output>>({
     mutationKey: orpcQuery.user.setRoles.mutationOptions().mutationKey,
     mutationFn: (result) => result,
-    onSuccess: () =>
-      Promise.all([invalidateUserLists(queryClient), invalidateRoleLists(queryClient)]),
+    onSuccess: () => {
+      // The caller's own grants may have changed; the account read never holds the write.
+      invalidateCurrentAccount(queryClient);
+      return Promise.all([invalidateUserLists(queryClient), invalidateRoleLists(queryClient)]);
+    },
     retry: false,
     networkMode: "always",
     gcTime: 0,
   });
   function mutateAsync(input: Input) {
-    return track(refreshAccountAfterWrite(queryClient, () => orpcClient.user.setRoles(input)));
+    return track(orpcClient.user.setRoles(input));
   }
   return { ...state, mutateAsync };
 }

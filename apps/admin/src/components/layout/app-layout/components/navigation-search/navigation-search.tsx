@@ -1,6 +1,5 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { RiSearchLine } from "@remixicon/react";
-import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,7 +10,6 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "#/compone
 import { Input } from "#/components/ui/input.tsx";
 import { useAppearance } from "#/hooks/use-appearance.ts";
 import { useCurrentAccount } from "#/hooks/use-current-account.ts";
-import { getAccountCacheIdentity, getCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import type { NavItem } from "#/lib/utils/navigation.util.ts";
 
@@ -48,12 +46,10 @@ function hasFocusOwner() {
 export function NavigationSearch() {
   const { t } = useTranslation(["common"]);
   const router = useRouter();
-  const queryClient = useQueryClient();
   const { projection, sections, mainRef, headerRef } = useAppFrame();
   const { appearance, accountId, canSave } = useAppearance();
-  const { account, identity } = useCurrentAccount();
-  const isEligible =
-    canSave && Boolean(identity) && account?.id === accountId && !account?.isPasswordSetupRequired;
+  const { account } = useCurrentAccount();
+  const isEligible = canSave && account?.id === accountId && !account?.isPasswordSetupRequired;
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [error, setError] = useState<unknown>();
@@ -61,7 +57,6 @@ export function NavigationSearch() {
   const inputRef = useRef<HTMLInputElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const hasNavigated = useRef(false);
-  const [previousIdentity, setPreviousIdentity] = useState(identity);
   const trails = new Map<string, string>();
   function collectTrails(items: readonly NavItem[], ancestors: readonly string[]) {
     for (const item of items) {
@@ -75,8 +70,7 @@ export function NavigationSearch() {
   const items = projection.pages
     .filter((page) => page.to)
     .map((page) => ({ ...page, label: t(page.title), trail: trails.get(page.id) ?? "" }));
-  if (previousIdentity !== identity || (!isEligible && isOpen)) {
-    setPreviousIdentity(identity);
+  if (!isEligible && isOpen) {
     setIsOpen(false);
     setError(undefined);
   }
@@ -121,22 +115,14 @@ export function NavigationSearch() {
     if (!page?.to) {
       return;
     }
-    const origin = identity;
-    const isCurrent = () =>
-      getAccountCacheIdentity(queryClient) === origin &&
-      getCachedAccount(queryClient)?.id === accountId;
     setIsNavigating(true);
     setError(undefined);
     try {
       await router.navigate({ to: page.to });
-      if (isCurrent()) {
-        hasNavigated.current = true;
-        setIsOpen(false);
-      }
+      hasNavigated.current = true;
+      setIsOpen(false);
     } catch (failure) {
-      if (isCurrent()) {
-        setError(failure);
-      }
+      setError(failure);
     } finally {
       setIsNavigating(false);
     }

@@ -1,7 +1,7 @@
 import { notifyManager, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useSyncExternalStore } from "react";
 
-import { getAccountCacheIdentity, getCachedAccount } from "#/lib/apis/account/me.api.ts";
+import { getCachedAccount } from "#/lib/apis/account/me.api.ts";
 
 // Presentation consumes the existing account Query; name changes need no route invalidation.
 export function useCurrentAccount() {
@@ -15,5 +15,5 @@ export function useCurrentAccount() {
     () => getCachedAccount(queryClient),
     () => getCachedAccount(queryClient),
   );
-  return { account, identity: getAccountCacheIdentity(queryClient) };
+  return { account };
 }
