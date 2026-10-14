@@ -323,8 +323,8 @@ it("opens the record Sheet from its action button and returns focus there on Esc
   // tests open.
   expect(sheet?.textContent).not.toContain("request-disable");
   expect(requests).toHaveLength(reads);
-  // Focus enters the modal before Base UI hides the table; layout-dependent placement is a browser check.
-  await vi.waitFor(() => expect(sheet?.contains(document.activeElement)).toBe(true));
+  // Focus enters the modal on Close as it opens, before Base UI hides the table.
+  expect(document.activeElement).toBe(sheet?.querySelector('[aria-label="Close details"]'));
   await act(async () =>
     sheet?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
   );

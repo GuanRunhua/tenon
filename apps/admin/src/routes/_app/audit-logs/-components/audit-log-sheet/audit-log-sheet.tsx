@@ -1,5 +1,5 @@
 import { RiCloseLine } from "@remixicon/react";
-import { useId, useRef } from "react";
+import { useCallback, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
@@ -31,12 +31,6 @@ type AuditLogSheetProps = {
   finalFocus: () => HTMLElement | null;
 };
 
-// Enter the modal before Base UI hides the focused action button; its deferred initial focus then
-// selects Close.
-function focusSheetOnMount(element: HTMLDivElement | null) {
-  element?.focus({ preventScroll: true });
-}
-
 // A read-only record: its outcome and who did what to which object first, then a failure's reason,
 // the changes and the collapsed technical details. The record arrives with its list row, so opening
 // it sends no request.
@@ -44,6 +38,13 @@ export function AuditLogSheet({ log, open, onOpenChange, finalFocus }: AuditLogS
   const { t, i18n } = useTranslation(["audit-log", "common"]);
   const id = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
+  // Enter the modal on Close before Base UI hides the focused action button. Base UI skips
+  // `initialFocus` once focus is inside, and Close's ref attaches before the panel's, so this places it.
+  const enterOnClose = useCallback((element: HTMLDivElement | null) => {
+    if (element) {
+      closeRef.current?.focus({ preventScroll: true });
+    }
+  }, []);
   const occurredAt = formatDateValue(log.occurredAt, i18n.language, {
     type: "dateTime",
     format: { second: "2-digit" },
@@ -51,7 +52,7 @@ export function AuditLogSheet({ log, open, onOpenChange, finalFocus }: AuditLogS
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
-        render={<div ref={focusSheetOnMount} tabIndex={-1} />}
+        render={<div ref={enterOnClose} tabIndex={-1} />}
         showCloseButton={false}
         initialFocus={closeRef}
         finalFocus={finalFocus}
