@@ -1,19 +1,23 @@
-import { RiArrowRightLine, RiErrorWarningLine } from "@remixicon/react";
+import { RiArrowRightLine } from "@remixicon/react";
 import type { ParseKeys } from "i18next";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Badge } from "#/components/ui/badge.tsx";
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
-import { getErrorCodeMessageKey } from "#/lib/utils/error-message.util.ts";
 import { TableValue } from "#/routes/_app/-components/table-value/table-value.tsx";
 import { DeletedMarker } from "#/routes/_app/audit-logs/-components/deleted-marker/deleted-marker.tsx";
 import type { AuditLog, AuditTargetType } from "@tenon/contracts";
 import { PERMISSIONS } from "@tenon/contracts/permissions";
 
+import { DetailEntry } from "../detail-entry/detail-entry.tsx";
+
 type FieldKind = "text" | "boolean" | "permissions" | "roles";
 type KnownField = { kind: FieldKind; label: ParseKeys<"audit-log"> };
-type ItemKind = "permissions" | "roles" | "users";
+type ListKind = "permissions" | "roles";
+// A listed item and what the change did to it; a creation's items carry no change.
+type ListedItem = { item: string; change: "added" | "removed" | null };
 
 // Fields current writers record, in reading order. Records are immutable, so anything else, such
 // as a historical field name, still renders under its raw name with its JSON value.
@@ -53,28 +57,18 @@ function hasKindShape(kind: FieldKind, value: unknown) {
   }
 }
 
-// One labelled change; raw field names keep their recorded spelling in code type.
-function ChangeEntry({
-  label,
-  isRaw = false,
-  children,
-}: {
-  label: string;
-  isRaw?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className="grid gap-1 border-t py-3 first:border-t-0 first:pt-0 last:pb-0">
-      <dt className={cn("text-xs text-muted-foreground", isRaw && "font-mono break-all")}>
-        {label}
-      </dt>
-      <dd className="m-0 min-w-0">{children}</dd>
-    </div>
-  );
+// Arrays compare as sets: the new value's items in its order, kept or added, then the removed ones.
+function compareLists(from: readonly string[], to: readonly string[]) {
+  return [
+    ...to.map((item): ListedItem => ({ item, change: from.includes(item) ? null : "added" })),
+    ...from
+      .filter((item) => !to.includes(item))
+      .map((item): ListedItem => ({ item, change: "removed" })),
+  ];
 }
 
-// Renders a record's changes generically: localized known fields, raw unknown fields, resolved
-// references and the failure that stopped a rejected operation.
+// Renders a record's changes generically: localized known fields, raw unknown fields and resolved
+// references. The Sheet states a failure's reason and attempt, so they stay out of this list.
 export function AuditChangeList({ log }: AuditChangeListProps) {
   const { t } = useTranslation(["audit-log", "common"]);
   const localize = useLocalizedText();
@@ -102,82 +96,87 @@ export function AuditChangeList({ log }: AuditChangeListProps) {
     return <code className="font-mono text-xs break-all">{JSON.stringify(value)}</code>;
   }
 
-  // Permission keys use catalog labels; role keys and user IDs use the names resolved with the page.
-  function renderItem(kind: ItemKind, item: string) {
-    if (kind === "permissions") {
-      const permission = PERMISSIONS.find((key) => key === item);
-      return permission ? (
-        <span>{t(`common:permissions.${permission}`)}</span>
-      ) : (
-        <code className="font-mono text-xs break-all">{item}</code>
-      );
-    }
-    if (kind === "roles") {
-      const role = log.references.roles.find((reference) => reference.key === item);
-      if (!role) {
-        return <code className="font-mono text-xs break-all">{item}</code>;
-      }
+  // One neutral tag: an added item is marked "+" and a removed one "−" and struck through, each with
+  // its spoken name, so status colours stay reserved for the record's outcome. Permission keys use
+  // catalog labels and role keys the names resolved with the page; unknown keys stay as recorded.
+  function renderTag(kind: ListKind, { item, change }: ListedItem) {
+    const permission = kind === "permissions" ? PERMISSIONS.find((key) => key === item) : undefined;
+    const role =
+      kind === "roles"
+        ? log.references.roles.find((reference) => reference.key === item)
+        : undefined;
+    let label: ReactNode = <code className="font-mono">{item}</code>;
+    // A truncated tag keeps its full text on hover; catalog labels are short enough to need none.
+    let title: string | undefined = item;
+    if (permission) {
+      label = t(`common:permissions.${permission}`);
+      title = undefined;
+    } else if (role) {
       const name = localize(role.name);
-      return (
+      label = (
         <>
-          <span className="min-w-0 break-words" title={`${name} (${role.key})`}>
-            {name}
-            <span className="sr-only"> ({role.key})</span>
-          </span>
-          {role.deleted && <DeletedMarker />}
+          {name}
+          <span className="sr-only"> ({role.key})</span>
         </>
       );
-    }
-    const user = log.references.users.find((reference) => reference.id === item);
-    if (!user) {
-      return <code className="font-mono text-xs break-all">{item}</code>;
+      title = `${name} (${role.key})`;
     }
     return (
-      <>
-        <span className="min-w-0 break-words">{user.name}</span>
-        <span className="min-w-0 break-all text-muted-foreground">{user.email}</span>
-        {user.deleted && <DeletedMarker />}
-      </>
+      <li key={item} className="flex max-w-full min-w-0 items-center gap-1">
+        <Badge
+          variant={change === "removed" ? "outline" : "secondary"}
+          className={cn(
+            "max-w-full rounded-[min(6px,var(--radius))] font-normal",
+            change === "added" && "font-semibold",
+            change === "removed" && "text-muted-foreground",
+          )}
+        >
+          {change && (
+            <>
+              <span aria-hidden="true">{change === "added" ? "+" : "−"}</span>
+              <span className="sr-only">
+                {t(change === "added" ? "changes.added" : "changes.removed")}{" "}
+              </span>
+            </>
+          )}
+          <span className={cn("truncate", change === "removed" && "line-through")} title={title}>
+            {label}
+          </span>
+        </Badge>
+        {role?.deleted && <DeletedMarker />}
+      </li>
     );
   }
 
-  function renderList(kind: ItemKind, items: readonly string[]) {
+  // One wrapping row of tags; a list left empty reads as the empty value.
+  function renderTags(kind: ListKind, items: readonly ListedItem[]) {
     if (!items.length) {
       return <TableValue value={null} />;
     }
-    return (
-      <ul className="grid gap-1">
-        {items.map((item) => (
-          <li key={item} className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-            {renderItem(kind, item)}
-          </li>
-        ))}
-      </ul>
-    );
+    return <ul className="flex flex-wrap gap-1.5">{items.map((item) => renderTag(kind, item))}</ul>;
   }
 
-  // Arrays compare as sets: what the change added and what it removed.
-  function renderListChange(kind: ItemKind, from: string[], to: string[]) {
-    const added = to.filter((item) => !from.includes(item));
-    const removed = from.filter((item) => !to.includes(item));
-    if (!added.length && !removed.length) {
-      return <span className="text-muted-foreground">{t("changes.none")}</span>;
-    }
+  // Member extras name each user on its own line with the email and deleted marker.
+  function renderUsers(ids: readonly string[]) {
     return (
-      <div className="grid gap-2">
-        {added.length > 0 && (
-          <div className="grid gap-1">
-            <span className="text-xs font-medium">{t("changes.added")}</span>
-            {renderList(kind, added)}
-          </div>
-        )}
-        {removed.length > 0 && (
-          <div className="grid gap-1">
-            <span className="text-xs font-medium">{t("changes.removed")}</span>
-            {renderList(kind, removed)}
-          </div>
-        )}
-      </div>
+      <ul className="grid gap-1">
+        {ids.map((id) => {
+          const user = log.references.users.find((reference) => reference.id === id);
+          return (
+            <li key={id} className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              {user ? (
+                <>
+                  <span className="min-w-0 break-words">{user.name}</span>
+                  <span className="min-w-0 break-all text-muted-foreground">{user.email}</span>
+                  {user.deleted && <DeletedMarker />}
+                </>
+              ) : (
+                <code className="font-mono text-xs break-all">{id}</code>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     );
   }
 
@@ -191,13 +190,18 @@ export function AuditChangeList({ log }: AuditChangeListProps) {
     let value: ReactNode;
     if (kind === "permissions" || kind === "roles") {
       const items = isStringList(to) ? to : [];
-      value = isStringList(from) ? renderListChange(kind, from, items) : renderList(kind, items);
+      value = renderTags(
+        kind,
+        isStringList(from)
+          ? compareLists(from, items)
+          : items.map((item) => ({ item, change: null })),
+      );
     } else if (from === null) {
       value = renderScalar(to, kind);
     } else {
       value = (
         <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-          {renderScalar(from, kind)}
+          <span className="text-muted-foreground">{renderScalar(from, kind)}</span>
           <RiArrowRightLine
             aria-hidden="true"
             className="size-3.5 shrink-0 text-muted-foreground"
@@ -208,68 +212,44 @@ export function AuditChangeList({ log }: AuditChangeListProps) {
       );
     }
     return (
-      <ChangeEntry key={name} label={field ? t(field.label) : name} isRaw={!field}>
+      <DetailEntry key={name} label={field ? t(field.label) : name} isRaw={!field}>
         {value}
-      </ChangeEntry>
+      </DetailEntry>
     );
   }
 
   const { details } = log;
   const entries: ReactNode[] = [];
-  if (log.outcome === "failure") {
-    entries.push(
-      <ChangeEntry key="failure" label={t("sheet.failure")}>
-        <span className="flex gap-2">
-          <RiErrorWarningLine
-            aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0 text-destructive"
-          />
-          {/* The database requires a code on every failure; an unknown one reads as the generic error. */}
-          {t(getErrorCodeMessageKey(log.errorCode ?? ""))}
-        </span>
-      </ChangeEntry>,
-    );
-    if (details.email !== undefined) {
-      entries.push(
-        <ChangeEntry key="attempted-email" label={t("sheet.attemptedEmail")}>
-          <span className="break-all">{details.email}</span>
-        </ChangeEntry>,
-      );
-    }
-    if (details.key !== undefined) {
-      entries.push(
-        <ChangeEntry key="attempted-key" label={t("sheet.attemptedKey")}>
-          <span className="break-all">{details.key}</span>
-        </ChangeEntry>,
-      );
-    }
-  }
   for (const [name, change] of changes) {
     entries.push(renderChange(name, change.from, change.to));
   }
-  if (details.addedUserIds) {
+  if (details.addedUserIds?.length) {
     entries.push(
-      <ChangeEntry key="addedUserIds" label={t("extras.addedUserIds")}>
-        {renderList("users", details.addedUserIds)}
-      </ChangeEntry>,
+      <DetailEntry key="addedUserIds" label={t("extras.addedUserIds")}>
+        {renderUsers(details.addedUserIds)}
+      </DetailEntry>,
     );
   }
-  if (details.removedUserIds) {
+  if (details.removedUserIds?.length) {
     entries.push(
-      <ChangeEntry key="removedUserIds" label={t("extras.removedUserIds")}>
-        {renderList("users", details.removedUserIds)}
-      </ChangeEntry>,
+      <DetailEntry key="removedUserIds" label={t("extras.removedUserIds")}>
+        {renderUsers(details.removedUserIds)}
+      </DetailEntry>,
     );
   }
   if (details.setupEmailRequested !== undefined) {
     entries.push(
-      <ChangeEntry key="setupEmailRequested" label={t("extras.setupEmailRequested")}>
+      <DetailEntry key="setupEmailRequested" label={t("extras.setupEmailRequested")}>
         {renderScalar(details.setupEmailRequested, "boolean")}
-      </ChangeEntry>,
+      </DetailEntry>,
     );
   }
   if (!entries.length) {
-    return <p className="text-muted-foreground">{t("changes.none")}</p>;
+    return (
+      <p className="text-[0.8125rem] text-muted-foreground">
+        {t(log.outcome === "failure" ? "changes.failed" : "changes.noField")}
+      </p>
+    );
   }
   return <dl className="grid text-sm">{entries}</dl>;
 }

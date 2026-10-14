@@ -70,12 +70,14 @@
     "added": "Added",
     "removed": "Removed",
     "changedTo": "changed to",
-    "none": "No changes"
+    "noField": "No field changed",
+    "failed": "Nothing changed because the action failed"
   },
   "labels": {
     "search": "Search actor name or email…",
     "noLogs": "No operation records yet",
     "notCreated": "Not created",
+    "targetMissing": "{{type}} no longer exists",
     "deleted": "Deleted",
     "allActions": "All actions",
     "allTargetTypes": "All targets",
@@ -86,18 +88,16 @@
     "clear": "Clear target condition"
   },
   "sheet": {
+    "actionFailed": "(failed)",
     "changes": "Changes",
-    "details": "Record details",
-    "failure": "Failure reason",
-    "attemptedEmail": "Attempted email",
-    "attemptedKey": "Attempted key",
-    "occurredAt": "Time",
-    "actor": "Actor",
+    "technicalDetails": "Technical details",
+    "technicalDetailsHint": "Request ID, IP, device",
     "actorId": "Actor ID",
     "targetId": "Target ID",
     "requestId": "Request ID",
     "ipAddress": "IP address",
-    "userAgent": "User agent",
+    "device": "Device",
+    "notRecorded": "Not recorded",
     "copy": "Copy {{label}}",
     "copied": "Copied {{label}}",
     "close": "Close details"

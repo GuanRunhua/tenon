@@ -13,6 +13,24 @@ export function AuditTarget({ log }: AuditTargetProps) {
   const { t } = useTranslation(["audit-log"]);
   const localize = useLocalizedText();
   const { target } = log;
+  const type = t(AUDIT_TARGET_TYPE_OPTIONS[log.targetType].label);
+  if (!target && log.targetId !== null) {
+    // An object that no longer resolves says so, naming its type, beside its ID's short form, as
+    // unnamed picker choices do; the full ID stays on hover and in the record's technical details.
+    return (
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className="truncate text-muted-foreground">
+          {t("audit-log:labels.targetMissing", { type })}
+        </span>
+        <span aria-hidden="true" className="shrink-0 text-muted-foreground">
+          ·
+        </span>
+        <span className="shrink-0 font-mono text-xs" title={log.targetId}>
+          {getShortReferenceLabel(log.targetId)}
+        </span>
+      </span>
+    );
+  }
   let content;
   if (target) {
     const name = target.type === "role" ? localize(target.name) : target.name;
@@ -25,7 +43,7 @@ export function AuditTarget({ log }: AuditTargetProps) {
         {target.deleted && <DeletedMarker />}
       </>
     );
-  } else if (log.targetId === null) {
+  } else {
     const attempt = log.details.email ?? log.details.key;
     content = (
       <>
@@ -42,20 +60,10 @@ export function AuditTarget({ log }: AuditTargetProps) {
         )}
       </>
     );
-  } else {
-    // An object that no longer resolves shows its ID's short form, as unnamed picker choices do;
-    // the full ID stays on hover and in the record's details.
-    content = (
-      <span className="truncate font-mono text-xs" title={log.targetId}>
-        {getShortReferenceLabel(log.targetId)}
-      </span>
-    );
   }
   return (
     <span className="flex min-w-0 items-center gap-1.5">
-      <span className="shrink-0 text-muted-foreground">
-        {t(AUDIT_TARGET_TYPE_OPTIONS[log.targetType].label)}
-      </span>
+      <span className="shrink-0 text-muted-foreground">{type}</span>
       <span aria-hidden="true" className="shrink-0 text-muted-foreground">
         ·
       </span>

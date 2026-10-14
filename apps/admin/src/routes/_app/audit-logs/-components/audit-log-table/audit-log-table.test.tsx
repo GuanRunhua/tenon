@@ -316,15 +316,12 @@ it("opens the record Sheet from its action button and returns focus there on Esc
   const sheet = document.querySelector<HTMLElement>('[role="dialog"]');
   expect(sheet?.classList.contains("detail-sheet")).toBe(true);
   expect(sheet?.querySelector("h2")?.textContent).toBe("Disable user");
-  expect(sheet?.textContent).toContain("User·AdaDeleted");
+  expect(sheet?.querySelector("ol")?.textContent).toContain("AdaDeletedUser · ada@example.test");
   expect(sheet?.textContent).toContain("DisabledNochanged toYes");
   expect(sheet?.querySelector("time")?.textContent).toMatch(/\d{2}:\d{2}:15/);
-  expect(sheet?.textContent).toContain("request-disable");
-  expect(sheet?.textContent).toContain("203.0.113.7");
-  expect(sheet?.textContent).toContain("Mozilla/5.0 Fixture");
-  expect(sheet?.querySelector('button[aria-label="Copy Actor ID"]')).not.toBeNull();
-  expect(sheet?.querySelector('button[aria-label="Copy Target ID"]')).not.toBeNull();
-  expect(sheet?.querySelector('button[aria-label="Copy Request ID"]')).not.toBeNull();
+  // Identifiers, IP and device wait in the collapsed Technical details, which the Sheet's own
+  // tests open.
+  expect(sheet?.textContent).not.toContain("request-disable");
   expect(requests).toHaveLength(reads);
   // Focus enters the modal before Base UI hides the table; layout-dependent placement is a browser check.
   await vi.waitFor(() => expect(sheet?.contains(document.activeElement)).toBe(true));
@@ -368,7 +365,7 @@ it("clears the target condition with its cursor position and keeps every other s
   );
 });
 
-it("names an unresolved target and an unlisted target condition by a short ID", async () => {
+it("names an unresolved target as missing and an unlisted target condition by a short ID", async () => {
   const missing = "019a17e4-3c4b-7000-8000-0000deadbeef";
   const unlisted = "019a17e4-3c4b-7000-8000-0000feedface";
   const unresolved: AuditLog = {
@@ -377,18 +374,29 @@ it("names an unresolved target and an unlisted target condition by a short ID", 
     targetId: missing,
     target: null,
   };
+  // The target condition chip around its Clear button.
+  const findScope = (container: HTMLElement) =>
+    container.querySelector('button[aria-label="Clear target condition"]')?.parentElement;
+
+  const listed = await mountPage({
+    search: { targetId: missing },
+    items: [...PAGE.items, unresolved],
+  });
+  const row = findRow(listed.container, unresolved.id);
+  expect([...row.querySelectorAll("td")].map((cell) => cell.textContent)).toContain(
+    "Role no longer exists·…deadbeef",
+  );
+  expect(row.querySelector(`[title="${missing}"]`)?.textContent).toBe("…deadbeef");
+  expect(findScope(listed.container)?.textContent).toBe("Target:Role no longer exists·…deadbeef");
+  await act(async () => root?.unmount());
+  root = undefined;
+  document.body.replaceChildren();
+
   const { container } = await mountPage({
     search: { targetId: unlisted },
     items: [...PAGE.items, unresolved],
   });
-  const row = findRow(container, unresolved.id);
-  expect([...row.querySelectorAll("td")].map((cell) => cell.textContent)).toContain(
-    "Role·…deadbeef",
-  );
-  expect(row.querySelector(`[title="${missing}"]`)?.textContent).toBe("…deadbeef");
-  const scope = container.querySelector(
-    'button[aria-label="Clear target condition"]',
-  )?.parentElement;
+  const scope = findScope(container);
   expect(scope?.textContent).toBe("Target:…feedface");
   expect(scope?.querySelector(`[title="${unlisted}"]`)).not.toBeNull();
 });

@@ -78,11 +78,12 @@ function readEntries(container: HTMLElement) {
   }));
 }
 
-// Added and removed groups, each as its heading and its listed items.
-function readListGroups(entry: Element | undefined) {
-  return [...(entry?.querySelectorAll("dd > div > div") ?? [])].map((group) => ({
-    heading: group.querySelector("span")?.textContent,
-    items: [...group.querySelectorAll("li")].map((item) => item.textContent),
+// Each list tag as its full text, its visual mark and whether its item is struck through.
+function readTags(entry: Element | null) {
+  return [...(entry?.querySelectorAll("dd li") ?? [])].map((tag) => ({
+    text: tag.textContent,
+    mark: tag.querySelector('[aria-hidden="true"]')?.textContent ?? null,
+    isStruck: tag.querySelector(".line-through") !== null,
   }));
 }
 
@@ -108,9 +109,14 @@ it("lists a creation's initial values under localized labels and keeps unknown f
     { label: "nameEn", value: '"Legacy editors"', isRaw: true },
   ]);
   expect(container.textContent).not.toContain("changed to");
-  const permissions = [...container.querySelectorAll("dl > div:nth-child(3) li")];
-  expect(permissions.map((item) => item.textContent)).toStrictEqual(["Read users", "legacy.audit"]);
-  expect(permissions[1]?.querySelector("code")?.textContent).toBe("legacy.audit");
+  // A creation lists its items plain: nothing reads as added.
+  expect(readTags(container.querySelector("dl > div:nth-child(3)"))).toStrictEqual([
+    { text: "Read users", mark: null, isStruck: false },
+    { text: "legacy.audit", mark: null, isStruck: false },
+  ]);
+  expect(container.querySelector("dl > div:nth-child(3) li:last-child code")?.textContent).toBe(
+    "legacy.audit",
+  );
 });
 
 it("reads updates as from → to, with yes/no booleans and cleared text shown as empty", async () => {
@@ -147,12 +153,14 @@ it("reads updates as from → to, with yes/no booleans and cleared text shown as
   for (const [log, expected] of cases) {
     const container = await mount(log);
     expect(readEntries(container)).toStrictEqual(expected);
+    // The old value stays readable: muted, never struck through.
+    expect(container.querySelector(".line-through")).toBeNull();
     await act(async () => root?.unmount());
     document.body.replaceChildren();
   }
 });
 
-it("compares permission and role lists as added and removed, resolving names and deleted roles", async () => {
+it("lists permission and role changes as neutral kept, added and removed tags", async () => {
   const permissions = await mount({
     ...BASE,
     action: "role.update",
@@ -162,15 +170,27 @@ it("compares permission and role lists as added and removed, resolving names and
       changes: {
         permissions: {
           from: ["user.read", "user.create"],
-          to: ["user.read", "role.read", "unknown.key"],
+          to: ["role.read", "user.read", "unknown.key"],
         },
       },
     },
   });
-  expect(readListGroups(permissions.querySelector("dl > div") ?? undefined)).toStrictEqual([
-    { heading: "Added", items: ["Read roles", "unknown.key"] },
-    { heading: "Removed", items: ["Create users"] },
+  // Kept and added items follow the new value's order; removed items follow them.
+  expect(readTags(permissions.querySelector("dl > div"))).toStrictEqual([
+    { text: "+Added Read roles", mark: "+", isStruck: false },
+    { text: "Read users", mark: null, isStruck: false },
+    { text: "+Added unknown.key", mark: "+", isStruck: false },
+    { text: "−Removed Create users", mark: "−", isStruck: true },
   ]);
+  // Status colours stay out of the change list; the marks and their text carry the meaning.
+  const toneClasses = [...permissions.querySelectorAll("*")]
+    .flatMap((element) => [...element.classList])
+    .filter((name) => /^(?:bg|text|border)-(?:destructive|success)/.test(name));
+  expect(toneClasses).toStrictEqual([]);
+  // A truncated raw key keeps its full text on hover; catalog labels need none.
+  expect(
+    [...permissions.querySelectorAll("dd li [title]")].map((label) => label.getAttribute("title")),
+  ).toStrictEqual(["unknown.key"]);
   await act(async () => root?.unmount());
   document.body.replaceChildren();
 
@@ -187,24 +207,28 @@ it("compares permission and role lists as added and removed, resolving names and
     },
   };
   const roles = await mount(roleLog);
-  const entry = roles.querySelector("dl > div") ?? undefined;
+  const entry = roles.querySelector("dl > div");
   expect(entry?.querySelector("dt")?.textContent).toBe("Roles");
-  expect(readListGroups(entry)).toStrictEqual([
-    { heading: "Added", items: ["Viewers (viewers)Deleted", "gone"] },
-    { heading: "Removed", items: ["Editors (editors)"] },
+  expect(readTags(entry)).toStrictEqual([
+    { text: "+Added Viewers (viewers)Deleted", mark: "+", isStruck: false },
+    { text: "+Added gone", mark: "+", isStruck: false },
+    { text: "−Removed Editors (editors)", mark: "−", isStruck: true },
   ]);
-  expect(entry?.querySelector('[title="Viewers (viewers)"]')).not.toBeNull();
+  expect(
+    [...(entry?.querySelectorAll("li [title]") ?? [])].map((label) => label.getAttribute("title")),
+  ).toStrictEqual(["Viewers (viewers)", "gone", "Editors (editors)"]);
   await act(async () => root?.unmount());
   document.body.replaceChildren();
 
   const chinese = await mount(roleLog, "zh-CN");
-  expect(readListGroups(chinese.querySelector("dl > div") ?? undefined)).toStrictEqual([
-    { heading: "新增", items: ["查看者 (viewers)已删除", "gone"] },
-    { heading: "移除", items: ["编辑 (editors)"] },
+  expect(readTags(chinese.querySelector("dl > div")).map(({ text }) => text)).toStrictEqual([
+    "+新增 查看者 (viewers)已删除",
+    "+新增 gone",
+    "−移除 编辑 (editors)",
   ]);
 });
 
-it("resolves member extras to current users and keeps an unresolved ID", async () => {
+it("resolves member extras to current users, keeps an unresolved ID and omits empty extras", async () => {
   const container = await mount({
     ...BASE,
     action: "role.delete",
@@ -212,6 +236,7 @@ it("resolves member extras to current users and keeps an unresolved ID", async (
     target: { ...ROLE_TARGET, deleted: true },
     details: {
       changes: { deleted: { from: false, to: true } },
+      addedUserIds: [],
       removedUserIds: [ADA, GRACE],
     },
     references: {
@@ -224,14 +249,31 @@ it("resolves member extras to current users and keeps an unresolved ID", async (
     { label: "Members removed", value: `Adaada@example.testDeleted${GRACE}`, isRaw: false },
   ]);
   expect(container.querySelector("li:last-child code")?.textContent).toBe(GRACE);
-});
-
-it("shows no changes for an empty successful record and names a requested setup email", async () => {
-  const empty = await mount({ ...BASE, action: "user.resetPassword", details: {} });
-  expect(empty.querySelector("dl")).toBeNull();
-  expect(empty.textContent).toBe("No changes");
   await act(async () => root?.unmount());
   document.body.replaceChildren();
+
+  const empty = await mount({
+    ...BASE,
+    action: "role.delete",
+    targetType: "role",
+    target: { ...ROLE_TARGET, deleted: true },
+    details: { changes: { deleted: { from: false, to: true } }, removedUserIds: [] },
+  });
+  expect(readEntries(empty)).toStrictEqual([
+    { label: "Deleted", value: "Nochanged toYes", isRaw: false },
+  ]);
+});
+
+it("says no field changed for an empty successful record and names a requested setup email", async () => {
+  const cases: AuditLog["details"][] = [{}, { changes: {} }];
+  expect(cases).toHaveLength(2);
+  for (const details of cases) {
+    const empty = await mount({ ...BASE, action: "user.resetPassword", details });
+    expect(empty.querySelector("dl")).toBeNull();
+    expect(empty.textContent).toBe("No field changed");
+    await act(async () => root?.unmount());
+    document.body.replaceChildren();
+  }
 
   const setup = await mount({
     ...BASE,
@@ -243,7 +285,7 @@ it("shows no changes for an empty successful record and names a requested setup 
   ]);
 });
 
-it("explains a failure with the registry message and the attempted email or key", async () => {
+it("leaves a failure's reason and attempt to the sheet and says nothing changed", async () => {
   const email = await mount({
     ...BASE,
     action: "user.create",
@@ -253,26 +295,24 @@ it("explains a failure with the registry message and the attempted email or key"
     errorCode: TENON_ERRORS.EMAIL_TAKEN.code,
     details: { email: "taken@example.test" },
   });
-  expect(readEntries(email)).toStrictEqual([
-    { label: "Failure reason", value: "This email address is already in use.", isRaw: false },
-    { label: "Attempted email", value: "taken@example.test", isRaw: false },
-  ]);
-  expect(email.textContent).not.toContain("No changes");
+  expect(email.querySelector("dl")).toBeNull();
+  expect(email.textContent).toBe("Nothing changed because the action failed");
   await act(async () => root?.unmount());
   document.body.replaceChildren();
 
-  const key = await mount({
-    ...BASE,
-    action: "role.create",
-    targetType: "role",
-    targetId: null,
-    target: null,
-    outcome: "failure",
-    errorCode: "RETIRED_CODE",
-    details: { key: "editors" },
-  });
-  expect(readEntries(key)).toStrictEqual([
-    { label: "Failure reason", value: "Something went wrong. Please try again.", isRaw: false },
-    { label: "Attempted key", value: "editors", isRaw: false },
-  ]);
+  const key = await mount(
+    {
+      ...BASE,
+      action: "role.create",
+      targetType: "role",
+      targetId: null,
+      target: null,
+      outcome: "failure",
+      errorCode: "RETIRED_CODE",
+      details: { key: "editors" },
+    },
+    "zh-CN",
+  );
+  expect(key.querySelector("dl")).toBeNull();
+  expect(key.textContent).toBe("操作失败，未做任何变更");
 });

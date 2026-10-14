@@ -1,8 +1,8 @@
 import { RiCloseLine } from "@remixicon/react";
 import { useId, useRef } from "react";
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
   Sheet,
@@ -11,15 +11,18 @@ import {
   SheetDescription,
   SheetTitle,
 } from "#/components/ui/sheet.tsx";
+import { getErrorCodeMessageKey } from "#/lib/utils/error-message.util.ts";
 import { TableValue } from "#/routes/_app/-components/table-value/table-value.tsx";
 import { formatDateValue } from "#/routes/_app/-utils/value-format.util.ts";
-import { AuditTarget } from "#/routes/_app/audit-logs/-components/audit-target/audit-target.tsx";
-import { DeletedMarker } from "#/routes/_app/audit-logs/-components/deleted-marker/deleted-marker.tsx";
-import { AUDIT_ACTION_OPTIONS } from "#/routes/_app/audit-logs/-constants/audit-log-options.constants.ts";
+import {
+  AUDIT_ACTION_OPTIONS,
+  AUDIT_OUTCOME_OPTIONS,
+} from "#/routes/_app/audit-logs/-constants/audit-log-options.constants.ts";
 import type { AuditLog } from "@tenon/contracts";
 
 import { AuditChangeList } from "./components/audit-change-list/audit-change-list.tsx";
-import { CopyableId } from "./components/copyable-id/copyable-id.tsx";
+import { AuditFlow } from "./components/audit-flow/audit-flow.tsx";
+import { TechnicalDetails } from "./components/technical-details/technical-details.tsx";
 
 type AuditLogSheetProps = {
   log: AuditLog;
@@ -34,18 +37,9 @@ function focusSheetOnMount(element: HTMLDivElement | null) {
   element?.focus({ preventScroll: true });
 }
 
-// One labelled metadata value; long recorded values wrap instead of truncating.
-function MetadataEntry({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid gap-1">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="m-0 min-w-0">{children}</dd>
-    </div>
-  );
-}
-
-// A read-only record: what changed first, then who acted, when and from where. The record arrives
-// with its list row, so opening it sends no request.
+// A read-only record: its outcome and who did what to which object first, then a failure's reason,
+// the changes and the collapsed technical details. The record arrives with its list row, so opening
+// it sends no request.
 export function AuditLogSheet({ log, open, onOpenChange, finalFocus }: AuditLogSheetProps) {
   const { t, i18n } = useTranslation(["audit-log", "common"]);
   const id = useId();
@@ -61,7 +55,7 @@ export function AuditLogSheet({ log, open, onOpenChange, finalFocus }: AuditLogS
         showCloseButton={false}
         initialFocus={closeRef}
         finalFocus={finalFocus}
-        className="detail-sheet"
+        className="detail-sheet @container/audit-log-sheet"
       >
         <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-5 pr-2.5">
           <SheetTitle className="truncate font-semibold tracking-[-0.015em]">
@@ -83,63 +77,37 @@ export function AuditLogSheet({ log, open, onOpenChange, finalFocus }: AuditLogS
           </SheetClose>
         </div>
         <div className="flex min-h-0 flex-1 flex-col gap-7 overflow-y-auto p-5">
-          <SheetDescription className="text-foreground">
-            <AuditTarget log={log} />
+          <SheetDescription render={<div />} className="grid gap-4 text-foreground">
+            <span className="flex flex-wrap items-center gap-2.5">
+              <TableValue
+                value={log.outcome}
+                valueType={{ type: "enum", options: AUDIT_OUTCOME_OPTIONS }}
+              />
+              {occurredAt ? (
+                <time dateTime={occurredAt.dateTime} className="text-muted-foreground tabular-nums">
+                  {occurredAt.text}
+                </time>
+              ) : (
+                <span className="text-muted-foreground">{log.occurredAt}</span>
+              )}
+            </span>
+            <AuditFlow log={log} />
           </SheetDescription>
-          <section className="flex flex-col gap-3" aria-labelledby={`${id}-changes`}>
+          {log.outcome === "failure" && (
+            <FormMessage
+              tone="error"
+              className="mb-0"
+              // The database requires a code on every failure; an unknown one reads as the generic error.
+              message={t(getErrorCodeMessageKey(log.errorCode ?? ""))}
+            />
+          )}
+          <section className="flex flex-col gap-2" aria-labelledby={`${id}-changes`}>
             <h3 id={`${id}-changes`} className="text-xs font-medium text-muted-foreground">
               {t("sheet.changes")}
             </h3>
             <AuditChangeList log={log} />
           </section>
-          <section className="flex flex-col gap-3" aria-labelledby={`${id}-details`}>
-            <h3 id={`${id}-details`} className="text-xs font-medium text-muted-foreground">
-              {t("sheet.details")}
-            </h3>
-            <dl className="grid gap-4 text-sm">
-              <MetadataEntry label={t("sheet.occurredAt")}>
-                {occurredAt ? (
-                  <time dateTime={occurredAt.dateTime} className="tabular-nums">
-                    {occurredAt.text}
-                  </time>
-                ) : (
-                  log.occurredAt
-                )}
-              </MetadataEntry>
-              <MetadataEntry label={t("sheet.actor")}>
-                <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                  <span className="break-words">{log.actorName}</span>
-                  <span className="break-all text-muted-foreground">{log.actorEmail}</span>
-                  {log.actorDeleted && <DeletedMarker />}
-                </span>
-              </MetadataEntry>
-              <MetadataEntry label={t("sheet.actorId")}>
-                <CopyableId value={log.actorId} label={t("sheet.actorId")} />
-              </MetadataEntry>
-              {log.targetId !== null && (
-                <MetadataEntry label={t("sheet.targetId")}>
-                  <CopyableId value={log.targetId} label={t("sheet.targetId")} />
-                </MetadataEntry>
-              )}
-              <MetadataEntry label={t("sheet.requestId")}>
-                <CopyableId value={log.requestId} label={t("sheet.requestId")} />
-              </MetadataEntry>
-              <MetadataEntry label={t("sheet.ipAddress")}>
-                {log.ipAddress === null ? (
-                  <TableValue value={null} />
-                ) : (
-                  <span className="font-mono text-xs break-all">{log.ipAddress}</span>
-                )}
-              </MetadataEntry>
-              <MetadataEntry label={t("sheet.userAgent")}>
-                {log.userAgent === null ? (
-                  <TableValue value={null} />
-                ) : (
-                  <span className="break-words">{log.userAgent}</span>
-                )}
-              </MetadataEntry>
-            </dl>
-          </section>
+          <TechnicalDetails log={log} />
         </div>
       </SheetContent>
     </Sheet>
