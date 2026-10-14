@@ -1,0 +1,428 @@
+import { RiInformationLine } from "@remixicon/react";
+import { cn } from "cn";
+import { isValidElement, useEffect, useId, useState, useRef } from "react";
+import type { ReactNode, CSSProperties } from "react";
+import { useTranslation } from "react-i18next";
+
+import { useFormFieldLayout } from "#/components/form/form-field/hooks/use-form-field-layout.ts";
+import { Field, FieldLabel, FieldDescription, FieldError } from "#/components/ui/field.tsx";
+import { Popover, PopoverTrigger, PopoverContent } from "#/components/ui/popover.tsx";
+import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
+
+import { TENON_FORM_CONTROL_HEIGHTS } from "../../constants/tenon-form-config.constants.ts";
+import { useTenonFormConfig } from "../../hooks/use-tenon-form-config.ts";
+import type { TenonFormConfig, TenonDescriptionConfig } from "../../hooks/use-tenon-form-config.ts";
+import { useTenonFormScope } from "../../hooks/use-tenon-form-scope.ts";
+import { resolveDescriptionConfig } from "../../utils/description-config.util.ts";
+import { getTenonFieldFeedback } from "../../utils/form-feedback.util.ts";
+import { TenonFormConfigProvider } from "../tenon-form-config-provider/tenon-form-config-provider.tsx";
+
+// Authored severity only colours the helper; the alert role belongs to native validation errors.
+const HELPER_TONES = {
+  info: "text-info",
+  warning: "text-warning",
+  error: "text-destructive",
+} satisfies Record<"info" | "warning" | "error", string>;
+
+export type TenonControlAssociations = {
+  id: string;
+  name: string;
+  "aria-labelledby": string;
+  "aria-describedby"?: string;
+  "aria-invalid": boolean;
+  "aria-required": boolean;
+  required: boolean;
+  readOnly: boolean;
+  disabled: boolean;
+};
+export type TenonFormItemPresentationProps<Value = unknown, Name extends string = string> = Omit<
+  TenonFormConfig,
+  "description" | "select"
+> & {
+  label: ReactNode;
+  required?: boolean;
+  hidden?: boolean;
+  description?: ReactNode | ({ content: ReactNode } & TenonDescriptionConfig);
+  helperText?: ReactNode | { content: ReactNode; type: "info" | "warning" | "error" };
+  renderReadOnly?: (binding: { value: Value; name: Name }) => ReactNode;
+};
+type TenonFormFieldProps<Value, Name extends string> = TenonFormItemPresentationProps<
+  Value,
+  Name
+> & {
+  name: Name;
+  store: object;
+  value: Value;
+  errorMap: unknown;
+  isTouched: boolean;
+  isValid: boolean;
+  clearServerError: () => void;
+  children: (controlProps: TenonControlAssociations) => ReactNode;
+};
+
+// Presentation scopes are separate from the native registration, which stays mounted when hidden.
+export function TenonFormField<Value, Name extends string>(
+  props: TenonFormFieldProps<Value, Name>,
+) {
+  const {
+    layout,
+    labelWidth,
+    labelAlign,
+    requiredMark,
+    variant,
+    size,
+    labelWrap,
+    hasColon,
+    readOnly,
+    disabled,
+    ...item
+  } = props;
+  return (
+    <TenonFormConfigProvider
+      layout={layout}
+      labelWidth={labelWidth}
+      labelAlign={labelAlign}
+      requiredMark={requiredMark}
+      variant={variant}
+      size={size}
+      labelWrap={labelWrap}
+      hasColon={hasColon}
+      readOnly={readOnly}
+      disabled={disabled}
+    >
+      <ItemPresentation {...item} />
+    </TenonFormConfigProvider>
+  );
+}
+
+// The actual control receives stable generated associations; its adapter retains value/event ownership.
+function ItemPresentation<Value, Name extends string>({
+  name,
+  store,
+  value,
+  errorMap,
+  isTouched,
+  isValid,
+  clearServerError,
+  label,
+  required = false,
+  hidden = false,
+  description,
+  helperText,
+  renderReadOnly,
+  children,
+}: TenonFormFieldProps<Value, Name>) {
+  const profile = useTenonFormConfig();
+  // A server result belongs to the previous value, even while new local validation fails.
+  const previousValue = useRef(value);
+  useEffect(() => {
+    if (!Object.is(previousValue.current, value)) {
+      previousValue.current = value;
+      clearServerError();
+    }
+  }, [value, clearServerError]);
+  const { registerPresentation, registerLabelWidth, autoLabelWidth } = useTenonFormScope(store);
+  // An automatic width uses the form's shared column; a number fixes this row's column.
+  const isAutoLabelWidth = profile.labelWidth === "auto";
+  const labelWidth = profile.labelWidth === "auto" ? autoLabelWidth : profile.labelWidth;
+  const { t } = useTranslation(["common"]);
+  const id = useId();
+  const labelId = `${id}-label`;
+  const descriptionId = `${id}-description`;
+  const helperId = `${id}-helper`;
+  const requiredId = `${id}-required`;
+  const {
+    root,
+    labelText,
+    tooltipActions,
+    effectiveLayout,
+    effectiveWrap,
+    hasColon,
+    hasFullNamePopup,
+    isPopupOpen,
+    setIsPopupOpen,
+    isFocusPopupDismissed,
+    setIsFocusPopupDismissed,
+    hasFocus,
+    setHasFocus,
+    naturalLabelWidth,
+  } = useFormFieldLayout({ ...profile, labelWidth }, label, required, !hidden);
+  useEffect(
+    () => registerPresentation(name, { label, isVisible: !hidden }),
+    [registerPresentation, name, label, hidden],
+  );
+  // Only visible horizontal rows with an automatic width contribute to the shared column.
+  useEffect(() => {
+    if (isAutoLabelWidth && !hidden && profile.layout === "horizontal" && naturalLabelWidth > 0) {
+      return registerLabelWidth(name, Math.ceil(naturalLabelWidth));
+    }
+    return undefined;
+  }, [registerLabelWidth, name, isAutoLabelWidth, hidden, profile.layout, naturalLabelWidth]);
+  const errors = isTouched ? getTenonFieldFeedback(errorMap, t) : [];
+  const isInvalid = isTouched && !isValid;
+  const helper: { content: ReactNode; type: keyof typeof HELPER_TONES } = isFeedbackConfig(
+    helperText,
+  )
+    ? helperText
+    : { content: helperText, type: "info" };
+  const instructions = isDescriptionConfig(description) ? description : { content: description };
+  const resolvedDescription = resolveDescriptionConfig(
+    profile.description,
+    isDescriptionConfig(description) ? description : undefined,
+  );
+  const type = resolvedDescription.type ?? "text";
+  const resolvedPosition = resolvedDescription.position;
+  const descriptionContent = instructions.content;
+  const feedback = errors.length > 0 ? errors.join(" · ") : helper.content;
+  const associations: TenonControlAssociations = {
+    id,
+    name,
+    "aria-labelledby": labelId,
+    "aria-describedby":
+      [
+        hasContent(descriptionContent) ? descriptionId : undefined,
+        hasContent(feedback) ? helperId : undefined,
+        required ? requiredId : undefined,
+      ]
+        .filter(Boolean)
+        .join(" ") || undefined,
+    "aria-invalid": isInvalid,
+    "aria-required": required,
+    required,
+    readOnly: profile.readOnly,
+    disabled: profile.disabled,
+  };
+  const style: CSSProperties & { "--form-label-width": string; "--form-control-height": string } = {
+    "--form-label-width": `${labelWidth}px`,
+    "--form-control-height": TENON_FORM_CONTROL_HEIGHTS[profile.size],
+  };
+  let mark: string | undefined;
+  if (profile.requiredMark === "tag") {
+    mark = t(required ? "form.required" : "form.optional");
+  } else if (profile.requiredMark === "optional" && !required) {
+    mark = t("form.optional");
+  } else if (profile.requiredMark === "default" && required) {
+    mark = "*";
+  }
+  if (hidden) {
+    return null;
+  }
+  const descriptionNode = hasContent(descriptionContent) ? (
+    <FieldDescription id={descriptionId}>{descriptionContent}</FieldDescription>
+  ) : null;
+  const popup = hasContent(descriptionContent) ? (
+    <DescriptionPopup
+      content={descriptionContent}
+      label={t("form.descriptionFor", { name: typeof label === "string" ? label : name })}
+    />
+  ) : null;
+  return (
+    <Field
+      data-form-field=""
+      data-form-layout={profile.layout}
+      data-form-effective-layout={effectiveLayout}
+      data-form-label-align={profile.labelAlign}
+      data-form-variant={profile.variant}
+      data-form-size={profile.size}
+      data-form-effective-wrap={effectiveWrap}
+      data-form-effective-colon={String(hasColon)}
+      data-form-required={String(required)}
+      data-invalid={isInvalid}
+      data-disabled={profile.disabled}
+      className="tenon-form-field"
+      style={style}
+      ref={root}
+      onFocusCapture={(event) => {
+        if (event.currentTarget.contains(event.target)) {
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            setIsFocusPopupDismissed(false);
+          }
+          setHasFocus(true);
+        }
+      }}
+      onBlurCapture={(event) => {
+        if (
+          event.currentTarget.contains(event.target) &&
+          !event.currentTarget.contains(event.relatedTarget)
+        ) {
+          setHasFocus(false);
+          setIsFocusPopupDismissed(false);
+        }
+      }}
+      onKeyDownCapture={(event) => {
+        if (
+          event.key === "Escape" &&
+          !event.nativeEvent.isComposing &&
+          event.target instanceof Node &&
+          event.currentTarget.contains(event.target) &&
+          event.currentTarget.contains(event.currentTarget.ownerDocument.activeElement) &&
+          hasFullNamePopup &&
+          (isPopupOpen || (hasFocus && !isFocusPopupDismissed))
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          tooltipActions.current?.close();
+        }
+      }}
+    >
+      <div className="tenon-form-label-region">
+        {/* Antd order: text, mark, description trigger, colon; the trigger stays outside the label's name. */}
+        <div className="tenon-form-label-row">
+          <FieldLabel
+            id={labelId}
+            htmlFor={profile.readOnly ? undefined : id}
+            className="tenon-form-label"
+          >
+            <Tooltip
+              actionsRef={tooltipActions}
+              disabled={!hasFullNamePopup}
+              open={hasFullNamePopup && (isPopupOpen || (hasFocus && !isFocusPopupDismissed))}
+              onOpenChange={(open, details) => {
+                setIsPopupOpen(open);
+                if (!open && details.reason !== "trigger-hover") {
+                  setIsFocusPopupDismissed(true);
+                }
+              }}
+            >
+              <TooltipTrigger render={<span />} className="tenon-form-label-text" delay={0}>
+                <span ref={labelText}>{label}</span>
+              </TooltipTrigger>
+              {hasFullNamePopup && <TooltipContent>{label}</TooltipContent>}
+            </Tooltip>
+          </FieldLabel>
+          {/* The word joiner keeps this tail on the label's last line instead of wrapping alone. */}
+          <span className="tenon-form-label-tail">
+            {"\u2060"}
+            {mark && (
+              <span data-form-mark="" data-tag={profile.requiredMark === "tag"} aria-hidden="true">
+                {mark}
+              </span>
+            )}
+            {type === "tooltip" && resolvedPosition === "label-inline-end" && popup}
+            {profile.hasColon && (
+              <span data-form-colon-mark="" aria-hidden="true">
+                :
+              </span>
+            )}
+          </span>
+        </div>
+        {type === "text" && resolvedPosition === "label-block-end" && descriptionNode}
+      </div>
+      <div className="tenon-form-control-group">
+        <div className="flex min-w-0 items-start gap-2">
+          <div className="min-w-0 flex-1">
+            {profile.readOnly ? (
+              // ARIA names only roled elements, so the value region is a labelled group.
+              <div
+                role="group"
+                id={id}
+                aria-labelledby={labelId}
+                aria-describedby={associations["aria-describedby"]}
+                className="tenon-form-read-only"
+              >
+                {renderReadOnly ? renderReadOnly({ value, name }) : formatReadOnly(value)}
+              </div>
+            ) : (
+              children(associations)
+            )}
+          </div>
+          {type === "tooltip" && resolvedPosition === "control-inline-end" && popup}
+        </div>
+        {type === "text" && resolvedPosition === "control-block-end" && descriptionNode}
+        {type === "tooltip" && hasContent(descriptionContent) && (
+          <div hidden id={descriptionId}>
+            {descriptionContent}
+          </div>
+        )}
+        {required && (
+          <span className="sr-only" id={requiredId}>
+            {t("form.required")}
+          </span>
+        )}
+        {hasContent(feedback) &&
+          (errors.length > 0 ? (
+            <FieldError id={helperId}>{feedback}</FieldError>
+          ) : (
+            <div
+              id={helperId}
+              data-slot="field-helper"
+              className={cn("text-sm", HELPER_TONES[helper.type])}
+            >
+              {feedback}
+            </div>
+          ))}
+      </div>
+    </Field>
+  );
+}
+
+// React elements and arrays remain content, never configuration objects.
+function isFeedbackConfig(
+  value: TenonFormItemPresentationProps["helperText"],
+): value is { content: ReactNode; type: "info" | "warning" | "error" } {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    !isValidElement(value) &&
+    "content" in value &&
+    "type" in value
+  );
+}
+// The content key distinguishes description configuration from ordinary React content.
+function isDescriptionConfig(
+  value: TenonFormItemPresentationProps["description"],
+): value is { content: ReactNode } & TenonDescriptionConfig {
+  return !!value && typeof value === "object" && !isValidElement(value) && "content" in value;
+}
+// Custom model objects need their semantic renderer; empty scalar text consistently uses the empty marker.
+function formatReadOnly(value: unknown): ReactNode {
+  return typeof value === "string" || typeof value === "number" || typeof value === "boolean"
+    ? String(value) || "—"
+    : "—";
+}
+
+// Hover is transient; explicit click/keyboard activation stays open until primitive dismissal.
+function DescriptionPopup({ content, label }: { content: ReactNode; label: string }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isPinned, setIsPinned] = useState(false);
+  return (
+    <Popover
+      open={isOpen}
+      onOpenChange={(open, details) => {
+        if (details.reason === "trigger-hover" && isPinned) {
+          return;
+        }
+        if (details.reason === "trigger-press") {
+          setIsPinned(open || !isPinned);
+          setIsOpen(open || !isPinned);
+          return;
+        }
+        setIsOpen(open);
+        if (!open) {
+          setIsPinned(false);
+        }
+      }}
+    >
+      <PopoverTrigger
+        type="button"
+        openOnHover
+        aria-label={label}
+        className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
+      >
+        <RiInformationLine className="size-4" aria-hidden="true" />
+      </PopoverTrigger>
+      <PopoverContent
+        side="top"
+        aria-label={label}
+        className="motion-reduce:data-open:animate-none motion-reduce:data-closed:animate-none"
+      >
+        {content}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+// Zero is real React content; empty text and absent values have no association target.
+function hasContent(value: ReactNode): boolean {
+  return value !== undefined && value !== null && typeof value !== "boolean" && value !== "";
+}

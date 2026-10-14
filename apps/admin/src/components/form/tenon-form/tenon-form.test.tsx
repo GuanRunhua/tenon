@@ -1,0 +1,857 @@
+// @vitest-environment jsdom
+import { revalidateLogic, useForm } from "@tanstack/react-form";
+import { act, useEffect } from "react";
+import type { ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import { I18nextProvider } from "react-i18next";
+import { afterEach, expect, it, vi } from "vite-plus/test";
+import { z } from "zod";
+
+import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
+import {
+  DEFAULT_FORM_PRESENTATION,
+  useFormPresentation,
+} from "#/components/form/form-presentation/hooks/use-form-presentation.ts";
+import { Input } from "#/components/ui/input.tsx";
+import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
+import { createI18n } from "#/lib/factories/i18n.factory.ts";
+import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
+import { TENON_ERRORS, TenonRemoteException, VALIDATION_RULES } from "@tenon/exceptions";
+
+import { TenonFormConfigProvider } from "./components/tenon-form-config-provider/tenon-form-config-provider.tsx";
+import type { TenonFormItemPresentationProps } from "./components/tenon-form-field/tenon-form-field.tsx";
+import { useTenonFormConfig } from "./hooks/use-tenon-form-config.ts";
+import type { TenonDescriptionConfig, TenonFormConfig } from "./hooks/use-tenon-form-config.ts";
+import { useTenonFormFields } from "./hooks/use-tenon-form-fields.tsx";
+import { TenonForm } from "./tenon-form.tsx";
+import { resolveDescriptionConfig } from "./utils/description-config.util.ts";
+import { getTenonFieldFeedback } from "./utils/form-feedback.util.ts";
+
+type Model = {
+  email: string;
+  record: string;
+  hiddenValue: string;
+  unrendered: string;
+  uiNote: string;
+  joinedAt: Date;
+};
+const DEFAULTS: Model = {
+  email: "sam@example.test",
+  record: "DEMO",
+  hiddenValue: "source",
+  unrendered: "valid",
+  uiNote: "local",
+  joinedAt: new Date("2026-10-01T00:00:00Z"),
+};
+const calls: Model[] = [];
+const fieldMounts = new Map<string, object[]>();
+let root: ReturnType<typeof createRoot> | undefined;
+let submit: () => Promise<void>;
+let setEmail: (value: string) => void;
+let setHidden: (value: string) => void;
+let setUnrendered: (value: string) => void;
+let setServer: () => void;
+let setFormServer: () => void;
+let setSummaryName: (value: string) => void;
+let setSummarySource: (value: string) => void;
+let setSummaryContact: (value: string) => void;
+let readSummaryErrorMap: () => unknown;
+let registrationCount: () => number;
+const i18n = createI18n();
+
+// Drive the real public bound Item and existing Input; no injected production test owner.
+function Harness({
+  readOnly,
+  helperType = "warning",
+  helperContent = "Check your inbox",
+  instructions = "Persistent instructions",
+  hidden = false,
+  fieldReadOnly,
+  profile = {},
+}: {
+  readOnly?: boolean;
+  helperType?: "info" | "warning" | "error";
+  helperContent?: ReactNode;
+  instructions?: TenonFormItemPresentationProps["description"];
+  hidden?: boolean;
+  fieldReadOnly?: boolean;
+  profile?: TenonFormConfig;
+}) {
+  const form = useForm({
+    defaultValues: DEFAULTS,
+    validationLogic: revalidateLogic(),
+    validators: {
+      onSubmitAsync: async (): Promise<TenonRemoteException | undefined> => undefined,
+      onDynamic: ({ value }) => {
+        const fields: { hiddenValue?: string; unrendered?: string } = {};
+        if (!value.hiddenValue) {
+          fields.hiddenValue = "Hidden value required";
+        }
+        if (!value.unrendered) {
+          fields.unrendered = "Unrendered value required";
+        }
+        return Object.keys(fields).length > 0
+          ? { form: "Review missing values", fields }
+          : undefined;
+      },
+    },
+    onSubmit: ({ value }) => {
+      calls.push(value);
+    },
+  });
+  useEffect(() => {
+    submit = () => form.handleSubmit();
+    setEmail = (value) => form.setFieldValue("email", value);
+    setHidden = (value) => form.setFieldValue("hiddenValue", value);
+    setUnrendered = (value) => form.setFieldValue("unrendered", value);
+    setServer = () =>
+      form.setFieldMeta("email", (before) => ({
+        ...before,
+        isTouched: true,
+        errorMap: { ...before.errorMap, onServer: { message: "secret remote diagnostic" } },
+      }));
+    setFormServer = () =>
+      form.setErrorMap({
+        onSubmit: new TenonRemoteException({
+          ...TENON_ERRORS.BAD_REQUEST,
+          requestId: "form-reference",
+          data: {
+            issues: [{ path: ["removed", "contact"], code: VALIDATION_RULES.INVALID_VALUE.code }],
+          },
+        }),
+      });
+    registrationCount = () =>
+      Object.values(form.fieldInfo).filter((field) => field?.instance).length;
+  }, [form]);
+  const { Item } = useTenonFormFields(form);
+  return (
+    <TenonForm<Model> form={form} {...profile} readOnly={readOnly}>
+      <Item
+        name="email"
+        label="Email"
+        required
+        hidden={hidden}
+        readOnly={fieldReadOnly}
+        helperText={{ content: helperContent, type: helperType }}
+        description={instructions}
+        validators={{
+          onChange: ({ value }) => (value ? undefined : "Required email"),
+          onBlur: ({ value }) => (value ? undefined : "Required email"),
+          onChangeAsync: z.string().refine(async (value) => value !== "taken@example.test"),
+        }}
+        listeners={{
+          onMount: ({ fieldApi }) => {
+            const previous = fieldMounts.get("email") ?? [];
+            previous.push(fieldApi);
+            fieldMounts.set("email", previous);
+          },
+        }}
+      >
+        {({ field, controlProps }) => (
+          <Input
+            {...controlProps}
+            value={field.state.value}
+            onChange={(event) => field.handleChange(event.target.value)}
+            onBlur={field.handleBlur}
+          />
+        )}
+      </Item>
+      <Item
+        name="record"
+        label="Record"
+        readOnly
+        renderReadOnly={({ value, name }) => (
+          <strong>
+            {name}: {value}
+          </strong>
+        )}
+      >
+        {({ field, controlProps }) => (
+          <Input
+            {...controlProps}
+            value={field.state.value}
+            onChange={(event) => field.handleChange(event.target.value)}
+            onBlur={field.handleBlur}
+          />
+        )}
+      </Item>
+      <Item name="hiddenValue" label="Hidden source" hidden>
+        {() => null}
+      </Item>
+      <button type="submit">Submit</button>
+      <button type="reset">Reset</button>
+    </TenonForm>
+  );
+}
+
+// Mount with the real translation owner instead of mocking feedback strings.
+async function mount(element: ReactNode = <Harness />) {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await render(element);
+  return container;
+}
+// Reuse the mounted native instance for parent/configuration transitions.
+async function render(element: ReactNode) {
+  await act(async () => root?.render(<I18nextProvider i18n={i18n}>{element}</I18nextProvider>));
+}
+// Await native validation timers and metadata publication after actual actions.
+async function settle(action: () => void | Promise<void>) {
+  await act(async () => {
+    await action();
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  });
+}
+// Fail clearly if the editable control unexpectedly disappears.
+function input() {
+  const element = document.querySelector<HTMLInputElement>('input[name="email"]');
+  if (!element) {
+    throw new Error("Email input missing");
+  }
+  return element;
+}
+// Use the browser setter so React receives a real controlled input event.
+async function edit(value: string) {
+  const element = input();
+  const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+  if (!descriptor?.set) {
+    throw new Error("Native value setter missing");
+  }
+  await settle(() => {
+    descriptor.set?.call(element, value);
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+    element.focus();
+    element.blur();
+  });
+}
+// Observe the visible summary independently of internal metadata.
+function summary() {
+  return document.querySelector('[data-slot="form-summary"]')?.textContent;
+}
+
+const SUMMARY_SCHEMA = z
+  .object({
+    name: z.string().min(1),
+    requestSource: z.string().min(1),
+    contact: z.object({ email: z.string().min(1) }),
+  })
+  .superRefine((value, context) => {
+    if (value.name === "root-error") {
+      context.addIssue({ code: "custom", message: "Root schema diagnostic", path: [] });
+    }
+  });
+
+// Match the Demo's native form-level Standard Schema flow, including its duplicated form/field maps.
+function SummarySchemaHarness({ isNameRendered = true }: { isNameRendered?: boolean }) {
+  const form = useForm({
+    defaultValues: { name: "Sam", requestSource: "demo", contact: { email: "valid" } },
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: SUMMARY_SCHEMA },
+  });
+  const { Item } = useTenonFormFields(form);
+  useEffect(() => {
+    submit = () => form.handleSubmit();
+    setSummaryName = (value) => form.setFieldValue("name", value);
+    setSummarySource = (value) => form.setFieldValue("requestSource", value);
+    setSummaryContact = (value) => form.setFieldValue("contact.email", value);
+    readSummaryErrorMap = () => form.state.errorMap;
+  }, [form]);
+  return (
+    <TenonForm form={form}>
+      {isNameRendered && (
+        <Item name="name" label="Display name" required>
+          {({ field, controlProps }) => (
+            <Input
+              {...controlProps}
+              value={field.state.value}
+              onChange={(event) => field.handleChange(event.target.value)}
+              onBlur={field.handleBlur}
+            />
+          )}
+        </Item>
+      )}
+      <Item name="requestSource" label="Request source" hidden required>
+        {() => null}
+      </Item>
+      <button type="submit">Submit</button>
+    </TenonForm>
+  );
+}
+
+afterEach(async () => {
+  await act(async () => root?.unmount());
+  root = undefined;
+  calls.length = 0;
+  fieldMounts.clear();
+  document.body.replaceChildren();
+  applyAccountAppearance(null);
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it("observes the current row after initially hidden and hide-show transitions", async () => {
+  let width = 480;
+  const observations = new Map<Element, () => void>();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      private callback: () => void;
+      private targets = new Set<Element>();
+      constructor(callback: () => void) {
+        this.callback = callback;
+      }
+      observe(target: Element) {
+        this.targets.add(target);
+        observations.set(target, this.callback);
+      }
+      unobserve(target: Element) {
+        this.targets.delete(target);
+        observations.delete(target);
+      }
+      disconnect() {
+        for (const target of this.targets) {
+          observations.delete(target);
+        }
+      }
+    },
+  );
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+    () => new DOMRect(0, 0, width, 40),
+  );
+  await mount(<Harness hidden />);
+  await render(<Harness />);
+  const firstRow = input().closest("[data-form-field]");
+  if (!firstRow) {
+    throw new Error("Email row missing");
+  }
+  expect(observations.has(firstRow)).toBe(true);
+  await settle(() => {
+    width = 200;
+    observations.get(firstRow)?.();
+  });
+  expect(firstRow.getAttribute("data-form-effective-layout")).toBe("stacked");
+  await render(<Harness hidden />);
+  expect(observations.has(firstRow)).toBe(false);
+  await render(<Harness />);
+  const nextRow = input().closest("[data-form-field]");
+  if (!nextRow) {
+    throw new Error("Reopened email row missing");
+  }
+  expect(nextRow).not.toBe(firstRow);
+  expect(observations.has(nextRow)).toBe(true);
+  await settle(() => {
+    width = 480;
+    observations.get(nextRow)?.();
+  });
+  expect(nextRow.getAttribute("data-form-effective-layout")).toBe("horizontal");
+  expect(fieldMounts.get("email")).toHaveLength(1);
+  expect(input().value).toBe(DEFAULTS.email);
+});
+
+it("sizes horizontal labels to the widest natural label, capped, with ellipsis beyond the cap", async () => {
+  // Label text is 10px or 50px per character and the mark/trigger/colon tail is 20px.
+  let characterWidth = 10;
+  vi.spyOn(Element.prototype, "scrollWidth", "get").mockImplementation(function (this: Element) {
+    return this.closest(".tenon-form-label-text")
+      ? (this.textContent?.length ?? 0) * characterWidth
+      : 0;
+  });
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return new DOMRect(0, 0, this.matches(".tenon-form-label-tail") ? 20 : 900, 40);
+  });
+  const labelWidths = () =>
+    [...document.querySelectorAll<HTMLElement>("[data-form-field]")].map((row) =>
+      row.style.getPropertyValue("--form-label-width"),
+    );
+  await mount(<Harness profile={{ layout: "horizontal" }} />);
+  // Email 50 + 20 and Record 60 + 20: every visible row uses the widest label.
+  expect(labelWidths()).toStrictEqual(["80px", "80px"]);
+  characterWidth = 50;
+  await render(<Harness profile={{ layout: "horizontal", hasColon: false }} />);
+  expect(labelWidths()).toStrictEqual(["240px", "240px"]);
+  expect(input().closest("[data-form-field]")?.getAttribute("data-form-effective-wrap")).toBe(
+    "ellipsis",
+  );
+  await settle(() =>
+    applyAccountAppearance({
+      id: "form-test",
+      isPasswordSetupRequired: false,
+      appearance: { ...DEFAULT_APPEARANCE, form: { labelWidth: 160 } },
+    }),
+  );
+  expect(labelWidths()).toStrictEqual(["160px", "160px"]);
+  await render(<Harness profile={{ layout: "horizontal", hasColon: false, labelWidth: 144 }} />);
+  expect(labelWidths()).toStrictEqual(["144px", "144px"]);
+});
+
+it("counts a label-inline-end description trigger when deciding whether an inline row stacks", async () => {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    // The tail holds the mark, the 28px description trigger and the colon after the label text.
+    if (this.matches(".tenon-form-label-tail")) {
+      return new DOMRect(0, 0, 28, 28);
+    }
+    if (this.matches("[data-form-mark], [data-form-colon-mark]")) {
+      return new DOMRect(0, 0, 0, 0);
+    }
+    // jsdom's 16px font gives a 208px control minimum: 220 fits without the trigger, not with it.
+    return new DOMRect(0, 0, 220, 40);
+  });
+  await mount(
+    <Harness
+      profile={{ layout: "inline" }}
+      instructions={{ content: "Inline explanation", type: "tooltip" }}
+    />,
+  );
+  expect(input().closest("[data-form-field]")?.getAttribute("data-form-effective-layout")).toBe(
+    "stacked",
+  );
+});
+
+it("names the actual description dialog and retains its persistent explanation", async () => {
+  await mount(<Harness instructions={{ content: "Persistent explanation", type: "tooltip" }} />);
+  const trigger = document.querySelector<HTMLButtonElement>('button[data-slot="popover-trigger"]');
+  if (!trigger) {
+    throw new Error("Description trigger missing");
+  }
+  await settle(() => trigger.click());
+  const popupId = trigger.getAttribute("aria-controls");
+  const popup = popupId ? document.getElementById(popupId) : null;
+  expect(popup?.getAttribute("role")).toBe("dialog");
+  expect(popup?.getAttribute("aria-label")).toBe(trigger.getAttribute("aria-label"));
+  expect(popup?.textContent).toBe("Persistent explanation");
+});
+
+it("preserves individual native root validation messages instead of collapsing an array", async () => {
+  function RootArrayHarness() {
+    const form = useForm({
+      defaultValues: { title: "Draft" },
+      validators: { onSubmit: () => ["Review title", "Review date"] },
+    });
+    return (
+      <TenonForm form={form}>
+        <button type="submit">Submit</button>
+      </TenonForm>
+    );
+  }
+  await mount(<RootArrayHarness />);
+  const button = document.querySelector<HTMLButtonElement>('button[type="submit"]');
+  if (!button) {
+    throw new Error("Submit missing");
+  }
+  await settle(() => button.click());
+  expect(summary()).toContain("Review title");
+  expect(summary()).toContain("Review date");
+});
+
+it("keeps native form schema field errors in their own visible helper or single hidden summary", async () => {
+  await mount(<SummarySchemaHarness />);
+  await settle(() => setSummaryName(""));
+  await settle(submit);
+  expect(readSummaryErrorMap()).toMatchObject({ onDynamic: { name: [{ path: ["name"] }] } });
+  expect(document.querySelector('[data-slot="field-error"]')?.textContent).toBe(
+    i18n.t("validation.required"),
+  );
+  expect(summary()).toBe("");
+
+  await settle(() => {
+    setSummaryName("Sam");
+    setSummarySource("");
+  });
+  await settle(submit);
+  expect(document.querySelector('[data-slot="field-error"]')).toBeNull();
+  expect(document.querySelectorAll('[data-slot="form-summary"] li')).toHaveLength(1);
+  expect(summary()).toContain(`Request source: ${i18n.t("validation.required")}`);
+});
+
+it("summarizes a nested unrendered schema field once using its native path key", async () => {
+  await mount(<SummarySchemaHarness />);
+  await settle(() => setSummaryContact(""));
+  await settle(submit);
+  expect(readSummaryErrorMap()).toMatchObject({
+    onDynamic: { "contact.email": [{ path: ["contact", "email"] }] },
+  });
+  expect(document.querySelectorAll('[data-slot="form-summary"] li')).toHaveLength(1);
+  expect(summary()).toContain(`contact.email: ${i18n.t("validation.required")}`);
+});
+
+it("keeps a previously rendered field's label for its summary row after it unmounts", async () => {
+  await mount(<SummarySchemaHarness />);
+  await render(<SummarySchemaHarness isNameRendered={false} />);
+  await settle(() => setSummaryName(""));
+  await settle(submit);
+  expect(document.querySelectorAll('[data-slot="form-summary"] li')).toHaveLength(1);
+  expect(summary()).toContain(`Display name: ${i18n.t("validation.required")}`);
+});
+
+it("preserves true pathless schema errors as one root message without an empty-name field row", async () => {
+  await mount(<SummarySchemaHarness />);
+  await settle(() => setSummaryName("root-error"));
+  await settle(submit);
+  expect(readSummaryErrorMap()).toMatchObject({ onDynamic: { "": [{ path: [] }] } });
+  const rows = document.querySelectorAll('[data-slot="form-summary"] li');
+  expect(rows).toHaveLength(1);
+  expect(rows[0]?.textContent).toBe(i18n.t("validation.invalid"));
+  expect(summary()).not.toContain("Root schema diagnostic");
+});
+
+it("preserves one registration, model, input and focus across config and ambient appearance changes", async () => {
+  await mount();
+  const original = input();
+  await edit("invalid-but-owned");
+  original.focus();
+  await render(<Harness profile={{ layout: "inline", size: "large", hasColon: false }} />);
+  await settle(() =>
+    applyAccountAppearance({
+      id: "form-test",
+      isPasswordSetupRequired: false,
+      appearance: { ...DEFAULT_APPEARANCE, form: { layout: "vertical", labelWidth: 144 } },
+    }),
+  );
+  expect(input()).toBe(original);
+  expect(original.value).toBe("invalid-but-owned");
+  expect(document.activeElement).toBe(original);
+  expect(fieldMounts.get("email")).toHaveLength(1);
+  expect(registrationCount()).toBe(3);
+});
+
+it("uses native local/schema validation, one helper channel and persistent description", async () => {
+  await mount();
+  await edit("");
+  expect(document.querySelector('[data-slot="field-error"]')?.textContent).toBe("Required email");
+  expect(document.querySelector('[data-slot="field-description"]')?.textContent).toBe(
+    "Persistent instructions",
+  );
+  expect(input().getAttribute("aria-invalid")).toBe("true");
+  expect(document.querySelector('[data-slot="field-helper"]')).toBeNull();
+  await edit("taken@example.test");
+  expect(document.querySelector('[data-slot="field-error"]')?.textContent).toBe(
+    i18n.t("validation.invalid"),
+  );
+  await edit("valid@example.test");
+  expect(document.querySelector('[data-slot="field-error"]')).toBeNull();
+  expect(document.querySelector('[data-slot="field-helper"]')?.textContent).toBe(
+    "Check your inbox",
+  );
+  expect(input().getAttribute("aria-invalid")).toBe("false");
+  const describedIds = input().getAttribute("aria-describedby")?.split(" ") ?? [];
+  expect(describedIds).toHaveLength(3);
+  for (const id of describedIds) {
+    expect(document.getElementById(id)).not.toBeNull();
+  }
+  expect(document.querySelector('label[for="' + input().id + '"]')).not.toBeNull();
+});
+
+it("clears a stale server field error on a relevant change while retaining failing local validation", async () => {
+  await mount();
+  await settle(() => setServer());
+  expect(document.querySelector('[data-slot="field-error"]')?.textContent).toBe(
+    i18n.t("validation.invalid"),
+  );
+  expect(document.body.textContent).not.toContain("secret remote diagnostic");
+  await edit("");
+  expect(document.querySelector('[data-slot="field-error"]')?.textContent).toBe("Required email");
+  await edit("sam@example.test");
+  expect(document.querySelector('[data-slot="field-error"]')).toBeNull();
+});
+
+it("keeps hidden and unrendered errors at form level without duplicating a visible helper", async () => {
+  await mount();
+  await settle(() => {
+    setHidden("");
+    setUnrendered("");
+  });
+  await settle(submit);
+  await edit("");
+  expect(summary()).toContain("Hidden source: Hidden value required");
+  expect(summary()).toContain("unrendered: Unrendered value required");
+  expect(summary()).toContain("Review missing values");
+  expect(summary()).not.toContain("Required email");
+  expect(document.querySelector('input[name="hiddenValue"]')).toBeNull();
+  expect(registrationCount()).toBe(3);
+  expect(calls).toHaveLength(0);
+  await settle(() => {
+    setHidden("source");
+    setUnrendered("valid");
+  });
+  await edit("sam@example.test");
+  await settle(submit);
+  expect(summary()).toBe("");
+  expect(calls).toHaveLength(1);
+});
+
+it("switches readonly/hidden presentation without resetting native values, validation or registration", async () => {
+  await mount();
+  const originalField = fieldMounts.get("email")?.[0];
+  await render(<Harness readOnly />);
+  expect(document.querySelector('input[name="email"]')).toBeNull();
+  expect(document.body.textContent).toContain("sam@example.test");
+  const valueRegion = document.querySelector(".tenon-form-read-only");
+  expect(valueRegion?.getAttribute("role")).toBe("group");
+  expect(
+    document.getElementById(valueRegion?.getAttribute("aria-labelledby") ?? "")?.textContent,
+  ).toContain("Email");
+  expect(document.body.textContent).toContain("record: DEMO");
+  await settle(() => setEmail("new@example.test"));
+  expect(document.body.textContent).toContain("new@example.test");
+  await render(<Harness readOnly hidden />);
+  expect(document.body.textContent).not.toContain("Persistent instructions");
+  expect(registrationCount()).toBe(3);
+  await render(<Harness readOnly fieldReadOnly={false} />);
+  expect(input().value).toBe("new@example.test");
+  expect(fieldMounts.get("email")).toHaveLength(1);
+  expect(fieldMounts.get("email")?.[0]).toBe(originalField);
+  await settle(submit);
+  expect(calls[0]).toStrictEqual({ ...DEFAULTS, email: "new@example.test" });
+  expect(calls[0]?.joinedAt).toBeInstanceOf(Date);
+});
+
+it("submits and resets the raw complete model through the native form owner", async () => {
+  await mount();
+  await edit("updated@example.test");
+  const button = document.querySelector<HTMLButtonElement>('button[type="submit"]');
+  if (!button) {
+    throw new Error("Submit missing");
+  }
+  await settle(() => button.click());
+  expect(calls[0]?.uiNote).toBe("local");
+  expect(calls[0]?.hiddenValue).toBe("source");
+  expect(calls[0]?.record).toBe("DEMO");
+  const reset = document.querySelector<HTMLButtonElement>('button[type="reset"]');
+  if (!reset) {
+    throw new Error("Reset missing");
+  }
+  await settle(() => reset.click());
+  expect(input().value).toBe(DEFAULTS.email);
+});
+
+// Read ambient configuration through its production consumer hook.
+function ConfigConsumer() {
+  const config = useTenonFormConfig();
+  return <output>{JSON.stringify(config)}</output>;
+}
+// Read the legacy profile through its own production hook.
+function LegacyConfigConsumer() {
+  return <output>{JSON.stringify(useFormPresentation())}</output>;
+}
+it("uses the shadcn control scale for Tenon while legacy presentation keeps its own", async () => {
+  // Read the custom property each scope writes; jsdom does not compute layout heights.
+  const height = (element: Element | null | undefined) =>
+    element instanceof HTMLElement ? element.style.getPropertyValue("--form-control-height") : null;
+  await mount(
+    <>
+      <Harness />
+      <FormPresentation data-legacy="" />
+    </>,
+  );
+  expect(height(document.querySelector("form"))).toBe("2rem");
+  expect(height(input().closest("[data-form-field]"))).toBe("2rem");
+  expect(height(document.querySelector("[data-legacy]"))).toBe("2.5rem");
+  await render(<Harness profile={{ size: "small" }} />);
+  expect(height(document.querySelector("form"))).toBe("1.75rem");
+  await render(<Harness profile={{ size: "large" }} />);
+  expect(height(document.querySelector("form"))).toBe("2.25rem");
+});
+
+it("keeps Tenon and legacy FormPresentation scopes independent in both directions", async () => {
+  const container = await mount(
+    <FormPresentation profile={{ layout: "inline" }}>
+      <TenonFormConfigProvider hasColon={false}>
+        <ConfigConsumer />
+        <LegacyConfigConsumer />
+      </TenonFormConfigProvider>
+    </FormPresentation>,
+  );
+  const [tenon, legacy] = [...container.querySelectorAll("output")].map((output): unknown =>
+    JSON.parse(output.textContent ?? "null"),
+  );
+  expect(tenon).toMatchObject({ layout: DEFAULT_FORM_PRESENTATION.layout, hasColon: false });
+  expect(legacy).toMatchObject({ layout: "inline", hasColon: DEFAULT_FORM_PRESENTATION.hasColon });
+});
+it("has no provider DOM and preserves sparse, default-equal, false, zero and undefined intent", async () => {
+  applyAccountAppearance({
+    id: "form-config-test",
+    isPasswordSetupRequired: false,
+    appearance: {
+      ...DEFAULT_APPEARANCE,
+      form: { layout: "inline", hasColon: false, labelWidth: 144 },
+    },
+  });
+  const container = await mount(
+    <TenonFormConfigProvider
+      layout="vertical"
+      labelWidth={0}
+      readOnly
+      select={{ maxPageCount: 0, virtual: true }}
+    >
+      <TenonFormConfigProvider
+        layout={undefined}
+        hasColon
+        readOnly={false}
+        select={{ virtual: false }}
+      >
+        <ConfigConsumer />
+      </TenonFormConfigProvider>
+    </TenonFormConfigProvider>,
+  );
+  expect(container.children).toHaveLength(1);
+  const config: unknown = JSON.parse(container.textContent ?? "null");
+  expect(config).toMatchObject({
+    layout: "vertical",
+    labelWidth: 0,
+    hasColon: true,
+    readOnly: false,
+    select: { maxPageCount: 0, virtual: false },
+  });
+});
+
+it.each([
+  { type: "text", position: "label-block-end" },
+  { type: "text", position: "control-block-end" },
+  { type: "tooltip", position: "label-inline-end" },
+  { type: "tooltip", position: "control-inline-end" },
+] satisfies TenonDescriptionConfig[])("keeps the $type position $position", (description) => {
+  expect(resolveDescriptionConfig(undefined, description)).toStrictEqual(description);
+});
+
+it("resolves description kinds independently and rejects incompatible explicit configuration", () => {
+  expect(
+    resolveDescriptionConfig({ type: "text", position: "label-block-end" }, { type: "tooltip" }),
+  ).toStrictEqual({ type: "tooltip", position: "label-inline-end" });
+  expect(
+    resolveDescriptionConfig({ type: "tooltip", position: "control-inline-end" }, { type: "text" }),
+  ).toStrictEqual({ type: "text", position: "control-block-end" });
+  expect(
+    resolveDescriptionConfig({ type: "tooltip", position: "control-inline-end" }, undefined),
+  ).toStrictEqual({ type: "tooltip", position: "control-inline-end" });
+});
+
+it("lets a declared description position select its kind beneath an inherited tooltip", async () => {
+  await mount(
+    <Harness
+      profile={{ description: { type: "tooltip" } }}
+      instructions={{ content: "Below label", position: "label-block-end" }}
+    />,
+  );
+  expect(
+    document.querySelector('.tenon-form-label-region [data-slot="field-description"]')?.textContent,
+  ).toBe("Below label");
+  expect(
+    resolveDescriptionConfig(
+      { type: "tooltip", position: "control-inline-end" },
+      { position: "control-block-end" },
+    ),
+  ).toStrictEqual({ type: "text", position: "control-block-end" });
+});
+
+it("renders authored local strings and translates remote diagnostics independently", () => {
+  const remote = new TenonRemoteException({ ...TENON_ERRORS.PASSWORD_REUSED });
+  expect(
+    getTenonFieldFeedback({ onBlur: "Authored rule", onServer: [remote] }, i18n.t),
+  ).toStrictEqual(["Authored rule", i18n.t("errors.passwordReused")]);
+  expect(
+    getTenonFieldFeedback(
+      { onServer: new TenonRemoteException({ ...TENON_ERRORS.EMAIL_TAKEN }) },
+      i18n.t,
+    ),
+  ).toStrictEqual([i18n.t("errors.emailTaken")]);
+  expect(getTenonFieldFeedback({ onServer: "secret" }, i18n.t)).toStrictEqual([
+    i18n.t("validation.invalid"),
+  ]);
+});
+
+it("keeps manually configured error severity separate from native validity", async () => {
+  await mount(<Harness helperType="error" />);
+  const helper = document.querySelector('[data-slot="field-helper"]');
+  expect(helper?.textContent).toBe("Check your inbox");
+  expect(helper?.className).toContain("text-destructive");
+  expect(document.querySelector('[role="alert"]')).toBeNull();
+  expect(input().getAttribute("aria-invalid")).toBe("false");
+  await settle(submit);
+  expect(calls).toHaveLength(1);
+});
+
+it("rejects dynamically incompatible description pairs without silently changing them", () => {
+  const configuration = { type: "text", position: "label-block-end" } satisfies Parameters<
+    typeof resolveDescriptionConfig
+  >[1];
+  Reflect.set(configuration, "position", "control-inline-end");
+  expect(() => resolveDescriptionConfig(undefined, configuration)).toThrow(TypeError);
+});
+
+it("rejects an illegal Select page default instead of silently correcting it", async () => {
+  await expect(
+    mount(
+      <TenonFormConfigProvider select={{ maxPageCount: -1 }}>
+        <ConfigConsumer />
+      </TenonFormConfigProvider>,
+    ),
+  ).rejects.toThrow(RangeError);
+});
+
+it("keeps unknown server paths and references at form level without exposing diagnostics", async () => {
+  await mount();
+  await settle(submit);
+  await settle(() => setFormServer());
+  expect(summary()).toContain(i18n.t("errors.validation"));
+  expect(document.querySelector('[data-slot="field-error"]')).toBeNull();
+  expect(summary()).toContain("form-reference");
+  expect(summary()).not.toContain("untrusted diagnostic");
+});
+
+it("schema validation does not replace the raw model with transformed or stripped output", async () => {
+  type Draft = { displayName: string; uiNote?: string };
+  const defaultValues: Draft = { displayName: " Sam ", uiNote: "keep in draft" };
+  const submitted: Draft[] = [];
+  // Optional UI keys permit subset validation without implying payload projection.
+  function SchemaHarness() {
+    const form = useForm({
+      defaultValues,
+      validators: { onSubmit: z.object({ displayName: z.string().trim().min(1) }) },
+      onSubmit: ({ value }) => {
+        submitted.push(value);
+      },
+    });
+    const { Item } = useTenonFormFields(form);
+    return (
+      <TenonForm<Draft> form={form}>
+        <Item name="displayName" label="Name">
+          {({ field, controlProps }) => (
+            <Input
+              {...controlProps}
+              value={field.state.value}
+              onChange={(event) => field.handleChange(event.target.value)}
+              onBlur={field.handleBlur}
+            />
+          )}
+        </Item>
+        <button type="submit">Submit</button>
+      </TenonForm>
+    );
+  }
+  await mount(<SchemaHarness />);
+  const button = document.querySelector<HTMLButtonElement>('button[type="submit"]');
+  if (!button) {
+    throw new Error("Submit missing");
+  }
+  await settle(() => button.click());
+  expect(submitted).toStrictEqual([defaultValues]);
+  expect(submitted[0]?.displayName).toBe(" Sam ");
+  expect(submitted[0]?.uiNote).toBe("keep in draft");
+});
+
+it("preserves zero-valued React feedback and custom React instructions", async () => {
+  await mount(
+    <Harness helperType="error" helperContent={0} instructions={<div>Custom instructions</div>} />,
+  );
+  expect(document.querySelector('[data-slot="field-helper"]')?.textContent).toBe("0");
+  expect(document.querySelector('[data-slot="field-description"] div')?.textContent).toBe(
+    "Custom instructions",
+  );
+  expect(input().getAttribute("aria-invalid")).toBe("false");
+});

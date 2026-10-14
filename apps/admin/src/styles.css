@@ -2508,3 +2508,85 @@ html[data-vt="fade"]::view-transition-new(root) {
     min-height: 44px;
   }
 }
+
+/* The native-bound Field family shares existing recipes and measured reflow. */
+.tenon-form-field > .tenon-form-label-region {
+  min-width: 0;
+}
+/* Text and its tail keep their natural width; the row centres the first line on the control. */
+.tenon-form-label-row {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  padding-block: max(0px, calc((var(--form-control-height) - 1.25rem) / 2));
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+.tenon-form-label-row > .tenon-form-label {
+  flex: 0 1 auto;
+  padding-block: 0;
+}
+/* Antd order after the text: mark, description trigger, colon, kept together on one line. */
+.tenon-form-label-tail {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.tenon-form-label-tail
+  > :is([data-form-mark], [data-slot="popover-trigger"], [data-form-colon-mark]) {
+  margin-inline-start: 0.25rem;
+}
+/* The 28px trigger keeps its target size without growing the line or widening the glyph's gaps. */
+.tenon-form-label-tail > [data-slot="popover-trigger"] {
+  vertical-align: middle;
+  margin-block: -0.25rem;
+  margin-inline: 0 -0.25rem;
+}
+@media (pointer: coarse) {
+  .tenon-form-label-tail > [data-slot="popover-trigger"] {
+    margin-block: -0.75rem;
+  }
+}
+/* Wrapping labels flow inline, so the tail follows the last word. */
+.tenon-form-field[data-form-effective-wrap="wrap"] .tenon-form-label-row {
+  display: block;
+}
+.tenon-form-field[data-form-effective-wrap="wrap"]
+  .tenon-form-label-row
+  :is(.tenon-form-label, .tenon-form-label-text, .tenon-form-label-text > span) {
+  display: inline;
+}
+.tenon-form-field[data-form-effective-colon="false"]
+  .tenon-form-label-region
+  [data-form-colon-mark] {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
+.tenon-form-field:is(
+    [data-form-effective-layout="vertical"],
+    [data-form-effective-layout="stacked"]
+  )
+  .tenon-form-label-row {
+  padding-block: 0;
+}
+.tenon-form-field[data-form-label-align="right"][data-form-effective-layout="horizontal"]
+  .tenon-form-label-row {
+  justify-content: flex-end;
+  text-align: end;
+}
+.tenon-form-read-only {
+  min-height: var(--form-control-height);
+  padding-block: max(0px, calc((var(--form-control-height) - 1.25rem) / 2));
+  overflow-wrap: anywhere;
+}
+/* Tenon small is 28px: the shared 0.25rem padding plus a 20px line and borders would floor it at 30px. */
+[data-slot="field"][data-form-size="small"]
+  :is(
+    [data-slot="input"],
+    [data-slot="select-trigger"],
+    [data-form-control],
+    [data-slot="input-group"]
+  ) {
+  padding-block: 0.1875rem;
+}

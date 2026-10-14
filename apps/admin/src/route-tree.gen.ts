@@ -19,6 +19,7 @@ import { Route as GuestResetPasswordRouteImport } from './routes/_guest/reset-pa
 import { Route as GuestSignInRouteImport } from './routes/_guest/sign-in.tsx'
 import { Route as AppAccountIndexRouteImport } from './routes/_app/account/index.tsx'
 import { Route as AppAuditLogsIndexRouteImport } from './routes/_app/audit-logs/index.tsx'
+import { Route as AppDemoFormsRouteImport } from './routes/_app/demo/forms.tsx'
 import { Route as AppRolesIndexRouteImport } from './routes/_app/roles/index.tsx'
 import { Route as AppUsersIndexRouteImport } from './routes/_app/users/index.tsx'
 
@@ -70,6 +71,11 @@ const AppAuditLogsIndexRoute = AppAuditLogsIndexRouteImport.update({
   path: '/audit-logs/',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppDemoFormsRoute = AppDemoFormsRouteImport.update({
+  id: '/demo/forms',
+  path: '/demo/forms',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppRolesIndexRoute = AppRolesIndexRouteImport.update({
   id: '/roles/',
   path: '/roles/',
@@ -88,6 +94,7 @@ export interface FileRoutesByFullPath {
   '/password-setup': typeof GuestPasswordSetupRoute
   '/reset-password': typeof GuestResetPasswordRoute
   '/sign-in': typeof GuestSignInRoute
+  '/demo/forms': typeof AppDemoFormsRoute
   '/account/': typeof AppAccountIndexRoute
   '/audit-logs/': typeof AppAuditLogsIndexRoute
   '/roles/': typeof AppRolesIndexRoute
@@ -100,6 +107,7 @@ export interface FileRoutesByTo {
   '/password-setup': typeof GuestPasswordSetupRoute
   '/reset-password': typeof GuestResetPasswordRoute
   '/sign-in': typeof GuestSignInRoute
+  '/demo/forms': typeof AppDemoFormsRoute
   '/account': typeof AppAccountIndexRoute
   '/audit-logs': typeof AppAuditLogsIndexRoute
   '/roles': typeof AppRolesIndexRoute
@@ -115,6 +123,7 @@ export interface FileRoutesById {
   '/_guest/reset-password': typeof GuestResetPasswordRoute
   '/_guest/sign-in': typeof GuestSignInRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/demo/forms': typeof AppDemoFormsRoute
   '/_app/account/': typeof AppAccountIndexRoute
   '/_app/audit-logs/': typeof AppAuditLogsIndexRoute
   '/_app/roles/': typeof AppRolesIndexRoute
@@ -129,6 +138,7 @@ export interface FileRouteTypes {
     | '/password-setup'
     | '/reset-password'
     | '/sign-in'
+    | '/demo/forms'
     | '/account/'
     | '/audit-logs/'
     | '/roles/'
@@ -141,6 +151,7 @@ export interface FileRouteTypes {
     | '/password-setup'
     | '/reset-password'
     | '/sign-in'
+    | '/demo/forms'
     | '/account'
     | '/audit-logs'
     | '/roles'
@@ -155,6 +166,7 @@ export interface FileRouteTypes {
     | '/_guest/reset-password'
     | '/_guest/sign-in'
     | '/_app/'
+    | '/_app/demo/forms'
     | '/_app/account/'
     | '/_app/audit-logs/'
     | '/_app/roles/'
@@ -238,6 +250,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuditLogsIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/demo/forms': {
+      id: '/_app/demo/forms'
+      path: '/demo/forms'
+      fullPath: '/demo/forms'
+      preLoaderRoute: typeof AppDemoFormsRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/roles/': {
       id: '/_app/roles/'
       path: '/roles'
@@ -258,6 +277,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppDemoFormsRoute: typeof AppDemoFormsRoute
   AppAccountIndexRoute: typeof AppAccountIndexRoute
   AppAuditLogsIndexRoute: typeof AppAuditLogsIndexRoute
   AppRolesIndexRoute: typeof AppRolesIndexRoute
@@ -267,6 +287,7 @@ interface AppRouteRouteChildren {
 const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppSplatRoute: AppSplatRoute,
   AppIndexRoute: AppIndexRoute,
+  AppDemoFormsRoute: AppDemoFormsRoute,
   AppAccountIndexRoute: AppAccountIndexRoute,
   AppAuditLogsIndexRoute: AppAuditLogsIndexRoute,
   AppRolesIndexRoute: AppRolesIndexRoute,

@@ -1,7 +1,6 @@
 import { Field } from "@base-ui/react/field";
-import type { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import { cn } from "cn";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId } from "react";
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -10,7 +9,8 @@ import {
   useFormPresentation,
 } from "#/components/form/form-presentation/hooks/use-form-presentation.ts";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
-import { useAppearance } from "#/hooks/use-appearance.ts";
+
+import { useFormFieldLayout } from "./hooks/use-form-field-layout.ts";
 
 type FormFieldProps = Omit<ComponentProps<"div">, "children" | "ref"> & {
   label: string;
@@ -46,116 +46,23 @@ export function FormField({
   const labelId = explicitLabelId ?? generatedLabelId;
   const requiredDescriptionId = `${generatedLabelId}-required`;
   const errorId = `${generatedLabelId}-error`;
-  const { appearance } = useAppearance();
   const profile = useFormPresentation();
   const { t } = useTranslation(["common"]);
-  const root = useRef<HTMLDivElement>(null);
-  const labelText = useRef<HTMLSpanElement>(null);
-  const tooltipActions = useRef<TooltipPrimitive.Root.Actions>(null);
-  const [geometry, setGeometry] = useState({
-    isStacked: false,
-    isCoarse: false,
-    isTruncated: false,
-  });
-  const [isPopupOpen, setIsPopupOpen] = useState(false);
-  const [isFocusPopupDismissed, setIsFocusPopupDismissed] = useState(false);
-  const [hasFocus, setHasFocus] = useState(false);
-  useEffect(() => {
-    const element = root.current;
-    if (!element) {
-      return;
-    }
-    const media = window.matchMedia?.("(pointer: coarse)");
-    // Measure this field, so a narrow dialog also stacks in a wide viewport and after font loading.
-    function measure() {
-      if (!element) {
-        return;
-      }
-      const fieldStyles = getComputedStyle(element);
-      const fontSize = Number.parseFloat(fieldStyles.fontSize) || 14;
-      const width = element.getBoundingClientRect().width;
-      const labelElement = element.querySelector<HTMLElement>(":scope > .tenon-form-label");
-      const text = labelText.current;
-      let naturalLabelWidth = 0;
-      if (text) {
-        // Only the label is measured unwrapped; allocated stacked width must not block recovery.
-        const previousStyle = text.getAttribute("style");
-        text.style.position = "absolute";
-        text.style.width = "max-content";
-        text.style.whiteSpace = "nowrap";
-        naturalLabelWidth = text.scrollWidth;
-        if (previousStyle === null) {
-          text.removeAttribute("style");
-        } else {
-          text.setAttribute("style", previousStyle);
-        }
-      }
-      const adornments = labelElement?.querySelectorAll<HTMLElement>(
-        ":scope > [data-form-mark], :scope > [data-form-colon-mark]",
-      );
-      for (const adornment of adornments ?? []) {
-        naturalLabelWidth += adornment.getBoundingClientRect().width;
-      }
-      naturalLabelWidth +=
-        (Number.parseFloat(labelElement ? getComputedStyle(labelElement).columnGap : "0") || 0) *
-        (adornments?.length ?? 0);
-      let controlMinimum = fontSize * 13;
-      // Respect declared minima without treating the currently allocated control width as a minimum.
-      const controls = element.querySelectorAll<HTMLElement>(
-        ".tenon-form-control-group, .tenon-form-control-group > *, .tenon-form-control-group :is([data-slot=input], [data-slot=select-trigger], [data-form-control], [data-slot=input-group])",
-      );
-      for (const control of controls) {
-        const minimum = getComputedStyle(control).minWidth;
-        if (minimum.endsWith("px")) {
-          controlMinimum = Math.max(controlMinimum, Number.parseFloat(minimum) || 0);
-        }
-      }
-      const labelWidth = profile.layout === "horizontal" ? profile.labelWidth : naturalLabelWidth;
-      const gap = Number.parseFloat(fieldStyles.columnGap) || 0;
-      const isStacked =
-        profile.layout !== "vertical" && width > 0 && width < labelWidth + gap + controlMinimum;
-      const isCoarse = media?.matches ?? false;
-      const isTruncated =
-        (labelText.current?.scrollWidth ?? 0) > (labelText.current?.clientWidth ?? 0);
-      if (isStacked || isCoarse || profile.labelWrap !== "ellipsis" || !isTruncated) {
-        setIsPopupOpen(false);
-      }
-      setGeometry({ isStacked, isCoarse, isTruncated });
-    }
-    measure();
-    const observer =
-      typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
-    observer?.observe(element);
-    if (labelText.current) {
-      observer?.observe(labelText.current);
-    }
-    window.addEventListener("resize", measure);
-    media?.addEventListener("change", measure);
-    document.fonts?.addEventListener("loadingdone", measure);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener("resize", measure);
-      media?.removeEventListener("change", measure);
-      document.fonts?.removeEventListener("loadingdone", measure);
-    };
-  }, [
-    profile.layout,
-    profile.labelWidth,
-    profile.labelWrap,
-    profile.requiredMark,
-    profile.hasColon,
-    profile.size,
-    required,
-    label,
-    t,
-    appearance.themeProfile,
-    appearance.fontSize,
-  ]);
-  const effectiveLayout = geometry.isStacked ? "stacked" : profile.layout;
-  const effectiveWrap = geometry.isStacked || geometry.isCoarse ? "wrap" : profile.labelWrap;
-  const hasColon =
-    profile.hasColon && (effectiveLayout === "horizontal" || effectiveLayout === "inline");
-  const hasFullNamePopup = effectiveWrap === "ellipsis" && geometry.isTruncated;
+  const {
+    root,
+    labelText,
+    tooltipActions,
+    effectiveLayout,
+    effectiveWrap,
+    hasColon,
+    hasFullNamePopup,
+    isPopupOpen,
+    setIsPopupOpen,
+    isFocusPopupDismissed,
+    setIsFocusPopupDismissed,
+    hasFocus,
+    setHasFocus,
+  } = useFormFieldLayout(profile, label, required);
   let mark: string | undefined;
   if (profile.requiredMark === "tag") {
     mark = t(required ? "form.required" : "form.optional");
