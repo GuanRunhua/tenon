@@ -34,6 +34,8 @@ Read before changing dependencies or TypeScript, lint, format or Turbo configura
 - When changing lint policy, probe the root command with a shared-rule violation, a workspace-specific violation and a generated-file case; a clean configuration parse does not prove inheritance.
 - `no-nested-ternary` is an error everywhere except the shadcn-generated `apps/admin/src/components/ui/`, which stays as the CLI writes it. Write a multi-way choice as an `if`/`switch` in a small function, a lookup object, or separate JSX conditions.
 
+Route test/spec placement uses the dependency-free [route-tests lint plugin](../scripts/route-tests.plugin.mjs). Under `apps/admin/src/routes/`, test/spec files require a `-`-prefixed filename or ancestor directory. Root lint runs [actual CLI probes](../scripts/check-route-tests.mjs); the configured rule also runs through the existing staged hook. This leaves route-generation configuration unchanged.
+
 ## Commit hook
 
 `.vite-hooks/pre-commit` runs `vp staged`, which applies the root `staged` block (`vp check --fix` on the staged files: format and type-aware lint, re-staging the fixes), then `turbo run typecheck`. Vite+ installs the dispatcher under `.vite-hooks/_` (self-ignored) and points `core.hooksPath` at it; enable it with `pnpm exec vp hooks enable` and check it with `vp hooks status`. No lifecycle script installs it, so Docker and Cloudflare installs never touch Git configuration. API tests need a database, so the full `pnpm check` runs manually at task closeout or before committing, following [test execution](coding-standards/testing.md#execution).

@@ -131,6 +131,10 @@ export default defineConfig({
         },
       },
       {
+        files: ["apps/admin/src/routes/**"],
+        rules: { "tenon-routes/test-location": "error" },
+      },
+      {
         // The shadcn CLI owns these files; keep them as it writes them.
         files: ["apps/admin/src/components/ui/**"],
         rules: {
@@ -338,6 +342,10 @@ export default defineConfig({
       typeCheck: false,
     },
     jsPlugins: [
+      {
+        name: "tenon-routes",
+        specifier: "./scripts/route-tests.plugin.mjs",
+      },
       {
         name: "tenon-component-imports",
         specifier: "./scripts/component-imports.plugin.mjs",
