@@ -14,6 +14,7 @@ Run `pnpm build:packages` after installation or shared-package changes before `d
 | ------------------------------------------------------ | ---------------------------------------- | ---------------------------------------------------- |
 | Generate a migration from schema changes               | `pnpm --filter api db:generate`          | No                                                   |
 | Create an empty migration for data or hand-written SQL | `pnpm --filter api db:generate --custom` | No                                                   |
+| Check pending migrations (read-only)                    | `pnpm --filter api db:check`            | Yes                                                  |
 | Apply migrations                                       | `pnpm --filter api db:migrate`           | Yes, over a direct connection rather than Hyperdrive |
 | Regenerate the Better Auth schema                      | `pnpm --filter api db:auth`              | No                                                   |
 | Seed the first super administrator                     | `pnpm --filter api db:seed`              | Yes, migrated                                        |
@@ -21,6 +22,16 @@ Run `pnpm build:packages` after installation or shared-package changes before `d
 `drizzle.config.ts` also loads `apps/api/.env.local`; an exported variable takes precedence. It refuses to run while a leftover `apps/api/.env` exists, because Drizzle Kit loads that file first and it would win over `.env.local`. Generation reads only the schema and migration snapshots, so it works without `DATABASE_URL` or a running database.
 
 `db:seed` reads `apps/api/.env.local` and the [seed variables](runtime.md#entries), and creates the account pending first-password setup. It exits non-zero without changes, naming the cause, when a super administrator already exists, the email belongs to an existing account, the password is outside 8–128 characters, or a variable is missing or invalid.
+
+## Development readiness
+
+`pnpm --filter api db:check` reads `apps/api/.env.local` (an exported `DATABASE_URL` takes precedence), validates only the PostgreSQL connection URL and checks local migration names against `drizzle.__drizzle_migrations`. It exits zero when all are applied, or non-zero with pending names or a database error. It performs no schema or data writes and needs no auth configuration.
+
+For `APP_ENV=development`, the Node entry runs the same check before creating auth or opening its listener, including every native watch restart. Missing migration metadata means local migrations are pending. The check reads `./drizzle` from the API workspace, as Drizzle Kit does; migration hashes are not a schema-drift gate. Production/test Node startup and the Worker entry are unchanged.
+
+Before editing a watched schema, pause the current development API while preparing its migration. Generate and review the migration, obtain explicit authorization to apply it to the development database, then restart and verify an authenticated read and the affected page. Never auto-migrate or bypass the gate. A healthy `/api/health` alone does not prove session or page readiness.
+
+This is a startup check of generated migration names, not continuous schema monitoring or an ORM/schema comparison. An ungenerated schema edit or manual database drift needs direct investigation. Regression tests cover pending/missing/matched metadata, watch restart and production bypass.
 
 ## Changing the schema
 

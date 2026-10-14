@@ -39,6 +39,17 @@ const logOptions = {
 log = createLogger({ ...logOptions, requestId: "startup" });
 const pool = new Pool({ connectionString: config.DATABASE_URL });
 const db = createDb(pool);
+if (config.APP_ENV === "development") {
+  try {
+    // Keep filesystem migration reads out of the shared app and Worker import graph.
+    const { checkMigrations } = await import("#/infra/db/utils/check-migrations.util.ts");
+    await checkMigrations(db);
+  } catch (error) {
+    log.error("API startup failed", { error, phase: "migrations" });
+    await pool.end();
+    process.exit(1);
+  }
+}
 // One mailer serves the whole process, so the development log provider's lines carry a fixed ID
 // rather than the request's. They are the delivery, so they ignore LOG_LEVEL.
 const auth = createAuth(

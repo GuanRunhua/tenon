@@ -12,6 +12,7 @@ Hono/oRPC API on Node and Cloudflare Workers: authentication, authorization and 
 
 ## Runtime
 
+- Development Node startup checks pending migrations before auth initialization and listening; follow [development readiness](../../docs/api/database-workflow.md#development-readiness). The check never applies migrations and stays outside the Worker graph.
 - The [Node](src/node.ts) and [Workers](src/worker.ts) entries create connections, auth instances and other runtime dependencies and pass them to the shared [Hono app](src/app.ts) through context.
 - Keep shared code on Web-standard APIs and the Node APIs that Workers `nodejs_compat` supports. Raise a need for filesystem access, child processes or work after the response with the owner before implementing it; keep Worker cleanup in `waitUntil`.
 - [config.schema.ts](src/infra/config/schemas/config.schema.ts) defines configuration and [loadConfig](src/infra/config/config.loader.ts) validates it, following the [configuration standard](../../docs/coding-standards/general.md#configuration). Node refuses to start on invalid configuration; Workers returns an internal DTO with a correlated diagnostic log. [Auth generation](auth.config.ts) and [test fixtures](test/runtime.ts) initialize their own context.

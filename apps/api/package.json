@@ -13,6 +13,7 @@
     "build": "pnpm build:node && pnpm build:worker && pnpm build:worker:check",
     "db:auth": "auth generate --config auth.config.ts --output src/infra/db/schema/auth.table.ts --yes",
     "db:generate": "drizzle-kit generate",
+    "db:check": "node --env-file-if-exists=.env.local src/db-check.ts",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "node --env-file-if-exists=.env.local src/seed-super-admin.ts",
     "typecheck": "tsc --noEmit",
