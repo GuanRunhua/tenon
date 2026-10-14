@@ -6,6 +6,7 @@ import { app } from "#/app.ts";
 import { loadConfig } from "#/infra/config/config.loader.ts";
 import { rateLimits, users } from "#/infra/db/schema/auth.table.ts";
 import type { Logger } from "#/infra/log/logger.factory.ts";
+import { recordSecurityAudit } from "#/modules/audit-log/services/security-audit.service.ts";
 import { createTestDatabase } from "#test/database.ts";
 import {
   createAuthRequest,
@@ -677,7 +678,9 @@ it.each(DEFAULT_COOKIE_ENVIRONMENTS)(
   async (environment) => {
     expect(DEFAULT_COOKIE_ENVIRONMENTS).toHaveLength(2);
     const config = loadConfig({ ...runtime.config, APP_ENV: environment });
-    const auth = createAuth(runtime.db, config, undefined);
+    const auth = createAuth(runtime.db, config, undefined, (request, event) =>
+      recordSecurityAudit(runtime.db, request, event),
+    );
     const email = `${crypto.randomUUID()}@example.test`;
     const password = crypto.randomUUID();
     await auth.api.createUser({ body: { email, password, name: "Default cookie control" } });
@@ -808,7 +811,7 @@ it("stamps email authentication only without changing updatedAt or password-rota
   expect((await signIn(account.email, "replacement-password")).status).toBe(200);
 });
 
-it("keeps a successful email session after a real isolated stamp failure and records its diagnostic", async () => {
+it("rejects email authentication and removes its session after an isolated stamp failure", async () => {
   const database = await createTestDatabase(inject("databaseServerUrl"));
   const isolated = createTestRuntime({ databaseUrl: database.url });
   const lines: string[] = [];
@@ -829,20 +832,19 @@ it("keeps a successful email session after a real isolated stamp failure and rec
         { "x-request-id": "stamp-failure" },
       ),
     );
-    expect(response.status).toBe(200);
-    const cookie = getSessionCookie(response);
-    expect(cookie).not.toBe("");
-    expect(
-      (await createRpcClient(isolated.request, { cookie }).account.me()).lastSignInAt,
-    ).toBeNull();
-    expect((await isolated.db.query.sessions.findMany({ where: { userId: user.id } })).length).toBe(
-      1,
+    expect(response.status).toBe(500);
+    expect(getSessionCookie(response)).toBe("");
+    expect(await isolated.db.query.sessions.findMany({ where: { userId: user.id } })).toStrictEqual(
+      [],
     );
+    expect(
+      await isolated.db.query.auditLogs.findMany({ where: { targetId: user.id } }),
+    ).toStrictEqual([]);
     expect(lines).toHaveLength(1);
     expect(JSON.parse(lines[0] ?? "{}")).toMatchObject({
       requestId: "stamp-failure",
-      phase: "auth.library",
-      libraryError: { type: "DrizzleQueryError" },
+      phase: "auth.handler",
+      error: { type: "DrizzleQueryError" },
     });
     expect(lines[0]).toContain("stamp_fixture");
   } finally {

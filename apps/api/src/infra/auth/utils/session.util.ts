@@ -72,10 +72,17 @@ export async function revokeOwnSession(
         ne(sessions.id, currentSessionId),
       ),
     )
-    .returning({ id: sessions.id });
+    .returning({
+      isValid: gt(sessions.expiresAt, sql`statement_timestamp()`),
+      userAgent: sessions.userAgent,
+    });
   if (removed.length === 0) {
     throw new TenonNotFoundException(TENON_ERRORS.NOT_FOUND);
   }
+  return {
+    revokedSessionCount: removed.filter((row) => row.isValid).length,
+    affectedUserAgent: removed[0]?.userAgent ?? null,
+  };
 }
 
 // Expired rows go too; callers read the device list for what remains.
@@ -84,12 +91,18 @@ export async function revokeOtherSessions(
   userId: string,
   currentSessionId: string,
 ) {
-  await db
+  const removed = await db
     .delete(sessions)
-    .where(and(eq(sessions.userId, userId), ne(sessions.id, currentSessionId)));
+    .where(and(eq(sessions.userId, userId), ne(sessions.id, currentSessionId)))
+    .returning({ isValid: gt(sessions.expiresAt, sql`statement_timestamp()`) });
+  return { revokedSessionCount: removed.filter((row) => row.isValid).length };
 }
 
 // Administrative sign-out leaves credentials, reset links and memberships intact.
 export async function revokeUserSessions(db: DbExecutor, userId: string) {
-  await db.delete(sessions).where(eq(sessions.userId, userId));
+  const removed = await db
+    .delete(sessions)
+    .where(eq(sessions.userId, userId))
+    .returning({ isValid: gt(sessions.expiresAt, sql`statement_timestamp()`) });
+  return { revokedSessionCount: removed.filter((row) => row.isValid).length };
 }

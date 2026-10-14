@@ -15,6 +15,9 @@ type NormalFilterFieldsProps<Config extends SearchConfig> = {
   onValidityChange: (name: string, valid: boolean) => void;
   labelField: (name: string) => string;
   labelValue: (name: string, value: string | boolean) => string;
+  valueGroups?: (
+    name: string,
+  ) => readonly { label: string; values: readonly (string | boolean)[] }[] | undefined;
 };
 
 // Fixed fields directly edit typed ordinary values, retaining criteria hidden by presentation metadata.
@@ -26,6 +29,7 @@ export function NormalFilterFields<Config extends SearchConfig>({
   onValidityChange,
   labelField,
   labelValue,
+  valueGroups,
 }: NormalFilterFieldsProps<Config>) {
   return (
     <div className="grid gap-x-6 gap-y-4 @min-[40rem]/normal-filter:grid-cols-2 @min-[64rem]/normal-filter:grid-cols-3">
@@ -42,6 +46,7 @@ export function NormalFilterFields<Config extends SearchConfig>({
             value={value}
             invalid={invalid}
             labelValue={(value) => labelValue(name, value)}
+            groups={valueGroups?.(name)}
             onChange={(value) => onChange({ ...values, [name]: value })}
             onValidityChange={(valid) => onValidityChange(name, valid)}
           />

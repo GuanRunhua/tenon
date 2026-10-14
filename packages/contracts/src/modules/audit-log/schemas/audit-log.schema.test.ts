@@ -19,6 +19,8 @@ it("accepts unknown change fields with any JSON values and every typed extra", (
     setupEmailRequested: true,
     email: "attempt@example.test",
     key: "editor",
+    revokedSessionCount: 0,
+    affectedUserAgent: null,
   };
   expect(auditDetailsSchema.parse(details)).toStrictEqual(details);
   expect(auditDetailsSchema.parse({})).toStrictEqual({});
@@ -68,7 +70,24 @@ it("lists every public record field and rejects unlisted actions", () => {
     references: { users: [], roles: [] },
   };
   expect(auditLogSchema.parse(item)).toStrictEqual(item);
+  expect(
+    auditLogSchema.parse({ ...item, actorId: null, actorName: null, actorEmail: null }),
+  ).toMatchObject({ actorId: null, actorName: null, actorEmail: null });
   expect(auditLogSchema.safeParse({ ...item, action: "user.export" }).success).toBe(false);
   expect(auditLogSchema.safeParse({ ...item, actorRole: "admin" }).success).toBe(false);
   expectTypeOf<"user.export">().not.toExtend<AuditAction>();
+});
+
+it("groups every append-only action exactly once and retains a fixed security history allowlist", async () => {
+  const { AUDIT_ACTIONS } =
+    await import("#/modules/audit-log/constants/audit-actions.constants.ts");
+  const { AUDIT_ACTION_GROUPS, SECURITY_ACTIVITY_ACTIONS } =
+    await import("#/modules/audit-log/constants/audit-action-groups.constants.ts");
+  const grouped = Object.values(AUDIT_ACTION_GROUPS).flat();
+  expect(grouped).toHaveLength(22);
+  expect([...grouped].sort()).toStrictEqual([...AUDIT_ACTIONS].sort());
+  expect(new Set(grouped).size).toBe(22);
+  expect(SECURITY_ACTIVITY_ACTIONS).toHaveLength(10);
+  expect(SECURITY_ACTIVITY_ACTIONS).toContain("user.resetPassword");
+  expect(SECURITY_ACTIVITY_ACTIONS).not.toContain("user.update");
 });

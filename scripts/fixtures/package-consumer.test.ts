@@ -678,7 +678,10 @@ assert.equal(
   }).targetId,
   auditTargetId,
 );
-assert.deepEqual(contracts.auditLogSearchConfig.filters.actorId, { type: "reference" });
+assert.deepEqual(contracts.auditLogSearchConfig.filters.actorId, {
+  type: "reference",
+  nullable: true,
+});
 assert.deepEqual(contracts.auditLogSearchConfig.search, ["actorName", "actorEmail"]);
 assert.equal(schemas.auditDetailsSchema.safeParse({ legacy: true }).success, false);
 assert.equal(
@@ -686,7 +689,7 @@ assert.equal(
     .success,
   true,
 );
-assert.equal(schemas.AUDIT_ACTIONS.length, 16);
+assert.equal(schemas.AUDIT_ACTIONS.length, 22);
 type _AuditListMode = Assert<Equal<Inputs["auditLog"]["list"]["pagination"], "cursor">>;
 type _AuditTargetScope = Assert<Equal<Inputs["auditLog"]["list"]["targetId"], string | undefined>>;
 type _AuditListItems = Assert<Equal<Outputs["auditLog"]["list"]["items"][number], AuditLog>>;
@@ -708,7 +711,7 @@ function checkPackedAuditLogMode() {
 }
 void checkPackedAuditLogMode;
 
-assert.equal(contracts.AUDIT_ACTIONS.at(-1), "user.revokeSessions");
+assert.equal(contracts.AUDIT_ACTIONS.at(-1), "user.revokeOtherSessions");
 assert.deepEqual(schemas.updateProfileInputSchema.parse({ name: " Member " }), { name: "Member" });
 type _ProfileInput = Assert<Equal<Inputs["account"]["updateProfile"], { name: string }>>;
 type _ProfileOutput = Assert<Equal<Outputs["account"]["updateProfile"], Outputs["account"]["me"]>>;
@@ -725,5 +728,21 @@ type _SessionsOutput = Assert<
         isCurrent: boolean;
       }[];
     }
+  >
+>;
+
+assert.deepEqual(policies.ACCOUNT_POLICIES.listSecurityActivity, { authorization: "none" });
+assert.deepEqual(schemas.listSecurityActivityInputSchema.parse({}), {});
+assert.equal(
+  schemas.listSecurityActivityInputSchema.safeParse({ userId: auditTargetId }).success,
+  false,
+);
+assert.equal(schemas.auditDetailsSchema.safeParse({ revokedSessionCount: 0 }).success, true);
+type _ActivityInput = Assert<Equal<Inputs["account"]["listSecurityActivity"], { after?: string }>>;
+type _NullableActor = Assert<Equal<AuditLog["actorId"], string | null>>;
+type _ActivityItem = Assert<
+  Equal<
+    Outputs["account"]["listSecurityActivity"]["items"][number],
+    z.output<typeof schemas.securityActivitySchema>
   >
 >;

@@ -52,7 +52,7 @@ type RoleSummaries = Awaited<ReturnType<typeof loadRoleSummaries>>;
 
 // Validate the stored record once, so collection and projection read typed values.
 function readStoredRecord({ actor, ...row }: AuditLogRow) {
-  if (!actor) {
+  if (row.actorId !== null && !actor) {
     throw new TenonInternalException({ message: "Audit actor row is missing" });
   }
   return {
@@ -114,9 +114,9 @@ function projectAuditLog(
     outcome: record.outcome,
     errorCode: record.errorCode,
     actorId: record.actorId,
-    actorName: record.actor.name,
-    actorEmail: record.actor.email,
-    actorDeleted: record.actor.deletedAt !== null,
+    actorName: record.actor?.name ?? null,
+    actorEmail: record.actor?.email ?? null,
+    actorDeleted: record.actor !== null && record.actor.deletedAt !== null,
     requestId: record.requestId,
     ipAddress: record.ipAddress,
     userAgent: record.userAgent,

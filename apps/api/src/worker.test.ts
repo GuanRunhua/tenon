@@ -635,7 +635,10 @@ test("user management in the real workerd bundle shares credentials, sessions, l
   expect(
     await runtime.db.query.auditLogs.findMany({
       columns: { action: true, outcome: true },
-      where: { targetId: created.userId },
+      where: {
+        targetId: created.userId,
+        action: { in: ["user.create", "user.resetPassword", "user.disable", "user.enable"] },
+      },
       orderBy: (table) => [asc(table.occurredAt), asc(table.id)],
     }),
   ).toStrictEqual([
@@ -647,6 +650,16 @@ test("user management in the real workerd bundle shares credentials, sessions, l
   const history = await workerAdmin.auditLog.list({
     pagination: "cursor",
     targetId: created.userId,
+    filter: {
+      combinator: "and",
+      rules: [
+        {
+          field: "action",
+          operator: "in",
+          value: ["user.create", "user.resetPassword", "user.disable", "user.enable"],
+        },
+      ],
+    },
     pageSize: 3,
   });
   expect(
@@ -1532,7 +1545,9 @@ test.each(EXPIRING_WORKER_OPERATIONS)(
         other,
       );
       expect(
-        await runtime.db.query.auditLogs.findMany({ where: { actorId: user.id } }),
+        await runtime.db.query.auditLogs.findMany({
+          where: { actorId: user.id, action: { ne: "user.signIn" } },
+        }),
       ).toStrictEqual([]);
     } finally {
       await held.query("rollback");
@@ -1540,3 +1555,70 @@ test.each(EXPIRING_WORKER_OPERATIONS)(
     }
   },
 );
+
+test("the real Worker awaits security audit/stamp, serves self history and rejects unaudited sign-in without a cookie", async () => {
+  const password = crypto.randomUUID();
+  const { user } = await runtime.auth.api.createUser({
+    body: { email: `${crypto.randomUUID()}@example.test`, password, name: "Worker security" },
+  });
+  const headers = { "x-real-ip": "192.0.2.229", "user-agent": "Worker security browser" };
+  const failed = await requestWorker(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email: user.email, password: "incorrect-password" },
+      { ...headers, "x-request-id": "worker-security-failure" },
+    ),
+  );
+  expect(failed.status).toBe(401);
+  const signedIn = await requestWorker(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email: user.email, password },
+      { ...headers, "x-request-id": "worker-security-success" },
+    ),
+  );
+  expect(signedIn.status).toBe(200);
+  const cookie = getSessionCookie(signedIn);
+  const rows = await runtime.db.query.auditLogs.findMany({
+    where: { targetId: user.id },
+    orderBy: { occurredAt: "asc" },
+  });
+  expect(rows).toMatchObject([
+    {
+      actorId: null,
+      action: "user.signIn",
+      outcome: "failure",
+      requestId: "worker-security-failure",
+      ipAddress: headers["x-real-ip"],
+      userAgent: headers["user-agent"],
+      details: {},
+    },
+    { actorId: user.id, outcome: "success", requestId: "worker-security-success", details: {} },
+  ]);
+  expect(
+    (await createRpcClient(requestWorker, { cookie }).account.listSecurityActivity({})).items,
+  ).toHaveLength(2);
+  const stamp = (await runtime.db.query.users.findFirst({ where: { id: user.id } }))?.lastSignInAt;
+  await runtime.pool.query(
+    "alter table audit_logs add constraint worker_security_fault check(request_id <> 'worker-security-fault') not valid",
+  );
+  try {
+    const rejected = await requestWorker(
+      createAuthRequest(
+        "/api/auth/sign-in/email",
+        { email: user.email, password },
+        { ...headers, "x-request-id": "worker-security-fault" },
+      ),
+    );
+    expect(rejected.status).toBe(500);
+    expect(getSessionCookie(rejected)).toBe("");
+    expect(await runtime.db.query.sessions.findMany({ where: { userId: user.id } })).toHaveLength(
+      1,
+    );
+    expect(
+      (await runtime.db.query.users.findFirst({ where: { id: user.id } }))?.lastSignInAt,
+    ).toStrictEqual(stamp);
+  } finally {
+    await runtime.pool.query("alter table audit_logs drop constraint worker_security_fault");
+  }
+});

@@ -7,6 +7,7 @@ import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import { createDb } from "#/infra/db/db.factory.ts";
 import { createLogger } from "#/infra/log/logger.factory.ts";
 import { createMailer } from "#/infra/mail/mailer.factory.ts";
+import { recordSecurityAudit } from "#/modules/audit-log/services/security-audit.service.ts";
 
 import { app } from "./app.ts";
 
@@ -56,6 +57,7 @@ const auth = createAuth(
   db,
   config,
   createMailer(config, createLogger({ ...logOptions, requestId: "mail", level: "info" })),
+  (request, event) => recordSecurityAudit(db, request, event),
 );
 
 const server = serve(

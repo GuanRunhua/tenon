@@ -30,7 +30,9 @@
   "extras": {
     "addedUserIds": "新增成员",
     "removedUserIds": "移除成员",
-    "setupEmailRequested": "已请求设置邮件"
+    "setupEmailRequested": "已请求设置邮件",
+    "revokedSessionCount": "退出会话数",
+    "affectedUserAgent": "被退出的设备"
   },
   "actions": {
     "user": {
@@ -43,7 +45,13 @@
       "resetPassword": "重设密码",
       "setRoles": "分配角色",
       "sendSetupEmail": "重发设置邮件",
-      "revokeSessions": "登出所有设备"
+      "revokeSessions": "登出所有设备",
+      "signIn": "登录",
+      "changePassword": "修改密码",
+      "recoverPassword": "恢复密码",
+      "completePasswordSetup": "完成首次密码设置",
+      "revokeSession": "退出单台设备",
+      "revokeOtherSessions": "退出其他设备"
     },
     "role": {
       "create": "新建角色",
@@ -81,7 +89,8 @@
     "deleted": "已删除",
     "allActions": "全部操作",
     "allTargetTypes": "全部对象",
-    "allOutcomes": "全部结果"
+    "allOutcomes": "全部结果",
+    "notSignedIn": "未登录"
   },
   "scope": {
     "target": "操作对象：",
@@ -96,10 +105,16 @@
     "targetId": "操作对象 ID",
     "requestId": "请求 ID",
     "ipAddress": "IP 地址",
-    "device": "设备",
+    "device": "发起设备",
     "notRecorded": "未记录",
     "copy": "复制{{label}}",
     "copied": "已复制{{label}}",
-    "close": "关闭详情"
+    "close": "关闭详情",
+    "eventInformation": "事件信息"
+  },
+  "groups": {
+    "security": "登录与安全",
+    "user": "用户管理",
+    "role": "角色管理"
   }
 }

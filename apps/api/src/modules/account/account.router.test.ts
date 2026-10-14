@@ -1360,7 +1360,9 @@ it("rolls back self-rename and session-only administration when success audit or
     expect(
       await isolated.db.query.sessions.findMany({ where: { userId: target.user.id } }),
     ).toStrictEqual(targetSessions);
-    expect(await isolated.db.query.auditLogs.findMany()).toStrictEqual([]);
+    expect(
+      (await isolated.db.query.auditLogs.findMany()).filter((row) => row.action !== "user.signIn"),
+    ).toStrictEqual([]);
     await isolated.pool.query("alter table audit_logs drop constraint reject_success_fixture");
     await isolated.db
       .insert(userPreferences)
@@ -1371,7 +1373,9 @@ it("rolls back self-rename and session-only administration when success audit or
     expect((await isolated.db.query.users.findFirst({ where: { id: admin.user.id } }))?.name).toBe(
       "Before rename",
     );
-    expect(await isolated.db.query.auditLogs.findMany()).toStrictEqual([]);
+    expect(
+      (await isolated.db.query.auditLogs.findMany()).filter((row) => row.action !== "user.signIn"),
+    ).toStrictEqual([]);
   } finally {
     await isolated.pool.end();
     await database.drop();
@@ -1485,7 +1489,9 @@ it.each(EXPIRING_ACCOUNT_OPERATIONS)(
         other,
       );
       expect(
-        await runtime.db.query.auditLogs.findMany({ where: { actorId: user.id } }),
+        await runtime.db.query.auditLogs.findMany({
+          where: { actorId: user.id, action: { ne: "user.signIn" } },
+        }),
       ).toStrictEqual([]);
     } finally {
       await held.query("rollback");

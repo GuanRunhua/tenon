@@ -1,6 +1,6 @@
 {
   "page": {
-    "description": "管理你的个人资料、密码和已登录设备。"
+    "description": "管理个人资料、密码、登录设备和最近活动。"
   },
   "sections": {
     "label": "账号分区",
@@ -8,7 +8,9 @@
     "security": "登录与安全",
     "devices": "已登录设备",
     "securitySummary": "修改登录密码",
-    "devicesSummary": "查看并登出已登录设备"
+    "devicesSummary": "查看并登出已登录设备",
+    "activity": "最近活动",
+    "activitySummary": "查看登录与安全操作"
   },
   "profile": {
     "description": "你的姓名会显示在菜单和操作日志中。",
@@ -47,5 +49,19 @@
     "empty": "暂无已登录设备。",
     "readError": "无法刷新设备，请重试。",
     "acknowledgedReadError": "已完成登出。请刷新设备查看当前列表。"
+  },
+  "activity": {
+    "description": "查看此账号的登录与安全操作。",
+    "empty": "暂无安全活动。",
+    "loadMore": "加载更多",
+    "end": "已显示全部活动",
+    "readError": "无法加载最近活动，请重试。",
+    "administrator": "管理员：{{name}}",
+    "revoked": "已退出的会话数：{{count}}",
+    "affectedDevice": "被退出的设备：{{device}}",
+    "ipAddress": "IP 地址 · {{ip}}",
+    "initiatingDevice": "发起设备 · {{device}}",
+    "refreshError": "无法刷新，仍显示上次加载的记录。",
+    "pageError": "无法加载更早的活动，已加载的记录仍保留。"
   }
 }

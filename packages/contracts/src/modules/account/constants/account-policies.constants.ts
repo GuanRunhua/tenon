@@ -8,6 +8,7 @@ export const ACCOUNT_POLICIES = {
   completePasswordSetup: { allowPendingPasswordSetup: true, authorization: AUTHORIZATION.NONE },
   signInOptions: { public: true },
   updateProfile: { authorization: AUTHORIZATION.NONE },
+  listSecurityActivity: { authorization: AUTHORIZATION.NONE },
   listSessions: { authorization: AUTHORIZATION.NONE },
   revokeSession: { authorization: AUTHORIZATION.NONE },
   revokeOtherSessions: { authorization: AUTHORIZATION.NONE },

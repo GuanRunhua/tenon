@@ -531,15 +531,17 @@ it("resolves actors, targets and detail references to current names, including d
   ]);
   const noReferences = { users: [], roles: [] };
   expect(
-    page.items.map(({ action, outcome, errorCode, targetId, target, details, references }) => ({
-      action,
-      outcome,
-      errorCode,
-      targetId,
-      target,
-      details,
-      references,
-    })),
+    page.items
+      .filter((item) => item.action !== "user.signIn")
+      .map(({ action, outcome, errorCode, targetId, target, details, references }) => ({
+        action,
+        outcome,
+        errorCode,
+        targetId,
+        target,
+        details,
+        references,
+      })),
   ).toStrictEqual([
     {
       action: "user.delete",
@@ -664,7 +666,7 @@ it("resolves actors, targets and detail references to current names, including d
       references: noReferences,
     },
   ]);
-  for (const item of page.items) {
+  for (const item of page.items.filter((row) => row.action !== "user.signIn")) {
     expect(item).toMatchObject({
       actorId: actor.id,
       actorName: `${token} Actor renamed`,

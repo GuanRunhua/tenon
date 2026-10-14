@@ -12,15 +12,16 @@ import {
 } from "./schemas/account-sessions.schema.ts";
 import { updateProfileInputSchema } from "./schemas/update-profile.schema.ts";
 
-it("exposes four full-authentication self-service operations beside the existing five", () => {
-  expect(Object.keys(accountContract)).toHaveLength(9);
+it("exposes five full-authentication self-service operations beside the existing five", () => {
+  expect(Object.keys(accountContract)).toHaveLength(10);
   const operations = [
     "updateProfile",
+    "listSecurityActivity",
     "listSessions",
     "revokeSession",
     "revokeOtherSessions",
   ] as const;
-  expect(operations).toHaveLength(4);
+  expect(operations).toHaveLength(5);
   for (const operation of operations) {
     expect(getAccess(accountContract[operation])).toStrictEqual({
       authorization: AUTHORIZATION.NONE,

@@ -56,9 +56,11 @@ export function TechnicalDetails({ log }: TechnicalDetailsProps) {
       </h3>
       <Collapsible.Panel className="-mx-1 h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity] duration-180 ease-[cubic-bezier(0.16,1,0.3,1)] data-ending-style:h-0 data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:h-0 data-starting-style:opacity-0 motion-reduce:transition-none">
         <dl className="grid px-1 text-sm">
-          <DetailEntry label={t("sheet.actorId")}>
-            <CopyableId value={log.actorId} label={t("sheet.actorId")} />
-          </DetailEntry>
+          {log.actorId !== null && (
+            <DetailEntry label={t("sheet.actorId")}>
+              <CopyableId value={log.actorId} label={t("sheet.actorId")} />
+            </DetailEntry>
+          )}
           {log.targetId !== null && (
             <DetailEntry label={t("sheet.targetId")}>
               <CopyableId value={log.targetId} label={t("sheet.targetId")} />

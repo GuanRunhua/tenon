@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { refreshActiveSecurityActivity } from "#/lib/apis/account/get-security-activity.api.ts";
 import { resetAccountSessions } from "#/lib/apis/account/get-sessions.api.ts";
 import { invalidateCurrentAccount } from "#/lib/apis/account/me.api.ts";
 import { authClient } from "#/lib/instances/auth.instance.ts";
@@ -28,6 +29,7 @@ export function useChangePassword() {
     onSuccess: () => {
       invalidateCurrentAccount(queryClient);
       void resetAccountSessions(queryClient);
+      refreshActiveSecurityActivity(queryClient);
     },
     retry: false,
     networkMode: "always",

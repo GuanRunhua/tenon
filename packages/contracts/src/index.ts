@@ -164,3 +164,18 @@ export type {
   AccountSession,
   RevokeSessionInput,
 } from "./modules/account/schemas/account-sessions.schema.ts";
+
+export {
+  AUDIT_ACTION_GROUPS,
+  SECURITY_ACTIVITY_ACTIONS,
+} from "./modules/audit-log/constants/audit-action-groups.constants.ts";
+export {
+  listSecurityActivityInputSchema,
+  listSecurityActivityOutputSchema,
+  securityActivitySchema,
+} from "./modules/account/schemas/security-activity.schema.ts";
+export type {
+  ListSecurityActivityInput,
+  ListSecurityActivityOutput,
+  SecurityActivity,
+} from "./modules/account/schemas/security-activity.schema.ts";

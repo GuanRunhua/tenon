@@ -97,6 +97,10 @@ describe.each(NODE_ENTRIES)("Node entry %s", (entry) => {
       );
       expect(signIn.status).toBe(200);
       const cookie = getSessionCookie(signIn);
+      const activity = await createRpcClient(request, { cookie }).account.listSecurityActivity({});
+      expect(activity.items).toMatchObject([
+        { action: "user.signIn", outcome: "success", administratorName: null },
+      ]);
       expect(cookie).not.toBe("");
       const expectedAccount = {
         id: user.id,

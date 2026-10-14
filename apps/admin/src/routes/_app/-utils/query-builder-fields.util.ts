@@ -6,7 +6,14 @@ export type FilterOperator =
   | (typeof FILTER_OPERATORS)[keyof typeof FILTER_OPERATORS][number]
   | (typeof NULL_OPERATORS)[number];
 export type FilterLabels<Fields extends FilterFields> = Readonly<
-  Record<keyof Fields, { label: string; values?: Readonly<Record<string, string>> }>
+  Record<
+    keyof Fields,
+    {
+      label: string;
+      values?: Readonly<Record<string, string>>;
+      groups?: readonly { label: string; values: readonly (string | boolean)[] }[];
+    }
+  >
 >;
 
 // Each field type picks its value editor; enum and boolean choices carry their translated labels,
@@ -30,10 +37,17 @@ function getValueEditor(
         inputType: "text",
         valueEditorType: (operator: string) =>
           operator === "in" || operator === "notIn" ? "multiselect" : "select",
-        values: field.values.map((value) => ({
-          name: value,
-          label: labels.values?.[value] ?? value,
-        })),
+        values: labels.groups
+          ? labels.groups.map((group) => ({
+              label: group.label,
+              options: group.values
+                .filter(
+                  (value): value is string =>
+                    typeof value === "string" && field.values.includes(value),
+                )
+                .map((value) => ({ name: value, label: labels.values?.[value] ?? value })),
+            }))
+          : field.values.map((value) => ({ name: value, label: labels.values?.[value] ?? value })),
       };
     }
     case VALUE_TYPES.REFERENCE: {

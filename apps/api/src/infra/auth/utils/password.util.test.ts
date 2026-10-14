@@ -56,7 +56,9 @@ it("lets only one of two concurrent first-password completions succeed", async (
     passwordUtils.hashPassword(runtime.auth, second),
   ]);
   const complete = (hash: string) =>
-    passwordUtils.completeInitialPassword(runtime.db, user.id, session.id, hash);
+    runtime.db.transaction((tx) =>
+      passwordUtils.completeInitialPassword(tx, user.id, session.id, hash),
+    );
 
   const [isFirstCompleted, isSecondCompleted] = await Promise.all([
     complete(firstHash),
@@ -98,7 +100,9 @@ it("reads session revocation after waiting for an administrative reset's user lo
     await locked.promise;
     const pid = await connection.query<{ pid: number }>("select pg_backend_pid() as pid");
     const setup = Promise.allSettled([
-      passwordUtils.completeInitialPassword(setupDb, user.id, session.id, oldHash),
+      setupDb.transaction((tx) =>
+        passwordUtils.completeInitialPassword(tx, user.id, session.id, oldHash),
+      ),
     ]);
     try {
       // Observe the exact backend waiting; a delay alone cannot prove the pre-commit snapshot case.

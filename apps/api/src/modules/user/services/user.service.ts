@@ -395,8 +395,8 @@ export async function revokeUserSessions(db: DbExecutor, request: AuditRequest, 
     } satisfies UserAuditOperationMetadata,
     async (tx): Promise<UserAuditedOperationResult<UserTarget>> => {
       const target = await lockUser(tx, input.userId, request.actorId, "revokeSessions");
-      await revokeStoredUserSessions(tx, target.id);
-      return { result: { userId: target.id }, changes: {} };
+      const details = await revokeStoredUserSessions(tx, target.id);
+      return { result: { userId: target.id }, changes: {}, details };
     },
   );
 }

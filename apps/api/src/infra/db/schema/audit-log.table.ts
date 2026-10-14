@@ -21,7 +21,7 @@ export const auditLogs = pgTable(
       .primaryKey()
       .default(sql`uuidv7()`),
     occurredAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-    actorId: uuid().notNull(),
+    actorId: uuid(),
     action: text().notNull(),
     targetType: text().notNull(),
     targetId: uuid(),

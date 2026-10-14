@@ -10,6 +10,7 @@ import { loadConfig } from "#/infra/config/config.loader.ts";
 import { createDb } from "#/infra/db/db.factory.ts";
 import type { Logger } from "#/infra/log/logger.factory.ts";
 import { createMailer } from "#/infra/mail/mailer.factory.ts";
+import { recordSecurityAudit } from "#/modules/audit-log/services/security-audit.service.ts";
 import type { orpcRouter } from "#/modules/orpc.router.ts";
 
 export const TEST_ORIGIN = "http://localhost:3000";
@@ -41,7 +42,9 @@ export function createTestRuntime({
   });
   const pool = new Pool({ connectionString: config.DATABASE_URL });
   const db = createDb(pool);
-  const auth = createAuth(db, config, mailLog && createMailer(config, mailLog));
+  const auth = createAuth(db, config, mailLog && createMailer(config, mailLog), (request, event) =>
+    recordSecurityAudit(db, request, event),
+  );
   const bindings = { config, db, auth, runtime: "node" as const };
   return {
     ...bindings,

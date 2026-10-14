@@ -24,6 +24,7 @@ import type { ReferenceOption, ReferenceSource } from "../../types/tenon-table.t
 type ReferencePickerProps = {
   source: ReferenceSource;
   label: string;
+  nullOption?: ReferenceOption;
   value: readonly string[];
   onChange: (value: string[]) => void;
   resolveOption?: (id: string) => ReferenceOption;
@@ -35,6 +36,7 @@ type ReferencePickerProps = {
 // Searches a page-owned source and edits an ID set; every selection stays named and removable.
 export function ReferencePicker({
   source,
+  nullOption,
   label,
   value,
   onChange,
@@ -48,13 +50,14 @@ export function ReferencePicker({
   const settledKeyword = useDebouncedValue(keyword.trim());
   const { useOptions } = source;
   const result = useOptions(settledKeyword);
-  const found = new Map(result.options.map((option) => [option.id, option] as const));
+  const options = [...(nullOption ? [nullOption] : []), ...result.options];
+  const found = new Map(options.map((option) => [option.id, option] as const));
   function getOption(id: string) {
     return found.get(id) ?? resolveOption?.(id) ?? { id, label: getShortReferenceLabel(id) };
   }
   // An unfiltered list leads with selections no result returned, so each one can be removed.
   const missing = settledKeyword === "" ? value.filter((id) => !found.has(id)) : [];
-  const items = [...missing, ...result.options.map((option) => option.id)];
+  const items = [...missing, ...options.map((option) => option.id)];
   const isSearching = result.isLoading || keyword.trim() !== settledKeyword;
   let status: string | undefined;
   if (isSearching) {

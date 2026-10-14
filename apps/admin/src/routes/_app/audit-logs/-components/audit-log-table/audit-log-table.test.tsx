@@ -265,7 +265,7 @@ it("marks the committed keyword in actor names and emails", async () => {
   ]);
 });
 
-it("offers the Actor filter over every user status only to accounts that can read users", async () => {
+it("offers anonymous Actor selection to all log readers and named choices only with user read", async () => {
   const { container, requests } = await mountPage();
   expect(container.querySelector('th button[aria-label^="Filter Actor"]')).not.toBeNull();
   const toggle = container.querySelector<HTMLButtonElement>('button[aria-label^="Filters"]');
@@ -294,15 +294,15 @@ it("offers the Actor filter over every user status only to accounts that can rea
   document.body.replaceChildren();
 
   const hidden = await mountPage({ permissions: ["auditLog.read"] });
-  expect(hidden.container.querySelector('th button[aria-label^="Filter Actor"]')).toBeNull();
+  expect(hidden.container.querySelector('th button[aria-label^="Filter Actor"]')).not.toBeNull();
   const hiddenToggle = hidden.container.querySelector<HTMLButtonElement>(
     'button[aria-label^="Filters"]',
   );
   await act(async () => hiddenToggle?.click());
-  expect(hidden.container.querySelector(PICKER)).toBeNull();
-  expect(
-    hidden.container.querySelector('section[aria-label="Filters"]')?.textContent,
-  ).not.toContain("Actor");
+  expect(hidden.container.querySelector(PICKER)).not.toBeNull();
+  expect(hidden.container.querySelector('section[aria-label="Filters"]')?.textContent).toContain(
+    "Actor",
+  );
   expect(hidden.requests.some(({ path }) => path.endsWith("/user/list"))).toBe(false);
 });
 
@@ -414,4 +414,43 @@ it("lists the page in System after Roles only for accounts that may read the log
   ]);
   expect(systemItems(["auditLog.read"])).toStrictEqual(["/audit-logs/"]);
   expect(systemItems(["user.read", "role.read"])).toStrictEqual(["/users/", "/roles/"]);
+});
+
+it("offers and applies anonymous-only Actor selection without a user-list request", async () => {
+  const { container, requests, router } = await mountPage({ permissions: ["auditLog.read"] });
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('th button[aria-label^="Filter Actor"]')?.click(),
+  );
+  const picker = document.querySelector<HTMLButtonElement>(PICKER);
+  await act(async () => picker?.click());
+  await vi.waitFor(() =>
+    expect(document.querySelector('[role="option"]')?.textContent).toContain("Not signed in"),
+  );
+  await act(async () => document.querySelector<HTMLElement>('[role="option"]')?.click());
+  await vi.waitFor(() => expect(picker?.textContent).toContain("Not signed in"));
+  const search = document.querySelector<HTMLInputElement>('input[aria-label="Search Actor"]');
+  await act(async () =>
+    search?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+  );
+  const apply = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+    (node) => node.textContent === "Apply",
+  );
+  await act(async () => apply?.click());
+  await vi.waitFor(() => expect(router.state.location.search).toMatchObject({ actorId: "@null" }));
+  expect(requests.at(-1)?.input.filter).toStrictEqual({
+    combinator: "and",
+    rules: [{ field: "actorId", operator: "null" }],
+  });
+  expect(requests.some(({ path }) => path.endsWith("/user/list"))).toBe(false);
+});
+it("groups every action choice by Sign-in & security, User management and Role management", async () => {
+  const { container } = await mountPage();
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('th button[aria-label^="Filter Action"]')?.click(),
+  );
+  const menu = document.querySelector('[role="menu"]');
+  expect(menu?.textContent).toContain("Sign-in & security");
+  expect(menu?.textContent).toContain("User management");
+  expect(menu?.textContent).toContain("Role management");
+  expect(menu?.querySelectorAll('[role="menuitemcheckbox"]')).toHaveLength(22);
 });

@@ -106,6 +106,8 @@ export default defineConfig({
           // Valid ARIA grouping wrappers need not become form fieldsets.
           "jsx-a11y/prefer-tag-over-role": "off",
           "jsx-a11y/no-autofocus": "off",
+          // Named scrolling regions need a keyboard focus stop.
+          "jsx-a11y/no-noninteractive-tabindex": "off",
         },
       },
       {

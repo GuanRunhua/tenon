@@ -1,7 +1,8 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { APIError, BASE_ERROR_CODES, betterAuth } from "better-auth";
 import { admin } from "better-auth/plugins";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
+import { tryGetContext } from "hono/context-storage";
 
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import type { Db } from "#/infra/db/db.factory.ts";
@@ -11,8 +12,11 @@ import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@tenon/contracts";
 import { USER_STATUS } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
+import { createSecurityAudit } from "./factories/security-audit.factory.ts";
 import { createPasswordResetMessage } from "./templates/password-reset.template.ts";
 import { createPasswordSetupMessage } from "./templates/password-setup.template.ts";
+import type { AuthObservationVariables } from "./types/auth-observation.types.ts";
+import type { RecordSecurityAudit } from "./types/security-audit.types.ts";
 import { getAccountState } from "./utils/account-state.util.ts";
 import { keepAuthLibraryError, observeAuthError } from "./utils/auth-error.util.ts";
 
@@ -26,7 +30,12 @@ async function readAccountState(db: Db, userId: string) {
 }
 
 // Without sendMail no reset link can be requested; one issued earlier works until it expires.
-export function createAuth(db: Db, config: Config, sendMail: SendMail | undefined) {
+export function createAuth(
+  db: Db,
+  config: Config,
+  sendMail: SendMail | undefined,
+  recordSecurityAudit?: RecordSecurityAudit,
+) {
   return betterAuth({
     baseURL: config.BETTER_AUTH_URL,
     basePath: "/api/auth",
@@ -55,6 +64,11 @@ export function createAuth(db: Db, config: Config, sendMail: SendMail | undefine
       // Kept without a provider too: a link issued before the provider was removed still resets
       // the password, and that reset must still sign out every session and complete setup.
       onPasswordReset: async ({ user }) => {
+        tryGetContext<{ Variables: AuthObservationVariables }>()?.set("passwordResetIdentity", {
+          userId: user.id,
+          wasPasswordSetupRequired:
+            "isPasswordSetupRequired" in user && user.isPasswordSetupRequired === true,
+        });
         await db
           .update(schema.users)
           .set({ isPasswordSetupRequired: false })
@@ -96,20 +110,6 @@ export function createAuth(db: Db, config: Config, sendMail: SendMail | undefine
               });
             }
           },
-          // Session insertion has succeeded; a stamp failure must not turn that sign-in into a failure.
-          after: async (session, context) => {
-            if (context?.path !== "/sign-in/email") {
-              return;
-            }
-            try {
-              await db
-                .update(schema.users)
-                .set({ lastSignInAt: sql`now()`, updatedAt: schema.users.updatedAt })
-                .where(eq(schema.users.id, session.userId));
-            } catch (error) {
-              keepAuthLibraryError("error", "Failed to record last sign-in", error);
-            }
-          },
         },
       },
     },
@@ -122,7 +122,7 @@ export function createAuth(db: Db, config: Config, sendMail: SendMail | undefine
       database: { generateId: false },
       ipAddress: { ipAddressHeaders: [config.TRUSTED_IP_HEADER] },
     },
-    plugins: [admin()],
+    plugins: [admin(), createSecurityAudit(config.TRUSTED_IP_HEADER, recordSecurityAudit)],
     onAPIError: { onError: observeAuthError },
     // The request boundary owns diagnostics; the library logger only hands raw errors to that record.
     logger: { level: "error", log: keepAuthLibraryError },

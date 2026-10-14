@@ -35,6 +35,9 @@ type AdvancedFilterProps<Config extends SearchConfig> = {
   fields: Field[];
   labelField: (name: string) => string;
   labelValue: (name: string, value: string | boolean) => string;
+  valueGroups?: (
+    name: string,
+  ) => readonly { label: string; values: readonly (string | boolean)[] }[] | undefined;
   onApply: (filter: FilterTree<Config["filters"]>) => void;
   onApplyOrdinary: (values: OrdinaryFilterValues<Config>) => void;
   onClear: (mode: FilterMode) => void;
@@ -52,6 +55,7 @@ export function AdvancedFilter<Config extends SearchConfig>({
   fields,
   labelField,
   labelValue,
+  valueGroups,
   onApply,
   onApplyOrdinary,
   onClear,
@@ -201,6 +205,7 @@ export function AdvancedFilter<Config extends SearchConfig>({
                 onChange={(next) => form.setFieldValue("values", next)}
                 labelField={labelField}
                 labelValue={labelValue}
+                valueGroups={valueGroups}
                 onValidityChange={(name, valid) =>
                   setBadNative((current) => {
                     const next = new Set(current);

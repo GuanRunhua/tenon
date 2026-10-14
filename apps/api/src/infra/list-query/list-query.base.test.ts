@@ -644,7 +644,7 @@ it("matches no rows for a nonblank keyword when no search fields are declared", 
   ).toStrictEqual([]);
 });
 
-it("excludes NULL from negative enum membership", async () => {
+it("keeps NULL in negative enum membership", async () => {
   const definition = createSearchConfig({
     item: z.object({ id: z.uuid(), image: z.enum(["Alpha", "Beta", "Gamma"]).nullable() }),
     fields: {
@@ -669,7 +669,7 @@ it("excludes NULL from negative enum membership", async () => {
     .from(users)
     .where(and(inArray(users.id, fixtureIds), query.where(users)))
     .orderBy(...query.orderBy(users));
-  expect(rows).toStrictEqual([{ id: fixtureIds[1] }, { id: fixtureIds[3] }]);
+  expect(rows).toStrictEqual([{ id: fixtureIds[1] }, { id: fixtureIds[2] }, { id: fixtureIds[3] }]);
 });
 
 const offsetDefinition = createSearchConfig({
@@ -1363,7 +1363,7 @@ const auditDefinition = createSearchConfig({
   item: z.object({
     id: z.uuid(),
     occurredAt: z.iso.datetime({ offset: true }),
-    actorId: z.uuid(),
+    actorId: z.uuid().nullable(),
     targetId: z.uuid().nullable(),
     actorName: z.string(),
     actorEmail: z.string(),
@@ -1537,7 +1537,7 @@ function toAuditItem({
 }: {
   id: string;
   occurredAt: Date;
-  actorId: string;
+  actorId: string | null;
   targetId: string | null;
   actor: { name: string; email: string } | null;
 }) {
@@ -1640,7 +1640,7 @@ const referenceCases = [
   },
   { field: "actorId", operator: "notIn", value: [auditActorIds[0]], indexes: [0] },
   { field: "targetId", operator: "in", value: [auditTargetId], indexes: [1] },
-  { field: "targetId", operator: "notIn", value: [auditTargetId], indexes: [] },
+  { field: "targetId", operator: "notIn", value: [auditTargetId], indexes: [0, 2] },
   { field: "targetId", operator: "null", indexes: [0, 2] },
   { field: "targetId", operator: "notNull", indexes: [1] },
 ];
@@ -1812,4 +1812,23 @@ it("rejects a lowest-null mapping on other scalar and naive timestamp columns", 
       })),
     ).toThrow("timezone");
   }
+});
+
+it("retains nullable notIn rows inside an OR subgroup on core and relational aliases", async () => {
+  expect(
+    await findAuditIds({
+      filter: {
+        combinator: "and",
+        rules: [
+          {
+            combinator: "or",
+            rules: [
+              { field: "targetId", operator: "notIn", value: [auditTargetId] },
+              { field: "actorId", operator: "in", value: [auditActorIds[0]] },
+            ],
+          },
+        ],
+      },
+    }),
+  ).toStrictEqual([0, 1, 2]);
 });

@@ -1,4 +1,4 @@
-import { RiFileHistoryLine } from "@remixicon/react";
+import { RiFileHistoryLine, RiUserLine } from "@remixicon/react";
 import { getRouteApi } from "@tanstack/react-router";
 import { useMemo } from "react";
 import type { ReactNode } from "react";
@@ -16,7 +16,9 @@ import type {
   ReferenceOption,
   ReferenceSources,
   TenonTableProps,
+  ReferenceOptionsResult,
 } from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
+import { NULL_REFERENCE_VALUE } from "#/routes/_app/-constants/reference-filter.constants.ts";
 import { useStableRowActionCallback } from "#/routes/_app/-hooks/use-stable-row-action-callback.ts";
 import { AuditTarget } from "#/routes/_app/audit-logs/-components/audit-target/audit-target.tsx";
 import { DeletedMarker } from "#/routes/_app/audit-logs/-components/deleted-marker/deleted-marker.tsx";
@@ -26,9 +28,13 @@ import {
   AUDIT_TARGET_TYPE_OPTIONS,
 } from "#/routes/_app/audit-logs/-constants/audit-log-options.constants.ts";
 import { useActorOptions } from "#/routes/_app/audit-logs/-hooks/use-actor-options.ts";
-import { auditLogSearchConfig } from "@tenon/contracts";
+import { auditLogSearchConfig, AUDIT_ACTION_GROUPS } from "@tenon/contracts";
 import type { AuditLog } from "@tenon/contracts";
 import { hasPermission, PERMISSION } from "@tenon/contracts/permissions";
+
+function useAnonymousActorOptions(): ReferenceOptionsResult {
+  return { options: [], isLoading: false, isError: false, error: null };
+}
 
 type AuditLogTableProps = {
   table: TenonTableProps<typeof auditLogSearchConfig, "cursor">["table"];
@@ -48,12 +54,16 @@ export function AuditLogTable({ table, query, actions, scope, onOpen }: AuditLog
   const canPickActors = hasPermission(ability, PERMISSION.USER.READ);
   const items = query.data?.items;
   const referenceSources = useMemo((): ReferenceSources<typeof auditLogSearchConfig> => {
+    const nullOption = { id: NULL_REFERENCE_VALUE, label: t("labels.notSignedIn") };
     if (!canPickActors) {
-      return {};
+      return { actorId: { useOptions: useAnonymousActorOptions, nullOption } };
     }
     // Listed rows name their actors, so URL-restored choices read as names rather than IDs.
     const knownOptions = new Map<string, ReferenceOption>();
     for (const log of items ?? []) {
+      if (log.actorId === null || log.actorName === null || log.actorEmail === null) {
+        continue;
+      }
       knownOptions.set(log.actorId, {
         id: log.actorId,
         label: log.actorName,
@@ -61,8 +71,14 @@ export function AuditLogTable({ table, query, actions, scope, onOpen }: AuditLog
         deleted: log.actorDeleted,
       });
     }
-    return { actorId: { useOptions: useActorOptions, knownOptions: [...knownOptions.values()] } };
-  }, [canPickActors, items]);
+    return {
+      actorId: {
+        useOptions: useActorOptions,
+        nullOption,
+        knownOptions: [...knownOptions.values()],
+      },
+    };
+  }, [canPickActors, items, t]);
   const columns = useMemo(
     () =>
       createTableColumns(auditLogSearchConfig, {
@@ -73,17 +89,22 @@ export function AuditLogTable({ table, query, actions, scope, onOpen }: AuditLog
           cell: ({ row }) => (
             <span className="grid min-w-0">
               <span className="flex min-w-0 items-center gap-1.5">
-                <span className="truncate font-medium" title={row.original.actorName}>
-                  <SearchHighlight text={row.original.actorName} />
+                {row.original.actorId === null && (
+                  <RiUserLine aria-hidden="true" className="size-4 text-muted-foreground" />
+                )}
+                <span className="truncate font-medium" title={row.original.actorName ?? undefined}>
+                  <SearchHighlight text={row.original.actorName ?? t("labels.notSignedIn")} />
                 </span>
                 {row.original.actorDeleted && <DeletedMarker />}
               </span>
-              <span
-                className="truncate text-xs text-muted-foreground"
-                title={row.original.actorEmail}
-              >
-                <SearchHighlight text={row.original.actorEmail} />
-              </span>
+              {row.original.actorEmail !== null && (
+                <span
+                  className="truncate text-xs text-muted-foreground"
+                  title={row.original.actorEmail ?? undefined}
+                >
+                  <SearchHighlight text={row.original.actorEmail} />
+                </span>
+              )}
             </span>
           ),
         },
@@ -153,7 +174,14 @@ export function AuditLogTable({ table, query, actions, scope, onOpen }: AuditLog
       settings={{ persistenceKey: "audit-logs" }}
       empty={{ title: t("labels.noLogs"), icon: RiFileHistoryLine }}
       filterLabels={{
-        action: { allLabel: t("labels.allActions") },
+        action: {
+          allLabel: t("labels.allActions"),
+          groups: [
+            { label: t("groups.security"), values: AUDIT_ACTION_GROUPS.security },
+            { label: t("groups.user"), values: AUDIT_ACTION_GROUPS.user },
+            { label: t("groups.role"), values: AUDIT_ACTION_GROUPS.role },
+          ],
+        },
         targetType: { allLabel: t("labels.allTargetTypes") },
         outcome: { allLabel: t("labels.allOutcomes") },
       }}

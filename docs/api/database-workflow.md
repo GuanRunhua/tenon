@@ -66,6 +66,8 @@ Explicit-value expression indexes reserve names per language, including deleted 
 
 Stored layout reads project only the current contract's fields, dropping unknown keys from responses while preserving them in JSONB. This keeps accounts readable after a layout field is removed or the API is rolled back. Known fields still require valid values; preference write inputs reject unknown fields at both levels.
 
+Audit security events make `audit_logs.actor_id` nullable through the generated `20261014105342_cloudy_adam_warlock` migration. Apply it before the matched API/Admin release. Existing records, indexes and the foreign key remain intact; failed known-account sign-ins use a null actor and a user target. Application rollback retains nullability and records; old readers need the matching nullable-actor contract.
+
 ## Regenerating the auth schema
 
 `pnpm --filter api db:auth` rewrites `apps/api/src/infra/db/schema/auth.table.ts` with output that does not follow the project rules. After each regeneration, reapply the normalization listed in that file's header, then run `db:generate` and review the SQL before migrating:
@@ -75,4 +77,4 @@ Stored layout reads project only the current contract's fields, dropping unknown
 3. Database defaults in place of JavaScript insert defaults. Keep Better Auth's generated update hook on `updatedAt`, rewritten as ``$onUpdateFn(() => sql`now()`)``.
 4. The `pgTableCreator((name) => name, "snake_case")` table factory and normalized index names. Keep the factory: the installed Drizzle runtime and Kit no longer accept a `casing` option.
 5. Generated relations moved to `relations.ts`.
-6. Retain the declared `lastSignInAt` additional field with `input: false` and a nullable timezone-aware column; auth's email-session hook owns subsequent stamps.
+6. Retain the declared `lastSignInAt` additional field with `input: false` and a nullable timezone-aware column; the last native security hook owns subsequent stamps in the successful sign-in audit transaction.

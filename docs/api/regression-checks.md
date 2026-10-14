@@ -238,7 +238,7 @@ Accepted native-auth concurrency limit: Better Auth sign-in, password change and
 
 - Preserve the [16-case matrix](../../packages/contracts/src/modules/user/utils/user-operations.util.test.ts), access tables and handler/path coverage. Test all declared RPCs across rejected actors, invalid inputs and target states, including protected and unknown targets.
 - Assert exact outputs and independent error code/number/status. Cover accepted and adjacent rejected name/password bounds, email normalization/conflicts and real login. Lists cover literal `%`, `_`, backslash, advanced filters, ties, statuses, limits, totals and page correction.
-- Assert exact audit fields for every write; permission/input failures and self-service setup write none. Isolate table-wide fixtures and temporary CHECK constraints in real databases, without production test switches. Audit insertion failure restores the password, sessions and working reset links.
+- Assert exact audit fields for every write; permission/input failures write none; own first-password setup commits with its security audit. Isolate table-wide fixtures and temporary CHECK constraints in real databases, without production test switches. Audit insertion failure restores the password, sessions and working reset links.
 - Retain disable/delete/reset in-flight setup tests and the helper's observed lock wait. Check the session in a separate statement after locking: a predicate evaluated before waiting can retain an old snapshot. Same-session setup races yield one success and one `PASSWORD_SETUP_NOT_REQUIRED`.
 - [Service tests](../../apps/api/src/modules/user/services/user.service.test.ts) pause the configured real hash: the backend has no transaction and another connection obtains the target lock with `FOR UPDATE NOWAIT`. Release stores a working credential and success audit. [Type tests](../../apps/api/src/modules/user/types/user-audit.types.test.ts) enforce exact fields/value types, excluding credentials and unknown changes/details keys.
 - Consume create/reset links from the log provider; unavailable mail leaves only a failure audit. Preserve real workerd create/list/reset/disable/enable and Node↔Worker credentials/sessions.
@@ -330,20 +330,21 @@ The [membership service](../../apps/api/src/modules/role/services/role-membershi
 
 ### Scope and access
 
-Apply these checks to [auditLog.list](../../packages/contracts/src/modules/audit-log/audit-log.contract.ts) and its [service](../../apps/api/src/modules/audit-log/services/audit-log-list.service.ts), the only operation-log procedure. Records stay immutable: no edit, delete, export or purge path exists, and reading writes no audit record. Access is `auditLog.read` or a super administrator; a missing session or deleted actor gets `UNAUTHORIZED`, pending setup `PASSWORD_SETUP_REQUIRED`, disabled `ACCOUNT_DISABLED` and an ungranted account `FORBIDDEN`. A reader sees every record and field, including IP, User-Agent, failure emails and permission changes. Apply the index-only `audit-log-indexes` migration before API, then Admin.
+Apply these checks to [auditLog.list](../../packages/contracts/src/modules/audit-log/audit-log.contract.ts) and its [service](../../apps/api/src/modules/audit-log/services/audit-log-list.service.ts), the administrative operation-log procedure; account self history reuses its internal query service with fixed scope. Records stay immutable: no edit, delete, export or purge path exists, and reading writes no audit record. Access is `auditLog.read` or a super administrator; a missing session or deleted actor gets `UNAUTHORIZED`, pending setup `PASSWORD_SETUP_REQUIRED`, disabled `ACCOUNT_DISABLED` and an ungranted account `FORBIDDEN`. A reader sees every record and field, including IP, User-Agent, failure emails and permission changes. Apply the index-only `audit-log-indexes` migration before API, then Admin.
 
 ### Request and response
 
 - Input is `auditLogSearchConfig.cursorInput`: explicit `pagination: "cursor"`, default20/max100 size, default `-occurredAt` with `occurredAt` the only sort and matching-direction ID ties. Omitted or offset pagination, page keys, malformed cursors, a non-UUID `targetId`, undeclared sorts or filter fields and REFERENCE rules with another operator or non-UUID values are `BAD_REQUEST`.
-- Field expressions cover the half-open `occurredAt` range, `action` / `targetType` / `outcome` enum membership and `actorId` REFERENCE `in` / `notIn`, including grouped rules. Keyword matches the actor's current name or email literally and case-insensitively through the relation EXISTS.
+- Field expressions cover the half-open `occurredAt` range, `action` / `targetType` / `outcome` enum membership and `actorId` REFERENCE `in` / `notIn`, including grouped rules, nullable `isNull`/`isNotNull` and `notIn` including anonymous rows. Keyword matches the actor's current name or email literally and case-insensitively through the relation EXISTS.
 - The optional `targetId` UUID scope, set by Users and Roles row actions, applies identically to rows and both-direction cursor existence: an anchor taken outside the scope still pages only scoped rows with exact flags.
 - Output is `{ items, pagination }` with cursor metadata and exactly the `auditLogSchema` fields per item; the private cursor position stays outside items.
 
 ### Resolution and details
 
+- Anonymous failed sign-ins return null actor ID and actor; no attempted email is stored.
 - Names resolve at read time: actor name, email and deleted state come from the `actor` relation; user/role targets, `addedUserIds` / `removedUserIds` and the role keys of a user's `roles` change resolve through the user and role summary services, one batched query per kind, including soft-deleted rows marked `deleted`. A renamed actor or target shows its current name.
 - `target` is null when `targetId` is null, such as a rejected creation named by `details.email` or `details.key`, or when the stored ID no longer resolves; the record still returns.
-- `details.changes` passes through as a generic field → `{ from, to }` map, so historical keys such as pre-JSONB `nameEn` remain readable. Known extras keep their types; unknown stored extras are dropped from the response and remain in storage.
+- `details.changes` passes through as a generic field → `{ from, to }` map, so historical keys such as pre-JSONB `nameEn` remain readable. Known extras keep their types, including nonnegative `revokedSessionCount` (zero retained) and nullable `affectedUserAgent`; unknown stored extras are dropped from the response and remain in storage.
 - `AUDIT_ACTIONS` and `AUDIT_TARGET_TYPES` are append-only. Reads parse each stored key against them, so removing or renaming a key in place turns every page holding an older record into an internal error; a rename adds the new key and keeps the old one with its labels.
 
 ### Tests
@@ -387,7 +388,7 @@ The factory's `const Fields extends SearchFields<NoInfer<Item>>` keeps item keys
 
 Use the config's input schema before compilation and its output schema at the operation boundary. Omitted/explicit offset normalize identically; explicit cursor distinguishes the first request without anchors. Reject cross-mode positions, both anchors and unknown modes. Keyword trims input, treats blank as absent and matches configured keyword fields case-insensitively; `%`, `_` and backslash are literal. Independent keyword and one validated field expression combine with service scope. Admin ordinary/RQB source ownership remains in the Admin guide rather than separate API quick predicates.
 
-Numeric ranges include both endpoints; API instant ranges include the start and exclude the end, retaining ISO offsets and database timestamp precision. Calendar-date overrides accept inclusive same-day ranges and reject reversed days; Admin converts their end to the next local midnight before sending an instant range. Negative text/enum comparisons exclude NULL rows unless an explicit null rule includes them. Sorting adds `id` in the selected direction.
+Numeric ranges include both endpoints; API instant ranges include the start and exclude the end, retaining ISO offsets and database timestamp precision. Calendar-date overrides accept inclusive same-day ranges and reject reversed days; Admin converts their end to the next local midnight before sending an instant range. Nullable `notIn` includes NULL rows; other negative text/enum comparisons exclude them unless an explicit null rule includes them. Sorting adds `id` in the selected direction.
 
 Offset count and row callbacks start concurrently. Only an out-of-range nonempty page triggers a second row query; zero total returns page 1 and pageCount 0. Cursor rows fetch one extra record, reverse the order when travelling backwards and check the opposite side concurrently; that check includes an existing anchor. Empty pages have null start/end cursors, while flags describe the data available on each side of the supplied position. No new environment variable is required.
 
@@ -524,7 +525,7 @@ updatePreferencesInputSchema.parse({ form: { labelWidth: null } });
 
 ### 1. Scope and trigger
 
-Profile/device RPCs, native password change, auth-owned last-sign-in and administrative session-only revocation. Own password/device audit events remain separate scope; pending-setup exceptions stay limited to me and completePasswordSetup.
+Profile/device RPCs, native password change, auth-owned last-sign-in, administrative session-only revocation and self security history. Pending-setup exceptions stay limited to me and completePasswordSetup. Native audit outcomes are specified in [Account security events](#account-security-events).
 
 ### 2. Signatures
 
@@ -534,16 +535,17 @@ Profile/device RPCs, native password change, auth-owned last-sign-in and adminis
 | account.listSessions | Full authentication, AUTHORIZATION.NONE | void | { items: { id, ipAddress, userAgent, createdAt, lastActiveAt, isCurrent }[] } |
 | account.revokeSession | Full authentication, AUTHORIZATION.NONE | Strict { sessionId: UUID } | void |
 | account.revokeOtherSessions | Full authentication, AUTHORIZATION.NONE | void | void |
+| account.listSecurityActivity | Full authentication, AUTHORIZATION.NONE | Strict { after?: cursor } | { items: SecurityActivity[], pagination } |
 | user.revokeSessions | Existing USER.DISABLE permission | Strict { userId: UUID } | { userId } |
 
 ### 3. Contracts
 
 - Profile calls user-owned updateOwnUser inside the audited transaction, bypassing only the administrative target matrix. Caller is actor/target for user.update; no-op changes are empty. Complete account projection/audit failure rolls back the name write, preserving preferences/grants.
 - Own mutations lock the user, recheck lifecycle, then separately read its owned current session with expiry after statement_timestamp(). Transaction-start now() can precede natural expiry during a lock wait. Single deletion excludes current UUID in SQL, including uppercase spelling.
-- Device rows include only own unexpired sessions, including older than 24 hours sessions; empty IP/UA becomes null and times are ISO. Tokens/credentials are absent. Revoke-others preserves current and counts deleted rows, including expired rows.
+- Device rows include only own unexpired sessions, including older than 24 hours sessions; empty IP/UA becomes null and times are ISO. Tokens/credentials are absent. Revoke-others preserves current. Revocations delete expired rows too, but audit counts include only sessions unexpired at the deletion statement; a successful count of zero remains explicit. Single revocation records the affected User-Agent separately from the initiating device.
 - Administrative revocation follows active/pending ordinary-target and self/super protections, deleting sessions only with appended user.revokeSessions audit. Credentials/reset tokens/memberships/state survive.
 - Five replaced native profile/session paths and normalized variants return 404. Native change-password/get-session/sign-out remain. Wrong-current INVALID_PASSWORD keeps native 400 and maps to presentation 12005; revokeOtherSessions rotates cookie/UUID and rejects old/other cookies. Preserve 3/10s rate limiting.
-- lastSignInAt is an input: false nullable timezone field, ISO/null in complete account/User outputs. Email-session creation stamps database time without changing updatedAt; rotation/setup/failure do not. Stamp failure retains one request-owned diagnostic without failing the inserted session. Accepted in-flight native-auth races remain.
+- lastSignInAt is an input: false nullable timezone field, ISO/null in complete account/User outputs. Successful email sign-in commits its audit and database-time stamp without changing updatedAt; rotation/setup/failure do not. Audit/stamp failure rejects sign-in and compensates the inserted session before cookie delivery. Accepted in-flight native-auth races remain.
 - Additive schema then separate custom max-surviving-session backfill; no history stays null. Surviving rotations/revoked-history gaps make backfill approximate. Apply before new projections; rollback retains column/data.
 
 ### 4. Validation and error matrix
@@ -556,7 +558,7 @@ Profile/device RPCs, native password change, auth-owned last-sign-in and adminis
 | Current/foreign/missing single target | NOT_FOUND; no deletion |
 | Administrative self/super or disabled/deleted target | USER_PROTECTED or USER_STATE_CONFLICT; existing failure audit |
 | Success-audit or complete profile projection failure | Transaction rollback |
-| Sign-in stamp failure after insert | Session succeeds; one diagnostic |
+| Sign-in audit/stamp failure after insert | Native 500, no new cookie; remove inserted session |
 
 ### 5. Good, base and bad cases
 
@@ -565,11 +567,70 @@ Base: list one current device with no token. Good: super-admin self-rename with 
 ### 6. Tests required
 
 - Real PostgreSQL and bundled Worker: strict DTOs/access/matrix, ordinary/super rename/no-op/audit/projection rollback, old-unexpired devices, current uppercase UUID, session-only admin delete/rollback and unchanged credentials/reset links/roles.
-- Observe real user-lock waiting; establish initial validity and transaction start before future expiry, observe database wall-clock expiry before releasing the lock, then assert all 3 own writes reject with no effects on Node/Worker. Backdating expiry before transaction start misses this defect.
+- Observe real user-lock waiting; establish initial validity and transaction start before future expiry, observe database wall-clock expiry before releasing the lock, then assert all affected own writes reject with no effects on Node/Worker. Backdating expiry before transaction start misses this defect.
 - Check all 5 native paths across canonical/trailing/double/encoded variants and methods, unchanged records/current cookie. Password tests prove wrong-current status/code, 3/10s limit, replacement cookie/UUID, old/other rejection and fresh-password sign-in.
-- Stamp tests prove unchanged updatedAt, rotation/setup/failure exclusions and diagnostic ownership after an isolated database fault. Migration fixtures cover full chain, separate backfill, exact surviving microseconds/no-history NULL and preserved records; auth generation retains normalized field. Keep packed declarations/complete consumer fixtures precise.
+- Stamp tests prove unchanged updatedAt, rotation/setup/failure exclusions, fail-closed session compensation and diagnostic ownership after isolated database faults. Migration fixtures cover full chain, separate backfill, exact surviving microseconds/no-history NULL and preserved records; auth generation retains normalized field. Keep packed declarations/complete consumer fixtures precise.
 - NULL cursor tests walk UUID and finite-microsecond ties in ASC/DESC, both directions, with aliases/physical range/null filters/flags/scope. Ordinary date mappings reject sentinel tokens; public rows contain no private positions.
+
+- Own setup and revocations execute through runAuditedOperation with one transaction owner; audit insertion faults restore credentials, pending state, sessions and working reset tokens. Preserve setup/user-lock concurrency checks.
+- Security activity rejects foreign user IDs, page size, sort and filters; only after is accepted. Ordinary full-login actors need no management grant; pending/disabled/deleted/absent actors retain the normal precedence. Return only self-targeted allowed security actions, newest20 with exact-microsecond/UUID cursors, safe DTOs and no request ID/email/arbitrary details.
 
 ### 7. Wrong versus correct
 
 Wrong: use transaction-start now() after a lock wait, compare UUID spellings in JavaScript, or widen public dates for a private sentinel. Correct: separate post-lock statement-time read, SQL current-UUID exclusion, mapping-specific private cursor codec.
+
+## Account security events
+
+### 1. Scope and trigger
+
+Native sign-in, password change and password reset remain Better Auth endpoints. The infra hook is registered last and records through a runtime-injected audit-log port. Direct schema/seed auth construction may omit the port; real HTTP initialization supplies it on Node and Worker.
+
+### 2. Signatures
+
+`createAuth(db, config, sendMail, recordSecurityAudit?)` receives the infra-owned `RecordSecurityAudit = (request: SecurityAuditRequest, event: SecurityAuditEvent) => Promise<void>`. Attribution contains only normalized `requestId`, configured trusted IP and initiating User-Agent. Events are a discriminated native action/outcome plus authenticated user ID, or an ephemeral attempted email for recognized sign-in failure. The audit module implements `recordSecurityAudit(db, request, event)`; infrastructure imports no business module.
+
+| Native endpoint | Recorded outcomes |
+| --- | --- |
+| `/api/auth/sign-in/email` | Complete success; known-account `INVALID_EMAIL_OR_PASSWORD` or `ACCOUNT_DISABLED` failure |
+| `/api/auth/change-password` | Complete success; authenticated `INVALID_PASSWORD` failure |
+| `/api/auth/reset-password` | Complete recovery or first-password setup success, chosen from request-local pre-reset state |
+
+`account.listSecurityActivity({ after?: string })` requires full login with `AUTHORIZATION.NONE` and no pending-setup exception. Its server-owned target/type/action scope, newest20 exact cursor read and safe DTO are covered by [account self-service](#account-self-service-contract); management permissions grant nothing to this operation.
+
+### 3. Contracts
+
+- Sign-in success uses the authenticated account as actor and target, including an account pending first-password setup. Rejected sign-in records only an existing attempted account (including disabled/deleted) as target, with a null actor, INVALID_EMAIL_OR_PASSWORD or ACCOUNT_DISABLED, and empty details. Unknown email, malformed input and rate-limit429 create no record; attempted email never enters stored history.
+- Known-account lookup/recording can take longer than an unknown-account attempt; this timing difference is accepted. No detached recording or extra rate-limit scheme conceals it.
+- Sign-in audit insertion and last-sign-in stamp share a transaction, preserving updatedAt and earlier history. A failure returns500 without a new cookie and attempts new-session deletion. A failed deletion may leave the stored session until ordinary expiry; no repair queue exists. Its correlated diagnostic retains the driver cause rather than a SQL wrapper that binds the session token.
+- Recorder diagnostics discard SQL wrappers that can contain the attempted email, retaining the actual driver cause and request/action correlation without changing the native expected rejection.
+- Native password success means the complete endpoint succeeded, including token/session cleanup. Change records user.changePassword; a wrong current password records native INVALID_PASSWORD/12005. Reset uses user.completePasswordSetup when its pre-reset identity was pending, otherwise user.recoverPassword. Recorder failure preserves the acknowledged native outcome with one request-owned diagnostic.
+- Native writes and their audits are not atomic. Intermediate faults may leave committed credentials without a completed event; they produce technical diagnostics and no fabricated security outcome. Keep response protocol, cookie rotation, rate limits and reset replay boundaries unchanged.
+
+### 4. Validation and error matrix
+
+| Condition | Required result |
+| --- | --- |
+| Unknown email, malformed sign-in or rate-limit429 | Native response; no security row |
+| Known wrong-password, disabled or deleted account | Native rejection; anonymous failure row targeting that account, no attempted-email data |
+| Complete sign-in audit or stamp fault | Transaction rolls back; HTTP500, no new cookie; compensate the new session |
+| Compensation deletion fault | HTTP500 and no new cookie; correlated token-free fault, stored session may remain |
+| Complete native password endpoint, audit insert fault | Preserve native success/cookie; diagnose missing audit |
+| Native fault after credential write or during cleanup | Preserve technical error; no complete success or unchanged-credential failure row |
+| HTTP initializer omits recorder | Fail visibly; never silently accept unaudited authentication |
+
+### 5. Good, base and bad cases
+
+- Good: a failed known-account sign-in is anonymous; a subsequent successful sign-in records the same target with the account as actor and stamps last-sign-in in the same transaction.
+- Base: password rotation creates a replacement session and one password-change event, never another sign-in event.
+- Bad: reset updates a credential and later session cleanup fails. The credential may already have changed, so no complete recovery event is invented.
+
+### 6. Tests required
+
+- Real PostgreSQL/HTTP and bundled workerd checks cover normalized request IDs, configured trusted-IP/header and initiating User-Agent, nullable actors, safe details, runtime port wiring, known/unknown/disabled/deleted sign-ins, complete/native partial outcomes and self-service rollback/count/cursor cases. Scope historical fixtures by their action/target so new sign-in history does not alter unrelated management assertions.
+- Force sign-in audit/stamp failure and compensation deletion failure independently: assert500, absence of Set-Cookie, rollback of audit/stamp, successful deletion or retained-session diagnostics as appropriate. Assert serialized diagnostics exclude the actual session token without printing it.
+- Force the recorder identity lookup to fail after the native response is decided, using the isolated test database. Assert the original401 and diagnostic cause/correlation survive, while serialized logs contain no attempted value; use a boolean assertion that cannot print the value on failure.
+- Inject post-credential native faults and post-success insert faults separately, checking the persisted credential, cleanup effects and event absence/presence. Preserve pending-setup reset labels, wrong-current-password12005, successful pending sign-in and exact safe DTO fields.
+
+### 7. Wrong versus correct
+
+Wrong: stamp or audit every session-create hook, classify password rotation as sign-in, or return a session cookie before the sign-in recorder completes. Correct: the last path-specific endpoint hook awaits the recorder; sign-in insert/stamp use one transaction and a recording fault reaches the empty500 boundary after attempted compensation. Native password auditing runs only after the full endpoint returns success and preserves that acknowledged result if recording fails.

@@ -238,7 +238,7 @@ it("opens Technical details with copyable IDs, the IP and the device", async () 
     { label: "Target ID", value: ADA },
     { label: "Request ID", value: "request-disable" },
     { label: "IP address", value: "Not recorded" },
-    { label: "Device", value: `Chrome · macOS${CHROME}` },
+    { label: "Initiating device", value: `Chrome · macOS${CHROME}` },
   ]);
   expect(
     [...sheet.querySelectorAll('button[aria-label^="Copy"]')].map((button) =>
@@ -258,13 +258,58 @@ it("opens Technical details with copyable IDs, the IP and the device", async () 
     { label: "Actor ID", value: GRACE },
     { label: "Request ID", value: "request-disable" },
     { label: "IP address", value: "203.0.113.7" },
-    { label: "Device", value: "Mozilla/5.0 Fixture" },
+    { label: "Initiating device", value: "Mozilla/5.0 Fixture" },
   ]);
 
   const unrecorded = await remount({ ...DISABLE, userAgent: null }, "zh-CN");
   await act(async () => findTechnicalTrigger(unrecorded).click());
   expect(readTechnicalRows(unrecorded).slice(-2)).toStrictEqual([
     { label: "IP 地址", value: "未记录" },
-    { label: "设备", value: "未记录" },
+    { label: "发起设备", value: "未记录" },
   ]);
+});
+
+it("shows anonymous security failure without empty Changes or Actor ID, and keeps initiating metadata", async () => {
+  const sheet = await mount({
+    ...DISABLE,
+    action: "user.signIn",
+    actorId: null,
+    actorName: null,
+    actorEmail: null,
+    actorDeleted: false,
+    outcome: "failure",
+    errorCode: "INVALID_EMAIL_OR_PASSWORD",
+    details: {},
+  });
+  expect(sheet.querySelector("ol")?.textContent).toContain("Not signed in");
+  expect(sheet.textContent).not.toContain("No field changed");
+  expect([...sheet.querySelectorAll("h3")].some((node) => node.textContent === "Changes")).toBe(
+    false,
+  );
+  await act(async () => findTechnicalTrigger(sheet).click());
+  expect(readTechnicalRows(sheet).some((row) => row.label === "Actor ID")).toBe(false);
+  expect(readTechnicalRows(sheet).some((row) => row.label === "Initiating device")).toBe(true);
+});
+it("retains count zero and separately labels the affected device, while legacy missing extras stay omitted", async () => {
+  const sheet = await mount({
+    ...DISABLE,
+    action: "user.revokeSession",
+    details: {
+      changes: {},
+      revokedSessionCount: 0,
+      affectedUserAgent: "Mozilla/5.0 (Windows NT 10.0) Firefox/140",
+    },
+  });
+  expect(sheet.querySelector('section[aria-label="Event information"]')?.textContent).toContain(
+    "Sessions signed out0Signed-out deviceFirefox · Windows",
+  );
+  expect([...sheet.querySelectorAll("h3")].some((node) => node.textContent === "Changes")).toBe(
+    false,
+  );
+  const legacy = await remount({
+    ...DISABLE,
+    action: "user.revokeSessions",
+    details: { changes: {} },
+  });
+  expect(legacy.querySelector('section[aria-label="Event information"]')).toBeNull();
 });

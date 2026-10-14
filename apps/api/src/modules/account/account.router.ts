@@ -1,4 +1,5 @@
 import { os } from "#/infra/orpc/orpc.base.ts";
+import { listUserSecurityActivity } from "#/modules/audit-log/services/security-activity.service.ts";
 import { createAuditRequest } from "#/modules/audit-log/utils/audit-request.util.ts";
 
 import {
@@ -22,7 +23,14 @@ export const accountRouter = {
     updatePreferences(context.db, context.actor, input),
   ),
   completePasswordSetup: os.account.completePasswordSetup.handler(({ context, input }) =>
-    completePasswordSetup(context.db, context.auth, context.actor, context.sessionId, input),
+    completePasswordSetup(
+      context.db,
+      context.auth,
+      context.actor,
+      context.sessionId,
+      createAuditRequest(context),
+      input,
+    ),
   ),
   signInOptions: os.account.signInOptions.handler(({ context }) =>
     getSignInOptions(context.config),
@@ -30,13 +38,27 @@ export const accountRouter = {
   updateProfile: os.account.updateProfile.handler(({ context, input }) =>
     updateProfile(context.db, context.actor, context.sessionId, createAuditRequest(context), input),
   ),
+  listSecurityActivity: os.account.listSecurityActivity.handler(({ context, input }) =>
+    listUserSecurityActivity(context.db, createAuditRequest(context).actorId, input),
+  ),
   listSessions: os.account.listSessions.handler(({ context }) =>
     getAccountSessions(context.db, context.actor, context.sessionId),
   ),
   revokeSession: os.account.revokeSession.handler(({ context, input }) =>
-    revokeAccountSession(context.db, context.actor, context.sessionId, input),
+    revokeAccountSession(
+      context.db,
+      context.actor,
+      context.sessionId,
+      createAuditRequest(context),
+      input,
+    ),
   ),
   revokeOtherSessions: os.account.revokeOtherSessions.handler(({ context }) =>
-    revokeOtherAccountSessions(context.db, context.actor, context.sessionId),
+    revokeOtherAccountSessions(
+      context.db,
+      context.actor,
+      context.sessionId,
+      createAuditRequest(context),
+    ),
   ),
 };

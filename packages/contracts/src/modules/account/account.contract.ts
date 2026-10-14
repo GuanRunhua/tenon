@@ -18,6 +18,10 @@ import {
   completePasswordSetupOutputSchema,
 } from "./schemas/complete-password-setup.schema.ts";
 import {
+  listSecurityActivityInputSchema,
+  listSecurityActivityOutputSchema,
+} from "./schemas/security-activity.schema.ts";
+import {
   signInOptionsInputSchema,
   signInOptionsOutputSchema,
 } from "./schemas/sign-in-options.schema.ts";
@@ -60,6 +64,10 @@ export const accountContract = {
     .meta(access(ACCOUNT_POLICIES.updateProfile))
     .input(updateProfileInputSchema)
     .output(accountMeOutputSchema),
+  listSecurityActivity: base
+    .meta(access(ACCOUNT_POLICIES.listSecurityActivity))
+    .input(listSecurityActivityInputSchema)
+    .output(listSecurityActivityOutputSchema),
   listSessions: base
     .meta(access(ACCOUNT_POLICIES.listSessions))
     .input(listSessionsInputSchema)

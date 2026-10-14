@@ -69,6 +69,7 @@ async function mount(
   href = "/account?section=profile",
   items: (typeof CURRENT_DEVICE)[] = [],
   useBrowserHistory = false,
+  activity?: (options?: RequestInit) => Promise<Response>,
 ) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("matchMedia", () => ({
@@ -144,12 +145,28 @@ async function mount(
     scrollRestoration: false,
   });
   setCachedAccount(router.options.context.queryClient, ACCOUNT);
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, options) => {
     if (url === "/api/rpc/account/updateProfile") {
       return Response.json({ json: { ...ACCOUNT, name: "Confirmed" } });
     }
     if (url === "/api/rpc/account/me") {
       return Response.json({ json: { ...ACCOUNT, name: "Confirmed" } });
+    }
+    if (url === "/api/rpc/account/listSecurityActivity") {
+      return activity
+        ? activity(options)
+        : Response.json({
+            json: {
+              items: [],
+              pagination: {
+                pageSize: 20,
+                hasNextPage: false,
+                hasPreviousPage: false,
+                startCursor: null,
+                endCursor: null,
+              },
+            },
+          });
     }
     if (url === "/api/rpc/account/listSessions") {
       return Response.json({ json: { items } });
@@ -176,7 +193,10 @@ async function changeName(value: string) {
 }
 
 it("owns a titled account tab and validated sections without a sidebar entry", () => {
-  expect(Route.options.staticData).toMatchObject({ title: "navigation.account", ns: ["account"] });
+  expect(Route.options.staticData).toMatchObject({
+    title: "navigation.account",
+    ns: ["account", "audit-log"],
+  });
   expect(Route.options.staticData).not.toHaveProperty("nav");
 });
 
@@ -729,4 +749,126 @@ it("clears only edited Profile server feedback and keeps uncertain writes locked
   expect(button("Reload page")).toBeDefined();
   await act(async () => button("Save").click());
   expect(attempts).toBe(2);
+});
+
+// The actual account route and observer exercise first/next/refresh failures without a UI seam.
+function activityPage(start: number, hasNextPage = true) {
+  return {
+    items: Array.from({ length: 20 }, (_, index) => ({
+      id: `019a17e4-3c4b-7000-8000-${String(start + index).padStart(12, "0")}`,
+      occurredAt: "2026-10-14T00:00:00Z",
+      action: "user.revokeSession",
+      outcome: "success",
+      errorCode: null,
+      ipAddress: "192.0.2.1",
+      userAgent: "Mozilla/5.0 (Macintosh) Chrome/130",
+      administratorName: index === 0 ? "Grace" : null,
+      revokedSessionCount: 0,
+      affectedUserAgent: "Mozilla/5.0 (Windows NT 10.0) Firefox/140",
+    })),
+    pagination: {
+      pageSize: 20,
+      hasNextPage,
+      hasPreviousPage: start > 0,
+      startCursor: `start-${start}`,
+      endCursor: `next-${start + 20}`,
+    },
+  };
+}
+function activityBody() {
+  const body = document.querySelector<HTMLDivElement>('section [role="region"][tabindex="0"]');
+  if (!body) {
+    throw new Error("Expected accessible internal activity scrollport");
+  }
+  return body;
+}
+it("keeps activity scroll position on append/error and resets successful refresh/reentry to 20", async () => {
+  const answer = vi
+    .fn<(options?: RequestInit) => Promise<Response>>()
+    .mockResolvedValueOnce(Response.json({ json: activityPage(0) }));
+  const router = await mount(900, "/account?section=activity", [], false, answer);
+  await vi.waitFor(() => expect(activityBody().querySelectorAll("li")).toHaveLength(20));
+  const body = activityBody();
+  expect(body.className).toContain("overflow-y-auto");
+  expect(body.textContent).toContain("Sessions signed out: 0");
+  expect(body.textContent).toContain("Administrator: Grace");
+  expect(body.textContent).toContain("Signed-out device: Firefox · Windows");
+  body.scrollTop = 135;
+  answer.mockResolvedValueOnce(Response.json({ json: activityPage(20) }));
+  await act(async () => button("Load more").click());
+  await vi.waitFor(() => expect(body.querySelectorAll("li")).toHaveLength(40));
+  expect(body.scrollTop).toBe(135);
+  answer.mockRejectedValueOnce(new TypeError("offline"));
+  await act(async () => button("Load more").click());
+  await vi.waitFor(() => expect(body.textContent).toContain("Could not load earlier activity"));
+  expect(body.querySelectorAll("li")).toHaveLength(40);
+  expect(body.contains(button("Try again"))).toBe(true);
+  expect(body.scrollTop).toBe(135);
+  answer.mockResolvedValueOnce(Response.json({ json: activityPage(40, false) }));
+  await act(async () => button("Try again").click());
+  await vi.waitFor(() => expect(body.querySelectorAll("li")).toHaveLength(60));
+  expect(body.scrollTop).toBe(135);
+  answer.mockRejectedValueOnce(new TypeError("offline"));
+  await act(async () => button("Refresh").click());
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Could not refresh."));
+  expect(body.querySelectorAll("li")).toHaveLength(60);
+  expect(body.contains(button("Try again"))).toBe(false);
+  expect(body.scrollTop).toBe(135);
+  answer.mockResolvedValueOnce(Response.json({ json: activityPage(100, false) }));
+  await act(async () => button("Try again").click());
+  await vi.waitFor(() => expect(body.querySelectorAll("li")).toHaveLength(20));
+  expect(body.scrollTop).toBe(0);
+  answer.mockResolvedValueOnce(Response.json({ json: activityPage(120, false) }));
+  await act(async () => router.navigate({ to: "/account", search: { section: "devices" } }));
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await act(async () => router.navigate({ to: "/account", search: { section: "activity" } }));
+  await vi.waitFor(() => expect(activityBody().querySelectorAll("li")).toHaveLength(20));
+  expect(activityBody().scrollTop).toBe(0);
+});
+it("vetoes tab refresh on failed activity read with retained pages and supports initial Retry/empty", async () => {
+  const answer = vi
+    .fn<(options?: RequestInit) => Promise<Response>>()
+    .mockRejectedValueOnce(new TypeError("offline"));
+  const router = await mount(390, "/account?section=activity", [], false, answer);
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain("Could not load recent activity"),
+  );
+  expect(activityBody().contains(button("Try again"))).toBe(false);
+  answer.mockResolvedValueOnce(Response.json({ json: { ...activityPage(0, false), items: [] } }));
+  await act(async () => button("Try again").click());
+  await vi.waitFor(() => expect(activityBody().textContent).toContain("No security activity yet"));
+  answer.mockResolvedValueOnce(Response.json({ json: activityPage(0) }));
+  await act(async () => button("Refresh").click());
+  await vi.waitFor(() => expect(activityBody().querySelectorAll("li")).toHaveLength(20));
+  answer.mockResolvedValueOnce(Response.json({ json: activityPage(20) }));
+  await act(async () => button("Load more").click());
+  await vi.waitFor(() => expect(activityBody().querySelectorAll("li")).toHaveLength(40));
+  if (!tabs) {
+    throw new Error("Expected ambient tabs");
+  }
+  const epoch = tabs.getState().refreshEpoch;
+  answer.mockRejectedValueOnce(new TypeError("offline"));
+  await act(async () => tabs?.getState().refreshTab("/account"));
+  expect(tabs.getState().refreshEpoch).toBe(epoch);
+  expect(router.state.location.search).toMatchObject({ section: "activity" });
+  expect(activityBody().querySelectorAll("li")).toHaveLength(40);
+});
+
+it("keeps heading, Refresh and narrow Back outside the keyboard-scrollable activity body while loading", async () => {
+  const pending = Promise.withResolvers<Response>();
+  await mount(390, "/account?section=activity", [], false, () => pending.promise);
+  const body = activityBody();
+  expect(body.getAttribute("aria-busy")).toBe("true");
+  expect(body.textContent).toContain("Loading");
+  expect(body.querySelector("h2")).toBeNull();
+  expect(body.contains(button("Refresh"))).toBe(false);
+  const back = [...document.querySelectorAll("a")].find(
+    (node) => node.textContent === "My account",
+  );
+  expect(back).toBeDefined();
+  expect(back && body.contains(back)).toBe(false);
+  await act(async () =>
+    pending.resolve(Response.json({ json: { ...activityPage(0, false), items: [] } })),
+  );
+  await vi.waitFor(() => expect(body.textContent).toContain("No security activity yet"));
 });

@@ -15,7 +15,7 @@ it("declares occurrence, enum and actor filters with actor keywords and newest-f
     action: { type: "enum", values: AUDIT_ACTIONS },
     targetType: { type: "enum", values: ["user", "role"] },
     outcome: { type: "enum", values: ["success", "failure"] },
-    actorId: { type: "reference" },
+    actorId: { type: "reference", nullable: true },
   });
   expect(auditLogSearchConfig.sort).toStrictEqual(["occurredAt"]);
   expect(auditLogSearchConfig.cursorInput.parse({ pagination: "cursor" })).toStrictEqual({

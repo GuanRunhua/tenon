@@ -177,3 +177,40 @@ it("normalizes flat reference URLs and keeps reference condition trees in both m
     }).success,
   ).toBe(false);
 });
+
+it("round-trips anonymous plus named reference choices as an OR subgroup inside surrounding AND", async () => {
+  const { auditLogSearchConfig } = await import("@tenon/contracts");
+  const { NULL_REFERENCE_VALUE } =
+    await import("#/routes/_app/-constants/reference-filter.constants.ts");
+  const { toListInput } = await import("./list-input.util.ts");
+  const id = "019a17e4-3c4b-7000-8000-000000000001";
+  const search = createListSearchSchema(auditLogSearchConfig, { pagination: "cursor" }).parse({
+    actorId: [NULL_REFERENCE_VALUE, id],
+    action: "user.signIn",
+    "occurredAt.from": "2026-10-14",
+  });
+  expect(getOrdinaryFilterValues(search, auditLogSearchConfig).actorId).toStrictEqual([
+    NULL_REFERENCE_VALUE,
+    id,
+  ]);
+  const input = toListInput(search, auditLogSearchConfig, { pagination: "cursor" });
+  expect(input.filter).toMatchObject({
+    combinator: "and",
+    rules: [
+      { field: "occurredAt", operator: ">=" },
+      { field: "action", operator: "in", value: ["user.signIn"] },
+      {
+        combinator: "or",
+        rules: [
+          { field: "actorId", operator: "null" },
+          { field: "actorId", operator: "in", value: [id] },
+        ],
+      },
+    ],
+  });
+  expect(JSON.stringify(input)).not.toContain(NULL_REFERENCE_VALUE);
+  expect(
+    toListInput({ actorId: NULL_REFERENCE_VALUE }, auditLogSearchConfig, { pagination: "cursor" })
+      .filter,
+  ).toStrictEqual({ combinator: "and", rules: [{ field: "actorId", operator: "null" }] });
+});

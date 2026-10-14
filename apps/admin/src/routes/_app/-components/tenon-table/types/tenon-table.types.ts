@@ -97,6 +97,7 @@ export type FilterLabel<Value> =
       label?: string;
       options?: readonly { value: Value; label: string }[];
       allLabel?: string;
+      groups?: readonly { label: string; values: readonly Extract<Value, string>[] }[];
     };
 export type TenonTableDefinition = SearchConfig & {
   item: z.ZodObject<z.ZodRawShape & { id: z.ZodType<string> }> & z.ZodType<{ id: string }>;
@@ -140,6 +141,7 @@ export type ReferenceSource = {
   useOptions: (keyword: string) => ReferenceOptionsResult;
   // Rows the page already holds, such as current results, label selections no search returned.
   knownOptions?: readonly ReferenceOption[];
+  nullOption?: ReferenceOption;
 };
 type ReferenceFieldKey<Definition extends TenonTableDefinition> = {
   [Key in Extract<keyof Definition["filters"], string>]: Definition["filters"][Key] extends {

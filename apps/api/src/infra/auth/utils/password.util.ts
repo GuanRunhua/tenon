@@ -3,11 +3,9 @@ import { and, eq, ne } from "drizzle-orm";
 import type { Auth } from "#/infra/auth/auth.factory.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { accounts, sessions, users } from "#/infra/db/schema/auth.table.ts";
-import {
-  TENON_ERRORS,
-  TenonInternalException,
-  TenonUnauthorizedException,
-} from "@tenon/exceptions";
+import { TenonInternalException } from "@tenon/exceptions";
+
+import { requireCurrentSession } from "./session.util.ts";
 
 // Better Auth's configured hasher, so a password set outside its endpoints still verifies at
 // sign-in on Node and Workers.
@@ -67,39 +65,29 @@ export async function setInitialPassword(db: DbExecutor, userId: string, passwor
   await db.update(users).set({ isPasswordSetupRequired: true }).where(eq(users.id, userId));
 }
 
-// Replaces the credential password, ends first-password setup and signs out every other session
-// in one transaction. A revoked caller cannot overwrite a later administrative password reset.
+// The caller's transaction owns setup and audit together. A revoked caller cannot overwrite a
+// later administrative password reset after waiting for the user lock.
 export async function completeInitialPassword(
   db: DbExecutor,
   userId: string,
   keepSessionId: string,
   passwordHash: string,
 ) {
-  return await db.transaction(async (tx) => {
-    const [target] = await tx
-      .select({ isPasswordSetupRequired: users.isPasswordSetupRequired })
-      .from(users)
-      .where(eq(users.id, userId))
-      .for("update");
-    if (!target?.isPasswordSetupRequired) {
-      return false;
-    }
-    // A separate read after the lock sees session revocations committed while this request waited.
-    const session = await tx.query.sessions.findFirst({
-      columns: { id: true },
-      where: { id: keepSessionId, userId },
-    });
-    if (!session) {
-      throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
-    }
-    await tx.update(users).set({ isPasswordSetupRequired: false }).where(eq(users.id, userId));
-    await tx
-      .update(accounts)
-      .set({ password: passwordHash })
-      .where(and(eq(accounts.userId, userId), eq(accounts.providerId, "credential")));
-    await tx
-      .delete(sessions)
-      .where(and(eq(sessions.userId, userId), ne(sessions.id, keepSessionId)));
-    return true;
-  });
+  const [target] = await db
+    .select({ isPasswordSetupRequired: users.isPasswordSetupRequired })
+    .from(users)
+    .where(eq(users.id, userId))
+    .for("update");
+  if (!target?.isPasswordSetupRequired) {
+    return false;
+  }
+  // A separate read after the lock sees session revocations committed while this request waited.
+  await requireCurrentSession(db, userId, keepSessionId);
+  await db.update(users).set({ isPasswordSetupRequired: false }).where(eq(users.id, userId));
+  await db
+    .update(accounts)
+    .set({ password: passwordHash })
+    .where(and(eq(accounts.userId, userId), eq(accounts.providerId, "credential")));
+  await db.delete(sessions).where(and(eq(sessions.userId, userId), ne(sessions.id, keepSessionId)));
+  return true;
 }

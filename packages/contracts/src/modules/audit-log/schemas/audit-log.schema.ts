@@ -20,6 +20,8 @@ export const auditDetailsSchema = z.strictObject({
   setupEmailRequested: z.boolean().optional(),
   email: z.string().optional(),
   key: z.string().optional(),
+  revokedSessionCount: z.int().min(0).optional(),
+  affectedUserAgent: z.string().nullable().optional(),
 });
 // Targets carry current names, resolved when read; deleted rows remain named and marked.
 export const auditTargetSchema = z.discriminatedUnion("type", [
@@ -55,9 +57,9 @@ export const auditLogSchema = z.strictObject({
   target: auditTargetSchema.nullable(),
   outcome: auditOutcomeSchema,
   errorCode: z.string().nullable(),
-  actorId: z.uuid(),
-  actorName: z.string(),
-  actorEmail: z.string(),
+  actorId: z.uuid().nullable(),
+  actorName: z.string().nullable(),
+  actorEmail: z.string().nullable(),
   actorDeleted: z.boolean(),
   requestId: z.string(),
   ipAddress: z.string().nullable(),

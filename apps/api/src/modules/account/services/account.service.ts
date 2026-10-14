@@ -18,6 +18,7 @@ import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { userPreferences } from "#/infra/db/schema/account.table.ts";
 import type { Actor } from "#/infra/orpc/types/request-context.types.ts";
+import type { AccountAuditedOperationResult } from "#/modules/account/types/account-audit.types.ts";
 import { runAuditedOperation } from "#/modules/audit-log/services/audit-log.service.ts";
 import type { AuditRequest } from "#/modules/audit-log/types/audit-log.types.ts";
 import { lockCurrentUser, updateOwnUser } from "#/modules/user/services/user.service.ts";
@@ -243,26 +244,34 @@ export async function completePasswordSetup(
   auth: Auth,
   actor: Actor | null,
   sessionId: string | null,
+  request: AuditRequest,
   input: CompletePasswordSetupInput,
 ) {
   if (!actor || !sessionId) {
     throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
   }
-  if (!actor.isPasswordSetupRequired) {
-    throw new TenonBusinessException(TENON_ERRORS.PASSWORD_SETUP_NOT_REQUIRED);
-  }
-  const currentHash = await findCredentialPasswordHash(db, actor.id);
-  if (!currentHash) {
-    throw new TenonInternalException({ message: "Pending account has no credential password" });
-  }
-  if (await verifyPassword(auth, currentHash, input.newPassword)) {
-    throw new TenonBusinessException(TENON_ERRORS.PASSWORD_REUSED);
-  }
   const newHash = await hashPassword(auth, input.newPassword);
-  // A concurrent call may have completed setup since this request's session was read.
-  if (!(await completeInitialPassword(db, actor.id, sessionId, newHash))) {
-    throw new TenonBusinessException(TENON_ERRORS.PASSWORD_SETUP_NOT_REQUIRED);
-  }
+  await runAuditedOperation(
+    db,
+    request,
+    { action: "user.completePasswordSetup", targetType: "user", targetId: actor.id },
+    async (tx): Promise<AccountAuditedOperationResult> => {
+      if (!actor.isPasswordSetupRequired) {
+        throw new TenonBusinessException(TENON_ERRORS.PASSWORD_SETUP_NOT_REQUIRED);
+      }
+      const currentHash = await findCredentialPasswordHash(tx, actor.id);
+      if (!currentHash) {
+        throw new TenonInternalException({ message: "Pending account has no credential password" });
+      }
+      if (await verifyPassword(auth, currentHash, input.newPassword)) {
+        throw new TenonBusinessException(TENON_ERRORS.PASSWORD_REUSED);
+      }
+      if (!(await completeInitialPassword(tx, actor.id, sessionId, newHash))) {
+        throw new TenonBusinessException(TENON_ERRORS.PASSWORD_SETUP_NOT_REQUIRED);
+      }
+      return { result: undefined, changes: { passwordSetupRequired: { from: true, to: false } } };
+    },
+  );
 }
 
 // Password reset sends its link by email, so it is available only with a mail provider.
@@ -315,15 +324,27 @@ export async function revokeAccountSession(
   db: DbExecutor,
   actor: Actor | null,
   sessionId: string | null,
+  request: AuditRequest,
   input: RevokeSessionInput,
 ) {
   if (!actor) {
     throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
   }
-  await db.transaction(async (tx) => {
-    const caller = await lockCurrentUser(tx, actor.id, sessionId);
-    await revokeOwnSession(tx, actor.id, caller.currentSessionId, input.sessionId);
-  });
+  await runAuditedOperation(
+    db,
+    request,
+    { action: "user.revokeSession", targetType: "user", targetId: actor.id },
+    async (tx): Promise<AccountAuditedOperationResult> => {
+      const caller = await lockCurrentUser(tx, actor.id, sessionId);
+      const details = await revokeOwnSession(
+        tx,
+        actor.id,
+        caller.currentSessionId,
+        input.sessionId,
+      );
+      return { result: undefined, changes: {}, details };
+    },
+  );
 }
 
 // Return actual deletion count while keeping the separately revalidated current UUID.
@@ -331,12 +352,22 @@ export async function revokeOtherAccountSessions(
   db: DbExecutor,
   actor: Actor | null,
   sessionId: string | null,
+  request: AuditRequest,
 ) {
   if (!actor) {
     throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
   }
-  return db.transaction(async (tx) => {
-    const caller = await lockCurrentUser(tx, actor.id, sessionId);
-    return revokeStoredOtherSessions(tx, actor.id, caller.currentSessionId);
-  });
+  await runAuditedOperation(
+    db,
+    request,
+    { action: "user.revokeOtherSessions", targetType: "user", targetId: actor.id },
+    async (tx): Promise<AccountAuditedOperationResult> => {
+      const caller = await lockCurrentUser(tx, actor.id, sessionId);
+      return {
+        result: undefined,
+        changes: {},
+        details: await revokeStoredOtherSessions(tx, actor.id, caller.currentSessionId),
+      };
+    },
+  );
 }

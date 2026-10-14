@@ -7,6 +7,8 @@ import { Input } from "#/components/ui/input.tsx";
 import {
   Select,
   SelectContent,
+  SelectGroup,
+  SelectLabel,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -28,6 +30,7 @@ type FilterFieldProps = {
   onChange: (value: OrdinaryFilterValue | undefined) => void;
   onValidityChange?: (valid: boolean) => void;
   labelValue: (value: string | boolean) => string;
+  groups?: readonly { label: string; values: readonly (string | boolean)[] }[];
 };
 
 // The same typed field controls serve ordinary forms and confirmed quick popovers.
@@ -40,6 +43,7 @@ export function FilterField({
   onChange,
   onValidityChange,
   labelValue,
+  groups,
 }: FilterFieldProps) {
   const { t } = useTranslation(["common"]);
   const errorId = useId();
@@ -58,6 +62,7 @@ export function FilterField({
     control = (
       <ReferencePicker
         source={reference.source}
+        nullOption={reference.source.nullOption}
         label={label}
         value={
           Array.isArray(value)
@@ -120,10 +125,17 @@ export function FilterField({
     );
     const contents = (
       <SelectContent>
-        {items.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
+        {(groups ?? [{ label: "", values: choices }]).map((group) => (
+          <SelectGroup key={group.label}>
+            {group.label && <SelectLabel>{group.label}</SelectLabel>}
+            {items
+              .filter((item) => group.values.includes(choices[Number(item.value)] ?? ""))
+              .map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+          </SelectGroup>
         ))}
       </SelectContent>
     );

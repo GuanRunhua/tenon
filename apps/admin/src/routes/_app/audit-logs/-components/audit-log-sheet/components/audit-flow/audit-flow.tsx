@@ -72,7 +72,7 @@ export function AuditFlow({ log }: AuditFlowProps) {
   const type = t(AUDIT_TARGET_TYPE_OPTIONS[log.targetType].label);
   const TargetIcon = TARGET_ICONS[log.targetType];
   // The Account Menu avatar's character; `Array.from` keeps one outside the Basic Multilingual Plane whole.
-  const initial = Array.from(log.actorName.trim())[0];
+  const initial = Array.from((log.actorName ?? "").trim())[0];
   const { target } = log;
   let targetLines: ReactNode;
   if (target) {
@@ -132,10 +132,10 @@ export function AuditFlow({ log }: AuditFlowProps) {
         }
       >
         <div className={NAME_LINE}>
-          <span className="min-w-0 break-words">{log.actorName}</span>
+          <span className="min-w-0 break-words">{log.actorName ?? t("labels.notSignedIn")}</span>
           {log.actorDeleted && <DeletedMarker />}
         </div>
-        <div className={DETAIL_LINE}>{log.actorEmail}</div>
+        {log.actorEmail !== null && <div className={DETAIL_LINE}>{log.actorEmail}</div>}
       </FlowStep>
       <FlowStep
         label={t("fields.action")}

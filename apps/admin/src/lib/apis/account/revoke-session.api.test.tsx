@@ -1,4 +1,4 @@
-import { QueryClientProvider, QueryObserver } from "@tanstack/react-query";
+import { InfiniteQueryObserver, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
@@ -6,6 +6,7 @@ import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
 import { appearanceSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
+import { getSecurityActivityQueryOptions } from "./get-security-activity.api.ts";
 import { getAccountSessionsQueryOptions } from "./get-sessions.api.ts";
 import { setCachedAccount } from "./me.api.ts";
 import { useRevokeOtherSessions } from "./revoke-other-sessions.api.ts";
@@ -138,3 +139,36 @@ it.each(["one", "others"] as const)(
     cache.clear();
   },
 );
+
+it("keeps an acknowledged device write successful when its active security activity refresh fails", async () => {
+  const { cache, hooks } = mount();
+  const options = getSecurityActivityQueryOptions();
+  const page = {
+    items: [],
+    pagination: {
+      pageSize: 20,
+      hasNextPage: false,
+      hasPreviousPage: false,
+      startCursor: null,
+      endCursor: null,
+    },
+  };
+  const previous = { pages: [page], pageParams: [undefined] };
+  cache.setQueryData(options.queryKey, previous);
+  let writes = 0;
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+    if (url === "/api/rpc/account/listSecurityActivity") {
+      throw new TypeError("offline");
+    }
+    writes++;
+    return new Response(null);
+  });
+  const observer = new InfiniteQueryObserver(cache, { ...options, staleTime: Infinity });
+  const unsubscribe = observer.subscribe(() => {});
+  expect(await hooks.others.mutateAsync()).toBeUndefined();
+  await vi.waitFor(() => expect(cache.getQueryState(options.queryKey)?.status).toBe("error"));
+  expect(cache.getQueryData(options.queryKey)).toStrictEqual(previous);
+  expect(writes).toBe(1);
+  unsubscribe();
+  cache.clear();
+});

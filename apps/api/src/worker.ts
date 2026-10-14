@@ -7,6 +7,7 @@ import { createDb } from "#/infra/db/db.factory.ts";
 import { createLogger } from "#/infra/log/logger.factory.ts";
 import { getRequestId } from "#/infra/log/utils/request-id.util.ts";
 import { createMailer } from "#/infra/mail/mailer.factory.ts";
+import { recordSecurityAudit } from "#/modules/audit-log/services/security-audit.service.ts";
 import { toTenonException, toPublicError } from "@tenon/exceptions";
 
 import { app } from "./app.ts";
@@ -45,7 +46,14 @@ export default {
       const sendMail = createMailer(config, createLogger({ ...logOptions, level: "info" }));
       return await app.fetch(
         new Request(request, { headers }),
-        { config, db, auth: createAuth(db, config, sendMail), runtime: "worker" },
+        {
+          config,
+          db,
+          auth: createAuth(db, config, sendMail, (request, event) =>
+            recordSecurityAudit(db, request, event),
+          ),
+          runtime: "worker",
+        },
         context,
       );
     } catch (error) {

@@ -18,6 +18,12 @@ export const AUDIT_ACTIONS = [
   "role.addMembers",
   "role.removeMember",
   "user.revokeSessions",
+  "user.signIn",
+  "user.changePassword",
+  "user.recoverPassword",
+  "user.completePasswordSetup",
+  "user.revokeSession",
+  "user.revokeOtherSessions",
 ] as const;
 export const AUDIT_TARGET_TYPES = ["user", "role"] as const;
 export const AUDIT_OUTCOMES = ["success", "failure"] as const;

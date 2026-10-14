@@ -1,6 +1,7 @@
 import type { Logger } from "#/infra/log/logger.factory.ts";
 
 export type AuthObservationVariables = {
+  passwordResetIdentity?: { userId: string; wasPasswordSetupRequired: boolean };
   log: Logger;
   requestId: string;
   // Undefined outside the native Auth HTTP boundary, false before its first diagnostic.

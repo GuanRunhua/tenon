@@ -96,7 +96,7 @@ it("requires an existing actor and prevents deleting an actor with retained hist
   ).rejects.toMatchObject({ code: "23001", constraint: "audit_logs_actor_id_fkey" });
 });
 
-it("keeps polymorphic target IDs independent while requiring actor and request identity", async () => {
+it("keeps polymorphic targets and anonymous actors while requiring request identity", async () => {
   const actorId = await createActor();
   const write = (actor: string | null, requestId: string | null) =>
     runtime.pool.query(
@@ -104,9 +104,6 @@ it("keeps polymorphic target IDs independent while requiring actor and request i
       [actor, crypto.randomUUID(), requestId],
     );
   expect((await write(actorId, crypto.randomUUID())).rowCount).toBe(1);
-  await expect(write(null, crypto.randomUUID())).rejects.toMatchObject({
-    code: "23502",
-    column: "actor_id",
-  });
+  expect((await write(null, crypto.randomUUID())).rowCount).toBe(1);
   await expect(write(actorId, null)).rejects.toMatchObject({ code: "23502", column: "request_id" });
 });

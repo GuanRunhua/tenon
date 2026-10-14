@@ -19,9 +19,11 @@ import {
   AUDIT_OUTCOME_OPTIONS,
 } from "#/routes/_app/audit-logs/-constants/audit-log-options.constants.ts";
 import type { AuditLog } from "@tenon/contracts";
+import { AUDIT_ACTION_GROUPS } from "@tenon/contracts";
 
 import { AuditChangeList } from "./components/audit-change-list/audit-change-list.tsx";
 import { AuditFlow } from "./components/audit-flow/audit-flow.tsx";
+import { EventInformation } from "./components/event-information/event-information.tsx";
 import { TechnicalDetails } from "./components/technical-details/technical-details.tsx";
 
 type AuditLogSheetProps = {
@@ -45,6 +47,10 @@ export function AuditLogSheet({ log, open, onOpenChange, finalFocus }: AuditLogS
       closeRef.current?.focus({ preventScroll: true });
     }
   }, []);
+  const hasChanges = Object.keys(log.details.changes ?? {}).length > 0;
+  const isSecurity =
+    AUDIT_ACTION_GROUPS.security.some((action) => action === log.action) ||
+    log.action === "user.revokeSessions";
   const occurredAt = formatDateValue(log.occurredAt, i18n.language, {
     type: "dateTime",
     format: { second: "2-digit" },
@@ -102,12 +108,15 @@ export function AuditLogSheet({ log, open, onOpenChange, finalFocus }: AuditLogS
               message={t(getErrorCodeMessageKey(log.errorCode ?? ""))}
             />
           )}
-          <section className="flex flex-col gap-2" aria-labelledby={`${id}-changes`}>
-            <h3 id={`${id}-changes`} className="text-xs font-medium text-muted-foreground">
-              {t("sheet.changes")}
-            </h3>
-            <AuditChangeList log={log} />
-          </section>
+          {(!isSecurity || hasChanges) && (
+            <section className="flex flex-col gap-2" aria-labelledby={`${id}-changes`}>
+              <h3 id={`${id}-changes`} className="text-xs font-medium text-muted-foreground">
+                {t("sheet.changes")}
+              </h3>
+              <AuditChangeList log={log} />
+            </section>
+          )}
+          <EventInformation details={log.details} />
           <TechnicalDetails log={log} />
         </div>
       </SheetContent>

@@ -32,7 +32,11 @@ export function useReferenceFields(
       }
       const source = Object.hasOwn(sources, name) ? sources[name] : undefined;
       const picked = remembered.get(name);
-      const known = new Map(source?.knownOptions?.map((option) => [option.id, option] as const));
+      const known = new Map(
+        [...(source?.knownOptions ?? []), ...(source?.nullOption ? [source.nullOption] : [])].map(
+          (option) => [option.id, option] as const,
+        ),
+      );
       fields.set(name, {
         source,
         resolveOption: (id) =>

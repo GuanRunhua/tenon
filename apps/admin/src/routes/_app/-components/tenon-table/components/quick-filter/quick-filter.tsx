@@ -8,6 +8,8 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
@@ -30,6 +32,7 @@ type QuickFilterProps = {
   value: OrdinaryFilterValue | undefined;
   onChange: (value: OrdinaryFilterValue | undefined) => boolean;
   labelValue: (value: string | boolean) => string;
+  groups?: readonly { label: string; values: readonly (string | boolean)[] }[];
   allLabel?: string;
   disabled?: boolean;
   appliedBuilder?: boolean;
@@ -45,6 +48,7 @@ export function QuickFilter({
   value,
   onChange,
   labelValue,
+  groups,
   allLabel,
   disabled = false,
   appliedBuilder = false,
@@ -137,21 +141,33 @@ export function QuickFilter({
             >
               {allLabel ?? t("lists.all", { field: label })}
             </DropdownMenuItem>
-            {field.values.map((choice) => (
-              <DropdownMenuCheckboxItem
-                key={choice}
-                checked={selected.includes(choice)}
-                closeOnClick={false}
-                className="min-h-10 pointer-coarse:min-h-11"
-                onCheckedChange={(checked) => {
-                  const next = checked
-                    ? field.values.filter((item) => item === choice || selected.includes(item))
-                    : selected.filter((item) => item !== choice);
-                  commit(next.length ? next : undefined);
-                }}
-              >
-                {labelValue(choice)}
-              </DropdownMenuCheckboxItem>
+            {(groups ?? [{ label: "", values: field.values }]).map((group) => (
+              <DropdownMenuGroup key={group.label}>
+                {group.label && <DropdownMenuLabel>{group.label}</DropdownMenuLabel>}
+                {group.values
+                  .filter(
+                    (choice): choice is string =>
+                      typeof choice === "string" && field.values.includes(choice),
+                  )
+                  .map((choice) => (
+                    <DropdownMenuCheckboxItem
+                      key={choice}
+                      checked={selected.includes(choice)}
+                      closeOnClick={false}
+                      className="min-h-10 pointer-coarse:min-h-11"
+                      onCheckedChange={(checked) => {
+                        const next = checked
+                          ? field.values.filter(
+                              (item) => item === choice || selected.includes(item),
+                            )
+                          : selected.filter((item) => item !== choice);
+                        commit(next.length ? next : undefined);
+                      }}
+                    >
+                      {labelValue(choice)}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+              </DropdownMenuGroup>
             ))}
             {hasError && (
               <output role="alert" className="block p-2 text-sm text-destructive">

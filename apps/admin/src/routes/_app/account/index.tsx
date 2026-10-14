@@ -5,6 +5,7 @@ import {
   RiLockLine,
   RiComputerLine,
   RiUserLine,
+  RiHistoryLine,
 } from "@remixicon/react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -16,16 +17,18 @@ import { Button } from "#/components/ui/button.tsx";
 import { message } from "#/lib/instances/message.instance.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
 
+import { AccountActivity } from "./-components/account-activity/account-activity.tsx";
 import { AccountDevices } from "./-components/account-devices/account-devices.tsx";
 import { AccountProfile } from "./-components/account-profile/account-profile.tsx";
 import { ChangePasswordDialog } from "./-components/change-password-dialog/change-password-dialog.tsx";
+import { useAccountViewport } from "./-hooks/use-account-viewport.ts";
 
 const accountSectionSchema = z.object({
-  section: z.enum(["profile", "security", "devices"]).optional().catch(undefined),
+  section: z.enum(["profile", "security", "devices", "activity"]).optional().catch(undefined),
 });
 export const Route = createFileRoute("/_app/account/")({
   validateSearch: accountSectionSchema,
-  staticData: { title: "navigation.account", ns: ["account"] },
+  staticData: { title: "navigation.account", ns: ["account", "audit-log"] },
   component: AccountPage,
 });
 
@@ -35,6 +38,8 @@ function AccountPage() {
   const selected = section ?? "profile";
   const root = useRef<HTMLDivElement>(null);
   const [isCompact, setIsCompact] = useState(false);
+  const isActivity = selected === "activity";
+  const height = useAccountViewport(root, isActivity);
   // Measure before paint so narrow screens never flash the desktop grid.
   useLayoutEffect(() => {
     const node = root.current;
@@ -66,15 +71,34 @@ function AccountPage() {
       description: t("sections.devicesSummary"),
       icon: RiComputerLine,
     },
+    {
+      key: "activity",
+      label: t("sections.activity"),
+      description: t("sections.activitySummary"),
+      icon: RiHistoryLine,
+    },
   ] as const;
   return (
-    <div ref={root} className="mx-auto max-w-6xl rounded-xl border bg-card p-5 sm:p-8">
+    <div
+      ref={root}
+      style={{ height }}
+      className={cn(
+        "w-full rounded-xl border bg-card p-5 sm:p-8",
+        isActivity && "flex min-h-0 flex-col overflow-hidden",
+      )}
+    >
       <PageHeader title={t("common:navigation.account")} description={t("page.description")} />
-      <div className={cn("border-t pt-6", !isCompact && "grid grid-cols-[232px_minmax(0,1fr)]")}>
+      <div
+        className={cn(
+          "border-t pt-6",
+          isActivity && "flex min-h-0 flex-1 flex-col",
+          !isCompact && "grid grid-cols-[232px_minmax(0,1fr)]",
+        )}
+      >
         <nav
           aria-label={t("sections.label")}
           hidden={isCompact && section !== undefined}
-          className={cn(!isCompact && "min-h-80 border-r pr-5")}
+          className={cn(!isCompact && "border-r pr-5", !isCompact && !isActivity && "min-h-80")}
         >
           {sections.map(({ key, label, description, icon: Icon }) => (
             <Link
@@ -103,13 +127,17 @@ function AccountPage() {
         </nav>
         <div
           hidden={isCompact && section === undefined}
-          className={cn("min-w-0", !isCompact && "pl-8")}
+          className={cn(
+            "min-w-0",
+            isActivity && "flex min-h-0 flex-1 flex-col",
+            !isCompact && "pl-8",
+          )}
         >
           {isCompact && (
             <Button
               nativeButton={false}
               variant="ghost"
-              className="mb-5 -ml-3"
+              className="mb-5 -ml-3 shrink-0 self-start"
               render={
                 <Link to="/account" search={(previous) => ({ ...previous, section: undefined })} />
               }
@@ -120,6 +148,7 @@ function AccountPage() {
           )}
           {selected === "profile" && <AccountProfile isCompact={isCompact} />}
           {selected === "devices" && <AccountDevices />}
+          {selected === "activity" && <AccountActivity />}
           {selected === "security" && (
             <>
               <h2 className="text-lg font-semibold">{t("sections.security")}</h2>

@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, expect, inject, it } from "vite-plus/test";
 
+import { auditLogs } from "#/infra/db/schema/audit-log.table.ts";
 import { users } from "#/infra/db/schema/auth.table.ts";
 import { createTestDatabase } from "#test/database.ts";
 import { createAuthRequest, createTestRuntime } from "#test/runtime.ts";
@@ -23,6 +24,8 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  // This file's temporary database includes the prior case's real sign-in history.
+  await runtime.db.delete(auditLogs);
   await runtime.db.delete(users);
 });
 

@@ -5,6 +5,12 @@ import type { AuditAction, AuditOutcome, AuditTargetType } from "@tenon/contract
 
 // One presentation map per recorded enum serves cells, the Sheet and generated filter labels.
 export const AUDIT_ACTION_OPTIONS = {
+  "user.signIn": { label: "audit-log:actions.user.signIn" },
+  "user.changePassword": { label: "audit-log:actions.user.changePassword" },
+  "user.recoverPassword": { label: "audit-log:actions.user.recoverPassword" },
+  "user.completePasswordSetup": { label: "audit-log:actions.user.completePasswordSetup" },
+  "user.revokeSession": { label: "audit-log:actions.user.revokeSession" },
+  "user.revokeOtherSessions": { label: "audit-log:actions.user.revokeOtherSessions" },
   "user.create": { label: "audit-log:actions.user.create" },
   "user.update": { label: "audit-log:actions.user.update" },
   "user.disable": { label: "audit-log:actions.user.disable" },

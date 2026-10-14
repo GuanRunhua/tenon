@@ -6,6 +6,7 @@ import { app } from "#/app.ts";
 import { createAuth } from "#/infra/auth/auth.factory.ts";
 import { loadConfig } from "#/infra/config/config.loader.ts";
 import { createDb } from "#/infra/db/db.factory.ts";
+import { recordSecurityAudit } from "#/modules/audit-log/services/security-audit.service.ts";
 
 import { createAuthObservationFixture } from "./auth-observation.ts";
 
@@ -26,7 +27,9 @@ export default {
     await client.connect();
     try {
       const db = createDb(client);
-      const production = createAuth(db, config, undefined);
+      const production = createAuth(db, config, undefined, (request, event) =>
+        recordSecurityAudit(db, request, event),
+      );
       const fixture = createAuthObservationFixture(production);
       if (request.headers.get("x-fixture-baseline") === "true") {
         // Native responses only; production's onAPIError keeps the library's fallback log unreachable.

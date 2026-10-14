@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, inject, it, vi } from "vite-plus/test";
 
 import { hashPassword, insertCredentialUser } from "#/infra/auth/utils/password.util.ts";
-import { users } from "#/infra/db/schema/auth.table.ts";
+import { sessions, users } from "#/infra/db/schema/auth.table.ts";
 import { roles, rolePermissions, userRoles } from "#/infra/db/schema/role.table.ts";
 import type { Logger } from "#/infra/log/logger.factory.ts";
 import { createTestDatabase } from "#test/database.ts";
@@ -1103,7 +1103,7 @@ it.each(REVOKING_OPERATIONS)(
       where: { value: target.id },
     });
     await runtime.pool.query(
-      "alter table audit_logs add constraint user_audit_test_reject_check check (false) not valid",
+      "alter table audit_logs add constraint user_audit_test_reject_check check (action not in ('user.disable', 'user.delete', 'user.resetPassword')) not valid",
     );
     try {
       const result = await rawUserRequest(
@@ -2345,6 +2345,9 @@ it("signs out every ordinary target session only and appends its exact audit act
     }
     await runtime.db.insert(userRoles).values({ userId: target.id, roleId: role[0].id });
     const membership = await runtime.db.query.userRoles.findMany({ where: { userId: target.id } });
+    await runtime.db
+      .insert(sessions)
+      .values({ userId: target.id, token: crypto.randomUUID(), expiresAt: new Date(0) });
     const operation = rpc();
     await expect(
       operation.client.user.revokeSessions({ userId: target.id }),
@@ -2369,8 +2372,13 @@ it("signs out every ordinary target session only and appends its exact audit act
         action: "user.revokeSessions",
         targetId: target.id,
         outcome: "success",
-        details: { changes: {} },
+        details: { changes: {}, revokedSessionCount: 1 },
       },
+    ]);
+    const repeated = rpc();
+    await repeated.client.user.revokeSessions({ userId: target.id });
+    expect(await readAudit(repeated.requestId)).toMatchObject([
+      { details: { changes: {}, revokedSessionCount: 0 } },
     ]);
     await expect(rpc(access.cookie).client.account.me()).rejects.toMatchObject({
       code: "UNAUTHORIZED",

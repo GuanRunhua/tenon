@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { NULL_REFERENCE_VALUE } from "#/routes/_app/-constants/reference-filter.constants.ts";
 import type {
   OrdinaryFilterValue,
   OrdinaryFilterValues,
@@ -31,7 +32,7 @@ export function getOrdinaryValueSchema(field: FilterField): z.ZodType<OrdinaryFi
     case VALUE_TYPES.REFERENCE:
       // Mirrors the contract: at most one hundred UUIDs, distinct regardless of letter case.
       return z
-        .array(z.uuid())
+        .array(field.nullable ? z.union([z.uuid(), z.literal(NULL_REFERENCE_VALUE)]) : z.uuid())
         .min(1)
         .max(100)
         .refine(
@@ -146,6 +147,19 @@ export function toOrdinaryFilterTree<Config extends SearchConfig>(
       } else if (to !== undefined) {
         rules.push({ field: key, operator: "<=", value: to });
       }
+    } else if (
+      field.type === VALUE_TYPES.REFERENCE &&
+      field.nullable &&
+      Array.isArray(value) &&
+      value.includes(NULL_REFERENCE_VALUE)
+    ) {
+      const ids = value.filter((id) => id !== NULL_REFERENCE_VALUE);
+      const nullRule = { field: key, operator: "null" };
+      rules.push(
+        ids.length
+          ? { combinator: "or", rules: [nullRule, { field: key, operator: "in", value: ids }] }
+          : nullRule,
+      );
     } else {
       let operator: "in" | "contains" | "=" = "=";
       if (isMembershipField(field)) {

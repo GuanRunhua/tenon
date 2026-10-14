@@ -154,6 +154,10 @@ export function TenonTable<
     }
   }
   const labels: Record<string, FilterLabel<FilterValue> | undefined> = filterLabels ?? {};
+  function valueGroups(name: string) {
+    const label = labels[name];
+    return typeof label === "object" ? label.groups : undefined;
+  }
   const referenceFields = useReferenceFields(definition.filters, referenceSources ?? {});
   // A reference field needs its page source to be offered; other fields always qualify.
   function isOffered(name: string) {
@@ -206,6 +210,7 @@ export function TenonTable<
         name,
         {
           label: labelField(name),
+          groups: valueGroups(name),
           values: Object.fromEntries(
             values.map((value) => [String(value), labelValue(name, value)]),
           ),
@@ -262,6 +267,7 @@ export function TenonTable<
             return true;
           }}
           labelValue={(value) => labelValue(name, value)}
+          groups={valueGroups(name)}
           appliedBuilder={search.filter !== undefined}
           disabled={isDraftDirty || (search.filter !== undefined && !showAdvanced)}
           onOpenAdvanced={() => {
@@ -386,6 +392,7 @@ export function TenonTable<
                     fields={fields}
                     labelField={labelField}
                     labelValue={labelValue}
+                    valueGroups={valueGroups}
                     onDirtyChange={setIsDraftDirty}
                     onApply={(filter) => void table.setFilter(filter)}
                     onApplyOrdinary={(values) => void table.setFilterValues(values)}

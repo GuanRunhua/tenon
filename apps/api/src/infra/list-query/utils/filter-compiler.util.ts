@@ -99,7 +99,9 @@ export function compileFilterTree(
       case "in":
         return inArray(column, rule.value);
       case "notIn":
-        return notInArray(column, rule.value);
+        return field.nullable
+          ? or(isNull(column), notInArray(column, rule.value))
+          : notInArray(column, rule.value);
       default: {
         if (typeof rule.value !== "string") {
           throw new Error("Expected validated text filter");

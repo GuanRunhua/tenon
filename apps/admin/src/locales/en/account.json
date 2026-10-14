@@ -1,6 +1,6 @@
 {
   "page": {
-    "description": "Manage your profile, password and signed-in devices."
+    "description": "Manage your profile, password, signed-in devices and recent activity."
   },
   "sections": {
     "label": "Account sections",
@@ -8,7 +8,9 @@
     "security": "Sign-in & security",
     "devices": "Signed-in devices",
     "securitySummary": "Change your password",
-    "devicesSummary": "Review and sign out your devices"
+    "devicesSummary": "Review and sign out your devices",
+    "activity": "Recent activity",
+    "activitySummary": "Review sign-ins and security changes"
   },
   "profile": {
     "description": "Your name appears in menus and in the operation log.",
@@ -47,5 +49,19 @@
     "empty": "No signed-in devices are available.",
     "readError": "Devices could not be refreshed. Try again.",
     "acknowledgedReadError": "Sign-out completed. Refresh the devices to see the current list."
+  },
+  "activity": {
+    "description": "Review sign-ins and security changes to your account.",
+    "empty": "No security activity yet.",
+    "loadMore": "Load more",
+    "end": "All activity loaded",
+    "readError": "Could not load recent activity. Try again.",
+    "administrator": "Administrator: {{name}}",
+    "revoked": "Sessions signed out: {{count}}",
+    "affectedDevice": "Signed-out device: {{device}}",
+    "ipAddress": "IP address · {{ip}}",
+    "initiatingDevice": "Initiating device · {{device}}",
+    "refreshError": "Could not refresh. The last loaded records are still shown.",
+    "pageError": "Could not load earlier activity. The loaded records are still shown."
   }
 }

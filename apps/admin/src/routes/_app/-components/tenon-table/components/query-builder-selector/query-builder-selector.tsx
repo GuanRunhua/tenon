@@ -5,6 +5,8 @@ import { isOptionGroupArray, useValueSelector } from "react-querybuilder";
 import {
   Select,
   SelectContent,
+  SelectGroup,
+  SelectLabel,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -23,10 +25,15 @@ export function QueryBuilderSelector(props: VersatileSelectorProps & { error?: s
   const items = getSelectorItems(options);
   const contents = (
     <SelectContent>
-      {items.map((item) => (
-        <SelectItem key={item.value} value={item.value}>
-          {item.label}
-        </SelectItem>
+      {(isOptionGroupArray(options) ? options : [{ label: "", options }]).map((group) => (
+        <SelectGroup key={group.label}>
+          {group.label && <SelectLabel>{group.label}</SelectLabel>}
+          {group.options.map((item) => (
+            <SelectItem key={item.name} value={item.name}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
       ))}
     </SelectContent>
   );
