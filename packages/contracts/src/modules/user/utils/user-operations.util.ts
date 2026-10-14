@@ -12,6 +12,9 @@ export function getAllowedUserOperations(
   return ALLOWED_USER_OPERATIONS[target.status].filter(
     (operation) =>
       target.id !== actorId ||
-      (operation !== "disable" && operation !== "delete" && operation !== "resetPassword"),
+      (operation !== "disable" &&
+        operation !== "delete" &&
+        operation !== "resetPassword" &&
+        operation !== "revokeSessions"),
   );
 }

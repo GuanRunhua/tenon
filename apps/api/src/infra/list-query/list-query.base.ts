@@ -27,6 +27,11 @@ export function createListQuery<Definition extends SearchConfig, Table extends P
   columns: ListColumns<NoInfer<Definition>, Table>,
 ) {
   const originalFields = columns(originalTable);
+  for (const [field, mapping] of Object.entries(originalFields)) {
+    if ("sortNulls" in mapping && !isTimestampColumn(mapping.column)) {
+      throw new Error(`Lowest-null sort requires a timezone timestamp: ${field}`);
+    }
+  }
   // Reject incompatible mappings before either pagination mode can generate invalid SQL.
   for (const field of definition.search) {
     const mapping = getKeywordMapping(originalFields, field);
@@ -92,7 +97,8 @@ export function createListQuery<Definition extends SearchConfig, Table extends P
       throw new Error("Cursor id column must be a non-null UUID");
     }
     const column = getListColumn(originalFields, sortField);
-    if (!column.notNull) {
+    const mapping = originalFields[sortField];
+    if (!column.notNull && !(mapping && "sortNulls" in mapping)) {
       throw new Error(`Cursor sort field must be non-null: ${sortField}`);
     }
     if (
@@ -101,7 +107,16 @@ export function createListQuery<Definition extends SearchConfig, Table extends P
     ) {
       throw new Error(`Cursor timestamp sort field must include a timezone: ${sortField}`);
     }
-    return column;
+    return mapping && "sortNulls" in mapping ? mapping : column;
+  }
+  // Ordering and boundary comparison must normalize NULL identically on every SQL alias.
+  function sortKey(table: Table, field: string) {
+    const mapped = columns(table);
+    const mapping = mapped[field];
+    const column = getListColumn(mapped, field);
+    return mapping && "sortNulls" in mapping
+      ? sql`coalesce(${column}, '-infinity'::timestamptz)`
+      : column;
   }
   // The id tie-breaker follows the selected sort direction, reversing together for previous pages.
   function orderBy(table: Table, sort: string, isReversed = false) {
@@ -109,7 +124,7 @@ export function createListQuery<Definition extends SearchConfig, Table extends P
     const sortField = isDescending ? sort.slice(1) : sort;
     const mapped = columns(table);
     const direction = isDescending !== isReversed ? desc : asc;
-    return [direction(getListColumn(mapped, sortField)), direction(getListColumn(mapped, "id"))];
+    return [direction(sortKey(table, sortField)), direction(getListColumn(mapped, "id"))];
   }
   // Resolve columns inside each callback so relational aliases and core queries share one compiler.
   function compile(input: z.output<Definition["input"]> & ListQueryInput) {
@@ -177,8 +192,13 @@ export function createListQuery<Definition extends SearchConfig, Table extends P
         return query.where(table);
       }
       const mapped = columns(table);
-      const left = sql`(${getListColumn(mapped, sortField)}, ${getListColumn(mapped, "id")})`;
-      const right = sql`(${anchor.value}, ${anchor.id})`;
+      const left = sql`(${sortKey(table, sortField)}, ${getListColumn(mapped, "id")})`;
+      const mapping = mapped[sortField];
+      const value =
+        mapping && "sortNulls" in mapping
+          ? sql`${anchor.value}::timestamptz`
+          : sql`${anchor.value}`;
+      const right = sql`(${value}, ${anchor.id})`;
       let operator = isLessThan ? sql`<` : sql`>`;
       if (isOpposite) {
         operator = isLessThan ? sql`>=` : sql`<=`;
@@ -192,7 +212,12 @@ export function createListQuery<Definition extends SearchConfig, Table extends P
         orderBy: (table) => orderBy(table, input.sort, isBefore),
         limit: input.pageSize + 1,
         cursorValue: (table) => {
-          const column = getListColumn(columns(table), sortField);
+          const mapped = columns(table);
+          const column = getListColumn(mapped, sortField);
+          const mapping = mapped[sortField];
+          if (mapping && "sortNulls" in mapping) {
+            return sql<string>`case when ${column} is null then '-infinity' else to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') end`;
+          }
           return isTimestampColumn(column)
             ? sql<string>`to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`
             : sql`${column}`.mapWith(column);

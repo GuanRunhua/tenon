@@ -2,7 +2,7 @@
 status: accepted
 implementation: shared contracts, API list infrastructure and Admin list controllers
 date: 2026-10-04
-updated: 2026-10-11
+updated: 2026-10-14
 ---
 
 # Lists declare fields once and use flat URLs or a Tenon condition tree
@@ -34,6 +34,8 @@ The API strictly validates every result-set parameter and strips undeclared oute
 The same procedure supports caller-selected pagination: omission/default offset uses page; explicit pagination: cursor distinguishes the anchorless first request and uses after/before. Reject mode-incompatible keys, both anchors and unknown modes. Responses stay { items, pagination }: offset exposes effective page/size/count/flags, cursor exposes startCursor/endCursor and directional flags without fabricated totals/pages. The owning Admin API hook checks the selected page schema before exposing mode-specific Query results; generated keys and original Query context/signal retain cache/cancellation ownership.
 
 The list helper receives the original table and an alias-aware field mapper. Physical keyword/filter mappings are checked at creation; module-owned derived filter expressions declare their validated query family. Cursor sort/id compatibility is checked for the selected cursor request before SQL, preserving valid offset-only mappings. Exact private cursorValue is selected separately from the public row: PostgreSQL timestamp microseconds survive even when JavaScript Date display rounds them. Tokens have no arbitrary length cap; canonical encoding, sort, scalar/date values and UUID are still checked. Position tokens retain existing concurrency limits rather than promising snapshots.
+
+Users last-sign-in is the first nullable cursor sort. An explicit timezone timestamp mapping `{ column, sortNulls: "lowest" }` orders NULL as oldest through `COALESCE(column, '-infinity'::timestamptz)`, retaining the same-direction UUID tie-breaker and physical column for range/null filters. Its private cursor projection uses CASE for the literal `-infinity` or exact finite UTC microseconds, and only that mapping's codec accepts the sentinel. Ordinary timestamps, filter dates and public nullable ISO rows keep their strict schemas. Every expression resolves the callback alias; real PostgreSQL and bundled Worker tests walk NULL and finite ties in both directions. Nullable mappings without this opt-in remain usable for valid offset queries and fail selected cursor validation.
 
 DATE/DATE_TIME display semantics reuse the existing timezone-aware timestamp query family; MONEY display semantics reuse existing numeric queries in raw value units. No SQL-date, currency transformation or exact-money query family is introduced. Calendar ranges include both days and allow same-day/one-sided bounds, converting by local calendar day to half-open API instants rather than adding 24 hours. The [shared supported date profile](../../packages/contracts/AGENTS.md#list-declarations) preserves valid offsets/fractional precision and rejects unsupported representations before PostgreSQL.
 

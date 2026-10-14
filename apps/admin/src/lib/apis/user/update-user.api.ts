@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { refreshAccountAfterWrite } from "#/lib/apis/account/me.api.ts";
 import { orpcClient, orpcQuery } from "#/lib/instances/orpc.instance.ts";
 import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
 
@@ -24,7 +25,7 @@ export function useUpdateUser() {
     gcTime: 0,
   });
   function mutateAsync(input: Input) {
-    return track(orpcClient.user.update(input));
+    return track(refreshAccountAfterWrite(queryClient, () => orpcClient.user.update(input)));
   }
   return { ...state, mutateAsync };
 }

@@ -1,7 +1,7 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { APIError, BASE_ERROR_CODES, betterAuth } from "better-auth";
 import { admin } from "better-auth/plugins";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import type { Db } from "#/infra/db/db.factory.ts";
@@ -75,6 +75,7 @@ export function createAuth(db: Db, config: Config, sendMail: SendMail | undefine
         },
         disabledAt: { type: "date", required: false, input: false },
         deletedAt: { type: "date", required: false, input: false },
+        lastSignInAt: { type: "date", required: false, input: false },
       },
     },
     session: { cookieCache: { enabled: false } },
@@ -93,6 +94,20 @@ export function createAuth(db: Db, config: Config, sendMail: SendMail | undefine
                 code: TENON_ERRORS.ACCOUNT_DISABLED.code,
                 message: "Account is disabled",
               });
+            }
+          },
+          // Session insertion has succeeded; a stamp failure must not turn that sign-in into a failure.
+          after: async (session, context) => {
+            if (context?.path !== "/sign-in/email") {
+              return;
+            }
+            try {
+              await db
+                .update(schema.users)
+                .set({ lastSignInAt: sql`now()`, updatedAt: schema.users.updatedAt })
+                .where(eq(schema.users.id, session.userId));
+            } catch (error) {
+              keepAuthLibraryError("error", "Failed to record last sign-in", error);
             }
           },
         },

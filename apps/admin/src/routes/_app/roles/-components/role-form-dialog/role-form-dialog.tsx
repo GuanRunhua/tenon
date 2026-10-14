@@ -2,7 +2,7 @@ import { Collapsible } from "@base-ui/react/collapsible";
 import { Field } from "@base-ui/react/field";
 import NiceModal from "@ebay/nice-modal-react";
 import { RiArrowDownSLine } from "@remixicon/react";
-import { revalidateLogic, useForm, useStore } from "@tanstack/react-form";
+import { revalidateLogic, useForm, useSelector } from "@tanstack/react-form";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -75,7 +75,7 @@ export const RoleFormDialog = NiceModal.create(
         },
       },
     });
-    const invalidBasic = useStore(form.store, (state) =>
+    const invalidBasic = useSelector(form.store, (state) =>
       (["key", "name.en", "name.zh-CN"] as const).find(
         (name) => (state.fieldMeta[name]?.errors.length ?? 0) > 0,
       ),

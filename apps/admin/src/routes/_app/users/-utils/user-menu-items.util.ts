@@ -1,4 +1,5 @@
 import {
+  RiLogoutBoxRLine,
   RiEditLine,
   RiKey2Line,
   RiUserForbidLine,
@@ -27,6 +28,7 @@ const USER_OPERATION_POLICIES = {
   restore: USER_POLICIES.restore,
   setRoles: USER_POLICIES.setRoles,
   sendSetupEmail: USER_POLICIES.sendSetupEmail,
+  revokeSessions: USER_POLICIES.revokeSessions,
 } as const satisfies Record<UserOperation, AccessPolicy>;
 // Reading a user's records is navigation, not a user operation: no target rule limits it, so every
 // row, including deleted and protected users, offers it to readers of the log.
@@ -44,6 +46,7 @@ const ICONS = {
   setRoles: RiShieldUserLine,
   sendSetupEmail: RiMailSendLine,
   auditLog: RiFileHistoryLine,
+  revokeSessions: RiLogoutBoxRLine,
 };
 const GROUPS = {
   update: "edit",
@@ -55,12 +58,14 @@ const GROUPS = {
   setRoles: "edit",
   sendSetupEmail: "edit",
   auditLog: "history",
+  revokeSessions: "state",
 };
 const MENU_ORDER = [
   "update",
   "resetPassword",
   "setRoles",
   "sendSetupEmail",
+  "revokeSessions",
   "disable",
   "enable",
   "delete",
@@ -97,7 +102,10 @@ export function getUserMenuItems(
     label: actions.label(operation),
     icon: ICONS[operation],
     group: GROUPS[operation],
-    tone: operation === "disable" || operation === "delete" ? "destructive" : undefined,
+    tone:
+      operation === "disable" || operation === "delete" || operation === "revokeSessions"
+        ? "destructive"
+        : undefined,
     onSelect: () => actions.onSelect(operation),
   }));
 }

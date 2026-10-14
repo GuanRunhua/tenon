@@ -1,0 +1,51 @@
+{
+  "page": {
+    "description": "管理你的个人资料、密码和已登录设备。"
+  },
+  "sections": {
+    "label": "账号分区",
+    "profile": "个人资料",
+    "security": "登录与安全",
+    "devices": "已登录设备",
+    "securitySummary": "修改登录密码",
+    "devicesSummary": "查看并登出已登录设备"
+  },
+  "profile": {
+    "description": "你的姓名会显示在菜单和操作日志中。",
+    "emailDescription": "你使用此邮箱登录，无法在这里修改。",
+    "lastSignIn": "最后登录时间",
+    "never": "从未登录",
+    "saved": "个人资料已保存。"
+  },
+  "security": {
+    "description": "管理你的密码和登录方式。",
+    "password": "密码",
+    "passwordDescription": "使用当前密码设置新密码，其他设备将被登出。",
+    "changePassword": "修改密码",
+    "dialogTitle": "修改你的密码",
+    "dialogDescription": "其他设备将被登出，你仍会在此设备保持登录。",
+    "changed": "密码已修改。"
+  },
+  "devices": {
+    "description": "查看已登录的设备，登出不认识的设备。",
+    "thisDevice": "此设备",
+    "unknown": "未知设备",
+    "unknownIp": "IP 地址不可用",
+    "activeNow": "当前活跃",
+    "activeToday": "今天活跃",
+    "activeYesterday": "昨天活跃",
+    "activeDays": "{{days}} 天前活跃",
+    "signedIn": "登录于 {{time}}",
+    "signOut": "登出",
+    "signOutOthers": "登出其他设备",
+    "signOutTitle": "登出 {{device}}？",
+    "signOutDescription": "只有所选设备需要重新登录，此设备保持登录。",
+    "othersTitle": "登出其他设备？",
+    "othersDescription": "所有其他设备需要重新登录，此设备保持登录。",
+    "signedOut": "已登出 {{device}}",
+    "othersSignedOut": "已登出其他所有设备",
+    "empty": "暂无已登录设备。",
+    "readError": "无法刷新设备，请重试。",
+    "acknowledgedReadError": "已完成登出。请刷新设备查看当前列表。"
+  }
+}

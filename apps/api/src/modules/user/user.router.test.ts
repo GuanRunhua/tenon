@@ -266,6 +266,7 @@ it("creates a normalized pending user, returns only its ID, and records exact sa
     isPasswordSetupRequired: true,
     locale: "en",
     appearance: appearanceSchema.parse({}),
+    lastSignInAt: expect.any(String),
     permissions: [],
   });
   const records = await readAudit(requestId);
@@ -626,6 +627,7 @@ it("lists exact public rows with state precedence, stable sorting and scoped pag
       isSuperAdmin: true,
       roles: [],
       createdAt: sameTime.toISOString(),
+      lastSignInAt: null,
     },
   ]);
   expect(corrected.pagination).toStrictEqual({
@@ -2321,4 +2323,131 @@ it("rejects the retired creation email flag before user writes or audits", async
   expect(result.response.status).toBe(400);
   expect(await readAudit(result.requestId)).toStrictEqual([]);
   expect(await runtime.db.query.users.findFirst({ where: { email } })).toBeUndefined();
+});
+
+it("signs out every ordinary target session only and appends its exact audit action", async () => {
+  for (const isPasswordSetupRequired of [false, true]) {
+    const target = await createTarget({ isPasswordSetupRequired });
+    const access = await createAccess(target);
+    const beforeUser = await runtime.db.query.users.findFirst({ where: { id: target.id } });
+    const beforeCredentials = await runtime.db.query.accounts.findMany({
+      where: { userId: target.id },
+    });
+    const beforeTokens = await runtime.db.query.verifications.findMany({
+      where: { value: target.id },
+    });
+    const role = await runtime.db
+      .insert(roles)
+      .values({ key: `session-${crypto.randomUUID()}`, name: { en: crypto.randomUUID() } })
+      .returning();
+    if (!role[0]) {
+      throw new Error("Expected role");
+    }
+    await runtime.db.insert(userRoles).values({ userId: target.id, roleId: role[0].id });
+    const membership = await runtime.db.query.userRoles.findMany({ where: { userId: target.id } });
+    const operation = rpc();
+    await expect(
+      operation.client.user.revokeSessions({ userId: target.id }),
+    ).resolves.toStrictEqual({ userId: target.id });
+    expect(
+      await runtime.db.query.sessions.findMany({ where: { userId: target.id } }),
+    ).toStrictEqual([]);
+    expect(await runtime.db.query.users.findFirst({ where: { id: target.id } })).toStrictEqual(
+      beforeUser,
+    );
+    expect(
+      await runtime.db.query.accounts.findMany({ where: { userId: target.id } }),
+    ).toStrictEqual(beforeCredentials);
+    expect(
+      await runtime.db.query.verifications.findMany({ where: { value: target.id } }),
+    ).toStrictEqual(beforeTokens);
+    expect(
+      await runtime.db.query.userRoles.findMany({ where: { userId: target.id } }),
+    ).toStrictEqual(membership);
+    expect(await readAudit(operation.requestId)).toMatchObject([
+      {
+        action: "user.revokeSessions",
+        targetId: target.id,
+        outcome: "success",
+        details: { changes: {} },
+      },
+    ]);
+    await expect(rpc(access.cookie).client.account.me()).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+    });
+  }
+});
+
+it("keeps administrative session-only sign-out behind permission and locked target rules", async () => {
+  const eligible = await createTarget();
+  for (const [cookie, code] of [
+    ["", "UNAUTHORIZED"],
+    [actors.ordinary.cookie, "FORBIDDEN"],
+    [actors.pending.cookie, "PASSWORD_SETUP_REQUIRED"],
+    [actors.disabled.cookie, "ACCOUNT_DISABLED"],
+    [actors.deleted.cookie, "UNAUTHORIZED"],
+  ] as const) {
+    const operation = rpc(cookie);
+    await expect(
+      operation.client.user.revokeSessions({ userId: eligible.id }),
+    ).rejects.toMatchObject({ code });
+    expect(await readAudit(operation.requestId)).toStrictEqual([]);
+  }
+  const targets = [
+    { id: actors.admin.id, code: "USER_PROTECTED" },
+    { id: (await createTarget({ isSuperAdmin: true })).id, code: "USER_PROTECTED" },
+    { id: (await createTarget({ disabledAt: new Date() })).id, code: "USER_STATE_CONFLICT" },
+    { id: (await createTarget({ deletedAt: new Date() })).id, code: "USER_STATE_CONFLICT" },
+    { id: crypto.randomUUID(), code: "NOT_FOUND" },
+  ];
+  expect(targets).toHaveLength(5);
+  for (const { id, code } of targets) {
+    const operation = rpc();
+    await expect(operation.client.user.revokeSessions({ userId: id })).rejects.toMatchObject({
+      code,
+    });
+    expect(await readAudit(operation.requestId)).toMatchObject([
+      { action: "user.revokeSessions", outcome: "failure", errorCode: code, details: {} },
+    ]);
+  }
+});
+
+it("protects a granted ordinary actor's own sessions and accepts that same disable grant for another user", async () => {
+  const actor = await createTarget();
+  const access = await createAccess(actor);
+  const [role] = await runtime.db
+    .insert(roles)
+    .values({ key: `session-${crypto.randomUUID()}`, name: { en: crypto.randomUUID() } })
+    .returning();
+  if (!role) {
+    throw new Error("Expected role");
+  }
+  await runtime.db.insert(rolePermissions).values([
+    { roleId: role.id, permission: PERMISSION.USER.READ },
+    { roleId: role.id, permission: PERMISSION.USER.DISABLE },
+  ]);
+  await runtime.db.insert(userRoles).values({ roleId: role.id, userId: actor.id });
+  const self = rpc(access.cookie);
+  await expect(self.client.user.revokeSessions({ userId: actor.id })).rejects.toMatchObject({
+    code: "USER_PROTECTED",
+  });
+  expect(await readAudit(self.requestId)).toMatchObject([
+    { outcome: "failure", errorCode: "USER_PROTECTED" },
+  ]);
+  expect((await self.client.account.me()).id).toBe(actor.id);
+  const target = await createTarget();
+  const targetAccess = await createAccess(target);
+  await expect(self.client.user.revokeSessions({ userId: target.id })).resolves.toStrictEqual({
+    userId: target.id,
+  });
+  await expect(rpc(targetAccess.cookie).client.account.me()).rejects.toMatchObject({
+    code: "UNAUTHORIZED",
+  });
+  const invalid = await rawUserRequest(
+    "revokeSessions",
+    { userId: target.id, count: 1 },
+    access.cookie,
+  );
+  expect(invalid.response.status).toBe(400);
+  expect(await readAudit(invalid.requestId)).toStrictEqual([]);
 });

@@ -9,10 +9,44 @@ import { orpcClient, orpcQuery } from "#/lib/instances/orpc.instance.ts";
 import { clearTabsCache } from "#/lib/utils/tabs-storage.util.ts";
 import { TENON_ERRORS, TenonCommunicationException, TenonRemoteException } from "@tenon/exceptions";
 
+import { clearAccountSessionsCache } from "./get-sessions.api.ts";
+
 type Account = Awaited<ReturnType<typeof orpcClient.account.me>>;
 type AccountRefresh = { promise: Promise<void>; isQueued: boolean };
 // Request coordination belongs to the existing account Query identity, never a second permission store.
 const ACCOUNT_REFRESHES = new WeakMap<object, AccountRefresh>();
+const ACCOUNT_READ_GENERATIONS = new WeakMap<object, object>();
+
+// Password rotation retires requests without replacing the Query identity used by tabs/appearance.
+function getAccountReadGeneration(identity: object) {
+  let generation = ACCOUNT_READ_GENERATIONS.get(identity);
+  if (!generation) {
+    generation = {};
+    ACCOUNT_READ_GENERATIONS.set(identity, generation);
+  }
+  return generation;
+}
+
+// A profile ACK owns name only; newer preferences and grants retain their existing owners.
+export function confirmAccountProfile(queryClient: QueryClient, account: Account) {
+  const identity = getAccountCacheIdentity(queryClient);
+  const current = getCachedAccount(queryClient);
+  if (!identity || !current || current.id !== account.id) {
+    return;
+  }
+  setCachedAccount(queryClient, { ...current, name: account.name });
+}
+
+// Old-cookie reads must not expire a successfully rotated session; leave the mounted account intact.
+export function retireCurrentAccountReads(queryClient: QueryClient) {
+  const identity = getAccountCacheIdentity(queryClient);
+  if (!identity) {
+    return;
+  }
+  ACCOUNT_READ_GENERATIONS.set(identity, {});
+  ACCOUNT_REFRESHES.delete(identity);
+  void queryClient.cancelQueries({ queryKey: meQueryOptions.queryKey }, { revert: false });
+}
 
 // Layout navigation reuses the snapshot; explicit foreground/mutation refreshes replace it.
 export const meQueryOptions = queryOptions({
@@ -72,14 +106,18 @@ export function refreshCurrentAccount(
             networkMode: "always",
             queryFn: async ({ signal }) => {
               const original = getCachedAccount(queryClient);
+              const generation = getAccountReadGeneration(identity);
               const originalUpdateCount = queryClient.getQueryState(
                 meQueryOptions.queryKey,
               )?.dataUpdateCount;
+              const isCurrentRead = () =>
+                getAccountCacheIdentity(queryClient) === identity &&
+                getAccountReadGeneration(identity) === generation;
               try {
                 const fresh = await orpcClient.account.me(undefined, { signal });
                 const current = getCachedAccount(queryClient);
                 if (
-                  getAccountCacheIdentity(queryClient) !== identity ||
+                  !isCurrentRead() ||
                   !original ||
                   !current ||
                   current.id !== account.id ||
@@ -87,18 +125,20 @@ export function refreshCurrentAccount(
                 ) {
                   throw new TenonCommunicationException("cancelled");
                 }
-                // A read begun before a preference ACK must not overwrite that newer confirmed value.
-                const hasNewerPreferences =
+                // A read begun before a profile or preference ACK must not overwrite those newer
+                // confirmed values; grants still come from this read.
+                const hasNewerWrite =
                   queryClient.getQueryState(meQueryOptions.queryKey)?.dataUpdateCount !==
                   originalUpdateCount;
                 return {
                   ...fresh,
-                  locale: hasNewerPreferences ? current.locale : fresh.locale,
-                  appearance: hasNewerPreferences ? current.appearance : fresh.appearance,
+                  name: hasNewerWrite ? current.name : fresh.name,
+                  locale: hasNewerWrite ? current.locale : fresh.locale,
+                  appearance: hasNewerWrite ? current.appearance : fresh.appearance,
                 };
               } catch (error) {
                 // Normalize obsolete failures before Query's global authentication recovery sees them.
-                if (getAccountCacheIdentity(queryClient) !== identity) {
+                if (!isCurrentRead()) {
                   throw new TenonCommunicationException("cancelled", { cause: error });
                 }
                 throw error;
@@ -113,7 +153,9 @@ export function refreshCurrentAccount(
         }
       } while (refresh.isQueued && getAccountCacheIdentity(queryClient) === identity);
     } finally {
-      ACCOUNT_REFRESHES.delete(identity);
+      if (ACCOUNT_REFRESHES.get(identity) === refresh) {
+        ACCOUNT_REFRESHES.delete(identity);
+      }
     }
   })();
   return refresh.promise;
@@ -134,6 +176,7 @@ export async function refreshAccountAfterWrite<Output>(
 
 // Authentication transitions require a fresh account read on the next layout load.
 export function removeCachedAccount(queryClient: QueryClient) {
+  clearAccountSessionsCache(queryClient);
   clearUserListCache(queryClient);
   clearRoleListCache(queryClient);
   clearAuditLogListCache(queryClient);

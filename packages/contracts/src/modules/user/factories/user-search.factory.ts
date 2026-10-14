@@ -12,6 +12,7 @@ const baseUserSearchConfig = createSearchConfig({
     email: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true },
     status: { valueType: VALUE_TYPES.ENUM, search: true },
     createdAt: { valueType: VALUE_TYPES.DATE_TIME, search: true, sort: true },
+    lastSignInAt: { valueType: VALUE_TYPES.DATE_TIME, search: true, sort: true },
   },
   defaultSort: "-createdAt",
   defaultPageSize: 20,

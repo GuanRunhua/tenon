@@ -10,6 +10,7 @@ import { useEnableUser } from "#/lib/apis/user/enable-user.api.ts";
 import { getUserListQueryOptions } from "#/lib/apis/user/get-user-list.api.ts";
 import { useResetUserPassword } from "#/lib/apis/user/reset-user-password.api.ts";
 import { useRestoreUser } from "#/lib/apis/user/restore-user.api.ts";
+import { useRevokeUserSessions } from "#/lib/apis/user/revoke-user-sessions.api.ts";
 import { useUpdateUser } from "#/lib/apis/user/update-user.api.ts";
 import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
 import { TENON_ERRORS } from "@tenon/exceptions";
@@ -21,6 +22,7 @@ const ACCOUNT: Parameters<typeof setCachedAccount>[1] = {
   name: "Admin",
   email: "admin@example.test",
   locale: "en",
+  lastSignInAt: null,
   isPasswordSetupRequired: false,
   isSuperAdmin: false,
   permissions: [],
@@ -37,6 +39,45 @@ const PAGE = {
     hasPreviousPage: false,
   },
 };
+
+it("invalidates both User-list modes only after confirmed administrative sign-out and keeps lifecycle/account intact", async () => {
+  const cache = new QueryClient();
+  setCachedAccount(cache, ACCOUNT);
+  const cases = getListCases();
+  for (const entry of cases) {
+    cache.setQueryData(entry.options.queryKey, entry.data);
+  }
+  const capture = vi.fn<(value: ReturnType<typeof useRevokeUserSessions>) => void>();
+  function Probe() {
+    capture(useRevokeUserSessions());
+    return null;
+  }
+  renderToStaticMarkup(
+    <QueryClientProvider client={cache}>
+      <Probe />
+    </QueryClientProvider>,
+  );
+  const revoke = capture.mock.calls[0]?.[0];
+  if (!revoke) {
+    throw new Error("Expected admin session mutation");
+  }
+  const request = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(Response.json({ json: { userId: USER_ID } }));
+  await expect(revoke.mutateAsync({ userId: USER_ID })).resolves.toStrictEqual({
+    userId: USER_ID,
+  });
+  expect(request).toHaveBeenCalledOnce();
+  for (const entry of cases) {
+    expect(cache.getQueryState(entry.options.queryKey)?.isInvalidated).toBe(true);
+  }
+  const snapshot = cache
+    .getQueryCache()
+    .getAll()
+    .map((query) => query.state.data);
+  expect(snapshot).toContainEqual(ACCOUNT);
+  cache.clear();
+});
 const CURSOR_PAGE = {
   items: [],
   pagination: {

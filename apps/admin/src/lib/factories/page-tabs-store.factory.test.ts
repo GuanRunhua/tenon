@@ -16,6 +16,7 @@ const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
   id: "019a17e4-3c4b-7000-8000-000000000002",
   email: "store@example.test",
   name: "Store",
+  lastSignInAt: null,
   isPasswordSetupRequired: false,
   isSuperAdmin: false,
   appearance: appearanceSchema.parse({}),
@@ -203,4 +204,17 @@ it("navigates away before closing the destination of a navigation still loading"
 
   expect(router.state.resolvedLocation?.href).toBe(A.href);
   expect(paths(store.getState().tabs)).toStrictEqual(["/", A.path]);
+});
+
+it("confirms before refreshing an active business draft and leaves invalidation/epoch unchanged on cancellation", async () => {
+  const { router, store } = await createStore();
+  const invalidate = vi.spyOn(router, "invalidate");
+  const before = store.getState().refreshEpoch;
+  const confirm = vi.fn<() => Promise<boolean>>(async () => false);
+  const unregister = store.getState().registerBeforeRefresh(confirm);
+  await store.getState().refreshTab("/__tabs-store/a");
+  expect(confirm).toHaveBeenCalledOnce();
+  expect(invalidate).not.toHaveBeenCalled();
+  expect(store.getState().refreshEpoch).toBe(before);
+  unregister();
 });

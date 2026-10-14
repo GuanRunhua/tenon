@@ -208,3 +208,11 @@ it("provides both languages for all role errors and the read-dependency rule", a
   }
   expect(getFieldErrorMessage([issue], i18n.t)).toBe("写入权限必须同时包含所属模块的查看权限。");
 });
+
+it("translates native wrong-current-password identity in both languages", async () => {
+  const error = new TenonRemoteException({ ...TENON_ERRORS.INVALID_PASSWORD });
+  const i18n = createI18n();
+  expect(getErrorMessage(error, i18n.t)).toBe("The current password is incorrect.");
+  await i18n.changeLanguage("zh-CN");
+  expect(getErrorMessage(error, i18n.t)).toBe("当前密码不正确。");
+});

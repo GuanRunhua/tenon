@@ -11,12 +11,20 @@ export const USER_OPERATIONS = [
   "resetPassword",
   "setRoles",
   "sendSetupEmail",
+  "revokeSessions",
 ] as const;
 
 export type UserOperation = (typeof USER_OPERATIONS)[number];
 
 export const ALLOWED_USER_OPERATIONS: Record<UserStatus, readonly UserOperation[]> = {
-  [USER_STATUS.ACTIVE]: ["update", "disable", "delete", "resetPassword", "setRoles"],
+  [USER_STATUS.ACTIVE]: [
+    "update",
+    "disable",
+    "delete",
+    "resetPassword",
+    "setRoles",
+    "revokeSessions",
+  ],
   [USER_STATUS.PASSWORD_SETUP_REQUIRED]: [
     "update",
     "disable",
@@ -24,6 +32,7 @@ export const ALLOWED_USER_OPERATIONS: Record<UserStatus, readonly UserOperation[
     "resetPassword",
     "setRoles",
     "sendSetupEmail",
+    "revokeSessions",
   ],
   [USER_STATUS.DISABLED]: ["update", "enable", "delete", "resetPassword", "setRoles"],
   [USER_STATUS.DELETED]: ["restore"],

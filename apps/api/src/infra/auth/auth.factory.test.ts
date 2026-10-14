@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { beforeAll, expect, inject, it } from "vite-plus/test";
+import { beforeAll, expect, inject, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
 import { app } from "#/app.ts";
@@ -272,8 +272,8 @@ it("keeps account-state fields out of self-service user updates", async () => {
     const response = await runtime.request(
       createAuthRequest("/api/auth/update-user", attempt, headers),
     );
-    expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toMatchObject({ code: "FIELD_NOT_ALLOWED" });
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toMatchObject({ code: "NOT_FOUND" });
   }
   await expect(readState()).resolves.toStrictEqual(initial);
 
@@ -298,8 +298,8 @@ it("keeps account-state fields out of self-service user updates", async () => {
       headers,
     ),
   );
-  expect(cleared.status).toBe(200);
-  await expect(readState()).resolves.toStrictEqual({ name: "Renamed", ...state });
+  expect(cleared.status).toBe(404);
+  await expect(readState()).resolves.toStrictEqual({ name: initial?.name, ...state });
 });
 
 const RESET_REQUESTED = {
@@ -693,3 +693,193 @@ it.each(DEFAULT_COOKIE_ENVIRONMENTS)(
     expect(cookieNames.some((name) => name.startsWith("tenon-dev-"))).toBe(false);
   },
 );
+
+it("blocks every replaced native profile/device endpoint and normalized variants without writes", async () => {
+  const account = await createAccount();
+  const signedIn = await signIn(account.email, account.password);
+  const cookie = getSessionCookie(signedIn);
+  const current = await runtime.db.query.sessions.findFirst({ where: { userId: account.id } });
+  if (!current) {
+    throw new Error("Expected session");
+  }
+  const before = await runtime.db.query.users.findFirst({ where: { id: account.id } });
+  const endpoints = [
+    "update-user",
+    "list-sessions",
+    "revoke-session",
+    "revoke-sessions",
+    "revoke-other-sessions",
+  ];
+  expect(endpoints).toHaveLength(5);
+  for (const endpoint of endpoints) {
+    const variants = [
+      `/api/auth/${endpoint}`,
+      `/api/auth/${endpoint}/`,
+      `/api/auth//${endpoint}`,
+      `/api/auth/%${endpoint.charCodeAt(0).toString(16)}${endpoint.slice(1)}`,
+    ];
+    expect(variants).toHaveLength(4);
+    for (const path of variants) {
+      for (const method of ["GET", "POST", "PUT", "DELETE"]) {
+        const response = await runtime.request(
+          new Request(`http://localhost:3000${path}`, {
+            method,
+            headers: {
+              cookie,
+              origin: "http://localhost:3000",
+              "content-type": "application/json",
+            },
+            ...(method === "GET"
+              ? {}
+              : { body: JSON.stringify({ name: "Native bypass", token: current.token }) }),
+          }),
+        );
+        expect(response.status).toBe(404);
+      }
+    }
+  }
+  expect(await runtime.db.query.users.findFirst({ where: { id: account.id } })).toStrictEqual(
+    before,
+  );
+  expect(
+    (await runtime.db.query.sessions.findMany({ where: { userId: account.id } })).map(
+      ({ id }) => id,
+    ),
+  ).toStrictEqual([current.id]);
+  expect((await createRpcClient(runtime.request, { cookie }).account.me()).id).toBe(account.id);
+});
+
+it("stamps email authentication only without changing updatedAt or password-rotation history", async () => {
+  const account = await createAccount();
+  const before = await runtime.db.query.users.findFirst({ where: { id: account.id } });
+  expect(before?.lastSignInAt).toBeNull();
+  const start = Date.now();
+  const first = await signIn(account.email, account.password);
+  expect(first.status).toBe(200);
+  const stamped = await runtime.db.query.users.findFirst({ where: { id: account.id } });
+  expect(stamped?.lastSignInAt?.getTime()).toBeGreaterThanOrEqual(start);
+  expect(stamped?.updatedAt).toStrictEqual(before?.updatedAt);
+  const cookie = getSessionCookie(first);
+  const second = await signIn(account.email, account.password);
+  expect(second.status).toBe(200);
+  const beforeRotation = await runtime.db.query.users.findFirst({ where: { id: account.id } });
+  const wrong = await runtime.request(
+    createAuthRequest(
+      "/api/auth/change-password",
+      {
+        currentPassword: "wrong-password",
+        newPassword: "replacement-password",
+        revokeOtherSessions: true,
+      },
+      { cookie, "x-real-ip": nextIp() },
+    ),
+  );
+  expect(wrong.status).toBe(400);
+  expect(await wrong.json()).toMatchObject({ code: "INVALID_PASSWORD" });
+  const rotated = await runtime.request(
+    createAuthRequest(
+      "/api/auth/change-password",
+      {
+        currentPassword: account.password,
+        newPassword: "replacement-password",
+        revokeOtherSessions: true,
+      },
+      { cookie, "x-real-ip": nextIp() },
+    ),
+  );
+  expect(rotated.status).toBe(200);
+  const replacementCookie = getSessionCookie(rotated);
+  expect(replacementCookie).not.toBe(cookie);
+  expect(
+    (await createRpcClient(runtime.request, { cookie: replacementCookie }).account.me()).id,
+  ).toBe(account.id);
+  for (const oldCookie of [cookie, getSessionCookie(second)]) {
+    await expect(
+      createRpcClient(runtime.request, { cookie: oldCookie }).account.me(),
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  }
+  const afterRotation = await runtime.db.query.users.findFirst({ where: { id: account.id } });
+  expect(afterRotation?.lastSignInAt).toStrictEqual(beforeRotation?.lastSignInAt);
+  expect(afterRotation?.updatedAt).toStrictEqual(beforeRotation?.updatedAt);
+  expect((await signIn(account.email, "wrong-password")).status).toBe(401);
+  expect(
+    (await runtime.db.query.users.findFirst({ where: { id: account.id } }))?.lastSignInAt,
+  ).toStrictEqual(beforeRotation?.lastSignInAt);
+  expect((await signIn(account.email, "replacement-password")).status).toBe(200);
+});
+
+it("keeps a successful email session after a real isolated stamp failure and records its diagnostic", async () => {
+  const database = await createTestDatabase(inject("databaseServerUrl"));
+  const isolated = createTestRuntime({ databaseUrl: database.url });
+  const lines: string[] = [];
+  const log = vi.spyOn(console, "error").mockImplementation((line) => lines.push(String(line)));
+  try {
+    const email = `${crypto.randomUUID()}@stamp-failure.test`;
+    const password = crypto.randomUUID();
+    const { user } = await isolated.auth.api.createUser({
+      body: { email, password, name: "Stamp failure" },
+    });
+    await isolated.pool.query(
+      "alter table users add constraint stamp_fixture check(last_sign_in_at is null)",
+    );
+    const response = await isolated.request(
+      createAuthRequest(
+        "/api/auth/sign-in/email",
+        { email, password },
+        { "x-request-id": "stamp-failure" },
+      ),
+    );
+    expect(response.status).toBe(200);
+    const cookie = getSessionCookie(response);
+    expect(cookie).not.toBe("");
+    expect(
+      (await createRpcClient(isolated.request, { cookie }).account.me()).lastSignInAt,
+    ).toBeNull();
+    expect((await isolated.db.query.sessions.findMany({ where: { userId: user.id } })).length).toBe(
+      1,
+    );
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0] ?? "{}")).toMatchObject({
+      requestId: "stamp-failure",
+      phase: "auth.library",
+      libraryError: { type: "DrizzleQueryError" },
+    });
+    expect(lines[0]).toContain("stamp_fixture");
+  } finally {
+    log.mockRestore();
+    await isolated.pool.end();
+    await database.drop();
+  }
+});
+
+it("retains native change-password's three-per-ten-second rate limit", async () => {
+  const account = await createAccount();
+  const cookie = getSessionCookie(await signIn(account.email, account.password));
+  const headers = { cookie, "x-real-ip": nextIp() };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const response = await runtime.request(
+      createAuthRequest(
+        "/api/auth/change-password",
+        {
+          currentPassword: "wrong-password",
+          newPassword: "new-password",
+          revokeOtherSessions: true,
+        },
+        headers,
+      ),
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "INVALID_PASSWORD" });
+  }
+  const limited = await runtime.request(
+    createAuthRequest(
+      "/api/auth/change-password",
+      { currentPassword: account.password, newPassword: "new-password", revokeOtherSessions: true },
+      headers,
+    ),
+  );
+  expect(limited.status).toBe(429);
+  expect(Number(limited.headers.get("x-retry-after"))).toBeGreaterThan(0);
+  expect(limited.headers.getSetCookie()).toStrictEqual([]);
+  expect((await createRpcClient(runtime.request, { cookie }).account.me()).id).toBe(account.id);
+});

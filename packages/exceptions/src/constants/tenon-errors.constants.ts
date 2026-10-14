@@ -79,6 +79,12 @@ export const TENON_ERRORS = {
     message: "Too many requests. Please try again later.",
     data: z.strictObject({ retryAfterSeconds: z.int().positive() }),
   },
+  INVALID_PASSWORD: {
+    code: "INVALID_PASSWORD",
+    codeNumber: 12005,
+    kind: "business",
+    message: "The current password is incorrect.",
+  },
   PASSWORD_REUSED: {
     code: "PASSWORD_REUSED",
     codeNumber: 20001,

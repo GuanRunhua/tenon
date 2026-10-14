@@ -19,6 +19,7 @@ export const authClient = createAuthClient({
         },
         disabledAt: { type: "date", required: false, input: false },
         deletedAt: { type: "date", required: false, input: false },
+        lastSignInAt: { type: "date", required: false, input: false },
       },
       session: {
         impersonatedBy: { type: "string", required: false, input: false },

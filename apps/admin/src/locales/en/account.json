@@ -1,0 +1,51 @@
+{
+  "page": {
+    "description": "Manage your profile, password and signed-in devices."
+  },
+  "sections": {
+    "label": "Account sections",
+    "profile": "Profile",
+    "security": "Sign-in & security",
+    "devices": "Signed-in devices",
+    "securitySummary": "Change your password",
+    "devicesSummary": "Review and sign out your devices"
+  },
+  "profile": {
+    "description": "Your name appears in menus and in the operation log.",
+    "emailDescription": "You sign in with this email. It cannot be changed here.",
+    "lastSignIn": "Last sign-in",
+    "never": "Never",
+    "saved": "Your profile was saved."
+  },
+  "security": {
+    "description": "Manage your password and how you sign in.",
+    "password": "Password",
+    "passwordDescription": "Use your current password to choose a new one. Other devices will be signed out.",
+    "changePassword": "Change password",
+    "dialogTitle": "Change your password",
+    "dialogDescription": "Your other devices will be signed out. You will stay signed in on this device.",
+    "changed": "Your password was changed."
+  },
+  "devices": {
+    "description": "Review where you are signed in and sign out devices you do not recognize.",
+    "thisDevice": "This device",
+    "unknown": "Unknown device",
+    "unknownIp": "IP address unavailable",
+    "activeNow": "Active now",
+    "activeToday": "Active today",
+    "activeYesterday": "Active yesterday",
+    "activeDays": "Active {{days}} days ago",
+    "signedIn": "Signed in {{time}}",
+    "signOut": "Sign out",
+    "signOutOthers": "Sign out other devices",
+    "signOutTitle": "Sign out {{device}}?",
+    "signOutDescription": "Only the selected device will need to sign in again. This device stays signed in.",
+    "othersTitle": "Sign out other devices?",
+    "othersDescription": "Every other device will need to sign in again. You will stay signed in here.",
+    "signedOut": "Signed out {{device}}",
+    "othersSignedOut": "Signed out all other devices",
+    "empty": "No signed-in devices are available.",
+    "readError": "Devices could not be refreshed. Try again.",
+    "acknowledgedReadError": "Sign-out completed. Refresh the devices to see the current list."
+  }
+}

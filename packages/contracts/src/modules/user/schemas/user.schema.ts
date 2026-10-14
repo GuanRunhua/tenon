@@ -18,6 +18,7 @@ export const userSchema = z.object({
   isSuperAdmin: z.boolean(),
   roles: z.array(roleSummarySchema),
   createdAt: listDateTimeSchema,
+  lastSignInAt: listDateTimeSchema.nullable(),
 });
 
 export type UserStatus = z.infer<typeof userStatusSchema>;

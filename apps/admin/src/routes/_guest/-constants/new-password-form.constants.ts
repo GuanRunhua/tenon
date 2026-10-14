@@ -1,6 +1,6 @@
 import { formOptions, revalidateLogic } from "@tanstack/react-form";
 
-import { newPasswordFormSchema } from "#/routes/_guest/-schemas/new-password-form.schema.ts";
+import { newPasswordFormSchema } from "#/lib/schemas/new-password-form.schema.ts";
 import { VALIDATION_RULES, validationIssueSchema } from "@tenon/exceptions";
 
 export const NEW_PASSWORD_FIELDS = newPasswordFormSchema.keyof().options;

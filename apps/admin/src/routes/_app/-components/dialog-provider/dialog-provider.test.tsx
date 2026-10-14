@@ -75,6 +75,7 @@ it("preserves tablet sidebar state across pages while retiring dialogs without S
     id: "019a17e4-3c4b-7000-8000-000000000001",
     email: "layout@example.test",
     name: "Layout",
+    lastSignInAt: null,
     isPasswordSetupRequired: false,
     isSuperAdmin: false,
     appearance: appearanceSchema.parse({}),

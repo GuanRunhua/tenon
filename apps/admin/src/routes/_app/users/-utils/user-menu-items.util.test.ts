@@ -8,12 +8,13 @@ import { getUserMenuItems, hasAnyUserOperation } from "./user-menu-items.util.ts
 
 it("covers all 8192 state, grant, protected-target and actor combinations", () => {
   const expectedByStatus: Record<(typeof USER_STATUSES)[number], UserOperation[]> = {
-    active: ["update", "resetPassword", "setRoles", "disable", "delete"],
+    active: ["update", "resetPassword", "setRoles", "revokeSessions", "disable", "delete"],
     "password-setup-required": [
       "update",
       "resetPassword",
       "setRoles",
       "sendSetupEmail",
+      "revokeSessions",
       "disable",
       "delete",
     ],
@@ -33,7 +34,10 @@ it("covers all 8192 state, grant, protected-target and actor combinations", () =
             const operations = isSuperAdmin
               ? []
               : expectedByStatus[status].filter((operation) => {
-                  if (isSelf && ["disable", "delete", "resetPassword"].includes(operation)) {
+                  if (
+                    isSelf &&
+                    ["disable", "delete", "resetPassword", "revokeSessions"].includes(operation)
+                  ) {
                     return false;
                   }
                   if (operation === "setRoles") {
@@ -48,7 +52,11 @@ it("covers all 8192 state, grant, protected-target and actor combinations", () =
                   if (operation === "resetPassword") {
                     return grants.includes("user.resetPassword");
                   }
-                  if (operation === "disable" || operation === "enable") {
+                  if (
+                    operation === "disable" ||
+                    operation === "enable" ||
+                    operation === "revokeSessions"
+                  ) {
                     return grants.includes("user.disable");
                   }
                   return grants.includes("user.delete");

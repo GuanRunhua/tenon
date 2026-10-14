@@ -42,7 +42,8 @@
       "restore": "恢复用户",
       "resetPassword": "重设密码",
       "setRoles": "分配角色",
-      "sendSetupEmail": "重发设置邮件"
+      "sendSetupEmail": "重发设置邮件",
+      "revokeSessions": "登出所有设备"
     },
     "role": {
       "create": "新建角色",

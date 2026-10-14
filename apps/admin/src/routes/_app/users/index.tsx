@@ -24,6 +24,7 @@ import { DeleteUserDialog } from "./-components/delete-user-dialog/delete-user-d
 import { DisableUserDialog } from "./-components/disable-user-dialog/disable-user-dialog.tsx";
 import { RenameUserDialog } from "./-components/rename-user-dialog/rename-user-dialog.tsx";
 import { ResetUserPasswordDialog } from "./-components/reset-user-password-dialog/reset-user-password-dialog.tsx";
+import { RevokeUserSessionsDialog } from "./-components/revoke-user-sessions-dialog/revoke-user-sessions-dialog.tsx";
 import { SendUserSetupEmailDialog } from "./-components/send-user-setup-email-dialog/send-user-setup-email-dialog.tsx";
 import { UserTable } from "./-components/user-table/user-table.tsx";
 import type { UserMenuOperation } from "./-utils/user-menu-items.util.ts";
@@ -63,6 +64,9 @@ function UsersPage() {
         break;
       case "sendSetupEmail":
         void actions.open(SendUserSetupEmailDialog, { user });
+        break;
+      case "revokeSessions":
+        void actions.open(RevokeUserSessionsDialog, { user });
         break;
       case "disable":
         void actions.open(DisableUserDialog, { user });

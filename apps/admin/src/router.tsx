@@ -5,6 +5,7 @@ import { I18nextProvider } from "react-i18next";
 import { AppearanceFeedback } from "#/components/appearance/appearance-feedback/appearance-feedback.tsx";
 import { PageNotFound } from "#/components/errors/page-not-found/page-not-found.tsx";
 import { RouteError } from "#/components/errors/route-error/route-error.tsx";
+import { MessageViewport } from "#/components/layout/message-viewport/message-viewport.tsx";
 import { Toaster } from "#/components/ui/toast.tsx";
 import { getCachedAccount, removeCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { signOut } from "#/lib/apis/auth/sign-out.api.ts";
@@ -57,6 +58,7 @@ export function getRouter() {
             {children}
             <AppearanceFeedback />
           </Toaster>
+          <MessageViewport />
         </I18nextProvider>
       </QueryClientProvider>
     ),

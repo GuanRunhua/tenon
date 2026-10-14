@@ -34,6 +34,7 @@ const PAGE: z.output<typeof userSearchConfig.offsetOutput> = {
       status: "active",
       isSuperAdmin: false,
       roles: [],
+      lastSignInAt: null,
       createdAt: "2026-10-07T00:00:00Z",
     },
   ],
@@ -115,6 +116,13 @@ async function mount(response: z.output<typeof userSearchConfig.offsetOutput> = 
   return {
     container,
     i18n,
+    input: () => controller?.input,
+    setFilter: async (filter: Parameters<NonNullable<typeof controller>["setFilter"]>[0]) => {
+      if (!controller) {
+        throw new Error("Expected mounted User-list controller");
+      }
+      await controller.setFilter(filter);
+    },
     setKeyword: async (q: string) => {
       if (!controller) {
         throw new Error("Expected the Users controller");
@@ -128,24 +136,32 @@ it("includes wide trailing residual space in unpinned Actions while retaining ma
   const saved = JSON.stringify({
     version: 1,
     savedAt: Date.now(),
-    sizes: { name: 372.5, email: 311.5, status: 202.5, createdAt: 196.5, roles: 240, actions: 96 },
-    resized: ["name", "email", "status", "createdAt", "roles"],
+    sizes: {
+      name: 372.5,
+      email: 311.5,
+      status: 202.5,
+      createdAt: 196.5,
+      lastSignInAt: 192,
+      roles: 240,
+      actions: 96,
+    },
+    resized: ["name", "email", "status", "createdAt", "lastSignInAt", "roles"],
     pinning: { start: [], end: [] },
   });
   localStorage.setItem(`tenon.table:${OWNER}:users`, saved);
   const write = vi.spyOn(Storage.prototype, "setItem");
   const { container } = await mount();
   const table = container.querySelector("table");
-  expect(table?.querySelectorAll("colgroup col")).toHaveLength(7);
-  expect(table?.querySelectorAll("thead th")).toHaveLength(6);
-  expect(table?.querySelectorAll("tbody td")).toHaveLength(6);
+  expect(table?.querySelectorAll("colgroup col")).toHaveLength(8);
+  expect(table?.querySelectorAll("thead th")).toHaveLength(7);
+  expect(table?.querySelectorAll("tbody td")).toHaveLength(7);
   expect(table?.querySelector("thead th:last-child")?.getAttribute("colspan")).toBe("2");
   expect(table?.querySelector("tbody td:last-child")?.getAttribute("colspan")).toBe("2");
   expect(table?.querySelector("[data-spacer]")).toBeNull();
   expect(
-    [0, 1, 2, 3, 4, 5].map((index) => table?.style.getPropertyValue(`--col-${index}-size`)),
-  ).toStrictEqual(["372.5px", "311.5px", "202.5px", "196.5px", "240px", "96px"]);
-  expect(table?.style.getPropertyValue("--table-size")).toBe("1419px");
+    [0, 1, 2, 3, 4, 5, 6].map((index) => table?.style.getPropertyValue(`--col-${index}-size`)),
+  ).toStrictEqual(["372.5px", "311.5px", "202.5px", "196.5px", "192px", "240px", "96px"]);
+  expect(table?.style.getPropertyValue("--table-size")).toBe("1611px");
   expect(container.querySelector('[role="separator"][aria-label="Resize Actions"]')).toBeNull();
   expect(localStorage.getItem(`tenon.table:${OWNER}:users`)).toBe(saved);
   expect(write).not.toHaveBeenCalled();
@@ -155,9 +171,9 @@ it("declares the approved fixed widths and visible localized default end-pinned 
   const { container, i18n } = await mount();
   const table = container.querySelector("table");
   expect(
-    [0, 1, 2, 3, 4, 5].map((index) => table?.style.getPropertyValue(`--col-${index}-size`)),
-  ).toStrictEqual(["280px", "280px", "208px", "192px", "240px", "96px"]);
-  expect(table?.style.getPropertyValue("--table-size")).toBe("1296px");
+    [0, 1, 2, 3, 4, 5, 6].map((index) => table?.style.getPropertyValue(`--col-${index}-size`)),
+  ).toStrictEqual(["280px", "280px", "208px", "192px", "192px", "240px", "96px"]);
+  expect(table?.style.getPropertyValue("--table-size")).toBe("1488px");
   expect(container.querySelector("thead th:last-child")?.textContent).toBe("Actions");
   expect(container.querySelector("thead th:last-child .sr-only")).toBeNull();
   expect(container.querySelector("tbody td:last-child")?.getAttribute("style")).toContain("sticky");
@@ -270,7 +286,7 @@ it("renders role summaries for user.read without granting assignment or role cat
   });
   expect(
     Array.from(container.querySelectorAll("thead th"), (header) => header.textContent),
-  ).toStrictEqual(["Name", "Email", "Status", "Created at", "Roles", "Actions"]);
+  ).toStrictEqual(["Name", "Email", "Status", "Created at", "Last sign-in", "Roles", "Actions"]);
   const trigger = container.querySelector<HTMLButtonElement>(`[data-row-action-id="${item.id}"]`);
   if (!trigger) {
     throw new Error("Expected the existing Users row menu");
@@ -307,6 +323,7 @@ const LOG_ROWS: z.output<typeof userSearchConfig.offsetOutput> = {
       status: "deleted",
       isSuperAdmin: false,
       roles: [],
+      lastSignInAt: null,
       createdAt: "2026-10-06T00:00:00Z",
     },
     {
@@ -316,6 +333,7 @@ const LOG_ROWS: z.output<typeof userSearchConfig.offsetOutput> = {
       status: "active",
       isSuperAdmin: true,
       roles: [],
+      lastSignInAt: null,
       createdAt: "2026-10-05T00:00:00Z",
     },
   ],
@@ -409,4 +427,63 @@ it("opens the operation log filtered to any listed user only for log readers", a
     root = undefined;
     document.body.replaceChildren();
   }
+});
+
+it("derives nullable last-sign-in column metadata and localized Never from the public search config", async () => {
+  const { container, i18n } = await mount();
+  expect(container.querySelector("thead")?.textContent).toContain("Last sign-in");
+  expect(container.querySelector("tbody")?.textContent).toContain("Never");
+  expect(userSearchConfig.fields.lastSignInAt).toMatchObject({
+    sort: true,
+    search: true,
+    valueType: "dateTime",
+  });
+  await act(async () => i18n.changeLanguage("zh-CN"));
+  expect(container.querySelector("tbody")?.textContent).toContain("从未");
+});
+
+it("uses the generated last-sign-in header sort and preserves range/null conditions through the native User-list controller", async () => {
+  const fixture = await mount();
+  const sort = fixture.container.querySelector<HTMLButtonElement>(
+    'button[aria-label="Sort Last sign-in ascending"]',
+  );
+  if (!sort) {
+    throw new Error("Expected generated last-sign-in sort control");
+  }
+  await act(async () => sort.click());
+  expect(fixture.input()?.sort).toBe("lastSignInAt");
+  await act(async () =>
+    fixture.setFilter({
+      combinator: "and",
+      rules: [{ field: "lastSignInAt", operator: "between", value: ["2026-10-01", "2026-10-14"] }],
+    }),
+  );
+  expect(fixture.input()).toMatchObject({
+    sort: "lastSignInAt",
+    filter: {
+      combinator: "and",
+      rules: [
+        {
+          field: "lastSignInAt",
+          operator: "between",
+          value: [new Date(2026, 9, 1).toISOString(), new Date(2026, 9, 15).toISOString()],
+        },
+      ],
+    },
+  });
+  await act(async () =>
+    fixture.setFilter({ combinator: "and", rules: [{ field: "lastSignInAt", operator: "null" }] }),
+  );
+  expect(fixture.input()?.filter).toMatchObject({
+    rules: [{ field: "lastSignInAt", operator: "null" }],
+  });
+  await act(async () =>
+    fixture.setFilter({
+      combinator: "and",
+      rules: [{ field: "lastSignInAt", operator: "notNull" }],
+    }),
+  );
+  expect(fixture.input()?.filter).toMatchObject({
+    rules: [{ field: "lastSignInAt", operator: "notNull" }],
+  });
 });

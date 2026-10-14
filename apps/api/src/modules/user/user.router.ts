@@ -9,6 +9,7 @@ import {
   updateUser,
   setUserRoles,
   sendUserSetupEmail,
+  revokeUserSessions,
 } from "./services/user.service.ts";
 
 export const userRouter = {
@@ -45,5 +46,8 @@ export const userRouter = {
       createAuditRequest(context),
       input,
     ),
+  ),
+  revokeSessions: os.user.revokeSessions.handler(({ context, input }) =>
+    revokeUserSessions(context.db, createAuditRequest(context), input),
   ),
 };

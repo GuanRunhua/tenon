@@ -5,6 +5,7 @@ type ApiErrorCode = Exclude<
   TenonErrorCode,
   | typeof TENON_ERRORS.INVALID_EMAIL_OR_PASSWORD.code
   | typeof TENON_ERRORS.INVALID_TOKEN.code
+  | typeof TENON_ERRORS.INVALID_PASSWORD.code
   | typeof TENON_ERRORS.RESET_PASSWORD_DISABLED.code
   | typeof TENON_ERRORS.TOO_MANY_REQUESTS.code
 >;

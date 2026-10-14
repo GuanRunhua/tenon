@@ -6,6 +6,14 @@ import { TENON_ERRORS } from "@tenon/exceptions";
 import { ACCOUNT_POLICIES } from "./constants/account-policies.constants.ts";
 import { accountMeInputSchema, accountMeOutputSchema } from "./schemas/account-me.schema.ts";
 import {
+  listSessionsInputSchema,
+  listSessionsOutputSchema,
+  revokeSessionInputSchema,
+  revokeSessionOutputSchema,
+  revokeOtherSessionsInputSchema,
+  revokeOtherSessionsOutputSchema,
+} from "./schemas/account-sessions.schema.ts";
+import {
   completePasswordSetupInputSchema,
   completePasswordSetupOutputSchema,
 } from "./schemas/complete-password-setup.schema.ts";
@@ -15,6 +23,7 @@ import {
 } from "./schemas/sign-in-options.schema.ts";
 import { updateLocaleInputSchema } from "./schemas/update-locale.schema.ts";
 import { updatePreferencesInputSchema } from "./schemas/update-preferences.schema.ts";
+import { updateProfileInputSchema } from "./schemas/update-profile.schema.ts";
 
 export const accountContract = {
   me: base
@@ -47,4 +56,20 @@ export const accountContract = {
     .meta(access(ACCOUNT_POLICIES.signInOptions))
     .input(signInOptionsInputSchema)
     .output(signInOptionsOutputSchema),
+  updateProfile: base
+    .meta(access(ACCOUNT_POLICIES.updateProfile))
+    .input(updateProfileInputSchema)
+    .output(accountMeOutputSchema),
+  listSessions: base
+    .meta(access(ACCOUNT_POLICIES.listSessions))
+    .input(listSessionsInputSchema)
+    .output(listSessionsOutputSchema),
+  revokeSession: base
+    .meta(access(ACCOUNT_POLICIES.revokeSession))
+    .input(revokeSessionInputSchema)
+    .output(revokeSessionOutputSchema),
+  revokeOtherSessions: base
+    .meta(access(ACCOUNT_POLICIES.revokeOtherSessions))
+    .input(revokeOtherSessionsInputSchema)
+    .output(revokeOtherSessionsOutputSchema),
 };

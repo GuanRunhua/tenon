@@ -32,6 +32,7 @@ const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
   name: "Reader",
   email: "reader@example.test",
   locale: "en",
+  lastSignInAt: null,
   isPasswordSetupRequired: false,
   isSuperAdmin: false,
   permissions: [PERMISSION.USER.READ],

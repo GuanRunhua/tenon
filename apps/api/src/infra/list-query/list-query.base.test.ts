@@ -1655,3 +1655,161 @@ it.each(referenceCases)(
     );
   },
 );
+
+const nullableDateDefinition = createSearchConfig({
+  item: z.object({ id: z.uuid(), lastSignInAt: z.iso.datetime({ offset: true }).nullable() }),
+  fields: { lastSignInAt: { valueType: VALUE_TYPES.DATE_TIME, search: true, sort: true } },
+  defaultSort: "lastSignInAt",
+});
+const nullableDateList = createListQuery(nullableDateDefinition, users, (table) => ({
+  id: table.id,
+  lastSignInAt: { column: table.disabledAt, sortNulls: "lowest" },
+}));
+
+// Own isolated rows make scope omissions and NULL/microsecond boundary mistakes observable.
+async function readNullableDatePage(rawInput: unknown, scope: string[]) {
+  const raw = z.record(z.string(), z.unknown()).parse(rawInput);
+  return nullableDateList.paginateCursor(
+    nullableDateDefinition.cursorInput.parse({ ...raw, pagination: "cursor" }),
+    {
+      rows: async ({ where, orderBy, limit, cursorValue }) => {
+        const rows = await runtime.db.query.users.findMany({
+          columns: { id: true, disabledAt: true },
+          extras: { cursorValue },
+          where: { RAW: (table) => and(inArray(table.id, scope), where(table)) ?? sql`false` },
+          orderBy,
+          limit,
+        });
+        return rows.map(({ id, disabledAt, cursorValue }) => ({
+          item: { id, lastSignInAt: disabledAt?.toISOString() ?? null },
+          cursorValue,
+        }));
+      },
+      exists: async (where) =>
+        (await runtime.db.$count(users, and(inArray(users.id, scope), where(users)))) > 0,
+    },
+  );
+}
+
+it("orders lowest-null timestamps with exact alias-safe bidirectional private cursor positions", async () => {
+  const instants = [
+    null,
+    null,
+    "2026-10-14T00:00:00.123455Z",
+    "2026-10-14T00:00:00.123456Z",
+    "2026-10-14T00:00:00.123456Z",
+  ];
+  const scope = Array.from({ length: instants.length }, () => crypto.randomUUID()).sort();
+  await runtime.db.insert(users).values(
+    instants.map((instant, index) => ({
+      id: scope[index],
+      name: "Nullable cursor",
+      email: `${crypto.randomUUID()}@nullable.test`,
+      disabledAt: instant === null ? null : sql`${instant}::timestamptz`,
+    })),
+  );
+  // An out-of-scope record must never affect either page-direction flag.
+  await runtime.db.insert(users).values({
+    name: "Outside",
+    email: `${crypto.randomUUID()}@nullable.test`,
+    disabledAt: sql`'9999-01-01T00:00:00Z'::timestamptz`,
+  });
+  for (const sort of ["lastSignInAt", "-lastSignInAt"] as const) {
+    const expected = sort.startsWith("-") ? scope.toReversed() : scope;
+    const input = nullableDateDefinition.offsetInput.parse({ sort, pageSize: 100 });
+    const offset = await nullableDateList.paginateOffset(input, {
+      count: (where) => runtime.db.$count(users, and(inArray(users.id, scope), where(users))),
+      rows: async ({ where, orderBy, limit, offset }) =>
+        (
+          await runtime.db.query.users.findMany({
+            columns: { id: true, disabledAt: true },
+            where: { RAW: (table) => and(inArray(table.id, scope), where(table)) ?? sql`false` },
+            orderBy,
+            limit,
+            offset,
+          })
+        ).map(({ id, disabledAt }) => ({ id, lastSignInAt: disabledAt?.toISOString() ?? null })),
+    });
+    expect(offset.items.map(({ id }) => id)).toStrictEqual(expected);
+    expect(offset.pagination.total).toBe(5);
+    let page = await readNullableDatePage({ sort, pageSize: 1 }, scope);
+    for (let index = 0; index < expected.length; index++) {
+      expect(page.items.map(({ id }) => id)).toStrictEqual([expected[index]]);
+      expect(page.items[0]).not.toHaveProperty("cursorValue");
+      expect(page.pagination.hasPreviousPage).toBe(index > 0);
+      expect(page.pagination.hasNextPage).toBe(index < expected.length - 1);
+      if (index < expected.length - 1) {
+        page = await readNullableDatePage(
+          { sort, pageSize: 1, after: page.pagination.endCursor },
+          scope,
+        );
+      }
+    }
+    for (let index = expected.length - 1; index >= 0; index--) {
+      expect(page.items.map(({ id }) => id)).toStrictEqual([expected[index]]);
+      expect(page.pagination.hasPreviousPage).toBe(index > 0);
+      expect(page.pagination.hasNextPage).toBe(index < expected.length - 1);
+      if (index > 0) {
+        page = await readNullableDatePage(
+          { sort, pageSize: 1, before: page.pagination.startCursor },
+          scope,
+        );
+      }
+    }
+    const before = await readNullableDatePage({ sort, before: page.pagination.startCursor }, scope);
+    expect(before.items).toStrictEqual([]);
+    expect(before.pagination).toMatchObject({ hasPreviousPage: false, hasNextPage: true });
+  }
+  for (const [operator, expected] of [
+    ["null", scope.slice(0, 2)],
+    ["notNull", scope.slice(2)],
+  ] as const) {
+    const page = await readNullableDatePage(
+      { filter: { combinator: "and", rules: [{ field: "lastSignInAt", operator }] } },
+      scope,
+    );
+    expect(page.items.map(({ id }) => id)).toStrictEqual(expected);
+  }
+  const range = await readNullableDatePage(
+    {
+      filter: {
+        combinator: "and",
+        rules: [
+          {
+            field: "lastSignInAt",
+            operator: "between",
+            value: ["2026-10-14T00:00:00.123456Z", "2026-10-14T00:00:00.123457Z"],
+          },
+        ],
+      },
+    },
+    scope,
+  );
+  expect(range.items.map(({ id }) => id)).toStrictEqual(scope.slice(3));
+  const finite = await readNullableDatePage(
+    {
+      filter: { combinator: "and", rules: [{ field: "lastSignInAt", operator: "notNull" }] },
+      pageSize: 1,
+    },
+    scope,
+  );
+  expect(
+    createCursorCodec("lastSignInAt", { column: users.disabledAt, sortNulls: "lowest" }).decode(
+      finite.pagination.endCursor ?? "",
+      "after",
+    ).value,
+  ).toBe(instants[2]);
+});
+
+it("rejects a lowest-null mapping on other scalar and naive timestamp columns", () => {
+  const columns = [users.image, metadataColumns.naive];
+  expect(columns).toHaveLength(2);
+  for (const column of columns) {
+    expect(() =>
+      createListQuery(nullableDateDefinition, users, (table) => ({
+        id: table.id,
+        lastSignInAt: { column, sortNulls: "lowest" },
+      })),
+    ).toThrow("timezone");
+  }
+});

@@ -9,7 +9,8 @@
     "status": "Status",
     "createdAt": "Created at",
     "actions": "Actions",
-    "roles": "Roles"
+    "roles": "Roles",
+    "lastSignInAt": "Last sign-in"
   },
   "status": {
     "all": "All users",
@@ -23,7 +24,8 @@
     "noUsers": "No users yet",
     "search": "Search name or email…",
     "you": "(you)",
-    "noRoles": "No roles"
+    "noRoles": "No roles",
+    "never": "Never"
   },
   "actions": {
     "create": "New user",
@@ -36,7 +38,8 @@
     "forUser": "Actions for {{name}}",
     "setRoles": "Assign roles",
     "sendSetupEmail": "Resend setup email",
-    "auditLog": "Operation log"
+    "auditLog": "Operation log",
+    "revokeSessions": "Sign out all devices"
   },
   "dialog": {
     "createTitle": "New user",
@@ -75,7 +78,9 @@
     "deleteTitle": "Delete {{name}}?",
     "deleteDescription": "{{name}} will be signed out right away and the account moves to Deleted. You can restore it later.",
     "sendSetupEmailTitle": "Resend setup email to {{name}}?",
-    "sendSetupEmailDescription": "Send a new first-password setup link to {{email}}. The link works for 1 hour."
+    "sendSetupEmailDescription": "Send a new first-password setup link to {{email}}. The link works for 1 hour.",
+    "revokeSessionsTitle": "Sign out {{name}} on all devices?",
+    "revokeSessionsDescription": "Every device will need to sign in again. Status, roles and password stay the same."
   },
   "feedback": {
     "create": "Created {{name}}",
@@ -88,6 +93,7 @@
     "stateChanged": "This user's status has changed. Refresh the list to see the current account.",
     "viewRestore": "View and restore",
     "setRoles": "Updated roles for {{name}}",
-    "sendSetupEmail": "Sent a setup email to {{name}}"
+    "sendSetupEmail": "Sent a setup email to {{name}}",
+    "revokeSessions": "Signed out {{name}} on all devices"
   }
 }

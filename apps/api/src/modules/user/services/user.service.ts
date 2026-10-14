@@ -8,6 +8,10 @@ import {
   insertCredentialUser,
   setInitialPassword,
 } from "#/infra/auth/utils/password.util.ts";
+import {
+  requireCurrentSession,
+  revokeUserSessions as revokeStoredUserSessions,
+} from "#/infra/auth/utils/session.util.ts";
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { users } from "#/infra/db/schema/auth.table.ts";
@@ -18,6 +22,7 @@ import {
   replaceUserRoles,
 } from "#/modules/role/services/role-membership.service.ts";
 import type {
+  UserAuditChanges,
   UserAuditOperationMetadata,
   UserAuditedOperationResult,
 } from "#/modules/user/types/user-audit.types.ts";
@@ -30,12 +35,14 @@ import type {
   UserOperation,
   UserTarget,
 } from "@tenon/contracts";
+import { USER_STATUS } from "@tenon/contracts/schemas";
 import {
   TENON_ERRORS,
   TenonConflictException,
   TenonForbiddenException,
   TenonNotFoundException,
   TenonInternalException,
+  TenonUnauthorizedException,
 } from "@tenon/exceptions";
 
 // Locking is shared, while each operation applies its own state precedence before any mutation.
@@ -70,7 +77,10 @@ async function lockUser(db: DbExecutor, userId: string, actorId: string, operati
     if (
       target.isSuperAdmin ||
       (target.id === actorId &&
-        (operation === "disable" || operation === "delete" || operation === "resetPassword"))
+        (operation === "disable" ||
+          operation === "delete" ||
+          operation === "resetPassword" ||
+          operation === "revokeSessions"))
     ) {
       throw new TenonForbiddenException(TENON_ERRORS.USER_PROTECTED);
     }
@@ -342,4 +352,51 @@ export async function sendUserSetupEmail(
   );
   await sendPasswordSetupEmail(auth, request, completed.email, "user.sendSetupEmail");
   return { userId: completed.userId };
+}
+
+// Own writes bypass only the administrative matrix; locked lifecycle and session remain authoritative.
+export async function lockCurrentUser(db: DbExecutor, userId: string, sessionId: string | null) {
+  const target = await loadLockedUser(db, userId);
+  const state = getAccountState(target);
+  if (state === USER_STATUS.DELETED) {
+    throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
+  }
+  if (state === USER_STATUS.DISABLED) {
+    throw new TenonForbiddenException(TENON_ERRORS.ACCOUNT_DISABLED);
+  }
+  if (state === USER_STATUS.PASSWORD_SETUP_REQUIRED) {
+    throw new TenonForbiddenException(TENON_ERRORS.PASSWORD_SETUP_REQUIRED);
+  }
+  const currentSessionId = await requireCurrentSession(db, userId, sessionId);
+  return { ...target, currentSessionId };
+}
+
+// Account supplies the audit transaction; user owns its name write and exact changed-field payload.
+export async function updateOwnUser(
+  db: DbExecutor,
+  userId: string,
+  sessionId: string | null,
+  name: string,
+): Promise<UserAuditChanges> {
+  const target = await lockCurrentUser(db, userId, sessionId);
+  await db.update(users).set({ name }).where(eq(users.id, target.id));
+  return target.name === name ? {} : { name: { from: target.name, to: name } };
+}
+
+// Session-only administration shares target protections and success/failure audit atomicity.
+export async function revokeUserSessions(db: DbExecutor, request: AuditRequest, input: UserTarget) {
+  return runAuditedOperation(
+    db,
+    request,
+    {
+      action: "user.revokeSessions",
+      targetType: "user",
+      targetId: input.userId,
+    } satisfies UserAuditOperationMetadata,
+    async (tx): Promise<UserAuditedOperationResult<UserTarget>> => {
+      const target = await lockUser(tx, input.userId, request.actorId, "revokeSessions");
+      await revokeStoredUserSessions(tx, target.id);
+      return { result: { userId: target.id }, changes: {} };
+    },
+  );
 }

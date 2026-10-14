@@ -189,6 +189,7 @@ it("keeps the real Users route in validation failure for a corrupt filter withou
     id: "019a17e4-3c4b-7000-8000-000000000001",
     email: "admin@example.test",
     name: "Admin",
+    lastSignInAt: null,
     isPasswordSetupRequired: false,
     isSuperAdmin: false,
     locale: "en",

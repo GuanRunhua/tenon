@@ -1,0 +1,630 @@
+// @vitest-environment jsdom
+import { createBrowserHistory, createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { act, useEffect } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, expect, it, vi } from "vite-plus/test";
+
+import { usePageTabsStore } from "#/hooks/use-page-tabs.ts";
+import { invalidateAccountSessions } from "#/lib/apis/account/get-sessions.api.ts";
+import {
+  getAccountCacheIdentity,
+  getCachedAccount,
+  setCachedAccount,
+} from "#/lib/apis/account/me.api.ts";
+import { message } from "#/lib/instances/message.instance.ts";
+import { getRouter } from "#/router.tsx";
+import { appearanceSchema } from "@tenon/contracts/schemas";
+import { TENON_ERRORS, VALIDATION_RULES } from "@tenon/exceptions";
+
+import { Route } from "./index.tsx";
+
+const ACCOUNT = {
+  id: "019a17e4-3c4b-7000-8000-000000000001",
+  name: "Before",
+  email: "profile@example.test",
+  lastSignInAt: "2026-10-14T00:00:00Z",
+  isPasswordSetupRequired: false,
+  isSuperAdmin: true,
+  locale: "en" as const,
+  appearance: appearanceSchema.parse({}),
+  permissions: [],
+};
+let root: ReturnType<typeof createRoot> | undefined;
+const cleanups: (() => void)[] = [];
+const routers: ReturnType<typeof getRouter>[] = [];
+let tabs: ReturnType<typeof usePageTabsStore> | undefined;
+afterEach(async () => {
+  await act(async () => root?.unmount());
+  for (const router of routers.splice(0)) {
+    router.options.context.queryClient.clear();
+  }
+  for (const cleanup of cleanups.splice(0)) {
+    cleanup();
+  }
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const CURRENT_DEVICE = {
+  id: "019a17e4-3c4b-7000-8000-000000000020",
+  userAgent: "Mozilla/5.0 (Macintosh) Chrome/130 Safari/537",
+  ipAddress: "127.0.0.1",
+  createdAt: "2026-10-12T00:00:00Z",
+  lastActiveAt: "2026-10-14T00:00:00Z",
+  isCurrent: true,
+};
+const OTHER_DEVICE = {
+  ...CURRENT_DEVICE,
+  id: "019a17e4-3c4b-7000-8000-000000000021",
+  isCurrent: false,
+};
+async function mount(
+  width = 900,
+  href = "/account?section=profile",
+  items: (typeof CURRENT_DEVICE)[] = [],
+  useBrowserHistory = false,
+) {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const scrollBy = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollBy");
+  const scrollTo = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollTo");
+  Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, value() {} });
+  cleanups.push(() => {
+    if (scrollTo) {
+      Object.defineProperty(HTMLElement.prototype, "scrollTo", scrollTo);
+    } else {
+      Reflect.deleteProperty(HTMLElement.prototype, "scrollTo");
+    }
+  });
+  Object.defineProperty(HTMLElement.prototype, "scrollBy", { configurable: true, value() {} });
+  cleanups.push(() => {
+    if (scrollBy) {
+      Object.defineProperty(HTMLElement.prototype, "scrollBy", scrollBy);
+    } else {
+      Reflect.deleteProperty(HTMLElement.prototype, "scrollBy");
+    }
+  });
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(0, 0, width, 600),
+  );
+  const Component = Route.options.component;
+  if (!Component) {
+    throw new Error("Expected account route component");
+  }
+  const CapturePage = () => {
+    const store = usePageTabsStore();
+    useEffect(() => {
+      tabs = store;
+    }, [store]);
+    return <Component />;
+  };
+  Route.update({ component: CapturePage });
+  cleanups.push(() => Route.update({ component: Component }));
+  const router = getRouter();
+  routers.push(router);
+  const history = useBrowserHistory
+    ? createBrowserHistory()
+    : createMemoryHistory({ initialEntries: ["/", href] });
+  if (useBrowserHistory) {
+    history.replace("/");
+    history.push(href);
+    history.flush?.();
+    cleanups.push(() => history.destroy());
+  }
+  router.update({
+    context: router.options.context,
+    history,
+    origin: "http://localhost",
+    isServer: false,
+    scrollRestoration: false,
+  });
+  setCachedAccount(router.options.context.queryClient, ACCOUNT);
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+    if (url === "/api/rpc/account/updateProfile") {
+      return Response.json({ json: { ...ACCOUNT, name: "Confirmed" } });
+    }
+    if (url === "/api/rpc/account/me") {
+      return Response.json({ json: { ...ACCOUNT, name: "Confirmed" } });
+    }
+    if (url === "/api/rpc/account/listSessions") {
+      return Response.json({ json: { items } });
+    }
+    throw new Error("Unexpected request");
+  });
+  await router.load();
+  root = createRoot(document);
+  await act(async () => root?.render(<RouterProvider router={router} />));
+  await vi.waitFor(() => expect(document.querySelector("h1")?.textContent).toBe("My account"));
+  return router;
+}
+
+async function changeName(value: string) {
+  const input = document.querySelector<HTMLInputElement>('input[name="name"]');
+  if (!input) {
+    throw new Error("Expected Profile input");
+  }
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  return input;
+}
+
+it("owns a titled account tab and validated sections without a sidebar entry", () => {
+  expect(Route.options.staticData).toMatchObject({ title: "navigation.account", ns: ["account"] });
+  expect(Route.options.staticData).not.toHaveProperty("nav");
+});
+
+function button(label: string) {
+  const result = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+    (element) => element.textContent === label,
+  );
+  if (!result) {
+    throw new Error(`Expected ${label}`);
+  }
+  return result;
+}
+it("cancels the actual active-tab refresh before invalidation and remount", async () => {
+  const router = await mount();
+  await changeName("Keep this draft");
+  if (!tabs) {
+    throw new Error("Expected mounted session tabs");
+  }
+  const store = tabs;
+  const path = store.getState().tabs.find((tab) => tab.href.startsWith("/account"))?.path;
+  if (!path) {
+    throw new Error("Expected registered account tab");
+  }
+  const epoch = store.getState().refreshEpoch;
+  const invalidate = vi.spyOn(router, "invalidate");
+  let refreshing: Promise<void> | undefined;
+  await act(async () => {
+    refreshing = store.getState().refreshTab(path);
+  });
+  await vi.waitFor(() => expect(document.querySelector('[role="alertdialog"]')).not.toBeNull());
+  await act(async () => button("Keep editing").click());
+  await refreshing;
+  expect(invalidate).not.toHaveBeenCalled();
+  expect(store.getState().refreshEpoch).toBe(epoch);
+  expect(document.querySelector<HTMLInputElement>('input[name="name"]')?.value).toBe(
+    "Keep this draft",
+  );
+
+  let accepted: Promise<void> | undefined;
+  await act(async () => {
+    accepted = store.getState().refreshTab(path);
+  });
+  await vi.waitFor(() => expect(document.querySelector('[role="alertdialog"]')).not.toBeNull());
+  await act(async () => button("Discard").click());
+  await act(async () => accepted);
+  expect(store.getState().refreshEpoch).toBe(epoch + 1);
+  expect(invalidate).toHaveBeenCalledOnce();
+});
+
+it("uses the phone section list and confirms Back before discarding Profile", async () => {
+  const consoleError = vi.spyOn(console, "error");
+  const router = await mount(390);
+  expect(consoleError.mock.calls.flat().join("\n")).not.toContain("expected a native <button>");
+  await changeName("Phone draft");
+  const back = [...document.querySelectorAll<HTMLAnchorElement>("a")].find(
+    (element) =>
+      element.textContent === "My account" && element.getAttribute("href") === "/account",
+  );
+  if (!back) {
+    throw new Error("Expected phone Back link");
+  }
+  await act(async () => back.click());
+  await vi.waitFor(() => expect(document.querySelector('[role="alertdialog"]')).not.toBeNull());
+  await act(async () => button("Discard").click());
+  await vi.waitFor(() => expect(router.state.location.search.section).toBeUndefined());
+  const nav = document.querySelector('nav[aria-label="Account sections"]');
+  expect(nav?.hasAttribute("hidden")).toBe(false);
+  expect(consoleError.mock.calls.flat().join("\n")).not.toContain("expected a native <button>");
+});
+
+it("protects the current device and acknowledges sign-out once even if the ensuing list read fails", async () => {
+  await mount(900, "/account?section=devices", [CURRENT_DEVICE, OTHER_DEVICE]);
+  await vi.waitFor(() => expect(document.body.textContent).toContain("This device"));
+  expect(document.querySelector('[data-current-device="true"] button')).toBeNull();
+  let writes = 0;
+  let canRead = false;
+  vi.mocked(fetch).mockImplementation(async (url) => {
+    if (url === "/api/rpc/account/revokeOtherSessions") {
+      writes++;
+      return new Response(null);
+    }
+    if (url === "/api/rpc/account/listSessions") {
+      if (!canRead) {
+        throw new TypeError("offline");
+      }
+      return Response.json({ json: { items: [CURRENT_DEVICE] } });
+    }
+    throw new Error("Unexpected device request");
+  });
+  await act(async () => button("Sign out other devices").click());
+  await vi.waitFor(() => expect(document.querySelector('[role="alertdialog"]')).not.toBeNull());
+  await act(async () => button("Cancel").click());
+  expect(writes).toBe(0);
+  await act(async () => button("Sign out other devices").click());
+  const success = vi.spyOn(message, "success");
+  await act(async () => {
+    const dialog = document.querySelector('[role="alertdialog"]');
+    const confirm = [...(dialog?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find(
+      (element) => element.textContent === "Sign out other devices",
+    );
+    confirm?.click();
+  });
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain("Sign-out completed. Refresh the devices"),
+  );
+  expect(success).toHaveBeenCalledWith("Signed out all other devices");
+  expect(writes).toBe(1);
+  expect(button("Sign out other devices").disabled).toBe(true);
+  canRead = true;
+  await act(async () => button("Try again").click());
+  await vi.waitFor(() =>
+    expect(document.body.textContent).not.toContain("Sign-out completed. Refresh the devices"),
+  );
+  expect(button("Sign out other devices").disabled).toBe(true);
+  expect(writes).toBe(1);
+});
+
+it("names the signed-out device in the shared success message", async () => {
+  await mount(900, "/account?section=devices", [CURRENT_DEVICE, OTHER_DEVICE]);
+  await vi.waitFor(() => expect(document.body.textContent).toContain("This device"));
+  vi.mocked(fetch).mockImplementation(async (url) => {
+    if (url === "/api/rpc/account/revokeSession") {
+      return new Response(null);
+    }
+    if (url === "/api/rpc/account/listSessions") {
+      return Response.json({ json: { items: [CURRENT_DEVICE] } });
+    }
+    throw new Error("Unexpected device request");
+  });
+  const success = vi.spyOn(message, "success");
+  await act(async () => button("Sign out").click());
+  await act(async () => {
+    const dialog = document.querySelector('[role="alertdialog"]');
+    const confirm = [...(dialog?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find(
+      (control) => control.textContent === "Sign out",
+    );
+    confirm?.click();
+  });
+  await vi.waitFor(() => expect(success).toHaveBeenCalledWith("Signed out Chrome · macOS"));
+  await vi.waitFor(() =>
+    expect(document.querySelector('[data-current-device="false"]')).toBeNull(),
+  );
+});
+
+it("keeps uncertain device-revoke recovery on the pane after Cancel without another write", async () => {
+  const router = await mount(900, "/account?section=devices", [CURRENT_DEVICE, OTHER_DEVICE]);
+  await vi.waitFor(() => expect(document.body.textContent).toContain("This device"));
+  let writes = 0;
+  vi.mocked(fetch).mockImplementation(async (url) => {
+    if (url === "/api/rpc/account/revokeSession") {
+      writes++;
+      throw new TypeError("offline");
+    }
+    if (url === "/api/rpc/account/listSessions") {
+      return Response.json({ json: { items: [CURRENT_DEVICE, OTHER_DEVICE] } });
+    }
+    throw new Error("Unexpected device request");
+  });
+  await act(async () => button("Sign out").click());
+  const dialog = document.querySelector('[role="alertdialog"]');
+  expect(dialog?.textContent).toContain("Sign out Chrome · macOS?");
+  expect(dialog?.textContent).toContain("This device stays signed in.");
+  const confirm = [...(dialog?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find(
+    (control) => control.textContent === "Sign out",
+  );
+  if (!confirm) {
+    throw new Error("Expected actual single-device confirmation");
+  }
+  await act(async () => confirm.click());
+  await vi.waitFor(() =>
+    expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
+      "We could not confirm the result",
+    ),
+  );
+  await act(async () => button("Cancel").click());
+  await vi.waitFor(() => expect(document.querySelector('[role="alertdialog"]')).toBeNull());
+  const pane = document.querySelector("main");
+  expect(pane?.textContent).toContain("We could not confirm the result");
+  expect(
+    [...(pane?.querySelectorAll<HTMLButtonElement>("button") ?? [])].some(
+      (control) => control.textContent === "Reload page",
+    ),
+  ).toBe(true);
+  expect(button("Sign out").disabled).toBe(true);
+  expect(button("Sign out other devices").disabled).toBe(true);
+  await act(async () => invalidateAccountSessions(router.options.context.queryClient));
+  expect(pane?.textContent).toContain("We could not confirm the result");
+  await act(async () => {
+    button("Sign out").click();
+    button("Sign out other devices").click();
+  });
+  expect(writes).toBe(1);
+});
+
+it("blocks an open device confirmation after a failed background read and restores controls through read-only recovery", async () => {
+  const router = await mount(900, "/account?section=devices", [CURRENT_DEVICE, OTHER_DEVICE]);
+  await vi.waitFor(() => expect(document.body.textContent).toContain("This device"));
+  let readsFail = true;
+  let writes = 0;
+  vi.mocked(fetch).mockImplementation(async (url) => {
+    if (url === "/api/rpc/account/listSessions") {
+      if (readsFail) {
+        throw new TypeError("offline");
+      }
+      return Response.json({ json: { items: [CURRENT_DEVICE, OTHER_DEVICE] } });
+    }
+    if (url === "/api/rpc/account/revokeOtherSessions") {
+      writes++;
+      return new Response(null);
+    }
+    throw new Error("Unexpected device request");
+  });
+  await act(async () => button("Sign out other devices").click());
+  const dialog = document.querySelector('[role="alertdialog"]');
+  const confirm = [...(dialog?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find(
+    (control) => control.textContent === "Sign out other devices",
+  );
+  if (!confirm) {
+    throw new Error("Expected actual device confirmation");
+  }
+  await act(async () => invalidateAccountSessions(router.options.context.queryClient));
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain("Devices could not be refreshed"),
+  );
+  const wasDisabled = confirm.disabled;
+  await act(async () => confirm.click());
+  expect({ writes, wasDisabled }).toStrictEqual({ writes: 0, wasDisabled: true });
+  await act(async () => button("Cancel").click());
+  await vi.waitFor(() => expect(document.querySelector('[role="alertdialog"]')).toBeNull());
+  readsFail = false;
+  await act(async () => button("Try again").click());
+  await vi.waitFor(() => expect(button("Sign out other devices").disabled).toBe(false));
+  expect(writes).toBe(0);
+  expect(document.querySelector('[data-current-device="true"] button')).toBeNull();
+});
+
+it("keeps a dirty draft on background account updates and canceled section navigation; save refreshes live presentation", async () => {
+  const router = await mount();
+  expect(document.body.textContent).toContain("Oct 14, 2026");
+  const identity = getAccountCacheIdentity(router.options.context.queryClient);
+  const input = await changeName("Local draft");
+  expect(input.required).toBe(true);
+  input.focus();
+  await act(async () =>
+    setCachedAccount(router.options.context.queryClient, {
+      ...ACCOUNT,
+      appearance: { ...ACCOUNT.appearance, themeMode: "dark" },
+    }),
+  );
+  expect(input.value).toBe("Local draft");
+  expect(document.activeElement).toBe(input);
+  const pending = router.navigate({ to: "/account", search: { section: "security" } });
+  await vi.waitFor(() => expect(document.querySelector('[role="alertdialog"]')).not.toBeNull());
+  const keep = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+    (button) => button.textContent === "Keep editing",
+  );
+  if (!keep) {
+    throw new Error("Expected keep-editing action");
+  }
+  await act(async () => keep.click());
+  void pending;
+  expect(router.state.location.search).toMatchObject({ section: "profile" });
+  expect(input.value).toBe("Local draft");
+  await changeName("Confirmed");
+  const save = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+    (button) => button.textContent === "Save",
+  );
+  if (!save) {
+    throw new Error("Expected Save");
+  }
+  await act(async () => save.click());
+  await vi.waitFor(() =>
+    expect(getCachedAccount(router.options.context.queryClient)?.name).toBe("Confirmed"),
+  );
+  expect(getAccountCacheIdentity(router.options.context.queryClient)).toBe(identity);
+  await act(async () => router.navigate({ to: "/" }));
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Confirmed"));
+  const menu = document.querySelector<HTMLButtonElement>('button[aria-label="Account"]');
+  if (!menu) {
+    throw new Error("Expected actual header Account menu");
+  }
+  await act(async () => menu.click());
+  const entry = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+    (item) => item.textContent === "My account",
+  );
+  if (!entry) {
+    throw new Error("Expected My account header entry");
+  }
+  expect(document.querySelector('[role="menu"]')?.textContent).toContain("Confirmed");
+  await act(async () => entry.click());
+  await vi.waitFor(() => expect(document.querySelector('input[name="name"]')).not.toBeNull());
+  expect(tabs?.getState().tabs.filter((tab) => tab.href.startsWith("/account"))).toHaveLength(1);
+});
+
+it("protects native beforeunload through the actual browser history while Profile is dirty", async () => {
+  const router = await mount(900, "/account?section=profile", [], true);
+  await changeName("Unsaved browser draft");
+  const unload = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(unload);
+  expect(unload.defaultPrevented).toBe(true);
+  await act(async () => router.history.back());
+  await vi.waitFor(() => expect(document.querySelector('[role="alertdialog"]')).not.toBeNull());
+  await act(async () => button("Keep editing").click());
+  expect(document.querySelector<HTMLInputElement>('input[name="name"]')?.value).toBe(
+    "Unsaved browser draft",
+  );
+});
+
+async function fillPassword(autoComplete: string, value: string, index = 0) {
+  const input = document.querySelectorAll<HTMLInputElement>(
+    `input[autocomplete="${autoComplete}"]`,
+  )[index];
+  if (!input) {
+    throw new Error("Expected password field");
+  }
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+it("maps a native current-password rejection to its field, translates it, and locks uncertain retry in the real FormDialog", async () => {
+  const router = await mount();
+  await act(async () => router.navigate({ to: "/account", search: { section: "security" } }));
+  await act(async () => button("Change password").click());
+  await vi.waitFor(() =>
+    expect(document.querySelector('input[autocomplete="current-password"]')).not.toBeNull(),
+  );
+  await fillPassword("current-password", "wrong-current-password");
+  await fillPassword("new-password", "new-valid-password");
+  await fillPassword("new-password", "new-valid-password", 1);
+  let attempts = 0;
+  let uncertain = false;
+  vi.mocked(fetch).mockImplementation(async () => {
+    attempts++;
+    if (uncertain) {
+      throw new TypeError("offline");
+    }
+    return Response.json(
+      { code: "INVALID_PASSWORD", message: "Private native text" },
+      { status: 400 },
+    );
+  });
+  const submit = () => {
+    const control = document.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (!control) {
+      throw new Error("Expected password submit");
+    }
+    return control;
+  };
+  await act(async () => submit().click());
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain("The current password is incorrect."),
+  );
+  expect(document.body.textContent).not.toContain("Private native text");
+  await act(async () => router.options.context.i18n.changeLanguage("zh-CN"));
+  expect(document.body.textContent).toContain("当前密码不正确");
+  await act(async () => router.options.context.i18n.changeLanguage("en"));
+  await fillPassword("current-password", "different-current-password");
+  uncertain = true;
+  await vi.waitFor(() =>
+    expect(document.body.textContent).not.toContain("The current password is incorrect."),
+  );
+  await act(async () => submit().click());
+  await vi.waitFor(() => expect(attempts).toBe(2));
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain("We could not confirm the result"),
+  );
+  expect(submit().getAttribute("aria-disabled")).toBe("true");
+  expect(attempts).toBe(2);
+  expect(document.body.textContent).toContain("We could not confirm the result");
+  expect(button("Reload page")).toBeDefined();
+  await act(async () => submit().click());
+  expect(attempts).toBe(2);
+});
+
+it("announces a confirmed password change through the shared success message", async () => {
+  const router = await mount();
+  await act(async () => router.navigate({ to: "/account", search: { section: "security" } }));
+  await act(async () => button("Change password").click());
+  await vi.waitFor(() =>
+    expect(document.querySelector('input[autocomplete="current-password"]')).not.toBeNull(),
+  );
+  await fillPassword("current-password", "current-password-value");
+  await fillPassword("new-password", "new-valid-password");
+  await fillPassword("new-password", "new-valid-password", 1);
+  const success = vi.spyOn(message, "success");
+  vi.mocked(fetch).mockImplementation(async (url) => {
+    const path = url instanceof Request ? url.url : String(url);
+    if (path.endsWith("/change-password")) {
+      return Response.json({ token: "rotated", user: { id: ACCOUNT.id } });
+    }
+    if (path === "/api/rpc/account/me") {
+      return Response.json({ json: ACCOUNT });
+    }
+    if (path === "/api/rpc/account/listSessions") {
+      return Response.json({ json: { items: [] } });
+    }
+    throw new Error("Unexpected request");
+  });
+  await act(async () =>
+    document.querySelector<HTMLButtonElement>('button[type="submit"]')?.click(),
+  );
+  await vi.waitFor(() => expect(success).toHaveBeenCalledWith("Your password was changed."));
+});
+
+it("validates an empty Profile name with form feedback instead of native constraint UI", async () => {
+  await mount();
+  await changeName("");
+  await act(async () => button("Save").click());
+  await vi.waitFor(() =>
+    expect(document.querySelector('input[name="name"]')?.getAttribute("aria-invalid")).toBe("true"),
+  );
+  expect(fetch).not.toHaveBeenCalledWith("/api/rpc/account/updateProfile", expect.anything());
+});
+
+it("clears only edited Profile server feedback and keeps uncertain writes locked with reload recovery", async () => {
+  await mount();
+  await changeName("Rejected name");
+  let attempts = 0;
+  vi.mocked(fetch).mockImplementation(async () => {
+    attempts++;
+    if (attempts > 1) {
+      throw new TypeError("offline");
+    }
+    return Response.json(
+      {
+        json: {
+          defined: true,
+          code: "BAD_REQUEST",
+          message: TENON_ERRORS.BAD_REQUEST.message,
+          data: {
+            tenon: {
+              ...TENON_ERRORS.BAD_REQUEST,
+              data: { issues: [{ path: ["name"], code: VALIDATION_RULES.INVALID_VALUE.code }] },
+            },
+          },
+        },
+      },
+      { status: 400 },
+    );
+  });
+  await act(async () => button("Save").click());
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Check this field."));
+  expect(document.querySelector('input[name="name"]')?.getAttribute("aria-invalid")).toBe("true");
+  await changeName("Changed name");
+  await vi.waitFor(() => expect(document.body.textContent).not.toContain("Check this field."));
+  await act(async () => button("Save").click());
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain("We could not confirm the result"),
+  );
+  await changeName("Still uncertain");
+  expect(button("Save").disabled).toBe(true);
+  expect(button("Reload page")).toBeDefined();
+  await act(async () => button("Save").click());
+  expect(attempts).toBe(2);
+});

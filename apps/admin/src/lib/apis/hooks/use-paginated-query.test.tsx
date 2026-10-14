@@ -44,6 +44,7 @@ const ACCOUNT: Parameters<typeof setCachedAccount>[1] = {
   name: "Admin",
   email: "admin@example.test",
   locale: "en",
+  lastSignInAt: null,
   isPasswordSetupRequired: false,
   isSuperAdmin: false,
   permissions: [],

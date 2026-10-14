@@ -48,6 +48,7 @@ function createEditor({ isGuest = false } = {}) {
     email: "editor@example.test",
     name: "Editor",
     locale: "en",
+    lastSignInAt: null,
     isPasswordSetupRequired: false,
     isSuperAdmin: false,
     appearance: DEFAULT_APPEARANCE,

@@ -1,9 +1,10 @@
 import { eq } from "drizzle-orm";
-import { beforeAll, expect, it, vi } from "vite-plus/test";
+import { beforeAll, expect, inject, it, vi } from "vite-plus/test";
 
 import { userPreferences } from "#/infra/db/schema/account.table.ts";
 import { accounts, sessions, users } from "#/infra/db/schema/auth.table.ts";
 import { createLogger } from "#/infra/log/logger.factory.ts";
+import { createTestDatabase } from "#test/database.ts";
 import {
   createAuthRequest,
   createRpcClient,
@@ -86,6 +87,7 @@ it("signs in a database-generated user and returns only the account contract fie
     appearance: appearanceSchema.parse({}),
     locale: "en",
     permissions: [],
+    lastSignInAt: expect.any(String),
   });
   expect(getSession).toHaveBeenCalledTimes(1);
 });
@@ -102,6 +104,7 @@ it("returns all permissions for a super administrator and refreshes them through
     locale: "en",
     appearance: appearanceSchema.parse({}),
     permissions: [...PERMISSIONS],
+    lastSignInAt: expect.any(String),
   };
   await expect(client.account.me()).resolves.toStrictEqual(expected);
   await expect(client.account.updateLocale({ locale: "zh-CN" })).resolves.toStrictEqual({
@@ -120,6 +123,7 @@ it("returns all permissions for a super administrator and refreshes them through
     locale: "zh-CN",
     appearance,
     permissions: [],
+    lastSignInAt: expect.any(String),
     isSuperAdmin: false,
   });
 });
@@ -142,6 +146,7 @@ it("rejects the same previously valid cookie after signing out", async () => {
     appearance: appearanceSchema.parse({}),
     locale: "en",
     permissions: [],
+    lastSignInAt: expect.any(String),
   });
 
   const response = await runtime.request(createAuthRequest("/api/auth/sign-out", {}, { cookie }));
@@ -302,6 +307,7 @@ it("reports pending first-password setup through account.me", async () => {
     appearance: appearanceSchema.parse({}),
     locale: "en",
     permissions: [],
+    lastSignInAt: expect.any(String),
   });
 });
 
@@ -344,6 +350,7 @@ it("completes first-password setup, keeps the calling session and revokes the ot
     appearance: appearanceSchema.parse({}),
     locale: "en",
     permissions: [],
+    lastSignInAt: expect.any(String),
   });
   await expect(otherClient.account.me()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   expect(await countSessions(user.id)).toBe(1);
@@ -516,6 +523,7 @@ it("creates one preference on concurrent first saves, reuses it and leaves authe
     appearance: appearanceSchema.parse({}),
     locale: "zh-CN",
     permissions: [],
+    lastSignInAt: expect.any(String),
   };
   const saves = await Promise.all([
     client.account.updateLocale({ locale: "zh-CN" }),
@@ -555,9 +563,10 @@ it("creates one preference on concurrent first saves, reuses it and leaves authe
     locale: "en",
   });
   expect(updated[0]?.updatedAt.getTime()).toBeGreaterThan(0);
-  expect(await runtime.db.query.users.findFirst({ where: { id: user.id } })).toStrictEqual(
-    original,
-  );
+  expect(await runtime.db.query.users.findFirst({ where: { id: user.id } })).toStrictEqual({
+    ...original,
+    lastSignInAt: expect.any(Date),
+  });
 });
 
 it("rejects locale writes without full authentication or with invalid or target-user input", async () => {
@@ -604,13 +613,14 @@ it("keeps locale writes behind account RPC when generic auth user updates includ
   await client.account.updateLocale({ locale: "zh-CN" });
   const original = await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } });
   for (const locale of ["en", "invalid", "", null]) {
-    await runtime.request(
+    const response = await runtime.request(
       createAuthRequest(
         "/api/auth/update-user",
         { locale, preferences: { locale }, userId: crypto.randomUUID() },
         { cookie },
       ),
     );
+    expect(response.status).toBe(404);
     expect(
       await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } }),
     ).toStrictEqual(original);
@@ -696,16 +706,17 @@ it("merges concurrent appearance fields, returns the full account and preserves 
   const secondSession = await requestSignIn(email, password);
   await expect(
     createRpcClient(runtime.request, { cookie: getSessionCookie(secondSession) }).account.me(),
-  ).resolves.toStrictEqual(saved);
+  ).resolves.toStrictEqual({ ...saved, lastSignInAt: expect.any(String) });
   await expect(
     createRpcClient(runtime.request, { cookie: other.cookie }).account.me(),
   ).resolves.toMatchObject({ appearance: appearanceSchema.parse({}) });
   expect(
     await runtime.db.query.userPreferences.findMany({ where: { userId: other.user.id } }),
   ).toStrictEqual([]);
-  expect(await runtime.db.query.users.findFirst({ where: { id: user.id } })).toStrictEqual(
-    originalUser,
-  );
+  expect(await runtime.db.query.users.findFirst({ where: { id: user.id } })).toStrictEqual({
+    ...originalUser,
+    lastSignInAt: expect.any(Date),
+  });
 });
 
 it("atomically retains sparse Form intent and unrelated options through concurrent setting and clearing", async () => {
@@ -1045,3 +1056,440 @@ it("projects unknown stored layout keys away while keeping subsequent preference
   ).toStrictEqual({ layout: { tabs: false, breadcrumb: false, retiredSidebarMode: "legacy" } });
   expect(log).not.toHaveBeenCalled();
 });
+
+it("renames an ordinary or super-admin caller with a complete ACK and self-target audit", async () => {
+  for (const isSuperAdmin of [false, true]) {
+    const { user, cookie } = await signIn({ isSuperAdmin });
+    const requestId = crypto.randomUUID();
+    const client = createRpcClient(runtime.request, { cookie, "x-request-id": requestId });
+    const before = await client.account.me();
+    const appearance = await client.account.updatePreferences({
+      isWatermarkEnabled: true,
+      hasWatermarkAccountName: true,
+    });
+    const updated = await client.account.updateProfile({ name: "  Renamed member  " });
+    expect(updated).toStrictEqual({
+      ...before,
+      appearance: appearance.appearance,
+      name: "Renamed member",
+    });
+    expect(await client.account.me()).toStrictEqual(updated);
+    await client.account.updateProfile({ name: "Renamed member" });
+    const audits = await runtime.db.query.auditLogs.findMany({
+      where: { requestId },
+      orderBy: { occurredAt: "asc" },
+    });
+    expect(audits).toMatchObject([
+      {
+        actorId: user.id,
+        targetId: user.id,
+        action: "user.update",
+        outcome: "success",
+        details: { changes: { name: { from: user.name, to: "Renamed member" } } },
+      },
+      {
+        actorId: user.id,
+        targetId: user.id,
+        action: "user.update",
+        outcome: "success",
+        details: { changes: {} },
+      },
+    ]);
+    expect(audits).toHaveLength(2);
+  }
+});
+
+it("lists safe own unexpired sessions without native freshness and protects current UUID values", async () => {
+  const { user, cookie } = await signIn();
+  const other = await signIn();
+  const current = await runtime.db.query.sessions.findFirst({ where: { userId: user.id } });
+  if (!current) {
+    throw new Error("Expected current session");
+  }
+  const [old, expired] = await runtime.db
+    .insert(sessions)
+    .values([
+      {
+        userId: user.id,
+        token: crypto.randomUUID(),
+        expiresAt: new Date(Date.now() + 86400000),
+        createdAt: new Date(Date.now() - 172800000),
+        ipAddress: "",
+        userAgent: "",
+      },
+      { userId: user.id, token: crypto.randomUUID(), expiresAt: new Date(Date.now() - 1000) },
+    ])
+    .returning();
+  if (!old || !expired) {
+    throw new Error("Expected session fixtures");
+  }
+  const client = createRpcClient(runtime.request, { cookie });
+  const listed = await client.account.listSessions();
+  expect(listed.items).toHaveLength(2);
+  expect(listed.items.find(({ id }) => id === old.id)).toStrictEqual({
+    id: old.id,
+    ipAddress: null,
+    userAgent: null,
+    createdAt: old.createdAt.toISOString(),
+    lastActiveAt: old.updatedAt.toISOString(),
+    isCurrent: false,
+  });
+  expect(listed.items.find(({ id }) => id === current.id)?.isCurrent).toBe(true);
+  for (const item of listed.items) {
+    expect(Object.keys(item).sort()).toStrictEqual([
+      "createdAt",
+      "id",
+      "ipAddress",
+      "isCurrent",
+      "lastActiveAt",
+      "userAgent",
+    ]);
+  }
+  const foreign = await runtime.db.query.sessions.findFirst({ where: { userId: other.user.id } });
+  if (!foreign) {
+    throw new Error("Expected foreign session");
+  }
+  for (const sessionId of [current.id, current.id.toUpperCase(), foreign.id, crypto.randomUUID()]) {
+    await expect(client.account.revokeSession({ sessionId })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+  }
+  expect((await client.account.me()).id).toBe(user.id);
+  await expect(client.account.revokeSession({ sessionId: old.id })).resolves.toBeUndefined();
+  expect(await runtime.db.query.sessions.findFirst({ where: { id: old.id } })).toBeUndefined();
+  const replacement = await runtime.db
+    .insert(sessions)
+    .values({
+      userId: user.id,
+      token: crypto.randomUUID(),
+      expiresAt: new Date(Date.now() + 86400000),
+    })
+    .returning();
+  expect(replacement).toHaveLength(1);
+  await expect(client.account.revokeOtherSessions()).resolves.toBeUndefined();
+  expect(
+    (await runtime.db.query.sessions.findMany({ where: { userId: user.id } })).map(({ id }) => id),
+  ).toStrictEqual([current.id]);
+  await expect(client.account.revokeOtherSessions()).resolves.toBeUndefined();
+  expect((await client.account.listSessions()).items.map(({ id }) => id)).toStrictEqual([
+    current.id,
+  ]);
+  expect((await createRpcClient(runtime.request, { cookie: other.cookie }).account.me()).id).toBe(
+    other.user.id,
+  );
+});
+
+it("requires full authentication and strict inputs on all account self-service procedures", async () => {
+  const pending = await signIn({ isPasswordSetupRequired: true });
+  const disabled = await signIn();
+  const deleted = await signIn();
+  await runtime.db
+    .update(users)
+    .set({ disabledAt: new Date() })
+    .where(eq(users.id, disabled.user.id));
+  await runtime.db
+    .update(users)
+    .set({ deletedAt: new Date(), disabledAt: new Date() })
+    .where(eq(users.id, deleted.user.id));
+  for (const [cookie, code] of [
+    ["", "UNAUTHORIZED"],
+    [pending.cookie, "PASSWORD_SETUP_REQUIRED"],
+    [disabled.cookie, "ACCOUNT_DISABLED"],
+    [deleted.cookie, "UNAUTHORIZED"],
+  ] as const) {
+    const client = createRpcClient(runtime.request, { cookie });
+    const requests = [
+      () => client.account.updateProfile({ name: "Forbidden" }),
+      () => client.account.listSessions(),
+      () => client.account.revokeSession({ sessionId: crypto.randomUUID() }),
+      () => client.account.revokeOtherSessions(),
+    ];
+    expect(requests).toHaveLength(4);
+    for (const request of requests) {
+      await expect(request()).rejects.toMatchObject({ code });
+    }
+  }
+  const active = await signIn();
+  const invalid = [
+    { operation: "updateProfile", input: { name: "" } },
+    { operation: "updateProfile", input: { name: "a".repeat(101) } },
+    { operation: "updateProfile", input: { name: "Member", userId: active.user.id } },
+    { operation: "listSessions", input: { userId: active.user.id } },
+    { operation: "revokeSession", input: { sessionId: "invalid" } },
+    { operation: "revokeOtherSessions", input: {} },
+  ];
+  expect(invalid).toHaveLength(6);
+  for (const { operation, input } of invalid) {
+    const response = await runtime.request(
+      new Request(`${TEST_ORIGIN}/api/rpc/account/${operation}`, {
+        method: "POST",
+        headers: { cookie: active.cookie, "content-type": "application/json" },
+        body: JSON.stringify({ json: input }),
+      }),
+    );
+    expect(response.status).toBe(400);
+  }
+});
+
+it("rechecks lifecycle and owned current session after a real user-lock wait", async () => {
+  const operations = ["updateProfile", "revokeSession", "revokeOtherSessions"] as const;
+  expect(operations).toHaveLength(3);
+  for (const operation of operations) {
+    for (const mutation of ["revoke", "disable", "pending", "delete"] as const) {
+      const { user, cookie } = await signIn();
+      const [other] = await runtime.db
+        .insert(sessions)
+        .values({
+          userId: user.id,
+          token: crypto.randomUUID(),
+          expiresAt: new Date(Date.now() + 86400000),
+        })
+        .returning();
+      if (!other) {
+        throw new Error("Expected target session");
+      }
+      const held = await runtime.pool.connect();
+      try {
+        await held.query("begin");
+        const {
+          rows: [backend],
+        } = await held.query<{ pid: number }>("select pg_backend_pid() as pid");
+        if (!backend) {
+          throw new Error("Expected database backend");
+        }
+        await held.query("select id from users where id=$1 for update", [user.id]);
+        const client = createRpcClient(runtime.request, { cookie });
+        let request;
+        if (operation === "updateProfile") {
+          request = client.account.updateProfile({ name: "Stale rename" });
+        } else if (operation === "revokeSession") {
+          request = client.account.revokeSession({ sessionId: other.id });
+        } else {
+          request = client.account.revokeOtherSessions();
+        }
+        const outcome = Promise.allSettled([request]);
+        await vi.waitFor(
+          async () => {
+            const waiting = await runtime.pool.query(
+              "select pid from pg_stat_activity where $1=any(pg_blocking_pids(pid))",
+              [backend.pid],
+            );
+            expect(waiting.rowCount).toBeGreaterThan(0);
+          },
+          { timeout: 5000, interval: 10 },
+        );
+        if (mutation === "revoke") {
+          await held.query("delete from sessions where user_id=$1 and id<>$2", [user.id, other.id]);
+        } else if (mutation === "disable") {
+          await held.query("update users set disabled_at=now() where id=$1", [user.id]);
+        } else if (mutation === "pending") {
+          await held.query("update users set is_password_setup_required=true where id=$1", [
+            user.id,
+          ]);
+        } else {
+          await held.query("update users set deleted_at=now() where id=$1", [user.id]);
+        }
+        await held.query("commit");
+        const code = {
+          revoke: "UNAUTHORIZED",
+          disable: "ACCOUNT_DISABLED",
+          pending: "PASSWORD_SETUP_REQUIRED",
+          delete: "UNAUTHORIZED",
+        }[mutation];
+        expect(await outcome).toMatchObject([{ status: "rejected", reason: { code } }]);
+        expect((await runtime.db.query.users.findFirst({ where: { id: user.id } }))?.name).toBe(
+          user.name,
+        );
+        expect(
+          await runtime.db.query.sessions.findFirst({ where: { id: other.id } }),
+        ).toBeDefined();
+      } finally {
+        await held.query("rollback");
+        held.release();
+      }
+    }
+  }
+});
+
+it("rolls back self-rename and session-only administration when success audit or complete projection fails", async () => {
+  const database = await createTestDatabase(inject("databaseServerUrl"));
+  const isolated = createTestRuntime({ databaseUrl: database.url });
+  try {
+    const password = crypto.randomUUID();
+    const admin = await isolated.auth.api.createUser({
+      body: {
+        email: `${crypto.randomUUID()}@rollback.test`,
+        password,
+        name: "Before rename",
+        data: { isSuperAdmin: true },
+      },
+    });
+    const target = await isolated.auth.api.createUser({
+      body: { email: `${crypto.randomUUID()}@rollback.test`, password, name: "Target" },
+    });
+    const response = await isolated.request(
+      createAuthRequest(
+        "/api/auth/sign-in/email",
+        { email: admin.user.email, password },
+        { "x-real-ip": "192.0.2.230" },
+      ),
+    );
+    await isolated.request(
+      createAuthRequest(
+        "/api/auth/sign-in/email",
+        { email: target.user.email, password },
+        { "x-real-ip": "192.0.2.231" },
+      ),
+    );
+    const client = createRpcClient(isolated.request, { cookie: getSessionCookie(response) });
+    const targetSessions = await isolated.db.query.sessions.findMany({
+      where: { userId: target.user.id },
+    });
+    await isolated.pool.query(
+      "alter table audit_logs add constraint reject_success_fixture check(false) not valid",
+    );
+    await expect(client.account.updateProfile({ name: "Must roll back" })).rejects.toMatchObject({
+      code: "INTERNAL_SERVER_ERROR",
+    });
+    expect((await isolated.db.query.users.findFirst({ where: { id: admin.user.id } }))?.name).toBe(
+      "Before rename",
+    );
+    await expect(client.user.revokeSessions({ userId: target.user.id })).rejects.toMatchObject({
+      code: "INTERNAL_SERVER_ERROR",
+    });
+    expect(
+      await isolated.db.query.sessions.findMany({ where: { userId: target.user.id } }),
+    ).toStrictEqual(targetSessions);
+    expect(await isolated.db.query.auditLogs.findMany()).toStrictEqual([]);
+    await isolated.pool.query("alter table audit_logs drop constraint reject_success_fixture");
+    await isolated.db
+      .insert(userPreferences)
+      .values({ userId: admin.user.id, appearanceOptions: { radius: 99 } });
+    await expect(
+      client.account.updateProfile({ name: "Projection rolls back" }),
+    ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+    expect((await isolated.db.query.users.findFirst({ where: { id: admin.user.id } }))?.name).toBe(
+      "Before rename",
+    );
+    expect(await isolated.db.query.auditLogs.findMany()).toStrictEqual([]);
+  } finally {
+    await isolated.pool.end();
+    await database.drop();
+  }
+});
+
+const EXPIRING_ACCOUNT_OPERATIONS = [
+  "updateProfile",
+  "revokeSession",
+  "revokeOtherSessions",
+] as const;
+it("covers all three own mutation expiry boundaries", () => {
+  expect(EXPIRING_ACCOUNT_OPERATIONS).toHaveLength(3);
+});
+it.each(EXPIRING_ACCOUNT_OPERATIONS)(
+  "rejects account.%s when the current session naturally expires during its real lock wait",
+  async (operation) => {
+    const { user, cookie } = await signIn();
+    const client = createRpcClient(runtime.request, { cookie });
+
+    const current = await runtime.db.query.sessions.findFirst({ where: { userId: user.id } });
+    if (!current) {
+      throw new Error("Expected current session");
+    }
+    const [other] = await runtime.db
+      .insert(sessions)
+      .values({
+        userId: user.id,
+        token: crypto.randomUUID(),
+        expiresAt: new Date(Date.now() + 86400000),
+      })
+      .returning();
+    if (!other) {
+      throw new Error("Expected other session");
+    }
+    const beforeUser = await runtime.db.query.users.findFirst({ where: { id: user.id } });
+    const held = await runtime.pool.connect();
+    try {
+      await held.query("begin");
+      const {
+        rows: [backend],
+      } = await held.query<{ pid: number }>("select pg_backend_pid() as pid");
+      if (!backend) {
+        throw new Error("Expected database backend");
+      }
+      await held.query("select id from users where id=$1 for update", [user.id]);
+      let request;
+      if (operation === "updateProfile") {
+        request = client.account.updateProfile({ name: "Expired caller rename" });
+      } else if (operation === "revokeSession") {
+        request = client.account.revokeSession({ sessionId: other.id });
+      } else {
+        request = client.account.revokeOtherSessions();
+      }
+      const outcome = Promise.allSettled([request]);
+      let blockedPid: number | undefined;
+      await vi.waitFor(
+        async () => {
+          const waiting = await runtime.pool.query<{ pid: number; wasValidAtStart: boolean }>(
+            'select a.pid, s.expires_at>a.xact_start as "wasValidAtStart" from pg_stat_activity a join sessions s on s.id=$2 where $1=any(pg_blocking_pids(a.pid))',
+            [backend.pid, current.id],
+          );
+          expect(waiting.rows).toHaveLength(1);
+          expect(waiting.rows[0]?.wasValidAtStart).toBe(true);
+          blockedPid = waiting.rows[0]?.pid;
+        },
+        { timeout: 5000, interval: 10 },
+      );
+      if (blockedPid === undefined) {
+        throw new Error("Expected blocked caller transaction");
+      }
+      // The caller already passed middleware and began its transaction; expiry remains in the future.
+      await held.query(
+        "update sessions set expires_at=clock_timestamp()+interval '100 milliseconds' where id=$1",
+        [current.id],
+      );
+      const startsValid = await held.query<{
+        isUnexpired: boolean;
+        isAfterTransactionStart: boolean;
+      }>(
+        'select expires_at>clock_timestamp() as "isUnexpired", expires_at>(select xact_start from pg_stat_activity where pid=$2) as "isAfterTransactionStart" from sessions where id=$1',
+        [current.id, blockedPid],
+      );
+      expect(startsValid.rows).toStrictEqual([
+        { isUnexpired: true, isAfterTransactionStart: true },
+      ]);
+      // Observe natural database-clock expiry, then release the lock; no guessed sleep establishes it.
+      await vi.waitFor(
+        async () => {
+          const expired = await held.query<{
+            isExpired: boolean;
+            transactionTimeStillAdmits: boolean;
+          }>(
+            'select expires_at<=clock_timestamp() as "isExpired", expires_at>(select xact_start from pg_stat_activity where pid=$2) as "transactionTimeStillAdmits" from sessions where id=$1',
+            [current.id, blockedPid],
+          );
+          expect(expired.rows).toStrictEqual([
+            { isExpired: true, transactionTimeStillAdmits: true },
+          ]);
+        },
+        { timeout: 5000, interval: 10 },
+      );
+      await held.query("commit");
+      expect(await outcome).toMatchObject([
+        { status: "rejected", reason: { code: "UNAUTHORIZED" } },
+      ]);
+      expect(await runtime.db.query.users.findFirst({ where: { id: user.id } })).toStrictEqual(
+        beforeUser,
+      );
+      expect(await runtime.db.query.sessions.findFirst({ where: { id: other.id } })).toStrictEqual(
+        other,
+      );
+      expect(
+        await runtime.db.query.auditLogs.findMany({ where: { actorId: user.id } }),
+      ).toStrictEqual([]);
+    } finally {
+      await held.query("rollback");
+      held.release();
+    }
+  },
+);

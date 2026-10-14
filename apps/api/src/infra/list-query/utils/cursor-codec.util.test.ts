@@ -101,3 +101,24 @@ it("rejects wrong scalar types and invalid dates for the selected database colum
     boolean.decode(wireCursor({ s: "emailVerified", k: ["false", id] }), "after"),
   ).toThrow(TenonValidationException);
 });
+
+it("admits only the lowest-null timestamp mapping's private sentinel", () => {
+  const codec = createCursorCodec("lastSignInAt", {
+    column: users.disabledAt,
+    sortNulls: "lowest",
+  });
+  for (const value of ["-infinity", "2026-10-14T00:00:00.123456Z"]) {
+    expect(codec.decode(codec.encode(value, id), "after")).toStrictEqual({ value, id });
+  }
+  for (const value of [null, "infinity", "-Infinity", "NaN", "0000-01-01T00:00:00Z"]) {
+    expect(() => codec.decode(wireCursor({ s: "lastSignInAt", k: [value, id] }), "before")).toThrow(
+      TenonValidationException,
+    );
+  }
+  expect(() =>
+    createCursorCodec("createdAt", users.createdAt).decode(
+      wireCursor({ s: "createdAt", k: ["-infinity", id] }),
+      "after",
+    ),
+  ).toThrow(TenonValidationException);
+});

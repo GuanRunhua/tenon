@@ -95,6 +95,7 @@ const USER_PAGE: z.output<typeof userSearchConfig.offsetOutput> = {
       status: "deleted",
       isSuperAdmin: false,
       roles: [],
+      lastSignInAt: null,
       createdAt: "2026-10-01T00:00:00Z",
     },
   ],

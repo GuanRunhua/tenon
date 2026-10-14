@@ -99,4 +99,9 @@ export const userContract = {
     })
     .input(userTargetSchema)
     .output(userTargetSchema),
+  revokeSessions: base
+    .meta(access(USER_POLICIES.revokeSessions))
+    .errors(USER_TARGET_ERRORS)
+    .input(userTargetSchema)
+    .output(userTargetSchema),
 };

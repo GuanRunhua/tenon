@@ -1,4 +1,5 @@
 import { os } from "#/infra/orpc/orpc.base.ts";
+import { createAuditRequest } from "#/modules/audit-log/utils/audit-request.util.ts";
 
 import {
   completePasswordSetup,
@@ -6,6 +7,10 @@ import {
   getSignInOptions,
   updateLocale,
   updatePreferences,
+  updateProfile,
+  getAccountSessions,
+  revokeAccountSession,
+  revokeOtherAccountSessions,
 } from "./services/account.service.ts";
 
 export const accountRouter = {
@@ -21,5 +26,17 @@ export const accountRouter = {
   ),
   signInOptions: os.account.signInOptions.handler(({ context }) =>
     getSignInOptions(context.config),
+  ),
+  updateProfile: os.account.updateProfile.handler(({ context, input }) =>
+    updateProfile(context.db, context.actor, context.sessionId, createAuditRequest(context), input),
+  ),
+  listSessions: os.account.listSessions.handler(({ context }) =>
+    getAccountSessions(context.db, context.actor, context.sessionId),
+  ),
+  revokeSession: os.account.revokeSession.handler(({ context, input }) =>
+    revokeAccountSession(context.db, context.actor, context.sessionId, input),
+  ),
+  revokeOtherSessions: os.account.revokeOtherSessions.handler(({ context }) =>
+    revokeOtherAccountSessions(context.db, context.actor, context.sessionId),
   ),
 };

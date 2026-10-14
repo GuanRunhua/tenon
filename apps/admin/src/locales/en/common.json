@@ -29,6 +29,7 @@
     "cannotConnect": "Cannot connect to the server. Try again later.",
     "resetLinkInvalid": "This reset link is invalid, expired or already used. Request a new one.",
     "resetUnavailable": "Password reset is unavailable. Contact your administrator.",
+    "invalidPassword": "The current password is incorrect.",
     "passwordAlreadySet": "Password setup is already complete. Reload to continue.",
     "userProtected": "This user cannot be modified.",
     "userStateConflict": "The user's current state does not allow this operation.",
@@ -68,7 +69,9 @@
     "newPassword": "New password",
     "confirmPassword": "Confirm new password",
     "showPassword": "Show password",
-    "hidePassword": "Hide password"
+    "hidePassword": "Hide password",
+    "name": "Name",
+    "currentPassword": "Current password"
   },
   "passwordRules": {
     "minLength": "At least {{min}} characters",
@@ -102,7 +105,8 @@
     "searchTitle": "Search pages",
     "searchNote": "Find a page you can access.",
     "searchPlaceholder": "Type a page name…",
-    "searchEmpty": "No matching pages"
+    "searchEmpty": "No matching pages",
+    "account": "My account"
   },
   "account": {
     "signOut": "Sign out",
@@ -125,7 +129,8 @@
   },
   "toast": {
     "close": "Close notification",
-    "notifications": "Notifications"
+    "notifications": "Notifications",
+    "messages": "Messages"
   },
   "tabs": {
     "openPages": "Open pages",

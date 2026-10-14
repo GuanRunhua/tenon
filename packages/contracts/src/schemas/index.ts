@@ -112,3 +112,19 @@ export {
   localizedTextPatchSchema,
 } from "#/common/schemas/localized-text.schema.ts";
 export type { LocalizedText, LocalizedTextPatch } from "#/common/schemas/localized-text.schema.ts";
+
+export { updateProfileInputSchema } from "#/modules/account/schemas/update-profile.schema.ts";
+export type { UpdateProfileInput } from "#/modules/account/schemas/update-profile.schema.ts";
+export {
+  accountSessionSchema,
+  listSessionsInputSchema,
+  listSessionsOutputSchema,
+  revokeSessionInputSchema,
+  revokeSessionOutputSchema,
+  revokeOtherSessionsInputSchema,
+  revokeOtherSessionsOutputSchema,
+} from "#/modules/account/schemas/account-sessions.schema.ts";
+export type {
+  AccountSession,
+  RevokeSessionInput,
+} from "#/modules/account/schemas/account-sessions.schema.ts";

@@ -4,8 +4,8 @@ import { TENON_ERRORS } from "./tenon-errors.constants.ts";
 
 it("keeps registered keys, numbers and semantic domains unique", () => {
   const entries = Object.entries(TENON_ERRORS);
-  expect(entries).toHaveLength(25);
-  expect(new Set(entries.map(([, definition]) => definition.codeNumber)).size).toBe(25);
+  expect(entries).toHaveLength(26);
+  expect(new Set(entries.map(([, definition]) => definition.codeNumber)).size).toBe(26);
   const domains = {
     UNAUTHORIZED: 10,
     FORBIDDEN: 10,
@@ -18,6 +18,7 @@ it("keeps registered keys, numbers and semantic domains unique", () => {
     PASSWORD_SETUP_REQUIRED: 11,
     INVALID_EMAIL_OR_PASSWORD: 12,
     INVALID_TOKEN: 12,
+    INVALID_PASSWORD: 12,
     RESET_PASSWORD_DISABLED: 12,
     TOO_MANY_REQUESTS: 12,
     PASSWORD_REUSED: 20,
@@ -95,4 +96,13 @@ it.each(USER_ERROR_IDENTITIES)("registers the stable user error $code", (identit
   expect(definition && Object.hasOwn(definition, "data")).toBe(
     identity.code === "EMAIL_BELONGS_TO_DELETED_USER",
   );
+});
+
+it("registers wrong-current-password feedback as native presentation only", () => {
+  expect(TENON_ERRORS).toHaveProperty("INVALID_PASSWORD", {
+    code: "INVALID_PASSWORD",
+    codeNumber: 12005,
+    kind: "business",
+    message: "The current password is incorrect.",
+  });
 });

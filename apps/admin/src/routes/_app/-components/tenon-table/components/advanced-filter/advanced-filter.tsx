@@ -1,5 +1,5 @@
 import { Tabs } from "@base-ui/react/tabs";
-import { revalidateLogic, useForm, useStore } from "@tanstack/react-form";
+import { revalidateLogic, useForm, useSelector } from "@tanstack/react-form";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
@@ -88,7 +88,7 @@ export function AdvancedFilter<Config extends SearchConfig>({
       }
     },
   });
-  const ordinary = useStore(form.store, (state) => state.values.values);
+  const ordinary = useSelector(form.store, (state) => state.values.values);
   const normalResult = toOrdinaryFilterTree(ordinary, config);
   const builderResult = builder
     ? toFilterTree<Config["filters"]>(builder, config.filters)

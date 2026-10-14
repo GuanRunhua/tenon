@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { PageHeader } from "#/components/layout/page-header/page-header.tsx";
+import { useCurrentAccount } from "#/hooks/use-current-account.ts";
 
 export const Route = createFileRoute("/_app/")({
   staticData: { title: "navigation.home", nav: { icon: RiHome5Line, group: "home", order: 0 } },
@@ -13,5 +14,6 @@ export const Route = createFileRoute("/_app/")({
 function HomePage() {
   const { t } = useTranslation();
   const { me } = Route.useRouteContext();
-  return <PageHeader title={t("home.welcome", { name: me.name })} />;
+  const { account } = useCurrentAccount();
+  return <PageHeader title={t("home.welcome", { name: (account ?? me).name })} />;
 }

@@ -46,6 +46,7 @@ export type PageTabsState = TabsState & {
   activateTab: (path: string) => Promise<void>;
   closeTabs: (path: string, mode: TabCloseMode) => Promise<void>;
   refreshTab: (path: string) => Promise<void>;
+  registerBeforeRefresh: (confirm: () => Promise<boolean>) => () => void;
   moveTab: (path: string, direction: -1 | 1) => void;
   reorderTabs: (paths: readonly string[]) => void;
   reportTitle: (path: string, title: string) => void;

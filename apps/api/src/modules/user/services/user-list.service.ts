@@ -18,6 +18,7 @@ const USER_LIST = createListQuery(userSearchConfig, users, (table) => ({
   name: table.name,
   email: table.email,
   createdAt: table.createdAt,
+  lastSignInAt: { column: table.lastSignInAt, sortNulls: "lowest" },
   status: {
     type: VALUE_TYPES.ENUM,
     expression: sql`case when ${table.deletedAt} is not null then ${USER_STATUS.DELETED} when ${table.disabledAt} is not null then ${USER_STATUS.DISABLED} when ${table.isPasswordSetupRequired} then ${USER_STATUS.PASSWORD_SETUP_REQUIRED} else ${USER_STATUS.ACTIVE} end`,
@@ -29,6 +30,7 @@ const USER_COLUMNS = {
   email: true,
   isSuperAdmin: true,
   createdAt: true,
+  lastSignInAt: true,
   isPasswordSetupRequired: true,
   disabledAt: true,
   deletedAt: true,
@@ -56,6 +58,7 @@ function projectUser(row: Pick<typeof users.$inferSelect, keyof typeof USER_COLU
     status: getAccountState(row),
     isSuperAdmin: row.isSuperAdmin,
     createdAt: row.createdAt.toISOString(),
+    lastSignInAt: row.lastSignInAt?.toISOString() ?? null,
   };
 }
 

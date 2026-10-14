@@ -29,6 +29,7 @@
     "cannotConnect": "无法连接服务器，请稍后再试。",
     "resetLinkInvalid": "此重置链接无效、已过期或已使用，请申请新链接。",
     "resetUnavailable": "暂时无法重置密码，请联系管理员。",
+    "invalidPassword": "当前密码不正确。",
     "passwordAlreadySet": "密码设置已完成，请重新加载页面后继续。",
     "userProtected": "此用户受保护，无法修改。",
     "userStateConflict": "用户当前状态不允许此操作。",
@@ -68,7 +69,9 @@
     "newPassword": "新密码",
     "confirmPassword": "确认新密码",
     "showPassword": "显示密码",
-    "hidePassword": "隐藏密码"
+    "hidePassword": "隐藏密码",
+    "name": "姓名",
+    "currentPassword": "当前密码"
   },
   "passwordRules": {
     "minLength": "至少 {{min}} 个字符",
@@ -102,7 +105,8 @@
     "searchTitle": "搜索页面",
     "searchNote": "查找当前有权访问的页面。",
     "searchPlaceholder": "输入页面名称…",
-    "searchEmpty": "没有匹配的页面"
+    "searchEmpty": "没有匹配的页面",
+    "account": "我的账号"
   },
   "account": {
     "signOut": "退出登录",
@@ -125,7 +129,8 @@
   },
   "toast": {
     "close": "关闭提示",
-    "notifications": "通知"
+    "notifications": "通知",
+    "messages": "消息"
   },
   "tabs": {
     "openPages": "已打开的页面",

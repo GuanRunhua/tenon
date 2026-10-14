@@ -1,5 +1,5 @@
 import NiceModal from "@ebay/nice-modal-react";
-import { useStore, getBy } from "@tanstack/react-form";
+import { useSelector, getBy } from "@tanstack/react-form";
 import type {
   DeepKeys,
   FormApi,
@@ -84,6 +84,7 @@ type FormDialogProps<
   className?: string;
   bodyClassName?: string;
   fieldsClassName?: string;
+  unconfirmedFeedback?: { message: ReactNode; recovery: ReactNode };
 }>;
 // The shell owns submission and acknowledgement; module fields keep their actual FormApi inference.
 export function FormDialog<
@@ -112,6 +113,7 @@ export function FormDialog<
   className,
   bodyClassName,
   fieldsClassName,
+  unconfirmedFeedback,
   onAcknowledged,
   returnFocus,
 }: FormDialogProps<
@@ -167,7 +169,7 @@ export function FormDialog<
   const serverValues = useRef(new Map<string, unknown>());
   const hasAcknowledged = useRef(false);
   const [isAcknowledged, setIsAcknowledged] = useState(false);
-  const canSubmit = useStore(form.store, (state) => state.canSubmit);
+  const canSubmit = useSelector(form.store, (state) => state.canSubmit);
   // Registered keys are checked against live FormApi metadata before updating server errors.
   const isRegistered = useCallback(
     (name: string): name is DeepKeys<Values> => Object.hasOwn(form.state.fieldMeta, name),
@@ -348,8 +350,12 @@ export function FormDialog<
                 <FormMessage
                   tone="error"
                   error={error}
-                  message={isUnconfirmedWrite(error) ? t("errors.listWriteUnconfirmed") : undefined}
-                  recovery={<></>}
+                  message={
+                    isUnconfirmedWrite(error)
+                      ? (unconfirmedFeedback?.message ?? t("errors.listWriteUnconfirmed"))
+                      : undefined
+                  }
+                  recovery={unconfirmedFeedback?.recovery ?? <></>}
                 />
                 <fieldset
                   disabled={isPending || isAcknowledged}

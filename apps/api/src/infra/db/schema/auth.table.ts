@@ -46,6 +46,7 @@ export const users = pgTable("users", {
   isPasswordSetupRequired: boolean("is_password_setup_required").default(false).notNull(),
   disabledAt: timestamp("disabled_at", { withTimezone: true }),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true }),
 });
 
 export const sessions = pgTable(

@@ -13,7 +13,7 @@ const OPERATION_CASES = [
     status: USER_STATUS.ACTIVE,
     isSuperAdmin: false,
     isSelf: false,
-    allowed: ["update", "disable", "delete", "resetPassword", "setRoles"],
+    allowed: ["update", "disable", "delete", "resetPassword", "setRoles", "revokeSessions"],
   },
   {
     status: USER_STATUS.ACTIVE,
@@ -27,7 +27,15 @@ const OPERATION_CASES = [
     status: USER_STATUS.PASSWORD_SETUP_REQUIRED,
     isSuperAdmin: false,
     isSelf: false,
-    allowed: ["update", "disable", "delete", "resetPassword", "setRoles", "sendSetupEmail"],
+    allowed: [
+      "update",
+      "disable",
+      "delete",
+      "resetPassword",
+      "setRoles",
+      "sendSetupEmail",
+      "revokeSessions",
+    ],
   },
   {
     status: USER_STATUS.PASSWORD_SETUP_REQUIRED,
@@ -81,7 +89,7 @@ it.each(OPERATION_CASES)(
   },
 );
 
-it("exports one status set and only the eight operations on an existing user", () => {
+it("exports one status set and only the nine operations on an existing user", () => {
   expect(USER_STATUSES).toStrictEqual(["active", "password-setup-required", "disabled", "deleted"]);
   expect(USER_OPERATIONS).toStrictEqual([
     "update",
@@ -92,5 +100,6 @@ it("exports one status set and only the eight operations on an existing user", (
     "resetPassword",
     "setRoles",
     "sendSetupEmail",
+    "revokeSessions",
   ]);
 });

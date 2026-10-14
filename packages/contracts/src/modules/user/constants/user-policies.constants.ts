@@ -13,4 +13,5 @@ export const USER_POLICIES = {
   resetPassword: { authorization: PERMISSION.USER.RESET_PASSWORD },
   setRoles: { authorization: AUTHORIZATION.SUPER_ADMIN },
   sendSetupEmail: { authorization: PERMISSION.USER.CREATE },
+  revokeSessions: { authorization: PERMISSION.USER.DISABLE },
 } as const satisfies Record<string, AccessPolicy>;

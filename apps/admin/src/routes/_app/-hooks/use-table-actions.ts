@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { createStore } from "zustand/vanilla";
 
 import { toast } from "#/components/ui/toast.tsx";
+import { message } from "#/lib/instances/message.instance.ts";
 import { getErrorMessageKey, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { WriteFeedback } from "#/routes/_app/-components/write-feedback/write-feedback.tsx";
 
@@ -92,7 +93,7 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
       });
     }
     // Acknowledgement drives presentation only; the owning API already invalidated its lists.
-    function onAcknowledged({ rowId, message, flashWhenVisible }: TableAcknowledgement) {
+    function onAcknowledged({ rowId, message: text, flashWhenVisible }: TableAcknowledgement) {
       if (!isMounted) {
         return;
       }
@@ -104,8 +105,8 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
           flash(rowId);
         }
       }
-      if (message) {
-        toast.add({ type: "success", description: message, timeout: 4000 });
+      if (text) {
+        message.success(text);
       }
     }
     // Query's DOM commit can remove a target after our frame; preserve focus only while still owned.

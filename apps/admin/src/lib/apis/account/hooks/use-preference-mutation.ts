@@ -47,6 +47,8 @@ export function usePreferenceMutation<Input>({
         // Preference ACKs own preferences; a newer access read remains the privilege authority.
         setCachedAccount(queryClient, {
           ...account,
+          name: current?.name ?? account.name,
+          lastSignInAt: current ? current.lastSignInAt : account.lastSignInAt,
           permissions: current?.permissions ?? account.permissions,
           isSuperAdmin: current?.isSuperAdmin ?? account.isSuperAdmin,
           isPasswordSetupRequired:

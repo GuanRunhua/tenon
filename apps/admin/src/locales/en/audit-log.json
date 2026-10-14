@@ -42,7 +42,8 @@
       "restore": "Restore user",
       "resetPassword": "Reset password",
       "setRoles": "Assign roles",
-      "sendSetupEmail": "Resend setup email"
+      "sendSetupEmail": "Resend setup email",
+      "revokeSessions": "Sign out all devices"
     },
     "role": {
       "create": "Create role",

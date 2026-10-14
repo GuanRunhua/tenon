@@ -12,7 +12,7 @@ Export `DATABASE_URL` in the calling shell before running `pnpm check` at the ro
 
 Every new or changed procedure requires integration tests through oRPC against real PostgreSQL, without ORM mocks, covering the API-operation cases in the testing standard.
 
-In the current [account contract](../../packages/contracts/src/modules/account/account.contract.ts), `account.me` accepts no input and returns exactly `{ id, email, name, isPasswordSetupRequired, isSuperAdmin, locale, appearance, permissions }`; its [service](../../apps/api/src/modules/account/services/account.service.ts) consumes `DbExecutor` and the resolved actor. `account.updateLocale` requires full authentication, accepts only `{ locale: "en" | "zh-CN" }` and returns the same complete account shape. `appearance` contains themeMode, the five original role colours, completed layout/options and sparse personal Form overrides. `account.updatePreferences` also requires full authentication and returns that complete shape after an atomic partial update. Preserve the following applicable cases:
+In the current [account contract](../../packages/contracts/src/modules/account/account.contract.ts), `account.me` accepts no input and returns exactly `{ id, email, name, isPasswordSetupRequired, isSuperAdmin, lastSignInAt, locale, appearance, permissions }`; its [service](../../apps/api/src/modules/account/services/account.service.ts) consumes `DbExecutor` and the resolved actor. `account.updateLocale` requires full authentication, accepts only `{ locale: "en" | "zh-CN" }` and returns the same complete account shape. `appearance` contains themeMode, the five original role colours, completed layout/options and sparse personal Form overrides. `account.updatePreferences` also requires full authentication and returns that complete shape after an atomic partial update. Preserve the following applicable cases:
 
 | Condition | Required result |
 | --- | --- |
@@ -27,7 +27,7 @@ In the current [account contract](../../packages/contracts/src/modules/account/a
 | Appearance constraints | NOT NULL and database defaults for theme, colour and layout; checks reject invalid mode/hex and non-object JSONB. Sparse layout fields use the documented contract-default exception |
 | Preference response under interleaving | Both language and appearance writes return the complete preference columns from their own write, preserving the other fields and authentication user records |
 | Stored layout projection | Unknown stored keys are omitted from responses without blocking reads or later language/appearance saves; valid known fields and stored unknown keys survive patches. Invalid known fields still fail validation |
-| Self-service update with locale or nested preference fields | Persisted account preference remains unchanged, regardless of whether auth rejects or ignores the unknown fields |
+| Replaced native profile/session paths, including normalized variants | 404 before native handling; user/preferences/sessions unchanged |
 | No session | `UNAUTHORIZED`; Admin resolves the absent session to `me: null` |
 | Sign-out completed | The formerly valid cookie is rejected with `UNAUTHORIZED` |
 | Concurrent development localhost ports | With independent databases, a common secret and a browser-style host/path/name cookie jar, signing in or out at the second port preserves the first port's session and actor; a brand change saves and survives a fresh login. Single-origin saves still work; test/production cookie names remain unchanged |
@@ -51,7 +51,7 @@ In the current [account contract](../../packages/contracts/src/modules/account/a
 | Correct password, active or pending account | Session created; the account reports `isPasswordSetupRequired` |
 | Correct password, disabled account | 403 `ACCOUNT_DISABLED`; no session or cookie |
 | Correct password, soft-deleted account, disabled or not | The wrong-password 401; no session or cookie |
-| Self-service user update | Cannot set or clear `isSuperAdmin`, `isPasswordSetupRequired`, `disabledAt` or `deletedAt` |
+| Native self-service user update | 404; protected fields and preferences unchanged |
 | Existing session after the account is disabled or soft-deleted | Every non-public procedure: 403 `ACCOUNT_DISABLED`, or 401 `UNAUTHORIZED` when soft-deleted, which outranks disabled and pending; public procedures still answer |
 | Policy against account state | Every cell of the `checkAccess` table; only the two initialization policies allow pending setup, without bypassing absent/deleted/disabled state or declared authorization |
 | Missing, malformed or unknown access declaration | Implemented-policy coverage failure and runtime denial even for super administrators; empty grants authorize no permission key |
@@ -156,7 +156,7 @@ Use these checks when changing account preferences, language selection or the au
 
 ### Request and response
 
-The only accepted input field is `locale`, either `en` or `zh-CN`. Both operations return exactly `{ id, email, name, isPasswordSetupRequired, isSuperAdmin, locale, appearance, permissions }`. No new environment variable is required. Release the migration before API, then Admin.
+The only accepted input field is `locale`, either `en` or `zh-CN`. Both operations return exactly `{ id, email, name, isPasswordSetupRequired, isSuperAdmin, lastSignInAt, locale, appearance, permissions }`. No new environment variable is required. Release the migration before API, then Admin.
 
 ### Validation and errors
 
@@ -190,6 +190,7 @@ Apply these checks to `user.*`, the shared object-operation matrix, administrati
 | `user.create`                  | `user.create`        | `{ name, email, password }`                |
 | `user.update`                  | `user.update`        | `{ userId, name }`                         |
 | `user.disable` / `user.enable` | `user.disable`       | `{ userId }`                               |
+| `user.revokeSessions`          | `user.disable`       | `{ userId }`                               |
 | `user.delete` / `user.restore` | `user.delete`        | `{ userId }`                               |
 | `user.resetPassword`           | `user.resetPassword` | `{ userId, newPassword, sendSetupEmail? }` |
 | `user.setRoles`                | `super-admin`        | `{ userId, roleIds }`                      |
@@ -204,7 +205,7 @@ Writes return exactly `{ userId }`. Shared object rules use `getAllowedUserOpera
 ### Request and response
 
 - Strict write schemas reject extra fields. Names are trimmed to 1–100 characters, emails trimmed and lowercased, passwords 8–128 characters, and IDs UUIDs. Creation rejects sendSetupEmail and roleIds; only reset retains sendSetupEmail with a false default. Created accounts are ordinary, pending setup, with English resolved from the absent preference row.
-- The list defaults to offset and also accepts explicit cursor requests, with default20/max100 size, default `-createdAt` and `name`/`createdAt` sorts plus matching-direction ID ties. Keyword covers name/email literally and case-insensitively; field expressions cover name/email/status/createdAt. Derived status uses deleted > disabled > pending > active precedence. Default scope excludes deleted; positive status equality/membership selecting deleted expands it before evaluating the entire expression, while negative predicates alone do not. Scope applies identically to count/rows/retries/cursor existence. Output remains `{ items, pagination }` with exactly `{ id, name, email, status, isSuperAdmin, roles, createdAt }` per item and an ISO instant string; private cursor positions stay outside items. `roles` contains only live `{ id, key, name }` summaries ordered by key, with complete validated locale maps in both pagination modes. The independent scalar UUID `roles` input selects members of one live role in both pagination modes, retaining disabled members and always excluding deleted users, even when the status expression selects deleted.
+- The list defaults to offset and also accepts explicit cursor requests, with default20/max100 size, default `-createdAt` and `name`/`createdAt`/`lastSignInAt` sorts plus matching-direction ID ties. Keyword covers name/email literally and case-insensitively; field expressions cover name/email/status/createdAt/lastSignInAt, including null/not-null and instant ranges for last sign-in. Derived status uses deleted > disabled > pending > active precedence. Default scope excludes deleted; positive status equality/membership selecting deleted expands it before evaluating the entire expression, while negative predicates alone do not. Scope applies identically to count/rows/retries/cursor existence. Output remains `{ items, pagination }` with exactly `{ id, name, email, status, isSuperAdmin, roles, createdAt, lastSignInAt }` per item; createdAt is ISO and lastSignInAt is ISO or null. Last-sign-in NULL sorts oldest in both modes; private cursor positions stay outside items. `roles` contains only live `{ id, key, name }` summaries ordered by key, with complete validated locale maps in both pagination modes. The independent scalar UUID `roles` input selects members of one live role in both pagination modes, retaining disabled members and always excluding deleted users, even when the status expression selects deleted.
 - Audit identity contains actor, operation path, `targetType: "user"`, target ID when known, request ID, the configured trusted IP header and User-Agent. Success `details.changes` contains only changed name/email/disabled/deleted/passwordSetupRequired/roles values as `{ from, to }`. Creation does not add setupEmailRequested; creation failures without an ID use `details.email`. Dedicated setup-mail requests record setupEmailRequested: true. Failure records have no changes. Passwords, hashes and tokens never enter these records.
 - No new environment keys are required. Setup email requires the existing mail provider and uses Better Auth's one-hour reset token after commit. Pending accounts receive setup copy without the initial password. Creation neither requires a provider nor sends mail; Admin requests mail separately after known creation/assignment. Provider delivery failure or a caught reset post-commit SDK error cannot undo an acknowledged credential write. Dedicated `sendSetupEmail` records the accepted request with `setupEmailRequested: true` before delivery; a post-commit SDK exception becomes an internal fault with its cause logged once.
 
@@ -215,7 +216,7 @@ Writes return exactly `{ userId }`. Shared object rules use `getAllowedUserOpera
 | No session / pending setup / ordinary authenticated actor                     | `UNAUTHORIZED` / `PASSWORD_SETUP_REQUIRED` / `FORBIDDEN`; no business audit                                                                                                                                    |
 | Invalid or extra input                                                        | `BAD_REQUEST`; no user change or business audit                                                                                                                                                                |
 | Unknown target                                                                | `NOT_FOUND`; one failure audit                                                                                                                                                                                 |
-| Super-admin target, or self-disable/delete/reset                              | `USER_PROTECTED` (21001), HTTP 403; unchanged target and one failure audit                                                                                                                                     |
+| Super-admin target, or self-disable/delete/reset/revokeSessions                              | `USER_PROTECTED` (21001), HTTP 403; unchanged target and one failure audit                                                                                                                                     |
 | Operation unavailable in the locked target state                              | `USER_STATE_CONFLICT` (21002), HTTP 409; unchanged target and one failure audit                                                                                                                                |
 | Email held by a nondeleted account                                            | `EMAIL_TAKEN` (21003), HTTP 409; no new account and one failure audit                                                                                                                                          |
 | Email held by a deleted account                                               | `EMAIL_BELONGS_TO_DELETED_USER` (21004), HTTP 409, public data exactly `{ userId }`; no new account and one failure audit                                                                                      |
@@ -235,7 +236,7 @@ Accepted native-auth concurrency limit: Better Auth sign-in, password change and
 
 ### Tests
 
-- Preserve the [16-case matrix](../../packages/contracts/src/modules/user/utils/user-operations.util.test.ts), access tables and handler/path coverage. Test all ten RPCs across rejected actors, invalid inputs and target states, including protected and unknown targets.
+- Preserve the [16-case matrix](../../packages/contracts/src/modules/user/utils/user-operations.util.test.ts), access tables and handler/path coverage. Test all declared RPCs across rejected actors, invalid inputs and target states, including protected and unknown targets.
 - Assert exact outputs and independent error code/number/status. Cover accepted and adjacent rejected name/password bounds, email normalization/conflicts and real login. Lists cover literal `%`, `_`, backslash, advanced filters, ties, statuses, limits, totals and page correction.
 - Assert exact audit fields for every write; permission/input failures and self-service setup write none. Isolate table-wide fixtures and temporary CHECK constraints in real databases, without production test switches. Audit insertion failure restores the password, sessions and working reset links.
 - Retain disable/delete/reset in-flight setup tests and the helper's observed lock wait. Check the session in a separate statement after locking: a predicate evaluated before waiting can retain an old snapshot. Same-session setup races yield one success and one `PASSWORD_SETUP_NOT_REQUIRED`.
@@ -405,7 +406,7 @@ At `createListQuery` creation, inspect physical keyword/filter mappings produced
 | Related keyword `{ related, on, column }`      | `column` passes the ordinary keyword rule; never a localized-text keyword, filter, sort or id                            |
 | Reference filter                               | Physical `dataType === "string uuid"` column; no derived expression                                                      |
 
-Timestamp cursor sorts use the same timezone-aware predicate as date filters. Every cursor sort also remains non-null and codec-supported; the tie-breaker is a non-null UUID.
+Timestamp cursor sorts use the same timezone-aware predicate as date filters. Supported non-null sorts retain their codecs; nullable timezone timestamps opt into { column, sortNulls: "lowest" }. Physical filters keep the column, ordering/boundaries use COALESCE and private cursor projection uses CASE for -infinity or exact UTC microseconds. Only the opted-in codec accepts that sentinel; public/filter dates stay strict. The tie-breaker is a non-null UUID.
 
 | Condition                                                                                                    | Required result                                                                                                    |
 | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
@@ -422,7 +423,7 @@ Timestamp cursor sorts use the same timezone-aware predicate as date filters. Ev
 | Search/text mapped to a non-text column, or number/date/enum/boolean filter mapped to an incompatible column | Error naming the declared field at creation in either pagination mode, before database callbacks                   |
 | Enum filter values outside the mapped column's `enumValues`                                                  | Error naming the declared field at creation in either pagination mode                                              |
 | Date filter mapped to timestamp without timezone, or mismatched derived filter family                        | Error naming the declared field at helper creation; only supported query semantics are accepted                    |
-| Nullable/unsupported/timezoneless cursor sort or invalid id mapping                                          | Selected cursor request fails before callbacks; valid offset queries remain available                              |
+| Nullable cursor sort without lowest-null opt-in, unsupported/timezoneless sort or invalid id mapping                                          | Selected cursor request fails before callbacks; valid offset queries remain available                              |
 
 ### Good, base and bad cases
 
@@ -517,3 +518,58 @@ updatePreferencesInputSchema.parse({ form: { hasColon: false, labelWidth: 112 } 
 // Clear only width; hasColon remains an explicit personal choice.
 updatePreferencesInputSchema.parse({ form: { labelWidth: null } });
 ```
+
+
+## Account self-service contract
+
+### 1. Scope and trigger
+
+Profile/device RPCs, native password change, auth-owned last-sign-in and administrative session-only revocation. Own password/device audit events remain separate scope; pending-setup exceptions stay limited to me and completePasswordSetup.
+
+### 2. Signatures
+
+| RPC | Access | Input | Output |
+| --- | --- | --- | --- |
+| account.updateProfile | Full authentication, AUTHORIZATION.NONE | Strict { name }, trimmed 1–100 | Complete account.me shape |
+| account.listSessions | Full authentication, AUTHORIZATION.NONE | void | { items: { id, ipAddress, userAgent, createdAt, lastActiveAt, isCurrent }[] } |
+| account.revokeSession | Full authentication, AUTHORIZATION.NONE | Strict { sessionId: UUID } | void |
+| account.revokeOtherSessions | Full authentication, AUTHORIZATION.NONE | void | void |
+| user.revokeSessions | Existing USER.DISABLE permission | Strict { userId: UUID } | { userId } |
+
+### 3. Contracts
+
+- Profile calls user-owned updateOwnUser inside the audited transaction, bypassing only the administrative target matrix. Caller is actor/target for user.update; no-op changes are empty. Complete account projection/audit failure rolls back the name write, preserving preferences/grants.
+- Own mutations lock the user, recheck lifecycle, then separately read its owned current session with expiry after statement_timestamp(). Transaction-start now() can precede natural expiry during a lock wait. Single deletion excludes current UUID in SQL, including uppercase spelling.
+- Device rows include only own unexpired sessions, including older than 24 hours sessions; empty IP/UA becomes null and times are ISO. Tokens/credentials are absent. Revoke-others preserves current and counts deleted rows, including expired rows.
+- Administrative revocation follows active/pending ordinary-target and self/super protections, deleting sessions only with appended user.revokeSessions audit. Credentials/reset tokens/memberships/state survive.
+- Five replaced native profile/session paths and normalized variants return 404. Native change-password/get-session/sign-out remain. Wrong-current INVALID_PASSWORD keeps native 400 and maps to presentation 12005; revokeOtherSessions rotates cookie/UUID and rejects old/other cookies. Preserve 3/10s rate limiting.
+- lastSignInAt is an input: false nullable timezone field, ISO/null in complete account/User outputs. Email-session creation stamps database time without changing updatedAt; rotation/setup/failure do not. Stamp failure retains one request-owned diagnostic without failing the inserted session. Accepted in-flight native-auth races remain.
+- Additive schema then separate custom max-surviving-session backfill; no history stays null. Surviving rotations/revoked-history gaps make backfill approximate. Apply before new projections; rollback retains column/data.
+
+### 4. Validation and error matrix
+
+| Condition | Result |
+| --- | --- |
+| Own caller absent/deleted or session revoked/expired after lock | UNAUTHORIZED; no effects |
+| Disabled/pending caller | ACCOUNT_DISABLED/PASSWORD_SETUP_REQUIRED |
+| Extra/invalid input | BAD_REQUEST |
+| Current/foreign/missing single target | NOT_FOUND; no deletion |
+| Administrative self/super or disabled/deleted target | USER_PROTECTED or USER_STATE_CONFLICT; existing failure audit |
+| Success-audit or complete profile projection failure | Transaction rollback |
+| Sign-in stamp failure after insert | Session succeeds; one diagnostic |
+
+### 5. Good, base and bad cases
+
+Base: list one current device with no token. Good: super-admin self-rename with complete preferences/self-audit, or another-device revocation preserving current. Bad: any own write waiting past natural session expiry returns UNAUTHORIZED without name/session/audit changes.
+
+### 6. Tests required
+
+- Real PostgreSQL and bundled Worker: strict DTOs/access/matrix, ordinary/super rename/no-op/audit/projection rollback, old-unexpired devices, current uppercase UUID, session-only admin delete/rollback and unchanged credentials/reset links/roles.
+- Observe real user-lock waiting; establish initial validity and transaction start before future expiry, observe database wall-clock expiry before releasing the lock, then assert all 3 own writes reject with no effects on Node/Worker. Backdating expiry before transaction start misses this defect.
+- Check all 5 native paths across canonical/trailing/double/encoded variants and methods, unchanged records/current cookie. Password tests prove wrong-current status/code, 3/10s limit, replacement cookie/UUID, old/other rejection and fresh-password sign-in.
+- Stamp tests prove unchanged updatedAt, rotation/setup/failure exclusions and diagnostic ownership after an isolated database fault. Migration fixtures cover full chain, separate backfill, exact surviving microseconds/no-history NULL and preserved records; auth generation retains normalized field. Keep packed declarations/complete consumer fixtures precise.
+- NULL cursor tests walk UUID and finite-microsecond ties in ASC/DESC, both directions, with aliases/physical range/null filters/flags/scope. Ordinary date mappings reject sentinel tokens; public rows contain no private positions.
+
+### 7. Wrong versus correct
+
+Wrong: use transaction-start now() after a lock wait, compare UUID spellings in JavaScript, or widen public dates for a private sentinel. Correct: separate post-lock statement-time read, SQL current-UUID exclusion, mapping-specific private cursor codec.

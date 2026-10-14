@@ -20,6 +20,7 @@ const ERROR_KEYS = {
   [TENON_ERRORS.PASSWORD_SETUP_REQUIRED.code]: "common:errors.passwordSetupRequired",
   [TENON_ERRORS.INVALID_EMAIL_OR_PASSWORD.code]: "common:errors.invalidCredentials",
   [TENON_ERRORS.INVALID_TOKEN.code]: "common:errors.resetLinkInvalid",
+  [TENON_ERRORS.INVALID_PASSWORD.code]: "common:errors.invalidPassword",
   [TENON_ERRORS.RESET_PASSWORD_DISABLED.code]: "common:errors.resetUnavailable",
   [TENON_ERRORS.TOO_MANY_REQUESTS.code]: "common:errors.tooManyAttempts",
   [TENON_ERRORS.PASSWORD_REUSED.code]: "common:errors.passwordReused",
@@ -52,6 +53,7 @@ const FIELD_KEYS = {
 type FieldKey =
   | (typeof FIELD_KEYS)[keyof typeof FIELD_KEYS]
   | typeof ERROR_KEYS.PASSWORD_REUSED
+  | typeof ERROR_KEYS.INVALID_PASSWORD
   | "common:validation.minValueExclusive"
   | "common:validation.maxValueExclusive"
   | "common:validation.required"
@@ -100,8 +102,12 @@ export function getFieldErrorMessage(errors: readonly unknown[], translate: Tran
   if (error === undefined) {
     return undefined;
   }
-  if (error instanceof TenonRemoteException && error.code === TENON_ERRORS.PASSWORD_REUSED.code) {
-    return translate(ERROR_KEYS.PASSWORD_REUSED);
+  if (
+    error instanceof TenonRemoteException &&
+    (error.code === TENON_ERRORS.PASSWORD_REUSED.code ||
+      error.code === TENON_ERRORS.INVALID_PASSWORD.code)
+  ) {
+    return translate(ERROR_KEYS[error.code]);
   }
   try {
     const parsed = validationIssueSchema.safeParse(error);

@@ -30,9 +30,11 @@ Cookies are shared by hostname and path, even when localhost ports differ. In `A
 
 | HTTP surface | Required behavior |
 | --- | --- |
-| `/api/auth/*` | Better Auth self-service; public sign-up disabled; `/api/auth/admin/*` blocked |
+| `/api/auth/*` | Better Auth self-service; public sign-up disabled; admin paths and replaced native profile/session endpoints blocked |
 | `/api/rpc/*` | POST-only oRPC; GET returns 405 with `Allow: POST` |
 | `GET /api/health` | `{ version, commit }` from validated configuration |
+
+Native `update-user`, `list-sessions`, `revoke-session`, `revoke-sessions` and `revoke-other-sessions` return 404 before auth handling, including trailing, double-slash and percent-encoded path variants. Tenon account RPCs own profile/device operations. Native change-password, get-session and sign-out stay available; password change replaces the current cookie/UUID and revokes others when requested. Wrong-current `INVALID_PASSWORD` remains a native response, mapped to Tenon presentation code12005 by Admin rather than a new RPC status.
 
 ## Request IDs
 
@@ -55,6 +57,8 @@ The native Auth HTTP boundary initializes a request-local observation marker. Ho
 - Some endpoints turn APIError into Response before the callback. If a 5xx response has no prior diagnostic, the boundary records status, matched route and request ID without inventing an error or stack.
 
 Diagnostic phases are `auth.callback`, `auth.handler` and `auth.response`. Every path shares the normalized response request ID. Native body, status, status text, cookies, redirects and retry headers remain owned by Better Auth. Calls outside the native HTTP boundary, including `auth.api.*`, keep their caller's error ownership.
+
+Email-session creation stamps the auth-owned nullable last-sign-in column with database time and explicitly preserves user `updatedAt`. Password rotation/setup and failed sign-in do not stamp it. A failed after-hook stamp retains its raw error in the existing request-local library observation and records one diagnostic without failing the already-inserted session; this does not make full HTTP delivery atomic. [Account regressions](regression-checks.md#account-self-service-contract) preserve the accepted in-flight native-auth race limits.
 
 ## Worker builds
 

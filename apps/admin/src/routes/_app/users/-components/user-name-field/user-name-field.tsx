@@ -15,7 +15,7 @@ type UserNameFieldProps = {
 export function UserNameField({ value, onChange, onBlur, errors }: UserNameFieldProps) {
   const { t } = useTranslation(["user", "common"]);
   return (
-    <FormField label={t("fields.name")} required invalid={errors.length > 0}>
+    <FormField label={t("common:fields.name")} required invalid={errors.length > 0}>
       <Input
         required
         autoComplete="off"

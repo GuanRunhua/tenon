@@ -1,5 +1,5 @@
-import { RiLogoutBoxRLine } from "@remixicon/react";
-import { useNavigate, useRouteContext } from "@tanstack/react-router";
+import { RiUserLine, RiLogoutBoxRLine } from "@remixicon/react";
+import { Link, useNavigate, useRouteContext } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -15,6 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
+import { useCurrentAccount } from "#/hooks/use-current-account.ts";
 import { useSignOut } from "#/lib/apis/auth/sign-out.api.ts";
 import { getErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 
@@ -22,7 +23,9 @@ import { getErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.u
 // beside the action; a completed sign-out only retries navigation and never signs out again.
 export function AccountMenu() {
   const { t } = useTranslation(["common"]);
-  const { me } = useRouteContext({ from: "/_app" });
+  const { me: initialAccount } = useRouteContext({ from: "/_app" });
+  const { account } = useCurrentAccount();
+  const me = account ?? initialAccount;
   const navigate = useNavigate();
   const [hasCompleted, setHasCompleted] = useState(false);
   // Continue after server acknowledgement without sending another sign-out request.
@@ -63,6 +66,14 @@ export function AccountMenu() {
             <span className="truncate font-medium text-foreground">{me.name}</span>
             <span className="truncate">{me.email}</span>
           </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            render={<Link to="/account" />}
+            className="min-h-9 gap-2.5 px-2 pointer-coarse:min-h-11"
+          >
+            <RiUserLine aria-hidden="true" className="text-muted-foreground" />
+            {t("navigation.account")}
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           {hasCompleted ? (
             <div className="p-2">

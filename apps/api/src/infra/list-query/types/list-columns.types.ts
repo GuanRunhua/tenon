@@ -10,7 +10,10 @@ export type DerivedListField = {
 };
 // A related column is matched through EXISTS correlated to the callback's (possibly aliased) table.
 export type RelatedListField = { related: PgTable; on: SQL; column: PgColumn };
-export type ListField = PgColumn | DerivedListField | RelatedListField;
+// Only a timezone timestamp may opt into the private lowest-null cursor representation.
+export type LowestNullTimestampField = { column: PgColumn; sortNulls: "lowest" };
+export type ListSortField = PgColumn | LowestNullTimestampField;
+export type ListField = ListSortField | DerivedListField | RelatedListField;
 export type ListColumnKey<Config extends SearchConfig> =
   | "id"
   | Config["search"][number]
@@ -20,6 +23,7 @@ export type ListColumnKey<Config extends SearchConfig> =
 // ordering and cursor keys stay physical.
 export type ListColumns<Config extends SearchConfig, Table> = (
   table: Table,
-) => Record<"id" | Config["sort"][number], PgColumn> &
-  Record<Config["search"][number], PgColumn | RelatedListField> &
-  Record<Extract<keyof Config["filters"], string>, PgColumn | DerivedListField>;
+) => Record<"id", PgColumn> &
+  Record<Config["sort"][number], ListSortField> &
+  Record<Config["search"][number], ListSortField | RelatedListField> &
+  Record<Extract<keyof Config["filters"], string>, ListSortField | DerivedListField>;

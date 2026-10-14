@@ -30,7 +30,7 @@ export function getListColumn(columns: Readonly<Record<string, ListField>>, fiel
   if (!column || "expression" in column || "related" in column) {
     throw new Error(`Missing list column: ${field}`);
   }
-  return column;
+  return "sortNulls" in column ? column.column : column;
 }
 
 // Keywords may also match a related column; derived predicates never become keyword targets.
@@ -39,7 +39,7 @@ export function getKeywordMapping(columns: Readonly<Record<string, ListField>>, 
   if (!mapping || "expression" in mapping) {
     throw new Error(`Missing list column: ${field}`);
   }
-  return mapping;
+  return "sortNulls" in mapping ? mapping.column : mapping;
 }
 
 // The caller passes a validated contracts tree and columns belonging to the current SQL table alias.
@@ -59,7 +59,8 @@ export function compileFilterTree(
     if (!mapping || "related" in mapping) {
       throw new Error(`Missing list field: ${rule.field}`);
     }
-    const column: SQLWrapper = "expression" in mapping ? mapping.expression : mapping;
+    const column: SQLWrapper =
+      "expression" in mapping ? mapping.expression : getListColumn(columns, rule.field);
     const field = filters[rule.field];
     if (!field) {
       throw new Error(`Undeclared filter: ${rule.field}`);

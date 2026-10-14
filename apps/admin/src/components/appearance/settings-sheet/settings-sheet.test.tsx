@@ -75,6 +75,7 @@ async function mountSettings(appearance: Appearance = DEFAULT_APPEARANCE) {
     email: "themes@example.test",
     name: "Theme reviewer",
     locale: "zh-CN",
+    lastSignInAt: null,
     isPasswordSetupRequired: false,
     isSuperAdmin: false,
     permissions: [],

@@ -16,8 +16,9 @@ it("declares user-list search, filters and sorting with caller-selected paginati
     email: { type: "text" },
     status: { type: "enum", values: ["active", "password-setup-required", "disabled", "deleted"] },
     createdAt: { type: "dateTime" },
+    lastSignInAt: { type: "dateTime", nullable: true },
   });
-  expect(definition.sort).toStrictEqual(["name", "createdAt"]);
+  expect(definition.sort).toStrictEqual(["name", "createdAt", "lastSignInAt"]);
   expect(definition.input.parse({})).toStrictEqual({
     pagination: "offset",
     page: 1,
@@ -32,7 +33,7 @@ it("declares user-list search, filters and sorting with caller-selected paginati
     q: "%_",
   });
   expectTypeOf<z.output<typeof definition.input>["sort"]>().toEqualTypeOf<
-    "name" | "-name" | "createdAt" | "-createdAt"
+    "name" | "-name" | "createdAt" | "-createdAt" | "lastSignInAt" | "-lastSignInAt"
   >();
 });
 
@@ -73,6 +74,7 @@ it("returns public user rows with full pagination metadata", () => {
     status: "active",
     isSuperAdmin: false,
     roles: [],
+    lastSignInAt: null,
     createdAt: "2026-10-05T00:00:00Z",
   };
   const pagination = {

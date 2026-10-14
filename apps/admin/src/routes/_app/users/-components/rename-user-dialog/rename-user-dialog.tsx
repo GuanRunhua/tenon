@@ -1,5 +1,5 @@
 import NiceModal from "@ebay/nice-modal-react";
-import { revalidateLogic, useForm, useStore } from "@tanstack/react-form";
+import { revalidateLogic, useForm, useSelector } from "@tanstack/react-form";
 import { Trans, useTranslation } from "react-i18next";
 
 import { useUpdateUser } from "#/lib/apis/user/update-user.api.ts";
@@ -18,7 +18,7 @@ export const RenameUserDialog = NiceModal.create(
       validationLogic: revalidateLogic(),
       validators: { onDynamic: updateUserInputSchema },
     });
-    const name = useStore(form.store, (state) => state.values.name);
+    const name = useSelector(form.store, (state) => state.values.name);
     return (
       <FormDialog
         {...dialog}

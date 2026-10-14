@@ -10,7 +10,7 @@ import type { WorkerdStructuredLog } from "miniflare";
 import { Client } from "pg";
 import { afterAll, beforeAll, expect, test, vi } from "vite-plus/test";
 
-import { rateLimits, users } from "#/infra/db/schema/auth.table.ts";
+import { rateLimits, sessions, users } from "#/infra/db/schema/auth.table.ts";
 import { AUTH_RESPONSE_CASES, readAuthResponse } from "#test/auth-observation.ts";
 import { buildArtifact, readWorkerModules } from "#test/build.ts";
 import {
@@ -242,6 +242,7 @@ test("passwords and sessions work from Node to workerd and back after a self-ser
     isSuperAdmin: false,
     isPasswordSetupRequired: false,
     appearance: appearanceSchema.parse({}),
+    lastSignInAt: expect.any(String),
     locale: "en",
     permissions: [],
   };
@@ -481,6 +482,7 @@ test("user management in the real workerd bundle shares credentials, sessions, l
     isPasswordSetupRequired: true,
     locale: "en",
     appearance: appearanceSchema.parse({}),
+    lastSignInAt: expect.any(String),
     permissions: [],
   });
   const page = await workerAdmin.user.list({
@@ -501,6 +503,7 @@ test("user management in the real workerd bundle shares credentials, sessions, l
       isSuperAdmin: false,
       roles: [],
       createdAt: expect.any(String),
+      lastSignInAt: expect.any(String),
     },
   ]);
   expect(page.pagination).toStrictEqual({
@@ -1094,3 +1097,446 @@ test("workerd observes native Auth callbacks, preconverted responses and outer f
     }
   }
 }, 30000);
+
+test("the real Worker paginates nullable sign-in timestamps through NULL and microsecond ties both ways", async () => {
+  const email = `${crypto.randomUUID()}@nullable-worker.test`;
+  const password = crypto.randomUUID();
+  await runtime.auth.api.createUser({
+    body: { email, password, name: "Nullable reader", data: { isSuperAdmin: true } },
+  });
+  const cookie = getSessionCookie(
+    await requestWorker(
+      createAuthRequest(
+        "/api/auth/sign-in/email",
+        { email, password },
+        { "x-real-ip": "198.18.40.1" },
+      ),
+    ),
+  );
+  const client = createRpcClient(requestWorker, { cookie });
+  const prefix = `Nullable-${crypto.randomUUID()}`;
+  const instants = [
+    null,
+    null,
+    "2026-10-14T00:00:00.123455Z",
+    "2026-10-14T00:00:00.123456Z",
+    "2026-10-14T00:00:00.123456Z",
+  ];
+  const ids = Array.from({ length: 5 }, () => crypto.randomUUID()).sort();
+  await runtime.db.insert(users).values(
+    instants.map((instant, index) => ({
+      id: ids[index],
+      name: prefix,
+      email: `${crypto.randomUUID()}@nullable-worker.test`,
+      lastSignInAt: instant === null ? null : sql`${instant}::timestamptz`,
+    })),
+  );
+  await runtime.db.insert(users).values({
+    name: "Other scope",
+    email: `${crypto.randomUUID()}@nullable-worker.test`,
+    lastSignInAt: sql`'9999-01-01T00:00:00Z'::timestamptz`,
+  });
+  for (const sort of ["lastSignInAt", "-lastSignInAt"] as const) {
+    const expected = sort.startsWith("-") ? ids.toReversed() : ids;
+    const offset = await client.user.list({ q: prefix, sort, pageSize: 100 });
+    expect(offset.items.map(({ id }) => id)).toStrictEqual(expected);
+    expect(userSearchConfig.offsetOutput.parse(offset).pagination.total).toBe(5);
+    let page = userSearchConfig.cursorOutput.parse(
+      await client.user.list({ pagination: "cursor", q: prefix, sort, pageSize: 1 }),
+    );
+    for (let index = 0; index < expected.length; index++) {
+      expect(page.items.map(({ id }) => id)).toStrictEqual([expected[index]]);
+      expect(page.items[0]).not.toHaveProperty("cursorValue");
+      expect(
+        page.items[0]?.lastSignInAt === null || typeof page.items[0]?.lastSignInAt === "string",
+      ).toBe(true);
+      expect(page.pagination.hasPreviousPage).toBe(index > 0);
+      expect(page.pagination.hasNextPage).toBe(index < expected.length - 1);
+      if (index < expected.length - 1) {
+        page = userSearchConfig.cursorOutput.parse(
+          await client.user.list({
+            pagination: "cursor",
+            q: prefix,
+            sort,
+            pageSize: 1,
+            after: page.pagination.endCursor ?? undefined,
+          }),
+        );
+      }
+    }
+    for (let index = expected.length - 1; index >= 0; index--) {
+      expect(page.items.map(({ id }) => id)).toStrictEqual([expected[index]]);
+      expect(page.pagination.hasPreviousPage).toBe(index > 0);
+      expect(page.pagination.hasNextPage).toBe(index < expected.length - 1);
+      if (index > 0) {
+        page = userSearchConfig.cursorOutput.parse(
+          await client.user.list({
+            pagination: "cursor",
+            q: prefix,
+            sort,
+            pageSize: 1,
+            before: page.pagination.startCursor ?? undefined,
+          }),
+        );
+      }
+    }
+    const before = userSearchConfig.cursorOutput.parse(
+      await client.user.list({
+        pagination: "cursor",
+        q: prefix,
+        sort,
+        before: page.pagination.startCursor ?? undefined,
+      }),
+    );
+    expect(before.items).toStrictEqual([]);
+    expect(before.pagination).toMatchObject({ hasPreviousPage: false, hasNextPage: true });
+  }
+  for (const [operator, expected] of [
+    ["null", ids.slice(0, 2)],
+    ["notNull", ids.slice(2)],
+  ] as const) {
+    const result = await client.user.list({
+      q: prefix,
+      sort: "lastSignInAt",
+      filter: { combinator: "and", rules: [{ field: "lastSignInAt", operator }] },
+    });
+    expect(result.items.map(({ id }) => id)).toStrictEqual(expected);
+  }
+  const range = await client.user.list({
+    q: prefix,
+    sort: "lastSignInAt",
+    filter: {
+      combinator: "and",
+      rules: [
+        {
+          field: "lastSignInAt",
+          operator: "between",
+          value: ["2026-10-14T00:00:00.123456Z", "2026-10-14T00:00:00.123457Z"],
+        },
+      ],
+    },
+  });
+  expect(range.items.map(({ id }) => id)).toStrictEqual(ids.slice(3));
+  for (const [sort, value] of [
+    ["createdAt", "-infinity"],
+    ["lastSignInAt", "infinity"],
+    ["lastSignInAt", null],
+  ] as const) {
+    const after = btoa(JSON.stringify({ s: sort, k: [value, ids[0]] }))
+      .replaceAll("+", "-")
+      .replaceAll("/", "_")
+      .replaceAll("=", "");
+    await expect(
+      client.user.list({ pagination: "cursor", q: prefix, sort, after }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  }
+});
+
+test("the real Worker owns profile/device RPCs and preserves native password rotation and email stamps", async () => {
+  const email = `${crypto.randomUUID()}@account-worker.test`;
+  const password = crypto.randomUUID();
+  const { user } = await runtime.auth.api.createUser({
+    body: { email, password, name: "Worker account", data: { isSuperAdmin: true } },
+  });
+  const before = await runtime.db.query.users.findFirst({ where: { id: user.id } });
+  expect(before?.lastSignInAt).toBeNull();
+  const first = await requestWorker(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email, password },
+      { "x-real-ip": "198.18.41.1" },
+    ),
+  );
+  expect(first.status).toBe(200);
+  const cookie = getSessionCookie(first);
+  const client = createRpcClient(requestWorker, { cookie, "x-request-id": "worker-self-rename" });
+  const stamped = await runtime.db.query.users.findFirst({ where: { id: user.id } });
+  expect(stamped?.lastSignInAt).toBeInstanceOf(Date);
+  expect(stamped?.updatedAt).toStrictEqual(before?.updatedAt);
+  const profile = await client.account.updateProfile({ name: "Renamed Worker" });
+  expect(profile).toMatchObject({
+    id: user.id,
+    name: "Renamed Worker",
+    lastSignInAt: expect.any(String),
+  });
+  expect(
+    await runtime.db.query.auditLogs.findMany({ where: { requestId: "worker-self-rename" } }),
+  ).toMatchObject([
+    { action: "user.update", actorId: user.id, targetId: user.id, outcome: "success" },
+  ]);
+  const second = await runtime.request(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email, password },
+      { "x-real-ip": "198.18.41.2" },
+    ),
+  );
+  const devices = await client.account.listSessions();
+  expect(devices.items).toHaveLength(2);
+  const current = devices.items.find(({ isCurrent }) => isCurrent);
+  const other = devices.items.find(({ isCurrent }) => !isCurrent);
+  if (!current || !other) {
+    throw new Error("Expected current and other session");
+  }
+  await expect(
+    client.account.revokeSession({ sessionId: current.id.toUpperCase() }),
+  ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  await expect(client.account.revokeSession({ sessionId: other.id })).resolves.toBeUndefined();
+  await expect(
+    createRpcClient(runtime.request, { cookie: getSessionCookie(second) }).account.me(),
+  ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  await runtime.request(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email, password },
+      { "x-real-ip": "198.18.41.3" },
+    ),
+  );
+  await expect(client.account.revokeOtherSessions()).resolves.toBeUndefined();
+  for (const endpoint of [
+    "update-user",
+    "list-sessions",
+    "revoke-session",
+    "revoke-sessions",
+    "revoke-other-sessions",
+  ]) {
+    for (const path of [
+      `/api/auth/${endpoint}`,
+      `/api/auth/${endpoint}/`,
+      `/api/auth//${endpoint}`,
+      `/api/auth/%${endpoint.charCodeAt(0).toString(16)}${endpoint.slice(1)}`,
+    ]) {
+      for (const method of ["GET", "POST", "PUT", "DELETE"]) {
+        const response = await requestWorker(
+          new Request(`${TEST_ORIGIN}${path}`, {
+            method,
+            headers: { cookie, origin: TEST_ORIGIN, "content-type": "application/json" },
+            ...(method === "GET" ? {} : { body: JSON.stringify({ name: "Native bypass" }) }),
+          }),
+        );
+        expect(response.status).toBe(404);
+      }
+    }
+  }
+  const wrong = await requestWorker(
+    createAuthRequest(
+      "/api/auth/change-password",
+      {
+        currentPassword: "wrong-password",
+        newPassword: "worker-replacement-password",
+        revokeOtherSessions: true,
+      },
+      { cookie, "x-real-ip": "198.18.41.4" },
+    ),
+  );
+  expect(wrong.status).toBe(400);
+  expect(await wrong.json()).toMatchObject({ code: "INVALID_PASSWORD" });
+  const rateHeaders = { cookie, "x-real-ip": "198.18.41.8" };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const denied = await requestWorker(
+      createAuthRequest(
+        "/api/auth/change-password",
+        {
+          currentPassword: "wrong-password",
+          newPassword: "worker-replacement-password",
+          revokeOtherSessions: true,
+        },
+        rateHeaders,
+      ),
+    );
+    expect(denied.status).toBe(400);
+    expect(await denied.json()).toMatchObject({ code: "INVALID_PASSWORD" });
+  }
+  const limited = await requestWorker(
+    createAuthRequest(
+      "/api/auth/change-password",
+      {
+        currentPassword: password,
+        newPassword: "worker-replacement-password",
+        revokeOtherSessions: true,
+      },
+      rateHeaders,
+    ),
+  );
+  expect(limited.status).toBe(429);
+  expect(Number(limited.headers.get("x-retry-after"))).toBeGreaterThan(0);
+  expect(limited.headers.getSetCookie()).toStrictEqual([]);
+  const beforeRotation = await client.account.me();
+  const rotated = await requestWorker(
+    createAuthRequest(
+      "/api/auth/change-password",
+      {
+        currentPassword: password,
+        newPassword: "worker-replacement-password",
+        revokeOtherSessions: true,
+      },
+      { cookie, "x-real-ip": "198.18.41.5" },
+    ),
+  );
+  expect(rotated.status).toBe(200);
+  const rotatedClient = createRpcClient(requestWorker, { cookie: getSessionCookie(rotated) });
+  expect(await rotatedClient.account.me()).toStrictEqual(beforeRotation);
+  const replacement = (await rotatedClient.account.listSessions()).items;
+  expect(replacement).toHaveLength(1);
+  expect(replacement[0]?.id).not.toBe(current.id);
+  expect(replacement[0]?.isCurrent).toBe(true);
+  await expect(client.account.me()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  const newLogin = await runtime.request(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email, password: "worker-replacement-password" },
+      { "x-real-ip": "198.18.41.6" },
+    ),
+  );
+  expect(newLogin.status).toBe(200);
+  const targetEmail = `${crypto.randomUUID()}@worker-revoke.test`;
+  const target = await runtime.auth.api.createUser({
+    body: { email: targetEmail, password, name: "Revoked target" },
+  });
+  const targetLogin = await requestWorker(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email: targetEmail, password },
+      { "x-real-ip": "198.18.41.7" },
+    ),
+  );
+  await expect(
+    rotatedClient.user.revokeSessions({ userId: target.user.id }),
+  ).resolves.toStrictEqual({ userId: target.user.id });
+  await expect(
+    createRpcClient(runtime.request, { cookie: getSessionCookie(targetLogin) }).account.me(),
+  ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  expect(
+    await runtime.db.query.auditLogs.findMany({
+      where: { action: "user.revokeSessions", targetId: target.user.id },
+    }),
+  ).toMatchObject([{ outcome: "success", details: { changes: {} } }]);
+});
+
+const EXPIRING_WORKER_OPERATIONS = [
+  "updateProfile",
+  "revokeSession",
+  "revokeOtherSessions",
+] as const;
+test("covers all three actual Worker expiry boundaries", () => {
+  expect(EXPIRING_WORKER_OPERATIONS).toHaveLength(3);
+});
+test.each(EXPIRING_WORKER_OPERATIONS)(
+  "the actual Worker rejects account.%s after natural session expiry during its user lock wait",
+  async (operation) => {
+    const email = `${crypto.randomUUID()}@worker-expiry.test`;
+    const password = crypto.randomUUID();
+    const { user } = await runtime.auth.api.createUser({
+      body: { email, password, name: "Worker expiry" },
+    });
+    const signedIn = await requestWorker(
+      createAuthRequest(
+        "/api/auth/sign-in/email",
+        { email, password },
+        { "x-real-ip": `198.18.42.${EXPIRING_WORKER_OPERATIONS.indexOf(operation) + 1}` },
+      ),
+    );
+    expect(signedIn.status).toBe(200);
+    const client = createRpcClient(requestWorker, { cookie: getSessionCookie(signedIn) });
+
+    const current = await runtime.db.query.sessions.findFirst({ where: { userId: user.id } });
+    if (!current) {
+      throw new Error("Expected current session");
+    }
+    const [other] = await runtime.db
+      .insert(sessions)
+      .values({
+        userId: user.id,
+        token: crypto.randomUUID(),
+        expiresAt: new Date(Date.now() + 86400000),
+      })
+      .returning();
+    if (!other) {
+      throw new Error("Expected other session");
+    }
+    const beforeUser = await runtime.db.query.users.findFirst({ where: { id: user.id } });
+    const held = await runtime.pool.connect();
+    try {
+      await held.query("begin");
+      const {
+        rows: [backend],
+      } = await held.query<{ pid: number }>("select pg_backend_pid() as pid");
+      if (!backend) {
+        throw new Error("Expected database backend");
+      }
+      await held.query("select id from users where id=$1 for update", [user.id]);
+      let request;
+      if (operation === "updateProfile") {
+        request = client.account.updateProfile({ name: "Expired caller rename" });
+      } else if (operation === "revokeSession") {
+        request = client.account.revokeSession({ sessionId: other.id });
+      } else {
+        request = client.account.revokeOtherSessions();
+      }
+      const outcome = Promise.allSettled([request]);
+      let blockedPid: number | undefined;
+      await vi.waitFor(
+        async () => {
+          const waiting = await runtime.pool.query<{ pid: number; wasValidAtStart: boolean }>(
+            'select a.pid, s.expires_at>a.xact_start as "wasValidAtStart" from pg_stat_activity a join sessions s on s.id=$2 where $1=any(pg_blocking_pids(a.pid))',
+            [backend.pid, current.id],
+          );
+          expect(waiting.rows).toHaveLength(1);
+          expect(waiting.rows[0]?.wasValidAtStart).toBe(true);
+          blockedPid = waiting.rows[0]?.pid;
+        },
+        { timeout: 5000, interval: 10 },
+      );
+      if (blockedPid === undefined) {
+        throw new Error("Expected blocked caller transaction");
+      }
+      // The caller already passed middleware and began its transaction; expiry remains in the future.
+      await held.query(
+        "update sessions set expires_at=clock_timestamp()+interval '100 milliseconds' where id=$1",
+        [current.id],
+      );
+      const startsValid = await held.query<{
+        isUnexpired: boolean;
+        isAfterTransactionStart: boolean;
+      }>(
+        'select expires_at>clock_timestamp() as "isUnexpired", expires_at>(select xact_start from pg_stat_activity where pid=$2) as "isAfterTransactionStart" from sessions where id=$1',
+        [current.id, blockedPid],
+      );
+      expect(startsValid.rows).toStrictEqual([
+        { isUnexpired: true, isAfterTransactionStart: true },
+      ]);
+      // Observe natural database-clock expiry, then release the lock; no guessed sleep establishes it.
+      await vi.waitFor(
+        async () => {
+          const expired = await held.query<{
+            isExpired: boolean;
+            transactionTimeStillAdmits: boolean;
+          }>(
+            'select expires_at<=clock_timestamp() as "isExpired", expires_at>(select xact_start from pg_stat_activity where pid=$2) as "transactionTimeStillAdmits" from sessions where id=$1',
+            [current.id, blockedPid],
+          );
+          expect(expired.rows).toStrictEqual([
+            { isExpired: true, transactionTimeStillAdmits: true },
+          ]);
+        },
+        { timeout: 5000, interval: 10 },
+      );
+      await held.query("commit");
+      expect(await outcome).toMatchObject([
+        { status: "rejected", reason: { code: "UNAUTHORIZED" } },
+      ]);
+      expect(await runtime.db.query.users.findFirst({ where: { id: user.id } })).toStrictEqual(
+        beforeUser,
+      );
+      expect(await runtime.db.query.sessions.findFirst({ where: { id: other.id } })).toStrictEqual(
+        other,
+      );
+      expect(
+        await runtime.db.query.auditLogs.findMany({ where: { actorId: user.id } }),
+      ).toStrictEqual([]);
+    } finally {
+      await held.query("rollback");
+      held.release();
+    }
+  },
+);

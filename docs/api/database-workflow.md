@@ -42,6 +42,8 @@ This is a startup check of generated migration names, not continuous schema moni
 
 Committed migrations, data migrations and destructive changes follow the [migration rules](../coding-standards/database.md#migrations).
 
+Account last-sign-in adds a nullable timezone-aware `users.last_sign_in_at` schema migration, followed by a separate generated custom migration for max surviving session creation time. The backfill preserves user `updatedAt` and leaves NULL without surviving evidence. Surviving sessions may include password rotations and exclude revoked history, so this is an approximation, not proof of a literal first/last historical sign-in. Verify both migrations on isolated databases; apply them as an explicit migration step before serving the new projections. Application rollback retains the additive column/data.
+
 The [original Role schema](../adr/0003-localized-business-text.md#initial-role-schema-baseline) directly creates the final JSONB names and validator under the user-approved preproduction baseline correction. Fresh database initialization needs no Role-name upgrade files or data conversion. Existing development databases are not modified by this source change. Verify the canonical snapshot against the preceding schema and fresh initialization through the installed Kit command and ORM test fixture.
 
 ## Application tables
@@ -73,3 +75,4 @@ Stored layout reads project only the current contract's fields, dropping unknown
 3. Database defaults in place of JavaScript insert defaults. Keep Better Auth's generated update hook on `updatedAt`, rewritten as ``$onUpdateFn(() => sql`now()`)``.
 4. The `pgTableCreator((name) => name, "snake_case")` table factory and normalized index names. Keep the factory: the installed Drizzle runtime and Kit no longer accept a `casing` option.
 5. Generated relations moved to `relations.ts`.
+6. Retain the declared `lastSignInAt` additional field with `input: false` and a nullable timezone-aware column; auth's email-session hook owns subsequent stamps.

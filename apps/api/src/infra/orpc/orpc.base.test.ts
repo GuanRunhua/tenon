@@ -48,6 +48,7 @@ it("resolves permissions from the fresh session and carries them into the proced
       locale: "en",
       appearance: appearanceSchema.parse({}),
       permissions: [...context.permissions],
+      lastSignInAt: context.actor.lastSignInAt?.toISOString() ?? null,
     };
   });
   const context = {

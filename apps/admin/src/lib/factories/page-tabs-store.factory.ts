@@ -54,6 +54,7 @@ export function createPageTabsStore(router: AppRouter, accountId: string) {
   let navigationCount = 0;
   let isAttached = true;
   let currentOperation: TabOperation | undefined;
+  let beforeRefresh: (() => Promise<boolean>) | undefined;
 
   // The page on screen, or the destination of a navigation still loading: closing that tab must
   // navigate away first, or the navigation would reopen it when it commits.
@@ -202,6 +203,14 @@ export function createPageTabsStore(router: AppRouter, accountId: string) {
           apply({ type: "close", paths: plan.paths });
           announce({ kind: "closed", count: plan.paths.length, title: "" });
         }),
+      registerBeforeRefresh: (confirm) => {
+        beforeRefresh = confirm;
+        return () => {
+          if (beforeRefresh === confirm) {
+            beforeRefresh = undefined;
+          }
+        };
+      },
       refreshTab: (path) =>
         runOperation(async (operation) => {
           const tab = get().tabs.find((item) => item.path === path);
@@ -224,6 +233,12 @@ export function createPageTabsStore(router: AppRouter, accountId: string) {
             );
           }
           if (!ownsSession() || operation.isCancelled) {
+            return;
+          }
+          if (beforeRefresh && !(await beforeRefresh())) {
+            return;
+          }
+          if (!isStillShown()) {
             return;
           }
           const activeMatches = new Set(router.state.matches.map((match) => match.id));
@@ -301,6 +316,7 @@ export function createPageTabsStore(router: AppRouter, accountId: string) {
     return () => {
       unsubscribe();
       isAttached = false;
+      beforeRefresh = undefined;
       if (currentOperation) {
         currentOperation.isCancelled = true;
         currentOperation.unsubscribe?.();

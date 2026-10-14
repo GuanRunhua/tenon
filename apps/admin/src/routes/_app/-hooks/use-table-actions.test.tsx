@@ -7,6 +7,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { toast } from "#/components/ui/toast.tsx";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
+import { message } from "#/lib/instances/message.instance.ts";
 import { TenonCommunicationException } from "@tenon/exceptions";
 
 import { useTableActions } from "./use-table-actions.ts";
@@ -69,7 +70,7 @@ it("keeps actions stable and guards a pending write until success, then flashes 
   const original = fixture.actions();
   await fixture.update({ data: { items: [] }, isSuccess: false, isPlaceholderData: true });
   expect(fixture.actions()).toBe(original);
-  const add = vi.spyOn(toast, "add");
+  const success = vi.spyOn(message, "success");
   const pending = Promise.withResolvers<void>();
   const write = vi.fn<() => Promise<void>>(() => pending.promise);
   let running: Promise<void> | undefined;
@@ -84,7 +85,7 @@ it("keeps actions stable and guards a pending write until success, then flashes 
     await running;
   });
   expect(original.store.getState().busyRowId).toBeUndefined();
-  expect(add).toHaveBeenCalledWith(expect.objectContaining({ type: "success", timeout: 4000 }));
+  expect(success).toHaveBeenCalledWith("Saved One");
   await vi.waitFor(() =>
     expect(document.activeElement).toBe(fixture.container.querySelector("button")),
   );
@@ -231,6 +232,7 @@ it.each(["success", "failure"] as const)(
     const fixture = await mountActions();
     const actions = fixture.actions();
     const add = vi.spyOn(toast, "add");
+    const success = vi.spyOn(message, "success");
     const pending = Promise.withResolvers<void>();
     let running: Promise<void> | undefined;
     await act(async () => {
@@ -247,6 +249,7 @@ it.each(["success", "failure"] as const)(
       await running;
     });
     expect(add).not.toHaveBeenCalled();
+    expect(success).not.toHaveBeenCalled();
     expect(actions.store.getState()).toStrictEqual({ flashRowId: undefined, busyRowId: undefined });
   },
 );

@@ -1,6 +1,7 @@
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
+import type { ListSortField } from "#/infra/list-query/types/list-columns.types.ts";
 import { listDateTimeSchema } from "@tenon/contracts";
 import { TENON_ERRORS, TenonValidationException } from "@tenon/exceptions";
 
@@ -14,9 +15,15 @@ export function isTimestampColumn(column: PgColumn) {
 }
 
 // Cursor values describe a real scalar database position, including enum and UUID constraints.
-function createCursorValueSchema(column: PgColumn): z.ZodType<string | number | boolean> {
+function createCursorValueSchema(mapping: ListSortField): z.ZodType<string | number | boolean> {
+  const column = "sortNulls" in mapping ? mapping.column : mapping;
   if (isTimestampColumn(column)) {
-    return listDateTimeSchema;
+    return "sortNulls" in mapping
+      ? z.union([listDateTimeSchema, z.literal("-infinity")])
+      : listDateTimeSchema;
+  }
+  if ("sortNulls" in mapping) {
+    throw new Error(`Lowest-null cursor sort requires a timezone timestamp: ${column.name}`);
   }
   if (column.dataType === "string uuid") {
     return z.uuid();
@@ -50,10 +57,10 @@ function encodeBase64Url(value: string) {
 }
 
 // Bind an opaque position to its effective sort and reject malformed public payloads at their path.
-export function createCursorCodec(sort: string, column: PgColumn) {
+export function createCursorCodec(sort: string, mapping: ListSortField) {
   const payloadSchema = z.strictObject({
     s: z.literal(sort),
-    k: z.tuple([createCursorValueSchema(column), z.uuid()]),
+    k: z.tuple([createCursorValueSchema(mapping), z.uuid()]),
   });
   return {
     // Service-selected position metadata is validated before any cursor is issued.

@@ -167,6 +167,7 @@ type _AccountOutput = Assert<
       id: string;
       email: string;
       name: string;
+      lastSignInAt: string | null;
       isPasswordSetupRequired: boolean;
       isSuperAdmin: boolean;
       locale: "en" | "zh-CN";
@@ -310,6 +311,7 @@ type _UserRow = Assert<
       isSuperAdmin: boolean;
       roles: { id: string; key: string; name: { en: string; "zh-CN"?: string } }[];
       createdAt: string;
+      lastSignInAt: string | null;
     }
   >
 >;
@@ -324,7 +326,10 @@ type _UserListStatus = Assert<
   Equal<Outputs["user"]["list"]["items"][number]["status"], UserStatus>
 >;
 type _UserListSort = Assert<
-  Equal<Inputs["user"]["list"]["sort"], "name" | "-name" | "createdAt" | "-createdAt" | undefined>
+  Equal<
+    Inputs["user"]["list"]["sort"],
+    "name" | "-name" | "createdAt" | "-createdAt" | "lastSignInAt" | "-lastSignInAt" | undefined
+  >
 >;
 type _UserCreateInput = Assert<
   Equal<Inputs["user"]["create"], { name: string; email: string; password: string }>
@@ -681,7 +686,7 @@ assert.equal(
     .success,
   true,
 );
-assert.equal(schemas.AUDIT_ACTIONS.length, 15);
+assert.equal(schemas.AUDIT_ACTIONS.length, 16);
 type _AuditListMode = Assert<Equal<Inputs["auditLog"]["list"]["pagination"], "cursor">>;
 type _AuditTargetScope = Assert<Equal<Inputs["auditLog"]["list"]["targetId"], string | undefined>>;
 type _AuditListItems = Assert<Equal<Outputs["auditLog"]["list"]["items"][number], AuditLog>>;
@@ -702,3 +707,23 @@ function checkPackedAuditLogMode() {
   void offsetRequest;
 }
 void checkPackedAuditLogMode;
+
+assert.equal(contracts.AUDIT_ACTIONS.at(-1), "user.revokeSessions");
+assert.deepEqual(schemas.updateProfileInputSchema.parse({ name: " Member " }), { name: "Member" });
+type _ProfileInput = Assert<Equal<Inputs["account"]["updateProfile"], { name: string }>>;
+type _ProfileOutput = Assert<Equal<Outputs["account"]["updateProfile"], Outputs["account"]["me"]>>;
+type _SessionsOutput = Assert<
+  Equal<
+    Outputs["account"]["listSessions"],
+    {
+      items: {
+        id: string;
+        ipAddress: string | null;
+        userAgent: string | null;
+        createdAt: string;
+        lastActiveAt: string;
+        isCurrent: boolean;
+      }[];
+    }
+  >
+>;

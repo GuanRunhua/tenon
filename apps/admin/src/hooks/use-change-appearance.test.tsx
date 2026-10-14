@@ -29,6 +29,7 @@ function renderChangeHook(isGuest = false) {
     email: "appearance@example.test",
     name: "Appearance",
     locale: "en",
+    lastSignInAt: null,
     isPasswordSetupRequired: false,
     isSuperAdmin: false,
     appearance: DEFAULT_APPEARANCE,

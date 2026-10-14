@@ -20,6 +20,7 @@ export const AUDIT_ACTION_OPTIONS = {
   "role.restore": { label: "audit-log:actions.role.restore" },
   "role.addMembers": { label: "audit-log:actions.role.addMembers" },
   "role.removeMember": { label: "audit-log:actions.role.removeMember" },
+  "user.revokeSessions": { label: "audit-log:actions.user.revokeSessions" },
 } as const satisfies EnumOptions<AuditAction>;
 
 export const AUDIT_TARGET_TYPE_OPTIONS = {

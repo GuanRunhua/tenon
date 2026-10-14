@@ -9,7 +9,8 @@
     "status": "状态",
     "createdAt": "创建时间",
     "actions": "操作",
-    "roles": "角色"
+    "roles": "角色",
+    "lastSignInAt": "最后登录时间"
   },
   "status": {
     "all": "全部用户",
@@ -23,7 +24,8 @@
     "noUsers": "暂无用户",
     "search": "搜索姓名或邮箱…",
     "you": "（你）",
-    "noRoles": "未分配角色"
+    "noRoles": "未分配角色",
+    "never": "从未登录"
   },
   "actions": {
     "create": "新建用户",
@@ -36,7 +38,8 @@
     "forUser": "{{name}} 的操作",
     "setRoles": "分配角色",
     "sendSetupEmail": "重发设置邮件",
-    "auditLog": "操作日志"
+    "auditLog": "操作日志",
+    "revokeSessions": "登出所有设备"
   },
   "dialog": {
     "createTitle": "新建用户",
@@ -75,7 +78,9 @@
     "deleteTitle": "删除 {{name}}？",
     "deleteDescription": "{{name}} 会立即退出登录，账号移到「已删除」。之后可以恢复。",
     "sendSetupEmailTitle": "向{{name}}重发设置邮件？",
-    "sendSetupEmailDescription": "向{{email}}发送新的首次密码设置链接，有效期一小时。"
+    "sendSetupEmailDescription": "向{{email}}发送新的首次密码设置链接，有效期一小时。",
+    "revokeSessionsTitle": "在所有设备上登出 {{name}}？",
+    "revokeSessionsDescription": "所有设备都需要重新登录。账号状态、角色和密码保持不变。"
   },
   "feedback": {
     "create": "已创建 {{name}}",
@@ -88,6 +93,7 @@
     "stateChanged": "该用户的状态已变化。请刷新列表查看当前账号。",
     "viewRestore": "查看并恢复",
     "setRoles": "已更新{{name}}的角色",
-    "sendSetupEmail": "已向{{name}}发送设置邮件"
+    "sendSetupEmail": "已向{{name}}发送设置邮件",
+    "revokeSessions": "已在所有设备上登出 {{name}}"
   }
 }

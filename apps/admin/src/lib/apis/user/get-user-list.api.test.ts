@@ -19,6 +19,7 @@ const FIRST_PAGE: z.output<typeof userSearchConfig.offsetOutput> = {
       status: "active",
       isSuperAdmin: false,
       roles: [],
+      lastSignInAt: null,
       createdAt: "2026-10-04T00:00:00Z",
     },
   ],

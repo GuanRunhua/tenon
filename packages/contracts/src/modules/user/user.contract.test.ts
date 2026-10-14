@@ -57,10 +57,15 @@ const USER_PROCEDURES = [
     permission: PERMISSION.USER.CREATE,
     errors: ["USER_PROTECTED", "USER_STATE_CONFLICT", "SETUP_EMAIL_UNAVAILABLE"],
   },
+  {
+    operation: "revokeSessions",
+    permission: PERMISSION.USER.DISABLE,
+    errors: ["USER_PROTECTED", "USER_STATE_CONFLICT"],
+  },
 ] as const;
 
-it("exposes exactly ten user procedures", () => {
-  expect(USER_PROCEDURES).toHaveLength(10);
+it("exposes exactly eleven user procedures", () => {
+  expect(USER_PROCEDURES).toHaveLength(11);
   expect(userContract).toBeDefined();
   expect(Object.keys(userContract)).toStrictEqual(
     USER_PROCEDURES.map(({ operation }) => operation),

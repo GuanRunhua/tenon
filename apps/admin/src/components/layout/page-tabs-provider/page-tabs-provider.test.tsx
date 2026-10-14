@@ -18,6 +18,7 @@ const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
   id: "019a17e4-3c4b-7000-8000-000000000001",
   email: "tabs@example.test",
   name: "Tabs",
+  lastSignInAt: null,
   isPasswordSetupRequired: false,
   isSuperAdmin: false,
   appearance: appearanceSchema.parse({}),

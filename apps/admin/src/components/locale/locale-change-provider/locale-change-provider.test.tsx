@@ -53,6 +53,7 @@ async function mount() {
     email: "locale@example.test",
     name: "Locale",
     locale: "en",
+    lastSignInAt: null,
     isPasswordSetupRequired: false,
     isSuperAdmin: false,
     permissions: [],

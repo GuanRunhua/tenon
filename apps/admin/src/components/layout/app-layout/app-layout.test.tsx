@@ -275,6 +275,7 @@ async function mountFrame(
     id: "019a17e4-3c4b-7000-8000-000000000071",
     name: "Frame",
     email: "frame@example.test",
+    lastSignInAt: null,
     isPasswordSetupRequired: false,
     isSuperAdmin: false,
     permissions: ["user.read", "role.read"],

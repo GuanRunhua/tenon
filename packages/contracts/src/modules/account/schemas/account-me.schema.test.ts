@@ -11,6 +11,7 @@ const ACCOUNT = {
   id: "019a17e4-3c4b-7000-8000-000000000001",
   email: "member@example.test",
   name: "Member",
+  lastSignInAt: null,
   isPasswordSetupRequired: false,
   isSuperAdmin: false,
   locale: "en",
@@ -56,4 +57,17 @@ it("accepts the expanded radius in complete account reads and rejects values out
       }).success,
     ).toBe(false);
   }
+});
+
+it("requires a nullable finite last sign-in instant in complete account responses", () => {
+  const { lastSignInAt: _lastSignInAt, ...missing } = { ...ACCOUNT, permissions: [] };
+  expect(accountMeOutputSchema.safeParse(missing).success).toBe(false);
+  for (const lastSignInAt of [null, "2026-10-14T00:00:00.123456Z"]) {
+    const account = { ...ACCOUNT, permissions: [], lastSignInAt };
+    expect(accountMeOutputSchema.parse(account)).toStrictEqual(account);
+  }
+  expect(
+    accountMeOutputSchema.safeParse({ ...ACCOUNT, permissions: [], lastSignInAt: "-infinity" })
+      .success,
+  ).toBe(false);
 });

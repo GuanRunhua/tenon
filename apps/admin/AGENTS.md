@@ -16,7 +16,11 @@ Routes, navigation, breadcrumbs or file placement: read [application structure](
 
 ## SPA loading and authentication
 
-Router startup, session guards, account cache or login transitions: read [SPA loading and authentication](../../docs/admin/application.md#spa-loading-and-authentication).
+Router startup, session guards, account cache, login transitions or password rotation: read [SPA loading and authentication](../../docs/admin/application.md#spa-loading-and-authentication).
+
+## My account
+
+Account sections, Profile/password forms or signed-in devices: read [My account](../../docs/admin/application.md#my-account) and the [write contracts](../../docs/admin/management-actions.md#3-contracts).
 
 ## Internationalization
 
@@ -66,7 +70,7 @@ Compiler policy or library declarations: read [type checking](../../docs/admin/a
 
 ## Not implemented yet
 
-Before adding landing-page permissions, remember-me, third-party sign-in or release UI, check [existing omissions](../../docs/admin/application.md#not-implemented-yet).
+Before adding landing-page permissions, remember-me, third-party sign-in, two-factor authentication, passkeys or release UI, check [existing omissions](../../docs/admin/application.md#not-implemented-yet).
 
 ## Validation
 

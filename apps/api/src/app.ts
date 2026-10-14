@@ -85,6 +85,32 @@ app.all("/api/auth/admin/*", (context) =>
   ),
 );
 
+// Tenon owns audited profile writes and UUID-scoped devices; close native bypasses on every method.
+app.all("/api/auth/*", async (context, next) => {
+  let path = context.req.path;
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // Malformed escapes cannot name one of the replaced endpoints; native routing owns rejection.
+  }
+  path = path.replace(/\/+/g, "/").replace(/\/$/, "");
+  if (
+    [
+      "update-user",
+      "list-sessions",
+      "revoke-session",
+      "revoke-sessions",
+      "revoke-other-sessions",
+    ].some((endpoint) => path === `/api/auth/${endpoint}`)
+  ) {
+    return context.json(
+      toPublicError(new TenonNotFoundException(TENON_ERRORS.NOT_FOUND), context.get("requestId")),
+      ERROR_STATUS_MAP.NOT_FOUND,
+    );
+  }
+  await next();
+});
+
 app.on(["GET", "POST"], "/api/auth/*", async (context) => {
   context.set("isAuthErrorRecorded", false);
   try {

@@ -106,6 +106,7 @@ describe.each(NODE_ENTRIES)("Node entry %s", (entry) => {
         isSuperAdmin: false,
         locale: "en",
         appearance: appearanceSchema.parse({}),
+        lastSignInAt: expect.any(String),
         permissions: [],
       };
       await expect(createRpcClient(request, { cookie }).account.me()).resolves.toStrictEqual(

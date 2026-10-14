@@ -35,6 +35,7 @@ const USER = {
       name: { en: "Off-page role" },
     },
   ],
+  lastSignInAt: null,
   createdAt: "2026-10-01T00:00:00Z",
 } as const;
 let root: ReturnType<typeof createRoot> | undefined;
@@ -48,6 +49,7 @@ function createAccount() {
     name: "Administrator",
     email: "admin@example.test",
     locale: "en" as const,
+    lastSignInAt: null,
     isPasswordSetupRequired: false,
     isSuperAdmin: actor.isSuperAdmin,
     permissions: actor.isSuperAdmin ? [...PERMISSIONS] : [],

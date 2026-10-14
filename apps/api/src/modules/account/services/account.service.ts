@@ -9,14 +9,28 @@ import {
   verifyPassword,
 } from "#/infra/auth/utils/password.util.ts";
 import { loadActorPermissions } from "#/infra/auth/utils/permission.util.ts";
+import {
+  listOwnSessions,
+  revokeOwnSession,
+  revokeOtherSessions as revokeStoredOtherSessions,
+} from "#/infra/auth/utils/session.util.ts";
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { userPreferences } from "#/infra/db/schema/account.table.ts";
 import type { Actor } from "#/infra/orpc/types/request-context.types.ts";
+import { runAuditedOperation } from "#/modules/audit-log/services/audit-log.service.ts";
+import type { AuditRequest } from "#/modules/audit-log/types/audit-log.types.ts";
+import { lockCurrentUser, updateOwnUser } from "#/modules/user/services/user.service.ts";
+import type {
+  UserAuditOperationMetadata,
+  UserAuditedOperationResult,
+} from "#/modules/user/types/user-audit.types.ts";
 import type {
   CompletePasswordSetupInput,
   UpdateLocaleInput,
   UpdatePreferencesInput,
+  UpdateProfileInput,
+  RevokeSessionInput,
 } from "@tenon/contracts";
 import {
   appearanceSchema,
@@ -45,6 +59,7 @@ export async function getCurrentAccount(db: DbExecutor, actor: Actor | null) {
       id: true,
       email: true,
       name: true,
+      lastSignInAt: true,
       isPasswordSetupRequired: true,
       isSuperAdmin: true,
     },
@@ -68,6 +83,7 @@ export async function getCurrentAccount(db: DbExecutor, actor: Actor | null) {
     id: account.id,
     email: account.email,
     name: account.name,
+    lastSignInAt: account.lastSignInAt?.toISOString() ?? null,
     isPasswordSetupRequired: account.isPasswordSetupRequired,
     isSuperAdmin: account.isSuperAdmin,
     ...projectPreferences(account.preferences),
@@ -252,4 +268,75 @@ export async function completePasswordSetup(
 // Password reset sends its link by email, so it is available only with a mail provider.
 export function getSignInOptions(config: Config) {
   return { canResetPassword: config.MAIL_PROVIDER !== undefined };
+}
+
+// Complete projection and audit stay inside the name-write transaction, so either failure rolls back.
+export async function updateProfile(
+  db: DbExecutor,
+  actor: Actor | null,
+  sessionId: string | null,
+  request: AuditRequest,
+  input: UpdateProfileInput,
+) {
+  if (!actor) {
+    throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
+  }
+  return runAuditedOperation(
+    db,
+    request,
+    {
+      action: "user.update",
+      targetType: "user",
+      targetId: actor.id,
+    } satisfies UserAuditOperationMetadata,
+    async (
+      tx,
+    ): Promise<UserAuditedOperationResult<Awaited<ReturnType<typeof getCurrentAccount>>>> => {
+      const changes = await updateOwnUser(tx, actor.id, sessionId, input.name);
+      return { result: await getCurrentAccount(tx, actor), changes };
+    },
+  );
+}
+
+// Middleware supplies identity, while auth infrastructure projects only safe device fields.
+export async function getAccountSessions(
+  db: DbExecutor,
+  actor: Actor | null,
+  sessionId: string | null,
+) {
+  if (!actor) {
+    throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
+  }
+  return listOwnSessions(db, actor.id, sessionId);
+}
+
+// Own device writes serialize with administrative revocation before rechecking the current session.
+export async function revokeAccountSession(
+  db: DbExecutor,
+  actor: Actor | null,
+  sessionId: string | null,
+  input: RevokeSessionInput,
+) {
+  if (!actor) {
+    throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
+  }
+  await db.transaction(async (tx) => {
+    const caller = await lockCurrentUser(tx, actor.id, sessionId);
+    await revokeOwnSession(tx, actor.id, caller.currentSessionId, input.sessionId);
+  });
+}
+
+// Return actual deletion count while keeping the separately revalidated current UUID.
+export async function revokeOtherAccountSessions(
+  db: DbExecutor,
+  actor: Actor | null,
+  sessionId: string | null,
+) {
+  if (!actor) {
+    throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
+  }
+  return db.transaction(async (tx) => {
+    const caller = await lockCurrentUser(tx, actor.id, sessionId);
+    return revokeStoredOtherSessions(tx, actor.id, caller.currentSessionId);
+  });
 }

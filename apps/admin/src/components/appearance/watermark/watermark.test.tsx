@@ -70,6 +70,7 @@ async function mount(
     email: "watermark@example.test",
     name,
     locale: "en",
+    lastSignInAt: null,
     isPasswordSetupRequired: false,
     isSuperAdmin: false,
     permissions: [],

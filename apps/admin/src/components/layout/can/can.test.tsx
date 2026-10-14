@@ -43,6 +43,7 @@ async function createActorRouter(isSuperAdmin = false) {
     name: "Actor",
     email: "actor@example.test",
     locale: "en",
+    lastSignInAt: null,
     isPasswordSetupRequired: false,
     isSuperAdmin,
     permissions: isSuperAdmin ? [...PERMISSIONS] : [PERMISSION.USER.READ],
