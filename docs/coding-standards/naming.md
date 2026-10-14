@@ -39,6 +39,11 @@
 | Operation input and output schemas | `<operation>InputSchema` and `<operation>OutputSchema`; shared or entity schemas omit `Input`/`Output` | `disableUserInputSchema` gives `DisableUserInput`; `userSchema` gives `User` |
 | Module-level constants | UPPER_SNAKE | `MAX_PAGE_SIZE` |
 
+## Option values
+
+- Type a component option as a union of string literals that callers pass directly, as antd, MUI and Base UI do: `size="small"`, `position: "label-inline-end"`. Keep any runtime table of those values internal ([TypeScript](typescript.md)).
+- Name a placement value in kebab-case after its anchor and a logical side: `inline-start`/`inline-end` along the text direction, `block-start`/`block-end` across lines, as Base UI `side` and shadcn `InputGroupAddon` `align` do: `label-inline-end`, `control-block-end`.
+
 ## React
 
 - Component files use kebab-case; components use PascalCase. Export one component per file, such as `date-picker.tsx` exporting `DatePicker`.
