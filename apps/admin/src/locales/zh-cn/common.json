@@ -3,7 +3,13 @@
     "required": "必填",
     "optional": "选填",
     "descriptionFor": "{{name}}的说明",
-    "summary": "请检查表单错误。"
+    "summary": "请检查表单错误。",
+    "yes": "是",
+    "no": "否",
+    "on": "开启",
+    "off": "关闭",
+    "emptyValue": "空值",
+    "passwordSet": "已设置密码"
   },
   "brand": {
     "name": "Tenon 管理后台",
@@ -90,6 +96,7 @@
     "operationCompleted": "操作已成功，请继续前往下一页。",
     "home": "首页",
     "systemGroup": "系统管理",
+    "demoGroup": "演示",
     "main": "主导航",
     "breadcrumb": "当前位置",
     "toggleSidebar": "切换侧栏（⌘B）",
@@ -108,7 +115,8 @@
     "searchNote": "查找当前有权访问的页面。",
     "searchPlaceholder": "输入页面名称…",
     "searchEmpty": "没有匹配的页面",
-    "account": "我的账号"
+    "account": "我的账号",
+    "formDemo": "表单组件"
   },
   "account": {
     "signOut": "退出登录",
@@ -565,48 +573,5 @@
     "auditLog": {
       "read": "查看操作日志"
     }
-  },
-  "formDemo": {
-    "title": "表单组件 · 基础架构",
-    "introduction": "先从简单表单开始，验证配置、排版、绑定和反馈。所有数据为本地示例。",
-    "stages": "表单交付阶段",
-    "foundation": "基础架构",
-    "basic": "简单输入",
-    "readOnly": "只读展示",
-    "disabled": "控件禁用",
-    "profile": "资料表单",
-    "configuration": "Provider 提供默认配置，Form 和字段可以逐项覆盖。",
-    "name": "显示名称",
-    "nameDescription": "用于这个示例中的显示名称。悬停预览，点击或键盘打开后保持。",
-    "nameHelper": "修改后可以提交验证。",
-    "recordId": "记录编号",
-    "recordDescription": "字段固定只读，表单进入编辑模式也不会改变。",
-    "uiNote": "页面备注",
-    "noteDescription": "此字段可覆盖表单的只读模式。由 onSubmit 决定是否加入提交数据。",
-    "noteHelper": "校验失败时，说明仍会显示。",
-    "requestSource": "请求来源",
-    "submit": "提交示例",
-    "reset": "重置",
-    "submitted": "示例提交成功",
-    "hiddenScenario": "验证隐藏字段错误",
-    "hiddenDescription": "隐藏字段仍参加校验；错误汇总提供恢复提示，不自动显示字段。",
-    "hiddenError": "使隐藏字段无效",
-    "hiddenRecovery": "恢复隐藏字段",
-    "inspector": "表单状态查看",
-    "model": "当前模型",
-    "modelDescription": "原生表单值，包含只读、隐藏和界面字段。",
-    "payload": "最后提交的数据",
-    "inherit": "继承",
-    "formConfig": "表单配置",
-    "description": "说明",
-    "descriptionOptions": {
-      "textBelowControl": "控件下方文字",
-      "textBelowLabel": "标签下方文字",
-      "tooltipLabelEnd": "标签后提示图标",
-      "tooltipControlEnd": "控件后提示图标"
-    },
-    "auto": "自动",
-    "fixed": "固定",
-    "labelWidthValue": "固定宽度（px）"
   }
 }

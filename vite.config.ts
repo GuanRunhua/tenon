@@ -105,6 +105,7 @@ export default defineConfig({
           "react/no-array-index-key": "error",
           // Valid ARIA grouping wrappers need not become form fieldsets.
           "jsx-a11y/prefer-tag-over-role": "off",
+          "jsx-a11y/no-autofocus": "off",
         },
       },
       {

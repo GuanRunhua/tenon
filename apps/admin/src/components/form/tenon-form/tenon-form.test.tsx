@@ -123,10 +123,10 @@ function Harness({
     registrationCount = () =>
       Object.values(form.fieldInfo).filter((field) => field?.instance).length;
   }, [form]);
-  const { Item } = useTenonFormFields(form);
+  const { TenonFormItem } = useTenonFormFields(form);
   return (
     <TenonForm<Model> form={form} {...profile} readOnly={readOnly}>
-      <Item
+      <TenonFormItem
         name="email"
         label="Email"
         required
@@ -155,8 +155,8 @@ function Harness({
             onBlur={field.handleBlur}
           />
         )}
-      </Item>
-      <Item
+      </TenonFormItem>
+      <TenonFormItem
         name="record"
         label="Record"
         readOnly
@@ -174,10 +174,10 @@ function Harness({
             onBlur={field.handleBlur}
           />
         )}
-      </Item>
-      <Item name="hiddenValue" label="Hidden source" hidden>
+      </TenonFormItem>
+      <TenonFormItem name="hiddenValue" label="Hidden source" hidden>
         {() => null}
-      </Item>
+      </TenonFormItem>
       <button type="submit">Submit</button>
       <button type="reset">Reset</button>
     </TenonForm>
@@ -250,7 +250,7 @@ function SummarySchemaHarness({ isNameRendered = true }: { isNameRendered?: bool
     validationLogic: revalidateLogic(),
     validators: { onDynamic: SUMMARY_SCHEMA },
   });
-  const { Item } = useTenonFormFields(form);
+  const { TenonFormItem } = useTenonFormFields(form);
   useEffect(() => {
     submit = () => form.handleSubmit();
     setSummaryName = (value) => form.setFieldValue("name", value);
@@ -261,7 +261,7 @@ function SummarySchemaHarness({ isNameRendered = true }: { isNameRendered?: bool
   return (
     <TenonForm form={form}>
       {isNameRendered && (
-        <Item name="name" label="Display name" required>
+        <TenonFormItem name="name" label="Display name" required>
           {({ field, controlProps }) => (
             <Input
               {...controlProps}
@@ -270,11 +270,11 @@ function SummarySchemaHarness({ isNameRendered = true }: { isNameRendered?: bool
               onBlur={field.handleBlur}
             />
           )}
-        </Item>
+        </TenonFormItem>
       )}
-      <Item name="requestSource" label="Request source" hidden required>
+      <TenonFormItem name="requestSource" label="Request source" hidden required>
         {() => null}
-      </Item>
+      </TenonFormItem>
       <button type="submit">Submit</button>
     </TenonForm>
   );
@@ -539,11 +539,16 @@ it("uses native local/schema validation, one helper channel and persistent descr
     "Check your inbox",
   );
   expect(input().getAttribute("aria-invalid")).toBe("false");
+  // Description and helper only: aria-required carries requiredness without a repeated phrase.
   const describedIds = input().getAttribute("aria-describedby")?.split(" ") ?? [];
-  expect(describedIds).toHaveLength(3);
+  expect(describedIds).toHaveLength(2);
   for (const id of describedIds) {
     expect(document.getElementById(id)).not.toBeNull();
   }
+  expect(input().getAttribute("aria-required")).toBe("true");
+  expect(
+    [...document.querySelectorAll(".sr-only")].map((element) => element.textContent),
+  ).not.toContain(i18n.t("form.required"));
   expect(document.querySelector('label[for="' + input().id + '"]')).not.toBeNull();
 });
 
@@ -599,6 +604,12 @@ it("switches readonly/hidden presentation without resetting native values, valid
   expect(document.body.textContent).toContain("record: DEMO");
   await settle(() => setEmail("new@example.test"));
   expect(document.body.textContent).toContain("new@example.test");
+  // The fallback display shows an empty value as the muted dash and announces Empty instead.
+  await settle(() => setEmail(""));
+  const emptyRegion = document.querySelector(".tenon-form-read-only");
+  expect(emptyRegion?.querySelector('[aria-hidden="true"]')?.textContent).toBe("—");
+  expect(emptyRegion?.querySelector(".sr-only")?.textContent).toBe(i18n.t("form.emptyValue"));
+  await settle(() => setEmail("new@example.test"));
   await render(<Harness readOnly hidden />);
   expect(document.body.textContent).not.toContain("Persistent instructions");
   expect(registrationCount()).toBe(3);
@@ -776,6 +787,44 @@ it("keeps manually configured error severity separate from native validity", asy
   expect(calls).toHaveLength(1);
 });
 
+it("keeps plain and info helper text in the description colour and colours only warnings and errors", async () => {
+  function HelperPage() {
+    const form = useForm({ defaultValues: { plain: "", info: "", warning: "", error: "" } });
+    const { TenonFormItem } = useTenonFormFields(form);
+    return (
+      <TenonForm form={form}>
+        <TenonFormItem name="plain" label="Plain" helperText="Plain guidance">
+          {() => null}
+        </TenonFormItem>
+        <TenonFormItem name="info" label="Info" helperText={{ content: "Info", type: "info" }}>
+          {() => null}
+        </TenonFormItem>
+        <TenonFormItem
+          name="warning"
+          label="Warning"
+          helperText={{ content: "Warning", type: "warning" }}
+        >
+          {() => null}
+        </TenonFormItem>
+        <TenonFormItem name="error" label="Error" helperText={{ content: "Error", type: "error" }}>
+          {() => null}
+        </TenonFormItem>
+      </TenonForm>
+    );
+  }
+  await mount(<HelperPage />);
+  const tones = ["text-muted-foreground", "text-info", "text-warning", "text-destructive"];
+  const helpers = [...document.querySelectorAll('[data-slot="field-helper"]')];
+  expect(
+    helpers.map((helper) => tones.filter((tone) => helper.classList.contains(tone))),
+  ).toStrictEqual([
+    ["text-muted-foreground"],
+    ["text-muted-foreground"],
+    ["text-warning"],
+    ["text-destructive"],
+  ]);
+});
+
 it("rejects dynamically incompatible description pairs without silently changing them", () => {
   const configuration = { type: "text", position: "label-block-end" } satisfies Parameters<
     typeof resolveDescriptionConfig
@@ -817,10 +866,10 @@ it("schema validation does not replace the raw model with transformed or strippe
         submitted.push(value);
       },
     });
-    const { Item } = useTenonFormFields(form);
+    const { TenonFormItem } = useTenonFormFields(form);
     return (
       <TenonForm<Draft> form={form}>
-        <Item name="displayName" label="Name">
+        <TenonFormItem name="displayName" label="Name">
           {({ field, controlProps }) => (
             <Input
               {...controlProps}
@@ -829,7 +878,7 @@ it("schema validation does not replace the raw model with transformed or strippe
               onBlur={field.handleBlur}
             />
           )}
-        </Item>
+        </TenonFormItem>
         <button type="submit">Submit</button>
       </TenonForm>
     );

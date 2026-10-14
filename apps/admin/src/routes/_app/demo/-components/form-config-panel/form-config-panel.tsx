@@ -54,7 +54,7 @@ const DESCRIPTIONS = {
 // Each control declares one Form-level property; Inherit removes it so the outer Provider,
 // personal Form preference and project default apply in that order.
 export function FormConfigPanel({ config, onChange }: FormConfigPanelProps) {
-  const { t } = useTranslation(["common"]);
+  const { t } = useTranslation(["demo", "common"]);
   const id = useId();
   const inherit = { value: INHERIT, label: t("formDemo.inherit") };
   const descriptionKey = DESCRIPTION_KEYS.find(
@@ -72,13 +72,13 @@ export function FormConfigPanel({ config, onChange }: FormConfigPanelProps) {
         <ConfigSelect
           key={key}
           id={`${id}-${key}`}
-          label={t(`settings.formFields.${key}`)}
+          label={t(`common:settings.formFields.${key}`)}
           value={config[key] ?? INHERIT}
           items={[
             inherit,
             ...formPreferencesFieldsSchema.shape[key].options.map((value) => ({
               value,
-              label: t(`settings.options.${value}`),
+              label: t(`common:settings.options.${value}`),
             })),
           ]}
           onChange={(value) =>
@@ -92,7 +92,7 @@ export function FormConfigPanel({ config, onChange }: FormConfigPanelProps) {
       ))}
       <ConfigSelect
         id={`${id}-labelWidth`}
-        label={t("settings.formFields.labelWidth")}
+        label={t("common:settings.formFields.labelWidth")}
         value={getLabelWidthMode(config.labelWidth)}
         items={[
           inherit,
@@ -130,12 +130,12 @@ export function FormConfigPanel({ config, onChange }: FormConfigPanelProps) {
       )}
       <ConfigSelect
         id={`${id}-hasColon`}
-        label={t("settings.formFields.hasColon")}
+        label={t("common:settings.formFields.hasColon")}
         value={config.hasColon === undefined ? INHERIT : String(config.hasColon)}
         items={[
           inherit,
-          { value: "true", label: t("settings.on") },
-          { value: "false", label: t("settings.off") },
+          { value: "true", label: t("common:settings.on") },
+          { value: "false", label: t("common:settings.off") },
         ]}
         onChange={(value) =>
           onChange({ ...config, hasColon: value === INHERIT ? undefined : value === "true" })

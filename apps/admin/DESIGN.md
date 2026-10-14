@@ -73,6 +73,12 @@ components:
     rounded: "{rounded.lg}"
     height: "40px"
     padding: "4px 10px"
+  tenon-input-field:
+    backgroundColor: "{colors.background}"
+    textColor: "{colors.foreground}"
+    rounded: "{rounded.lg}"
+    height: "32px"
+    padding: "4px 10px"
   card-guest:
     backgroundColor: "{colors.card}"
     rounded: "{rounded.2xl}"
@@ -255,6 +261,17 @@ The font-independent base radius is0–24 CSS px in2px steps, Original10px. Each
 - **Error:** destructive border and an opaque destructive ring while focused; the message appears below in 14px destructive text.
 - **Disabled:** 50% opacity on a faint input-tinted fill.
 - **Password:** a ghost toggle follows the resolved control size and sits flush inside the right edge; the generator aligns beside the control, while descriptions and errors stay below. The password requirement list turns a grey hollow circle into a success-role filled check as each rule is met.
+
+### Tenon Forms
+
+Forms built with `TenonForm` and its members follow these rules; legacy FormPresentation forms keep the Inputs / Fields rules above until they migrate. Behaviour and configuration live in [the Admin application rules](../../docs/admin/application.md#forms-and-server-state).
+
+- **Size:** controls follow the shadcn scale: small/medium/large are 28/32/36px, default 32px, matching Button and Select sm/default/lg. Coarse pointers keep the absolute 44px floor and mobile text the 16px floor.
+- **Labels:** the label column is automatic by default: horizontal rows share the widest visible natural label, capped at the personal preference maximum (240px); a longer label truncates with an ellipsis and shows its full name on hover or control focus. After the text come the required mark, the description info icon and the colon, kept together on the label's last line; the icon stays outside the label's accessible name.
+- **Description:** text sits below the control (default) or below the label; an info icon sits after the label (default) or after the control. Below the control, the description and then the helper or error follow at 8px gaps.
+- **Helper text:** plain and info helpers use Quiet Grey, like descriptions; only warning and error add their status colour. A validation error replaces the helper.
+- **Read-only:** the value replaces the control at the same height, using the input's type and padding: 14px text on a 20px line, or 16px on a 24px line below 768px. An empty, null or absent value shows a Quiet Grey `—`, hidden from assistive technology, which hears "Empty" instead, as in tables. Checkbox values read Yes/No, Switch values On/Off; a set password shows a fixed `••••••••` announced as "Password set"; Textarea values keep their line breaks.
+- **Checkbox and Switch:** the inline option text sits 8px after the control, toggles it, and stays Ink when the field is invalid, since it names the option rather than the field. Beside a label column the control centres in the control height; under a vertical label it starts at the top, 8px below the label, as an input does. On coarse pointers the row is a 44px touch box in every layout, with the control centred in it and a 44px hit area. Switches use the [Interface Settings](#interface-settings) switch recipe: neutral grey off track, 2px opaque focus outline and system-coloured thumb and border in forced colours.
 
 ### Cards / Containers
 

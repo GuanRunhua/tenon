@@ -3,7 +3,13 @@
     "required": "Required",
     "optional": "Optional",
     "descriptionFor": "Description for {{name}}",
-    "summary": "Please review the form errors."
+    "summary": "Please review the form errors.",
+    "yes": "Yes",
+    "no": "No",
+    "on": "On",
+    "off": "Off",
+    "emptyValue": "Empty",
+    "passwordSet": "Password set"
   },
   "brand": {
     "name": "Tenon Admin",
@@ -90,6 +96,7 @@
     "operationCompleted": "The operation succeeded. Continue to the next page.",
     "home": "Home",
     "systemGroup": "System",
+    "demoGroup": "Demo",
     "main": "Main navigation",
     "breadcrumb": "Breadcrumb",
     "toggleSidebar": "Toggle sidebar (⌘B)",
@@ -108,7 +115,8 @@
     "searchNote": "Find a page you can access.",
     "searchPlaceholder": "Type a page name…",
     "searchEmpty": "No matching pages",
-    "account": "My account"
+    "account": "My account",
+    "formDemo": "Form components"
   },
   "account": {
     "signOut": "Sign out",
@@ -565,48 +573,5 @@
     "auditLog": {
       "read": "Read operation log"
     }
-  },
-  "formDemo": {
-    "title": "Form components · Foundation",
-    "introduction": "Start with a simple form to explore layout, binding and feedback. All data is a local example.",
-    "stages": "Form delivery stages",
-    "foundation": "Foundation",
-    "basic": "Basic inputs",
-    "readOnly": "Read-only display",
-    "disabled": "Disable controls",
-    "profile": "Profile form",
-    "configuration": "Provider defaults are inherited; the form and each field can override them.",
-    "name": "Display name",
-    "nameDescription": "Used as the display name in this example. Hover to preview; click or use the keyboard to keep this explanation open.",
-    "nameHelper": "Edit and submit to validate.",
-    "recordId": "Record ID",
-    "recordDescription": "This field stays read-only even when the form is editable.",
-    "uiNote": "Page note",
-    "noteDescription": "This field overrides form read-only mode. onSubmit decides whether it belongs in the payload.",
-    "noteHelper": "Instructions remain visible when validation fails.",
-    "requestSource": "Request source",
-    "submit": "Submit example",
-    "reset": "Reset",
-    "submitted": "Example submitted",
-    "hiddenScenario": "Check hidden-field validation",
-    "hiddenDescription": "The hidden field still validates. The summary provides feedback without revealing it.",
-    "hiddenError": "Invalidate hidden field",
-    "hiddenRecovery": "Restore hidden field",
-    "inspector": "Form state inspector",
-    "model": "Current model",
-    "modelDescription": "Native form values, including read-only, hidden and UI-only fields.",
-    "payload": "Last submitted payload",
-    "inherit": "Inherit",
-    "formConfig": "Form configuration",
-    "description": "Description",
-    "descriptionOptions": {
-      "textBelowControl": "Text below control",
-      "textBelowLabel": "Text below label",
-      "tooltipLabelEnd": "Tooltip after label",
-      "tooltipControlEnd": "Tooltip after control"
-    },
-    "auto": "Auto",
-    "fixed": "Fixed",
-    "labelWidthValue": "Fixed width (px)"
   }
 }

@@ -15,11 +15,14 @@ import type { TenonFormConfig, TenonDescriptionConfig } from "../../hooks/use-te
 import { useTenonFormScope } from "../../hooks/use-tenon-form-scope.ts";
 import { resolveDescriptionConfig } from "../../utils/description-config.util.ts";
 import { getTenonFieldFeedback } from "../../utils/form-feedback.util.ts";
+import { hasContent } from "../../utils/react-node.util.ts";
 import { TenonFormConfigProvider } from "../tenon-form-config-provider/tenon-form-config-provider.tsx";
+import { TenonFormValueSymbol } from "../tenon-form-value-symbol/tenon-form-value-symbol.tsx";
 
-// Authored severity only colours the helper; the alert role belongs to native validation errors.
+// Plain and info helpers read as quiet guidance in the description colour; only warning and error
+// add a status colour. The alert role belongs to native validation errors.
 const HELPER_TONES = {
-  info: "text-info",
+  info: "text-muted-foreground",
   warning: "text-warning",
   error: "text-destructive",
 } satisfies Record<"info" | "warning" | "error", string>;
@@ -130,7 +133,6 @@ function ItemPresentation<Value, Name extends string>({
   const labelId = `${id}-label`;
   const descriptionId = `${id}-description`;
   const helperId = `${id}-helper`;
-  const requiredId = `${id}-required`;
   const {
     root,
     labelText,
@@ -174,6 +176,7 @@ function ItemPresentation<Value, Name extends string>({
   const resolvedPosition = resolvedDescription.position;
   const descriptionContent = instructions.content;
   const feedback = errors.length > 0 ? errors.join(" · ") : helper.content;
+  // Requiredness reaches assistive technology through aria-required on the control alone.
   const associations: TenonControlAssociations = {
     id,
     name,
@@ -182,7 +185,6 @@ function ItemPresentation<Value, Name extends string>({
       [
         hasContent(descriptionContent) ? descriptionId : undefined,
         hasContent(feedback) ? helperId : undefined,
-        required ? requiredId : undefined,
       ]
         .filter(Boolean)
         .join(" ") || undefined,
@@ -207,8 +209,12 @@ function ItemPresentation<Value, Name extends string>({
   if (hidden) {
     return null;
   }
+  // The control group's 8px gap spaces the description; shadcn's pull-up before a final sibling
+  // would leave 4px whenever helper text or an error follows.
   const descriptionNode = hasContent(descriptionContent) ? (
-    <FieldDescription id={descriptionId}>{descriptionContent}</FieldDescription>
+    <FieldDescription id={descriptionId} className="nth-last-2:mt-0">
+      {descriptionContent}
+    </FieldDescription>
   ) : null;
   const popup = hasContent(descriptionContent) ? (
     <DescriptionPopup
@@ -334,11 +340,6 @@ function ItemPresentation<Value, Name extends string>({
             {descriptionContent}
           </div>
         )}
-        {required && (
-          <span className="sr-only" id={requiredId}>
-            {t("form.required")}
-          </span>
-        )}
         {hasContent(feedback) &&
           (errors.length > 0 ? (
             <FieldError id={helperId}>{feedback}</FieldError>
@@ -376,9 +377,11 @@ function isDescriptionConfig(
 }
 // Custom model objects need their semantic renderer; empty scalar text consistently uses the empty marker.
 function formatReadOnly(value: unknown): ReactNode {
-  return typeof value === "string" || typeof value === "number" || typeof value === "boolean"
-    ? String(value) || "—"
-    : "—";
+  const text =
+    typeof value === "string" || typeof value === "number" || typeof value === "boolean"
+      ? String(value)
+      : "";
+  return text || <TenonFormValueSymbol type="empty" />;
 }
 
 // Hover is transient; explicit click/keyboard activation stays open until primitive dismissal.
@@ -420,9 +423,4 @@ function DescriptionPopup({ content, label }: { content: ReactNode; label: strin
       </PopoverContent>
     </Popover>
   );
-}
-
-// Zero is real React content; empty text and absent values have no association target.
-function hasContent(value: ReactNode): boolean {
-  return value !== undefined && value !== null && typeof value !== "boolean" && value !== "";
 }

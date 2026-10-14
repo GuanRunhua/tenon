@@ -1,0 +1,209 @@
+import { revalidateLogic, useForm } from "@tanstack/react-form";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { z } from "zod";
+
+import { TenonFormConfigProvider } from "#/components/form/tenon-form/components/tenon-form-config-provider/tenon-form-config-provider.tsx";
+import type { TenonFormConfig } from "#/components/form/tenon-form/hooks/use-tenon-form-config.ts";
+import { useTenonFormFields } from "#/components/form/tenon-form/hooks/use-tenon-form-fields.tsx";
+import { TenonForm } from "#/components/form/tenon-form/tenon-form.tsx";
+import { Button } from "#/components/ui/button.tsx";
+import { FieldGroup } from "#/components/ui/field.tsx";
+import { FormStateInspector } from "#/routes/_app/demo/-components/form-state-inspector/form-state-inspector.tsx";
+
+type BasicDemoModel = {
+  displayName: string;
+  email: string;
+  nickname: string | null;
+  password: string;
+  note: string;
+  bio?: string;
+  isAccepted: boolean;
+  isSubscribed?: boolean;
+  isNotifying: boolean;
+  isLocked: boolean;
+  isArchived: boolean;
+};
+const BASIC_DEFAULTS: BasicDemoModel = {
+  displayName: "Sam",
+  email: "sam@example.test",
+  nickname: null,
+  password: "Demo-only",
+  note: "First line\nSecond line",
+  isAccepted: false,
+  isNotifying: true,
+  isLocked: true,
+  isArchived: false,
+};
+// The form-level schema validates the complete model, first on submit and then on change. Shared
+// feedback translates schema issues by rule code, so a rule that needs its own wording, such as
+// accepting the terms, is a field validator on the same dynamic timing instead.
+const BASIC_SCHEMA = z.object({
+  displayName: z.string().trim().min(1),
+  email: z.string().min(1).pipe(z.email()),
+  nickname: z.string().nullable(),
+  password: z.string(),
+  note: z.string(),
+  bio: z.string().optional(),
+  isAccepted: z.boolean(),
+  isSubscribed: z.boolean().optional(),
+  isNotifying: z.boolean(),
+  isLocked: z.boolean(),
+  isArchived: z.boolean(),
+});
+// The state panel never shows the example password, matching its read-only mask.
+const PASSWORD_MASK = "••••••••";
+
+// One local form shows every basic member scene; submission only records the payload.
+export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
+  const { t } = useTranslation(["demo"]);
+  const [submitted, setSubmitted] = useState<BasicDemoModel | null>(null);
+  const form = useForm({
+    defaultValues: BASIC_DEFAULTS,
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: BASIC_SCHEMA },
+    onSubmit: ({ value }) => setSubmitted(value),
+  });
+  const { TenonFormInput, TenonFormTextarea, TenonFormCheckbox, TenonFormSwitch } =
+    useTenonFormFields(form);
+  return (
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <section className="rounded-xl border bg-card p-5 sm:p-6" aria-labelledby="demo-basic-title">
+        <h2 id="demo-basic-title" className="text-lg font-semibold">
+          {t("formDemo.basicInputs.form")}
+        </h2>
+        <p className="mt-1 mb-5 text-sm text-muted-foreground">
+          {t("formDemo.basicInputs.configuration")}
+        </p>
+        <TenonFormConfigProvider layout="vertical">
+          <TenonForm<BasicDemoModel> form={form} {...config}>
+            <FieldGroup>
+              <TenonFormInput
+                name="displayName"
+                label={t("formDemo.basicInputs.displayName")}
+                required
+                autoComplete="nickname"
+                description={{
+                  content: t("formDemo.basicInputs.displayNameDescription"),
+                  type: "tooltip",
+                }}
+                helperText={t("formDemo.basicInputs.displayNameHelper")}
+                validators={{
+                  onBlur: ({ value }) =>
+                    value.trim().toLowerCase() === "admin"
+                      ? t("formDemo.basicInputs.reservedName")
+                      : undefined,
+                }}
+              />
+              <TenonFormInput
+                name="email"
+                label={t("formDemo.basicInputs.email")}
+                required
+                type="email"
+                autoComplete="email"
+                helperText={t("formDemo.basicInputs.emailHelper")}
+              />
+              <TenonFormInput
+                name="nickname"
+                label={t("formDemo.basicInputs.nickname")}
+                description={t("formDemo.basicInputs.nicknameDescription")}
+              />
+              <TenonFormInput
+                name="password"
+                label={t("formDemo.basicInputs.password")}
+                type="password"
+                autoComplete="new-password"
+                description={t("formDemo.basicInputs.passwordDescription")}
+              />
+              <TenonFormTextarea
+                name="note"
+                label={t("formDemo.basicInputs.note")}
+                rows={3}
+                description={t("formDemo.basicInputs.noteDescription")}
+              />
+              <TenonFormTextarea
+                name="bio"
+                label={t("formDemo.basicInputs.bio")}
+                placeholder={t("formDemo.basicInputs.bioPlaceholder")}
+                maxLength={200}
+                description={t("formDemo.basicInputs.bioDescription")}
+              />
+              <TenonFormCheckbox
+                name="isAccepted"
+                label={t("formDemo.basicInputs.accepted")}
+                required
+                description={t("formDemo.basicInputs.acceptedDescription")}
+                validators={{
+                  onDynamic: ({ value }) =>
+                    value ? undefined : t("formDemo.basicInputs.acceptedRequired"),
+                }}
+              >
+                {t("formDemo.basicInputs.acceptedText")}
+              </TenonFormCheckbox>
+              <TenonFormCheckbox
+                name="isSubscribed"
+                label={t("formDemo.basicInputs.subscribed")}
+                description={t("formDemo.basicInputs.subscribedDescription")}
+              >
+                {t("formDemo.basicInputs.subscribedText")}
+              </TenonFormCheckbox>
+              <TenonFormSwitch
+                name="isNotifying"
+                label={t("formDemo.basicInputs.notifying")}
+                helperText={t("formDemo.basicInputs.notifyingHelper")}
+              >
+                {t("formDemo.basicInputs.notifyingText")}
+              </TenonFormSwitch>
+              <TenonFormCheckbox
+                name="isLocked"
+                label={t("formDemo.basicInputs.locked")}
+                disabled
+                description={t("formDemo.basicInputs.lockedDescription")}
+              >
+                {t("formDemo.basicInputs.lockedText")}
+              </TenonFormCheckbox>
+              <TenonFormSwitch
+                name="isArchived"
+                label={t("formDemo.basicInputs.archived")}
+                readOnly
+                description={t("formDemo.basicInputs.archivedDescription")}
+              />
+            </FieldGroup>
+            <div className="mt-6 flex flex-wrap items-center gap-2">
+              <Button type="submit" data-form-action="" disabled={config.disabled}>
+                {t("formDemo.submit")}
+              </Button>
+              <Button
+                type="reset"
+                data-form-action=""
+                variant="outline"
+                onClick={() => setSubmitted(null)}
+              >
+                {t("formDemo.reset")}
+              </Button>
+              {submitted && (
+                <span role="status" className="text-sm text-success">
+                  {t("formDemo.submitted")}
+                </span>
+              )}
+            </div>
+          </TenonForm>
+        </TenonFormConfigProvider>
+      </section>
+      <form.Subscribe selector={(state) => state.values}>
+        {(values) => (
+          <FormStateInspector
+            description={t("formDemo.basicInputs.modelDescription")}
+            model={maskPassword(values)}
+            payload={submitted && maskPassword(submitted)}
+          />
+        )}
+      </form.Subscribe>
+    </div>
+  );
+}
+
+// Shows whether a password is set without displaying it.
+function maskPassword(model: BasicDemoModel): BasicDemoModel {
+  return { ...model, password: model.password === "" ? "" : PASSWORD_MASK };
+}

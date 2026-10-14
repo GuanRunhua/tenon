@@ -1,11 +1,12 @@
-import { RiSettings3Line } from "@remixicon/react";
+import { RiFlaskLine, RiSettings3Line } from "@remixicon/react";
 import type { RemixiconComponentType } from "@remixicon/react";
 import type { ParseKeys } from "i18next";
 
 // Sidebar groups from top to bottom. Home has no heading; a business module adds its group before
-// `system`, which stays at the bottom.
+// `demo` and `system`; `system` stays at the bottom.
 export const NAV_GROUPS = [
   { id: "home" },
+  { id: "demo", title: "navigation.demoGroup", icon: RiFlaskLine },
   { id: "system", title: "navigation.systemGroup", icon: RiSettings3Line },
 ] as const satisfies readonly {
   id: string;

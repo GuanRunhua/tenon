@@ -9,12 +9,37 @@ import type {
 } from "@tanstack/react-form";
 import { useMemo } from "react";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
+import {
+  TenonFormCheckbox as CheckboxControl,
+  formatCheckboxReadOnly,
+} from "../components/tenon-form-checkbox/tenon-form-checkbox.tsx";
 import { TenonFormField } from "../components/tenon-form-field/tenon-form-field.tsx";
 import type {
   TenonFormItemPresentationProps,
   TenonControlAssociations,
 } from "../components/tenon-form-field/tenon-form-field.tsx";
+import {
+  TenonFormInput as InputControl,
+  formatInputReadOnly,
+} from "../components/tenon-form-input/tenon-form-input.tsx";
+import {
+  TenonFormSwitch as SwitchControl,
+  formatSwitchReadOnly,
+} from "../components/tenon-form-switch/tenon-form-switch.tsx";
+import {
+  TenonFormTextarea as TextareaControl,
+  formatTextareaReadOnly,
+} from "../components/tenon-form-textarea/tenon-form-textarea.tsx";
+import type {
+  BooleanFieldName,
+  TenonFormCheckboxProps,
+  TenonFormInputProps,
+  TenonFormSwitchProps,
+  TenonFormTextareaProps,
+  TextFieldName,
+} from "../types/tenon-form-fields.types.ts";
 
 // Keep component identity tied to the native instance, never to appearance or caller render state.
 export function useTenonFormFields<
@@ -46,9 +71,81 @@ export function useTenonFormFields<
     SubmitMeta
   >,
 ) {
+  // Field options shared by the Item and every member. Separate validator generics retain native
+  // callback, schema and inferred error types for the selected name.
+  type TenonFormFieldOptions<
+    Name extends DeepKeys<Model>,
+    OnMount extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnChange extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnChangeAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnBlur extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnBlurAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnSubmit extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnSubmitAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnDynamic extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnDynamicAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+  > = Pick<
+    Parameters<
+      typeof form.Field<
+        Name,
+        DeepValue<Model, Name>,
+        OnMount,
+        OnChange,
+        OnChangeAsync,
+        OnBlur,
+        OnBlurAsync,
+        OnSubmit,
+        OnSubmitAsync,
+        OnDynamic,
+        OnDynamicAsync
+      >
+    >[0],
+    "name" | "validators" | "listeners" | "asyncAlways" | "asyncDebounceMs" | "mode"
+  > &
+    TenonFormItemPresentationProps<DeepValue<Model, Name>, Name> & {
+      defaultValue?: never;
+      defaultMeta?: never;
+      disableErrorFlat?: never;
+      form?: never;
+      value?: never;
+      errorMap?: never;
+      error?: never;
+      isTouched?: never;
+      isValid?: never;
+      store?: never;
+      controlProps?: never;
+    };
+  // A member accepts only names of its value kind and adds its control's props.
+  type TenonFormMember<Kind extends DeepKeys<Model>, MemberProps> = <
+    const Name extends Kind,
+    OnMount extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnChange extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnChangeAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnBlur extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnBlurAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnSubmit extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnSubmitAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnDynamic extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnDynamicAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+  >(
+    props: TenonFormFieldOptions<
+      Name,
+      OnMount,
+      OnChange,
+      OnChangeAsync,
+      OnBlur,
+      OnBlurAsync,
+      OnSubmit,
+      OnSubmitAsync,
+      OnDynamic,
+      OnDynamicAsync
+    > &
+      MemberProps,
+  ) => ReactNode;
+
   return useMemo(() => {
-    // Separate validator generics retain native callback, schema and inferred error types.
-    function Item<
+    // Registers one native field and hands its FieldApi and generated associations to a custom control.
+    function TenonFormItem<
       const Name extends DeepKeys<Model>,
       OnMount extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
       OnChange extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
@@ -62,57 +159,39 @@ export function useTenonFormFields<
         | undefined
         | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
     >(
-      props: Pick<
-        Parameters<
-          typeof form.Field<
-            Name,
-            DeepValue<Model, Name>,
-            OnMount,
-            OnChange,
-            OnChangeAsync,
-            OnBlur,
-            OnBlurAsync,
-            OnSubmit,
-            OnSubmitAsync,
-            OnDynamic,
-            OnDynamicAsync
-          >
-        >[0],
-        "name" | "validators" | "listeners" | "asyncAlways" | "asyncDebounceMs" | "mode"
-      > &
-        TenonFormItemPresentationProps<DeepValue<Model, Name>, Name> & {
-          children: (binding: {
-            field: Parameters<
-              Parameters<
-                typeof form.Field<
-                  Name,
-                  DeepValue<Model, Name>,
-                  OnMount,
-                  OnChange,
-                  OnChangeAsync,
-                  OnBlur,
-                  OnBlurAsync,
-                  OnSubmit,
-                  OnSubmitAsync,
-                  OnDynamic,
-                  OnDynamicAsync
-                >
-              >[0]["children"]
-            >[0];
-            controlProps: TenonControlAssociations;
-          }) => ReactNode;
-          defaultValue?: never;
-          defaultMeta?: never;
-          disableErrorFlat?: never;
-          form?: never;
-          value?: never;
-          errorMap?: never;
-          error?: never;
-          isTouched?: never;
-          isValid?: never;
-          store?: never;
-          controlProps?: never;
-        },
+      props: TenonFormFieldOptions<
+        Name,
+        OnMount,
+        OnChange,
+        OnChangeAsync,
+        OnBlur,
+        OnBlurAsync,
+        OnSubmit,
+        OnSubmitAsync,
+        OnDynamic,
+        OnDynamicAsync
+      > & {
+        children: (binding: {
+          field: Parameters<
+            Parameters<
+              typeof form.Field<
+                Name,
+                DeepValue<Model, Name>,
+                OnMount,
+                OnChange,
+                OnChangeAsync,
+                OnBlur,
+                OnBlurAsync,
+                OnSubmit,
+                OnSubmitAsync,
+                OnDynamic,
+                OnDynamicAsync
+              >
+            >[0]["children"]
+          >[0];
+          controlProps: TenonControlAssociations;
+        }) => ReactNode;
+      },
     ) {
       const {
         name,
@@ -166,6 +245,89 @@ export function useTenonFormFields<
         </form.Field>
       );
     }
-    return { Item };
+
+    // Each member registers through the Item, renders its control adapter with the native binding
+    // and supplies the default read-only display unless the page replaces it. Top-level control
+    // attributes travel to the adapter as one group, which forwards them unchanged.
+    const TenonFormInput: TenonFormMember<TextFieldName<Model>, TenonFormInputProps> = ({
+      type,
+      placeholder,
+      autoComplete,
+      maxLength,
+      autoFocus,
+      slotProps,
+      renderReadOnly,
+      ...options
+    }) => {
+      const attributes = { type, placeholder, autoComplete, maxLength, autoFocus };
+      return (
+        <TenonFormItem
+          {...options}
+          renderReadOnly={renderReadOnly ?? (({ value }) => formatInputReadOnly(value, type))}
+        >
+          {(binding) => <InputControl {...binding} {...attributes} slotProps={slotProps} />}
+        </TenonFormItem>
+      );
+    };
+    const TenonFormTextarea: TenonFormMember<TextFieldName<Model>, TenonFormTextareaProps> = ({
+      placeholder,
+      rows,
+      maxLength,
+      autoFocus,
+      slotProps,
+      renderReadOnly,
+      ...options
+    }) => {
+      const attributes = { placeholder, rows, maxLength, autoFocus };
+      return (
+        <TenonFormItem
+          {...options}
+          renderReadOnly={renderReadOnly ?? (({ value }) => formatTextareaReadOnly(value))}
+        >
+          {(binding) => <TextareaControl {...binding} {...attributes} slotProps={slotProps} />}
+        </TenonFormItem>
+      );
+    };
+    const TenonFormCheckbox: TenonFormMember<BooleanFieldName<Model>, TenonFormCheckboxProps> = ({
+      children,
+      slotProps,
+      renderReadOnly,
+      ...options
+    }) => {
+      const { t } = useTranslation(["common"]);
+      return (
+        <TenonFormItem
+          {...options}
+          renderReadOnly={renderReadOnly ?? (({ value }) => formatCheckboxReadOnly(value, t))}
+        >
+          {(binding) => (
+            <CheckboxControl {...binding} slotProps={slotProps}>
+              {children}
+            </CheckboxControl>
+          )}
+        </TenonFormItem>
+      );
+    };
+    const TenonFormSwitch: TenonFormMember<BooleanFieldName<Model>, TenonFormSwitchProps> = ({
+      children,
+      slotProps,
+      renderReadOnly,
+      ...options
+    }) => {
+      const { t } = useTranslation(["common"]);
+      return (
+        <TenonFormItem
+          {...options}
+          renderReadOnly={renderReadOnly ?? (({ value }) => formatSwitchReadOnly(value, t))}
+        >
+          {(binding) => (
+            <SwitchControl {...binding} slotProps={slotProps}>
+              {children}
+            </SwitchControl>
+          )}
+        </TenonFormItem>
+      );
+    };
+    return { TenonFormItem, TenonFormInput, TenonFormTextarea, TenonFormCheckbox, TenonFormSwitch };
   }, [form]);
 }
