@@ -1,6 +1,6 @@
 import { useSelector } from "@tanstack/react-form";
 import { cn } from "cn";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentProps, ReactNode, CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -15,12 +15,13 @@ import {
 import { useTenonFormConfig } from "./hooks/use-tenon-form-config.ts";
 import type { TenonFormConfig } from "./hooks/use-tenon-form-config.ts";
 import { TenonFormContext } from "./hooks/use-tenon-form-scope.ts";
-import type { FieldPresentation } from "./hooks/use-tenon-form-scope.ts";
+import type { FieldDraftProbe, FieldPresentation } from "./hooks/use-tenon-form-scope.ts";
 import { getSummaryContent, isSameSummaryContent } from "./utils/form-summary.util.ts";
 
 type TenonFormState<Model> = {
   values: Model;
   submissionAttempts: number;
+  isSubmitSuccessful: boolean;
   errorMap: unknown;
   fieldMeta: unknown;
 };
@@ -120,10 +121,58 @@ function FormScope<Model>({
     labelWidths.size > 0
       ? Math.min(Math.max(...labelWidths.values()), TENON_AUTO_LABEL_WIDTH_MAX)
       : DEFAULT_FORM_PRESENTATION.labelWidth;
+  // Probes are read only when the form submits, so registering one never re-renders the form.
+  const drafts = useRef(new Map<string, FieldDraftProbe>());
+  const registerDraft = useCallback((name: string, probe: FieldDraftProbe) => {
+    drafts.current.set(name, probe);
+    return () => {
+      if (drafts.current.get(name) === probe) {
+        drafts.current.delete(name);
+      }
+    };
+  }, []);
+  const hasDraft = useCallback((name: string) => drafts.current.get(name)?.hasDraft() ?? false, []);
   const scope = useMemo(
-    () => ({ store: form.store, registerPresentation, registerLabelWidth, autoLabelWidth }),
-    [form.store, registerPresentation, registerLabelWidth, autoLabelWidth],
+    () => ({
+      store: form.store,
+      registerPresentation,
+      registerLabelWidth,
+      autoLabelWidth,
+      registerDraft,
+      hasDraft,
+    }),
+    [form.store, registerPresentation, registerLabelWidth, autoLabelWidth, registerDraft, hasDraft],
   );
+  // A failed submit through the form moves focus once the fields have rendered their errors.
+  const [focusRequest, setFocusRequest] = useState<{
+    form: HTMLFormElement;
+    draftNames: ReadonlySet<string>;
+  } | null>(null);
+  useEffect(() => {
+    if (focusRequest) {
+      focusFirstError(focusRequest.form, focusRequest.draftNames);
+    }
+  }, [focusRequest]);
+  // Only Enter and submit buttons come through here; page code calling handleSubmit() keeps its
+  // own focus. An unfinished draft stops the submit before native validation runs, so no validator
+  // order or async result can let its stale model value through.
+  async function submitFromForm(element: HTMLFormElement) {
+    const drafted = [...drafts.current].filter(([, probe]) => probe.hasDraft());
+    if (drafted.length > 0) {
+      for (const [, probe] of drafted) {
+        probe.reportDraft();
+      }
+      setFocusRequest({ form: element, draftNames: new Set(drafted.map(([name]) => name)) });
+      return;
+    }
+    try {
+      await form.handleSubmit();
+    } finally {
+      if (!form.store.get().isSubmitSuccessful) {
+        setFocusRequest({ form: element, draftNames: new Set() });
+      }
+    }
+  }
   const scopeStyle: CSSProperties & { "--form-control-height": string } = {
     "--form-control-height": TENON_FORM_CONTROL_HEIGHTS[profile.size],
     ...style,
@@ -141,7 +190,7 @@ function FormScope<Model>({
         onSubmit={(event) => {
           event.preventDefault();
           event.stopPropagation();
-          void form.handleSubmit();
+          void submitFromForm(event.currentTarget);
         }}
         onReset={(event) => {
           event.preventDefault();
@@ -170,9 +219,16 @@ function FormSummary<Model>({
     (state) => getSummaryContent(state, presentations, t),
     { compare: isSameSummaryContent },
   );
+  const hasSummary = rows.length > 0 || rootMessages.length > 0;
   return (
-    <div aria-live="polite" aria-atomic="true" data-slot="form-summary">
-      {(rows.length > 0 || rootMessages.length > 0) && (
+    // While it has content, the summary can take focus after a failed submit.
+    <div
+      aria-live="polite"
+      aria-atomic="true"
+      data-slot="form-summary"
+      tabIndex={hasSummary ? -1 : undefined}
+    >
+      {hasSummary && (
         <div className="mb-5 rounded-lg bg-destructive/8 px-3 py-2.5 text-sm">
           <p className="font-medium">{t("form.summary")}</p>
           <ul className="mt-1 grid gap-1">
@@ -192,4 +248,42 @@ function FormSummary<Model>({
       )}
     </div>
   );
+}
+
+// The focus moved after a failed submit asks for a visible indicator, which a pointer-initiated
+// submit would otherwise leave off for checkboxes and switches; browsers without the option ignore
+// it. Scrolling is left to the target's row, so its label shows too.
+const FOCUS_AFTER_SUBMIT: FocusOptions = { preventScroll: true, focusVisible: true };
+
+// Focuses the first invalid control a user can reach, in document order; a control that cannot take
+// focus, such as one inside collapsed content, is passed over rather than revealed. After a submit
+// stopped by drafts, the drafted controls come first: focusing another field would blur a draft
+// away and write null. With none, the summary takes focus when hidden or root issues remain.
+function focusFirstError(element: HTMLFormElement, draftNames: ReadonlySet<string>) {
+  const controls = [
+    ...element.querySelectorAll('[aria-invalid="true"]:not([aria-hidden="true"])'),
+  ].filter((control) => control instanceof HTMLElement);
+  const drafted = controls.filter((control) => draftNames.has(control.getAttribute("name") ?? ""));
+  if (focusFirstReachable(drafted) || focusFirstReachable(controls)) {
+    return;
+  }
+  const summary = element.querySelector('[data-slot="form-summary"][tabindex]');
+  if (summary instanceof HTMLElement) {
+    summary.focus(FOCUS_AFTER_SUBMIT);
+    summary.scrollIntoView?.({ block: "nearest" });
+  }
+}
+
+// Focuses the first control that accepts focus and reports whether one did. Its whole field row,
+// label, ring and error included, then scrolls into view; the page's scroll-padding-top keeps it
+// below a sticky header.
+function focusFirstReachable(controls: readonly HTMLElement[]) {
+  for (const control of controls) {
+    control.focus(FOCUS_AFTER_SUBMIT);
+    if (control.ownerDocument.activeElement === control) {
+      (control.closest("[data-form-field]") ?? control).scrollIntoView?.({ block: "nearest" });
+      return true;
+    }
+  }
+  return false;
 }

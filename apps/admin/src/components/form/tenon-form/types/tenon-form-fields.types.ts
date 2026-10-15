@@ -1,7 +1,8 @@
 import type { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import type { DeepKeys, DeepValue, Updater } from "@tanstack/react-form";
 import type { QueryKey, UseQueryOptions } from "@tanstack/react-query";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactNode, Ref } from "react";
+import type { NumericFormatProps } from "react-number-format";
 
 import type { Checkbox } from "#/components/ui/checkbox.tsx";
 import type { ComboboxInput } from "#/components/ui/combobox.tsx";
@@ -27,6 +28,33 @@ export type BooleanFieldName<Model> = {
       : never
     : never;
 }[DeepKeys<Model>];
+
+// NumberInput writes any finite number or null, so an editable leaf accepts every number and holds
+// null, plus any declared undefined; literal unions and branded numbers fail the two-way test.
+export type NumberFieldName<Model> = {
+  [Name in DeepKeys<Model>]: [NonNullable<DeepValue<Model, Name>>] extends [number]
+    ? [number] extends [NonNullable<DeepValue<Model, Name>>]
+      ? null extends DeepValue<Model, Name>
+        ? Name
+        : never
+      : never
+    : never;
+}[DeepKeys<Model>];
+// Any leaf holding numbers can be shown; one that is not a NumberFieldName is shown only.
+export type ReadOnlyNumberFieldName<Model> = {
+  [Name in DeepKeys<Model>]: [NonNullable<DeepValue<Model, Name>>] extends [never]
+    ? never
+    : [NonNullable<DeepValue<Model, Name>>] extends [number]
+      ? Name
+      : never;
+}[DeepKeys<Model>];
+// A leaf the control cannot write, such as a non-nullable or literal number, needs a literal
+// `readOnly`; check the whole name union so an editable name cannot hide an unwritable one.
+export type NumberReadOnlyMode<Model, Name extends DeepKeys<Model>> = [Name] extends [
+  NumberFieldName<Model>,
+]
+  ? unknown
+  : { readOnly: true };
 
 // Select option values are primitives, so the model keeps their exact identity; null is absence.
 type SelectPrimitive = string | number | boolean;
@@ -123,6 +151,24 @@ export type TenonFormFieldBinding<Model, Name extends DeepKeys<Model>> = {
   handleChange: (updater: Updater<DeepValue<Model, Name>>) => void;
   handleBlur: () => void;
 };
+// NumberInput also watches the field's touched state, marks an unfinished draft as touched and
+// reports or clears the draft's own message in the field's submit slot, reading the current meta
+// when its control unmounts.
+export type TenonFormNumberFieldBinding<
+  Model,
+  Name extends DeepKeys<Model>,
+> = TenonFormFieldBinding<Model, Name> & {
+  form: { store: object };
+  store: {
+    subscribe: (listener: (state: { meta: { isTouched: boolean } }) => void) => {
+      unsubscribe: () => void;
+    };
+  };
+  state: { meta: { isTouched: boolean; errorMap: { onSubmit?: unknown } } };
+  getMeta: () => { errorMap: { onSubmit?: unknown } };
+  setMeta: (updater: <Meta extends { isTouched: boolean }>(previous: Meta) => Meta) => void;
+  setErrorMap: (errorMap: { onSubmit: string | undefined }) => void;
+};
 
 // Tenon sets these from the field binding and the field's own props, so a member's control slot
 // cannot supply them.
@@ -147,6 +193,60 @@ export type TenonFormInputProps = Pick<InputProps, InputTopLevelKey> & {
   // Numbers belong to NumberInput, so Input keeps the text-entry types.
   type?: "text" | "email" | "password" | "url" | "tel" | "search";
   slotProps?: { control?: Omit<InputProps, TenonOwnedControlKey | InputTopLevelKey | "type"> };
+};
+
+// NumberInput renders react-number-format over the shadcn Input. Tenon owns the value channel, the
+// rendered element and its ref, the field associations and the modes; min, max and step are left
+// out because ranges and integers belong to validators. The keys are rejected even on a
+// predeclared object, and the slot spreads before Tenon's props at runtime.
+type NumberInputControlProps = NumericFormatProps<InputProps>;
+type NumberInputOwnedKey =
+  | "id"
+  | "name"
+  | "value"
+  | "defaultValue"
+  | "valueIsNumericString"
+  | "customInput"
+  | "getInputRef"
+  | "onValueChange"
+  | "displayType"
+  | "renderText"
+  | "type"
+  | "readOnly"
+  | "disabled"
+  | "required"
+  | "aria-invalid"
+  | "aria-describedby"
+  | "aria-labelledby"
+  | "aria-required"
+  | "min"
+  | "max"
+  | "step";
+type NumberInputTopLevelKey =
+  | "decimalScale"
+  | "fixedDecimalScale"
+  | "thousandSeparator"
+  | "prefix"
+  | "suffix"
+  | "allowNegative"
+  | "placeholder"
+  | "autoFocus";
+// The format props that both the editable and the read-only display apply.
+export type TenonFormNumberFormat = Pick<
+  NumberInputControlProps,
+  | Exclude<NumberInputTopLevelKey, "placeholder" | "autoFocus">
+  | "decimalSeparator"
+  | "thousandsGroupStyle"
+>;
+// `ref` reaches the input element; react-number-format's own `getInputRef` accepts any element.
+export type NumberInputControlSlot = Omit<
+  NumberInputControlProps,
+  NumberInputOwnedKey | NumberInputTopLevelKey
+> & { ref?: Ref<HTMLInputElement> } & {
+  [Key in NumberInputOwnedKey | NumberInputTopLevelKey]?: never;
+};
+export type TenonFormNumberInputProps = Pick<NumberInputControlProps, NumberInputTopLevelKey> & {
+  slotProps?: { control?: NumberInputControlSlot };
 };
 
 type TextareaProps = ComponentProps<typeof Textarea>;

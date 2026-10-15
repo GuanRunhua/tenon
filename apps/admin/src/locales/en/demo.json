@@ -5,6 +5,7 @@
     "foundation": "Foundation",
     "basic": "Basic inputs",
     "select": "Select",
+    "number": "NumberInput",
     "readOnly": "Read-only display",
     "disabled": "Disable controls",
     "profile": "Profile form",
@@ -168,6 +169,32 @@
       "nameScenarioDescription": "Adds an example reviewer whose first name read fails. Retry beside the field reads it again.",
       "nameFailure": "Add a role whose name fails to load",
       "modelDescription": "Native form values: numbers, null and arrays keep their types. Example role IDs sit beside real ones from the API."
+    },
+    "numberFields": {
+      "form": "Order amounts",
+      "configuration": "The model keeps numbers or null at full precision; formatting changes only the display.",
+      "amount": "Amount",
+      "amountDescription": "Required, at least 0, two decimals. Type - and press Enter: the submit stops and the text stays.",
+      "quantity": "Quantity",
+      "quantityDescription": "Required whole number from 1 to 999. Type 1.5 or -5: it stays as typed and fails on submit.",
+      "wholeNumber": "Enter a whole number.",
+      "percentage": "Discount rate",
+      "percentageDescription": "One decimal, 0 to 100. Type 120: it stays as typed and fails on submit.",
+      "adjustment": "Adjustment",
+      "adjustmentPlaceholder": "No adjustment",
+      "adjustmentDescription": "Optional: absent from the model until you type; clearing it writes null.",
+      "exchangeRate": "Exchange rate",
+      "exchangeRateDescription": "Shows 1.24 while the model keeps 1.239 until you edit it.",
+      "total": "Total",
+      "totalDescription": "Always read-only: the model has no empty value.",
+      "refunded": "Refunded",
+      "refundedDescription": "Zero shows as $0.00.",
+      "fee": "Fee",
+      "feeDescription": "No value shows a dash.",
+      "focusScenario": "Check first-error focus",
+      "focusScenarioDescription": "Clears amount and quantity. Then submit: focus moves to the first invalid field, below the sticky header.",
+      "focusInvalid": "Make two fields invalid",
+      "modelDescription": "Native form values: numbers at full precision; null and absent keys stay as they are."
     }
   }
 }

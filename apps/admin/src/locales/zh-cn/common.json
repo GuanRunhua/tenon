@@ -22,7 +22,8 @@
     "clear": "清空",
     "clearSelection": "清空选择",
     "removeValue": "移除{{name}}",
-    "moreSelected": "另有 {{count}} 项已选"
+    "moreSelected": "另有 {{count}} 项已选",
+    "incompleteNumber": "请输入完整数字。"
   },
   "feedback": {
     "loading": "加载中…"

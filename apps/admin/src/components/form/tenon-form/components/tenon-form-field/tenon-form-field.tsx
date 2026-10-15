@@ -198,8 +198,11 @@ function ItemPresentation<Value, Name extends string>({
     "--form-label-width": `${labelWidth}px`,
     "--form-control-height": TENON_FORM_CONTROL_HEIGHTS[profile.size],
   };
+  // Required and optional marks guide entry, so read-only display shows none.
   let mark: string | undefined;
-  if (profile.requiredMark === "tag") {
+  if (profile.readOnly) {
+    mark = undefined;
+  } else if (profile.requiredMark === "tag") {
     mark = t(required ? "form.required" : "form.optional");
   } else if (profile.requiredMark === "optional" && !required) {
     mark = t("form.optional");

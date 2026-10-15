@@ -72,6 +72,18 @@ it("keeps numbers, null and arrays in the model and submits them unchanged", asy
   expect(document.querySelector('[role="status"].text-success')?.textContent).toBe(
     i18n.t("demo:formDemo.submitted"),
   );
+  // A later failed submit takes the success text away; the inspector keeps the last payload.
+  await click(
+    document
+      .querySelectorAll("[data-form-field]")[1]
+      ?.querySelector('[data-slot="combobox-clear"]') ?? null,
+  );
+  await click(document.querySelector('button[type="submit"]'));
+  expect(document.querySelector('[data-slot="field-error"]')?.textContent).toBe(
+    i18n.t("demo:formDemo.selectFields.skillsRequired"),
+  );
+  expect(document.querySelector('[role="status"].text-success')).toBeNull();
+  expect(readPanel("[data-demo-payload]")).toStrictEqual(model);
 });
 
 it("shows every scene's default read-only display, naming the seeded role at once", async () => {

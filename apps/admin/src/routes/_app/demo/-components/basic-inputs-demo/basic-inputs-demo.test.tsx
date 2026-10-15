@@ -64,6 +64,14 @@ it("validates the whole model before recording a payload and never shows the pas
   expect(document.querySelector('[role="status"]')?.textContent).toBe(
     i18n.t("demo:formDemo.submitted"),
   );
+  // A later failed submit takes the success text away; the inspector keeps the last payload.
+  await click(document.querySelector('[role="checkbox"]'));
+  await click(document.querySelector('button[type="submit"]'));
+  expect(document.querySelector('[data-slot="field-error"]')?.textContent).toBe(
+    i18n.t("demo:formDemo.basicInputs.acceptedRequired"),
+  );
+  expect(document.querySelector('[role="status"]')).toBeNull();
+  expect(readPanel("[data-demo-payload]")).toStrictEqual(payload);
 });
 
 it("shows every member's default read-only display when the form is read-only", async () => {

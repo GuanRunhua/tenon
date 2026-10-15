@@ -5,6 +5,7 @@
     "foundation": "基础架构",
     "basic": "简单输入",
     "select": "Select",
+    "number": "NumberInput",
     "readOnly": "只读展示",
     "disabled": "控件禁用",
     "profile": "资料表单",
@@ -168,6 +169,32 @@
       "nameScenarioDescription": "添加一个示例审核角色，其名称首次读取会失败。点击字段旁的重试即可再次读取。",
       "nameFailure": "添加名称加载失败的角色",
       "modelDescription": "原生表单值：数字、null 和数组保持原有类型。示例角色 ID 与接口返回的真实 ID 并存。"
+    },
+    "numberFields": {
+      "form": "订单金额",
+      "configuration": "模型以完整精度保存数字或 null；格式只影响显示。",
+      "amount": "金额",
+      "amountDescription": "必填，不小于 0，两位小数。输入“-”后按回车：提交停止，文字保持不变。",
+      "quantity": "数量",
+      "quantityDescription": "必填，1 到 999 的整数。输入 1.5 或 -5：保持原样，提交时报错。",
+      "wholeNumber": "请输入整数。",
+      "percentage": "折扣率",
+      "percentageDescription": "一位小数，0 到 100。输入 120：保持原样，提交时报错。",
+      "adjustment": "调整额",
+      "adjustmentPlaceholder": "不调整",
+      "adjustmentDescription": "选填：输入前不在模型中；清空后写入 null。",
+      "exchangeRate": "汇率",
+      "exchangeRateDescription": "显示 1.24，编辑前模型保持 1.239。",
+      "total": "合计",
+      "totalDescription": "始终只读：模型没有空值。",
+      "refunded": "已退款",
+      "refundedDescription": "0 显示为 $0.00。",
+      "fee": "手续费",
+      "feeDescription": "没有值时显示短横线。",
+      "focusScenario": "检查首个出错字段的聚焦",
+      "focusScenarioDescription": "清空金额和数量，然后提交：焦点移到第一个出错的字段，不被吸顶标题遮住。",
+      "focusInvalid": "让两个字段出错",
+      "modelDescription": "原生表单值：数字保持完整精度，null 和缺省的键保持原样。"
     }
   }
 }

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { revalidateLogic, useForm } from "@tanstack/react-form";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, useEffect } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -284,6 +285,7 @@ afterEach(async () => {
   await act(async () => root?.unmount());
   root = undefined;
   calls.length = 0;
+  focusSubmissions.length = 0;
   fieldMounts.clear();
   document.body.replaceChildren();
   applyAccountAppearance(null);
@@ -593,9 +595,12 @@ it("keeps hidden and unrendered errors at form level without duplicating a visib
 it("switches readonly/hidden presentation without resetting native values, validation or registration", async () => {
   await mount();
   const originalField = fieldMounts.get("email")?.[0];
+  expect(document.querySelector("[data-form-mark]")?.textContent).toBe("*");
   await render(<Harness readOnly />);
   expect(document.querySelector('input[name="email"]')).toBeNull();
   expect(document.body.textContent).toContain("sam@example.test");
+  // Required and optional marks guide entry, so read-only display drops them.
+  expect(document.querySelector("[data-form-mark]")).toBeNull();
   const valueRegion = document.querySelector(".tenon-form-read-only");
   expect(valueRegion?.getAttribute("role")).toBe("group");
   expect(
@@ -615,6 +620,7 @@ it("switches readonly/hidden presentation without resetting native values, valid
   expect(registrationCount()).toBe(3);
   await render(<Harness readOnly fieldReadOnly={false} />);
   expect(input().value).toBe("new@example.test");
+  expect(document.querySelector("[data-form-mark]")?.textContent).toBe("*");
   expect(fieldMounts.get("email")).toHaveLength(1);
   expect(fieldMounts.get("email")?.[0]).toBe(originalField);
   await settle(submit);
@@ -888,4 +894,285 @@ it("preserves zero-valued React feedback and custom React instructions", async (
     "Custom instructions",
   );
   expect(input().getAttribute("aria-invalid")).toBe("false");
+});
+
+type FocusModel = {
+  title: string;
+  note: string;
+  isAccepted: boolean;
+  isEnabled: boolean;
+  city: string | null;
+  tags: string[];
+  amount: number | null;
+  code: string;
+};
+const FOCUS_INVALID: FocusModel = {
+  title: "",
+  note: "",
+  isAccepted: false,
+  isEnabled: false,
+  city: null,
+  tags: [],
+  amount: null,
+  code: "",
+};
+const FOCUS_VALID: FocusModel = {
+  title: "Order",
+  note: "Deliver",
+  isAccepted: true,
+  isEnabled: true,
+  city: "syd",
+  tags: ["red"],
+  amount: 5,
+  code: "A1",
+};
+let replaceFocusValues: (values: FocusModel) => void;
+let submitFocusForm: () => Promise<void>;
+
+// Every member in one native form, each failing its own submit check while its value is empty,
+// plus a hidden field and a root check.
+function FocusHarness() {
+  const form = useForm({
+    defaultValues: FOCUS_INVALID,
+    validators: {
+      onSubmit: ({ value }) => (value.title === "root" ? "Root failure" : undefined),
+    },
+    onSubmit: ({ value }) => {
+      focusSubmissions.push(value);
+    },
+  });
+  useEffect(() => {
+    replaceFocusValues = (values) => form.reset(values);
+    submitFocusForm = () => form.handleSubmit();
+  }, [form]);
+  const {
+    TenonFormItem,
+    TenonFormInput,
+    TenonFormTextarea,
+    TenonFormCheckbox,
+    TenonFormSwitch,
+    TenonFormSelect,
+    TenonFormNumberInput,
+  } = useTenonFormFields(form);
+  return (
+    <TenonForm form={form}>
+      <TenonFormInput
+        name="title"
+        label="Title"
+        validators={{ onSubmit: ({ value }) => (value ? undefined : "Title required") }}
+      />
+      <TenonFormTextarea
+        name="note"
+        label="Note"
+        validators={{ onSubmit: ({ value }) => (value ? undefined : "Note required") }}
+      />
+      <TenonFormCheckbox
+        name="isAccepted"
+        label="Terms"
+        validators={{ onSubmit: ({ value }) => (value ? undefined : "Accept the terms") }}
+      >
+        I accept
+      </TenonFormCheckbox>
+      <TenonFormSwitch
+        name="isEnabled"
+        label="Enabled"
+        validators={{ onSubmit: ({ value }) => (value ? undefined : "Turn it on") }}
+      />
+      <TenonFormSelect
+        name="city"
+        label="City"
+        options={[{ value: "syd", label: "Sydney" }]}
+        validators={{ onSubmit: ({ value }) => (value ? undefined : "Choose a city") }}
+      />
+      <TenonFormSelect
+        name="tags"
+        label="Tags"
+        multiple
+        options={[{ value: "red", label: "Red" }]}
+        validators={{ onSubmit: ({ value }) => (value.length > 0 ? undefined : "Pick a tag") }}
+      />
+      <TenonFormNumberInput
+        name="amount"
+        label="Amount"
+        validators={{ onSubmit: ({ value }) => (value === null ? "Enter an amount" : undefined) }}
+      />
+      <TenonFormItem
+        name="code"
+        label="Code"
+        hidden
+        validators={{ onSubmit: ({ value }) => (value ? undefined : "Code required") }}
+      >
+        {() => null}
+      </TenonFormItem>
+      <button type="submit">Save</button>
+    </TenonForm>
+  );
+}
+const focusSubmissions: FocusModel[] = [];
+// Find a control through the field label that names it.
+function controlNamed(label: string) {
+  for (const element of document.querySelectorAll("[aria-labelledby]")) {
+    const labelId = element.getAttribute("aria-labelledby")?.split(" ")[0] ?? "";
+    if (
+      element.getAttribute("aria-hidden") !== "true" &&
+      element.tagName !== "DIV" &&
+      document.getElementById(labelId)?.textContent === label
+    ) {
+      return element;
+    }
+  }
+  throw new Error(`Control ${label} missing`);
+}
+// Press the submit button with focus on it, as a pointer or keyboard user does.
+async function pressSave() {
+  const button = document.querySelector('button[type="submit"]');
+  if (!(button instanceof HTMLButtonElement)) {
+    throw new Error("Save missing");
+  }
+  await settle(() => {
+    button.focus();
+    button.click();
+  });
+  return button;
+}
+function focusSummary() {
+  return document.querySelector('[data-slot="form-summary"]');
+}
+
+it("focuses the first invalid control of every member after a failed submit through the form", async () => {
+  await mount(
+    <QueryClientProvider client={new QueryClient()}>
+      <FocusHarness />
+    </QueryClientProvider>,
+  );
+  const steps: [Partial<FocusModel>, string, string][] = [
+    [{}, "Title", "INPUT"],
+    [{ title: "Order" }, "Note", "TEXTAREA"],
+    [{ note: "Deliver" }, "Terms", "checkbox"],
+    [{ isAccepted: true }, "Enabled", "switch"],
+    [{ isEnabled: true }, "City", "combobox"],
+    [{ city: "syd" }, "Tags", "combobox"],
+    [{ tags: ["red"] }, "Amount", "INPUT"],
+  ];
+  expect(steps).toHaveLength(7);
+  let values = FOCUS_INVALID;
+  for (const [fix, label, kind] of steps) {
+    values = { ...values, ...fix };
+    await act(async () => replaceFocusValues(values));
+    await pressSave();
+    const control = controlNamed(label);
+    expect(document.activeElement).toBe(control);
+    expect(control.getAttribute("role") ?? control.tagName).toBe(kind);
+    expect(control.getAttribute("aria-invalid")).toBe("true");
+    // The hidden code's summary row could take focus too; a visible control comes first.
+    expect(focusSummary()?.getAttribute("tabindex")).toBe("-1");
+  }
+  expect(focusSubmissions).toHaveLength(0);
+  // A successful submit leaves focus where it was.
+  await act(async () => replaceFocusValues(FOCUS_VALID));
+  const button = await pressSave();
+  expect(focusSubmissions).toHaveLength(1);
+  expect(document.activeElement).toBe(button);
+});
+
+it("focuses the summary when only hidden or root issues remain, and never for page-code submits", async () => {
+  await mount(
+    <QueryClientProvider client={new QueryClient()}>
+      <FocusHarness />
+    </QueryClientProvider>,
+  );
+  const summary = focusSummary();
+  expect(summary?.hasAttribute("tabindex")).toBe(false);
+  // A hidden field's issue stays in the summary; the field is never revealed.
+  await act(async () => replaceFocusValues({ ...FOCUS_VALID, code: "" }));
+  await pressSave();
+  expect(summary?.textContent).toContain("Code: Code required");
+  expect(summary?.getAttribute("tabindex")).toBe("-1");
+  expect(document.activeElement).toBe(summary);
+  expect(document.querySelector('[name="code"]')).toBeNull();
+  // A root issue alone also leads to the summary.
+  await act(async () => replaceFocusValues({ ...FOCUS_VALID, title: "root" }));
+  await pressSave();
+  expect(summary?.textContent).toContain("Root failure");
+  expect(document.activeElement).toBe(summary);
+  // Page code that submits by itself owns focus.
+  await act(async () => replaceFocusValues(FOCUS_INVALID));
+  const button = document.querySelector('button[type="submit"]');
+  if (!(button instanceof HTMLButtonElement)) {
+    throw new Error("Save missing");
+  }
+  await settle(async () => {
+    button.focus();
+    await submitFocusForm();
+  });
+  expect(controlNamed("Title").getAttribute("aria-invalid")).toBe("true");
+  expect(document.activeElement).toBe(button);
+});
+
+it("focuses the field whose unfinished number blocked the submit", async () => {
+  await mount(
+    <QueryClientProvider client={new QueryClient()}>
+      <FocusHarness />
+    </QueryClientProvider>,
+  );
+  await act(async () => replaceFocusValues(FOCUS_VALID));
+  const amount = controlNamed("Amount");
+  if (!(amount instanceof HTMLInputElement)) {
+    throw new Error("Amount input missing");
+  }
+  const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+  await act(async () => {
+    amount.focus();
+    descriptor?.set?.call(amount, "-");
+    amount.setSelectionRange(1, 1);
+    amount.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle(() => amount.form?.requestSubmit());
+  expect(focusSubmissions).toHaveLength(0);
+  expect(amount.getAttribute("aria-invalid")).toBe("true");
+  expect(document.activeElement).toBe(amount);
+  expect(amount.value).toBe("-");
+});
+
+it("asks for a visible focus and scrolls the target's whole field row, or the summary, into view", async () => {
+  const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
+  const scrollIntoView = vi.fn<HTMLElement["scrollIntoView"]>();
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+    configurable: true,
+    value: scrollIntoView,
+  });
+  const focus = vi.spyOn(HTMLElement.prototype, "focus");
+  try {
+    await mount(
+      <QueryClientProvider client={new QueryClient()}>
+        <FocusHarness />
+      </QueryClientProvider>,
+    );
+    // After a pointer submit a checkbox shows no focus indicator unless the move asks for one.
+    await act(async () => replaceFocusValues({ ...FOCUS_VALID, isAccepted: false }));
+    await pressSave();
+    const terms = controlNamed("Terms");
+    expect(document.activeElement).toBe(terms);
+    expect(focus.mock.contexts.at(-1)).toBe(terms);
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true, focusVisible: true });
+    // The row scrolls, label and error included, not just the control.
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ block: "nearest" });
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(terms.closest("[data-form-field]"));
+    // The summary takes the same focus and scroll.
+    await act(async () => replaceFocusValues({ ...FOCUS_VALID, code: "" }));
+    await pressSave();
+    const summary = focusSummary();
+    expect(document.activeElement).toBe(summary);
+    expect(focus.mock.contexts.at(-1)).toBe(summary);
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true, focusVisible: true });
+    expect(scrollIntoView).toHaveBeenCalledTimes(2);
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(summary);
+  } finally {
+    if (original) {
+      Object.defineProperty(HTMLElement.prototype, "scrollIntoView", original);
+    } else {
+      Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+    }
+  }
 });

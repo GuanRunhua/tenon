@@ -58,11 +58,17 @@ const PASSWORD_MASK = "••••••••";
 export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
   const { t } = useTranslation(["demo"]);
   const [submitted, setSubmitted] = useState<BasicDemoModel | null>(null);
+  // The status reports the latest submit only: each submit through the form clears it first, so a
+  // failed one leaves no success text. The inspector keeps the last payload.
+  const [isSubmitSuccessful, setIsSubmitSuccessful] = useState(false);
   const form = useForm({
     defaultValues: BASIC_DEFAULTS,
     validationLogic: revalidateLogic(),
     validators: { onDynamic: BASIC_SCHEMA },
-    onSubmit: ({ value }) => setSubmitted(value),
+    onSubmit: ({ value }) => {
+      setSubmitted(value);
+      setIsSubmitSuccessful(true);
+    },
   });
   const { TenonFormInput, TenonFormTextarea, TenonFormCheckbox, TenonFormSwitch } =
     useTenonFormFields(form);
@@ -76,7 +82,11 @@ export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
           {t("formDemo.basicInputs.configuration")}
         </p>
         <TenonFormConfigProvider layout="vertical">
-          <TenonForm<BasicDemoModel> form={form} {...config}>
+          <TenonForm<BasicDemoModel>
+            form={form}
+            {...config}
+            onSubmitCapture={() => setIsSubmitSuccessful(false)}
+          >
             <FieldGroup>
               <TenonFormInput
                 name="displayName"
@@ -177,11 +187,14 @@ export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
                 type="reset"
                 data-form-action=""
                 variant="outline"
-                onClick={() => setSubmitted(null)}
+                onClick={() => {
+                  setSubmitted(null);
+                  setIsSubmitSuccessful(false);
+                }}
               >
                 {t("formDemo.reset")}
               </Button>
-              {submitted && (
+              {isSubmitSuccessful && (
                 <span role="status" className="text-sm text-success">
                   {t("formDemo.submitted")}
                 </span>

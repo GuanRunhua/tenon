@@ -22,7 +22,8 @@
     "clear": "Clear",
     "clearSelection": "Clear selection",
     "removeValue": "Remove {{name}}",
-    "moreSelected": "{{count}} more selected"
+    "moreSelected": "{{count}} more selected",
+    "incompleteNumber": "Enter a complete number."
   },
   "feedback": {
     "loading": "Loading…"

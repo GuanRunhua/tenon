@@ -29,6 +29,7 @@ import { toast } from "#/components/ui/toast.tsx";
 import { BasicInputsDemo } from "./-components/basic-inputs-demo/basic-inputs-demo.tsx";
 import { FormConfigPanel } from "./-components/form-config-panel/form-config-panel.tsx";
 import { FormStateInspector } from "./-components/form-state-inspector/form-state-inspector.tsx";
+import { NumberInputDemo } from "./-components/number-input-demo/number-input-demo.tsx";
 import { SelectDemo } from "./-components/select-demo/select-demo.tsx";
 
 export const Route = createFileRoute("/_app/demo/forms")({
@@ -54,7 +55,7 @@ const DEMO_MODEL_SCHEMA = z.object({
   uiNote: z.string(),
 });
 // Delivered stages open from the URL hash, such as #basic; the foundation stage is the default.
-const DEMO_STAGES = ["foundation", "basic", "select"] as const;
+const DEMO_STAGES = ["foundation", "basic", "select", "number"] as const;
 // Page options demonstrate PageContainer itself: its footer toolbar modes, short content that the
 // footer follows, long content that scrolls under the sticky header, and content loading.
 const FOOTER_MODES = ["none", "sticky", "inline"] as const;
@@ -76,6 +77,9 @@ function FormDemoPage() {
   const [contentLength, setContentLength] = useState<(typeof CONTENT_LENGTHS)[number]>("stage");
   const [isLoading, setIsLoading] = useState(false);
   const [submitted, setSubmitted] = useState<Omit<DemoModel, "uiNote"> | null>(null);
+  // The status reports the latest submit only: each submit clears it first, so a failed one leaves
+  // no success text. The inspector keeps the last payload.
+  const [isSubmitSuccessful, setIsSubmitSuccessful] = useState(false);
   const form = useForm({
     defaultValues: DEMO_DEFAULTS,
     validationLogic: revalidateLogic(),
@@ -83,6 +87,7 @@ function FormDemoPage() {
     onSubmit: ({ value }) => {
       const { name, recordId, requestSource } = value;
       setSubmitted({ name, recordId, requestSource });
+      setIsSubmitSuccessful(true);
     },
   });
   const { TenonFormItem } = useTenonFormFields(form);
@@ -140,6 +145,7 @@ function FormDemoPage() {
       />
       {stage === "basic" && <BasicInputsDemo config={config} />}
       {stage === "select" && <SelectDemo config={config} />}
+      {stage === "number" && <NumberInputDemo config={config} />}
       {stage === "foundation" && (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <section
@@ -151,7 +157,11 @@ function FormDemoPage() {
             </h2>
             <p className="mt-1 mb-5 text-sm text-muted-foreground">{t("formDemo.configuration")}</p>
             <TenonFormConfigProvider layout="vertical">
-              <TenonForm<DemoModel> form={form} {...config}>
+              <TenonForm<DemoModel>
+                form={form}
+                {...config}
+                onSubmitCapture={() => setIsSubmitSuccessful(false)}
+              >
                 <FieldGroup>
                   <TenonFormItem
                     name="name"
@@ -222,11 +232,14 @@ function FormDemoPage() {
                     type="reset"
                     data-form-action=""
                     variant="outline"
-                    onClick={() => setSubmitted(null)}
+                    onClick={() => {
+                      setSubmitted(null);
+                      setIsSubmitSuccessful(false);
+                    }}
                   >
                     {t("formDemo.reset")}
                   </Button>
-                  {submitted && (
+                  {isSubmitSuccessful && (
                     <span role="status" className="text-sm text-success">
                       {t("formDemo.submitted")}
                     </span>
@@ -247,6 +260,7 @@ function FormDemoPage() {
                   variant="outline"
                   onClick={() => {
                     form.setFieldValue("requestSource", "");
+                    setIsSubmitSuccessful(false);
                     void form.handleSubmit();
                   }}
                 >
@@ -308,13 +322,10 @@ function FormDemoPage() {
         }}
         tabs={{
           label: t("formDemo.stages"),
-          items: [
-            ...DEMO_STAGES.map((item, index) => ({
-              value: item,
-              label: `${index + 1} · ${t(`formDemo.${item}`)}`,
-            })),
-            { value: "number", label: "4 · NumberInput", disabled: true },
-          ],
+          items: DEMO_STAGES.map((item, index) => ({
+            value: item,
+            label: `${index + 1} · ${t(`formDemo.${item}`)}`,
+          })),
           value: stage,
           onValueChange: (value) => void navigate({ to: "/demo/forms", hash: value }),
         }}

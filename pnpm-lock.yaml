@@ -290,6 +290,9 @@ importers:
       react-i18next:
         specifier: 17.0.15
         version: 17.0.15(i18next@26.4.2(typescript@7.0.2))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@7.0.2)
+      react-number-format:
+        specifier: 5.4.5
+        version: 5.4.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       react-querybuilder:
         specifier: 8.24.3
         version: 8.24.3(@types/react@19.3.0)(chevrotain@12.0.0)(react@19.3.0)(redux@5.0.1)
@@ -4444,6 +4447,12 @@ packages:
   react-is@17.0.2:
     resolution: {integrity: sha512-w2GsyukL62IJnlaff/nRegPQR94C/XXamvMWmSHRJ4y7Ts/4ocGRmTHvOs8PSE6pB3dWOrD/nueuU5sduBsQ4w==}
 
+  react-number-format@5.4.5:
+    resolution: {integrity: sha512-y8O2yHHj3w0aE9XO8d2BCcUOOdQTRSVq+WIuMlLVucAm5XNjJAy+BoOJiuQMldVYVOKTMyvVNfnbl2Oqp+YxGw==}
+    peerDependencies:
+      react: ^0.14 || ^15.0.0 || ^16.0.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+      react-dom: ^0.14 || ^15.0.0 || ^16.0.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+
   react-querybuilder@8.24.3:
     resolution: {integrity: sha512-69ro6ZI+lYhR520u2NRyg4/QwQDT2m09YnCASZICVpsSuNtM7/aTCA1a4vQVBzXRoB6sZerO+jn9xlkU0I8MkQ==}
     peerDependencies:
@@ -8535,6 +8544,11 @@ snapshots:
       typescript: 7.0.2
 
   react-is@17.0.2: {}
+
+  react-number-format@5.4.5(react-dom@19.3.0(react@19.3.0))(react@19.3.0):
+    dependencies:
+      react: 19.3.0
+      react-dom: 19.3.0(react@19.3.0)
 
   react-querybuilder@8.24.3(@types/react@19.3.0)(chevrotain@12.0.0)(react@19.3.0)(redux@5.0.1):
     dependencies:

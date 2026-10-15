@@ -3,6 +3,7 @@ import type { DeepValue } from "@tanstack/react-form";
 import type {
   BooleanFieldName,
   MultipleSelectFieldName,
+  ReadOnlyNumberFieldName,
   SelectFieldName,
   SelectOptionValue,
   TextFieldName,
@@ -21,6 +22,14 @@ export function isBooleanFieldValue<Model, Name extends BooleanFieldName<Model>>
   value: unknown,
 ): value is DeepValue<Model, Name> {
   return typeof value === "boolean";
+}
+
+// The control writes a finite number or null. It renders only for a NumberFieldName, whose leaf
+// accepts both; any other number leaf type-checks only with a literal readOnly, so it never writes.
+export function isNumberFieldValue<Model, Name extends ReadOnlyNumberFieldName<Model>>(
+  value: unknown,
+): value is DeepValue<Model, Name> {
+  return value === null || (typeof value === "number" && Number.isFinite(value));
 }
 
 // A Select name's leaf holds primitives or an array of them, so a primitive read from it is one

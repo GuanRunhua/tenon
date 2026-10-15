@@ -113,11 +113,17 @@ export function SelectDemo({ config }: { config: TenonFormConfig }) {
   const { t } = useTranslation(["demo"]);
   const localize = useLocalizedText();
   const [submitted, setSubmitted] = useState<SelectDemoModel | null>(null);
+  // The status reports the latest submit only: each submit through the form clears it first, so a
+  // failed one leaves no success text. The inspector keeps the last payload.
+  const [isSubmitSuccessful, setIsSubmitSuccessful] = useState(false);
   const form = useForm({
     defaultValues: SELECT_DEFAULTS,
     validationLogic: revalidateLogic(),
     validators: { onDynamic: SELECT_SCHEMA },
-    onSubmit: ({ value }) => setSubmitted(value),
+    onSubmit: ({ value }) => {
+      setSubmitted(value);
+      setIsSubmitSuccessful(true);
+    },
   });
   const { TenonFormSelect } = useTenonFormFields(form);
   // The next name read fails once, so Retry beside the field can read it again.
@@ -182,7 +188,11 @@ export function SelectDemo({ config }: { config: TenonFormConfig }) {
           {t("formDemo.selectFields.configuration")}
         </p>
         <TenonFormConfigProvider layout="vertical">
-          <TenonForm<SelectDemoModel> form={form} {...config}>
+          <TenonForm<SelectDemoModel>
+            form={form}
+            {...config}
+            onSubmitCapture={() => setIsSubmitSuccessful(false)}
+          >
             <FieldGroup>
               <TenonFormSelect
                 name="city"
@@ -286,11 +296,14 @@ export function SelectDemo({ config }: { config: TenonFormConfig }) {
                 type="reset"
                 data-form-action=""
                 variant="outline"
-                onClick={() => setSubmitted(null)}
+                onClick={() => {
+                  setSubmitted(null);
+                  setIsSubmitSuccessful(false);
+                }}
               >
                 {t("formDemo.reset")}
               </Button>
-              {submitted && (
+              {isSubmitSuccessful && (
                 <span role="status" className="text-sm text-success">
                   {t("formDemo.submitted")}
                 </span>

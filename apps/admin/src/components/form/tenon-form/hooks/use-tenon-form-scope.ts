@@ -2,12 +2,18 @@ import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
 
 export type FieldPresentation = { label: ReactNode; isVisible: boolean };
+// A control whose visible text can be an unfinished draft, such as a lone "-" in a NumberInput,
+// reports it so a submit through the form stops before business submission.
+export type FieldDraftProbe = { hasDraft: () => boolean; reportDraft: () => void };
 export type TenonFormScope = {
   store: object;
   registerPresentation: (name: string, presentation: FieldPresentation) => () => void;
   // Rows with an automatic label width report their natural width and share the capped maximum.
   registerLabelWidth: (name: string, width: number) => () => void;
   autoLabelWidth: number;
+  registerDraft: (name: string, probe: FieldDraftProbe) => () => void;
+  // Whether the field's mounted control holds an unfinished draft; false without one.
+  hasDraft: (name: string) => boolean;
 };
 export const TenonFormContext = createContext<TenonFormScope | null>(null);
 

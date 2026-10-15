@@ -6,9 +6,10 @@ import type {
   FormAsyncValidateOrFn,
   FormValidateOrFn,
   ReactFormExtendedApi,
+  ValidationErrorMap,
 } from "@tanstack/react-form";
 import type { QueryKey } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -25,6 +26,11 @@ import {
   TenonFormInput as InputControl,
   formatInputReadOnly,
 } from "../components/tenon-form-input/tenon-form-input.tsx";
+import {
+  TenonFormNumberInput as NumberInputControl,
+  createDraftSubmitCheck,
+  formatNumberInputReadOnly,
+} from "../components/tenon-form-number-input/tenon-form-number-input.tsx";
 import { SelectReadOnly } from "../components/tenon-form-select/components/select-read-only/select-read-only.tsx";
 import { TenonFormSelect as SelectControl } from "../components/tenon-form-select/tenon-form-select.tsx";
 import type { SelectKnownOptions } from "../components/tenon-form-select/types/tenon-form-select.types.ts";
@@ -44,10 +50,13 @@ import {
 import type {
   BooleanFieldName,
   MultipleSelectFieldName,
+  NumberReadOnlyMode,
+  ReadOnlyNumberFieldName,
   SelectFieldName,
   SelectOptionValue,
   TenonFormCheckboxProps,
   TenonFormInputProps,
+  TenonFormNumberInputProps,
   TenonFormSelectOption,
   TenonFormSelectProps,
   TenonFormSwitchProps,
@@ -55,6 +64,13 @@ import type {
   TextFieldName,
 } from "../types/tenon-form-fields.types.ts";
 import { hasContent } from "../utils/react-node.util.ts";
+import { useTenonFormScope } from "./use-tenon-form-scope.ts";
+
+// Selects the errors an Item's row shows from its field's error map. Only NumberInput narrows it,
+// so its draft message is not joined with errors about the value behind the draft.
+const FieldErrorsContext = createContext(
+  (errorMap: ValidationErrorMap): ValidationErrorMap => errorMap,
+);
 
 // Keep component identity tied to the native instance, never to appearance or caller render state.
 export function useTenonFormFields<
@@ -218,6 +234,7 @@ export function useTenonFormFields<
         children,
         ...presentation
       } = props;
+      const selectErrors = useContext(FieldErrorsContext);
       return (
         <form.Field<
           Name,
@@ -245,7 +262,7 @@ export function useTenonFormFields<
               name={name}
               store={form.store}
               value={field.state.value}
-              errorMap={field.state.meta.errorMap}
+              errorMap={selectErrors(field.state.meta.errorMap)}
               isTouched={field.state.meta.isTouched}
               isValid={field.state.meta.isValid}
               clearServerError={() => {
@@ -343,6 +360,100 @@ export function useTenonFormFields<
         </TenonFormItem>
       );
     };
+    // NumberInput takes a number leaf; one it cannot write, such as a non-nullable or literal
+    // number, only with a literal readOnly. The field's submit check fails while the visible text
+    // is an unfinished draft, ahead of the page's own submit validator.
+    function TenonFormNumberInput<
+      const Name extends ReadOnlyNumberFieldName<Model>,
+      OnMount extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnChange extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnChangeAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnBlur extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnBlurAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnSubmit extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnSubmitAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnDynamic extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnDynamicAsync extends
+        | undefined
+        | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    >(
+      props: TenonFormFieldOptions<
+        Name,
+        OnMount,
+        OnChange,
+        OnChangeAsync,
+        OnBlur,
+        OnBlurAsync,
+        OnSubmit,
+        OnSubmitAsync,
+        OnDynamic,
+        OnDynamicAsync
+      > &
+        TenonFormNumberInputProps &
+        NumberReadOnlyMode<Model, Name>,
+    ) {
+      const { t } = useTranslation(["common"]);
+      const { hasDraft } = useTenonFormScope(form.store);
+      const {
+        decimalScale,
+        fixedDecimalScale,
+        thousandSeparator,
+        prefix,
+        suffix,
+        allowNegative,
+        placeholder,
+        autoFocus,
+        slotProps,
+        renderReadOnly,
+        validators,
+        ...options
+      } = props;
+      // Both displays use the slot's numeric format options, without passing input props to text.
+      const format = {
+        decimalScale,
+        fixedDecimalScale,
+        thousandSeparator,
+        prefix,
+        suffix,
+        allowNegative,
+        decimalSeparator: slotProps?.control?.decimalSeparator,
+        thousandsGroupStyle: slotProps?.control?.thousandsGroupStyle,
+      };
+      const incompleteMessage = t("form.incompleteNumber");
+      // While the draft's message shows it alone describes the field; the model's other errors
+      // are about the value behind the draft and show again once the draft resolves.
+      const selectErrors = (errorMap: ValidationErrorMap) =>
+        errorMap.onSubmit === incompleteMessage ? { onSubmit: incompleteMessage } : errorMap;
+      return (
+        <FieldErrorsContext.Provider value={selectErrors}>
+          <TenonFormItem
+            {...options}
+            validators={{
+              ...validators,
+              onSubmit: createDraftSubmitCheck<Model, Name>(
+                validators?.onSubmit,
+                () => hasDraft(options.name),
+                incompleteMessage,
+              ),
+            }}
+            renderReadOnly={
+              renderReadOnly ?? (({ value }) => formatNumberInputReadOnly(value, format))
+            }
+          >
+            {(binding) => (
+              <NumberInputControl
+                {...binding}
+                {...format}
+                placeholder={placeholder}
+                autoFocus={autoFocus}
+                slotProps={slotProps}
+                incompleteMessage={incompleteMessage}
+              />
+            )}
+          </TenonFormItem>
+        </FieldErrorsContext.Provider>
+      );
+    }
     // Select takes a single or multiple name, typed options or an async source, and keeps the
     // names it has seen for selected values across searches and read-only switches. Its option type
     // comes from `options` or the source's `transform`; `const` keeps inline option values literal,
@@ -456,6 +567,7 @@ export function useTenonFormFields<
       TenonFormCheckbox,
       TenonFormSwitch,
       TenonFormSelect,
+      TenonFormNumberInput,
     };
   }, [form]);
 }
