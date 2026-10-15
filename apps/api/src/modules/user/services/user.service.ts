@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import type { Auth } from "#/infra/auth/auth.factory.ts";
 import { revokeAccountAccess } from "#/infra/auth/utils/account-access.util.ts";
 import { getAccountState } from "#/infra/auth/utils/account-state.util.ts";
+import { removeUserPasskeys } from "#/infra/auth/utils/passkey.util.ts";
 import {
   hashPassword,
   insertCredentialUser,
@@ -221,7 +222,8 @@ export async function changeUserState(
   );
 }
 
-// An administrative reset invalidates both existing sessions and outstanding password-reset links.
+// An administrative reset invalidates sessions, outstanding password-reset links, second factors
+// and passkeys.
 export async function resetUserPassword(
   db: DbExecutor,
   auth: Auth,
@@ -249,10 +251,11 @@ export async function resetUserPassword(
       }
       await setInitialPassword(tx, target.id, passwordHash);
       await clearTwoFactorCredentials(tx, target.id);
+      const passkeysRemoved = await removeUserPasskeys(tx, target.id);
       await revokeAccountAccess(tx, target.id);
       return {
         result: { userId: target.id, email: target.email },
-        details: { twoFactorCleared: target.twoFactorEnabled },
+        details: { twoFactorCleared: target.twoFactorEnabled, passkeysRemoved },
         changes: target.isPasswordSetupRequired
           ? {}
           : { passwordSetupRequired: { from: false, to: true } },

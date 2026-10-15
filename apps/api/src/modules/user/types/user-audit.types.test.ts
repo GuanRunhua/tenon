@@ -34,6 +34,7 @@ it("keeps success and failure details separate and excludes credentials and unkn
   expectTypeOf<SuccessDetails>().toEqualTypeOf<{
     setupEmailRequested?: boolean;
     twoFactorCleared?: boolean;
+    passkeysRemoved?: number;
     revokedSessionCount?: number;
   }>();
   expectTypeOf<FailureDetails>().toEqualTypeOf<{ email: string }>();

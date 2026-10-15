@@ -6,6 +6,14 @@ import { TENON_ERRORS } from "@tenon/exceptions";
 import { ACCOUNT_POLICIES } from "./constants/account-policies.constants.ts";
 import { accountMeInputSchema, accountMeOutputSchema } from "./schemas/account-me.schema.ts";
 import {
+  listPasskeysInputSchema,
+  listPasskeysOutputSchema,
+  removePasskeyInputSchema,
+  removePasskeyOutputSchema,
+  renamePasskeyInputSchema,
+  renamePasskeyOutputSchema,
+} from "./schemas/account-passkeys.schema.ts";
+import {
   listSessionsInputSchema,
   listSessionsOutputSchema,
   revokeSessionInputSchema,
@@ -88,4 +96,16 @@ export const accountContract = {
     .meta(access(ACCOUNT_POLICIES.revokeOtherSessions))
     .input(revokeOtherSessionsInputSchema)
     .output(revokeOtherSessionsOutputSchema),
+  listPasskeys: base
+    .meta(access(ACCOUNT_POLICIES.listPasskeys))
+    .input(listPasskeysInputSchema)
+    .output(listPasskeysOutputSchema),
+  renamePasskey: base
+    .meta(access(ACCOUNT_POLICIES.renamePasskey))
+    .input(renamePasskeyInputSchema)
+    .output(renamePasskeyOutputSchema),
+  removePasskey: base
+    .meta(access(ACCOUNT_POLICIES.removePasskey))
+    .input(removePasskeyInputSchema)
+    .output(removePasskeyOutputSchema),
 };

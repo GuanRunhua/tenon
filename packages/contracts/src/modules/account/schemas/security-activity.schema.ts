@@ -20,6 +20,7 @@ export const securityActivitySchema = z.strictObject({
   administratorName: z.string().nullable(),
   revokedSessionCount: z.int().min(0).nullable(),
   affectedUserAgent: z.string().nullable(),
+  passkeyName: z.string().nullable(),
 });
 export const listSecurityActivityOutputSchema = createCursorPageSchema(securityActivitySchema);
 export type SecurityActivity = z.infer<typeof securityActivitySchema>;

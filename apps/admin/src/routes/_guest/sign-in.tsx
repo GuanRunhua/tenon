@@ -1,6 +1,7 @@
+import { RiFingerprintLine, RiLoader4Line } from "@remixicon/react";
 import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
@@ -16,12 +17,17 @@ import { Button } from "#/components/ui/button.tsx";
 import { CardContent, CardDescription, CardHeader } from "#/components/ui/card.tsx";
 import { useGetSignInOptions } from "#/lib/apis/account/get-sign-in-options.api.ts";
 import { useSendTwoFactorEmail } from "#/lib/apis/auth/send-two-factor-email.api.ts";
+import { useSignInPasskey } from "#/lib/apis/auth/sign-in-passkey.api.ts";
 import { useSignIn } from "#/lib/apis/auth/sign-in.api.ts";
 import {
   getErrorMessage,
   getFieldErrorMessage,
   isUnconfirmedWrite,
 } from "#/lib/utils/error-message.util.ts";
+import {
+  isPasskeyAutofillSupported,
+  isPasskeySupported,
+} from "#/lib/utils/passkey-support.util.ts";
 import { getSafeReturnPath } from "#/lib/utils/return-path.util.ts";
 
 import { SignInTwoFactor } from "./-components/sign-in-two-factor/sign-in-two-factor.tsx";
@@ -70,7 +76,8 @@ function SignInPage() {
       isMounted.current = false;
     };
   }, []);
-  const [hasCompleted, setHasCompleted] = useState(false);
+  const [completedMethod, setCompletedMethod] = useState<"password" | "passkey" | "autofill">();
+  const [isPasskeyAvailable] = useState(isPasskeySupported);
   const [challenge, setChallenge] = useState<{
     email: string;
     methods: string[];
@@ -81,21 +88,68 @@ function SignInPage() {
   async function continueToPage() {
     await navigate({ href: getSafeReturnPath(returnTo) });
   }
-  const signIn = useSignIn({
-    onSuccess: async () => {
+  // Each method's completed authentication replaces the form with navigation-only recovery.
+  function completeWith(method: NonNullable<typeof completedMethod>) {
+    return async () => {
       if (!isMounted.current) {
         return;
       }
-      setHasCompleted(true);
+      setCompletedMethod(method);
       await continueToPage();
-    },
+    };
+  }
+  const signIn = useSignIn({ onSuccess: completeWith("password") });
+  const passkeySignIn = useSignInPasskey({ onSuccess: completeWith("passkey") });
+  const passkeyAutofill = useSignInPasskey({ onSuccess: completeWith("autofill") });
+  const completion =
+    completedMethod &&
+    { password: signIn, passkey: passkeySignIn, autofill: passkeyAutofill }[completedMethod];
+  const hasCompleted = completion !== undefined;
+  // The latest attempt's failure shows; starting another method clears the settled ones.
+  const error = signIn.error ?? passkeySignIn.error ?? passkeyAutofill.error;
+  const isLocked = isUnconfirmedWrite(error);
+  const isPending = signIn.isPending || passkeySignIn.isPending;
+  function clearSettledFailures() {
+    signIn.reset();
+    passkeySignIn.reset();
+    if (!passkeyAutofill.isPending) {
+      passkeyAutofill.reset();
+    }
+  }
+  // The browser offers saved passkeys in the email field's suggestions. The client cannot abort
+  // this request: a button ceremony replaces it, and leaving the page drops it with the field.
+  const startAutofill = useEffectEvent(() => {
+    void passkeyAutofill.mutateAsync({ autoFill: true }).catch(() => undefined);
   });
+  useEffect(() => {
+    let isActive = true;
+    void isPasskeyAutofillSupported().then((isSupported) => {
+      if (isSupported && isActive) {
+        startAutofill();
+      }
+    });
+    return () => {
+      isActive = false;
+    };
+  }, []);
+  async function signInWithPasskey() {
+    if (hasCompleted || isLocked || isPending) {
+      return;
+    }
+    clearSettledFailures();
+    try {
+      await passkeySignIn.mutateAsync({ autoFill: false });
+    } catch {
+      // Query retains the structured failure for the form message.
+    }
+  }
   const form = useForm({
     defaultValues: { email: "", password: "" },
     validationLogic: revalidateLogic(),
     validators: { onDynamic: signInFormSchema },
     onSubmit: async ({ value }) => {
-      if (!hasCompleted && !isUnconfirmedWrite(signIn.error)) {
+      if (!hasCompleted && !isLocked && !passkeySignIn.isPending) {
+        clearSettledFailures();
         try {
           const result = await signIn.mutateAsync(value);
           if (!isMounted.current) {
@@ -128,10 +182,10 @@ function SignInPage() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {hasCompleted && (
+        {completion && (
           <CompletedAction
-            isPending={signIn.isPending}
-            hasFailed={signIn.isError}
+            isPending={completion.isPending}
+            hasFailed={completion.isError}
             onContinue={continueToPage}
           />
         )}
@@ -151,8 +205,8 @@ function SignInPage() {
         {!hasCompleted && !challenge && (
           <>
             <FormMessage
-              tone={signIn.isError || reason === "disabled" ? "error" : "info"}
-              error={signIn.error}
+              tone={error !== null || reason === "disabled" ? "error" : "info"}
+              error={error}
             >
               {reason && t(REASON_KEYS[reason])}
             </FormMessage>
@@ -172,8 +226,9 @@ function SignInPage() {
                       onValueChange={field.handleChange}
                       onBlur={field.handleBlur}
                       error={getFieldErrorMessage(field.state.meta.errors, t)}
-                      disabled={signIn.isPending}
+                      disabled={isPending}
                       enterKeyHint="next"
+                      autoComplete="username webauthn"
                     />
                   )}
                 </form.Field>
@@ -188,7 +243,7 @@ function SignInPage() {
                         autoComplete="current-password"
                         enterKeyHint="go"
                         error={getFieldErrorMessage(field.state.meta.errors, t)}
-                        disabled={signIn.isPending}
+                        disabled={isPending}
                       />
                     )}
                   </form.Field>
@@ -227,13 +282,35 @@ function SignInPage() {
                     </Button>
                   </div>
                 )}
-                <SubmitButton
-                  isPending={signIn.isPending}
-                  isDisabled={isUnconfirmedWrite(signIn.error)}
-                >
+                <SubmitButton isPending={signIn.isPending} isDisabled={isLocked || isPending}>
                   {t("signIn.submit")}
                 </SubmitButton>
-                {/* Future third-party sign-in buttons follow the button, after an "or" divider. */}
+                {/* Future third-party sign-in buttons join the passkey button after the divider. */}
+                {isPasskeyAvailable && (
+                  <>
+                    <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                      <span aria-hidden="true" className="h-px flex-1 bg-border" />
+                      {t("signIn.or")}
+                      <span aria-hidden="true" className="h-px flex-1 bg-border" />
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isLocked || isPending}
+                      focusableWhenDisabled
+                      aria-busy={passkeySignIn.isPending}
+                      className="h-10 w-full pointer-coarse:h-11"
+                      onClick={() => void signInWithPasskey()}
+                    >
+                      {passkeySignIn.isPending ? (
+                        <RiLoader4Line aria-hidden="true" className="animate-spin" />
+                      ) : (
+                        <RiFingerprintLine aria-hidden="true" />
+                      )}
+                      {t(passkeySignIn.isPending ? "signIn.passkeyPending" : "signIn.passkey")}
+                    </Button>
+                  </>
+                )}
               </form>
             </FormPresentation>
           </>

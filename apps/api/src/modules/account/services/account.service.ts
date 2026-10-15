@@ -3,6 +3,11 @@ import { z } from "zod";
 
 import type { Auth } from "#/infra/auth/auth.factory.ts";
 import {
+  listOwnPasskeys,
+  removeOwnPasskey,
+  renameOwnPasskey,
+} from "#/infra/auth/utils/passkey.util.ts";
+import {
   completeInitialPassword,
   findCredentialPasswordHash,
   hashPassword,
@@ -33,6 +38,8 @@ import type {
   UpdatePreferencesInput,
   UpdateProfileInput,
   RevokeSessionInput,
+  RemovePasskeyInput,
+  RenamePasskeyInput,
 } from "@tenon/contracts";
 import {
   appearanceSchema,
@@ -371,6 +378,57 @@ export async function revokeOtherAccountSessions(
         result: undefined,
         changes: {},
         details: await revokeStoredOtherSessions(tx, actor.id, caller.currentSessionId),
+      };
+    },
+  );
+}
+
+// Passkey rows are auth-owned; the account sees only labels and creation times.
+export async function getAccountPasskeys(db: DbExecutor, actor: Actor | null) {
+  if (!actor) {
+    throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
+  }
+  return listOwnPasskeys(db, actor.id);
+}
+
+// Renaming records no audit but, like other own writes, waits for the caller lock and live session.
+export async function renameAccountPasskey(
+  db: DbExecutor,
+  actor: Actor | null,
+  sessionId: string | null,
+  input: RenamePasskeyInput,
+) {
+  if (!actor) {
+    throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
+  }
+  return db.transaction(async (tx) => {
+    await lockCurrentUser(tx, actor.id, sessionId);
+    return renameOwnPasskey(tx, actor.id, input.passkeyId, input.name);
+  });
+}
+
+// The removal and its audit, which keeps the removed label, commit together.
+export async function removeAccountPasskey(
+  db: DbExecutor,
+  actor: Actor | null,
+  sessionId: string | null,
+  request: AuditRequest,
+  input: RemovePasskeyInput,
+) {
+  if (!actor) {
+    throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
+  }
+  return runAuditedOperation(
+    db,
+    request,
+    { action: "user.removePasskey", targetType: "user", targetId: actor.id },
+    async (tx): Promise<AccountAuditedOperationResult<{ passkeyId: string }>> => {
+      await lockCurrentUser(tx, actor.id, sessionId);
+      const removed = await removeOwnPasskey(tx, actor.id, input.passkeyId);
+      return {
+        result: { passkeyId: removed.id },
+        changes: {},
+        details: removed.name === null ? {} : { passkeyName: removed.name },
       };
     },
   );

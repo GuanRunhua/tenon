@@ -85,7 +85,8 @@ app.all("/api/auth/admin/*", (context) =>
   ),
 );
 
-// Tenon owns audited profile writes and UUID-scoped devices; close native bypasses on every method.
+// Tenon owns audited profile writes, UUID-scoped devices and passkey management; close native
+// bypasses on every method.
 app.all("/api/auth/*", async (context, next) => {
   let path = context.req.path;
   try {
@@ -101,6 +102,9 @@ app.all("/api/auth/*", async (context, next) => {
       "revoke-session",
       "revoke-sessions",
       "revoke-other-sessions",
+      "passkey/list-user-passkeys",
+      "passkey/update-passkey",
+      "passkey/delete-passkey",
     ].some((endpoint) => path === `/api/auth/${endpoint}`)
   ) {
     return context.json(

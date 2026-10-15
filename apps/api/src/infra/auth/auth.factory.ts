@@ -1,4 +1,5 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
+import { PASSKEY_ERROR_CODES, passkey } from "@better-auth/passkey";
 import { APIError, BASE_ERROR_CODES, betterAuth } from "better-auth";
 import { admin, twoFactor } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
@@ -12,6 +13,7 @@ import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@tenon/contracts";
 import { USER_STATUS } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
+import { createPasskeyRegistration } from "./factories/passkey-registration.factory.ts";
 import { createSecurityAudit } from "./factories/security-audit.factory.ts";
 import { createPasswordResetMessage } from "./templates/password-reset.template.ts";
 import { createPasswordSetupMessage } from "./templates/password-setup.template.ts";
@@ -20,6 +22,7 @@ import type { AuthObservationVariables } from "./types/auth-observation.types.ts
 import type { RecordSecurityAudit } from "./types/security-audit.types.ts";
 import { getAccountState } from "./utils/account-state.util.ts";
 import { keepAuthLibraryError, observeAuthError } from "./utils/auth-error.util.ts";
+import { consumePasskeyGrant } from "./utils/passkey-grant.util.ts";
 
 // Authentication hooks read the latest account state instead of trusting session snapshots.
 async function readAccountState(db: Db, userId: string) {
@@ -94,14 +97,22 @@ export function createAuth(
         lastSignInAt: { type: "date", required: false, input: false },
       },
     },
-    session: { cookieCache: { enabled: false } },
+    // freshAge 0: the passkey password grant replaces Better Auth's 24-hour session-age check.
+    session: { cookieCache: { enabled: false }, freshAge: 0 },
     databaseHooks: {
       session: {
         create: {
           // Runs after password verification, so a wrong password still answers 401 first and
           // the account state is disclosed only to someone who knows the password.
-          before: async (session) => {
+          before: async (session, context) => {
             const state = await readAccountState(db, session.userId);
+            // A deleted account answers like an unregistered passkey on that path.
+            if (
+              state === USER_STATUS.DELETED &&
+              context?.path === "/passkey/verify-authentication"
+            ) {
+              throw APIError.from("UNAUTHORIZED", PASSKEY_ERROR_CODES.PASSKEY_NOT_FOUND);
+            }
             if (state === USER_STATUS.DELETED) {
               throw APIError.from("UNAUTHORIZED", BASE_ERROR_CODES.INVALID_EMAIL_OR_PASSWORD);
             }
@@ -137,6 +148,13 @@ export function createAuth(
           },
         }),
       }),
+      // BETTER_AUTH_URL is the browser origin; an explicit origin ignores the request's Origin header.
+      passkey({
+        rpID: new URL(config.BETTER_AUTH_URL).hostname,
+        origin: new URL(config.BETTER_AUTH_URL).origin,
+        registration: { afterVerification: consumePasskeyGrant },
+      }),
+      createPasskeyRegistration(),
       createSecurityAudit(config.TRUSTED_IP_HEADER, recordSecurityAudit),
     ],
     onAPIError: { onError: observeAuthError },

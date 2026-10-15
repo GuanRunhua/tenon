@@ -33,7 +33,9 @@
     "setupEmailRequested": "已请求设置邮件",
     "revokedSessionCount": "退出会话数",
     "affectedUserAgent": "被退出的设备",
-    "twoFactorCleared": "已清除两步验证"
+    "twoFactorCleared": "已清除两步验证",
+    "passkeyName": "通行密钥",
+    "passkeysRemoved": "删除的通行密钥数"
   },
   "actions": {
     "user": {
@@ -56,7 +58,9 @@
       "enableTwoFactor": "启用两步验证",
       "disableTwoFactor": "关闭两步验证",
       "regenerateBackupCodes": "重新生成备用码",
-      "addAuthenticator": "添加验证器"
+      "addAuthenticator": "添加验证器",
+      "addPasskey": "添加通行密钥",
+      "removePasskey": "删除通行密钥"
     },
     "role": {
       "create": "新建角色",

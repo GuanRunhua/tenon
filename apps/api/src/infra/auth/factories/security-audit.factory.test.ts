@@ -1,3 +1,5 @@
+import { generateKeyPairSync } from "node:crypto";
+
 import { and, eq, like } from "drizzle-orm";
 import { beforeAll, expect, inject, it, vi } from "vite-plus/test";
 
@@ -5,6 +7,12 @@ import { auditLogs } from "#/infra/db/schema/audit-log.table.ts";
 import { twoFactors, users, verifications, sessions } from "#/infra/db/schema/auth.table.ts";
 import type { Logger } from "#/infra/log/logger.factory.ts";
 import { createTestDatabase } from "#test/database.ts";
+import {
+  createPasskeyAssertion,
+  createPasskeyCredential,
+  registerPasskey,
+  signInWithPasskey,
+} from "#test/passkey.ts";
 import {
   createAuthRequest,
   createRpcClient,
@@ -516,6 +524,11 @@ it("clears factors, sessions and pending challenge codes atomically during admin
     { code: createTotpCode(data.totpURI) },
     owner.cookie,
   );
+  const passkey = await registerPasskey(
+    runtime.request,
+    { cookie: getSessionCookie(proof), password: owner.password },
+    "Reset passkey",
+  );
   const challenge = await request("/sign-in/email", {
     email: owner.email,
     password: owner.password,
@@ -542,6 +555,9 @@ it("clears factors, sessions and pending challenge codes atomically during admin
       await runtime.db.query.twoFactors.findFirst({ where: { userId: owner.userId } }),
     ).toBeDefined();
     expect(await runtime.db.$count(sessions, eq(sessions.userId, owner.userId))).toBeGreaterThan(0);
+    expect(
+      await runtime.db.query.passkeys.findMany({ where: { userId: owner.userId } }),
+    ).toHaveLength(1);
   } finally {
     log.mockRestore();
     await runtime.pool.query("alter table audit_logs drop constraint reject_factor_reset");
@@ -572,7 +588,14 @@ it("clears factors, sessions and pending challenge codes atomically during admin
   expect(event?.details).toStrictEqual({
     changes: { passwordSetupRequired: { from: false, to: true } },
     twoFactorCleared: true,
+    passkeysRemoved: 1,
   });
+  expect(
+    await runtime.db.query.passkeys.findMany({ where: { userId: owner.userId } }),
+  ).toStrictEqual([]);
+  const removedPasskey = await signInWithPasskey(runtime.request, passkey);
+  expect(removedPasskey.status).toBe(401);
+  expect(await removedPasskey.json()).toMatchObject({ code: "PASSKEY_NOT_FOUND" });
   const login = await request("/sign-in/email", { email: owner.email, password: newPassword });
   expect(login.status).toBe(200);
   expect(await login.json()).not.toHaveProperty("twoFactorRedirect");
@@ -880,4 +903,120 @@ it("rejects expired email codes, expired challenges and malformed challenge cook
   expect(after?.lastSignInAt).toStrictEqual(before?.lastSignInAt);
   expect(await runtime.db.$count(sessions, eq(sessions.userId, owner.userId))).toBe(sessionCount);
   expect(await runtime.db.$count(auditLogs, eq(auditLogs.targetId, owner.userId))).toBe(eventCount);
+});
+
+it("signs a two-factor account in with a passkey without the second step and stamps one sign-in", async () => {
+  const owner = await account();
+  const data = await enable(owner);
+  const proof = await request(
+    "/two-factor/verify-totp",
+    { code: createTotpCode(data.totpURI) },
+    owner.cookie,
+  );
+  expect(proof.status).toBe(200);
+  const passkey = await registerPasskey(
+    runtime.request,
+    { cookie: getSessionCookie(proof), password: owner.password },
+    "Synced passkey",
+  );
+  const before = await runtime.db.query.users.findFirst({ where: { id: owner.userId } });
+  const signInsBefore = await runtime.db.query.auditLogs.findMany({
+    columns: { id: true },
+    where: { targetId: owner.userId, action: "user.signIn" },
+  });
+  const response = await signInWithPasskey(runtime.request, passkey);
+  expect(response.status).toBe(200);
+  const body: { twoFactorRedirect?: boolean; user?: { id?: string } } = await response.json();
+  expect(body.twoFactorRedirect).toBeUndefined();
+  expect(body.user?.id).toBe(owner.userId);
+  const client = createRpcClient(runtime.request, { cookie: getSessionCookie(response) });
+  expect((await client.account.me()).id).toBe(owner.userId);
+  const after = await runtime.db.query.users.findFirst({ where: { id: owner.userId } });
+  expect(after?.lastSignInAt?.getTime()).toBeGreaterThan(before?.lastSignInAt?.getTime() ?? 0);
+  expect(after?.updatedAt).toStrictEqual(before?.updatedAt);
+  const signIns = await runtime.db.query.auditLogs.findMany({
+    columns: { id: true, actorId: true, outcome: true, errorCode: true, details: true },
+    where: { targetId: owner.userId, action: "user.signIn" },
+  });
+  expect(
+    signIns.filter(({ id }) => !signInsBefore.some((previous) => previous.id === id)),
+  ).toMatchObject([{ actorId: owner.userId, outcome: "success", errorCode: null, details: {} }]);
+});
+
+it("records rejected passkey sign-ins on existing accounts and answers deleted accounts as unregistered", async () => {
+  const owner = await account();
+  const passkey = await registerPasskey(runtime.request, owner, "Phone");
+  const sessionsBefore = await runtime.db.$count(sessions, eq(sessions.userId, owner.userId));
+  const auditsBefore = await runtime.db.$count(auditLogs);
+  // A signature from another key fails verification for this registered credential.
+  const otherKey = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey;
+  const tampered = await signInWithPasskey(runtime.request, passkey, (key, challenge) =>
+    createPasskeyAssertion({ ...key, privateKey: otherKey }, challenge),
+  );
+  expect(tampered.status).toBe(401);
+  expect(await tampered.json()).toMatchObject({ code: "AUTHENTICATION_FAILED" });
+  expect(tampered.headers.getSetCookie()).toStrictEqual([]);
+
+  const unregistered = await signInWithPasskey(
+    runtime.request,
+    createPasskeyCredential("localhost", "unused").passkey,
+  );
+  expect(unregistered.status).toBe(401);
+  const unregisteredBody: unknown = await unregistered.json();
+  expect(unregisteredBody).toMatchObject({ code: "PASSKEY_NOT_FOUND" });
+  expect(await runtime.db.$count(auditLogs)).toBe(auditsBefore + 1);
+
+  await runtime.db.update(users).set({ disabledAt: new Date() }).where(eq(users.id, owner.userId));
+  const disabled = await signInWithPasskey(runtime.request, passkey);
+  expect(disabled.status).toBe(403);
+  expect(await disabled.json()).toMatchObject({ code: "ACCOUNT_DISABLED" });
+  expect(disabled.headers.getSetCookie()).toStrictEqual([]);
+
+  await runtime.db.update(users).set({ deletedAt: new Date() }).where(eq(users.id, owner.userId));
+  const deleted = await signInWithPasskey(runtime.request, passkey);
+  expect(deleted.status).toBe(401);
+  expect(await deleted.json()).toStrictEqual(unregisteredBody);
+  expect(deleted.headers.getSetCookie()).toStrictEqual([]);
+
+  expect(await runtime.db.$count(sessions, eq(sessions.userId, owner.userId))).toBe(sessionsBefore);
+  const failures = await runtime.db.query.auditLogs.findMany({
+    columns: { actorId: true, outcome: true, errorCode: true, details: true },
+    where: { targetId: owner.userId, action: "user.signIn", outcome: "failure" },
+    orderBy: { occurredAt: "asc" },
+  });
+  expect(failures).toStrictEqual(
+    ["AUTHENTICATION_FAILED", "ACCOUNT_DISABLED", "PASSKEY_NOT_FOUND"].map((errorCode) => ({
+      actorId: null,
+      outcome: "failure",
+      errorCode,
+      details: {},
+    })),
+  );
+  expect(await runtime.db.$count(auditLogs)).toBe(auditsBefore + 3);
+});
+
+it("compensates the passkey session when its sign-in audit fails", async () => {
+  const owner = await account();
+  const passkey = await registerPasskey(runtime.request, owner, "Laptop");
+  const before = await runtime.db.query.users.findFirst({ where: { id: owner.userId } });
+  const sessionsBefore = await runtime.db.$count(sessions, eq(sessions.userId, owner.userId));
+  await runtime.pool.query(
+    "alter table audit_logs add constraint reject_passkey_signin check (action <> 'user.signIn') not valid",
+  );
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const response = await signInWithPasskey(runtime.request, passkey);
+    expect(response.status).toBe(500);
+    expect(response.headers.getSetCookie()).toStrictEqual([]);
+    expect(await runtime.db.$count(sessions, eq(sessions.userId, owner.userId))).toBe(
+      sessionsBefore,
+    );
+    expect(
+      (await runtime.db.query.users.findFirst({ where: { id: owner.userId } }))?.lastSignInAt,
+    ).toStrictEqual(before?.lastSignInAt);
+    expect(log).toHaveBeenCalledTimes(1);
+  } finally {
+    log.mockRestore();
+    await runtime.pool.query("alter table audit_logs drop constraint reject_passkey_signin");
+  }
 });

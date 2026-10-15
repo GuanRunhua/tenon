@@ -15,6 +15,8 @@ export const AUDIT_ACTION_OPTIONS = {
   "user.disableTwoFactor": { label: "audit-log:actions.user.disableTwoFactor" },
   "user.regenerateBackupCodes": { label: "audit-log:actions.user.regenerateBackupCodes" },
   "user.addAuthenticator": { label: "audit-log:actions.user.addAuthenticator" },
+  "user.addPasskey": { label: "audit-log:actions.user.addPasskey" },
+  "user.removePasskey": { label: "audit-log:actions.user.removePasskey" },
   "user.create": { label: "audit-log:actions.user.create" },
   "user.update": { label: "audit-log:actions.user.update" },
   "user.disable": { label: "audit-log:actions.user.disable" },

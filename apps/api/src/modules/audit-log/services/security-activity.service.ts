@@ -40,6 +40,7 @@ export async function listUserSecurityActivity(
       administratorName: item.actorId !== null && item.actorId !== userId ? item.actorName : null,
       revokedSessionCount: item.details.revokedSessionCount ?? null,
       affectedUserAgent: item.details.affectedUserAgent ?? null,
+      passkeyName: item.details.passkeyName ?? null,
     })),
   };
 }

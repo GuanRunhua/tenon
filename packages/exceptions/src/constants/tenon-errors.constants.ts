@@ -163,6 +163,30 @@ export const TENON_ERRORS = {
     kind: "business",
     message: "Too many failed codes. Try again in 15 minutes.",
   },
+  PASSKEY_CONFIRMATION_REQUIRED: {
+    code: "PASSKEY_CONFIRMATION_REQUIRED",
+    codeNumber: 12019,
+    kind: "forbidden",
+    message: "Confirm your password to add a passkey.",
+  },
+  PASSKEY_NOT_FOUND: {
+    code: "PASSKEY_NOT_FOUND",
+    codeNumber: 12020,
+    kind: "unauthorized",
+    message: "This passkey is not registered.",
+  },
+  AUTHENTICATION_FAILED: {
+    code: "AUTHENTICATION_FAILED",
+    codeNumber: 12021,
+    kind: "unauthorized",
+    message: "The passkey could not be verified.",
+  },
+  CHALLENGE_NOT_FOUND: {
+    code: "CHALLENGE_NOT_FOUND",
+    codeNumber: 12022,
+    kind: "business",
+    message: "The passkey request has expired. Try again.",
+  },
   PASSWORD_REUSED: {
     code: "PASSWORD_REUSED",
     codeNumber: 20001,

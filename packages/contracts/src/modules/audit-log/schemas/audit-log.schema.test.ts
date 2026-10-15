@@ -21,6 +21,8 @@ it("accepts unknown change fields with any JSON values and every typed extra", (
     key: "editor",
     revokedSessionCount: 0,
     affectedUserAgent: null,
+    passkeyName: "Safari · iOS",
+    passkeysRemoved: 0,
   };
   expect(auditDetailsSchema.parse(details)).toStrictEqual(details);
   expect(auditDetailsSchema.parse({})).toStrictEqual({});
@@ -31,9 +33,10 @@ const invalidDetails = [
   { name: "change without to", details: { changes: { name: { from: "a" } } } },
   { name: "change with extra key", details: { changes: { name: { from: "a", to: "b", at: 1 } } } },
   { name: "non-UUID member", details: { addedUserIds: ["user-1"] } },
+  { name: "negative passkey count", details: { passkeysRemoved: -1 } },
 ];
-it("retains four rejected detail shapes", () => {
-  expect(invalidDetails).toHaveLength(4);
+it("retains five rejected detail shapes", () => {
+  expect(invalidDetails).toHaveLength(5);
 });
 it.each(invalidDetails)("rejects details with $name", ({ details }) => {
   expect(auditDetailsSchema.safeParse(details).success).toBe(false);
@@ -84,12 +87,18 @@ it("groups every append-only action exactly once and retains a fixed security hi
   const { AUDIT_ACTION_GROUPS, SECURITY_ACTIVITY_ACTIONS } =
     await import("#/modules/audit-log/constants/audit-action-groups.constants.ts");
   const grouped = Object.values(AUDIT_ACTION_GROUPS).flat();
-  expect(grouped).toHaveLength(26);
+  expect(grouped).toHaveLength(28);
   expect([...grouped].sort()).toStrictEqual([...AUDIT_ACTIONS].sort());
-  expect(new Set(grouped).size).toBe(26);
-  expect(AUDIT_ACTIONS.at(-1)).toBe("user.addAuthenticator");
-  expect(SECURITY_ACTIVITY_ACTIONS).toHaveLength(14);
+  expect(new Set(grouped).size).toBe(28);
+  expect(AUDIT_ACTIONS.slice(-3)).toStrictEqual([
+    "user.addAuthenticator",
+    "user.addPasskey",
+    "user.removePasskey",
+  ]);
+  expect(SECURITY_ACTIVITY_ACTIONS).toHaveLength(16);
   expect(SECURITY_ACTIVITY_ACTIONS).toContain("user.addAuthenticator");
+  expect(SECURITY_ACTIVITY_ACTIONS).toContain("user.addPasskey");
+  expect(SECURITY_ACTIVITY_ACTIONS).toContain("user.removePasskey");
   expect(SECURITY_ACTIVITY_ACTIONS).toContain("user.resetPassword");
   expect(SECURITY_ACTIVITY_ACTIONS).not.toContain("user.update");
 });

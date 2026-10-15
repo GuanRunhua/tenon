@@ -13,4 +13,7 @@ export const ACCOUNT_POLICIES = {
   listSessions: { authorization: AUTHORIZATION.NONE },
   revokeSession: { authorization: AUTHORIZATION.NONE },
   revokeOtherSessions: { authorization: AUTHORIZATION.NONE },
+  listPasskeys: { authorization: AUTHORIZATION.NONE },
+  renamePasskey: { authorization: AUTHORIZATION.NONE },
+  removePasskey: { authorization: AUTHORIZATION.NONE },
 } as const satisfies Record<string, AccessPolicy>;

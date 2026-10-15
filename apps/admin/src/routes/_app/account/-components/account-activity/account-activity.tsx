@@ -169,6 +169,9 @@ export function AccountActivity() {
                   {item.errorCode !== null && (
                     <p className="text-destructive">{t(getErrorCodeMessageKey(item.errorCode))}</p>
                   )}
+                  {item.passkeyName !== null && (
+                    <p>{t("activity.passkey", { name: item.passkeyName })}</p>
+                  )}
                   {item.revokedSessionCount !== null && (
                     <p>{t("activity.revoked", { count: item.revokedSessionCount })}</p>
                   )}

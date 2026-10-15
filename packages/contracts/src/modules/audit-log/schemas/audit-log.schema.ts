@@ -23,6 +23,8 @@ export const auditDetailsSchema = z.strictObject({
   key: z.string().optional(),
   revokedSessionCount: z.int().min(0).optional(),
   affectedUserAgent: z.string().nullable().optional(),
+  passkeyName: z.string().optional(),
+  passkeysRemoved: z.int().min(0).optional(),
 });
 // Targets carry current names, resolved when read; deleted rows remain named and marked.
 export const auditTargetSchema = z.discriminatedUnion("type", [

@@ -4,8 +4,8 @@ import { TENON_ERRORS } from "./tenon-errors.constants.ts";
 
 it("keeps registered keys, numbers and semantic domains unique", () => {
   const entries = Object.entries(TENON_ERRORS);
-  expect(entries).toHaveLength(39);
-  expect(new Set(entries.map(([, definition]) => definition.codeNumber)).size).toBe(39);
+  expect(entries).toHaveLength(43);
+  expect(new Set(entries.map(([, definition]) => definition.codeNumber)).size).toBe(43);
   const domains = {
     UNAUTHORIZED: 10,
     FORBIDDEN: 10,
@@ -34,6 +34,10 @@ it("keeps registered keys, numbers and semantic domains unique", () => {
     TOTP_NOT_CONFIGURED: 12,
     BACKUP_CODES_NOT_ENABLED: 12,
     ACCOUNT_TEMPORARILY_LOCKED: 12,
+    PASSKEY_CONFIRMATION_REQUIRED: 12,
+    PASSKEY_NOT_FOUND: 12,
+    AUTHENTICATION_FAILED: 12,
+    CHALLENGE_NOT_FOUND: 12,
     PASSWORD_REUSED: 20,
     PASSWORD_SETUP_NOT_REQUIRED: 20,
     USER_PROTECTED: 21,
@@ -118,4 +122,19 @@ it("registers wrong-current-password feedback as native presentation only", () =
     kind: "business",
     message: "The current password is incorrect.",
   });
+});
+
+it("registers native passkey outcomes as Better Auth presentation codes", () => {
+  const passkeyErrors = [
+    { code: "PASSKEY_CONFIRMATION_REQUIRED", codeNumber: 12019, kind: "forbidden" },
+    { code: "PASSKEY_NOT_FOUND", codeNumber: 12020, kind: "unauthorized" },
+    { code: "AUTHENTICATION_FAILED", codeNumber: 12021, kind: "unauthorized" },
+    { code: "CHALLENGE_NOT_FOUND", codeNumber: 12022, kind: "business" },
+  ];
+  expect(passkeyErrors).toHaveLength(4);
+  for (const identity of passkeyErrors) {
+    const definition = Object.values(TENON_ERRORS).find(({ code }) => code === identity.code);
+    expect(definition).toMatchObject(identity);
+    expect(definition && Object.hasOwn(definition, "data")).toBe(false);
+  }
 });

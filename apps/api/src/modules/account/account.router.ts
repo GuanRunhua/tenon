@@ -6,7 +6,10 @@ import {
   completePasswordSetup,
   getCurrentAccount,
   getSignInOptions,
+  getAccountPasskeys,
   getTwoFactorStatus,
+  removeAccountPasskey,
+  renameAccountPasskey,
   updateLocale,
   updatePreferences,
   updateProfile,
@@ -63,6 +66,21 @@ export const accountRouter = {
       context.actor,
       context.sessionId,
       createAuditRequest(context),
+    ),
+  ),
+  listPasskeys: os.account.listPasskeys.handler(({ context }) =>
+    getAccountPasskeys(context.db, context.actor),
+  ),
+  renamePasskey: os.account.renamePasskey.handler(({ context, input }) =>
+    renameAccountPasskey(context.db, context.actor, context.sessionId, input),
+  ),
+  removePasskey: os.account.removePasskey.handler(({ context, input }) =>
+    removeAccountPasskey(
+      context.db,
+      context.actor,
+      context.sessionId,
+      createAuditRequest(context),
+      input,
     ),
   ),
 };

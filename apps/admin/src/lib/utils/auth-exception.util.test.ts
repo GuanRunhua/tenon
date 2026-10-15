@@ -3,7 +3,11 @@ import { expect, it, vi } from "vite-plus/test";
 
 import { TenonRemoteException } from "@tenon/exceptions";
 
-import { AUTH_FETCH_OPTIONS, toAuthException } from "./auth-exception.util.ts";
+import {
+  AUTH_FETCH_OPTIONS,
+  createAuthFailureRecorder,
+  toAuthException,
+} from "./auth-exception.util.ts";
 
 it("normalizes native auth failures with the response id of that exact concurrent call", async () => {
   const client = createAuthClient({ baseURL: "http://localhost:16000" });
@@ -202,4 +206,55 @@ it("preserves every two-factor error identity, including the account lock's 429"
       toAuthException({ code, message: "private native text" }, new Response(null, { status })),
     ).toMatchObject({ code, codeNumber });
   }
+});
+
+it("preserves every passkey error identity the native endpoints return", () => {
+  const codes = [
+    ["PASSKEY_CONFIRMATION_REQUIRED", 12019, 403],
+    ["PASSKEY_NOT_FOUND", 12020, 401],
+    ["AUTHENTICATION_FAILED", 12021, 401],
+    ["CHALLENGE_NOT_FOUND", 12022, 400],
+  ] as const;
+  expect(codes).toHaveLength(4);
+  for (const [code, codeNumber, status] of codes) {
+    expect(
+      toAuthException({ code, message: "private native text" }, new Response(null, { status })),
+    ).toMatchObject({ code, codeNumber });
+  }
+});
+
+it("records each passkey call's own rejection, or the transport failure the client would hide", async () => {
+  const client = createAuthClient({ baseURL: "http://localhost:16000" });
+  const fetch = vi.spyOn(globalThis, "fetch");
+  const rejected = createAuthFailureRecorder();
+  fetch.mockResolvedValueOnce(
+    Response.json(
+      { code: "PASSKEY_NOT_FOUND", message: "private" },
+      { status: 401, headers: { "x-request-id": "passkey-one" } },
+    ),
+  );
+  const result = await client.$fetch("/passkey/verify-authentication", {
+    ...rejected.fetchOptions,
+    method: "POST",
+    body: {},
+    throw: false,
+  });
+  expect(result).toMatchObject({ data: null, error: { status: 401 } });
+  expect(rejected.getFailure()).toMatchObject({
+    code: "PASSKEY_NOT_FOUND",
+    codeNumber: 12020,
+    requestId: "passkey-one",
+  });
+  const lost = createAuthFailureRecorder();
+  fetch.mockRejectedValueOnce(new TypeError("connection lost"));
+  await expect(
+    client.$fetch("/passkey/verify-authentication", {
+      ...lost.fetchOptions,
+      method: "POST",
+      body: {},
+      throw: false,
+    }),
+  ).rejects.toMatchObject({ kind: "communication", reason: "network" });
+  expect(lost.getFailure()).toMatchObject({ kind: "communication", reason: "network" });
+  expect(createAuthFailureRecorder().getFailure()).toBeUndefined();
 });

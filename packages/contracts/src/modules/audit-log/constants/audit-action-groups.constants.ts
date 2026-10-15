@@ -13,6 +13,8 @@ export const AUDIT_ACTION_GROUPS = {
     "user.disableTwoFactor",
     "user.regenerateBackupCodes",
     "user.addAuthenticator",
+    "user.addPasskey",
+    "user.removePasskey",
   ],
   user: [
     "user.create",

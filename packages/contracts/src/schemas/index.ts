@@ -149,3 +149,19 @@ export {
   twoFactorStatusOutputSchema,
 } from "#/modules/account/schemas/two-factor-status.schema.ts";
 export type { TwoFactorStatus } from "#/modules/account/schemas/two-factor-status.schema.ts";
+
+export {
+  passkeyNameSchema,
+  accountPasskeySchema,
+  listPasskeysInputSchema,
+  listPasskeysOutputSchema,
+  renamePasskeyInputSchema,
+  renamePasskeyOutputSchema,
+  removePasskeyInputSchema,
+  removePasskeyOutputSchema,
+} from "#/modules/account/schemas/account-passkeys.schema.ts";
+export type {
+  AccountPasskey,
+  RenamePasskeyInput,
+  RemovePasskeyInput,
+} from "#/modules/account/schemas/account-passkeys.schema.ts";

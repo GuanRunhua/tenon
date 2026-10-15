@@ -2,15 +2,15 @@ import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
 import { DrizzleQueryError } from "drizzle-orm";
 import { tryGetContext } from "hono/context-storage";
+import { z } from "zod";
 
 import type { AuthObservationVariables } from "#/infra/auth/types/auth-observation.types.ts";
 import type {
   RecordSecurityAudit,
   SecurityAuditEvent,
 } from "#/infra/auth/types/security-audit.types.ts";
-import { getAccountState } from "#/infra/auth/utils/account-state.util.ts";
 import { keepAuthLibraryError } from "#/infra/auth/utils/auth-error.util.ts";
-import { USER_STATUS } from "@tenon/contracts/schemas";
+import { requireActiveAccount } from "#/infra/auth/utils/native-account-state.util.ts";
 
 const VERIFY_PATHS = [
   "/two-factor/verify-totp",
@@ -26,7 +26,17 @@ const PASSWORD_ACTIONS = new Map<
   ["/two-factor/get-totp-uri", "user.enableTwoFactor"],
   ["/two-factor/disable", "user.disableTwoFactor"],
   ["/two-factor/generate-backup-codes", "user.regenerateBackupCodes"],
+  ["/tenon/passkey/confirm-password", "user.addPasskey"],
 ]);
+// Confirmation steps record wrong passwords only; their own success completes nothing.
+const CONFIRMATION_PATHS = [
+  "/two-factor/enable",
+  "/two-factor/get-totp-uri",
+  "/tenon/passkey/confirm-password",
+];
+const PASSKEY_SIGN_IN_PATH = "/passkey/verify-authentication";
+const passkeyAssertionSchema = z.object({ response: z.object({ id: z.string() }) });
+const savedPasskeySchema = z.object({ name: z.string() });
 
 // Registered last: native successes mean the complete endpoint, including session cleanup, succeeded.
 export function createSecurityAudit(
@@ -57,29 +67,7 @@ export function createSecurityAudit(
             let userId = session?.user.id;
             if (session) {
               // Full-account lifecycle rules apply to native factor management as to account RPCs.
-              const state = getAccountState({
-                isPasswordSetupRequired: session.user.isPasswordSetupRequired === true,
-                disabledAt: session.user.disabledAt,
-                deletedAt: session.user.deletedAt,
-              });
-              if (state === USER_STATUS.DELETED) {
-                throw APIError.from("UNAUTHORIZED", {
-                  code: "UNAUTHORIZED",
-                  message: "Authentication required",
-                });
-              }
-              if (state === USER_STATUS.DISABLED) {
-                throw APIError.from("FORBIDDEN", {
-                  code: "ACCOUNT_DISABLED",
-                  message: "Account is disabled",
-                });
-              }
-              if (state === USER_STATUS.PASSWORD_SETUP_REQUIRED) {
-                throw APIError.from("FORBIDDEN", {
-                  code: "PASSWORD_SETUP_REQUIRED",
-                  message: "Password setup is required",
-                });
-              }
+              requireActiveAccount(session.user);
               // Email-only factors are unverified; native enable would silently replace their backups.
               if (context.path === "/two-factor/enable" && session.user.twoFactorEnabled === true) {
                 throw APIError.from("BAD_REQUEST", {
@@ -152,6 +140,26 @@ export function createSecurityAudit(
             }
           }),
         },
+        {
+          matcher: (context) => context.path === PASSKEY_SIGN_IN_PATH,
+          handler: createAuthMiddleware(async (context) => {
+            // Capture the owner before rejection; an unregistered credential names no account.
+            const assertion = passkeyAssertionSchema.safeParse(context.body);
+            if (!assertion.success) {
+              return;
+            }
+            const passkey = await context.context.adapter.findOne<{ userId: string }>({
+              model: "passkey",
+              where: [{ field: "credentialID", value: assertion.data.response.id }],
+            });
+            if (passkey) {
+              tryGetContext<{ Variables: AuthObservationVariables }>()?.set(
+                "passkeySignInUserId",
+                passkey.userId,
+              );
+            }
+          }),
+        },
       ],
       after: [
         {
@@ -159,6 +167,8 @@ export function createSecurityAudit(
             [
               "/sign-in/email",
               "/reset-password",
+              PASSKEY_SIGN_IN_PATH,
+              "/passkey/verify-registration",
               ...PASSWORD_ACTIONS.keys(),
               ...VERIFY_PATHS,
             ].includes(context.path ?? ""),
@@ -187,6 +197,33 @@ export function createSecurityAudit(
                   outcome: "failure",
                   email: context.body.email,
                   errorCode,
+                };
+              }
+            } else if (context.path === PASSKEY_SIGN_IN_PATH) {
+              const signInUserId = requestContext.get("passkeySignInUserId");
+              if (!isAPIError(returned) && newSession) {
+                event = { action: "user.signIn", outcome: "success", userId: newSession.user.id };
+              } else if (
+                signInUserId &&
+                (errorCode === "ACCOUNT_DISABLED" ||
+                  errorCode === "PASSKEY_NOT_FOUND" ||
+                  errorCode === "AUTHENTICATION_FAILED")
+              ) {
+                event = {
+                  action: "user.signIn",
+                  outcome: "failure",
+                  userId: signInUserId,
+                  errorCode,
+                };
+              }
+            } else if (context.path === "/passkey/verify-registration") {
+              if (!isAPIError(returned) && context.context.session) {
+                const saved = savedPasskeySchema.safeParse(returned);
+                event = {
+                  action: "user.addPasskey",
+                  outcome: "success",
+                  userId: context.context.session.user.id,
+                  ...(saved.success && { details: { passkeyName: saved.data.name } }),
                 };
               }
             } else if (VERIFY_PATHS.includes(context.path ?? "")) {
@@ -236,11 +273,7 @@ export function createSecurityAudit(
                 context.context.session.user.twoFactorEnabled === true
                   ? "user.addAuthenticator"
                   : passwordAction;
-              if (
-                !isAPIError(returned) &&
-                context.path !== "/two-factor/enable" &&
-                context.path !== "/two-factor/get-totp-uri"
-              ) {
+              if (!isAPIError(returned) && !CONFIRMATION_PATHS.includes(context.path ?? "")) {
                 event = {
                   action,
                   outcome: "success",

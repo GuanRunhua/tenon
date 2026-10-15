@@ -33,7 +33,9 @@
     "setupEmailRequested": "Setup email requested",
     "revokedSessionCount": "Sessions signed out",
     "affectedUserAgent": "Signed-out device",
-    "twoFactorCleared": "Two-factor authentication cleared"
+    "twoFactorCleared": "Two-factor authentication cleared",
+    "passkeyName": "Passkey",
+    "passkeysRemoved": "Passkeys removed"
   },
   "actions": {
     "user": {
@@ -56,7 +58,9 @@
       "enableTwoFactor": "Enable two-factor authentication",
       "disableTwoFactor": "Disable two-factor authentication",
       "regenerateBackupCodes": "Regenerate backup codes",
-      "addAuthenticator": "Add authenticator"
+      "addAuthenticator": "Add authenticator",
+      "addPasskey": "Add passkey",
+      "removePasskey": "Remove passkey"
     },
     "role": {
       "create": "Create role",

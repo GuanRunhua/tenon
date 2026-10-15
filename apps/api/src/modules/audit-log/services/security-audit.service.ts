@@ -31,7 +31,7 @@ export async function recordSecurityAudit(
     actorId: event.action === "user.signIn" && event.outcome === "failure" ? null : userId,
     outcome: event.outcome,
     errorCode: event.outcome === "failure" ? event.errorCode : null,
-    details: {},
+    details: event.outcome === "success" ? (event.details ?? {}) : {},
   };
   if (event.action === "user.signIn" && event.outcome === "success") {
     await db.transaction(async (tx) => {

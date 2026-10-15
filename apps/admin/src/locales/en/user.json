@@ -49,7 +49,7 @@
     "renameTitle": "Rename user",
     "renameDescription": "Change the name shown for {{email}}.",
     "resetTitle": "Reset {{name}}'s sign-in methods",
-    "resetNotice": "This replaces {{name}}'s password with an initial password, clears two-factor authentication and backup codes, and signs out every device. They must set a new password the next time they sign in.",
+    "resetNotice": "This replaces {{name}}'s password with an initial password, clears two-factor authentication and backup codes, removes their passkeys, and signs out every device. They must set a new password the next time they sign in.",
     "createdTitle": "User created",
     "resetDoneTitle": "Sign-in methods reset",
     "createdDescription": "Give {{name}} their sign-in details.",

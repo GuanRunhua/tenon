@@ -113,6 +113,7 @@ it("records authenticator additions and exposes them through management and safe
     administratorName: null,
     revokedSessionCount: null,
     affectedUserAgent: null,
+    passkeyName: null,
   });
   const administrator = await createUser();
   await runtime.db

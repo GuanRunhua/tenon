@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, inject, it, vi } from "vite-plus/test";
 
 import { hashPassword, insertCredentialUser } from "#/infra/auth/utils/password.util.ts";
-import { sessions, users } from "#/infra/db/schema/auth.table.ts";
+import { passkeys, sessions, users } from "#/infra/db/schema/auth.table.ts";
 import { roles, rolePermissions, userRoles } from "#/infra/db/schema/role.table.ts";
 import type { Logger } from "#/infra/log/logger.factory.ts";
 import { createTestDatabase } from "#test/database.ts";
@@ -487,7 +487,7 @@ it.each(ALLOWED_CASES)(
     });
     expect(entries[0]?.details).toStrictEqual({
       changes: expectedChanges(operation, state.isPasswordSetupRequired),
-      ...(operation === "resetPassword" && { twoFactorCleared: false }),
+      ...(operation === "resetPassword" && { twoFactorCleared: false, passkeysRemoved: 0 }),
     });
     expect(JSON.stringify(entries).includes(NEW_PASSWORD)).toBe(false);
   },
@@ -1277,7 +1277,30 @@ it("keeps unchanged rename and pending reset fields out of audit changes", async
   expect((await readAudit(reset.requestId))[0]?.details).toStrictEqual({
     changes: {},
     twoFactorCleared: false,
+    passkeysRemoved: 0,
   });
+});
+
+it("removes every passkey of the reset target in the reset transaction and records the count", async () => {
+  const target = await createTarget();
+  const bystander = await createTarget();
+  const passkey = (userId: string) => ({
+    userId,
+    name: "Seeded",
+    publicKey: "public-key",
+    credentialID: crypto.randomUUID(),
+    counter: 0,
+    deviceType: "multiDevice",
+    backedUp: true,
+  });
+  await runtime.db
+    .insert(passkeys)
+    .values([passkey(target.id), passkey(target.id), passkey(bystander.id)]);
+  const reset = rpc();
+  await reset.client.user.resetPassword({ userId: target.id, newPassword: NEW_PASSWORD });
+  expect(await runtime.db.$count(passkeys, eq(passkeys.userId, target.id))).toBe(0);
+  expect(await runtime.db.$count(passkeys, eq(passkeys.userId, bystander.id))).toBe(1);
+  expect((await readAudit(reset.requestId))[0]?.details).toMatchObject({ passkeysRemoved: 2 });
 });
 
 it("searches literal percent, underscore and backslash in names and case-insensitive email text", async () => {

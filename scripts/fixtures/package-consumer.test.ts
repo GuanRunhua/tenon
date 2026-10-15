@@ -690,7 +690,7 @@ assert.equal(
     .success,
   true,
 );
-assert.equal(schemas.AUDIT_ACTIONS.length, 26);
+assert.equal(schemas.AUDIT_ACTIONS.length, 28);
 type _AuditListMode = Assert<Equal<Inputs["auditLog"]["list"]["pagination"], "cursor">>;
 type _AuditTargetScope = Assert<Equal<Inputs["auditLog"]["list"]["targetId"], string | undefined>>;
 type _AuditListItems = Assert<Equal<Outputs["auditLog"]["list"]["items"][number], AuditLog>>;
@@ -712,8 +712,9 @@ function checkPackedAuditLogMode() {
 }
 void checkPackedAuditLogMode;
 
-assert.equal(contracts.AUDIT_ACTIONS.at(-1), "user.addAuthenticator");
+assert.equal(contracts.AUDIT_ACTIONS.at(-1), "user.removePasskey");
 assert.equal(schemas.SECURITY_ACTIVITY_ACTIONS.includes("user.addAuthenticator"), true);
+assert.equal(schemas.SECURITY_ACTIVITY_ACTIONS.includes("user.addPasskey"), true);
 assert.deepEqual(schemas.updateProfileInputSchema.parse({ name: " Member " }), { name: "Member" });
 type _ProfileInput = Assert<Equal<Inputs["account"]["updateProfile"], { name: string }>>;
 type _ProfileOutput = Assert<Equal<Outputs["account"]["updateProfile"], Outputs["account"]["me"]>>;
@@ -764,6 +765,15 @@ type _TwoFactorStatus = Assert<
   >
 >;
 type _UserTwoFactor = Assert<Equal<User["twoFactorEnabled"], boolean>>;
+assert.equal(schemas.passkeyNameSchema.parse("  Safari · iOS  "), "Safari · iOS");
+assert.equal(schemas.passkeyNameSchema.safeParse("a".repeat(65)).success, false);
+type _PasskeyRow = Assert<
+  Equal<
+    Outputs["account"]["listPasskeys"]["items"][number],
+    { id: string; name: string | null; createdAt: string }
+  >
+>;
+type _RemovedPasskey = Assert<Equal<Outputs["account"]["removePasskey"], { passkeyId: string }>>;
 type _EmailCodeCapability = Assert<
   Equal<Outputs["account"]["signInOptions"]["canUseEmailCode"], boolean>
 >;

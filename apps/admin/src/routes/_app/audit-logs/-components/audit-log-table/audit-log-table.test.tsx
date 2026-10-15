@@ -453,9 +453,11 @@ it("groups every action choice by Sign-in & security, User management and Role m
   expect(menu?.textContent).toContain("Sign-in & security");
   expect(menu?.textContent).toContain("User management");
   expect(menu?.textContent).toContain("Role management");
-  expect(menu?.querySelectorAll('[role="menuitemcheckbox"]')).toHaveLength(26);
+  expect(menu?.querySelectorAll('[role="menuitemcheckbox"]')).toHaveLength(28);
   expect(menu?.textContent).toContain("Enable two-factor authentication");
   expect(menu?.textContent).toContain("Disable two-factor authentication");
   expect(menu?.textContent).toContain("Regenerate backup codes");
   expect(menu?.textContent).toContain("Add authenticator");
+  expect(menu?.textContent).toContain("Add passkey");
+  expect(menu?.textContent).toContain("Remove passkey");
 });

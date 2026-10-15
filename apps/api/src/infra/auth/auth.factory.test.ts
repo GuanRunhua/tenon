@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { app } from "#/app.ts";
 import { loadConfig } from "#/infra/config/config.loader.ts";
-import { rateLimits, users } from "#/infra/db/schema/auth.table.ts";
+import { passkeys, rateLimits, users } from "#/infra/db/schema/auth.table.ts";
 import type { Logger } from "#/infra/log/logger.factory.ts";
 import { recordSecurityAudit } from "#/modules/audit-log/services/security-audit.service.ts";
 import { createTestDatabase } from "#test/database.ts";
@@ -81,6 +81,7 @@ it("migrates UUIDv7 primary keys, real foreign keys and timezone-aware auth date
   expect(ids.rows.map((row) => row.table_name)).toStrictEqual([
     "accounts",
     "audit_logs",
+    "passkeys",
     "rate_limits",
     "roles",
     "sessions",
@@ -101,7 +102,14 @@ it("migrates UUIDv7 primary keys, real foreign keys and timezone-aware auth date
   const foreignKeys = await runtime.pool.query(
     "select 1 from information_schema.table_constraints where constraint_schema='public' and constraint_type='FOREIGN KEY'",
   );
-  expect(foreignKeys.rows).toHaveLength(8);
+  expect(foreignKeys.rows).toHaveLength(9);
+  const passkeyConstraints = await runtime.pool.query<{ constraint_name: string }>(
+    "select constraint_name from information_schema.table_constraints where constraint_schema='public' and table_name='passkeys' and constraint_type in ('UNIQUE','FOREIGN KEY') order by constraint_name",
+  );
+  expect(passkeyConstraints.rows.map((row) => row.constraint_name)).toStrictEqual([
+    "passkeys_credential_id_key",
+    "passkeys_user_id_fkey",
+  ]);
   const naming = await runtime.pool.query<{ column_name: string }>(
     "select column_name from information_schema.columns where table_schema='public' and table_name='users' and column_name='email_verified'",
   );
@@ -698,7 +706,7 @@ it.each(DEFAULT_COOKIE_ENVIRONMENTS)(
   },
 );
 
-it("blocks every replaced native profile/device endpoint and normalized variants without writes", async () => {
+it("blocks every replaced native profile/device/passkey endpoint and normalized variants without writes", async () => {
   const account = await createAccount();
   const signedIn = await signIn(account.email, account.password);
   const cookie = getSessionCookie(signedIn);
@@ -707,14 +715,32 @@ it("blocks every replaced native profile/device endpoint and normalized variants
     throw new Error("Expected session");
   }
   const before = await runtime.db.query.users.findFirst({ where: { id: account.id } });
+  const [passkey] = await runtime.db
+    .insert(passkeys)
+    .values({
+      userId: account.id,
+      name: "Before bypass",
+      publicKey: "public-key",
+      credentialID: crypto.randomUUID(),
+      counter: 0,
+      deviceType: "multiDevice",
+      backedUp: true,
+    })
+    .returning();
+  if (!passkey) {
+    throw new Error("Expected passkey");
+  }
   const endpoints = [
     "update-user",
     "list-sessions",
     "revoke-session",
     "revoke-sessions",
     "revoke-other-sessions",
+    "passkey/list-user-passkeys",
+    "passkey/update-passkey",
+    "passkey/delete-passkey",
   ];
-  expect(endpoints).toHaveLength(5);
+  expect(endpoints).toHaveLength(8);
   for (const endpoint of endpoints) {
     const variants = [
       `/api/auth/${endpoint}`,
@@ -735,7 +761,13 @@ it("blocks every replaced native profile/device endpoint and normalized variants
             },
             ...(method === "GET"
               ? {}
-              : { body: JSON.stringify({ name: "Native bypass", token: current.token }) }),
+              : {
+                  body: JSON.stringify({
+                    id: passkey.id,
+                    name: "Native bypass",
+                    token: current.token,
+                  }),
+                }),
           }),
         );
         expect(response.status).toBe(404);
@@ -744,6 +776,9 @@ it("blocks every replaced native profile/device endpoint and normalized variants
   }
   expect(await runtime.db.query.users.findFirst({ where: { id: account.id } })).toStrictEqual(
     before,
+  );
+  expect(await runtime.db.query.passkeys.findMany({ where: { userId: account.id } })).toStrictEqual(
+    [passkey],
   );
   expect(
     (await runtime.db.query.sessions.findMany({ where: { userId: account.id } })).map(

@@ -13,6 +13,7 @@ import { afterAll, beforeAll, expect, test, vi } from "vite-plus/test";
 import { rateLimits, sessions, users } from "#/infra/db/schema/auth.table.ts";
 import { AUTH_RESPONSE_CASES, readAuthResponse } from "#test/auth-observation.ts";
 import { buildArtifact, readWorkerModules } from "#test/build.ts";
+import { registerPasskey, requestPasskeyAuth, signInWithPasskey } from "#test/passkey.ts";
 import {
   createAuthRequest,
   createRpcClient,
@@ -1942,4 +1943,41 @@ test("the actual Worker bundle protects email-only backups and audits only the f
   } finally {
     await mailWorker.dispose();
   }
+});
+
+test("the real Worker bundle loads the passkey stack, registers a passkey and signs in with it", async () => {
+  const options = await requestWorker(
+    createAuthRequest("/api/auth/passkey/generate-authenticate-options"),
+  );
+  expect(options.status).toBe(200);
+  expect(await options.json()).toMatchObject({ rpId: "localhost" });
+  const password = crypto.randomUUID();
+  const { user } = await runtime.auth.api.createUser({
+    body: { email: `${crypto.randomUUID()}@worker-passkey.test`, password, name: "Worker passkey" },
+  });
+  const signedIn = await requestPasskeyAuth(requestWorker, "/sign-in/email", {
+    email: user.email,
+    password,
+  });
+  expect(signedIn.status).toBe(200);
+  const passkey = await registerPasskey(
+    requestWorker,
+    { cookie: getSessionCookie(signedIn), password },
+    "Worker passkey",
+  );
+  const passkeySignIn = await signInWithPasskey(requestWorker, passkey);
+  expect(passkeySignIn.status).toBe(200);
+  const client = createRpcClient(requestWorker, { cookie: getSessionCookie(passkeySignIn) });
+  expect((await client.account.listPasskeys()).items).toMatchObject([{ name: "Worker passkey" }]);
+  expect(
+    await runtime.db.query.auditLogs.findMany({
+      columns: { action: true, outcome: true, details: true },
+      where: { targetId: user.id },
+      orderBy: { occurredAt: "asc" },
+    }),
+  ).toStrictEqual([
+    { action: "user.signIn", outcome: "success", details: {} },
+    { action: "user.addPasskey", outcome: "success", details: { passkeyName: "Worker passkey" } },
+    { action: "user.signIn", outcome: "success", details: {} },
+  ]);
 });

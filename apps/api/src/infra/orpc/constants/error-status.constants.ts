@@ -21,6 +21,10 @@ type ApiErrorCode = Exclude<
   | typeof TENON_ERRORS.TOTP_NOT_CONFIGURED.code
   | typeof TENON_ERRORS.BACKUP_CODES_NOT_ENABLED.code
   | typeof TENON_ERRORS.ACCOUNT_TEMPORARILY_LOCKED.code
+  | typeof TENON_ERRORS.PASSKEY_CONFIRMATION_REQUIRED.code
+  | typeof TENON_ERRORS.PASSKEY_NOT_FOUND.code
+  | typeof TENON_ERRORS.AUTHENTICATION_FAILED.code
+  | typeof TENON_ERRORS.CHALLENGE_NOT_FOUND.code
 >;
 
 // Better Auth owns its native responses; every code projected by our API has an explicit status.

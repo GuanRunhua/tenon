@@ -13,6 +13,7 @@ type EmailFieldProps = {
   error?: string;
   disabled: boolean;
   enterKeyHint: "next" | "send";
+  autoComplete?: "username" | "username webauthn";
 };
 
 export function EmailField({
@@ -23,6 +24,7 @@ export function EmailField({
   disabled,
   enterKeyHint,
   autoFocus = true,
+  autoComplete = "username",
 }: EmailFieldProps) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -38,7 +40,7 @@ export function EmailField({
         required
         ref={inputRef}
         type="email"
-        autoComplete="username"
+        autoComplete={autoComplete}
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}

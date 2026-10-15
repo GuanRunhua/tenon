@@ -7,6 +7,7 @@ import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
+import { DialogClose } from "#/components/ui/dialog.tsx";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { TENON_ERRORS, TenonRemoteException, TenonCommunicationException } from "@tenon/exceptions";
 
@@ -353,4 +354,71 @@ it("binds exact nested controls and whole arrays, retaining other paths at form 
   expect(document.querySelectorAll("[data-nested-error]")).toHaveLength(1);
   expect(document.querySelector('[data-field="permissions"] [data-nested-error]')).not.toBeNull();
   expect(document.body.textContent).toContain("Check your input and try again.");
+});
+
+it("arranges caller footer actions around its own Cancel and submit, keeping their guards", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const submit = vi.fn<
+    (value: { name: string }, acknowledge: (value: FormAcknowledgement) => void) => Promise<void>
+  >(async (_value, acknowledge) => acknowledge({}));
+  let change: ((value: string) => void) | undefined;
+  const Example = NiceModal.create(() => {
+    const [isFinal, setIsFinal] = useState(false);
+    const form = useForm({ defaultValues: { name: "" } });
+    useEffect(() => {
+      change = (value) => form.setFieldValue("name", value);
+    });
+    return (
+      <FormDialog
+        form={form}
+        title="Steps"
+        submitLabel="Finish"
+        onSubmit={submit}
+        renderActions={(actions) =>
+          isFinal ? (
+            actions.submit
+          ) : (
+            <>
+              {actions.cancel}
+              <DialogClose render={<button type="button" aria-label="Leave" />}>Leave</DialogClose>
+              <button type="button" onClick={() => setIsFinal(true)}>
+                Next
+              </button>
+            </>
+          )
+        }
+      >
+        <p>Step body</p>
+      </FormDialog>
+    );
+  });
+  const container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () =>
+    root?.render(
+      <I18nextProvider i18n={createI18n()}>
+        <NiceModal.Provider>
+          <span />
+        </NiceModal.Provider>
+      </I18nextProvider>,
+    ),
+  );
+  await act(async () => {
+    void NiceModal.show(Example);
+  });
+  const footer = () =>
+    [...document.querySelectorAll('[data-slot="dialog-footer"] button')].map(
+      (control) => control.textContent,
+    );
+  expect(footer()).toStrictEqual(["Cancel", "Leave", "Next"]);
+  await act(async () => change?.("draft"));
+  await act(async () => button("Leave").click());
+  expect(document.querySelector("[role=alertdialog]")).not.toBeNull();
+  await act(async () => button("Keep editing").click());
+  await act(async () => button("Next").click());
+  expect(footer()).toStrictEqual(["Finish"]);
+  await act(async () => button("Finish").click());
+  expect(submit).toHaveBeenCalledOnce();
+  await vi.waitFor(() => expect(document.querySelector("[role=dialog]")).toBeNull());
 });

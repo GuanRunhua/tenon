@@ -369,3 +369,42 @@ it("names every new 2FA security action in both languages without empty field-ch
     expect(chineseSheet.textContent).not.toContain("没有字段变更");
   }
 });
+
+it("names the passkey of add and remove records, and the reset's removed count including zero", async () => {
+  const cases = [
+    {
+      log: { ...DISABLE, action: "user.addPasskey", details: { passkeyName: "Safari · iOS" } },
+      language: "en",
+      title: "Add passkey",
+      entry: ["Passkey", "Safari · iOS"],
+    },
+    {
+      log: { ...DISABLE, action: "user.removePasskey", details: { passkeyName: "Safari · iOS" } },
+      language: "zh-CN",
+      title: "删除通行密钥",
+      entry: ["通行密钥", "Safari · iOS"],
+    },
+    {
+      log: { ...DISABLE, action: "user.resetPassword", details: { passkeysRemoved: 0 } },
+      language: "en",
+      title: "Reset sign-in methods",
+      entry: ["Passkeys removed", "0"],
+    },
+    {
+      log: { ...DISABLE, action: "user.resetPassword", details: { passkeysRemoved: 2 } },
+      language: "zh-CN",
+      title: "重设登录方式",
+      entry: ["删除的通行密钥数", "2"],
+    },
+  ] satisfies { log: AuditLog; language: string; title: string; entry: string[] }[];
+  expect(cases).toHaveLength(4);
+  for (const { log, language, title, entry } of cases) {
+    const sheet = await remount(log, language);
+    expect(sheet.querySelector("h2")?.textContent).toBe(title);
+    const rows = [...sheet.querySelectorAll("section dl > div")].map((row) => [
+      row.querySelector("dt")?.textContent,
+      row.querySelector("dd")?.textContent,
+    ]);
+    expect(rows).toContainEqual(entry);
+  }
+});

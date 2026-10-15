@@ -11,6 +11,7 @@ import { startPageLoad } from "#/lib/utils/page-load.util.ts";
 import { clearTabsCache } from "#/lib/utils/tabs-storage.util.ts";
 import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 
+import { clearPasskeysCache } from "./get-passkeys.api.ts";
 import { clearSecurityActivityCache } from "./get-security-activity.api.ts";
 import { clearAccountSessionsCache } from "./get-sessions.api.ts";
 import { clearTwoFactorStatusCache } from "./get-two-factor-status.api.ts";
@@ -64,6 +65,7 @@ export function invalidateCurrentAccount(queryClient: QueryClient) {
 // Authentication transitions require a fresh account read on the next layout load.
 export function removeCachedAccount(queryClient: QueryClient) {
   clearTwoFactorStatusCache(queryClient);
+  clearPasskeysCache(queryClient);
   clearSecurityActivityCache(queryClient);
   clearAccountSessionsCache(queryClient);
   clearUserListCache(queryClient);
@@ -79,6 +81,7 @@ export function removeCachedAccount(queryClient: QueryClient) {
 // means no draft owner sees a session left to protect, so the load raises no leave prompt.
 export function leaveSession(queryClient: QueryClient, href: string) {
   clearTwoFactorStatusCache(queryClient);
+  clearPasskeysCache(queryClient);
   clearSecurityActivityCache(queryClient);
   queryClient.removeQueries({ queryKey: orpcQuery.account.me.queryKey() });
   clearTabsCache();

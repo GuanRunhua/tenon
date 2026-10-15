@@ -27,7 +27,7 @@ In the current [account contract](../../packages/contracts/src/modules/account/a
 | Appearance constraints | NOT NULL and database defaults for theme, colour and layout; checks reject invalid mode/hex and non-object JSONB. Sparse layout fields use the documented contract-default exception |
 | Preference response under interleaving | Both language and appearance writes return the complete preference columns from their own write, preserving the other fields and authentication user records |
 | Stored layout projection | Unknown stored keys are omitted from responses without blocking reads or later language/appearance saves; valid known fields and stored unknown keys survive patches. Invalid known fields still fail validation |
-| Replaced native profile/session paths, including normalized variants | 404 before native handling; user/preferences/sessions unchanged |
+| Replaced native profile/session/passkey paths, including normalized variants | 404 before native handling; user/preferences/sessions/passkeys unchanged |
 | No session | `UNAUTHORIZED`; Admin resolves the absent session to `me: null` |
 | Sign-out completed | The formerly valid cookie is rejected with `UNAUTHORIZED` |
 | Concurrent development localhost ports | With independent databases, a common secret and a browser-style host/path/name cookie jar, signing in or out at the second port preserves the first port's session and actor; a brand change saves and survives a fresh login. Single-origin saves still work; test/production cookie names remain unchanged |
@@ -536,6 +536,9 @@ Profile/device RPCs, native password change, auth-owned last-sign-in, administra
 | account.revokeSession | Full authentication, AUTHORIZATION.NONE | Strict { sessionId: UUID } | void |
 | account.revokeOtherSessions | Full authentication, AUTHORIZATION.NONE | void | void |
 | account.listSecurityActivity | Full authentication, AUTHORIZATION.NONE | Strict { after?: cursor } | { items: SecurityActivity[], pagination } |
+| account.listPasskeys | Full authentication, AUTHORIZATION.NONE | void | { items: { id, name: string \| null, createdAt }[] }, newest first |
+| account.renamePasskey | Full authentication, AUTHORIZATION.NONE | Strict { passkeyId: UUID, name }, trimmed 1–64 | { passkeyId } |
+| account.removePasskey | Full authentication, AUTHORIZATION.NONE | Strict { passkeyId: UUID } | { passkeyId } |
 | user.revokeSessions | Existing USER.DISABLE permission | Strict { userId: UUID } | { userId } |
 
 ### 3. Contracts
@@ -544,6 +547,7 @@ Profile/device RPCs, native password change, auth-owned last-sign-in, administra
 - Own mutations lock the user, recheck lifecycle, then separately read its owned current session with expiry after statement_timestamp(). Transaction-start now() can precede natural expiry during a lock wait. Single deletion excludes current UUID in SQL, including uppercase spelling.
 - Device rows include only own unexpired sessions, including older than 24 hours sessions; empty IP/UA becomes null and times are ISO. Tokens/credentials are absent. Revoke-others preserves current. Revocations delete expired rows too, but audit counts include only sessions unexpired at the deletion statement; a successful count of zero remains explicit. Single revocation records the affected User-Agent separately from the initiating device.
 - Administrative revocation follows active/pending ordinary-target and self/super protections, deleting sessions only with appended user.revokeSessions audit. Credentials/reset tokens/memberships/state survive.
+- Passkey rows expose only id, nullable name and ISO creation time, never credential material. Rename and removal lock the caller and recheck the live session like other own writes; another account's or an unknown ID is NOT_FOUND. Rename records nothing. Removal and its user.removePasskey audit, carrying the removed `passkeyName` when it had one, commit together; a foreign or unknown ID records a NOT_FOUND failure. The three native passkey management paths return 404 like the replaced device paths.
 - Five replaced native profile/session paths and normalized variants return 404. Native change-password/get-session/sign-out remain. Wrong-current INVALID_PASSWORD keeps native 400 and maps to presentation 12005; revokeOtherSessions rotates cookie/UUID and rejects old/other cookies. Preserve 3/10s rate limiting.
 - lastSignInAt is an input: false nullable timezone field, ISO/null in complete account/User outputs. Successful email sign-in commits its audit and database-time stamp without changing updatedAt; rotation/setup/failure do not. Audit/stamp failure rejects sign-in and compensates the inserted session before cookie delivery. Accepted in-flight native-auth races remain.
 - Additive schema then separate custom max-surviving-session backfill; no history stays null. Surviving rotations/revoked-history gaps make backfill approximate. Apply before new projections; rollback retains column/data.
@@ -556,6 +560,7 @@ Profile/device RPCs, native password change, auth-owned last-sign-in, administra
 | Disabled/pending caller | ACCOUNT_DISABLED/PASSWORD_SETUP_REQUIRED |
 | Extra/invalid input | BAD_REQUEST |
 | Current/foreign/missing single target | NOT_FOUND; no deletion |
+| Foreign/missing passkey ID | NOT_FOUND; no rename or deletion; removal records a user.removePasskey failure |
 | Administrative self/super or disabled/deleted target | USER_PROTECTED or USER_STATE_CONFLICT; existing failure audit |
 | Success-audit or complete profile projection failure | Transaction rollback |
 | Sign-in audit/stamp failure after insert | Native 500, no new cookie; remove inserted session |
@@ -573,6 +578,7 @@ Base: list one current device with no token. Good: super-admin self-rename with 
 - NULL cursor tests walk UUID and finite-microsecond ties in ASC/DESC, both directions, with aliases/physical range/null filters/flags/scope. Ordinary date mappings reject sentinel tokens; public rows contain no private positions.
 
 - Own setup and revocations execute through runAuditedOperation with one transaction owner; audit insertion faults restore credentials, pending state, sessions and working reset tokens. Preserve setup/user-lock concurrency checks.
+- Passkey RPCs act only on the caller's rows: list ordering and safe fields, rename/remove ownership, removal rollback with its audit, NOT_FOUND for foreign IDs and the access precedence of absent/deleted/disabled/pending actors.
 - Security activity rejects foreign user IDs, page size, sort and filters; only after is accepted. Ordinary full-login actors need no management grant; pending/disabled/deleted/absent actors retain the normal precedence. Return only self-targeted allowed security actions, newest20 with exact-microsecond/UUID cursors, safe DTOs and no request ID/email/arbitrary details.
 
 ### 7. Wrong versus correct
@@ -588,6 +594,10 @@ Test password-confirmed TOTP and email-only enrolment on real PostgreSQL/Node/bu
 Without mail there is no email capability/native delivery; production rejects log delivery. Assert stored OTP is hashed, direct OTP enable/session-send/session-verify without a row/trust-device requests fail, and a stale code cannot restore access after credential reset. Remove the provider after issuing a code: both the actual code and its stored hash must receive `OTP_NOT_CONFIGURED` in session and sign-in challenge modes, preserving the OTP row, factor flag, sessions, stamp and audit count and issuing no cookie. Better Auth's omitted `otpOptions` defaults to plain comparison; the before-hook checks the actual typed plugin's `sendOTP` capability. Cover expired enrolment/sign-in codes, expired challenges and damaged signed cookies without any completion effects. Distinguish secret rotation's unreadable encrypted factors from newly issued hashed OTP. Cover leading zeros, expiry, 3/10s native path limiting, challenge exhaustion, account lockout and single-use/racing backups. Reset clears flag/rows/sessions with `details.twoFactorCleared` in its existing transaction; audit failure restores all credential effects and historical absent details stay absent. Test User BOOLEAN filters in both pagination modes/scopes, packed inference, additive migration and normalized generated schema.
 
 Mounted Admin/Ego checks cover password-to-challenge without navigation/cache removal, exactly one email auto-send, resend/rejection/expiry/back/backup, ACK versus refresh/uncertainty, account status/rotation cleanup and Users filter/reset text. Both languages, desktop and phone keep named fields, focus and title-row controls. Secrets stay outside persistent Query variables/results, browser storage, URLs, audits and diagnostics; development mail logs are the delivery exception.
+
+Passkeys extend the same recorder. Register `admin → twoFactor → passkey → tenon-passkey-registration → security audit`. A wrong password on the passkey confirmation endpoint records a user.addPasskey INVALID_PASSWORD failure; a saved passkey records a best-effort user.addPasskey success with its `passkeyName`. Passkey sign-in success records user.signIn with the last-sign-in stamp under the fail-closed contract above, and never requires the second factor. Capture the passkey owner from the submitted credential ID before native verification: disabled, soft-deleted (answered as PASSKEY_NOT_FOUND) and bad-signature rejections record anonymous known-user failures with that code, while an unregistered credential and an expired challenge record nothing. Rejected sign-ins still advance the signature counter, a plugin limitation. Credential reset deletes the target's passkeys and records `passkeysRemoved`, including 0.
+
+Test passkeys with the ported software authenticator on real PostgreSQL/Node: registration without, with an expired, with another session's or with a consumed grant; the 3/10s confirmation limit; the email as WebAuthn user name; a failed verification keeping the grant and a saved passkey consuming it; invalid names and `createSession: true` rejected before the challenge or grant changes; passkey sign-in for a two-factor account creating a session without a challenge; each audited and unaudited rejection; deleted answering like unregistered; and the Worker loading `generate-authenticate-options` on Miniflare.
 
 ### 1. Scope and trigger
 
@@ -605,6 +615,9 @@ Native sign-in, password change and password reset remain Better Auth endpoints.
 | `/api/auth/two-factor/enable`, `/two-factor/get-totp-uri` | Wrong current password records enableTwoFactor, or addAuthenticator for get-URI on an already-protected account; setup output is not a completed success |
 | `/api/auth/two-factor/verify-totp`, `/two-factor/verify-otp`, `/two-factor/verify-backup-code` | Challenge completion/failure remains sign-in; initial session proof enables2FA; first TOTP connection on protected email-only state records addAuthenticator |
 | `/api/auth/two-factor/disable`, `/two-factor/generate-backup-codes` | Complete success or wrong current password; best-effort security recording |
+| `/api/auth/tenon/passkey/confirm-password` | Wrong current password records user.addPasskey INVALID_PASSWORD; an issued grant is not a completed success |
+| `/api/auth/passkey/verify-registration` | Saved passkey records user.addPasskey with `passkeyName`; best-effort |
+| `/api/auth/passkey/verify-authentication` | Fail-closed sign-in success with stamp; known-owner ACCOUNT_DISABLED, PASSKEY_NOT_FOUND or AUTHENTICATION_FAILED failure; unregistered credential or CHALLENGE_NOT_FOUND records nothing |
 
 `account.listSecurityActivity({ after?: string })` requires full login with `AUTHORIZATION.NONE` and no pending-setup exception. Its server-owned target/type/action scope, newest20 exact cursor read and safe DTO are covered by [account self-service](#account-self-service-contract); management permissions grant nothing to this operation.
 

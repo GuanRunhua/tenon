@@ -180,6 +180,9 @@ async function mount(
     if (url === "/api/rpc/account/signInOptions") {
       return Response.json({ json: { canResetPassword: false, canUseEmailCode: true } });
     }
+    if (url === "/api/rpc/account/listPasskeys") {
+      return Response.json({ json: { items: [] } });
+    }
     throw new Error("Unexpected request");
   });
   await router.load();
@@ -774,6 +777,7 @@ function activityPage(start: number, hasNextPage = true) {
       administratorName: index === 0 ? "Grace" : null,
       revokedSessionCount: 0,
       affectedUserAgent: "Mozilla/5.0 (Windows NT 10.0) Firefox/140",
+      passkeyName: null,
     })),
     pagination: {
       pageSize: 20,
@@ -806,6 +810,44 @@ it("reads authenticator addition in the account security history in both languag
   await act(async () => router.options.context.i18n.changeLanguage("zh-CN"));
   expect(activityBody().textContent).toContain("添加验证器");
   expect(activityBody().textContent).not.toContain("user.addAuthenticator");
+});
+it("places Passkeys after two-factor authentication on the security pane", async () => {
+  await mount(900, "/account?section=security");
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain(
+      "Use a browser or device that supports passkeys to add one.",
+    ),
+  );
+  expect(
+    [...document.querySelectorAll("main h3")].map((heading) => heading.textContent),
+  ).toStrictEqual(["Password", "Two-factor authentication", "Passkeys"]);
+});
+it("names passkeys in the phone section summary", async () => {
+  await mount(390, "/account");
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain("Manage your password, second factor and passkeys"),
+  );
+});
+it("names the passkey of added and removed passkeys in the account security history", async () => {
+  const page = activityPage(0, false);
+  const router = await mount(900, "/account?section=activity", [], false, async () =>
+    Response.json({
+      json: {
+        ...page,
+        items: [
+          { ...page.items[0], action: "user.addPasskey", passkeyName: "Safari · iOS" },
+          { ...page.items[1], action: "user.removePasskey", passkeyName: "Chrome · macOS" },
+        ],
+      },
+    }),
+  );
+  await vi.waitFor(() => expect(activityBody().textContent).toContain("Add passkey"));
+  expect(activityBody().textContent).toContain("Passkey: Safari · iOS");
+  expect(activityBody().textContent).toContain("Remove passkey");
+  expect(activityBody().textContent).toContain("Passkey: Chrome · macOS");
+  await act(async () => router.options.context.i18n.changeLanguage("zh-CN"));
+  expect(activityBody().textContent).toContain("通行密钥：Safari · iOS");
+  expect(activityBody().textContent).toContain("删除通行密钥");
 });
 it("keeps activity scroll position on append/error and resets successful refresh/reentry to 20", async () => {
   const answer = vi

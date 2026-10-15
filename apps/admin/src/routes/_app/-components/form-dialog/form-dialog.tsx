@@ -85,6 +85,8 @@ type FormDialogProps<
   bodyClassName?: string;
   fieldsClassName?: string;
   unconfirmedFeedback?: { message: ReactNode; recovery: ReactNode };
+  /** Arranges the footer from the shell's own buttons plus the caller's; DialogClose keeps its close guards. */
+  renderActions?: (actions: { cancel: ReactNode; submit: ReactNode }) => ReactNode;
 }>;
 // The shell owns submission and acknowledgement; module fields keep their actual FormApi inference.
 export function FormDialog<
@@ -114,6 +116,7 @@ export function FormDialog<
   bodyClassName,
   fieldsClassName,
   unconfirmedFeedback,
+  renderActions,
   onAcknowledged,
   returnFocus,
 }: FormDialogProps<
@@ -282,6 +285,28 @@ export function FormDialog<
       }
     }
   }
+  const cancelAction = (
+    <Button
+      type="button"
+      data-form-action=""
+      variant="outline"
+      className="h-10 pointer-coarse:h-11"
+      disabled={isPending}
+      onClick={requestClose}
+    >
+      {t(isAcknowledged ? "actions.close" : "actions.cancel")}
+    </Button>
+  );
+  const submitAction = (
+    <SubmitButton
+      className="sm:w-auto"
+      variant={submitTone}
+      isPending={isPending}
+      isDisabled={isAcknowledged || submitDisabled || !canSubmit}
+    >
+      {submitLabel}
+    </SubmitButton>
+  );
   return (
     <Dialog
       open={modal.visible}
@@ -365,24 +390,14 @@ export function FormDialog<
                 </fieldset>
               </div>
               <DialogFooter>
-                <Button
-                  type="button"
-                  data-form-action=""
-                  variant="outline"
-                  className="h-10 pointer-coarse:h-11"
-                  disabled={isPending}
-                  onClick={requestClose}
-                >
-                  {t(isAcknowledged ? "actions.close" : "actions.cancel")}
-                </Button>
-                <SubmitButton
-                  className="sm:w-auto"
-                  variant={submitTone}
-                  isPending={isPending}
-                  isDisabled={isAcknowledged || submitDisabled || !canSubmit}
-                >
-                  {submitLabel}
-                </SubmitButton>
+                {renderActions ? (
+                  renderActions({ cancel: cancelAction, submit: submitAction })
+                ) : (
+                  <>
+                    {cancelAction}
+                    {submitAction}
+                  </>
+                )}
               </DialogFooter>
             </form>
           </FormPresentation>

@@ -26,8 +26,18 @@ it("preserves recorded zero and exposes no identity, request or credential mater
     administratorName: null,
     revokedSessionCount: 0,
     affectedUserAgent: null,
+    passkeyName: null,
   };
   expect(securityActivitySchema.parse(item)).toStrictEqual(item);
+  expect(
+    securityActivitySchema.parse({
+      ...item,
+      action: "user.addPasskey",
+      passkeyName: "Chrome · macOS",
+    }).passkeyName,
+  ).toBe("Chrome · macOS");
+  const { passkeyName: _passkeyName, ...withoutPasskeyName } = item;
+  expect(securityActivitySchema.safeParse(withoutPasskeyName).success).toBe(false);
   expect(securityActivitySchema.parse({ ...item, action: "user.addAuthenticator" }).action).toBe(
     "user.addAuthenticator",
   );

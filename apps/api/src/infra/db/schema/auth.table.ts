@@ -3,8 +3,9 @@
 // foreign keys; use timestamptz for all dates and the epoch-millisecond column
 // mapping below for lastRequest; replace JS insert defaults with database defaults and
 // rewrite the updatedAt update hook as $onUpdateFn(() => sql`now()`);
-// retain NOT NULL/default false on twoFactorEnabled; use the snake_case table factory
-// and index names; move generated relations into ../relations.ts.
+// retain NOT NULL/default false on twoFactorEnabled; give passkeys a NOT NULL created_at
+// default, NOT NULL counter/backed_up and a unique credential_id; use the snake_case table
+// factory and index names; move generated relations into ../relations.ts.
 import { sql } from "drizzle-orm";
 import {
   pgTableCreator,
@@ -150,5 +151,32 @@ export const twoFactors = pgTable(
     }).onDelete("cascade"),
     index("two_factors_secret_idx").on(table.secret),
     index("two_factors_user_id_idx").on(table.userId),
+  ],
+);
+
+export const passkeys = pgTable(
+  "passkeys",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`uuidv7()`),
+    name: text("name"),
+    publicKey: text("public_key").notNull(),
+    userId: uuid("user_id").notNull(),
+    credentialID: text("credential_id").notNull().unique("passkeys_credential_id_key"),
+    counter: integer("counter").notNull(),
+    deviceType: text("device_type").notNull(),
+    backedUp: boolean("backed_up").notNull(),
+    transports: text("transports"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    aaguid: text("aaguid"),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.userId],
+      foreignColumns: [users.id],
+      name: "passkeys_user_id_fkey",
+    }).onDelete("cascade"),
+    index("passkeys_user_id_idx").on(table.userId),
   ],
 );

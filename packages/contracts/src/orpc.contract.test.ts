@@ -23,7 +23,7 @@ it("composes the account, user, role and audit-log modules", () => {
   });
 });
 
-it("covers all thirty operations with valid module policies and only two setup exceptions", () => {
+it("covers all thirty-three operations with valid module policies and only two setup exceptions", () => {
   const policyModules: Record<string, Record<string, AccessPolicy>> = {
     account: ACCOUNT_POLICIES,
     user: USER_POLICIES,
@@ -50,7 +50,7 @@ it("covers all thirty operations with valid module policies and only two setup e
       }
     }
   }
-  expect(operationCount).toBe(30);
+  expect(operationCount).toBe(33);
   expect(publicOperations).toStrictEqual(["account.signInOptions"]);
   expect(setupOperations).toStrictEqual(["account.me", "account.completePasswordSetup"]);
 });

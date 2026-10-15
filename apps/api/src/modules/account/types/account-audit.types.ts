@@ -3,8 +3,8 @@ import type {
   AuditedOperationResult,
 } from "#/modules/audit-log/types/audit-log.types.ts";
 
-export type AccountAuditedOperationResult = AuditedOperationResult<
-  void,
+export type AccountAuditedOperationResult<Result = void> = AuditedOperationResult<
+  Result,
   { passwordSetupRequired?: AuditChange<boolean> },
-  { revokedSessionCount?: number; affectedUserAgent?: string | null }
+  { revokedSessionCount?: number; affectedUserAgent?: string | null; passkeyName?: string }
 >;

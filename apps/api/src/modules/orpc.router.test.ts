@@ -40,9 +40,12 @@ it("declares a valid policy for every implemented procedure and only two setup e
   expect(paths.sort()).toStrictEqual([
     "account.completePasswordSetup",
     "account.getTwoFactorStatus",
+    "account.listPasskeys",
     "account.listSecurityActivity",
     "account.listSessions",
     "account.me",
+    "account.removePasskey",
+    "account.renamePasskey",
     "account.revokeOtherSessions",
     "account.revokeSession",
     "account.signInOptions",

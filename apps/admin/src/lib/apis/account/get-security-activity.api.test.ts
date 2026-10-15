@@ -24,6 +24,7 @@ function page(start: number, hasNextPage = true): ListSecurityActivityOutput {
       administratorName: null,
       revokedSessionCount: null,
       affectedUserAgent: null,
+      passkeyName: null,
     })),
     pagination: {
       pageSize: 20,

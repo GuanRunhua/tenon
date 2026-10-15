@@ -8,6 +8,7 @@ import { useGetTwoFactorStatus } from "#/lib/apis/account/get-two-factor-status.
 import { message } from "#/lib/instances/message.instance.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import type { TableAcknowledgement } from "#/routes/_app/-hooks/use-table-actions.ts";
+import { AccountPasskeys } from "#/routes/_app/account/-components/account-passkeys/account-passkeys.tsx";
 import { ChangePasswordDialog } from "#/routes/_app/account/-components/change-password-dialog/change-password-dialog.tsx";
 import { TwoFactorPasswordDialog } from "#/routes/_app/account/-components/two-factor-password-dialog/two-factor-password-dialog.tsx";
 import { TwoFactorSetupDialog } from "#/routes/_app/account/-components/two-factor-setup-dialog/two-factor-setup-dialog.tsx";
@@ -163,6 +164,7 @@ export function AccountSecurity() {
           </div>
         )}
       </section>
+      <AccountPasskeys />
     </>
   );
 }

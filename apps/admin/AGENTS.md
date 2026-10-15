@@ -70,7 +70,7 @@ Compiler policy or library declarations: read [type checking](../../docs/admin/a
 
 ## Not implemented yet
 
-Before adding landing-page permissions, remember-me, third-party sign-in, two-factor authentication, passkeys or release UI, check [existing omissions](../../docs/admin/application.md#not-implemented-yet).
+Before adding landing-page permissions, remember-me, third-party sign-in, two-factor authentication or release UI, check [existing omissions](../../docs/admin/application.md#not-implemented-yet).
 
 ## Validation
 

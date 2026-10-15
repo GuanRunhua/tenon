@@ -28,12 +28,16 @@ const AUTH_ERRORS = [
   TENON_ERRORS.TOTP_NOT_CONFIGURED,
   TENON_ERRORS.BACKUP_CODES_NOT_ENABLED,
   TENON_ERRORS.ACCOUNT_TEMPORARILY_LOCKED,
+  TENON_ERRORS.PASSKEY_CONFIRMATION_REQUIRED,
+  TENON_ERRORS.PASSKEY_NOT_FOUND,
+  TENON_ERRORS.AUTHENTICATION_FAILED,
+  TENON_ERRORS.CHALLENGE_NOT_FOUND,
 ];
 
 // Native Auth answers with JSON or an empty body, success or failure; any other nonempty body is a
 // proxy or CDN page, neither an Auth result nor a server error with a number. Gateway statuses keep
 // their own classification.
-const fetchAuth: typeof globalThis.fetch = async (input, init) => {
+export const fetchAuth: typeof globalThis.fetch = async (input, init) => {
   const response = await fetchWithTransportErrors(input, init);
   if (isGatewayStatus(response.status)) {
     return response;
@@ -76,7 +80,8 @@ function readRetryDelay(headers: Headers) {
 }
 
 // Native Auth messages are never UI copy; registered codes and the matching response header carry identity.
-export function toAuthException(error: unknown, response: Response) {
+// A failure returned without its response passes only its status and empty headers.
+export function toAuthException(error: unknown, response: Pick<Response, "status" | "headers">) {
   const parsed = authErrorSchema.safeParse(error);
   const status = response.status;
   const requestId = response.headers.get("x-request-id") || undefined;
@@ -114,3 +119,25 @@ export const AUTH_FETCH_OPTIONS = {
     throw toAuthException(error, response);
   },
 } satisfies NonNullable<BetterAuthClientOptions["fetchOptions"]>;
+
+// The passkey client sends with `throw: false` and turns a thrown failure into a generic result
+// code, so these per-call options record the normalized failure instead: a rejection with its own
+// response header, or the transport failure the client would otherwise hide.
+export function createAuthFailureRecorder() {
+  let failure: unknown;
+  const fetchOptions = {
+    retry: 0,
+    customFetchImpl: async (input, init) => {
+      try {
+        return await fetchAuth(input, init);
+      } catch (error) {
+        failure = error;
+        throw error;
+      }
+    },
+    onError: ({ error, response }) => {
+      failure = toAuthException(error, response);
+    },
+  } satisfies NonNullable<BetterAuthClientOptions["fetchOptions"]>;
+  return { fetchOptions, getFailure: () => failure };
+}

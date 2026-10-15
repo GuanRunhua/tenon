@@ -14,7 +14,10 @@ export type SecurityAuditEvent =
         | "INVALID_CODE"
         | "INVALID_BACKUP_CODE"
         | "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE"
-        | "ACCOUNT_TEMPORARILY_LOCKED";
+        | "ACCOUNT_TEMPORARILY_LOCKED"
+        | "ACCOUNT_DISABLED"
+        | "PASSKEY_NOT_FOUND"
+        | "AUTHENTICATION_FAILED";
     }
   | {
       action:
@@ -22,7 +25,8 @@ export type SecurityAuditEvent =
         | "user.enableTwoFactor"
         | "user.addAuthenticator"
         | "user.disableTwoFactor"
-        | "user.regenerateBackupCodes";
+        | "user.regenerateBackupCodes"
+        | "user.addPasskey";
       outcome: "failure";
       userId: string;
       errorCode: "INVALID_PASSWORD";
@@ -36,9 +40,11 @@ export type SecurityAuditEvent =
         | "user.enableTwoFactor"
         | "user.addAuthenticator"
         | "user.disableTwoFactor"
-        | "user.regenerateBackupCodes";
+        | "user.regenerateBackupCodes"
+        | "user.addPasskey";
       outcome: "success";
       userId: string;
+      details?: { passkeyName: string };
     };
 export type SecurityAuditRequest = {
   requestId: string;

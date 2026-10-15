@@ -84,7 +84,11 @@
     "authenticatorNotEnabled": "验证器已停用，请重新登录以查看可用的验证方式。",
     "authenticatorUnavailable": "验证器验证码不可用，请使用其他方式或联系管理员。",
     "backupCodesUnavailable": "备用码已不可用，请重新登录或联系管理员。",
-    "twoFactorLocked": "验证码错误次数过多，请等待 15 分钟后重新登录。"
+    "twoFactorLocked": "验证码错误次数过多，请等待 15 分钟后重新登录。",
+    "passkeyConfirmationRequired": "密码确认已过期，请重新确认密码后继续。",
+    "passkeyNotFound": "此通行密钥未注册，请使用邮箱和密码登录。",
+    "passkeyFailed": "无法使用此通行密钥登录。请重试，或使用密码登录。",
+    "passkeyChallengeExpired": "通行密钥请求已过期，请重试。"
   },
   "validation": {
     "passwordMismatch": "两次输入的密码不一致。",

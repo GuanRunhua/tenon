@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeAll, expect, inject, it, vi } from "vite-plus/test";
 
 import { userPreferences } from "#/infra/db/schema/account.table.ts";
-import { accounts, sessions, users } from "#/infra/db/schema/auth.table.ts";
+import { accounts, passkeys, sessions, users } from "#/infra/db/schema/auth.table.ts";
 import { createLogger } from "#/infra/log/logger.factory.ts";
 import { createTestDatabase } from "#test/database.ts";
 import {
@@ -60,6 +60,27 @@ async function signIn({
 async function countSessions(userId: string) {
   return (await runtime.db.query.sessions.findMany({ columns: { id: true }, where: { userId } }))
     .length;
+}
+
+// Passkey rows are seeded directly; the native registration ceremony has its own tests.
+async function insertPasskey(userId: string, name: string | null, createdAt = new Date()) {
+  const [passkey] = await runtime.db
+    .insert(passkeys)
+    .values({
+      userId,
+      name,
+      publicKey: "public-key",
+      credentialID: crypto.randomUUID(),
+      counter: 0,
+      deviceType: "multiDevice",
+      backedUp: true,
+      createdAt,
+    })
+    .returning();
+  if (!passkey) {
+    throw new Error("Expected passkey");
+  }
+  return passkey;
 }
 
 // The client's error carries only the code, so record the HTTP status of each RPC response.
@@ -1184,6 +1205,88 @@ it("lists safe own unexpired sessions without native freshness and protects curr
   );
 });
 
+it("lists, renames and removes only the caller's passkeys and audits removal with its name", async () => {
+  const { user, cookie } = await signIn();
+  const other = await signIn();
+  const older = await insertPasskey(user.id, "Older", new Date("2026-10-01T00:00:00.123Z"));
+  const newer = await insertPasskey(user.id, "Newer", new Date("2026-10-02T00:00:00Z"));
+  const unnamed = await insertPasskey(user.id, null, new Date("2026-09-30T00:00:00Z"));
+  const foreign = await insertPasskey(other.user.id, "Foreign");
+  const client = createRpcClient(runtime.request, { cookie });
+  expect(await client.account.listPasskeys()).toStrictEqual({
+    items: [
+      { id: newer.id, name: "Newer", createdAt: "2026-10-02T00:00:00.000Z" },
+      { id: older.id, name: "Older", createdAt: "2026-10-01T00:00:00.123Z" },
+      { id: unnamed.id, name: null, createdAt: "2026-09-30T00:00:00.000Z" },
+    ],
+  });
+
+  await expect(
+    client.account.renamePasskey({ passkeyId: older.id, name: "  Work laptop  " }),
+  ).resolves.toStrictEqual({ passkeyId: older.id });
+  expect((await runtime.db.query.passkeys.findFirst({ where: { id: older.id } }))?.name).toBe(
+    "Work laptop",
+  );
+  for (const passkeyId of [foreign.id, crypto.randomUUID()]) {
+    await expect(
+      client.account.renamePasskey({ passkeyId, name: "Taken over" }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(client.account.removePasskey({ passkeyId })).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
+  }
+  expect(await runtime.db.query.passkeys.findFirst({ where: { id: foreign.id } })).toStrictEqual(
+    foreign,
+  );
+
+  // SQL compares UUID values, so another spelling of the caller's own ID still matches.
+  await expect(
+    client.account.removePasskey({ passkeyId: older.id.toUpperCase() }),
+  ).resolves.toStrictEqual({ passkeyId: older.id });
+  await expect(client.account.removePasskey({ passkeyId: unnamed.id })).resolves.toStrictEqual({
+    passkeyId: unnamed.id,
+  });
+  expect(
+    (await runtime.db.query.passkeys.findMany({ where: { userId: user.id } })).map(({ id }) => id),
+  ).toStrictEqual([newer.id]);
+  const audits = await runtime.db.query.auditLogs.findMany({
+    columns: { action: true, actorId: true, outcome: true, errorCode: true, details: true },
+    where: { targetId: user.id, action: { ne: "user.signIn" } },
+    orderBy: { occurredAt: "asc" },
+  });
+  const notFound = {
+    action: "user.removePasskey",
+    actorId: user.id,
+    outcome: "failure",
+    errorCode: "NOT_FOUND",
+    details: {},
+  };
+  expect(audits).toStrictEqual([
+    notFound,
+    notFound,
+    {
+      action: "user.removePasskey",
+      actorId: user.id,
+      outcome: "success",
+      errorCode: null,
+      details: { changes: {}, passkeyName: "Work laptop" },
+    },
+    {
+      action: "user.removePasskey",
+      actorId: user.id,
+      outcome: "success",
+      errorCode: null,
+      details: { changes: {} },
+    },
+  ]);
+  const activity = await client.account.listSecurityActivity({});
+  expect(
+    activity.items
+      .filter(({ action, outcome }) => action === "user.removePasskey" && outcome === "success")
+      .map(({ passkeyName }) => passkeyName),
+  ).toStrictEqual([null, "Work laptop"]);
+});
+
 it("requires full authentication and strict inputs on all account self-service procedures", async () => {
   const pending = await signIn({ isPasswordSetupRequired: true });
   const disabled = await signIn();
@@ -1208,8 +1311,11 @@ it("requires full authentication and strict inputs on all account self-service p
       () => client.account.listSessions(),
       () => client.account.revokeSession({ sessionId: crypto.randomUUID() }),
       () => client.account.revokeOtherSessions(),
+      () => client.account.listPasskeys(),
+      () => client.account.renamePasskey({ passkeyId: crypto.randomUUID(), name: "Forbidden" }),
+      () => client.account.removePasskey({ passkeyId: crypto.randomUUID() }),
     ];
-    expect(requests).toHaveLength(4);
+    expect(requests).toHaveLength(7);
     for (const request of requests) {
       await expect(request()).rejects.toMatchObject({ code });
     }
@@ -1222,8 +1328,16 @@ it("requires full authentication and strict inputs on all account self-service p
     { operation: "listSessions", input: { userId: active.user.id } },
     { operation: "revokeSession", input: { sessionId: "invalid" } },
     { operation: "revokeOtherSessions", input: {} },
+    { operation: "listPasskeys", input: { userId: active.user.id } },
+    { operation: "renamePasskey", input: { passkeyId: crypto.randomUUID(), name: " " } },
+    { operation: "renamePasskey", input: { passkeyId: crypto.randomUUID(), name: "a".repeat(65) } },
+    { operation: "removePasskey", input: { passkeyId: "invalid" } },
+    {
+      operation: "removePasskey",
+      input: { passkeyId: crypto.randomUUID(), userId: active.user.id },
+    },
   ];
-  expect(invalid).toHaveLength(6);
+  expect(invalid).toHaveLength(11);
   for (const { operation, input } of invalid) {
     const response = await runtime.request(
       new Request(`${TEST_ORIGIN}/api/rpc/account/${operation}`, {
@@ -1237,8 +1351,14 @@ it("requires full authentication and strict inputs on all account self-service p
 });
 
 it("rechecks lifecycle and owned current session after a real user-lock wait", async () => {
-  const operations = ["updateProfile", "revokeSession", "revokeOtherSessions"] as const;
-  expect(operations).toHaveLength(3);
+  const operations = [
+    "updateProfile",
+    "revokeSession",
+    "revokeOtherSessions",
+    "renamePasskey",
+    "removePasskey",
+  ] as const;
+  expect(operations).toHaveLength(5);
   for (const operation of operations) {
     for (const mutation of ["revoke", "disable", "pending", "delete"] as const) {
       const { user, cookie } = await signIn();
@@ -1253,6 +1373,7 @@ it("rechecks lifecycle and owned current session after a real user-lock wait", a
       if (!other) {
         throw new Error("Expected target session");
       }
+      const passkey = await insertPasskey(user.id, "Before lock");
       const held = await runtime.pool.connect();
       try {
         await held.query("begin");
@@ -1269,6 +1390,10 @@ it("rechecks lifecycle and owned current session after a real user-lock wait", a
           request = client.account.updateProfile({ name: "Stale rename" });
         } else if (operation === "revokeSession") {
           request = client.account.revokeSession({ sessionId: other.id });
+        } else if (operation === "renamePasskey") {
+          request = client.account.renamePasskey({ passkeyId: passkey.id, name: "Stale" });
+        } else if (operation === "removePasskey") {
+          request = client.account.removePasskey({ passkeyId: passkey.id });
         } else {
           request = client.account.revokeOtherSessions();
         }
@@ -1308,6 +1433,9 @@ it("rechecks lifecycle and owned current session after a real user-lock wait", a
         expect(
           await runtime.db.query.sessions.findFirst({ where: { id: other.id } }),
         ).toBeDefined();
+        expect(
+          await runtime.db.query.passkeys.findFirst({ where: { id: passkey.id } }),
+        ).toStrictEqual(passkey);
       } finally {
         await held.query("rollback");
         held.release();
@@ -1316,7 +1444,7 @@ it("rechecks lifecycle and owned current session after a real user-lock wait", a
   }
 });
 
-it("rolls back self-rename and session-only administration when success audit or complete projection fails", async () => {
+it("rolls back self-rename, passkey removal and session-only administration when success audit or complete projection fails", async () => {
   const database = await createTestDatabase(inject("databaseServerUrl"));
   const isolated = createTestRuntime({ databaseUrl: database.url });
   try {
@@ -1350,6 +1478,21 @@ it("rolls back self-rename and session-only administration when success audit or
     const targetSessions = await isolated.db.query.sessions.findMany({
       where: { userId: target.user.id },
     });
+    const [passkey] = await isolated.db
+      .insert(passkeys)
+      .values({
+        userId: admin.user.id,
+        name: "Kept",
+        publicKey: "public-key",
+        credentialID: crypto.randomUUID(),
+        counter: 0,
+        deviceType: "multiDevice",
+        backedUp: true,
+      })
+      .returning();
+    if (!passkey) {
+      throw new Error("Expected passkey");
+    }
     await isolated.pool.query(
       "alter table audit_logs add constraint reject_success_fixture check(false) not valid",
     );
@@ -1365,6 +1508,12 @@ it("rolls back self-rename and session-only administration when success audit or
     expect(
       await isolated.db.query.sessions.findMany({ where: { userId: target.user.id } }),
     ).toStrictEqual(targetSessions);
+    await expect(client.account.removePasskey({ passkeyId: passkey.id })).rejects.toMatchObject({
+      code: "INTERNAL_SERVER_ERROR",
+    });
+    expect(await isolated.db.query.passkeys.findFirst({ where: { id: passkey.id } })).toStrictEqual(
+      passkey,
+    );
     expect(
       (await isolated.db.query.auditLogs.findMany()).filter((row) => row.action !== "user.signIn"),
     ).toStrictEqual([]);

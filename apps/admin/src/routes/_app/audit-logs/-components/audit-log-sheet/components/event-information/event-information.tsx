@@ -13,7 +13,9 @@ export function EventInformation({ details }: EventInformationProps) {
   if (
     details.revokedSessionCount === undefined &&
     details.affectedUserAgent === undefined &&
-    details.twoFactorCleared === undefined
+    details.twoFactorCleared === undefined &&
+    details.passkeyName === undefined &&
+    details.passkeysRemoved === undefined
   ) {
     return null;
   }
@@ -25,6 +27,12 @@ export function EventInformation({ details }: EventInformationProps) {
           <DetailEntry label={t("extras.twoFactorCleared")}>
             {t(details.twoFactorCleared ? "values.yes" : "values.no")}
           </DetailEntry>
+        )}
+        {details.passkeysRemoved !== undefined && (
+          <DetailEntry label={t("extras.passkeysRemoved")}>{details.passkeysRemoved}</DetailEntry>
+        )}
+        {details.passkeyName !== undefined && (
+          <DetailEntry label={t("extras.passkeyName")}>{details.passkeyName}</DetailEntry>
         )}
         {details.revokedSessionCount !== undefined && (
           <DetailEntry label={t("extras.revokedSessionCount")}>

@@ -84,7 +84,11 @@
     "authenticatorNotEnabled": "An authenticator is no longer enabled. Sign in again to see your available methods.",
     "authenticatorUnavailable": "Authenticator codes are unavailable. Use another method or contact your administrator.",
     "backupCodesUnavailable": "Backup codes are no longer available. Sign in again or contact your administrator.",
-    "twoFactorLocked": "Too many incorrect codes. Wait 15 minutes, then sign in again."
+    "twoFactorLocked": "Too many incorrect codes. Wait 15 minutes, then sign in again.",
+    "passkeyConfirmationRequired": "Your password confirmation has expired. Confirm your password again to continue.",
+    "passkeyNotFound": "This passkey isn't registered. Sign in with your email and password.",
+    "passkeyFailed": "Couldn't sign in with this passkey. Try again, or sign in with your password.",
+    "passkeyChallengeExpired": "The passkey request has expired. Try again."
   },
   "validation": {
     "passwordMismatch": "The passwords don't match.",

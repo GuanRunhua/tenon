@@ -9,6 +9,7 @@ import {
   verifications,
   rateLimits,
   twoFactors,
+  passkeys,
 } from "./schema/auth.table.ts";
 import { roles, rolePermissions, userRoles } from "./schema/role.table.ts";
 
@@ -20,6 +21,7 @@ export const relations = defineRelations(
     verifications,
     rateLimits,
     twoFactors,
+    passkeys,
     userPreferences,
     auditLogs,
     roles,
@@ -38,6 +40,7 @@ export const relations = defineRelations(
         to: r.sessions.userId,
       }),
       twoFactors: r.many.twoFactors({ from: r.users.id, to: r.twoFactors.userId }),
+      passkeys: r.many.passkeys({ from: r.users.id, to: r.passkeys.userId }),
       accounts: r.many.accounts({
         from: r.users.id,
         to: r.accounts.userId,
@@ -66,6 +69,7 @@ export const relations = defineRelations(
       }),
     },
     twoFactors: { user: r.one.users({ from: r.twoFactors.userId, to: r.users.id }) },
+    passkeys: { user: r.one.users({ from: r.passkeys.userId, to: r.users.id }) },
     accounts: {
       user: r.one.users({
         from: r.accounts.userId,

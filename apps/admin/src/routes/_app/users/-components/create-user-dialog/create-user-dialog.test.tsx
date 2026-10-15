@@ -145,14 +145,15 @@ it("explains the complete sign-in reset in both languages before replacing crede
   expect(english).toContain("Reset Alex's sign-in methods");
   expect(english).toContain("initial password");
   expect(english).toContain("two-factor authentication and backup codes");
+  expect(english).toContain("removes their passkeys");
   expect(english).toContain("signs out every device");
   expect(english).toContain("must set a new password");
-  expect(english).not.toContain("passkey");
   await act(async () => i18n.changeLanguage("zh-CN"));
   const chinese = document.querySelector('[role="dialog"]')?.textContent;
   expect(chinese).toContain("重设 Alex 的登录方式");
   expect(chinese).toContain("初始密码");
   expect(chinese).toContain("两步验证和备用码");
+  expect(chinese).toContain("删除其通行密钥");
   expect(chinese).toContain("登出所有设备");
   expect(chinese).toContain("必须设置新密码");
 });
