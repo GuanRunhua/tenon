@@ -65,7 +65,7 @@ export function AuditLogSheet({ log, open, onOpenChange, finalFocus }: AuditLogS
         className="detail-sheet @container/audit-log-sheet"
       >
         <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-5 pr-2.5">
-          <SheetTitle className="truncate font-semibold tracking-[-0.015em]">
+          <SheetTitle className="truncate font-semibold">
             {t(AUDIT_ACTION_OPTIONS[log.action].label)}
           </SheetTitle>
           <SheetClose

@@ -14,7 +14,7 @@ export function DetailEntry({ label, isRaw = false, children }: DetailEntryProps
         "@min-[26.25rem]/audit-log-sheet:grid-cols-[7rem_minmax(0,1fr)] @min-[26.25rem]/audit-log-sheet:items-baseline @min-[26.25rem]/audit-log-sheet:gap-3",
       )}
     >
-      <dt className={cn("text-[0.8125rem] text-muted-foreground", isRaw && "font-mono break-all")}>
+      <dt className={cn("text-sm text-muted-foreground", isRaw && "font-mono break-all")}>
         {label}
       </dt>
       <dd className="m-0 min-w-0">{children}</dd>

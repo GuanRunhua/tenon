@@ -39,7 +39,7 @@ export function PageHeader({ title, description, actions, sticky = false, tabs }
   const below = useRef<HTMLDivElement>(null);
   const isStuck = useStickyHeader(isSticky, { header, sentinel, titleRow, below });
   const descriptionText = description && (
-    <p className="mt-1 max-w-[65ch] text-muted-foreground">{description}</p>
+    <p className="mt-1 max-w-prose text-muted-foreground">{description}</p>
   );
   return (
     <div ref={header} className={isSticky ? "contents" : undefined}>

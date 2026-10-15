@@ -74,7 +74,7 @@ export function KeywordSearch({ value, onChange, placeholder, state }: KeywordSe
         aria-hidden={!isExpanded}
         className={cn(
           // Animate the existing mounted input; inner padding protects its focus paint.
-          "min-w-0 overflow-hidden transition-[width,opacity] duration-180 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+          "min-w-0 overflow-hidden transition-[width,opacity] duration-180 ease-out motion-reduce:transition-none",
           // Collapse the hidden field's footprint without shrinking its exit paint.
           isExpanded
             ? "-my-1 w-[calc(15rem+12px)] opacity-100"

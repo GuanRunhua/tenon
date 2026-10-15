@@ -71,7 +71,7 @@ export function CredentialSlip({ email, password, sendSetupEmail, onClose }: Cre
         <dd />
         <dt>{t("credentials.password")}</dt>
         <dd>
-          <span className="font-mono text-[15px] tracking-wide break-words">
+          <span className="font-mono text-sm tracking-wide break-words">
             {isVisible ? password.match(/.{1,4}/g)?.join(" ") : "••••••••••••••••"}
           </span>
         </dd>

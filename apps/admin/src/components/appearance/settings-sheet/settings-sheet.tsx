@@ -154,9 +154,7 @@ export function SettingsSheet() {
         className="settings-sheet"
       >
         <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-5 pr-2.5">
-          <SheetTitle className="font-semibold tracking-[-0.015em]">
-            {t("settings.title")}
-          </SheetTitle>
+          <SheetTitle className="font-semibold">{t("settings.title")}</SheetTitle>
           <SheetClose
             render={
               <Button

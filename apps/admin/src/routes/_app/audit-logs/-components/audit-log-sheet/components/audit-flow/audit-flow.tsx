@@ -31,7 +31,7 @@ const TARGET_ICONS = {
 } satisfies Record<AuditTargetType, RemixiconComponentType>;
 const FailedIcon = AUDIT_OUTCOME_OPTIONS.failure.icon;
 const NAME_LINE = "flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 font-medium";
-const DETAIL_LINE = "text-[0.8125rem] break-words text-muted-foreground";
+const DETAIL_LINE = "text-xs break-words text-muted-foreground";
 
 // Each step draws its node and the rail down to the next node, so rails always meet nodes; its
 // field name leads the step for screen readers.
@@ -113,7 +113,7 @@ export function AuditFlow({ log }: AuditFlowProps) {
         <div className={cn(NAME_LINE, isFailure && "font-normal", "text-muted-foreground")}>
           {t("labels.targetMissing", { type })}
         </div>
-        <div className={cn(DETAIL_LINE, "font-mono text-xs")} title={log.targetId}>
+        <div className={cn(DETAIL_LINE, "font-mono")} title={log.targetId}>
           {getShortReferenceLabel(log.targetId)}
         </div>
       </>

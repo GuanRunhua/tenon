@@ -65,7 +65,7 @@ export function TableSettings<Row extends RowData, Value extends CellData>({
         </TooltipTrigger>
         <TooltipContent>{t("table.tools.settings")}</TooltipContent>
       </Tooltip>
-      <DialogContent className="max-w-[920px] gap-0 overflow-hidden p-0 sm:p-0">
+      <DialogContent className="max-w-4xl gap-0 overflow-hidden p-0 sm:p-0">
         <TableSettingsEditor
           key={draftVersion}
           settings={settings}

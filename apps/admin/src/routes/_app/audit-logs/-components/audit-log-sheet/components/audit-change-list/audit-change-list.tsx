@@ -246,7 +246,7 @@ export function AuditChangeList({ log }: AuditChangeListProps) {
   }
   if (!entries.length) {
     return (
-      <p className="text-[0.8125rem] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         {t(log.outcome === "failure" ? "changes.failed" : "changes.noField")}
       </p>
     );

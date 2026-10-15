@@ -37,7 +37,7 @@ function RouteErrorContent({ error }: ErrorComponentProps) {
     error.code === TENON_ERRORS.FORBIDDEN.code
   ) {
     return (
-      <div className="mx-auto mt-18 max-w-[420px] text-center">
+      <div className="mx-auto mt-18 max-w-md text-center">
         <DocumentTitle page={t("access.title")} />
         <div className="mx-auto mb-4 grid size-12 place-items-center rounded-xl bg-panel text-muted-foreground shadow-float">
           <RiShieldLine aria-hidden="true" className="size-5" />
