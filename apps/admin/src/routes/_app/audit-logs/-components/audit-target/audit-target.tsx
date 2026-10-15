@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
-import { getShortReferenceLabel } from "#/routes/_app/-utils/reference-label.util.ts";
+import { getShortReferenceLabel } from "#/lib/utils/reference-label.util.ts";
 import { DeletedMarker } from "#/routes/_app/audit-logs/-components/deleted-marker/deleted-marker.tsx";
 import { AUDIT_TARGET_TYPE_OPTIONS } from "#/routes/_app/audit-logs/-constants/audit-log-options.constants.ts";
 import type { AuditLog } from "@tenon/contracts";

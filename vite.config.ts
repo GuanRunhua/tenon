@@ -108,6 +108,7 @@ export default defineConfig({
           "jsx-a11y/no-autofocus": "off",
           // Named scrolling regions need a keyboard focus stop.
           "jsx-a11y/no-noninteractive-tabindex": "off",
+          "react/incompatible-library": "off",
         },
       },
       {

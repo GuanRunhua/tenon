@@ -4,6 +4,7 @@
     "stages": "Form delivery stages",
     "foundation": "Foundation",
     "basic": "Basic inputs",
+    "select": "Select",
     "readOnly": "Read-only display",
     "disabled": "Disable controls",
     "profile": "Profile form",
@@ -40,6 +41,7 @@
     "auto": "Auto",
     "fixed": "Fixed",
     "labelWidthValue": "Fixed width (px)",
+    "selectVirtual": "Select virtual list",
     "basicInputs": {
       "form": "Notification settings",
       "configuration": "Each member binds one model field in a single line and reuses the field layout, description and feedback.",
@@ -74,6 +76,78 @@
       "archived": "Archived",
       "archivedDescription": "Read-only on its own while the rest of the form stays editable.",
       "modelDescription": "Native form values: null stays null and an absent key stays absent. The password is masked here."
+    },
+    "selectFields": {
+      "form": "Project settings",
+      "configuration": "Static options filter as you type.",
+      "city": "Office city",
+      "cityPlaceholder": "Choose a city",
+      "cityDescription": "Single select over static options. Type to filter; the clear button writes null.",
+      "cities": {
+        "sydney": "Sydney",
+        "melbourne": "Melbourne",
+        "brisbane": "Brisbane",
+        "perth": "Perth",
+        "adelaide": "Adelaide",
+        "auckland": "Auckland",
+        "singapore": "Singapore",
+        "tokyo": "Tokyo",
+        "london": "London",
+        "newYork": "New York"
+      },
+      "skills": "Skills",
+      "skillsPlaceholder": "Choose skills",
+      "skillsDescription": "Multiple select: three tags show and the rest fold into +n, which lists them for removal. Up to five can be chosen; clear writes [].",
+      "skillsRequired": "Choose at least one skill.",
+      "skillOptions": {
+        "accessibility": "Accessibility",
+        "testing": "Testing",
+        "design": "Design",
+        "security": "Security",
+        "writing": "Writing",
+        "localization": "Localization",
+        "performance": "Performance",
+        "dataAnalysis": "Data analysis",
+        "mentoring": "Mentoring",
+        "research": "Research"
+      },
+      "status": "Status",
+      "statusDescription": "A literal union with search turned off: pick from the list or browse with the arrow keys.",
+      "statuses": {
+        "draft": "Draft",
+        "review": "In review",
+        "published": "Published"
+      },
+      "priority": "Priority",
+      "priorityDescription": "Number values: Low is 0, a real value rather than empty. Clear writes null.",
+      "priorities": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      },
+      "timeZone": "Time zone",
+      "timeZoneDescription": "Every time zone the browser knows, in a virtual list: only rows near view render, and the highlighted row stays rendered as the arrow keys move. Its own virtual setting wins over the Form's.",
+      "rolePlaceholder": "Search roles",
+      "owner": "Owner role",
+      "ownerDescription": "Searches the Roles API three roles per page; scrolling or arrowing to the end loads the next page. A known option array names the starting value.",
+      "seededRole": "Seeded example role",
+      "reviewers": "Reviewer roles",
+      "reviewersDescription": "Searches the Roles API. A resolver names the starting values: one resolves, the other stays unavailable.",
+      "archivedRole": "Archived example reviewer",
+      "addedRole": "Added example role {{number}}",
+      "endorsed": "Endorsed skills",
+      "endorsedDescription": "Read-only on its own: three tags show, and +n lists the rest for inspection.",
+      "region": "Region",
+      "regionDescription": "Disabled on its own.",
+      "regions": {
+        "apac": "Asia Pacific",
+        "emea": "Europe, Middle East and Africa",
+        "americas": "Americas"
+      },
+      "nameScenario": "Check selected-name recovery",
+      "nameScenarioDescription": "Adds an example reviewer whose first name read fails. Retry beside the field reads it again.",
+      "nameFailure": "Add a role whose name fails to load",
+      "modelDescription": "Native form values: numbers, null and arrays keep their types. Example role IDs sit beside real ones from the API."
     }
   }
 }

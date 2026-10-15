@@ -9,7 +9,23 @@
     "on": "On",
     "off": "Off",
     "emptyValue": "Empty",
-    "passwordSet": "Password set"
+    "passwordSet": "Password set",
+    "searching": "Searching…",
+    "loadingOptions": "Loading options…",
+    "noMatchingOptions": "No matching options",
+    "optionsFailed": "Couldn't load options",
+    "retry": "Retry",
+    "loadingName": "Loading name…",
+    "nameUnavailable": "Name unavailable",
+    "retryNames": "Retry loading names",
+    "endOfOptions": "That's all",
+    "clear": "Clear",
+    "clearSelection": "Clear selection",
+    "removeValue": "Remove {{name}}",
+    "moreSelected": "{{count}} more selected"
+  },
+  "feedback": {
+    "loading": "Loading…"
   },
   "brand": {
     "name": "Tenon Admin",

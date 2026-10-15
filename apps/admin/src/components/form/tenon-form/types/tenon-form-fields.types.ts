@@ -1,7 +1,10 @@
+import type { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import type { DeepKeys, DeepValue, Updater } from "@tanstack/react-form";
+import type { QueryKey, UseQueryOptions } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 
 import type { Checkbox } from "#/components/ui/checkbox.tsx";
+import type { ComboboxInput } from "#/components/ui/combobox.tsx";
 import type { Input } from "#/components/ui/input.tsx";
 import type { Switch } from "#/components/ui/switch.tsx";
 import type { Textarea } from "#/components/ui/textarea.tsx";
@@ -24,6 +27,93 @@ export type BooleanFieldName<Model> = {
       : never
     : never;
 }[DeepKeys<Model>];
+
+// Select option values are primitives, so the model keeps their exact identity; null is absence.
+type SelectPrimitive = string | number | boolean;
+// A single Select binds a scalar leaf of strings, numbers or booleans, literal unions included,
+// with any declared null or undefined.
+export type SelectFieldName<Model> = {
+  [Name in DeepKeys<Model>]: [NonNullable<DeepValue<Model, Name>>] extends [never]
+    ? never
+    : [NonNullable<DeepValue<Model, Name>>] extends [SelectPrimitive]
+      ? Name
+      : never;
+}[DeepKeys<Model>];
+// A multiple Select binds an array leaf of those values. The leaf must accept an array of any
+// length of its element type, which rules out tuples and unions of different array types.
+export type MultipleSelectFieldName<Model> = {
+  [Name in DeepKeys<Model>]: [NonNullable<DeepValue<Model, Name>>] extends [readonly (infer Item)[]]
+    ? [Item] extends [never]
+      ? never
+      : [Item] extends [SelectPrimitive]
+        ? [Item[]] extends [NonNullable<DeepValue<Model, Name>>]
+          ? Name
+          : never
+        : never
+    : never;
+}[DeepKeys<Model>];
+// The value one option holds: the leaf itself for a single name, its element for a multiple name.
+export type SelectOptionValue<Model, Name extends DeepKeys<Model>> =
+  NonNullable<DeepValue<Model, Name>> extends readonly (infer Item)[]
+    ? Item
+    : NonNullable<DeepValue<Model, Name>>;
+
+// A string label is also the option's search text; any other label needs its own text. An option
+// may add fields, such as a role slug, which `renderOption` receives typed.
+export type TenonFormSelectOption<Value> = { value: Value; disabled?: boolean } & (
+  | { label: string; textValue?: string }
+  | { label: ReactNode; textValue: string }
+);
+// Annotate a source's parameters with this type, such as `TenonFormSelectSourceParameters<number>`
+// for a page number, so the page token stays exact. The first page's token is null.
+export type TenonFormSelectSourceParameters<PageParam> = {
+  search: string;
+  pageParam: PageParam | null;
+};
+// One page's options, with any fields they add, and the next page's token; null ends the list.
+export type TenonFormSelectPage<Option extends TenonFormSelectOption<unknown>, PageParam> = {
+  options: readonly Option[];
+  nextPageParam: PageParam | null;
+};
+// The data one page's Query result holds, typed as TanStack types `useQueries` results: the select
+// result when the options select, otherwise the query function's data. Pages are observed through
+// `useQueries`, which keeps this type open for a generic source, so transform takes it as is.
+export type TenonFormSelectQueryData<QueryFnData, QueryData> = unknown extends QueryData
+  ? QueryFnData
+  : QueryData;
+// An API-backed list: the module API's Query options for one page, and its decoded result turned
+// into options. Page size belongs to the API input that getQueryOptions builds.
+export type TenonFormSelectSource<
+  Option extends TenonFormSelectOption<unknown>,
+  PageParam,
+  QueryFnData,
+  QueryError,
+  QueryData,
+  QueryKeyType extends QueryKey,
+> = {
+  getQueryOptions: (
+    parameters: TenonFormSelectSourceParameters<PageParam>,
+  ) => UseQueryOptions<QueryFnData, QueryError, QueryData, QueryKeyType>;
+  transform: (
+    data: TenonFormSelectQueryData<QueryFnData, QueryData>,
+  ) => TenonFormSelectPage<Option, PageParam>;
+};
+// What `renderOption` gets beside the option: the search the shown rows answer, trimmed (the typed
+// search for static options, the settled one for a source), and `highlight`, which marks that
+// search in a text as string labels are marked.
+export type TenonFormSelectRenderOptionContext = {
+  search: string;
+  highlight: (text: string) => ReactNode;
+};
+// Known option records for selected values, or a resolver called with only the values whose
+// names are still missing.
+export type TenonFormSelectSelectedOptions<Value> =
+  | readonly TenonFormSelectOption<Value>[]
+  | ((
+      values: Value[],
+    ) =>
+      | readonly TenonFormSelectOption<Value>[]
+      | Promise<readonly TenonFormSelectOption<Value>[]>);
 
 // The native FieldApi parts a member control reads and writes; `form` carries the model type.
 export type TenonFormFieldBinding<Model, Name extends DeepKeys<Model>> = {
@@ -79,3 +169,110 @@ export type TenonFormSwitchProps = {
     control?: Omit<ComponentProps<typeof Switch>, TenonOwnedControlKey | "children" | "size">;
   };
 };
+
+// Tenon renders the Combobox parts and owns the selection, the item list and its filtering, the
+// search text, the open state, the hover highlight a typed search's first row relies on and the
+// field associations. The keys are rejected even on a predeclared object, and the slot spreads
+// before Tenon's props at runtime.
+type SelectOwnedControlKey =
+  | "id"
+  | "name"
+  | "value"
+  | "defaultValue"
+  | "multiple"
+  | "items"
+  | "filteredItems"
+  | "filter"
+  | "limit"
+  | "virtualized"
+  | "inline"
+  | "inputValue"
+  | "defaultInputValue"
+  | "onInputValueChange"
+  | "open"
+  | "defaultOpen"
+  | "itemToStringLabel"
+  | "itemToStringValue"
+  | "isItemEqualToValue"
+  | "highlightItemOnHover"
+  | "actionsRef"
+  | "readOnly"
+  | "disabled"
+  | "required"
+  | "children";
+export type SelectControlSlot<Value, Multiple extends boolean> = Omit<
+  ComboboxPrimitive.Root.Props<Value, Multiple>,
+  SelectOwnedControlKey
+> & { [Key in SelectOwnedControlKey]?: never };
+// Exactly one data owner: a static option array or an API-backed source.
+type SelectDataProps<
+  Option extends TenonFormSelectOption<unknown>,
+  PageParam,
+  QueryFnData,
+  QueryError,
+  QueryData,
+  QueryKeyType extends QueryKey,
+> =
+  | { options: readonly Option[]; source?: never }
+  | {
+      source: TenonFormSelectSource<
+        Option,
+        PageParam,
+        QueryFnData,
+        QueryError,
+        QueryData,
+        QueryKeyType
+      >;
+      options?: never;
+    };
+// A single field clears to null only when its model declares null.
+export type SingleSelectModeProps<Value, Nullable extends boolean> = {
+  multiple?: false;
+  allowClear?: Nullable extends true ? boolean : false;
+  maxTagCount?: never;
+  maxSelectedCount?: never;
+  slotProps?: { control?: SelectControlSlot<Value, false> };
+};
+// Multiple fields clear to []; tag and selection counts are nonnegative integers.
+export type MultipleSelectModeProps<Value> = {
+  multiple: true;
+  allowClear?: boolean;
+  maxTagCount?: number;
+  maxSelectedCount?: number;
+  slotProps?: { control?: SelectControlSlot<Value, true> };
+};
+// `multiple` must match the leaf: true for an array name, omitted or false for a scalar name. The
+// mode props stay a plain union, discriminated by `multiple`, so slot callbacks follow the mode.
+type SelectModeMatch<Model, Name extends DeepKeys<Model>> =
+  Name extends MultipleSelectFieldName<Model> ? { multiple: true } : { multiple?: false };
+// `Option` is the option type that `options` or the source's `transform` gives, with any fields it
+// adds; its value stays the field's option value.
+export type TenonFormSelectProps<
+  Model,
+  Name extends DeepKeys<Model>,
+  Option extends TenonFormSelectOption<SelectOptionValue<Model, Name>>,
+  PageParam,
+  QueryFnData,
+  QueryError,
+  QueryData,
+  QueryKeyType extends QueryKey,
+> = Pick<ComponentProps<typeof ComboboxInput>, "placeholder" | "autoFocus"> & {
+  selectedOptions?: TenonFormSelectSelectedOptions<SelectOptionValue<Model, Name>>;
+  // False turns the field into pick-only: no typing and no search.
+  showSearch?: boolean;
+  // Renders the menu's rows through TanStack Virtual; unset inherits the Form or Provider
+  // `select.virtual`, else false. A change applies the next time the menu opens.
+  virtual?: boolean;
+  // Renders one menu row's content, such as a rich label whose parts highlight the search, from
+  // the option with its added fields; Tenon keeps the row, its selection indicator and its sizing.
+  // Unset, a string label highlights the search by itself and a rich label renders as given.
+  renderOption?: (option: Option, context: TenonFormSelectRenderOptionContext) => ReactNode;
+} & SelectDataProps<Option, PageParam, QueryFnData, QueryError, QueryData, QueryKeyType> &
+  (
+    | SingleSelectModeProps<
+        SelectOptionValue<Model, Name>,
+        null extends DeepValue<Model, Name> ? true : false
+      >
+    | MultipleSelectModeProps<SelectOptionValue<Model, Name>>
+  ) &
+  SelectModeMatch<Model, Name>;

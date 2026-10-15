@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
-import { getShortReferenceLabel } from "#/routes/_app/-utils/reference-label.util.ts";
+import { getShortReferenceLabel } from "#/lib/utils/reference-label.util.ts";
 import { DeletedMarker } from "#/routes/_app/audit-logs/-components/deleted-marker/deleted-marker.tsx";
 import {
   AUDIT_ACTION_OPTIONS,

@@ -20,6 +20,8 @@ import { formPreferencesFieldsSchema } from "@tenon/contracts/schemas";
 type FormConfigPanelProps = {
   config: TenonFormConfig;
   onChange: (config: TenonFormConfig) => void;
+  // Whether the stage shows Select fields, whose Form-level settings then join the panel.
+  hasSelectSettings: boolean;
 };
 type ConfigSelectProps = {
   id: string;
@@ -53,7 +55,7 @@ const DESCRIPTIONS = {
 
 // Each control declares one Form-level property; Inherit removes it so the outer Provider,
 // personal Form preference and project default apply in that order.
-export function FormConfigPanel({ config, onChange }: FormConfigPanelProps) {
+export function FormConfigPanel({ config, onChange, hasSelectSettings }: FormConfigPanelProps) {
   const { t } = useTranslation(["demo", "common"]);
   const id = useId();
   const inherit = { value: INHERIT, label: t("formDemo.inherit") };
@@ -141,6 +143,24 @@ export function FormConfigPanel({ config, onChange }: FormConfigPanelProps) {
           onChange({ ...config, hasColon: value === INHERIT ? undefined : value === "true" })
         }
       />
+      {hasSelectSettings && (
+        <ConfigSelect
+          id={`${id}-selectVirtual`}
+          label={t("formDemo.selectVirtual")}
+          value={config.select?.virtual === undefined ? INHERIT : String(config.select.virtual)}
+          items={[
+            inherit,
+            { value: "true", label: t("common:settings.on") },
+            { value: "false", label: t("common:settings.off") },
+          ]}
+          onChange={(value) =>
+            onChange({
+              ...config,
+              select: value === INHERIT ? undefined : { virtual: value === "true" },
+            })
+          }
+        />
+      )}
       <ConfigSelect
         id={`${id}-description`}
         label={t("formDemo.description")}

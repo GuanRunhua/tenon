@@ -694,12 +694,7 @@ it("has no provider DOM and preserves sparse, default-equal, false, zero and und
     },
   });
   const container = await mount(
-    <TenonFormConfigProvider
-      layout="vertical"
-      labelWidth={0}
-      readOnly
-      select={{ maxPageCount: 0, virtual: true }}
-    >
+    <TenonFormConfigProvider layout="vertical" labelWidth={0} readOnly select={{ virtual: true }}>
       <TenonFormConfigProvider
         layout={undefined}
         hasColon
@@ -717,7 +712,7 @@ it("has no provider DOM and preserves sparse, default-equal, false, zero and und
     labelWidth: 0,
     hasColon: true,
     readOnly: false,
-    select: { maxPageCount: 0, virtual: false },
+    select: { virtual: false },
   });
 });
 
@@ -831,16 +826,6 @@ it("rejects dynamically incompatible description pairs without silently changing
   >[1];
   Reflect.set(configuration, "position", "control-inline-end");
   expect(() => resolveDescriptionConfig(undefined, configuration)).toThrow(TypeError);
-});
-
-it("rejects an illegal Select page default instead of silently correcting it", async () => {
-  await expect(
-    mount(
-      <TenonFormConfigProvider select={{ maxPageCount: -1 }}>
-        <ConfigConsumer />
-      </TenonFormConfigProvider>,
-    ),
-  ).rejects.toThrow(RangeError);
 });
 
 it("keeps unknown server paths and references at form level without exposing diagnostics", async () => {

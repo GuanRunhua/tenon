@@ -9,7 +9,23 @@
     "on": "开启",
     "off": "关闭",
     "emptyValue": "空值",
-    "passwordSet": "已设置密码"
+    "passwordSet": "已设置密码",
+    "searching": "搜索中…",
+    "loadingOptions": "加载选项中…",
+    "noMatchingOptions": "无匹配选项",
+    "optionsFailed": "加载失败",
+    "retry": "重试",
+    "loadingName": "加载名称…",
+    "nameUnavailable": "无法获取名称",
+    "retryNames": "重试加载名称",
+    "endOfOptions": "到底啦",
+    "clear": "清空",
+    "clearSelection": "清空选择",
+    "removeValue": "移除{{name}}",
+    "moreSelected": "另有 {{count}} 项已选"
+  },
+  "feedback": {
+    "loading": "加载中…"
   },
   "brand": {
     "name": "Tenon 管理后台",

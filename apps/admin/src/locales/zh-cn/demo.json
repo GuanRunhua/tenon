@@ -4,6 +4,7 @@
     "stages": "表单交付阶段",
     "foundation": "基础架构",
     "basic": "简单输入",
+    "select": "Select",
     "readOnly": "只读展示",
     "disabled": "控件禁用",
     "profile": "资料表单",
@@ -40,6 +41,7 @@
     "auto": "自动",
     "fixed": "固定",
     "labelWidthValue": "固定宽度（px）",
+    "selectVirtual": "Select 虚拟列表",
     "basicInputs": {
       "form": "通知设置",
       "configuration": "每个组件用一行绑定一个模型字段，并复用字段排版、说明和反馈。",
@@ -74,6 +76,78 @@
       "archived": "归档",
       "archivedDescription": "此字段单独只读，表单其余部分仍可编辑。",
       "modelDescription": "原生表单值：null 保持 null，缺省的键保持缺省。此处隐藏密码。"
+    },
+    "selectFields": {
+      "form": "项目设置",
+      "configuration": "静态选项在输入时即时筛选。",
+      "city": "办公城市",
+      "cityPlaceholder": "选择城市",
+      "cityDescription": "静态选项的单选。输入即可筛选；清空按钮写入 null。",
+      "cities": {
+        "sydney": "悉尼",
+        "melbourne": "墨尔本",
+        "brisbane": "布里斯班",
+        "perth": "珀斯",
+        "adelaide": "阿德莱德",
+        "auckland": "奥克兰",
+        "singapore": "新加坡",
+        "tokyo": "东京",
+        "london": "伦敦",
+        "newYork": "纽约"
+      },
+      "skills": "技能",
+      "skillsPlaceholder": "选择技能",
+      "skillsDescription": "多选：显示三个标签，其余折叠为 +n，可在其中移除。最多选择五项；清空写入 []。",
+      "skillsRequired": "请至少选择一项技能。",
+      "skillOptions": {
+        "accessibility": "无障碍",
+        "testing": "测试",
+        "design": "设计",
+        "security": "安全",
+        "writing": "写作",
+        "localization": "本地化",
+        "performance": "性能",
+        "dataAnalysis": "数据分析",
+        "mentoring": "指导",
+        "research": "研究"
+      },
+      "status": "状态",
+      "statusDescription": "关闭搜索的字面量联合类型：从列表中选择，或用方向键浏览。",
+      "statuses": {
+        "draft": "草稿",
+        "review": "审核中",
+        "published": "已发布"
+      },
+      "priority": "优先级",
+      "priorityDescription": "数值选项：“低”为 0，是真实的值而非空值。清空写入 null。",
+      "priorities": {
+        "low": "低",
+        "medium": "中",
+        "high": "高"
+      },
+      "timeZone": "时区",
+      "timeZoneDescription": "以虚拟列表列出浏览器支持的全部时区：只渲染可视区域附近的行，用方向键移动时高亮行始终保留。字段自身的虚拟设置优先于表单设置。",
+      "rolePlaceholder": "搜索角色",
+      "owner": "负责角色",
+      "ownerDescription": "通过角色接口搜索，每页三个角色；滚动或用方向键到达末尾时加载下一页。初始值的名称来自已知选项数组。",
+      "seededRole": "预置示例角色",
+      "reviewers": "审核角色",
+      "reviewersDescription": "通过角色接口搜索。初始值的名称由解析函数提供：一个能解析，另一个无法获取。",
+      "archivedRole": "已归档的示例审核人",
+      "addedRole": "新增示例角色 {{number}}",
+      "endorsed": "认可技能",
+      "endorsedDescription": "单独设为只读：显示三个标签，+n 列出其余项供查看。",
+      "region": "区域",
+      "regionDescription": "单独设为禁用。",
+      "regions": {
+        "apac": "亚太",
+        "emea": "欧洲、中东和非洲",
+        "americas": "美洲"
+      },
+      "nameScenario": "检查已选名称的恢复",
+      "nameScenarioDescription": "添加一个示例审核角色，其名称首次读取会失败。点击字段旁的重试即可再次读取。",
+      "nameFailure": "添加名称加载失败的角色",
+      "modelDescription": "原生表单值：数字、null 和数组保持原有类型。示例角色 ID 与接口返回的真实 ID 并存。"
     }
   }
 }

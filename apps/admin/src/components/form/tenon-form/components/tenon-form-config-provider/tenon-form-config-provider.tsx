@@ -20,16 +20,7 @@ export function TenonFormConfigProvider({
     }
   }
   declaration.description = resolveDescriptionConfig(parent.description, description);
-  declaration.select = {
-    maxPageCount: select?.maxPageCount ?? parent.select?.maxPageCount,
-    virtual: select?.virtual ?? parent.select?.virtual,
-  };
-  if (
-    declaration.select.maxPageCount !== undefined &&
-    (!Number.isSafeInteger(declaration.select.maxPageCount) || declaration.select.maxPageCount < 0)
-  ) {
-    throw new RangeError("select.maxPageCount must be a non-negative safe integer");
-  }
+  declaration.select = { virtual: select?.virtual ?? parent.select?.virtual };
   return (
     <TenonFormConfigContext.Provider value={declaration}>
       {children}

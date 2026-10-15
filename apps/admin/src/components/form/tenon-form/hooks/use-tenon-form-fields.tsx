@@ -7,7 +7,8 @@ import type {
   FormValidateOrFn,
   ReactFormExtendedApi,
 } from "@tanstack/react-form";
-import { useMemo } from "react";
+import type { QueryKey } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -24,6 +25,14 @@ import {
   TenonFormInput as InputControl,
   formatInputReadOnly,
 } from "../components/tenon-form-input/tenon-form-input.tsx";
+import { SelectReadOnly } from "../components/tenon-form-select/components/select-read-only/select-read-only.tsx";
+import { TenonFormSelect as SelectControl } from "../components/tenon-form-select/tenon-form-select.tsx";
+import type { SelectKnownOptions } from "../components/tenon-form-select/types/tenon-form-select.types.ts";
+import { resolveSelectMode } from "../components/tenon-form-select/utils/select-mode.util.ts";
+import {
+  checkStaticOptions,
+  readSelectedValues,
+} from "../components/tenon-form-select/utils/select-option.util.ts";
 import {
   TenonFormSwitch as SwitchControl,
   formatSwitchReadOnly,
@@ -34,12 +43,18 @@ import {
 } from "../components/tenon-form-textarea/tenon-form-textarea.tsx";
 import type {
   BooleanFieldName,
+  MultipleSelectFieldName,
+  SelectFieldName,
+  SelectOptionValue,
   TenonFormCheckboxProps,
   TenonFormInputProps,
+  TenonFormSelectOption,
+  TenonFormSelectProps,
   TenonFormSwitchProps,
   TenonFormTextareaProps,
   TextFieldName,
 } from "../types/tenon-form-fields.types.ts";
+import { hasContent } from "../utils/react-node.util.ts";
 
 // Keep component identity tied to the native instance, never to appearance or caller render state.
 export function useTenonFormFields<
@@ -328,6 +343,119 @@ export function useTenonFormFields<
         </TenonFormItem>
       );
     };
-    return { TenonFormItem, TenonFormInput, TenonFormTextarea, TenonFormCheckbox, TenonFormSwitch };
+    // Select takes a single or multiple name, typed options or an async source, and keeps the
+    // names it has seen for selected values across searches and read-only switches. Its option type
+    // comes from `options` or the source's `transform`; `const` keeps inline option values literal,
+    // so a literal-union field's options can add fields too, which then read as literals.
+    function TenonFormSelect<
+      const Name extends SelectFieldName<Model> | MultipleSelectFieldName<Model>,
+      const Option extends TenonFormSelectOption<SelectOptionValue<Model, Name>>,
+      PageParam,
+      QueryFnData,
+      QueryError,
+      QueryData,
+      QueryKeyType extends QueryKey,
+      OnMount extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnChange extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnChangeAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnBlur extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnBlurAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnSubmit extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnSubmitAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnDynamic extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnDynamicAsync extends
+        | undefined
+        | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    >(
+      props: TenonFormFieldOptions<
+        Name,
+        OnMount,
+        OnChange,
+        OnChangeAsync,
+        OnBlur,
+        OnBlurAsync,
+        OnSubmit,
+        OnSubmitAsync,
+        OnDynamic,
+        OnDynamicAsync
+      > &
+        TenonFormSelectProps<
+          Model,
+          Name,
+          Option,
+          PageParam,
+          QueryFnData,
+          QueryError,
+          QueryData,
+          QueryKeyType
+        >,
+    ) {
+      const [knownOptions] = useState<SelectKnownOptions<SelectOptionValue<Model, Name>>>(
+        () => new Map(),
+      );
+      const mode = resolveSelectMode(props);
+      const {
+        options,
+        source,
+        selectedOptions,
+        showSearch = true,
+        virtual,
+        placeholder,
+        autoFocus,
+        multiple,
+        allowClear,
+        maxTagCount,
+        maxSelectedCount,
+        slotProps,
+        renderReadOnly,
+        renderOption,
+        ...itemOptions
+      } = props;
+      if (options) {
+        checkStaticOptions(options);
+      }
+      return (
+        <TenonFormItem
+          {...itemOptions}
+          renderReadOnly={
+            renderReadOnly ??
+            (({ value }) => (
+              <SelectReadOnly
+                values={readSelectedValues<Model, Name>(value, mode.isMultiple)}
+                mode={mode}
+                options={options}
+                knownOptions={knownOptions}
+                selectedOptions={selectedOptions}
+              />
+            ))
+          }
+        >
+          {(binding) => (
+            <SelectControl
+              {...binding}
+              mode={mode}
+              options={options}
+              source={source}
+              selectedOptions={selectedOptions}
+              knownOptions={knownOptions}
+              showSearch={showSearch}
+              virtual={virtual}
+              placeholder={placeholder}
+              autoFocus={autoFocus}
+              renderOption={renderOption}
+              hasLabel={hasContent(itemOptions.label)}
+            />
+          )}
+        </TenonFormItem>
+      );
+    }
+    return {
+      TenonFormItem,
+      TenonFormInput,
+      TenonFormTextarea,
+      TenonFormCheckbox,
+      TenonFormSwitch,
+      TenonFormSelect,
+    };
   }, [form]);
 }

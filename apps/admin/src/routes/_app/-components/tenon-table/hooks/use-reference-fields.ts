@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, useState } from "react";
 
-import { getShortReferenceLabel } from "#/routes/_app/-utils/reference-label.util.ts";
+import { getShortReferenceLabel } from "#/lib/utils/reference-label.util.ts";
 import { VALUE_TYPES } from "@tenon/contracts";
 import type { FilterFields } from "@tenon/contracts";
 

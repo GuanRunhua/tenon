@@ -18,6 +18,7 @@ import { Input } from "#/components/ui/input.tsx";
 import { BasicInputsDemo } from "./-components/basic-inputs-demo/basic-inputs-demo.tsx";
 import { FormConfigPanel } from "./-components/form-config-panel/form-config-panel.tsx";
 import { FormStateInspector } from "./-components/form-state-inspector/form-state-inspector.tsx";
+import { SelectDemo } from "./-components/select-demo/select-demo.tsx";
 
 export const Route = createFileRoute("/_app/demo/forms")({
   staticData: {
@@ -42,7 +43,7 @@ const DEMO_MODEL_SCHEMA = z.object({
   uiNote: z.string(),
 });
 // Delivered stages open from the URL hash, such as #basic; the foundation stage is the default.
-const DEMO_STAGES = ["foundation", "basic"] as const;
+const DEMO_STAGES = ["foundation", "basic", "select"] as const;
 
 // This local fixture demonstrates complete drafts and explicit payload selection without a business write.
 function FormDemoPage() {
@@ -92,16 +93,17 @@ function FormDemoPage() {
           </Button>
         ))}
         <Button type="button" variant="ghost" disabled>
-          3 · Select
-        </Button>
-        <Button type="button" variant="ghost" disabled>
           4 · NumberInput
         </Button>
       </nav>
-      <FormConfigPanel config={config} onChange={setConfig} />
-      {stage === "basic" ? (
-        <BasicInputsDemo config={config} />
-      ) : (
+      <FormConfigPanel
+        config={config}
+        onChange={setConfig}
+        hasSelectSettings={stage === "select"}
+      />
+      {stage === "basic" && <BasicInputsDemo config={config} />}
+      {stage === "select" && <SelectDemo config={config} />}
+      {stage === "foundation" && (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <section
             className="rounded-xl border bg-card p-5 sm:p-6"

@@ -16,8 +16,8 @@ import {
 } from "#/components/ui/combobox.tsx";
 import { cn } from "#/lib/utils/class-names.util.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
+import { getShortReferenceLabel } from "#/lib/utils/reference-label.util.ts";
 import { useDebouncedValue } from "#/routes/_app/-hooks/use-debounced-value.ts";
-import { getShortReferenceLabel } from "#/routes/_app/-utils/reference-label.util.ts";
 
 import type { ReferenceOption, ReferenceSource } from "../../types/tenon-table.types.ts";
 

@@ -72,6 +72,11 @@
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
   --animate-navigation-progress: navigation-progress 1.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  /* Loading that starts on its own stays hidden, and outside the accessibility tree, until the
+     element's --loading-delay passes; a single Select's input text naming a loading value stays
+     clear for the same delay. Neither is motion, so both still wait under reduced motion. */
+  --animate-loading-reveal: loading-reveal 0s var(--loading-delay) both;
+  --animate-loading-text-reveal: loading-text-reveal 0s var(--loading-delay) both;
 
   @keyframes navigation-progress {
     from {
@@ -79,6 +84,16 @@
     }
     to {
       translate: 300% 0;
+    }
+  }
+  @keyframes loading-reveal {
+    from {
+      visibility: hidden;
+    }
+  }
+  @keyframes loading-text-reveal {
+    from {
+      color: transparent;
     }
   }
 }
@@ -1420,6 +1435,15 @@ html[data-vt="fade"]::view-transition-new(root) {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
+  /* Combobox focus stays on its input, so the highlighted row carries the outline; the others,
+     whose hidden outline forced colours would paint, carry none. */
+  :root[data-appearance-profile] [data-slot="combobox-item"]:not([data-highlighted]) {
+    outline: none;
+  }
+  :root[data-appearance-profile] [data-slot="combobox-item"][data-highlighted] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 
 /* Resolved Form recipes are inherited by controls; theme decoration never selects these values. */
@@ -2594,6 +2618,8 @@ html[data-vt="fade"]::view-transition-new(root) {
   font-size: 0.875rem;
   line-height: var(--form-read-only-line);
   overflow-wrap: anywhere;
+  /* A Select's name Retry moves focus here, as a page heading takes it, without a ring. */
+  outline: none;
 }
 [data-slot="field"][data-form-size="small"] .tenon-form-read-only {
   padding-block: max(
@@ -2647,4 +2673,135 @@ html[data-vt="fade"]::view-transition-new(root) {
 /* A Tenon Textarea keeps shadcn's 4rem minimum over the shared control height until rows fix it. */
 .tenon-form-field[data-slot="field"] [data-slot="textarea"]:not([rows]) {
   min-height: 4rem;
+}
+/* A Tenon Select's input group or chips box is the control: it takes the field's height, stroke,
+   radius and fill, and its inner input and button addon add no height or padding of their own. */
+.tenon-form-field[data-slot="field"]
+  .tenon-form-select
+  :is([data-slot="input-group"], [data-slot="input-group-addon"]) {
+  padding-block: 0;
+}
+.tenon-form-field[data-slot="field"] .tenon-form-select [data-slot="input-group-control"] {
+  align-self: stretch;
+  height: auto;
+  min-height: 0;
+  padding-block: 0;
+}
+/* Chips (21px) centre in the control height: 32px medium, 28px small, 36px large. */
+.tenon-form-field[data-slot="field"] .tenon-form-select [data-slot="combobox-chips"] {
+  min-height: var(--form-control-height);
+  padding-block: max(0px, calc((var(--form-control-height) - 2px - 1.3125rem) / 2));
+  border-width: var(--form-control-border-width);
+  border-bottom-width: var(--form-control-bottom-width);
+  border-radius: var(--form-control-radius);
+  background-color: var(--form-control-background);
+}
+/* The 24px Clear and chevron overlap the padding rather than raising the 21px chip row. */
+.tenon-form-field[data-slot="field"]
+  .tenon-form-select
+  [data-slot="combobox-chips"]
+  > [data-select-actions] {
+  margin-block: calc((1.3125rem - 1.5rem) / 2);
+}
+.tenon-form-field[data-slot="field"]
+  .tenon-form-select
+  [data-slot="combobox-chips"]:not(:focus-within):not(:has([aria-invalid="true"])) {
+  border-color: var(--form-control-border);
+}
+/* The box carries the focus and error treatments its inner input would show on its own; an
+   unfocused invalid box keeps shadcn's faint invalid ring, as the Tenon Input does. */
+.tenon-form-field[data-slot="field"]
+  .tenon-form-select
+  :is([data-slot="input-group"], [data-slot="combobox-chips"]):focus-within {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+.tenon-form-field[data-slot="field"]
+  .tenon-form-select
+  :is([data-slot="input-group"], [data-slot="combobox-chips"]):has([aria-invalid="true"]) {
+  border-color: var(--destructive);
+  box-shadow: revert-layer;
+}
+.tenon-form-field[data-slot="field"]
+  .tenon-form-select
+  :is([data-slot="input-group"], [data-slot="combobox-chips"]):has(
+    [aria-invalid="true"]
+  ):focus-within {
+  box-shadow: 0 0 0 3px var(--destructive);
+}
+.tenon-form-field[data-slot="field"]
+  .tenon-form-select
+  :is([data-slot="input-group"], [data-slot="combobox-chips"]):has(input:disabled) {
+  background-color: var(--muted);
+  opacity: 0.5;
+}
+/* The disabled box fades once; its input and buttons keep their own opacity inside it. */
+.tenon-form-field[data-slot="field"]
+  .tenon-form-select
+  :is([data-slot="input-group"], [data-slot="combobox-chips"]):has(input:disabled)
+  :disabled {
+  opacity: 1;
+}
+/* A tag reached by the arrow keys takes an opaque 2px focus outline, which forced colours keep; its
+   remove button shows its opaque button ring at full opacity. */
+.tenon-form-select [data-slot="combobox-chip"]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.tenon-form-select [data-slot="combobox-chip-remove"]:focus-visible {
+  opacity: 1;
+}
+/* Menu rows mark the search they answer in the conventional yellow with Ink text: 17.0:1 on the
+   light yellow, 13.0:1 on the deeper yellow of the dark theme. Each mark is opaque and sets its own
+   text colour, so a highlighted row's accent and text colour leave it as readable; the radius adds
+   no padding, so text keeps its place. Forced colours use the system mark colours. */
+.tenon-form-select-match {
+  --tenon-form-select-match: oklch(0.945 0.129 101.54);
+  border-radius: 2px;
+  background-color: var(--tenon-form-select-match);
+  color: oklch(0.145 0 0);
+}
+.dark .tenon-form-select-match {
+  --tenon-form-select-match: oklch(0.86 0.17 95);
+}
+@media (forced-colors: active) {
+  .tenon-form-select-match {
+    background-color: Mark;
+    color: MarkText;
+  }
+}
+/* Coarse pointers: tag remove buttons, "+n" and the multiple Clear and chevron keep their visible
+   size, and a 44px hit area centres on each. Tag rows sit 44px apart and items 20px apart, so
+   neighbouring hit areas meet without overlapping. */
+@media (pointer: coarse) {
+  .tenon-form-field[data-slot="field"]
+    .tenon-form-select
+    :is([data-slot="combobox-chips"], [data-slot="combobox-chips"] > [data-select-actions]) {
+    column-gap: calc(max(44px, 2.75rem) - 1.5rem);
+  }
+  .tenon-form-field[data-slot="field"] .tenon-form-select [data-slot="combobox-chips"] {
+    min-height: max(var(--form-control-height), 44px);
+    padding-block: calc((max(44px, 2.75rem) - 2px - 1.3125rem) / 2);
+    row-gap: calc(max(44px, 2.75rem) - 1.3125rem);
+  }
+  .tenon-form-field[data-slot="field"]
+    :is(
+      .tenon-form-select [data-slot="combobox-chip-remove"],
+      .tenon-form-select [data-slot="combobox-chips"] > [data-select-actions] > button,
+      [data-select-overflow]
+    ) {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+  }
+  .tenon-form-field[data-slot="field"]
+    :is(
+      .tenon-form-select [data-slot="combobox-chip-remove"],
+      .tenon-form-select [data-slot="combobox-chips"] > [data-select-actions] > button,
+      [data-select-overflow]
+    )::after {
+    content: "";
+    position: absolute;
+    inset: calc((100% - max(44px, 2.75rem)) / 2);
+  }
 }

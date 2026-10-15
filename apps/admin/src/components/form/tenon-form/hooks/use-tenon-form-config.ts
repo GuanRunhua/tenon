@@ -13,7 +13,7 @@ export type TenonFormConfig = Omit<FormPresentationProfile, "labelWidth"> & {
   readOnly?: boolean;
   disabled?: boolean;
   description?: TenonDescriptionConfig;
-  select?: { maxPageCount?: number; virtual?: boolean };
+  select?: { virtual?: boolean };
 };
 export const TenonFormConfigContext = createContext<TenonFormConfig>({});
 
@@ -46,9 +46,6 @@ export function useTenonFormConfig() {
     readOnly: declaration.readOnly ?? false,
     disabled: declaration.disabled ?? false,
     description: declaration.description ?? { type: "text", position: "control-block-end" },
-    select: {
-      maxPageCount: declaration.select?.maxPageCount ?? 10,
-      virtual: declaration.select?.virtual ?? false,
-    },
+    select: { virtual: declaration.select?.virtual ?? false },
   };
 }
