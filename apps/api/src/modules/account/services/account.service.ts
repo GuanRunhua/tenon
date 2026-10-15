@@ -14,6 +14,7 @@ import {
   revokeOwnSession,
   revokeOtherSessions as revokeStoredOtherSessions,
 } from "#/infra/auth/utils/session.util.ts";
+import { loadTwoFactorStatus } from "#/infra/auth/utils/two-factor.util.ts";
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { userPreferences } from "#/infra/db/schema/account.table.ts";
@@ -276,7 +277,10 @@ export async function completePasswordSetup(
 
 // Password reset sends its link by email, so it is available only with a mail provider.
 export function getSignInOptions(config: Config) {
-  return { canResetPassword: config.MAIL_PROVIDER !== undefined };
+  return {
+    canResetPassword: config.MAIL_PROVIDER !== undefined,
+    canUseEmailCode: config.MAIL_PROVIDER !== undefined,
+  };
 }
 
 // Complete projection and audit stay inside the name-write transaction, so either failure rolls back.
@@ -370,4 +374,12 @@ export async function revokeOtherAccountSessions(
       };
     },
   );
+}
+
+// The protected account policy supplies a fully authenticated actor; credentials stay infra-owned.
+export async function getTwoFactorStatus(db: DbExecutor, auth: Auth, actor: Actor | null) {
+  if (!actor) {
+    throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
+  }
+  return loadTwoFactorStatus(db, auth, actor.id);
 }

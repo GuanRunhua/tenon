@@ -24,6 +24,10 @@ export const AUDIT_ACTIONS = [
   "user.completePasswordSetup",
   "user.revokeSession",
   "user.revokeOtherSessions",
+  "user.enableTwoFactor",
+  "user.disableTwoFactor",
+  "user.regenerateBackupCodes",
+  "user.addAuthenticator",
 ] as const;
 export const AUDIT_TARGET_TYPES = ["user", "role"] as const;
 export const AUDIT_OUTCOMES = ["success", "failure"] as const;

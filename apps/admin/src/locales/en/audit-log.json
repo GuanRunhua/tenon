@@ -32,7 +32,8 @@
     "removedUserIds": "Members removed",
     "setupEmailRequested": "Setup email requested",
     "revokedSessionCount": "Sessions signed out",
-    "affectedUserAgent": "Signed-out device"
+    "affectedUserAgent": "Signed-out device",
+    "twoFactorCleared": "Two-factor authentication cleared"
   },
   "actions": {
     "user": {
@@ -42,7 +43,7 @@
       "enable": "Enable user",
       "delete": "Delete user",
       "restore": "Restore user",
-      "resetPassword": "Reset password",
+      "resetPassword": "Reset sign-in methods",
       "setRoles": "Assign roles",
       "sendSetupEmail": "Resend setup email",
       "revokeSessions": "Sign out all devices",
@@ -51,7 +52,11 @@
       "recoverPassword": "Recover password",
       "completePasswordSetup": "Complete password setup",
       "revokeSession": "Sign out a device",
-      "revokeOtherSessions": "Sign out other devices"
+      "revokeOtherSessions": "Sign out other devices",
+      "enableTwoFactor": "Enable two-factor authentication",
+      "disableTwoFactor": "Disable two-factor authentication",
+      "regenerateBackupCodes": "Regenerate backup codes",
+      "addAuthenticator": "Add authenticator"
     },
     "role": {
       "create": "Create role",

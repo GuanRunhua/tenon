@@ -84,10 +84,12 @@ it("groups every append-only action exactly once and retains a fixed security hi
   const { AUDIT_ACTION_GROUPS, SECURITY_ACTIVITY_ACTIONS } =
     await import("#/modules/audit-log/constants/audit-action-groups.constants.ts");
   const grouped = Object.values(AUDIT_ACTION_GROUPS).flat();
-  expect(grouped).toHaveLength(22);
+  expect(grouped).toHaveLength(26);
   expect([...grouped].sort()).toStrictEqual([...AUDIT_ACTIONS].sort());
-  expect(new Set(grouped).size).toBe(22);
-  expect(SECURITY_ACTIVITY_ACTIONS).toHaveLength(10);
+  expect(new Set(grouped).size).toBe(26);
+  expect(AUDIT_ACTIONS.at(-1)).toBe("user.addAuthenticator");
+  expect(SECURITY_ACTIVITY_ACTIONS).toHaveLength(14);
+  expect(SECURITY_ACTIVITY_ACTIONS).toContain("user.addAuthenticator");
   expect(SECURITY_ACTIVITY_ACTIONS).toContain("user.resetPassword");
   expect(SECURITY_ACTIVITY_ACTIONS).not.toContain("user.update");
 });

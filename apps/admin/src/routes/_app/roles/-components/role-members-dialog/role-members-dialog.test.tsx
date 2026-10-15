@@ -39,6 +39,7 @@ const USER = {
   email: "member@example.test",
   status: "disabled",
   isSuperAdmin: false,
+  twoFactorEnabled: false,
   roles: [],
   lastSignInAt: null,
   createdAt: "2026-10-01T00:00:00Z",

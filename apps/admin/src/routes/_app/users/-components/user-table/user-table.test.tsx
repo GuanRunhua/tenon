@@ -33,6 +33,7 @@ const PAGE: z.output<typeof userSearchConfig.offsetOutput> = {
       email: "person@example.test",
       status: "active",
       isSuperAdmin: false,
+      twoFactorEnabled: false,
       roles: [],
       lastSignInAt: null,
       createdAt: "2026-10-07T00:00:00Z",
@@ -59,7 +60,10 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 // Real account/ability context and native query state verify the module's public composite wiring.
-async function mount(response: z.output<typeof userSearchConfig.offsetOutput> = PAGE) {
+async function mount(
+  response: z.output<typeof userSearchConfig.offsetOutput> = PAGE,
+  syncToUrl = false,
+) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("matchMedia", () => ({
     matches: true,
@@ -73,7 +77,7 @@ async function mount(response: z.output<typeof userSearchConfig.offsetOutput> = 
   cache = queryClient;
   let controller: TableSearchController<typeof userSearchConfig> | undefined;
   function PageView() {
-    const table = useTableSearch(userSearchConfig, { syncToUrl: false });
+    const table = useTableSearch(userSearchConfig, { syncToUrl });
     useEffect(() => {
       controller = table;
     }, [table]);
@@ -95,7 +99,12 @@ async function mount(response: z.output<typeof userSearchConfig.offsetOutput> = 
     }),
     component: Outlet,
   });
-  const page = createRoute({ getParentRoute: () => app, path: "users", component: PageView });
+  const page = createRoute({
+    getParentRoute: () => app,
+    path: "users",
+    validateSearch: UsersRoute.options.validateSearch,
+    component: PageView,
+  });
   const router = createRouter({
     routeTree: rootRoute.addChildren([app.addChildren([page])]),
     history: createMemoryHistory({ initialEntries: ["/users"] }),
@@ -116,6 +125,7 @@ async function mount(response: z.output<typeof userSearchConfig.offsetOutput> = 
   return {
     container,
     i18n,
+    router,
     input: () => controller?.input,
     setFilter: async (filter: Parameters<NonNullable<typeof controller>["setFilter"]>[0]) => {
       if (!controller) {
@@ -146,6 +156,7 @@ it("includes wide trailing residual space in unpinned Actions while retaining ma
       actions: 96,
     },
     resized: ["name", "email", "status", "createdAt", "lastSignInAt", "roles"],
+    hidden: ["twoFactorEnabled"],
     pinning: { start: [], end: [] },
   });
   localStorage.setItem(`tenon.table:${OWNER}:users`, saved);
@@ -159,7 +170,7 @@ it("includes wide trailing residual space in unpinned Actions while retaining ma
   expect(table?.querySelector("tbody td:last-child")?.getAttribute("colspan")).toBe("2");
   expect(table?.querySelector("[data-spacer]")).toBeNull();
   expect(
-    [0, 1, 2, 3, 4, 5, 6].map((index) => table?.style.getPropertyValue(`--col-${index}-size`)),
+    [0, 1, 2, 4, 5, 6, 7].map((index) => table?.style.getPropertyValue(`--col-${index}-size`)),
   ).toStrictEqual(["372.5px", "311.5px", "202.5px", "196.5px", "192px", "240px", "96px"]);
   expect(table?.style.getPropertyValue("--table-size")).toBe("1611px");
   expect(container.querySelector('[role="separator"][aria-label="Resize Actions"]')).toBeNull();
@@ -167,13 +178,87 @@ it("includes wide trailing residual space in unpinned Actions while retaining ma
   expect(write).not.toHaveBeenCalled();
 });
 
+// Native Select choices exercise the generated boolean editor, including its portalled options.
+async function selectTwoFactor(value: string, scope: Document | HTMLElement = document) {
+  const trigger = scope.querySelector<HTMLButtonElement>('button[aria-label="2FA"]');
+  if (!trigger) {
+    throw new Error("Expected the 2FA select");
+  }
+  await act(async () => trigger.click());
+  const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+    (element) => element.textContent === value,
+  );
+  if (!option) {
+    throw new Error(`Expected 2FA choice ${value}`);
+  }
+  await act(async () => option.click());
+}
+
+it("presents enabled/off 2FA without sort and keeps boolean false through quick, Normal, builder and URL filters", async () => {
+  const item = PAGE.items[0];
+  if (!item) {
+    throw new Error("Expected the Users fixture");
+  }
+  const fixture = await mount({ ...PAGE, items: [{ ...item, twoFactorEnabled: true }] }, true);
+  const { container, i18n, router } = fixture;
+  expect(container.querySelector("tbody td:nth-child(4)")?.textContent).toBe("Enabled");
+  expect(container.querySelector('button[aria-label^="Sort 2FA"]')).toBeNull();
+  const quick = container.querySelector<HTMLButtonElement>('button[aria-label="Filter 2FA"]');
+  if (!quick) {
+    throw new Error("Expected generated 2FA quick filter");
+  }
+  await act(async () => quick.click());
+  await selectTwoFactor("Off");
+  await act(async () =>
+    [...document.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent === "Apply")
+      ?.click(),
+  );
+  await vi.waitFor(() => expect(router.state.location.search.twoFactorEnabled).toBe(false));
+  expect(fixture.input()?.filter?.rules).toStrictEqual([
+    { field: "twoFactorEnabled", operator: "=", value: false },
+  ]);
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('button[aria-label^="Filters"]')?.click(),
+  );
+  await selectTwoFactor("Enabled", container);
+  await act(async () =>
+    [...container.querySelectorAll<HTMLButtonElement>('button[type="submit"]')]
+      .find((button) => button.textContent === "Search")
+      ?.click(),
+  );
+  await vi.waitFor(() => expect(router.state.location.search.twoFactorEnabled).toBe(true));
+  await selectTwoFactor("Off", container);
+  await act(async () =>
+    [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+      .find((button) => button.textContent === "Condition builder")
+      ?.click(),
+  );
+  await vi.waitFor(() =>
+    expect(container.querySelector('button[title="Add rule"]')).not.toBeNull(),
+  );
+  await act(async () =>
+    [...container.querySelectorAll<HTMLButtonElement>('button[type="submit"]')]
+      .find((button) => button.textContent === "Apply")
+      ?.click(),
+  );
+  await vi.waitFor(() => expect(router.state.location.search.filter).toBeDefined());
+  expect(router.state.location.search).not.toHaveProperty("twoFactorEnabled");
+  expect(fixture.input()?.filter?.rules).toStrictEqual([
+    { field: "twoFactorEnabled", operator: "=", value: false },
+  ]);
+  await act(async () => i18n.changeLanguage("zh-CN"));
+  expect(container.querySelector("tbody td:nth-child(4)")?.textContent).toBe("已启用");
+  expect(container.textContent).toContain("未启用");
+});
+
 it("declares the approved fixed widths and visible localized default end-pinned actions", async () => {
   const { container, i18n } = await mount();
   const table = container.querySelector("table");
   expect(
-    [0, 1, 2, 3, 4, 5, 6].map((index) => table?.style.getPropertyValue(`--col-${index}-size`)),
-  ).toStrictEqual(["280px", "280px", "208px", "192px", "192px", "240px", "96px"]);
-  expect(table?.style.getPropertyValue("--table-size")).toBe("1488px");
+    [0, 1, 2, 3, 4, 5, 6, 7].map((index) => table?.style.getPropertyValue(`--col-${index}-size`)),
+  ).toStrictEqual(["280px", "280px", "208px", "144px", "192px", "192px", "240px", "96px"]);
+  expect(table?.style.getPropertyValue("--table-size")).toBe("1632px");
   expect(container.querySelector("thead th:last-child")?.textContent).toBe("Actions");
   expect(container.querySelector("thead th:last-child .sr-only")).toBeNull();
   expect(container.querySelector("tbody td:last-child")?.getAttribute("style")).toContain("sticky");
@@ -256,7 +341,7 @@ it("uses shared created/status cells and highlights custom name/email without ch
   expect(container.querySelector("tbody time")?.getAttribute("datetime")).toBe(
     "2026-10-07T00:00:00.000Z",
   );
-  expect(container.querySelector("table")?.style.getPropertyValue("--col-3-size")).toBe("192px");
+  expect(container.querySelector("table")?.style.getPropertyValue("--col-4-size")).toBe("192px");
   await act(async () => {
     await i18n.changeLanguage("zh-CN");
   });
@@ -286,7 +371,16 @@ it("renders role summaries for user.read without granting assignment or role cat
   });
   expect(
     Array.from(container.querySelectorAll("thead th"), (header) => header.textContent),
-  ).toStrictEqual(["Name", "Email", "Status", "Created at", "Last sign-in", "Roles", "Actions"]);
+  ).toStrictEqual([
+    "Name",
+    "Email",
+    "Status",
+    "2FA",
+    "Created at",
+    "Last sign-in",
+    "Roles",
+    "Actions",
+  ]);
   const trigger = container.querySelector<HTMLButtonElement>(`[data-row-action-id="${item.id}"]`);
   if (!trigger) {
     throw new Error("Expected the existing Users row menu");
@@ -322,6 +416,7 @@ const LOG_ROWS: z.output<typeof userSearchConfig.offsetOutput> = {
       email: "deleted@example.test",
       status: "deleted",
       isSuperAdmin: false,
+      twoFactorEnabled: false,
       roles: [],
       lastSignInAt: null,
       createdAt: "2026-10-06T00:00:00Z",
@@ -332,6 +427,7 @@ const LOG_ROWS: z.output<typeof userSearchConfig.offsetOutput> = {
       email: "protected@example.test",
       status: "active",
       isSuperAdmin: true,
+      twoFactorEnabled: false,
       roles: [],
       lastSignInAt: null,
       createdAt: "2026-10-05T00:00:00Z",
@@ -431,6 +527,7 @@ it("opens the operation log filtered to any listed user only for log readers", a
 
 it("derives nullable last-sign-in column metadata and localized Never from the public search config", async () => {
   const { container, i18n } = await mount();
+  expect(container.querySelector("tbody td:nth-child(4)")?.textContent).toBe("Off");
   expect(container.querySelector("thead")?.textContent).toContain("Last sign-in");
   expect(container.querySelector("tbody")?.textContent).toContain("Never");
   expect(userSearchConfig.fields.lastSignInAt).toMatchObject({
@@ -439,6 +536,7 @@ it("derives nullable last-sign-in column metadata and localized Never from the p
     valueType: "dateTime",
   });
   await act(async () => i18n.changeLanguage("zh-CN"));
+  expect(container.querySelector("tbody td:nth-child(4)")?.textContent).toBe("未启用");
   expect(container.querySelector("tbody")?.textContent).toContain("从未");
 });
 

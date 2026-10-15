@@ -39,6 +39,7 @@ it("declares a valid policy for every implemented procedure and only two setup e
   expect(publicPaths).toStrictEqual(["account.signInOptions"]);
   expect(paths.sort()).toStrictEqual([
     "account.completePasswordSetup",
+    "account.getTwoFactorStatus",
     "account.listSecurityActivity",
     "account.listSessions",
     "account.me",

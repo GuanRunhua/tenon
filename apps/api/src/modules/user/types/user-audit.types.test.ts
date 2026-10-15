@@ -33,6 +33,7 @@ it("limits user changes to the six approved fields and their scalar types", () =
 it("keeps success and failure details separate and excludes credentials and unknown fields", () => {
   expectTypeOf<SuccessDetails>().toEqualTypeOf<{
     setupEmailRequested?: boolean;
+    twoFactorCleared?: boolean;
     revokedSessionCount?: number;
   }>();
   expectTypeOf<FailureDetails>().toEqualTypeOf<{ email: string }>();

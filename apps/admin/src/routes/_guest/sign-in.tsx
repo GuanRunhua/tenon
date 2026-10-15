@@ -1,6 +1,6 @@
 import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
@@ -15,6 +15,7 @@ import { DocumentTitle } from "#/components/layout/document-title/document-title
 import { Button } from "#/components/ui/button.tsx";
 import { CardContent, CardDescription, CardHeader } from "#/components/ui/card.tsx";
 import { useGetSignInOptions } from "#/lib/apis/account/get-sign-in-options.api.ts";
+import { useSendTwoFactorEmail } from "#/lib/apis/auth/send-two-factor-email.api.ts";
 import { useSignIn } from "#/lib/apis/auth/sign-in.api.ts";
 import {
   getErrorMessage,
@@ -22,6 +23,8 @@ import {
   isUnconfirmedWrite,
 } from "#/lib/utils/error-message.util.ts";
 import { getSafeReturnPath } from "#/lib/utils/return-path.util.ts";
+
+import { SignInTwoFactor } from "./-components/sign-in-two-factor/sign-in-two-factor.tsx";
 
 const SIGN_IN_REASONS = ["expired", "disabled", "password-reset"] as const;
 
@@ -60,13 +63,29 @@ function SignInPage() {
   const { redirect: returnTo, reason } = Route.useSearch();
   const navigate = useNavigate();
   const signInOptions = useGetSignInOptions();
+  const isMounted = useRef(false);
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
   const [hasCompleted, setHasCompleted] = useState(false);
+  const [challenge, setChallenge] = useState<{
+    email: string;
+    methods: string[];
+    initialEmailSend?: Promise<void>;
+  }>();
+  const sendEmail = useSendTwoFactorEmail();
   // A successful session can retry its navigation without repeating sign-in.
   async function continueToPage() {
     await navigate({ href: getSafeReturnPath(returnTo) });
   }
   const signIn = useSignIn({
     onSuccess: async () => {
+      if (!isMounted.current) {
+        return;
+      }
       setHasCompleted(true);
       await continueToPage();
     },
@@ -75,9 +94,26 @@ function SignInPage() {
     defaultValues: { email: "", password: "" },
     validationLogic: revalidateLogic(),
     validators: { onDynamic: signInFormSchema },
-    onSubmit: ({ value }) => {
+    onSubmit: async ({ value }) => {
       if (!hasCompleted && !isUnconfirmedWrite(signIn.error)) {
-        signIn.mutate(value);
+        try {
+          const result = await signIn.mutateAsync(value);
+          if (!isMounted.current) {
+            return;
+          }
+          if (result) {
+            form.setFieldValue("password", "");
+            const methods = result.twoFactorMethods;
+            const initialEmailSend =
+              !methods.includes("totp") && methods.includes("otp")
+                ? sendEmail.mutateAsync()
+                : undefined;
+            void initialEmailSend?.catch(() => undefined);
+            setChallenge({ email: value.email, methods, initialEmailSend });
+          }
+        } catch {
+          // Query retains the structured failure for the password form.
+        }
       }
     },
   });
@@ -87,16 +123,32 @@ function SignInPage() {
       <DocumentTitle page={t("signIn.title")} />
       <CardHeader>
         <h1 className="text-2xl font-semibold tracking-tight">{t("signIn.title")}</h1>
-        <CardDescription>{t("signIn.description")}</CardDescription>
+        <CardDescription>
+          {t(challenge ? "twoFactor.description" : "signIn.description")}
+        </CardDescription>
       </CardHeader>
       <CardContent>
-        {hasCompleted ? (
+        {hasCompleted && (
           <CompletedAction
             isPending={signIn.isPending}
             hasFailed={signIn.isError}
             onContinue={continueToPage}
           />
-        ) : (
+        )}
+        {!hasCompleted && challenge && (
+          <SignInTwoFactor
+            email={challenge.email}
+            methods={challenge.methods}
+            initialEmailSend={challenge.initialEmailSend}
+            onContinue={continueToPage}
+            onBack={() => {
+              setChallenge(undefined);
+              signIn.reset();
+              form.reset({ email: challenge.email, password: "" }, { keepDefaultValues: true });
+            }}
+          />
+        )}
+        {!hasCompleted && !challenge && (
           <>
             <FormMessage
               tone={signIn.isError || reason === "disabled" ? "error" : "info"}

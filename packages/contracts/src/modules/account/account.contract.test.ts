@@ -10,18 +10,20 @@ import {
   revokeSessionInputSchema,
   revokeOtherSessionsOutputSchema,
 } from "./schemas/account-sessions.schema.ts";
+import { twoFactorStatusOutputSchema } from "./schemas/two-factor-status.schema.ts";
 import { updateProfileInputSchema } from "./schemas/update-profile.schema.ts";
 
-it("exposes five full-authentication self-service operations beside the existing five", () => {
-  expect(Object.keys(accountContract)).toHaveLength(10);
+it("exposes six full-authentication self-service operations beside the existing five", () => {
+  expect(Object.keys(accountContract)).toHaveLength(11);
   const operations = [
+    "getTwoFactorStatus",
     "updateProfile",
     "listSecurityActivity",
     "listSessions",
     "revokeSession",
     "revokeOtherSessions",
   ] as const;
-  expect(operations).toHaveLength(5);
+  expect(operations).toHaveLength(6);
   for (const operation of operations) {
     expect(getAccess(accountContract[operation])).toStrictEqual({
       authorization: AUTHORIZATION.NONE,
@@ -29,6 +31,9 @@ it("exposes five full-authentication self-service operations beside the existing
   }
   expect(accountContract.updateProfile["~orpc"].outputSchemas).toStrictEqual([
     accountMeOutputSchema,
+  ]);
+  expect(accountContract.getTwoFactorStatus["~orpc"].outputSchemas).toStrictEqual([
+    twoFactorStatusOutputSchema,
   ]);
 });
 

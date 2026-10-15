@@ -75,6 +75,71 @@ async function resetToken(userId: string) {
   });
   return token;
 }
+it("records authenticator additions and exposes them through management and safe self history", async () => {
+  const account = await createUser();
+  const cookie = await signIn(account);
+  const before = await runtime.db.query.users.findFirst({ where: { id: account.user.id } });
+  const requestId = crypto.randomUUID();
+  await recordSecurityAudit(
+    runtime.db,
+    { requestId, ipAddress: "192.0.2.99", userAgent: "Authenticator owner" },
+    { action: "user.addAuthenticator", outcome: "success", userId: account.user.id },
+  );
+  const stored = await runtime.db.query.auditLogs.findFirst({ where: { requestId } });
+  expect(stored).toMatchObject({
+    actorId: account.user.id,
+    targetId: account.user.id,
+    targetType: "user",
+    action: "user.addAuthenticator",
+    outcome: "success",
+    errorCode: null,
+    details: {},
+  });
+  expect(
+    (await runtime.db.query.users.findFirst({ where: { id: account.user.id } }))?.lastSignInAt,
+  ).toStrictEqual(before?.lastSignInAt);
+  const activity = await createRpcClient(runtime.request, { cookie }).account.listSecurityActivity(
+    {},
+  );
+  const item = activity.items.find((item) => item.id === stored?.id);
+  expect(item).toStrictEqual({
+    id: stored?.id,
+    occurredAt: stored?.occurredAt.toISOString(),
+    action: "user.addAuthenticator",
+    outcome: "success",
+    errorCode: null,
+    ipAddress: "192.0.2.99",
+    userAgent: "Authenticator owner",
+    administratorName: null,
+    revokedSessionCount: null,
+    affectedUserAgent: null,
+  });
+  const administrator = await createUser();
+  await runtime.db
+    .update(users)
+    .set({ isSuperAdmin: true })
+    .where(eq(users.id, administrator.user.id));
+  const administratorCookie = await signIn(administrator);
+  const management = await createRpcClient(runtime.request, {
+    cookie: administratorCookie,
+  }).auditLog.list({
+    pagination: "cursor",
+    targetId: account.user.id,
+    filter: {
+      combinator: "and",
+      rules: [{ field: "action", operator: "=", value: "user.addAuthenticator" }],
+    },
+  });
+  expect(management.items).toHaveLength(1);
+  expect(management.items[0]).toMatchObject({
+    id: stored?.id,
+    action: "user.addAuthenticator",
+    actorId: account.user.id,
+    actorName: account.user.name,
+    target: { type: "user", name: account.user.name, email: account.user.email, deleted: false },
+    details: {},
+  });
+});
 it("records known-account failures anonymously without retaining attempted email, and awaits sign-in stamp", async () => {
   const account = await createUser(true);
   const unknown = await request(

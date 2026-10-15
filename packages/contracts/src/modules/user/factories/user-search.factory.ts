@@ -10,6 +10,7 @@ const baseUserSearchConfig = createSearchConfig({
   fields: {
     name: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true, sort: true },
     email: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true },
+    twoFactorEnabled: { valueType: VALUE_TYPES.BOOLEAN, search: true },
     status: { valueType: VALUE_TYPES.ENUM, search: true },
     createdAt: { valueType: VALUE_TYPES.DATE_TIME, search: true, sort: true },
     lastSignInAt: { valueType: VALUE_TYPES.DATE_TIME, search: true, sort: true },

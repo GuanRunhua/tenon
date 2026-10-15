@@ -2,7 +2,14 @@ import { defineRelations } from "drizzle-orm";
 
 import { userPreferences } from "./schema/account.table.ts";
 import { auditLogs } from "./schema/audit-log.table.ts";
-import { users, sessions, accounts, verifications, rateLimits } from "./schema/auth.table.ts";
+import {
+  users,
+  sessions,
+  accounts,
+  verifications,
+  rateLimits,
+  twoFactors,
+} from "./schema/auth.table.ts";
 import { roles, rolePermissions, userRoles } from "./schema/role.table.ts";
 
 export const relations = defineRelations(
@@ -12,6 +19,7 @@ export const relations = defineRelations(
     accounts,
     verifications,
     rateLimits,
+    twoFactors,
     userPreferences,
     auditLogs,
     roles,
@@ -29,6 +37,7 @@ export const relations = defineRelations(
         from: r.users.id,
         to: r.sessions.userId,
       }),
+      twoFactors: r.many.twoFactors({ from: r.users.id, to: r.twoFactors.userId }),
       accounts: r.many.accounts({
         from: r.users.id,
         to: r.accounts.userId,
@@ -56,6 +65,7 @@ export const relations = defineRelations(
         to: r.users.id,
       }),
     },
+    twoFactors: { user: r.one.users({ from: r.twoFactors.userId, to: r.users.id }) },
     accounts: {
       user: r.one.users({
         from: r.accounts.userId,

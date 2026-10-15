@@ -28,6 +28,9 @@ it("preserves recorded zero and exposes no identity, request or credential mater
     affectedUserAgent: null,
   };
   expect(securityActivitySchema.parse(item)).toStrictEqual(item);
+  expect(securityActivitySchema.parse({ ...item, action: "user.addAuthenticator" }).action).toBe(
+    "user.addAuthenticator",
+  );
   expect(securityActivitySchema.safeParse({ ...item, revokedSessionCount: -1 }).success).toBe(
     false,
   );

@@ -32,7 +32,8 @@
     "removedUserIds": "移除成员",
     "setupEmailRequested": "已请求设置邮件",
     "revokedSessionCount": "退出会话数",
-    "affectedUserAgent": "被退出的设备"
+    "affectedUserAgent": "被退出的设备",
+    "twoFactorCleared": "已清除两步验证"
   },
   "actions": {
     "user": {
@@ -42,7 +43,7 @@
       "enable": "启用用户",
       "delete": "删除用户",
       "restore": "恢复用户",
-      "resetPassword": "重设密码",
+      "resetPassword": "重设登录方式",
       "setRoles": "分配角色",
       "sendSetupEmail": "重发设置邮件",
       "revokeSessions": "登出所有设备",
@@ -51,7 +52,11 @@
       "recoverPassword": "恢复密码",
       "completePasswordSetup": "完成首次密码设置",
       "revokeSession": "退出单台设备",
-      "revokeOtherSessions": "退出其他设备"
+      "revokeOtherSessions": "退出其他设备",
+      "enableTwoFactor": "启用两步验证",
+      "disableTwoFactor": "关闭两步验证",
+      "regenerateBackupCodes": "重新生成备用码",
+      "addAuthenticator": "添加验证器"
     },
     "role": {
       "create": "新建角色",

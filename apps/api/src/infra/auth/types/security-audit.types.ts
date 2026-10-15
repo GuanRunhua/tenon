@@ -7,7 +7,22 @@ export type SecurityAuditEvent =
       errorCode: "INVALID_EMAIL_OR_PASSWORD" | "ACCOUNT_DISABLED";
     }
   | {
-      action: "user.changePassword";
+      action: "user.signIn";
+      outcome: "failure";
+      userId: string;
+      errorCode:
+        | "INVALID_CODE"
+        | "INVALID_BACKUP_CODE"
+        | "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE"
+        | "ACCOUNT_TEMPORARILY_LOCKED";
+    }
+  | {
+      action:
+        | "user.changePassword"
+        | "user.enableTwoFactor"
+        | "user.addAuthenticator"
+        | "user.disableTwoFactor"
+        | "user.regenerateBackupCodes";
       outcome: "failure";
       userId: string;
       errorCode: "INVALID_PASSWORD";
@@ -17,7 +32,11 @@ export type SecurityAuditEvent =
         | "user.signIn"
         | "user.changePassword"
         | "user.recoverPassword"
-        | "user.completePasswordSetup";
+        | "user.completePasswordSetup"
+        | "user.enableTwoFactor"
+        | "user.addAuthenticator"
+        | "user.disableTwoFactor"
+        | "user.regenerateBackupCodes";
       outcome: "success";
       userId: string;
     };

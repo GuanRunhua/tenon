@@ -6,6 +6,7 @@ import {
   completePasswordSetup,
   getCurrentAccount,
   getSignInOptions,
+  getTwoFactorStatus,
   updateLocale,
   updatePreferences,
   updateProfile,
@@ -34,6 +35,9 @@ export const accountRouter = {
   ),
   signInOptions: os.account.signInOptions.handler(({ context }) =>
     getSignInOptions(context.config),
+  ),
+  getTwoFactorStatus: os.account.getTwoFactorStatus.handler(({ context }) =>
+    getTwoFactorStatus(context.db, context.auth, context.actor),
   ),
   updateProfile: os.account.updateProfile.handler(({ context, input }) =>
     updateProfile(context.db, context.actor, context.sessionId, createAuditRequest(context), input),

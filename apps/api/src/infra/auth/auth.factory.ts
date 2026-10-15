@@ -1,6 +1,6 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { APIError, BASE_ERROR_CODES, betterAuth } from "better-auth";
-import { admin } from "better-auth/plugins";
+import { admin, twoFactor } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 import { tryGetContext } from "hono/context-storage";
 
@@ -15,6 +15,7 @@ import { TENON_ERRORS } from "@tenon/exceptions";
 import { createSecurityAudit } from "./factories/security-audit.factory.ts";
 import { createPasswordResetMessage } from "./templates/password-reset.template.ts";
 import { createPasswordSetupMessage } from "./templates/password-setup.template.ts";
+import { createTwoFactorCodeMessage } from "./templates/two-factor-code.template.ts";
 import type { AuthObservationVariables } from "./types/auth-observation.types.ts";
 import type { RecordSecurityAudit } from "./types/security-audit.types.ts";
 import { getAccountState } from "./utils/account-state.util.ts";
@@ -37,6 +38,7 @@ export function createAuth(
   recordSecurityAudit?: RecordSecurityAudit,
 ) {
   return betterAuth({
+    appName: "Tenon",
     baseURL: config.BETTER_AUTH_URL,
     basePath: "/api/auth",
     secret: config.BETTER_AUTH_SECRET,
@@ -122,7 +124,21 @@ export function createAuth(
       database: { generateId: false },
       ipAddress: { ipAddressHeaders: [config.TRUSTED_IP_HEADER] },
     },
-    plugins: [admin(), createSecurityAudit(config.TRUSTED_IP_HEADER, recordSecurityAudit)],
+    plugins: [
+      admin(),
+      twoFactor({
+        backupCodeOptions: { amount: 10 },
+        ...(sendMail && {
+          otpOptions: {
+            storeOTP: "hashed",
+            sendOTP: async ({ user, otp }) => {
+              await sendMail(createTwoFactorCodeMessage(user.email, otp));
+            },
+          },
+        }),
+      }),
+      createSecurityAudit(config.TRUSTED_IP_HEADER, recordSecurityAudit),
+    ],
     onAPIError: { onError: observeAuthError },
     // The request boundary owns diagnostics; the library logger only hands raw errors to that record.
     logger: { level: "error", log: keepAuthLibraryError },

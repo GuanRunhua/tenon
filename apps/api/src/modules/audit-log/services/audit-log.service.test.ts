@@ -30,7 +30,7 @@ it("preserves explicit changes, success details and failure details through the 
   type RunUserOperation = typeof auditService.runAuditedOperation<
     UserTarget,
     UserAuditChanges,
-    { setupEmailRequested?: boolean; revokedSessionCount?: number },
+    { setupEmailRequested?: boolean; twoFactorCleared?: boolean; revokedSessionCount?: number },
     { email: string }
   >;
   expectTypeOf<Parameters<RunUserOperation>[2]>().toEqualTypeOf<UserAuditOperationMetadata>();

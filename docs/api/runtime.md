@@ -14,7 +14,7 @@ The [seed entry](../../apps/api/src/seed-super-admin.ts) is a Node-only command 
 
 [The configuration schema](../../apps/api/src/infra/config/schemas/config.schema.ts) validates the PostgreSQL URL, HTTP(S) public origin, authentication secret of at least 32 characters, trusted IP header, version and commit. Log level defaults to `info`. Workers obtain the database URL from the Hyperdrive binding.
 
-`APP_ENV` names the environment, `development`, `test` or `production`, and defaults to `production`. `MAIL_PROVIDER` selects the mail provider. The only one, `log`, writes every message, reset links included, to the log, so validation rejects it when `APP_ENV` is `production` or unset. With `MAIL_PROVIDER` unset there is no provider: password reset is unavailable, and `account.signInOptions` reports it.
+`APP_ENV` names the environment, `development`, `test` or `production`, and defaults to `production`. `MAIL_PROVIDER` selects the mail provider. The only one, `log`, writes every message, reset links and second-factor codes included, to the log, so validation rejects it when `APP_ENV` is `production` or unset. With `MAIL_PROVIDER` unset there is no provider: password reset and email second-factor codes are unavailable; `account.signInOptions` reports `canResetPassword` and `canUseEmailCode`. Changing to a real provider requires no two-factor caller change.
 
 Keep the trusted IP header aligned with the deployment: `cf-connecting-ip` on Cloudflare, or the header set by Caddy on the VPS. The [deployment guide](../../deploy/README.md) covers proxy and binding setup.
 
@@ -61,6 +61,30 @@ Diagnostic phases are `auth.callback`, `auth.handler` and `auth.response`. Every
 The last native security hook uses the request-owned normalized ID, trusted IP and User-Agent through the runtime-injected recorder. Successful email sign-in commits its security record and the auth-owned nullable last-sign-in stamp together, preserving user `updatedAt`; rotation/setup and failures do not stamp it. If that transaction fails, the hook deletes the newly created session and throws before cookie delivery. Compensation failure still returns native 500 without a new cookie, keeps a diagnostic and leaves the residual session to expire.
 
 Known-account rejected sign-ins and wrong-current-password changes record best-effort failures. Recorder diagnostics keep the underlying driver fault instead of SQL wrappers that can bind the attempted email; session-compensation diagnostics use the same boundary for tokens. Successful native password change/reset records only after the complete endpoint, including cleanup, succeeds. Partial native faults receive technical diagnostics because credentials may already have changed; they produce no misleading business failure record. [Security-event regressions](regression-checks.md#account-security-events) own these limits and the Node/Worker evidence.
+
+## Two-factor authentication and operator recovery
+
+Better Auth's `twoFactor` plugin uses issuer Tenon, TOTP, ten single-use backup codes and provider-dependent email OTP. Register plugins in `admin → twoFactor → security audit` order. The password step's temporary session is removed before the final audit hook; only completed second-factor sign-in commits its audit and last-sign-in stamp. Enrolment/disable session rotations never count as sign-ins. Native limits remain database-backed: three requests per ten seconds for each two-factor path, a bounded challenge and account lockout. Trusted-device requests are rejected.
+
+Email-only enrolment still confirms the password, creates an unverified TOTP row and backup codes, and proves delivery with a session-mode email code before setting the enabled flag. Once enabled, native enable is rejected with TOTP_ALREADY_ENABLED even while that row remains unverified; it cannot silently replace existing backups. Adding an authenticator uses get-totp-uri plus proof, preserves backups and records user.addAuthenticator once on the first successful connection. Repeat proofs do not create another addition event; its best-effort audit does not stamp sign-in. OTPs are stored hashed. Direct `enable` with `method: "otp"` and session send/verify without the required factor row are rejected. OTP verification also requires the actual plugin’s delivery capability: without it, Better Auth defaults to plaintext comparison, so a formerly stored hash must never be accepted as a submitted code. Removing the provider leaves email-only accounts dependent on saved backup codes or recovery; do not remove delivery while those users lack a recovery path.
+
+`BETTER_AUTH_SECRET` encrypts TOTP secrets and backup-code lists and signs authentication cookies. A routine secret change is therefore a credential migration: existing encrypted factors become unreadable and existing cookies are invalidated. Newly issued hashed email OTP can still authenticate when delivery exists, but cannot recover the unreadable TOTP or backup-code list (including its count). This task retains a single secret and adds no versioned-key migration. Coordinate recovery/re-enrolment before rotation; never assume an application rollback or changing this value is harmless. Do not log or copy factor secrets into incident notes.
+
+Administrators recover eligible ordinary users with **Reset sign-in methods**, under the existing `user.resetPassword` permission. It replaces the initial password, clears two-factor protection/backup codes and revokes sessions in the same audited transaction. Super administrators remain protected from that RPC. An operator with direct database access can recover one affected super administrator, using a verified UUID in place of the placeholder:
+
+```sql
+BEGIN;
+SELECT id FROM users WHERE id = '00000000-0000-0000-0000-000000000000' FOR UPDATE;
+UPDATE users SET two_factor_enabled = false
+WHERE id = '00000000-0000-0000-0000-000000000000';
+DELETE FROM two_factors WHERE user_id = '00000000-0000-0000-0000-000000000000';
+DELETE FROM sessions WHERE user_id = '00000000-0000-0000-0000-000000000000';
+DELETE FROM verifications
+WHERE value = '00000000-0000-0000-0000-000000000000' AND identifier LIKE '2fa-%';
+COMMIT;
+```
+
+Confirm the intended row before committing. This manual operator recovery is outside the application audit trail; record the operational action separately without secrets. The user signs in with their existing password and enrols again. The flag and factor deletion must commit together. New application writes require the additive auth migration first. Rolling back to an API without the plugin bypasses enrolled users' second-factor protection; prefer forward repair, or suspend sign-in while arranging recovery.
 
 ## Worker builds
 

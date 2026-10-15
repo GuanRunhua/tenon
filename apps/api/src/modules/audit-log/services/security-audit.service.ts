@@ -14,7 +14,7 @@ export async function recordSecurityAudit(
   event: SecurityAuditEvent,
 ) {
   let userId: string;
-  if (event.action === "user.signIn" && event.outcome === "failure") {
+  if (event.action === "user.signIn" && event.outcome === "failure" && "email" in event) {
     const existingId = await findAuthUserIdByEmail(db, event.email);
     if (!existingId) {
       return;

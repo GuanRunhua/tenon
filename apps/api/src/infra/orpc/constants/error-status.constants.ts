@@ -8,6 +8,19 @@ type ApiErrorCode = Exclude<
   | typeof TENON_ERRORS.INVALID_PASSWORD.code
   | typeof TENON_ERRORS.RESET_PASSWORD_DISABLED.code
   | typeof TENON_ERRORS.TOO_MANY_REQUESTS.code
+  | typeof TENON_ERRORS.INVALID_CODE.code
+  | typeof TENON_ERRORS.INVALID_BACKUP_CODE.code
+  | typeof TENON_ERRORS.TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE.code
+  | typeof TENON_ERRORS.INVALID_TWO_FACTOR_COOKIE.code
+  | typeof TENON_ERRORS.OTP_HAS_EXPIRED.code
+  | typeof TENON_ERRORS.TOTP_ALREADY_ENABLED.code
+  | typeof TENON_ERRORS.TWO_FACTOR_NOT_ENABLED.code
+  | typeof TENON_ERRORS.OTP_NOT_CONFIGURED.code
+  | typeof TENON_ERRORS.OTP_NOT_ENABLED.code
+  | typeof TENON_ERRORS.TOTP_NOT_ENABLED.code
+  | typeof TENON_ERRORS.TOTP_NOT_CONFIGURED.code
+  | typeof TENON_ERRORS.BACKUP_CODES_NOT_ENABLED.code
+  | typeof TENON_ERRORS.ACCOUNT_TEMPORARILY_LOCKED.code
 >;
 
 // Better Auth owns its native responses; every code projected by our API has an explicit status.

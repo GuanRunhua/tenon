@@ -23,6 +23,19 @@ const ERROR_KEYS = {
   [TENON_ERRORS.INVALID_PASSWORD.code]: "common:errors.invalidPassword",
   [TENON_ERRORS.RESET_PASSWORD_DISABLED.code]: "common:errors.resetUnavailable",
   [TENON_ERRORS.TOO_MANY_REQUESTS.code]: "common:errors.tooManyAttempts",
+  [TENON_ERRORS.INVALID_CODE.code]: "common:errors.invalidCode",
+  [TENON_ERRORS.INVALID_BACKUP_CODE.code]: "common:errors.invalidBackupCode",
+  [TENON_ERRORS.TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE.code]: "common:errors.twoFactorAttempts",
+  [TENON_ERRORS.INVALID_TWO_FACTOR_COOKIE.code]: "common:errors.twoFactorExpired",
+  [TENON_ERRORS.OTP_HAS_EXPIRED.code]: "common:errors.emailCodeExpired",
+  [TENON_ERRORS.TOTP_ALREADY_ENABLED.code]: "common:errors.authenticatorAlreadyEnabled",
+  [TENON_ERRORS.TWO_FACTOR_NOT_ENABLED.code]: "common:errors.twoFactorNotEnabled",
+  [TENON_ERRORS.OTP_NOT_CONFIGURED.code]: "common:errors.emailCodeUnavailable",
+  [TENON_ERRORS.OTP_NOT_ENABLED.code]: "common:errors.emailCodeUnavailable",
+  [TENON_ERRORS.TOTP_NOT_ENABLED.code]: "common:errors.authenticatorNotEnabled",
+  [TENON_ERRORS.TOTP_NOT_CONFIGURED.code]: "common:errors.authenticatorUnavailable",
+  [TENON_ERRORS.BACKUP_CODES_NOT_ENABLED.code]: "common:errors.backupCodesUnavailable",
+  [TENON_ERRORS.ACCOUNT_TEMPORARILY_LOCKED.code]: "common:errors.twoFactorLocked",
   [TENON_ERRORS.PASSWORD_REUSED.code]: "common:errors.passwordReused",
   [TENON_ERRORS.PASSWORD_SETUP_NOT_REQUIRED.code]: "common:errors.passwordAlreadySet",
   [TENON_ERRORS.USER_PROTECTED.code]: "common:errors.userProtected",
@@ -54,6 +67,8 @@ type FieldKey =
   | (typeof FIELD_KEYS)[keyof typeof FIELD_KEYS]
   | typeof ERROR_KEYS.PASSWORD_REUSED
   | typeof ERROR_KEYS.INVALID_PASSWORD
+  | typeof ERROR_KEYS.INVALID_CODE
+  | typeof ERROR_KEYS.INVALID_BACKUP_CODE
   | "common:validation.minValueExclusive"
   | "common:validation.maxValueExclusive"
   | "common:validation.required"
@@ -105,7 +120,9 @@ export function getFieldErrorMessage(errors: readonly unknown[], translate: Tran
   if (
     error instanceof TenonRemoteException &&
     (error.code === TENON_ERRORS.PASSWORD_REUSED.code ||
-      error.code === TENON_ERRORS.INVALID_PASSWORD.code)
+      error.code === TENON_ERRORS.INVALID_PASSWORD.code ||
+      error.code === TENON_ERRORS.INVALID_CODE.code ||
+      error.code === TENON_ERRORS.INVALID_BACKUP_CODE.code)
   ) {
     return translate(ERROR_KEYS[error.code]);
   }

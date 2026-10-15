@@ -9,10 +9,25 @@ const authErrorSchema = z.object({ code: z.string().optional() });
 const AUTH_ERRORS = [
   TENON_ERRORS.INVALID_EMAIL_OR_PASSWORD,
   TENON_ERRORS.ACCOUNT_DISABLED,
+  TENON_ERRORS.UNAUTHORIZED,
+  TENON_ERRORS.PASSWORD_SETUP_REQUIRED,
   TENON_ERRORS.INVALID_TOKEN,
   TENON_ERRORS.INVALID_PASSWORD,
   TENON_ERRORS.RESET_PASSWORD_DISABLED,
   TENON_ERRORS.TOO_MANY_REQUESTS,
+  TENON_ERRORS.INVALID_CODE,
+  TENON_ERRORS.INVALID_BACKUP_CODE,
+  TENON_ERRORS.TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE,
+  TENON_ERRORS.INVALID_TWO_FACTOR_COOKIE,
+  TENON_ERRORS.OTP_HAS_EXPIRED,
+  TENON_ERRORS.TOTP_ALREADY_ENABLED,
+  TENON_ERRORS.TWO_FACTOR_NOT_ENABLED,
+  TENON_ERRORS.OTP_NOT_CONFIGURED,
+  TENON_ERRORS.OTP_NOT_ENABLED,
+  TENON_ERRORS.TOTP_NOT_ENABLED,
+  TENON_ERRORS.TOTP_NOT_CONFIGURED,
+  TENON_ERRORS.BACKUP_CODES_NOT_ENABLED,
+  TENON_ERRORS.ACCOUNT_TEMPORARILY_LOCKED,
 ];
 
 // Native Auth answers with JSON or an empty body, success or failure; any other nonempty body is a
@@ -68,11 +83,13 @@ export function toAuthException(error: unknown, response: Response) {
   if (isGatewayStatus(status)) {
     return new TenonCommunicationException("gateway", { cause: error });
   }
+  const nativeDefinition =
+    AUTH_ERRORS.find((entry) => parsed.success && entry.code === parsed.data.code) ??
+    TENON_ERRORS.INTERNAL_SERVER_ERROR;
   const definition =
-    status === 429
+    status === 429 && nativeDefinition.code !== TENON_ERRORS.ACCOUNT_TEMPORARILY_LOCKED.code
       ? TENON_ERRORS.TOO_MANY_REQUESTS
-      : (AUTH_ERRORS.find((entry) => parsed.success && entry.code === parsed.data.code) ??
-        TENON_ERRORS.INTERNAL_SERVER_ERROR);
+      : nativeDefinition;
   return new TenonRemoteException(
     {
       code: definition.code,

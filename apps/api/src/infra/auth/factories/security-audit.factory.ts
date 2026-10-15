@@ -1,5 +1,5 @@
 import type { BetterAuthPlugin } from "better-auth";
-import { createAuthMiddleware, isAPIError } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
 import { DrizzleQueryError } from "drizzle-orm";
 import { tryGetContext } from "hono/context-storage";
 
@@ -8,7 +8,25 @@ import type {
   RecordSecurityAudit,
   SecurityAuditEvent,
 } from "#/infra/auth/types/security-audit.types.ts";
+import { getAccountState } from "#/infra/auth/utils/account-state.util.ts";
 import { keepAuthLibraryError } from "#/infra/auth/utils/auth-error.util.ts";
+import { USER_STATUS } from "@tenon/contracts/schemas";
+
+const VERIFY_PATHS = [
+  "/two-factor/verify-totp",
+  "/two-factor/verify-otp",
+  "/two-factor/verify-backup-code",
+];
+const PASSWORD_ACTIONS = new Map<
+  string,
+  Extract<SecurityAuditEvent, { errorCode: "INVALID_PASSWORD" }>["action"]
+>([
+  ["/change-password", "user.changePassword"],
+  ["/two-factor/enable", "user.enableTwoFactor"],
+  ["/two-factor/get-totp-uri", "user.enableTwoFactor"],
+  ["/two-factor/disable", "user.disableTwoFactor"],
+  ["/two-factor/generate-backup-codes", "user.regenerateBackupCodes"],
+]);
 
 // Registered last: native successes mean the complete endpoint, including session cleanup, succeeded.
 export function createSecurityAudit(
@@ -18,10 +36,132 @@ export function createSecurityAudit(
   return {
     id: "tenon-security-audit",
     hooks: {
+      before: [
+        {
+          matcher: (context) => context.path?.startsWith("/two-factor/") ?? false,
+          handler: createAuthMiddleware(async (context) => {
+            if (context.body?.trustDevice === true) {
+              throw APIError.from("BAD_REQUEST", {
+                code: "TWO_FACTOR_NOT_ENABLED",
+                message: "Trusted devices are unavailable",
+              });
+            }
+            if (context.path === "/two-factor/enable" && context.body?.method === "otp") {
+              throw APIError.from("BAD_REQUEST", {
+                code: "TWO_FACTOR_NOT_ENABLED",
+                message:
+                  "Confirm your password and verify a code to enable two-factor authentication",
+              });
+            }
+            const session = await getSessionFromCtx(context);
+            let userId = session?.user.id;
+            if (session) {
+              // Full-account lifecycle rules apply to native factor management as to account RPCs.
+              const state = getAccountState({
+                isPasswordSetupRequired: session.user.isPasswordSetupRequired === true,
+                disabledAt: session.user.disabledAt,
+                deletedAt: session.user.deletedAt,
+              });
+              if (state === USER_STATUS.DELETED) {
+                throw APIError.from("UNAUTHORIZED", {
+                  code: "UNAUTHORIZED",
+                  message: "Authentication required",
+                });
+              }
+              if (state === USER_STATUS.DISABLED) {
+                throw APIError.from("FORBIDDEN", {
+                  code: "ACCOUNT_DISABLED",
+                  message: "Account is disabled",
+                });
+              }
+              if (state === USER_STATUS.PASSWORD_SETUP_REQUIRED) {
+                throw APIError.from("FORBIDDEN", {
+                  code: "PASSWORD_SETUP_REQUIRED",
+                  message: "Password setup is required",
+                });
+              }
+              // Email-only factors are unverified; native enable would silently replace their backups.
+              if (context.path === "/two-factor/enable" && session.user.twoFactorEnabled === true) {
+                throw APIError.from("BAD_REQUEST", {
+                  code: "TOTP_ALREADY_ENABLED",
+                  message: "Two-factor authentication is already enabled",
+                });
+              }
+              if (
+                context.path === "/two-factor/verify-totp" &&
+                session.user.twoFactorEnabled === true
+              ) {
+                const factor = await context.context.adapter.findOne<{ verified: boolean }>({
+                  model: "twoFactor",
+                  where: [{ field: "userId", value: session.user.id }],
+                });
+                // Capture the unverified factor before the native endpoint marks it verified.
+                if (factor?.verified === false) {
+                  tryGetContext<{ Variables: AuthObservationVariables }>()?.set(
+                    "addingAuthenticatorUserId",
+                    session.user.id,
+                  );
+                }
+              }
+            } else if (
+              VERIFY_PATHS.includes(context.path ?? "") ||
+              context.path === "/two-factor/send-otp"
+            ) {
+              // Capture identity before the native endpoint can consume its challenge on exhaustion.
+              const cookie = context.context.createAuthCookie("two_factor");
+              const identifier = await context.getSignedCookie(cookie.name, context.context.secret);
+              const challenge = identifier
+                ? await context.context.internalAdapter.findVerificationValue(identifier)
+                : null;
+              const user = challenge
+                ? await context.context.internalAdapter.findUserById(challenge.value)
+                : null;
+              userId = user?.id;
+              if (VERIFY_PATHS.includes(context.path ?? "") && userId) {
+                tryGetContext<{ Variables: AuthObservationVariables }>()?.set(
+                  "twoFactorSignInUserId",
+                  userId,
+                );
+              }
+            }
+            // Provider removal must not turn the native hashed-code verifier into plain comparison.
+            if (
+              context.path === "/two-factor/verify-otp" &&
+              !context.context.getPlugin("two-factor")?.options?.otpOptions?.sendOTP
+            ) {
+              throw APIError.from("BAD_REQUEST", {
+                code: "OTP_NOT_CONFIGURED",
+                message: "Email codes are unavailable",
+              });
+            }
+            if (
+              userId &&
+              (context.path === "/two-factor/send-otp" || context.path === "/two-factor/verify-otp")
+            ) {
+              const factor = await context.context.adapter.findOne({
+                model: "twoFactor",
+                where: [{ field: "userId", value: userId }],
+              });
+              // A password-confirmed row provides backup codes and prevents stale-reset OTP reuse.
+              if (!factor) {
+                throw APIError.from("BAD_REQUEST", {
+                  code: "TWO_FACTOR_NOT_ENABLED",
+                  message: "Set up two-factor authentication before continuing",
+                });
+              }
+            }
+          }),
+        },
+      ],
       after: [
         {
           matcher: (context) =>
-            ["/sign-in/email", "/change-password", "/reset-password"].includes(context.path ?? ""),
+            [
+              "/sign-in/email",
+              "/reset-password",
+              ...PASSWORD_ACTIONS.keys(),
+              ...VERIFY_PATHS,
+            ].includes(context.path ?? ""),
           handler: createAuthMiddleware(async (context) => {
             const requestContext = tryGetContext<{ Variables: AuthObservationVariables }>();
             if (!requestContext) {
@@ -33,6 +173,7 @@ export function createSecurityAudit(
             const newSession = context.context.newSession;
             const returned = context.context.returned;
             const errorCode = isAPIError(returned) ? returned.body?.code : undefined;
+            const passwordAction = context.path ? PASSWORD_ACTIONS.get(context.path) : undefined;
             let event: SecurityAuditEvent | undefined;
             if (context.path === "/sign-in/email") {
               if (!isAPIError(returned) && newSession) {
@@ -48,16 +189,66 @@ export function createSecurityAudit(
                   errorCode,
                 };
               }
-            } else if (context.path === "/change-password" && context.context.session) {
-              if (!isAPIError(returned)) {
+            } else if (VERIFY_PATHS.includes(context.path ?? "")) {
+              const signInUserId = requestContext.get("twoFactorSignInUserId");
+              const addingAuthenticatorUserId = requestContext.get("addingAuthenticatorUserId");
+              if (signInUserId) {
+                if (!isAPIError(returned) && newSession) {
+                  event = { action: "user.signIn", outcome: "success", userId: newSession.user.id };
+                } else if (
+                  errorCode === "INVALID_CODE" ||
+                  errorCode === "INVALID_BACKUP_CODE" ||
+                  errorCode === "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE" ||
+                  errorCode === "ACCOUNT_TEMPORARILY_LOCKED"
+                ) {
+                  event = {
+                    action: "user.signIn",
+                    outcome: "failure",
+                    userId: signInUserId,
+                    errorCode,
+                  };
+                }
+              } else if (
+                !isAPIError(returned) &&
+                context.path === "/two-factor/verify-totp" &&
+                addingAuthenticatorUserId
+              ) {
                 event = {
-                  action: "user.changePassword",
+                  action: "user.addAuthenticator",
+                  outcome: "success",
+                  userId: addingAuthenticatorUserId,
+                };
+              } else if (
+                !isAPIError(returned) &&
+                context.context.session &&
+                context.path !== "/two-factor/verify-backup-code" &&
+                context.context.session.user.twoFactorEnabled !== true
+              ) {
+                event = {
+                  action: "user.enableTwoFactor",
+                  outcome: "success",
+                  userId: context.context.session.user.id,
+                };
+              }
+            } else if (passwordAction && context.context.session) {
+              const action =
+                context.path === "/two-factor/get-totp-uri" &&
+                context.context.session.user.twoFactorEnabled === true
+                  ? "user.addAuthenticator"
+                  : passwordAction;
+              if (
+                !isAPIError(returned) &&
+                context.path !== "/two-factor/enable" &&
+                context.path !== "/two-factor/get-totp-uri"
+              ) {
+                event = {
+                  action,
                   outcome: "success",
                   userId: context.context.session.user.id,
                 };
               } else if (errorCode === "INVALID_PASSWORD") {
                 event = {
-                  action: "user.changePassword",
+                  action,
                   outcome: "failure",
                   userId: context.context.session.user.id,
                   errorCode,

@@ -20,6 +20,7 @@ import {
   getSessionCookie,
   TEST_ORIGIN,
 } from "#test/runtime.ts";
+import { createTotpCode } from "#test/two-factor.ts";
 import { userSearchConfig } from "@tenon/contracts";
 import { PERMISSION } from "@tenon/contracts/permissions";
 import { appearanceSchema } from "@tenon/contracts/schemas";
@@ -501,6 +502,7 @@ test("user management in the real workerd bundle shares credentials, sessions, l
       name: "Worker-created member",
       status: "password-setup-required",
       isSuperAdmin: false,
+      twoFactorEnabled: false,
       roles: [],
       createdAt: expect.any(String),
       lastSignInAt: expect.any(String),
@@ -1620,5 +1622,324 @@ test("the real Worker awaits security audit/stamp, serves self history and rejec
     ).toStrictEqual(stamp);
   } finally {
     await runtime.pool.query("alter table audit_logs drop constraint worker_security_fault");
+  }
+});
+
+test("the actual Worker bundle enrols TOTP, completes the second step and backup recovery, and resets factors", async () => {
+  const email = `${crypto.randomUUID()}@worker-factor.test`;
+  const password = crypto.randomUUID();
+  const { user } = await runtime.auth.api.createUser({
+    body: { email, password, name: "Worker factor" },
+  });
+  let ip = 1;
+  const send = (path: string, body: unknown, cookie = "") =>
+    requestWorker(
+      createAuthRequest(`/api/auth${path}`, body, { cookie, "x-real-ip": `198.18.60.${ip++}` }),
+    );
+  const login = await send("/sign-in/email", { email, password });
+  const cookie = getSessionCookie(login);
+  const enabled = await send("/two-factor/enable", { password, method: "totp" }, cookie);
+  expect(enabled.status).toBe(200);
+  const data: { totpURI: string; backupCodes: string[] } = await enabled.json();
+  const proof = await send(
+    "/two-factor/verify-totp",
+    { code: createTotpCode(data.totpURI) },
+    cookie,
+  );
+  expect(proof.status).toBe(200);
+  const client = createRpcClient(requestWorker, { cookie: getSessionCookie(proof) });
+  await expect(client.account.getTwoFactorStatus()).resolves.toStrictEqual({
+    twoFactorEnabled: true,
+    hasAuthenticator: true,
+    backupCodesRemaining: 10,
+  });
+  const before = await runtime.db.query.users.findFirst({ where: { id: user.id } });
+  const challenge = await send("/sign-in/email", { email, password });
+  expect(await challenge.json()).toStrictEqual({
+    twoFactorRedirect: true,
+    twoFactorMethods: ["totp"],
+  });
+  expect(
+    (await runtime.db.query.users.findFirst({ where: { id: user.id } }))?.lastSignInAt,
+  ).toStrictEqual(before?.lastSignInAt);
+  const challengeCookie = getSessionCookie(challenge);
+  expect(
+    (await send("/two-factor/verify-totp", { code: "wrong-code" }, challengeCookie)).status,
+  ).toBe(401);
+  expect(
+    (
+      await send(
+        "/two-factor/verify-totp",
+        { code: createTotpCode(data.totpURI), trustDevice: true },
+        challengeCookie,
+      )
+    ).status,
+  ).toBe(400);
+  const completed = await send(
+    "/two-factor/verify-totp",
+    { code: createTotpCode(data.totpURI) },
+    challengeCookie,
+  );
+  expect(completed.status).toBe(200);
+  expect(
+    (await runtime.db.query.users.findFirst({ where: { id: user.id } }))?.lastSignInAt?.getTime(),
+  ).toBeGreaterThan(before?.lastSignInAt?.getTime() ?? 0);
+  const next = await send("/sign-in/email", { email, password });
+  const backup = data.backupCodes[0];
+  if (!backup) {
+    throw new Error("Missing backup code");
+  }
+  const recovered = await send(
+    "/two-factor/verify-backup-code",
+    { code: backup },
+    getSessionCookie(next),
+  );
+  expect(recovered.status).toBe(200);
+  await expect(
+    createRpcClient(requestWorker, {
+      cookie: getSessionCookie(recovered),
+    }).account.getTwoFactorStatus(),
+  ).resolves.toMatchObject({ backupCodesRemaining: 9 });
+  const adminEmail = `${crypto.randomUUID()}@worker-factor.test`;
+  await runtime.auth.api.createUser({
+    body: { email: adminEmail, password, name: "Recovery admin", data: { isSuperAdmin: true } },
+  });
+  const adminLogin = await send("/sign-in/email", { email: adminEmail, password });
+  await createRpcClient(requestWorker, { cookie: getSessionCookie(adminLogin) }).user.resetPassword(
+    { userId: user.id, newPassword: crypto.randomUUID() },
+  );
+  expect(
+    await runtime.db.query.twoFactors.findFirst({ where: { userId: user.id } }),
+  ).toBeUndefined();
+  expect(
+    (await runtime.db.query.users.findFirst({ where: { id: user.id } }))?.twoFactorEnabled,
+  ).toBe(false);
+  expect(
+    (
+      await runtime.db.query.auditLogs.findFirst({
+        where: { targetId: user.id, action: "user.resetPassword" },
+      })
+    )?.details,
+  ).toMatchObject({ twoFactorCleared: true });
+});
+
+test("the actual Worker bundle protects email-only backups and audits only the first authenticator addition", async () => {
+  if (!bundleDirectory) {
+    throw new Error("Worker bundle is unavailable");
+  }
+  const logs: WorkerdStructuredLog[] = [];
+  const { DATABASE_URL, ...bindings } = runtime.config;
+  const mailWorker = new Miniflare(
+    convertV4MiniflareOptions({
+      rootPath: join(bundleDirectory, "worker"),
+      host: "127.0.0.1",
+      port: 0,
+      modules: await readWorkerModules(join(bundleDirectory, "worker")),
+      compatibilityDate: "2026-10-01",
+      compatibilityFlags: ["nodejs_compat"],
+      hyperdrives: { HYPERDRIVE: DATABASE_URL },
+      bindings: { ...bindings, MAIL_PROVIDER: "log" },
+      handleStructuredLogs: (log) => logs.push(log),
+    }),
+  );
+  await mailWorker.ready;
+  let ip = 1;
+  const send = async (path: string, body: unknown, cookie = "") => {
+    const incoming = createAuthRequest(`/api/auth${path}`, body, {
+      cookie,
+      "x-real-ip": `198.18.61.${ip++}`,
+    });
+    const response = await mailWorker.dispatchFetch(incoming.url, {
+      method: "POST",
+      headers: [...incoming.headers],
+      body: await incoming.arrayBuffer(),
+    });
+    return new Response(await response.arrayBuffer(), {
+      status: response.status,
+      headers: [...response.headers],
+    });
+  };
+  const email = `${crypto.randomUUID()}@worker-email-factor.test`;
+  const password = crypto.randomUUID();
+  const { user } = await runtime.auth.api.createUser({
+    body: { email, password, name: "Worker email factor" },
+  });
+  const deliveredCode = () => {
+    const line = logs.findLast((log) => log.message.includes(email));
+    const message: unknown = line ? JSON.parse(line.message) : null;
+    const code =
+      message &&
+      typeof message === "object" &&
+      "text" in message &&
+      typeof message.text === "string"
+        ? message.text.match(/\b\d{6}\b/)?.[0]
+        : undefined;
+    if (!code) {
+      throw new Error("Email code was not delivered");
+    }
+    return code;
+  };
+  try {
+    const login = await send("/sign-in/email", { email, password });
+    const cookie = getSessionCookie(login);
+    expect((await send("/two-factor/send-otp", {}, cookie)).status).toBe(400);
+    const enabled = await send("/two-factor/enable", { password, method: "totp" }, cookie);
+    expect(enabled.status).toBe(200);
+    const initial: { backupCodes: string[] } = await enabled.json();
+    expect((await send("/two-factor/send-otp", {}, cookie)).status).toBe(200);
+    await expect.poll(() => logs.some((log) => log.message.includes(email))).toBe(true);
+    const code = deliveredCode();
+    const stored = await runtime.db.query.verifications.findMany({
+      where: { RAW: (table) => sql`${table.identifier} like ${`2fa-otp-${user.id}!%`}` },
+    });
+    expect(stored).toHaveLength(1);
+    expect(stored.every((row) => !row.value.includes(code))).toBe(true);
+    const proof = await send("/two-factor/verify-otp", { code }, cookie);
+    expect(proof.status).toBe(200);
+    expect(
+      (await runtime.db.query.twoFactors.findFirst({ where: { userId: user.id } }))?.verified,
+    ).toBe(false);
+    const enabledCookie = getSessionCookie(proof);
+    const previousFactor = await runtime.db.query.twoFactors.findFirst({
+      where: { userId: user.id },
+    });
+    const previousUser = await runtime.db.query.users.findFirst({ where: { id: user.id } });
+    const previousSessions = await runtime.db.query.sessions.findMany({
+      where: { userId: user.id },
+      orderBy: { id: "asc" },
+    });
+    const previousAudits = await runtime.db.query.auditLogs.findMany({
+      where: { targetId: user.id },
+      orderBy: { id: "asc" },
+    });
+    const rejected = await send("/two-factor/enable", { password, method: "totp" }, enabledCookie);
+    expect(rejected.status).toBe(400);
+    expect(await rejected.json()).toMatchObject({ code: "TOTP_ALREADY_ENABLED" });
+    expect(getSessionCookie(rejected)).toBe("");
+    expect(
+      JSON.stringify(
+        await runtime.db.query.twoFactors.findFirst({ where: { userId: user.id } }),
+      ) === JSON.stringify(previousFactor),
+    ).toBe(true);
+    expect(
+      JSON.stringify(await runtime.db.query.users.findFirst({ where: { id: user.id } })) ===
+        JSON.stringify(previousUser),
+    ).toBe(true);
+    expect(
+      JSON.stringify(
+        await runtime.db.query.sessions.findMany({
+          where: { userId: user.id },
+          orderBy: { id: "asc" },
+        }),
+      ) === JSON.stringify(previousSessions),
+    ).toBe(true);
+    expect(
+      await runtime.db.query.auditLogs.findMany({
+        where: { targetId: user.id },
+        orderBy: { id: "asc" },
+      }),
+    ).toStrictEqual(previousAudits);
+    const challenge = await send("/sign-in/email", { email, password });
+    expect(await challenge.json()).toStrictEqual({
+      twoFactorRedirect: true,
+      twoFactorMethods: ["otp"],
+    });
+    const challengeCookie = getSessionCookie(challenge);
+    logs.length = 0;
+    expect((await send("/two-factor/send-otp", {}, challengeCookie)).status).toBe(200);
+    await expect.poll(() => logs.some((log) => log.message.includes(email))).toBe(true);
+    const completed = await send(
+      "/two-factor/verify-otp",
+      { code: deliveredCode() },
+      challengeCookie,
+    );
+    expect(completed.status).toBe(200);
+    await expect(
+      createRpcClient(requestWorker, {
+        cookie: getSessionCookie(completed),
+      }).account.getTwoFactorStatus(),
+    ).resolves.toStrictEqual({
+      twoFactorEnabled: true,
+      hasAuthenticator: false,
+      backupCodesRemaining: 10,
+    });
+    const backup = initial.backupCodes[0];
+    if (!backup) {
+      throw new Error("Missing backup code");
+    }
+    const backupChallenge = await send("/sign-in/email", { email, password });
+    const backupProof = await send(
+      "/two-factor/verify-backup-code",
+      { code: backup },
+      getSessionCookie(backupChallenge),
+    );
+    expect(backupProof.status).toBe(200);
+    const signedCookie = getSessionCookie(backupProof);
+    const beforeAddition = await runtime.db.query.users.findFirst({ where: { id: user.id } });
+    const beforeAdditionFactor = await runtime.db.query.twoFactors.findFirst({
+      where: { userId: user.id },
+    });
+    const beforeSignIns = await runtime.db.query.auditLogs.findMany({
+      where: { targetId: user.id, action: "user.signIn" },
+    });
+    expect(
+      (await send("/two-factor/get-totp-uri", { password: "wrong-password" }, signedCookie)).status,
+    ).toBe(400);
+    const uriResponse = await send("/two-factor/get-totp-uri", { password }, signedCookie);
+    expect(uriResponse.status).toBe(200);
+    const uri: { totpURI: string } = await uriResponse.json();
+    expect(
+      (await send("/two-factor/verify-totp", { code: "wrong-code" }, signedCookie)).status,
+    ).toBe(401);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const addition = await send(
+        "/two-factor/verify-totp",
+        { code: createTotpCode(uri.totpURI) },
+        signedCookie,
+      );
+      expect(addition.status).toBe(200);
+      expect(getSessionCookie(addition)).toBe("");
+    }
+    const afterAdditionFactor = await runtime.db.query.twoFactors.findFirst({
+      where: { userId: user.id },
+    });
+    expect(afterAdditionFactor?.verified).toBe(true);
+    expect(afterAdditionFactor?.secret === beforeAdditionFactor?.secret).toBe(true);
+    expect(afterAdditionFactor?.backupCodes === beforeAdditionFactor?.backupCodes).toBe(true);
+    expect(
+      (await runtime.db.query.users.findFirst({ where: { id: user.id } }))?.lastSignInAt,
+    ).toStrictEqual(beforeAddition?.lastSignInAt);
+    expect(
+      await runtime.db.query.auditLogs.findMany({
+        where: { targetId: user.id, action: "user.signIn" },
+      }),
+    ).toStrictEqual(beforeSignIns);
+    const additions = await runtime.db.query.auditLogs.findMany({
+      where: { targetId: user.id, action: "user.addAuthenticator" },
+      orderBy: { occurredAt: "asc", id: "asc" },
+    });
+    expect(additions.map(({ outcome }) => outcome)).toStrictEqual(["failure", "success"]);
+    expect(
+      additions.every(
+        ({ actorId, details }) => actorId === user.id && JSON.stringify(details) === "{}",
+      ),
+    ).toBe(true);
+    const nextChallenge = await send("/sign-in/email", { email, password });
+    const nextProof = await send(
+      "/two-factor/verify-totp",
+      { code: createTotpCode(uri.totpURI) },
+      getSessionCookie(nextChallenge),
+    );
+    expect(nextProof.status).toBe(200);
+    const activity = await createRpcClient(requestWorker, {
+      cookie: getSessionCookie(nextProof),
+    }).account.listSecurityActivity({});
+    expect(
+      activity.items.filter(
+        ({ action, outcome }) => action === "user.addAuthenticator" && outcome === "success",
+      ),
+    ).toHaveLength(1);
+  } finally {
+    await mailWorker.dispose();
   }
 });

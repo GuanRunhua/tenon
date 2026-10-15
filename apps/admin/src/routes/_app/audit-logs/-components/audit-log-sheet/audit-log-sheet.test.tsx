@@ -313,3 +313,59 @@ it("retains count zero and separately labels the affected device, while legacy m
   });
   expect(legacy.querySelector('section[aria-label="Event information"]')).toBeNull();
 });
+
+it("reads credential-reset 2FA impact as true, false or historically absent in both languages", async () => {
+  const cases = [
+    { language: "en", cleared: true, label: "Two-factor authentication cleared", value: "Yes" },
+    { language: "en", cleared: false, label: "Two-factor authentication cleared", value: "No" },
+    { language: "zh-CN", cleared: true, label: "已清除两步验证", value: "是" },
+    { language: "zh-CN", cleared: false, label: "已清除两步验证", value: "否" },
+  ];
+  expect(cases).toHaveLength(4);
+  for (const { language, cleared, label, value } of cases) {
+    const sheet = await remount(
+      { ...DISABLE, action: "user.resetPassword", details: { twoFactorCleared: cleared } },
+      language,
+    );
+    const entry = [...sheet.querySelectorAll("dl > div")].find(
+      (node) => node.querySelector("dt")?.textContent === label,
+    );
+    expect(entry?.querySelector("dd")?.textContent).toBe(value);
+  }
+  const legacy = await remount({ ...DISABLE, action: "user.resetPassword", details: {} });
+  expect(legacy.querySelector('section[aria-label="Event information"]')).toBeNull();
+});
+
+it("names every new 2FA security action in both languages without empty field-change copy", async () => {
+  const actions = [
+    {
+      action: "user.enableTwoFactor",
+      english: "Enable two-factor authentication",
+      chinese: "启用两步验证",
+    },
+    {
+      action: "user.disableTwoFactor",
+      english: "Disable two-factor authentication",
+      chinese: "关闭两步验证",
+    },
+    {
+      action: "user.regenerateBackupCodes",
+      english: "Regenerate backup codes",
+      chinese: "重新生成备用码",
+    },
+    {
+      action: "user.addAuthenticator",
+      english: "Add authenticator",
+      chinese: "添加验证器",
+    },
+  ] as const;
+  expect(actions).toHaveLength(4);
+  for (const { action, english, chinese } of actions) {
+    const englishSheet = await remount({ ...DISABLE, action, details: {} });
+    expect(englishSheet.querySelector("h2")?.textContent).toBe(english);
+    expect(englishSheet.textContent).not.toContain("No field changed");
+    const chineseSheet = await remount({ ...DISABLE, action, details: {} }, "zh-CN");
+    expect(chineseSheet.querySelector("h2")?.textContent).toBe(chinese);
+    expect(chineseSheet.textContent).not.toContain("没有字段变更");
+  }
+});

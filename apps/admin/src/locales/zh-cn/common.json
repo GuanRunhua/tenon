@@ -55,7 +55,19 @@
     "roleKeyBelongsToDeletedRole": "此角色标识属于已删除的角色，可恢复该角色。",
     "roleNameTaken": "此角色名称已被使用。",
     "roleNameBelongsToDeletedRole": "此角色名称属于已删除的角色，可恢复该角色。",
-    "roleStateConflict": "角色当前状态不允许此操作。"
+    "roleStateConflict": "角色当前状态不允许此操作。",
+    "invalidCode": "验证码不正确，请输入当前验证码。",
+    "invalidBackupCode": "备用码不正确或已使用，请输入另一个备用码。",
+    "twoFactorAttempts": "验证码错误次数过多，请返回密码步骤重新登录。",
+    "twoFactorExpired": "此次登录验证已过期，请返回密码步骤。",
+    "emailCodeExpired": "邮件验证码已过期，请重新发送验证码。",
+    "authenticatorAlreadyEnabled": "两步验证已开启，请刷新安全设置。",
+    "twoFactorNotEnabled": "两步验证设置已失效，请刷新后重新开始。",
+    "emailCodeUnavailable": "邮件验证码暂不可用，请使用验证器或备用码。",
+    "authenticatorNotEnabled": "验证器已停用，请重新登录以查看可用的验证方式。",
+    "authenticatorUnavailable": "验证器验证码不可用，请使用其他方式或联系管理员。",
+    "backupCodesUnavailable": "备用码已不可用，请重新登录或联系管理员。",
+    "twoFactorLocked": "验证码错误次数过多，请等待 15 分钟后重新登录。"
   },
   "validation": {
     "passwordMismatch": "两次输入的密码不一致。",
@@ -565,7 +577,7 @@
       "update": "重命名用户",
       "disable": "停用或启用用户",
       "delete": "删除或恢复用户",
-      "resetPassword": "重置初始密码"
+      "resetPassword": "重设登录方式"
     },
     "role": {
       "read": "查看角色"

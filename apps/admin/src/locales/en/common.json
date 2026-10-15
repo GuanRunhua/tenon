@@ -55,7 +55,19 @@
     "roleKeyBelongsToDeletedRole": "This role key belongs to a deleted role.",
     "roleNameTaken": "This role name is already in use.",
     "roleNameBelongsToDeletedRole": "This role name belongs to a deleted role.",
-    "roleStateConflict": "The role's current state does not allow this operation."
+    "roleStateConflict": "The role's current state does not allow this operation.",
+    "invalidCode": "That code is incorrect. Try the current code.",
+    "invalidBackupCode": "That backup code is incorrect or already used. Try another saved code.",
+    "twoFactorAttempts": "Too many incorrect codes. Return to the password step and sign in again.",
+    "twoFactorExpired": "This sign-in challenge has expired. Return to the password step.",
+    "emailCodeExpired": "This email code has expired. Request a new code.",
+    "authenticatorAlreadyEnabled": "Two-factor authentication is already enabled. Refresh your security settings.",
+    "twoFactorNotEnabled": "Two-factor setup is no longer available. Refresh and start again.",
+    "emailCodeUnavailable": "Email codes are unavailable. Use an authenticator or a backup code.",
+    "authenticatorNotEnabled": "An authenticator is no longer enabled. Sign in again to see your available methods.",
+    "authenticatorUnavailable": "Authenticator codes are unavailable. Use another method or contact your administrator.",
+    "backupCodesUnavailable": "Backup codes are no longer available. Sign in again or contact your administrator.",
+    "twoFactorLocked": "Too many incorrect codes. Wait 15 minutes, then sign in again."
   },
   "validation": {
     "passwordMismatch": "The passwords don't match.",
@@ -565,7 +577,7 @@
       "update": "Rename users",
       "disable": "Disable or enable users",
       "delete": "Delete or restore users",
-      "resetPassword": "Reset initial passwords"
+      "resetPassword": "Reset sign-in methods"
     },
     "role": {
       "read": "Read roles"

@@ -309,6 +309,7 @@ type _UserRow = Assert<
       email: string;
       status: UserStatus;
       isSuperAdmin: boolean;
+      twoFactorEnabled: boolean;
       roles: { id: string; key: string; name: { en: string; "zh-CN"?: string } }[];
       createdAt: string;
       lastSignInAt: string | null;
@@ -689,7 +690,7 @@ assert.equal(
     .success,
   true,
 );
-assert.equal(schemas.AUDIT_ACTIONS.length, 22);
+assert.equal(schemas.AUDIT_ACTIONS.length, 26);
 type _AuditListMode = Assert<Equal<Inputs["auditLog"]["list"]["pagination"], "cursor">>;
 type _AuditTargetScope = Assert<Equal<Inputs["auditLog"]["list"]["targetId"], string | undefined>>;
 type _AuditListItems = Assert<Equal<Outputs["auditLog"]["list"]["items"][number], AuditLog>>;
@@ -711,7 +712,8 @@ function checkPackedAuditLogMode() {
 }
 void checkPackedAuditLogMode;
 
-assert.equal(contracts.AUDIT_ACTIONS.at(-1), "user.revokeOtherSessions");
+assert.equal(contracts.AUDIT_ACTIONS.at(-1), "user.addAuthenticator");
+assert.equal(schemas.SECURITY_ACTIVITY_ACTIONS.includes("user.addAuthenticator"), true);
 assert.deepEqual(schemas.updateProfileInputSchema.parse({ name: " Member " }), { name: "Member" });
 type _ProfileInput = Assert<Equal<Inputs["account"]["updateProfile"], { name: string }>>;
 type _ProfileOutput = Assert<Equal<Outputs["account"]["updateProfile"], Outputs["account"]["me"]>>;
@@ -745,4 +747,23 @@ type _ActivityItem = Assert<
     Outputs["account"]["listSecurityActivity"]["items"][number],
     z.output<typeof schemas.securityActivitySchema>
   >
+>;
+
+assert.deepEqual(
+  schemas.twoFactorStatusOutputSchema.parse({
+    twoFactorEnabled: true,
+    hasAuthenticator: false,
+    backupCodesRemaining: 10,
+  }),
+  { twoFactorEnabled: true, hasAuthenticator: false, backupCodesRemaining: 10 },
+);
+type _TwoFactorStatus = Assert<
+  Equal<
+    Outputs["account"]["getTwoFactorStatus"],
+    { twoFactorEnabled: boolean; hasAuthenticator: boolean; backupCodesRemaining: number }
+  >
+>;
+type _UserTwoFactor = Assert<Equal<User["twoFactorEnabled"], boolean>>;
+type _EmailCodeCapability = Assert<
+  Equal<Outputs["account"]["signInOptions"]["canUseEmailCode"], boolean>
 >;

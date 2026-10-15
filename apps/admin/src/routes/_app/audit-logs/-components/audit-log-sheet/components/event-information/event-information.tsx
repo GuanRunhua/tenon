@@ -7,16 +7,25 @@ import { DetailEntry } from "../detail-entry/detail-entry.tsx";
 
 type EventInformationProps = { details: AuditDetails };
 
-// Missing historical information is omitted; recorded zero remains a meaningful impact.
+// Missing historical information is omitted; recorded zero and false remain meaningful impacts.
 export function EventInformation({ details }: EventInformationProps) {
   const { t } = useTranslation(["audit-log"]);
-  if (details.revokedSessionCount === undefined && details.affectedUserAgent === undefined) {
+  if (
+    details.revokedSessionCount === undefined &&
+    details.affectedUserAgent === undefined &&
+    details.twoFactorCleared === undefined
+  ) {
     return null;
   }
   return (
     <section className="grid gap-2" aria-label={t("sheet.eventInformation")}>
       <h3 className="text-xs font-medium text-muted-foreground">{t("sheet.eventInformation")}</h3>
       <dl className="grid text-sm">
+        {details.twoFactorCleared !== undefined && (
+          <DetailEntry label={t("extras.twoFactorCleared")}>
+            {t(details.twoFactorCleared ? "values.yes" : "values.no")}
+          </DetailEntry>
+        )}
         {details.revokedSessionCount !== undefined && (
           <DetailEntry label={t("extras.revokedSessionCount")}>
             {details.revokedSessionCount}

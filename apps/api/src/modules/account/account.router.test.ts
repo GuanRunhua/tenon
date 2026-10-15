@@ -471,6 +471,7 @@ it("re-checks account state on every request of an existing session", async () =
     expect(getLastStatus()).toBe(status);
     await expect(client.account.signInOptions()).resolves.toStrictEqual({
       canResetPassword: false,
+      canUseEmailCode: false,
     });
     await expect(
       runtime.db.query.users.findFirst({
@@ -493,13 +494,17 @@ it("reports password reset as available only with a mail provider, without a ses
   try {
     await expect(createRpcClient(withMail.request).account.signInOptions()).resolves.toStrictEqual({
       canResetPassword: true,
+      canUseEmailCode: true,
     });
   } finally {
     await withMail.pool.end();
   }
 
   const client = createRpcClient(runtime.request);
-  await expect(client.account.signInOptions()).resolves.toStrictEqual({ canResetPassword: false });
+  await expect(client.account.signInOptions()).resolves.toStrictEqual({
+    canResetPassword: false,
+    canUseEmailCode: false,
+  });
   // @ts-expect-error account.signInOptions takes no input
   await expect(client.account.signInOptions({ unexpected: true })).rejects.toMatchObject({
     code: "BAD_REQUEST",

@@ -12,6 +12,7 @@ it("exposes exactly the public user row and all four known statuses", () => {
     email: "member@example.test",
     status: USER_STATUS.ACTIVE,
     isSuperAdmin: false,
+    twoFactorEnabled: false,
     roles: [],
     lastSignInAt: null,
     createdAt: "2026-10-05T00:00:00.000Z",

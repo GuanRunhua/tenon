@@ -143,3 +143,9 @@ export type {
   ListSecurityActivityOutput,
   SecurityActivity,
 } from "#/modules/account/schemas/security-activity.schema.ts";
+
+export {
+  twoFactorStatusInputSchema,
+  twoFactorStatusOutputSchema,
+} from "#/modules/account/schemas/two-factor-status.schema.ts";
+export type { TwoFactorStatus } from "#/modules/account/schemas/two-factor-status.schema.ts";

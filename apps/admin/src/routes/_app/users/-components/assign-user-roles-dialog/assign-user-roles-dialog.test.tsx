@@ -36,6 +36,7 @@ const USER = {
     },
   ],
   lastSignInAt: null,
+  twoFactorEnabled: false,
   createdAt: "2026-10-01T00:00:00Z",
 } as const;
 let root: ReturnType<typeof createRoot> | undefined;

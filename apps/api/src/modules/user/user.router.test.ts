@@ -115,6 +115,7 @@ async function createTarget(
       | "createdAt"
       | "updatedAt"
       | "isSuperAdmin"
+      | "twoFactorEnabled"
       | "isPasswordSetupRequired"
       | "disabledAt"
       | "deletedAt"
@@ -486,6 +487,7 @@ it.each(ALLOWED_CASES)(
     });
     expect(entries[0]?.details).toStrictEqual({
       changes: expectedChanges(operation, state.isPasswordSetupRequired),
+      ...(operation === "resetPassword" && { twoFactorCleared: false }),
     });
     expect(JSON.stringify(entries).includes(NEW_PASSWORD)).toBe(false);
   },
@@ -625,6 +627,7 @@ it("lists exact public rows with state precedence, stable sorting and scoped pag
       email: active.email,
       status: "active",
       isSuperAdmin: true,
+      twoFactorEnabled: false,
       roles: [],
       createdAt: sameTime.toISOString(),
       lastSignInAt: null,
@@ -1271,7 +1274,10 @@ it("keeps unchanged rename and pending reset fields out of audit changes", async
   expect((await readAudit(rename.requestId))[0]?.details).toStrictEqual({ changes: {} });
   const reset = rpc();
   await reset.client.user.resetPassword({ userId: target.id, newPassword: NEW_PASSWORD });
-  expect((await readAudit(reset.requestId))[0]?.details).toStrictEqual({ changes: {} });
+  expect((await readAudit(reset.requestId))[0]?.details).toStrictEqual({
+    changes: {},
+    twoFactorCleared: false,
+  });
 });
 
 it("searches literal percent, underscore and backslash in names and case-insensitive email text", async () => {
@@ -2458,4 +2464,23 @@ it("protects a granted ordinary actor's own sessions and accepts that same disab
   );
   expect(invalid.response.status).toBe(400);
   expect(await readAudit(invalid.requestId)).toStrictEqual([]);
+});
+
+it("filters the required 2FA boolean in both list modes while retaining deleted scope", async () => {
+  const prefix = crypto.randomUUID();
+  const enabled = await createTarget({ name: `${prefix} enabled`, twoFactorEnabled: true });
+  const off = await createTarget({ name: `${prefix} off` });
+  await createTarget({ name: `${prefix} deleted`, twoFactorEnabled: true, deletedAt: new Date() });
+  const client = rpc().client;
+  for (const pagination of ["offset", "cursor"] as const) {
+    for (const value of [true, false]) {
+      const page = await client.user.list({
+        pagination,
+        q: prefix,
+        filter: { combinator: "and", rules: [{ field: "twoFactorEnabled", operator: "=", value }] },
+      });
+      expect(page.items.map(({ id }) => id)).toStrictEqual([value ? enabled.id : off.id]);
+      expect(page.items[0]?.twoFactorEnabled).toBe(value);
+    }
+  }
 });

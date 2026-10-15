@@ -25,6 +25,10 @@ import {
   signInOptionsInputSchema,
   signInOptionsOutputSchema,
 } from "./schemas/sign-in-options.schema.ts";
+import {
+  twoFactorStatusInputSchema,
+  twoFactorStatusOutputSchema,
+} from "./schemas/two-factor-status.schema.ts";
 import { updateLocaleInputSchema } from "./schemas/update-locale.schema.ts";
 import { updatePreferencesInputSchema } from "./schemas/update-preferences.schema.ts";
 import { updateProfileInputSchema } from "./schemas/update-profile.schema.ts";
@@ -60,6 +64,10 @@ export const accountContract = {
     .meta(access(ACCOUNT_POLICIES.signInOptions))
     .input(signInOptionsInputSchema)
     .output(signInOptionsOutputSchema),
+  getTwoFactorStatus: base
+    .meta(access(ACCOUNT_POLICIES.getTwoFactorStatus))
+    .input(twoFactorStatusInputSchema)
+    .output(twoFactorStatusOutputSchema),
   updateProfile: base
     .meta(access(ACCOUNT_POLICIES.updateProfile))
     .input(updateProfileInputSchema)

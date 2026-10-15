@@ -18,5 +18,5 @@ export type UserAuditOperationMetadata = AuditOperationMetadata<{ email: string 
 export type UserAuditedOperationResult<Result> = AuditedOperationResult<
   Result,
   UserAuditChanges,
-  { setupEmailRequested?: boolean; revokedSessionCount?: number }
+  { setupEmailRequested?: boolean; twoFactorCleared?: boolean; revokedSessionCount?: number }
 >;

@@ -178,3 +178,28 @@ it("rejects nonempty invalid successful response formats before Auth reports suc
     ).resolves.toStrictEqual(nativeResult);
   }
 });
+
+it("preserves every two-factor error identity, including the account lock's 429", () => {
+  const codes = [
+    ["INVALID_CODE", 12006],
+    ["INVALID_BACKUP_CODE", 12007],
+    ["TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE", 12008],
+    ["INVALID_TWO_FACTOR_COOKIE", 12009],
+    ["OTP_HAS_EXPIRED", 12010],
+    ["TOTP_ALREADY_ENABLED", 12011],
+    ["TWO_FACTOR_NOT_ENABLED", 12012],
+    ["OTP_NOT_CONFIGURED", 12013],
+    ["OTP_NOT_ENABLED", 12014],
+    ["TOTP_NOT_ENABLED", 12015],
+    ["TOTP_NOT_CONFIGURED", 12016],
+    ["BACKUP_CODES_NOT_ENABLED", 12017],
+    ["ACCOUNT_TEMPORARILY_LOCKED", 12018],
+  ] as const;
+  expect(codes).toHaveLength(13);
+  for (const [code, codeNumber] of codes) {
+    const status = code === "ACCOUNT_TEMPORARILY_LOCKED" ? 429 : 400;
+    expect(
+      toAuthException({ code, message: "private native text" }, new Response(null, { status })),
+    ).toMatchObject({ code, codeNumber });
+  }
+});

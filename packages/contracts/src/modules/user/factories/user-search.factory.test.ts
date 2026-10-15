@@ -14,6 +14,7 @@ it("declares user-list search, filters and sorting with caller-selected paginati
   expect(definition.filters).toStrictEqual({
     name: { type: "text" },
     email: { type: "text" },
+    twoFactorEnabled: { type: "boolean" },
     status: { type: "enum", values: ["active", "password-setup-required", "disabled", "deleted"] },
     createdAt: { type: "dateTime" },
     lastSignInAt: { type: "dateTime", nullable: true },
@@ -73,6 +74,7 @@ it("returns public user rows with full pagination metadata", () => {
     email: "member@example.test",
     status: "active",
     isSuperAdmin: false,
+    twoFactorEnabled: false,
     roles: [],
     lastSignInAt: null,
     createdAt: "2026-10-05T00:00:00Z",

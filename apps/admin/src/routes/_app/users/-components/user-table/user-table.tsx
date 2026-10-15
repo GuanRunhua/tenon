@@ -81,6 +81,11 @@ export function UserTable<Pagination extends ListPagination = "offset">({
             size: 208,
             enumOptions: USER_STATUS_OPTIONS,
           },
+          twoFactorEnabled: {
+            header: t("fields.twoFactorEnabled"),
+            size: 144,
+            cell: ({ getValue }) => t(getValue() ? "twoFactor.enabled" : "twoFactor.off"),
+          },
           createdAt: {
             header: t("fields.createdAt"),
           },
@@ -136,7 +141,15 @@ export function UserTable<Pagination extends ListPagination = "offset">({
       query={query}
       columns={columns}
       toolbar={{ search: { placeholder: t("labels.search") }, tools: { fullscreen: true } }}
-      filterLabels={{ status: { allLabel: t("status.all") } }}
+      filterLabels={{
+        status: { allLabel: t("status.all") },
+        twoFactorEnabled: {
+          options: [
+            { value: true, label: t("twoFactor.enabled") },
+            { value: false, label: t("twoFactor.off") },
+          ],
+        },
+      }}
       empty={{ title: t("labels.noUsers"), icon: RiGroupLine }}
       settings={{ persistenceKey: "users" }}
       actions={actions}

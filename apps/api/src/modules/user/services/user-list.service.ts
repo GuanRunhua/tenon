@@ -17,6 +17,7 @@ const USER_LIST = createListQuery(userSearchConfig, users, (table) => ({
   id: table.id,
   name: table.name,
   email: table.email,
+  twoFactorEnabled: table.twoFactorEnabled,
   createdAt: table.createdAt,
   lastSignInAt: { column: table.lastSignInAt, sortNulls: "lowest" },
   status: {
@@ -29,6 +30,7 @@ const USER_COLUMNS = {
   name: true,
   email: true,
   isSuperAdmin: true,
+  twoFactorEnabled: true,
   createdAt: true,
   lastSignInAt: true,
   isPasswordSetupRequired: true,
@@ -57,6 +59,7 @@ function projectUser(row: Pick<typeof users.$inferSelect, keyof typeof USER_COLU
     email: row.email,
     status: getAccountState(row),
     isSuperAdmin: row.isSuperAdmin,
+    twoFactorEnabled: row.twoFactorEnabled,
     createdAt: row.createdAt.toISOString(),
     lastSignInAt: row.lastSignInAt?.toISOString() ?? null,
   };

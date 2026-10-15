@@ -25,6 +25,7 @@ const USER: User = {
   roles: [],
   createdAt: "2026-10-14T00:00:00Z",
   lastSignInAt: null,
+  twoFactorEnabled: false,
 };
 let root: ReturnType<typeof createRoot> | undefined;
 const caches: ReturnType<typeof createQueryClient>[] = [];

@@ -10,7 +10,8 @@
     "createdAt": "创建时间",
     "actions": "操作",
     "roles": "角色",
-    "lastSignInAt": "最后登录时间"
+    "lastSignInAt": "最后登录时间",
+    "twoFactorEnabled": "2FA"
   },
   "status": {
     "all": "全部用户",
@@ -30,7 +31,7 @@
   "actions": {
     "create": "新建用户",
     "update": "改名",
-    "resetPassword": "重设密码",
+    "resetPassword": "重设登录方式",
     "disable": "禁用",
     "enable": "启用",
     "delete": "删除",
@@ -47,10 +48,10 @@
     "createSubmit": "创建用户",
     "renameTitle": "改名",
     "renameDescription": "修改 {{email}} 显示的姓名。",
-    "resetTitle": "重设 {{name}} 的密码",
-    "resetNotice": "重设后 {{name}} 会立即退出登录，账号回到待首次设密，原密码失效。",
+    "resetTitle": "重设 {{name}} 的登录方式",
+    "resetNotice": "此操作会将 {{name}} 的密码替换为初始密码，清除两步验证和备用码，并立即登出所有设备。下次登录时必须设置新密码。",
     "createdTitle": "已创建用户",
-    "resetDoneTitle": "已重设密码",
+    "resetDoneTitle": "已重设登录方式",
     "createdDescription": "把登录信息交给 {{name}}。",
     "resetDoneDescription": "把新的登录信息交给 {{name}}。",
     "assignTitle": "为{{name}}分配角色",
@@ -85,7 +86,7 @@
   "feedback": {
     "create": "已创建 {{name}}",
     "update": "已将姓名改为 {{name}}",
-    "resetPassword": "已重设 {{name}} 的密码",
+    "resetPassword": "已重设 {{name}} 的登录方式",
     "disable": "已禁用 {{name}}",
     "enable": "已启用 {{name}}",
     "delete": "已删除 {{name}}",
@@ -95,5 +96,9 @@
     "setRoles": "已更新{{name}}的角色",
     "sendSetupEmail": "已向{{name}}发送设置邮件",
     "revokeSessions": "已在所有设备上登出 {{name}}"
+  },
+  "twoFactor": {
+    "enabled": "已启用",
+    "off": "未启用"
   }
 }

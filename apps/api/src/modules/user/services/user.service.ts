@@ -12,6 +12,7 @@ import {
   requireCurrentSession,
   revokeUserSessions as revokeStoredUserSessions,
 } from "#/infra/auth/utils/session.util.ts";
+import { clearTwoFactorCredentials } from "#/infra/auth/utils/two-factor.util.ts";
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { users } from "#/infra/db/schema/auth.table.ts";
@@ -53,6 +54,7 @@ async function loadLockedUser(db: DbExecutor, userId: string) {
       name: users.name,
       email: users.email,
       isSuperAdmin: users.isSuperAdmin,
+      twoFactorEnabled: users.twoFactorEnabled,
       isPasswordSetupRequired: users.isPasswordSetupRequired,
       disabledAt: users.disabledAt,
       deletedAt: users.deletedAt,
@@ -246,9 +248,11 @@ export async function resetUserPassword(
         throw new TenonConflictException(TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE);
       }
       await setInitialPassword(tx, target.id, passwordHash);
+      await clearTwoFactorCredentials(tx, target.id);
       await revokeAccountAccess(tx, target.id);
       return {
         result: { userId: target.id, email: target.email },
+        details: { twoFactorCleared: target.twoFactorEnabled },
         changes: target.isPasswordSetupRequired
           ? {}
           : { passwordSetupRequired: { from: false, to: true } },

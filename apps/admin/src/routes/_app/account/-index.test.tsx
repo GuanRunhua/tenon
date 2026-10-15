@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { usePageTabsStore } from "#/hooks/use-page-tabs.ts";
 import { invalidateAccountSessions } from "#/lib/apis/account/get-sessions.api.ts";
+import { getTwoFactorStatusQueryOptions } from "#/lib/apis/account/get-two-factor-status.api.ts";
 import { getCachedAccount, setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { TABS_STORAGE_KEY } from "#/lib/constants/tabs.constants.ts";
 import { getAppearanceSnapshot } from "#/lib/instances/appearance.instance.ts";
@@ -170,6 +171,14 @@ async function mount(
     }
     if (url === "/api/rpc/account/listSessions") {
       return Response.json({ json: { items } });
+    }
+    if (url === "/api/rpc/account/getTwoFactorStatus") {
+      return Response.json({
+        json: { twoFactorEnabled: false, hasAuthenticator: false, backupCodesRemaining: 0 },
+      });
+    }
+    if (url === "/api/rpc/account/signInOptions") {
+      return Response.json({ json: { canResetPassword: false, canUseEmailCode: true } });
     }
     throw new Error("Unexpected request");
   });
@@ -782,6 +791,22 @@ function activityBody() {
   }
   return body;
 }
+
+it("reads authenticator addition in the account security history in both languages", async () => {
+  const page = activityPage(0, false);
+  const router = await mount(900, "/account?section=activity", [], false, async () =>
+    Response.json({
+      json: {
+        ...page,
+        items: [{ ...page.items[0], action: "user.addAuthenticator" }],
+      },
+    }),
+  );
+  await vi.waitFor(() => expect(activityBody().textContent).toContain("Add authenticator"));
+  await act(async () => router.options.context.i18n.changeLanguage("zh-CN"));
+  expect(activityBody().textContent).toContain("添加验证器");
+  expect(activityBody().textContent).not.toContain("user.addAuthenticator");
+});
 it("keeps activity scroll position on append/error and resets successful refresh/reentry to 20", async () => {
   const answer = vi
     .fn<(options?: RequestInit) => Promise<Response>>()
@@ -872,3 +897,445 @@ it("keeps heading, Refresh and narrow Back outside the keyboard-scrollable activ
   );
   await vi.waitFor(() => expect(body.textContent).toContain("No security activity yet"));
 });
+
+const FACTOR_URI = "otpauth://totp/Tenon:profile@example.test?secret=JBSWY3DPEHPK3PXP&issuer=Tenon";
+const FACTOR_CODES = Array.from({ length: 10 }, (_, index) => `Code${index}-Mixed`);
+const BACKUP_CODE_LISTS = [
+  { codes: FACTOR_CODES },
+  { codes: ["One/opaque_CASE-sensitive-code"] },
+  { codes: ["Short", "Next/Form+Case", "Legacy-AbCdE-FgHiJ"] },
+];
+// Exercise the real native client while existing mounted Router/account fixtures retain their owners.
+function mockFactorRequests(
+  handler: (path: string, options?: RequestInit) => Response | Promise<Response>,
+  status: () => {
+    twoFactorEnabled: boolean;
+    hasAuthenticator: boolean;
+    backupCodesRemaining: number;
+  },
+) {
+  const previous = vi.mocked(fetch).getMockImplementation();
+  vi.mocked(fetch).mockImplementation(async (url, options) => {
+    const path = getRequestPath(url);
+    if (path.startsWith("/api/auth/two-factor/")) {
+      return handler(path, options);
+    }
+    if (path === "/api/rpc/account/getTwoFactorStatus") {
+      return Response.json({ json: status() });
+    }
+    if (previous) {
+      return previous(url, options);
+    }
+    throw new Error("Expected existing account transport");
+  });
+}
+async function fillFactorCode(value: string) {
+  const input = document.querySelector<HTMLInputElement>('input[autocomplete="one-time-code"]');
+  if (!input) {
+    throw new Error("Expected factor code field");
+  }
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+async function submitFactor() {
+  await act(async () =>
+    document
+      .querySelector<HTMLButtonElement>('[role="dialog"] form button[type="submit"]')
+      ?.click(),
+  );
+}
+it.each(BACKUP_CODE_LISTS)(
+  "enrols email-only and presents the native backup list %j only after proof",
+  async ({ codes }) => {
+    expect(BACKUP_CODE_LISTS).toHaveLength(3);
+    const router = await mount(390, "/account?section=security");
+    let hasEnabled = false;
+    const paths: string[] = [];
+    const bodies: unknown[] = [];
+    mockFactorRequests(
+      (path, options) => {
+        paths.push(path);
+        bodies.push(readJsonBody(options?.body));
+        if (path.endsWith("/enable")) {
+          return Response.json({ method: "totp", totpURI: FACTOR_URI, backupCodes: codes });
+        }
+        if (path.endsWith("/send-otp")) {
+          return Response.json({ status: true });
+        }
+        if (path.endsWith("/verify-otp")) {
+          hasEnabled = true;
+          return Response.json({ token: "secret-native-token", user: { id: ACCOUNT.id } });
+        }
+        throw new Error("Unexpected factor request");
+      },
+      () => ({
+        twoFactorEnabled: hasEnabled,
+        hasAuthenticator: false,
+        backupCodesRemaining: hasEnabled ? codes.length : 0,
+      }),
+    );
+    await vi.waitFor(() => expect(button("Turn on")).toBeDefined());
+    await act(async () => button("Turn on").click());
+    await vi.waitFor(() =>
+      expect(document.querySelector('input[autocomplete="current-password"]')).not.toBeNull(),
+    );
+    await act(async () => button("Email code").click());
+    await fillPassword("current-password", "secret-current-password");
+    await submitFactor();
+    await vi.waitFor(() =>
+      expect(document.querySelector('input[autocomplete="one-time-code"]')).not.toBeNull(),
+    );
+    expect(paths).toStrictEqual(["/api/auth/two-factor/enable", "/api/auth/two-factor/send-otp"]);
+    expect(hasEnabled).toBe(false);
+    await submitFactor();
+    expect(paths).toHaveLength(2);
+    expect(
+      document.querySelector<HTMLInputElement>('input[autocomplete="one-time-code"]')?.required,
+    ).toBe(true);
+    expect(
+      document.querySelector<HTMLInputElement>('input[autocomplete="one-time-code"]')?.maxLength,
+    ).toBe(6);
+    expect(document.body.textContent).not.toContain(codes[0]);
+    expect(document.querySelector("svg[role=img]")).toBeNull();
+    for (const invalid of ["12345", "ab1234"]) {
+      await fillFactorCode(invalid);
+      await submitFactor();
+      expect(paths).toHaveLength(2);
+    }
+    await fillFactorCode("012345");
+    await submitFactor();
+    await vi.waitFor(() => expect(document.body.textContent).toContain(codes[0]));
+    expect(
+      [...document.querySelectorAll('[aria-label="Backup codes"] li')].map(
+        (item) => item.textContent,
+      ),
+    ).toStrictEqual(codes);
+    expect(bodies).toStrictEqual([
+      { password: "secret-current-password", method: "totp" },
+      {},
+      { code: "012345" },
+    ]);
+    expect(document.body.textContent).toContain("Save these codes somewhere safe");
+    expect(document.querySelector('input[autocomplete="one-time-code"]')).toBeNull();
+    const state = JSON.stringify(
+      router.options.context.queryClient
+        .getMutationCache()
+        .getAll()
+        .map((mutation) => ({ state: mutation.state, options: mutation.options })),
+    );
+    expect(state).not.toMatch(/secret-current-password|secret-native-token|JBSWY3|Code0|012345/);
+    for (const code of codes) {
+      expect(state).not.toContain(code);
+    }
+    await act(async () => button("Done").click());
+    await vi.waitFor(() => expect(document.body.textContent).not.toContain(codes[0]));
+    expect(button("Turn off")).toBeDefined();
+  },
+);
+
+it("shows a real QR/manual key and adds an authenticator without replacing backup codes", async () => {
+  const router = await mount(900, "/account?section=security");
+  const statusOptions = getTwoFactorStatusQueryOptions();
+  const nativePaths: string[] = [];
+  let hasAuthenticator = false;
+  mockFactorRequests(
+    (path) => {
+      nativePaths.push(path);
+      if (path.endsWith("/get-totp-uri")) {
+        return Response.json({ totpURI: FACTOR_URI });
+      }
+      if (path.endsWith("/verify-totp")) {
+        hasAuthenticator = true;
+        return Response.json({ token: "native", user: { id: ACCOUNT.id } });
+      }
+      throw new Error("Unexpected factor request");
+    },
+    () => ({ twoFactorEnabled: true, hasAuthenticator, backupCodesRemaining: 7 }),
+  );
+  await vi.waitFor(() => expect(button("Turn on")).toBeDefined());
+  await act(async () =>
+    router.options.context.queryClient.setQueryData(statusOptions.queryKey, {
+      twoFactorEnabled: true,
+      hasAuthenticator: false,
+      backupCodesRemaining: 7,
+    }),
+  );
+  await vi.waitFor(() => expect(button("Add authenticator")).toBeDefined());
+  await act(async () => button("Add authenticator").click());
+  await vi.waitFor(() =>
+    expect(document.querySelector('input[autocomplete="current-password"]')).not.toBeNull(),
+  );
+  await fillPassword("current-password", "secret-current-password");
+  await submitFactor();
+  await vi.waitFor(() => expect(document.body.textContent).toContain("JBSWY3DPEHPK3PXP"));
+  const qr = [...document.querySelectorAll("svg")].find(
+    (node) => node.querySelector("title")?.textContent === "Authenticator setup QR code",
+  );
+  expect(qr?.querySelector("title")?.textContent).toBe("Authenticator setup QR code");
+  expect(qr?.querySelector("path")?.getAttribute("fill")).toBe("#ffffff");
+  await fillFactorCode("012345");
+  await submitFactor();
+  await vi.waitFor(() =>
+    expect(document.querySelector('input[autocomplete="one-time-code"]')).toBeNull(),
+  );
+  expect(nativePaths).toStrictEqual([
+    "/api/auth/two-factor/get-totp-uri",
+    "/api/auth/two-factor/verify-totp",
+  ]);
+  expect(document.body.textContent).toContain("Backup codes remaining: 7");
+});
+
+it.each(BACKUP_CODE_LISTS)(
+  "regenerates and displays the native backup list %j, then disables with password only",
+  async ({ codes }) => {
+    expect(BACKUP_CODE_LISTS).toHaveLength(3);
+    const router = await mount(900, "/account?section=security");
+    let isEnabled = true;
+    const paths: string[] = [];
+    mockFactorRequests(
+      (path, options) => {
+        paths.push(path);
+        expect(readJsonBody(options?.body)).toStrictEqual({
+          password: "secret-current-password",
+        });
+        if (path.endsWith("/generate-backup-codes")) {
+          return Response.json({ status: true, backupCodes: codes });
+        }
+        if (path.endsWith("/disable")) {
+          isEnabled = false;
+          return Response.json({ status: true });
+        }
+        throw new Error("Unexpected native endpoint");
+      },
+      () => ({
+        twoFactorEnabled: isEnabled,
+        hasAuthenticator: isEnabled,
+        backupCodesRemaining: isEnabled ? codes.length : 0,
+      }),
+    );
+    await vi.waitFor(() => expect(button("Turn on")).toBeDefined());
+    await act(async () =>
+      router.options.context.queryClient.setQueryData(getTwoFactorStatusQueryOptions().queryKey, {
+        twoFactorEnabled: true,
+        hasAuthenticator: true,
+        backupCodesRemaining: 5,
+      }),
+    );
+    await vi.waitFor(() => expect(button("Regenerate")).toBeDefined());
+    await act(async () => button("Regenerate").click());
+    await vi.waitFor(() =>
+      expect(document.querySelector('input[autocomplete="current-password"]')).not.toBeNull(),
+    );
+    expect(document.body.textContent).toContain("Every old backup code will stop working");
+    await fillPassword("current-password", "secret-current-password");
+    await submitFactor();
+    await vi.waitFor(() => expect(document.body.textContent).toContain(codes[0]));
+    expect(
+      [...document.querySelectorAll('[aria-label="Backup codes"] li')].map(
+        (item) => item.textContent,
+      ),
+    ).toStrictEqual(codes);
+    expect(document.querySelector('input[autocomplete="one-time-code"]')).toBeNull();
+    const state = JSON.stringify(
+      router.options.context.queryClient
+        .getMutationCache()
+        .getAll()
+        .map((mutation) => mutation.state),
+    );
+    for (const code of codes) {
+      expect(state).not.toContain(code);
+    }
+    await act(async () => button("Done").click());
+    await vi.waitFor(() => expect(document.body.textContent).not.toContain(codes[0]));
+    await act(async () => button("Turn off").click());
+    await vi.waitFor(() =>
+      expect(document.querySelector('input[autocomplete="current-password"]')).not.toBeNull(),
+    );
+    await fillPassword("current-password", "secret-current-password");
+    await submitFactor();
+    await vi.waitFor(() => expect(button("Turn on")).toBeDefined());
+    expect(paths).toStrictEqual([
+      "/api/auth/two-factor/generate-backup-codes",
+      "/api/auth/two-factor/disable",
+    ]);
+  },
+);
+
+const MALFORMED_BACKUP_RESULTS = [
+  { name: "missing list", response: {} },
+  { name: "empty list", response: { backupCodes: [] } },
+  { name: "empty code", response: { backupCodes: [""] } },
+  { name: "missing result", response: null },
+];
+const MALFORMED_BACKUP_WRITES = MALFORMED_BACKUP_RESULTS.flatMap((result) =>
+  (["enable", "regenerate"] as const).map((operation) => ({ ...result, operation })),
+);
+it.each(MALFORMED_BACKUP_WRITES)(
+  "locks $operation after a $name ACK without repeating the native write",
+  async ({ operation, response }) => {
+    expect(MALFORMED_BACKUP_WRITES).toHaveLength(8);
+    const router = await mount(900, "/account?section=security");
+    await vi.waitFor(() => expect(button("Turn on")).toBeDefined());
+    let attempts = 0;
+    const isEnabled = operation === "regenerate";
+    mockFactorRequests(
+      () => {
+        attempts++;
+        return Response.json(response === null ? null : { ...response, totpURI: FACTOR_URI });
+      },
+      () => ({
+        twoFactorEnabled: isEnabled,
+        hasAuthenticator: isEnabled,
+        backupCodesRemaining: isEnabled ? 5 : 0,
+      }),
+    );
+    await act(async () =>
+      router.options.context.queryClient.refetchQueries({
+        queryKey: getTwoFactorStatusQueryOptions().queryKey,
+      }),
+    );
+    await vi.waitFor(() => expect(button(isEnabled ? "Regenerate" : "Turn on")).toBeDefined());
+    await act(async () => button(isEnabled ? "Regenerate" : "Turn on").click());
+    await vi.waitFor(() =>
+      expect(document.querySelector('input[autocomplete="current-password"]')).not.toBeNull(),
+    );
+    await fillPassword("current-password", "secret-current-password");
+    await submitFactor();
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain("We could not confirm the result"),
+    );
+    expect(button("Reload page")).toBeDefined();
+    expect(
+      document
+        .querySelector('[role="dialog"] form button[type="submit"]')
+        ?.getAttribute("aria-disabled"),
+    ).toBe("true");
+    expect(document.querySelector('[aria-label="Backup codes"]')).toBeNull();
+    expect(document.querySelector('input[autocomplete="one-time-code"]')).toBeNull();
+    await submitFactor();
+    expect(attempts).toBe(1);
+    const state = JSON.stringify(
+      router.options.context.queryClient
+        .getMutationCache()
+        .getAll()
+        .map((mutation) => mutation.state),
+    );
+    expect(state).not.toContain("secret-current-password");
+    expect(state).not.toContain(FACTOR_URI);
+  },
+);
+
+it("locks unconfirmed enrolment instead of repeating the native write", async () => {
+  await mount(900, "/account?section=security");
+  let attempts = 0;
+  mockFactorRequests(
+    () => {
+      attempts++;
+      throw new TypeError("offline");
+    },
+    () => ({ twoFactorEnabled: false, hasAuthenticator: false, backupCodesRemaining: 0 }),
+  );
+  await vi.waitFor(() => expect(button("Turn on")).toBeDefined());
+  await act(async () => button("Turn on").click());
+  await vi.waitFor(() =>
+    expect(document.querySelector('input[autocomplete="current-password"]')).not.toBeNull(),
+  );
+  await fillPassword("current-password", "secret-current-password");
+  await submitFactor();
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain("We could not confirm the result"),
+  );
+  expect(button("Reload page")).toBeDefined();
+  expect(button("Continue").getAttribute("aria-disabled")).toBe("true");
+  await submitFactor();
+  expect(attempts).toBe(1);
+});
+
+// Native Auth sends JSON text; assert the transport representation before inspecting it.
+function readJsonBody(body: RequestInit["body"]): unknown {
+  if (typeof body !== "string") {
+    throw new Error("Expected native JSON body");
+  }
+  return JSON.parse(body);
+}
+
+const PASSWORD_FACTOR_OPERATIONS = ["disable", "regenerate"] as const;
+it.each(PASSWORD_FACTOR_OPERATIONS)(
+  "blocks an open %s dialog after failed/changed status reads and keeps read-only recovery reachable",
+  async (operation) => {
+    expect(PASSWORD_FACTOR_OPERATIONS).toHaveLength(2);
+    const router = await mount(900, "/account?section=security");
+    await vi.waitFor(() => expect(button("Turn on")).toBeDefined());
+    let isEnabled = true;
+    let hasReadFailed = false;
+    let nativeWrites = 0;
+    const previous = vi.mocked(fetch).getMockImplementation();
+    vi.mocked(fetch).mockImplementation(async (url, options) => {
+      const path = getRequestPath(url);
+      if (path === "/api/rpc/account/getTwoFactorStatus") {
+        if (hasReadFailed) {
+          throw new TypeError("offline");
+        }
+        return Response.json({
+          json: {
+            twoFactorEnabled: isEnabled,
+            hasAuthenticator: isEnabled,
+            backupCodesRemaining: isEnabled ? 10 : 0,
+          },
+        });
+      }
+      if (path.startsWith("/api/auth/two-factor/")) {
+        nativeWrites++;
+        return Response.json({ status: true, backupCodes: FACTOR_CODES });
+      }
+      if (previous) {
+        return previous(url, options);
+      }
+      throw new Error("Expected existing request");
+    });
+    const cache = router.options.context.queryClient;
+    const key = getTwoFactorStatusQueryOptions().queryKey;
+    await act(async () => cache.refetchQueries({ queryKey: key }));
+    await vi.waitFor(() =>
+      expect(button(operation === "disable" ? "Turn off" : "Regenerate")).toBeDefined(),
+    );
+    await act(async () => button(operation === "disable" ? "Turn off" : "Regenerate").click());
+    await vi.waitFor(() =>
+      expect(document.querySelector('input[autocomplete="current-password"]')).not.toBeNull(),
+    );
+    await fillPassword("current-password", "secret-current-password");
+    hasReadFailed = true;
+    await act(async () => cache.refetchQueries({ queryKey: key }));
+    const submit = document.querySelector<HTMLButtonElement>(
+      '[role="dialog"] form button[type="submit"]',
+    );
+    await submitFactor();
+    expect(nativeWrites).toBe(0);
+    await vi.waitFor(() => expect(submit?.getAttribute("aria-disabled")).toBe("true"));
+    await vi.waitFor(() =>
+      expect(
+        [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].some(
+          (control) => control.textContent === "Try again",
+        ),
+      ).toBe(true),
+    );
+    const retry = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+      (control) => control.textContent === "Try again",
+    );
+    if (!retry) {
+      throw new Error("Expected in-dialog read recovery");
+    }
+    hasReadFailed = false;
+    await act(async () => retry.click());
+    await vi.waitFor(() => expect(submit?.getAttribute("aria-disabled")).toBe("false"));
+    expect(nativeWrites).toBe(0);
+    isEnabled = false;
+    await act(async () => cache.refetchQueries({ queryKey: key }));
+    await submitFactor();
+    expect(nativeWrites).toBe(0);
+    await vi.waitFor(() => expect(submit?.getAttribute("aria-disabled")).toBe("true"));
+    expect(document.body.textContent).toContain("Your security settings changed");
+  },
+);

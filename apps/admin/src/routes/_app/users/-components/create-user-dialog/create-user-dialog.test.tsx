@@ -59,10 +59,11 @@ async function mountDialogs(isSuperAdmin = false) {
     Response.json({
       json:
         url === "/api/rpc/account/signInOptions"
-          ? { canResetPassword: true }
+          ? { canResetPassword: true, canUseEmailCode: true }
           : { userId: "019a17e4-3c4b-7000-8000-000000000002" },
     }),
   );
+  return { i18n };
 }
 function button(label: string) {
   const value = Array.from(document.querySelectorAll("button")).find(
@@ -112,12 +113,48 @@ it("never offers setup email for a disabled password-reset target", async () => 
         isSuperAdmin: false,
         roles: [],
         lastSignInAt: null,
+        twoFactorEnabled: false,
         createdAt: "2026-10-07T00:00:00Z",
       },
     });
   });
-  await vi.waitFor(() => expect(document.body.textContent).toContain("Reset Disabled's password"));
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain("Reset Disabled's sign-in methods"),
+  );
   expect(document.body.textContent).not.toContain("Send a setup email");
+});
+
+it("explains the complete sign-in reset in both languages before replacing credentials", async () => {
+  const { i18n } = await mountDialogs();
+  await act(async () => {
+    void NiceModal.show(ResetUserPasswordDialog, {
+      user: {
+        id: "019a17e4-3c4b-7000-8000-000000000002",
+        name: "Alex",
+        email: "alex@example.test",
+        status: "active",
+        isSuperAdmin: false,
+        twoFactorEnabled: true,
+        roles: [],
+        lastSignInAt: null,
+        createdAt: "2026-10-07T00:00:00Z",
+      },
+    });
+  });
+  const english = document.querySelector('[role="dialog"]')?.textContent;
+  expect(english).toContain("Reset Alex's sign-in methods");
+  expect(english).toContain("initial password");
+  expect(english).toContain("two-factor authentication and backup codes");
+  expect(english).toContain("signs out every device");
+  expect(english).toContain("must set a new password");
+  expect(english).not.toContain("passkey");
+  await act(async () => i18n.changeLanguage("zh-CN"));
+  const chinese = document.querySelector('[role="dialog"]')?.textContent;
+  expect(chinese).toContain("重设 Alex 的登录方式");
+  expect(chinese).toContain("初始密码");
+  expect(chinese).toContain("两步验证和备用码");
+  expect(chinese).toContain("登出所有设备");
+  expect(chinese).toContain("必须设置新密码");
 });
 
 it("keeps deleted-email recovery module-owned with its email and row identity", async () => {
@@ -141,7 +178,7 @@ it("keeps deleted-email recovery module-owned with its email and row identity", 
           },
           { status: 409 },
         )
-      : Response.json({ json: { canResetPassword: true } }),
+      : Response.json({ json: { canResetPassword: true, canUseEmailCode: true } }),
   );
   await act(async () => {
     void NiceModal.show(CreateUserDialog, { onViewDeleted });
@@ -169,7 +206,9 @@ it.each(["create", "reset"] as const)(
       .mockImplementation((url) =>
         url === path
           ? pending.promise
-          : Promise.resolve(Response.json({ json: { canResetPassword: true } })),
+          : Promise.resolve(
+              Response.json({ json: { canResetPassword: true, canUseEmailCode: true } }),
+            ),
       );
     const acknowledged = vi.fn<(value: TableAcknowledgement) => void>();
     await act(async () => {
@@ -186,6 +225,7 @@ it.each(["create", "reset"] as const)(
             isSuperAdmin: false,
             roles: [],
             lastSignInAt: null,
+            twoFactorEnabled: false,
             createdAt: "2026-10-07T00:00:00Z",
           },
         });
@@ -196,7 +236,9 @@ it.each(["create", "reset"] as const)(
       await fill('input[type="email"]', "new@example.test");
     }
     await fill('input[autocomplete="new-password"]', "AbcD2345EfgH6789");
-    await act(async () => button(kind === "create" ? "Create user" : "Reset password").click());
+    await act(async () =>
+      button(kind === "create" ? "Create user" : "Reset sign-in methods").click(),
+    );
     await vi.waitFor(() =>
       expect(request.mock.calls.filter(([url]) => url === path)).toHaveLength(1),
     );
@@ -229,7 +271,7 @@ it.each(["roles", "email"] as const)(
       const path = requestPath(url);
       calls.push(path);
       if (path.endsWith("signInOptions")) {
-        return Response.json({ json: { canResetPassword: true } });
+        return Response.json({ json: { canResetPassword: true, canUseEmailCode: true } });
       }
       if (path.endsWith("role/list")) {
         return Response.json({
@@ -346,7 +388,7 @@ it.each(["roles", "email"] as const)(
       const path = requestPath(url);
       calls.push(path);
       if (path.endsWith("signInOptions")) {
-        return Response.json({ json: { canResetPassword: true } });
+        return Response.json({ json: { canResetPassword: true, canUseEmailCode: true } });
       }
       if (path.endsWith("role/list")) {
         return Response.json({
@@ -439,7 +481,7 @@ it("can explicitly finish without an unavailable email and cannot create twice s
     const path = requestPath(url);
     calls.push(path);
     if (path.endsWith("signInOptions")) {
-      return Response.json({ json: { canResetPassword: true } });
+      return Response.json({ json: { canResetPassword: true, canUseEmailCode: true } });
     }
     if (path.endsWith("sendSetupEmail")) {
       sends++;
@@ -521,7 +563,7 @@ it("keeps a mounted dirty form, its server error and focused input through theme
           },
           { status: 409 },
         )
-      : Response.json({ json: { canResetPassword: true } }),
+      : Response.json({ json: { canResetPassword: true, canUseEmailCode: true } }),
   );
   await act(async () => {
     void NiceModal.show(CreateUserDialog, { onViewDeleted() {} });
@@ -611,7 +653,7 @@ it("keeps a mounted dirty form, its server error and focused input through theme
       calls.push(JSON.parse(options.body));
       return Response.json({ json: { userId: "019a17e4-3c4b-7000-8000-000000000003" } });
     }
-    return Response.json({ json: { canResetPassword: true } });
+    return Response.json({ json: { canResetPassword: true, canUseEmailCode: true } });
   });
   await fill('input[type="email"]', "accepted@example.test");
   await act(async () => button("Create user").click());

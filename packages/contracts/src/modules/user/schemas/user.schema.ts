@@ -16,6 +16,7 @@ export const userSchema = z.object({
   email: z.email(),
   status: userStatusSchema,
   isSuperAdmin: z.boolean(),
+  twoFactorEnabled: z.boolean(),
   roles: z.array(roleSummarySchema),
   createdAt: listDateTimeSchema,
   lastSignInAt: listDateTimeSchema.nullable(),

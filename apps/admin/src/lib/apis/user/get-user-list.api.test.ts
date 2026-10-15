@@ -18,6 +18,7 @@ const FIRST_PAGE: z.output<typeof userSearchConfig.offsetOutput> = {
       email: "ada@example.test",
       status: "active",
       isSuperAdmin: false,
+      twoFactorEnabled: false,
       roles: [],
       lastSignInAt: null,
       createdAt: "2026-10-04T00:00:00Z",

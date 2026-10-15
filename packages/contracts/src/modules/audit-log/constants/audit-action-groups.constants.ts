@@ -9,6 +9,10 @@ export const AUDIT_ACTION_GROUPS = {
     "user.completePasswordSetup",
     "user.revokeSession",
     "user.revokeOtherSessions",
+    "user.enableTwoFactor",
+    "user.disableTwoFactor",
+    "user.regenerateBackupCodes",
+    "user.addAuthenticator",
   ],
   user: [
     "user.create",

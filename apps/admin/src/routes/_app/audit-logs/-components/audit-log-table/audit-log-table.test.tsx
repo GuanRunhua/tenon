@@ -94,6 +94,7 @@ const USER_PAGE: z.output<typeof userSearchConfig.offsetOutput> = {
       email: "ada@example.test",
       status: "deleted",
       isSuperAdmin: false,
+      twoFactorEnabled: false,
       roles: [],
       lastSignInAt: null,
       createdAt: "2026-10-01T00:00:00Z",
@@ -452,5 +453,9 @@ it("groups every action choice by Sign-in & security, User management and Role m
   expect(menu?.textContent).toContain("Sign-in & security");
   expect(menu?.textContent).toContain("User management");
   expect(menu?.textContent).toContain("Role management");
-  expect(menu?.querySelectorAll('[role="menuitemcheckbox"]')).toHaveLength(22);
+  expect(menu?.querySelectorAll('[role="menuitemcheckbox"]')).toHaveLength(26);
+  expect(menu?.textContent).toContain("Enable two-factor authentication");
+  expect(menu?.textContent).toContain("Disable two-factor authentication");
+  expect(menu?.textContent).toContain("Regenerate backup codes");
+  expect(menu?.textContent).toContain("Add authenticator");
 });

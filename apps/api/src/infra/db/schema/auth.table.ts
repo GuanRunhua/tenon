@@ -3,7 +3,8 @@
 // foreign keys; use timestamptz for all dates and the epoch-millisecond column
 // mapping below for lastRequest; replace JS insert defaults with database defaults and
 // rewrite the updatedAt update hook as $onUpdateFn(() => sql`now()`);
-// use the snake_case table factory and index names; move generated relations into ../relations.ts.
+// retain NOT NULL/default false on twoFactorEnabled; use the snake_case table factory
+// and index names; move generated relations into ../relations.ts.
 import { sql } from "drizzle-orm";
 import {
   pgTableCreator,
@@ -14,6 +15,7 @@ import {
   boolean,
   integer,
   index,
+  foreignKey,
 } from "drizzle-orm/pg-core";
 
 const pgTable = pgTableCreator((name) => name, "snake_case");
@@ -42,6 +44,7 @@ export const users = pgTable("users", {
   banned: boolean("banned").default(false),
   banReason: text("ban_reason"),
   banExpires: timestamp("ban_expires", { withTimezone: true }),
+  twoFactorEnabled: boolean("two_factor_enabled").default(false).notNull(),
   isSuperAdmin: boolean("is_super_admin").default(false).notNull(),
   isPasswordSetupRequired: boolean("is_password_setup_required").default(false).notNull(),
   disabledAt: timestamp("disabled_at", { withTimezone: true }),
@@ -125,3 +128,27 @@ export const rateLimits = pgTable("rate_limits", {
   count: integer("count").notNull(),
   lastRequest: epochMilliseconds("last_request").notNull(),
 });
+
+export const twoFactors = pgTable(
+  "two_factors",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`uuidv7()`),
+    secret: text("secret").notNull(),
+    backupCodes: text("backup_codes").notNull(),
+    userId: uuid("user_id").notNull(),
+    verified: boolean("verified").default(true).notNull(),
+    failedVerificationCount: integer("failed_verification_count").default(0).notNull(),
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.userId],
+      foreignColumns: [users.id],
+      name: "two_factors_user_id_fkey",
+    }).onDelete("cascade"),
+    index("two_factors_secret_idx").on(table.secret),
+    index("two_factors_user_id_idx").on(table.userId),
+  ],
+);

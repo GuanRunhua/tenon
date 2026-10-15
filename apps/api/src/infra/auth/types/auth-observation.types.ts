@@ -1,6 +1,8 @@
 import type { Logger } from "#/infra/log/logger.factory.ts";
 
 export type AuthObservationVariables = {
+  twoFactorSignInUserId?: string;
+  addingAuthenticatorUserId?: string;
   passwordResetIdentity?: { userId: string; wasPasswordSetupRequired: boolean };
   log: Logger;
   requestId: string;

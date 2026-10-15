@@ -1,4 +1,3 @@
-import NiceModal from "@ebay/nice-modal-react";
 import {
   RiArrowLeftLine,
   RiArrowRightSLine,
@@ -14,13 +13,12 @@ import { z } from "zod";
 
 import { PageHeader } from "#/components/layout/page-header/page-header.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { message } from "#/lib/instances/message.instance.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
 
 import { AccountActivity } from "./-components/account-activity/account-activity.tsx";
 import { AccountDevices } from "./-components/account-devices/account-devices.tsx";
 import { AccountProfile } from "./-components/account-profile/account-profile.tsx";
-import { ChangePasswordDialog } from "./-components/change-password-dialog/change-password-dialog.tsx";
+import { AccountSecurity } from "./-components/account-security/account-security.tsx";
 import { useAccountViewport } from "./-hooks/use-account-viewport.ts";
 
 const accountSectionSchema = z.object({
@@ -149,32 +147,7 @@ function AccountPage() {
           {selected === "profile" && <AccountProfile isCompact={isCompact} />}
           {selected === "devices" && <AccountDevices />}
           {selected === "activity" && <AccountActivity />}
-          {selected === "security" && (
-            <>
-              <h2 className="text-lg font-semibold">{t("sections.security")}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">{t("security.description")}</p>
-              <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t py-6">
-                <div className="max-w-lg">
-                  <h3 className="font-medium">{t("security.password")}</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {t("security.passwordDescription")}
-                  </p>
-                </div>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    void NiceModal.show(ChangePasswordDialog, {
-                      onAcknowledged: ({ message: text }) => {
-                        message.success(text);
-                      },
-                    });
-                  }}
-                >
-                  {t("security.changePassword")}
-                </Button>
-              </div>
-            </>
-          )}
+          {selected === "security" && <AccountSecurity />}
         </div>
       </div>
     </div>

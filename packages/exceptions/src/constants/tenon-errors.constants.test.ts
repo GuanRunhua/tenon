@@ -4,8 +4,8 @@ import { TENON_ERRORS } from "./tenon-errors.constants.ts";
 
 it("keeps registered keys, numbers and semantic domains unique", () => {
   const entries = Object.entries(TENON_ERRORS);
-  expect(entries).toHaveLength(26);
-  expect(new Set(entries.map(([, definition]) => definition.codeNumber)).size).toBe(26);
+  expect(entries).toHaveLength(39);
+  expect(new Set(entries.map(([, definition]) => definition.codeNumber)).size).toBe(39);
   const domains = {
     UNAUTHORIZED: 10,
     FORBIDDEN: 10,
@@ -21,6 +21,19 @@ it("keeps registered keys, numbers and semantic domains unique", () => {
     INVALID_PASSWORD: 12,
     RESET_PASSWORD_DISABLED: 12,
     TOO_MANY_REQUESTS: 12,
+    INVALID_CODE: 12,
+    INVALID_BACKUP_CODE: 12,
+    TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE: 12,
+    INVALID_TWO_FACTOR_COOKIE: 12,
+    OTP_HAS_EXPIRED: 12,
+    TOTP_ALREADY_ENABLED: 12,
+    TWO_FACTOR_NOT_ENABLED: 12,
+    OTP_NOT_CONFIGURED: 12,
+    OTP_NOT_ENABLED: 12,
+    TOTP_NOT_ENABLED: 12,
+    TOTP_NOT_CONFIGURED: 12,
+    BACKUP_CODES_NOT_ENABLED: 12,
+    ACCOUNT_TEMPORARILY_LOCKED: 12,
     PASSWORD_REUSED: 20,
     PASSWORD_SETUP_NOT_REQUIRED: 20,
     USER_PROTECTED: 21,

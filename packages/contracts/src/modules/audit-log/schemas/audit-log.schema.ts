@@ -18,6 +18,7 @@ export const auditDetailsSchema = z.strictObject({
   addedUserIds: z.array(z.uuid()).optional(),
   removedUserIds: z.array(z.uuid()).optional(),
   setupEmailRequested: z.boolean().optional(),
+  twoFactorCleared: z.boolean().optional(),
   email: z.string().optional(),
   key: z.string().optional(),
   revokedSessionCount: z.int().min(0).optional(),

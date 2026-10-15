@@ -10,7 +10,8 @@
     "createdAt": "Created at",
     "actions": "Actions",
     "roles": "Roles",
-    "lastSignInAt": "Last sign-in"
+    "lastSignInAt": "Last sign-in",
+    "twoFactorEnabled": "2FA"
   },
   "status": {
     "all": "All users",
@@ -30,7 +31,7 @@
   "actions": {
     "create": "New user",
     "update": "Rename",
-    "resetPassword": "Reset password",
+    "resetPassword": "Reset sign-in methods",
     "disable": "Disable",
     "enable": "Enable",
     "delete": "Delete",
@@ -47,10 +48,10 @@
     "createSubmit": "Create user",
     "renameTitle": "Rename user",
     "renameDescription": "Change the name shown for {{email}}.",
-    "resetTitle": "Reset {{name}}'s password",
-    "resetNotice": "{{name}} will be signed out right away and must set up a new password. The old password stops working.",
+    "resetTitle": "Reset {{name}}'s sign-in methods",
+    "resetNotice": "This replaces {{name}}'s password with an initial password, clears two-factor authentication and backup codes, and signs out every device. They must set a new password the next time they sign in.",
     "createdTitle": "User created",
-    "resetDoneTitle": "Password reset",
+    "resetDoneTitle": "Sign-in methods reset",
     "createdDescription": "Give {{name}} their sign-in details.",
     "resetDoneDescription": "Give {{name}} their new sign-in details.",
     "assignTitle": "Assign roles to {{name}}",
@@ -85,7 +86,7 @@
   "feedback": {
     "create": "Created {{name}}",
     "update": "Renamed to {{name}}",
-    "resetPassword": "Reset {{name}}'s password",
+    "resetPassword": "Reset {{name}}'s sign-in methods",
     "disable": "Disabled {{name}}",
     "enable": "Enabled {{name}}",
     "delete": "Deleted {{name}}",
@@ -95,5 +96,9 @@
     "setRoles": "Updated roles for {{name}}",
     "sendSetupEmail": "Sent a setup email to {{name}}",
     "revokeSessions": "Signed out {{name}} on all devices"
+  },
+  "twoFactor": {
+    "enabled": "Enabled",
+    "off": "Off"
   }
 }

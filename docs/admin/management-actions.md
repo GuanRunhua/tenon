@@ -42,6 +42,8 @@ Mounted regressions should distinguish uncertain write → close → recovery wi
 
 ## 4. Validation and error matrix
 
+The existing `user.resetPassword` action is labelled **Reset sign-in methods** / **重设登录方式**. Its confirmation names the replaced password, cleared two-factor method/backup codes and sign-out of every device. Permission, protected/self targets, credential handoff and setup-mail behavior stay the same. No passkey behavior is claimed before that feature ships. The audit detail `twoFactorCleared` records the locked prior flag; historical absence remains unknown.
+
 | Condition | Presentation and recovery |
 | --- | --- |
 | Missing route grant | Local access-denied page; no list request. |
