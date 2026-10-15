@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 
+import { splitHighlight } from "#/lib/utils/search-highlight.util.ts";
 import { useSearchHighlight } from "#/routes/_app/-hooks/use-search-highlight.ts";
-import { splitHighlight } from "#/routes/_app/-utils/search-highlight.util.ts";
 
 type SearchHighlightProps = { text: string };
 

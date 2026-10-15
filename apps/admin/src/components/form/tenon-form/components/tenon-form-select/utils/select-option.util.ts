@@ -73,43 +73,17 @@ export function isRetryRow(value: unknown): value is SelectRetryRowValue {
   return value === SELECT_RETRY_ROW;
 }
 
-// The one search rule that static filtering and match highlighting share: the trimmed query,
-// compared with lowercased text, so what filters a row is what its highlight marks.
-function getSearchQuery(search: string) {
-  return search.trim().toLowerCase();
-}
-
 // Static search keeps the original order and matches the trimmed query anywhere in the option
-// text, ignoring case; an empty query shows every option.
+// text, ignoring case; an empty query shows every option. Match highlighting marks the same trimmed
+// query (`splitHighlight`), so what filters a row is what its highlight marks.
 export function filterSelectOptions<Option extends TenonFormSelectOption<unknown>>(
   options: readonly Option[],
   search: string,
 ) {
-  const query = getSearchQuery(search);
+  const query = search.trim().toLowerCase();
   return query === ""
     ? options
     : options.filter((option) => getOptionText(option).toLowerCase().includes(query));
-}
-
-// Where the search occurs in a text under the static filter's rule: every occurrence, left to right
-// without overlap. Positions in the lowercased text describe the original text only while
-// lowercasing keeps its length, so a text that some letters lengthen gets no matches rather than
-// misplaced ones.
-export function findSearchMatches(text: string, search: string) {
-  const query = getSearchQuery(search);
-  const lowercased = text.toLowerCase();
-  const matches: { start: number; end: number }[] = [];
-  if (query === "" || lowercased.length !== text.length) {
-    return matches;
-  }
-  for (
-    let start = lowercased.indexOf(query);
-    start !== -1;
-    start = lowercased.indexOf(query, start + query.length)
-  ) {
-    matches.push({ start, end: start + query.length });
-  }
-  return matches;
 }
 
 // The model's selection as option values: the array of a multiple leaf or the value of a single

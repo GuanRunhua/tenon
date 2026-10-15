@@ -1,4 +1,5 @@
-// Mirror literal whole-keyword API matching; length-changing case folds may miss, never misplace, a mark.
+// Literal, case-insensitive, non-overlapping matches of the whole keyword, as table search's API
+// matches and Select's static filter do; length-changing case folds may miss, never misplace, a mark.
 export function splitHighlight(text: string, keyword: string) {
   const lowerText = text.toLowerCase();
   const lowerKeyword = keyword.toLowerCase();
