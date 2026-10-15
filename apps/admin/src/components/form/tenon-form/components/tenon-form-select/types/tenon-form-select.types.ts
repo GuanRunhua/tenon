@@ -17,6 +17,7 @@ export type SelectedName<Value> =
 // rows: the next page is in flight or failed, the source repeated a page it already gave, or the
 // list ended.
 export type SelectListStatus =
+  | "idle"
   | "waiting"
   | "loading"
   | "empty"

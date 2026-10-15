@@ -27,6 +27,7 @@ import { Input } from "#/components/ui/input.tsx";
 import { toast } from "#/components/ui/toast.tsx";
 
 import { BasicInputsDemo } from "./-components/basic-inputs-demo/basic-inputs-demo.tsx";
+import { FieldDependenciesDemo } from "./-components/field-dependencies-demo/field-dependencies-demo.tsx";
 import { FormConfigPanel } from "./-components/form-config-panel/form-config-panel.tsx";
 import { FormStateInspector } from "./-components/form-state-inspector/form-state-inspector.tsx";
 import { NumberInputDemo } from "./-components/number-input-demo/number-input-demo.tsx";
@@ -55,7 +56,7 @@ const DEMO_MODEL_SCHEMA = z.object({
   uiNote: z.string(),
 });
 // Delivered stages open from the URL hash, such as #basic; the foundation stage is the default.
-const DEMO_STAGES = ["foundation", "basic", "select", "number"] as const;
+const DEMO_STAGES = ["foundation", "basic", "select", "number", "dependencies"] as const;
 // Page options demonstrate PageContainer itself: its footer toolbar modes, short content that the
 // footer follows, long content that scrolls under the sticky header, and content loading.
 const FOOTER_MODES = ["none", "sticky", "inline"] as const;
@@ -141,11 +142,12 @@ function FormDemoPage() {
       <FormConfigPanel
         config={config}
         onChange={setConfig}
-        hasSelectSettings={stage === "select"}
+        hasSelectSettings={stage === "select" || stage === "dependencies"}
       />
       {stage === "basic" && <BasicInputsDemo config={config} />}
       {stage === "select" && <SelectDemo config={config} />}
       {stage === "number" && <NumberInputDemo config={config} />}
+      {stage === "dependencies" && <FieldDependenciesDemo config={config} />}
       {stage === "foundation" && (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <section

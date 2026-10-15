@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 
 import { ContentBreadcrumb } from "#/components/layout/content-breadcrumb/content-breadcrumb.tsx";
@@ -38,6 +38,36 @@ export function PageHeader({ title, description, actions, sticky = false, tabs }
   const titleRow = useRef<HTMLDivElement>(null);
   const below = useRef<HTMLDivElement>(null);
   const isStuck = useStickyHeader(isSticky, { header, sentinel, titleRow, below });
+  const sectionValue = tabs?.value;
+  // Reveal the active tab horizontally, leaving page scroll and keyboard focus with their owners.
+  useLayoutEffect(() => {
+    const scroller = below.current;
+    const list = scroller?.querySelector<HTMLElement>('[role="tablist"]');
+    const selected = list?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    if (sectionValue === undefined || !scroller || !list || !selected) {
+      return undefined;
+    }
+    const reveal = () => {
+      if (scroller.clientWidth === 0) {
+        return;
+      }
+      const bounds = scroller.getBoundingClientRect();
+      const tabBounds = selected.getBoundingClientRect();
+      const left = bounds.left + scroller.clientLeft;
+      const right = left + scroller.clientWidth;
+      if (tabBounds.left < left) {
+        scroller.scrollLeft += tabBounds.left - left;
+      } else if (tabBounds.right > right) {
+        scroller.scrollLeft += Math.min(tabBounds.right - right, tabBounds.left - left);
+      }
+    };
+    const observer = new ResizeObserver(reveal);
+    observer.observe(scroller);
+    observer.observe(list);
+    observer.observe(selected);
+    reveal();
+    return () => observer.disconnect();
+  }, [sectionValue]);
   const descriptionText = description && (
     <p className="mt-1 max-w-prose text-muted-foreground">{description}</p>
   );

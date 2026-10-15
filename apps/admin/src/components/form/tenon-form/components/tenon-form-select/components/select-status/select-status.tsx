@@ -29,6 +29,7 @@ export function SelectStatus({ status, hasSearch, isRetrying, placement }: Selec
   const isBlockStart = placement === "list-block-start";
   const texts: Partial<Record<SelectListStatus, string>> = isBlockStart
     ? {
+        idle: t("form.optionsNotLoaded"),
         waiting: t("form.searching"),
         loading: t(hasSearch ? "form.searching" : "form.loadingOptions"),
         error: t("form.optionsFailed"),

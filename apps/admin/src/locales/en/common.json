@@ -23,7 +23,8 @@
     "clearSelection": "Clear selection",
     "removeValue": "Remove {{name}}",
     "moreSelected": "{{count}} more selected",
-    "incompleteNumber": "Enter a complete number."
+    "incompleteNumber": "Enter a complete number.",
+    "optionsNotLoaded": "Options have not loaded yet."
   },
   "feedback": {
     "loading": "Loading…"

@@ -1,11 +1,13 @@
 import type {
   DeepKeys,
   DeepValue,
+  FieldApi,
   FieldAsyncValidateOrFn,
   FieldValidateOrFn,
   FormAsyncValidateOrFn,
   FormValidateOrFn,
   ReactFormExtendedApi,
+  UseFieldOptionsBound,
   ValidationErrorMap,
 } from "@tanstack/react-form";
 import type { QueryKey } from "@tanstack/react-query";
@@ -17,6 +19,7 @@ import {
   TenonFormCheckbox as CheckboxControl,
   formatCheckboxReadOnly,
 } from "../components/tenon-form-checkbox/tenon-form-checkbox.tsx";
+import { createTenonFormDependency } from "../components/tenon-form-dependency/tenon-form-dependency.tsx";
 import { TenonFormField } from "../components/tenon-form-field/tenon-form-field.tsx";
 import type {
   TenonFormItemPresentationProps,
@@ -116,21 +119,20 @@ export function useTenonFormFields<
     OnDynamic extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
     OnDynamicAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
   > = Pick<
-    Parameters<
-      typeof form.Field<
-        Name,
-        DeepValue<Model, Name>,
-        OnMount,
-        OnChange,
-        OnChangeAsync,
-        OnBlur,
-        OnBlurAsync,
-        OnSubmit,
-        OnSubmitAsync,
-        OnDynamic,
-        OnDynamicAsync
-      >
-    >[0],
+    UseFieldOptionsBound<
+      Model,
+      Name,
+      DeepValue<Model, Name>,
+      OnMount,
+      OnChange,
+      OnChangeAsync,
+      OnBlur,
+      OnBlurAsync,
+      OnSubmit,
+      OnSubmitAsync,
+      OnDynamic,
+      OnDynamicAsync
+    >,
     "name" | "validators" | "listeners" | "asyncAlways" | "asyncDebounceMs" | "mode"
   > &
     TenonFormItemPresentationProps<DeepValue<Model, Name>, Name> & {
@@ -203,23 +205,31 @@ export function useTenonFormFields<
         OnDynamicAsync
       > & {
         children: (binding: {
-          field: Parameters<
-            Parameters<
-              typeof form.Field<
-                Name,
-                DeepValue<Model, Name>,
-                OnMount,
-                OnChange,
-                OnChangeAsync,
-                OnBlur,
-                OnBlurAsync,
-                OnSubmit,
-                OnSubmitAsync,
-                OnDynamic,
-                OnDynamicAsync
-              >
-            >[0]["children"]
-          >[0];
+          field: FieldApi<
+            Model,
+            Name,
+            DeepValue<Model, Name>,
+            OnMount,
+            OnChange,
+            OnChangeAsync,
+            OnBlur,
+            OnBlurAsync,
+            OnSubmit,
+            OnSubmitAsync,
+            OnDynamic,
+            OnDynamicAsync,
+            FormOnMount,
+            FormOnChange,
+            FormOnChangeAsync,
+            FormOnBlur,
+            FormOnBlurAsync,
+            FormOnSubmit,
+            FormOnSubmitAsync,
+            FormOnDynamic,
+            FormOnDynamicAsync,
+            FormOnServer,
+            SubmitMeta
+          >;
           controlProps: TenonControlAssociations;
         }) => ReactNode;
       },
@@ -561,6 +571,7 @@ export function useTenonFormFields<
       );
     }
     return {
+      TenonFormDependency: createTenonFormDependency(form),
       TenonFormItem,
       TenonFormInput,
       TenonFormTextarea,

@@ -100,7 +100,15 @@ export function useSelectSource<
   let retry: (() => void) | undefined;
   let isRetrying = false;
   let loadNextPage: (() => void) | undefined;
-  if (isWaiting) {
+  if (
+    lastPage === undefined &&
+    unloadedResult &&
+    !unloadedResult.isEnabled &&
+    !unloadedResult.isFetching &&
+    !unloadedResult.isError
+  ) {
+    status = "idle";
+  } else if (isWaiting) {
     status = "waiting";
   } else if (unloadedResult) {
     const isFirstPage = lastPage === undefined;
@@ -113,10 +121,11 @@ export function useSelectSource<
         setRetriedPageKey(failedPageKey);
         void failedResult.refetch({ cancelRefetch: false });
       };
-    } else {
+    } else if (unloadedResult.isEnabled || unloadedResult.isFetching) {
       status = isFirstPage ? "loading" : "loading-more";
       isRetrying = retriedPageKey !== undefined && unloadedPageKey === retriedPageKey;
     }
+    // An unenabled later page has nothing to wait for, so the loaded rows stay without a footer.
   } else if (lastPage) {
     const nextPageParam = lastPage.nextPageParam;
     if (nextPageParam === null) {

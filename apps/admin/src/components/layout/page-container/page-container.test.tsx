@@ -364,6 +364,67 @@ it("links the section tabs to the body panel and leaves selection to the page", 
   expect(panel?.getAttribute("aria-labelledby")).toBe(tabs[3]?.id);
 });
 
+it("reveals selected section tabs on mount, value and width changes without moving page focus or scroll", async () => {
+  const observations: {
+    targets: Element[];
+    notify: () => void;
+    disconnect: ReturnType<typeof vi.fn>;
+  }[] = [];
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      readonly targets: Element[] = [];
+      readonly disconnect = vi.fn<() => void>();
+      constructor(callback: () => void) {
+        observations.push({ targets: this.targets, notify: callback, disconnect: this.disconnect });
+      }
+      observe(target: Element) {
+        this.targets.push(target);
+      }
+    },
+  );
+  let stripWidth = 240;
+  let selectedWidth = 90;
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.className.includes("overflow-x-auto") ? stripWidth : 0;
+  });
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    if (this.getAttribute("role") === "tab") {
+      const index = [...document.querySelectorAll('[role="tab"]')].indexOf(this);
+      const scrollLeft = this.closest('[role="tablist"]')?.parentElement?.scrollLeft ?? 0;
+      return new DOMRect(10 + index * 100 - scrollLeft, 0, index === 3 ? selectedWidth : 90, 33);
+    }
+    return new DOMRect(10, 0, stripWidth, 33);
+  });
+  scroller.scrollTop = 160;
+  const props = {
+    header: { title: "Form demo" },
+    tabs: { ...STAGES, value: "number", onValueChange: () => {} },
+    children: <p>Number body</p>,
+  };
+  await render(props);
+  const strip = document.querySelector('[role="tablist"]')?.parentElement;
+  expect(strip?.scrollLeft).toBe(150);
+  const observation = observations.find((item) => strip && item.targets.includes(strip));
+  expect(observation).toBeDefined();
+  stripWidth = 200;
+  await act(async () => observation?.notify());
+  expect(strip?.scrollLeft).toBe(190);
+  // Font/translated-label width can change without a controlled value update.
+  selectedWidth = 140;
+  await act(async () => observation?.notify());
+  expect(strip?.scrollLeft).toBe(240);
+  await render({ ...props, tabs: { ...props.tabs, value: "foundation" } });
+  expect(strip?.scrollLeft).toBe(0);
+  expect(observation?.disconnect).toHaveBeenCalled();
+  expect(scroller.scrollTop).toBe(160);
+  expect(document.activeElement).toBe(document.body);
+});
+
 it("brings a section tab scrolled out of its row into view when it takes focus", async () => {
   const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
   const scrollIntoView = vi.fn<HTMLElement["scrollIntoView"]>();

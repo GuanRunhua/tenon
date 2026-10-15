@@ -1286,17 +1286,55 @@ it("reads a source only while its menu is open and its own enabled allows it", a
   await openMenu(combobox("Role"));
   await settle(() => undefined);
   expect(roles.reads).toHaveLength(0);
+  expect(statusText()).toBe(i18n.t("form.optionsNotLoaded"));
+  expect(spinner()).toBeNull();
+  expect(options()).toHaveLength(0);
+  expect(document.querySelector('[data-slot="combobox-empty"]')?.textContent).toBe("");
   await act(async () => root?.unmount());
   // TanStack's function form passes through unchanged.
-  await mount(<AssignmentHarness read={roles.read} enabled={() => false} />);
+  const disabledCache = await mount(<AssignmentHarness read={roles.read} enabled={() => false} />);
   await openMenu(combobox("Reviewers"));
   await settle(() => undefined);
   expect(roles.reads).toHaveLength(0);
+  expect(statusText()).toBe(i18n.t("form.optionsNotLoaded"));
+  expect(spinner()).toBeNull();
+  await settle(() =>
+    disabledCache.setQueryData(["select-test-roles", "", 1], {
+      items: [{ id: "cached", name: "Cached" }],
+      next: null,
+    }),
+  );
+  expect(optionTexts()).toStrictEqual(["Cached"]);
+  expect(statusText()).not.toContain(i18n.t("form.optionsNotLoaded"));
+  await settle(() =>
+    disabledCache.setQueryData(["select-test-roles", "", 1], { items: [], next: null }),
+  );
+  expect(document.querySelector('[data-slot="combobox-empty"]')?.textContent).toBe(
+    i18n.t("form.noMatchingOptions"),
+  );
   await act(async () => root?.unmount());
   await mount(<AssignmentHarness read={roles.read} enabled={() => true} />);
   expect(roles.reads).toHaveLength(0);
   await openMenu(combobox("Reviewers"));
   expect(roles.searches()).toStrictEqual([""]);
+});
+
+it("shows no later-page progress for an unenabled source whose cached first page continues", async () => {
+  const roles = createRoleReads();
+  const cache = await mount(<AssignmentHarness read={roles.read} enabled={false} />);
+  await settle(() =>
+    cache.setQueryData(["select-test-roles", "", 1], {
+      items: [{ id: "cached", name: "Cached" }],
+      next: 2,
+    }),
+  );
+  // jsdom lays nothing out, so the short list asks for the next page, which cannot start.
+  await openMenu(combobox("Role"));
+  await settle(() => undefined);
+  expect(roles.reads).toHaveLength(0);
+  expect(optionTexts()).toStrictEqual(["Cached"]);
+  expect(listEndStatusText()).toBe("");
+  expect(listEndStatus()?.querySelector("svg")).toBeNull();
 });
 
 // Pages the test settles by hand, recording the page number each read asked for. Role IDs come
