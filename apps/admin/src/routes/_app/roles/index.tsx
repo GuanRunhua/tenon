@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { Can } from "#/components/layout/can/can.tsx";
-import { PageHeader } from "#/components/layout/page-header/page-header.tsx";
+import { PageContainer } from "#/components/layout/page-container/page-container.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { useGetRoleList } from "#/lib/apis/role/get-role-list.api.ts";
 import { useRestoreRole } from "#/lib/apis/role/restore-role.api.ts";
@@ -66,11 +66,11 @@ function RolesPage() {
     }
   }
   return (
-    <>
-      <PageHeader
-        title={t("page.title")}
-        description={t("page.description")}
-        actions={
+    <PageContainer
+      header={{
+        title: t("page.title"),
+        description: t("page.description"),
+        actions: (
           <Can authorization={ROLE_POLICIES.create.authorization}>
             <Button
               className="h-10 pointer-coarse:h-11"
@@ -81,9 +81,11 @@ function RolesPage() {
               {t("actions.create")}
             </Button>
           </Can>
-        }
-      />
+        ),
+      }}
+      content={{ fill: true }}
+    >
       <RoleTable table={table} query={query} actions={actions} onAction={selectAction} />
-    </>
+    </PageContainer>
   );
 }

@@ -29,6 +29,10 @@ it("keeps a retry action for a cancelled read without announcing an error", () =
   );
   expect(markup).toContain("Try again");
   expect(markup).not.toContain('role="alert"');
+  // The outlet no longer pads pages, so the error takes the page gutters and bottom gap itself.
+  expect(markup).toMatch(
+    /^<div class="px-\(--page-gutter\) pt-\(--page-gutter\) pb-\(--page-bottom-gap\)">/,
+  );
 });
 
 it("shows a local permission denial inside the page with a home action", () => {

@@ -42,6 +42,26 @@
     "fixed": "Fixed",
     "labelWidthValue": "Fixed width (px)",
     "selectVirtual": "Select virtual list",
+    "pageOptions": "Page options",
+    "footerToolbar": "Footer toolbar",
+    "footerModes": {
+      "none": "None",
+      "sticky": "Sticky",
+      "inline": "Inline"
+    },
+    "contentLength": "Content length",
+    "contentLengths": {
+      "stage": "Stage content",
+      "short": "Short",
+      "long": "Long"
+    },
+    "loading": "Loading",
+    "showNotification": "Show notification",
+    "footerNotification": "Notifications appear above a sticky footer toolbar.",
+    "shortContent": "Short content: a sticky footer toolbar follows it instead of resting at the bottom of the screen.",
+    "longContent": "Extra content",
+    "longContentDescription": "Added so the page scrolls: the title row and section tabs stay at the top, and a sticky footer toolbar stays at the bottom.",
+    "longContentRow": "Example row {{index}}",
     "basicInputs": {
       "form": "Notification settings",
       "configuration": "Each member binds one model field in a single line and reuses the field layout, description and feedback.",

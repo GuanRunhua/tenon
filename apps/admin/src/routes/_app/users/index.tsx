@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Trans, useTranslation } from "react-i18next";
 
 import { Can } from "#/components/layout/can/can.tsx";
-import { PageHeader } from "#/components/layout/page-header/page-header.tsx";
+import { PageContainer } from "#/components/layout/page-container/page-container.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { useEnableUser } from "#/lib/apis/user/enable-user.api.ts";
 import { useGetUserList } from "#/lib/apis/user/get-user-list.api.ts";
@@ -95,11 +95,11 @@ function UsersPage() {
     void table.replaceSearch({ status: USER_STATUS.DELETED, q: email });
   }
   return (
-    <>
-      <PageHeader
-        title={t("page.title")}
-        description={t("page.description")}
-        actions={
+    <PageContainer
+      header={{
+        title: t("page.title"),
+        description: t("page.description"),
+        actions: (
           <Can authorization={USER_POLICIES.create.authorization}>
             <Button
               id="user-create"
@@ -113,9 +113,11 @@ function UsersPage() {
               {t("actions.create")}
             </Button>
           </Can>
-        }
-      />
+        ),
+      }}
+      content={{ fill: true }}
+    >
       <UserTable table={table} query={query} actions={actions} onAction={selectAction} />
-    </>
+    </PageContainer>
   );
 }

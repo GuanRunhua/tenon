@@ -16,7 +16,7 @@ type PageEntryPickerProps = {
   isReloadRequired: boolean;
 };
 
-// Only thumbnail content loops; the real PageContent entry timing and owner remain unchanged.
+// Only thumbnail content loops; the real PageOutlet entry timing and owner remain unchanged.
 export function PageEntryPicker({ change, isReloadRequired }: PageEntryPickerProps) {
   const { t } = useTranslation(["common"]);
   const { appearance, isChanging } = useAppearance();

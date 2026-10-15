@@ -42,6 +42,26 @@
     "fixed": "固定",
     "labelWidthValue": "固定宽度（px）",
     "selectVirtual": "Select 虚拟列表",
+    "pageOptions": "页面选项",
+    "footerToolbar": "底部操作栏",
+    "footerModes": {
+      "none": "无",
+      "sticky": "吸底",
+      "inline": "跟随内容"
+    },
+    "contentLength": "内容长度",
+    "contentLengths": {
+      "stage": "阶段内容",
+      "short": "短",
+      "long": "长"
+    },
+    "loading": "加载中",
+    "showNotification": "显示通知",
+    "footerNotification": "通知显示在吸底操作栏上方。",
+    "shortContent": "内容较短：吸底操作栏紧跟在内容后面，不会停在屏幕底部。",
+    "longContent": "额外内容",
+    "longContentDescription": "用来让页面滚动：标题行和分区标签停在顶部，吸底操作栏停在底部。",
+    "longContentRow": "示例行 {{index}}",
     "basicInputs": {
       "form": "通知设置",
       "configuration": "每个组件用一行绑定一个模型字段，并复用字段排版、说明和反馈。",

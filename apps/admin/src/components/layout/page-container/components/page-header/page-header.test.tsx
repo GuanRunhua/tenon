@@ -15,6 +15,19 @@ it("keeps page and document titles available outside the signed-in tabs provider
   expect(markup).toContain("<title>Public error · Tenon Admin</title>");
   expect(markup).toContain(">Public error</h1>");
   expect(markup).toContain("The page remains available.");
+  // The content breadcrumb belongs to the signed-in frame.
+  expect(markup).not.toContain('data-slot="breadcrumb"');
+});
+
+it("prerenders a sticky header in the page flow, with the description under the title", () => {
+  const markup = renderToStaticMarkup(
+    <I18nextProvider i18n={createI18n()}>
+      <PageHeader title="Form demo" description="Local examples." sticky />
+    </I18nextProvider>,
+  );
+  expect(markup).not.toContain("sticky");
+  expect(markup).not.toContain("contents");
+  expect(markup).toMatch(/>Form demo<\/h1><p[^>]*>Local examples\.<\/p>/);
 });
 
 it("uses neutral tracking for Chinese and mixed titles even with English interface copy", () => {

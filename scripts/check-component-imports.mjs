@@ -22,7 +22,7 @@ const cases = [
   ],
   [
     "apps/admin/src/components/layout/app-layout/components/sidebar/sidebar.tsx",
-    "../../../page-header/page-header.tsx",
+    "../../../page-container/page-container.tsx",
     1,
   ],
   [

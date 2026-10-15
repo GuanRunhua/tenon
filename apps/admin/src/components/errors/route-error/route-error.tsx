@@ -4,6 +4,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
+import { ContentBreadcrumb } from "#/components/layout/content-breadcrumb/content-breadcrumb.tsx";
 import { DocumentTitle } from "#/components/layout/document-title/document-title.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
@@ -14,10 +15,21 @@ import {
   TenonRemoteException,
 } from "@tenon/exceptions";
 
+// Renders inside a layout's `main`, so a page failure keeps the app layout around it. It pads itself
+// as a page does; the page variables exist only inside the app frame, so elsewhere it adds none.
+// Like a page, it shows the content-area breadcrumb above the error.
+export function RouteError(props: ErrorComponentProps) {
+  return (
+    <div className="px-(--page-gutter) pt-(--page-gutter) pb-(--page-bottom-gap)">
+      <ContentBreadcrumb />
+      <RouteErrorContent {...props} />
+    </div>
+  );
+}
+
 // Reads can retry in place; local rendering or chunk failures recover through a full reload. A
-// cancelled read stays quiet but still needs a way back to the page. It renders inside a layout's
-// `main`, so a page failure keeps the app layout around it.
-export function RouteError({ error }: ErrorComponentProps) {
+// cancelled read stays quiet but still needs a way back to the page.
+function RouteErrorContent({ error }: ErrorComponentProps) {
   const { t } = useTranslation(["common"]);
   const router = useRouter();
   if (

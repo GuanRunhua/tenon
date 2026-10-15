@@ -15,7 +15,7 @@ import { AppSidebar } from "./app-sidebar.tsx";
 import { Subpanel } from "./components/subpanel/subpanel.tsx";
 import { ContentColumn } from "./content-column.tsx";
 import { AppFrameContext, useCreateAppFrame } from "./hooks/use-app-frame.ts";
-import { PageContent } from "./page-content.tsx";
+import { PageOutlet } from "./page-outlet.tsx";
 
 // One mounted frame; mode/profile/geometry never enter the page or session identity.
 export function AppLayout() {
@@ -104,7 +104,7 @@ export function AppLayout() {
                   <AppSidebar />
                   <Subpanel />
                   <ContentColumn mainRef={mainRef}>
-                    <PageContent key={contentKey} />
+                    <PageOutlet key={contentKey} />
                   </ContentColumn>
                 </div>
               </SidebarProvider>

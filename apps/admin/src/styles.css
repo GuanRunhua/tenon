@@ -1665,18 +1665,68 @@ html[data-vt="fade"]::view-transition-new(root) {
   min-height: 0;
   overflow: clip;
   isolation: isolate;
+  /* Page padding, which sticky page parts bleed to, and where a sticky page header stops: one
+     gutter below main's top in content mode. */
+  --page-gutter: calc(var(--spacing) * 4);
+  --page-sticky-top: 0px;
+  --page-sticky-gap: var(--page-gutter);
+  /* The Header and page tabs above main, with the float gap above each, before any scrolling. */
+  --page-top-chrome: calc(var(--app-header-height) + var(--app-tabs-height) + 2 * var(--float-gap));
+}
+@media (width >= 48rem) {
+  .app-frame {
+    --page-gutter: calc(var(--spacing) * 6);
+  }
 }
 .app-frame[data-scroll-mode="content"] .app-content-main {
   overflow: auto;
+  /* Without a sticky page header the root variable is absent, which leaves this unset. */
+  scroll-padding-top: calc(var(--page-sticky-gap) + var(--page-sticky-header-height));
 }
 .app-frame[data-scroll-mode="layout"] {
+  --page-sticky-gap: 0px;
   overflow: hidden auto;
-  scroll-padding-bottom: var(--app-footer-reserve);
+  scroll-padding-top: var(--page-sticky-header-height);
+  scroll-padding-bottom: max(var(--app-footer-reserve), var(--page-footer-toolbar-height, 0px));
 }
 .app-frame[data-scroll-mode="layout"][data-top-fixed="true"] {
-  scroll-padding-top: calc(
-    var(--app-header-height) + var(--app-tabs-height) + 2 * var(--float-gap)
-  );
+  --page-sticky-top: var(--page-top-chrome);
+  scroll-padding-top: calc(var(--page-sticky-top) + var(--page-sticky-header-height, 0px));
+}
+/* Opaque ground behind sticky page parts: the canvas, or the content panel. A page ends one gutter
+   above main's bottom, except a filling page on the canvas from 768px, which ends one float gap
+   above it, level with the sidebar; other pages keep the gutter, as themes with no float gap would
+   otherwise leave their last content flush with the bottom. */
+.app-content-column {
+  --page-surface: var(--canvas);
+  --page-bottom-gap: var(--page-gutter);
+}
+.app-content-column[data-content-surface="panel"] {
+  --page-surface: var(--panel);
+}
+@media (width >= 48rem) {
+  .app-content-column[data-content-surface="canvas"] [data-page-fill] {
+    --page-bottom-gap: var(--float-gap);
+  }
+}
+/* A filling page container takes at least the visible page area, so its body can bound a child to
+   it without measuring. Content scrolling stretches it through the outlet to main's content box,
+   which excludes a fixed app footer's reserve. */
+.app-frame[data-scroll-mode="content"] .app-page-outlet:has(> [data-page-fill]) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.app-frame[data-scroll-mode="content"] .app-page-outlet > [data-page-fill] {
+  flex-grow: 1;
+}
+/* Layout scrolling gives main no definite height, so the container takes the viewport below the
+   Header and page tabs, above a fixed app footer and, on the panel surface, the panel's float gap. */
+.app-frame[data-scroll-mode="layout"] [data-page-fill] {
+  min-height: calc(100dvh - var(--page-top-chrome) - var(--app-footer-reserve));
+}
+.app-frame[data-scroll-mode="layout"] [data-content-surface="panel"] [data-page-fill] {
+  min-height: calc(100dvh - var(--page-top-chrome) - var(--float-gap) - var(--app-footer-reserve));
 }
 .app-frame[data-scroll-mode="layout"] .app-frame-body {
   flex: 1 0 auto;
@@ -1694,7 +1744,12 @@ html[data-vt="fade"]::view-transition-new(root) {
 }
 .app-content-main {
   padding-bottom: var(--app-footer-reserve);
-  scroll-padding-bottom: var(--app-footer-reserve);
+  /* A sticky page footer toolbar publishes its clearance above the fixed footer on the root. */
+  scroll-padding-bottom: max(var(--app-footer-reserve), var(--page-footer-toolbar-height, 0px));
+}
+/* Toasts rise above a sticky page footer toolbar; without one they keep their 16px offset. */
+[data-slot="toast-viewport"] {
+  bottom: calc(var(--spacing) * 4 + var(--page-footer-toolbar-height, 0px));
 }
 .app-header {
   z-index: 20;

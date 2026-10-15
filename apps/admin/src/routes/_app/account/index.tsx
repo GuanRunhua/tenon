@@ -11,7 +11,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
-import { PageHeader } from "#/components/layout/page-header/page-header.tsx";
+import { PageContainer } from "#/components/layout/page-container/page-container.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { cn } from "#/lib/utils/class-names.util.ts";
 
@@ -19,7 +19,6 @@ import { AccountActivity } from "./-components/account-activity/account-activity
 import { AccountDevices } from "./-components/account-devices/account-devices.tsx";
 import { AccountProfile } from "./-components/account-profile/account-profile.tsx";
 import { AccountSecurity } from "./-components/account-security/account-security.tsx";
-import { useAccountViewport } from "./-hooks/use-account-viewport.ts";
 
 const accountSectionSchema = z.object({
   section: z.enum(["profile", "security", "devices", "activity"]).optional().catch(undefined),
@@ -37,7 +36,6 @@ function AccountPage() {
   const root = useRef<HTMLDivElement>(null);
   const [isCompact, setIsCompact] = useState(false);
   const isActivity = selected === "activity";
-  const height = useAccountViewport(root, isActivity);
   // Measure before paint so narrow screens never flash the desktop grid.
   useLayoutEffect(() => {
     const node = root.current;
@@ -76,19 +74,18 @@ function AccountPage() {
       icon: RiHistoryLine,
     },
   ] as const;
-  return (
+  // One card holds the section navigation and the selected section, below the page title. Recent
+  // activity fills the page, so only its list scrolls.
+  const card = (
     <div
       ref={root}
-      style={{ height }}
       className={cn(
         "w-full rounded-xl border bg-card p-5 sm:p-8",
-        isActivity && "flex min-h-0 flex-col overflow-hidden",
+        isActivity && "flex min-h-0 grow basis-0 flex-col overflow-hidden",
       )}
     >
-      <PageHeader title={t("common:navigation.account")} description={t("page.description")} />
       <div
         className={cn(
-          "border-t pt-6",
           isActivity && "flex min-h-0 flex-1 flex-col",
           !isCompact && "grid grid-cols-[232px_minmax(0,1fr)]",
         )}
@@ -151,5 +148,13 @@ function AccountPage() {
         </div>
       </div>
     </div>
+  );
+  return (
+    <PageContainer
+      header={{ title: t("common:navigation.account"), description: t("page.description") }}
+      content={{ fill: isActivity }}
+    >
+      {card}
+    </PageContainer>
   );
 }

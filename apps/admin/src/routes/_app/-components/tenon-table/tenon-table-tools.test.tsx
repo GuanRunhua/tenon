@@ -348,63 +348,26 @@ it("uses own enum entries and explicit/raw fallbacks for legal prototype-named c
   ).toStrictEqual(["Done", "Explicit string", "__proto__", "Explicit constructor"]);
 });
 
-it("bounds the existing scroll container from live main geometry with a floor and stable resize", async () => {
-  let mainHeight = 600;
-  let cardTop = 250;
-  vi.spyOn(Element.prototype, "clientHeight", "get").mockImplementation(function (this: Element) {
-    return this.id === MAIN_CONTENT_ID ? mainHeight : 0;
-  });
-  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-    if (this.id === MAIN_CONTENT_ID) {
-      return new DOMRect(0, 100, 900, mainHeight);
-    }
-    if (this.getAttribute("aria-label") === "Tool rows" && this.tagName === "SECTION") {
-      return new DOMRect(0, cardTop, 900, 400);
-    }
-    return new DOMRect();
-  });
-  const observers: { targets: Set<Element>; notify: () => void }[] = [];
-  class GeometryObserver implements ResizeObserver {
-    targets = new Set<Element>();
-    callback: ResizeObserverCallback;
-    constructor(callback: ResizeObserverCallback) {
-      this.callback = callback;
-      observers.push({ targets: this.targets, notify: () => this.callback([], this) });
-    }
-    observe(target: Element) {
-      this.targets.add(target);
-    }
-    unobserve(target: Element) {
-      this.targets.delete(target);
-    }
-    disconnect() {
-      this.targets.clear();
-    }
-  }
-  vi.stubGlobal("ResizeObserver", GeometryObserver);
+it("fills a filling page body from 768px with a floor, shrinking the card from its natural height", async () => {
   const fixture = await mountTools();
-  const main = fixture.container.querySelector("main");
-  const card = fixture.container.querySelector('section[aria-label="Tool rows"]');
-  if (!(main instanceof HTMLElement) || !(card instanceof HTMLElement)) {
-    throw new Error("Expected native main/card");
+  const card = fixture.container.querySelector<HTMLElement>('section[aria-label="Tool rows"]');
+  const area = card?.parentElement;
+  const composite = area?.parentElement;
+  if (!card || !area || !composite) {
+    throw new Error("Expected the card inside its composite");
   }
-  expect(card.style.maxHeight).toBe("450px");
-  main.style.paddingBottom = "24px";
-  main.scrollTop = 30;
-  await act(async () => {
-    for (const observer of observers) {
-      observer.notify();
-    }
-  });
-  expect(card.style.maxHeight).toBe("396px");
-  mainHeight = 200;
-  cardTop = 280;
-  await act(async () => {
-    for (const observer of observers) {
-      observer.notify();
-    }
-  });
-  expect(card.style.maxHeight).toBe("320px");
+  // Layout bounds the card; nothing measures it.
+  expect(card.getAttribute("style")).toBeNull();
+  // The composite grows into the page body; the area below the filter section keeps 320px.
+  expect(composite.className).toContain("isolate");
+  expect(composite.className).toContain("grow");
+  expect(area.className.split(" ")).toStrictEqual(
+    expect.arrayContaining(["flex", "min-h-80", "grow", "basis-0", "flex-col"]),
+  );
+  // The card never grows, so a short table stays short; it shrinks into the area.
+  expect(card.className).toContain("min-h-0");
+  expect(card.className).not.toContain("grow");
+  expect(card.className).not.toContain("flex-1");
   const scroll = fixture.container.querySelector('[data-slot="table-container"]');
   expect(scroll?.parentElement?.className).toContain("overflow-auto");
   expect(fixture.container.querySelector("thead")?.classList.contains("sticky")).toBe(true);
@@ -412,22 +375,6 @@ it("bounds the existing scroll container from live main geometry with a floor an
   expect(
     fixture.container.querySelector('section[aria-label="Tool rows"] > [class*="border-t"]'),
   ).not.toBeNull();
-  expect(
-    observers.some(
-      (observer) => observer.targets.has(main) && observer.targets.has(card.parentElement ?? card),
-    ),
-  ).toBe(true);
-  const writes: MutationRecord[] = [];
-  const mutations = new MutationObserver((records) => writes.push(...records));
-  mutations.observe(card, { attributes: true, attributeFilter: ["style"] });
-  await act(async () => {
-    for (const observer of observers) {
-      observer.notify();
-      observer.notify();
-    }
-  });
-  expect(writes).toHaveLength(0);
-  mutations.disconnect();
 });
 
 it("keeps height auto and phone tables on natural page scrolling", async () => {
@@ -446,9 +393,11 @@ it("keeps height auto and phone tables on natural page scrolling", async () => {
     removeEventListener() {},
   }));
   const phone = await mountTools();
-  expect(
-    phone.container.querySelector('section[aria-label="Tool rows"]')?.getAttribute("style"),
-  ).toBeNull();
+  const phoneCard = phone.container.querySelector('section[aria-label="Tool rows"]');
+  expect(phoneCard?.getAttribute("style")).toBeNull();
+  // Without the fill area the card keeps its natural height in the page flow.
+  expect(phoneCard?.parentElement?.className).toBe("contents");
+  expect(phoneCard?.parentElement?.parentElement?.className).not.toContain("grow");
   expect(phone.container.querySelector("thead")?.classList.contains("sticky")).toBe(false);
   expect(
     phone.container.querySelector('[data-slot="table-container"]')?.parentElement?.className,
@@ -477,7 +426,9 @@ it.each([false, true])(
     const originalCell = fixture.container.querySelector("tbody td");
     const toggle = await clickControl(fixture.container, 'button[aria-label="Full screen"]');
     const card = fixture.container.querySelector('section[aria-label="Tool rows"]');
-    const boundary = card?.parentElement;
+    // In full screen the fill area steps aside, so the card fills the fixed composite.
+    expect(card?.parentElement?.className).toBe("contents");
+    const boundary = card?.parentElement?.parentElement;
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
     expect(toggle.querySelector("svg")?.classList.contains("text-primary")).toBe(true);
     expect(toggle.classList.contains("bg-secondary")).toBe(false);

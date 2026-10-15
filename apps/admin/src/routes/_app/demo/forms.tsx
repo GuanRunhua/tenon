@@ -1,7 +1,6 @@
-import { RiInputField } from "@remixicon/react";
+import { RiInputField, RiLayoutLine } from "@remixicon/react";
 import { useForm, revalidateLogic } from "@tanstack/react-form";
 import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
-import { cn } from "cn";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -10,10 +9,22 @@ import { TenonFormConfigProvider } from "#/components/form/tenon-form/components
 import type { TenonFormConfig } from "#/components/form/tenon-form/hooks/use-tenon-form-config.ts";
 import { useTenonFormFields } from "#/components/form/tenon-form/hooks/use-tenon-form-fields.tsx";
 import { TenonForm } from "#/components/form/tenon-form/tenon-form.tsx";
-import { PageHeader } from "#/components/layout/page-header/page-header.tsx";
+import { PageContainer } from "#/components/layout/page-container/page-container.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "#/components/ui/dropdown-menu.tsx";
 import { FieldGroup } from "#/components/ui/field.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { toast } from "#/components/ui/toast.tsx";
 
 import { BasicInputsDemo } from "./-components/basic-inputs-demo/basic-inputs-demo.tsx";
 import { FormConfigPanel } from "./-components/form-config-panel/form-config-panel.tsx";
@@ -44,6 +55,11 @@ const DEMO_MODEL_SCHEMA = z.object({
 });
 // Delivered stages open from the URL hash, such as #basic; the foundation stage is the default.
 const DEMO_STAGES = ["foundation", "basic", "select"] as const;
+// Page options demonstrate PageContainer itself: its footer toolbar modes, short content that the
+// footer follows, long content that scrolls under the sticky header, and content loading.
+const FOOTER_MODES = ["none", "sticky", "inline"] as const;
+const CONTENT_LENGTHS = ["stage", "short", "long"] as const;
+const LONG_CONTENT_ROWS = 30;
 
 // This local fixture demonstrates complete drafts and explicit payload selection without a business write.
 function FormDemoPage() {
@@ -56,6 +72,9 @@ function FormDemoPage() {
     readOnly: false,
     disabled: false,
   });
+  const [footerMode, setFooterMode] = useState<(typeof FOOTER_MODES)[number]>("none");
+  const [contentLength, setContentLength] = useState<(typeof CONTENT_LENGTHS)[number]>("stage");
+  const [isLoading, setIsLoading] = useState(false);
   const [submitted, setSubmitted] = useState<Omit<DemoModel, "uiNote"> | null>(null);
   const form = useForm({
     defaultValues: DEMO_DEFAULTS,
@@ -67,35 +86,53 @@ function FormDemoPage() {
     },
   });
   const { TenonFormItem } = useTenonFormFields(form);
-  return (
-    <div className="mx-auto max-w-6xl" id={stage}>
-      <PageHeader
-        // A no-break space keeps the separator from starting a wrapped line.
-        title={`${t("common:navigation.formDemo")}\u00a0· ${t(`formDemo.${stage}`)}`}
-        description={t("formDemo.introduction")}
-      />
-      <nav aria-label={t("formDemo.stages")} className="mb-5 flex flex-wrap gap-2">
-        {DEMO_STAGES.map((item, index) => (
-          <Button
-            key={item}
-            type="button"
-            variant="ghost"
-            aria-current={item === stage ? "step" : undefined}
-            // As on solid page tabs, brand text and a brand edge mark the selection, since the tint
-            // alone barely differs from the page; forced colours, which drop shadows, use an outline.
-            className={cn(
-              item === stage &&
-                "bg-brand-soft font-semibold text-brand shadow-[inset_0_0_0_1px_var(--brand)] hover:bg-brand-soft hover:text-brand forced-colors:outline-2 forced-colors:outline-[Highlight] forced-colors:outline-solid",
-            )}
-            onClick={() => void navigate({ to: "/demo/forms", hash: item })}
+  const pageOptions = (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button type="button" variant="outline" />}>
+        <RiLayoutLine aria-hidden="true" />
+        {t("formDemo.pageOptions")}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{t("formDemo.footerToolbar")}</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={footerMode}
+            onValueChange={(value) =>
+              setFooterMode(FOOTER_MODES.find((mode) => mode === value) ?? "none")
+            }
           >
-            {index + 1} · {t(`formDemo.${item}`)}
-          </Button>
-        ))}
-        <Button type="button" variant="ghost" disabled>
-          4 · NumberInput
-        </Button>
-      </nav>
+            {FOOTER_MODES.map((mode) => (
+              <DropdownMenuRadioItem key={mode} value={mode}>
+                {t(`formDemo.footerModes.${mode}`)}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{t("formDemo.contentLength")}</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={contentLength}
+            onValueChange={(value) =>
+              setContentLength(CONTENT_LENGTHS.find((length) => length === value) ?? "stage")
+            }
+          >
+            {CONTENT_LENGTHS.map((length) => (
+              <DropdownMenuRadioItem key={length} value={length}>
+                {t(`formDemo.contentLengths.${length}`)}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuCheckboxItem checked={isLoading} onCheckedChange={setIsLoading}>
+          {t("formDemo.loading")}
+        </DropdownMenuCheckboxItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+  const stageContent = (
+    <>
       <FormConfigPanel
         config={config}
         onChange={setConfig}
@@ -236,6 +273,77 @@ function FormDemoPage() {
           </form.Subscribe>
         </div>
       )}
+      {contentLength === "long" && (
+        <section
+          className="mt-5 rounded-xl border bg-card p-5 sm:p-6"
+          aria-labelledby="demo-long-content-title"
+        >
+          <h2 id="demo-long-content-title" className="text-lg font-semibold">
+            {t("formDemo.longContent")}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t("formDemo.longContentDescription")}
+          </p>
+          <ol className="mt-4 divide-y text-sm">
+            {Array.from({ length: LONG_CONTENT_ROWS }, (_, index) => (
+              <li key={index} className="py-3">
+                {t("formDemo.longContentRow", { index: index + 1 })}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+    </>
+  );
+  return (
+    // Fills the route content width like every other page.
+    <div id={stage}>
+      <PageContainer
+        header={{
+          // A no-break space keeps the separator from starting a wrapped line.
+          title: `${t("common:navigation.formDemo")}\u00a0· ${t(`formDemo.${stage}`)}`,
+          description: t("formDemo.introduction"),
+          actions: pageOptions,
+          sticky: true,
+        }}
+        tabs={{
+          label: t("formDemo.stages"),
+          items: [
+            ...DEMO_STAGES.map((item, index) => ({
+              value: item,
+              label: `${index + 1} · ${t(`formDemo.${item}`)}`,
+            })),
+            { value: "number", label: "4 · NumberInput", disabled: true },
+          ],
+          value: stage,
+          onValueChange: (value) => void navigate({ to: "/demo/forms", hash: value }),
+        }}
+        content={{ loading: isLoading }}
+        footer={
+          footerMode === "none"
+            ? undefined
+            : {
+                sticky: footerMode === "sticky",
+                actions: (
+                  <Button
+                    type="button"
+                    // The bottom-anchored toast, rather than the top message, shows the bar's clearance.
+                    onClick={() => toast.add({ description: t("formDemo.footerNotification") })}
+                  >
+                    {t("formDemo.showNotification")}
+                  </Button>
+                ),
+              }
+        }
+      >
+        {contentLength === "short" ? (
+          <p className="rounded-xl border bg-card p-5 text-sm text-muted-foreground">
+            {t("formDemo.shortContent")}
+          </p>
+        ) : (
+          stageContent
+        )}
+      </PageContainer>
     </div>
   );
 }

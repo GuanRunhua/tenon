@@ -34,7 +34,6 @@ import { FILTER_OPERATOR_KEYS } from "./constants/tenon-table.constants.ts";
 import { ReferenceFieldsContext, useReferenceFields } from "./hooks/use-reference-fields.ts";
 import { useTableFullscreen } from "./hooks/use-table-fullscreen.ts";
 import { useTableSettings } from "./hooks/use-table-settings.ts";
-import { useTableViewport } from "./hooks/use-table-viewport.ts";
 import type {
   FilterLabel,
   FilterValue,
@@ -79,7 +78,6 @@ export function TenonTable<
 }: TenonTableProps<Definition, Pagination>) {
   const { t } = useTranslation<FlatNamespace[]>(["common"]);
   const columnSettings = useTableSettings(columns, settings);
-  const cardRef = useRef<HTMLElement>(null);
   const boundaryRef = useRef<HTMLDivElement>(null);
   const fullscreenRef = useRef<HTMLButtonElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -96,7 +94,8 @@ export function TenonTable<
     setIsFullscreen(false);
   }
   const bounded = fullscreen || (height === "viewport" && columnSettings.desktop);
-  const available = useTableViewport(cardRef, bounded && !fullscreen);
+  // From 768px the viewport mode fills the rest of a filling page container's body.
+  const fillsPage = bounded && !fullscreen;
   const [isPinCapped, setIsPinCapped] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [advancedDraftKey, setAdvancedDraftKey] = useState(0);
@@ -366,7 +365,10 @@ export function TenonTable<
             ref={boundaryRef}
             open={showAdvanced && isExpanded}
             className={cn(
-              "flex flex-col",
+              // Isolation keeps the sticky header, pins and progress bar under a sticky page
+              // header or footer; in full screen this same root is the fixed z-40 layer.
+              "isolate flex flex-col",
+              fillsPage && "grow",
               fullscreen &&
                 "fixed inset-(--float-gap) z-40 min-h-0 overflow-hidden rounded-(--float-radius) border border-transparent bg-panel shadow-float forced-colors:border-[CanvasText]",
             )}
@@ -407,103 +409,106 @@ export function TenonTable<
                 </div>
               </Collapsible.Panel>
             )}
-            <section
-              data-slot="table-card"
-              ref={cardRef}
-              aria-label={label}
-              className={cn(
-                "overflow-hidden rounded-xl border bg-card",
-                bounded && "flex min-h-0 flex-col",
-                fullscreen && "flex-1 rounded-none border-0 bg-panel",
-              )}
-              style={bounded && !fullscreen ? { maxHeight: available } : undefined}
-            >
-              {toolbar !== false && (
-                <ListToolbar
-                  keyword={search.q ?? ""}
-                  onKeywordChange={(q) => void commit({ q })}
-                  placeholder={
-                    typeof toolbar?.search === "object" ? toolbar.search.placeholder : undefined
+            {/* Filling the page, this area below the filter section keeps at least 320px and the
+                card shrinks within it from its natural height, so a short table stays short and a
+                cramped page scrolls. Otherwise it leaves the card to the composite's own layout. */}
+            <div className={fillsPage ? "flex min-h-80 grow basis-0 flex-col" : "contents"}>
+              <section
+                data-slot="table-card"
+                aria-label={label}
+                className={cn(
+                  "overflow-hidden rounded-xl border bg-card",
+                  bounded && "flex min-h-0 flex-col",
+                  fullscreen && "flex-1 rounded-none border-0 bg-panel",
+                )}
+              >
+                {toolbar !== false && (
+                  <ListToolbar
+                    keyword={search.q ?? ""}
+                    onKeywordChange={(q) => void commit({ q })}
+                    placeholder={
+                      typeof toolbar?.search === "object" ? toolbar.search.placeholder : undefined
+                    }
+                    showSearch={toolbar?.search !== false && definition.search.length > 0}
+                    searchState={table}
+                    isExpanded={isExpanded}
+                    conditionCount={conditionCount}
+                    onToggle={toggleAdvanced}
+                    showAdvanced={showAdvanced}
+                    filterPanelId={panelId}
+                    extra={toolbar?.extra}
+                    tools={
+                      <TableTools
+                        tools={toolbar?.tools}
+                        isFetching={query.isFetching}
+                        onRefresh={() => void query.refetch()}
+                        fullscreen={fullscreen}
+                        onFullscreenChange={() => {
+                          captureFullscreenScroll();
+                          setIsFullscreen((value) => !value);
+                        }}
+                        fullscreenRef={fullscreenRef}
+                        settings={
+                          <TableSettings
+                            columns={columns}
+                            settings={columnSettings}
+                            isCapped={isPinCapped}
+                            enableColumnResizing={enableColumnResizing}
+                          />
+                        }
+                      />
+                    }
+                  />
+                )}
+                {readError && <div className="mx-4 mb-4 shrink-0">{readError}</div>}
+                <DataTable
+                  items={query.data?.items ?? []}
+                  columns={columns}
+                  sortFields={[...sortFields.keys()]}
+                  sort={columnSort(search.sort)}
+                  defaultSort={columnSort(definition.defaultSort) ?? definition.defaultSort}
+                  onSortChange={(sort) => void commitSort(sort)}
+                  page={page}
+                  pageSize={
+                    query.data?.pagination.pageSize ??
+                    search.pageSize ??
+                    definition.defaultPageSize ??
+                    DEFAULT_PAGE_SIZE
                   }
-                  showSearch={toolbar?.search !== false && definition.search.length > 0}
-                  searchState={table}
-                  isExpanded={isExpanded}
-                  conditionCount={conditionCount}
-                  onToggle={toggleAdvanced}
-                  showAdvanced={showAdvanced}
-                  filterPanelId={panelId}
-                  extra={toolbar?.extra}
-                  tools={
-                    <TableTools
-                      tools={toolbar?.tools}
-                      isFetching={query.isFetching}
-                      onRefresh={() => void query.refetch()}
-                      fullscreen={fullscreen}
-                      onFullscreenChange={() => {
-                        captureFullscreenScroll();
-                        setIsFullscreen((value) => !value);
-                      }}
-                      fullscreenRef={fullscreenRef}
-                      settings={
-                        <TableSettings
-                          columns={columns}
-                          settings={columnSettings}
-                          isCapped={isPinCapped}
-                          enableColumnResizing={enableColumnResizing}
-                        />
-                      }
-                    />
+                  total={
+                    query.data && "total" in query.data.pagination
+                      ? query.data.pagination.total
+                      : undefined
+                  }
+                  isFetching={query.isFetching}
+                  isPending={query.isPending}
+                  empty={emptyContent}
+                  focusRef={actions?.registerTable}
+                  label={label}
+                  settings={columnSettings}
+                  onPinCapChange={setIsPinCapped}
+                  columnFilters={columnFilters}
+                  bounded={bounded}
+                  enableColumnResizing={
+                    enableColumnResizing && columnSettings.value.enableColumnResizing
                   }
                 />
-              )}
-              {readError && <div className="mx-4 mb-4 shrink-0">{readError}</div>}
-              <DataTable
-                items={query.data?.items ?? []}
-                columns={columns}
-                sortFields={[...sortFields.keys()]}
-                sort={columnSort(search.sort)}
-                defaultSort={columnSort(definition.defaultSort) ?? definition.defaultSort}
-                onSortChange={(sort) => void commitSort(sort)}
-                page={page}
-                pageSize={
-                  query.data?.pagination.pageSize ??
-                  search.pageSize ??
-                  definition.defaultPageSize ??
-                  DEFAULT_PAGE_SIZE
-                }
-                total={
-                  query.data && "total" in query.data.pagination
-                    ? query.data.pagination.total
-                    : undefined
-                }
-                isFetching={query.isFetching}
-                isPending={query.isPending}
-                empty={emptyContent}
-                focusRef={actions?.registerTable}
-                label={label}
-                settings={columnSettings}
-                onPinCapChange={setIsPinCapped}
-                columnFilters={columnFilters}
-                bounded={bounded}
-                enableColumnResizing={
-                  enableColumnResizing && columnSettings.value.enableColumnResizing
-                }
-              />
-              {query.data && (
-                <PaginationBar
-                  mode={table.pagination}
-                  pagination={query.data.pagination}
-                  hasPosition={Boolean(search.after || search.before)}
-                  onFirstPage={() =>
-                    void commit({ after: undefined, before: undefined, page: undefined })
-                  }
-                  onCursorChange={(anchor) => void commit(anchor)}
-                  onPageChange={(page) => void commit({ page })}
-                  onPageSizeChange={(pageSize) => void commit({ pageSize })}
-                  disabled={query.isPlaceholderData}
-                />
-              )}
-            </section>
+                {query.data && (
+                  <PaginationBar
+                    mode={table.pagination}
+                    pagination={query.data.pagination}
+                    hasPosition={Boolean(search.after || search.before)}
+                    onFirstPage={() =>
+                      void commit({ after: undefined, before: undefined, page: undefined })
+                    }
+                    onCursorChange={(anchor) => void commit(anchor)}
+                    onPageChange={(page) => void commit({ page })}
+                    onPageSizeChange={(pageSize) => void commit({ pageSize })}
+                    disabled={query.isPlaceholderData}
+                  />
+                )}
+              </section>
+            </div>
           </Collapsible.Root>
         </ReferenceFieldsContext>
       </SearchHighlightContext.Provider>

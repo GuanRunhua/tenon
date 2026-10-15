@@ -2,7 +2,7 @@ import { RiHome5Line } from "@remixicon/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
-import { PageHeader } from "#/components/layout/page-header/page-header.tsx";
+import { PageContainer } from "#/components/layout/page-container/page-container.tsx";
 import { useCurrentAccount } from "#/hooks/use-current-account.ts";
 
 export const Route = createFileRoute("/_app/")({
@@ -15,5 +15,5 @@ function HomePage() {
   const { t } = useTranslation();
   const { me } = Route.useRouteContext();
   const { account } = useCurrentAccount();
-  return <PageHeader title={t("home.welcome", { name: (account ?? me).name })} />;
+  return <PageContainer header={{ title: t("home.welcome", { name: (account ?? me).name }) }} />;
 }

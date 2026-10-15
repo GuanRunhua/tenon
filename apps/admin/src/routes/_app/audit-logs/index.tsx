@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
-import { PageHeader } from "#/components/layout/page-header/page-header.tsx";
+import { PageContainer } from "#/components/layout/page-container/page-container.tsx";
 import { useGetAuditLogList } from "#/lib/apis/audit-log/get-audit-log-list.api.ts";
 import { useTableActions } from "#/routes/_app/-hooks/use-table-actions.ts";
 import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
@@ -57,8 +57,10 @@ function AuditLogsPage() {
     setIsOpen(true);
   }
   return (
-    <>
-      <PageHeader title={t("page.title")} description={t("page.description")} />
+    <PageContainer
+      header={{ title: t("page.title"), description: t("page.description") }}
+      content={{ fill: true }}
+    >
       <AuditLogTable
         table={table}
         query={query}
@@ -82,6 +84,6 @@ function AuditLogsPage() {
           finalFocus={() => actions.returnFocus(selected.log.id, selected.trigger)}
         />
       )}
-    </>
+    </PageContainer>
   );
 }

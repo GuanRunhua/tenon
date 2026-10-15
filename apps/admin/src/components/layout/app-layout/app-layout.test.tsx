@@ -14,7 +14,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { createColumnHelper } from "@tanstack/react-table";
-import { act, useEffect, useRef } from "react";
+import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
@@ -22,6 +22,7 @@ import { z } from "zod";
 
 import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
+import { PageContainer } from "#/components/layout/page-container/page-container.tsx";
 import { PageTabsProvider } from "#/components/layout/page-tabs-provider/page-tabs-provider.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { usePageTabsStore } from "#/hooks/use-page-tabs.ts";
@@ -29,7 +30,6 @@ import { getCachedAccount, setCachedAccount } from "#/lib/apis/account/me.api.ts
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
-import { useTableViewport } from "#/routes/_app/-components/tenon-table/hooks/use-table-viewport.ts";
 import { TenonTable } from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
 import type { TENON_TABLE_FEATURES } from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
 import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
@@ -110,10 +110,12 @@ afterEach(async () => {
   }
 });
 
+// `page` renders each route through PageContainer instead of the plain fixture page.
 async function mountFrame(
   layout: Partial<LayoutPreferences> = {},
   hasTable = false,
   extraMenus = 0,
+  page?: { fill: boolean },
 ) {
   width = 1440;
   menuWidth = 700;
@@ -226,7 +228,7 @@ async function mountFrame(
       left = 300;
       measuredWidth = width - 312;
       height = 650;
-    } else if (this.hasAttribute("data-viewport-fixture") || this.id === "row") {
+    } else if (this.id === "row") {
       const mainScroll =
         frame?.dataset.scrollMode === "content" ? (this.closest("main")?.scrollTop ?? 0) : 0;
       top = headerHeight + 100 - scroll - mainScroll;
@@ -298,8 +300,6 @@ async function mountFrame(
     useEffect(() => {
       mounted();
     }, []);
-    const card = useRef<HTMLElement>(null);
-    const available = useTableViewport(card, !appFrame.isMobile);
     const form = useForm({
       defaultValues: { name: "Initial" },
       validators: { onSubmit: z.object({ name: z.string().min(3, "Too short") }) },
@@ -307,9 +307,15 @@ async function mountFrame(
         submitted(value);
       },
     });
+    if (page) {
+      return (
+        <PageContainer header={{ title: "Frame page" }} content={{ fill: page.fill }}>
+          <section aria-label="Filled card" className="min-h-0 grow basis-0" />
+        </PageContainer>
+      );
+    }
     return (
       <>
-        <section ref={card} data-viewport-fixture="" data-available={available} />
         <h1 id="row" tabIndex={-1}>
           Frame page
         </h1>
@@ -626,12 +632,21 @@ it("publishes measured geometry, bridges current offset and keeps a single resto
 });
 
 it("moves breadcrumbs once and preserves the actual current cue while browsing another branch", async () => {
-  const fixture = await mountFrame({
-    navigationMode: "top-hybrid-header-first",
-    hasBreadcrumbIcons: true,
-  });
+  const fixture = await mountFrame(
+    { navigationMode: "top-hybrid-header-first", hasBreadcrumbIcons: true },
+    false,
+    0,
+    { fill: false },
+  );
   expect(fixture.container.querySelector("header [data-slot=breadcrumb]")).toBeNull();
-  expect(fixture.container.querySelectorAll("main [data-slot=breadcrumb]")).toHaveLength(1);
+  const crumbs = fixture.container.querySelectorAll("main [data-slot=breadcrumb]");
+  expect(crumbs).toHaveLength(1);
+  // The page header places it above the title, outside the outlet's own markup.
+  const heading = fixture.container.querySelector("main h1");
+  expect(heading && crumbs[0]?.compareDocumentPosition(heading)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  expect(crumbs[0]?.closest("[data-page-transition] > div")?.contains(heading ?? null)).toBe(true);
   const home = fixture.frame().projection.primaryEntries.find((entry) => entry.to === "/");
   const trigger = fixture.container.querySelector<HTMLElement>('[data-nav-entry="section:system"]');
   if (!home || !trigger) {
@@ -645,6 +660,13 @@ it("moves breadcrumbs once and preserves the actual current cue while browsing a
   expect(fixture.container.querySelector("header [data-slot=breadcrumb]")).not.toBeNull();
   expect(fixture.container.querySelector("main [data-slot=breadcrumb]")).toBeNull();
   await resizeTo(767);
+  expect(fixture.container.querySelector("[data-slot=breadcrumb]")).toBeNull();
+  // The page header keeps the content breadcrumb off phones and out when it is turned off.
+  await fixture.setLayout({ navigationMode: "top-hybrid-header-first" });
+  expect(fixture.container.querySelector("[data-slot=breadcrumb]")).toBeNull();
+  await resizeTo(1440);
+  expect(fixture.container.querySelectorAll("main [data-slot=breadcrumb]")).toHaveLength(1);
+  await fixture.setLayout({ breadcrumb: false });
   expect(fixture.container.querySelector("[data-slot=breadcrumb]")).toBeNull();
 });
 
@@ -917,14 +939,31 @@ it("publishes actual tab body separately from strip controls while retaining sav
   ).toEqual(["/", "/users"]);
 });
 
-it("recomputes the actual Table viewport for Header/Footer changes in layout scrolling", async () => {
-  const fixture = await mountFrame({
-    scrollMode: "layout",
-    isFooterVisible: true,
-    isFooterFixed: true,
-  });
-  const card = fixture.container.querySelector<HTMLElement>("[data-viewport-fixture]");
-  expect(card?.dataset.available).toBe("500");
+it("stretches the outlet for a filling page and publishes the chrome its height excludes", async () => {
+  const fixture = await mountFrame(
+    { scrollMode: "layout", isFooterVisible: true, isFooterFixed: true },
+    false,
+    0,
+    { fill: true },
+  );
+  const frame = fixture.container.querySelector<HTMLElement>("[data-app-frame]");
+  const outlet = fixture.container.querySelector<HTMLElement>("main > .app-page-outlet");
+  const page = outlet?.firstElementChild;
+  if (!frame || !outlet || !page) {
+    throw new Error("Expected the filling page inside the outlet");
+  }
+  // The stylesheet stretches the outlet only around a filling container, its direct child.
+  expect(page.hasAttribute("data-page-fill")).toBe(true);
+  // The page owns its gutters and bottom gap; the outlet keeps only the entry transition.
+  expect(outlet.className).not.toContain("page-gutter");
+  expect(page.className).toContain("px-(--page-gutter) pt-(--page-gutter) pb-(--page-bottom-gap)");
+  expect(page.querySelector('[aria-label="Filled card"]')?.parentElement?.className).toContain(
+    "grow",
+  );
+  // Layout scrolling fills the viewport below these, read by the stylesheet rather than measured.
+  expect(frame.style.getPropertyValue("--app-header-height")).toBe("76px");
+  expect(frame.style.getPropertyValue("--app-tabs-height")).toBe("42px");
+  expect(frame.style.getPropertyValue("--app-footer-reserve")).toBe("124px");
   await act(async () => {
     headerHeight = 96;
     footerHeight = 132;
@@ -932,11 +971,10 @@ it("recomputes the actual Table viewport for Header/Footer changes in layout scr
       callback();
     }
   });
-  expect(card?.dataset.available).toBe("460");
-  expect(fixture.frame().layout.headerHeight).toBe(56);
-  expect(fixture.frame().layout.footerMinHeight).toBe(48);
+  expect(frame.style.getPropertyValue("--app-header-height")).toBe("96px");
+  expect(frame.style.getPropertyValue("--app-footer-reserve")).toBe("144px");
   await fixture.setLayout({ scrollMode: "content" });
-  expect(card?.dataset.available).toBe("472");
+  expect(outlet.firstElementChild).toBe(page);
 });
 
 it("saves pin/unpin through the actual preference mutation and keeps URL, store and width intent", async () => {
