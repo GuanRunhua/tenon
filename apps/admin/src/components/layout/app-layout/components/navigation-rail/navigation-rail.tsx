@@ -11,7 +11,7 @@ export function NavigationRail() {
   const { t } = useTranslation(["common"]);
   const frame = useAppFrame();
   return (
-    <div className="app-navigation-rail" data-expanded={frame.open}>
+    <div className="app-navigation-rail flex min-w-0 flex-col gap-1" data-expanded={frame.open}>
       {frame.projection.railEntries.map((entry) => {
         const selected =
           entry.id ===

@@ -20,7 +20,7 @@ type TableToolsProps = {
   onFullscreenChange: () => void;
   fullscreenRef: RefObject<HTMLButtonElement | null>;
 };
-const TOOL_BUTTON_CLASSES = `${TABLE_TOOLBAR_ICON_CLASSES} focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid`;
+const TOOL_BUTTON_CLASSES = `${TABLE_TOOLBAR_ICON_CLASSES} focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid`;
 // The composite owns one ordered tool group; modules only choose which capabilities are visible.
 export function TableTools({
   tools,

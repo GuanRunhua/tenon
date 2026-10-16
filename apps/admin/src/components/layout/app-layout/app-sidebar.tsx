@@ -198,7 +198,7 @@ function DrawerHeader() {
             variant="ghost"
             size="icon"
             aria-label={t("navigation.closeMenu")}
-            className="size-11 focus-visible:ring-2 focus-visible:ring-ring"
+            className="size-11"
           />
         }
       >

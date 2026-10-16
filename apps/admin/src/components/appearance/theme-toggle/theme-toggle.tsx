@@ -95,7 +95,7 @@ export function ThemeToggle() {
           variant="ghost"
           size="icon"
           aria-label={t("navigation.reload")}
-          className="size-9 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
+          className="size-9 pointer-coarse:size-11"
           onClick={() => window.location.reload()}
         >
           <RiRefreshLine aria-hidden="true" />

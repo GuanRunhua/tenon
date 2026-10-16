@@ -43,7 +43,7 @@ export function SettingsChoice({
           <SelectTrigger
             aria-labelledby={labelId}
             aria-describedby={describedBy}
-            className="settings-choice"
+            className="settings-choice w-38 max-w-full"
           >
             <SelectValue />
           </SelectTrigger>

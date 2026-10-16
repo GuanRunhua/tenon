@@ -1,0 +1,531 @@
+.segment {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: calc(var(--radius) * 1.2);
+  background: var(--muted);
+}
+.segment-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  height: 2.125rem;
+  border: 0;
+  border-radius: min(8px, var(--radius));
+  background: transparent;
+  color: var(--secondary-foreground);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.segment-indicator {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--panel);
+  box-shadow:
+    inset 0 0 0 1px var(--brand),
+    0 1px 2px oklch(0 0 0 / 0.12);
+  pointer-events: none;
+}
+.segment-item:is([data-active], [data-checked]) {
+  color: var(--foreground);
+}
+.segment:is([aria-disabled="true"], [aria-readonly="true"]) .segment-item {
+  cursor: wait;
+}
+.segment-item:is(:disabled, [data-disabled]) {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.segment-item:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+/* Settings and Tenon form switches share a neutral off track over the generated primitive, which
+   owns their hit area, reduced motion and forced colours; the field slot leaves legacy FormField
+   rows unchanged. */
+:is(.settings-switch, .tenon-form-field[data-slot="field"] [data-slot="switch"])[data-unchecked] {
+  background-color: oklch(0.86 0 0);
+}
+.dark
+  :is(.settings-switch, .tenon-form-field[data-slot="field"] [data-slot="switch"])[data-unchecked] {
+  background-color: oklch(1 0 0 / 22%);
+}
+@media (pointer: coarse) {
+  .segment-item {
+    min-height: max(44px, 2.75rem);
+  }
+}
+
+/* Resolved Form recipes are inherited by controls; theme decoration never selects these values. */
+.tenon-form-presentation,
+.tenon-form-field {
+  --form-control-background: transparent;
+  --form-control-border: var(--input);
+  --form-control-border-width: 1px;
+  --form-control-bottom-width: 1px;
+  --form-control-radius: var(--radius);
+  min-width: 0;
+}
+:is(.tenon-form-presentation, .tenon-form-field)[data-form-variant="filled"] {
+  --form-control-background: var(--muted);
+  --form-control-border: transparent;
+}
+:is(.tenon-form-presentation, .tenon-form-field)[data-form-variant="borderless"] {
+  --form-control-border: transparent;
+}
+:is(.tenon-form-presentation, .tenon-form-field)[data-form-variant="underlined"] {
+  --form-control-border-width: 0px;
+  --form-control-bottom-width: 1px;
+  --form-control-radius: 0px;
+}
+.tenon-form-field {
+  display: grid;
+  grid-template-columns: minmax(0, var(--form-label-width)) minmax(0, 1fr);
+  gap: 0.5rem 0.75rem;
+  align-items: start;
+}
+.tenon-form-field[data-form-effective-layout="inline"] {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.tenon-form-field:is(
+  [data-form-effective-layout="vertical"],
+  [data-form-effective-layout="stacked"]
+) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.tenon-form-label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+  min-width: 0;
+  padding-block: max(0px, calc((var(--form-control-height) - 1.25rem) / 2));
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.tenon-form-field[data-form-label-align="right"][data-form-effective-layout="horizontal"]
+  > .tenon-form-label {
+  justify-content: flex-end;
+  text-align: end;
+}
+.tenon-form-field:is(
+    [data-form-effective-layout="vertical"],
+    [data-form-effective-layout="stacked"]
+  )
+  > .tenon-form-label {
+  padding-block: 0;
+}
+/* Retain the glyph for natural-width measurement while suppressing stacked/vertical punctuation. */
+.tenon-form-field[data-form-effective-colon="false"] > .tenon-form-label > [data-form-colon-mark] {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
+.tenon-form-label-text,
+.tenon-form-label-text > span {
+  display: block;
+  min-width: 0;
+}
+.tenon-form-field[data-form-effective-wrap="ellipsis"] .tenon-form-label-text > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-form-mark] {
+  flex-shrink: 0;
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+[data-form-mark][data-tag="true"] {
+  border: 1px solid var(--border);
+  border-radius: min(var(--radius), 4px);
+  padding: 0.0625rem 0.25rem;
+}
+.tenon-form-field[data-form-required="true"] [data-form-mark] {
+  color: var(--destructive);
+}
+:is(.tenon-form-presentation, .tenon-form-field)
+  :is(
+    [data-slot="input"],
+    [data-slot="textarea"],
+    [data-slot="select-trigger"],
+    [data-form-control],
+    [data-slot="input-group"]
+  ) {
+  min-height: var(--form-control-height);
+  height: auto;
+  padding-block: 0.25rem;
+  border-width: var(--form-control-border-width);
+  border-bottom-width: var(--form-control-bottom-width);
+  border-radius: var(--form-control-radius);
+  background-color: var(--form-control-background);
+  font-size: var(--text-sm);
+}
+:is(.tenon-form-presentation, .tenon-form-field)
+  :is(
+    [data-slot="input"],
+    [data-slot="textarea"],
+    [data-slot="select-trigger"],
+    [data-form-control],
+    [data-slot="input-group"]
+  ):not(:focus-visible):not([aria-invalid="true"]) {
+  border-color: var(--form-control-border);
+  box-shadow: none;
+}
+:is(.tenon-form-presentation, .tenon-form-field)
+  :is(
+    [data-slot="input"],
+    [data-slot="textarea"],
+    [data-slot="select-trigger"],
+    [data-form-control],
+    [data-slot="input-group"]
+  ):is(:disabled, [aria-disabled="true"], [readonly]) {
+  background-color: var(--muted);
+}
+:is(.tenon-form-presentation, .tenon-form-field) [data-form-action] {
+  min-height: var(--form-control-height);
+  height: auto;
+}
+:is(.tenon-form-presentation, .tenon-form-field) [data-form-accessory] {
+  min-height: var(--form-control-height);
+  min-width: var(--form-control-height);
+  height: 100%;
+}
+:is(.tenon-form-presentation, .tenon-form-field) [data-form-has-accessory] {
+  padding-inline-end: calc(var(--form-control-height) + 0.5rem);
+}
+.tenon-form-field [data-form-color-accessory] {
+  flex: none;
+  width: var(--form-control-height);
+  height: var(--form-control-height);
+}
+@media (width < 768px) {
+  :is(.tenon-form-presentation, .tenon-form-field)
+    :is(
+      [data-slot="input"],
+      [data-slot="textarea"],
+      [data-slot="select-trigger"],
+      [data-form-control],
+      [data-slot="input-group"]
+    ) {
+    font-size: max(1rem, 16px);
+  }
+}
+@media (pointer: coarse) {
+  :is(.tenon-form-presentation, .tenon-form-field)
+    :is(
+      [data-slot="input"],
+      [data-slot="textarea"],
+      [data-slot="select-trigger"],
+      [data-form-control],
+      [data-slot="input-group"],
+      [data-form-action],
+      [data-form-accessory]
+    ) {
+    min-height: max(var(--form-control-height), 44px);
+  }
+  :is(.tenon-form-presentation, .tenon-form-field) [data-form-accessory] {
+    min-width: max(var(--form-control-height), 44px);
+  }
+  :is(.tenon-form-presentation, .tenon-form-field) [data-form-has-accessory] {
+    padding-inline-end: calc(max(var(--form-control-height), 44px) + 0.5rem);
+  }
+  .tenon-form-field [data-form-color-accessory] {
+    width: max(var(--form-control-height), 44px);
+    height: max(var(--form-control-height), 44px);
+  }
+}
+
+/* A joined theme footer retains its seams, while the resolved Form size owns the action height. */
+[data-form-presentation][data-form-size] [data-slot="dialog-footer"] > [data-form-action] {
+  min-height: var(--form-control-height);
+  height: auto;
+}
+.tenon-form-presentation [data-slot="input-group-control"] {
+  font-size: var(--text-sm);
+  min-height: var(--form-control-height);
+}
+@media (width < 768px) {
+  .tenon-form-presentation [data-slot="input-group-control"] {
+    font-size: max(1rem, 16px);
+  }
+}
+@media (pointer: coarse) {
+  [data-form-presentation][data-form-size] [data-slot="dialog-footer"] > [data-form-action],
+  .tenon-form-presentation [data-slot="input-group-control"] {
+    min-height: max(var(--form-control-height), 44px);
+  }
+}
+
+/* The native-bound Field family shares existing recipes and measured reflow. */
+.tenon-form-field > .tenon-form-label-region {
+  min-width: 0;
+}
+/* Text and its tail keep their natural width; the row centres the first line on the control. */
+.tenon-form-label-row {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  padding-block: max(0px, calc((var(--form-control-height) - 1.25rem) / 2));
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+.tenon-form-label-row > .tenon-form-label {
+  flex: 0 1 auto;
+  padding-block: 0;
+}
+/* Antd order after the text: mark, description trigger, colon, kept together on one line. */
+.tenon-form-label-tail {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.tenon-form-label-tail
+  > :is([data-form-mark], [data-slot="popover-trigger"], [data-form-colon-mark]) {
+  margin-inline-start: 0.25rem;
+}
+/* The 28px trigger keeps its target size without growing the line or widening the glyph's gaps. */
+.tenon-form-label-tail > [data-slot="popover-trigger"] {
+  vertical-align: middle;
+  margin-block: -0.25rem;
+  margin-inline: 0 -0.25rem;
+}
+@media (pointer: coarse) {
+  .tenon-form-label-tail > [data-slot="popover-trigger"] {
+    margin-block: -0.75rem;
+  }
+}
+/* Wrapping labels flow inline, so the tail follows the last word. */
+.tenon-form-field[data-form-effective-wrap="wrap"] .tenon-form-label-row {
+  display: block;
+}
+.tenon-form-field[data-form-effective-wrap="wrap"]
+  .tenon-form-label-row
+  :is(.tenon-form-label, .tenon-form-label-text, .tenon-form-label-text > span) {
+  display: inline;
+}
+.tenon-form-field[data-form-effective-colon="false"]
+  .tenon-form-label-region
+  [data-form-colon-mark] {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
+.tenon-form-field:is(
+    [data-form-effective-layout="vertical"],
+    [data-form-effective-layout="stacked"]
+  )
+  .tenon-form-label-row {
+  padding-block: 0;
+}
+.tenon-form-field[data-form-label-align="right"][data-form-effective-layout="horizontal"]
+  .tenon-form-label-row {
+  justify-content: flex-end;
+  text-align: end;
+}
+/* Read-only text uses the control's type and padding, so a row keeps its height in either mode. */
+.tenon-form-read-only {
+  --form-read-only-line: 1.25rem;
+  min-height: var(--form-control-height);
+  padding-block: max(
+    calc(0.25rem + 1px),
+    calc((var(--form-control-height) - var(--form-read-only-line)) / 2)
+  );
+  font-size: var(--text-sm);
+  line-height: var(--form-read-only-line);
+  overflow-wrap: anywhere;
+  /* A Select's name Retry moves focus here, as a page heading takes it, without a ring. */
+  outline: none;
+}
+[data-slot="field"][data-form-size="small"] .tenon-form-read-only {
+  padding-block: max(
+    calc(0.1875rem + 1px),
+    calc((var(--form-control-height) - var(--form-read-only-line)) / 2)
+  );
+}
+@media (width < 768px) {
+  .tenon-form-read-only {
+    --form-read-only-line: 1.5rem;
+    font-size: max(1rem, 16px);
+  }
+}
+/* Checkbox and Switch rows centre on the control height beside a label column. */
+.tenon-form-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--form-control-height);
+}
+/* Under a vertical label a fine-pointer row starts at the top, as an input does. */
+@media not (pointer: coarse) {
+  .tenon-form-field:is(
+      [data-form-effective-layout="vertical"],
+      [data-form-effective-layout="stacked"]
+    )
+    .tenon-form-choice {
+    align-items: flex-start;
+    min-height: 0;
+  }
+}
+/* A coarse row is the 44px touch box in every layout; the checkbox target fills it on both axes. */
+@media (pointer: coarse) {
+  .tenon-form-choice {
+    min-height: max(var(--form-control-height), 44px);
+  }
+  .tenon-form-choice [data-slot="checkbox"]::after {
+    inset: calc((100% - max(44px, 2.75rem)) / 2);
+  }
+}
+/* Tenon small is 28px: the shared 0.25rem padding plus a 20px line and borders would floor it at 30px. */
+[data-slot="field"][data-form-size="small"]
+  :is(
+    [data-slot="input"],
+    [data-slot="select-trigger"],
+    [data-form-control],
+    [data-slot="input-group"]
+  ) {
+  padding-block: 0.1875rem;
+}
+/* A Tenon Textarea keeps shadcn's 4rem minimum over the shared control height until rows fix it. */
+.tenon-form-field[data-slot="field"] [data-slot="textarea"]:not([rows]) {
+  min-height: 4rem;
+}
+/* A Tenon Select's input group or chips box is the control: it takes the field's height, stroke,
+   radius and fill, and its inner input and button addon add no height or padding of their own. */
+.tenon-form-field[data-slot="field"]
+  .tenon-form-select
+  :is([data-slot="input-group"], [data-slot="input-group-addon"]) {
+  padding-block: 0;
+}
+.tenon-form-field[data-slot="field"] .tenon-form-select [data-slot="input-group-control"] {
+  align-self: stretch;
+  height: auto;
+  min-height: 0;
+  padding-block: 0;
+}
+/* Chips (21px) centre in the control height: 32px medium, 28px small, 36px large. */
+.tenon-form-field[data-slot="field"] .tenon-form-select [data-slot="combobox-chips"] {
+  min-height: var(--form-control-height);
+  padding-block: max(0px, calc((var(--form-control-height) - 2px - 1.3125rem) / 2));
+  border-width: var(--form-control-border-width);
+  border-bottom-width: var(--form-control-bottom-width);
+  border-radius: var(--form-control-radius);
+  background-color: var(--form-control-background);
+}
+/* The 24px Clear and chevron overlap the padding rather than raising the 21px chip row. */
+.tenon-form-field[data-slot="field"]
+  .tenon-form-select
+  [data-slot="combobox-chips"]
+  > [data-select-actions] {
+  margin-block: calc((1.3125rem - 1.5rem) / 2);
+}
+.tenon-form-field[data-slot="field"]
+  .tenon-form-select
+  [data-slot="combobox-chips"]:not(:focus-within):not(:has([aria-invalid="true"])) {
+  border-color: var(--form-control-border);
+}
+/* The box carries the focus and error treatments its inner input would show on its own; an
+   unfocused invalid box keeps shadcn's faint invalid ring, as the Tenon Input does. */
+.tenon-form-field[data-slot="field"]
+  .tenon-form-select
+  :is([data-slot="input-group"], [data-slot="combobox-chips"]):focus-within {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+}
+.tenon-form-field[data-slot="field"]
+  .tenon-form-select
+  :is([data-slot="input-group"], [data-slot="combobox-chips"]):has([aria-invalid="true"]) {
+  border-color: var(--destructive);
+  box-shadow: revert-layer;
+}
+.tenon-form-field[data-slot="field"]
+  .tenon-form-select
+  :is([data-slot="input-group"], [data-slot="combobox-chips"]):has(
+    [aria-invalid="true"]
+  ):focus-within {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 50%, transparent);
+}
+.tenon-form-field[data-slot="field"]
+  .tenon-form-select
+  :is([data-slot="input-group"], [data-slot="combobox-chips"]):has(input:disabled) {
+  background-color: var(--muted);
+  opacity: 0.5;
+}
+/* The disabled box fades once; its input and buttons keep their own opacity inside it. */
+.tenon-form-field[data-slot="field"]
+  .tenon-form-select
+  :is([data-slot="input-group"], [data-slot="combobox-chips"]):has(input:disabled)
+  :disabled {
+  opacity: 1;
+}
+/* A tag reached by the arrow keys takes an opaque 2px focus outline, which forced colours keep; its
+   remove button shows its button focus ring at full opacity. */
+.tenon-form-select [data-slot="combobox-chip"]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.tenon-form-select [data-slot="combobox-chip-remove"]:focus-visible {
+  opacity: 1;
+}
+/* Menu rows mark the search they answer in the conventional yellow with Ink text: 17.0:1 on the
+   light yellow, 13.0:1 on the deeper yellow of the dark theme. Each mark is opaque and sets its own
+   text colour, so a highlighted row's accent and text colour leave it as readable; the radius adds
+   no padding, so text keeps its place. Forced colours use the system mark colours. */
+.tenon-form-select-match {
+  --tenon-form-select-match: oklch(0.945 0.129 101.54);
+  border-radius: 2px;
+  background-color: var(--tenon-form-select-match);
+  color: oklch(0.145 0 0);
+}
+.dark .tenon-form-select-match {
+  --tenon-form-select-match: oklch(0.86 0.17 95);
+}
+@media (forced-colors: active) {
+  .tenon-form-select-match {
+    background-color: Mark;
+    color: MarkText;
+  }
+}
+/* Coarse pointers: tag remove buttons, "+n" and the multiple Clear and chevron keep their visible
+   size, and a 44px hit area centres on each. Tag rows sit 44px apart and items 20px apart, so
+   neighbouring hit areas meet without overlapping. */
+@media (pointer: coarse) {
+  .tenon-form-field[data-slot="field"]
+    .tenon-form-select
+    :is([data-slot="combobox-chips"], [data-slot="combobox-chips"] > [data-select-actions]) {
+    column-gap: calc(max(44px, 2.75rem) - 1.5rem);
+  }
+  .tenon-form-field[data-slot="field"] .tenon-form-select [data-slot="combobox-chips"] {
+    min-height: max(var(--form-control-height), 44px);
+    padding-block: calc((max(44px, 2.75rem) - 2px - 1.3125rem) / 2);
+    row-gap: calc(max(44px, 2.75rem) - 1.3125rem);
+  }
+  .tenon-form-field[data-slot="field"]
+    :is(
+      .tenon-form-select [data-slot="combobox-chip-remove"],
+      .tenon-form-select [data-slot="combobox-chips"] > [data-select-actions] > button,
+      [data-select-overflow]
+    ) {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+  }
+  .tenon-form-field[data-slot="field"]
+    :is(
+      .tenon-form-select [data-slot="combobox-chip-remove"],
+      .tenon-form-select [data-slot="combobox-chips"] > [data-select-actions] > button,
+      [data-select-overflow]
+    )::after {
+    content: "";
+    position: absolute;
+    inset: calc((100% - max(44px, 2.75rem)) / 2);
+  }
+}

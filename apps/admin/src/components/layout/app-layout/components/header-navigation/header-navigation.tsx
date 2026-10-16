@@ -181,12 +181,17 @@ export function HeaderNavigation() {
   return (
     <nav
       ref={navRef}
-      className="app-header-navigation"
+      className="relative flex min-w-0 flex-1 items-center gap-0.5"
       data-header-menu=""
       aria-label={t("navigation.main")}
       style={overflow.length ? { minWidth: moreWidth } : undefined}
     >
-      <div ref={measureRef} className="app-top-measure" aria-hidden="true" inert>
+      <div
+        ref={measureRef}
+        className="pointer-events-none invisible absolute flex w-max"
+        aria-hidden="true"
+        inert
+      >
         {entries.map((entry) => (
           <span
             key={entry.id}

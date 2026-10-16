@@ -80,7 +80,7 @@ export function CredentialSlip({ email, password, sendSetupEmail, onClose }: Cre
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
+            className="pointer-coarse:size-11"
             aria-label={t(isVisible ? "fields.hidePassword" : "fields.showPassword")}
             aria-pressed={isVisible}
             onClick={() => setIsVisible(!isVisible)}

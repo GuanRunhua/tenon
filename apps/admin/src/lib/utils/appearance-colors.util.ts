@@ -1,4 +1,4 @@
-import { getProfileSurfaces } from "#/lib/constants/theme-profile.constants.ts";
+import { getProfileSurfaces, THEME_PROFILES } from "#/lib/constants/theme-profile.constants.ts";
 import type { Appearance } from "@tenon/contracts/schemas";
 
 import { deriveColorCore } from "./color-core.util.ts";
@@ -6,7 +6,7 @@ import { deriveColorCore } from "./color-core.util.ts";
 // Original values remain in preferences; linking changes only the effective information base.
 export function deriveAppearanceColors(appearance: Appearance) {
   const options = {
-    isNeutralInverted: appearance.themeProfile === "baseline",
+    isNeutralInverted: THEME_PROFILES[appearance.themeProfile].isNeutralInverted,
     surfaces: getProfileSurfaces(appearance.themeProfile),
     isRecommendationEnabled: appearance.isColorRecommendationEnabled,
     isGrayscaleEnabled: appearance.isGrayscaleEnabled,

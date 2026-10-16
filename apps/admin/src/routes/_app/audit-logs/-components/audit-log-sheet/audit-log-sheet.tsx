@@ -75,7 +75,7 @@ export function AuditLogSheet({ log, open, onOpenChange, finalFocus }: AuditLogS
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-10 shrink-0 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
+                className="size-10 shrink-0 pointer-coarse:size-11"
                 aria-label={t("sheet.close")}
               />
             }

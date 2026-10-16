@@ -21,8 +21,8 @@ function ContextMenuTrigger({ className, ...props }: ContextMenuPrimitive.Trigge
   );
 }
 
-// Local edit (see apps/admin/AGENTS.md): keyboard and touch hold-release menus anchor to their actual
-// control through Base UI's public positioner API.
+// Local edit (see docs/admin/application.md#components): keyboard and touch hold-release menus
+// anchor to their actual control through Base UI's public positioner API.
 function ContextMenuContent({
   className,
   align = "start",

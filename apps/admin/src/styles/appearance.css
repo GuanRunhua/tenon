@@ -1,0 +1,97 @@
+/* Paired variables reach body portals; a local dark region selects the same profile's dark pair. */
+:root[data-appearance-profile],
+[data-appearance-region="light"] {
+  --background: var(--theme-background-light);
+  --card: var(--theme-card-light);
+  --popover: var(--theme-popover-light);
+  --panel: var(--theme-panel-light);
+  --canvas: var(--theme-canvas-light);
+  --muted: var(--theme-muted-light);
+  --accent: var(--theme-accent-light);
+  --secondary: var(--theme-secondary-light);
+  --info: var(--info-light);
+  --success: var(--success-light);
+  --warning: var(--warning-light);
+  --destructive: var(--destructive-light);
+  --info-soft: color-mix(in srgb, var(--info) 8%, var(--panel));
+  --success-soft: color-mix(in srgb, var(--success) 10%, var(--panel));
+}
+:root[data-appearance-profile].dark,
+[data-appearance-region="dark"] {
+  --background: var(--theme-background-dark);
+  --card: var(--theme-card-dark);
+  --popover: var(--theme-popover-dark);
+  --panel: var(--theme-panel-dark);
+  --canvas: var(--theme-canvas-dark);
+  --muted: var(--theme-muted-dark);
+  --accent: var(--theme-accent-dark);
+  --secondary: var(--theme-secondary-dark);
+  --brand: var(--brand-dark);
+  --brand-foreground: var(--brand-dark-foreground);
+  --info: var(--info-dark);
+  --success: var(--success-dark);
+  --warning: var(--warning-dark);
+  --destructive: var(--destructive-dark);
+  --info-soft: color-mix(in srgb, var(--info) 8%, var(--panel));
+  --success-soft: color-mix(in srgb, var(--success) 18%, var(--panel));
+}
+[data-appearance-region="dark"] {
+  color-scheme: dark;
+  --primary-hover: color-mix(in srgb, var(--brand) 90%, white);
+  --foreground: oklch(0.985 0 0);
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent-foreground: var(--foreground);
+  --secondary-foreground: var(--foreground);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --brand-soft: color-mix(in srgb, var(--brand) 18%, var(--panel));
+  --float-shadow-color: oklch(0 0 0 / 0.32);
+}
+[data-appearance-region="light"] {
+  color-scheme: light;
+  --brand: var(--brand-light);
+  --brand-foreground: var(--brand-light-foreground);
+  --primary-hover: color-mix(in srgb, var(--brand) 90%, black);
+  --foreground: oklch(0.145 0 0);
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --muted-foreground: oklch(0.52 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --brand-soft: color-mix(in srgb, var(--brand) 10%, var(--panel));
+  --float-shadow-color: oklch(0.3 0.06 262 / 0.08);
+}
+/* Inherited aliases have already resolved on their owner; rebind them at the local region. */
+[data-appearance-region] {
+  --primary: var(--brand);
+  --primary-foreground: var(--brand-foreground);
+  --ring: var(--brand);
+  --sidebar: var(--panel);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--brand);
+  --sidebar-primary-foreground: var(--brand-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --float-shadow: 0 8px 28px var(--float-shadow-color);
+}
+:root[data-grayscale="true"] {
+  filter: grayscale(1);
+}
+:root[data-radius-zero="true"]
+  .page-tabs[data-tab-style="browser"]
+  .page-tab[data-active="true"]::before,
+:root[data-radius-zero="true"]
+  .page-tabs[data-tab-style="browser"]
+  .page-tab[data-active="true"]::after {
+  display: none;
+}
+
+:root:lang(zh-CN) .page-heading {
+  letter-spacing: 0;
+}

@@ -176,7 +176,7 @@ export function FormField({
         )}
       </Label>
       <div
-        className="tenon-form-control-group"
+        className="tenon-form-control-group grid min-w-0 gap-2"
         role={isGroup ? "group" : undefined}
         aria-labelledby={isGroup ? labelId : undefined}
         aria-invalid={isGroup ? invalid : undefined}

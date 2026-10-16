@@ -27,7 +27,7 @@ function MessageList() {
       swipeDirection="up"
       data-slot="message"
       className={cn(
-        "pointer-events-auto flex max-w-full items-center gap-2 rounded-2xl border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "pointer-events-auto flex max-w-full items-center gap-2 rounded-2xl border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
         // Swipe follows the pointer; enter and exit slide from above.
         "[transform:translateY(var(--toast-swipe-movement-y))] transition-[opacity,translate] duration-200 motion-reduce:transition-none",
         "data-ending-style:-translate-y-2 data-ending-style:opacity-0 data-limited:hidden data-starting-style:-translate-y-2 data-starting-style:opacity-0",

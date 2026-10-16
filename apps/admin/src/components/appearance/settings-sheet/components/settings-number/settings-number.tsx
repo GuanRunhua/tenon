@@ -72,7 +72,7 @@ export function SettingsNumber({
       }
     >
       {({ labelId, describedBy }) => (
-        <div className="settings-number">
+        <div className="settings-number flex items-center gap-1.5">
           {isAuto && (
             <span id={autoDescriptionId} className="sr-only">
               {t(`settings.${autoLabel}`)}
@@ -211,7 +211,10 @@ export function SettingsNumber({
                   setIsInvalid(false);
                 }}
               />
-              <span aria-hidden="true" className="settings-number-unit">
+              <span
+                aria-hidden="true"
+                className="flex-none pr-0.5 pl-0.75 text-xs text-muted-foreground"
+              >
                 px
               </span>
               <NumberField.Increment

@@ -104,7 +104,7 @@ function UsersPage() {
             <Button
               id="user-create"
               type="button"
-              className="h-10 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
+              className="h-10 pointer-coarse:h-11"
               onClick={() => {
                 void actions.open(CreateUserDialog, { onViewDeleted: viewDeleted });
               }}

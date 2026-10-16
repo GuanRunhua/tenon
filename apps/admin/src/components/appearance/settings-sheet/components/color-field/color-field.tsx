@@ -135,7 +135,7 @@ export function ColorField({
       error={isInvalid && !isOpen ? error : undefined}
       extra={
         colorKey === "infoColor" ? (
-          <label className="settings-follow-primary">
+          <label className="settings-follow-primary ml-1.5 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
             <Checkbox
               nativeButton
               render={<button type="button" aria-label={t("settings.isInfoFollowingPrimary")} />}
@@ -180,7 +180,7 @@ export function ColorField({
             keepMounted
             inert={!isOpen}
             initialFocus={hexRef}
-            className="settings-color-popover"
+            className="max-h-(--available-height) w-[min(18rem,calc(100vw-48px))] overflow-auto"
             align="end"
           >
             <PopoverTitle>{label}</PopoverTitle>
@@ -245,7 +245,7 @@ export function ColorField({
                   aria-disabled={isChanging || isDisabled}
                   spellCheck={false}
                   autoComplete="off"
-                  className="h-10 font-mono focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
+                  className="h-10 font-mono pointer-coarse:h-11"
                   aria-describedby={[`${id}-commit`, isInvalid ? `${id}-error` : undefined]
                     .filter(Boolean)
                     .join(" ")}

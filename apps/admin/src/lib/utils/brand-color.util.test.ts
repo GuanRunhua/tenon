@@ -120,7 +120,7 @@ it("keeps every serialized brand pair in gamut and passes all four contrast grou
 });
 
 it("keeps the solver surfaces and default fallback in step with the actual stylesheet", () => {
-  const sheet = readFileSync(new URL("../../styles.css", import.meta.url), "utf8");
+  const sheet = readFileSync(new URL("../../styles/foundation.css", import.meta.url), "utf8");
   for (const mode of ["light", "dark"] as const) {
     const block = sheet.split(mode === "light" ? ":root {" : ".dark {")[1]?.split("}")[0];
     for (const [name, css] of Object.entries(SURFACES[mode])) {

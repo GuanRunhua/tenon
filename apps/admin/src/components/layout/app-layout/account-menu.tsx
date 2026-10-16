@@ -35,7 +35,7 @@ export function AccountMenu() {
             type="button"
             variant="ghost"
             size="icon"
-            className="size-10 rounded-full focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-muted pointer-coarse:size-11"
+            className="size-10 rounded-full data-popup-open:bg-muted pointer-coarse:size-11"
           />
         }
       >

@@ -60,7 +60,7 @@ function LanguageControl({ isCompact = false, isLabelVisible = false }: Language
                 isLabelVisible
                   ? "h-10 gap-2 px-3 pointer-coarse:min-h-11"
                   : "size-10 p-0 data-popup-open:bg-muted pointer-coarse:size-11",
-                isCompact && "size-9 focus-visible:ring-2 focus-visible:ring-ring",
+                isCompact && "size-9",
               )}
             />
           }

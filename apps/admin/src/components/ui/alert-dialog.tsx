@@ -43,7 +43,7 @@ function AlertDialogContent({
         data-slot="alert-dialog-content"
         data-size={size}
         className={cn(
-          "group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto rounded-xl bg-popover p-5 text-popover-foreground shadow-xl ring-1 ring-foreground/10 duration-150 outline-none data-[size=default]:max-w-[420px] data-[size=sm]:max-w-[420px] motion-reduce:transition-none sm:p-6 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-98 motion-reduce:data-open:animate-none data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-98 motion-reduce:data-closed:animate-none",
+          "group/alert-dialog-content fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto rounded-xl bg-popover p-5 text-popover-foreground shadow-xl ring-1 ring-foreground/10 duration-150 outline-none data-[size=default]:max-w-105 data-[size=sm]:max-w-105 motion-reduce:transition-none sm:p-6 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-98 motion-reduce:data-open:animate-none data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-98 motion-reduce:data-closed:animate-none",
           className,
         )}
         {...props}
@@ -125,15 +125,7 @@ function AlertDialogDescription({
 
 function AlertDialogAction({ className, ...props }: React.ComponentProps<typeof Button>) {
   return (
-    <Button
-      type="button"
-      data-slot="alert-dialog-action"
-      className={cn(
-        "h-10 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11",
-        className,
-      )}
-      {...props}
-    />
+    <Button type="button" data-slot="alert-dialog-action" className={cn(className)} {...props} />
   );
 }
 
@@ -147,10 +139,7 @@ function AlertDialogCancel({
   return (
     <AlertDialogPrimitive.Close
       data-slot="alert-dialog-cancel"
-      className={cn(
-        "h-10 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11",
-        className,
-      )}
+      className={cn(className)}
       render={<Button type="button" variant={variant} size={size} />}
       {...props}
     />

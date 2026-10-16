@@ -1,0 +1,238 @@
+@custom-variant dark (&:is(.dark *));
+/* Preserve the original state selectors and specificity behind the project aliases. */
+@custom-variant icon-rail (&:is(:where(.group)[data-collapsible="icon"] *));
+@custom-variant current (&[aria-current="page"]);
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans:
+    var(--appearance-font, "Geist Variable"), "PingFang SC", "Microsoft YaHei", "Noto Sans SC",
+    sans-serif;
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-canvas: var(--canvas);
+  --color-panel: var(--panel);
+  --shadow-float: var(--float-shadow);
+  --shadow-guest: var(--guest-shadow);
+  --color-guest-panel: var(--guest-panel);
+  --color-guest-panel-foreground: var(--guest-panel-foreground);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * var(--radius-small-factor, 0.6));
+  --radius-md: calc(var(--radius) * var(--radius-item-factor, 0.8));
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * var(--radius-card-factor, 1.4));
+  --radius-2xl: calc(var(--radius) * var(--radius-guest-factor, 1.8));
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+  --animate-navigation-progress: navigation-progress 1.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  /* Loading that starts on its own stays hidden, and outside the accessibility tree, until the
+     element's --loading-delay passes; a single Select's input text naming a loading value stays
+     clear for the same delay. Neither is motion, so both still wait under reduced motion. */
+  --animate-loading-reveal: loading-reveal 0s var(--loading-delay) both;
+  --animate-loading-text-reveal: loading-text-reveal 0s var(--loading-delay) both;
+
+  @keyframes navigation-progress {
+    from {
+      translate: -100% 0;
+    }
+    to {
+      translate: 300% 0;
+    }
+  }
+  @keyframes loading-reveal {
+    from {
+      visibility: hidden;
+    }
+  }
+  @keyframes loading-text-reveal {
+    from {
+      color: transparent;
+    }
+  }
+}
+
+:root {
+  /* Derived from the default hex by deriveBrandColors; browser preferences override only these four values. */
+  --brand-light: oklch(0.51923595 0.19068165 262.045273);
+  --brand-light-foreground: oklch(0.985 0 0);
+  --brand-dark: oklch(0.73502758 0.13662633 262.045273);
+  --brand-dark-foreground: oklch(0.2 0.04 262.045273);
+  --brand: var(--brand-light);
+  --brand-foreground: var(--brand-light-foreground);
+  --brand-soft: color-mix(in srgb, var(--brand) 10%, var(--panel));
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: var(--brand);
+  --primary-hover: color-mix(in srgb, var(--brand) 90%, black);
+  --primary-foreground: var(--brand-foreground);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  /* Darker than shadcn's 0.556 so secondary text keeps 4.5:1 on the app layout's grey canvas. */
+  --muted-foreground: oklch(0.52 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --warning: oklch(0.5 0.15 50);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: var(--brand);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 10px;
+  --tab-corner: 10px;
+  /* Signed-in app layout: a grey canvas under white panels that float with one soft shadow. */
+  --canvas: oklch(0.972 0.004 262);
+  --panel: oklch(1 0 0);
+  --float-gap: 12px;
+  --float-radius: 16px;
+  --guest-panel: var(--brand);
+  --guest-panel-foreground: var(--brand-foreground);
+  --guest-shadow:
+    0 1px 2px color-mix(in srgb, var(--brand) 6%, transparent),
+    0 16px 40px -16px color-mix(in srgb, var(--brand) 28%, transparent);
+  --theme-track: color-mix(in srgb, var(--brand) 26%, white);
+  /* Dark enough to retain 3:1 even against a black user's 26% track tint. */
+  --theme-border: oklch(0.49 0 0);
+  --theme-moon: oklch(0.9 0 0);
+  --theme-crater: oklch(0.76 0 0);
+  --theme-star: oklch(0.97 0 0);
+  --theme-cloud: oklch(0.995 0 0);
+  --theme-cloud-back: color-mix(in srgb, var(--brand) 24%, white);
+  --float-shadow-color: oklch(0.3 0.06 262 / 0.08);
+  --float-shadow: 0 8px 28px var(--float-shadow-color);
+  --chrome-tab: var(--canvas);
+  --chrome-tab-label: var(--muted-foreground);
+  /* A held tab lifts off the row in either mode: a shadow plus a faint edge for dark surfaces. */
+  --chrome-tab-lift: 0 4px 14px oklch(0 0 0 / 0.22), inset 0 0 0 1px var(--border);
+  --sidebar: var(--panel);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: var(--brand);
+  --sidebar-primary-foreground: var(--brand-foreground);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  /* The brand ring, as on other controls; shadcn's grey ring falls below 3:1 on white. */
+  --sidebar-ring: var(--ring);
+}
+
+.dark {
+  --brand: var(--brand-dark);
+  --brand-foreground: var(--brand-dark-foreground);
+  --brand-soft: color-mix(in srgb, var(--brand) 18%, var(--panel));
+  --canvas: oklch(0.115 0.004 262);
+  --panel: oklch(0.185 0.003 262);
+  --float-shadow-color: oklch(0 0 0 / 0.32);
+  /* Dimmer than muted text so the selected Ink label differs by 3.49:1; still 5.12:1 on the panel. */
+  --chrome-tab-label: oklch(0.62 0 0);
+  --guest-panel: color-mix(in srgb, var(--brand) 26%, oklch(0.17 0 0));
+  --guest-panel-foreground: oklch(0.96 0 0);
+  --guest-shadow: 0 18px 44px -18px oklch(0 0 0 / 0.7);
+  --theme-track: oklch(0.27 0.004 262);
+  --theme-border: oklch(0.708 0 0);
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: var(--brand);
+  --primary-hover: color-mix(in srgb, var(--brand) 90%, white);
+  --primary-foreground: var(--brand-foreground);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --warning: oklch(0.828 0.189 84.429);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: var(--brand);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: var(--panel);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: var(--brand);
+  --sidebar-primary-foreground: var(--brand-foreground);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: var(--ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+  ::selection {
+    @apply bg-brand/20;
+  }
+  input {
+    @apply caret-brand;
+  }
+  [role="switch"]:not(
+    :disabled,
+    [data-disabled],
+    [aria-disabled="true"],
+    [data-readonly],
+    [aria-readonly="true"],
+    [aria-busy="true"]
+  ) {
+    cursor: pointer;
+  }
+}

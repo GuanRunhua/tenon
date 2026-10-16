@@ -135,7 +135,7 @@ export function AdvancedFilter<Config extends SearchConfig>({
       id={id}
       aria-label={t("lists.advanced")}
       className={cn(
-        "rounded-xl border bg-card p-4 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "rounded-xl border bg-card p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
         "forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight] forced-colors:focus-visible:outline-solid",
       )}
     >

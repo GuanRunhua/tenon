@@ -115,7 +115,7 @@ export function FilterField({
     const trigger = (
       <SelectTrigger
         type="button"
-        className="h-10 w-full pointer-coarse:h-11"
+        className="w-full"
         aria-label={label}
         aria-invalid={isInvalid}
         aria-describedby={isInvalid ? errorId : undefined}
@@ -197,7 +197,6 @@ export function FilterField({
         type={numeric ? "number" : "text"}
         step={numeric ? "any" : undefined}
         maxLength={numeric ? undefined : FILTER_TEXT_MAX_LENGTH}
-        className="h-10 pointer-coarse:h-11"
         value={numeric ? numberDraft : textValue}
         aria-describedby={isInvalid ? errorId : undefined}
         onInput={(event) => capture(event.currentTarget)}

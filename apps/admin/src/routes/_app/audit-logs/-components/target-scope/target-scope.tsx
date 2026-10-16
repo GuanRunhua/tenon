@@ -49,7 +49,7 @@ export function TargetScope({ targetId, log, onCleared }: TargetScopeProps) {
         type="button"
         variant="ghost"
         size="icon-sm"
-        className="shrink-0 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
+        className="shrink-0 pointer-coarse:size-11"
         aria-label={t("audit-log:scope.clear")}
         onClick={() => void clear()}
       >

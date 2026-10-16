@@ -9,7 +9,9 @@ export function SegmentItem({ selected, className, children, ...props }: Segment
   return (
     <button {...props} type="button" className={cn("segment-item", className)}>
       {selected && <m.span layoutId="selected" aria-hidden="true" className="segment-indicator" />}
-      <span className="segment-label">{children}</span>
+      <span className="relative inline-flex items-center justify-center gap-[inherit]">
+        {children}
+      </span>
     </button>
   );
 }

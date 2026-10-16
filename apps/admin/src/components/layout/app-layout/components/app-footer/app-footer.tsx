@@ -7,7 +7,7 @@ export function AppFooter() {
     <footer
       data-app-footer=""
       data-fixed={layout.isFooterFixed}
-      className="app-footer"
+      className="app-footer flex min-h-(--app-footer-min-height) flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-2 text-xs wrap-anywhere text-muted-foreground"
       style={
         layout.isFooterFixed
           ? {

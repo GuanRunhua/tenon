@@ -52,7 +52,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-xl bg-popover p-5 text-sm text-popover-foreground shadow-xl ring-1 ring-foreground/10 duration-150 outline-none motion-reduce:transition-none sm:p-6 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-98 motion-reduce:data-open:animate-none data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-98 motion-reduce:data-closed:animate-none",
+          "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-120 -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-y-auto rounded-xl bg-popover p-5 text-sm text-popover-foreground shadow-xl ring-1 ring-foreground/10 duration-150 outline-none motion-reduce:transition-none sm:p-6 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-98 motion-reduce:data-open:animate-none data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-98 motion-reduce:data-closed:animate-none",
           className,
         )}
         {...props}
@@ -65,7 +65,7 @@ function DialogContent({
               <Button
                 variant="ghost"
                 type="button"
-                className="absolute top-2 right-2 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
+                className="absolute top-2 right-2 pointer-coarse:size-11"
                 size="icon-sm"
               />
             }
@@ -105,15 +105,7 @@ function DialogFooter({
     >
       {children}
       {showCloseButton && (
-        <DialogPrimitive.Close
-          render={
-            <Button
-              type="button"
-              variant="outline"
-              className="h-10 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
-            />
-          }
-        >
+        <DialogPrimitive.Close render={<Button type="button" variant="outline" />}>
           {t("actions.close")}
         </DialogPrimitive.Close>
       )}

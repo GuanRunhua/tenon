@@ -34,7 +34,7 @@ export function InitialPasswordField(props: InitialPasswordFieldProps) {
             variant="outline"
             disabled={props.disabled}
             data-form-action=""
-            className="shrink-0 focus-visible:ring-2 focus-visible:ring-ring"
+            className="shrink-0"
             onClick={() => {
               props.onValueChange(generatePassword());
               setIsVisible(true);

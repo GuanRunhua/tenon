@@ -1535,7 +1535,7 @@ it("updates the device reduced-motion note from actual media changes without cha
 
 it("gives the reduced-motion override enough CSS priority to retire every entry variant", async () => {
   await mountSettings();
-  const css = readFileSync("src/styles.css", "utf8");
+  const css = readFileSync("src/styles/settings-sheet.css", "utf8");
   const reduced = [
     ...css.matchAll(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?)\n\}/g),
   ].find((block) => block[1]?.includes(".settings-entry-content"));

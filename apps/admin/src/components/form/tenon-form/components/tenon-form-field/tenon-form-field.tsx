@@ -317,7 +317,7 @@ function ItemPresentation<Value, Name extends string>({
         </div>
         {type === "text" && resolvedPosition === "label-block-end" && descriptionNode}
       </div>
-      <div className="tenon-form-control-group">
+      <div className="tenon-form-control-group grid min-w-0 gap-2">
         <div className="flex min-w-0 items-start gap-2">
           <div className="min-w-0 flex-1">
             {profile.readOnly ? (
@@ -413,7 +413,7 @@ function DescriptionPopup({ content, label }: { content: ReactNode; label: strin
         type="button"
         openOnHover
         aria-label={label}
-        className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
+        className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:size-11"
       >
         <RiInformationLine className="size-4" aria-hidden="true" />
       </PopoverTrigger>

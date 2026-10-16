@@ -6,7 +6,6 @@ import type {
   FormValidateOrFn,
   FormAsyncValidateOrFn,
 } from "@tanstack/react-form";
-import { cn } from "cn";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -327,14 +326,7 @@ export function FormDialog<
         }
       }}
     >
-      <DialogContent
-        showCloseButton={false}
-        finalFocus={returnFocus}
-        className={cn(
-          "[&_button]:focus-visible:ring-2 [&_button]:focus-visible:ring-ring [&_input]:focus-visible:ring-2 [&_input]:focus-visible:ring-ring",
-          className,
-        )}
-      >
+      <DialogContent showCloseButton={false} finalFocus={returnFocus} className={className}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
@@ -410,9 +402,12 @@ export function FormDialog<
             <AlertDialogDescription>{t("discard.description")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel ref={keepEditing}>{t("actions.keepEditing")}</AlertDialogCancel>
+            <AlertDialogCancel ref={keepEditing} className="h-10 pointer-coarse:h-11">
+              {t("actions.keepEditing")}
+            </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
+              className="h-10 pointer-coarse:h-11"
               onClick={() => {
                 setIsDiscardOpen(false);
                 close();

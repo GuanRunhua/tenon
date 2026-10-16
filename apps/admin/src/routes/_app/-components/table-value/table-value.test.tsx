@@ -43,9 +43,9 @@ it("uses one enum map for translated labels, hidden icons and neutral/positive/w
   const badges = container.querySelectorAll('[data-slot="badge"]');
   expect(badges).toHaveLength(5);
   expect(badges[0]?.textContent).toBe("Done");
-  expect(badges[1]?.classList.contains("text-warning-strong")).toBe(true);
-  expect(badges[2]?.classList.contains("text-success-strong")).toBe(true);
-  expect(badges[3]?.classList.contains("text-destructive-strong")).toBe(true);
+  expect(badges[1]?.classList.contains("text-warning")).toBe(true);
+  expect(badges[2]?.classList.contains("text-success")).toBe(true);
+  expect(badges[3]?.classList.contains("text-destructive")).toBe(true);
   expect(badges[4]?.textContent).toBe("surprise");
   expect(badges[4]?.getAttribute("data-variant")).toBe("secondary");
   expect(container.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(2);

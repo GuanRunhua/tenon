@@ -209,12 +209,15 @@ export function TabItem({
           }
         }}
       >
-        <span aria-hidden="true" className="page-tab-measure-box">
-          <span ref={measureRef} className="page-tab-measure">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none invisible absolute size-0 overflow-hidden"
+        >
+          <span ref={measureRef} className="inline-block w-max whitespace-nowrap">
             {title}
           </span>
         </span>
-        <div className="page-tab-body">
+        <div className="page-tab-body flex size-full overflow-hidden rounded-[inherit]">
           <Tooltip
             open={isTooltipOpen && !isDragActive && !isMenuOpen && isPresent}
             onOpenChange={setIsTooltipOpen}
@@ -231,10 +234,11 @@ export function TabItem({
               }}
             >
               {isHome && <RiHome4Line aria-hidden="true" className="size-4 shrink-0" />}
-              <span className="page-tab-label" aria-hidden="true">
+              <span className="grid min-w-0 flex-1" aria-hidden="true">
                 <AnimatePresence initial={false}>
                   <m.span
                     key={title}
+                    className="col-start-1 row-start-1 truncate"
                     layout="position"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}

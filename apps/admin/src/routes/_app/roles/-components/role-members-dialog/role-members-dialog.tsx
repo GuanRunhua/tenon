@@ -137,7 +137,7 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
           ref={(element) => actions.registerTable(element)}
           tabIndex={-1}
           aria-label={t("role:dialog.membersTitle", { name })}
-          className="max-h-72 overflow-auto rounded-lg border outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="max-h-72 overflow-auto rounded-lg border outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           aria-busy={query.isFetching}
         >
           <table className="w-full text-sm">

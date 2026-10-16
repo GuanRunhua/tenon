@@ -134,7 +134,7 @@ export function SettingsSheet() {
                   variant="ghost"
                   size="icon"
                   aria-label={t("settings.title")}
-                  className="size-9 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
+                  className="size-9 pointer-coarse:size-11"
                 />
               }
             />
@@ -162,7 +162,7 @@ export function SettingsSheet() {
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-10 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
+                className="size-10 pointer-coarse:size-11"
                 aria-label={t("settings.close")}
               />
             }
@@ -227,7 +227,7 @@ export function SettingsSheet() {
               >
                 <FormPresentation
                   profile={SETTINGS_SHEET_PRESENTATION}
-                  className="settings-group-body flex flex-col gap-5 p-5"
+                  className="@container/settings-body flex flex-col gap-5 p-5"
                 >
                   {value === "appearance" && (
                     <AppearanceSettings
@@ -272,7 +272,7 @@ export function SettingsSheet() {
               type="button"
               variant="outline"
               data-form-action=""
-              className="h-10 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
+              className="h-10 pointer-coarse:h-11"
               onClick={() => window.location.reload()}
             >
               {t("navigation.reload")}
@@ -283,7 +283,7 @@ export function SettingsSheet() {
               variant="outline"
               aria-disabled={isChanging}
               data-form-action=""
-              className="h-10 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
+              className="h-10 pointer-coarse:h-11"
               onClick={() => {
                 if (!isChanging) {
                   setIsResetOpen(true);
@@ -302,8 +302,11 @@ export function SettingsSheet() {
             <AlertDialogDescription>{t("settings.confirmResetNote")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("actions.cancel")}</AlertDialogCancel>
+            <AlertDialogCancel className="h-10 pointer-coarse:h-11">
+              {t("actions.cancel")}
+            </AlertDialogCancel>
             <AlertDialogAction
+              className="h-10 pointer-coarse:h-11"
               disabled={isChanging || isReloadRequired}
               onClick={() => void resetAppearance()}
             >

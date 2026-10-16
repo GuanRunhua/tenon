@@ -71,7 +71,10 @@ export function PageEntryPicker({ change, isReloadRequired }: PageEntryPickerPro
             ))}
           </RadioGroup>
           {isReducedMotion && (
-            <p id={noteId} className="settings-row-reason">
+            <p
+              id={noteId}
+              className="settings-row-reason mt-0.5 mb-1.5 text-xs text-muted-foreground"
+            >
               {t("settings.reducedMotionNote")}
             </p>
           )}

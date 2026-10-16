@@ -32,7 +32,7 @@ export function AppHeader() {
       data-app-header=""
       className="app-header mx-(--float-gap) mt-(--float-gap) shrink-0 rounded-(--float-radius) border border-transparent bg-panel shadow-float"
     >
-      <div className="app-header-row flex items-center gap-1.5 pr-4 pl-3">
+      <div className="app-header-row flex items-center gap-1.5 pr-4 pl-3 max-md:px-2">
         <div
           className={cn(
             "flex shrink-0 items-center gap-1.5 transition-[min-width] duration-200 ease-linear motion-reduce:transition-none",
@@ -52,7 +52,7 @@ export function AppHeader() {
               aria-expanded={isMobile ? openMobile : open}
               aria-keyshortcuts="Meta+B Control+B"
               data-nav-toggle=""
-              className="size-9 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
+              className="size-9 pointer-coarse:size-11"
               onClick={toggleSidebar}
             >
               {isMobile ? (

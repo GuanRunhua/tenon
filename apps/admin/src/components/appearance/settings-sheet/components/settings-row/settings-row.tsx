@@ -44,8 +44,8 @@ export function SettingsRow({
       .join(" ") || undefined;
   return (
     <div className="settings-row" data-settings-row="" data-layout={layout}>
-      <div className="settings-row-line">
-        <div className="settings-row-label">
+      <div className="settings-row-line flex min-h-10 items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-1 text-sm wrap-anywhere">
           <span id={labelId} data-settings-label="">
             {label}
           </span>
@@ -57,7 +57,7 @@ export function SettingsRow({
         )}
       </div>
       {layout === "stacked" && (
-        <div className="settings-row-stacked">{children({ labelId, describedBy })}</div>
+        <div className="settings-row-stacked mt-2">{children({ labelId, describedBy })}</div>
       )}
       {note && (
         <span id={noteId} className="sr-only">
@@ -65,17 +65,27 @@ export function SettingsRow({
         </span>
       )}
       {reason && (
-        <p id={sharedReasonId} className="settings-row-reason">
+        <p
+          id={sharedReasonId}
+          className="settings-row-reason mt-0.5 mb-1.5 text-xs text-muted-foreground"
+        >
           {reason}
         </p>
       )}
       {error && (
-        <p id={errorId} role="alert" className="settings-row-reason text-destructive">
+        <p
+          id={errorId}
+          role="alert"
+          className="settings-row-reason mt-0.5 mb-1.5 text-xs text-destructive"
+        >
           {error}
         </p>
       )}
       {actual && (
-        <output id={actualId} className="settings-row-reason">
+        <output
+          id={actualId}
+          className="settings-row-reason mt-0.5 mb-1.5 text-xs text-muted-foreground"
+        >
           {actual}
         </output>
       )}

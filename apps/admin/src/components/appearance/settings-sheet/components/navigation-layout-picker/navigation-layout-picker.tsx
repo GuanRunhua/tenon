@@ -24,7 +24,7 @@ export function NavigationLayoutPicker({ change, isReloadRequired }: NavigationL
   return (
     <>
       <RadioGroup
-        className="settings-navigation-grid"
+        className="settings-navigation-grid mt-1.5 mb-2 grid grid-cols-3 gap-x-2.5 gap-y-3"
         aria-label={t("settings.navigationMode")}
         aria-describedby={frame?.isMobile ? noteId : undefined}
         value={appearance.layout.navigationMode}
@@ -67,7 +67,7 @@ export function NavigationLayoutPicker({ change, isReloadRequired }: NavigationL
         ))}
       </RadioGroup>
       {frame?.isMobile && (
-        <p id={noteId} className="settings-row-reason">
+        <p id={noteId} className="settings-row-reason mt-0.5 mb-1.5 text-xs text-muted-foreground">
           {t("settings.mobileNavigationNote")}
         </p>
       )}

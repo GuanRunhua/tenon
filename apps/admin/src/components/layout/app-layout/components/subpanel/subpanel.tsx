@@ -35,7 +35,7 @@ export function Subpanel() {
     : primary?.title;
   const content = (
     <>
-      <div className="app-subpanel-heading">
+      <div className="flex flex-none items-center gap-2 px-3 py-2">
         <span className="min-w-0 flex-1 font-medium break-words">{title && t(title)}</span>
         {frame.isWide && (
           <Button
@@ -69,7 +69,10 @@ export function Subpanel() {
           </Button>
         )}
       </div>
-      <nav aria-label={t("navigation.submenu")} className="app-subpanel-menu">
+      <nav
+        aria-label={t("navigation.submenu")}
+        className="min-h-0 overflow-auto overscroll-contain px-3 pt-1 pb-3"
+      >
         <SideTree
           isFullTree
           sections={[

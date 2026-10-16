@@ -76,7 +76,7 @@ export function RowActionsMenu({ rowId, label, items }: RowActionsMenuProps) {
             type="button"
             variant="ghost"
             size="icon-sm"
-            className="size-8 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
+            className="size-8 pointer-coarse:size-11"
           />
         }
       >

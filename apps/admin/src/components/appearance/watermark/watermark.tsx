@@ -44,7 +44,12 @@ export function Watermark() {
     return null;
   }
   return createPortal(
-    <div ref={overlayRef} data-app-watermark="" aria-hidden="true" className="app-watermark" />,
+    <div
+      ref={overlayRef}
+      data-app-watermark=""
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-2147483647 bg-repeat opacity-12 mix-blend-difference forced-color-adjust-none select-none"
+    />,
     document.body,
   );
 }

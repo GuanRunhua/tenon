@@ -101,7 +101,8 @@ export function deriveColorCore(hex: string, options: ColorOptions = {}) {
     return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
   }
 
-  // These surfaces mirror styles.css; a regression test reads that stylesheet to detect drift.
+  // These surfaces mirror styles/foundation.css; a regression test reads that stylesheet to
+  // detect drift.
   const LIGHT_SURFACES: readonly Color[] = [
     [1, 0, 0],
     [0.972, 0.004, 262],

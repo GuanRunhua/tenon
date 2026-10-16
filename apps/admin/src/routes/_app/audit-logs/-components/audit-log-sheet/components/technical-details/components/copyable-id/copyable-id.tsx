@@ -37,7 +37,7 @@ export function CopyableId({ value, label }: CopyableIdProps) {
         type="button"
         variant="ghost"
         size="icon-sm"
-        className="shrink-0 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11"
+        className="shrink-0 pointer-coarse:size-11"
         aria-label={t(isCopied ? "audit-log:sheet.copied" : "audit-log:sheet.copy", { label })}
         onClick={() => void copy()}
       >

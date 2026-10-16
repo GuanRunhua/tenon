@@ -336,7 +336,7 @@ it("uses shared created/status cells and highlights custom name/email without ch
   ).toStrictEqual(["Person", "person"]);
   const badge = container.querySelector('tbody [data-slot="badge"]');
   expect(badge?.textContent).toBe("Disabled");
-  expect(badge?.classList.contains("text-destructive-strong")).toBe(true);
+  expect(badge?.classList.contains("text-destructive")).toBe(true);
   expect(badge?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   expect(container.querySelector("tbody time")?.getAttribute("datetime")).toBe(
     "2026-10-07T00:00:00.000Z",

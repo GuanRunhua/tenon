@@ -1,0 +1,82 @@
+/* Finite Latin faces never replace the system Chinese glyph fallback. */
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-sans-regular.woff2") format("woff2");
+  unicode-range: U+0000-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20CF;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-sans-medium.woff2") format("woff2");
+  unicode-range: U+0000-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20CF;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-sans-semibold.woff2") format("woff2");
+  unicode-range: U+0000-024F, U+1E00-1EFF, U+2000-206F, U+20A0-20CF;
+}
+
+[data-appearance-profile="enterprise-grid"] [data-appearance-region] {
+  --float-shadow: inset 0 0 0 1px var(--border);
+}
+[data-appearance-profile="enterprise-grid"] {
+  --appearance-font: "IBM Plex Sans";
+  --float-gap: 0px;
+  --float-shadow: inset 0 0 0 1px var(--border);
+  & [data-slot="sidebar-wrapper"] > header,
+  & [data-slot="sidebar-inner"],
+  & .page-tabs,
+  & [data-slot="table-card"] {
+    border-radius: 0;
+    border-color: var(--border);
+  }
+  & [data-slot="table-toolbar"] {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  & [data-slot="table-header"] {
+    background: var(--muted);
+  }
+  & [data-slot="table-cell"] {
+    border-inline-end: 1px solid var(--border);
+  }
+  & [data-slot="dialog-content"] {
+    padding: 0;
+    gap: 0;
+    border-radius: calc(var(--radius) * 2);
+  }
+  & [data-slot="dialog-header"] {
+    padding: 1.5rem;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  & [data-slot="dialog-content"] form > div {
+    padding: 1.5rem;
+  }
+  & [data-slot="dialog-footer"] {
+    margin: 0;
+    gap: 0;
+    padding: 0;
+    border-radius: 0;
+  }
+  & [data-slot="dialog-footer"] > button {
+    flex: 1;
+    margin: 0;
+    border-radius: 0;
+    min-height: max(3rem, 44px);
+  }
+}
+[data-appearance-profile="enterprise-grid"] .page-heading {
+  font-size: var(--text-xl);
+  font-weight: 400;
+  line-height: var(--text-xl--line-height);
+  letter-spacing: 0;
+}

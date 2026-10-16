@@ -127,7 +127,7 @@ export function PaginationBar({
           >
             <SelectTrigger
               type="button"
-              className="h-10 min-w-20 pointer-coarse:h-11"
+              className="min-w-20 data-[size=default]:h-10"
               aria-label={t("lists.perPage")}
             >
               <SelectValue />

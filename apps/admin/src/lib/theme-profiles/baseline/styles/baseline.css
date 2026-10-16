@@ -1,0 +1,42 @@
+[data-appearance-profile="baseline"] [data-appearance-region] {
+  --float-shadow: inset 0 0 0 1px var(--border);
+}
+[data-appearance-profile="baseline"] {
+  --float-gap: 0px;
+  --float-shadow: inset 0 0 0 1px var(--border);
+  & [data-slot="sidebar-wrapper"] > header,
+  & [data-slot="sidebar-inner"],
+  & .page-tabs {
+    border-radius: 0;
+    border-color: var(--border);
+  }
+  & [data-slot="table-card"] {
+    border-radius: var(--radius);
+    border-color: var(--border);
+  }
+  & [data-slot="table-toolbar"] {
+    border-bottom: 1px solid var(--border);
+  }
+  & [data-slot="dialog-content"] {
+    padding: 0;
+    gap: 0;
+    border: 1px solid var(--border);
+    box-shadow: 0 12px 32px var(--float-shadow-color);
+  }
+  & [data-slot="dialog-header"] {
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  & [data-slot="dialog-content"] form > div {
+    padding: 1.5rem;
+  }
+  & [data-slot="dialog-footer"] {
+    margin: 0;
+    padding: 1rem 1.5rem;
+    background: var(--card);
+    border-radius: 0 0 var(--radius) var(--radius);
+  }
+}
+[data-appearance-profile="baseline"] .page-heading {
+  letter-spacing: 0;
+}

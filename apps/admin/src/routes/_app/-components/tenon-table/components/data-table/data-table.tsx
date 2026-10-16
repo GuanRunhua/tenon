@@ -226,7 +226,7 @@ export function DataTable<Data extends { id: string }>({
       aria-label={label}
       aria-busy={isPending || isFetching}
       className={cn(
-        "relative outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+        "relative outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
         // The generated wrapper owns both axes so sticky headers and column pins share one scrollport.
         bounded &&
           "flex min-h-0 flex-1 flex-col [&>[data-slot=table-container]]:min-h-0 [&>[data-slot=table-container]]:flex-1 [&>[data-slot=table-container]]:overflow-auto",

@@ -26,9 +26,9 @@ type TableValueProps<TData> = {
 
 const TONE_CLASSES = {
   neutral: undefined,
-  positive: "bg-success-soft text-success-strong",
-  warning: "bg-warning/10 text-warning-strong dark:bg-warning/20",
-  danger: "bg-destructive/10 text-destructive-strong dark:bg-destructive/20",
+  positive: "bg-success-soft text-success",
+  warning: "bg-warning/10 text-warning dark:bg-warning/20",
+  danger: "bg-destructive/10 text-destructive dark:bg-destructive/20",
 } as const;
 
 // Structured unreadable values remain readable raw JSON rather than Object's lossy default label.

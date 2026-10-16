@@ -69,8 +69,10 @@ export function PresetSettings({ isReloadRequired, applyPreset }: PresetSettings
   }
   return (
     <SettingsSection title={t("settings.presetTheme")}>
-      <p className="settings-row-reason">{t("settings.presetThemeNote")}</p>
-      <div className="settings-preset-list">
+      <p className="settings-row-reason mt-0.5 mb-1.5 text-xs text-muted-foreground">
+        {t("settings.presetThemeNote")}
+      </p>
+      <div className="mt-1.5 mb-2 flex flex-col gap-2.5">
         {themeProfileSchema.options.map((profile) => {
           const preset = THEME_PROFILES[profile];
           const expected = getThemePresetPatch(profile);
@@ -87,13 +89,17 @@ export function PresetSettings({ isReloadRequired, applyPreset }: PresetSettings
           return (
             <article
               key={profile}
-              className="settings-preset-card"
+              className="settings-preset-card rounded-lg border px-3.5 py-3"
               data-current={isCurrent}
               aria-labelledby={nameId}
               tabIndex={-1}
             >
-              <div className="settings-preset-head">
-                <span id={nameId} className="settings-preset-name" style={{ color: primary }}>
+              <div className="flex items-center gap-2">
+                <span
+                  id={nameId}
+                  className="settings-preset-name min-w-0 flex-1 font-semibold"
+                  style={{ color: primary }}
+                >
                   {t(`settings.themePresets.${profile}.name`)}
                 </span>
                 {action ? (
@@ -102,7 +108,7 @@ export function PresetSettings({ isReloadRequired, applyPreset }: PresetSettings
                     variant="outline"
                     size="sm"
                     data-form-action=""
-                    className="settings-preset-action"
+                    className="settings-preset-action bg-popover hover:bg-muted dark:bg-popover dark:hover:bg-input/50"
                     aria-describedby={nameId}
                     disabled={isReloadRequired}
                     aria-disabled={isChanging || isReloadRequired}
@@ -111,24 +117,30 @@ export function PresetSettings({ isReloadRequired, applyPreset }: PresetSettings
                     {t(`settings.${action}`)}
                   </Button>
                 ) : (
-                  <span className="settings-preset-badge">{t("settings.current")}</span>
+                  <span className="settings-preset-badge rounded-full bg-brand px-2 py-px text-xs font-medium whitespace-nowrap text-brand-foreground">
+                    {t("settings.current")}
+                  </span>
                 )}
               </div>
-              <p className="settings-preset-description">
+              <p className="mt-1 mb-2.5 text-xs text-muted-foreground">
                 {t(`settings.themePresets.${profile}.description`)}
                 {isCustomized && (
                   <>
                     {" "}
-                    <span className="settings-preset-badge settings-preset-customized">
+                    <span className="settings-preset-badge rounded-full px-2 py-px text-xs font-medium whitespace-nowrap text-muted-foreground ring-1 ring-input ring-inset">
                       {t("settings.current")} · {t("settings.themeCustomized")}
                     </span>
                   </>
                 )}
               </p>
-              <div className="settings-preset-foot">
-                <span className="settings-preset-dots" aria-hidden="true">
+              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span className="settings-preset-dots flex gap-1.5" aria-hidden="true">
                   {[{ key: "primary", css: primary }, ...roleColours].map((color) => (
-                    <span key={color.key} style={{ background: color.css }} />
+                    <span
+                      key={color.key}
+                      className="size-3 rounded-full"
+                      style={{ background: color.css }}
+                    />
                   ))}
                 </span>
                 <span>

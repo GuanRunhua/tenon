@@ -119,7 +119,7 @@ export function AuditLogTable({ table, query, actions, scope, onOpen }: AuditLog
               variant="link"
               data-row-action-id={row.original.id}
               aria-haspopup="dialog"
-              className="h-8 max-w-full justify-start px-0 focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11"
+              className="h-8 max-w-full justify-start px-0 pointer-coarse:h-11"
               onClick={(event) => handleOpen(row.original, event.currentTarget)}
             >
               <span className="truncate">{t(AUDIT_ACTION_OPTIONS[row.original.action].label)}</span>
