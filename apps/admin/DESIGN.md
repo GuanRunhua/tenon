@@ -282,7 +282,7 @@ Deviations, each changing when its form adopts `TenonForm` or in its own task:
 ### Touch targets and indicators
 
 - **Touch floor:** on coarse pointers every control and link reaches 44px (`pointer-coarse:` variants, `max(44px, 2.75rem)` in the stylesheet). The floor is absolute: it holds at a custom 14px root and under every profile, and it also follows the stable `group/button` class where Base UI composition replaces `data-slot`. Home links, menu and Sidebar rows, role=option search and Select items keep it, and the Footer's links keep it under each profile's Footer sizing. Adjacent targets meet without overlapping.
-- **Indicators:** checkbox, radio and switch drawings keep their own size while an invisible hit area reaches 44px: the checkbox is a 16px box, the radio a 16px circle with an 8px dot, and the switch track 32 × 18.4px with a 16px thumb (small 24 × 14px with a 12px thumb). The shadcn Tabs list is 32px tall and the shadcn Badge 20px. These sizes sit outside the control-height rule.
+- **Indicators:** checkbox, radio and switch drawings keep their own size while an invisible hit area reaches 44px: the checkbox is a 16px box, the radio a 16px circle with an 8px dot, and the switch track 32 × 18.4px with a 16px thumb (small 24 × 14px with a 12px thumb), all at the 16px root and scaling with the user's root size. The shadcn Tabs list is 32px tall and the shadcn Badge 20px. These sizes sit outside the control-height rule.
 
 ### Layers
 
@@ -390,7 +390,7 @@ shadcn, plus:
 
 shadcn, plus:
 
-- **Track and thumb:** a 32 × 18.4px capsule with a 16px thumb; small is 24 × 14px with a 12px thumb. Checked uses the primary track; unchecked uses the control stroke (80% in dark). The thumb is the background colour (in dark, primary-foreground when checked and Ink when unchecked).
+- **Track and thumb:** a 32 × 18.4px capsule with a 16px thumb at the 16px root; small is 24 × 14px with a 12px thumb. Track and thumb both scale with the root size, so the thumb always fits the track. Checked uses the primary track; unchecked uses the control stroke (80% in dark). The thumb is the background colour (in dark, primary-foreground when checked and Ink when unchecked).
 - **States:** disabled fades to 50% with a not-allowed cursor; invalid takes the destructive border and faint ring, at 50% while focused (local edit).
 - **Focus:** shadcn's ring-colour border and 3px ring at 50%.
 - **Hit area:** shadcn's invisible area extends 12px to each side and 8px above and below; on coarse pointers it is centred on the track and `max(44px, 2.75rem)` tall, without redrawing or resizing the visible control (local edit).
