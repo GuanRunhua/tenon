@@ -395,7 +395,8 @@ it("signs in with the passkey button without a second factor, holding both butto
   expect(get).not.toHaveBeenCalled();
   await act(async () => button("Sign in with passkey").click());
   await vi.waitFor(() => expect(get).toHaveBeenCalledOnce());
-  const pending = button("Waiting for passkey…");
+  // The pending label renders on the mutation's next notification, after `get` has been called.
+  const pending = await vi.waitFor(() => button("Waiting for passkey…"));
   expect(pending.getAttribute("aria-busy")).toBe("true");
   expect(pending.getAttribute("aria-disabled")).toBe("true");
   expect(button("Sign in").getAttribute("aria-disabled")).toBe("true");
