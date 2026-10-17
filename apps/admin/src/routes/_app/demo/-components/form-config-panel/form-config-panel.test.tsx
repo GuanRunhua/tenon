@@ -41,3 +41,76 @@ it("offers the Select virtual list setting only on a stage with Select fields", 
   await mount(<FormConfigPanel config={{}} onChange={() => undefined} hasSelectSettings />);
   expect(controlLabels()).toContain(selectVirtual);
 });
+
+it("shows the Radio style setting only for Basic inputs and translates its current value", async () => {
+  await mount(<FormConfigPanel config={{}} onChange={() => undefined} hasSelectSettings={false} />);
+  expect(controlLabels()).not.toContain(i18n.t("demo:formDemo.radioGroupStyle"));
+  await act(async () => root?.unmount());
+  await mount(
+    <FormConfigPanel
+      config={{ radioGroup: { optionStyle: "segment" } }}
+      onChange={() => undefined}
+      hasSelectSettings={false}
+      hasRadioSettings
+    />,
+  );
+  expect(controlLabels()).toContain(i18n.t("demo:formDemo.radioGroupStyle"));
+  expect(document.body.textContent).toContain(i18n.t("demo:formDemo.segmentStyle"));
+});
+
+it("shows Checkbox orientation only for Basic inputs and preserves its independent leaf", async () => {
+  await mount(<FormConfigPanel config={{}} onChange={() => undefined} hasSelectSettings={false} />);
+  expect(controlLabels()).not.toContain(i18n.t("demo:formDemo.checkboxGroupOrientation"));
+  await act(async () => root?.unmount());
+  await mount(
+    <FormConfigPanel
+      config={{
+        checkboxGroup: { orientation: "horizontal" },
+        radioGroup: { optionStyle: "segment" },
+      }}
+      onChange={() => undefined}
+      hasSelectSettings={false}
+      hasCheckboxGroupSettings
+    />,
+  );
+  expect(controlLabels()).toContain(i18n.t("demo:formDemo.checkboxGroupOrientation"));
+  expect(document.body.textContent).toContain(i18n.t("demo:formDemo.horizontalChoices"));
+  expect(controlLabels()).not.toContain(i18n.t("demo:formDemo.radioGroupStyle"));
+});
+
+it("shows Upload admission defaults only on the Upload stage", async () => {
+  await mount(<FormConfigPanel config={{}} onChange={() => undefined} hasSelectSettings={false} />);
+  expect(controlLabels()).not.toContain(i18n.t("demo:formDemo.uploadAccept"));
+  await act(async () => root?.unmount());
+  await mount(
+    <FormConfigPanel
+      config={{ upload: { accept: "", maxFileSize: null, maxFileCount: 0, concurrency: 1 } }}
+      onChange={() => undefined}
+      hasSelectSettings={false}
+      hasUploadSettings
+    />,
+  );
+  for (const label of ["uploadAccept", "uploadCount", "uploadSize", "uploadConcurrency"] as const) {
+    expect(controlLabels()).toContain(i18n.t(`demo:formDemo.${label}`));
+  }
+  expect(document.body.textContent).toContain(i18n.t("demo:formDemo.uploadUnlimited"));
+});
+
+it("offers only Cascader search on its stage and retains an explicit false", async () => {
+  await mount(
+    <FormConfigPanel
+      config={{ cascader: { showSearch: false } }}
+      hasSelectSettings={false}
+      hasCascaderSettings
+      onChange={() => undefined}
+    />,
+  );
+  expect(controlLabels()).toContain(i18n.t("demo:formDemo.cascaderSearch"));
+  expect(controlLabels()).not.toContain(i18n.t("demo:formDemo.selectVirtual"));
+  const label = [...document.querySelectorAll("label")].find(
+    (label) => label.textContent === i18n.t("demo:formDemo.cascaderSearch"),
+  );
+  expect(document.getElementById(label?.htmlFor ?? "")?.textContent).toBe(
+    i18n.t("common:settings.off"),
+  );
+});

@@ -1176,3 +1176,17 @@ it("asks for a visible focus and scrolls the target's whole field row, or the su
     }
   }
 });
+
+it("leaf-merges Cascader search without losing explicit false or sibling configuration", async () => {
+  const container = await mount(
+    <TenonFormConfigProvider cascader={{ showSearch: false }} select={{ virtual: true }}>
+      <TenonFormConfigProvider cascader={{ showSearch: undefined }}>
+        <ConfigConsumer />
+      </TenonFormConfigProvider>
+    </TenonFormConfigProvider>,
+  );
+  expect(JSON.parse(container.textContent ?? "null")).toMatchObject({
+    cascader: { showSearch: false },
+    select: { virtual: true },
+  });
+});

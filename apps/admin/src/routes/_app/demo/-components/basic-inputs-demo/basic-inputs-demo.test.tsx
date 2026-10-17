@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { domMax, LazyMotion } from "motion/react";
 import { act } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -15,11 +16,20 @@ let root: ReturnType<typeof createRoot> | undefined;
 // Mount with the real translation owner and the route's namespace instead of mocking strings.
 async function mount(element: ReactNode) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", () => Object.assign(new EventTarget(), { matches: false }));
   await i18n.loadNamespaces("demo");
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  await act(async () => root?.render(<I18nextProvider i18n={i18n}>{element}</I18nextProvider>));
+  await act(async () =>
+    root?.render(
+      <I18nextProvider i18n={i18n}>
+        <LazyMotion features={domMax} strict>
+          {element}
+        </LazyMotion>
+      </I18nextProvider>,
+    ),
+  );
 }
 // Await native async submission and validation after an actual click.
 async function click(element: Element | null) {
@@ -92,5 +102,77 @@ it("shows every member's default read-only display when the form is read-only", 
     "On",
     "Yes",
     "Off",
+    empty,
+    i18n.t("demo:formDemo.basicInputs.monthly"),
+    "0",
+    empty,
+    i18n.t("form.unmatchedSelection", { value: "legacy" }),
+    i18n.t("demo:formDemo.basicInputs.channelSms"),
+    i18n.t("demo:formDemo.basicInputs.channelEmail"),
+    i18n.t("demo:formDemo.basicInputs.channelEmail"),
+    empty,
+    empty,
+    i18n.t("form.unmatchedSelection", { value: "legacy" }) +
+      i18n.t("demo:formDemo.basicInputs.channelEmail") +
+      i18n.t("demo:formDemo.basicInputs.groupLocked") +
+      i18n.t("form.checkboxGroup.duplicates"),
+    i18n.t("form.unmatchedSelection", { value: "false" }) +
+      i18n.t("form.unmatchedSelection", { value: '""' }) +
+      i18n.t("demo:formDemo.basicInputs.channelEmail") +
+      i18n.t("form.unmatchedSelection", { value: "legacy" }) +
+      i18n.t("form.checkboxGroup.duplicates"),
+    i18n.t("form.unmatchedSelection", { value: "retired" }),
+    i18n.t("demo:formDemo.basicInputs.groupLocked"),
+    empty,
   ]);
+});
+
+it("shows both radio styles and retains primitive, absent and unmatched values on submit/reset", async () => {
+  await mount(<BasicInputsDemo config={{}} />);
+  expect(document.querySelectorAll('[role="radiogroup"]')).toHaveLength(6);
+  expect(document.querySelectorAll(".tenon-form-radio-segment")).toHaveLength(1);
+  expect(readPanel("[data-demo-model]")).toMatchObject({
+    channel: null,
+    primitive: 0,
+    legacyChannel: "legacy",
+    cadence: "monthly",
+  });
+  expect(readPanel("[data-demo-model]")).not.toHaveProperty("optionalChannel");
+  await click(document.querySelector('[role="checkbox"]'));
+  await click(document.querySelector('button[type="submit"]'));
+  expect(readPanel("[data-demo-payload]")).toMatchObject({
+    channel: null,
+    primitive: 0,
+    legacyChannel: "legacy",
+  });
+  await click(document.querySelector('button[type="reset"]'));
+  expect(readPanel("[data-demo-model]")).not.toHaveProperty("optionalChannel");
+});
+
+it("shows typed group examples, native count recovery and reset through the shared inspector", async () => {
+  await mount(<BasicInputsDemo config={{ checkboxGroup: { orientation: "horizontal" } }} />);
+  expect(document.querySelectorAll("[data-form-composite]")).toHaveLength(7);
+  expect(readPanel("[data-demo-model]")).toMatchObject({
+    methods: ["email"],
+    primitiveMethods: [],
+    retainedMethods: ["legacy", "email", "email", "locked"],
+  });
+  expect(readPanel("[data-demo-model]")).not.toHaveProperty("optionalMethods");
+  const external = [...document.querySelectorAll("button")].find(
+    (button) => button.textContent === i18n.t("demo:formDemo.basicInputs.groupExternal"),
+  );
+  await click(external ?? null);
+  expect(readPanel("[data-demo-model]")).toMatchObject({ methods: ["email", "sms", "legacy"] });
+  expect(document.body.textContent).toContain(i18n.t("form.checkboxGroup.maximum", { count: 2 }));
+  const methods = document.querySelector('[data-form-name="methods"]');
+  const clear = methods?.querySelector('button[type="button"]');
+  await click(clear ?? null);
+  expect(readPanel("[data-demo-model]")).toMatchObject({ methods: [] });
+  expect(document.body.textContent).toContain(i18n.t("form.checkboxGroup.minimum", { count: 1 }));
+  await click(document.querySelector('button[type="reset"]'));
+  expect(readPanel("[data-demo-model]")).toMatchObject({
+    methods: ["email"],
+    primitiveMethods: [],
+  });
+  expect(readPanel("[data-demo-model]")).not.toHaveProperty("optionalMethods");
 });

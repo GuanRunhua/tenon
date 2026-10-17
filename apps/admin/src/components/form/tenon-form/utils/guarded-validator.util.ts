@@ -10,7 +10,7 @@ import type {
 import { runFieldValidator, runFieldValidatorAsync } from "./field-validator.util.ts";
 
 // Preserve native callback/schema scheduling and let the mounted guard retain the caller result.
-export function createTagValidator<Model, Name extends DeepKeys<Model>>(
+export function createGuardedValidator<Model, Name extends DeepKeys<Model>>(
   validate: undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
   merge: (business: unknown) => unknown,
 ): FieldValidateFn<Model, Name, DeepValue<Model, Name>> {
@@ -18,7 +18,7 @@ export function createTagValidator<Model, Name extends DeepKeys<Model>>(
 }
 
 // Both submit slots reread the mounted guard after awaiting, including asyncAlways success.
-export function createTagAsyncValidator<Model, Name extends DeepKeys<Model>>(
+export function createGuardedAsyncValidator<Model, Name extends DeepKeys<Model>>(
   validate: undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
   merge: (business: unknown) => unknown,
 ): FieldValidateAsyncFn<Model, Name, DeepValue<Model, Name>> {

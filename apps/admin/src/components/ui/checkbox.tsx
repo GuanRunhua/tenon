@@ -1,8 +1,9 @@
 import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
-import { RiCheckLine } from "@remixicon/react";
+import { RiCheckLine, RiSubtractLine } from "@remixicon/react";
 import { cn } from "cn";
 
-function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
+// Indeterminate groups use a dash while retaining the native mixed checked state.
+function Checkbox({ className, indeterminate, ...props }: CheckboxPrimitive.Root.Props) {
   return (
     <CheckboxPrimitive.Root
       data-slot="checkbox"
@@ -11,12 +12,13 @@ function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
         className,
       )}
       {...props}
+      indeterminate={indeterminate}
     >
       <CheckboxPrimitive.Indicator
         data-slot="checkbox-indicator"
         className="grid place-content-center text-current transition-none [&>svg]:size-3.5"
       >
-        <RiCheckLine aria-hidden="true" />
+        {indeterminate ? <RiSubtractLine aria-hidden="true" /> : <RiCheckLine aria-hidden="true" />}
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   );

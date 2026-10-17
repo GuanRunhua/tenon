@@ -529,3 +529,105 @@
     inset: calc((100% - max(44px, 2.75rem)) / 2);
   }
 }
+
+/* Form Segment sizing stays local; Settings and Tabs keep the shared 34px items. */
+.tenon-form-radio-segment {
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-padding-inline: 4px;
+}
+.tenon-form-radio-segment .segment-item {
+  flex: 0 0 auto;
+  height: calc(var(--form-control-height) - 0.5rem);
+  padding-inline: 0.75rem;
+  font-size: 0.875rem;
+}
+.tenon-form-radio-clear {
+  height: var(--form-control-height);
+}
+@media (pointer: coarse) {
+  .tenon-form-radio .tenon-form-choice [data-slot="radio-group-item"]::after {
+    inset: calc((100% - max(44px, 2.75rem)) / 2);
+  }
+  .tenon-form-radio-clear {
+    min-height: max(44px, 2.75rem);
+  }
+}
+
+/* Upload retains official Attachment geometry, with full names and field-local row layout. */
+.tenon-upload-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.tenon-upload-row [data-slot="attachment-title"],
+.tenon-upload-row [data-slot="attachment-description"] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tenon-upload-row [data-slot="attachment-actions"] {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.tenon-upload-picker[data-dragging] {
+  border-color: var(--ring);
+  background: var(--muted);
+}
+.tenon-upload [aria-disabled="true"] {
+  cursor: not-allowed;
+}
+.tenon-upload-progress [data-slot="progress-indicator"][data-indeterminate] {
+  width: 100%;
+}
+.tenon-upload-progress [data-slot="progress-indicator"] {
+  transition-property: none;
+}
+@media (max-width: 767px) {
+  .tenon-upload-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .tenon-upload-row [data-slot="attachment-actions"] {
+    grid-column: 2;
+  }
+  .tenon-form-read-only .tenon-upload [data-slot="attachment-title"] {
+    font-size: max(16px, 1rem);
+    line-height: 1.5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tenon-upload-progress [data-indeterminate],
+  .tenon-upload [data-slot="attachment-title"] {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .tenon-upload-row[data-state="error"] {
+    border-style: double;
+  }
+  .tenon-upload [data-slot="attachment-media"] {
+    border: 1px solid CanvasText;
+  }
+  .tenon-upload-progress [data-slot="progress-indicator"] {
+    background: Highlight;
+  }
+}
+
+/* Text-scale growth wraps the picker action within its field instead of spilling past the card. */
+.tenon-upload-choose {
+  height: auto;
+  min-height: var(--form-control-height);
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (pointer: coarse) {
+  .tenon-upload .tenon-upload-choose {
+    min-height: max(44px, var(--form-control-height));
+  }
+}

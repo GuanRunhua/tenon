@@ -16,6 +16,22 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
+  TenonFormCascader as CascaderControl,
+  CascaderReadOnly,
+} from "../components/tenon-form-cascader/tenon-form-cascader.tsx";
+import {
+  buildCascaderIndex,
+  checkCascaderConfig,
+  getCascaderCountIssue,
+} from "../components/tenon-form-cascader/utils/cascader-core.util.ts";
+import {
+  TenonFormCheckboxGroup as CheckboxGroupControl,
+  formatCheckboxGroupReadOnly,
+  checkCheckboxGroupOptions,
+  checkCheckboxGroupBounds,
+  getCheckboxCountFailure,
+} from "../components/tenon-form-checkbox-group/tenon-form-checkbox-group.tsx";
+import {
   TenonFormCheckbox as CheckboxControl,
   formatCheckboxReadOnly,
 } from "../components/tenon-form-checkbox/tenon-form-checkbox.tsx";
@@ -38,6 +54,11 @@ import {
   createDraftSubmitCheck,
   formatNumberInputReadOnly,
 } from "../components/tenon-form-number-input/tenon-form-number-input.tsx";
+import {
+  TenonFormRadioGroup as RadioControl,
+  checkRadioOptions,
+  formatRadioReadOnly,
+} from "../components/tenon-form-radio-group/tenon-form-radio-group.tsx";
 import { SelectReadOnly } from "../components/tenon-form-select/components/select-read-only/select-read-only.tsx";
 import { TenonFormSelect as SelectControl } from "../components/tenon-form-select/tenon-form-select.tsx";
 import type { SelectKnownOptions } from "../components/tenon-form-select/types/tenon-form-select.types.ts";
@@ -61,12 +82,24 @@ import {
   TreeSelectReadOnly,
 } from "../components/tenon-form-tree-select/tenon-form-tree-select.tsx";
 import type { TreeSelectSelection } from "../components/tenon-form-tree-select/tenon-form-tree-select.tsx";
+import {
+  TenonFormUpload as UploadControl,
+  isUploadFieldValue,
+} from "../components/tenon-form-upload/tenon-form-upload.tsx";
+import type {
+  CascaderFieldName,
+  TenonFormCascaderProps,
+} from "../types/tenon-form-cascader.types.ts";
 import type {
   DateFieldName,
   DateMode,
   TenonFormDateProps,
 } from "../types/tenon-form-date.types.ts";
 import type {
+  CheckboxGroupFieldName,
+  TenonFormCheckboxGroupProps,
+  RadioFieldName,
+  TenonFormRadioGroupProps,
   BooleanFieldName,
   MultipleSelectFieldName,
   NumberReadOnlyMode,
@@ -87,17 +120,22 @@ import type {
   TenonFormTreeSelectProps,
   TreeSelectFieldName,
 } from "../types/tenon-form-tree-select.types.ts";
+import type { UploadFieldName, TenonFormUploadProps } from "../types/tenon-form-upload.types.ts";
 import { formatCalendarDate } from "../utils/date-format.util.ts";
 import { createDateValidator, createDateAsyncValidator } from "../utils/date-validation.util.ts";
 import { getDateValueIssue, resolveDateBounds } from "../utils/date-value.util.ts";
 import type { DateIssue } from "../utils/date-value.util.ts";
+import {
+  createGuardedValidator,
+  createGuardedAsyncValidator,
+} from "../utils/guarded-validator.util.ts";
 import { hasContent } from "../utils/react-node.util.ts";
-import { createTagValidator, createTagAsyncValidator } from "../utils/tag-validation.util.ts";
 import { getTagConditions, readTags } from "../utils/tag-value.util.ts";
-import { useTagInputGuard } from "./use-tag-input-guard.ts";
+import { useConstraintGuard } from "./use-constraint-guard.ts";
 import { useTenonDateConfig } from "./use-tenon-date-config.ts";
 import { useTenonFormConfig } from "./use-tenon-form-config.ts";
 import { useTenonFormScope } from "./use-tenon-form-scope.ts";
+import { useUploadField } from "./use-upload-field.ts";
 
 // Selects the errors an Item's row shows from its field's error map. Only NumberInput narrows it,
 // so its draft message is not joined with errors about the value behind the draft.
@@ -785,7 +823,7 @@ export function useTenonFormFields<
         !options.hidden &&
         !(options.readOnly ?? profile.readOnly) &&
         !(options.disabled ?? profile.disabled);
-      const guard = useTagInputGuard({
+      const guard = useConstraintGuard({
         store: form.store,
         name: options.name,
         getAttempts: () => form.state.submissionAttempts,
@@ -809,8 +847,8 @@ export function useTenonFormFields<
           {...options}
           validators={{
             ...validators,
-            onSubmit: createTagValidator<Model, Name>(validators?.onSubmit, guard.mergeSync),
-            onSubmitAsync: createTagAsyncValidator<Model, Name>(
+            onSubmit: createGuardedValidator<Model, Name>(validators?.onSubmit, guard.mergeSync),
+            onSubmitAsync: createGuardedAsyncValidator<Model, Name>(
               validators?.onSubmitAsync,
               (business) => guard.mergeAsync(business, validators?.onSubmitAsync === undefined),
             ),
@@ -916,7 +954,374 @@ export function useTenonFormFields<
         </TenonFormItem>
       );
     }
+    // Both radio presentations share one native registration and exact primitive value channel.
+    function TenonFormRadioGroup<
+      const Name extends RadioFieldName<Model>,
+      OnMount extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnChange extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnChangeAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnBlur extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnBlurAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnSubmit extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnSubmitAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnDynamic extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnDynamicAsync extends
+        | undefined
+        | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    >(
+      props: TenonFormFieldOptions<
+        Name,
+        OnMount,
+        OnChange,
+        OnChangeAsync,
+        OnBlur,
+        OnBlurAsync,
+        OnSubmit,
+        OnSubmitAsync,
+        OnDynamic,
+        OnDynamicAsync
+      > &
+        TenonFormRadioGroupProps<Model, Name>,
+    ) {
+      const { t } = useTranslation(["common"]);
+      const config = useTenonFormConfig();
+      const { options, allowClear, optionStyle, slotProps, renderReadOnly, ...item } = props;
+      checkRadioOptions(options);
+      return (
+        <TenonFormItem
+          {...item}
+          renderReadOnly={renderReadOnly ?? (({ value }) => formatRadioReadOnly(value, options, t))}
+        >
+          {(binding) => (
+            <RadioControl<Model, Name>
+              {...binding}
+              options={options}
+              allowClear={allowClear}
+              optionStyle={optionStyle ?? config.radioGroup.optionStyle}
+              slotProps={slotProps}
+            />
+          )}
+        </TenonFormItem>
+      );
+    }
+    // Canonical count constraints survive editable presentation and compose with native validation.
+    function TenonFormCheckboxGroup<
+      const Name extends CheckboxGroupFieldName<Model>,
+      OnMount extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnChange extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnChangeAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnBlur extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnBlurAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnSubmit extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnSubmitAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnDynamic extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnDynamicAsync extends
+        | undefined
+        | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    >(
+      props: TenonFormFieldOptions<
+        Name,
+        OnMount,
+        OnChange,
+        OnChangeAsync,
+        OnBlur,
+        OnBlurAsync,
+        OnSubmit,
+        OnSubmitAsync,
+        OnDynamic,
+        OnDynamicAsync
+      > &
+        TenonFormCheckboxGroupProps<Model, Name>,
+    ) {
+      const {
+        options,
+        allowClear,
+        showSelectAll,
+        minSelected,
+        maxSelected,
+        orientation,
+        renderReadOnly,
+        validators,
+        ...item
+      } = props;
+      const groupProfile = useTenonFormConfig();
+      checkCheckboxGroupOptions(options);
+      checkCheckboxGroupBounds(minSelected, maxSelected);
+      const { t } = useTranslation(["common"]);
+      const guard = useConstraintGuard({
+        store: form.store,
+        name: item.name,
+        activateOnTouch: true,
+        getAttempts: () => form.state.submissionAttempts,
+        getValue: () => form.getFieldValue(item.name),
+        getMeta: () => form.getFieldMeta(item.name),
+        setMeta: (updater) => form.setFieldMeta(item.name, updater),
+        getFailure: () =>
+          getCheckboxCountFailure(form.getFieldValue(item.name), minSelected, maxSelected, t),
+      });
+      return (
+        <TenonFormItem
+          {...item}
+          validators={{
+            ...validators,
+            onSubmit: createGuardedValidator<Model, Name>(validators?.onSubmit, guard.mergeSync),
+            onSubmitAsync: createGuardedAsyncValidator<Model, Name>(
+              validators?.onSubmitAsync,
+              (business) => guard.mergeAsync(business, validators?.onSubmitAsync === undefined),
+            ),
+          }}
+          renderReadOnly={
+            renderReadOnly ?? (({ value }) => formatCheckboxGroupReadOnly(value, options, t))
+          }
+        >
+          {(binding) => (
+            <CheckboxGroupControl<Model, Name>
+              {...binding}
+              options={options}
+              allowClear={allowClear}
+              showSelectAll={showSelectAll}
+              minSelected={minSelected}
+              maxSelected={maxSelected}
+              orientation={orientation ?? groupProfile.checkboxGroup.orientation}
+            />
+          )}
+        </TenonFormItem>
+      );
+    }
+    // Upload owns only temporary attempts; native Item keeps canonical values and business validation.
+    function TenonFormUpload<
+      const Name extends UploadFieldName<Model>,
+      OnMount extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnChange extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnChangeAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnBlur extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnBlurAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnSubmit extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnSubmitAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnDynamic extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnDynamicAsync extends
+        | undefined
+        | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    >(
+      props: TenonFormFieldOptions<
+        Name,
+        OnMount,
+        OnChange,
+        OnChangeAsync,
+        OnBlur,
+        OnBlurAsync,
+        OnSubmit,
+        OnSubmitAsync,
+        OnDynamic,
+        OnDynamicAsync
+      > &
+        TenonFormUploadProps<Model, Name>,
+    ) {
+      const config = useTenonFormConfig();
+      const {
+        name,
+        upload,
+        multiple = false,
+        allowClear = false,
+        accept,
+        maxFileSize,
+        maxFileCount,
+        concurrency,
+        renderReadOnly,
+        validators,
+        ...item
+      } = props;
+      const readOnly = props.readOnly ?? config.readOnly;
+      const disabled = props.disabled ?? config.disabled;
+      // Types allow single allowClear only on nullable names, so runtime never infers nullability.
+      const canRemove = multiple || allowClear;
+      const limits = {
+        multiple,
+        accept: accept ?? config.upload.accept,
+        maxFileSize: maxFileSize === undefined ? config.upload.maxFileSize : maxFileSize,
+        maxFileCount: maxFileCount === undefined ? config.upload.maxFileCount : maxFileCount,
+        concurrency: concurrency === undefined ? config.upload.concurrency : concurrency,
+      };
+      const controller = useUploadField({
+        store: form.store,
+        name,
+        limits,
+        upload,
+        canRemove,
+        isEditable: !readOnly && !disabled && !props.hidden,
+        read: () => form.getFieldValue(name),
+        write: (value) => {
+          if (isUploadFieldValue<Model, Name>(value, multiple, canRemove)) {
+            form.setFieldValue(name, value);
+          }
+        },
+        getAttempts: () => form.state.submissionAttempts,
+        getMeta: () => form.getFieldMeta(name),
+        setMeta: (updater) => form.setFieldMeta(name, updater),
+      });
+      return (
+        <TenonFormItem
+          {...item}
+          name={name}
+          validators={{
+            ...validators,
+            onSubmit: createGuardedValidator<Model, Name>(
+              validators?.onSubmit,
+              controller.guard.mergeSync,
+            ),
+            onSubmitAsync: createGuardedAsyncValidator<Model, Name>(
+              validators?.onSubmitAsync,
+              (business) =>
+                controller.guard.mergeAsync(business, validators?.onSubmitAsync === undefined),
+            ),
+          }}
+          renderReadOnly={
+            renderReadOnly ??
+            (({ value }) => (
+              <UploadControl
+                key={`${name}:${controller.retirement}`}
+                controller={controller}
+                value={value}
+                multiple={multiple}
+                allowClear={allowClear}
+                canRemove={canRemove}
+                readOnly
+                disabled={disabled}
+              />
+            ))
+          }
+        >
+          {({ field, controlProps }) => (
+            <UploadControl
+              key={`${name}:${controller.retirement}`}
+              controller={controller}
+              value={field.state.value}
+              multiple={multiple}
+              accept={limits.accept}
+              allowClear={allowClear}
+              canRemove={canRemove}
+              controlProps={controlProps}
+              disabled={controlProps.disabled}
+              onBlur={field.handleBlur}
+            />
+          )}
+        </TenonFormItem>
+      );
+    }
+    function TenonFormCascader<
+      const Name extends CascaderFieldName<Model>,
+      OnMount extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnChange extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnChangeAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnBlur extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnBlurAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnSubmit extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnSubmitAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnDynamic extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnDynamicAsync extends
+        | undefined
+        | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    >(
+      props: TenonFormFieldOptions<
+        Name,
+        OnMount,
+        OnChange,
+        OnChangeAsync,
+        OnBlur,
+        OnBlurAsync,
+        OnSubmit,
+        OnSubmitAsync,
+        OnDynamic,
+        OnDynamicAsync
+      > &
+        TenonFormCascaderProps<Model, Name>,
+    ) {
+      const {
+        options,
+        allowClear,
+        multiple,
+        minSelected,
+        maxSelected,
+        maxTagCount,
+        showSearch,
+        renderReadOnly,
+        validators,
+        ...item
+      } = props;
+      const index = useMemo(() => buildCascaderIndex(options), [options]);
+      checkCascaderConfig({ minSelected, maxSelected, maxTagCount });
+      const profile = useTenonFormConfig();
+      const { t } = useTranslation(["common"]);
+      const guard = useConstraintGuard({
+        store: form.store,
+        name: item.name,
+        activateOnTouch: true,
+        getAttempts: () => form.state.submissionAttempts,
+        getValue: () => form.getFieldValue(item.name),
+        getMeta: () => form.getFieldMeta(item.name),
+        setMeta: (updater) => form.setFieldMeta(item.name, updater),
+        getFailure: () => {
+          if (!multiple) {
+            return undefined;
+          }
+          const value = form.getFieldValue(item.name);
+          const values = Array.isArray(value) ? value : [];
+          const issue = getCascaderCountIssue(values, { minSelected, maxSelected });
+          if (issue === "min") {
+            return t("form.cascader.minimum", { count: minSelected });
+          }
+          if (issue === "max") {
+            return t("form.cascader.maximum", { count: maxSelected });
+          }
+          return undefined;
+        },
+      });
+      return (
+        <TenonFormItem
+          {...item}
+          validators={{
+            ...validators,
+            onSubmit: createGuardedValidator<Model, Name>(validators?.onSubmit, guard.mergeSync),
+            onSubmitAsync: createGuardedAsyncValidator<Model, Name>(
+              validators?.onSubmitAsync,
+              (business) => guard.mergeAsync(business, validators?.onSubmitAsync === undefined),
+            ),
+          }}
+          renderReadOnly={
+            renderReadOnly ??
+            (({ value, name }) => (
+              <CascaderReadOnly
+                store={form.store}
+                name={String(name)}
+                field={form.getFieldInfo(item.name).instance ?? undefined}
+                index={index}
+                value={value}
+                multiple={multiple}
+                maxTagCount={maxTagCount}
+                disabled={item.disabled ?? profile.disabled}
+              />
+            ))
+          }
+        >
+          {(binding) => (
+            <CascaderControl<Model, Name>
+              {...binding}
+              index={index}
+              multiple={multiple}
+              allowClear={allowClear}
+              maxSelected={maxSelected}
+              maxTagCount={maxTagCount}
+              showSearch={showSearch ?? profile.cascader.showSearch}
+            />
+          )}
+        </TenonFormItem>
+      );
+    }
     return {
+      TenonFormCascader,
+      TenonFormUpload,
+      TenonFormCheckboxGroup,
+      TenonFormRadioGroup,
       TenonFormTagInput,
       TenonFormTreeSelect,
       TenonFormDependency: createTenonFormDependency(form),

@@ -16,6 +16,7 @@ import { useTenonFormConfig } from "./hooks/use-tenon-form-config.ts";
 import type { TenonFormConfig } from "./hooks/use-tenon-form-config.ts";
 import { TenonFormContext } from "./hooks/use-tenon-form-scope.ts";
 import type { FieldDraftProbe, FieldPresentation } from "./hooks/use-tenon-form-scope.ts";
+import { focusFormControl } from "./utils/form-focus.util.ts";
 import { getSummaryContent, isSameSummaryContent } from "./utils/form-summary.util.ts";
 
 type TenonFormState<Model> = {
@@ -34,7 +35,10 @@ export type TenonFormInstance<Model> = {
   handleSubmit: () => Promise<void>;
   reset: (values?: Model) => void;
 };
-type TenonFormProps<Model> = Omit<ComponentProps<"form">, "onSubmit" | "onReset" | "children"> &
+type TenonFormProps<Model> = Omit<
+  ComponentProps<"form">,
+  keyof TenonFormConfig | "onSubmit" | "onReset" | "children"
+> &
   TenonFormConfig & { form: TenonFormInstance<Model>; children: ReactNode };
 
 // The supplied native useForm is the sole owner of validation, reset and business submission.
@@ -54,6 +58,10 @@ export function TenonForm<Model>({
   description,
   select,
   date,
+  upload,
+  radioGroup,
+  checkboxGroup,
+  cascader,
   ...props
 }: TenonFormProps<Model>) {
   return (
@@ -71,12 +79,34 @@ export function TenonForm<Model>({
       description={description}
       select={select}
       date={date}
+      upload={upload}
+      radioGroup={radioGroup}
+      checkboxGroup={checkboxGroup}
+      cascader={cascader}
     >
       <FormScope form={form} {...props}>
         {children}
       </FormScope>
     </TenonFormConfigProvider>
   );
+}
+
+// Members register view cleanup that the semantic Reset runs after the native reset.
+function createResetOwner() {
+  const listeners = new Set<() => void>();
+  return {
+    register(this: void, listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    reset() {
+      for (const listener of listeners) {
+        listener();
+      }
+    },
+  };
 }
 
 // Only visibility and labels live here; values and errors always come from the native store.
@@ -88,6 +118,9 @@ function FormScope<Model>({
   ...props
 }: { form: TenonFormInstance<Model>; children: ReactNode } & ComponentProps<"form">) {
   const profile = useTenonFormConfig();
+  // Semantic reset is an explicit view action even when native values and metadata stay equal.
+  const [resetOwner] = useState(createResetOwner);
+  const registerReset = resetOwner.register;
   const [presentations, setPresentations] = useState<ReadonlyMap<string, FieldPresentation>>(
     new Map(),
   );
@@ -138,6 +171,7 @@ function FormScope<Model>({
   const scope = useMemo(
     () => ({
       store: form.store,
+      registerReset,
       registerPresentation,
       registerLabelWidth,
       autoLabelWidth,
@@ -147,6 +181,7 @@ function FormScope<Model>({
     }),
     [
       form.store,
+      registerReset,
       registerPresentation,
       registerLabelWidth,
       autoLabelWidth,
@@ -207,6 +242,7 @@ function FormScope<Model>({
         onReset={(event) => {
           event.preventDefault();
           form.reset();
+          resetOwner.reset();
         }}
       >
         <FormSummary form={form} presentations={presentations} />
@@ -273,7 +309,9 @@ const FOCUS_AFTER_SUBMIT: FocusOptions = { preventScroll: true, focusVisible: tr
 // away and write null. With none, the summary takes focus when hidden or root issues remain.
 function focusFirstError(element: HTMLFormElement, draftNames: ReadonlySet<string>) {
   const controls = [
-    ...element.querySelectorAll('[aria-invalid="true"]:not([aria-hidden="true"])'),
+    ...element.querySelectorAll(
+      ':is([aria-invalid="true"], [data-form-invalid="true"]):not([aria-hidden="true"])',
+    ),
   ].filter((control) => control instanceof HTMLElement);
   const drafted = controls.filter(
     (control) =>
@@ -295,8 +333,7 @@ function focusFirstError(element: HTMLFormElement, draftNames: ReadonlySet<strin
 // below a sticky header.
 function focusFirstReachable(controls: readonly HTMLElement[]) {
   for (const control of controls) {
-    control.focus(FOCUS_AFTER_SUBMIT);
-    if (control.ownerDocument.activeElement === control) {
+    if (focusFormControl(control, FOCUS_AFTER_SUBMIT)) {
       (control.closest("[data-form-field]") ?? control).scrollIntoView?.({ block: "nearest" });
       return true;
     }

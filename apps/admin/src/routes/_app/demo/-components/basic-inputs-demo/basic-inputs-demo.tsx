@@ -23,6 +23,21 @@ type BasicDemoModel = {
   isNotifying: boolean;
   isLocked: boolean;
   isArchived: boolean;
+  channel: "email" | "sms" | null;
+  cadence: "daily" | "weekly" | "monthly" | "quarterly";
+  primitive: string | number | boolean;
+  optionalChannel?: "email" | "sms";
+  legacyChannel: string | null;
+  lockedChannel: "email" | "sms";
+  readOnlyChannel: "email" | "sms";
+  methods: string[] | null;
+  primitiveMethods: (string | number | boolean)[];
+  optionalMethods?: ("email" | "sms")[];
+  retainedMethods: string[];
+  readOnlyMethods: (string | number | boolean)[];
+  emptyMethods: string[];
+  disabledMethods: string[];
+  zeroMethods: string[];
 };
 const BASIC_DEFAULTS: BasicDemoModel = {
   displayName: "Sam",
@@ -34,6 +49,19 @@ const BASIC_DEFAULTS: BasicDemoModel = {
   isNotifying: true,
   isLocked: true,
   isArchived: false,
+  channel: null,
+  cadence: "monthly",
+  primitive: 0,
+  legacyChannel: "legacy",
+  lockedChannel: "sms",
+  readOnlyChannel: "email",
+  methods: ["email"],
+  primitiveMethods: [],
+  retainedMethods: ["legacy", "email", "email", "locked"],
+  readOnlyMethods: [false, "", "email", "email", "legacy"],
+  emptyMethods: ["retired"],
+  disabledMethods: ["locked"],
+  zeroMethods: [],
 };
 // The form-level schema validates the complete model, first on submit and then on change. Shared
 // feedback translates schema issues by rule code, so a rule that needs its own wording, such as
@@ -50,6 +78,21 @@ const BASIC_SCHEMA = z.object({
   isNotifying: z.boolean(),
   isLocked: z.boolean(),
   isArchived: z.boolean(),
+  channel: z.enum(["email", "sms"]).nullable(),
+  cadence: z.enum(["daily", "weekly", "monthly", "quarterly"]),
+  primitive: z.union([z.string(), z.number(), z.boolean()]),
+  optionalChannel: z.enum(["email", "sms"]).optional(),
+  legacyChannel: z.string().nullable(),
+  lockedChannel: z.enum(["email", "sms"]),
+  readOnlyChannel: z.enum(["email", "sms"]),
+  methods: z.array(z.string()).nullable(),
+  primitiveMethods: z.array(z.union([z.string(), z.number(), z.boolean()])),
+  optionalMethods: z.array(z.enum(["email", "sms"])).optional(),
+  retainedMethods: z.array(z.string()),
+  readOnlyMethods: z.array(z.union([z.string(), z.number(), z.boolean()])),
+  emptyMethods: z.array(z.string()),
+  disabledMethods: z.array(z.string()),
+  zeroMethods: z.array(z.string()),
 });
 // The state panel never shows the example password, matching its read-only mask.
 const PASSWORD_MASK = "••••••••";
@@ -70,8 +113,14 @@ export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
       setIsSubmitSuccessful(true);
     },
   });
-  const { TenonFormInput, TenonFormTextarea, TenonFormCheckbox, TenonFormSwitch } =
-    useTenonFormFields(form);
+  const {
+    TenonFormInput,
+    TenonFormTextarea,
+    TenonFormCheckbox,
+    TenonFormSwitch,
+    TenonFormRadioGroup,
+    TenonFormCheckboxGroup,
+  } = useTenonFormFields(form);
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <section className="rounded-xl border bg-card p-5 sm:p-6" aria-labelledby="demo-basic-title">
@@ -178,7 +227,173 @@ export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
                 readOnly
                 description={t("formDemo.basicInputs.archivedDescription")}
               />
+              <TenonFormRadioGroup
+                name="channel"
+                label={t("formDemo.basicInputs.channel")}
+                allowClear
+                description={t("formDemo.basicInputs.channelDescription")}
+                options={[
+                  { value: "email", label: t("formDemo.basicInputs.channelEmail") },
+                  { value: "sms", label: t("formDemo.basicInputs.channelSms") },
+                ]}
+              />
+              <TenonFormRadioGroup
+                name="cadence"
+                label={t("formDemo.basicInputs.cadence")}
+                optionStyle="segment"
+                description={t("formDemo.basicInputs.cadenceDescription")}
+                options={[
+                  { value: "daily", label: t("formDemo.basicInputs.daily") },
+                  { value: "weekly", label: t("formDemo.basicInputs.weekly") },
+                  { value: "monthly", label: t("formDemo.basicInputs.monthly"), disabled: true },
+                  { value: "quarterly", label: t("formDemo.basicInputs.quarterly") },
+                ]}
+              />
+              <TenonFormRadioGroup
+                name="primitive"
+                label={t("formDemo.basicInputs.primitive")}
+                description={t("formDemo.basicInputs.primitiveDescription")}
+                options={[
+                  { value: 0, label: "0" },
+                  { value: false, label: "false" },
+                  { value: "", label: '""' },
+                  { value: 1, label: t("formDemo.basicInputs.numberOne") },
+                  { value: "1", label: t("formDemo.basicInputs.stringOne") },
+                ]}
+              />
+              <TenonFormRadioGroup
+                name="optionalChannel"
+                label={t("formDemo.basicInputs.optionalChannel")}
+                description={t("formDemo.basicInputs.optionalChannelDescription")}
+                options={[
+                  { value: "email", label: t("formDemo.basicInputs.channelEmail") },
+                  { value: "sms", label: t("formDemo.basicInputs.channelSms") },
+                ]}
+              />
+              <TenonFormRadioGroup
+                name="legacyChannel"
+                label={t("formDemo.basicInputs.legacyChannel")}
+                allowClear
+                description={t("formDemo.basicInputs.legacyChannelDescription")}
+                options={[{ value: "email", label: t("formDemo.basicInputs.channelEmail") }]}
+              />
+              <TenonFormRadioGroup
+                name="lockedChannel"
+                label={t("formDemo.basicInputs.lockedChannel")}
+                disabled
+                options={[
+                  { value: "email", label: t("formDemo.basicInputs.channelEmail") },
+                  { value: "sms", label: t("formDemo.basicInputs.channelSms") },
+                ]}
+              />
+              <TenonFormRadioGroup
+                name="readOnlyChannel"
+                label={t("formDemo.basicInputs.readOnlyChannel")}
+                readOnly
+                options={[
+                  { value: "email", label: t("formDemo.basicInputs.channelEmail") },
+                  { value: "sms", label: t("formDemo.basicInputs.channelSms") },
+                ]}
+              />
+              <TenonFormCheckboxGroup
+                name="methods"
+                label={t("formDemo.basicInputs.groupMethods")}
+                minSelected={1}
+                maxSelected={2}
+                showSelectAll
+                allowClear
+                orientation="horizontal"
+                description={t("formDemo.basicInputs.groupMethodsDescription")}
+                options={[
+                  { value: "email", label: t("formDemo.basicInputs.channelEmail") },
+                  { value: "sms", label: t("formDemo.basicInputs.channelSms") },
+                ]}
+              />
+              <TenonFormCheckboxGroup
+                name="primitiveMethods"
+                label={t("formDemo.basicInputs.groupPrimitives")}
+                maxSelected={3}
+                showSelectAll
+                allowClear
+                description={t("formDemo.basicInputs.groupPrimitivesDescription")}
+                options={[
+                  { value: 0, label: "0" },
+                  { value: false, label: "false" },
+                  { value: "", label: '""' },
+                  { value: 1, label: t("formDemo.basicInputs.numberOne") },
+                  { value: "1", label: t("formDemo.basicInputs.stringOne") },
+                ]}
+              />
+              <TenonFormCheckboxGroup
+                name="optionalMethods"
+                label={t("formDemo.basicInputs.groupOptional")}
+                description={t("formDemo.basicInputs.groupOptionalDescription")}
+                options={[
+                  { value: "email", label: t("formDemo.basicInputs.channelEmail") },
+                  { value: "sms", label: t("formDemo.basicInputs.channelSms") },
+                ]}
+              />
+              <TenonFormCheckboxGroup
+                name="retainedMethods"
+                label={t("formDemo.basicInputs.groupRetained")}
+                description={t("formDemo.basicInputs.groupRetainedDescription")}
+                showSelectAll
+                allowClear
+                options={[
+                  { value: "email", label: t("formDemo.basicInputs.channelEmail") },
+                  { value: "sms", label: t("formDemo.basicInputs.channelSms") },
+                  { value: "locked", label: t("formDemo.basicInputs.groupLocked"), disabled: true },
+                ]}
+              />
+              <TenonFormCheckboxGroup
+                name="readOnlyMethods"
+                label={t("formDemo.basicInputs.groupReadOnly")}
+                readOnly
+                options={[
+                  {
+                    value: "email",
+                    label: <strong>{t("formDemo.basicInputs.channelEmail")}</strong>,
+                  },
+                ]}
+              />
+              <TenonFormCheckboxGroup
+                name="emptyMethods"
+                label={t("formDemo.basicInputs.groupEmpty")}
+                options={[]}
+                showSelectAll
+                allowClear
+              />
+              <TenonFormCheckboxGroup
+                name="disabledMethods"
+                label={t("formDemo.basicInputs.groupDisabled")}
+                showSelectAll
+                allowClear
+                options={[
+                  { value: "locked", label: t("formDemo.basicInputs.groupLocked"), disabled: true },
+                ]}
+              />
+              <TenonFormCheckboxGroup
+                name="zeroMethods"
+                label={t("formDemo.basicInputs.groupZero")}
+                maxSelected={0}
+                showSelectAll
+                allowClear
+                options={[{ value: "email", label: t("formDemo.basicInputs.channelEmail") }]}
+              />
             </FieldGroup>
+            <div className="mt-5 grid gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={config.disabled || config.readOnly}
+                onClick={() => form.setFieldValue("methods", ["email", "sms", "legacy"])}
+              >
+                {t("formDemo.basicInputs.groupExternal")}
+              </Button>
+              <p className="text-sm text-muted-foreground">
+                {t("formDemo.basicInputs.groupExternalDescription")}
+              </p>
+            </div>
             <div className="mt-6 flex flex-wrap items-center gap-2">
               <Button type="submit" data-form-action="" disabled={config.disabled}>
                 {t("formDemo.submit")}

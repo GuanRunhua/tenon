@@ -22,6 +22,10 @@ type FormConfigPanelProps = {
   onChange: (config: TenonFormConfig) => void;
   // Whether the stage shows Select fields, whose Form-level settings then join the panel.
   hasSelectSettings: boolean;
+  hasRadioSettings?: boolean;
+  hasUploadSettings?: boolean;
+  hasCascaderSettings?: boolean;
+  hasCheckboxGroupSettings?: boolean;
 };
 type ConfigSelectProps = {
   id: string;
@@ -32,6 +36,22 @@ type ConfigSelectProps = {
 };
 
 const INHERIT = "inherit";
+const UPLOAD_CONFIG_CHOICES = [
+  { key: "maxFileCount", label: "formDemo.uploadCount", values: [0, 2, 5] },
+  { key: "maxFileSize", label: "formDemo.uploadSize", values: [0, 1024, 1048576] },
+  { key: "concurrency", label: "formDemo.uploadConcurrency", values: [1, 3, 5] },
+] as const;
+// The fixed demo choices preserve explicit no-limit separately from inherited defaults.
+function parseUploadLimit(value: string): number | null | undefined {
+  if (value === INHERIT) {
+    return undefined;
+  }
+  if (value === "none") {
+    return null;
+  }
+  return Number(value);
+}
+
 const CHOICE_KEYS = [
   "layout",
   "labelAlign",
@@ -55,7 +75,15 @@ const DESCRIPTIONS = {
 
 // Each control declares one Form-level property; Inherit removes it so the outer Provider,
 // personal Form preference and project default apply in that order.
-export function FormConfigPanel({ config, onChange, hasSelectSettings }: FormConfigPanelProps) {
+export function FormConfigPanel({
+  config,
+  onChange,
+  hasSelectSettings,
+  hasRadioSettings,
+  hasUploadSettings,
+  hasCascaderSettings,
+  hasCheckboxGroupSettings,
+}: FormConfigPanelProps) {
   const { t } = useTranslation(["demo", "common"]);
   const id = useId();
   const inherit = { value: INHERIT, label: t("formDemo.inherit") };
@@ -106,7 +134,7 @@ export function FormConfigPanel({ config, onChange, hasSelectSettings }: FormCon
         }
       />
       {typeof config.labelWidth === "number" && (
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
           <label htmlFor={`${id}-labelWidthValue`} className="text-sm">
             {t("formDemo.labelWidthValue")}
           </label>
@@ -160,6 +188,110 @@ export function FormConfigPanel({ config, onChange, hasSelectSettings }: FormCon
             })
           }
         />
+      )}
+      {hasCascaderSettings && (
+        <ConfigSelect
+          id={`${id}-cascaderSearch`}
+          label={t("formDemo.cascaderSearch")}
+          value={
+            config.cascader?.showSearch === undefined ? INHERIT : String(config.cascader.showSearch)
+          }
+          items={[
+            inherit,
+            { value: "true", label: t("common:settings.on") },
+            { value: "false", label: t("common:settings.off") },
+          ]}
+          onChange={(value) =>
+            onChange({
+              ...config,
+              cascader: { showSearch: value === INHERIT ? undefined : value === "true" },
+            })
+          }
+        />
+      )}
+      {hasRadioSettings && (
+        <ConfigSelect
+          id={`${id}-radioGroupStyle`}
+          label={t("formDemo.radioGroupStyle")}
+          value={config.radioGroup?.optionStyle ?? INHERIT}
+          items={[
+            inherit,
+            { value: "radio", label: t("formDemo.radioStyle") },
+            { value: "segment", label: t("formDemo.segmentStyle") },
+          ]}
+          onChange={(value) =>
+            onChange({
+              ...config,
+              radioGroup: {
+                optionStyle: value === "radio" || value === "segment" ? value : undefined,
+              },
+            })
+          }
+        />
+      )}
+      {hasCheckboxGroupSettings && (
+        <ConfigSelect
+          id={`${id}-checkboxGroupOrientation`}
+          label={t("formDemo.checkboxGroupOrientation")}
+          value={config.checkboxGroup?.orientation ?? INHERIT}
+          items={[
+            inherit,
+            { value: "vertical", label: t("formDemo.verticalChoices") },
+            { value: "horizontal", label: t("formDemo.horizontalChoices") },
+          ]}
+          onChange={(value) =>
+            onChange({
+              ...config,
+              checkboxGroup: {
+                orientation: value === "horizontal" || value === "vertical" ? value : undefined,
+              },
+            })
+          }
+        />
+      )}
+      {hasUploadSettings && (
+        <>
+          <ConfigSelect
+            id={`${id}-uploadAccept`}
+            label={t("formDemo.uploadAccept")}
+            value={config.upload?.accept ?? INHERIT}
+            items={[
+              inherit,
+              { value: "", label: t("formDemo.uploadAny") },
+              { value: ".pdf", label: "PDF" },
+              { value: "image/*", label: t("formDemo.uploadImages") },
+            ]}
+            onChange={(value) =>
+              onChange({
+                ...config,
+                upload: { ...config.upload, accept: value === INHERIT ? undefined : value },
+              })
+            }
+          />
+          {UPLOAD_CONFIG_CHOICES.map(({ key, label, values }) => (
+            <ConfigSelect
+              key={key}
+              id={`${id}-upload-${key}`}
+              label={t(label)}
+              value={
+                config.upload?.[key] === null ? "none" : String(config.upload?.[key] ?? INHERIT)
+              }
+              items={[
+                inherit,
+                ...(key === "concurrency"
+                  ? []
+                  : [{ value: "none", label: t("formDemo.uploadUnlimited") }]),
+                ...values.map((value) => ({ value: String(value), label: String(value) })),
+              ]}
+              onChange={(value) =>
+                onChange({
+                  ...config,
+                  upload: { ...config.upload, [key]: parseUploadLimit(value) },
+                })
+              }
+            />
+          ))}
+        </>
       )}
       <ConfigSelect
         id={`${id}-description`}
@@ -216,7 +348,7 @@ function getLabelWidth(mode: string, current: TenonFormConfig["labelWidth"]) {
 // The closed trigger shows the translated choice, never the internal value, before options mount.
 function ConfigSelect({ id, label, value, items, onChange }: ConfigSelectProps) {
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
       <label htmlFor={id} className="text-sm">
         {label}
       </label>
@@ -228,7 +360,7 @@ function ConfigSelect({ id, label, value, items, onChange }: ConfigSelectProps) 
           }
         }}
       >
-        <SelectTrigger id={id}>
+        <SelectTrigger id={id} className="max-w-full min-w-0">
           <SelectValue>{items.find((item) => item.value === value)?.label}</SelectValue>
         </SelectTrigger>
         <SelectContent>

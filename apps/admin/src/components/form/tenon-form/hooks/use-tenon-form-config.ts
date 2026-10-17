@@ -5,6 +5,7 @@ import type { FormPresentationProfile } from "#/components/form/form-presentatio
 import { useAppearance } from "#/hooks/use-appearance.ts";
 
 import type { TenonDateConfig } from "../types/tenon-form-date.types.ts";
+import type { UploadConfig } from "../types/tenon-form-upload.types.ts";
 
 export type TenonDescriptionConfig =
   | { type?: "text"; position?: "label-block-end" | "control-block-end" }
@@ -16,7 +17,11 @@ export type TenonFormConfig = Omit<FormPresentationProfile, "labelWidth"> & {
   disabled?: boolean;
   description?: TenonDescriptionConfig;
   select?: { virtual?: boolean };
+  cascader?: { showSearch?: boolean };
+  checkboxGroup?: { orientation?: "vertical" | "horizontal" };
+  radioGroup?: { optionStyle?: "radio" | "segment" };
   date?: TenonDateConfig;
+  upload?: UploadConfig;
 };
 export const TenonFormConfigContext = createContext<TenonFormConfig>({});
 
@@ -50,6 +55,14 @@ export function useTenonFormConfig() {
     disabled: declaration.disabled ?? false,
     description: declaration.description ?? { type: "text", position: "control-block-end" },
     select: { virtual: declaration.select?.virtual ?? false },
+    cascader: { showSearch: declaration.cascader?.showSearch ?? true },
     date: declaration.date ?? {},
+    upload: {
+      ...declaration.upload,
+      concurrency:
+        declaration.upload?.concurrency === undefined ? 3 : declaration.upload.concurrency,
+    },
+    checkboxGroup: { orientation: declaration.checkboxGroup?.orientation ?? "vertical" },
+    radioGroup: { optionStyle: declaration.radioGroup?.optionStyle ?? "radio" },
   };
 }

@@ -1,4 +1,5 @@
 import type { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
+import type { RadioGroup } from "@base-ui/react/radio-group";
 import type { DeepKeys, DeepValue, Updater } from "@tanstack/react-form";
 import type { QueryKey, UseQueryOptions } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode, Ref } from "react";
@@ -376,3 +377,74 @@ export type TenonFormSelectProps<
     | MultipleSelectModeProps<SelectOptionValue<Model, Name>>
   ) &
   SelectModeMatch<Model, Name>;
+
+// A radio writes only its offered primitive values; absence-only and unknown leaves cannot bind.
+export type RadioFieldName<Model> = {
+  [Name in DeepKeys<Model>]: 0 extends 1 & DeepValue<Model, Name>
+    ? never
+    : [NonNullable<DeepValue<Model, Name>>] extends [never]
+      ? never
+      : [NonNullable<DeepValue<Model, Name>>] extends [string | number | boolean]
+        ? Name
+        : never;
+}[DeepKeys<Model>];
+// A dynamic name must accept every offered value at each possible leaf.
+export type RadioOptionValue<Model, Name extends DeepKeys<Model>> = (
+  Name extends DeepKeys<Model> ? (value: NonNullable<DeepValue<Model, Name>>) => void : never
+) extends (value: infer Value) => void
+  ? Value
+  : never;
+type ClearableRadioName<Model> = {
+  [Name in RadioFieldName<Model>]: null extends DeepValue<Model, Name> ? Name : never;
+}[RadioFieldName<Model>];
+export type TenonFormRadioGroupOption<Value> = {
+  value: Value;
+  label: ReactNode;
+  disabled?: boolean;
+};
+type RadioGroupOwnedKey = TenonOwnedControlKey | "children" | "render" | "role";
+export type TenonFormRadioGroupProps<Model, Name extends DeepKeys<Model>> = {
+  options: readonly TenonFormRadioGroupOption<RadioOptionValue<Model, Name>>[];
+  optionStyle?: "radio" | "segment";
+  allowClear?: [Name] extends [ClearableRadioName<Model>] ? boolean : false;
+  slotProps?: {
+    control?: Omit<RadioGroup.Props<DeepValue<Model, Name>>, RadioGroupOwnedKey> & {
+      [Key in RadioGroupOwnedKey]?: never;
+    };
+  };
+};
+
+// An exact writable primitive array rejects tuples and incompatible separate-array unions.
+export type CheckboxGroupFieldName<Model> = {
+  [Name in DeepKeys<Model>]: 0 extends 1 & DeepValue<Model, Name>
+    ? never
+    : [NonNullable<DeepValue<Model, Name>>] extends [readonly (infer Item)[]]
+      ? [Item] extends [never]
+        ? never
+        : [Item] extends [string | number | boolean]
+          ? [Item[]] extends [NonNullable<DeepValue<Model, Name>>]
+            ? Name
+            : never
+          : never
+      : never;
+}[DeepKeys<Model>];
+type ElementOf<Value> = NonNullable<Value> extends readonly (infer Item)[] ? Item : never;
+// Every possible dynamic name must accept every offered value.
+export type CheckboxGroupValue<Model, Name extends DeepKeys<Model>> = (
+  Name extends DeepKeys<Model> ? (value: ElementOf<DeepValue<Model, Name>>) => void : never
+) extends (value: infer Value) => void
+  ? Value
+  : never;
+export type TenonFormCheckboxGroupOption<Value> = {
+  value: Value;
+  label: ReactNode;
+  disabled?: boolean;
+};
+export type TenonFormCheckboxGroupProps<Model, Name extends DeepKeys<Model>> = {
+  options: readonly TenonFormCheckboxGroupOption<CheckboxGroupValue<Model, Name>>[];
+  allowClear?: boolean;
+  showSelectAll?: boolean;
+  minSelected?: number;
+  maxSelected?: number;
+  orientation?: "vertical" | "horizontal";
+};

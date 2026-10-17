@@ -15,6 +15,7 @@ import type { TenonFormConfig, TenonDescriptionConfig } from "../../hooks/use-te
 import { useTenonFormScope } from "../../hooks/use-tenon-form-scope.ts";
 import { resolveDescriptionConfig } from "../../utils/description-config.util.ts";
 import { getTenonFieldFeedback } from "../../utils/form-feedback.util.ts";
+import { focusFormControl } from "../../utils/form-focus.util.ts";
 import { hasContent } from "../../utils/react-node.util.ts";
 import { TenonFormConfigProvider } from "../tenon-form-config-provider/tenon-form-config-provider.tsx";
 import { TenonFormValueSymbol } from "../tenon-form-value-symbol/tenon-form-value-symbol.tsx";
@@ -40,7 +41,7 @@ export type TenonControlAssociations = {
 };
 export type TenonFormItemPresentationProps<Value = unknown, Name extends string = string> = Omit<
   TenonFormConfig,
-  "description" | "select" | "date"
+  "description" | "select" | "cascader" | "date" | "upload" | "radioGroup" | "checkboxGroup"
 > & {
   label: ReactNode;
   required?: boolean;
@@ -281,6 +282,13 @@ function ItemPresentation<Value, Name extends string>({
           <FieldLabel
             id={labelId}
             htmlFor={profile.readOnly ? undefined : id}
+            onClick={(event) => {
+              const target = event.currentTarget.ownerDocument.getElementById(id);
+              if (!profile.readOnly && target?.hasAttribute("data-form-composite")) {
+                event.preventDefault();
+                focusFormControl(target);
+              }
+            }}
             className="tenon-form-label"
           >
             <Tooltip
@@ -328,6 +336,8 @@ function ItemPresentation<Value, Name extends string>({
                 id={id}
                 aria-labelledby={labelId}
                 aria-describedby={associations["aria-describedby"]}
+                data-form-invalid={isInvalid}
+                tabIndex={isInvalid ? -1 : undefined}
                 className="tenon-form-read-only"
               >
                 {renderReadOnly ? renderReadOnly({ value, name }) : formatReadOnly(value)}

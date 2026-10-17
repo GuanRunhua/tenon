@@ -1,0 +1,122 @@
+/* The field owns its selector surface; primitive popup/checkbox semantics stay unchanged. */
+.tenon-form-field[data-slot="field"] .tenon-cascader-control:not([data-read-only]) {
+  min-height: var(--form-control-height);
+  padding-block: max(0px, calc((var(--form-control-height) - 2px - 1.3125rem) / 2));
+  border-width: var(--form-control-border-width);
+  border-bottom-width: var(--form-control-bottom-width);
+  border-color: var(--form-control-border);
+  border-radius: var(--form-control-radius);
+  background: var(--form-control-background);
+}
+.tenon-cascader-control:focus-within {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+}
+.tenon-cascader-control[data-invalid="true"] {
+  border-color: var(--destructive);
+}
+.tenon-cascader-main,
+.tenon-cascader-clear,
+.tenon-cascader-chip > button {
+  min-height: 1.3125rem;
+  height: auto;
+  padding-block: 0;
+}
+.tenon-cascader-chip > button {
+  width: 1.3125rem;
+}
+.tenon-cascader-main {
+  flex: 1 1 min(100%, 10rem);
+  min-width: min(100%, 10rem);
+  box-shadow: none;
+}
+.tenon-cascader-main > span,
+.tenon-cascader-node > span,
+.tenon-cascader-result > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tenon-cascader-chip {
+  min-height: 1.3125rem;
+}
+.tenon-form-read-only .tenon-cascader-chip {
+  font-size: inherit;
+  line-height: inherit;
+}
+.tenon-cascader-popup,
+.tenon-cascader-overflow {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  width: min(36rem, var(--available-width), calc(100vw - 2rem));
+  max-height: min(28rem, var(--available-height), calc(100dvh - 2rem));
+  overflow: hidden;
+}
+.tenon-cascader-overflow {
+  width: min(26rem, var(--available-width), calc(100vw - 2rem));
+}
+.tenon-cascader-columns {
+  container-type: inline-size;
+  flex: 1;
+  min-height: 0;
+  overflow-y: hidden;
+}
+.tenon-cascader-column {
+  flex: 0 0 min(11.5rem, 100cqw);
+  width: min(11.5rem, 100cqw);
+  min-width: 0;
+  max-width: 100cqw;
+  padding-inline: 0.25rem;
+}
+.tenon-cascader-results {
+  min-height: 0;
+  overflow-wrap: anywhere;
+}
+.tenon-cascader-node[aria-expanded="true"] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+/* Reserve the installed checkbox's complete physical hit area beside the browse action. */
+.tenon-cascader-check-cell {
+  --cascader-check-inline: 2.5rem;
+  --cascader-check-block: 2rem;
+  display: flex;
+  flex: 0 0 var(--cascader-check-inline);
+  width: var(--cascader-check-inline);
+  min-height: var(--cascader-check-block);
+  align-items: center;
+  justify-content: center;
+}
+.tenon-cascader-check-cell [data-slot="checkbox"]::after {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  width: var(--cascader-check-inline);
+  height: var(--cascader-check-block);
+  transform: translate(-50%, -50%);
+}
+@media (pointer: coarse) {
+  .tenon-cascader-check-cell {
+    --cascader-check-inline: max(44px, 2.5rem);
+    --cascader-check-block: max(44px, 2.75rem);
+  }
+  .tenon-cascader-main,
+  .tenon-cascader-clear,
+  .tenon-cascader-chip > button,
+  .tenon-cascader-node,
+  .tenon-cascader-result,
+  .tenon-cascader-overflow button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+@media (forced-colors: active) {
+  .tenon-cascader-node[aria-expanded="true"] {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+  .tenon-cascader-control[data-invalid="true"] {
+    border-color: Mark;
+  }
+}

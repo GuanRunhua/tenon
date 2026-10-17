@@ -9,6 +9,8 @@ type GuardBinding = {
   getMeta: () => GuardMeta | undefined;
   setMeta: (updater: <Meta extends GuardMeta>(previous: Meta) => Meta) => void;
   getFailure: (draft: string) => string | undefined;
+  // Count rules report once the field is touched; other constraints wait for a submit attempt.
+  activateOnTouch?: boolean;
 };
 
 // Native metadata owns validity, including changes during later form-level asynchronous work.
@@ -20,11 +22,11 @@ function getErrors(value: unknown): readonly unknown[] {
 }
 
 // A binding-scoped owner retains exact native error references without adding another validator store.
-function createTagInputGuard(scope: Pick<GuardBinding, "store" | "name">, retire: () => void) {
+function createConstraintGuard(scope: Pick<GuardBinding, "store" | "name">, retire: () => void) {
   let binding: GuardBinding | undefined;
   function readBinding() {
     if (!binding) {
-      throw new Error("TagInput guard requires a mounted binding");
+      throw new Error("Constraint guard requires a mounted binding");
     }
     return binding;
   }
@@ -74,7 +76,14 @@ function createTagInputGuard(scope: Pick<GuardBinding, "store" | "name">, retire
       retire();
     }
     wasTouched = meta.isTouched;
-    if (!force && owner.getAttempts() === 0 && !owned) {
+    const isActive =
+      force ||
+      owner.getAttempts() > 0 ||
+      (owner.activateOnTouch ? meta.isTouched : owned !== undefined);
+    if (!isActive) {
+      retireOwned(owner);
+      owned = undefined;
+      retained = undefined;
       return;
     }
     const failure = owner.getFailure(draft);
@@ -138,11 +147,12 @@ function createTagInputGuard(scope: Pick<GuardBinding, "store" | "name">, retire
   };
 }
 
-export function useTagInputGuard(binding: GuardBinding) {
+// Shared by TagInput, CheckboxGroup, Cascader and Upload: each supplies only its intrinsic failure.
+export function useConstraintGuard(binding: GuardBinding) {
   const [retirement, setRetirement] = useState(0);
   const guard = useMemo(
     () =>
-      createTagInputGuard({ store: binding.store, name: binding.name }, () =>
+      createConstraintGuard({ store: binding.store, name: binding.name }, () =>
         setRetirement((value) => value + 1),
       ),
     [binding.store, binding.name],

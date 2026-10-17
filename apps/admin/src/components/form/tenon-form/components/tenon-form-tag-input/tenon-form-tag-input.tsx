@@ -6,7 +6,7 @@ import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 
-import type { useTagInputGuard } from "../../hooks/use-tag-input-guard.ts";
+import type { useConstraintGuard } from "../../hooks/use-constraint-guard.ts";
 import { useTenonFormScope } from "../../hooks/use-tenon-form-scope.ts";
 import type { TenonFormFieldBinding } from "../../types/tenon-form-fields.types.ts";
 import type { TagFieldName, TenonFormTagInputProps } from "../../types/tenon-form-tag.types.ts";
@@ -19,7 +19,7 @@ import {
 } from "../../utils/tag-value.util.ts";
 import type { TenonControlAssociations } from "../tenon-form-field/tenon-form-field.tsx";
 
-type Guard = ReturnType<typeof useTagInputGuard>;
+type Guard = ReturnType<typeof useConstraintGuard>;
 type TagHit = { values: readonly string[]; indices: number[] };
 
 // One native array field backs the editor; pending spelling and duplicate feedback stay local.

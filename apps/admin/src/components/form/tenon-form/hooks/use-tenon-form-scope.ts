@@ -11,6 +11,7 @@ export type FieldDraftProbe = {
 };
 export type TenonFormScope = {
   store: object;
+  registerReset: (listener: () => void) => () => void;
   registerPresentation: (name: string, presentation: FieldPresentation) => () => void;
   // Rows with an automatic label width report their natural width and share the capped maximum.
   registerLabelWidth: (name: string, width: number) => () => void;

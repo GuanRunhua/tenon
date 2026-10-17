@@ -27,6 +27,7 @@ import { Input } from "#/components/ui/input.tsx";
 import { toast } from "#/components/ui/toast.tsx";
 
 import { BasicInputsDemo } from "./-components/basic-inputs-demo/basic-inputs-demo.tsx";
+import { CascaderDemo } from "./-components/cascader-demo/cascader-demo.tsx";
 import { DatePickerDemo } from "./-components/date-picker-demo/date-picker-demo.tsx";
 import { FieldDependenciesDemo } from "./-components/field-dependencies-demo/field-dependencies-demo.tsx";
 import { FormConfigPanel } from "./-components/form-config-panel/form-config-panel.tsx";
@@ -34,6 +35,7 @@ import { FormStateInspector } from "./-components/form-state-inspector/form-stat
 import { NumberInputDemo } from "./-components/number-input-demo/number-input-demo.tsx";
 import { SelectDemo } from "./-components/select-demo/select-demo.tsx";
 import { TagInputDemo } from "./-components/tag-input-demo/tag-input-demo.tsx";
+import { UploadDemo } from "./-components/upload-demo/upload-demo.tsx";
 
 export const Route = createFileRoute("/_app/demo/forms")({
   staticData: {
@@ -67,6 +69,8 @@ const DEMO_STAGES = [
   "date",
   "date-range",
   "tags",
+  "upload",
+  "cascader",
 ] as const;
 // Page options demonstrate PageContainer itself: its footer toolbar modes, short content that the
 // footer follows, long content that scrolls under the sticky header, and content loading.
@@ -153,10 +157,16 @@ function FormDemoPage() {
       <FormConfigPanel
         config={config}
         onChange={setConfig}
+        hasCascaderSettings={stage === "cascader"}
+        hasUploadSettings={stage === "upload"}
+        hasRadioSettings={stage === "basic"}
+        hasCheckboxGroupSettings={stage === "basic"}
         hasSelectSettings={stage === "select" || stage === "dependencies"}
       />
       {stage === "basic" && <BasicInputsDemo config={config} />}
       {stage === "select" && <SelectDemo config={config} />}
+      {stage === "upload" && <UploadDemo config={config} />}
+      {stage === "cascader" && <CascaderDemo config={config} />}
       {stage === "tags" && <TagInputDemo config={config} />}
       {stage === "date" && <DatePickerDemo config={config} />}
       {stage === "date-range" && <DatePickerDemo config={config} isRange />}
