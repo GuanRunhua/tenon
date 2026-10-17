@@ -18,13 +18,12 @@ import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
-import { usePaginatedQuery } from "#/lib/apis/hooks/use-paginated-query.ts";
 import { MAIN_CONTENT_ID } from "#/lib/constants/navigation.constants.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
+import { defineTableConfig } from "#/routes/_app/-factories/table-config.factory.ts";
 import type { TableSearchController } from "#/routes/_app/-hooks/use-table-search.ts";
 import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
-import { createListSearchSchema } from "#/routes/_app/-utils/list-search.util.ts";
 import { createSearchConfig, VALUE_TYPES } from "@tenon/contracts";
 import { TenonCommunicationException } from "@tenon/exceptions";
 
@@ -151,22 +150,21 @@ async function mountTools({
       staleTime: 1_000,
     };
   }
+  const binding = defineTableConfig(DEFINITION, { queryOptions: options });
   const i18n = createI18n();
   let updateToolbar: (next: TenonTableProps<typeof DEFINITION>["toolbar"]) => void = () => {
     throw new Error("Expected mounted toolbar owner");
   };
   let current:
     | {
-        table: TableSearchController<typeof DEFINITION>;
-        query: ReturnType<
-          typeof usePaginatedQuery<z.input<typeof DEFINITION.offsetInput>, Page, Error, Key>
-        >;
+        table: TableSearchController<typeof binding>;
+        query: TableSearchController<typeof binding>["query"];
       }
     | undefined;
   function PageView() {
     const [viewToolbar, setViewToolbar] = useState(toolbar);
-    const table = useTableSearch(DEFINITION, { syncToUrl: !memory });
-    const query = usePaginatedQuery(options, table.input);
+    const table = useTableSearch(binding, { syncToUrl: !memory });
+    const { query } = table;
     useEffect(() => {
       updateToolbar = setViewToolbar;
     }, []);
@@ -176,7 +174,6 @@ async function mountTools({
     return (
       <TenonTable
         table={table}
-        query={query}
         columns={COLUMNS}
         label="Tool rows"
         toolbar={viewToolbar}
@@ -219,7 +216,7 @@ async function mountTools({
   const route = createRoute({
     getParentRoute: () => app,
     path: "tools",
-    validateSearch: createListSearchSchema(DEFINITION),
+    validateSearch: binding.searchSchema,
     component: PageView,
   });
   const other = createRoute({

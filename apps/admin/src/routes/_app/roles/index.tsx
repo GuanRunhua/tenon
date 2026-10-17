@@ -5,13 +5,11 @@ import { useTranslation } from "react-i18next";
 import { Can } from "#/components/layout/can/can.tsx";
 import { PageContainer } from "#/components/layout/page-container/page-container.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { useGetRoleList } from "#/lib/apis/role/get-role-list.api.ts";
 import { useRestoreRole } from "#/lib/apis/role/restore-role.api.ts";
 import { useTableActions } from "#/routes/_app/-hooks/use-table-actions.ts";
 import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
-import { createListSearchSchema } from "#/routes/_app/-utils/list-search.util.ts";
+import { roleTableConfig } from "#/routes/_app/-instances/role-table-config.instance.ts";
 import { requirePermission } from "#/routes/_app/-utils/require-permission.util.ts";
-import { roleSearchConfig } from "@tenon/contracts";
 import type { Role } from "@tenon/contracts";
 import { PERMISSION } from "@tenon/contracts/permissions";
 import { ROLE_POLICIES } from "@tenon/contracts/policies";
@@ -23,7 +21,7 @@ import { RoleNameFeedback } from "./-components/role-name-feedback/role-name-fee
 import { RoleTable } from "./-components/role-table/role-table.tsx";
 import type { RoleOperation } from "./-utils/role-menu-items.util.ts";
 export const Route = createFileRoute("/_app/roles/")({
-  validateSearch: createListSearchSchema(roleSearchConfig),
+  validateSearch: roleTableConfig.searchSchema,
   beforeLoad: ({ context }) => requirePermission(context, PERMISSION.ROLE.READ),
   staticData: {
     title: "navigation.roles",
@@ -35,9 +33,8 @@ export const Route = createFileRoute("/_app/roles/")({
 // A single list owns URL state; every popup keeps its own local search and navigation.
 function RolesPage() {
   const { t } = useTranslation(["role", "common"]);
-  const table = useTableSearch(roleSearchConfig);
-  const query = useGetRoleList(table.input);
-  const actions = useTableActions({ query });
+  const table = useTableSearch(roleTableConfig);
+  const actions = useTableActions({ query: table.query });
   const restore = useRestoreRole();
   const navigate = useNavigate();
   function viewDeleted(keyword: string, roleId: string) {
@@ -85,7 +82,7 @@ function RolesPage() {
       }}
       content={{ fill: true }}
     >
-      <RoleTable table={table} query={query} actions={actions} onAction={selectAction} />
+      <RoleTable table={table} actions={actions} onAction={selectAction} />
     </PageContainer>
   );
 }

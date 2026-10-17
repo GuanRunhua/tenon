@@ -11,10 +11,12 @@ import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { useAddRoleMembers } from "#/lib/apis/role/add-role-members.api.ts";
-import { useGetUserList } from "#/lib/apis/user/get-user-list.api.ts";
 import { getErrorMessage, getFieldErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { FormDialog } from "#/routes/_app/-components/form-dialog/form-dialog.tsx";
 import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts";
+import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
+import { userTableConfig } from "#/routes/_app/-instances/user-table-config.instance.ts";
+import { KEYWORD_MAX_LENGTH } from "@tenon/contracts";
 import type { Role, User } from "@tenon/contracts";
 import { USER_STATUS, addRoleMembersInputSchema } from "@tenon/contracts/schemas";
 // Exclusions filter only this candidate page; server navigation still reaches later eligible users.
@@ -23,26 +25,15 @@ export const AddRoleMembersDialog = NiceModal.create(
     const pickerId = useId();
     const localize = useLocalizedText();
     const { t } = useTranslation(["role", "common"]);
-    const [page, setPage] = useState(1);
-    const [keyword, setKeyword] = useState("");
     const [known, setKnown] = useState(() => new Map<string, User>());
-    const query = useGetUserList({ page, pageSize: 20, q: keyword || undefined });
+    const table = useTableSearch(userTableConfig, { syncToUrl: false });
+    const { query } = table;
     const mutation = useAddRoleMembers();
     const form = useForm({
       defaultValues: { roleId: role.id, userIds: Array<string>() },
       validationLogic: revalidateLogic(),
       validators: { onDynamic: addRoleMembersInputSchema },
     });
-    // Preserve server paging even when every candidate in this page is excluded.
-    if (
-      query.isSuccess &&
-      !query.isPlaceholderData &&
-      !query.isFetching &&
-      query.data &&
-      query.data.pagination.page !== page
-    ) {
-      setPage(query.data.pagination.page);
-    }
     const candidates = (query.data?.items ?? []).filter(
       (user) =>
         !user.isSuperAdmin &&
@@ -73,15 +64,13 @@ export const AddRoleMembersDialog = NiceModal.create(
         }}
       >
         <FormPresentation profile={{ layout: "inline" }} className="contents">
+          {/* The field keeps the typed text; list state holds the trimmed keyword and resets the page. */}
           <Input
             className="h-10 pointer-coarse:h-11"
             aria-label={t("labels.searchUsers")}
             placeholder={t("labels.searchUsers")}
-            value={keyword}
-            onChange={(event) => {
-              setKeyword(event.target.value);
-              setPage(1);
-            }}
+            maxLength={KEYWORD_MAX_LENGTH}
+            onChange={(event) => void table.setSearch({ q: event.target.value })}
           />
         </FormPresentation>
         <FormMessage
@@ -192,7 +181,7 @@ export const AddRoleMembersDialog = NiceModal.create(
               type="button"
               variant="outline"
               disabled={!pagination.hasPreviousPage}
-              onClick={() => setPage(Math.max(1, page - 1))}
+              onClick={() => void table.setSearch({ page: Math.max(1, table.input.page - 1) })}
             >
               {t("labels.previous")}
             </Button>
@@ -202,7 +191,7 @@ export const AddRoleMembersDialog = NiceModal.create(
               type="button"
               variant="outline"
               disabled={!pagination.hasNextPage}
-              onClick={() => setPage(page + 1)}
+              onClick={() => void table.setSearch({ page: table.input.page + 1 })}
             >
               {t("labels.next")}
             </Button>

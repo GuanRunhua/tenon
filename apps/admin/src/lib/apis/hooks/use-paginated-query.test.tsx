@@ -19,7 +19,7 @@ import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
 import { createSearchConfig, VALUE_TYPES, userSearchConfig } from "@tenon/contracts";
 import { TenonCommunicationException } from "@tenon/exceptions";
 
-import { usePaginatedQuery } from "./use-paginated-query.ts";
+import { getEffectivePagination, usePaginatedQuery } from "./use-paginated-query.ts";
 
 const DEFINITION = createSearchConfig({
   item: z.object({
@@ -117,14 +117,17 @@ function createFixture() {
     };
   }
   let current: UseQueryResult<Page, TenonCommunicationException> | undefined;
+  let currentEffective: Page["pagination"] | undefined;
   // Type assertions exercise the actual generic hook, not a substitute declaration.
   function Probe({ input }: { input: Input }) {
     const query = usePaginatedQuery(getQueryOptions, input);
+    const effective = getEffectivePagination(getQueryOptions, input, query);
     expectTypeOf(query.data).toEqualTypeOf<Page | undefined>();
     expectTypeOf(query.error).toEqualTypeOf<TenonCommunicationException | null>();
     useEffect(() => {
       current = query;
-    }, [query]);
+      currentEffective = effective;
+    }, [query, effective]);
     return null;
   }
   const container = document.createElement("div");
@@ -148,7 +151,12 @@ function createFixture() {
     }
     return current;
   }
-  return { queryClient, request, getQueryOptions, meta, render, result };
+  // The committed render's judgement of its own result.
+  function effective() {
+    result();
+    return currentEffective;
+  }
+  return { queryClient, request, getQueryOptions, meta, render, result, effective };
 }
 
 it("seeds the effective page before source success, preserving all original input and query context", async () => {
@@ -290,6 +298,106 @@ it("uses native pending placeholders, new-address errors without old rows and sa
   expect(result().data).toBe(PAGE);
   expect(result().error).toBe(error);
   expect(request).toHaveBeenCalledTimes(3);
+});
+
+const CORRECTED_PAGE: Page = {
+  ...PAGE,
+  pagination: { ...PAGE.pagination, page: 3, total: 101, pageCount: 3, hasPreviousPage: true },
+};
+
+it("judges a fresh successful page that differs from its request as effective", async () => {
+  const { request, render, result, effective } = createFixture();
+  request.mockResolvedValue(CORRECTED_PAGE);
+  await render({ page: 99 });
+  await waitForQuery(() => expect(result().isSuccess).toBe(true));
+  expect(result().isFetchedAfterMount).toBe(true);
+  expect(effective()).toBe(CORRECTED_PAGE.pagination);
+});
+
+it("judges a fresh page that matches its normalized request as not effective", async () => {
+  const { request, render, result, effective } = createFixture();
+  request.mockResolvedValue(PAGE);
+  await render({ page: 1, pageSize: 50 });
+  await waitForQuery(() => expect(result().isSuccess).toBe(true));
+  expect(result().isFetchedAfterMount).toBe(true);
+  expect(effective()).toBeUndefined();
+});
+
+it("judges placeholder rows from the previous address as not effective", async () => {
+  const { request, render, result, effective } = createFixture();
+  request.mockResolvedValueOnce(CORRECTED_PAGE);
+  await render({ page: 99 });
+  await waitForQuery(() => expect(result().isSuccess).toBe(true));
+  request.mockReturnValueOnce(Promise.withResolvers<Page>().promise);
+  await render({ page: 99, q: "Other" });
+  expect(result().isPlaceholderData).toBe(true);
+  expect(result().data).toBe(CORRECTED_PAGE);
+  expect(effective()).toBeUndefined();
+});
+
+it("judges a result as not effective while its own refresh is in flight", async () => {
+  const { request, render, result, effective } = createFixture();
+  request.mockResolvedValueOnce(CORRECTED_PAGE);
+  await render({ page: 99 });
+  await waitForQuery(() => expect(effective()).toBe(CORRECTED_PAGE.pagination));
+  request.mockReturnValueOnce(Promise.withResolvers<Page>().promise);
+  await act(async () => {
+    void result().refetch();
+  });
+  await waitForQuery(() => expect(result().isFetching).toBe(true));
+  expect(result().isPlaceholderData).toBe(false);
+  expect(effective()).toBeUndefined();
+});
+
+it("judges data cached before this observer as not effective until it reads again", async () => {
+  const { queryClient, request, getQueryOptions, render, result, effective } = createFixture();
+  queryClient.setQueryData(getQueryOptions({ page: 99 }).queryKey, CORRECTED_PAGE);
+  await render({ page: 99 });
+  expect(result().isSuccess).toBe(true);
+  expect(result().isFetching).toBe(false);
+  expect(result().isFetchedAfterMount).toBe(false);
+  expect(request).not.toHaveBeenCalled();
+  expect(effective()).toBeUndefined();
+});
+
+it("judges cursor requests and pages as never effective", () => {
+  const cursorPage = userSearchConfig.cursorOutput.parse({
+    items: [],
+    pagination: {
+      pageSize: 20,
+      hasNextPage: false,
+      hasPreviousPage: true,
+      startCursor: null,
+      endCursor: null,
+    },
+  });
+  const fresh = {
+    isSuccess: true,
+    isPlaceholderData: false,
+    isFetching: false,
+    isFetchedAfterMount: true,
+  };
+  expect(
+    getEffectivePagination(
+      getUserListQueryOptions,
+      { pagination: "cursor", after: "anchor" },
+      { ...fresh, data: cursorPage },
+    ),
+  ).toBeUndefined();
+  const offsetPage = userSearchConfig.offsetOutput.parse({
+    items: [],
+    pagination: { ...PAGE.pagination, page: 2, pageSize: 20 },
+  });
+  expect(
+    getEffectivePagination(
+      getUserListQueryOptions,
+      { pagination: "cursor" },
+      { ...fresh, data: offsetPage },
+    ),
+  ).toBeUndefined();
+  expect(
+    getEffectivePagination(getUserListQueryOptions, { page: 9 }, { ...fresh, data: offsetPage }),
+  ).toBe(offsetPage.pagination);
 });
 
 it("requires callable options factories and declared wire input fields at compile time", () => {

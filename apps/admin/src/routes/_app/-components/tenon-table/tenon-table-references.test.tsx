@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -18,9 +18,9 @@ import { z } from "zod";
 
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
+import { defineTableConfig } from "#/routes/_app/-factories/table-config.factory.ts";
 import type { TableSearchController } from "#/routes/_app/-hooks/use-table-search.ts";
 import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
-import { createListSearchSchema } from "#/routes/_app/-utils/list-search.util.ts";
 import { createSearchConfig, VALUE_TYPES } from "@tenon/contracts";
 
 import { TenonTable } from "./tenon-table.tsx";
@@ -84,6 +84,10 @@ function useActorOptions(keyword: string): ReferenceOptionsResult {
     error: null,
   };
 }
+// Every request reads the same page; reference filters, not the transport, are under test.
+const BINDING = defineTableConfig(DEFINITION, {
+  queryOptions: (input) => ({ queryKey: ["reference-rows", input], queryFn: async () => PAGE }),
+});
 let root: Root | undefined;
 let cache: ReturnType<typeof createQueryClient> | undefined;
 beforeAll(async () => {
@@ -122,14 +126,10 @@ async function mountTable({
     onAuthError: vi.fn<Parameters<typeof createQueryClient>[0]["onAuthError"]>(),
   });
   cache = queryClient;
-  let controller: TableSearchController<typeof DEFINITION> | undefined;
+  let controller: TableSearchController<typeof BINDING> | undefined;
   const committed = Promise.withResolvers<void>();
   function PageView() {
-    const table = useTableSearch(DEFINITION, { syncToUrl: !memory });
-    const query = useQuery({
-      queryKey: ["reference-rows", table.input],
-      queryFn: async () => PAGE,
-    });
+    const table = useTableSearch(BINDING, { syncToUrl: !memory });
     useEffect(() => {
       controller = table;
       committed.resolve();
@@ -137,7 +137,6 @@ async function mountTable({
     return (
       <TenonTable
         table={table}
-        query={query}
         columns={COLUMNS}
         label="Records"
         referenceSources={referenceSources}
@@ -148,7 +147,7 @@ async function mountTable({
   const route = createRoute({
     getParentRoute: () => base,
     path: "records",
-    validateSearch: createListSearchSchema(DEFINITION),
+    validateSearch: BINDING.searchSchema,
     component: PageView,
   });
   const history = createMemoryHistory({

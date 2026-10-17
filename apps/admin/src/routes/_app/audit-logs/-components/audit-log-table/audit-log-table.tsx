@@ -20,6 +20,8 @@ import type {
 } from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
 import { NULL_REFERENCE_VALUE } from "#/routes/_app/-constants/reference-filter.constants.ts";
 import { useStableRowActionCallback } from "#/routes/_app/-hooks/use-stable-row-action-callback.ts";
+import type { TableSearchController } from "#/routes/_app/-hooks/use-table-search.ts";
+import type { auditLogTableConfig } from "#/routes/_app/-instances/audit-log-table-config.instance.ts";
 import { AuditTarget } from "#/routes/_app/audit-logs/-components/audit-target/audit-target.tsx";
 import { DeletedMarker } from "#/routes/_app/audit-logs/-components/deleted-marker/deleted-marker.tsx";
 import {
@@ -37,22 +39,21 @@ function useAnonymousActorOptions(): ReferenceOptionsResult {
 }
 
 type AuditLogTableProps = {
-  table: TenonTableProps<typeof auditLogSearchConfig, "cursor">["table"];
-  query: TenonTableProps<typeof auditLogSearchConfig, "cursor">["query"];
-  actions: TenonTableProps<typeof auditLogSearchConfig, "cursor">["actions"];
+  table: TableSearchController<typeof auditLogTableConfig>;
+  actions: TenonTableProps<typeof auditLogSearchConfig>["actions"];
   // A page-owned condition shown with the toolbar, such as the one-target scope.
   scope?: ReactNode;
   onOpen: (log: AuditLog, trigger: HTMLElement) => void;
 };
 
 // Read-only records: the action cell is the only way into a record, so the table has no row menu.
-export function AuditLogTable({ table, query, actions, scope, onOpen }: AuditLogTableProps) {
+export function AuditLogTable({ table, actions, scope, onOpen }: AuditLogTableProps) {
   const { t } = useTranslation(["audit-log", "common"]);
   const { ability } = getRouteApi("/_app").useRouteContext();
   const handleOpen = useStableRowActionCallback(onOpen);
   // Actor choices come from the user list, so the Actor filter needs its read permission.
   const canPickActors = hasPermission(ability, PERMISSION.USER.READ);
-  const items = query.data?.items;
+  const items = table.query.data?.items;
   const referenceSources = useMemo((): ReferenceSources<typeof auditLogSearchConfig> => {
     const nullOption = { id: NULL_REFERENCE_VALUE, label: t("labels.notSignedIn") };
     if (!canPickActors) {
@@ -162,7 +163,6 @@ export function AuditLogTable({ table, query, actions, scope, onOpen }: AuditLog
   return (
     <TenonTable
       table={table}
-      query={query}
       columns={columns}
       actions={actions}
       label={t("page.title")}

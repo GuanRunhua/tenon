@@ -16,28 +16,24 @@ import type {
   TENON_TABLE_FEATURES,
 } from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
 import { useStableRowActionCallback } from "#/routes/_app/-hooks/use-stable-row-action-callback.ts";
+import type { TableSearchController } from "#/routes/_app/-hooks/use-table-search.ts";
+import type { userTableConfig } from "#/routes/_app/-instances/user-table-config.instance.ts";
 import { USER_STATUS_OPTIONS } from "#/routes/_app/users/-constants/user-status.constants.ts";
 import { hasAnyUserOperation } from "#/routes/_app/users/-utils/user-menu-items.util.ts";
 import type { UserMenuOperation } from "#/routes/_app/users/-utils/user-menu-items.util.ts";
 import { userSearchConfig } from "@tenon/contracts";
-import type { User, ListPagination } from "@tenon/contracts";
+import type { User } from "@tenon/contracts";
 
 import { UserRowActions } from "./user-row-actions.tsx";
 
 const COLUMN_HELPER = createColumnHelper<typeof TENON_TABLE_FEATURES, User>();
-type UserTableProps<Pagination extends ListPagination> = {
-  table: TenonTableProps<typeof userSearchConfig, Pagination>["table"];
-  query: TenonTableProps<typeof userSearchConfig, Pagination>["query"];
+type UserTableProps = {
+  table: TableSearchController<typeof userTableConfig>;
   onAction: (operation: UserMenuOperation, user: User) => void;
-  actions?: TenonTableProps<typeof userSearchConfig, Pagination>["actions"];
+  actions?: TenonTableProps<typeof userSearchConfig>["actions"];
 };
 // Only public user fields reach the read-only table, with dates formatted in the active language.
-export function UserTable<Pagination extends ListPagination = "offset">({
-  table,
-  query,
-  onAction,
-  actions,
-}: UserTableProps<Pagination>) {
+export function UserTable({ table, onAction, actions }: UserTableProps) {
   const handleAction = useStableRowActionCallback(onAction);
   const { me, ability } = getRouteApi("/_app").useRouteContext();
   const hasActions = hasAnyUserOperation({ ability, isSuperAdmin: me.isSuperAdmin });
@@ -139,7 +135,6 @@ export function UserTable<Pagination extends ListPagination = "offset">({
   return (
     <TenonTable
       table={table}
-      query={query}
       columns={columns}
       toolbar={{ search: { placeholder: t("labels.search") }, tools: { fullscreen: true } }}
       filterLabels={{

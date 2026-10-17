@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -15,6 +15,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import type { z } from "zod";
 
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
+import { defineTableConfig } from "#/routes/_app/-factories/table-config.factory.ts";
 import type { TableSearchController } from "#/routes/_app/-hooks/use-table-search.ts";
 import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
 import { Route as UsersRoute } from "#/routes/_app/users/index.tsx";
@@ -76,19 +77,22 @@ async function mount(
   await i18n.loadNamespaces("user");
   const queryClient = new QueryClient();
   cache = queryClient;
-  let controller: TableSearchController<typeof userSearchConfig> | undefined;
-  function PageView() {
-    const table = useTableSearch(userSearchConfig, { syncToUrl });
-    useEffect(() => {
-      controller = table;
-    }, [table]);
-    const query = useQuery({
+  // The Users declaration with a fixed response, so each mount controls exactly what it shows.
+  const binding = defineTableConfig(userSearchConfig, {
+    queryOptions: () => ({
       queryKey: ["user-table-fixture"],
       queryFn: async () => response,
       initialData: response,
       staleTime: Infinity,
-    });
-    return <UserTable table={table} query={query} onAction={() => {}} />;
+    }),
+  });
+  let controller: TableSearchController<typeof binding> | undefined;
+  function PageView() {
+    const table = useTableSearch(binding, { syncToUrl });
+    useEffect(() => {
+      controller = table;
+    }, [table]);
+    return <UserTable table={table} onAction={() => {}} />;
   }
   const rootRoute = createRootRoute();
   const app = createRoute({

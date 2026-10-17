@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import NiceModal from "@ebay/nice-modal-react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
@@ -21,10 +28,7 @@ import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { CreateUserDialog } from "./create-user-dialog.tsx";
 
-const actor = vi.hoisted(() => ({ isSuperAdmin: false }));
-vi.mock("@tanstack/react-router", () => ({
-  getRouteApi: () => ({ useRouteContext: () => ({ me: actor }) }),
-}));
+const actor = { isSuperAdmin: false };
 let root: ReturnType<typeof createRoot> | undefined;
 let cache: QueryClient | undefined;
 afterEach(async () => {
@@ -36,13 +40,29 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 // Real API hooks cross the mocked HTTP boundary; fields and credential rendering stay real.
+// Dialogs render inside the signed-in layout route, as the application's dialog provider does.
 async function mountDialogs(isSuperAdmin = false) {
   actor.isSuperAdmin = isSuperAdmin;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  // jsdom has no scrolling geometry for Router's scroll restoration.
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const i18n = createI18n();
   await i18n.loadNamespaces(["user", "role"]);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   cache = queryClient;
+  const rootRoute = createRootRoute();
+  const app = createRoute({
+    getParentRoute: () => rootRoute,
+    id: "_app",
+    beforeLoad: () => ({ me: actor }),
+    component: () => <NiceModal.Provider />,
+  });
+  const users = createRoute({ getParentRoute: () => app, path: "users" });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([app.addChildren([users])]),
+    history: createMemoryHistory({ initialEntries: ["/users"] }),
+  });
+  await router.load();
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -50,7 +70,7 @@ async function mountDialogs(isSuperAdmin = false) {
     root?.render(
       <QueryClientProvider client={queryClient}>
         <I18nextProvider i18n={i18n}>
-          <NiceModal.Provider />
+          <RouterProvider router={router} />
         </I18nextProvider>
       </QueryClientProvider>,
     ),

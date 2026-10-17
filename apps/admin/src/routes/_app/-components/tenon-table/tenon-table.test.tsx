@@ -12,7 +12,7 @@ import {
 } from "@tanstack/react-router";
 import { createColumnHelper } from "@tanstack/react-table";
 import type { AccessorKeyColumnDef } from "@tanstack/react-table";
-import { act, StrictMode, useEffect, useState } from "react";
+import { act, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
@@ -20,17 +20,17 @@ import { afterEach, beforeAll, beforeEach, expect, expectTypeOf, it, vi } from "
 import { z } from "zod";
 
 import { Toaster, toast } from "#/components/ui/toast.tsx";
-import { usePaginatedQuery } from "#/lib/apis/hooks/use-paginated-query.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
 import { ConfirmDialog } from "#/routes/_app/-components/confirm-dialog/confirm-dialog.tsx";
 import { RowActionsMenu } from "#/routes/_app/-components/row-actions-menu/row-actions-menu.tsx";
+import { defineTableConfig } from "#/routes/_app/-factories/table-config.factory.ts";
 import { useTableRowState } from "#/routes/_app/-hooks/use-table-actions-context.ts";
 import { useTableActions } from "#/routes/_app/-hooks/use-table-actions.ts";
 import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts";
 import type { TableSearchController } from "#/routes/_app/-hooks/use-table-search.ts";
 import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
-import { createListSearchSchema } from "#/routes/_app/-utils/list-search.util.ts";
+import type { TableConfig } from "#/routes/_app/-types/table-config.types.ts";
 import { createSearchConfig, VALUE_TYPES } from "@tenon/contracts";
 import { TenonCommunicationException } from "@tenon/exceptions";
 
@@ -65,11 +65,9 @@ const DEFINITION = createSearchConfig({
 });
 type Input = z.output<typeof DEFINITION.offsetInput>;
 type Page = z.output<typeof DEFINITION.offsetOutput>;
-type Controller = TableSearchController<typeof DEFINITION>;
+type Controller = TableSearchController<TableConfig<typeof DEFINITION, "offset">>;
 type Key = readonly ["card-records", Input];
-type Query = ReturnType<
-  typeof usePaginatedQuery<z.input<typeof DEFINITION.offsetInput>, Page, Error, Key>
->;
+type Query = Controller["query"];
 const ENUM_OPTIONS = {
   queued: { label: "common:lists.loading" },
   ready: { label: "common:actions.done" },
@@ -156,7 +154,6 @@ async function waitForCard(assertion: () => void) {
 async function mountCard({
   search = {},
   memory = false,
-  strict = false,
   toolbar,
   response,
   empty,
@@ -167,7 +164,6 @@ async function mountCard({
 }: {
   search?: Record<string, unknown>;
   memory?: boolean;
-  strict?: boolean;
   toolbar?: TenonTableProps<typeof DEFINITION>["toolbar"];
   response?: Promise<Page>;
   empty?: TenonTableProps<typeof DEFINITION>["empty"];
@@ -196,14 +192,15 @@ async function mountCard({
       staleTime: 1_000,
     } satisfies UseQueryOptions<Page, TenonCommunicationException, Page, Key>;
   }
+  const binding = defineTableConfig(DEFINITION, { queryOptions: options });
   let current:
     | { table: Controller; query: Query; actions: ReturnType<typeof useTableActions> }
     | undefined;
   const committed = Promise.withResolvers<void>();
   // Capture the committed real consumer without threading fixture state into production props.
   function PageView() {
-    const table = useTableSearch(DEFINITION, { syncToUrl: !memory });
-    const query = usePaginatedQuery(options, table.input);
+    const table = useTableSearch(binding, { syncToUrl: !memory });
+    const { query } = table;
     const actions = useTableActions({ query });
     useEffect(() => {
       current = { table, query, actions };
@@ -212,7 +209,6 @@ async function mountCard({
     return (
       <TenonTable
         table={table}
-        query={query}
         columns={columns}
         actions={actions}
         label="Records"
@@ -228,7 +224,7 @@ async function mountCard({
   const listRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: "records",
-    validateSearch: createListSearchSchema(DEFINITION),
+    validateSearch: binding.searchSchema,
     component: PageView,
   });
   const history = createMemoryHistory({
@@ -259,7 +255,7 @@ async function mountCard({
       </QueryClientProvider>
     </I18nextProvider>
   );
-  await act(async () => root?.render(strict ? <StrictMode>{content}</StrictMode> : content));
+  await act(async () => root?.render(content));
   await committed.promise;
   // Assertions require a committed consumer instead of silently reading an absent mount.
   function result() {
@@ -1129,18 +1125,6 @@ it("reorders visible cells through panel moves and places the spacer before an e
   expect(cells[2]?.style.position).toBe("sticky");
 });
 
-it("corrects page 99 with one read, preserves foreign URL values and reuses seeded data", async () => {
-  const fixture = await mountCard({ search: { page: 99, foreign: "kept" } });
-  await waitForCard(() =>
-    expect(fixture.router.state.location.search).toEqual({ foreign: "kept" }),
-  );
-  expect(fixture.request).toHaveBeenCalledOnce();
-  expect(fixture.result().query.isFetchedAfterMount).toBe(false);
-  expect(fixture.container.textContent).toContain("First record");
-  expect(fixture.router.state.location.hash).toBe("details");
-  expect(fixture.navigate).toHaveBeenCalledWith(expect.objectContaining({ replace: true }));
-});
-
 it("keeps first-load pending distinct from an empty response", async () => {
   const pending = Promise.withResolvers<Page>();
   const fixture = await mountCard({ response: pending.promise });
@@ -1399,81 +1383,6 @@ it("shows skeletons while refreshing its own zero-row response, then restores co
   expect(fixture.container.querySelector('[data-slot="skeleton"]')).toBeNull();
   expect(fixture.container.textContent).toContain("No matching results");
   expect(fixture.container.querySelector('[role="alert"]')?.textContent).toContain("Try again");
-});
-
-it.each([false, true])(
-  "aborted A cannot correct newer B or seed its effective key (memory=%s)",
-  async (memory) => {
-    const fixture = await mountCard({ memory });
-    await waitForCard(() => expect(fixture.result().query.isSuccess).toBe(true));
-    const first = Promise.withResolvers<Page>();
-    const second = Promise.withResolvers<Page>();
-    fixture.request.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
-    await act(async () => fixture.result().table.replaceSearch({ q: "A", page: 99 }));
-    await waitForCard(() => expect(fixture.request).toHaveBeenCalledTimes(2));
-    await act(async () => fixture.result().table.replaceSearch({ q: "B", page: 3 }));
-    await waitForCard(() => expect(fixture.request).toHaveBeenCalledTimes(3));
-    expect(fixture.request.mock.calls[1]?.[1].signal.aborted).toBe(true);
-    expect(fixture.result().table.input.page).toBe(3);
-    await act(async () =>
-      second.resolve({
-        ...PAGE,
-        pagination: {
-          ...PAGE.pagination,
-          page: 3,
-          total: 101,
-          pageCount: 3,
-          hasPreviousPage: true,
-        },
-      }),
-    );
-    await waitForCard(() => expect(fixture.result().query.isSuccess).toBe(true));
-    await act(async () => first.resolve(PAGE));
-    expect(fixture.result().table.input).toMatchObject({ q: "B", page: 3 });
-    expect(fixture.queryClient.getQueryData(fixture.options({ q: "A" }).queryKey)).toBeUndefined();
-  },
-);
-
-it("ignores unobserved cached source data until a fresh read completes", async () => {
-  const fixture = await mountCard();
-  await waitForCard(() => expect(fixture.result().query.isSuccess).toBe(true));
-  fixture.queryClient.setQueryData(fixture.options({ page: 99 }).queryKey, PAGE);
-  await act(async () => fixture.result().table.setSearch({ page: 99 }));
-  expect(fixture.result().query.isFetchedAfterMount).toBe(false);
-  expect(fixture.result().table.input.page).toBe(99);
-  const pending = Promise.withResolvers<Page>();
-  fixture.request.mockReturnValueOnce(pending.promise);
-  let refresh: ReturnType<Query["refetch"]> | undefined;
-  await act(async () => {
-    refresh = fixture.result().query.refetch();
-  });
-  await waitForCard(() => expect(fixture.result().query.isFetching).toBe(true));
-  expect(fixture.result().table.input.page).toBe(99);
-  await act(async () => {
-    pending.resolve(PAGE);
-    await refresh;
-  });
-  await waitForCard(() => expect(fixture.result().table.input.page).toBe(1));
-  expect(fixture.request).toHaveBeenCalledTimes(2);
-});
-
-it("corrects one successful page-99 request under StrictMode after the aborted rehearsal", async () => {
-  const pending = Promise.withResolvers<Page>();
-  const fixture = await mountCard({
-    strict: true,
-    search: { page: 99 },
-    response: pending.promise,
-  });
-  expect(fixture.request.mock.calls.filter(([, context]) => context.signal.aborted)).toHaveLength(
-    1,
-  );
-  expect(fixture.request.mock.calls.filter(([, context]) => !context.signal.aborted)).toHaveLength(
-    1,
-  );
-  await act(async () => pending.resolve(PAGE));
-  await waitForCard(() => expect(fixture.result().table.input.page).toBe(1));
-  expect(fixture.request).toHaveBeenCalledTimes(2);
-  expect(fixture.result().query.isFetchedAfterMount).toBe(false);
 });
 
 // Native button clicks operate the shipped Base UI select and its portalled options.
@@ -2244,38 +2153,6 @@ it("generates advanced fields/operators, keeps language changes in the editor an
   );
 });
 
-it.each([
-  { memory: false, strict: false },
-  { memory: true, strict: false },
-  { memory: false, strict: true },
-  { memory: true, strict: true },
-])(
-  "corrects final-page deletion with one invalidation read (memory=$memory, strict=$strict)",
-  async ({ memory, strict }) => {
-    // Keep the correction inside the real one-second freshness window even under concurrent test load.
-    vi.spyOn(Date, "now").mockReturnValue(Date.now());
-    const fixture = await mountCard({ memory, strict });
-    await waitForCard(() => expect(fixture.result().query.isSuccess).toBe(true));
-    const initialReads = fixture.request.mock.calls.length;
-    fixture.request.mockResolvedValueOnce({
-      ...PAGE,
-      pagination: { ...PAGE.pagination, page: 2, total: 51, pageCount: 2, hasPreviousPage: true },
-    });
-    await act(async () => fixture.result().table.setSearch({ page: 2 }));
-    await waitForCard(() => expect(fixture.result().query.data?.pagination.page).toBe(2));
-    fixture.request.mockResolvedValue(PAGE);
-    await act(async () => {
-      await fixture.queryClient.invalidateQueries({ queryKey: ["card-records"] });
-    });
-    await waitForCard(() => expect(fixture.result().table.input.page).toBe(1));
-    expect(fixture.request).toHaveBeenCalledTimes(initialReads + 2);
-    await act(async () => {
-      await fixture.result().query.refetch();
-    });
-    expect(fixture.request).toHaveBeenCalledTimes(initialReads + 3);
-  },
-);
-
 it("renders native pending, new-address failure and same-address refresh failure", async () => {
   const fixture = await mountCard();
   await waitForCard(() => expect(fixture.container.textContent).toContain("First record"));
@@ -2302,10 +2179,10 @@ it("renders native pending, new-address failure and same-address refresh failure
 it("keeps the public API inferred and excludes tools, pagination and draft tokens", () => {
   type Props = TenonTableProps<typeof DEFINITION>;
   expectTypeOf<Props["table"]["input"]>().toEqualTypeOf<Input>();
-  expectTypeOf<NonNullable<Props["query"]["data"]>>().toEqualTypeOf<Page>();
+  expectTypeOf<NonNullable<Props["table"]["query"]["data"]>>().toEqualTypeOf<Page>();
   expectTypeOf<Extract<keyof Props, "rowClassName" | "tableRef">>().toEqualTypeOf<never>();
   expectTypeOf<
-    Extract<keyof Props, "tools" | "pagination" | "draftScope">
+    Extract<keyof Props, "tools" | "pagination" | "draftScope" | "query">
   >().toEqualTypeOf<never>();
   expectTypeOf<
     Extract<keyof NonNullable<Props["filterLabels"]>, "missing">

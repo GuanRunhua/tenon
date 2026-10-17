@@ -6,7 +6,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
-  RouterContextProvider,
+  RouterProvider,
 } from "@tanstack/react-router";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -66,8 +66,11 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 // Ambient account context stays outside production props; only the real SDK HTTP boundary is mocked.
+// Dialogs render inside the signed-in layout route, as the application's dialog provider does.
 async function mount() {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  // jsdom has no scrolling geometry for Router's scroll restoration.
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const i18n = createI18n();
   await i18n.loadNamespaces(["user", "role"]);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -79,6 +82,7 @@ async function mount() {
     getParentRoute: () => base,
     id: "_app",
     beforeLoad: () => ({ me: account, ability: defineAbilityFor(account.permissions) }),
+    component: () => <NiceModal.Provider />,
   });
   const home = createRoute({ getParentRoute: () => app, path: "/" });
   const router = createRouter({
@@ -94,9 +98,7 @@ async function mount() {
     root?.render(
       <QueryClientProvider client={queryClient}>
         <I18nextProvider i18n={i18n}>
-          <RouterContextProvider router={router}>
-            <NiceModal.Provider />
-          </RouterContextProvider>
+          <RouterProvider router={router} />
         </I18nextProvider>
       </QueryClientProvider>,
     ),

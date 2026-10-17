@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { keepPreviousData, QueryClientProvider } from "@tanstack/react-query";
+import type { QueryFunction, UseQueryOptions } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -13,7 +15,8 @@ import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
-import { createListSearchSchema } from "#/routes/_app/-utils/list-search.util.ts";
+import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
+import { defineTableConfig } from "#/routes/_app/-factories/table-config.factory.ts";
 import { createSearchConfig, VALUE_TYPES } from "@tenon/contracts";
 
 import { useTableSearch } from "./use-table-search.ts";
@@ -24,18 +27,52 @@ const CONFIG = createSearchConfig({
   fields: { name: { valueType: VALUE_TYPES.TEXT, search: true, keyword: true, sort: true } },
   defaultSort: "name",
 });
+type Input = z.output<typeof CONFIG.cursorInput>;
+type Page = z.output<typeof CONFIG.cursorOutput>;
+type Key = readonly ["cursor-records", Input];
+// Only the transport is faked; each read answers with an empty page and no further anchors.
+const request = vi.fn<(input: Input) => Promise<Page>>();
+const BINDING = defineTableConfig(CONFIG, {
+  pagination: "cursor",
+  queryOptions: (
+    input,
+  ): UseQueryOptions<Page, Error, Page, Key> & { queryFn: QueryFunction<Page, Key> } => {
+    const normalized = CONFIG.cursorInput.parse(input);
+    return {
+      queryKey: ["cursor-records", normalized],
+      queryFn: () => request(normalized),
+      placeholderData: keepPreviousData,
+      staleTime: 1_000,
+    };
+  },
+});
 let root: Root | undefined;
-beforeEach(() => vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true));
+let cache: ReturnType<typeof createQueryClient> | undefined;
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  request.mockReset();
+  request.mockImplementation(async (input) => ({
+    items: [],
+    pagination: {
+      pageSize: input.pageSize,
+      hasNextPage: false,
+      hasPreviousPage: false,
+      startCursor: null,
+      endCursor: null,
+    },
+  }));
+});
 afterEach(async () => {
   await act(async () => root?.unmount());
+  cache?.clear();
   document.body.replaceChildren();
   vi.unstubAllGlobals();
 });
 
 it("uses a fixed cursor caller, preserves the child/foreign/history slice and resets only owned positions", async () => {
-  let current: TableSearchController<typeof CONFIG, "cursor"> | undefined;
-  function Page() {
-    const controller = useTableSearch(CONFIG, { pagination: "cursor" });
+  let current: TableSearchController<typeof BINDING> | undefined;
+  function RecordsPage() {
+    const controller = useTableSearch(BINDING);
     expectTypeOf(controller.input).toEqualTypeOf<z.output<typeof CONFIG.cursorInput>>();
     expectTypeOf(controller.pagination).toEqualTypeOf<"cursor">();
     useEffect(() => {
@@ -47,8 +84,8 @@ it("uses a fixed cursor caller, preserves the child/foreign/history slice and re
   const page = createRoute({
     getParentRoute: () => rootRoute,
     path: "records",
-    validateSearch: createListSearchSchema(CONFIG, { pagination: "cursor" }),
-    component: Page,
+    validateSearch: BINDING.searchSchema,
+    component: RecordsPage,
   });
   const child = createRoute({
     getParentRoute: () => page,
@@ -62,12 +99,20 @@ it("uses a fixed cursor caller, preserves the child/foreign/history slice and re
     routeTree: rootRoute.addChildren([page.addChildren([child])]),
     history,
   });
+  const queryClient = createQueryClient({
+    onAuthError: vi.fn<Parameters<typeof createQueryClient>[0]["onAuthError"]>(),
+  });
+  cache = queryClient;
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
   await act(async () => {
     await router.load();
-    root?.render(<RouterProvider router={router} />);
+    root?.render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
   });
   await vi.waitFor(() => expect(current).toBeDefined());
   if (!current) {
@@ -100,12 +145,9 @@ it("uses a fixed cursor caller, preserves the child/foreign/history slice and re
   });
   expect(current.input).not.toHaveProperty("after");
   expect(current.input).not.toHaveProperty("before");
+  // A fresh cursor page names no position, so the controller never rewrites the URL from it.
   const href = router.state.location.href;
-  await act(async () =>
-    current?.correctPagination(
-      { page: 3, pageSize: 20, total: 50, pageCount: 3, hasNextPage: false, hasPreviousPage: true },
-      current.input,
-    ),
-  );
+  await vi.waitFor(() => expect(current?.query.isFetchedAfterMount).toBe(true));
+  expect(current.query.isFetching).toBe(false);
   expect(router.state.location.href).toBe(href);
 });

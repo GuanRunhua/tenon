@@ -54,25 +54,15 @@ export function clearListFilters<
   return schema.parse({ sort: parsed.sort, pageSize: parsed.pageSize });
 }
 
-// Only a successful current offset response may replace the owned pagination slice.
+// A judged offset response replaces the owned pagination slice; the caller confirms its search is
+// still the one that was requested.
 export function getPaginationCorrection<Config extends SearchConfig>(
   search: unknown,
   pagination: z.output<typeof offsetPaginationSchema>,
   config: Config,
-  {
-    isPlaceholderData,
-    isSuccess,
-    currentSearch,
-  }: { isPlaceholderData: boolean; isSuccess: boolean; currentSearch: unknown },
 ) {
-  if (isPlaceholderData || !isSuccess) {
-    return undefined;
-  }
   const schema = createListSearchSchema(config);
   const parsed = schema.parse(search);
-  if (!deepEqual(schema.parse(currentSearch), parsed)) {
-    return undefined;
-  }
   if (
     (parsed.page ?? 1) === pagination.page &&
     (parsed.pageSize ?? config.defaultPageSize ?? DEFAULT_PAGE_SIZE) === pagination.pageSize

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { Field } from "@base-ui/react/field";
 import { RiHome5Line, RiSettings3Line, RiShieldUserLine, RiTeamLine } from "@remixicon/react";
 import { useForm } from "@tanstack/react-form";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRouteWithContext,
@@ -32,6 +32,7 @@ import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { TenonTable } from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
 import type { TENON_TABLE_FEATURES } from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
+import { defineTableConfig } from "#/routes/_app/-factories/table-config.factory.ts";
 import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
 import { createSearchConfig, VALUE_TYPES } from "@tenon/contracts";
 import { defineAbilityFor } from "@tenon/contracts/permissions";
@@ -62,17 +63,18 @@ const TABLE_HELPER = createColumnHelper<
   (typeof TABLE_PAGE.items)[number]
 >();
 const TABLE_COLUMNS = TABLE_HELPER.columns([TABLE_HELPER.accessor("name", { header: "Name" })]);
-function TableFixture() {
-  const table = useTableSearch(TABLE_DEFINITION, { syncToUrl: false });
-  const query = useQuery({
+const TABLE_BINDING = defineTableConfig(TABLE_DEFINITION, {
+  queryOptions: () => ({
     queryKey: ["frame-table"],
     queryFn: async () => TABLE_PAGE,
     initialData: TABLE_PAGE,
-  });
+  }),
+});
+function TableFixture() {
+  const table = useTableSearch(TABLE_BINDING, { syncToUrl: false });
   return (
     <TenonTable
       table={table}
-      query={query}
       columns={TABLE_COLUMNS}
       label="Frame rows"
       toolbar={{ tools: { fullscreen: true } }}

@@ -14,6 +14,8 @@ import type {
   TENON_TABLE_FEATURES,
 } from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
 import { useStableRowActionCallback } from "#/routes/_app/-hooks/use-stable-row-action-callback.ts";
+import type { TableSearchController } from "#/routes/_app/-hooks/use-table-search.ts";
+import type { roleTableConfig } from "#/routes/_app/-instances/role-table-config.instance.ts";
 import { hasAnyRoleOperation } from "#/routes/_app/roles/-utils/role-menu-items.util.ts";
 import type { RoleOperation } from "#/routes/_app/roles/-utils/role-menu-items.util.ts";
 import { roleSearchConfig } from "@tenon/contracts";
@@ -22,13 +24,12 @@ import type { Role } from "@tenon/contracts";
 import { RoleRowActions } from "./role-row-actions.tsx";
 const COLUMN_HELPER = createColumnHelper<typeof TENON_TABLE_FEATURES, Role>();
 type RoleTableProps = {
-  table: TenonTableProps<typeof roleSearchConfig>["table"];
-  query: TenonTableProps<typeof roleSearchConfig>["query"];
+  table: TableSearchController<typeof roleTableConfig>;
   actions: TenonTableProps<typeof roleSearchConfig>["actions"];
   onAction: (operation: RoleOperation, role: Role) => void;
 };
 // Counts and localized names stay presentation of the declared role row, without virtual query fields.
-export function RoleTable({ table, query, actions, onAction }: RoleTableProps) {
+export function RoleTable({ table, actions, onAction }: RoleTableProps) {
   const localize = useLocalizedText();
   const { t } = useTranslation(["role", "common"]);
   const { me, ability } = getRouteApi("/_app").useRouteContext();
@@ -86,7 +87,6 @@ export function RoleTable({ table, query, actions, onAction }: RoleTableProps) {
   return (
     <TenonTable
       table={table}
-      query={query}
       columns={columns}
       actions={actions}
       label={t("page.title")}

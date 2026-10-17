@@ -54,7 +54,7 @@ it("keeps page changes but resets page after all result-set and size changes", (
   }
   expect(clearListFilters(state, userSearchConfig)).toStrictEqual({ pageSize: 50, sort: "name" });
 });
-it("only writes fresh successful pagination corrections and omits defaults", () => {
+it("writes only a differing pagination correction and omits defaults", () => {
   const pagination = {
     page: 3,
     pageSize: 20,
@@ -63,40 +63,15 @@ it("only writes fresh successful pagination corrections and omits defaults", () 
     hasNextPage: false,
     hasPreviousPage: true,
   };
-  expect(
-    getPaginationCorrection({ page: 99 }, pagination, userSearchConfig, {
-      isPlaceholderData: true,
-      isSuccess: true,
-      currentSearch: { page: 99 },
-    }),
-  ).toBeUndefined();
-  expect(
-    getPaginationCorrection({ page: 99 }, pagination, userSearchConfig, {
-      isPlaceholderData: false,
-      isSuccess: false,
-      currentSearch: { page: 99 },
-    }),
-  ).toBeUndefined();
-  expect(
-    getPaginationCorrection({ page: 99 }, pagination, userSearchConfig, {
-      isPlaceholderData: false,
-      isSuccess: true,
-      currentSearch: { page: 99 },
-    }),
-  ).toStrictEqual({ page: 3 });
-  expect(
-    getPaginationCorrection({ page: 3 }, pagination, userSearchConfig, {
-      isPlaceholderData: false,
-      isSuccess: true,
-      currentSearch: { page: 3 },
-    }),
-  ).toBeUndefined();
+  expect(getPaginationCorrection({ page: 99 }, pagination, userSearchConfig)).toStrictEqual({
+    page: 3,
+  });
+  expect(getPaginationCorrection({ page: 3 }, pagination, userSearchConfig)).toBeUndefined();
   expect(
     getPaginationCorrection(
       { page: 9, pageSize: 50 },
       { ...pagination, page: 1, pageSize: 20 },
       userSearchConfig,
-      { isPlaceholderData: false, isSuccess: true, currentSearch: { page: 9, pageSize: 50 } },
     ),
   ).toStrictEqual({});
 });
@@ -105,14 +80,6 @@ it("keeps a new valid raw URL while an old match is still rendered and normalize
   expect(getListSearchCorrection({ q: "New", pageSize: 999 }, userSearchConfig)).toStrictEqual({
     q: "New",
   });
-  expect(
-    getPaginationCorrection(
-      { page: 99, q: "Old" },
-      { page: 3, pageSize: 20, total: 45, pageCount: 3, hasNextPage: false, hasPreviousPage: true },
-      userSearchConfig,
-      { isPlaceholderData: false, isSuccess: true, currentSearch: { page: 2, q: "New" } },
-    ),
-  ).toBeUndefined();
 });
 it("keeps three sorting stages through URL validation even when descending matches the declaration default", () => {
   const schema = createListSearchSchema(userSearchConfig);

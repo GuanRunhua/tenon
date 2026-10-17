@@ -1,5 +1,4 @@
 import type { RemixiconComponentType } from "@remixicon/react";
-import type { UseQueryResult } from "@tanstack/react-query";
 import type { CellData, ColumnDef, RowData, TableFeatures } from "@tanstack/react-table";
 import type { FlatNamespace, ParseKeys } from "i18next";
 import type { ReactNode } from "react";
@@ -8,13 +7,8 @@ import type { z } from "zod";
 import type { TableActions } from "#/routes/_app/-hooks/use-table-actions.ts";
 import type { TableSearchController } from "#/routes/_app/-hooks/use-table-search.ts";
 import type { tableSettingsSchema } from "#/routes/_app/-schemas/table-settings.schema.ts";
-import type {
-  VALUE_TYPES,
-  offsetPaginationSchema,
-  cursorPaginationSchema,
-  SearchConfig,
-  ListPagination,
-} from "@tenon/contracts";
+import type { TableConfig } from "#/routes/_app/-types/table-config.types.ts";
+import type { VALUE_TYPES, SearchConfig, ListPagination } from "@tenon/contracts";
 
 import type { TENON_TABLE_FEATURES } from "../constants/tenon-table.constants.ts";
 
@@ -161,29 +155,12 @@ type ReferenceFieldKey<Definition extends TenonTableDefinition> = {
 export type ReferenceSources<Definition extends TenonTableDefinition> = {
   [Key in ReferenceFieldKey<Definition>]?: ReferenceSource;
 };
-type TablePage<Definition extends TenonTableDefinition, Pagination extends ListPagination> = {
-  items: z.output<Definition["item"]>[];
-  pagination: Pagination extends "cursor"
-    ? z.output<typeof cursorPaginationSchema>
-    : z.output<typeof offsetPaginationSchema>;
-};
 export type TenonTableProps<
   Definition extends TenonTableDefinition,
   Pagination extends ListPagination = "offset",
 > = {
-  table: TableSearchController<Definition, Pagination>;
-  query: Pick<
-    UseQueryResult<TablePage<NoInfer<Definition>, NoInfer<Pagination>>, Error>,
-    | "data"
-    | "error"
-    | "isError"
-    | "isPending"
-    | "isSuccess"
-    | "isFetching"
-    | "isPlaceholderData"
-    | "isFetchedAfterMount"
-    | "refetch"
-  >;
+  // The controller of a table binding carries its search state and the list query together.
+  table: TableSearchController<TableConfig<Definition, Pagination>>;
   columns: ColumnDef<typeof TENON_TABLE_FEATURES, z.output<NoInfer<Definition>["item"]>>[];
   label: string;
   toolbar?:

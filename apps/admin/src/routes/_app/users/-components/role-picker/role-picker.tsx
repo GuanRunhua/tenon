@@ -7,8 +7,10 @@ import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
-import { useGetRoleList } from "#/lib/apis/role/get-role-list.api.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
+import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
+import { roleTableConfig } from "#/routes/_app/-instances/role-table-config.instance.ts";
+import { KEYWORD_MAX_LENGTH } from "@tenon/contracts";
 import type { RoleSummary } from "@tenon/contracts";
 type RolePickerProps = {
   value: string[];
@@ -26,35 +28,22 @@ export function RolePicker({
   const pickerId = useId();
   const localize = useLocalizedText();
   const { t } = useTranslation(["role", "common"]);
-  const [page, setPage] = useState(1);
-  const [keyword, setKeyword] = useState("");
   const [known, setKnown] = useState(() => new Map(initialRoles.map((role) => [role.id, role])));
-  const query = useGetRoleList({ page, pageSize: 20, q: keyword || undefined });
-  // Query already seeded the effective address; adjusting local position avoids another read.
-  if (
-    query.isSuccess &&
-    !query.isPlaceholderData &&
-    !query.isFetching &&
-    query.data &&
-    query.data.pagination.page !== page
-  ) {
-    setPage(query.data.pagination.page);
-  }
+  const table = useTableSearch(roleTableConfig, { syncToUrl: false });
+  const { query } = table;
   const rows = query.data?.items ?? [];
   const pagination = query.data?.pagination;
   return (
     <div className="grid gap-3">
       <FormPresentation profile={{ layout: "inline" }} className="contents">
+        {/* The field keeps the typed text; list state holds the trimmed keyword and resets the page. */}
         <Input
           className="h-10 pointer-coarse:h-11"
           aria-label={t("labels.searchRoles")}
           placeholder={t("labels.searchRoles")}
-          value={keyword}
+          maxLength={KEYWORD_MAX_LENGTH}
           disabled={disabled}
-          onChange={(event) => {
-            setKeyword(event.target.value);
-            setPage(1);
-          }}
+          onChange={(event) => void table.setSearch({ q: event.target.value })}
         />
       </FormPresentation>
       <div className="flex flex-wrap items-center gap-2">
@@ -151,7 +140,7 @@ export function RolePicker({
               type="button"
               variant="outline"
               disabled={disabled || !pagination.hasPreviousPage}
-              onClick={() => setPage(Math.max(1, page - 1))}
+              onClick={() => void table.setSearch({ page: Math.max(1, table.input.page - 1) })}
             >
               {t("labels.previous")}
             </Button>
@@ -161,7 +150,7 @@ export function RolePicker({
               type="button"
               variant="outline"
               disabled={disabled || !pagination.hasNextPage}
-              onClick={() => setPage(page + 1)}
+              onClick={() => void table.setSearch({ page: table.input.page + 1 })}
             >
               {t("labels.next")}
             </Button>

@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { keepPreviousData, QueryClientProvider } from "@tanstack/react-query";
+import type { QueryFunction, QueryFunctionContext, UseQueryOptions } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -8,21 +10,20 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act, useEffect } from "react";
+import { act, StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
 import { useGetUserList } from "#/lib/apis/user/get-user-list.api.ts";
+import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
+import { defineTableConfig } from "#/routes/_app/-factories/table-config.factory.ts";
 import type { TableSearchController } from "#/routes/_app/-hooks/use-table-search.ts";
-import { createListSearchSchema } from "#/routes/_app/-utils/list-search.util.ts";
-import {
-  createSearchConfig,
-  VALUE_TYPES,
-  LIST_PAGINATION,
-  userSearchConfig,
-} from "@tenon/contracts";
+import { auditLogTableConfig } from "#/routes/_app/-instances/audit-log-table-config.instance.ts";
+import { userTableConfig } from "#/routes/_app/-instances/user-table-config.instance.ts";
+import { createSearchConfig, VALUE_TYPES } from "@tenon/contracts";
+import type { auditLogSearchConfig, userSearchConfig } from "@tenon/contracts";
 
 import { useTableSearch } from "./use-table-search.ts";
 
@@ -49,9 +50,27 @@ const DEFINITION = createSearchConfig({
   defaultSort: "title",
   defaultPageSize: 50,
 });
-const SCHEMA = createListSearchSchema(DEFINITION);
+type Input = z.output<typeof DEFINITION.offsetInput>;
+type Page = z.output<typeof DEFINITION.offsetOutput>;
+type Key = readonly ["records", Input];
+// Only the transport is faked; normalization, keys, seeding and cancellation stay real.
+const request = vi.fn<(input: Input, context: QueryFunctionContext<Key>) => Promise<Page>>();
+// A module-shaped factory owns normalization and canonical cache keys.
+function getRecordListQueryOptions(
+  input: z.input<typeof DEFINITION.offsetInput>,
+): UseQueryOptions<Page, Error, Page, Key> & { queryFn: QueryFunction<Page, Key> } {
+  const normalized = DEFINITION.offsetInput.parse(input);
+  return {
+    queryKey: ["records", normalized],
+    queryFn: (context) => request(normalized, context),
+    placeholderData: keepPreviousData,
+    staleTime: 1_000,
+  };
+}
+const BINDING = defineTableConfig(DEFINITION, { queryOptions: getRecordListQueryOptions });
+const SCHEMA = BINDING.searchSchema;
 type Search = z.output<typeof SCHEMA>;
-type Controller = TableSearchController<typeof DEFINITION>;
+type Controller = TableSearchController<typeof BINDING>;
 const FOREIGN = { tenant: "one", childTab: "activity", selection: ["a", "b"] };
 const START: Search = {
   page: 3,
@@ -72,16 +91,42 @@ const EFFECTIVE = {
   hasNextPage: false,
   hasPreviousPage: true,
 };
+const FIRST_PAGE: Page = {
+  items: [],
+  pagination: {
+    page: 1,
+    pageSize: 50,
+    total: 1,
+    pageCount: 1,
+    hasNextPage: false,
+    hasPreviousPage: false,
+  },
+};
 let root: Root | undefined;
+let cache: ReturnType<typeof createQueryClient> | undefined;
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   // jsdom has no scrolling geometry; navigation options are asserted and real scrolling stays with Ego.
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  // Each read answers at its own position, so only a test's chosen response corrects it.
+  request.mockReset();
+  request.mockImplementation(async (input) => ({
+    items: [],
+    pagination: {
+      page: input.page,
+      pageSize: input.pageSize,
+      total: input.page * input.pageSize,
+      pageCount: input.page,
+      hasNextPage: false,
+      hasPreviousPage: input.page > 1,
+    },
+  }));
 });
 afterEach(async () => {
   await act(async () => root?.unmount());
   root = undefined;
+  cache?.clear();
   document.body.replaceChildren();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -107,12 +152,17 @@ async function mountTable({
   initialHref = href({ ...FOREIGN, ...START }),
   memory = false,
   second = false,
+  strict = false,
 } = {}) {
   const captured = new Map<string, Controller>();
   const blocked = Promise.withResolvers<void>();
+  const queryClient = createQueryClient({
+    onAuthError: vi.fn<Parameters<typeof createQueryClient>[0]["onAuthError"]>(),
+  });
+  cache = queryClient;
   // Expose committed controller results through a test-only capture, not production injection props.
   function Probe({ name, syncToUrl }: { name: string; syncToUrl: boolean }) {
-    const table = useTableSearch(DEFINITION, { syncToUrl });
+    const table = useTableSearch(BINDING, { syncToUrl });
     expectTypeOf(table.search.status).toEqualTypeOf<
       "queued" | "ready" | readonly ("queued" | "ready")[] | undefined
     >();
@@ -164,7 +214,12 @@ async function mountTable({
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  await act(async () => root?.render(<RouterProvider router={router} />));
+  const content = (
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  );
+  await act(async () => root?.render(strict ? <StrictMode>{content}</StrictMode> : content));
   // A missing capture indicates a route or render failure instead of inventing a controller result.
   function table(name = "first") {
     const value = captured.get(name);
@@ -173,7 +228,7 @@ async function mountTable({
     }
     return value;
   }
-  return { router, history, table, navigate, blocked };
+  return { router, history, table, navigate, blocked, queryClient };
 }
 
 const CONTROLS: {
@@ -347,77 +402,58 @@ it("repairs only invalid owned values with replace and does not loop on foreign 
   expect(navigate).toHaveBeenCalledOnce();
 });
 
-it("preserves explicit sort while correcting effective pagination only for the complete current input", async () => {
+it("corrects a fresh differing response with replace, keeping explicit sort, foreign values, hash and state", async () => {
+  request.mockResolvedValueOnce({ items: [], pagination: EFFECTIVE });
   const { table, router, history, navigate } = await mountTable();
-  const source = table().input;
-  await act(async () => {
-    await table().correctPagination(EFFECTIVE, source);
-  });
-  expect(table().search).toStrictEqual(SCHEMA.parse({ ...START, page: 2, pageSize: 50 }));
+  const corrected = SCHEMA.parse({ ...START, page: 2, pageSize: 50 });
+  await waitForTable(() => expect(table().search).toStrictEqual(corrected));
   expect(table().search).not.toHaveProperty("pageSize");
   expect({ ...router.parseLocation(history.location).search }).toStrictEqual({
     ...FOREIGN,
-    ...SCHEMA.parse({ ...START, page: 2, pageSize: 50 }),
+    ...corrected,
   });
   expect(history.length).toBe(1);
   expect(router.state.location.hash).toBe("details");
   expect(history.location.state.tabNavigationId).toBe("preserved");
-  await act(async () => {
-    await table().setSearch({ status: "queued" });
-  });
-  const current = table().search;
-  const calls = navigate.mock.calls.length;
-  await act(async () => {
-    await table().correctPagination(EFFECTIVE, source);
-  });
-  expect(table().search).toStrictEqual(current);
-  expect(navigate).toHaveBeenCalledTimes(calls);
+  expect(navigate).toHaveBeenCalledOnce();
+  expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ replace: true }));
+  expect(request).toHaveBeenCalledOnce();
+  expect(table().query.data?.pagination).toStrictEqual(EFFECTIVE);
 });
 
-it("does not overwrite a newer raw navigation while an old parent match is still displayed", async () => {
-  const { table, router, history, blocked } = await mountTable();
-  const previous = table();
-  let navigation: Promise<void> | undefined;
-  await act(async () => {
-    navigation = router.navigate({ href: href({ ...FOREIGN, q: "New", page: 99, hold: true }) });
-  });
-  expect(router.parseLocation(history.location).search.q).toBe("New");
-  expect(table().search.q).toBe("Original");
-  await act(async () => {
-    await previous.correctPagination(EFFECTIVE, previous.input);
-  });
-  expect({ ...router.parseLocation(history.location).search }).toStrictEqual({
-    ...FOREIGN,
-    q: "New",
-    page: 99,
-    hold: true,
-  });
-  await act(async () => {
-    blocked.resolve();
-    await navigation;
-  });
-  expect(table().search.q).toBe("New");
-});
-
-it.each([false, true])(
-  "rejects stale filters even when page and size match in memory mode %s",
-  async (memory) => {
-    const { table, navigate } = await mountTable({ memory, initialHref: href(FOREIGN) });
-    const source = table().input;
+const NEWER_SEARCHES = [
+  { name: "a new keyword and page", search: { ...FOREIGN, q: "New", page: 99 } },
+  {
+    name: "only a new keyword at the same page and size",
+    search: { ...FOREIGN, ...START, q: "New" },
+  },
+];
+it.each(NEWER_SEARCHES)(
+  "does not correct over a newer raw navigation with $name while the old match is displayed",
+  async ({ search }) => {
+    expect(NEWER_SEARCHES).toHaveLength(2);
+    const pending = Promise.withResolvers<Page>();
+    request.mockReturnValueOnce(pending.promise);
+    const { table, router, history, navigate, blocked } = await mountTable();
+    let navigation: Promise<void> | undefined;
     await act(async () => {
-      await table().setSearch({
-        filter: { combinator: "and", rules: [{ field: "priority", operator: ">=", value: 0 }] },
-      });
+      navigation = router.navigate({ href: href({ ...search, hold: true }) });
     });
-    expect(table().input.page).toBe(source.page);
-    expect(table().input.pageSize).toBe(source.pageSize);
-    const current = table().search;
+    expect(router.parseLocation(history.location).search.q).toBe("New");
+    expect(table().search.q).toBe("Original");
     const calls = navigate.mock.calls.length;
-    await act(async () => {
-      await table().correctPagination(EFFECTIVE, source);
-    });
-    expect(table().search).toBe(current);
+    await act(async () => pending.resolve({ items: [], pagination: EFFECTIVE }));
+    await waitForTable(() => expect(table().query.data?.pagination).toStrictEqual(EFFECTIVE));
     expect(navigate).toHaveBeenCalledTimes(calls);
+    expect({ ...router.parseLocation(history.location).search }).toStrictEqual({
+      ...search,
+      hold: true,
+    });
+    await act(async () => {
+      blocked.resolve();
+      await navigation;
+    });
+    expect(table().search.q).toBe("New");
   },
 );
 
@@ -445,6 +481,8 @@ it("normalizes newer raw values instead of writing an old rendered match over th
 });
 
 it("ignores a controller whose owner left the raw route branch, including after a later remount", async () => {
+  const pending = Promise.withResolvers<Page>();
+  request.mockReturnValueOnce(pending.promise);
   const { table, router, history, blocked } = await mountTable();
   const previous = table();
   let navigation: Promise<void> | undefined;
@@ -456,8 +494,9 @@ it("ignores a controller whose owner left the raw route branch, including after 
     await previous.setSearch({ q: "Wrong" });
     await previous.replaceSearch({ page: 99 });
     await previous.clearFilters();
-    await previous.correctPagination(EFFECTIVE, previous.input);
+    pending.resolve({ items: [], pagination: EFFECTIVE });
   });
+  await waitForTable(() => expect(table().query.data?.pagination).toStrictEqual(EFFECTIVE));
   expect(history.location.href).toBe(outside);
   await act(async () => {
     blocked.resolve();
@@ -473,8 +512,9 @@ it("ignores a controller whose owner left the raw route branch, including after 
 });
 
 it("rejects an old dynamic parent owner even when the new route uses identical list input", async () => {
+  const pending = Promise.withResolvers<Page>();
+  request.mockReturnValueOnce(pending.promise);
   const { table, router, history, blocked } = await mountTable();
-  const previous = table();
   let navigation: Promise<void> | undefined;
   await act(async () => {
     navigation = router.navigate({
@@ -482,9 +522,8 @@ it("rejects an old dynamic parent owner even when the new route uses identical l
     });
   });
   const target = history.location.href;
-  await act(async () => {
-    await previous.correctPagination(EFFECTIVE, previous.input);
-  });
+  await act(async () => pending.resolve({ items: [], pagination: EFFECTIVE }));
+  await waitForTable(() => expect(table().query.data?.pagination).toStrictEqual(EFFECTIVE));
   expect(history.location.href).toBe(target);
   await act(async () => {
     blocked.resolve();
@@ -527,17 +566,11 @@ it("composes memory updates against current state, keeps instances independent a
   expect(history.location.href).toBe(originalHref);
   expect(history.length).toBe(1);
   expect(navigate).not.toHaveBeenCalled();
-  const requestedInput = table().input;
   await act(async () => {
     void initial.setSearch({ status: "ready" });
-    void initial.correctPagination(EFFECTIVE, requestedInput);
   });
   expect(table().search.status).toBe("ready");
   expect(table().search).not.toHaveProperty("page");
-  await act(async () => {
-    void table().correctPagination(EFFECTIVE, table().input);
-  });
-  expect(table().search.page).toBe(2);
   await act(async () => {
     void table().replaceSearch({ q: "Replaced", sort: "-priority", pageSize: 100 });
     void table().clearFilters();
@@ -586,22 +619,196 @@ it("rejects an invalid numeric filter without replacing the applied source", asy
   expect(DEFINITION.offsetInput.safeParse({ filter }).success).toBe(false);
 });
 
-it("retains real Users inference and rejects unsupported public controller arguments and field keys", () => {
+it("corrects page 99 with one read, preserves foreign URL values and reuses seeded data", async () => {
+  request.mockResolvedValueOnce(FIRST_PAGE);
+  const { table, router, navigate } = await mountTable({
+    initialHref: href({ ...FOREIGN, page: 99 }),
+  });
+  await waitForTable(() => expect({ ...router.state.location.search }).toStrictEqual(FOREIGN));
+  expect(request).toHaveBeenCalledOnce();
+  expect(table().input.page).toBe(1);
+  expect(table().query.data).toBe(FIRST_PAGE);
+  expect(table().query.isFetchedAfterMount).toBe(false);
+  expect(router.state.location.hash).toBe("details");
+  expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ replace: true }));
+});
+
+it("corrects one successful page-99 request under StrictMode after the aborted rehearsal", async () => {
+  const pending = Promise.withResolvers<Page>();
+  request.mockReturnValue(pending.promise);
+  const { table } = await mountTable({ strict: true, initialHref: href({ ...FOREIGN, page: 99 }) });
+  expect(request.mock.calls.filter(([, context]) => context.signal.aborted)).toHaveLength(1);
+  expect(request.mock.calls.filter(([, context]) => !context.signal.aborted)).toHaveLength(1);
+  await act(async () => pending.resolve(FIRST_PAGE));
+  await waitForTable(() => expect(table().input.page).toBe(1));
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(table().query.isFetchedAfterMount).toBe(false);
+});
+
+it.each([false, true])(
+  "corrects memory page 99 with one read and reuses seeded data without a URL write (strict=%s)",
+  async (strict) => {
+    // Keep the seeded page inside the real one-second freshness window even under concurrent test load.
+    vi.spyOn(Date, "now").mockReturnValue(Date.now());
+    const { table, history, navigate } = await mountTable({
+      memory: true,
+      strict,
+      initialHref: href(FOREIGN),
+    });
+    await waitForTable(() => expect(table().query.isSuccess).toBe(true));
+    const initialReads = request.mock.calls.length;
+    const originalHref = history.location.href;
+    request.mockResolvedValueOnce(FIRST_PAGE);
+    await act(async () => table().setSearch({ page: 99 }));
+    await waitForTable(() => expect(table().input.page).toBe(1));
+    expect(table().search).toStrictEqual({});
+    expect(request).toHaveBeenCalledTimes(initialReads + 1);
+    // The seed shares structure with the page read at mount, so compare its value rather than identity.
+    expect(table().query.data).toStrictEqual(FIRST_PAGE);
+    expect(table().query.isFetchedAfterMount).toBe(false);
+    expect(history.location.href).toBe(originalHref);
+    expect(navigate).not.toHaveBeenCalled();
+  },
+);
+
+it.each([false, true])(
+  "settles a judged size outside the list's page-size options without a write (memory=%s)",
+  async (memory) => {
+    request.mockResolvedValueOnce({
+      items: [],
+      pagination: { ...FIRST_PAGE.pagination, pageSize: 10 },
+    });
+    const { table, history, navigate } = await mountTable({ memory, initialHref: href(FOREIGN) });
+    const originalHref = history.location.href;
+    await waitForTable(() => expect(table().query.isSuccess).toBe(true));
+    expect(table().query.data?.pagination.pageSize).toBe(10);
+    expect(table().search).toStrictEqual({});
+    expect(request).toHaveBeenCalledOnce();
+    expect(history.location.href).toBe(originalHref);
+    expect(navigate).not.toHaveBeenCalled();
+  },
+);
+
+it.each([false, true])(
+  "aborted A cannot correct newer B or seed its effective key (memory=%s)",
+  async (memory) => {
+    const { table, queryClient } = await mountTable({ memory, initialHref: href(FOREIGN) });
+    await waitForTable(() => expect(table().query.isSuccess).toBe(true));
+    const first = Promise.withResolvers<Page>();
+    const second = Promise.withResolvers<Page>();
+    request.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    await act(async () => table().replaceSearch({ q: "A", page: 99 }));
+    await waitForTable(() => expect(request).toHaveBeenCalledTimes(2));
+    await act(async () => table().replaceSearch({ q: "B", page: 3 }));
+    await waitForTable(() => expect(request).toHaveBeenCalledTimes(3));
+    expect(request.mock.calls[1]?.[1].signal.aborted).toBe(true);
+    expect(table().input.page).toBe(3);
+    await act(async () =>
+      second.resolve({
+        ...FIRST_PAGE,
+        pagination: {
+          ...FIRST_PAGE.pagination,
+          page: 3,
+          total: 101,
+          pageCount: 3,
+          hasPreviousPage: true,
+        },
+      }),
+    );
+    await waitForTable(() => expect(table().query.isSuccess).toBe(true));
+    await act(async () => first.resolve(FIRST_PAGE));
+    expect(table().input).toMatchObject({ q: "B", page: 3 });
+    expect(
+      queryClient.getQueryData(getRecordListQueryOptions({ q: "A" }).queryKey),
+    ).toBeUndefined();
+  },
+);
+
+it("ignores unobserved cached source data until a fresh read completes", async () => {
+  const { table, queryClient } = await mountTable({ initialHref: href(FOREIGN) });
+  await waitForTable(() => expect(table().query.isSuccess).toBe(true));
+  queryClient.setQueryData(getRecordListQueryOptions({ page: 99 }).queryKey, FIRST_PAGE);
+  await act(async () => table().setSearch({ page: 99 }));
+  expect(table().query.isFetchedAfterMount).toBe(false);
+  expect(table().input.page).toBe(99);
+  const pending = Promise.withResolvers<Page>();
+  request.mockReturnValueOnce(pending.promise);
+  let refresh: ReturnType<Controller["query"]["refetch"]> | undefined;
+  await act(async () => {
+    refresh = table().query.refetch();
+  });
+  await waitForTable(() => expect(table().query.isFetching).toBe(true));
+  expect(table().input.page).toBe(99);
+  await act(async () => {
+    pending.resolve(FIRST_PAGE);
+    await refresh;
+  });
+  await waitForTable(() => expect(table().input.page).toBe(1));
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+const DELETION_CASES = [
+  { memory: false, strict: false },
+  { memory: true, strict: false },
+  { memory: false, strict: true },
+  { memory: true, strict: true },
+];
+it.each(DELETION_CASES)(
+  "corrects final-page deletion with one invalidation read (memory=$memory, strict=$strict)",
+  async ({ memory, strict }) => {
+    expect(DELETION_CASES).toHaveLength(4);
+    // Keep the correction inside the real one-second freshness window even under concurrent test load.
+    vi.spyOn(Date, "now").mockReturnValue(Date.now());
+    const { table, queryClient } = await mountTable({
+      memory,
+      strict,
+      initialHref: href(FOREIGN),
+    });
+    await waitForTable(() => expect(table().query.isSuccess).toBe(true));
+    const initialReads = request.mock.calls.length;
+    await act(async () => table().setSearch({ page: 2 }));
+    await waitForTable(() => expect(table().query.data?.pagination.page).toBe(2));
+    request.mockResolvedValue(FIRST_PAGE);
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ["records"] });
+    });
+    await waitForTable(() => expect(table().input.page).toBe(1));
+    expect(table().search).not.toHaveProperty("page");
+    expect(request).toHaveBeenCalledTimes(initialReads + 2);
+    await act(async () => {
+      await table().query.refetch();
+    });
+    expect(request).toHaveBeenCalledTimes(initialReads + 3);
+  },
+);
+
+it("retains real list inference and accepts only a binding with its own scope", () => {
   // Compile actual hook consumers without adding test-only production props or alternative declarations.
   function useTypedConsumers() {
-    const synthetic = useTableSearch(DEFINITION);
-    const users = useTableSearch(userSearchConfig);
-    const query = useGetUserList(users.input);
+    const synthetic = useTableSearch(BINDING);
+    expectTypeOf(synthetic.pagination).toEqualTypeOf<"offset">();
+    const users = useTableSearch(userTableConfig, {
+      scope: { roles: "019a17e4-3c4b-7000-8000-000000000010" },
+    });
     expectTypeOf(users.input).toEqualTypeOf<z.output<typeof userSearchConfig.offsetInput>>();
-    expectTypeOf(query.data).toEqualTypeOf<
+    expectTypeOf(users.query.data).toEqualTypeOf<
       z.output<typeof userSearchConfig.offsetOutput> | undefined
     >();
-    const cursor = useTableSearch(DEFINITION, { pagination: LIST_PAGINATION.CURSOR });
-    expectTypeOf(cursor.input).toEqualTypeOf<z.output<typeof DEFINITION.cursorInput>>();
+    const logs = useTableSearch(auditLogTableConfig, { scope: { targetId: undefined } });
+    expectTypeOf(logs.input).toEqualTypeOf<z.output<typeof auditLogSearchConfig.cursorInput>>();
+    expectTypeOf(logs.pagination).toEqualTypeOf<"cursor">();
+    // @ts-expect-error A raw contracts config has no fixed mode or query options.
+    useTableSearch(DEFINITION);
+    // @ts-expect-error The binding fixes the pagination mode.
+    useTableSearch(BINDING, { pagination: "cursor" });
+    // @ts-expect-error A scope cannot write list-owned search.
+    useTableSearch(userTableConfig, { scope: { page: 2 } });
+    // @ts-expect-error A scope belongs to its own list's request.
+    useTableSearch(BINDING, { scope: { roles: "019a17e4-3c4b-7000-8000-000000000010" } });
     // @ts-expect-error The controller discovers its rendering route rather than accepting it.
-    useTableSearch(DEFINITION, { route: "records" });
+    useTableSearch(BINDING, { route: "records" });
     // @ts-expect-error Hooks are called by the consumer, never passed as values to this controller.
-    useTableSearch(DEFINITION, useGetUserList);
+    useTableSearch(BINDING, useGetUserList);
     // @ts-expect-error Undeclared quick values cannot be committed.
     void synthetic.setSearch({ status: "deleted" });
     // @ts-expect-error Sort keys come from the declaration.
@@ -612,9 +819,8 @@ it("retains real Users inference and rejects unsupported public controller argum
     void synthetic.setSearch({ filter: invalidFilter });
     // @ts-expect-error Private keyword ownership is absent from the public controller.
     void synthetic.keywordDraftScope;
-    expectTypeOf(
-      useTableSearch(DEFINITION, { pagination: "offset" }).pagination,
-    ).toEqualTypeOf<"offset">();
+    // @ts-expect-error Correction is wired inside the controller, not called by its consumers.
+    void synthetic.correctPagination;
   }
   expectTypeOf(useTypedConsumers).toBeFunction();
 });

@@ -1,6 +1,6 @@
 import NiceModal from "@ebay/nice-modal-react";
 import { getRouteApi } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
@@ -16,12 +16,14 @@ import {
 } from "#/components/ui/dialog.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
-import { useGetUserList } from "#/lib/apis/user/get-user-list.api.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { useTableActions } from "#/routes/_app/-hooks/use-table-actions.ts";
 import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts";
+import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
+import { userTableConfig } from "#/routes/_app/-instances/user-table-config.instance.ts";
 import { AddRoleMembersDialog } from "#/routes/_app/roles/-components/add-role-members-dialog/add-role-members-dialog.tsx";
 import { RemoveRoleMemberDialog } from "#/routes/_app/roles/-components/remove-role-member-dialog/remove-role-member-dialog.tsx";
+import { KEYWORD_MAX_LENGTH } from "@tenon/contracts";
 import type { Role } from "@tenon/contracts";
 import { hasPermission, isAuthorized, PERMISSION } from "@tenon/contracts/permissions";
 import { ROLE_POLICIES } from "@tenon/contracts/policies";
@@ -34,7 +36,7 @@ export const RoleMembersDialog = NiceModal.create(
     ) : null;
   },
 );
-// Member search and ten-row offset paging stay inside the dialog without route URL changes.
+// Member search and offset paging stay in the dialog's own list state without route URL changes.
 function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
   const modal = NiceModal.useModal();
   const { resolve, resolveHide } = modal;
@@ -45,9 +47,8 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
   const canRemoveMembers = isAuthorized(actor, ROLE_POLICIES.removeMember.authorization);
   const localize = useLocalizedText();
   const { t } = useTranslation(["role", "user", "common"]);
-  const [page, setPage] = useState(1);
-  const [keyword, setKeyword] = useState("");
-  const query = useGetUserList({ roles: role.id, pageSize: 10, page, q: keyword || undefined });
+  const table = useTableSearch(userTableConfig, { syncToUrl: false, scope: { roles: role.id } });
+  const { query } = table;
   const actions = useTableActions({ query });
   const pagination = query.data?.pagination;
   useEffect(() => {
@@ -62,16 +63,6 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
       });
     };
   }, [resolve, resolveHide]);
-  // Native offset correction seeded this address before the response reached the dialog.
-  if (
-    query.isSuccess &&
-    !query.isPlaceholderData &&
-    !query.isFetching &&
-    query.data &&
-    query.data.pagination.page !== page
-  ) {
-    setPage(query.data.pagination.page);
-  }
   function close() {
     modal.resolve();
     void modal.hide();
@@ -98,15 +89,13 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
           <DialogDescription>{t("role:dialog.membersDescription")}</DialogDescription>
         </DialogHeader>
         <FormPresentation profile={{ layout: "inline" }} className="contents">
+          {/* The field keeps the typed text; list state holds the trimmed keyword and resets the page. */}
           <Input
             className="h-10 pointer-coarse:h-11"
             aria-label={t("role:labels.searchUsers")}
             placeholder={t("role:labels.searchUsers")}
-            value={keyword}
-            onChange={(event) => {
-              setKeyword(event.target.value);
-              setPage(1);
-            }}
+            maxLength={KEYWORD_MAX_LENGTH}
+            onChange={(event) => void table.setSearch({ q: event.target.value })}
           />
         </FormPresentation>
         {canAddMembers && (
@@ -194,7 +183,7 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
               type="button"
               variant="outline"
               disabled={!pagination.hasPreviousPage}
-              onClick={() => setPage(Math.max(1, page - 1))}
+              onClick={() => void table.setSearch({ page: Math.max(1, table.input.page - 1) })}
             >
               {t("role:labels.previous")}
             </Button>
@@ -203,7 +192,7 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
               type="button"
               variant="outline"
               disabled={!pagination.hasNextPage}
-              onClick={() => setPage(page + 1)}
+              onClick={() => void table.setSearch({ page: table.input.page + 1 })}
             >
               {t("role:labels.next")}
             </Button>

@@ -13,9 +13,9 @@ import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
-import { useGetRoleList } from "#/lib/apis/role/get-role-list.api.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
+import { roleTableConfig } from "#/routes/_app/-instances/role-table-config.instance.ts";
 import type { RoleOperation } from "#/routes/_app/roles/-utils/role-menu-items.util.ts";
 import { Route as RolesRoute } from "#/routes/_app/roles/index.tsx";
 import { roleSearchConfig } from "@tenon/contracts";
@@ -88,9 +88,8 @@ async function mount() {
   cache = queryClient;
   const onAction = vi.fn<(operation: RoleOperation, role: Role) => void>();
   function PageView() {
-    const table = useTableSearch(roleSearchConfig, { syncToUrl: false });
-    const query = useGetRoleList(table.input);
-    return <RoleTable table={table} query={query} actions={undefined} onAction={onAction} />;
+    const table = useTableSearch(roleTableConfig, { syncToUrl: false });
+    return <RoleTable table={table} actions={undefined} onAction={onAction} />;
   }
   const rootRoute = createRootRoute();
   const app = createRoute({

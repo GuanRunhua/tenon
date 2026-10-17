@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import NiceModal from "@ebay/nice-modal-react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
@@ -10,20 +17,10 @@ import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { AddRoleMembersDialog } from "#/routes/_app/roles/-components/add-role-members-dialog/add-role-members-dialog.tsx";
 import { DeleteRoleDialog } from "#/routes/_app/roles/-components/delete-role-dialog/delete-role-dialog.tsx";
 import { RemoveRoleMemberDialog } from "#/routes/_app/roles/-components/remove-role-member-dialog/remove-role-member-dialog.tsx";
+import { defineAbilityFor } from "@tenon/contracts/permissions";
 
 import { RoleMembersDialog } from "./role-members-dialog.tsx";
-const actor = vi.hoisted(() => ({ hasUserRead: true, isSuperAdmin: false }));
-vi.mock("@tanstack/react-router", async () => {
-  const { defineAbilityFor } = await import("@tenon/contracts/permissions");
-  return {
-    getRouteApi: () => ({
-      useRouteContext: () => ({
-        me: { isSuperAdmin: actor.isSuperAdmin },
-        ability: defineAbilityFor(actor.hasUserRead ? ["role.read", "user.read"] : ["role.read"]),
-      }),
-    }),
-  };
-});
+const actor = { hasUserRead: true, isSuperAdmin: false };
 const ROLE = {
   id: "019a17e4-3c4b-7000-8000-000000000010",
   key: "readers",
@@ -54,13 +51,33 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
-// The real member hooks cross HTTP while the ambient account context controls mounting.
+// The real member hooks cross HTTP while the ambient account context controls mounting; dialogs
+// render inside the signed-in layout route, as the application's dialog provider does.
 async function mount() {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  // jsdom has no scrolling geometry for Router's scroll restoration.
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const i18n = createI18n();
   await i18n.loadNamespaces(["role", "user"]);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   cache = queryClient;
+  const rootRoute = createRootRoute();
+  const app = createRoute({
+    getParentRoute: () => rootRoute,
+    id: "_app",
+    beforeLoad: () => ({
+      me: { isSuperAdmin: actor.isSuperAdmin },
+      ability: defineAbilityFor(actor.hasUserRead ? ["role.read", "user.read"] : ["role.read"]),
+    }),
+    component: () => <NiceModal.Provider />,
+  });
+  const roles = createRoute({ getParentRoute: () => app, path: "roles" });
+  const history = createMemoryHistory({ initialEntries: ["/roles"] });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([app.addChildren([roles])]),
+    history,
+  });
+  await router.load();
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -68,12 +85,12 @@ async function mount() {
     root?.render(
       <QueryClientProvider client={queryClient}>
         <I18nextProvider i18n={i18n}>
-          <NiceModal.Provider />
+          <RouterProvider router={router} />
         </I18nextProvider>
       </QueryClientProvider>,
     ),
   );
-  return { i18n };
+  return { i18n, history };
 }
 // Dialog navigation remains local rather than replacing the Roles page address.
 function button(label: string) {
@@ -96,13 +113,13 @@ it("role.read alone mounts no member query", async () => {
   expect(fetch).not.toHaveBeenCalled();
   expect(document.querySelector("[role=dialog]")).toBeNull();
 });
-it("reads members ten at a time, retains disabled status and corrects a removed last page without a second read", async () => {
+it("reads members twenty at a time, retains disabled status and corrects a removed last page without a second read", async () => {
   actor.hasUserRead = true;
   actor.isSuperAdmin = true;
-  await mount();
+  const { history } = await mount();
   let removed = false;
   const inputs: unknown[] = [];
-  const locationBefore = location.href;
+  const hrefBefore = history.location.href;
   const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, options) => {
     const path = requestPath(url);
     const input = JSON.parse(typeof options?.body === "string" ? options.body : "null").json;
@@ -116,8 +133,8 @@ it("reads members ten at a time, retains disabled status and corrects a removed 
         items: removed ? [] : [USER],
         pagination: {
           page: removed ? 1 : input.page,
-          pageSize: 10,
-          total: removed ? 0 : 11,
+          pageSize: 20,
+          total: removed ? 0 : 21,
           pageCount: removed ? 0 : 2,
           hasNextPage: !removed && input.page === 1,
           hasPreviousPage: !removed && input.page > 1,
@@ -129,7 +146,7 @@ it("reads members ten at a time, retains disabled status and corrects a removed 
     void NiceModal.show(RoleMembersDialog, { role: { ...ROLE, permissions: [] } });
   });
   await vi.waitFor(() => expect(document.body.textContent).toContain("Disabled member"));
-  expect(inputs[0]).toMatchObject({ roles: ROLE.id, pageSize: 10, page: 1 });
+  expect(inputs[0]).toMatchObject({ roles: ROLE.id, pageSize: 20, page: 1 });
   expect(document.body.textContent).toContain("Disabled");
   await act(async () => button("Next").click());
   await vi.waitFor(() => expect(document.body.textContent).toContain("Page 2 of 2"));
@@ -144,7 +161,8 @@ it("reads members ten at a time, retains disabled status and corrects a removed 
   await act(async () => confirm.click());
   await vi.waitFor(() => expect(document.body.textContent).toContain("No members yet"));
   expect(inputs).toHaveLength(3);
-  expect(location.href).toBe(locationBefore);
+  expect(history.location.href).toBe(hrefBefore);
+  expect(history.length).toBe(1);
   expect(
     fetch.mock.calls.filter(([url]) => requestPath(url).endsWith("removeMember")),
   ).toHaveLength(1);
@@ -152,9 +170,9 @@ it("reads members ten at a time, retains disabled status and corrects a removed 
 it("keeps Next available when every candidate on a page is excluded", async () => {
   actor.hasUserRead = true;
   actor.isSuperAdmin = true;
-  await mount();
+  const { history } = await mount();
   const inputs: unknown[] = [];
-  const locationBefore = location.href;
+  const hrefBefore = history.location.href;
   vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
     const input = JSON.parse(typeof options?.body === "string" ? options.body : "null").json;
     inputs.push(input);
@@ -215,7 +233,8 @@ it("keeps Next available when every candidate on a page is excluded", async () =
   await act(async () => candidate?.click());
   await vi.waitFor(() => expect(group?.getAttribute("aria-invalid")).toBe("false"));
   expect(inputs).toHaveLength(2);
-  expect(location.href).toBe(locationBefore);
+  expect(history.location.href).toBe(hrefBefore);
+  expect(history.length).toBe(1);
 });
 
 // Fetch supports three native input forms; inspect their addresses without coercing request objects.

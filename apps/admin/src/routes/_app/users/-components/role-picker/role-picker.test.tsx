@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 // @vitest-environment jsdom
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
@@ -29,9 +35,12 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
-// A real 121-row catalog distinguishes navigation from an assignment-set size limit.
+// A real 121-row catalog distinguishes navigation from an assignment-set size limit; the picker's
+// memory list state still renders inside a route, as every signed-in form does.
 async function mount(initialCount: number, initialCatalog: Role[] = CATALOG) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  // jsdom has no scrolling geometry for Router's scroll restoration.
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const i18n = createI18n();
   await i18n.loadNamespaces("role");
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -74,11 +83,16 @@ async function mount(initialCount: number, initialCatalog: Role[] = CATALOG) {
       </>
     );
   }
+  const router = createRouter({
+    routeTree: createRootRoute({ component: Probe }),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
+  await router.load();
   await act(async () =>
     root?.render(
       <QueryClientProvider client={queryClient}>
         <I18nextProvider i18n={i18n}>
-          <Probe />
+          <RouterProvider router={router} />
         </I18nextProvider>
       </QueryClientProvider>,
     ),
@@ -106,7 +120,7 @@ function button(label: string) {
   }
   return value;
 }
-// The native input setter drives the mounted React draft and owning query key.
+// The native input setter drives the field's change handler and owning query key.
 async function search(value: string) {
   const input = document.querySelector<HTMLInputElement>("input[aria-label]");
   if (!input) {
@@ -116,6 +130,7 @@ async function search(value: string) {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  return input;
 }
 it("reaches distinct IDs on page7 and retains removable off-page and stale selections across search", async () => {
   const { requests, removeRole } = await mount(1);
@@ -134,8 +149,11 @@ it("reaches distinct IDs on page7 and retains removable off-page and stale selec
   ).toBe("true");
   expect(requests).toHaveLength(7);
   removeRole(last.id);
-  await search("Role 2");
+  // The field keeps typed spacing while the request carries the trimmed keyword from page 1.
+  const field = await search("Role 2 ");
   await vi.waitFor(() => expect(document.body.textContent).toContain("Page 1 of 1"));
+  expect(field.value).toBe("Role 2 ");
+  expect(requests.at(-1)).toMatchObject({ q: "Role 2", page: 1 });
   expect(document.querySelector('[role="checkbox"][aria-label="Role 121 (role-121)"]')).toBeNull();
   expect(document.querySelector('[aria-label="Remove Role 121 (role-121)"]')).not.toBeNull();
   await act(async () =>

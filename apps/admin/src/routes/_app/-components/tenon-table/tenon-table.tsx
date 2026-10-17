@@ -12,7 +12,6 @@ import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { SearchHighlightContext } from "#/routes/_app/-hooks/use-search-highlight.ts";
 import { TableActionsContext } from "#/routes/_app/-hooks/use-table-actions-context.ts";
 import { countFilterRules } from "#/routes/_app/-utils/filter-tree.util.ts";
-import { createListSearchSchema } from "#/routes/_app/-utils/list-search.util.ts";
 import {
   changeOrdinaryFilterValue,
   readOrdinaryFilterValue,
@@ -59,13 +58,12 @@ export type {
   TenonTableProps,
 } from "./types/tenon-table.types.ts";
 
-// Advanced editing precedes the list card; declared controls share its query and correction state.
+// Advanced editing precedes the list card; declared controls share the controller's search and query.
 export function TenonTable<
   Definition extends TenonTableDefinition,
   Pagination extends ListPagination = "offset",
 >({
   table,
-  query,
   columns,
   label,
   toolbar,
@@ -111,12 +109,12 @@ export function TenonTable<
   }
   const panelId = useId();
   const panelRef = useRef<HTMLElement>(null);
-  const { definition, search } = table;
+  const { definition, search, query } = table;
   const highlightContext = useMemo(
     () => ({ keyword: search.q ?? "", searchKeys: definition.search }),
     [search.q, definition.search],
   );
-  const schema = createListSearchSchema(definition, { pagination: table.pagination });
+  const schema = table.searchSchema;
   // Generated controls cross from runtime declaration keys to the controller's inferred search type.
   function commit(patch: Record<string, unknown>) {
     const parsed = schema.parse(patch);
@@ -286,26 +284,6 @@ export function TenonTable<
       panelRef.current?.focus();
     }
   }, [isExpanded, showAdvanced, advancedDraftKey]);
-  useEffect(() => {
-    if (
-      query.data &&
-      query.isSuccess &&
-      !query.isPlaceholderData &&
-      !query.isFetching &&
-      query.isFetchedAfterMount &&
-      table.pagination === "offset" &&
-      "page" in query.data.pagination
-    ) {
-      void table.correctPagination(query.data.pagination, table.input);
-    }
-  }, [
-    query.data,
-    query.isSuccess,
-    query.isPlaceholderData,
-    query.isFetching,
-    query.isFetchedAfterMount,
-    table,
-  ]);
   // Descriptors retain the standard filtered-empty recovery; custom content owns its presentation.
   function renderEmpty() {
     if (

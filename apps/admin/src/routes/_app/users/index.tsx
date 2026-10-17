@@ -6,13 +6,11 @@ import { Can } from "#/components/layout/can/can.tsx";
 import { PageContainer } from "#/components/layout/page-container/page-container.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { useEnableUser } from "#/lib/apis/user/enable-user.api.ts";
-import { useGetUserList } from "#/lib/apis/user/get-user-list.api.ts";
 import { useRestoreUser } from "#/lib/apis/user/restore-user.api.ts";
 import { useTableActions } from "#/routes/_app/-hooks/use-table-actions.ts";
 import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
-import { createListSearchSchema } from "#/routes/_app/-utils/list-search.util.ts";
+import { userTableConfig } from "#/routes/_app/-instances/user-table-config.instance.ts";
 import { requirePermission } from "#/routes/_app/-utils/require-permission.util.ts";
-import { userSearchConfig } from "@tenon/contracts";
 import type { User } from "@tenon/contracts";
 import { PERMISSION } from "@tenon/contracts/permissions";
 import { USER_POLICIES } from "@tenon/contracts/policies";
@@ -29,9 +27,8 @@ import { SendUserSetupEmailDialog } from "./-components/send-user-setup-email-di
 import { UserTable } from "./-components/user-table/user-table.tsx";
 import type { UserMenuOperation } from "./-utils/user-menu-items.util.ts";
 
-const userListSearchSchema = createListSearchSchema(userSearchConfig);
 export const Route = createFileRoute("/_app/users/")({
-  validateSearch: userListSearchSchema,
+  validateSearch: userTableConfig.searchSchema,
   beforeLoad: ({ context }) => requirePermission(context, PERMISSION.USER.READ),
   staticData: {
     title: "navigation.users",
@@ -46,9 +43,8 @@ function UsersPage() {
   const { t } = useTranslation(["user", "common"]);
   const enable = useEnableUser();
   const restore = useRestoreUser();
-  const table = useTableSearch(userSearchConfig);
-  const query = useGetUserList(table.input);
-  const actions = useTableActions({ query });
+  const table = useTableSearch(userTableConfig);
+  const actions = useTableActions({ query: table.query });
   const navigate = useNavigate();
   // Permission-filtered menu items select the corresponding dialog, immediate mutation or page.
   function selectAction(operation: UserMenuOperation, user: User) {
@@ -117,7 +113,7 @@ function UsersPage() {
       }}
       content={{ fill: true }}
     >
-      <UserTable table={table} query={query} actions={actions} onAction={selectAction} />
+      <UserTable table={table} actions={actions} onAction={selectAction} />
     </PageContainer>
   );
 }
