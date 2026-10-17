@@ -1,0 +1,77 @@
+/* Shared shell keeps the two endpoint inputs inline; calendar grids adapt independently. */
+.tenon-form-field[data-slot="field"] .tenon-date-input {
+  padding-block: 0;
+}
+.tenon-date-input [data-slot="input-group-control"] {
+  align-self: stretch;
+  height: auto;
+  min-height: 0;
+  min-width: 0;
+  width: 0;
+  padding-block: 0;
+}
+.tenon-date-input [data-slot="input-group-addon"] {
+  gap: 0;
+  padding-block: 0;
+}
+/* The shared shell, like Tenon's Select, owns focus/error paint and disabled opacity. */
+.tenon-form-field[data-slot="field"] .tenon-date-input:focus-within {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+}
+.tenon-form-field[data-slot="field"] .tenon-date-input[aria-invalid="true"]:focus-within {
+  border-color: var(--destructive);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 50%, transparent);
+}
+.tenon-form-field[data-slot="field"] .tenon-date-input:has(input:disabled) {
+  background-color: var(--muted);
+  opacity: 0.5;
+}
+.tenon-form-field[data-slot="field"] .tenon-date-input:has(input:disabled) :disabled {
+  opacity: 1;
+}
+.tenon-date-popup {
+  max-width: min(var(--available-width), calc(100vw - 2rem));
+}
+.tenon-date-popup [data-slot="calendar"] {
+  --cell-size: 2rem;
+}
+.tenon-date-popup .rdp-months {
+  flex-direction: row;
+}
+.tenon-date-popup .rdp-day_button {
+  min-height: var(--cell-size);
+}
+@media (pointer: coarse) {
+  .tenon-date-popup [data-slot="calendar"] {
+    --cell-size: max(44px, 2.75rem);
+  }
+  .tenon-date-input [data-slot="input-group-control"] {
+    min-height: max(44px, 2.75rem);
+  }
+}
+/* Seven 44px targets need 308px; narrow touch popups spend their width on the grid. */
+@media (pointer: coarse) and (max-width: 360px) {
+  .tenon-date-popup {
+    max-width: min(var(--available-width), calc(100vw - 4px));
+    padding: 0;
+  }
+  .tenon-date-popup [data-slot="calendar"] {
+    padding: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tenon-date-popup {
+    animation: none;
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .tenon-date-input {
+    border-color: ButtonBorder;
+  }
+  .tenon-date-popup button:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

@@ -24,7 +24,20 @@
     "removeValue": "移除{{name}}",
     "moreSelected": "另有 {{count}} 项已选",
     "incompleteNumber": "请输入完整数字。",
-    "optionsNotLoaded": "尚未加载选项"
+    "optionsNotLoaded": "尚未加载选项",
+    "date": {
+      "from": "开始日期",
+      "to": "结束日期",
+      "clear": "清除日期",
+      "open": "打开日历",
+      "invalid": "请输入完整日期，例如 {{example}}。",
+      "incomplete": "请选择开始和结束日期。",
+      "order": "结束日期不能早于开始日期。",
+      "bounds": "请选择允许范围内的日期。",
+      "interval": "没有可选日期：最小日期晚于最大日期。",
+      "configuration": "日期格式、时区或范围配置无效。",
+      "unsupported": "此时区无法安全写入这一天的 Date 值。请选择其他日期。"
+    }
   },
   "feedback": {
     "loading": "加载中…"

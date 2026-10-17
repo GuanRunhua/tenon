@@ -10,6 +10,8 @@ function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
   return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
 }
 
+// Local edit (see docs/admin/application.md#components): a popup can position against a control
+// group wider than its trigger through Base UI's public positioner API.
 function PopoverContent({
   className,
   keepMounted,
@@ -17,9 +19,13 @@ function PopoverContent({
   alignOffset = 0,
   side = "bottom",
   sideOffset = 4,
+  anchor,
   ...props
 }: PopoverPrimitive.Popup.Props &
-  Pick<PopoverPrimitive.Positioner.Props, "align" | "alignOffset" | "side" | "sideOffset"> &
+  Pick<
+    PopoverPrimitive.Positioner.Props,
+    "align" | "alignOffset" | "side" | "sideOffset" | "anchor"
+  > &
   Pick<PopoverPrimitive.Portal.Props, "keepMounted">) {
   return (
     <PopoverPrimitive.Portal keepMounted={keepMounted}>
@@ -28,6 +34,7 @@ function PopoverContent({
         alignOffset={alignOffset}
         side={side}
         sideOffset={sideOffset}
+        anchor={anchor}
         className="isolate z-50"
       >
         <PopoverPrimitive.Popup

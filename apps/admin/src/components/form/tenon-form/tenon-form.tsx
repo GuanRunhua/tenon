@@ -53,6 +53,7 @@ export function TenonForm<Model>({
   disabled,
   description,
   select,
+  date,
   ...props
 }: TenonFormProps<Model>) {
   return (
@@ -69,6 +70,7 @@ export function TenonForm<Model>({
       disabled={disabled}
       description={description}
       select={select}
+      date={date}
     >
       <FormScope form={form} {...props}>
         {children}
@@ -132,6 +134,7 @@ function FormScope<Model>({
     };
   }, []);
   const hasDraft = useCallback((name: string) => drafts.current.get(name)?.hasDraft() ?? false, []);
+  const getDraftError = useCallback((name: string) => drafts.current.get(name)?.getError?.(), []);
   const scope = useMemo(
     () => ({
       store: form.store,
@@ -140,8 +143,17 @@ function FormScope<Model>({
       autoLabelWidth,
       registerDraft,
       hasDraft,
+      getDraftError,
     }),
-    [form.store, registerPresentation, registerLabelWidth, autoLabelWidth, registerDraft, hasDraft],
+    [
+      form.store,
+      registerPresentation,
+      registerLabelWidth,
+      autoLabelWidth,
+      registerDraft,
+      hasDraft,
+      getDraftError,
+    ],
   );
   // A failed submit through the form moves focus once the fields have rendered their errors.
   const [focusRequest, setFocusRequest] = useState<{
@@ -263,7 +275,11 @@ function focusFirstError(element: HTMLFormElement, draftNames: ReadonlySet<strin
   const controls = [
     ...element.querySelectorAll('[aria-invalid="true"]:not([aria-hidden="true"])'),
   ].filter((control) => control instanceof HTMLElement);
-  const drafted = controls.filter((control) => draftNames.has(control.getAttribute("name") ?? ""));
+  const drafted = controls.filter(
+    (control) =>
+      draftNames.has(control.getAttribute("name") ?? "") ||
+      draftNames.has(control.closest("[data-form-name]")?.getAttribute("data-form-name") ?? ""),
+  );
   if (focusFirstReachable(drafted) || focusFirstReachable(controls)) {
     return;
   }

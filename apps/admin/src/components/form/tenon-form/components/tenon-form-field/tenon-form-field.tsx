@@ -40,7 +40,7 @@ export type TenonControlAssociations = {
 };
 export type TenonFormItemPresentationProps<Value = unknown, Name extends string = string> = Omit<
   TenonFormConfig,
-  "description" | "select"
+  "description" | "select" | "date"
 > & {
   label: ReactNode;
   required?: boolean;
@@ -228,6 +228,7 @@ function ItemPresentation<Value, Name extends string>({
   return (
     <Field
       data-form-field=""
+      data-form-name={name}
       data-form-layout={profile.layout}
       data-form-effective-layout={effectiveLayout}
       data-form-label-align={profile.labelAlign}

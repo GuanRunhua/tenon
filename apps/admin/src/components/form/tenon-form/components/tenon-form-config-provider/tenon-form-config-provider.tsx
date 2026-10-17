@@ -11,7 +11,7 @@ export function TenonFormConfigProvider({
   ...config
 }: TenonFormConfig & { children: ReactNode }) {
   const parent = useContext(TenonFormConfigContext);
-  const { description, select, ...leaves } = config;
+  const { description, select, date, ...leaves } = config;
   const declaration: TenonFormConfig = { ...parent };
   for (const key of Object.keys(leaves)) {
     const value: unknown = Reflect.get(leaves, key);
@@ -20,6 +20,10 @@ export function TenonFormConfigProvider({
     }
   }
   declaration.description = resolveDescriptionConfig(parent.description, description);
+  declaration.date = {
+    format: date?.format ?? parent.date?.format,
+    timeZone: date?.timeZone ?? parent.date?.timeZone,
+  };
   declaration.select = { virtual: select?.virtual ?? parent.select?.virtual };
   return (
     <TenonFormConfigContext.Provider value={declaration}>

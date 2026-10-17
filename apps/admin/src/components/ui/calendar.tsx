@@ -3,7 +3,14 @@
 import { RiArrowLeftSLine, RiArrowRightSLine, RiArrowDownSLine } from "@remixicon/react";
 import { cn } from "cn";
 import * as React from "react";
-import { DayPicker, getDefaultClassNames, type DayButton, type Locale } from "react-day-picker";
+import {
+  DayPicker,
+  getDefaultClassNames,
+  useDayPicker,
+  type DayButton,
+  type Locale,
+  type Root,
+} from "react-day-picker";
 
 import { Button, buttonVariants } from "#/components/ui/button.tsx";
 
@@ -113,9 +120,7 @@ function Calendar({
         ...classNames,
       }}
       components={{
-        Root: ({ className, rootRef, ...props }) => {
-          return <div data-slot="calendar" ref={rootRef} className={cn(className)} {...props} />;
-        },
+        Root: CalendarRoot,
         Chevron: ({ className, orientation, ...props }) => {
           if (orientation === "left") {
             return <RiArrowLeftSLine className={cn("size-4", className)} {...props} />;
@@ -127,7 +132,7 @@ function Calendar({
 
           return <RiArrowDownSLine className={cn("size-4", className)} {...props} />;
         },
-        DayButton: ({ ...props }) => <CalendarDayButton locale={locale} {...props} />,
+        DayButton: CalendarDayButton,
         WeekNumber: ({ children, ...props }) => {
           return (
             <td {...props}>
@@ -144,6 +149,12 @@ function Calendar({
   );
 }
 
+// Stable component identities retain focused DOM when Calendar props or month count change.
+function CalendarRoot({ className, rootRef, ...props }: React.ComponentProps<typeof Root>) {
+  return <div data-slot="calendar" ref={rootRef} className={cn(className)} {...props} />;
+}
+
+// Read the current locale without recreating the component that owns the focused day.
 function CalendarDayButton({
   className,
   day,
@@ -151,6 +162,7 @@ function CalendarDayButton({
   locale,
   ...props
 }: React.ComponentProps<typeof DayButton> & { locale?: Partial<Locale> }) {
+  const { dayPickerProps } = useDayPicker();
   const defaultClassNames = getDefaultClassNames();
 
   const ref = React.useRef<HTMLButtonElement>(null);
@@ -165,7 +177,7 @@ function CalendarDayButton({
       ref={ref}
       variant="ghost"
       size="icon"
-      data-day={day.date.toLocaleDateString(locale?.code)}
+      data-day={day.date.toLocaleDateString((locale ?? dayPickerProps.locale)?.code)}
       data-selected-single={
         modifiers.selected &&
         !modifiers.range_start &&

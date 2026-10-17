@@ -24,7 +24,20 @@
     "removeValue": "Remove {{name}}",
     "moreSelected": "{{count}} more selected",
     "incompleteNumber": "Enter a complete number.",
-    "optionsNotLoaded": "Options have not loaded yet."
+    "optionsNotLoaded": "Options have not loaded yet.",
+    "date": {
+      "from": "Start date",
+      "to": "End date",
+      "clear": "Clear dates",
+      "open": "Open calendar",
+      "invalid": "Enter a complete date, for example {{example}}.",
+      "incomplete": "Choose both a start and an end date.",
+      "order": "End date must be on or after start date.",
+      "bounds": "Choose a date within the allowed range.",
+      "interval": "No dates are available: the minimum is after the maximum.",
+      "configuration": "The date format, time zone or bounds are invalid.",
+      "unsupported": "This day cannot be safely written as a Date in this time zone. Choose another day."
+    }
   },
   "feedback": {
     "loading": "Loading…"

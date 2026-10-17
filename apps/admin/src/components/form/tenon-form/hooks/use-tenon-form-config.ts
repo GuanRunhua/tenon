@@ -4,6 +4,8 @@ import { DEFAULT_FORM_PRESENTATION } from "#/components/form/form-presentation/h
 import type { FormPresentationProfile } from "#/components/form/form-presentation/hooks/use-form-presentation.ts";
 import { useAppearance } from "#/hooks/use-appearance.ts";
 
+import type { TenonDateConfig } from "../types/tenon-form-date.types.ts";
+
 export type TenonDescriptionConfig =
   | { type?: "text"; position?: "label-block-end" | "control-block-end" }
   | { type: "tooltip"; position?: "label-inline-end" | "control-inline-end" };
@@ -14,6 +16,7 @@ export type TenonFormConfig = Omit<FormPresentationProfile, "labelWidth"> & {
   disabled?: boolean;
   description?: TenonDescriptionConfig;
   select?: { virtual?: boolean };
+  date?: TenonDateConfig;
 };
 export const TenonFormConfigContext = createContext<TenonFormConfig>({});
 
@@ -47,5 +50,6 @@ export function useTenonFormConfig() {
     disabled: declaration.disabled ?? false,
     description: declaration.description ?? { type: "text", position: "control-block-end" },
     select: { virtual: declaration.select?.virtual ?? false },
+    date: declaration.date ?? {},
   };
 }

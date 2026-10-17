@@ -297,6 +297,32 @@
       "rawHint": "保留 undefined、null 及原始顺序，不过滤、不补零。这组夹具只展示投影，不加入合计。",
       "chooseCountry": "请选择国家",
       "chooseCity": "请选择城市"
+    },
+    "date": "日期",
+    "date-range": "日期范围",
+    "dateFields": {
+      "form": "日期选择",
+      "rangeForm": "日期范围选择",
+      "configuration": "Provider 配置 dd/MM/yyyy 和 Australia/Sydney。Form 按属性继承；字符串字段仅覆盖自己的格式。",
+      "format": "Form 日期格式（留空继承）",
+      "timeZone": "Form 时区（留空继承）",
+      "allowClear": "允许清除",
+      "bounds": "将有界字符串日期限制在 2026 年 2 月",
+      "nativeDate": "原生 Date",
+      "stringDate": "日历字符串",
+      "bounded": "有界日历日期",
+      "nativeRange": "原生 Date 范围",
+      "stringRange": "日历字符串范围",
+      "nativeDescription": "初始 Date 包含时间和毫秒。展示不会改写时间戳；编辑才会写入所选日期的起点。",
+      "rangeDescription": "日历第一次点击发布半范围，第二次点击排序并完成。手动输入的倒序范围保持无效。",
+      "stringDescription": "yyyy-MM-dd 字符串在不同时区保持同一天。此字段仅设置自己的展示格式。",
+      "recovery": "失败与恢复",
+      "recoveryDescription": "尝试未完成文本、不存在的日期或倒序范围。修复前无法提交；相同值的重置也会清除草稿。",
+      "malformed": "加载异常模型",
+      "historical": "尝试历史 Date 拒绝",
+      "historicalDescription": "选择历史场景后，在原生 Date 字段输入 0099-01-01。纽约历史秒偏移无法安全写入：保留旧模型并阻止提交。输入 2026-02-01 或清除即可恢复。字符串模式保留历史日历日期。",
+      "modelDescription": "原生值以 JSON 展示，Date 在此序列化为时间戳字符串。下方类型来自序列化前的真实值。",
+      "types": "JSON 序列化前的实际模型类型"
     }
   }
 }

@@ -11,7 +11,7 @@ import type {
   ValidationErrorMap,
 } from "@tanstack/react-form";
 import type { QueryKey } from "@tanstack/react-query";
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -19,6 +19,10 @@ import {
   TenonFormCheckbox as CheckboxControl,
   formatCheckboxReadOnly,
 } from "../components/tenon-form-checkbox/tenon-form-checkbox.tsx";
+import {
+  TenonFormDatePicker as DateControl,
+  formatDateReadOnly,
+} from "../components/tenon-form-date-picker/tenon-form-date-picker.tsx";
 import { createTenonFormDependency } from "../components/tenon-form-dependency/tenon-form-dependency.tsx";
 import { TenonFormField } from "../components/tenon-form-field/tenon-form-field.tsx";
 import type {
@@ -51,6 +55,11 @@ import {
   formatTextareaReadOnly,
 } from "../components/tenon-form-textarea/tenon-form-textarea.tsx";
 import type {
+  DateFieldName,
+  DateMode,
+  TenonFormDateProps,
+} from "../types/tenon-form-date.types.ts";
+import type {
   BooleanFieldName,
   MultipleSelectFieldName,
   NumberReadOnlyMode,
@@ -66,7 +75,12 @@ import type {
   TenonFormTextareaProps,
   TextFieldName,
 } from "../types/tenon-form-fields.types.ts";
+import { formatCalendarDate } from "../utils/date-format.util.ts";
+import { createDateValidator, createDateAsyncValidator } from "../utils/date-validation.util.ts";
+import { getDateValueIssue, resolveDateBounds } from "../utils/date-value.util.ts";
+import type { DateIssue } from "../utils/date-value.util.ts";
 import { hasContent } from "../utils/react-node.util.ts";
+import { useTenonDateConfig } from "./use-tenon-date-config.ts";
 import { useTenonFormScope } from "./use-tenon-form-scope.ts";
 
 // Selects the errors an Item's row shows from its field's error map. Only NumberInput narrows it,
@@ -464,6 +478,146 @@ export function useTenonFormFields<
         </FieldErrorsContext.Provider>
       );
     }
+    // The two public members share only calendar interaction and native validator composition.
+    function createDateMember<IsRange extends boolean>(isRange: IsRange) {
+      return function TenonDateMember<
+        const Name extends DeepKeys<Model> &
+          (DateFieldName<Model, IsRange, "date"> | DateFieldName<Model, IsRange, "string">),
+        OnMount extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+        OnChange extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+        OnChangeAsync extends
+          | undefined
+          | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+        OnBlur extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+        OnBlurAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+        OnSubmit extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+        OnSubmitAsync extends
+          | undefined
+          | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+        OnDynamic extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+        OnDynamicAsync extends
+          | undefined
+          | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      >(
+        props: TenonFormFieldOptions<
+          Name,
+          OnMount,
+          OnChange,
+          OnChangeAsync,
+          OnBlur,
+          OnBlurAsync,
+          OnSubmit,
+          OnSubmitAsync,
+          OnDynamic,
+          OnDynamicAsync
+        > &
+          DateMode<Model, Name, IsRange> &
+          TenonFormDateProps<IsRange>,
+      ) {
+        const { t } = useTranslation(["common"]);
+        // A generated async guard must retain this pass's caller sync result, not its old intrinsic slot.
+        const syncSubmit = useRef<{ business: unknown; value: unknown } | undefined>(undefined);
+        const {
+          valueType = "date",
+          allowClear = false,
+          format,
+          timeZone,
+          minDate,
+          maxDate,
+          placeholder,
+          autoFocus,
+          slotProps,
+          renderReadOnly,
+          validators,
+          ...options
+        } = props;
+        const config = useTenonDateConfig({ format, timeZone });
+        const bounds = config.issue
+          ? { issue: config.issue }
+          : resolveDateBounds(minDate, maxDate, config.timeZone);
+        const { getDraftError } = useTenonFormScope(form.store);
+        // Stable per language and format, so the control's draft registration does not churn.
+        const getMessage = useCallback(
+          (issue: DateIssue) =>
+            t(`form.date.${issue}`, {
+              example: config.compiled
+                ? formatCalendarDate("2026-02-01", config.compiled)
+                : "yyyy-mm-dd",
+            }),
+          [t, config.compiled],
+        );
+        const check = (value: unknown) => {
+          const draftError = getDraftError(options.name);
+          if (draftError) {
+            return draftError;
+          }
+          const issue =
+            config.issue ?? getDateValueIssue(value, isRange, valueType, config.timeZone, bounds);
+          return issue ? getMessage(issue) : undefined;
+        };
+        return (
+          <TenonFormItem
+            {...options}
+            validators={{
+              ...validators,
+              onMount: validators?.onMount,
+              onChange: createDateValidator<Model, Name>(validators?.onChange, check),
+              onChangeAsync: validators?.onChangeAsync
+                ? createDateAsyncValidator<Model, Name>(validators.onChangeAsync, check)
+                : undefined,
+              onBlur: createDateValidator<Model, Name>(validators?.onBlur, check),
+              onBlurAsync: validators?.onBlurAsync
+                ? createDateAsyncValidator<Model, Name>(validators.onBlurAsync, check)
+                : undefined,
+              onSubmit: createDateValidator<Model, Name>(
+                validators?.onSubmit,
+                check,
+                (business, value) => {
+                  syncSubmit.current = { business, value };
+                },
+              ),
+              onSubmitAsync: createDateAsyncValidator<Model, Name>(
+                validators?.onSubmitAsync,
+                check,
+                (value) =>
+                  Object.is(syncSubmit.current?.value, value)
+                    ? syncSubmit.current?.business
+                    : undefined,
+              ),
+              onDynamic: validators?.onDynamic
+                ? createDateValidator<Model, Name>(validators.onDynamic, check)
+                : undefined,
+              onDynamicAsync: validators?.onDynamicAsync
+                ? createDateAsyncValidator<Model, Name>(validators.onDynamicAsync, check)
+                : undefined,
+            }}
+            renderReadOnly={
+              renderReadOnly ??
+              (({ value }) =>
+                formatDateReadOnly(value, isRange, valueType, config, getMessage("invalid")))
+            }
+          >
+            {(binding) => (
+              <DateControl
+                key={`${options.name}:${valueType}:${config.pattern}:${config.locale.code}:${config.timeZone}:${binding.controlProps.disabled}`}
+                {...binding}
+                config={config}
+                bounds={bounds}
+                getMessage={getMessage}
+                isRange={isRange}
+                valueType={valueType}
+                allowClear={allowClear}
+                placeholder={placeholder}
+                autoFocus={autoFocus}
+                slotProps={slotProps}
+              />
+            )}
+          </TenonFormItem>
+        );
+      };
+    }
+    const TenonFormDatePicker = createDateMember(false);
+    const TenonFormDateRangePicker = createDateMember(true);
     // Select takes a single or multiple name, typed options or an async source, and keeps the
     // names it has seen for selected values across searches and read-only switches. Its option type
     // comes from `options` or the source's `transform`; `const` keeps inline option values literal,
@@ -579,6 +733,8 @@ export function useTenonFormFields<
       TenonFormSwitch,
       TenonFormSelect,
       TenonFormNumberInput,
+      TenonFormDatePicker,
+      TenonFormDateRangePicker,
     };
   }, [form]);
 }

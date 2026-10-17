@@ -1,4 +1,3 @@
-import { isStandardSchemaValidator, standardSchemaValidators } from "@tanstack/react-form";
 import type { DeepKeys, DeepValue, FieldValidateFn, FieldValidateOrFn } from "@tanstack/react-form";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -15,6 +14,7 @@ import type {
   TenonFormNumberFormat,
   TenonFormNumberInputProps,
 } from "../../types/tenon-form-fields.types.ts";
+import { runFieldValidator } from "../../utils/field-validator.util.ts";
 import { isNumberFieldValue } from "../../utils/field-value.util.ts";
 import type { TenonControlAssociations } from "../tenon-form-field/tenon-form-field.tsx";
 import { TenonFormValueSymbol } from "../tenon-form-value-symbol/tenon-form-value-symbol.tsx";
@@ -154,21 +154,7 @@ export function createDraftSubmitCheck<Model, Name extends DeepKeys<Model>>(
   hasDraft: () => boolean,
   message: string,
 ): FieldValidateFn<Model, Name, DeepValue<Model, Name>> {
-  return (props) => {
-    if (hasDraft()) {
-      return message;
-    }
-    if (validate === undefined) {
-      return undefined;
-    }
-    if (isStandardSchemaValidator(validate)) {
-      return standardSchemaValidators.validate(
-        { value: props.value, validationSource: "field" },
-        validate,
-      );
-    }
-    return validate(props);
-  };
+  return (props) => (hasDraft() ? message : runFieldValidator(validate, props));
 }
 
 // Read-only shows the number as the input would, rounding, grouping, prefix and suffix included, and

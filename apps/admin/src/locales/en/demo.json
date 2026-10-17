@@ -297,6 +297,32 @@
       "rawHint": "Keep undefined, null and original order. Do not filter or fill zero. This fixture is separate from the total.",
       "chooseCountry": "Choose a country",
       "chooseCity": "Choose a city"
+    },
+    "date": "Date",
+    "date-range": "Date range",
+    "dateFields": {
+      "form": "Date picker",
+      "rangeForm": "Date range picker",
+      "configuration": "Provider: dd/MM/yyyy and Australia/Sydney. Form overrides merge each setting; the string field overrides only its format.",
+      "format": "Form date format (empty inherits)",
+      "timeZone": "Form time zone (empty inherits)",
+      "allowClear": "Allow clearing",
+      "bounds": "Limit the bounded string field to February 2026",
+      "nativeDate": "Native Date",
+      "stringDate": "Calendar string",
+      "bounded": "Bounded calendar date",
+      "nativeRange": "Native Date range",
+      "stringRange": "Calendar string range",
+      "nativeDescription": "The initial Date includes time and milliseconds. Displaying it does not change that timestamp; editing writes the selected day start.",
+      "rangeDescription": "The first calendar click publishes a half range. The second completes and sorts it. Typed reversed endpoints remain invalid.",
+      "stringDescription": "Canonical yyyy-MM-dd strings keep their day across time zones. This field sets only its own display format.",
+      "recovery": "Failure and recovery",
+      "recoveryDescription": "Try incomplete text, an impossible date or a reversed range. Submit is blocked until repaired. Reset also retires an equal-value draft.",
+      "malformed": "Load malformed model",
+      "historical": "Try historical Date rejection",
+      "historicalDescription": "After choosing the historical setup, type 0099-01-01 in the native Date field. New York’s historical seconds offset cannot be written safely: the prior model is preserved and submission is blocked. Type 2026-02-01 or clear to recover. String mode retains the historical calendar day.",
+      "modelDescription": "Native values shown as JSON; Date timestamps serialize here. Runtime kinds below are observed before serialization.",
+      "types": "Actual model types before JSON serialization"
     }
   }
 }
