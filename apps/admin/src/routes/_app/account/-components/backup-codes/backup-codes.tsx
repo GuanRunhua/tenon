@@ -1,35 +1,18 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "#/components/ui/button.tsx";
 import { DialogFooter } from "#/components/ui/dialog.tsx";
-import { Textarea } from "#/components/ui/textarea.tsx";
+import { CopyButton } from "#/routes/_app/-components/copy-button/copy-button.tsx";
 
 type BackupCodesProps = { codes: string[]; onDone: () => void };
 
-// Codes live only in this dialog; closing removes their sole presentation owner.
+// Codes live only in this dialog; closing removes their sole presentation owner. A clipboard failure
+// opens the selected codes below the actions for manual copying.
 export function BackupCodes({ codes, onDone }: BackupCodesProps) {
   const { t } = useTranslation(["account", "common"]);
-  const [copyState, setCopyState] = useState<"idle" | "copied" | "fallback">("idle");
-  const fallback = useRef<HTMLTextAreaElement>(null);
+  const [fallbackSlot, setFallbackSlot] = useState<HTMLDivElement | null>(null);
   const text = codes.join("\n");
-  const copyFeedback = {
-    idle: "",
-    copied: t("twoFactor.copied"),
-    fallback: t("twoFactor.copyFallback"),
-  }[copyState];
-  async function copyCodes() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopyState("copied");
-    } catch {
-      setCopyState("fallback");
-      requestAnimationFrame(() => {
-        fallback.current?.focus();
-        fallback.current?.select();
-      });
-    }
-  }
   function downloadCodes() {
     const url = URL.createObjectURL(new Blob([text + "\n"], { type: "text/plain;charset=utf-8" }));
     const anchor = document.createElement("a");
@@ -53,26 +36,18 @@ export function BackupCodes({ codes, onDone }: BackupCodesProps) {
         ))}
       </ul>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" onClick={() => void copyCodes()}>
+        <CopyButton
+          value={text}
+          label={t("twoFactor.backupCodes")}
+          fallbackContainer={fallbackSlot}
+        >
           {t("twoFactor.copyCodes")}
-        </Button>
+        </CopyButton>
         <Button type="button" variant="outline" onClick={downloadCodes}>
           {t("twoFactor.downloadCodes")}
         </Button>
       </div>
-      <p role="status" className="text-sm text-muted-foreground">
-        {copyFeedback}
-      </p>
-      {copyState === "fallback" && (
-        <Textarea
-          ref={fallback}
-          readOnly
-          value={text}
-          aria-label={t("twoFactor.backupCodes")}
-          autoCapitalize="none"
-          spellCheck={false}
-        />
-      )}
+      <div ref={setFallbackSlot} className="empty:hidden" />
       <DialogFooter>
         <Button type="button" onClick={onDone}>
           {t("twoFactor.done")}

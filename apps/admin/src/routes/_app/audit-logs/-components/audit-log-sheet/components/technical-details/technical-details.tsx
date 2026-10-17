@@ -1,14 +1,12 @@
 import { Collapsible } from "@base-ui/react/collapsible";
 import { RiArrowDownSLine } from "@remixicon/react";
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "#/components/ui/button.tsx";
+import { Descriptions } from "#/routes/_app/-components/descriptions/descriptions.tsx";
+import type { DescriptionsItem } from "#/routes/_app/-components/descriptions/descriptions.tsx";
 import { describeUserAgent } from "#/routes/_app/-utils/user-agent.util.ts";
 import type { AuditLog } from "@tenon/contracts";
-
-import { DetailEntry } from "../detail-entry/detail-entry.tsx";
-import { CopyableId } from "./components/copyable-id/copyable-id.tsx";
 
 type TechnicalDetailsProps = { log: AuditLog };
 
@@ -17,19 +15,29 @@ type TechnicalDetailsProps = { log: AuditLog };
 export function TechnicalDetails({ log }: TechnicalDetailsProps) {
   const { t } = useTranslation(["audit-log"]);
   const notRecorded = <span className="text-muted-foreground">{t("sheet.notRecorded")}</span>;
-  // Admins read the device label and, as the recorded technical value, the raw agent beneath it.
-  const device = describeUserAgent(log.userAgent);
-  let deviceValue: ReactNode = notRecorded;
-  if (log.userAgent && device) {
-    deviceValue = (
-      <>
-        <div>{device}</div>
-        <div className="mt-0.5 text-xs break-words text-muted-foreground">{log.userAgent}</div>
-      </>
-    );
-  } else if (log.userAgent) {
-    deviceValue = <span className="break-words">{log.userAgent}</span>;
-  }
+  // An exact identifier tells apart equal names; an anonymous actor and a rejected creation have none.
+  const ids = (["actorId", "targetId", "requestId"] as const).filter((key) => log[key] !== null);
+  const items: DescriptionsItem<AuditLog>[] = [
+    ...ids.map((key) => ({ key, label: t(`sheet.${key}`), mono: true, copyable: true })),
+    { key: "ipAddress", label: t("sheet.ipAddress"), mono: true, empty: notRecorded },
+    {
+      key: "userAgent",
+      label: t("sheet.device"),
+      empty: notRecorded,
+      // Admins read the device label and, as the recorded technical value, the raw agent beneath it.
+      render: ({ userAgent }) => {
+        const device = describeUserAgent(userAgent);
+        return device ? (
+          <>
+            <div>{device}</div>
+            <div className="mt-0.5 text-xs break-words text-muted-foreground">{userAgent}</div>
+          </>
+        ) : (
+          <span className="break-words">{userAgent}</span>
+        );
+      },
+    },
+  ];
   return (
     <Collapsible.Root className="border-t pt-1">
       <h3>
@@ -53,29 +61,7 @@ export function TechnicalDetails({ log }: TechnicalDetailsProps) {
         </Collapsible.Trigger>
       </h3>
       <Collapsible.Panel className="-mx-1 h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity] duration-180 ease-out data-ending-style:h-0 data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:h-0 data-starting-style:opacity-0 motion-reduce:transition-none">
-        <dl className="grid px-1 text-sm">
-          {log.actorId !== null && (
-            <DetailEntry label={t("sheet.actorId")}>
-              <CopyableId value={log.actorId} label={t("sheet.actorId")} />
-            </DetailEntry>
-          )}
-          {log.targetId !== null && (
-            <DetailEntry label={t("sheet.targetId")}>
-              <CopyableId value={log.targetId} label={t("sheet.targetId")} />
-            </DetailEntry>
-          )}
-          <DetailEntry label={t("sheet.requestId")}>
-            <CopyableId value={log.requestId} label={t("sheet.requestId")} />
-          </DetailEntry>
-          <DetailEntry label={t("sheet.ipAddress")}>
-            {log.ipAddress ? (
-              <span className="font-mono text-xs break-all">{log.ipAddress}</span>
-            ) : (
-              notRecorded
-            )}
-          </DetailEntry>
-          <DetailEntry label={t("sheet.device")}>{deviceValue}</DetailEntry>
-        </dl>
+        <Descriptions data={log} items={items} labelWidth="10rem" className="px-1" />
       </Collapsible.Panel>
     </Collapsible.Root>
   );

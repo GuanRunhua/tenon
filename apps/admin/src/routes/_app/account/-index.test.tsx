@@ -49,6 +49,7 @@ afterEach(async () => {
   document.body.replaceChildren();
   vi.mocked(startPageLoad).mockReset();
   vi.restoreAllMocks();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -447,7 +448,10 @@ it("blocks an open device confirmation after a failed background read and restor
 
 it("keeps a dirty draft on background account updates and canceled section navigation; save refreshes live presentation", async () => {
   const router = await mount();
-  expect(document.body.textContent).toContain("Oct 14, 2026");
+  // The relative last sign-in keeps the recorded date in its hover title, whatever today is.
+  expect(
+    document.querySelector('time[datetime="2026-10-14T00:00:00.000Z"]')?.getAttribute("title"),
+  ).toMatch(/^Oct 14, 2026, /);
   const input = await changeName("Local draft");
   expect(input.required).toBe(true);
   input.focus();
@@ -709,6 +713,20 @@ it("announces a confirmed password change through the shared success message", a
     document.querySelector<HTMLButtonElement>('button[type="submit"]')?.click(),
   );
   await vi.waitFor(() => expect(success).toHaveBeenCalledWith("Your password was changed."));
+});
+
+it("reads the Profile's last sign-in relatively, keeping the full time on hover", async () => {
+  vi.setSystemTime(new Date("2026-10-14T00:05:30Z"));
+  await mount();
+  const time = await vi.waitFor(() => {
+    const node = document.querySelector('time[datetime="2026-10-14T00:00:00.000Z"]');
+    if (!node) {
+      throw new Error("Expected the last sign-in time");
+    }
+    return node;
+  });
+  expect(time.parentElement?.textContent).toBe("Last sign-in: 5 minutes ago");
+  expect(time.getAttribute("title")).toMatch(/^Oct 14, 2026, /);
 });
 
 it("validates an empty Profile name with form feedback instead of native constraint UI", async () => {

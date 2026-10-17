@@ -354,5 +354,148 @@
       "motion": "Duplicate feedback uses the accepted 600ms scale rebound. Reduced motion keeps static emphasis and text.",
       "modelDescription": "The actual native string[] or null model; pending input stays outside it."
     }
+  },
+  "displayDemo": {
+    "introduction": "Descriptions, value text, and empty and result states on synthetic records. Nothing here reads or writes business data.",
+    "stagesLabel": "Display component stages",
+    "stages": {
+      "descriptions": "Descriptions",
+      "value-text": "Value text",
+      "empty-result": "Result & empty"
+    },
+    "fields": {
+      "name": "Name",
+      "email": "Email",
+      "status": "Status",
+      "roles": "Roles",
+      "createdAt": "Created at",
+      "lastSignInAt": "Last sign-in",
+      "twoFactor": "Two-factor authentication",
+      "emailVerified": "Email verified",
+      "balance": "Balance",
+      "notes": "Notes",
+      "never": "Never"
+    },
+    "statuses": {
+      "active": "Active",
+      "disabled": "Disabled",
+      "setupRequired": "Password setup required"
+    },
+    "verified": {
+      "true": "Verified",
+      "false": "Unverified"
+    },
+    "sheet": {
+      "title": "Reset sign-in methods",
+      "outcome": "Succeeded",
+      "eventInformation": "Event information",
+      "technicalDetails": "Technical details",
+      "actorId": "Actor ID",
+      "targetId": "Target ID",
+      "requestId": "Request ID",
+      "ipAddress": "IP address",
+      "device": "Initiating device",
+      "notRecorded": "Not recorded",
+      "twoFactorCleared": "Two-factor authentication cleared",
+      "passkeysRemoved": "Passkeys removed",
+      "revokedSessionCount": "Sessions signed out"
+    },
+    "descriptions": {
+      "sheetTitle": "Detail sheet · labelWidth=\"10rem\"",
+      "sheetDescription": "The operation log's Event information and Technical details as item configuration: one column with hairlines between rows. The sheet passes the same fixed label width to every section so they align; switch to automatic to compare.",
+      "labelWidth": "Label width",
+      "labelFixed": "10rem (fixed)",
+      "labelAuto": "Automatic",
+      "pageTitle": "Detail page · columns: 3",
+      "pageDescription": "A full-width record. A number is a maximum: a column drops whenever each would be narrower than 20rem. Without labelWidth the label column fits the widest label, aligned down each column, up to 40% of a cell.",
+      "mapTitle": "Explicit map · { base: 1, \"2xl\": 2, \"5xl\": 3 }",
+      "mapDescription": "Exact counts per container width on the Tailwind container scale (2xl is 42rem, 5xl is 64rem), at page-sized steps so cells stay wide enough for labels beside values.",
+      "layoutTitle": "Layout · layout=\"vertical\"",
+      "layoutDescription": "A vertical block puts every label above its value at any width, for long values or summary cards. An item's layout overrides its block's, so one long note stacks inside a horizontal block.",
+      "verticalBlock": "Block · layout=\"vertical\", columns: 3",
+      "verticalItem": "Item · notes with layout: \"vertical\" and span: \"full\", columns: 2",
+      "longNote": "Prefers email over phone calls. Keep the Billing viewer role until the quarterly reconciliation ends, then remove it and confirm with the finance team.",
+      "labelWrapTitle": "One-line labels · labelWrap={false}",
+      "labelWrapDescription": "By default a label wraps beyond 40% of its cell. labelWrap={false} keeps every label on one line, up to 60% of a cell; past that the whole block stacks labels above values. Choose a width to compare.",
+      "labelWrapDefault": "Default · labels wrap",
+      "labelWrapOneLine": "labelWrap={false} · one-line labels",
+      "otherSessions": "Sessions signed out on other devices",
+      "widthsTitle": "Container widths",
+      "widthsDescription": "Columns follow the block's own width, not the window's. 360 and 420px are sheet widths, where labels stack once a cell is narrower than 20rem; frames wider than the page scroll inside their row.",
+      "containerWidth": "Container width",
+      "automatic": "Automatic · columns: 3",
+      "explicit": "Explicit · { base: 1, \"2xl\": 2, \"5xl\": 3 }"
+    },
+    "valueText": {
+      "copyTitle": "Copy",
+      "copyDescription": "One copy component for every copy action. Icon-only swaps to a check with a “Copied” tooltip; labelled swaps its text and icon. Both reset after 2 seconds and announce politely. Without clipboard access, a selected read-only textarea with a hint offers manual copying.",
+      "simulateCopyFailure": "Simulate clipboard failure",
+      "iconOnly": "Icon-only · copyable Descriptions items",
+      "labelled": "Labelled · backup codes",
+      "backupCodes": "Backup codes",
+      "copyAll": "Copy all",
+      "maskedTitle": "Masked text",
+      "maskedDescription": "Display only. With the full value on the page, the toggle reveals it locally; with a caller's reveal function, the first reveal loads the value, with inline loading and a retryable error.",
+      "simulateRevealFailure": "Simulate reveal failure",
+      "localReveal": "Local reveal · credential slip",
+      "fetchedReveal": "Masked ends and caller-fetched reveal",
+      "mobileOnPage": "Mobile · on the page",
+      "mobileFetched": "Mobile · loaded on reveal",
+      "mobileName": "mobile number",
+      "relativeTitle": "Relative time",
+      "relativeDescription": "Samples around the moment this page opened, on the browser clock and time zone. Under a minute reads just now; under an hour floors to minutes; under a day floors to hours; then calendar days; from the cutoff only the date shows. Hover a value for the full date and time; the text refreshes every minute.",
+      "cutoff": "Cutoff",
+      "cutoffDays": "{{days}} days",
+      "stored": "Stored value",
+      "offset": "Offset when opened",
+      "shown": "Shown",
+      "usersTitle": "Users list · last sign-in",
+      "usersDescription": "The first consumer: the Users list's last sign-in column with relative: true. An empty value reads Never."
+    },
+    "emptyResult": {
+      "tableTitle": "Table empty states",
+      "tableDescription": "Built on shadcn Empty. No data can offer a create action; a filtered empty result offers Clear filters.",
+      "noDataCase": "No data · create action",
+      "filteredCase": "Filtered · Clear filters",
+      "noUsers": "No users yet",
+      "newUser": "New user",
+      "popupTitle": "Compact empty states in popups",
+      "popupDescription": "Small popups use the compact size: no media box, a 20px muted icon, 24px vertical padding, a 12px description and a small action. Clear it to compare with the default size.",
+      "compact": "Compact size",
+      "permissions": "Permissions",
+      "permissionsNote": "Choose what this role can do.",
+      "permissionsSearch": "Search permissions, modules or keys",
+      "noPermissions": "No matching permissions",
+      "permissionsDescription": "Change your search or review all permissions.",
+      "resultTitle": "Result",
+      "resultDescription": "An outcome rendered through Empty. The 403 and 404 pages use it; each preset has an icon and a default title, and the title, description and actions are all overridable.",
+      "accessCase": "Access page · 403",
+      "notFoundCase": "Unknown address · 404",
+      "presetsTitle": "Presets with overrides",
+      "presets": {
+        "success": {
+          "title": "Role created",
+          "description": "Operations Lead is ready. Assign it to users from the Users page.",
+          "primary": "Assign users",
+          "action": "Create another"
+        },
+        "error": {
+          "title": "Couldn't import users",
+          "description": "3 rows failed validation, so nothing was imported.",
+          "primary": "Try again",
+          "action": "Download report"
+        },
+        "info": {
+          "title": "Export is being prepared",
+          "description": "We'll email the file when it's ready. You can leave this page.",
+          "action": "Back to list"
+        },
+        "warning": {
+          "title": "Some permissions were skipped",
+          "description": "2 permissions no longer exist and weren't assigned.",
+          "action": "Review role"
+        }
+      }
+    }
   }
 }

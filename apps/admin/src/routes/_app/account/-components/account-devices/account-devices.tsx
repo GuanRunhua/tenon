@@ -13,6 +13,7 @@ import {
 } from "#/components/ui/alert-dialog.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty.tsx";
 import { useGetSessions } from "#/lib/apis/account/get-sessions.api.ts";
 import { useRevokeOtherSessions } from "#/lib/apis/account/revoke-other-sessions.api.ts";
 import { useRevokeSession } from "#/lib/apis/account/revoke-session.api.ts";
@@ -153,7 +154,14 @@ export function AccountDevices() {
         </p>
       )}
       {query.isSuccess && items.length === 0 && (
-        <p className="mt-6 text-sm text-muted-foreground">{t("devices.empty")}</p>
+        <Empty className="mt-6">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <RiComputerLine aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyTitle>{t("devices.empty")}</EmptyTitle>
+          </EmptyHeader>
+        </Empty>
       )}
       <ul className="mt-6 divide-y border-y" aria-label={t("sections.devices")}>
         {items.map((item) => (

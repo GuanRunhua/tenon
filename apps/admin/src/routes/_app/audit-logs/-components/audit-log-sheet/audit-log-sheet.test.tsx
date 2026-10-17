@@ -269,6 +269,19 @@ it("opens Technical details with copyable IDs, the IP and the device", async () 
   ]);
 });
 
+it("fixes every section's label column at 10rem, so Event information, Changes and Technical details align", async () => {
+  const sheet = await mount({
+    ...DISABLE,
+    details: { ...DISABLE.details, revokedSessionCount: 2 },
+  });
+  await act(async () => findTechnicalTrigger(sheet).click());
+  const lists = [...sheet.querySelectorAll("dl")];
+  expect(lists).toHaveLength(3);
+  expect(lists.map((list) => list.style.gridTemplateColumns)).toStrictEqual(
+    lists.map(() => "repeat(1, 10rem minmax(0, 1fr))"),
+  );
+});
+
 it("shows anonymous security failure without empty Changes or Actor ID, and keeps initiating metadata", async () => {
   const sheet = await mount({
     ...DISABLE,

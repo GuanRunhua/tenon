@@ -6,6 +6,14 @@ import { useTranslation } from "react-i18next";
 import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "#/components/ui/empty.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import {
   Select,
@@ -347,30 +355,32 @@ export function PermissionFields({ value, onChange }: PermissionFieldsProps) {
               </div>
             </>
           ) : (
-            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-y-auto p-6 text-center">
-              <h3 className="text-sm font-medium">
-                {t(
-                  isSelectedOnly && value.length === 0
-                    ? "permissionEditor.noSelected"
-                    : "permissionEditor.noMatches",
-                )}
-              </h3>
-              <p className="text-sm text-muted-foreground">
-                {t("permissionEditor.emptyDescription")}
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                className="h-10 pointer-coarse:h-11"
-                onClick={resetFilters}
-              >
-                {t(
-                  isSelectedOnly && value.length === 0
-                    ? "permissionEditor.showAll"
-                    : "permissionEditor.resetFilters",
-                )}
-              </Button>
-            </div>
+            <Empty size="compact" className="min-h-0 overflow-y-auto">
+              <EmptyHeader>
+                <EmptyMedia>
+                  <RiSearchLine aria-hidden="true" />
+                </EmptyMedia>
+                <EmptyTitle>
+                  <h3>
+                    {t(
+                      isSelectedOnly && value.length === 0
+                        ? "permissionEditor.noSelected"
+                        : "permissionEditor.noMatches",
+                    )}
+                  </h3>
+                </EmptyTitle>
+                <EmptyDescription>{t("permissionEditor.emptyDescription")}</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button type="button" variant="outline" size="sm" onClick={resetFilters}>
+                  {t(
+                    isSelectedOnly && value.length === 0
+                      ? "permissionEditor.showAll"
+                      : "permissionEditor.resetFilters",
+                  )}
+                </Button>
+              </EmptyContent>
+            </Empty>
           )}
         </div>
       </div>

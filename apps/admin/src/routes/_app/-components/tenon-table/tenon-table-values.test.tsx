@@ -40,6 +40,9 @@ const DEFINITION = createSearchConfig({
     phase: z.enum(["queued", "ready"]),
     presentation: z.string(),
     "contact.email": z.string(),
+    verified: z.boolean(),
+    confirmed: z.boolean(),
+    lastSeenAt: z.string(),
   }),
   fields: {
     name: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true, sort: true },
@@ -47,6 +50,7 @@ const DEFINITION = createSearchConfig({
     phase: { valueType: VALUE_TYPES.ENUM, search: true },
     "contact.email": { valueType: VALUE_TYPES.TEXT, keyword: true, search: true },
     quantity: { valueType: VALUE_TYPES.NUMBER, sort: true },
+    verified: { valueType: VALUE_TYPES.BOOLEAN, search: true },
   },
   defaultSort: "name",
 });
@@ -66,6 +70,9 @@ const PAGE: Page = {
       phase: "queued",
       presentation: "raw",
       "contact.email": "sam@example.nested",
+      verified: true,
+      confirmed: false,
+      lastSeenAt: "2026-10-02T13:40:54.766Z",
     },
   ],
   pagination: {
@@ -81,6 +88,10 @@ const ENUM_OPTIONS = {
   queued: { label: "common:lists.loading" },
   ready: { label: "common:actions.done", tone: "positive" },
 } satisfies EnumOptions<"queued" | "ready">;
+const BOOLEAN_OPTIONS = {
+  true: { label: "common:actions.done", tone: "positive" },
+  false: { label: "common:actions.cancel", tone: "warning" },
+} satisfies EnumOptions<"true" | "false">;
 const HELPER = createColumnHelper<typeof TENON_TABLE_FEATURES, Page["items"][number]>();
 const COLUMNS = HELPER.columns([
   HELPER.accessor("name", { header: "Name" }),
@@ -112,6 +123,16 @@ const COLUMNS = HELPER.columns([
     meta: { valueType: { type: "enum", options: ENUM_OPTIONS } },
   }),
   HELPER.accessor((row) => row["contact.email"], { id: "contact_email", header: "Path email" }),
+  HELPER.accessor("verified", {
+    header: "Verified",
+    meta: { valueType: { type: "boolean", options: BOOLEAN_OPTIONS } },
+  }),
+  HELPER.accessor("confirmed", { header: "Confirmed", meta: { valueType: "boolean" } }),
+  HELPER.accessor("lastSeenAt", {
+    header: "Last seen",
+    meta: { valueType: { type: "dateTime", timeZone: "UTC", relative: true } },
+  }),
+  HELPER.accessor("id", { header: "Reference", meta: { mono: true, copyable: true } }),
 ]);
 let root: Root | undefined;
 let cache: ReturnType<typeof createQueryClient> | undefined;
@@ -133,6 +154,7 @@ afterEach(async () => {
   root = undefined;
   document.body.replaceChildren();
   vi.restoreAllMocks();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -218,9 +240,10 @@ async function mountValues(memory = false) {
 it.each([false, true])(
   "uses default value cells while custom cells retain presentation and search mode memory=%s",
   async (memory) => {
+    vi.setSystemTime(new Date("2026-10-02T16:10:00Z"));
     const { container } = await mountValues(memory);
     const cells = container.querySelectorAll("tbody td:not([data-spacer])");
-    expect(cells).toHaveLength(10);
+    expect(cells).toHaveLength(14);
     expect(cells[2]?.querySelector("time")?.getAttribute("datetime")).toBe("2026-10-02");
     expect(cells[3]?.textContent).toBe("Oct 2, 2026, 01:40 PM");
     expect(cells[4]?.textContent).toBe("A$123,456,789,012,345,678.90");
@@ -238,6 +261,18 @@ it.each([false, true])(
     expect(cells[1]?.querySelector("mark")).toBeNull();
     expect(cells[9]?.querySelector("mark")?.textContent).toBe("sam");
     expect(cells[5]?.getAttribute("style")).toContain("--col-5-size");
+    expect(cells[10]?.querySelector('[data-slot="badge"]')?.textContent).toBe("Done");
+    expect(
+      cells[10]?.querySelector('[data-slot="badge"]')?.classList.contains("text-success"),
+    ).toBe(true);
+    expect(cells[11]?.textContent).toBe("No");
+    expect(cells[11]?.querySelector('[data-slot="badge"]')).toBeNull();
+    const lastSeen = cells[12]?.querySelector("time");
+    expect(lastSeen?.textContent).toBe("2 hours ago");
+    expect(lastSeen?.getAttribute("datetime")).toBe("2026-10-02T13:40:54.766Z");
+    expect(lastSeen?.getAttribute("title")).toBe("Oct 2, 2026, 01:40:54 PM");
+    expect(cells[13]?.querySelector(".font-mono")?.textContent).toBe("one");
+    expect(cells[13]?.querySelector("button")?.getAttribute("aria-label")).toBe("Copy Reference");
   },
 );
 
@@ -289,7 +324,7 @@ it("keeps enum cells and declared quick/advanced choices on the same map without
     document.querySelectorAll('[role="option"]'),
     (node) => node.textContent,
   );
-  expect(fieldLabels).toStrictEqual(["Name", "Status", "Phase", "Declared path email"]);
+  expect(fieldLabels).toStrictEqual(["Name", "Status", "Phase", "Declared path email", "Verified"]);
   const phase = Array.from(document.querySelectorAll('[role="option"]')).find(
     (node) => node.textContent === "Phase",
   );
@@ -306,4 +341,22 @@ it("keeps enum cells and declared quick/advanced choices on the same map without
   expect(
     Array.from(valuePopup?.querySelectorAll('[role="option"]') ?? [], (node) => node.textContent),
   ).toStrictEqual(["Loading…", "Done"]);
+});
+
+it("labels boolean filter choices with the column's true/false options", async () => {
+  const { container } = await mountValues();
+  const verified = container.querySelector('button[aria-label="Filter Verified"]');
+  if (!(verified instanceof HTMLButtonElement)) {
+    throw new Error("Expected the verified filter");
+  }
+  await act(async () => verified.click());
+  const select = document.querySelector('button[aria-label="Verified"]');
+  if (!(select instanceof HTMLButtonElement)) {
+    throw new Error("Expected the verified choice selector");
+  }
+  await act(async () => select.click());
+  const popup = document.getElementById(select.getAttribute("aria-controls") ?? "");
+  expect(
+    Array.from(popup?.querySelectorAll('[role="option"]') ?? [], (node) => node.textContent),
+  ).toStrictEqual(["Verified: All", "Done", "Cancel"]);
 });

@@ -19,16 +19,20 @@ it("renders selectable server references and translates existing identity after 
     renderToStaticMarkup(
       createElement(I18nextProvider, { i18n }, createElement(ErrorReference, { error: failure })),
     );
-  expect(render()).toContain("Error 10007");
-  expect(render()).toContain("Request server-id");
+  // Text content, as a reader or a selection sees it.
+  const text = (markup: string) => markup.replaceAll(/<[^>]+>/g, "");
+  expect(text(render())).toBe("Error 10007 · Request server-id");
   expect(render()).toContain("select-all");
+  // Labels stay on one line with the start of their value; only the request ID may break.
+  expect(render()).toContain('<span class="whitespace-nowrap">Error 10007</span>');
+  expect(render()).toContain(
+    '<span class="whitespace-nowrap">Request <span class="[overflow-wrap:anywhere] whitespace-normal">server-id</span></span>',
+  );
   await i18n.changeLanguage("zh-CN");
-  expect(render()).toContain("错误编号 10007");
-  expect(render()).toContain("请求编号 server-id");
+  expect(text(render())).toBe("错误编号 10007 · 请求编号 server-id");
+  expect(render()).toContain('<span class="whitespace-nowrap">请求编号 <span');
   const withoutRequest = render(new TenonRemoteException(TENON_ERRORS.INTERNAL_SERVER_ERROR));
-  expect(withoutRequest).toContain("错误编号 10007");
-  expect(withoutRequest).not.toContain("请求编号");
-  expect(withoutRequest).not.toContain(" · ");
+  expect(text(withoutRequest)).toBe("错误编号 10007");
   expect(render(new TenonCommunicationException("network"))).toBe("");
   expect(render(new TypeError("local"))).toBe("");
 });

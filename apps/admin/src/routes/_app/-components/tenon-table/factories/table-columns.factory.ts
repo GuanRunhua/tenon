@@ -6,7 +6,12 @@ import { VALUE_TYPES } from "@tenon/contracts";
 import type { ListFieldKey, SearchConfig, ValueType } from "@tenon/contracts";
 
 import type { TENON_TABLE_FEATURES } from "../constants/tenon-table.constants.ts";
-import type { EnumOptions, MoneyUnit } from "../types/tenon-table.types.ts";
+import type {
+  BooleanOptions,
+  DateValueType,
+  EnumOptions,
+  MoneyUnit,
+} from "../types/tenon-table.types.ts";
 
 type Row<Config extends SearchConfig> = z.output<Config["item"]>;
 type Features = typeof TENON_TABLE_FEATURES;
@@ -27,10 +32,12 @@ type Presentation<Config extends SearchConfig, Key extends ListFieldKey<Config["
           format?: Omit<Intl.NumberFormatOptions, "style" | "currency">;
         }
       : Kind<Config, Key> extends typeof VALUE_TYPES.DATE | typeof VALUE_TYPES.DATE_TIME
-        ? { format?: string | Intl.DateTimeFormatOptions; timeZone?: string }
+        ? Omit<DateValueType, "type">
         : Kind<Config, Key> extends typeof VALUE_TYPES.NUMBER
           ? { format?: Intl.NumberFormatOptions }
-          : object;
+          : Kind<Config, Key> extends typeof VALUE_TYPES.BOOLEAN
+            ? { booleanOptions?: BooleanOptions }
+            : object;
 export type TableColumnOptions<Config extends SearchConfig> = {
   [Key in ListFieldKey<Config["item"]>]?: Omit<
     IdentifiedColumnDef<Features, Row<Config>, Row<Config>[Key]>,
@@ -42,11 +49,13 @@ export type TableColumnOptions<Config extends SearchConfig> = {
 type RuntimePresentation<Data> = {
   meta?: { label?: string };
   enumOptions?: EnumOptions<string>;
+  booleanOptions?: BooleanOptions;
   currency?: string | ((row: Data) => string);
   unit?: MoneyUnit;
   symbol?: false | string;
   format?: string | (Intl.NumberFormatOptions & Intl.DateTimeFormatOptions);
   timeZone?: string;
+  relative?: DateValueType["relative"];
 };
 type NativeColumn<Data extends object> = ReturnType<
   ColumnHelper<Features, Data>["columns"]
@@ -85,9 +94,10 @@ function getValueType<Data extends object>(
         type: kind,
         ...(options.format === undefined ? {} : { format: options.format }),
         ...(options.timeZone === undefined ? {} : { timeZone: options.timeZone }),
+        ...(options.relative === undefined ? {} : { relative: options.relative }),
       };
     case VALUE_TYPES.BOOLEAN:
-      return kind;
+      return options.booleanOptions ? { type: kind, options: options.booleanOptions } : kind;
     default:
       return VALUE_TYPES.TEXT;
   }
@@ -112,11 +122,13 @@ export function createTableColumns<Config extends SearchConfig, const Options ex
     const presentation: RuntimePresentation<Row<Config>> = option;
     const {
       enumOptions: _enumOptions,
+      booleanOptions: _booleanOptions,
       currency: _currency,
       unit: _unit,
       symbol: _symbol,
       format: _format,
       timeZone: _timeZone,
+      relative: _relative,
       ...native
     } = { ...option, ...presentation };
     columns.push({

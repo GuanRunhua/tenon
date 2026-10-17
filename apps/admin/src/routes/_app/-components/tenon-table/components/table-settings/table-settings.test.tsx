@@ -468,6 +468,13 @@ it("names global resizing and selected-column growth once through explicit visib
 
 it("restores focus to the replacement column grip after pinning and unpinning across sections", async () => {
   const fixture = await mount();
+  // An empty group shows the compact empty state until a column is pinned into it.
+  const emptyGroups = () =>
+    [...document.querySelectorAll('[role="dialog"] [data-slot="empty"]')].map((empty) => [
+      empty.getAttribute("data-size"),
+      empty.textContent,
+    ]);
+  expect(emptyGroups()).toStrictEqual([["compact", "No columns in this group."]]);
   const pin = button("Pin Email left");
   await act(async () => {
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
@@ -483,6 +490,7 @@ it("restores focus to the replacement column grip after pinning and unpinning ac
     pin.click();
   });
   expect(document.activeElement).toBe(button("Reorder Email"));
+  expect(emptyGroups()).toStrictEqual([]);
   const unpin = button("Unpin Email");
   await act(async () => unpin.focus());
   await waitFor(() =>

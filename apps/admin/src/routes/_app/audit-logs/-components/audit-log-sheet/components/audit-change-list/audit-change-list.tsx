@@ -6,12 +6,12 @@ import { useTranslation } from "react-i18next";
 import { Badge } from "#/components/ui/badge.tsx";
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
+import { Descriptions } from "#/routes/_app/-components/descriptions/descriptions.tsx";
+import type { DescriptionsItem } from "#/routes/_app/-components/descriptions/descriptions.tsx";
 import { TableValue } from "#/routes/_app/-components/table-value/table-value.tsx";
 import { DeletedMarker } from "#/routes/_app/audit-logs/-components/deleted-marker/deleted-marker.tsx";
 import type { AuditLog, AuditTargetType } from "@tenon/contracts";
 import { PERMISSIONS } from "@tenon/contracts/permissions";
-
-import { DetailEntry } from "../detail-entry/detail-entry.tsx";
 
 type FieldKind = "text" | "boolean" | "permissions" | "roles";
 type KnownField = { kind: FieldKind; label: ParseKeys<"audit-log"> };
@@ -181,75 +181,71 @@ export function AuditChangeList({ log }: AuditChangeListProps) {
   }
 
   // A creation (`from: null`) lists only its initial value; other changes read `from → to`.
-  function renderChange(name: string, from: unknown, to: unknown) {
-    const field = Object.hasOwn(fields, name) ? fields[name] : undefined;
+  function renderChange(field: KnownField | undefined, from: unknown, to: unknown) {
     const kind =
       field && hasKindShape(field.kind, from) && hasKindShape(field.kind, to)
         ? field.kind
         : undefined;
-    let value: ReactNode;
     if (kind === "permissions" || kind === "roles") {
       const items = isStringList(to) ? to : [];
-      value = renderTags(
+      return renderTags(
         kind,
         isStringList(from)
           ? compareLists(from, items)
           : items.map((item) => ({ item, change: null })),
       );
-    } else if (from === null) {
-      value = renderScalar(to, kind);
-    } else {
-      value = (
-        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-          <span className="text-muted-foreground">{renderScalar(from, kind)}</span>
-          <RiArrowRightLine
-            aria-hidden="true"
-            className="size-3.5 shrink-0 text-muted-foreground"
-          />
-          <span className="sr-only">{t("changes.changedTo")}</span>
-          {renderScalar(to, kind)}
-        </span>
-      );
+    }
+    if (from === null) {
+      return renderScalar(to, kind);
     }
     return (
-      <DetailEntry key={name} label={field ? t(field.label) : name} isRaw={!field}>
-        {value}
-      </DetailEntry>
+      <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+        <span className="text-muted-foreground">{renderScalar(from, kind)}</span>
+        <RiArrowRightLine aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+        <span className="sr-only">{t("changes.changedTo")}</span>
+        {renderScalar(to, kind)}
+      </span>
     );
   }
 
-  const { details } = log;
-  const entries: ReactNode[] = [];
-  for (const [name, change] of changes) {
-    entries.push(renderChange(name, change.from, change.to));
+  // Each row renders itself; change rows take a prefixed key so no recorded name meets a log member
+  // or an extra. Raw field names keep their recorded spelling in code type.
+  const items: DescriptionsItem<AuditLog>[] = changes.map(([name, change]) => {
+    const field = Object.hasOwn(fields, name) ? fields[name] : undefined;
+    return {
+      key: `changes.${name}`,
+      label: field ? t(field.label) : <span className="font-mono break-all">{name}</span>,
+      render: () => renderChange(field, change.from, change.to),
+    };
+  });
+  const { addedUserIds, removedUserIds, setupEmailRequested } = log.details;
+  if (addedUserIds?.length) {
+    items.push({
+      key: "addedUserIds",
+      label: t("extras.addedUserIds"),
+      render: () => renderUsers(addedUserIds),
+    });
   }
-  if (details.addedUserIds?.length) {
-    entries.push(
-      <DetailEntry key="addedUserIds" label={t("extras.addedUserIds")}>
-        {renderUsers(details.addedUserIds)}
-      </DetailEntry>,
-    );
+  if (removedUserIds?.length) {
+    items.push({
+      key: "removedUserIds",
+      label: t("extras.removedUserIds"),
+      render: () => renderUsers(removedUserIds),
+    });
   }
-  if (details.removedUserIds?.length) {
-    entries.push(
-      <DetailEntry key="removedUserIds" label={t("extras.removedUserIds")}>
-        {renderUsers(details.removedUserIds)}
-      </DetailEntry>,
-    );
+  if (setupEmailRequested !== undefined) {
+    items.push({
+      key: "setupEmailRequested",
+      label: t("extras.setupEmailRequested"),
+      render: () => renderScalar(setupEmailRequested, "boolean"),
+    });
   }
-  if (details.setupEmailRequested !== undefined) {
-    entries.push(
-      <DetailEntry key="setupEmailRequested" label={t("extras.setupEmailRequested")}>
-        {renderScalar(details.setupEmailRequested, "boolean")}
-      </DetailEntry>,
-    );
-  }
-  if (!entries.length) {
+  if (!items.length) {
     return (
       <p className="text-xs text-muted-foreground">
         {t(log.outcome === "failure" ? "changes.failed" : "changes.noField")}
       </p>
     );
   }
-  return <dl className="grid text-sm">{entries}</dl>;
+  return <Descriptions data={log} items={items} labelWidth="10rem" />;
 }

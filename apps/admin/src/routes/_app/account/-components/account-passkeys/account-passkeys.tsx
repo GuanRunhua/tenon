@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty.tsx";
 import { useGetPasskeys } from "#/lib/apis/account/get-passkeys.api.ts";
 import { useGetTwoFactorStatus } from "#/lib/apis/account/get-two-factor-status.api.ts";
 import { message } from "#/lib/instances/message.instance.ts";
@@ -82,7 +83,14 @@ export function AccountPasskeys() {
         </div>
       )}
       {isEmpty && isSupported && (
-        <p className="mt-6 text-sm text-muted-foreground">{t("passkeys.empty")}</p>
+        <Empty className="mt-6">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <RiFingerprintLine aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyTitle>{t("passkeys.empty")}</EmptyTitle>
+          </EmptyHeader>
+        </Empty>
       )}
       {items.length > 0 && (
         <ul className="mt-6 divide-y border-y" aria-label={t("passkeys.title")}>

@@ -18,12 +18,16 @@ const CONFIG = createSearchConfig({
     currency: z.string(),
     age: z.number(),
     createdAt: z.string(),
+    enabled: z.boolean(),
+    verified: z.boolean(),
   }),
   fields: {
     name: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true, sort: true },
     status: { valueType: VALUE_TYPES.ENUM, search: true },
     amount: { valueType: VALUE_TYPES.MONEY },
     createdAt: { valueType: VALUE_TYPES.DATE_TIME, search: true },
+    enabled: { valueType: VALUE_TYPES.BOOLEAN },
+    verified: { valueType: VALUE_TYPES.BOOLEAN },
   },
   defaultSort: "name",
 });
@@ -96,6 +100,24 @@ it("generates schema-owned presentation and composes native display, group and f
     timeZone: "UTC",
   });
   expect(columns[3]?.meta?.valueType).toBe(VALUE_TYPES.TEXT);
+});
+
+it("passes relative dates and boolean options into the value type, keeping plain booleans short", () => {
+  const verified = {
+    true: { label: "common:actions.done", tone: "positive" },
+    false: { label: "common:actions.cancel" },
+  } as const;
+  const columns = createTableColumns(CONFIG, {
+    createdAt: { header: "Created", relative: { cutoffDays: 30 } },
+    enabled: { header: "Enabled" },
+    verified: { header: "Verified", booleanOptions: verified },
+  });
+  expect(columns.map((column) => column.meta?.valueType)).toStrictEqual([
+    { type: VALUE_TYPES.DATE_TIME, relative: { cutoffDays: 30 } },
+    VALUE_TYPES.BOOLEAN,
+    { type: VALUE_TYPES.BOOLEAN, options: verified },
+  ]);
+  expect(columns.some((column) => "relative" in column || "booleanOptions" in column)).toBe(false);
 });
 
 it("keeps localized map inference and the raw accessor on the Role name column", () => {

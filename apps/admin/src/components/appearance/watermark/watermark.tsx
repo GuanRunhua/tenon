@@ -3,9 +3,16 @@ import { createPortal } from "react-dom";
 
 import { useAppearance } from "#/hooks/use-appearance.ts";
 import { useCurrentAccount } from "#/hooks/use-current-account.ts";
+import { useMinuteTime } from "#/hooks/use-minute-time.ts";
 
-import { useMinuteTime } from "./hooks/use-minute-time.ts";
 import { createWatermarkTile } from "./utils/watermark-tile.util.ts";
+
+// Generated presentation never enters preferences: the local date and minute, such as 2026-10-12 00:08.
+function formatLocalMinute(minute: number) {
+  const date = new Date(minute);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 // Body ownership avoids transformed frame ancestors; difference blending adapts to each real backdrop.
 export function Watermark() {
@@ -13,7 +20,7 @@ export function Watermark() {
   const { account } = useCurrentAccount();
   const isEligible = canSave && account?.id === accountId && !account?.isPasswordSetupRequired;
   const isActive = isEligible && appearance.isWatermarkEnabled;
-  const time = useMinuteTime(isActive && appearance.hasWatermarkTime);
+  const time = formatLocalMinute(useMinuteTime(isActive && appearance.hasWatermarkTime));
   const lines = [
     ...appearance.watermarkText.split(/\r\n|\r|\n/),
     ...(appearance.hasWatermarkAccountName && account?.name.trim() ? [account.name] : []),

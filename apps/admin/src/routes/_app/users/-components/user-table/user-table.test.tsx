@@ -57,6 +57,7 @@ afterEach(async () => {
   localStorage.clear();
   document.body.replaceChildren();
   vi.restoreAllMocks();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 // Real account/ability context and native query state verify the module's public composite wiring.
@@ -538,6 +539,27 @@ it("derives nullable last-sign-in column metadata and localized Never from the p
   await act(async () => i18n.changeLanguage("zh-CN"));
   expect(container.querySelector("tbody td:nth-child(4)")?.textContent).toBe("未启用");
   expect(container.querySelector("tbody")?.textContent).toContain("从未");
+});
+
+it("reads a recorded last sign-in relatively, keeping the full time on hover", async () => {
+  vi.setSystemTime(new Date("2026-10-07T03:30:00Z"));
+  const item = PAGE.items[0];
+  if (!item) {
+    throw new Error("Expected a user row");
+  }
+  const { container, i18n } = await mount({
+    ...PAGE,
+    items: [{ ...item, lastSignInAt: "2026-10-07T01:00:00Z" }],
+  });
+  // Only the relative column carries a full-time title; the created date stays absolute.
+  const times = container.querySelectorAll("tbody time");
+  const lastSignIn = container.querySelector("tbody time[title]");
+  expect(times).toHaveLength(2);
+  expect(lastSignIn?.textContent).toBe("2 hours ago");
+  expect(lastSignIn?.getAttribute("datetime")).toBe("2026-10-07T01:00:00.000Z");
+  expect(lastSignIn?.getAttribute("title")).toMatch(/^Oct 7, 2026, /);
+  await act(async () => i18n.changeLanguage("zh-CN"));
+  expect(lastSignIn?.textContent).toBe("2小时前");
 });
 
 it("uses the generated last-sign-in header sort and preserves range/null conditions through the native User-list controller", async () => {

@@ -52,15 +52,26 @@ function button(label: string) {
   return element;
 }
 
+it("swaps the copy action to Copied and announces it, keeping download beside it", async () => {
+  const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue();
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+  await mount();
+  const copy = button("Copy codes");
+  await act(async () => copy.click());
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(CODES.join("\n"));
+  expect(copy.textContent).toBe("Copied");
+  expect(document.querySelector('[aria-live="polite"]')?.textContent).toBe("Copied");
+  expect(copy.parentElement?.contains(button("Download .txt"))).toBe(true);
+  expect(document.querySelector("textarea")).toBeNull();
+});
+
 it("recovers a denied clipboard copy with selected, read-only codes and an announcement", async () => {
   const writeText = vi.fn<(text: string) => Promise<void>>().mockRejectedValue(new Error("Denied"));
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
   await mount();
   await act(async () => button("Copy codes").click());
-  await act(
-    async () => new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve())),
-  );
   const fallback = document.querySelector("textarea");
+  const hint = i18n.t("common:copy.fallback");
   expect(writeText).toHaveBeenCalledExactlyOnceWith(CODES.join("\n"));
   expect(fallback?.readOnly).toBe(true);
   expect(fallback?.getAttribute("aria-label")).toBe("Backup codes");
@@ -68,8 +79,13 @@ it("recovers a denied clipboard copy with selected, read-only codes and an annou
   expect(document.activeElement).toBe(fallback);
   expect(fallback?.selectionStart).toBe(0);
   expect(fallback?.selectionEnd).toBe(CODES.join("\n").length);
-  expect(document.querySelector('[role="status"]')?.textContent).toBe(
-    i18n.t("account:twoFactor.copyFallback"),
+  expect(
+    document.getElementById(fallback?.getAttribute("aria-describedby") ?? "")?.textContent,
+  ).toBe(hint);
+  expect(document.querySelector('[aria-live="polite"]')?.textContent).toBe(hint);
+  // The manual copy opens below the actions, before the dialog footer.
+  expect(fallback?.closest("div.empty\\:hidden")?.previousElementSibling?.textContent).toContain(
+    "Download .txt",
   );
 });
 

@@ -116,8 +116,6 @@
     "ipAddress": "IP address",
     "device": "Initiating device",
     "notRecorded": "Not recorded",
-    "copy": "Copy {{label}}",
-    "copied": "Copied {{label}}",
     "close": "Close details",
     "eventInformation": "Event information"
   },

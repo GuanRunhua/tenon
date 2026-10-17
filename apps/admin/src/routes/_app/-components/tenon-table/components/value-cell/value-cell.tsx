@@ -17,6 +17,7 @@ export function ValueCell<Data extends { id: string }, Value extends CellData>({
   const highlight =
     search?.searchKeys.some((key) => key === field || key.replaceAll(".", "_") === column.id) ??
     false;
+  const header = column.columnDef.header;
   return (
     <TableValue
       value={cell.getValue()}
@@ -24,6 +25,9 @@ export function ValueCell<Data extends { id: string }, Value extends CellData>({
       row={row.original}
       empty={meta?.empty}
       highlight={highlight}
+      mono={meta?.mono}
+      copyable={meta?.copyable}
+      label={(typeof header === "string" ? header : meta?.label) ?? column.id}
     />
   );
 }

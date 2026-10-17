@@ -153,6 +153,7 @@
   "navigation": {
     "retry": "重试",
     "notFound": "找不到页面",
+    "notFoundDescription": "找不到此地址对应的页面。请检查链接，或返回首页。",
     "reload": "重新加载页面",
     "continue": "继续",
     "operationCompleted": "操作已成功，请继续前往下一页。",
@@ -178,7 +179,8 @@
     "searchPlaceholder": "输入页面名称…",
     "searchEmpty": "没有匹配的页面",
     "account": "我的账号",
-    "formDemo": "表单组件"
+    "formDemo": "表单组件",
+    "displayDemo": "展示组件"
   },
   "account": {
     "signOut": "退出登录",
@@ -189,7 +191,7 @@
   },
   "errorReference": {
     "code": "错误编号 {{codeNumber}}",
-    "request": "请求编号 {{requestId}}"
+    "request": "请求编号 <id>{{requestId}}</id>"
   },
   "appearance": {
     "darkMode": "暗色模式",
@@ -325,13 +327,31 @@
     "url": "登录地址",
     "email": "邮箱",
     "password": "初始密码",
+    "passwordName": "密码",
+    "details": "登录信息",
     "copy": "复制登录信息",
     "notice": "关闭后无法再次查看此密码。",
-    "fallback": "无法自动复制。已选中下面的文字，请按 ⌘C 或 Ctrl+C 复制。",
     "urlPrefix": "登录地址：",
     "emailPrefix": "邮箱：",
     "passwordPrefix": "初始密码：",
     "setupNote": "首次登录后需要设置新密码。"
+  },
+  "copy": {
+    "label": "复制{{label}}",
+    "copiedLabel": "已复制{{label}}",
+    "fallback": "无法自动复制。已选中下面的文字，请按 ⌘C 或 Ctrl+C 复制。"
+  },
+  "masked": {
+    "show": "显示{{label}}",
+    "hide": "隐藏{{label}}",
+    "loading": "正在加载完整内容…",
+    "error": "无法加载完整内容。"
+  },
+  "result": {
+    "success": "操作成功",
+    "error": "出错了",
+    "info": "提示",
+    "warning": "警告"
   },
   "settings": {
     "title": "界面设置",
@@ -561,6 +581,7 @@
       "settings": "设置"
     },
     "emptyValue": "空值",
+    "justNow": "刚刚",
     "columns": {
       "resize": "调整{{column}}列宽",
       "title": "列设置",

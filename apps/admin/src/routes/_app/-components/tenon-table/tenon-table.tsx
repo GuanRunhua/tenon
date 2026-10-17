@@ -48,6 +48,7 @@ export { TENON_TABLE_FEATURES } from "./constants/tenon-table.constants.ts";
 export type {
   TenonTableSettings,
   TenonTableSettingsProp,
+  BooleanOptions,
   EnumOptions,
   ReferenceOption,
   ReferenceOptionsResult,

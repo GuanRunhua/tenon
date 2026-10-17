@@ -30,10 +30,15 @@ export type EnumOptions<Value extends string> = Readonly<
     }
   >
 >;
+// Keyed by the value's string form, so a boolean column reuses the enum badge presentation.
+export type BooleanOptions = EnumOptions<"true" | "false">;
+// `relative` words an instant ("3 hours ago") with the full date and time on hover; from
+// `cutoffDays` (default 7) calendar days it shows the date. Calendar-only values stay absolute.
 export type DateValueType = {
   type: typeof VALUE_TYPES.DATE | typeof VALUE_TYPES.DATE_TIME;
   format?: string | Intl.DateTimeFormatOptions;
   timeZone?: string;
+  relative?: boolean | { cutoffDays?: number };
 };
 /** Major = dollars; minor = the currency's cents (JPY 0, AUD 2, KWD 3); scale 6 = micros. */
 export type MoneyUnit = "major" | "minor" | { scale: number };
@@ -60,7 +65,7 @@ export type TenonValueType<TData, TValue> =
       ? { type: typeof VALUE_TYPES.ENUM; options: EnumOptions<NonNullable<TValue>> }
       : never)
   | ([NonNullable<TValue>] extends [boolean]
-      ? typeof VALUE_TYPES.BOOLEAN | { type: typeof VALUE_TYPES.BOOLEAN }
+      ? typeof VALUE_TYPES.BOOLEAN | { type: typeof VALUE_TYPES.BOOLEAN; options?: BooleanOptions }
       : never);
 
 // Extend the native TValue-aware metadata; feature-local slots would bypass this declaration.
@@ -73,6 +78,9 @@ declare module "@tanstack/react-table" {
     valueType?: TenonValueType<TData, TValue>;
     align?: "start" | "end";
     empty?: ReactNode;
+    mono?: boolean;
+    // An icon-only copy button beside each non-empty value, named after the column.
+    copyable?: boolean;
     defaultPin?: "start" | "end";
     defaultHidden?: boolean;
     label?: string;

@@ -1,0 +1,66 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Descriptions } from "#/routes/_app/-components/descriptions/descriptions.tsx";
+import type { DescriptionsItem } from "#/routes/_app/-components/descriptions/descriptions.tsx";
+import { DemoBlock } from "#/routes/_app/demo/-components/demo-block/demo-block.tsx";
+import { DemoSelect } from "#/routes/_app/demo/-components/demo-select/demo-select.tsx";
+
+import { WidthFrame } from "../width-frame/width-frame.tsx";
+
+type SessionImpact = {
+  revokedSessionCount: number;
+  passkeysRemoved: number;
+  twoFactorCleared: boolean;
+};
+
+const IMPACT: SessionImpact = {
+  revokedSessionCount: 3,
+  passkeysRemoved: 2,
+  twoFactorCleared: true,
+};
+// At 280px every cell is narrower than 20rem and stacks; the wider frames show where each mode
+// keeps labels beside their values.
+const WIDTHS = ["280", "360", "440", "520"] as const;
+
+// The same long labels wrapping (the default) and kept on one line, at one chosen container width.
+export function LabelWrapExample() {
+  const { t } = useTranslation(["demo"]);
+  const [width, setWidth] = useState<(typeof WIDTHS)[number]>("360");
+  const items: DescriptionsItem<SessionImpact>[] = [
+    {
+      key: "revokedSessionCount",
+      label: t("displayDemo.descriptions.otherSessions"),
+      valueType: "number",
+    },
+    { key: "passkeysRemoved", label: t("displayDemo.sheet.passkeysRemoved"), valueType: "number" },
+    {
+      key: "twoFactorCleared",
+      label: t("displayDemo.sheet.twoFactorCleared"),
+      valueType: "boolean",
+    },
+  ];
+  return (
+    <DemoBlock
+      title={t("displayDemo.descriptions.labelWrapTitle")}
+      description={t("displayDemo.descriptions.labelWrapDescription")}
+      tools={
+        <DemoSelect
+          label={t("displayDemo.descriptions.containerWidth")}
+          value={width}
+          items={WIDTHS.map((value) => ({ value, label: `${value}px` }))}
+          onChange={setWidth}
+        />
+      }
+    >
+      <div className="grid gap-6 lg:grid-cols-2">
+        <WidthFrame title={t("displayDemo.descriptions.labelWrapDefault")} widthPx={Number(width)}>
+          <Descriptions data={IMPACT} items={items} />
+        </WidthFrame>
+        <WidthFrame title={t("displayDemo.descriptions.labelWrapOneLine")} widthPx={Number(width)}>
+          <Descriptions data={IMPACT} items={items} labelWrap={false} />
+        </WidthFrame>
+      </div>
+    </DemoBlock>
+  );
+}

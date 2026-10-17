@@ -43,6 +43,11 @@ function getDateFormatter(language: string, options: Intl.DateTimeFormatOptions)
   return formatter;
 }
 
+// The table's empty value, shown as the em dash: missing or an empty string. Zero and false are values.
+export function isEmptyValue(value: unknown) {
+  return value === null || value === undefined || value === "";
+}
+
 // Narrow the accepted decimal grammar to Intl's native exact-string input; never assert a plain string.
 export function isDecimalString(value: string): value is Intl.StringNumericLiteral {
   return /^[+-]?\d+(\.\d+)?$/.test(value);

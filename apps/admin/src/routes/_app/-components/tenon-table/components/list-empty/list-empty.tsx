@@ -2,6 +2,14 @@ import { RiSearchLine, RiGroupLine } from "@remixicon/react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "#/components/ui/button.tsx";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "#/components/ui/empty.tsx";
 
 import type { TableIcon } from "../../types/tenon-table.types.ts";
 type ListEmptyProps = {
@@ -15,22 +23,23 @@ export function ListEmpty({ hasFilters, emptyTitle, icon = RiGroupLine, onClear 
   const { t } = useTranslation(["common"]);
   const Icon = hasFilters ? RiSearchLine : icon;
   return (
-    <div className="flex min-h-60 flex-col items-center justify-center gap-3 px-6 py-12 text-center">
-      <Icon className="size-8 text-muted-foreground" aria-hidden="true" />
-      <p className="font-medium">{hasFilters ? t("lists.noResults") : emptyTitle}</p>
-      <p className="text-sm text-muted-foreground">
-        {t(hasFilters ? "lists.noResultsDescription" : "lists.noDataDescription")}
-      </p>
+    <Empty className="min-h-60">
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <Icon aria-hidden="true" />
+        </EmptyMedia>
+        <EmptyTitle>{hasFilters ? t("lists.noResults") : emptyTitle}</EmptyTitle>
+        <EmptyDescription>
+          {t(hasFilters ? "lists.noResultsDescription" : "lists.noDataDescription")}
+        </EmptyDescription>
+      </EmptyHeader>
       {hasFilters && (
-        <Button
-          type="button"
-          variant="outline"
-          className="h-10 pointer-coarse:h-11"
-          onClick={onClear}
-        >
-          {t("lists.clearFilters")}
-        </Button>
+        <EmptyContent>
+          <Button type="button" variant="outline" onClick={onClear}>
+            {t("lists.clearFilters")}
+          </Button>
+        </EmptyContent>
       )}
-    </div>
+    </Empty>
   );
 }

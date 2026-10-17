@@ -1,9 +1,11 @@
-import { RiEyeLine, RiEyeOffLine, RiFileCopyLine, RiCheckLine, RiMailLine } from "@remixicon/react";
+import { RiMailLine } from "@remixicon/react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { CopyButton } from "#/routes/_app/-components/copy-button/copy-button.tsx";
+import { MaskedText } from "#/routes/_app/-components/masked-text/masked-text.tsx";
 import { getSignInDetails } from "#/routes/_app/users/-utils/sign-in-details.util.ts";
 
 type CredentialSlipProps = {
@@ -12,51 +14,23 @@ type CredentialSlipProps = {
   sendSetupEmail: boolean;
   onClose: () => void;
 };
-// The dialog owns credentials until close; clipboard failures reveal selected text for manual handoff.
+
+// Groups of four keep a generated password readable while it is typed elsewhere.
+function groupInFours(value: string) {
+  return value.match(/.{1,4}/g)?.join(" ") ?? value;
+}
+
+// The dialog owns credentials until close; a clipboard failure opens selected text above the actions
+// for manual handoff.
 export function CredentialSlip({ email, password, sendSetupEmail, onClose }: CredentialSlipProps) {
   const { t } = useTranslation(["common", "user"]);
-  const [isVisible, setIsVisible] = useState(true);
-  const [isCopied, setIsCopied] = useState(false);
-  const [hasFallback, setHasFallback] = useState(false);
-  const textarea = useRef<HTMLTextAreaElement>(null);
   const copyButton = useRef<HTMLButtonElement>(null);
-  const isMounted = useRef(true);
+  const [fallbackSlot, setFallbackSlot] = useState<HTMLDivElement | null>(null);
   const url = new URL("/sign-in", window.location.origin).href;
   const text = getSignInDetails({ url, email, password }, (key) => t(key));
   useEffect(() => {
-    isMounted.current = true;
     copyButton.current?.focus();
-    return () => {
-      isMounted.current = false;
-    };
   }, []);
-  useEffect(() => {
-    if (hasFallback) {
-      textarea.current?.focus();
-      textarea.current?.select();
-    }
-  }, [hasFallback, text]);
-  useEffect(() => {
-    if (!isCopied) {
-      return;
-    }
-    const timer = setTimeout(() => setIsCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [isCopied]);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      if (isMounted.current) {
-        setIsCopied(true);
-      }
-    } catch {
-      if (isMounted.current) {
-        setHasFallback(true);
-        textarea.current?.focus();
-        textarea.current?.select();
-      }
-    }
-  }
   return (
     <>
       <FormMessage tone="info" className="mb-0">
@@ -70,23 +44,15 @@ export function CredentialSlip({ email, password, sendSetupEmail, onClose }: Cre
         <dd className="break-all">{email}</dd>
         <dd />
         <dt>{t("credentials.password")}</dt>
-        <dd>
-          <span className="font-mono text-sm tracking-wide break-words">
-            {isVisible ? password.match(/.{1,4}/g)?.join(" ") : "••••••••••••••••"}
-          </span>
-        </dd>
-        <dd className="px-1!">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="pointer-coarse:size-11"
-            aria-label={t(isVisible ? "fields.hidePassword" : "fields.showPassword")}
-            aria-pressed={isVisible}
-            onClick={() => setIsVisible(!isVisible)}
-          >
-            {isVisible ? <RiEyeOffLine aria-hidden="true" /> : <RiEyeLine aria-hidden="true" />}
-          </Button>
+        {/* The visibility control takes the action column, so the password wraps beside it. */}
+        <dd className="col-span-2 pr-1!">
+          <MaskedText
+            label={t("credentials.passwordName")}
+            value={password}
+            defaultRevealed
+            format={groupInFours}
+            className="w-full flex-nowrap font-mono tracking-wide break-words"
+          />
         </dd>
       </dl>
       {sendSetupEmail && (
@@ -95,20 +61,7 @@ export function CredentialSlip({ email, password, sendSetupEmail, onClose }: Cre
           {t("user:setupEmail.sent", { email })}
         </p>
       )}
-      {hasFallback && (
-        <div className="grid gap-2">
-          <output className="block text-sm text-muted-foreground">
-            {t("credentials.fallback")}
-          </output>
-          <textarea
-            ref={textarea}
-            readOnly
-            value={text}
-            aria-label={t("credentials.copy")}
-            className="min-h-26 w-full rounded-lg border border-ring bg-transparent p-3 font-mono text-sm"
-          />
-        </div>
-      )}
+      <div ref={setFallbackSlot} className="empty:hidden" />
       <div className="-mx-5 -mb-5 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 px-5 py-4 sm:-mx-6 sm:-mb-6 sm:flex-row sm:justify-end sm:px-6">
         <Button
           type="button"
@@ -118,15 +71,16 @@ export function CredentialSlip({ email, password, sendSetupEmail, onClose }: Cre
         >
           {t("actions.done")}
         </Button>
-        <Button
+        <CopyButton
           ref={copyButton}
-          type="button"
+          value={text}
+          label={t("credentials.details")}
+          variant="default"
           className="h-10 pointer-coarse:h-11"
-          onClick={() => void copy()}
+          fallbackContainer={fallbackSlot}
         >
-          {isCopied ? <RiCheckLine aria-hidden="true" /> : <RiFileCopyLine aria-hidden="true" />}
-          {t(isCopied ? "actions.copied" : "credentials.copy")}
-        </Button>
+          {t("credentials.copy")}
+        </CopyButton>
       </div>
     </>
   );

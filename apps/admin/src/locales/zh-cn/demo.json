@@ -354,5 +354,148 @@
       "motion": "重复反馈采用已确认的 600ms 缩放回弹。减少动态效果时仅显示静态强调和文本。",
       "modelDescription": "真实原生 string[] 或 null 模型；待添加文本不进入模型。"
     }
+  },
+  "displayDemo": {
+    "introduction": "以示例记录展示描述列表、值文本以及空状态与结果。此处不会读取或写入业务数据。",
+    "stagesLabel": "展示组件阶段",
+    "stages": {
+      "descriptions": "描述列表",
+      "value-text": "值文本",
+      "empty-result": "结果与空状态"
+    },
+    "fields": {
+      "name": "姓名",
+      "email": "邮箱",
+      "status": "状态",
+      "roles": "角色",
+      "createdAt": "创建时间",
+      "lastSignInAt": "最后登录时间",
+      "twoFactor": "两步验证",
+      "emailVerified": "邮箱验证",
+      "balance": "余额",
+      "notes": "备注",
+      "never": "从未登录"
+    },
+    "statuses": {
+      "active": "正常",
+      "disabled": "已禁用",
+      "setupRequired": "待设密"
+    },
+    "verified": {
+      "true": "已验证",
+      "false": "未验证"
+    },
+    "sheet": {
+      "title": "重设登录方式",
+      "outcome": "成功",
+      "eventInformation": "事件信息",
+      "technicalDetails": "技术详情",
+      "actorId": "操作人 ID",
+      "targetId": "操作对象 ID",
+      "requestId": "请求 ID",
+      "ipAddress": "IP 地址",
+      "device": "发起设备",
+      "notRecorded": "未记录",
+      "twoFactorCleared": "已清除两步验证",
+      "passkeysRemoved": "删除的通行密钥数",
+      "revokedSessionCount": "退出会话数"
+    },
+    "descriptions": {
+      "sheetTitle": "详情抽屉 · labelWidth=\"10rem\"",
+      "sheetDescription": "用项配置重建操作日志的「事件信息」与「技术详情」：单列，行间细分隔线。抽屉为每个分区传入相同的固定标签宽度以便对齐；可切换为自动宽度对比。",
+      "labelWidth": "标签宽度",
+      "labelFixed": "10rem（固定）",
+      "labelAuto": "自动",
+      "pageTitle": "详情页 · columns: 3",
+      "pageDescription": "整宽的记录。数字表示最多列数：每列不足 20rem 时减少一列。未设置 labelWidth 时，标签列取最宽标签的宽度，在每列内上下对齐，最多占单元格的 40%。",
+      "mapTitle": "显式映射 · { base: 1, \"2xl\": 2, \"5xl\": 3 }",
+      "mapDescription": "按 Tailwind 容器断点指定每个容器宽度的确切列数（2xl 为 42rem，5xl 为 64rem），采用页面级宽度，单元格足够宽，标签可与值并排。",
+      "layoutTitle": "布局 · layout=\"vertical\"",
+      "layoutDescription": "纵向块在任何宽度下都把标签放在值上方，适合较长的值或摘要卡片。项的布局优先于所在块，因此一条较长的备注可以在横向块中单独上下排列。",
+      "verticalBlock": "块 · layout=\"vertical\"，columns: 3",
+      "verticalItem": "项 · 备注设置 layout: \"vertical\" 与 span: \"full\"，columns: 2",
+      "longNote": "更习惯邮件而非电话联系。季度对账结束前保留「Billing viewer」角色，结束后移除并与财务团队确认。",
+      "labelWrapTitle": "单行标签 · labelWrap={false}",
+      "labelWrapDescription": "默认情况下，标签超过单元格的 40% 时换行。labelWrap={false} 让所有标签保持单行，最多占单元格的 60%；超过时整个块改为标签在值上方。可选择宽度进行对比。",
+      "labelWrapDefault": "默认 · 标签换行",
+      "labelWrapOneLine": "labelWrap={false} · 单行标签",
+      "otherSessions": "在其他设备上退出的会话数",
+      "widthsTitle": "容器宽度",
+      "widthsDescription": "列数取决于块自身的宽度，而不是窗口宽度。360 与 420px 是抽屉宽度，单元格窄于 20rem 时标签移到值上方；比页面宽的框在各自行内横向滚动。",
+      "containerWidth": "容器宽度",
+      "automatic": "自动 · columns: 3",
+      "explicit": "显式 · { base: 1, \"2xl\": 2, \"5xl\": 3 }"
+    },
+    "valueText": {
+      "copyTitle": "复制",
+      "copyDescription": "所有复制操作共用一个复制组件。仅图标按钮切换为对勾并显示「已复制」提示；带文字按钮切换文字和图标。两者 2 秒后复原，并以礼貌方式播报。无法访问剪贴板时，显示已选中的只读文本框和提示，供手动复制。",
+      "simulateCopyFailure": "模拟剪贴板失败",
+      "iconOnly": "仅图标 · 可复制的描述项",
+      "labelled": "带文字 · 备用码",
+      "backupCodes": "备用码",
+      "copyAll": "复制全部",
+      "maskedTitle": "脱敏文本",
+      "maskedDescription": "仅用于展示。页面上已有完整值时，在本地切换显示；提供调用方获取函数时，首次显示会加载完整值，并就地展示加载状态和可重试的错误。",
+      "simulateRevealFailure": "模拟获取失败",
+      "localReveal": "本地显示 · 登录信息单",
+      "fetchedReveal": "保留首尾与调用方获取",
+      "mobileOnPage": "手机号 · 页面已有",
+      "mobileFetched": "手机号 · 显示时加载",
+      "mobileName": "手机号",
+      "relativeTitle": "相对时间",
+      "relativeDescription": "示例时间围绕本页打开的时刻，按浏览器时钟和时区计算。不足 1 分钟显示「刚刚」；不足 1 小时按分钟向下取整；不足 1 天按小时向下取整；之后按日历天数；达到截止天数后只显示日期。悬停查看完整日期时间；文字每分钟刷新。",
+      "cutoff": "截止",
+      "cutoffDays": "{{days}} 天",
+      "stored": "存储值",
+      "offset": "打开时的时间差",
+      "shown": "显示",
+      "usersTitle": "用户列表 · 最后登录时间",
+      "usersDescription": "首个使用方：用户列表的最后登录时间列设置 relative: true。空值显示「从未登录」。"
+    },
+    "emptyResult": {
+      "tableTitle": "表格空状态",
+      "tableDescription": "基于 shadcn Empty。无数据时可提供新建操作；筛选无结果时提供「清除筛选」。",
+      "noDataCase": "无数据 · 新建操作",
+      "filteredCase": "筛选无结果 · 清除筛选",
+      "noUsers": "暂无用户",
+      "newUser": "新建用户",
+      "popupTitle": "弹出层中的紧凑空状态",
+      "popupDescription": "小型弹出层使用紧凑尺寸：不使用图标底框，20px 次要色图标，上下 24px 内边距，12px 描述和小号操作按钮。取消勾选可与默认尺寸对比。",
+      "compact": "紧凑尺寸",
+      "permissions": "权限",
+      "permissionsNote": "选择此角色可以执行的操作。",
+      "permissionsSearch": "搜索权限、模块或标识",
+      "noPermissions": "没有匹配的权限",
+      "permissionsDescription": "调整搜索条件，或查看全部权限。",
+      "resultTitle": "结果",
+      "resultDescription": "基于 Empty 渲染的结果。403 与 404 页面使用它；每个预设提供图标和默认标题，标题、描述和操作均可覆盖。",
+      "accessCase": "无权访问页 · 403",
+      "notFoundCase": "未知地址 · 404",
+      "presetsTitle": "预设与覆盖",
+      "presets": {
+        "success": {
+          "title": "角色已创建",
+          "description": "运营负责人角色已就绪，可在用户页面分配给用户。",
+          "primary": "分配用户",
+          "action": "继续创建"
+        },
+        "error": {
+          "title": "无法导入用户",
+          "description": "有 3 行未通过校验，因此没有导入任何数据。",
+          "primary": "重试",
+          "action": "下载报告"
+        },
+        "info": {
+          "title": "正在准备导出文件",
+          "description": "文件就绪后会通过邮件发送给你，可以离开此页面。",
+          "action": "返回列表"
+        },
+        "warning": {
+          "title": "部分权限已跳过",
+          "description": "有 2 个权限已不存在，未被分配。",
+          "action": "检查角色"
+        }
+      }
+    }
   }
 }

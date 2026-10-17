@@ -104,8 +104,6 @@
     "saveCodes": "Save these codes somewhere safe. They are only shown now. Each code works once if you lose access to your authenticator or email.",
     "copyCodes": "Copy codes",
     "downloadCodes": "Download .txt",
-    "copied": "Backup codes copied.",
-    "copyFallback": "Copy is unavailable. Select and copy the codes below.",
     "done": "Done",
     "addTitle": "Add an authenticator",
     "verifyAuthenticator": "Verify authenticator",

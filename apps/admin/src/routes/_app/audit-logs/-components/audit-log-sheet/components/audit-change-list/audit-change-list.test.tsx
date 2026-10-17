@@ -74,7 +74,7 @@ function readEntries(container: HTMLElement) {
   return [...container.querySelectorAll("dl > div")].map((entry) => ({
     label: entry.querySelector("dt")?.textContent,
     value: entry.querySelector("dd")?.textContent,
-    isRaw: entry.querySelector("dt")?.classList.contains("font-mono") ?? false,
+    isRaw: entry.querySelector("dt .font-mono") !== null,
   }));
 }
 

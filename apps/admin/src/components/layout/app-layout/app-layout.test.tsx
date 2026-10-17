@@ -1411,10 +1411,25 @@ it("does not take a dirty Form or actual modal/owned popup focus, and filters pe
   await searchShortcut();
   await vi.waitFor(() => expect(document.querySelector('input[role="combobox"]')).not.toBeNull());
   expect(document.querySelectorAll('[role="option"]')).toHaveLength(3);
+  // The announcing status stays mounted and empty while results are listed, and leaves the
+  // dialog's flow, so they gain no empty block or gap; the empty state renders inside it only
+  // when nothing matches, and the then-empty list leaves the flow instead.
+  const status = document.querySelector<HTMLElement>('[role="dialog"] [role="status"]');
+  const list = document.querySelector<HTMLElement>('[role="option"]')?.parentElement;
+  expect(status?.getAttribute("aria-live")).toBe("polite");
+  expect(status?.className).toBe("empty:absolute");
+  expect(status?.matches(":empty")).toBe(true);
+  expect(list?.classList.contains("empty:hidden")).toBe(true);
+  expect(list?.matches(":empty")).toBe(false);
   const search = await searchInput("no such page");
   expect(document.querySelector('input[role="combobox"]')).toBe(search);
   expect(document.querySelectorAll('[role="option"]')).toHaveLength(0);
-  expect(document.body.textContent).toContain("No matching pages");
+  expect(document.querySelector('[role="dialog"] [role="status"]')).toBe(status);
+  expect(status?.matches(":empty")).toBe(false);
+  expect(status?.querySelector('[data-slot="empty"]')?.getAttribute("data-size")).toBe("compact");
+  expect(status?.textContent).toBe("No matching pages");
+  expect(list?.isConnected).toBe(true);
+  expect(list?.matches(":empty")).toBe(true);
 });
 
 it("closes selecting the current page and gives a useful current h1 focus even when Router navigation is a noop", async () => {

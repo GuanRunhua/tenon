@@ -19,6 +19,7 @@ import { Route as GuestResetPasswordRouteImport } from './routes/_guest/reset-pa
 import { Route as GuestSignInRouteImport } from './routes/_guest/sign-in.tsx'
 import { Route as AppAccountIndexRouteImport } from './routes/_app/account/index.tsx'
 import { Route as AppAuditLogsIndexRouteImport } from './routes/_app/audit-logs/index.tsx'
+import { Route as AppDemoDisplayRouteImport } from './routes/_app/demo/display.tsx'
 import { Route as AppDemoFormsRouteImport } from './routes/_app/demo/forms.tsx'
 import { Route as AppRolesIndexRouteImport } from './routes/_app/roles/index.tsx'
 import { Route as AppUsersIndexRouteImport } from './routes/_app/users/index.tsx'
@@ -71,6 +72,11 @@ const AppAuditLogsIndexRoute = AppAuditLogsIndexRouteImport.update({
   path: '/audit-logs/',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppDemoDisplayRoute = AppDemoDisplayRouteImport.update({
+  id: '/demo/display',
+  path: '/demo/display',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppDemoFormsRoute = AppDemoFormsRouteImport.update({
   id: '/demo/forms',
   path: '/demo/forms',
@@ -94,6 +100,7 @@ export interface FileRoutesByFullPath {
   '/password-setup': typeof GuestPasswordSetupRoute
   '/reset-password': typeof GuestResetPasswordRoute
   '/sign-in': typeof GuestSignInRoute
+  '/demo/display': typeof AppDemoDisplayRoute
   '/demo/forms': typeof AppDemoFormsRoute
   '/account/': typeof AppAccountIndexRoute
   '/audit-logs/': typeof AppAuditLogsIndexRoute
@@ -107,6 +114,7 @@ export interface FileRoutesByTo {
   '/password-setup': typeof GuestPasswordSetupRoute
   '/reset-password': typeof GuestResetPasswordRoute
   '/sign-in': typeof GuestSignInRoute
+  '/demo/display': typeof AppDemoDisplayRoute
   '/demo/forms': typeof AppDemoFormsRoute
   '/account': typeof AppAccountIndexRoute
   '/audit-logs': typeof AppAuditLogsIndexRoute
@@ -123,6 +131,7 @@ export interface FileRoutesById {
   '/_guest/reset-password': typeof GuestResetPasswordRoute
   '/_guest/sign-in': typeof GuestSignInRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/demo/display': typeof AppDemoDisplayRoute
   '/_app/demo/forms': typeof AppDemoFormsRoute
   '/_app/account/': typeof AppAccountIndexRoute
   '/_app/audit-logs/': typeof AppAuditLogsIndexRoute
@@ -138,6 +147,7 @@ export interface FileRouteTypes {
     | '/password-setup'
     | '/reset-password'
     | '/sign-in'
+    | '/demo/display'
     | '/demo/forms'
     | '/account/'
     | '/audit-logs/'
@@ -151,6 +161,7 @@ export interface FileRouteTypes {
     | '/password-setup'
     | '/reset-password'
     | '/sign-in'
+    | '/demo/display'
     | '/demo/forms'
     | '/account'
     | '/audit-logs'
@@ -166,6 +177,7 @@ export interface FileRouteTypes {
     | '/_guest/reset-password'
     | '/_guest/sign-in'
     | '/_app/'
+    | '/_app/demo/display'
     | '/_app/demo/forms'
     | '/_app/account/'
     | '/_app/audit-logs/'
@@ -250,6 +262,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuditLogsIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/demo/display': {
+      id: '/_app/demo/display'
+      path: '/demo/display'
+      fullPath: '/demo/display'
+      preLoaderRoute: typeof AppDemoDisplayRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/demo/forms': {
       id: '/_app/demo/forms'
       path: '/demo/forms'
@@ -277,6 +296,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppDemoDisplayRoute: typeof AppDemoDisplayRoute
   AppDemoFormsRoute: typeof AppDemoFormsRoute
   AppAccountIndexRoute: typeof AppAccountIndexRoute
   AppAuditLogsIndexRoute: typeof AppAuditLogsIndexRoute
@@ -287,6 +307,7 @@ interface AppRouteRouteChildren {
 const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppSplatRoute: AppSplatRoute,
   AppIndexRoute: AppIndexRoute,
+  AppDemoDisplayRoute: AppDemoDisplayRoute,
   AppDemoFormsRoute: AppDemoFormsRoute,
   AppAccountIndexRoute: AppAccountIndexRoute,
   AppAuditLogsIndexRoute: AppAuditLogsIndexRoute,

@@ -116,8 +116,6 @@
     "ipAddress": "IP 地址",
     "device": "发起设备",
     "notRecorded": "未记录",
-    "copy": "复制{{label}}",
-    "copied": "已复制{{label}}",
     "close": "关闭详情",
     "eventInformation": "事件信息"
   },

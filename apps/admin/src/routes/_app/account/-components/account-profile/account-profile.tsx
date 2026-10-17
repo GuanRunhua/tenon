@@ -25,12 +25,12 @@ import { useUpdateProfile } from "#/lib/apis/account/update-profile.api.ts";
 import { getFieldErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { getFormErrors } from "#/lib/utils/form-error.util.ts";
 import type { FormFieldError } from "#/lib/utils/form-error.util.ts";
-import { formatDateValue } from "#/routes/_app/-utils/value-format.util.ts";
+import { TableValue } from "#/routes/_app/-components/table-value/table-value.tsx";
 import { updateProfileInputSchema } from "@tenon/contracts/schemas";
 
 // The mounted form owns its draft; presentation and preference replies never reinitialize it.
 export function AccountProfile({ isCompact }: { isCompact: boolean }) {
-  const { t, i18n } = useTranslation(["account", "common"]);
+  const { t } = useTranslation(["account", "common"]);
   const { account } = useCurrentAccount();
   const queryClient = useQueryClient();
   const tabs = usePageTabsStore();
@@ -107,7 +107,6 @@ export function AccountProfile({ isCompact }: { isCompact: boolean }) {
     shouldBlockFn: shouldBlock,
   });
   const currentName = account?.name;
-  const lastSignIn = formatDateValue(account?.lastSignInAt, i18n.language, "dateTime");
   useEffect(() => {
     if (currentName !== undefined && !form.state.isDirty && !form.state.isSubmitting) {
       form.reset({ name: currentName });
@@ -202,13 +201,11 @@ export function AccountProfile({ isCompact }: { isCompact: boolean }) {
           <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t pt-5">
             <p className="text-sm text-muted-foreground">
               {t("profile.lastSignIn")}:{" "}
-              {lastSignIn ? (
-                <time dateTime={lastSignIn.dateTime} className="tabular-nums">
-                  {lastSignIn.text}
-                </time>
-              ) : (
-                t("profile.never")
-              )}
+              <TableValue
+                value={account?.lastSignInAt}
+                valueType={{ type: "dateTime", relative: true }}
+                empty={t("profile.never")}
+              />
             </p>
             <div className="flex items-center gap-3">
               {isSaved && (

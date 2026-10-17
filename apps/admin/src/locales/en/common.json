@@ -153,6 +153,7 @@
   "navigation": {
     "retry": "Try again",
     "notFound": "Page not found",
+    "notFoundDescription": "This address doesn't match a page you can open. Check the link, or go back to Home.",
     "reload": "Reload page",
     "continue": "Continue",
     "operationCompleted": "The operation succeeded. Continue to the next page.",
@@ -178,7 +179,8 @@
     "searchPlaceholder": "Type a page name…",
     "searchEmpty": "No matching pages",
     "account": "My account",
-    "formDemo": "Form components"
+    "formDemo": "Form components",
+    "displayDemo": "Display components"
   },
   "account": {
     "signOut": "Sign out",
@@ -189,7 +191,7 @@
   },
   "errorReference": {
     "code": "Error {{codeNumber}}",
-    "request": "Request {{requestId}}"
+    "request": "Request <id>{{requestId}}</id>"
   },
   "appearance": {
     "darkMode": "Dark mode",
@@ -325,13 +327,31 @@
     "url": "Sign-in URL",
     "email": "Email",
     "password": "Initial password",
+    "passwordName": "password",
+    "details": "Sign-in details",
     "copy": "Copy sign-in details",
     "notice": "You can't view this password again after you close this dialog.",
-    "fallback": "Couldn't copy automatically. The text below is selected — press ⌘C or Ctrl+C.",
     "urlPrefix": "Sign-in URL: ",
     "emailPrefix": "Email: ",
     "passwordPrefix": "Initial password: ",
     "setupNote": "You'll set a new password after you first sign in."
+  },
+  "copy": {
+    "label": "Copy {{label}}",
+    "copiedLabel": "Copied {{label}}",
+    "fallback": "Couldn't copy automatically. The text below is selected — press ⌘C or Ctrl+C."
+  },
+  "masked": {
+    "show": "Show {{label}}",
+    "hide": "Hide {{label}}",
+    "loading": "Loading full value…",
+    "error": "Couldn't load the full value."
+  },
+  "result": {
+    "success": "Success",
+    "error": "Something went wrong",
+    "info": "Notice",
+    "warning": "Warning"
   },
   "settings": {
     "title": "Interface settings",
@@ -561,6 +581,7 @@
       "settings": "Settings"
     },
     "emptyValue": "Empty",
+    "justNow": "just now",
     "columns": {
       "resize": "Resize {{column}}",
       "title": "Columns",

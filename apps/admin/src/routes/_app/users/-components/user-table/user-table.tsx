@@ -91,6 +91,7 @@ export function UserTable<Pagination extends ListPagination = "offset">({
           },
           lastSignInAt: {
             header: t("fields.lastSignInAt"),
+            relative: true,
             meta: { empty: <span className="text-muted-foreground">{t("labels.never")}</span> },
           },
         }),

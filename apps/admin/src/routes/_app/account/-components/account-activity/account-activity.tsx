@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty.tsx";
 import { usePageTabsStore } from "#/hooks/use-page-tabs.ts";
 import {
   refreshSecurityActivity,
@@ -116,7 +117,14 @@ export function AccountActivity() {
           </p>
         )}
         {query.isSuccess && items.length === 0 && (
-          <p className="py-6 text-sm text-muted-foreground">{t("activity.empty")}</p>
+          <Empty>
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <RiHistoryLine aria-hidden="true" />
+              </EmptyMedia>
+              <EmptyTitle>{t("activity.empty")}</EmptyTitle>
+            </EmptyHeader>
+          </Empty>
         )}
         <ul className="divide-y border-y">
           {items.map((item) => {

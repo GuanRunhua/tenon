@@ -104,8 +104,6 @@
     "saveCodes": "请将这些备用码保存在安全的地方，它们仅在此显示一次。无法使用验证器或邮箱时，每个备用码可用于登录一次。",
     "copyCodes": "复制备用码",
     "downloadCodes": "下载 .txt",
-    "copied": "备用码已复制。",
-    "copyFallback": "无法自动复制，请选择并复制下方备用码。",
     "done": "完成",
     "addTitle": "添加验证器",
     "verifyAuthenticator": "验证验证器",

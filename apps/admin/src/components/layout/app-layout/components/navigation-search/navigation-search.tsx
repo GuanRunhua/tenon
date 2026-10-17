@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "#/components/ui/dialog.tsx";
+import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { useAppearance } from "#/hooks/use-appearance.ts";
 import { useCurrentAccount } from "#/hooks/use-current-account.ts";
@@ -190,10 +191,20 @@ export function NavigationSearch() {
               placeholder={t("navigation.searchPlaceholder")}
               disabled={isNavigating}
             />
-            <Autocomplete.Empty className="py-6 text-center text-muted-foreground">
-              {t("navigation.searchEmpty")}
+            {/* The status element stays mounted to announce; Base UI renders the empty state inside
+                it only when nothing matches. While empty it and an empty list leave the dialog's
+                flow, so neither adds a gap. */}
+            <Autocomplete.Empty className="empty:absolute">
+              <Empty size="compact">
+                <EmptyHeader>
+                  <EmptyMedia>
+                    <RiSearchLine aria-hidden="true" />
+                  </EmptyMedia>
+                  <EmptyTitle>{t("navigation.searchEmpty")}</EmptyTitle>
+                </EmptyHeader>
+              </Empty>
             </Autocomplete.Empty>
-            <Autocomplete.List className="max-h-[50dvh] overflow-y-auto">
+            <Autocomplete.List className="max-h-[50dvh] overflow-y-auto empty:hidden">
               {(item: (typeof items)[number]) => (
                 <Autocomplete.Item
                   key={item.id}

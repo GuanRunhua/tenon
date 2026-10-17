@@ -30,8 +30,11 @@ export function getColumnLabels<Row extends RowData, Value extends CellData>(
         isLeaf: !("columns" in column && column.columns?.length),
         ...(column.meta?.search === undefined ? {} : { search: column.meta.search }),
         label: typeof column.header === "string" ? column.header : column.meta?.label,
+        // Boolean true/false options label filter values the same way enum options do.
         enumOptions:
-          valueType !== null && typeof valueType === "object" && valueType.type === "enum"
+          valueType !== null &&
+          typeof valueType === "object" &&
+          (valueType.type === "enum" || valueType.type === "boolean")
             ? valueType.options
             : undefined,
       });

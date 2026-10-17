@@ -71,6 +71,24 @@ it("types presentation options at the real accessor's row and value boundary", (
         },
       },
     }),
+    helper.accessor("createdAt", {
+      meta: { valueType: { type: "dateTime", relative: true } },
+    }),
+    helper.accessor("createdAt", {
+      meta: { valueType: { type: "date", relative: { cutoffDays: 30 } } },
+    }),
+    helper.accessor("enabled", { meta: { valueType: "boolean", mono: true } }),
+    helper.accessor("enabled", {
+      meta: {
+        valueType: {
+          type: "boolean",
+          options: {
+            true: { label: "common:actions.done", tone: "positive" },
+            false: { label: "common:actions.cancel" },
+          },
+        },
+      },
+    }),
   ]);
   expectTypeOf(columns).not.toBeAny();
   helper.accessor("amount", {
@@ -98,5 +116,15 @@ it("types presentation options at the real accessor's row and value boundary", (
   helper.accessor("enabled", {
     // @ts-expect-error Boolean values cannot declare dates.
     meta: { valueType: "date" },
+  });
+  helper.accessor("enabled", {
+    meta: {
+      // @ts-expect-error Boolean options need both the true and the false entry.
+      valueType: { type: "boolean", options: { true: { label: "common:actions.done" } } },
+    },
+  });
+  helper.accessor("amount", {
+    // @ts-expect-error Relative wording is a date option.
+    meta: { valueType: { type: "number", relative: true } },
   });
 });

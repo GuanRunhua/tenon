@@ -1,9 +1,9 @@
-import { RiShieldLine } from "@remixicon/react";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { Link, useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
+import { Result } from "#/components/feedback/result/result.tsx";
 import { ContentBreadcrumb } from "#/components/layout/content-breadcrumb/content-breadcrumb.tsx";
 import { DocumentTitle } from "#/components/layout/document-title/document-title.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -37,22 +37,23 @@ function RouteErrorContent({ error }: ErrorComponentProps) {
     error.code === TENON_ERRORS.FORBIDDEN.code
   ) {
     return (
-      <div className="mx-auto mt-18 max-w-md text-center">
+      <>
         <DocumentTitle page={t("access.title")} />
-        <div className="mx-auto mb-4 grid size-12 place-items-center rounded-xl bg-panel text-muted-foreground shadow-float">
-          <RiShieldLine aria-hidden="true" className="size-5" />
-        </div>
-        <h1 tabIndex={-1} className="mb-1.5 text-xl font-semibold tracking-tight outline-none">
-          {t("access.title")}
-        </h1>
-        <p className="mb-5 text-muted-foreground">
-          {t("access.description")}
-          <ErrorReference error={error} />
-        </p>
-        <Button type="button" variant="outline" nativeButton={false} render={<Link to="/" />}>
-          {t("access.home")}
-        </Button>
-      </div>
+        <Result
+          status="403"
+          description={
+            <>
+              {t("access.description")}
+              <ErrorReference error={error} />
+            </>
+          }
+          actions={
+            <Button type="button" variant="outline" nativeButton={false} render={<Link to="/" />}>
+              {t("access.home")}
+            </Button>
+          }
+        />
+      </>
     );
   }
   const message = getErrorMessage(error, t);

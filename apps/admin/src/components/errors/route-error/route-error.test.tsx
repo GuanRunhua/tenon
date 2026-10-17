@@ -48,4 +48,7 @@ it("shows a local permission denial inside the page with a home action", () => {
   expect(markup).toContain("You don&#x27;t have access");
   expect(markup).toContain("Go to Home");
   expect(markup).not.toContain("Reload page");
+  // The denial is the 403 Result, its title the page's focusable heading.
+  expect(markup).toContain('data-status="403"');
+  expect(markup).toMatch(/<h1 tabindex="-1"[^>]*>You don&#x27;t have access<\/h1>/);
 });

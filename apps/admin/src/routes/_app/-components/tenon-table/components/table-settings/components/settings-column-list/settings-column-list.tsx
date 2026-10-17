@@ -5,6 +5,8 @@ import type { KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
+import { Empty, EmptyHeader, EmptyTitle } from "#/components/ui/empty.tsx";
+
 import type {
   ReconciledTableSettings,
   TableSettingsDefaults,
@@ -183,7 +185,11 @@ export function SettingsColumnList({
               })}
             </ul>
             {sections[section].length === 0 && (
-              <p className="text-sm text-muted-foreground">{t("table.settings.emptySection")}</p>
+              <Empty size="compact">
+                <EmptyHeader>
+                  <EmptyTitle>{t("table.settings.emptySection")}</EmptyTitle>
+                </EmptyHeader>
+              </Empty>
             )}
           </section>
         ))}
