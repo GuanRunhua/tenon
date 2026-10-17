@@ -1,6 +1,6 @@
 import { RiTimeLine, RiUserForbidLine } from "@remixicon/react";
 
-import type { EnumOptions } from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
+import type { EnumOptions } from "#/components/tenon/tenon-value/types/tenon-value.types.ts";
 import type { UserStatus } from "@tenon/contracts";
 import { USER_STATUS } from "@tenon/contracts/schemas";
 

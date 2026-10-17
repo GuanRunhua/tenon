@@ -3,12 +3,12 @@ import type { ParseKeys } from "i18next";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { TenonDescriptions } from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
+import type { TenonDescriptionsItem } from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
+import { TenonValue } from "#/components/tenon/tenon-value/tenon-value.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
-import { Descriptions } from "#/routes/_app/-components/descriptions/descriptions.tsx";
-import type { DescriptionsItem } from "#/routes/_app/-components/descriptions/descriptions.tsx";
-import { TableValue } from "#/routes/_app/-components/table-value/table-value.tsx";
 import { DeletedMarker } from "#/routes/_app/audit-logs/-components/deleted-marker/deleted-marker.tsx";
 import type { AuditLog, AuditTargetType } from "@tenon/contracts";
 import { PERMISSIONS } from "@tenon/contracts/permissions";
@@ -85,7 +85,7 @@ export function AuditChangeList({ log }: AuditChangeListProps) {
 
   function renderScalar(value: unknown, kind: FieldKind | undefined) {
     if (value === null) {
-      return <TableValue value={null} />;
+      return <TenonValue value={null} />;
     }
     if (kind === "text" && typeof value === "string") {
       return <span className="break-words">{value}</span>;
@@ -151,7 +151,7 @@ export function AuditChangeList({ log }: AuditChangeListProps) {
   // One wrapping row of tags; a list left empty reads as the empty value.
   function renderTags(kind: ListKind, items: readonly ListedItem[]) {
     if (!items.length) {
-      return <TableValue value={null} />;
+      return <TenonValue value={null} />;
     }
     return <ul className="flex flex-wrap gap-1.5">{items.map((item) => renderTag(kind, item))}</ul>;
   }
@@ -210,7 +210,7 @@ export function AuditChangeList({ log }: AuditChangeListProps) {
 
   // Each row renders itself; change rows take a prefixed key so no recorded name meets a log member
   // or an extra. Raw field names keep their recorded spelling in code type.
-  const items: DescriptionsItem<AuditLog>[] = changes.map(([name, change]) => {
+  const items: TenonDescriptionsItem<AuditLog>[] = changes.map(([name, change]) => {
     const field = Object.hasOwn(fields, name) ? fields[name] : undefined;
     return {
       key: `changes.${name}`,
@@ -247,5 +247,5 @@ export function AuditChangeList({ log }: AuditChangeListProps) {
       </p>
     );
   }
-  return <Descriptions data={log} items={items} labelWidth="10rem" />;
+  return <TenonDescriptions data={log} items={items} labelWidth="10rem" />;
 }

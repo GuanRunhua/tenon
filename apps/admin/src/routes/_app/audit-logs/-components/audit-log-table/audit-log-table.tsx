@@ -4,23 +4,20 @@ import { useMemo } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button } from "#/components/ui/button.tsx";
-import { getErrorCodeMessageKey } from "#/lib/utils/error-message.util.ts";
-import { SearchHighlight } from "#/routes/_app/-components/search-highlight/search-highlight.tsx";
-import { TableValue } from "#/routes/_app/-components/table-value/table-value.tsx";
-import {
-  TenonTable,
-  createTableColumns,
-} from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
+import { TenonSearchHighlight } from "#/components/tenon/tenon-search-highlight/tenon-search-highlight.tsx";
+import { NULL_REFERENCE_VALUE } from "#/components/tenon/tenon-table/constants/reference-filter.constants.ts";
+import type { TableSearchController } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
+import { TenonTable, createTableColumns } from "#/components/tenon/tenon-table/tenon-table.tsx";
 import type {
   ReferenceOption,
   ReferenceSources,
   TenonTableProps,
   ReferenceOptionsResult,
-} from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
-import { NULL_REFERENCE_VALUE } from "#/routes/_app/-constants/reference-filter.constants.ts";
+} from "#/components/tenon/tenon-table/tenon-table.tsx";
+import { TenonValue } from "#/components/tenon/tenon-value/tenon-value.tsx";
+import { Button } from "#/components/ui/button.tsx";
+import { getErrorCodeMessageKey } from "#/lib/utils/error-message.util.ts";
 import { useStableRowActionCallback } from "#/routes/_app/-hooks/use-stable-row-action-callback.ts";
-import type { TableSearchController } from "#/routes/_app/-hooks/use-table-search.ts";
 import type { auditLogTableConfig } from "#/routes/_app/-instances/audit-log-table-config.instance.ts";
 import { AuditTarget } from "#/routes/_app/audit-logs/-components/audit-target/audit-target.tsx";
 import { DeletedMarker } from "#/routes/_app/audit-logs/-components/deleted-marker/deleted-marker.tsx";
@@ -94,7 +91,7 @@ export function AuditLogTable({ table, actions, scope, onOpen }: AuditLogTablePr
                   <RiUserLine aria-hidden="true" className="size-4 text-muted-foreground" />
                 )}
                 <span className="truncate font-medium" title={row.original.actorName ?? undefined}>
-                  <SearchHighlight text={row.original.actorName ?? t("labels.notSignedIn")} />
+                  <TenonSearchHighlight text={row.original.actorName ?? t("labels.notSignedIn")} />
                 </span>
                 {row.original.actorDeleted && <DeletedMarker />}
               </span>
@@ -103,7 +100,7 @@ export function AuditLogTable({ table, actions, scope, onOpen }: AuditLogTablePr
                   className="truncate text-xs text-muted-foreground"
                   title={row.original.actorEmail ?? undefined}
                 >
-                  <SearchHighlight text={row.original.actorEmail} />
+                  <TenonSearchHighlight text={row.original.actorEmail} />
                 </span>
               )}
             </span>
@@ -144,7 +141,7 @@ export function AuditLogTable({ table, actions, scope, onOpen }: AuditLogTablePr
                 : undefined;
             return (
               <span className="flex min-w-0 items-center gap-2">
-                <TableValue
+                <TenonValue
                   value={row.original.outcome}
                   valueType={{ type: "enum", options: AUDIT_OUTCOME_OPTIONS }}
                 />

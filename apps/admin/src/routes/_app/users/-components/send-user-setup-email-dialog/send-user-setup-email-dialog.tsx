@@ -1,9 +1,9 @@
 import NiceModal from "@ebay/nice-modal-react";
 import { Trans, useTranslation } from "react-i18next";
 
+import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { useSendUserSetupEmail } from "#/lib/apis/user/send-user-setup-email.api.ts";
 import { ConfirmDialog } from "#/routes/_app/-components/confirm-dialog/confirm-dialog.tsx";
-import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts";
 import type { User } from "@tenon/contracts";
 // Resending is a distinct confirmed operation; only its acknowledged response announces sent mail.
 export const SendUserSetupEmailDialog = NiceModal.create(

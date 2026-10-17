@@ -4,17 +4,14 @@ import { createColumnHelper } from "@tanstack/react-table";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useLocalizedText } from "#/hooks/use-localized-text.ts";
-import {
-  TenonTable,
-  createTableColumns,
-} from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
+import type { TableSearchController } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
+import { TenonTable, createTableColumns } from "#/components/tenon/tenon-table/tenon-table.tsx";
 import type {
   TenonTableProps,
   TENON_TABLE_FEATURES,
-} from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
+} from "#/components/tenon/tenon-table/tenon-table.tsx";
+import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { useStableRowActionCallback } from "#/routes/_app/-hooks/use-stable-row-action-callback.ts";
-import type { TableSearchController } from "#/routes/_app/-hooks/use-table-search.ts";
 import type { roleTableConfig } from "#/routes/_app/-instances/role-table-config.instance.ts";
 import { hasAnyRoleOperation } from "#/routes/_app/roles/-utils/role-menu-items.util.ts";
 import type { RoleOperation } from "#/routes/_app/roles/-utils/role-menu-items.util.ts";

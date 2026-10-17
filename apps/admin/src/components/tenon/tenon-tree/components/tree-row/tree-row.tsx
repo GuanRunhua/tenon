@@ -7,13 +7,12 @@ import {
   RiLoader4Line,
   RiSubtractLine,
 } from "@remixicon/react";
-import { Fragment } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { TenonMatchHighlight } from "#/components/tenon/tenon-match-highlight/tenon-match-highlight.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { cn } from "#/lib/utils/class-names.util.ts";
-import { splitHighlight } from "#/lib/utils/search-highlight.util.ts";
 
 import type { TreeCheckedState, TreeLoadState } from "../../types/tenon-tree.types.ts";
 
@@ -99,7 +98,6 @@ export function TreeRow({
   const { onClick: _engineClick, ...rowProps } = item.getProps();
   const isFolder = item.isFolder();
   const isExpanded = isFolder && item.isExpanded();
-  const segments = splitHighlight(title, search);
   let toggleIcon: ReactNode = null;
   if (loadState === "loading") {
     toggleIcon = (
@@ -179,20 +177,7 @@ export function TreeRow({
         </span>
       )}
       <span className={cn("min-w-0 truncate", isDisabled && "text-muted-foreground")}>
-        {segments.map((segment) =>
-          segment.highlight ? (
-            // Select's menu mark: opaque yellow with Ink text (17.0:1 light, 13.0:1 dark), 2px
-            // corners and no padding; forced colours use the system mark colours.
-            <mark
-              key={segment.start}
-              className="rounded-[2px] bg-[oklch(0.945_0.129_101.54)] text-[oklch(0.145_0_0)] dark:bg-[oklch(0.86_0.17_95)] forced-colors:bg-[Mark] forced-colors:text-[MarkText]"
-            >
-              {segment.text}
-            </mark>
-          ) : (
-            <Fragment key={segment.start}>{segment.text}</Fragment>
-          ),
-        )}
+        <TenonMatchHighlight text={title} search={search} />
       </span>
       {isBusy && (
         <RiLoader4Line

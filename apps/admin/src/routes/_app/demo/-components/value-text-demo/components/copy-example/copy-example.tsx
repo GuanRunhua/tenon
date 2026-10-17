@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { TenonCopyButton } from "#/components/tenon/tenon-copy-button/tenon-copy-button.tsx";
+import { TenonDescriptions } from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
+import type { TenonDescriptionsItem } from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
-import { CopyButton } from "#/routes/_app/-components/copy-button/copy-button.tsx";
-import { Descriptions } from "#/routes/_app/-components/descriptions/descriptions.tsx";
-import type { DescriptionsItem } from "#/routes/_app/-components/descriptions/descriptions.tsx";
 import { DemoBlock } from "#/routes/_app/demo/-components/demo-block/demo-block.tsx";
 
 type RequestRecord = { requestId: string; email: string };
@@ -49,13 +49,13 @@ function useClipboardFailure(isActive: boolean) {
   }, [isActive]);
 }
 
-// The icon-only form beside copyable Descriptions values and the labelled form of backup codes.
+// The icon-only form beside copyable TenonDescriptions values and the labelled form of backup codes.
 export function CopyExample() {
   const { t } = useTranslation(["demo"]);
   const [isClipboardFailing, setIsClipboardFailing] = useState(false);
   const [fallbackSlot, setFallbackSlot] = useState<HTMLDivElement | null>(null);
   useClipboardFailure(isClipboardFailing);
-  const items: DescriptionsItem<RequestRecord>[] = [
+  const items: TenonDescriptionsItem<RequestRecord>[] = [
     { key: "requestId", label: t("displayDemo.sheet.requestId"), mono: true, copyable: true },
     { key: "email", label: t("displayDemo.fields.email"), copyable: true },
   ];
@@ -75,7 +75,7 @@ export function CopyExample() {
           <h3 className="text-xs font-medium text-muted-foreground">
             {t("displayDemo.valueText.iconOnly")}
           </h3>
-          <Descriptions data={RECORD} items={items} />
+          <TenonDescriptions data={RECORD} items={items} />
         </div>
         <div className="grid min-w-0 content-start gap-3">
           <h3 className="text-xs font-medium text-muted-foreground">
@@ -95,13 +95,13 @@ export function CopyExample() {
             ))}
           </ul>
           <div>
-            <CopyButton
+            <TenonCopyButton
               value={BACKUP_CODES.join("\n")}
               label={t("displayDemo.valueText.backupCodes")}
               fallbackContainer={fallbackSlot}
             >
               {t("displayDemo.valueText.copyAll")}
-            </CopyButton>
+            </TenonCopyButton>
           </div>
           <div ref={setFallbackSlot} className="empty:hidden" />
         </div>

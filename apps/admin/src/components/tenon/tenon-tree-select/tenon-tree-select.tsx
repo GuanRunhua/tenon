@@ -5,9 +5,9 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { SelectOverflow } from "#/components/form/tenon-form/components/tenon-form-select/components/select-overflow/select-overflow.tsx";
-import { SELECT_DEFAULT_MAX_TAG_COUNT } from "#/components/form/tenon-form/components/tenon-form-select/constants/tenon-form-select.constants.ts";
-import type { SelectedName } from "#/components/form/tenon-form/components/tenon-form-select/types/tenon-form-select.types.ts";
+import { SELECT_DEFAULT_MAX_TAG_COUNT } from "#/components/tenon/tenon-select-overflow/constants/tenon-select-overflow.constants.ts";
+import { TenonSelectOverflow } from "#/components/tenon/tenon-select-overflow/tenon-select-overflow.tsx";
+import type { SelectedName } from "#/components/tenon/tenon-select-overflow/types/tenon-select-overflow.types.ts";
 import { TreeView } from "#/components/tenon/tenon-tree/components/tree-view/tree-view.tsx";
 import { useTreeStore } from "#/components/tenon/tenon-tree/hooks/use-tree-store.ts";
 import type { TreeViewHandle } from "#/components/tenon/tenon-tree/types/tenon-tree.types.ts";
@@ -119,7 +119,7 @@ export function TenonTreeSelect<TNode extends object>(props: TenonTreeSelectProp
           ))}
         </span>
         {foldedValues.length > 0 && (
-          <SelectOverflow
+          <TenonSelectOverflow
             values={foldedValues}
             getName={getName}
             isDisabled={disabled}
@@ -305,7 +305,7 @@ export function TenonTreeSelect<TNode extends object>(props: TenonTreeSelectProp
         </span>
         {foldedValues.length > 0 && (
           <span className="pointer-events-auto flex">
-            <SelectOverflow
+            <TenonSelectOverflow
               values={foldedValues}
               getName={getName}
               isDisabled={disabled}

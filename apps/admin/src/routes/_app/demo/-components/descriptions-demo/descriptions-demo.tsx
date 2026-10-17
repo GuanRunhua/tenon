@@ -2,16 +2,16 @@ import { RiShieldCheckLine, RiTimeLine, RiUserForbidLine } from "@remixicon/reac
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Badge } from "#/components/ui/badge.tsx";
-import { Descriptions } from "#/routes/_app/-components/descriptions/descriptions.tsx";
+import { TenonDescriptions } from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
 import type {
-  DescriptionsColumns,
-  DescriptionsItem,
-} from "#/routes/_app/-components/descriptions/descriptions.tsx";
+  TenonDescriptionsColumns,
+  TenonDescriptionsItem,
+} from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
 import type {
   BooleanOptions,
   EnumOptions,
-} from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
+} from "#/components/tenon/tenon-value/types/tenon-value.types.ts";
+import { Badge } from "#/components/ui/badge.tsx";
 import { DemoBlock } from "#/routes/_app/demo/-components/demo-block/demo-block.tsx";
 
 import { ContainerWidthsExample } from "./components/container-widths-example/container-widths-example.tsx";
@@ -41,7 +41,11 @@ const VERIFIED_OPTIONS = {
   false: { label: "demo:displayDemo.verified.false", tone: "warning" },
 } as const satisfies BooleanOptions;
 // Page-sized steps on the Tailwind container scale (2xl = 42rem, 5xl = 64rem).
-const EXPLICIT_COLUMNS = { base: 1, "2xl": 2, "5xl": 3 } as const satisfies DescriptionsColumns;
+const EXPLICIT_COLUMNS = {
+  base: 1,
+  "2xl": 2,
+  "5xl": 3,
+} as const satisfies TenonDescriptionsColumns;
 const HOUR = 3_600_000;
 
 function RoleTags({ roles }: { roles: readonly string[] }) {
@@ -73,7 +77,7 @@ export function DescriptionsDemo() {
     balance: 12345.6,
     notes: null,
   }));
-  const userItems: DescriptionsItem<DemoUser>[] = [
+  const userItems: TenonDescriptionsItem<DemoUser>[] = [
     { key: "name", label: t("displayDemo.fields.name") },
     { key: "email", label: t("displayDemo.fields.email"), copyable: true },
     {
@@ -108,7 +112,7 @@ export function DescriptionsDemo() {
     { key: "notes", label: t("displayDemo.fields.notes"), span: 3 },
   ];
   const notedUser: DemoUser = { ...user, notes: t("displayDemo.descriptions.longNote") };
-  const notedItems: DescriptionsItem<DemoUser>[] = [
+  const notedItems: TenonDescriptionsItem<DemoUser>[] = [
     ...userItems.filter((item) => ["name", "email", "status", "lastSignInAt"].includes(item.key)),
     { key: "notes", label: t("displayDemo.fields.notes"), span: "full", layout: "vertical" },
   ];
@@ -119,13 +123,13 @@ export function DescriptionsDemo() {
         title={t("displayDemo.descriptions.pageTitle")}
         description={t("displayDemo.descriptions.pageDescription")}
       >
-        <Descriptions data={user} items={userItems} columns={3} />
+        <TenonDescriptions data={user} items={userItems} columns={3} />
       </DemoBlock>
       <DemoBlock
         title={t("displayDemo.descriptions.mapTitle")}
         description={t("displayDemo.descriptions.mapDescription")}
       >
-        <Descriptions data={user} items={userItems} columns={EXPLICIT_COLUMNS} />
+        <TenonDescriptions data={user} items={userItems} columns={EXPLICIT_COLUMNS} />
       </DemoBlock>
       <DemoBlock
         title={t("displayDemo.descriptions.layoutTitle")}
@@ -136,13 +140,13 @@ export function DescriptionsDemo() {
             <h3 className="text-xs font-medium text-muted-foreground">
               {t("displayDemo.descriptions.verticalBlock")}
             </h3>
-            <Descriptions data={user} items={userItems} columns={3} layout="vertical" />
+            <TenonDescriptions data={user} items={userItems} columns={3} layout="vertical" />
           </div>
           <div className="grid gap-2">
             <h3 className="text-xs font-medium text-muted-foreground">
               {t("displayDemo.descriptions.verticalItem")}
             </h3>
-            <Descriptions data={notedUser} items={notedItems} columns={2} />
+            <TenonDescriptions data={notedUser} items={notedItems} columns={2} />
           </div>
         </div>
       </DemoBlock>

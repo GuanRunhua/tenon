@@ -18,7 +18,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-it("shows the synthetic record through every Descriptions example in both languages", async () => {
+it("shows the synthetic record through every TenonDescriptions example in both languages", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   await i18n.loadNamespaces("demo");
   const container = document.createElement("div");

@@ -2,7 +2,7 @@ import { useForm } from "@tanstack/react-form";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useTenonFormFields } from "#/components/form/tenon-form/hooks/use-tenon-form-fields.tsx";
+import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 
 import { formatDependencySnapshot } from "../../../../utils/format-dependency-snapshot.util.ts";
 import { DependencyToolSelect } from "../../../dependency-tool-select/dependency-tool-select.tsx";

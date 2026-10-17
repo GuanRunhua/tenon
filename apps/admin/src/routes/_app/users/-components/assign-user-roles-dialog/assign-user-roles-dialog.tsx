@@ -4,10 +4,10 @@ import { Trans, useTranslation } from "react-i18next";
 
 import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { Can } from "#/components/layout/can/can.tsx";
+import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { useSetUserRoles } from "#/lib/apis/user/set-user-roles.api.ts";
 import { getFieldErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { FormDialog } from "#/routes/_app/-components/form-dialog/form-dialog.tsx";
-import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts";
 import { RolePicker } from "#/routes/_app/users/-components/role-picker/role-picker.tsx";
 import type { User } from "@tenon/contracts";
 import { USER_POLICIES } from "@tenon/contracts/policies";

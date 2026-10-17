@@ -4,6 +4,8 @@ import { useCallback, useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
+import { TenonValue } from "#/components/tenon/tenon-value/tenon-value.tsx";
+import { formatDateValue } from "#/components/tenon/tenon-value/utils/value-format.util.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty.tsx";
 import { usePageTabsStore } from "#/hooks/use-page-tabs.ts";
@@ -12,9 +14,7 @@ import {
   useGetSecurityActivity,
 } from "#/lib/apis/account/get-security-activity.api.ts";
 import { getErrorCodeMessageKey } from "#/lib/utils/error-message.util.ts";
-import { TableValue } from "#/routes/_app/-components/table-value/table-value.tsx";
 import { describeUserAgent } from "#/routes/_app/-utils/user-agent.util.ts";
-import { formatDateValue } from "#/routes/_app/-utils/value-format.util.ts";
 import {
   AUDIT_ACTION_OPTIONS,
   AUDIT_OUTCOME_OPTIONS,
@@ -144,7 +144,7 @@ export function AccountActivity() {
                       <span className="font-medium">
                         {t(AUDIT_ACTION_OPTIONS[item.action].label)}
                       </span>
-                      <TableValue
+                      <TenonValue
                         value={item.outcome}
                         valueType={{ type: "enum", options: AUDIT_OUTCOME_OPTIONS }}
                       />

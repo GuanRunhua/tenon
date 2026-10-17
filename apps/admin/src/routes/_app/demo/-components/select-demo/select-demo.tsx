@@ -4,15 +4,15 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
-import { TenonFormConfigProvider } from "#/components/form/tenon-form/components/tenon-form-config-provider/tenon-form-config-provider.tsx";
-import type { TenonFormConfig } from "#/components/form/tenon-form/hooks/use-tenon-form-config.ts";
-import { useTenonFormFields } from "#/components/form/tenon-form/hooks/use-tenon-form-fields.tsx";
-import { TenonForm } from "#/components/form/tenon-form/tenon-form.tsx";
+import { TenonFormConfigProvider } from "#/components/tenon/tenon-form/components/tenon-form-config-provider/tenon-form-config-provider.tsx";
+import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
+import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
+import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import type {
   TenonFormSelectOption,
   TenonFormSelectRenderOptionContext,
   TenonFormSelectSourceParameters,
-} from "#/components/form/tenon-form/types/tenon-form-fields.types.ts";
+} from "#/components/tenon/tenon-form/types/tenon-form-fields.types.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { FieldGroup } from "#/components/ui/field.tsx";
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";

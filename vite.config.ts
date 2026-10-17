@@ -122,6 +122,23 @@ export default defineConfig({
         },
       },
       {
+        files: ["apps/admin/src/components/tenon/**/*.{ts,tsx}"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              patterns: [
+                ...ADMIN_RESTRICTED_IMPORTS,
+                {
+                  regex: "^#/routes/",
+                  message: "Kit components never import routes (D-420).",
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
         files: ["apps/admin/*.config.ts"],
         env: {
           node: true,

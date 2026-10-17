@@ -1,10 +1,10 @@
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Descriptions } from "#/routes/_app/-components/descriptions/descriptions.tsx";
-import type { DescriptionsItem } from "#/routes/_app/-components/descriptions/descriptions.tsx";
-import { TableValue } from "#/routes/_app/-components/table-value/table-value.tsx";
-import type { EnumOptions } from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
+import { TenonDescriptions } from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
+import type { TenonDescriptionsItem } from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
+import { TenonValue } from "#/components/tenon/tenon-value/tenon-value.tsx";
+import type { EnumOptions } from "#/components/tenon/tenon-value/types/tenon-value.types.ts";
 import { describeUserAgent } from "#/routes/_app/-utils/user-agent.util.ts";
 import { DemoBlock } from "#/routes/_app/demo/-components/demo-block/demo-block.tsx";
 import { DemoSelect } from "#/routes/_app/demo/-components/demo-select/demo-select.tsx";
@@ -54,7 +54,7 @@ export function DetailSheetExample() {
   const notRecorded = (
     <span className="text-muted-foreground">{t("displayDemo.sheet.notRecorded")}</span>
   );
-  const eventItems: DescriptionsItem<SheetDetails>[] = [
+  const eventItems: TenonDescriptionsItem<SheetDetails>[] = [
     {
       key: "twoFactorCleared",
       label: t("displayDemo.sheet.twoFactorCleared"),
@@ -67,7 +67,7 @@ export function DetailSheetExample() {
       valueType: "number",
     },
   ];
-  const technicalItems: DescriptionsItem<SheetLog>[] = [
+  const technicalItems: TenonDescriptionsItem<SheetLog>[] = [
     ...(["actorId", "targetId", "requestId"] as const).map((key) => ({
       key,
       label: t(`displayDemo.sheet.${key}`),
@@ -116,11 +116,11 @@ export function DetailSheetExample() {
           </div>
           <div className="flex flex-col gap-7 p-5 text-sm">
             <span className="flex flex-wrap items-center gap-2.5">
-              <TableValue
+              <TenonValue
                 value={LOG.outcome}
                 valueType={{ type: "enum", options: OUTCOME_OPTIONS }}
               />
-              <TableValue
+              <TenonValue
                 value={LOG.occurredAt}
                 valueType={{ type: "dateTime", format: { second: "2-digit" } }}
               />
@@ -129,13 +129,13 @@ export function DetailSheetExample() {
               <h4 id={`${id}-event`} className="text-xs font-medium text-muted-foreground">
                 {t("displayDemo.sheet.eventInformation")}
               </h4>
-              <Descriptions data={DETAILS} items={eventItems} labelWidth={fixedWidth} />
+              <TenonDescriptions data={DETAILS} items={eventItems} labelWidth={fixedWidth} />
             </section>
             <section className="grid gap-2 border-t pt-3" aria-labelledby={`${id}-technical`}>
               <h4 id={`${id}-technical`} className="text-xs font-medium text-muted-foreground">
                 {t("displayDemo.sheet.technicalDetails")}
               </h4>
-              <Descriptions data={LOG} items={technicalItems} labelWidth={fixedWidth} />
+              <TenonDescriptions data={LOG} items={technicalItems} labelWidth={fixedWidth} />
             </section>
           </div>
         </section>

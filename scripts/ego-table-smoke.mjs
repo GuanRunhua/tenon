@@ -27,10 +27,17 @@ const COLUMN_IDS = ["name", "email", "status", "createdAt", "actions"];
 const WIDTHS = [372.5, 311.5, 202.5, 196.5, 96];
 const LOGICAL_WIDTH = WIDTHS.reduce((total, width) => total + width, 0);
 const { tableSettingsCacheSchema } = await import(
-  pathToFileURL(resolve(ROOT, "apps/admin/src/routes/_app/-schemas/table-settings.schema.ts"))
+  pathToFileURL(
+    resolve(ROOT, "apps/admin/src/components/tenon/tenon-table/schemas/table-settings.schema.ts"),
+  )
 );
 const { TABLE_SETTINGS_PREFIX, TABLE_SETTINGS_VERSION } = await import(
-  pathToFileURL(resolve(ROOT, "apps/admin/src/routes/_app/-constants/table-settings.constants.ts"))
+  pathToFileURL(
+    resolve(
+      ROOT,
+      "apps/admin/src/components/tenon/tenon-table/constants/table-settings.constants.ts",
+    ),
+  )
 );
 
 // Simple dotenv values cover the existing local configuration without exposing their contents.

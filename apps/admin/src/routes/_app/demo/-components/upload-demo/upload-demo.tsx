@@ -2,14 +2,14 @@ import { useForm } from "@tanstack/react-form";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { TenonFormConfigProvider } from "#/components/form/tenon-form/components/tenon-form-config-provider/tenon-form-config-provider.tsx";
-import type { TenonFormConfig } from "#/components/form/tenon-form/hooks/use-tenon-form-config.ts";
-import { useTenonFormFields } from "#/components/form/tenon-form/hooks/use-tenon-form-fields.tsx";
-import { TenonForm } from "#/components/form/tenon-form/tenon-form.tsx";
+import { TenonFormConfigProvider } from "#/components/tenon/tenon-form/components/tenon-form-config-provider/tenon-form-config-provider.tsx";
+import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
+import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
+import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import type {
   TenonFormUploadAdapter,
   TenonFormUploadAttachment,
-} from "#/components/form/tenon-form/types/tenon-form-upload.types.ts";
+} from "#/components/tenon/tenon-form/types/tenon-form-upload.types.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { FieldGroup } from "#/components/ui/field.tsx";
 import { FormStateInspector } from "#/routes/_app/demo/-components/form-state-inspector/form-state-inspector.tsx";

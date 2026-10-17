@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { TenonCopyButton } from "#/components/tenon/tenon-copy-button/tenon-copy-button.tsx";
+import { TenonDescriptions } from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
+import type { TenonDescriptionsItem } from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
+import { TenonMaskedText } from "#/components/tenon/tenon-masked-text/tenon-masked-text.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
-import { CopyButton } from "#/routes/_app/-components/copy-button/copy-button.tsx";
-import { Descriptions } from "#/routes/_app/-components/descriptions/descriptions.tsx";
-import type { DescriptionsItem } from "#/routes/_app/-components/descriptions/descriptions.tsx";
-import { MaskedText } from "#/routes/_app/-components/masked-text/masked-text.tsx";
 import { DemoBlock } from "#/routes/_app/demo/-components/demo-block/demo-block.tsx";
 
 type SignInRecord = { url: string; email: string; password: string };
@@ -47,7 +47,7 @@ export function MaskedExample() {
       }, REVEAL_DELAY_MS);
     });
   }
-  const signInItems: DescriptionsItem<SignInRecord>[] = [
+  const signInItems: TenonDescriptionsItem<SignInRecord>[] = [
     { key: "url", label: t("common:credentials.url") },
     { key: "email", label: t("common:credentials.email") },
     {
@@ -55,7 +55,7 @@ export function MaskedExample() {
       label: t("common:credentials.password"),
       // The one-time slip starts revealed, as the credential slip does.
       render: ({ password }) => (
-        <MaskedText
+        <TenonMaskedText
           label={t("common:credentials.passwordName")}
           value={password}
           defaultRevealed
@@ -65,13 +65,13 @@ export function MaskedExample() {
       ),
     },
   ];
-  const contactItems: DescriptionsItem<ContactRecord>[] = [
+  const contactItems: TenonDescriptionsItem<ContactRecord>[] = [
     { key: "name", label: t("displayDemo.fields.name") },
     {
       key: "mobile",
       label: t("displayDemo.valueText.mobileOnPage"),
       render: ({ mobile }) => (
-        <MaskedText
+        <TenonMaskedText
           label={t("displayDemo.valueText.mobileName")}
           value={mobile}
           mask={{ head: 3, tail: 4 }}
@@ -84,7 +84,7 @@ export function MaskedExample() {
       label: t("displayDemo.valueText.mobileFetched"),
       // Changing the failure setting remounts it, dropping a number loaded earlier.
       render: ({ maskedMobile }) => (
-        <MaskedText
+        <TenonMaskedText
           key={String(isRevealFailing)}
           label={t("displayDemo.valueText.mobileName")}
           mask={maskedMobile}
@@ -115,16 +115,16 @@ export function MaskedExample() {
           <h3 className="text-xs font-medium text-muted-foreground">
             {t("displayDemo.valueText.localReveal")}
           </h3>
-          <Descriptions data={SIGN_IN} items={signInItems} />
+          <TenonDescriptions data={SIGN_IN} items={signInItems} />
           <div>
-            <CopyButton
+            <TenonCopyButton
               value={signInDetails}
               label={t("common:credentials.details")}
               variant="default"
               fallbackContainer={fallbackSlot}
             >
               {t("common:credentials.copy")}
-            </CopyButton>
+            </TenonCopyButton>
           </div>
           <div ref={setFallbackSlot} className="empty:hidden" />
         </div>
@@ -132,7 +132,7 @@ export function MaskedExample() {
           <h3 className="text-xs font-medium text-muted-foreground">
             {t("displayDemo.valueText.fetchedReveal")}
           </h3>
-          <Descriptions data={CONTACT} items={contactItems} />
+          <TenonDescriptions data={CONTACT} items={contactItems} />
         </div>
       </div>
     </DemoBlock>

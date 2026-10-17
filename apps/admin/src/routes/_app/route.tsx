@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { LayoutError } from "#/components/errors/layout-error/layout-error.tsx";
 import { AppLayout } from "#/components/layout/app-layout/app-layout.tsx";
 import { PageTabsProvider } from "#/components/layout/page-tabs-provider/page-tabs-provider.tsx";
+import { sweepTableSettings } from "#/components/tenon/tenon-table/utils/table-settings-storage.util.ts";
 import { loadCurrentAccount } from "#/lib/apis/account/me.api.ts";
 import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
 import { applyLocale } from "#/lib/utils/locale.util.ts";
@@ -14,7 +15,6 @@ import { defineAbilityFor } from "@tenon/contracts/permissions";
 import { DialogProvider } from "./-components/dialog-provider/dialog-provider.tsx";
 import { usePermissionSync } from "./-hooks/use-permission-sync.ts";
 import { redirectFromMenuParent } from "./-utils/menu-parent-redirect.util.ts";
-import { sweepTableSettings } from "./-utils/table-settings-storage.util.ts";
 
 let hasSweptTableSettings = false;
 

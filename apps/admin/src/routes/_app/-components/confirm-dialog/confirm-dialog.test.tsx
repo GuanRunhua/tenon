@@ -5,8 +5,8 @@ import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
+import type { TableAcknowledgement } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
-import type { TableAcknowledgement } from "#/routes/_app/-hooks/use-table-actions.ts";
 import { TenonCommunicationException } from "@tenon/exceptions";
 
 import { ConfirmDialog } from "./confirm-dialog.tsx";

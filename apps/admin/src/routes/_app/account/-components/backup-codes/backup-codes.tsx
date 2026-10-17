@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { TenonCopyButton } from "#/components/tenon/tenon-copy-button/tenon-copy-button.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { DialogFooter } from "#/components/ui/dialog.tsx";
-import { CopyButton } from "#/routes/_app/-components/copy-button/copy-button.tsx";
 
 type BackupCodesProps = { codes: string[]; onDone: () => void };
 
@@ -36,13 +36,13 @@ export function BackupCodes({ codes, onDone }: BackupCodesProps) {
         ))}
       </ul>
       <div className="flex flex-wrap gap-2">
-        <CopyButton
+        <TenonCopyButton
           value={text}
           label={t("twoFactor.backupCodes")}
           fallbackContainer={fallbackSlot}
         >
           {t("twoFactor.copyCodes")}
-        </CopyButton>
+        </TenonCopyButton>
         <Button type="button" variant="outline" onClick={downloadCodes}>
           {t("twoFactor.downloadCodes")}
         </Button>

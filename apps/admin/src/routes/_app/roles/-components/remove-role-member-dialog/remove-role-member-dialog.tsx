@@ -1,10 +1,10 @@
 import NiceModal from "@ebay/nice-modal-react";
 import { Trans, useTranslation } from "react-i18next";
 
+import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { useRemoveRoleMember } from "#/lib/apis/role/remove-role-member.api.ts";
 import { ConfirmDialog } from "#/routes/_app/-components/confirm-dialog/confirm-dialog.tsx";
-import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts";
 import type { Role, User } from "@tenon/contracts";
 // Membership removal is confirmed individually and returns focus to the surviving member list.
 export const RemoveRoleMemberDialog = NiceModal.create(

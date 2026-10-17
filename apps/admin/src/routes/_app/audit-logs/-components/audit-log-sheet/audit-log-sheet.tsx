@@ -3,6 +3,8 @@ import { useCallback, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
+import { TenonValue } from "#/components/tenon/tenon-value/tenon-value.tsx";
+import { formatDateValue } from "#/components/tenon/tenon-value/utils/value-format.util.ts";
 import { Button } from "#/components/ui/button.tsx";
 import {
   Sheet,
@@ -12,8 +14,6 @@ import {
   SheetTitle,
 } from "#/components/ui/sheet.tsx";
 import { getErrorCodeMessageKey } from "#/lib/utils/error-message.util.ts";
-import { TableValue } from "#/routes/_app/-components/table-value/table-value.tsx";
-import { formatDateValue } from "#/routes/_app/-utils/value-format.util.ts";
 import {
   AUDIT_ACTION_OPTIONS,
   AUDIT_OUTCOME_OPTIONS,
@@ -86,7 +86,7 @@ export function AuditLogSheet({ log, open, onOpenChange, finalFocus }: AuditLogS
         <div className="flex min-h-0 flex-1 flex-col gap-7 overflow-y-auto p-5">
           <SheetDescription render={<div />} className="grid gap-4 text-foreground">
             <span className="flex flex-wrap items-center gap-2.5">
-              <TableValue
+              <TenonValue
                 value={log.outcome}
                 valueType={{ type: "enum", options: AUDIT_OUTCOME_OPTIONS }}
               />

@@ -13,6 +13,7 @@ import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
+import type { TableAcknowledgement } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import {
@@ -22,7 +23,6 @@ import {
   finishAppearanceChange,
 } from "#/lib/instances/appearance.instance.ts";
 import { getThemePresetPatch } from "#/lib/utils/appearance-patch.util.ts";
-import type { TableAcknowledgement } from "#/routes/_app/-hooks/use-table-actions.ts";
 import { ResetUserPasswordDialog } from "#/routes/_app/users/-components/reset-user-password-dialog/reset-user-password-dialog.tsx";
 import { TENON_ERRORS } from "@tenon/exceptions";
 

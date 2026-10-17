@@ -2,12 +2,12 @@ import NiceModal from "@ebay/nice-modal-react";
 import { useTranslation } from "react-i18next";
 
 import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
+import type { TableAcknowledgement } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { useGetSignInOptions } from "#/lib/apis/account/get-sign-in-options.api.ts";
 import { useGetTwoFactorStatus } from "#/lib/apis/account/get-two-factor-status.api.ts";
 import { message } from "#/lib/instances/message.instance.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
-import type { TableAcknowledgement } from "#/routes/_app/-hooks/use-table-actions.ts";
 import { AccountPasskeys } from "#/routes/_app/account/-components/account-passkeys/account-passkeys.tsx";
 import { ChangePasswordDialog } from "#/routes/_app/account/-components/change-password-dialog/change-password-dialog.tsx";
 import { TwoFactorPasswordDialog } from "#/routes/_app/account/-components/two-factor-password-dialog/two-factor-password-dialog.tsx";

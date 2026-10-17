@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
+import { formatDateValue } from "#/components/tenon/tenon-value/utils/value-format.util.ts";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -20,7 +21,6 @@ import { useRevokeSession } from "#/lib/apis/account/revoke-session.api.ts";
 import { message } from "#/lib/instances/message.instance.ts";
 import { getErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { describeUserAgent, getActivityDay } from "#/routes/_app/-utils/user-agent.util.ts";
-import { formatDateValue } from "#/routes/_app/-utils/value-format.util.ts";
 import type { AccountSession } from "@tenon/contracts/schemas";
 
 // Reads and confirmed writes have separate feedback: an acknowledged deletion is never retried.

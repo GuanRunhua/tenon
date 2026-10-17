@@ -5,6 +5,9 @@ import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
+import { TableActionsContext } from "#/components/tenon/tenon-table/hooks/use-table-actions-context.ts";
+import { useTableActions } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import {
   DropdownMenuItem,
   DropdownMenuSub,
@@ -13,9 +16,6 @@ import {
 } from "#/components/ui/dropdown-menu.tsx";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { ConfirmDialog } from "#/routes/_app/-components/confirm-dialog/confirm-dialog.tsx";
-import { TableActionsContext } from "#/routes/_app/-hooks/use-table-actions-context.ts";
-import { useTableActions } from "#/routes/_app/-hooks/use-table-actions.ts";
-import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts";
 import { TenonCommunicationException } from "@tenon/exceptions";
 
 import { RowActionsMenu } from "./row-actions-menu.tsx";

@@ -1,6 +1,6 @@
 import { RiCloseCircleLine } from "@remixicon/react";
 
-import type { EnumOptions } from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
+import type { EnumOptions } from "#/components/tenon/tenon-value/types/tenon-value.types.ts";
 import type { AuditAction, AuditOutcome, AuditTargetType } from "@tenon/contracts";
 
 // One presentation map per recorded enum serves cells, the Sheet and generated filter labels.

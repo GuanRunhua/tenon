@@ -5,6 +5,9 @@ import { useTranslation } from "react-i18next";
 
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
+import { useTableActions } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
 import { Button } from "#/components/ui/button.tsx";
 import {
   Dialog,
@@ -17,9 +20,6 @@ import {
 import { Input } from "#/components/ui/input.tsx";
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
-import { useTableActions } from "#/routes/_app/-hooks/use-table-actions.ts";
-import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts";
-import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
 import { userTableConfig } from "#/routes/_app/-instances/user-table-config.instance.ts";
 import { AddRoleMembersDialog } from "#/routes/_app/roles/-components/add-role-members-dialog/add-role-members-dialog.tsx";
 import { RemoveRoleMemberDialog } from "#/routes/_app/roles/-components/remove-role-member-dialog/remove-role-member-dialog.tsx";

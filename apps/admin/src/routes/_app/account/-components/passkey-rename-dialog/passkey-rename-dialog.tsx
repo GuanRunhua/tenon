@@ -3,9 +3,9 @@ import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
+import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { useRenamePasskey } from "#/lib/apis/account/rename-passkey.api.ts";
 import { FormDialog } from "#/routes/_app/-components/form-dialog/form-dialog.tsx";
-import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts";
 import { PasskeyNameField } from "#/routes/_app/account/-components/passkey-name-field/passkey-name-field.tsx";
 import { passkeyNameSchema } from "@tenon/contracts/schemas";
 

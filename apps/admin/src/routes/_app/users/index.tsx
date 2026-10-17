@@ -4,11 +4,11 @@ import { Trans, useTranslation } from "react-i18next";
 
 import { Can } from "#/components/layout/can/can.tsx";
 import { PageContainer } from "#/components/layout/page-container/page-container.tsx";
+import { useTableActions } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { useEnableUser } from "#/lib/apis/user/enable-user.api.ts";
 import { useRestoreUser } from "#/lib/apis/user/restore-user.api.ts";
-import { useTableActions } from "#/routes/_app/-hooks/use-table-actions.ts";
-import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
 import { userTableConfig } from "#/routes/_app/-instances/user-table-config.instance.ts";
 import { requirePermission } from "#/routes/_app/-utils/require-permission.util.ts";
 import type { User } from "@tenon/contracts";

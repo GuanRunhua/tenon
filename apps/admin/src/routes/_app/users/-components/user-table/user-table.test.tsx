@@ -14,10 +14,10 @@ import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import type { z } from "zod";
 
+import { defineTableConfig } from "#/components/tenon/tenon-table/factories/table-config.factory.ts";
+import type { TableSearchController } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
+import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
-import { defineTableConfig } from "#/routes/_app/-factories/table-config.factory.ts";
-import type { TableSearchController } from "#/routes/_app/-hooks/use-table-search.ts";
-import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
 import { Route as UsersRoute } from "#/routes/_app/users/index.tsx";
 import { userSearchConfig } from "@tenon/contracts";
 import { defineAbilityFor } from "@tenon/contracts/permissions";

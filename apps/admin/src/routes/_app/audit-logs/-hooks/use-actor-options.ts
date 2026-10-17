@@ -1,7 +1,7 @@
 import type { z } from "zod";
 
+import type { ReferenceOptionsResult } from "#/components/tenon/tenon-table/tenon-table.tsx";
 import { useGetUserList } from "#/lib/apis/user/get-user-list.api.ts";
-import type { ReferenceOptionsResult } from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
 import type { userSearchConfig } from "@tenon/contracts";
 import { USER_STATUS, USER_STATUSES } from "@tenon/contracts/schemas";
 

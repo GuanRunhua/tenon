@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { TenonValue } from "#/components/tenon/tenon-value/tenon-value.tsx";
 import {
   Table,
   TableBody,
@@ -9,7 +10,6 @@ import {
   TableHeader,
   TableRow,
 } from "#/components/ui/table.tsx";
-import { TableValue } from "#/routes/_app/-components/table-value/table-value.tsx";
 import { DemoBlock } from "#/routes/_app/demo/-components/demo-block/demo-block.tsx";
 import { DemoSelect } from "#/routes/_app/demo/-components/demo-select/demo-select.tsx";
 
@@ -91,7 +91,7 @@ export function RelativeTimeExample() {
               return (
                 <TableRow key={offset}>
                   <TableCell className="whitespace-normal">
-                    <TableValue
+                    <TenonValue
                       value={date}
                       valueType={{ type: "dateTime", format: "yyyy-MM-dd HH:mm:ss" }}
                     />
@@ -100,7 +100,7 @@ export function RelativeTimeExample() {
                     {formatOffset(offset, i18n.language)}
                   </TableCell>
                   <TableCell className="whitespace-normal">
-                    <TableValue
+                    <TenonValue
                       value={date}
                       valueType={{ type: "dateTime", relative: { cutoffDays: Number(cutoff) } }}
                     />

@@ -23,7 +23,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-it("compares compact and default popup empty states and shows Result pages and presets", async () => {
+it("compares compact and default popup empty states and shows TenonResult pages and presets", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const i18n = createI18n();
   await i18n.loadNamespaces("demo");

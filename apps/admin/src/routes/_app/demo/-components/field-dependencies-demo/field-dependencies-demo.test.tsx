@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
-import type { TenonFormConfig } from "#/components/form/tenon-form/hooks/use-tenon-form-config.ts";
+import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 
 import { FieldDependenciesDemo } from "./field-dependencies-demo.tsx";

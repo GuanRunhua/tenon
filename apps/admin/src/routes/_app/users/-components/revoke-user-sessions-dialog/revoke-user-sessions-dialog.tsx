@@ -1,9 +1,9 @@
 import NiceModal from "@ebay/nice-modal-react";
 import { Trans, useTranslation } from "react-i18next";
 
+import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { useRevokeUserSessions } from "#/lib/apis/user/revoke-user-sessions.api.ts";
 import { ConfirmDialog } from "#/routes/_app/-components/confirm-dialog/confirm-dialog.tsx";
-import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts";
 import { UserIdentity } from "#/routes/_app/users/-components/user-identity/user-identity.tsx";
 import type { User } from "@tenon/contracts";
 // The shared confirmation shell owns pending/failure handling; Users supplies target and consequence.

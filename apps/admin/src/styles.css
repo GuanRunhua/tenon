@@ -7,7 +7,7 @@
 @import "./styles/foundation.css";
 @import "./styles/page-tabs.css";
 @import "./styles/theme-toggle.css";
-@import "./routes/_app/-components/tenon-table/styles/tenon-table.css";
+@import "./components/tenon/tenon-table/styles/tenon-table.css";
 @import "./styles/appearance.css";
 @import "./lib/theme-profiles/native-desk/styles/native-desk.css";
 @import "./lib/theme-profiles/baseline/styles/baseline.css";
@@ -78,9 +78,10 @@
 }
 
 @import "./styles/forms.css";
-@import "./components/form/tenon-form/components/tenon-form-date-picker/styles/tenon-form-date-picker.css";
-@import "./components/form/tenon-form/components/tenon-form-tag-input/styles/tenon-form-tag-input.css";
-@import "./components/form/tenon-form/components/tenon-form-cascader/styles/tenon-form-cascader.css";
+@import "./components/tenon/tenon-match-highlight/styles/tenon-match-highlight.css";
+@import "./components/tenon/tenon-form/components/tenon-form-date-picker/styles/tenon-form-date-picker.css";
+@import "./components/tenon/tenon-form/components/tenon-form-tag-input/styles/tenon-form-tag-input.css";
+@import "./components/tenon/tenon-form/components/tenon-form-cascader/styles/tenon-form-cascader.css";
 @import "./components/tenon/tenon-tree-select/styles/tenon-tree-select.css";
 @import "./styles/app-frame.css";
 @import "./styles/settings-sheet.css";

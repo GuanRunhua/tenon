@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Descriptions } from "#/routes/_app/-components/descriptions/descriptions.tsx";
+import { TenonDescriptions } from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
 import type {
-  DescriptionsColumns,
-  DescriptionsItem,
-} from "#/routes/_app/-components/descriptions/descriptions.tsx";
+  TenonDescriptionsColumns,
+  TenonDescriptionsItem,
+} from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
 import { DemoBlock } from "#/routes/_app/demo/-components/demo-block/demo-block.tsx";
 import { DemoSelect } from "#/routes/_app/demo/-components/demo-select/demo-select.tsx";
 
@@ -13,8 +13,8 @@ import { WidthFrame } from "../width-frame/width-frame.tsx";
 
 type ContainerWidthsExampleProps<TData> = {
   data: TData;
-  items: readonly DescriptionsItem<TData>[];
-  explicitColumns: DescriptionsColumns;
+  items: readonly TenonDescriptionsItem<TData>[];
+  explicitColumns: TenonDescriptionsColumns;
 };
 
 // 360 and 420px are sheet widths; the wider frames are page widths.
@@ -44,10 +44,10 @@ export function ContainerWidthsExample<TData extends object>({
     >
       <div className="grid gap-6">
         <WidthFrame title={t("displayDemo.descriptions.automatic")} widthPx={Number(width)}>
-          <Descriptions data={data} items={items} columns={3} />
+          <TenonDescriptions data={data} items={items} columns={3} />
         </WidthFrame>
         <WidthFrame title={t("displayDemo.descriptions.explicit")} widthPx={Number(width)}>
-          <Descriptions data={data} items={items} columns={explicitColumns} />
+          <TenonDescriptions data={data} items={items} columns={explicitColumns} />
         </WidthFrame>
       </div>
     </DemoBlock>

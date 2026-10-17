@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { FormField } from "#/components/form/form-field/form-field.tsx";
+import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
@@ -15,7 +16,6 @@ import { useCreateRole } from "#/lib/apis/role/create-role.api.ts";
 import { useUpdateRole } from "#/lib/apis/role/update-role.api.ts";
 import { getErrorMessage, getFieldErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { FormDialog } from "#/routes/_app/-components/form-dialog/form-dialog.tsx";
-import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts";
 import { RoleNameFeedback } from "#/routes/_app/roles/-components/role-name-feedback/role-name-feedback.tsx";
 import type { Role } from "@tenon/contracts";
 import { createRoleInputSchema, updateRoleInputSchema } from "@tenon/contracts/schemas";

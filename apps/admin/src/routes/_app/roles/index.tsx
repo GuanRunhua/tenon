@@ -4,10 +4,10 @@ import { useTranslation } from "react-i18next";
 
 import { Can } from "#/components/layout/can/can.tsx";
 import { PageContainer } from "#/components/layout/page-container/page-container.tsx";
+import { useTableActions } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { useRestoreRole } from "#/lib/apis/role/restore-role.api.ts";
-import { useTableActions } from "#/routes/_app/-hooks/use-table-actions.ts";
-import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
 import { roleTableConfig } from "#/routes/_app/-instances/role-table-config.instance.ts";
 import { requirePermission } from "#/routes/_app/-utils/require-permission.util.ts";
 import type { Role } from "@tenon/contracts";

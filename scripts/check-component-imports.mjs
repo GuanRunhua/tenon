@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import componentImportsPlugin from "./component-imports.plugin.mjs";
 
 const TABLE_COMPONENT =
-  "apps/admin/src/routes/_app/-components/tenon-table/components/data-table/data-table.tsx";
+  "apps/admin/src/components/tenon/tenon-table/components/data-table/data-table.tsx";
 const cases = [
   [TABLE_COMPONENT, "../../types/tenon-table.types.ts", 0],
   [TABLE_COMPONENT, "../keyword-search/keyword-search.tsx", 0],

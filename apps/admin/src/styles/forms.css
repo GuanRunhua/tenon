@@ -475,25 +475,6 @@
 .tenon-form-select [data-slot="combobox-chip-remove"]:focus-visible {
   opacity: 1;
 }
-/* Menu rows mark the search they answer in the conventional yellow with Ink text: 17.0:1 on the
-   light yellow, 13.0:1 on the deeper yellow of the dark theme. Each mark is opaque and sets its own
-   text colour, so a highlighted row's accent and text colour leave it as readable; the radius adds
-   no padding, so text keeps its place. Forced colours use the system mark colours. */
-.tenon-form-select-match {
-  --tenon-form-select-match: oklch(0.945 0.129 101.54);
-  border-radius: 2px;
-  background-color: var(--tenon-form-select-match);
-  color: oklch(0.145 0 0);
-}
-.dark .tenon-form-select-match {
-  --tenon-form-select-match: oklch(0.86 0.17 95);
-}
-@media (forced-colors: active) {
-  .tenon-form-select-match {
-    background-color: Mark;
-    color: MarkText;
-  }
-}
 /* Coarse pointers: tag remove buttons, "+n" and the multiple Clear and chevron keep their visible
    size, and a 44px hit area centres on each. Tag rows sit 44px apart and items 20px apart, so
    neighbouring hit areas meet without overlapping. */

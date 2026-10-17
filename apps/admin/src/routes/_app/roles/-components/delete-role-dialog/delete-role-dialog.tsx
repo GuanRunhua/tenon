@@ -1,10 +1,10 @@
 import NiceModal from "@ebay/nice-modal-react";
 import { useTranslation } from "react-i18next";
 
+import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { useDeleteRole } from "#/lib/apis/role/delete-role.api.ts";
 import { ConfirmDialog } from "#/routes/_app/-components/confirm-dialog/confirm-dialog.tsx";
-import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts";
 import { RoleNameFeedback } from "#/routes/_app/roles/-components/role-name-feedback/role-name-feedback.tsx";
 import type { Role } from "@tenon/contracts";
 // Deletion clears assignments permanently even when the role itself is later restored.

@@ -5,11 +5,11 @@ import { useTranslation } from "react-i18next";
 
 import { PasswordField } from "#/components/form/password-field/password-field.tsx";
 import { PasswordRequirements } from "#/components/form/password-requirements/password-requirements.tsx";
+import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { useChangePassword } from "#/lib/apis/auth/change-password.api.ts";
 import { getFieldErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { FormDialog } from "#/routes/_app/-components/form-dialog/form-dialog.tsx";
-import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts";
 import { changePasswordFormSchema } from "#/routes/_app/account/-schemas/change-password-form.schema.ts";
 
 // Native uncertainty locks this form; its only recovery checks the current session through reload.

@@ -2,9 +2,9 @@ import NiceModal from "@ebay/nice-modal-react";
 import { revalidateLogic, useForm, useSelector } from "@tanstack/react-form";
 import { Trans, useTranslation } from "react-i18next";
 
+import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { useUpdateUser } from "#/lib/apis/user/update-user.api.ts";
 import { FormDialog } from "#/routes/_app/-components/form-dialog/form-dialog.tsx";
-import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts";
 import { UserNameField } from "#/routes/_app/users/-components/user-name-field/user-name-field.tsx";
 import type { User } from "@tenon/contracts";
 import { updateUserInputSchema } from "@tenon/contracts/schemas";

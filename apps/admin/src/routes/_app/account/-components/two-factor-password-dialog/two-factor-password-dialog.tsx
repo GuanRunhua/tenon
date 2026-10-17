@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
 import { PasswordField } from "#/components/form/password-field/password-field.tsx";
+import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { Button } from "#/components/ui/button.tsx";
 import {
   getTwoFactorStatusState,
@@ -20,7 +21,6 @@ import {
   isUnconfirmedWrite,
 } from "#/lib/utils/error-message.util.ts";
 import { FormDialog } from "#/routes/_app/-components/form-dialog/form-dialog.tsx";
-import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts";
 import { BackupCodes } from "#/routes/_app/account/-components/backup-codes/backup-codes.tsx";
 
 // Both destructive credential changes require only the current password, with no extra OTP step.

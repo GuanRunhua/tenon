@@ -5,6 +5,10 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
+import type {
+  TableAcknowledgement,
+  TableDialogProps,
+} from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -16,10 +20,6 @@ import {
   AlertDialogAction,
 } from "#/components/ui/alert-dialog.tsx";
 import { isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
-import type {
-  TableAcknowledgement,
-  TableDialogProps,
-} from "#/routes/_app/-hooks/use-table-actions.ts";
 
 type ConfirmDialogProps = TableDialogProps<{
   title: ReactNode;

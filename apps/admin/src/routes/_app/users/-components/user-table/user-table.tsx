@@ -4,19 +4,16 @@ import { createColumnHelper } from "@tanstack/react-table";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Badge } from "#/components/ui/badge.tsx";
-import { useLocalizedText } from "#/hooks/use-localized-text.ts";
-import { SearchHighlight } from "#/routes/_app/-components/search-highlight/search-highlight.tsx";
-import {
-  TenonTable,
-  createTableColumns,
-} from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
+import { TenonSearchHighlight } from "#/components/tenon/tenon-search-highlight/tenon-search-highlight.tsx";
+import type { TableSearchController } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
+import { TenonTable, createTableColumns } from "#/components/tenon/tenon-table/tenon-table.tsx";
 import type {
   TenonTableProps,
   TENON_TABLE_FEATURES,
-} from "#/routes/_app/-components/tenon-table/tenon-table.tsx";
+} from "#/components/tenon/tenon-table/tenon-table.tsx";
+import { Badge } from "#/components/ui/badge.tsx";
+import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { useStableRowActionCallback } from "#/routes/_app/-hooks/use-stable-row-action-callback.ts";
-import type { TableSearchController } from "#/routes/_app/-hooks/use-table-search.ts";
 import type { userTableConfig } from "#/routes/_app/-instances/user-table-config.instance.ts";
 import { USER_STATUS_OPTIONS } from "#/routes/_app/users/-constants/user-status.constants.ts";
 import { hasAnyUserOperation } from "#/routes/_app/users/-utils/user-menu-items.util.ts";
@@ -50,7 +47,7 @@ export function UserTable({ table, onAction, actions }: UserTableProps) {
             cell: ({ row, getValue }) => (
               <div className="flex max-w-80 items-center gap-2">
                 <span className="truncate font-medium" title={getValue()}>
-                  <SearchHighlight text={getValue()} />
+                  <TenonSearchHighlight text={getValue()} />
                 </span>
                 {row.original.id === me.id && (
                   <span className="shrink-0 text-muted-foreground">{t("labels.you")}</span>
@@ -68,7 +65,7 @@ export function UserTable({ table, onAction, actions }: UserTableProps) {
             size: 280,
             cell: (info) => (
               <span className="block max-w-75 truncate" title={info.getValue()}>
-                <SearchHighlight text={info.getValue()} />
+                <TenonSearchHighlight text={info.getValue()} />
               </span>
             ),
           },

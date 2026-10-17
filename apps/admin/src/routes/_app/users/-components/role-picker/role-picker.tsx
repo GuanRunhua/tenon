@@ -3,12 +3,12 @@ import { useTranslation } from "react-i18next";
 
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
+import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
-import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
 import { roleTableConfig } from "#/routes/_app/-instances/role-table-config.instance.ts";
 import { KEYWORD_MAX_LENGTH } from "@tenon/contracts";
 import type { RoleSummary } from "@tenon/contracts";

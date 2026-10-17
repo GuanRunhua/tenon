@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
+import { TenonCopyButton } from "#/components/tenon/tenon-copy-button/tenon-copy-button.tsx";
+import { TenonMaskedText } from "#/components/tenon/tenon-masked-text/tenon-masked-text.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { CopyButton } from "#/routes/_app/-components/copy-button/copy-button.tsx";
-import { MaskedText } from "#/routes/_app/-components/masked-text/masked-text.tsx";
 import { getSignInDetails } from "#/routes/_app/users/-utils/sign-in-details.util.ts";
 
 type CredentialSlipProps = {
@@ -46,7 +46,7 @@ export function CredentialSlip({ email, password, sendSetupEmail, onClose }: Cre
         <dt>{t("credentials.password")}</dt>
         {/* The visibility control takes the action column, so the password wraps beside it. */}
         <dd className="col-span-2 pr-1!">
-          <MaskedText
+          <TenonMaskedText
             label={t("credentials.passwordName")}
             value={password}
             defaultRevealed
@@ -71,7 +71,7 @@ export function CredentialSlip({ email, password, sendSetupEmail, onClose }: Cre
         >
           {t("actions.done")}
         </Button>
-        <CopyButton
+        <TenonCopyButton
           ref={copyButton}
           value={text}
           label={t("credentials.details")}
@@ -80,7 +80,7 @@ export function CredentialSlip({ email, password, sendSetupEmail, onClose }: Cre
           fallbackContainer={fallbackSlot}
         >
           {t("credentials.copy")}
-        </CopyButton>
+        </TenonCopyButton>
       </div>
     </>
   );

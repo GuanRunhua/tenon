@@ -4,6 +4,10 @@ import { Fragment, useContext, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import {
+  TableActionsContext,
+  useTableRowState,
+} from "#/components/tenon/tenon-table/hooks/use-table-actions-context.ts";
 import { Button } from "#/components/ui/button.tsx";
 import {
   DropdownMenu,
@@ -12,10 +16,6 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "#/components/ui/dropdown-menu.tsx";
-import {
-  TableActionsContext,
-  useTableRowState,
-} from "#/routes/_app/-hooks/use-table-actions-context.ts";
 
 export type RowActionsMenuItem = { key: string; group?: string } & (
   | {

@@ -2,9 +2,9 @@ import { Collapsible } from "@base-ui/react/collapsible";
 import { RiArrowDownSLine } from "@remixicon/react";
 import { useTranslation } from "react-i18next";
 
+import { TenonDescriptions } from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
+import type { TenonDescriptionsItem } from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { Descriptions } from "#/routes/_app/-components/descriptions/descriptions.tsx";
-import type { DescriptionsItem } from "#/routes/_app/-components/descriptions/descriptions.tsx";
 import { describeUserAgent } from "#/routes/_app/-utils/user-agent.util.ts";
 import type { AuditLog } from "@tenon/contracts";
 
@@ -17,7 +17,7 @@ export function TechnicalDetails({ log }: TechnicalDetailsProps) {
   const notRecorded = <span className="text-muted-foreground">{t("sheet.notRecorded")}</span>;
   // An exact identifier tells apart equal names; an anonymous actor and a rejected creation have none.
   const ids = (["actorId", "targetId", "requestId"] as const).filter((key) => log[key] !== null);
-  const items: DescriptionsItem<AuditLog>[] = [
+  const items: TenonDescriptionsItem<AuditLog>[] = [
     ...ids.map((key) => ({ key, label: t(`sheet.${key}`), mono: true, copyable: true })),
     { key: "ipAddress", label: t("sheet.ipAddress"), mono: true, empty: notRecorded },
     {
@@ -61,7 +61,7 @@ export function TechnicalDetails({ log }: TechnicalDetailsProps) {
         </Collapsible.Trigger>
       </h3>
       <Collapsible.Panel className="-mx-1 h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity] duration-180 ease-out data-ending-style:h-0 data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:h-0 data-starting-style:opacity-0 motion-reduce:transition-none">
-        <Descriptions data={log} items={items} labelWidth="10rem" className="px-1" />
+        <TenonDescriptions data={log} items={items} labelWidth="10rem" className="px-1" />
       </Collapsible.Panel>
     </Collapsible.Root>
   );

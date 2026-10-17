@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { TenonFormConfig } from "#/components/form/tenon-form/hooks/use-tenon-form-config.ts";
+import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
 import { Button } from "#/components/ui/button.tsx";
 
 import { ArrayDependencyDemo } from "./components/array-dependency-demo/array-dependency-demo.tsx";

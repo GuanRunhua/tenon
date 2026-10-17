@@ -10,6 +10,7 @@ import { ErrorReference } from "#/components/errors/error-reference/error-refere
 import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { PasswordField } from "#/components/form/password-field/password-field.tsx";
+import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { useCurrentAccount } from "#/hooks/use-current-account.ts";
@@ -29,7 +30,6 @@ import {
   isUnconfirmedWrite,
 } from "#/lib/utils/error-message.util.ts";
 import { FormDialog } from "#/routes/_app/-components/form-dialog/form-dialog.tsx";
-import type { TableDialogProps } from "#/routes/_app/-hooks/use-table-actions.ts";
 import { BackupCodes } from "#/routes/_app/account/-components/backup-codes/backup-codes.tsx";
 
 // Password proof precedes QR/email proof; no factor is advertised as enabled until verification ACK.

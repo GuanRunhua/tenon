@@ -1,0 +1,19 @@
+/* Select and tree rows mark the search they answer in the conventional yellow with Ink text: 17.0:1 on the
+   light yellow, 13.0:1 on the deeper yellow of the dark theme. Each mark is opaque and sets its own
+   text colour, so a highlighted row's accent and text colour leave it as readable; the radius adds
+   no padding, so text keeps its place. Forced colours use the system mark colours. */
+.tenon-match-highlight {
+  --tenon-match-highlight: oklch(0.945 0.129 101.54);
+  border-radius: 2px;
+  background-color: var(--tenon-match-highlight);
+  color: oklch(0.145 0 0);
+}
+.dark .tenon-match-highlight {
+  --tenon-match-highlight: oklch(0.86 0.17 95);
+}
+@media (forced-colors: active) {
+  .tenon-match-highlight {
+    background-color: Mark;
+    color: MarkText;
+  }
+}

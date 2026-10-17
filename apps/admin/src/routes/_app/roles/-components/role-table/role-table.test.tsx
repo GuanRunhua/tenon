@@ -13,8 +13,8 @@ import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
+import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
-import { useTableSearch } from "#/routes/_app/-hooks/use-table-search.ts";
 import { roleTableConfig } from "#/routes/_app/-instances/role-table-config.instance.ts";
 import type { RoleOperation } from "#/routes/_app/roles/-utils/role-menu-items.util.ts";
 import { Route as RolesRoute } from "#/routes/_app/roles/index.tsx";

@@ -3,9 +3,9 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
-import { Result } from "#/components/feedback/result/result.tsx";
 import { ContentBreadcrumb } from "#/components/layout/content-breadcrumb/content-breadcrumb.tsx";
 import { DocumentTitle } from "#/components/layout/document-title/document-title.tsx";
+import { TenonResult } from "#/components/tenon/tenon-result/tenon-result.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import {
@@ -39,7 +39,7 @@ function RouteErrorContent({ error }: ErrorComponentProps) {
     return (
       <>
         <DocumentTitle page={t("access.title")} />
-        <Result
+        <TenonResult
           status="403"
           description={
             <>

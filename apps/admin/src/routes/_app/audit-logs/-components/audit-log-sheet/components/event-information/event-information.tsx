@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 
-import { Descriptions } from "#/routes/_app/-components/descriptions/descriptions.tsx";
-import type { DescriptionsItem } from "#/routes/_app/-components/descriptions/descriptions.tsx";
+import { TenonDescriptions } from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
+import type { TenonDescriptionsItem } from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
 import { describeUserAgent } from "#/routes/_app/-utils/user-agent.util.ts";
 import type { AuditDetails } from "@tenon/contracts";
 
@@ -10,7 +10,7 @@ type EventInformationProps = { details: AuditDetails };
 // Missing historical information is omitted; recorded zero and false remain meaningful impacts.
 export function EventInformation({ details }: EventInformationProps) {
   const { t } = useTranslation(["audit-log"]);
-  const items: DescriptionsItem<AuditDetails>[] = [
+  const items: TenonDescriptionsItem<AuditDetails>[] = [
     { key: "twoFactorCleared", label: t("extras.twoFactorCleared"), valueType: "boolean" },
     { key: "passkeysRemoved", label: t("extras.passkeysRemoved"), valueType: "number" },
     { key: "passkeyName", label: t("extras.passkeyName") },
@@ -30,7 +30,7 @@ export function EventInformation({ details }: EventInformationProps) {
   return (
     <section className="grid gap-2" aria-label={t("sheet.eventInformation")}>
       <h3 className="text-xs font-medium text-muted-foreground">{t("sheet.eventInformation")}</h3>
-      <Descriptions data={details} items={recorded} labelWidth="10rem" />
+      <TenonDescriptions data={details} items={recorded} labelWidth="10rem" />
     </section>
   );
 }

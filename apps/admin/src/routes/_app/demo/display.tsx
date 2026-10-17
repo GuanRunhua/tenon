@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_app/demo/display")({
   component: DisplayDemoPage,
 });
 
-// Stages open from the URL hash, such as #value-text; Descriptions is the default.
+// Stages open from the URL hash, such as #value-text; TenonDescriptions is the default.
 const DISPLAY_STAGES = ["descriptions", "value-text", "empty-result"] as const;
 
 // Read-only display components on synthetic records; nothing here reads or writes business data.

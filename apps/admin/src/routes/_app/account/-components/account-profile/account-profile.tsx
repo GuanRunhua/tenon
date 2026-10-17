@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
+import { TenonValue } from "#/components/tenon/tenon-value/tenon-value.tsx";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -25,7 +26,6 @@ import { useUpdateProfile } from "#/lib/apis/account/update-profile.api.ts";
 import { getFieldErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { getFormErrors } from "#/lib/utils/form-error.util.ts";
 import type { FormFieldError } from "#/lib/utils/form-error.util.ts";
-import { TableValue } from "#/routes/_app/-components/table-value/table-value.tsx";
 import { updateProfileInputSchema } from "@tenon/contracts/schemas";
 
 // The mounted form owns its draft; presentation and preference replies never reinitialize it.
@@ -201,7 +201,7 @@ export function AccountProfile({ isCompact }: { isCompact: boolean }) {
           <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t pt-5">
             <p className="text-sm text-muted-foreground">
               {t("profile.lastSignIn")}:{" "}
-              <TableValue
+              <TenonValue
                 value={account?.lastSignInAt}
                 valueType={{ type: "dateTime", relative: true }}
                 empty={t("profile.never")}

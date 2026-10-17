@@ -13,6 +13,10 @@ import { useTranslation } from "react-i18next";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { SubmitButton } from "#/components/form/submit-button/submit-button.tsx";
+import type {
+  TableAcknowledgement,
+  TableDialogProps,
+} from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import {
   AlertDialog,
   AlertDialogContent,
@@ -35,10 +39,6 @@ import {
 import { isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { getFormErrors } from "#/lib/utils/form-error.util.ts";
 import type { FormFieldError } from "#/lib/utils/form-error.util.ts";
-import type {
-  TableAcknowledgement,
-  TableDialogProps,
-} from "#/routes/_app/-hooks/use-table-actions.ts";
 import type { TenonErrorCode } from "@tenon/exceptions";
 
 export type FormAcknowledgement = TableAcknowledgement & {

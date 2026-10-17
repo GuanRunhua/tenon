@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Descriptions } from "#/routes/_app/-components/descriptions/descriptions.tsx";
-import type { DescriptionsItem } from "#/routes/_app/-components/descriptions/descriptions.tsx";
+import { TenonDescriptions } from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
+import type { TenonDescriptionsItem } from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
 import { DemoBlock } from "#/routes/_app/demo/-components/demo-block/demo-block.tsx";
 import { DemoSelect } from "#/routes/_app/demo/-components/demo-select/demo-select.tsx";
 
@@ -27,7 +27,7 @@ const WIDTHS = ["280", "360", "440", "520"] as const;
 export function LabelWrapExample() {
   const { t } = useTranslation(["demo"]);
   const [width, setWidth] = useState<(typeof WIDTHS)[number]>("360");
-  const items: DescriptionsItem<SessionImpact>[] = [
+  const items: TenonDescriptionsItem<SessionImpact>[] = [
     {
       key: "revokedSessionCount",
       label: t("displayDemo.descriptions.otherSessions"),
@@ -55,10 +55,10 @@ export function LabelWrapExample() {
     >
       <div className="grid gap-6 lg:grid-cols-2">
         <WidthFrame title={t("displayDemo.descriptions.labelWrapDefault")} widthPx={Number(width)}>
-          <Descriptions data={IMPACT} items={items} />
+          <TenonDescriptions data={IMPACT} items={items} />
         </WidthFrame>
         <WidthFrame title={t("displayDemo.descriptions.labelWrapOneLine")} widthPx={Number(width)}>
-          <Descriptions data={IMPACT} items={items} labelWrap={false} />
+          <TenonDescriptions data={IMPACT} items={items} labelWrap={false} />
         </WidthFrame>
       </div>
     </DemoBlock>

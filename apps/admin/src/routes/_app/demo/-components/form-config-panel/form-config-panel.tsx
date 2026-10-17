@@ -5,7 +5,7 @@ import { DEFAULT_FORM_PRESENTATION } from "#/components/form/form-presentation/h
 import type {
   TenonDescriptionConfig,
   TenonFormConfig,
-} from "#/components/form/tenon-form/hooks/use-tenon-form-config.ts";
+} from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import {

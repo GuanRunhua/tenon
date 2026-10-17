@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
-import { Result } from "#/components/feedback/result/result.tsx";
+import { TenonResult } from "#/components/tenon/tenon-result/tenon-result.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import {
@@ -84,7 +84,7 @@ function PopupFrame({
   );
 }
 
-// Table and popup empty states on shadcn Empty, and Result's page outcomes and presets.
+// Table and popup empty states on shadcn Empty, and TenonResult's page outcomes and presets.
 export function EmptyResultDemo() {
   const { t } = useTranslation(["demo", "common"]);
   const [isCompact, setIsCompact] = useState(true);
@@ -217,7 +217,7 @@ export function EmptyResultDemo() {
             <p className="mb-2 text-xs font-medium text-muted-foreground">
               {t("displayDemo.emptyResult.accessCase")}
             </p>
-            <Result
+            <TenonResult
               status="403"
               headingLevel={3}
               description={
@@ -233,7 +233,7 @@ export function EmptyResultDemo() {
             <p className="mb-2 text-xs font-medium text-muted-foreground">
               {t("displayDemo.emptyResult.notFoundCase")}
             </p>
-            <Result
+            <TenonResult
               status="404"
               headingLevel={3}
               description={t("common:navigation.notFoundDescription")}
@@ -247,7 +247,7 @@ export function EmptyResultDemo() {
         <div className="grid gap-4 md:grid-cols-2">
           {(["success", "error", "info", "warning"] as const).map((status) => (
             <div key={status} className="min-w-0 rounded-xl border bg-card">
-              <Result
+              <TenonResult
                 status={status}
                 headingLevel={3}
                 className="pt-8"

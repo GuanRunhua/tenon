@@ -3,11 +3,11 @@ import { useForm } from "@tanstack/react-form";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { TenonFormConfigProvider } from "#/components/form/tenon-form/components/tenon-form-config-provider/tenon-form-config-provider.tsx";
-import type { TenonFormConfig } from "#/components/form/tenon-form/hooks/use-tenon-form-config.ts";
-import { useTenonFormFields } from "#/components/form/tenon-form/hooks/use-tenon-form-fields.tsx";
-import { TenonForm } from "#/components/form/tenon-form/tenon-form.tsx";
-import type { TenonFormDependencyTiming } from "#/components/form/tenon-form/types/tenon-form-dependency.types.ts";
+import { TenonFormConfigProvider } from "#/components/tenon/tenon-form/components/tenon-form-config-provider/tenon-form-config-provider.tsx";
+import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
+import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
+import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
+import type { TenonFormDependencyTiming } from "#/components/tenon/tenon-form/types/tenon-form-dependency.types.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { FormStateInspector } from "#/routes/_app/demo/-components/form-state-inspector/form-state-inspector.tsx";
