@@ -113,7 +113,7 @@ export default defineConfig({
       },
       {
         files: [
-          "apps/admin/src/components/{layout,brand,locale,appearance,errors,form}/*/**/*.{ts,tsx}",
+          "apps/admin/src/components/{layout,brand,locale,appearance,errors,form,tenon}/*/**/*.{ts,tsx}",
           "apps/admin/src/routes/**/-components/*/**/*.{ts,tsx}",
         ],
         rules: {

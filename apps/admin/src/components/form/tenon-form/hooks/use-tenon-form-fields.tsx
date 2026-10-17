@@ -56,6 +56,11 @@ import {
   TenonFormTextarea as TextareaControl,
   formatTextareaReadOnly,
 } from "../components/tenon-form-textarea/tenon-form-textarea.tsx";
+import {
+  TenonFormTreeSelect as TreeSelectControl,
+  TreeSelectReadOnly,
+} from "../components/tenon-form-tree-select/tenon-form-tree-select.tsx";
+import type { TreeSelectSelection } from "../components/tenon-form-tree-select/tenon-form-tree-select.tsx";
 import type {
   DateFieldName,
   DateMode,
@@ -78,6 +83,10 @@ import type {
   TextFieldName,
 } from "../types/tenon-form-fields.types.ts";
 import type { TagFieldName, TenonFormTagInputProps } from "../types/tenon-form-tag.types.ts";
+import type {
+  TenonFormTreeSelectProps,
+  TreeSelectFieldName,
+} from "../types/tenon-form-tree-select.types.ts";
 import { formatCalendarDate } from "../utils/date-format.util.ts";
 import { createDateValidator, createDateAsyncValidator } from "../utils/date-validation.util.ts";
 import { getDateValueIssue, resolveDateBounds } from "../utils/date-value.util.ts";
@@ -825,8 +834,91 @@ export function useTenonFormFields<
         </TenonFormItem>
       );
     }
+    // TreeSelect takes a string name, or a string-array name with `multiple`; its node type comes
+    // from `treeData`, and read-only shows the path or name as `display` asks.
+    function TenonFormTreeSelect<
+      const Name extends TreeSelectFieldName<Model>,
+      TNode extends object,
+      OnMount extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnChange extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnChangeAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnBlur extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnBlurAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnSubmit extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnSubmitAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnDynamic extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnDynamicAsync extends
+        | undefined
+        | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    >(
+      props: TenonFormFieldOptions<
+        Name,
+        OnMount,
+        OnChange,
+        OnChangeAsync,
+        OnBlur,
+        OnBlurAsync,
+        OnSubmit,
+        OnSubmitAsync,
+        OnDynamic,
+        OnDynamicAsync
+      > &
+        TenonFormTreeSelectProps<Model, Name, TNode>,
+    ) {
+      const {
+        treeData,
+        fieldNames,
+        loadChildren,
+        defaultExpandedKeys,
+        showLine,
+        icon,
+        display,
+        placeholder,
+        valueLabels,
+        multiple,
+        allowClear = false,
+        leafOnly,
+        checkStrictly,
+        checkedStrategy,
+        renderReadOnly,
+        ...itemOptions
+      } = props;
+      const options = {
+        treeData,
+        fieldNames,
+        loadChildren,
+        defaultExpandedKeys,
+        showLine,
+        icon,
+        display,
+        placeholder,
+        valueLabels,
+      };
+      const selection: TreeSelectSelection =
+        multiple === true
+          ? { isMultiple: true, isClearable: allowClear, checkStrictly, checkedStrategy }
+          : { isMultiple: false, isClearable: allowClear, leafOnly };
+      return (
+        <TenonFormItem
+          {...itemOptions}
+          renderReadOnly={
+            renderReadOnly ??
+            (({ value }) => (
+              <TreeSelectReadOnly
+                value={value}
+                options={options}
+                isMultiple={selection.isMultiple}
+              />
+            ))
+          }
+        >
+          {(binding) => <TreeSelectControl {...binding} options={options} selection={selection} />}
+        </TenonFormItem>
+      );
+    }
     return {
       TenonFormTagInput,
+      TenonFormTreeSelect,
       TenonFormDependency: createTenonFormDependency(form),
       TenonFormItem,
       TenonFormInput,

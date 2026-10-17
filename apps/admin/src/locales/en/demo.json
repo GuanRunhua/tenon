@@ -497,5 +497,146 @@
         }
       }
     }
+  },
+  "treeDemo": {
+    "introduction": "TenonTree and TenonTreeSelect on a synthetic organization. Nothing here reads or writes business data.",
+    "stagesLabel": "Tree component stages",
+    "stages": {
+      "tree": "Tree",
+      "tree-select": "TreeSelect"
+    },
+    "options": {
+      "title": "Demo options",
+      "showLine": "Indent guides",
+      "showIcons": "Folder and store icons",
+      "failFirstLoad": "Fail South China's first load",
+      "reset": "Reset examples"
+    },
+    "units": {
+      "hq": "Head office",
+      "east": "East China",
+      "shanghai": "Shanghai store",
+      "pudong": "Pudong branch",
+      "jingan": "Jing'an branch",
+      "hangzhou": "Hangzhou store",
+      "suzhou": "Suzhou store",
+      "south": "South China",
+      "guangzhou": "Guangzhou store",
+      "shenzhen": "Shenzhen store"
+    },
+    "props": {
+      "leafOnly": "leafOnly",
+      "checkStrictly": "checkStrictly",
+      "checkedStrategy": "checkedStrategy",
+      "allowClear": "allowClear"
+    },
+    "treeName": "Organization units · {{example}}",
+    "value": "Value",
+    "none": "None",
+    "strategies": {
+      "all": "every checked unit (default)",
+      "parent": "a fully checked parent stands for its whole branch, including units loaded later",
+      "child": "the lowest checked units; unloaded descendants load first"
+    },
+    "single": {
+      "title": "Single select",
+      "description": "A row click selects, parents included; the chevron expands and collapses. With leafOnly, parents are not selectable and a parent's row click expands it. Disabled Hangzhou store takes focus but cannot be selected. South China loads its stores when first expanded.",
+      "keyboard": "Keyboard",
+      "keys": {
+        "upDown": "Previous or next visible unit",
+        "right": "Expand, or move to the first child; retries a failed load",
+        "left": "Collapse, or move to the parent",
+        "homeEnd": "First or last visible unit",
+        "typeahead": "The next unit whose name starts with the typed text",
+        "star": "Expand every sibling folder at this level",
+        "activate": "Select, or expand a parent with leafOnly; in a checkbox tree, toggle the check"
+      },
+      "typeaheadNote": "Type-ahead compares the typed text with the start of visible names; Chinese names match typed Chinese characters only."
+    },
+    "checkbox": {
+      "title": "Checkboxes",
+      "description": "Checks cascade, with indeterminate parents. A parent's row click expands it and only its checkbox checks the branch; a leaf's row click toggles its check. checkedStrategy decides what the value reports and checkStrictly checks exactly the clicked unit; changing either restarts the example.",
+      "strictNote": "Strict: the value is exactly the checked units, without cascade or indeterminate parents; checkedStrategy does not apply.",
+      "disabledNote": "Cascades skip disabled Hangzhou store: it stays unchecked and out of the value, and East China counts as fully checked without it."
+    },
+    "search": {
+      "title": "Search",
+      "description": "Filters as you type: each match keeps its ancestors, expanded, and its whole branch, collapsed but expandable. The page owns this input and passes searchValue.",
+      "label": "Search units",
+      "try": "Try",
+      "samples": {
+        "branch": "Pudong",
+        "store": "store",
+        "unloaded": "Guangzhou",
+        "none": "xyz"
+      },
+      "lazyNote": "South China is searched only after it has loaded. To find Guangzhou store, clear the search, expand South China, then search again."
+    },
+    "lazy": {
+      "title": "Lazy loading",
+      "description": "South China has isLeaf: false and no children, so expanding it calls loadChildren, which takes about 800ms. With the Demo option on, the first load fails: the row shows the error with Retry, and → or Retry loads again.",
+      "replay": "Replay",
+      "status": "South China: {{state}}",
+      "states": {
+        "idle": "not loaded",
+        "loading": "loading",
+        "error": "failed",
+        "loaded": "loaded"
+      }
+    },
+    "buildTree": {
+      "title": "buildTree from flat rows",
+      "description": "buildTree(rows, { id, parentId }) nests parent-ID rows, such as an organization-unit list, into treeData: rows keep their fields and gain children, a row whose parent is missing becomes a top-level node, and children keep the rows' order.",
+      "rows": "Rows from the API",
+      "output": "Output treeData"
+    },
+    "treeSelect": {
+      "unit": "Unit",
+      "units": "Units",
+      "placeholder": "Select a unit",
+      "display": "Selected display",
+      "displays": {
+        "path": "Full path",
+        "name": "Name only"
+      },
+      "single": {
+        "title": "TenonTreeSelect · single",
+        "description": "The popup holds a search above the tree. ↓ or Enter moves focus from the search into the tree, onto the selected unit, and ↑ on the first unit returns to the search. Enter, Space or a row click selects, parents included, and closes; Esc closes and returns focus to the field. With leafOnly, a parent's row click or Enter expands it and the popup stays open."
+      },
+      "multiple": {
+        "title": "TenonTreeSelect · multiple",
+        "description": "Checkboxes in a popup that stays open: a parent's row click expands it and its checkbox checks the branch, a leaf's row click toggles it, and Space or Enter checks the focused unit. The field shows up to three tags with ×, then a +n list for the rest; removing a tag unchecks its unit through the cascade. Changing checkedStrategy restarts the example."
+      },
+      "form": {
+        "title": "TenonFormTreeSelect in an edit form",
+        "description": "Edits a person whose unit is in South China, which has not loaded: valueLabels shows the record's unit path until the branch loads, then the tree's own path applies. Follows TenonFormSelect's rules: required is checked on submit, Clear appears only when a value is set and writes null, and read-only shows the path or the name as the selected display asks.",
+        "readOnly": "Read-only",
+        "name": "Name",
+        "nameValue": "Chen Jing",
+        "unitRequired": "Select a unit.",
+        "submit": "Submit",
+        "reset": "Reset",
+        "model": "Form model",
+        "submitted": "Submitted"
+      },
+      "filter": {
+        "title": "As a list filter",
+        "description": "A standalone multiple TreeSelect in a list toolbar with checkedStrategy=\"parent\": a whole region is one ID, which the API expands to its branch, including units the browser has not loaded.",
+        "placeholder": "Filter by unit",
+        "name": "Name",
+        "count": "{{shown}} of {{total}} people",
+        "request": "Request",
+        "people": {
+          "zhouJie": "Zhou Jie",
+          "sunLi": "Sun Li",
+          "wangFang": "Wang Fang",
+          "liWei": "Li Wei",
+          "zhangMin": "Zhang Min",
+          "liuYang": "Liu Yang",
+          "chenJing": "Chen Jing",
+          "zhaoLei": "Zhao Lei"
+        }
+      }
+    }
   }
 }

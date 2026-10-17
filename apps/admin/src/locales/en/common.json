@@ -180,7 +180,8 @@
     "searchEmpty": "No matching pages",
     "account": "My account",
     "formDemo": "Form components",
-    "displayDemo": "Display components"
+    "displayDemo": "Display components",
+    "treeDemo": "Tree components"
   },
   "account": {
     "signOut": "Sign out",
@@ -346,6 +347,16 @@
     "hide": "Hide {{label}}",
     "loading": "Loading full value…",
     "error": "Couldn't load the full value."
+  },
+  "tree": {
+    "loadFailed": "Couldn't load",
+    "retry": "Retry",
+    "noMatches": "No matching items",
+    "noMatchesDescription": "Try another keyword.",
+    "clearSearch": "Clear search",
+    "search": "Search",
+    "matches": "{{count}} matching",
+    "unloadedNote": "Branches that have not loaded are searched after they load."
   },
   "result": {
     "success": "Success",

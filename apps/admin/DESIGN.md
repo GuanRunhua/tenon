@@ -409,6 +409,34 @@ The shadcn Select (Settings choices, filter fields, pagination, the condition bu
 - **List:** the popover surface with 10px corners, `shadow-md` and a 10% foreground ring, at least 144px wide and as wide as the trigger. Every current list opens aligned with its trigger and appears without animation; a list opened with `alignItemWithTrigger={false}` fades and zooms from 95% over 100ms, which reduced motion removes (local edit).
 - **Items:** rows at least 36px tall (local edit) with 8px corners, 14px text, the check at the end and the Mist accent fill when highlighted, including by keyboard; coarse pointers 44px (local edit).
 
+### Tree
+
+TenonTree, since shadcn has no tree:
+
+- **Rows:** 32px tall (44px on coarse pointers) with 8px corners, 14px text and the Mist fill on hover; each level indents 16px and a long title truncates. Indent guides are off by default; `showLine` draws a 1px border-colour line per ancestor level. An optional per-node 16px icon sits before the title in Quiet Grey, Ink on the selected row.
+- **Chevron:** a 16px Quiet Grey chevron in a 20px box that turns 90° when expanded over 150ms, without motion under reduced motion, and hovers to an 8% Ink fill. Its invisible hit area is 24px on fine pointers and 44px on coarse pointers, where the row's start padding grows to 24px to hold it; the area reaches into the indent and ends at the chevron's right edge, so it never covers the checkbox.
+- **Selected row:** single selection takes the sidebar's [current item](#navigation): the Mist fill, 600 weight and a 3 by 16px brand bar at the left edge, which forced colours draw in Highlight.
+- **Focus:** the opaque 2px ring-colour outline of an Admin-drawn composite, 2px inside the row, in Highlight under forced colours. Tab shows it through `focus-visible`; while keys drive the tree it is drawn on the tree's focused row (`data-focused`) at once, so it neither waits for the engine's delayed focus nor depends on a browser's focus-visible heuristic.
+- **Checkbox:** the [Checkbox](#checkbox) box, primary-filled with a 14px check, or a minus when indeterminate; the dark input tint applies only to empty boxes. Its hit area fills the 6px gaps beside the box and 8px above and below without reaching the chevron's area or the title, so a click on a parent's title expands it rather than checking it; coarse pointers widen it to 44px with 8px margins.
+- **Disabled:** a Quiet Grey title, the not-allowed cursor and no hover fill; the row stays focusable and its checkbox fades to 50%.
+- **Loading and errors:** while a lazy row's children load, its chevron becomes a 16px spinner, and a row waiting for its branch before a check shows a Quiet Grey spinner after the title; both stand still under reduced motion. A failed load shows a destructive warning icon in the chevron's place and, after the title, "Couldn't load" in 12px destructive text with a link-style Retry.
+- **Search:** titles mark the search with the Select menu's yellow mark ([Tenon Forms](#tenon-forms)). With no match the tree gives way to the compact [Empty](#empty-states-and-result): a search icon, "No matching items", "Try another keyword." and, when the owner offers it, a small outline "Clear search".
+
+Behaviour: [Components](../../docs/admin/application.md#components).
+
+### TreeSelect
+
+TenonTreeSelect, and the TenonForm member `TenonFormTreeSelect`, pick from a [Tree](#tree) in a popup:
+
+- **Field:** Tenon Select's box: the control stroke, 10px corners, 32px (44px on coarse pointers), a transparent fill (the input tint at 30% in dark), a Quiet Grey placeholder and a 16px Quiet Grey chevron at the end, with Clear, a 24px ghost button with a 16px icon, before it when allowed and set. A press anywhere on the box opens the popup. The box takes the input's focus and error treatments (the ring-colour border with the 3px ring at 50%, or the destructive border with the faint ring, at 50% while focused), fades to 50% when disabled, and takes a 2px Highlight outline under forced colours while focus is inside. In a Tenon field it takes the Form control recipe through `data-form-control`.
+- **Single value:** the full path, its root included, on one line with Quiet Grey " / " separators; the ancestors truncate first, so the selected name stays visible, and the full path shows on hover. `display="name"` shows the name alone.
+- **Multiple values:** up to three 21px muted tags with 6px corners, each a name with its path on hover and a × at 50% opacity until hovered, then Tenon Select's "+n" tag and removable list (Select in [Tenon Forms](#tenon-forms)), with the same 2px outline on a tag reached by the arrow keys and the same coarse-pointer hit areas and spacing.
+- **Unloaded values:** a selected key whose node has not loaded, such as one in an unexpanded lazy branch, shows the caller's `valueLabels` text, or else the key, as given in the name's place, without Quiet Grey separators; once the node loads, its own path or name takes over.
+- **Popup:** the popover surface, as wide as the field and at least 256px, with 4px padding: a search input group (44px on coarse pointers) with a search icon and Clear search, the tree below it scrolling after 288px, and during a search 12px Quiet Grey notes under the tree with the match count and, while some branches are unloaded, that they are searched once loaded.
+- **Read-only:** the path or the name, as `display` asks, wrapping instead of truncating; multiple values show their tags with an inspect-only "+n", and no value the muted `—`.
+
+Behaviour: [Components](../../docs/admin/application.md#components).
+
 ### Tabs
 
 The shadcn Tabs line variant, as PageContainer section tabs use it, with no local edit:

@@ -180,7 +180,8 @@
     "searchEmpty": "没有匹配的页面",
     "account": "我的账号",
     "formDemo": "表单组件",
-    "displayDemo": "展示组件"
+    "displayDemo": "展示组件",
+    "treeDemo": "树形组件"
   },
   "account": {
     "signOut": "退出登录",
@@ -346,6 +347,16 @@
     "hide": "隐藏{{label}}",
     "loading": "正在加载完整内容…",
     "error": "无法加载完整内容。"
+  },
+  "tree": {
+    "loadFailed": "加载失败",
+    "retry": "重试",
+    "noMatches": "无匹配项",
+    "noMatchesDescription": "换个关键词试试。",
+    "clearSearch": "清除搜索",
+    "search": "搜索",
+    "matches": "{{count}} 个匹配",
+    "unloadedNote": "尚未加载的分支加载后才参与搜索。"
   },
   "result": {
     "success": "操作成功",

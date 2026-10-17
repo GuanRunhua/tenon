@@ -55,8 +55,11 @@ For example, a toolbar search uses a plain Input with an accessible name; a cond
 
 ## Accessibility
 
-- Build interactive elements from accessible component primitives.
+- Build interactive elements from accessible component primitives, keeping the semantics and states the primitive or library provides.
+- Make every function keyboard-operable, with visible focus.
 - Give icon-only buttons and inputs accessible names, using visible labels or appropriate ARIA associations; plain controls retain the same accessibility requirements as form-bound fields.
+- Keep text and controls in sufficient contrast in every theme, touch targets at least 44px on coarse pointers, and motion reduced when the user's system asks for it.
+- Build screen-reader-only work when a requirement asks for it: live-region announcements, visually hidden text, ARIA states the primitive or library does not provide, and screen-reader checks in reviews. Existing screen-reader code stays, and screen-reader findings are non-blocking suggestions.
 
 ## Configuration and text
 

@@ -497,5 +497,146 @@
         }
       }
     }
+  },
+  "treeDemo": {
+    "introduction": "以一个虚构组织演示 TenonTree 与 TenonTreeSelect。此处不读取也不写入任何业务数据。",
+    "stagesLabel": "树形组件阶段",
+    "stages": {
+      "tree": "树",
+      "tree-select": "树选择"
+    },
+    "options": {
+      "title": "Demo 选项",
+      "showLine": "缩进参考线",
+      "showIcons": "文件夹与门店图标",
+      "failFirstLoad": "华南区首次加载失败",
+      "reset": "重置示例"
+    },
+    "units": {
+      "hq": "总公司",
+      "east": "华东区",
+      "shanghai": "上海店",
+      "pudong": "浦东分店",
+      "jingan": "静安分店",
+      "hangzhou": "杭州店",
+      "suzhou": "苏州店",
+      "south": "华南区",
+      "guangzhou": "广州店",
+      "shenzhen": "深圳店"
+    },
+    "props": {
+      "leafOnly": "leafOnly",
+      "checkStrictly": "checkStrictly",
+      "checkedStrategy": "checkedStrategy",
+      "allowClear": "allowClear"
+    },
+    "treeName": "组织单元 · {{example}}",
+    "value": "值",
+    "none": "无",
+    "strategies": {
+      "all": "所有勾选的单元（默认）",
+      "parent": "全选的父级代表整个分支，包括之后加载的单元",
+      "child": "最底层的勾选单元；未加载的后代先加载"
+    },
+    "single": {
+      "title": "单选",
+      "description": "点击行即选中，父级也可选；箭头图标负责展开和收起。开启 leafOnly 时父级不可选，点击父级行即展开。已停用的杭州店可以获得焦点，但不能选中。华南区首次展开时才加载其门店。",
+      "keyboard": "键盘",
+      "keys": {
+        "upDown": "上一个或下一个可见单元",
+        "right": "展开，或移到第一个子单元；加载失败时重试",
+        "left": "收起，或移到上级",
+        "homeEnd": "第一个或最后一个可见单元",
+        "typeahead": "跳到名称以所输入字符开头的下一个单元",
+        "star": "展开同一层级的所有文件夹",
+        "activate": "选中，leafOnly 时展开父级；复选框树中切换勾选"
+      },
+      "typeaheadNote": "首字匹配比较所输入字符与可见名称的开头；中文名称只匹配输入的汉字。"
+    },
+    "checkbox": {
+      "title": "复选框",
+      "description": "级联勾选，父级显示半选。点击父级行展开，只有父级的复选框勾选整个分支；点击叶子行切换勾选。checkedStrategy 决定 value 报告哪些单元，checkStrictly 只勾选所点的单元；更改任一项都会重新开始示例。",
+      "strictNote": "严格模式：value 恰为已勾选的单元，不级联、无半选；checkedStrategy 不适用。",
+      "disabledNote": "级联跳过已停用的杭州店：它保持未勾选，也不进入 value；华东区不计它也视为全选。"
+    },
+    "search": {
+      "title": "搜索",
+      "description": "输入即过滤：每个匹配项保留其上级（展开）和整个分支（收起，可展开）。此输入框由页面持有，通过 searchValue 传入。",
+      "label": "搜索单元",
+      "try": "试试",
+      "samples": {
+        "branch": "浦东",
+        "store": "店",
+        "unloaded": "广州",
+        "none": "xyz"
+      },
+      "lazyNote": "华南区只有加载后才参与搜索。要找到广州店，请先清除搜索、展开华南区，再重新搜索。"
+    },
+    "lazy": {
+      "title": "懒加载",
+      "description": "华南区带 isLeaf: false 且没有 children，展开时调用 loadChildren，约需 800ms。开启 Demo 选项时首次加载失败：该行显示错误与“重试”，按 → 或点“重试”重新加载。",
+      "replay": "重放",
+      "status": "华南区：{{state}}",
+      "states": {
+        "idle": "未加载",
+        "loading": "加载中",
+        "error": "加载失败",
+        "loaded": "已加载"
+      }
+    },
+    "buildTree": {
+      "title": "用 buildTree 转换扁平行",
+      "description": "buildTree(rows, { id, parentId }) 把带上级 ID 的扁平行（如组织单元列表）嵌套为 treeData：行保留原有字段并增加 children，找不到上级的行成为顶层节点，子节点顺序与行一致。",
+      "rows": "API 返回的行",
+      "output": "输出的 treeData"
+    },
+    "treeSelect": {
+      "unit": "所属部门",
+      "units": "部门",
+      "placeholder": "请选择部门",
+      "display": "选中值显示",
+      "displays": {
+        "path": "完整路径",
+        "name": "仅名称"
+      },
+      "single": {
+        "title": "TenonTreeSelect · 单选",
+        "description": "弹出层上方是搜索框，下方是树。↓ 或 Enter 把焦点从搜索框移入树，落在已选单元上；在第一个单元上按 ↑ 回到搜索框。Enter、空格或点击行即选中（父级也可）并关闭；Esc 关闭并把焦点还给字段。开启 leafOnly 时点击父级行或按 Enter 展开，弹出层保持打开。"
+      },
+      "multiple": {
+        "title": "TenonTreeSelect · 多选",
+        "description": "弹出层内为复选框，勾选后不关闭：点击父级行展开，父级的复选框勾选整个分支，点击叶子行切换勾选，空格或 Enter 勾选当前单元。字段最多显示 3 个带 × 的标签，其余收进 +n 列表；移除标签会按级联取消勾选该单元。更改 checkedStrategy 会重新开始示例。"
+      },
+      "form": {
+        "title": "编辑表单中的 TenonFormTreeSelect",
+        "description": "编辑一位所属部门在华南区的人员，而华南区尚未加载：valueLabels 显示记录中的部门路径，分支加载后改用树自身的路径。遵循 TenonFormSelect 的规则：提交时校验必填；有值时才显示“清除”，清除后写入 null；只读时按选中值显示方式显示路径或名称。",
+        "readOnly": "只读",
+        "name": "姓名",
+        "nameValue": "陈静",
+        "unitRequired": "请选择所属部门。",
+        "submit": "提交",
+        "reset": "重置",
+        "model": "表单模型",
+        "submitted": "已提交"
+      },
+      "filter": {
+        "title": "作为列表筛选",
+        "description": "列表工具栏中的独立多选 TreeSelect，checkedStrategy=\"parent\"：整个大区只传一个 ID，由 API 展开为其分支，包括浏览器尚未加载的单元。",
+        "placeholder": "按部门筛选",
+        "name": "姓名",
+        "count": "显示 {{shown}} 人，共 {{total}} 人",
+        "request": "请求",
+        "people": {
+          "zhouJie": "周杰",
+          "sunLi": "孙丽",
+          "wangFang": "王芳",
+          "liWei": "李伟",
+          "zhangMin": "张敏",
+          "liuYang": "刘洋",
+          "chenJing": "陈静",
+          "zhaoLei": "赵磊"
+        }
+      }
+    }
   }
 }

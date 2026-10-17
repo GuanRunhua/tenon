@@ -1,0 +1,50 @@
+/* In a Tenon field the box takes the Form control recipe through data-form-control, whose
+   unfocused state drops shadows; as Tenon Select's box, it keeps the focus and error treatments of
+   the trigger inside it, and an unfocused invalid box keeps the faint invalid ring. */
+.tenon-form-field[data-slot="field"] .tenon-tree-select:focus-within {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+}
+.tenon-form-field[data-slot="field"] .tenon-tree-select:has([aria-invalid="true"]) {
+  border-color: var(--destructive);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 20%, transparent);
+}
+.tenon-form-field[data-slot="field"] .tenon-tree-select:has([aria-invalid="true"]):focus-within {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 50%, transparent);
+}
+.tenon-form-field[data-slot="field"] .tenon-tree-select:has(:disabled) {
+  background-color: var(--muted);
+}
+/* Coarse pointers: tag remove buttons, "+n" and Clear keep their drawn size with a centred 44px
+   hit area, and items sit 20px apart and tag rows 44px apart, so neighbouring areas meet without
+   overlapping. */
+@media (pointer: coarse) {
+  .tenon-tree-select
+    :is([data-slot="tree-select-tag-remove"], [data-tree-select-clear], [data-select-overflow]) {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+  }
+  .tenon-tree-select
+    :is(
+      [data-slot="tree-select-tag-remove"],
+      [data-tree-select-clear],
+      [data-select-overflow]
+    )::after {
+    content: "";
+    position: absolute;
+    inset: calc((100% - max(44px, 2.75rem)) / 2);
+  }
+  .tenon-tree-select,
+  .tenon-tree-select > span {
+    column-gap: calc(max(44px, 2.75rem) - 1.5rem);
+    row-gap: calc(max(44px, 2.75rem) - 1.3125rem);
+  }
+}
+/* Forced colours remove the box's ring, so the box takes the system outline while focus is in it. */
+@media (forced-colors: active) {
+  .tenon-tree-select:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}

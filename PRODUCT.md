@@ -72,4 +72,5 @@ Tenon is a reusable admin foundation: the capabilities every business admin need
 ## Accessibility & Inclusion
 
 - Follow [frontend standard: accessibility](docs/coding-standards/frontend.md#accessibility). No WCAG conformance level has been set.
+- Every function is keyboard-operable with visible focus and accessible names, keeps the semantics its component primitives provide, sufficient contrast, 44px coarse-pointer targets and reduced motion. Screen-reader-only additions are built when a requirement asks for them, since no current use case depends on a screen reader.
 - Chinese and English users are both first-class.

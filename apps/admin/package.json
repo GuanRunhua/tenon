@@ -19,6 +19,8 @@
     "@date-fns/tz": "1.5.0",
     "@ebay/nice-modal-react": "1.2.13",
     "@fontsource-variable/geist": "5.3.0",
+    "@headless-tree/core": "1.8.0",
+    "@headless-tree/react": "1.8.0",
     "@orpc/client": "catalog:",
     "@orpc/tanstack-query": "2.0.0-beta.40",
     "@remixicon/react": "4.9.0",

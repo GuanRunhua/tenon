@@ -12,6 +12,7 @@ type DemoSelectProps<Value extends string> = {
   label: string;
   value: Value;
   items: readonly { value: Value; label: string }[];
+  disabled?: boolean;
   onChange: (value: Value) => void;
 };
 
@@ -20,6 +21,7 @@ export function DemoSelect<Value extends string>({
   label,
   value,
   items,
+  disabled = false,
   onChange,
 }: DemoSelectProps<Value>) {
   const id = useId();
@@ -30,6 +32,7 @@ export function DemoSelect<Value extends string>({
       </label>
       <Select
         value={value}
+        disabled={disabled}
         onValueChange={(next) => {
           const item = items.find((candidate) => candidate.value === next);
           if (item) {
