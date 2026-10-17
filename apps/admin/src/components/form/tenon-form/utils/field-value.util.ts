@@ -8,6 +8,7 @@ import type {
   SelectOptionValue,
   TextFieldName,
 } from "../types/tenon-form-fields.types.ts";
+import type { TagFieldName } from "../types/tenon-form-tag.types.ts";
 
 // A text name's leaf accepts every string, so this runtime check also proves the leaf type that
 // TypeScript cannot resolve for a generic model.
@@ -58,4 +59,11 @@ export function isSelectFieldValue<
     return Array.isArray(value) && value.every((item) => offeredValues.has(item));
   }
   return value === null ? isNullable : offeredValues.has(value);
+}
+
+// Name eligibility proves assignment compatibility; runtime narrowing proves the actual payload.
+export function isTagFieldValue<Model, Name extends TagFieldName<Model>>(
+  value: unknown,
+): value is DeepValue<Model, Name> {
+  return Array.isArray(value) && value.every((item: unknown) => typeof item === "string");
 }

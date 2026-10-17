@@ -323,6 +323,36 @@
       "historicalDescription": "选择历史场景后，在原生 Date 字段输入 0099-01-01。纽约历史秒偏移无法安全写入：保留旧模型并阻止提交。输入 2026-02-01 或清除即可恢复。字符串模式保留历史日历日期。",
       "modelDescription": "原生值以 JSON 展示，Date 在此序列化为时间戳字符串。下方类型来自序列化前的真实值。",
       "types": "JSON 序列化前的实际模型类型"
+    },
+    "tags": "标签",
+    "tagFields": {
+      "form": "自由文本标签",
+      "configuration": "按顺序保存字符串数组并使用原生验证。反馈颜色与提交许可互相独立。",
+      "tone": "反馈颜色",
+      "tones": {
+        "none": "无语义色",
+        "info": "信息",
+        "warning": "警告",
+        "error": "错误"
+      },
+      "allowClear": "允许清除",
+      "allow_duplicate": "提交时允许已有重复标签",
+      "allow_empty_string": "提交时允许已有空标签",
+      "hidden": "隐藏字段并保留注册",
+      "skills": "技能",
+      "placeholder": "添加技能",
+      "description": "按 Enter 确认；多行粘贴一次添加。修改时先移除再添加。输入 blocked 可查看原生业务错误。",
+      "noneditable": "完整保留所有值。请恢复编辑或使用下方的修复值操作；严格提交规则仍然生效。",
+      "businessError": "业务规则不接受 blocked 标签，请移除后继续。",
+      "direct": "通过原生 API 提交",
+      "external": "外部值与恢复",
+      "externalDescription": "这些操作替换已确认的值，不会自动规范化。外部更新保留待添加文本；重置会清除文本。",
+      "anomalies": "载入重复和空标签",
+      "many": "载入大量和长标签",
+      "absent": "设为 null",
+      "repair": "修复值",
+      "motion": "重复反馈采用已确认的 600ms 缩放回弹。减少动态效果时仅显示静态强调和文本。",
+      "modelDescription": "真实原生 string[] 或 null 模型；待添加文本不进入模型。"
     }
   }
 }

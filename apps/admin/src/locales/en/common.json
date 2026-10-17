@@ -37,6 +37,21 @@
       "interval": "No dates are available: the minimum is after the maximum.",
       "configuration": "The date format, time zone or bounds are invalid.",
       "unsupported": "This day cannot be safely written as a Date in this time zone. Choose another day."
+    },
+    "tags": {
+      "pending": "Confirm or clear the pending tag before submitting.",
+      "exists": "Tag already exists.",
+      "batch": "Tags added: {{added}}; duplicates skipped: {{skipped}}.",
+      "enter": "Press Enter to add a tag.",
+      "duplicate": "Repeated tags are preserved. Remove an occurrence to correct them.",
+      "empty_string": "Empty tags are preserved. Remove them to correct the values.",
+      "blocked_duplicate": "Remove duplicate tags before submitting.",
+      "blocked_empty_string": "Remove empty tags before submitting.",
+      "empty": "Empty tag",
+      "repeated": "Repeated",
+      "remove": "Remove {{value}}",
+      "clear": "Clear tags",
+      "list": "Tags"
     }
   },
   "feedback": {

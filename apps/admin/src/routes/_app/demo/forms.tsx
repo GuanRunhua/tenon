@@ -33,6 +33,7 @@ import { FormConfigPanel } from "./-components/form-config-panel/form-config-pan
 import { FormStateInspector } from "./-components/form-state-inspector/form-state-inspector.tsx";
 import { NumberInputDemo } from "./-components/number-input-demo/number-input-demo.tsx";
 import { SelectDemo } from "./-components/select-demo/select-demo.tsx";
+import { TagInputDemo } from "./-components/tag-input-demo/tag-input-demo.tsx";
 
 export const Route = createFileRoute("/_app/demo/forms")({
   staticData: {
@@ -65,6 +66,7 @@ const DEMO_STAGES = [
   "dependencies",
   "date",
   "date-range",
+  "tags",
 ] as const;
 // Page options demonstrate PageContainer itself: its footer toolbar modes, short content that the
 // footer follows, long content that scrolls under the sticky header, and content loading.
@@ -155,6 +157,7 @@ function FormDemoPage() {
       />
       {stage === "basic" && <BasicInputsDemo config={config} />}
       {stage === "select" && <SelectDemo config={config} />}
+      {stage === "tags" && <TagInputDemo config={config} />}
       {stage === "date" && <DatePickerDemo config={config} />}
       {stage === "date-range" && <DatePickerDemo config={config} isRange />}
       {stage === "number" && <NumberInputDemo config={config} />}

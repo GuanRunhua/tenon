@@ -323,6 +323,36 @@
       "historicalDescription": "After choosing the historical setup, type 0099-01-01 in the native Date field. New York’s historical seconds offset cannot be written safely: the prior model is preserved and submission is blocked. Type 2026-02-01 or clear to recover. String mode retains the historical calendar day.",
       "modelDescription": "Native values shown as JSON; Date timestamps serialize here. Runtime kinds below are observed before serialization.",
       "types": "Actual model types before JSON serialization"
+    },
+    "tags": "Tags",
+    "tagFields": {
+      "form": "Free-text tags",
+      "configuration": "Ordered string arrays with native validation. Feedback color and submission permission are independent.",
+      "tone": "Feedback tone",
+      "tones": {
+        "none": "None",
+        "info": "Info",
+        "warning": "Warning",
+        "error": "Error"
+      },
+      "allowClear": "Allow clear",
+      "allow_duplicate": "Allow existing duplicate tags on submit",
+      "allow_empty_string": "Allow existing empty tags on submit",
+      "hidden": "Hide the field, keeping it registered",
+      "skills": "Skills",
+      "placeholder": "Add a skill",
+      "description": "Enter confirms; multiline paste adds one batch. Remove and re-add to edit. Try blocked to see a native business error.",
+      "noneditable": "Values remain complete. To correct them, restore editing or use Repair values below; strict submission rules still apply.",
+      "businessError": "The business rule does not accept the tag blocked. Remove it to continue.",
+      "direct": "Submit through native API",
+      "external": "External values and recovery",
+      "externalDescription": "These actions replace committed values without normalizing them. An active append draft survives external updates; Reset discards it.",
+      "anomalies": "Load duplicates and blanks",
+      "many": "Load many and long tags",
+      "absent": "Set null",
+      "repair": "Repair values",
+      "motion": "Duplicate feedback uses the accepted 600ms scale rebound. Reduced motion keeps static emphasis and text.",
+      "modelDescription": "The actual native string[] or null model; pending input stays outside it."
     }
   }
 }

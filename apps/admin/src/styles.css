@@ -79,5 +79,6 @@
 
 @import "./styles/forms.css";
 @import "./components/form/tenon-form/components/tenon-form-date-picker/styles/tenon-form-date-picker.css";
+@import "./components/form/tenon-form/components/tenon-form-tag-input/styles/tenon-form-tag-input.css";
 @import "./styles/app-frame.css";
 @import "./styles/settings-sheet.css";

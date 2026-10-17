@@ -37,6 +37,21 @@
       "interval": "没有可选日期：最小日期晚于最大日期。",
       "configuration": "日期格式、时区或范围配置无效。",
       "unsupported": "此时区无法安全写入这一天的 Date 值。请选择其他日期。"
+    },
+    "tags": {
+      "pending": "请先确认或清除待添加的标签再提交。",
+      "exists": "标签已存在。",
+      "batch": "已添加 {{added}} 个标签，跳过 {{skipped}} 个重复项。",
+      "enter": "按 Enter 添加标签。",
+      "duplicate": "重复标签已保留，可移除其中一项以修正。",
+      "empty_string": "空标签已保留，请移除以修正。",
+      "blocked_duplicate": "请先移除重复标签再提交。",
+      "blocked_empty_string": "请先移除空标签再提交。",
+      "empty": "空标签",
+      "repeated": "重复",
+      "remove": "移除 {{value}}",
+      "clear": "清除标签",
+      "list": "标签"
     }
   },
   "feedback": {
