@@ -5,7 +5,7 @@ import type {
   ReactFormExtendedApi,
 } from "@tanstack/react-form";
 import { getBy, useSelector } from "@tanstack/react-form";
-import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { ComponentProps, ReactNode, Ref, ReactElement, SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -173,7 +173,9 @@ export function TenonStepsForm<
           event.nativeEvent.isComposing ||
           !(event.target instanceof HTMLElement) ||
           !event.currentTarget.contains(event.target) ||
-          event.target.closest("textarea, button, [contenteditable=true]")
+          // Multiline text, buttons, links, disclosure summaries and editable content own Enter.
+          event.target.isContentEditable ||
+          event.target.closest("textarea, button, a[href], summary")
         ) {
           return;
         }
@@ -373,7 +375,6 @@ function StepsWorkflow<Model, Result>({
   const current = view.owner === owner ? view.current : 0;
   const success = view.owner === owner ? view.success : undefined;
   const heading = useRef<HTMLHeadingElement | null>(null);
-  const compactHeading = useRef<HTMLHeadingElement | null>(null);
   useEffect(() => {
     owner.mount();
     return () => owner.retire();
@@ -393,31 +394,33 @@ function StepsWorkflow<Model, Result>({
   });
   useEffect(() => {
     if (view.focusHeading) {
-      const target =
-        heading.current?.checkVisibility?.() === false ? compactHeading.current : heading.current;
-      target?.focus();
+      heading.current?.focus();
     }
   }, [current, view.focusHeading]);
+  // Editing a step's fields retires its own and every later completion mark.
+  const retireCompletion = useEffectEvent((previous: Model, next: Model) => {
+    const changed = steps.findIndex((step) =>
+      step.fields?.some((name) => !Object.is(getBy(previous, name), getBy(next, name))),
+    );
+    if (changed >= 0) {
+      setView((before) => ({
+        ...before,
+        completedSteps: before.completedSteps?.filter((index) => index < changed),
+      }));
+    }
+  });
+  // One subscription per binding, so an inline steps list never drops a change between renders.
   useEffect(() => {
     let previous = form.store.get().values;
     const subscription = form.store.subscribe(() => {
       const next = form.store.get().values;
-      if (previous === next) {
-        return;
-      }
-      const changed = steps.findIndex((step) =>
-        step.fields?.some((name) => !Object.is(getBy(previous, name), getBy(next, name))),
-      );
-      previous = next;
-      if (changed >= 0) {
-        setView((before) => ({
-          ...before,
-          completedSteps: before.completedSteps?.filter((index) => index < changed),
-        }));
+      if (previous !== next) {
+        retireCompletion(previous, next);
+        previous = next;
       }
     });
     return () => subscription.unsubscribe();
-  }, [form, steps]);
+  }, [form]);
   // Synchronous refs close the gap before disabled attributes and portals have rerendered.
   function canNavigate() {
     return owner.isMounted() && !owner.isPending() && !owner.isCompleted() && !config.disabled;
@@ -643,9 +646,8 @@ function StepsWorkflow<Model, Result>({
     >
       <div className="tenon-steps-compact">
         <div className="tenon-steps-compact-row">
-          <h2 className="tenon-steps-compact-title" ref={compactHeading} tabIndex={-1}>
-            {activeStep?.title}
-          </h2>
+          {/* The body heading stays the step's one heading and focus target in every layout. */}
+          <strong className="tenon-steps-compact-title">{activeStep?.title}</strong>
           <span className="tenon-steps-count">
             {t("form.steps.count", { current: current + 1, total: steps.length })}
           </span>

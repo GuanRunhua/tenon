@@ -126,6 +126,20 @@ function FormScope<Model>({
 }: { form: TenonFormInstance<Model>; children: ReactNode } & ComponentProps<"form">) {
   const profile = useTenonFormConfig();
   const elementRef = useRef<HTMLFormElement | null>(null);
+  // The element is shared with the caller's ref; a stable callback reattaches only when that ref
+  // changes, rather than on every render.
+  const setElement = useCallback(
+    (element: HTMLFormElement | null) => {
+      elementRef.current = element;
+      if (typeof ref === "function") {
+        return ref(element);
+      }
+      if (ref) {
+        ref.current = element;
+      }
+    },
+    [ref],
+  );
   // Semantic reset is an explicit view action even when native values and metadata stay equal.
   const [resetOwner] = useState(createResetOwner);
   const registerReset = resetOwner.register;
@@ -273,15 +287,7 @@ function FormScope<Model>({
     <TenonFormContext.Provider value={scope}>
       <form
         {...props}
-        ref={(element) => {
-          elementRef.current = element;
-          if (typeof ref === "function") {
-            return ref(element);
-          }
-          if (ref) {
-            ref.current = element;
-          }
-        }}
+        ref={setElement}
         noValidate
         data-form-presentation=""
         data-form-variant={profile.variant}

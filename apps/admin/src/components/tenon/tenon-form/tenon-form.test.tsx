@@ -1197,3 +1197,28 @@ it("leaf-merges Cascader search without losing explicit false or sibling configu
     select: { virtual: true },
   });
 });
+
+// A caller's function ref on the semantic form, across a parent render with a new label.
+function RefHarness({
+  formRef,
+  label,
+}: {
+  formRef: (element: HTMLFormElement | null) => void;
+  label: string;
+}) {
+  const form = useForm({ defaultValues: { email: "" } });
+  const { TenonFormInput } = useTenonFormFields(form);
+  return (
+    <TenonForm form={form} ref={formRef}>
+      <TenonFormInput name="email" label={label} />
+    </TenonForm>
+  );
+}
+
+it("attaches a caller's function ref once across renders", async () => {
+  const formRef = vi.fn<(element: HTMLFormElement | null) => void>();
+  await mount(<RefHarness formRef={formRef} label="Email" />);
+  await render(<RefHarness formRef={formRef} label="Work email" />);
+  expect(formRef).toHaveBeenCalledOnce();
+  expect(formRef.mock.calls[0]?.[0]).toBeInstanceOf(HTMLFormElement);
+});

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { revalidateLogic, useForm } from "@tanstack/react-form";
-import { act, useEffect } from "react";
+import { act, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
@@ -9,6 +9,7 @@ import { afterEach, beforeEach, expect, expectTypeOf, it, vi } from "vite-plus/t
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 
 import { useTenonFormFields } from "../../hooks/use-tenon-form-fields.tsx";
+import { TENON_FORM_IDLE_STEP, TenonFormStepContext } from "../../hooks/use-tenon-form-scope.ts";
 import { TenonForm } from "../../tenon-form.tsx";
 
 type Unit = { key: string; title: string; children?: Unit[]; disabled?: boolean };
@@ -348,4 +349,37 @@ it("infers names, modes and the node type from the model and tree data", async (
   }
   await mount(<TypeCases />);
   expect(typeCases).toBeDefined();
+});
+
+let setStepLocked: (isLocked: boolean) => void = () => undefined;
+// A workflow step's lock, as TenonStepsForm provides it, around one bound TreeSelect.
+function StepForm() {
+  const form = useForm({ defaultValues: EMPTY });
+  const [isLocked, setIsLocked] = useState(false);
+  useEffect(() => {
+    setStepLocked = setIsLocked;
+  }, []);
+  const { TenonFormTreeSelect } = useTenonFormFields(form);
+  return (
+    <TenonForm form={form}>
+      <TenonFormStepContext.Provider
+        value={{ ...TENON_FORM_IDLE_STEP, isLocked, canInteract: () => !isLocked }}
+      >
+        <TenonFormTreeSelect name="unitId" label="Unit" treeData={UNITS} />
+      </TenonFormStepContext.Provider>
+    </TenonForm>
+  );
+}
+
+it("closes for a locked workflow step and keeps the branches it expanded", async () => {
+  await mount(<StepForm />);
+  await open("Unit");
+  await press("ArrowDown");
+  await press("ArrowRight");
+  expect(row("East China").getAttribute("aria-level")).toBe("2");
+  await act(async () => setStepLocked(true));
+  expect(document.querySelector('[role="tree"]')).toBeNull();
+  await act(async () => setStepLocked(false));
+  await open("Unit");
+  expect(row("East China").getAttribute("aria-level")).toBe("2");
 });

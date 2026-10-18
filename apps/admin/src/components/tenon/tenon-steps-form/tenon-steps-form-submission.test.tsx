@@ -90,6 +90,7 @@ function Fixture({
         {
           id: "edit",
           title: "Edit",
+          description: <a href="#terms">Terms</a>,
           fields: ["name"],
           render: () => (
             <TenonFormInput
@@ -366,4 +367,16 @@ it("Enter advances without submitting, Textarea/IME/control consumption remains 
   await act(async () => handle().submit());
   expect(active()).toBe("edit");
   expect(write).not.toHaveBeenCalled();
+});
+
+it("leaves Enter on a link to the link", async () => {
+  await mount();
+  const link = document.querySelector<HTMLAnchorElement>('a[href="#terms"]');
+  if (!link) {
+    throw new Error("Missing link");
+  }
+  const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+  await act(async () => link.dispatchEvent(enter));
+  expect(enter.defaultPrevented).toBe(false);
+  expect(active()).toBe("edit");
 });

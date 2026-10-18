@@ -1202,7 +1202,8 @@ export function useTenonFormFields<
               allowClear={allowClear}
               canRemove={canRemove}
               controlProps={controlProps}
-              disabled={controlProps.disabled}
+              // The declared state; the view adds the workflow lock itself and keeps its queue shown.
+              disabled={disabled}
               onBlur={field.handleBlur}
             />
           )}

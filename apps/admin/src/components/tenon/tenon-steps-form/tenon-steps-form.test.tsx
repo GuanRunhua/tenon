@@ -46,6 +46,7 @@ let resetNative: () => void;
 let readFields: () => object[];
 let nativeSubmit: () => Promise<void>;
 let release: (() => void) | undefined;
+let holdUploads = false;
 let validation: Promise<void> = Promise.resolve();
 function deferValidation() {
   validation = new Promise<void>((resolve) => {
@@ -245,7 +246,12 @@ function UploadHarness({ readOnly }: { readOnly: boolean }) {
                 multiple
                 allowClear
                 readOnly={readOnly}
-                upload={async () => form.store.get().values.attachment}
+                upload={async () => {
+                  if (holdUploads) {
+                    await new Promise<never>(() => undefined);
+                  }
+                  return form.store.get().values.attachment;
+                }}
               />
             </>
           ),
@@ -274,6 +280,7 @@ afterEach(async () => {
   });
   root = undefined;
   release = undefined;
+  holdUploads = false;
   document.body.replaceChildren();
   business.mockClear();
   checked.mockClear();
@@ -633,4 +640,32 @@ it("lists a failed business-hidden field after Next and focuses the summary", as
     await validate("secret");
   });
   expect(summary?.textContent).toBe("");
+});
+
+it("keeps an uploading row in view through a pending Next", async () => {
+  holdUploads = true;
+  await mount(<UploadHarness readOnly={false} />);
+  const picker = document.querySelectorAll<HTMLInputElement>('input[type="file"]')[1];
+  if (!picker) {
+    throw new Error("Missing Attachments picker");
+  }
+  await act(async () => {
+    Object.defineProperty(picker, "files", {
+      configurable: true,
+      value: [new File(["b"], "B.png", { type: "image/png" })],
+    });
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(document.querySelectorAll("[data-upload-pending]")).toHaveLength(1);
+  let pending: Promise<boolean> | undefined;
+  await act(async () => {
+    deferValidation();
+    pending = handle().next();
+  });
+  expect(input("name").disabled).toBe(true);
+  expect(document.querySelectorAll("[data-upload-pending]")).toHaveLength(1);
+  await act(async () => {
+    release?.();
+    await pending;
+  });
 });

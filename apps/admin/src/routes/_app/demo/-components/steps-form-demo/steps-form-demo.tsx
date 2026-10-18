@@ -105,6 +105,12 @@ export function StepsFormDemo({ config }: { config: TenonFormConfig }) {
     }
     return actions.isLastStep ? t("common:form.steps.submit") : t("common:form.steps.next");
   }
+  // Every Demo Reset starts a new workflow, so the previous saved notice goes with it.
+  function resetWorkflow(reset: () => boolean) {
+    if (reset()) {
+      setSavedNotice("");
+    }
+  }
   return (
     <section className="rounded-xl border bg-card p-5 sm:p-6">
       <p className="mb-5 text-sm text-muted-foreground">{t("formDemo.stepsFields.description")}</p>
@@ -153,7 +159,7 @@ export function StepsFormDemo({ config }: { config: TenonFormConfig }) {
                   <p className="mt-2 mb-5 text-muted-foreground">
                     {values.name} · {result?.recordId}
                   </p>
-                  <Button type="button" onClick={() => reset()}>
+                  <Button type="button" onClick={() => resetWorkflow(reset)}>
                     {t("formDemo.reset")}
                   </Button>
                 </div>
@@ -270,7 +276,11 @@ export function StepsFormDemo({ config }: { config: TenonFormConfig }) {
                     >
                       {t("common:form.steps.previous")}
                     </Button>
-                    <Button type="button" variant="outline" onClick={() => actions.reset()}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => resetWorkflow(actions.reset)}
+                    >
                       {t("formDemo.reset")}
                     </Button>
                     {(!actions.isLastStep || !actions.readOnly) && (
@@ -303,8 +313,8 @@ export function StepsFormDemo({ config }: { config: TenonFormConfig }) {
             type="button"
             variant="outline"
             onClick={() => {
-              if (reference.current?.reset()) {
-                setSavedNotice("");
+              if (reference.current) {
+                resetWorkflow(reference.current.reset);
               }
             }}
           >

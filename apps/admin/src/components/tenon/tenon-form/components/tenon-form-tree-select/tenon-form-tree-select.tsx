@@ -44,7 +44,6 @@ function isTreeSelectFieldValue<Model, Name extends TreeSelectFieldName<Model>>(
   value: unknown,
   selection: TreeSelectSelection,
 ): value is DeepValue<Model, Name> {
-  // Retiring this picker view closes its private portal without remounting the native field.
   if (selection.isMultiple) {
     return Array.isArray(value) && value.every((item) => typeof item === "string");
   }
@@ -70,6 +69,11 @@ export function TenonFormTreeSelect<
   selection: TreeSelectSelection;
 }) {
   const interaction = useTenonFormInteraction();
+  // An inactive or locked step closes this picker's popup; its expansion and loaded branches stay.
+  const [isOpen, setIsOpen] = useState(false);
+  if ((!interaction.isActive || interaction.isLocked) && isOpen) {
+    setIsOpen(false);
+  }
   const keys = readKeys(field.state.value, selection.isMultiple);
   function write(next: unknown) {
     if (!interaction.canInteract()) {
@@ -88,11 +92,17 @@ export function TenonFormTreeSelect<
     "aria-describedby": controlProps["aria-describedby"],
     "aria-invalid": controlProps["aria-invalid"],
     onBlur: () => field.handleBlur(),
+    open: isOpen,
+    // A late open request from a retired step is refused by the live guard.
+    onOpenChange: (next: boolean) => {
+      if (!next || interaction.canInteract()) {
+        setIsOpen(next);
+      }
+    },
   };
   if (selection.isMultiple) {
     return (
       <TenonTreeSelect
-        key={`${interaction.isActive}:${interaction.isLocked}`}
         {...fieldProps}
         multiple
         checkStrictly={selection.checkStrictly}
@@ -104,7 +114,6 @@ export function TenonFormTreeSelect<
   }
   return (
     <TenonTreeSelect
-      key={`${interaction.isActive}:${interaction.isLocked}`}
       {...fieldProps}
       leafOnly={selection.leafOnly}
       value={keys[0] ?? null}

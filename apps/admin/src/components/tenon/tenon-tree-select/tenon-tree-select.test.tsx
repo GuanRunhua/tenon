@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, useState } from "react";
+import { act, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
@@ -475,5 +475,65 @@ describe("valueLabels", () => {
     await act(async () => root?.unmount());
     await mount(<Multiple initial={["guangzhou"]} valueLabels={LABELS} readOnly />);
     expect(document.body.textContent).toBe("South China / Guangzhou store");
+  });
+});
+
+describe("controlled open", () => {
+  let setCallerOpen: (open: boolean) => void = () => undefined;
+  // The caller owns the popup state and applies the field's requests through onOpenChange.
+  function Controlled({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
+    const [isOpen, setIsOpen] = useState(false);
+    const [value, setValue] = useState<string | null>("pudong");
+    useEffect(() => {
+      setCallerOpen = setIsOpen;
+    }, []);
+    return (
+      <TenonTreeSelect
+        treeData={UNITS}
+        aria-label="Unit"
+        value={value}
+        onValueChange={setValue}
+        open={isOpen}
+        onOpenChange={(next) => {
+          onOpenChange(next);
+          setIsOpen(next);
+        }}
+      />
+    );
+  }
+
+  it("reports its open request and keeps a caller-closed popup closed", async () => {
+    const change = vi.fn<(open: boolean) => void>();
+    await mount(
+      <TenonTreeSelect
+        treeData={UNITS}
+        aria-label="Unit"
+        value={null}
+        onValueChange={() => undefined}
+        open={false}
+        onOpenChange={change}
+      />,
+    );
+    await click(trigger());
+    expect(change).toHaveBeenCalledExactlyOnceWith(true);
+    expect(searchInput()).toBeNull();
+  });
+
+  it("applies the caller's open and close, expanding the selection and clearing the search", async () => {
+    const change = vi.fn<(open: boolean) => void>();
+    await mount(<Controlled onOpenChange={change} />);
+    await open();
+    expect(change).toHaveBeenCalledExactlyOnceWith(true);
+    expect(row("Pudong branch").getAttribute("aria-level")).toBe("4");
+    const search = searchInput();
+    if (!search) {
+      throw new Error("Expected the search");
+    }
+    await type(search, "Suzhou");
+    await act(async () => setCallerOpen(false));
+    expect(searchInput()).toBeNull();
+    await act(async () => setCallerOpen(true));
+    expect(searchInput()?.value).toBe("");
+    expect(change).toHaveBeenCalledOnce();
   });
 });

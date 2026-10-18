@@ -37,6 +37,10 @@ type TenonTreeSelectFieldProps = {
   "aria-invalid"?: boolean;
   // Runs when focus leaves the field and its popup.
   onBlur?: () => void;
+  // Controls the popup; without it the field keeps its own open state. onOpenChange receives the
+  // field's open and close requests in both modes.
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
 // One node. A row click or Enter selects and closes the popup; `leafOnly` makes parents expand

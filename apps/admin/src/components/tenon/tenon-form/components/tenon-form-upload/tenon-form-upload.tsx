@@ -148,8 +148,11 @@ export function TenonFormUpload({
   const valueIssue = getUploadValueIssue(value, multiple);
   const records = readUploadRecords(value, multiple),
     isEditable = !readOnly && !disabled;
-  const pending = isEditable ? controller.queue.getItems() : [];
-  const rejections = isEditable ? controller.queue.getRejections() : [];
+  // Queued work and rejections stay in view through a workflow lock; only the field's declared
+  // read-only or disabled state hides them.
+  const isQueueShown = !readOnly && !declaredDisabled;
+  const pending = isQueueShown ? controller.queue.getItems() : [];
+  const rejections = isQueueShown ? controller.queue.getRejections() : [];
   const rows = getUploadRows(records, pending, controller.queue);
   const primaryPending = pending.find((item) => item.state === "failed") ?? pending[0];
   const rejectionCounts = new Map<string, number>();
@@ -466,6 +469,7 @@ function PendingRow({
   describedBy?: string;
 }) {
   const { t } = useTranslation(["common"]);
+  const interaction = useTenonFormInteraction();
   let state: "idle" | "error" | "uploading" = "uploading";
   let Icon = RiFileLine;
   let description = t("form.upload.uploading");
@@ -521,6 +525,10 @@ function PendingRow({
             aria-describedby={describedBy}
             aria-label={t("form.upload.retry", { name: item.file.name })}
             onClick={(event) => {
+              // A same-event workflow lock has not re-rendered the fieldset's disabled state yet.
+              if (!interaction.canInteract()) {
+                return;
+              }
               const recovery =
                 event.currentTarget.parentElement?.querySelector("[data-upload-remove]");
               if (recovery instanceof HTMLElement) {
@@ -540,6 +548,9 @@ function PendingRow({
           aria-describedby={describedBy}
           aria-label={t("form.upload.remove", { name: item.file.name })}
           onClick={() => {
+            if (!interaction.canInteract()) {
+              return;
+            }
             focusChoose();
             queue.remove(item.key);
           }}

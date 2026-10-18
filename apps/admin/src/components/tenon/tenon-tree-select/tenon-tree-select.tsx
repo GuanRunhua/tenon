@@ -53,9 +53,12 @@ export function TenonTreeSelect<TNode extends object>(props: TenonTreeSelectProp
     loadChildren: props.loadChildren,
   });
   const { store } = treeStore;
-  const [isOpen, setIsOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const isOpen = props.open ?? uncontrolledOpen;
   const [search, setSearch] = useState("");
   const [expandedKeys, setExpandedKeys] = useState(props.defaultExpandedKeys ?? NO_KEYS);
+  // The open state the popup last applied, so a controlling caller's changes take effect too.
+  const [appliedOpen, setAppliedOpen] = useState(false);
   const searchResult = useMemo(() => searchTree(store, search), [store, search]);
   const boxRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -76,6 +79,21 @@ export function TenonTreeSelect<TNode extends object>(props: TenonTreeSelectProp
   }
   const shownValues = props.multiple === true ? values.slice(0, SELECT_DEFAULT_MAX_TAG_COUNT) : [];
   const foldedValues = props.multiple === true ? values.slice(SELECT_DEFAULT_MAX_TAG_COUNT) : [];
+  // Opening expands the path to every selected node; closing clears the search.
+  if (appliedOpen !== isOpen) {
+    setAppliedOpen(isOpen);
+    if (isOpen) {
+      const shown = new Set(expandedKeys);
+      const added = [...new Set(values.flatMap((key) => getAncestorKeys(store, key)))].filter(
+        (key) => !shown.has(key),
+      );
+      if (added.length > 0) {
+        setExpandedKeys([...expandedKeys, ...added]);
+      }
+    } else {
+      setSearch("");
+    }
+  }
   // After a tag is removed by key, focus moves to the tag that took its place, or the field.
   const tagFocusIndex = useRef<number | null>(null);
   useEffect(() => {
@@ -130,23 +148,15 @@ export function TenonTreeSelect<TNode extends object>(props: TenonTreeSelectProp
     );
   }
 
-  // Opening expands the path to every selected node; closing clears the search.
+  // The field's own open or close request; a controlling caller applies it through onOpenChange.
   function changeOpen(next: boolean) {
     if (next === isOpen || (next && disabled)) {
       return;
     }
-    if (next) {
-      const shown = new Set(expandedKeys);
-      const added = [...new Set(values.flatMap((key) => getAncestorKeys(store, key)))].filter(
-        (key) => !shown.has(key),
-      );
-      if (added.length > 0) {
-        setExpandedKeys([...expandedKeys, ...added]);
-      }
-    } else {
-      setSearch("");
+    if (props.open === undefined) {
+      setUncontrolledOpen(next);
     }
-    setIsOpen(next);
+    props.onOpenChange?.(next);
   }
   function handleOpenChange(next: boolean, details: PopoverRootChangeEventDetails) {
     changeOpen(next);
