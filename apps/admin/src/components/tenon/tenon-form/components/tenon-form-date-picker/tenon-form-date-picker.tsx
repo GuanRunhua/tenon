@@ -16,7 +16,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover.tsx";
 
 import type { useTenonDateConfig } from "../../hooks/use-tenon-date-config.ts";
-import { useTenonFormScope } from "../../hooks/use-tenon-form-scope.ts";
+import { useTenonFormInteraction, useTenonFormScope } from "../../hooks/use-tenon-form-scope.ts";
 import type {
   DateFieldName,
   DateInputSlot,
@@ -89,10 +89,14 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
   const draftMessage = useRef<string | undefined>(undefined);
   const { t } = useTranslation(["common"]);
   const { registerDraft } = useTenonFormScope(field.form.store);
+  const interaction = useTenonFormInteraction();
   const [text, setText] = useState<Partial<Record<Endpoint, string>>>({});
   const textRef = useRef(text);
   const endpointIssues = useRef<Partial<Record<Endpoint, DateIssue>>>({});
   const [isOpen, setIsOpen] = useState(false);
+  if ((!interaction.isActive || interaction.isLocked) && isOpen) {
+    setIsOpen(false);
+  }
   // Input clicks keep editing focus; explicit openers initialize native calendar navigation.
   const [shouldFocusCalendar, setShouldFocusCalendar] = useState(true);
   const isEditing = useRef(false);
@@ -238,6 +242,9 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
   }
   // Checked writes retain the declared model kind and approved nullable clear shape.
   function publish(value: unknown) {
+    if (!interaction.canInteract()) {
+      return;
+    }
     if (isDateFieldWrite<Model, Name>(value, isRange, valueType, allowClear)) {
       lastWrite.current = value;
       field.handleChange(value);
@@ -385,7 +392,7 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
   }
   // Capture the originating control for Escape without stealing an outside interaction's focus.
   function openCalendar(element: HTMLElement, focusCalendar = true) {
-    if (controlProps.disabled) {
+    if (controlProps.disabled || !interaction.canInteract()) {
       return;
     }
     markEditing();
@@ -405,7 +412,13 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
   // Calendar clicks publish a half range then a sorted complete range, including same-day pairs.
   function selectDay(day: Date) {
     const key = getDateKey(day, "date", "UTC");
-    if (!key || controlProps.disabled || config.issue || getDateBoundsIssue(key, bounds)) {
+    if (
+      !interaction.canInteract() ||
+      !key ||
+      controlProps.disabled ||
+      config.issue ||
+      getDateBoundsIssue(key, bounds)
+    ) {
       return;
     }
     const value = convert(key);
@@ -561,7 +574,7 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
   };
   return (
     <Popover
-      open={isOpen}
+      open={isOpen && interaction.isActive && !interaction.isLocked}
       onOpenChange={(open, details) => {
         if (open) {
           return;

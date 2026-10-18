@@ -32,6 +32,7 @@ import {
 } from "#/components/ui/dialog.tsx";
 import { Progress } from "#/components/ui/progress.tsx";
 
+import { useTenonFormInteraction } from "../../hooks/use-tenon-form-scope.ts";
 import type { useUploadField } from "../../hooks/use-upload-field.ts";
 import type {
   UploadFieldName,
@@ -121,10 +122,12 @@ export function TenonFormUpload({
   allowClear,
   canRemove,
   readOnly = false,
-  disabled = false,
+  disabled: declaredDisabled = false,
   controlProps,
   onBlur,
 }: UploadViewProps) {
+  const interaction = useTenonFormInteraction();
+  const disabled = declaredDisabled || !interaction.isActive || interaction.isLocked;
   const { t } = useTranslation(["common"]);
   const fallbackId = useId(),
     picker = useRef<HTMLInputElement>(null),
@@ -136,6 +139,10 @@ export function TenonFormUpload({
     attachment: TenonFormUploadAttachment;
     origin: HTMLElement;
   } | null>(null);
+  // A leaving or pending workflow retires the portal instead of reopening it after the lock.
+  if ((!interaction.isActive || interaction.isLocked) && preview) {
+    setPreview(null);
+  }
   const [previewRevision, setPreviewRevision] = useState(0),
     [hasPreviewError, setHasPreviewError] = useState(false);
   const valueIssue = getUploadValueIssue(value, multiple);
@@ -159,8 +166,12 @@ export function TenonFormUpload({
       choose.current?.focus();
     }
   }, [isEditable, value, pending.length]);
-  // Native picker and ordinary-file drop share one admission path.
+  // Native picker and ordinary-file drop share one admission path. Value changes check the live
+  // workflow guard, since a same-event lock has not re-rendered the disabled props yet.
   function admit(files: readonly File[]) {
+    if (!interaction.canInteract()) {
+      return;
+    }
     controller.admit(files);
   }
   // Explicit removal keeps focus on the stable picker action.
@@ -259,6 +270,9 @@ export function TenonFormUpload({
                 size="sm"
                 disabled={disabled || (!records.length && !pending.length)}
                 onClick={() => {
+                  if (!interaction.canInteract()) {
+                    return;
+                  }
                   focusChoose();
                   controller.clear();
                 }}
@@ -297,10 +311,16 @@ export function TenonFormUpload({
                     readOnly={readOnly}
                     canRemove={canRemove}
                     remove={() => {
+                      if (!interaction.canInteract()) {
+                        return;
+                      }
                       focusChoose();
                       controller.remove(row.index);
                     }}
                     preview={(attachment, origin) => {
+                      if (!interaction.canInteract()) {
+                        return;
+                      }
                       setHasPreviewError(false);
                       setPreviewRevision(0);
                       setPreview({ attachment, origin });

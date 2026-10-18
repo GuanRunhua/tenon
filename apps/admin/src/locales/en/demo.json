@@ -491,6 +491,30 @@
         "numberOne": "Number · 1",
         "stringOne": "String · 1"
       }
+    },
+    "steps": "Steps",
+    "stepsFields": {
+      "attachment": "Uses a local sample image; selected files are not sent or stored.",
+      "description": "One native Form, mounted fields and a display-only review. Validation and the simulated final write each wait 900ms. This integration slice uses the default actions and retains native drafts.",
+      "basic": "Basic",
+      "contact": "Contact",
+      "confirm": "Confirm",
+      "amount": "Amount",
+      "city": "City",
+      "unit": "Unit",
+      "area": "Area",
+      "day": "Day",
+      "tags": "Tags",
+      "scenarios": "Integration scenarios",
+      "delayedCheck": "Check in 1.2 seconds, then open a picker",
+      "invalidateName": "Invalidate name for final error return",
+      "orientation": "Stepper direction",
+      "horizontal": "Horizontal",
+      "vertical": "Vertical",
+      "customActions": "Custom actions",
+      "customSuccess": "Custom success",
+      "saved": "Member created",
+      "notice": "Confirmed result: {{id}}"
     }
   },
   "displayDemo": {

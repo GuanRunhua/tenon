@@ -12,6 +12,7 @@ export type TenonDescriptionConfig =
 // "auto" sizes horizontal labels to the form's widest natural label, up to a cap.
 export type TenonFormConfig = Omit<FormPresentationProfile, "labelWidth"> & {
   labelWidth?: number | "auto";
+  stepperOrientation?: "horizontal" | "vertical";
   readOnly?: boolean;
   disabled?: boolean;
   description?: TenonDescriptionConfig;
@@ -33,6 +34,7 @@ export function useTenonFormConfig() {
   const labelWidth = declaration.labelWidth ?? "auto";
   return {
     layout,
+    stepperOrientation: declaration.stepperOrientation ?? "horizontal",
     labelWidth,
     labelAlign: declaration.labelAlign ?? DEFAULT_FORM_PRESENTATION.labelAlign,
     requiredMark: declaration.requiredMark ?? DEFAULT_FORM_PRESENTATION.requiredMark,

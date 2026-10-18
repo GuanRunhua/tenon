@@ -385,6 +385,14 @@ Forms built with `TenonForm` and its members follow these rules; legacy FormPres
 - **Upload:** official Attachment horizontal rows sit in a semantic vertical list. Media stays compact, names/descriptions wrap completely and actions keep native icon Buttons; narrow layouts wrap actions under the content. A dashed field-local picker/drop region, with Clear-all for a multiple field that allows clearing, precedes the list. Queued/uploading/failed rows keep distinct text/icons, actual byte progress is determinate only when total is known, and reduced motion removes shimmer/pulsing. The existing Dialog previews original images with retry/close/original-file access; media failure never mutates the attachment. Read-only titles retain the mobile16px floor, and actions keep44px coarse targets.
 - **Dependencies Demo:** the configuration panel, wrapping scene choices, form card and state inspector share the existing Demo layout. The array total presents published values beside the immediate model, with a separate raw missing/null display.
 
+### Step forms
+
+[TenonStepsForm](../../docs/admin/application.md#tenonstepsform) uses the existing Tenon Form controls, tokens and focus treatments. Wide horizontal navigation sits above content; vertical uses a left rail and right content/actions. A constrained component container uses equal-width segments with completed/current/upcoming states and native guarded buttons.
+
+Center the current title above the segments and right-align the step count on the same vertical center. The title-to-bar gap is12px; count separation is8px. Preserve intrinsic title width and balanced centering where it fits; wrap only when the full row cannot hold title/count/separation. Keep the body step heading beneath compact navigation, as in the approved composition. The thin segment drawing has a token-aware3px radius cap, separate from its32px fine/44px coarse hit target. Use typography tokens with their paired line heights.
+
+Keep Previous and an optional Reset together on the left, in that order, with Next/Submit at the right. The primary action owns end alignment; do not position whichever custom child happens to be last. DOM and focus order follow that visual sequence, and narrow content may wrap while the primary remains at the row end. Default Previous and Next/Submit retain stable action width during real Checking/Submitting work. A150ms fade marks step/success entry; reduced motion changes directly and keeps static busy feedback. Motion never delays navigation or callbacks. Demo tool labels/selectors also keep the absolute44px coarse floor. Orientation, theme and responsive changes retain progress; success/reset/mode behaviour belongs to the linked application contract.
+
 ### Checkbox
 
 shadcn, plus:

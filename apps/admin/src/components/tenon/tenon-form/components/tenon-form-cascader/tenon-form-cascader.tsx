@@ -8,6 +8,7 @@ import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover.tsx";
 
+import { useTenonFormInteraction } from "../../hooks/use-tenon-form-scope.ts";
 import type { CascaderFieldName } from "../../types/tenon-form-cascader.types.ts";
 import type { TenonFormFieldBinding } from "../../types/tenon-form-fields.types.ts";
 import type { TenonControlAssociations } from "../tenon-form-field/tenon-form-field.tsx";
@@ -98,19 +99,21 @@ function reveal(element: HTMLElement | undefined | null) {
 
 // Installed Popover supplies the portal/close/focus primitive; columns use separate native operations.
 function CascaderView(props: Props) {
+  const interaction = useTenonFormInteraction();
   const {
     store,
     name,
     index,
     showSearch = true,
     readOnly = false,
-    disabled = false,
+    disabled: declaredDisabled = false,
     allowClear = false,
     maxTagCount = 3,
     maxSelected,
     controlProps,
     onBlur,
   } = props;
+  const disabled = declaredDisabled || !interaction.isActive || interaction.isLocked;
   const { t } = useTranslation(["common"]);
   const { owner, view } = useCascaderView({
     store,
@@ -181,7 +184,7 @@ function CascaderView(props: Props) {
       : undefined;
   }
   function openSelection(keyboard = false) {
-    if (readOnly || disabled) {
+    if (!interaction.canInteract() || readOnly || disabled) {
       return;
     }
     restore.current = true;
@@ -241,7 +244,7 @@ function CascaderView(props: Props) {
   // Capture handlers may replace the native value before this target handler, within one event.
   // Derive every multiple edit from the actual current field, never the rendered view projection.
   function commit(operation: (current: readonly CascaderPrimitive[]) => CascaderEdit) {
-    if (disabled || readOnly || !props.multiple) {
+    if (!interaction.canInteract() || disabled || readOnly || !props.multiple) {
       return;
     }
     const value = props.field ? props.field.store.get().value : props.value;
@@ -265,7 +268,7 @@ function CascaderView(props: Props) {
     props.onChange?.(next);
   }
   function choose(node: IndexedCascaderNode) {
-    if (disabled || readOnly || node.disabled || !node.isLeaf) {
+    if (!interaction.canInteract() || disabled || readOnly || node.disabled || !node.isLeaf) {
       return;
     }
     if (props.multiple) {
@@ -277,7 +280,7 @@ function CascaderView(props: Props) {
     }
   }
   function remove(value: CascaderPrimitive) {
-    if (disabled || readOnly) {
+    if (!interaction.canInteract() || disabled || readOnly) {
       return;
     }
     if (props.multiple) {

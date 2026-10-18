@@ -12,7 +12,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip
 import { TENON_FORM_CONTROL_HEIGHTS } from "../../constants/tenon-form-config.constants.ts";
 import { useTenonFormConfig } from "../../hooks/use-tenon-form-config.ts";
 import type { TenonFormConfig, TenonDescriptionConfig } from "../../hooks/use-tenon-form-config.ts";
-import { useTenonFormScope } from "../../hooks/use-tenon-form-scope.ts";
+import { useTenonFormInteraction, useTenonFormScope } from "../../hooks/use-tenon-form-scope.ts";
 import { resolveDescriptionConfig } from "../../utils/description-config.util.ts";
 import { getTenonFieldFeedback } from "../../utils/form-feedback.util.ts";
 import { focusFormControl } from "../../utils/form-focus.util.ts";
@@ -117,6 +117,10 @@ function ItemPresentation<Value, Name extends string>({
   children,
 }: TenonFormFieldProps<Value, Name>) {
   const profile = useTenonFormConfig();
+  const interaction = useTenonFormInteraction();
+  if (!interaction.ownsField(name)) {
+    throw new Error(`TenonStepsForm field is rendered outside its declared step: ${name}`);
+  }
   // A server result belongs to the previous value, even while new local validation fails.
   const previousValue = useRef(value);
   useEffect(() => {
@@ -151,16 +155,30 @@ function ItemPresentation<Value, Name extends string>({
     naturalLabelWidth,
   } = useFormFieldLayout({ ...profile, labelWidth }, label, required, !hidden);
   useEffect(
-    () => registerPresentation(name, { label, isVisible: !hidden }),
-    [registerPresentation, name, label, hidden],
+    () => registerPresentation(name, { label, isVisible: !hidden && interaction.isActive }),
+    [registerPresentation, name, label, hidden, interaction.isActive],
   );
   // Only visible horizontal rows with an automatic width contribute to the shared column.
   useEffect(() => {
-    if (isAutoLabelWidth && !hidden && profile.layout === "horizontal" && naturalLabelWidth > 0) {
+    if (
+      isAutoLabelWidth &&
+      !hidden &&
+      interaction.isActive &&
+      profile.layout === "horizontal" &&
+      naturalLabelWidth > 0
+    ) {
       return registerLabelWidth(name, Math.ceil(naturalLabelWidth));
     }
     return undefined;
-  }, [registerLabelWidth, name, isAutoLabelWidth, hidden, profile.layout, naturalLabelWidth]);
+  }, [
+    registerLabelWidth,
+    name,
+    isAutoLabelWidth,
+    hidden,
+    interaction.isActive,
+    profile.layout,
+    naturalLabelWidth,
+  ]);
   const errors = isTouched ? getTenonFieldFeedback(errorMap, t) : [];
   const isInvalid = isTouched && !isValid;
   const helper: { content: ReactNode; type: keyof typeof HELPER_TONES } = isFeedbackConfig(
@@ -193,7 +211,7 @@ function ItemPresentation<Value, Name extends string>({
     "aria-required": required,
     required,
     readOnly: profile.readOnly,
-    disabled: profile.disabled,
+    disabled: profile.disabled || interaction.isLocked,
   };
   const style: CSSProperties & { "--form-label-width": string; "--form-control-height": string } = {
     "--form-label-width": `${labelWidth}px`,
@@ -222,6 +240,7 @@ function ItemPresentation<Value, Name extends string>({
   ) : null;
   const popup = hasContent(descriptionContent) ? (
     <DescriptionPopup
+      available={interaction.isActive && !interaction.isLocked}
       content={descriptionContent}
       label={t("form.descriptionFor", { name: typeof label === "string" ? label : name })}
     />
@@ -293,8 +312,13 @@ function ItemPresentation<Value, Name extends string>({
           >
             <Tooltip
               actionsRef={tooltipActions}
-              disabled={!hasFullNamePopup}
-              open={hasFullNamePopup && (isPopupOpen || (hasFocus && !isFocusPopupDismissed))}
+              disabled={!hasFullNamePopup || !interaction.isActive || interaction.isLocked}
+              open={
+                interaction.isActive &&
+                !interaction.isLocked &&
+                hasFullNamePopup &&
+                (isPopupOpen || (hasFocus && !isFocusPopupDismissed))
+              }
               onOpenChange={(open, details) => {
                 setIsPopupOpen(open);
                 if (!open && details.reason !== "trigger-hover") {
@@ -399,12 +423,24 @@ function formatReadOnly(value: unknown): ReactNode {
 }
 
 // Hover is transient; explicit click/keyboard activation stays open until primitive dismissal.
-function DescriptionPopup({ content, label }: { content: ReactNode; label: string }) {
+function DescriptionPopup({
+  content,
+  label,
+  available,
+}: {
+  content: ReactNode;
+  label: string;
+  available: boolean;
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const [isPinned, setIsPinned] = useState(false);
+  if (!available && isOpen) {
+    setIsOpen(false);
+    setIsPinned(false);
+  }
   return (
     <Popover
-      open={isOpen}
+      open={isOpen && available}
       onOpenChange={(open, details) => {
         if (details.reason === "trigger-hover" && isPinned) {
           return;
@@ -423,6 +459,7 @@ function DescriptionPopup({ content, label }: { content: ReactNode; label: strin
       <PopoverTrigger
         type="button"
         openOnHover
+        disabled={!available}
         aria-label={label}
         className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:size-11"
       >

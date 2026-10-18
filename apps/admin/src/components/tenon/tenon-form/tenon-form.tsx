@@ -14,7 +14,11 @@ import {
 } from "./constants/tenon-form-config.constants.ts";
 import { useTenonFormConfig } from "./hooks/use-tenon-form-config.ts";
 import type { TenonFormConfig } from "./hooks/use-tenon-form-config.ts";
-import { TenonFormContext } from "./hooks/use-tenon-form-scope.ts";
+import {
+  TENON_FORM_IDLE_STEP,
+  TenonFormContext,
+  TenonFormStepContext,
+} from "./hooks/use-tenon-form-scope.ts";
 import type { FieldDraftProbe, FieldPresentation } from "./hooks/use-tenon-form-scope.ts";
 import { focusFormControl } from "./utils/form-focus.util.ts";
 import { getSummaryContent, isSameSummaryContent } from "./utils/form-summary.util.ts";
@@ -62,6 +66,7 @@ export function TenonForm<Model>({
   radioGroup,
   checkboxGroup,
   cascader,
+  stepperOrientation,
   ...props
 }: TenonFormProps<Model>) {
   return (
@@ -83,6 +88,7 @@ export function TenonForm<Model>({
       radioGroup={radioGroup}
       checkboxGroup={checkboxGroup}
       cascader={cascader}
+      stepperOrientation={stepperOrientation}
     >
       <FormScope form={form} {...props}>
         {children}
@@ -115,9 +121,11 @@ function FormScope<Model>({
   children,
   className,
   style,
+  ref,
   ...props
 }: { form: TenonFormInstance<Model>; children: ReactNode } & ComponentProps<"form">) {
   const profile = useTenonFormConfig();
+  const elementRef = useRef<HTMLFormElement | null>(null);
   // Semantic reset is an explicit view action even when native values and metadata stay equal.
   const [resetOwner] = useState(createResetOwner);
   const registerReset = resetOwner.register;
@@ -168,28 +176,6 @@ function FormScope<Model>({
   }, []);
   const hasDraft = useCallback((name: string) => drafts.current.get(name)?.hasDraft() ?? false, []);
   const getDraftError = useCallback((name: string) => drafts.current.get(name)?.getError?.(), []);
-  const scope = useMemo(
-    () => ({
-      store: form.store,
-      registerReset,
-      registerPresentation,
-      registerLabelWidth,
-      autoLabelWidth,
-      registerDraft,
-      hasDraft,
-      getDraftError,
-    }),
-    [
-      form.store,
-      registerReset,
-      registerPresentation,
-      registerLabelWidth,
-      autoLabelWidth,
-      registerDraft,
-      hasDraft,
-      getDraftError,
-    ],
-  );
   // A failed submit through the form moves focus once the fields have rendered their errors.
   const [focusRequest, setFocusRequest] = useState<{
     form: HTMLFormElement;
@@ -200,26 +186,85 @@ function FormScope<Model>({
       focusFirstError(focusRequest.form, focusRequest.draftNames);
     }
   }, [focusRequest]);
-  // Only Enter and submit buttons come through here; page code calling handleSubmit() keeps its
-  // own focus. An unfinished draft stops the submit before native validation runs, so no validator
-  // order or async result can let its stale model value through.
-  async function submitFromForm(element: HTMLFormElement) {
-    const drafted = [...drafts.current].filter(([, probe]) => probe.hasDraft());
-    if (drafted.length > 0) {
-      for (const [, probe] of drafted) {
-        probe.reportDraft();
-      }
-      setFocusRequest({ form: element, draftNames: new Set(drafted.map(([name]) => name)) });
+  // Check mounted control drafts before native validation can submit their stale model values.
+  const checkDrafts = useCallback((names?: readonly string[]) => {
+    const drafted = [...drafts.current].filter(
+      ([name, probe]) => (!names || names.includes(name)) && probe.hasDraft(),
+    );
+    for (const [, probe] of drafted) {
+      probe.reportDraft();
+    }
+    const draftNames = new Set(drafted.map(([name]) => name));
+    if (draftNames.size && elementRef.current) {
+      setFocusRequest({ form: elementRef.current, draftNames });
+    }
+    return draftNames;
+  }, []);
+  const focusErrors = useCallback((draftNames: ReadonlySet<string> = new Set()) => {
+    if (elementRef.current) {
+      setFocusRequest({ form: elementRef.current, draftNames });
+    }
+  }, []);
+  // A step check never counts as a submission, so its failed names opt into the summary early.
+  const [revealed, setRevealed] = useState<ReadonlySet<string>>(new Set());
+  const revealErrors = useCallback(
+    (names: readonly string[]) => {
+      setRevealed((before) =>
+        names.every((name) => before.has(name)) ? before : new Set([...before, ...names]),
+      );
+      focusErrors();
+    },
+    [focusErrors],
+  );
+  const reset = useCallback(() => {
+    form.reset();
+    resetOwner.reset();
+    setRevealed(new Set());
+  }, [form, resetOwner]);
+  const submit = useCallback(async () => {
+    if (checkDrafts().size > 0) {
       return;
     }
     try {
       await form.handleSubmit();
     } finally {
       if (!form.store.get().isSubmitSuccessful) {
-        setFocusRequest({ form: element, draftNames: new Set() });
+        focusErrors();
       }
     }
-  }
+  }, [form, checkDrafts, focusErrors]);
+  const scope = useMemo(
+    () => ({
+      store: form.store,
+      registerReset,
+      registerPresentation,
+      registerLabelWidth,
+      autoLabelWidth,
+      registerDraft,
+      hasDraft,
+      getDraftError,
+      checkDrafts,
+      reset,
+      submit,
+      focusErrors,
+      revealErrors,
+    }),
+    [
+      form.store,
+      registerReset,
+      registerPresentation,
+      registerLabelWidth,
+      autoLabelWidth,
+      registerDraft,
+      hasDraft,
+      getDraftError,
+      checkDrafts,
+      reset,
+      submit,
+      focusErrors,
+      revealErrors,
+    ],
+  );
   const scopeStyle: CSSProperties & { "--form-control-height": string } = {
     "--form-control-height": TENON_FORM_CONTROL_HEIGHTS[profile.size],
     ...style,
@@ -228,25 +273,43 @@ function FormScope<Model>({
     <TenonFormContext.Provider value={scope}>
       <form
         {...props}
+        ref={(element) => {
+          elementRef.current = element;
+          if (typeof ref === "function") {
+            return ref(element);
+          }
+          if (ref) {
+            ref.current = element;
+          }
+        }}
         noValidate
         data-form-presentation=""
         data-form-variant={profile.variant}
         data-form-size={profile.size}
         className={cn("tenon-form-presentation", className)}
         style={scopeStyle}
+        // A portalled descendant form bubbles here through React and owns its own submit/reset.
         onSubmit={(event) => {
+          if (event.target !== event.currentTarget) {
+            return;
+          }
           event.preventDefault();
           event.stopPropagation();
-          void submitFromForm(event.currentTarget);
+          void submit();
         }}
         onReset={(event) => {
+          if (event.target !== event.currentTarget) {
+            return;
+          }
           event.preventDefault();
-          form.reset();
-          resetOwner.reset();
+          reset();
         }}
       >
-        <FormSummary form={form} presentations={presentations} />
-        {children}
+        <FormSummary form={form} presentations={presentations} revealed={revealed} />
+        {/* A form nested in a step, such as in a portalled Dialog, is not that step's member. */}
+        <TenonFormStepContext.Provider value={TENON_FORM_IDLE_STEP}>
+          {children}
+        </TenonFormStepContext.Provider>
       </form>
     </TenonFormContext.Provider>
   );
@@ -256,15 +319,17 @@ function FormScope<Model>({
 function FormSummary<Model>({
   form,
   presentations,
+  revealed,
 }: {
   form: TenonFormInstance<Model>;
   presentations: ReadonlyMap<string, FieldPresentation>;
+  revealed: ReadonlySet<string>;
 }) {
   const { t } = useTranslation(["common"]);
   // Select the rendered feedback, so edits that keep the same issues do not re-render the summary.
   const { rootMessages, rows, references } = useSelector(
     form.store,
-    (state) => getSummaryContent(state, presentations, t),
+    (state) => getSummaryContent(state, presentations, revealed, t),
     { compare: isSameSummaryContent },
   );
   const hasSummary = rows.length > 0 || rootMessages.length > 0;

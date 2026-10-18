@@ -12,17 +12,20 @@ type SummaryContent = {
 };
 
 // Derive hidden/unrendered field and root issues from native state without a second error store.
+// Before a submission, only explicitly revealed field names are listed; root issues still wait.
 export function getSummaryContent(
   state: { submissionAttempts: number; errorMap: unknown; fieldMeta: unknown },
   presentations: ReadonlyMap<string, FieldPresentation>,
+  revealed: ReadonlySet<string>,
   translate: Parameters<typeof getTenonFieldFeedback>[1],
 ): SummaryContent {
   const entries = new Map<string, { label: ReactNode; errorMap: unknown }>();
   const rootErrorMap: Record<string, unknown[]> = {};
-  if (state.submissionAttempts > 0) {
+  const isSubmitted = state.submissionAttempts > 0;
+  if (isSubmitted || revealed.size > 0) {
     if (isRecord(state.fieldMeta)) {
       for (const [name, meta] of Object.entries(state.fieldMeta)) {
-        if (name === "") {
+        if (name === "" || (!isSubmitted && !revealed.has(name))) {
           continue;
         }
         const presentation = presentations.get(name);
@@ -31,7 +34,7 @@ export function getSummaryContent(
         }
       }
     }
-    if (isRecord(state.errorMap)) {
+    if (isSubmitted && isRecord(state.errorMap)) {
       for (const [slot, error] of Object.entries(state.errorMap)) {
         let schemaIssues: Record<string, unknown[]> | undefined;
         if (isSchemaIssueMap(error)) {

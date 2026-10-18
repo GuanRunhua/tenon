@@ -6,6 +6,7 @@ import type { TenonTreeSelectOptions } from "#/components/tenon/tenon-tree-selec
 import type { TreeCheckedStrategy } from "#/components/tenon/tenon-tree/types/tenon-tree.types.ts";
 
 import { useTenonFormConfig } from "../../hooks/use-tenon-form-config.ts";
+import { useTenonFormInteraction } from "../../hooks/use-tenon-form-scope.ts";
 import type { TenonFormFieldBinding } from "../../types/tenon-form-fields.types.ts";
 import type { TreeSelectFieldName } from "../../types/tenon-form-tree-select.types.ts";
 import type { TenonControlAssociations } from "../tenon-form-field/tenon-form-field.tsx";
@@ -43,6 +44,7 @@ function isTreeSelectFieldValue<Model, Name extends TreeSelectFieldName<Model>>(
   value: unknown,
   selection: TreeSelectSelection,
 ): value is DeepValue<Model, Name> {
+  // Retiring this picker view closes its private portal without remounting the native field.
   if (selection.isMultiple) {
     return Array.isArray(value) && value.every((item) => typeof item === "string");
   }
@@ -67,8 +69,12 @@ export function TenonFormTreeSelect<
   options: TenonTreeSelectOptions<TNode>;
   selection: TreeSelectSelection;
 }) {
+  const interaction = useTenonFormInteraction();
   const keys = readKeys(field.state.value, selection.isMultiple);
   function write(next: unknown) {
+    if (!interaction.canInteract()) {
+      return;
+    }
     if (isTreeSelectFieldValue<Model, Name>(next, selection)) {
       field.handleChange(next);
     }
@@ -76,7 +82,7 @@ export function TenonFormTreeSelect<
   const fieldProps = {
     ...options,
     allowClear: selection.isClearable,
-    disabled: controlProps.disabled,
+    disabled: controlProps.disabled || !interaction.isActive,
     id: controlProps.id,
     "aria-labelledby": controlProps["aria-labelledby"],
     "aria-describedby": controlProps["aria-describedby"],
@@ -86,6 +92,7 @@ export function TenonFormTreeSelect<
   if (selection.isMultiple) {
     return (
       <TenonTreeSelect
+        key={`${interaction.isActive}:${interaction.isLocked}`}
         {...fieldProps}
         multiple
         checkStrictly={selection.checkStrictly}
@@ -97,6 +104,7 @@ export function TenonFormTreeSelect<
   }
   return (
     <TenonTreeSelect
+      key={`${interaction.isActive}:${interaction.isLocked}`}
       {...fieldProps}
       leafOnly={selection.leafOnly}
       value={keys[0] ?? null}
@@ -123,7 +131,9 @@ export function TreeSelectReadOnly<TNode extends object>({
   options: TenonTreeSelectOptions<TNode>;
   isMultiple: boolean;
 }) {
-  const { disabled } = useTenonFormConfig();
+  const { disabled: declaredDisabled } = useTenonFormConfig();
+  const interaction = useTenonFormInteraction();
+  const disabled = declaredDisabled || !interaction.isActive || interaction.isLocked;
   const [labelId, setLabelId] = useState<string>();
   const displayRef = useCallback((display: HTMLSpanElement | null) => {
     const group = display?.closest('[role="group"]');

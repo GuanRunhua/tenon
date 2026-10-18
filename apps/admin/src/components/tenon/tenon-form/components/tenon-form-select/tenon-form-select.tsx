@@ -39,6 +39,7 @@ import {
 } from "#/components/ui/input-group.tsx";
 
 import { useTenonFormConfig } from "../../hooks/use-tenon-form-config.ts";
+import { useTenonFormInteraction } from "../../hooks/use-tenon-form-scope.ts";
 import type {
   MultipleSelectFieldName,
   SelectFieldName,
@@ -133,14 +134,18 @@ export function TenonFormSelect<
     | undefined;
 }) {
   const config = useTenonFormConfig();
+  const interaction = useTenonFormInteraction();
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
+  if ((!interaction.isActive || interaction.isLocked) && isOpen) {
+    setIsOpen(false);
+  }
   const isVirtualDeclared = virtual ?? config.select.virtual;
   // The list mode is read as the menu opens, so a changed declaration applies from the next
   // opening and an open menu keeps its rows.
   const [isVirtual, setIsVirtual] = useState(isVirtualDeclared);
   const browsing = {
-    isOpen,
+    isOpen: isOpen && interaction.isActive && !interaction.isLocked,
     search: props.showSearch ? search : "",
     isVirtual,
     setIsOpen: (nextIsOpen: boolean) => {
@@ -232,6 +237,7 @@ function SelectCombobox<
   list: SelectList<Option>;
 }) {
   const { t } = useTranslation(["common"]);
+  const interaction = useTenonFormInteraction();
   // The menu takes the whole control's edges: the input group of a single field, or the chips box.
   const controlAnchor = useComboboxAnchor();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -300,6 +306,9 @@ function SelectCombobox<
   }
   // The model takes only values this field offered or already held, and null when clearable.
   function writeValue(next: unknown) {
+    if (!interaction.canInteract()) {
+      return;
+    }
     const offeredValues = new Set<unknown>([
       ...values,
       ...list.options.map((option) => option.value),
@@ -315,6 +324,10 @@ function SelectCombobox<
     }
   }
   function handleOpenChange(isOpen: boolean, details: ComboboxPrimitive.Root.ChangeEventDetails) {
+    if (isOpen && !interaction.canInteract()) {
+      details.cancel();
+      return;
+    }
     // Base UI closes on an Enter that presses no row, so the form can submit; the open menu keeps
     // that Enter instead, and handleInputKeyDown has already stopped the submission.
     if (!isOpen && details.reason === "none" && isEnterKey(details.event)) {

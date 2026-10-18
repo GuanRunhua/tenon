@@ -34,6 +34,7 @@ import { FormConfigPanel } from "./-components/form-config-panel/form-config-pan
 import { FormStateInspector } from "./-components/form-state-inspector/form-state-inspector.tsx";
 import { NumberInputDemo } from "./-components/number-input-demo/number-input-demo.tsx";
 import { SelectDemo } from "./-components/select-demo/select-demo.tsx";
+import { StepsFormDemo } from "./-components/steps-form-demo/steps-form-demo.tsx";
 import { TagInputDemo } from "./-components/tag-input-demo/tag-input-demo.tsx";
 import { UploadDemo } from "./-components/upload-demo/upload-demo.tsx";
 
@@ -71,6 +72,7 @@ const DEMO_STAGES = [
   "tags",
   "upload",
   "cascader",
+  "steps",
 ] as const;
 // Page options demonstrate PageContainer itself: its footer toolbar modes, short content that the
 // footer follows, long content that scrolls under the sticky header, and content loading.
@@ -163,6 +165,7 @@ function FormDemoPage() {
         hasCheckboxGroupSettings={stage === "basic"}
         hasSelectSettings={stage === "select" || stage === "dependencies"}
       />
+      {stage === "steps" && <StepsFormDemo config={config} />}
       {stage === "basic" && <BasicInputsDemo config={config} />}
       {stage === "select" && <SelectDemo config={config} />}
       {stage === "upload" && <UploadDemo config={config} />}

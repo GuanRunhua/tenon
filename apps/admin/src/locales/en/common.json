@@ -122,6 +122,17 @@
       "minimum_other": "Select at least {{count}} options",
       "maximum_one": "Select no more than {{count}} option",
       "maximum_other": "Select no more than {{count}} options"
+    },
+    "steps": {
+      "previous": "Previous",
+      "next": "Next",
+      "submit": "Submit",
+      "checking": "Checking",
+      "submitting": "Submitting",
+      "completed": "Completed",
+      "count": "Step {{current}} of {{total}}",
+      "navigation": "Steps",
+      "step": "Step {{number}}"
     }
   },
   "feedback": {

@@ -11,6 +11,12 @@ export type FieldDraftProbe = {
 };
 export type TenonFormScope = {
   store: object;
+  checkDrafts: (names?: readonly string[]) => ReadonlySet<string>;
+  reset: () => void;
+  submit: () => Promise<void>;
+  focusErrors: (names?: ReadonlySet<string>) => void;
+  // Lists the named fields' unrendered/hidden issues before any submission, then focuses errors.
+  revealErrors: (names: readonly string[]) => void;
   registerReset: (listener: () => void) => () => void;
   registerPresentation: (name: string, presentation: FieldPresentation) => () => void;
   // Rows with an automatic label width report their natural width and share the capped maximum.
@@ -30,4 +36,19 @@ export function useTenonFormScope(store: object) {
     throw new Error("Tenon form fields require TenonForm with the same useForm instance");
   }
   return scope;
+}
+
+// Outside a step, and in a form nested within one, every field is active and interactive.
+export const TENON_FORM_IDLE_STEP = {
+  isActive: true,
+  isLocked: false,
+  canInteract: (): boolean => true,
+  ownsField: (_name: string): boolean => true,
+};
+// Workflow presentation is independent of business hidden/readOnly/disabled declarations.
+export const TenonFormStepContext = createContext(TENON_FORM_IDLE_STEP);
+
+// Form-owned adapters use a live guard as well as rendered disabled props for late popup events.
+export function useTenonFormInteraction() {
+  return useContext(TenonFormStepContext);
 }

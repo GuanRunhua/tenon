@@ -122,6 +122,17 @@
       "minimum_other": "请至少选择 {{count}} 项",
       "maximum_one": "最多选择 {{count}} 项",
       "maximum_other": "最多选择 {{count}} 项"
+    },
+    "steps": {
+      "previous": "上一步",
+      "next": "下一步",
+      "submit": "提交",
+      "checking": "检查中",
+      "submitting": "提交中",
+      "completed": "已完成",
+      "count": "第{{current}}步，共{{total}}步",
+      "navigation": "步骤",
+      "step": "第{{number}}步"
     }
   },
   "feedback": {

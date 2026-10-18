@@ -5,6 +5,7 @@ import { TenonSelectOverflow } from "#/components/tenon/tenon-select-overflow/te
 import { getSelectValueKey } from "#/components/tenon/tenon-select-overflow/utils/select-value.util.ts";
 
 import { useTenonFormConfig } from "../../../../hooks/use-tenon-form-config.ts";
+import { useTenonFormInteraction } from "../../../../hooks/use-tenon-form-scope.ts";
 import type {
   TenonFormSelectOption,
   TenonFormSelectSelectedOptions,
@@ -34,7 +35,9 @@ export function SelectReadOnly<Value>({
   knownOptions,
   selectedOptions,
 }: SelectReadOnlyProps<Value>) {
-  const { disabled } = useTenonFormConfig();
+  const { disabled: declaredDisabled } = useTenonFormConfig();
+  const interaction = useTenonFormInteraction();
+  const disabled = declaredDisabled || !interaction.isActive || interaction.isLocked;
   const optionsByValue = new Map(options?.map((option) => [option.value, option] as const));
   const names = useSelectedNames({
     values,

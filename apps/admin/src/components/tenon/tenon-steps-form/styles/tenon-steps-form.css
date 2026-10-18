@@ -1,0 +1,240 @@
+.tenon-steps-form {
+  container-type: inline-size;
+  min-width: 0;
+}
+.tenon-steps-grid {
+  display: grid;
+  min-width: 0;
+  gap: 1.75rem;
+}
+.tenon-steps-nav ol {
+  display: flex;
+  gap: 1rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.tenon-steps-nav li {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.tenon-steps-nav li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  height: 1px;
+  background: var(--border);
+  top: 15px;
+  left: 40px;
+  right: -4px;
+}
+.tenon-steps-nav button {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  max-width: 100%;
+  min-height: 44px;
+  border-radius: var(--radius-md);
+  padding-inline-end: 8px;
+  text-align: start;
+  background: var(--card);
+  outline: none;
+}
+.tenon-steps-nav button:focus-visible,
+.tenon-steps-segments button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+.tenon-steps-nav button:disabled {
+  color: var(--muted-foreground);
+}
+.tenon-step-number {
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--card);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-variant-numeric: tabular-nums;
+}
+.tenon-steps-nav [data-completed="true"] .tenon-step-number {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+.tenon-steps-nav [aria-current="step"] .tenon-step-number {
+  color: var(--primary-foreground);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.tenon-step-label {
+  min-width: 0;
+  padding-top: 4px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.tenon-steps-body {
+  min-width: 0;
+}
+.tenon-steps-heading {
+  font-size: var(--text-lg);
+  line-height: var(--text-lg--line-height);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.tenon-steps-description {
+  margin-top: 6px;
+  color: var(--muted-foreground);
+}
+.tenon-steps-panel {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 24px 0 0;
+}
+.tenon-steps-panel:not([hidden]),
+.tenon-steps-success {
+  animation: tenon-step-entry 150ms ease-out;
+}
+.tenon-steps-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 28px;
+  padding-block: 20px;
+  border-top: 1px solid var(--border);
+}
+.tenon-steps-actions .tenon-steps-primary {
+  margin-inline-start: auto;
+  min-width: 152px;
+}
+.tenon-steps-busy {
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+}
+.tenon-steps-form[data-orientation="vertical"] .tenon-steps-grid {
+  grid-template-columns: 192px minmax(0, 1fr);
+  gap: 32px;
+}
+.tenon-steps-form[data-orientation="vertical"] .tenon-steps-nav ol {
+  flex-direction: column;
+  gap: 22px;
+}
+.tenon-steps-form[data-orientation="vertical"] .tenon-steps-nav li:not(:last-child)::after {
+  width: 1px;
+  height: auto;
+  inset: 36px auto -14px 15px;
+}
+.tenon-steps-form[data-orientation="vertical"] .tenon-step-label {
+  max-width: 142px;
+}
+.tenon-steps-compact {
+  display: none;
+}
+.tenon-steps-compact-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
+  align-items: center;
+  margin-bottom: 12px;
+}
+.tenon-steps-compact-title {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: var(--text-lg--line-height);
+}
+.tenon-steps-count {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  margin-inline-start: 8px;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+.tenon-steps-segments {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 6px;
+}
+.tenon-steps-segments button {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  min-height: 32px;
+  border-radius: min(3px, var(--radius-sm));
+  outline: none;
+}
+.tenon-steps-segments button > span {
+  width: 100%;
+  height: 4px;
+  border-radius: min(3px, var(--radius-sm));
+  background: var(--muted-foreground);
+}
+.tenon-steps-segments [data-state="completed"] > span {
+  background: color-mix(in oklch, var(--primary) 60%, var(--muted));
+}
+.tenon-steps-segments [aria-current="step"] > span {
+  height: 6px;
+  background: var(--primary);
+}
+@container (max-width: 640px) {
+  .tenon-steps-form .tenon-steps-grid {
+    display: block;
+  }
+  .tenon-steps-nav {
+    display: none;
+  }
+  .tenon-steps-compact {
+    display: block;
+    margin-bottom: 24px;
+  }
+}
+@media (pointer: coarse) {
+  .tenon-steps-segments button {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tenon-steps-panel:not([hidden]),
+  .tenon-steps-success {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .tenon-steps-segments button > span {
+    border: 1px solid GrayText;
+  }
+  .tenon-steps-segments [aria-current="step"] > span {
+    border: 3px solid Highlight;
+  }
+  .tenon-steps-nav [data-completed="true"] .tenon-step-number {
+    border-style: double;
+    border-width: 3px;
+  }
+}
+@keyframes tenon-step-entry {
+  from {
+    opacity: 0.65;
+  }
+  to {
+    opacity: 1;
+  }
+}

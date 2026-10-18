@@ -585,6 +585,7 @@ export function useTenonFormFields<
           validators,
           ...options
         } = props;
+        const formConfig = useTenonFormConfig();
         const config = useTenonDateConfig({ format, timeZone });
         const bounds = config.issue
           ? { issue: config.issue }
@@ -653,7 +654,7 @@ export function useTenonFormFields<
           >
             {(binding) => (
               <DateControl
-                key={`${options.name}:${valueType}:${config.pattern}:${config.locale.code}:${config.timeZone}:${binding.controlProps.disabled}`}
+                key={`${options.name}:${valueType}:${config.pattern}:${config.locale.code}:${config.timeZone}:${options.disabled ?? formConfig.disabled}`}
                 {...binding}
                 config={config}
                 bounds={bounds}

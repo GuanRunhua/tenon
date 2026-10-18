@@ -491,6 +491,30 @@
         "numberOne": "数字 · 1",
         "stringOne": "字符串 · 1"
       }
+    },
+    "steps": "分步表单",
+    "stepsFields": {
+      "attachment": "使用本地示例图片，所选文件不会发送或保存。",
+      "description": "一个原生 Form、持续挂载的字段和纯展示确认。校验及模拟最终提交各等待900毫秒；此集成示例保留原生草稿。",
+      "basic": "基本信息",
+      "contact": "联系信息",
+      "confirm": "确认",
+      "amount": "金额",
+      "city": "城市",
+      "unit": "部门",
+      "area": "区域",
+      "day": "日期",
+      "tags": "标签",
+      "scenarios": "集成场景",
+      "delayedCheck": "1.2秒后检查，请先打开选择器",
+      "invalidateName": "清空名称以检查最终错误返回",
+      "orientation": "步骤方向",
+      "horizontal": "横向",
+      "vertical": "纵向",
+      "customActions": "自定义操作",
+      "customSuccess": "自定义成功内容",
+      "saved": "成员已创建",
+      "notice": "已确认结果：{{id}}"
     }
   },
   "displayDemo": {

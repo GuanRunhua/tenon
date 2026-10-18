@@ -8,6 +8,7 @@
 @import "./styles/page-tabs.css";
 @import "./styles/theme-toggle.css";
 @import "./components/tenon/tenon-table/styles/tenon-table.css";
+@import "./components/tenon/tenon-steps-form/styles/tenon-steps-form.css";
 @import "./styles/appearance.css";
 @import "./styles/appearance-fonts.css";
 
