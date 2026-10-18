@@ -28,13 +28,22 @@ const DEFAULTS: DateDemoModel = {
   days: { from: "2026-02-01", to: "2026-02-20" },
 };
 
+const DATE_TIME_DEFAULTS: DateDemoModel = {
+  ...DEFAULTS,
+  day: "2026-02-01T10:00",
+  bounded: "2026-02-15T10:00",
+  days: { from: "2026-02-01T10:00", to: "2026-02-20T11:00" },
+};
+
 // The real native form demonstrates Date/string models and safe failure/recovery without an API write.
 export function DatePickerDemo({
   config,
   isRange = false,
+  showTime = false,
 }: {
   config: TenonFormConfig;
   isRange?: boolean;
+  showTime?: boolean;
 }) {
   const { t } = useTranslation(["demo", "common"]);
   const [format, setFormat] = useState("");
@@ -44,25 +53,29 @@ export function DatePickerDemo({
   const [payload, setPayload] = useState<DateDemoModel | null>(null);
   const [isSuccessful, setIsSuccessful] = useState(false);
   const form = useForm({
-    defaultValues: DEFAULTS,
+    defaultValues: showTime ? DATE_TIME_DEFAULTS : DEFAULTS,
     onSubmit: ({ value }) => {
       setPayload(value);
       setIsSuccessful(true);
     },
   });
   const { TenonFormDatePicker, TenonFormDateRangePicker } = useTenonFormFields(form);
-  const limits = {
-    minDate: isBounded ? "2026-02-01" : null,
-    maxDate: isBounded ? "2026-02-28" : null,
-  };
+  const minimum = showTime ? "2026-02-01T09:30" : "2026-02-01";
+  const maximum = showTime ? "2026-02-28T17:00" : "2026-02-28";
+  const limits = { minDate: isBounded ? minimum : null, maxDate: isBounded ? maximum : null };
+  const fieldCopyPrefix = showTime ? "formDemo.dateTimeFields" : "formDemo.dateFields";
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <section className="rounded-xl border bg-card p-5 sm:p-6" aria-labelledby="demo-date-title">
         <h2 id="demo-date-title" className="text-lg font-semibold">
-          {t(isRange ? "formDemo.dateFields.rangeForm" : "formDemo.dateFields.form")}
+          {t(isRange ? `${fieldCopyPrefix}.rangeForm` : `${fieldCopyPrefix}.form`)}
         </h2>
         <p className="mt-1 mb-5 text-sm text-muted-foreground">
-          {t("formDemo.dateFields.configuration")}
+          {t(
+            showTime
+              ? "formDemo.dateTimeFields.configuration"
+              : "formDemo.dateFields.configuration",
+          )}
         </p>
         <div className="mb-5 grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1 text-sm">
@@ -107,38 +120,43 @@ export function DatePickerDemo({
               {isRange ? (
                 <>
                   <TenonFormDateRangePicker
+                    showTime={showTime}
                     name="period"
                     label={t("formDemo.dateFields.nativeRange")}
                     allowClear={allowClear}
-                    description={t("formDemo.dateFields.rangeDescription")}
+                    description={t(`${fieldCopyPrefix}.rangeDescription`)}
                   />
                   <TenonFormDateRangePicker
+                    showTime={showTime}
                     name="days"
                     valueType="string"
                     format="yyyy-MM-dd"
                     label={t("formDemo.dateFields.stringRange")}
                     allowClear={allowClear}
                     {...limits}
-                    description={t("formDemo.dateFields.stringDescription")}
+                    description={t(`${fieldCopyPrefix}.stringDescription`)}
                   />
                 </>
               ) : (
                 <>
                   <TenonFormDatePicker
+                    showTime={showTime}
                     name="date"
                     label={t("formDemo.dateFields.nativeDate")}
                     allowClear={allowClear}
-                    description={t("formDemo.dateFields.nativeDescription")}
+                    description={t(`${fieldCopyPrefix}.nativeDescription`)}
                   />
                   <TenonFormDatePicker
+                    showTime={showTime}
                     name="day"
                     valueType="string"
                     format="yyyy-MM-dd"
                     label={t("formDemo.dateFields.stringDate")}
                     allowClear={allowClear}
-                    description={t("formDemo.dateFields.stringDescription")}
+                    description={t(`${fieldCopyPrefix}.stringDescription`)}
                   />
                   <TenonFormDatePicker
+                    showTime={showTime}
                     name="bounded"
                     valueType="string"
                     label={t("formDemo.dateFields.bounded")}
@@ -151,10 +169,9 @@ export function DatePickerDemo({
             <div className="mt-6 flex flex-wrap gap-2">
               <Button type="submit">{t("formDemo.submit")}</Button>
               <Button
-                type="button"
+                type="reset"
                 variant="outline"
                 onClick={() => {
-                  form.reset();
                   setIsSuccessful(false);
                 }}
               >

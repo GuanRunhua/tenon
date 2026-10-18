@@ -4,6 +4,8 @@ import type { ComponentProps } from "react";
 import type { Calendar } from "#/components/ui/calendar.tsx";
 import type { Input } from "#/components/ui/input.tsx";
 
+import type { TemporalPickerProps, TimePrecision } from "./tenon-form-time.types.ts";
+
 export type TenonDateConfig = { format?: string; timeZone?: string };
 export type TenonDateRange<Value> = { from: Value | null; to: Value | null };
 type WritableName<Model, Write> = {
@@ -99,12 +101,15 @@ type OwnedCalendar =
 export type DateCalendarSlot = Omit<ComponentProps<typeof Calendar>, OwnedCalendar> & {
   [Key in OwnedCalendar]?: never;
 };
-export type TenonFormDateProps<IsRange extends boolean> = TenonDateConfig & {
-  minDate?: Date | string | null;
-  maxDate?: Date | string | null;
-  placeholder?: string;
-  autoFocus?: boolean;
-  slotProps?: { calendar?: DateCalendarSlot } & (IsRange extends true
-    ? { fromInput?: DateInputSlot; toInput?: DateInputSlot; control?: never }
-    : { control?: DateInputSlot; fromInput?: never; toInput?: never });
-};
+export type TenonFormDateProps<IsRange extends boolean> = TenonDateConfig &
+  TemporalPickerProps & {
+    showTime?: boolean;
+    precision?: TimePrecision;
+    minDate?: Date | string | null;
+    maxDate?: Date | string | null;
+    placeholder?: string;
+    autoFocus?: boolean;
+    slotProps?: { calendar?: DateCalendarSlot } & (IsRange extends true
+      ? { fromInput?: DateInputSlot; toInput?: DateInputSlot; control?: never }
+      : { control?: DateInputSlot; fromInput?: never; toInput?: never });
+  };

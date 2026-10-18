@@ -67,6 +67,7 @@ type HarnessProps = {
   formAsync?: () => Promise<void>;
   customReadOnly?: boolean;
   placeholder?: string;
+  openOnFocus?: boolean;
 };
 
 // Exercise the production instance-bound members and native APIs, without injecting control state.
@@ -88,6 +89,7 @@ function Harness({
   formAsync,
   customReadOnly,
   placeholder,
+  openOnFocus,
 }: HarnessProps) {
   const form = useForm({
     defaultValues: DEFAULTS,
@@ -121,6 +123,7 @@ function Harness({
         disabled={disabled}
       >
         <TenonFormDatePicker
+          openOnFocus={openOnFocus}
           name="when"
           format={fieldFormat}
           slotProps={{ control: inputSlot, calendar: calendarSlot }}
@@ -154,11 +157,18 @@ function Harness({
           }
           description="Persistent business description"
         />
-        <TenonFormDatePicker name="day" label="Day" valueType="string" allowClear={allowClear} />
+        <TenonFormDatePicker
+          name="day"
+          openOnFocus={openOnFocus}
+          label="Day"
+          valueType="string"
+          allowClear={allowClear}
+        />
         <TenonFormDatePicker name="required" label="Required" />
         <TenonFormDatePicker name="optional" label="Optional" allowClear />
         <TenonFormDateRangePicker name="period" label="Period" allowClear={allowClear} />
         <TenonFormDateRangePicker
+          openOnFocus={openOnFocus}
           name="days"
           slotProps={{ fromInput: fromInputSlot, toInput: toInputSlot }}
           valueType="string"
@@ -707,7 +717,6 @@ it("keeps owned input/calendar props authoritative for untyped runtime objects",
   expect(input("when").title).toBe("Native input title");
   await type("when", "2026-02-02");
   expect(onInput).not.toHaveBeenCalled();
-  await click(calendarButton());
   expect(document.querySelectorAll("[data-slot=calendar] table")).toHaveLength(1);
   await click(dayButton("2026-02-03"));
   expect(onDayClick).not.toHaveBeenCalled();
@@ -818,6 +827,20 @@ it("retains sync Standard Schema rejection and leaves explicit asyncAlways succe
 });
 async function mountBusiness(element: ReactNode) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
   if (!root) {
     const container = document.createElement("div");
     document.body.append(container);
@@ -867,27 +890,30 @@ it.each(["when", "days.from", "days.to"])(
   },
 );
 
-it.each(["when", "days.from", "days.to"])("plain Tab focus does not open %s", async (name) => {
-  await mount();
-  await act(async () => {
-    input("other").dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }),
-    );
-    input(name).focus();
-  });
-  expect(document.activeElement).toBe(input(name));
-  expect(document.querySelector("[data-slot=calendar]")).toBeNull();
-});
+it.each(["when", "days.from", "days.to"])(
+  "plain Tab focus opens %s while retaining editing focus",
+  async (name) => {
+    await mount();
+    await act(async () => {
+      input("other").dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }),
+      );
+      input(name).focus();
+    });
+    expect(document.activeElement).toBe(input(name));
+    expect(document.querySelector("[data-slot=calendar]")).not.toBeNull();
+  },
+);
 
 it.each(["when", "days.from", "days.to"])(
   "preserves the permitted click callback and cancellation for %s",
   async (name) => {
     const onClick = vi.fn<NonNullable<DateInputSlot["onClick"]>>((event) => event.preventDefault());
-    let props: HarnessProps = { inputSlot: { onClick } };
+    let props: HarnessProps = { openOnFocus: false, inputSlot: { onClick } };
     if (name === "days.from") {
-      props = { fromInputSlot: { onClick } };
+      props = { openOnFocus: false, fromInputSlot: { onClick } };
     } else if (name === "days.to") {
-      props = { toInputSlot: { onClick } };
+      props = { openOnFocus: false, toInputSlot: { onClick } };
     }
     await mount(props);
     await clickTextInput(name);

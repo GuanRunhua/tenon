@@ -515,6 +515,43 @@
       "customSuccess": "自定义成功内容",
       "saved": "成员已创建",
       "notice": "已确认结果：{{id}}"
+    },
+    "time": "时间",
+    "timeFields": {
+      "title": "预约时间",
+      "description": "直接输入时间，或在共享时间面板中选择。完整编辑立即写入表单。",
+      "appointment": "预约时间",
+      "bounds": "允许 09:30–17:00，包含边界。聚焦时打开面板。",
+      "seconds": "精确到秒",
+      "optional": "可选时间",
+      "optionalDescription": "保留初始未定义值。聚焦时不打开；点击或 Alt+↓ 打开面板。",
+      "loadFiner": "载入精度更细的外部时间",
+      "model": "时钟字符串不包含日期或时区。"
+    },
+    "date-time": "日期时间",
+    "date-time-range": "日期时间范围",
+    "dateTimeFields": {
+      "form": "日期时间",
+      "rangeForm": "日期时间范围",
+      "configuration": "DatePicker 和 DateRangePicker 通过 showTime 共用日期与时间面板。确认或 Enter 写入完整选择；外部关闭会保留待定编辑，Escape 取消编辑。",
+      "nativeDescription": "确认实际修改前，原始 Date 保留其时刻与毫秒。修改按分钟精度写入，选择日期时保留面板中显示的时间。",
+      "rangeDescription": "可分别修改起止端点，再确认整个范围。起止位置保持不变；确认后的逆序范围会保留并显示错误。",
+      "stringDescription": "本地 yyyy-MM-ddTHH:mm 字符串保留输入的日期时间，不带时区。点击确认应用完整选择；此字段仅设置显示格式。"
+    },
+    "autocomplete": "自动完成",
+    "autocompleteFields": {
+      "title": "自由文本建议",
+      "description": "建议用于辅助输入。未匹配的文本仍可提交，选择建议不会提交表单。",
+      "person": "人员",
+      "personDescription": "本地建议使用原生过滤，输入原文就是字段值。",
+      "team": "调用方提供的团队建议",
+      "teamDescription": "调用方提供当前结果，通过 filter=null 关闭二次过滤。",
+      "optional": "初始未定义的文本",
+      "callerFixture": "本地调用方示例：开始加载、提供结果或模拟读取失败，不发送网络请求。在团队字段中输入可打开原生建议区。",
+      "beginLoading": "开始加载",
+      "complete": "提供结果",
+      "fail": "模拟读取失败",
+      "model": "每个字段只有一个原生文本值，建议不会限制可输入内容。"
     }
   },
   "displayDemo": {

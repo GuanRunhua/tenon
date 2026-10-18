@@ -36,7 +36,8 @@
       "bounds": "请选择允许范围内的日期。",
       "interval": "没有可选日期：最小日期晚于最大日期。",
       "configuration": "日期格式、时区或范围配置无效。",
-      "unsupported": "此时区无法安全写入这一天的 Date 值。请选择其他日期。"
+      "unsupported": "此时区无法安全写入这一天的 Date 值。请选择其他日期。",
+      "precision": "请使用配置的日期精度。"
     },
     "tags": {
       "pending": "请先确认或清除待添加的标签再提交。",
@@ -133,6 +134,38 @@
       "count": "第{{current}}步，共{{total}}步",
       "navigation": "步骤",
       "step": "第{{number}}步"
+    },
+    "time": {
+      "open": "打开时间选择器",
+      "clear": "清空时间",
+      "choose": "选择时间",
+      "hour": "时",
+      "minute": "分",
+      "second": "秒",
+      "invalid": "请输入完整时间，例如 {{example}}。",
+      "precision": "请按配置的精度输入，例如 {{example}}。",
+      "bounds": "请输入允许范围内的时间。",
+      "configuration": "请按配置精度设置有效的时间边界。",
+      "interval": "最小时间必须早于或等于最大时间。"
+    },
+    "dateTime": {
+      "from": "开始日期时间",
+      "to": "结束日期时间",
+      "invalid": "请输入完整日期时间，例如 {{example}}。",
+      "incomplete": "请选择开始和结束日期时间。",
+      "order": "结束日期时间必须晚于或等于开始日期时间。",
+      "bounds": "请输入允许范围内的日期时间。",
+      "interval": "最小日期时间必须早于或等于最大日期时间。",
+      "configuration": "日期格式、时区或日期时间边界无效。",
+      "unsupported": "该日期时间在此时区不存在或无法安全写入，请选择其他时间。",
+      "precision": "请按配置的精度输入，例如 {{example}}。",
+      "chooseEndpoint": "编辑端点",
+      "confirm": "确认",
+      "pending": "请先确认待定的日期时间，或在输入框中按 Esc 放弃，再提交表单。"
+    },
+    "autocomplete": {
+      "loading": "正在加载建议…",
+      "empty": "暂无建议"
     }
   },
   "feedback": {

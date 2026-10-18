@@ -26,6 +26,7 @@ import { FieldGroup } from "#/components/ui/field.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { toast } from "#/components/ui/toast.tsx";
 
+import { AutoCompleteDemo } from "./-components/autocomplete-demo/autocomplete-demo.tsx";
 import { BasicInputsDemo } from "./-components/basic-inputs-demo/basic-inputs-demo.tsx";
 import { CascaderDemo } from "./-components/cascader-demo/cascader-demo.tsx";
 import { DatePickerDemo } from "./-components/date-picker-demo/date-picker-demo.tsx";
@@ -36,6 +37,7 @@ import { NumberInputDemo } from "./-components/number-input-demo/number-input-de
 import { SelectDemo } from "./-components/select-demo/select-demo.tsx";
 import { StepsFormDemo } from "./-components/steps-form-demo/steps-form-demo.tsx";
 import { TagInputDemo } from "./-components/tag-input-demo/tag-input-demo.tsx";
+import { TimePickerDemo } from "./-components/time-picker-demo/time-picker-demo.tsx";
 import { UploadDemo } from "./-components/upload-demo/upload-demo.tsx";
 
 export const Route = createFileRoute("/_app/demo/forms")({
@@ -66,9 +68,13 @@ const DEMO_STAGES = [
   "basic",
   "select",
   "number",
+  "time",
+  "autocomplete",
   "dependencies",
   "date",
   "date-range",
+  "date-time",
+  "date-time-range",
   "tags",
   "upload",
   "cascader",
@@ -173,7 +179,13 @@ function FormDemoPage() {
       {stage === "tags" && <TagInputDemo config={config} />}
       {stage === "date" && <DatePickerDemo config={config} />}
       {stage === "date-range" && <DatePickerDemo config={config} isRange />}
+      {stage === "date-time" && <DatePickerDemo key="date-time" config={config} showTime />}
+      {stage === "date-time-range" && (
+        <DatePickerDemo key="date-time-range" config={config} showTime isRange />
+      )}
       {stage === "number" && <NumberInputDemo config={config} />}
+      {stage === "time" && <TimePickerDemo config={config} />}
+      {stage === "autocomplete" && <AutoCompleteDemo config={config} />}
       {stage === "dependencies" && <FieldDependenciesDemo config={config} />}
       {stage === "foundation" && (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">

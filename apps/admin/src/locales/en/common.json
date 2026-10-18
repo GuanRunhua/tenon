@@ -36,7 +36,8 @@
       "bounds": "Choose a date within the allowed range.",
       "interval": "No dates are available: the minimum is after the maximum.",
       "configuration": "The date format, time zone or bounds are invalid.",
-      "unsupported": "This day cannot be safely written as a Date in this time zone. Choose another day."
+      "unsupported": "This day cannot be safely written as a Date in this time zone. Choose another day.",
+      "precision": "Use the configured date precision."
     },
     "tags": {
       "pending": "Confirm or clear the pending tag before submitting.",
@@ -133,6 +134,38 @@
       "count": "Step {{current}} of {{total}}",
       "navigation": "Steps",
       "step": "Step {{number}}"
+    },
+    "time": {
+      "open": "Open time picker",
+      "clear": "Clear time",
+      "choose": "Choose time",
+      "hour": "Hour",
+      "minute": "Minute",
+      "second": "Second",
+      "invalid": "Enter a complete time, for example {{example}}.",
+      "precision": "Use the configured precision, for example {{example}}.",
+      "bounds": "Enter a time within the allowed limits.",
+      "configuration": "Use valid time limits at the configured precision.",
+      "interval": "The minimum time must be before or equal to the maximum."
+    },
+    "dateTime": {
+      "from": "Start date and time",
+      "to": "End date and time",
+      "invalid": "Enter a complete date and time, for example {{example}}.",
+      "incomplete": "Choose both a start and an end date and time.",
+      "order": "End date and time must be on or after start.",
+      "bounds": "Enter a date and time within the allowed range.",
+      "interval": "The minimum date and time must be before or equal to the maximum.",
+      "configuration": "The date format, time zone or date-time bounds are invalid.",
+      "unsupported": "This date and time does not exist or cannot be safely written in this time zone. Choose another time.",
+      "precision": "Use the configured precision, for example {{example}}.",
+      "chooseEndpoint": "Editing endpoint",
+      "confirm": "Confirm",
+      "pending": "Confirm the pending date and time, or press Escape in the field to discard it, before submitting."
+    },
+    "autocomplete": {
+      "loading": "Loading suggestions…",
+      "empty": "No suggestions"
     }
   },
   "feedback": {

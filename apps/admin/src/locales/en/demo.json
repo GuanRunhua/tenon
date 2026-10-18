@@ -515,6 +515,43 @@
       "customSuccess": "Custom success",
       "saved": "Member created",
       "notice": "Confirmed result: {{id}}"
+    },
+    "time": "Time",
+    "timeFields": {
+      "title": "Appointment time",
+      "description": "Type a clock or choose its parts in the shared time panel. Complete edits publish immediately.",
+      "appointment": "Appointment time",
+      "bounds": "09:30–17:00 inclusive. Focus opens the panel.",
+      "seconds": "Clock with seconds",
+      "optional": "Optional clock",
+      "optionalDescription": "Initial absence is preserved. Focus opening is off; click or Alt+↓ opens the panel.",
+      "loadFiner": "Load finer external clock",
+      "model": "Clock strings have no date or time zone."
+    },
+    "date-time": "Date and time",
+    "date-time-range": "Date-time range",
+    "dateTimeFields": {
+      "form": "Date and time",
+      "rangeForm": "Date-time range",
+      "configuration": "DatePicker and DateRangePicker use showTime to compose one calendar/clock popup. Confirm or Enter writes the complete selection; outside dismissal keeps the pending edit, and Escape cancels it.",
+      "nativeDescription": "The original Date keeps its instant and milliseconds until you Confirm a real edit. Edits use minute precision; changing the calendar preserves the displayed clock.",
+      "rangeDescription": "Edit either endpoint, then Confirm the whole range. Start and end keep their positions; a reversed confirmed range stays visible and invalid.",
+      "stringDescription": "Local yyyy-MM-ddTHH:mm strings keep the entered date and time without a time zone. Confirm applies the complete selection; this field sets only the display format."
+    },
+    "autocomplete": "AutoComplete",
+    "autocompleteFields": {
+      "title": "Free-text suggestions",
+      "description": "Suggestions help type a value. Unmatched text remains valid, and selecting a suggestion does not submit the form.",
+      "person": "Person",
+      "personDescription": "Local suggestions use native filtering. The exact text is the model.",
+      "team": "Caller-supplied team suggestions",
+      "teamDescription": "The caller supplies current results; filter=null avoids filtering them twice.",
+      "optional": "Initially absent text",
+      "callerFixture": "Local caller fixture: start loading, supply results or simulate a failed read. No network request runs. Type in the team field to open its native suggestion area.",
+      "beginLoading": "Begin loading",
+      "complete": "Supply results",
+      "fail": "Simulate failed read",
+      "model": "One native text value per field; suggestions do not constrain membership."
     }
   },
   "displayDemo": {

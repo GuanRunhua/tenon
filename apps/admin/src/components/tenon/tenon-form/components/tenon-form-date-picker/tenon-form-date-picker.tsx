@@ -1,11 +1,12 @@
 import { tz } from "@date-fns/tz";
 import { RiArrowRightLine, RiCalendarLine, RiCloseLine } from "@remixicon/react";
 import type { DeepKeys, DeepValue, Updater } from "@tanstack/react-form";
-import { startOfMonth } from "date-fns";
+import { format, startOfMonth } from "date-fns";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import type { ReactNode, KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Button } from "#/components/ui/button.tsx";
 import { Calendar } from "#/components/ui/calendar.tsx";
 import {
   InputGroup,
@@ -15,6 +16,7 @@ import {
 } from "#/components/ui/input-group.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover.tsx";
 
+import { useTemporalPicker } from "../../hooks/use-temporal-picker.ts";
 import type { useTenonDateConfig } from "../../hooks/use-tenon-date-config.ts";
 import { useTenonFormInteraction, useTenonFormScope } from "../../hooks/use-tenon-form-scope.ts";
 import type {
@@ -22,12 +24,15 @@ import type {
   DateInputSlot,
   TenonFormDateProps,
 } from "../../types/tenon-form-date.types.ts";
+import type { TimePrecision, TimeUnit } from "../../types/tenon-form-time.types.ts";
 import {
   completeDateSeparator,
   formatCalendarDate,
   parseCanonicalDate,
   parseDateText,
 } from "../../utils/date-format.util.ts";
+import { createDateTimeEdit, getDateTimeKey } from "../../utils/date-time-value.util.ts";
+import type { DateTimeBounds } from "../../utils/date-time-value.util.ts";
 import {
   createDateEdit,
   getDateBoundsIssue,
@@ -36,8 +41,10 @@ import {
   readDateRange,
 } from "../../utils/date-value.util.ts";
 import type { DateBounds, DateIssue } from "../../utils/date-value.util.ts";
+import { parseTime } from "../../utils/time-value.util.ts";
 import type { TenonControlAssociations } from "../tenon-form-field/tenon-form-field.tsx";
 import { TenonFormValueSymbol } from "../tenon-form-value-symbol/tenon-form-value-symbol.tsx";
+import { TimePanel } from "../time-panel/time-panel.tsx";
 
 type Endpoint = "from" | "to";
 type DateName<Model> =
@@ -45,18 +52,19 @@ type DateName<Model> =
   | DateFieldName<Model, boolean, "string">;
 type DateBinding<Model, Name extends DeepKeys<Model>> = {
   name: Name;
-  form: { store: object };
+  form: { store: { get: () => { isSubmitting: boolean } } };
   state: { value: DeepValue<Model, Name>; meta: { isTouched: boolean } };
   store: {
+    get: () => { value: DeepValue<Model, Name>; meta: { isTouched: boolean } };
     subscribe: (
       listener: (state: { value: DeepValue<Model, Name>; meta: { isTouched: boolean } }) => void,
     ) => { unsubscribe: () => void };
   };
   handleChange: (value: Updater<DeepValue<Model, Name>>) => void;
   handleBlur: () => void;
-  validate: (cause: "change") => unknown;
+  validate: (cause: "change" | "blur") => unknown;
   setMeta: (updater: <Meta extends { isTouched: boolean }>(previous: Meta) => Meta) => void;
-  getMeta: () => { errorMap: { onSubmit?: unknown } };
+  getMeta: () => { errorMap: { onSubmit?: unknown; onBlur?: unknown } };
   setErrorMap: (map: { onSubmit: string | undefined }) => void;
 };
 type DateControlProps<Model, Name extends DeepKeys<Model>> = {
@@ -64,6 +72,7 @@ type DateControlProps<Model, Name extends DeepKeys<Model>> = {
   controlProps: TenonControlAssociations;
   config: ReturnType<typeof useTenonDateConfig>;
   bounds: DateBounds;
+  validationBounds: DateBounds | DateTimeBounds;
   getMessage: (issue: DateIssue) => string;
   isRange: boolean;
   valueType: "date" | "string";
@@ -76,6 +85,7 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
   controlProps,
   config,
   bounds,
+  validationBounds,
   getMessage,
   isRange,
   valueType,
@@ -83,89 +93,142 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
   placeholder,
   autoFocus,
   slotProps,
+  showTime = false,
+  precision = "minute",
+  openOnFocus,
+  open,
+  defaultOpen,
+  onOpenChange,
 }: DateControlProps<Model, Name>) {
   const { store, getMeta, setErrorMap, validate, name } = field;
   const draftIssue = useRef<DateIssue | undefined>(undefined);
   const draftMessage = useRef<string | undefined>(undefined);
   const { t } = useTranslation(["common"]);
-  const { registerDraft } = useTenonFormScope(field.form.store);
+  const { registerDraft, registerReset } = useTenonFormScope(field.form.store);
   const interaction = useTenonFormInteraction();
   const [text, setText] = useState<Partial<Record<Endpoint, string>>>({});
   const textRef = useRef(text);
   const endpointIssues = useRef<Partial<Record<Endpoint, DateIssue>>>({});
-  const [isOpen, setIsOpen] = useState(false);
-  if ((!interaction.isActive || interaction.isLocked) && isOpen) {
-    setIsOpen(false);
-  }
-  // Input clicks keep editing focus; explicit openers initialize native calendar navigation.
-  const [shouldFocusCalendar, setShouldFocusCalendar] = useState(true);
+  const pendingBase = useRef<{ value: unknown } | undefined>(undefined);
   const isEditing = useRef(false);
   const isSelectingEnd = useRef(false);
-  const lastWrite = useRef<unknown>(undefined);
+  // Native validation can clear submit errors; surface the current draft only when feedback is requested.
+  const reportDraft = useCallback(() => {
+    const message = draftMessage.current;
+    if (message) {
+      setErrorMap({ onSubmit: message });
+    }
+  }, [setErrorMap]);
+  // One local editing session belongs to the native value it started from.
+  function discardPending() {
+    const message = draftMessage.current;
+    pendingBase.current = undefined;
+    draftIssue.current = undefined;
+    draftMessage.current = undefined;
+    endpointIssues.current = {};
+    textRef.current = {};
+    isEditing.current = false;
+    isSelectingEnd.current = false;
+    setText({});
+    if (message && getMeta().errorMap.onSubmit === message) {
+      setErrorMap({ onSubmit: undefined });
+    }
+  }
+  const {
+    isOpen,
+    focusPopup: shouldFocusCalendar,
+    root: controlRoot,
+    attachPopup: attachPickerPopup,
+    request,
+    openInput,
+    onInputFocus,
+    onInputClick,
+    onInputPointerDown,
+    onInputKeyDown,
+    onPopoverOpenChange,
+    onCompoundBlur,
+    prepareTrigger,
+  } = useTemporalPicker({
+    openOnFocus,
+    open,
+    defaultOpen,
+    onOpenChange,
+    disabled: controlProps.disabled,
+    onBlur: () => {
+      field.handleBlur();
+      reportDraft();
+    },
+    session: showTime
+      ? {
+          hasPending: () => pendingBase.current !== undefined,
+          cancel: discardPending,
+          keep: reportDraft,
+          confirm,
+        }
+      : undefined,
+  });
+  const [activeEndpoint, setActiveEndpoint] = useState<Endpoint>("from");
+  const lastWrite = useRef<{ value: unknown } | undefined>(undefined);
   const lastModel = useRef<unknown>(field.state.value);
-  const origin = useRef<HTMLElement | null>(null);
-  const returnFocus = useRef(false);
-  const controlRoot = useRef<HTMLDivElement | null>(null);
   const fromInput = useRef<HTMLInputElement | null>(null);
   const toInput = useRef<HTMLInputElement | null>(null);
-  const popupElement = useRef<HTMLDivElement | null>(null);
   const [popup, setPopup] = useState<HTMLDivElement | null>(null);
-  // Calendar mount autofocus needs the current DOM boundary before the popup state rerenders.
-  const attachPopup = useCallback((element: HTMLDivElement | null) => {
-    popupElement.current = element;
-    setPopup(element);
-  }, []);
+  const attachPopup = useCallback(
+    (element: HTMLDivElement | null) => {
+      attachPickerPopup(element);
+      setPopup(element);
+    },
+    [attachPickerPopup],
+  );
   const [numberOfMonths, setNumberOfMonths] = useState(1);
+  const todayZone = config.issue ? "UTC" : config.timeZone;
+  // Zone-free strings take today from the browser's local calendar; Dates use their effective zone.
   const today = parseCanonicalDate(
-    getDateKey(new Date(), "date", config.issue ? "UTC" : config.timeZone),
+    valueType === "string"
+      ? format(new Date(), "yyyy-MM-dd")
+      : getDateKey(new Date(), "date", todayZone),
   );
   const firstValue = isRange ? readDateRange(field.state.value)?.from : field.state.value;
-  const firstKey = config.issue ? undefined : getDateKey(firstValue, valueType, config.timeZone);
+  const firstKey = config.issue ? undefined : getEndpointKey(firstValue);
   const [month, setMonth] = useState(() => parseCanonicalDate(firstKey) ?? today);
   const fromSlot = isRange ? slotProps?.fromInput : slotProps?.control;
   const fromBeforeInput = fromSlot?.onBeforeInput ?? fromSlot?.onBeforeInputCapture;
   const toBeforeInput =
     slotProps?.toInput?.onBeforeInput ?? slotProps?.toInput?.onBeforeInputCapture;
 
-  // Reset/external hydration retire drafts; own native echoes and unrelated fields retain typing.
+  // Reset and hydration retire only local state; own echoes and unrelated notifications retain drafts.
+  const retire = useEffectEvent(() => {
+    discardPending();
+    request(false);
+  });
+  useEffect(() => registerReset(() => retire()), [registerReset]);
   useEffect(() => {
     const subscription = store.subscribe((state) => {
       const changed = !Object.is(lastModel.current, state.value);
-      const ownEcho = changed && Object.is(lastWrite.current, state.value);
+      const ownEcho =
+        changed &&
+        lastWrite.current !== undefined &&
+        Object.is(lastWrite.current.value, state.value);
       lastModel.current = state.value;
       if (ownEcho) {
         lastWrite.current = undefined;
       }
-      // shortcut: clearing touched also retires edits; prefer a dedicated native reset event if provided.
       if ((changed && !ownEcho) || (isEditing.current && !state.meta.isTouched)) {
-        isEditing.current = false;
-        isSelectingEnd.current = false;
-        draftIssue.current = undefined;
-        draftMessage.current = undefined;
-        textRef.current = {};
-        endpointIssues.current = {};
-        setText({});
-        returnFocus.current = false;
-        setIsOpen(false);
+        retire();
       }
     });
     return () => subscription.unsubscribe();
-  }, [store, draftIssue]);
+  }, [store]);
 
   // Native submit preflight sees local invalid text, including while form-level async work waits.
   useEffect(
     () =>
       registerDraft(name, {
         getError: () => draftMessage.current,
-        hasDraft: () => draftIssue.current !== undefined,
-        reportDraft: () => {
-          const issue = draftIssue.current;
-          if (issue) {
-            setErrorMap({ onSubmit: getMessage(issue) });
-          }
-        },
+        hasDraft: () => draftMessage.current !== undefined,
+        reportDraft,
       }),
-    [registerDraft, name, setErrorMap, draftIssue, getMessage],
+    [registerDraft, name, reportDraft],
   );
   useEffect(
     () => () => {
@@ -173,19 +236,39 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
         setErrorMap({ onSubmit: undefined });
       }
       draftIssue.current = undefined;
-      returnFocus.current = false;
     },
     [store, draftIssue, getMeta, setErrorMap],
   );
 
-  // Bounds changes revalidate native state without clearing/clamping the current value.
+  // Full effective bounds revalidate native state; Calendar day limits alone miss clock changes.
   useEffect(() => {
+    const blurError = getMeta().errorMap.onBlur;
+    const hasBoundsBlurError =
+      showTime &&
+      blurError !== undefined &&
+      (blurError === getMessage("bounds") ||
+        blurError === getMessage("interval") ||
+        blurError === getMessage("configuration"));
     void validate("change");
-  }, [validate, bounds.minimum, bounds.maximum, bounds.issue]);
+    // A native submit also runs blur validation; refresh that owned result without erasing business errors.
+    if (hasBoundsBlurError) {
+      void validate("blur");
+    }
+    reportDraft();
+  }, [
+    validate,
+    getMeta,
+    getMessage,
+    reportDraft,
+    showTime,
+    validationBounds.minimum,
+    validationBounds.maximum,
+    validationBounds.issue,
+  ]);
 
   // Render one logical month when two grids cannot fit the popup's actual available width.
   useEffect(() => {
-    if (!popup || !isRange) {
+    if (!popup || !isRange || showTime) {
       return;
     }
     const resize = () => {
@@ -220,12 +303,130 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
       observer.disconnect();
       window.removeEventListener("resize", resize);
     };
-  }, [popup, isRange]);
+  }, [popup, isRange, showTime]);
+
+  // Derive a candidate from endpoint text; untouched values retain their exact object/instant.
+  function getCandidate(current: unknown, edits: Partial<Record<Endpoint, string>>) {
+    if (config.issue || !config.compiled) {
+      return { value: current, changed: false, issue: "configuration" as const };
+    }
+    const previous = readDateRange(current);
+    function endpointValue(endpoint: Endpoint) {
+      const value = isRange ? previous?.[endpoint] : current;
+      const raw = edits[endpoint];
+      if (raw === undefined || (raw === "" && (value === null || value === undefined))) {
+        return {
+          value,
+          issue:
+            value !== null &&
+            value !== undefined &&
+            !getDateTimeKey(value, valueType, config.timeZone, precision)
+              ? ("invalid" as const)
+              : undefined,
+        };
+      }
+      if (raw === "" && allowClear) {
+        return { value: null, issue: undefined };
+      }
+      // One emptied range endpoint is an unfinished pair, not unreadable text.
+      if (raw === "" && isRange) {
+        return { value, issue: "incomplete" as const };
+      }
+      const pieces = splitText(raw);
+      const day = config.compiled && parseDateText(pieces.date, config.compiled);
+      const clock = parseTime(pieces.clock, precision);
+      if (!day || !clock) {
+        return {
+          value,
+          issue:
+            precision === "minute" && parseTime(pieces.clock, "second")
+              ? ("precision" as const)
+              : ("invalid" as const),
+        };
+      }
+      const key = `${day}T${clock}`;
+      if (getDateTimeKey(value, valueType, config.timeZone, precision) === key) {
+        return { value, issue: undefined };
+      }
+      const converted = convert(key);
+      return {
+        value: converted,
+        issue: converted === undefined ? ("unsupported" as const) : undefined,
+      };
+    }
+    const from = endpointValue("from");
+    const to = isRange ? endpointValue("to") : undefined;
+    const changed = isRange
+      ? !Object.is(previous?.from, from.value) || !Object.is(previous?.to, to?.value)
+      : !Object.is(current, from.value);
+    const incomplete =
+      isRange &&
+      changed &&
+      (from.value === null ||
+        from.value === undefined ||
+        to?.value === null ||
+        to?.value === undefined);
+    let value = from.value;
+    if (isRange) {
+      value = changed ? { from: from.value, to: to?.value } : current;
+    }
+    return {
+      value,
+      changed,
+      issue: from.issue ?? to?.issue ?? (incomplete ? ("incomplete" as const) : undefined),
+    };
+  }
+  function stageText(raw: string, endpoint: Endpoint) {
+    const current = store.get().value;
+    if (pendingBase.current && !Object.is(pendingBase.current.value, current)) {
+      discardPending();
+    }
+    markEditing();
+    textRef.current = { ...textRef.current, [endpoint]: raw };
+    setText(textRef.current);
+    const candidate = getCandidate(current, textRef.current);
+    const message = draftMessage.current;
+    pendingBase.current = candidate.changed || candidate.issue ? { value: current } : undefined;
+    draftIssue.current = candidate.issue;
+    draftMessage.current = candidate.issue ? getMessage(candidate.issue) : undefined;
+    if (!candidate.issue && candidate.changed) {
+      draftMessage.current = t("form.dateTime.pending");
+    }
+    // Open editing stays quiet unless a native submission is already waiting on validation.
+    const surfaced =
+      isOpen && !field.form.store.get().isSubmitting ? undefined : draftMessage.current;
+    if (surfaced || (message && getMeta().errorMap.onSubmit === message)) {
+      setErrorMap({ onSubmit: surfaced });
+    }
+  }
+  function confirm() {
+    if (controlProps.disabled || !interaction.canInteract()) {
+      return;
+    }
+    const current = store.get().value;
+    if (pendingBase.current && !Object.is(pendingBase.current.value, current)) {
+      discardPending();
+      request(false);
+      return;
+    }
+    const candidate = getCandidate(current, textRef.current);
+    if (candidate.issue) {
+      // Enter can reach an unconfirmable session; show why instead of ignoring it.
+      reportDraft();
+      return;
+    }
+    // Wrapper validators run during handleChange and must see the accepted session as resolved.
+    discardPending();
+    if (candidate.changed) {
+      publish(candidate.value);
+    }
+    request(false, true);
+  }
 
   // Every edit marks touched, letting an equal-value native reset retire even popup-only state.
   function markEditing() {
     isEditing.current = true;
-    if (!field.state.meta.isTouched) {
+    if (!store.get().meta.isTouched) {
       field.setMeta((previous) => ({ ...previous, isTouched: true }));
     }
   }
@@ -246,81 +447,64 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
       return;
     }
     if (isDateFieldWrite<Model, Name>(value, isRange, valueType, allowClear)) {
-      lastWrite.current = value;
+      lastWrite.current = { value };
       field.handleChange(value);
     }
   }
   // Range endpoints are read from the one native object rather than a separate draft model.
   function getEndpointValue(endpoint: Endpoint) {
-    return isRange ? readDateRange(field.state.value)?.[endpoint] : field.state.value;
+    const current = store.get().value;
+    return isRange ? readDateRange(current)?.[endpoint] : current;
   }
-  // Preserve typed spelling until blur; otherwise format the unchanged native model. A malformed
-  // string or Date shows as written; other kinds show empty and fail through field validation.
-  function getDisplay(endpoint: Endpoint) {
-    if (text[endpoint] !== undefined) {
-      return text[endpoint];
-    }
-    const value = getEndpointValue(endpoint);
+  // The calendar uses a private UTC day representation; values keep their mode-specific semantics.
+  function getEndpointKey(value: unknown) {
+    const key = getDisplayKey(value);
+    return showTime ? key?.slice(0, 10) : key;
+  }
+  function getDisplayKey(value: unknown) {
+    return showTime
+      ? getDateTimeKey(value, valueType, config.timeZone, precision)
+      : getDateKey(value, valueType, config.timeZone);
+  }
+  function formatEndpoint(value: unknown) {
     if (value === null || value === undefined) {
       return "";
     }
-    const key = config.issue ? undefined : getDateKey(value, valueType, config.timeZone);
+    const key = config.issue ? undefined : getDisplayKey(value);
     if (key && config.compiled) {
-      return formatCalendarDate(key, config.compiled);
+      return (
+        formatCalendarDate(key.slice(0, 10), config.compiled) +
+        (showTime ? ` ${key.slice(11)}` : "")
+      );
     }
     return typeof value === "string" || value instanceof Date ? String(value) : "";
   }
-  // Only an edit crosses from a calendar day to an effective-zone native instant.
-  function convert(key: string) {
-    return valueType === "string" ? key : createDateEdit(key, config.timeZone);
+  // Render snapshots drive display; operation-time text falls back to the live native value.
+  function getDisplay(endpoint: Endpoint) {
+    const range = readDateRange(field.state.value);
+    return text[endpoint] ?? formatEndpoint(isRange ? range?.[endpoint] : field.state.value);
   }
-  // Complete valid text publishes immediately while invalid text keeps the previous value.
-  function changeText(raw: string, endpoint: Endpoint) {
-    markEditing();
-    const next = { ...textRef.current, [endpoint]: raw };
-    textRef.current = next;
-    setText(next);
-    if (!config.compiled || config.issue) {
-      reportEndpointIssue(endpoint, "configuration");
-      return;
+  function getCurrentText(endpoint: Endpoint) {
+    return textRef.current[endpoint] ?? formatEndpoint(getEndpointValue(endpoint));
+  }
+  function splitText(raw: string) {
+    if (config.compiled && parseDateText(raw, config.compiled)) {
+      return { date: raw, clock: "" };
     }
-    // Erasing text over an endpoint that is already empty only discards the draft, even without
-    // allowClear, which governs clearing an existing value.
-    const current = getEndpointValue(endpoint);
-    if (raw === "" && (current === null || current === undefined)) {
-      reportEndpointIssue(endpoint, undefined);
-      return;
+    const match = raw.match(/^(.*)[ T]([0-9:]*)$/u);
+    return match ? { date: match[1] ?? "", clock: match[2] ?? "" } : { date: raw, clock: "" };
+  }
+  // Only edits cross from calendar fields into an effective-zone instant.
+  function convert(key: string) {
+    if (valueType === "string") {
+      return key;
     }
-    if (raw === "" && allowClear) {
-      const previous = readDateRange(field.state.value);
-      publish(
-        isRange
-          ? {
-              from: endpoint === "from" ? null : (previous?.from ?? null),
-              to: endpoint === "to" ? null : (previous?.to ?? null),
-            }
-          : null,
-      );
-      reportEndpointIssue(endpoint, undefined);
-      return;
-    }
-    const key = parseDateText(raw, config.compiled);
-    if (!key) {
-      reportEndpointIssue(endpoint, "invalid");
-      return;
-    }
-    const boundsIssue = getDateBoundsIssue(key, bounds);
-    if (boundsIssue) {
-      reportEndpointIssue(endpoint, boundsIssue);
-      return;
-    }
-    const value = convert(key);
-    if (value === undefined) {
-      reportEndpointIssue(endpoint, "unsupported");
-      return;
-    }
-    const previous = readDateRange(field.state.value);
-    reportEndpointIssue(endpoint, undefined);
+    return showTime
+      ? createDateTimeEdit(key, config.timeZone, precision)
+      : createDateEdit(key, config.timeZone);
+  }
+  function publishEndpoint(value: unknown, endpoint: Endpoint) {
+    const previous = readDateRange(store.get().value);
     publish(
       isRange
         ? {
@@ -330,6 +514,63 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
         : value,
     );
   }
+  // Date-times stage all edits; date-only controls retain immediate publication.
+  function changeText(raw: string, endpoint: Endpoint) {
+    if (controlProps.disabled || !interaction.canInteract()) {
+      return;
+    }
+    if (showTime) {
+      stageText(raw, endpoint);
+      return;
+    }
+    markEditing();
+    textRef.current = { ...textRef.current, [endpoint]: raw };
+    setText(textRef.current);
+    if (!config.compiled || config.issue) {
+      reportEndpointIssue(endpoint, "configuration");
+      return;
+    }
+    const current = getEndpointValue(endpoint);
+    if (raw === "" && (current === null || current === undefined)) {
+      reportEndpointIssue(endpoint, undefined);
+      return;
+    }
+    if (raw === "" && allowClear) {
+      publishEndpoint(null, endpoint);
+      reportEndpointIssue(endpoint, undefined);
+      return;
+    }
+    const key = parseDateText(raw, config.compiled);
+    if (!key) {
+      reportEndpointIssue(endpoint, "invalid");
+      return;
+    }
+    const issue = getDateBoundsIssue(key, bounds);
+    if (issue) {
+      reportEndpointIssue(endpoint, issue);
+      return;
+    }
+    const value = convert(key);
+    if (value === undefined) {
+      reportEndpointIssue(endpoint, "unsupported");
+      return;
+    }
+    reportEndpointIssue(endpoint, undefined);
+    publishEndpoint(value, endpoint);
+  }
+  // Unit intent composes with current endpoint/date fields after any capture-phase native write.
+  function changeTimePart(part: TimeUnit, unit: string) {
+    if (controlProps.disabled || !interaction.canInteract()) {
+      return;
+    }
+    const pieces = splitText(getCurrentText(activeEndpoint));
+    const parts = pieces.clock.split(":");
+    const column = ["hour", "minute", "second"].indexOf(part);
+    const next = Array.from({ length: precision === "second" ? 3 : 2 }, (_, index) =>
+      index === column ? unit : (parts[index] ?? ""),
+    );
+    changeText(`${pieces.date} ${next.join(":")}`, activeEndpoint);
+  }
   // Tail typing in a fixed numeric format writes the completed text through the controlled value,
   // as an ordinary edit does. Browser Undo does not step back over that write.
   const completeSeparator = useEffectEvent(
@@ -337,6 +578,8 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
       const previous = element.value;
       if (
         !config.compiled ||
+        showTime ||
+        !interaction.canInteract() ||
         config.issue ||
         event.defaultPrevented ||
         !event.cancelable ||
@@ -382,32 +625,31 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
 
   // Normalize valid spelling on blur and leave unresolved text available for correction.
   function blur(endpoint: Endpoint) {
-    if (!draftIssue.current) {
+    if (!showTime && !draftIssue.current) {
       const next = { ...textRef.current };
       delete next[endpoint];
       textRef.current = next;
       setText(next);
     }
-    field.handleBlur();
   }
-  // Capture the originating control for Escape without stealing an outside interaction's focus.
-  function openCalendar(element: HTMLElement, focusCalendar = true) {
+  // A fresh opening restarts date-only range selection; active endpoints own date-time edits.
+  function prepareCalendar(endpoint: Endpoint) {
     if (controlProps.disabled || !interaction.canInteract()) {
       return;
     }
+    setActiveEndpoint(endpoint);
     markEditing();
-    origin.current = element;
-    returnFocus.current = true;
-    setShouldFocusCalendar(focusCalendar);
-    if (isOpen) {
-      return;
+    if (!isOpen) {
+      isSelectingEnd.current = false;
+      const pendingDay =
+        showTime && config.compiled
+          ? parseDateText(splitText(getCurrentText(endpoint)).date, config.compiled)
+          : undefined;
+      const key = config.issue
+        ? undefined
+        : (pendingDay ?? getEndpointKey(getEndpointValue(endpoint)));
+      setMonth(parseCanonicalDate(key) ?? today);
     }
-    isSelectingEnd.current = false;
-    const key = config.issue
-      ? undefined
-      : getDateKey(getEndpointValue("from"), valueType, config.timeZone);
-    setMonth(parseCanonicalDate(key) ?? today);
-    setIsOpen(true);
   }
   // Calendar clicks publish a half range then a sorted complete range, including same-day pairs.
   function selectDay(day: Date) {
@@ -421,6 +663,13 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
     ) {
       return;
     }
+    if (showTime) {
+      if (config.compiled) {
+        const pieces = splitText(getCurrentText(activeEndpoint));
+        changeText(`${formatCalendarDate(key, config.compiled)} ${pieces.clock}`, activeEndpoint);
+      }
+      return;
+    }
     const value = convert(key);
     if (value === undefined) {
       reportIssue("unsupported");
@@ -432,10 +681,10 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
     reportIssue(undefined);
     if (!isRange) {
       publish(value);
-      setIsOpen(false);
+      request(false, true);
       return;
     }
-    const previous = readDateRange(field.state.value);
+    const previous = readDateRange(store.get().value);
     const anchorKey = getDateKey(previous?.from, valueType, config.timeZone);
     if (!isSelectingEnd.current || !anchorKey) {
       publish({ from: value, to: null });
@@ -445,13 +694,16 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
         key < anchorKey ? { from: value, to: previous?.from } : { from: previous?.from, to: value },
       );
       isSelectingEnd.current = false;
-      setIsOpen(false);
-      field.handleBlur();
+      request(false, true);
     }
   }
+  const clockHint = precision === "second" ? " HH:mm:ss" : " HH:mm";
+  const formatHint = config.compiled?.hint;
+  const defaultHint =
+    formatHint === undefined ? undefined : formatHint + (showTime ? clockHint : "");
   // Endpoints share field feedback and keep distinct, fully labelled native input names.
   function renderInput(endpoint: Endpoint, slot: DateInputSlot | undefined) {
-    const { ref, onClick, ...attributes } = slot ?? {};
+    const { ref, onClick, onPointerDown, ...attributes } = slot ?? {};
     return (
       <InputGroupInput
         {...attributes}
@@ -478,54 +730,48 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
         type="text"
         defaultValue={undefined}
         onInput={undefined}
-        onFocus={undefined}
+        onFocus={(event) => {
+          prepareCalendar(endpoint);
+          onInputFocus(event.currentTarget);
+        }}
         required={controlProps.required}
         value={getDisplay(endpoint)}
-        placeholder={placeholder ?? slot?.placeholder ?? config.compiled?.hint}
+        placeholder={placeholder ?? slot?.placeholder ?? defaultHint}
         autoFocus={endpoint === "from" ? (autoFocus ?? slot?.autoFocus) : slot?.autoFocus}
         autoComplete={slot?.autoComplete ?? "off"}
+        onPointerDown={(event) => {
+          onPointerDown?.(event);
+          if (!event.defaultPrevented) {
+            onInputPointerDown();
+          }
+        }}
         onClick={(event) => {
           onClick?.(event);
           if (!event.defaultPrevented) {
-            openCalendar(event.currentTarget, false);
+            prepareCalendar(endpoint);
+            onInputClick(event.currentTarget);
           }
         }}
         onChange={(event) => changeText(event.currentTarget.value, endpoint)}
-        onBlur={(event) => {
-          blur(endpoint);
-          const nextFocus = event.relatedTarget;
-          // Text inputs are outside the popup's focus boundary; close only on real departure.
-          if (
-            isOpen &&
-            nextFocus instanceof Node &&
-            !controlRoot.current?.contains(nextFocus) &&
-            !popupElement.current?.contains(nextFocus)
-          ) {
-            returnFocus.current = false;
-            setIsOpen(false);
-          }
-        }}
+        onBlur={() => blur(endpoint)}
         onKeyDown={(event) => {
           if (event.altKey && event.key === "ArrowDown") {
-            event.preventDefault();
-            openCalendar(event.currentTarget);
+            prepareCalendar(endpoint);
           }
-          if (event.key === "Enter" && isOpen) {
-            event.preventDefault();
-          }
+          onInputKeyDown(event);
         }}
       />
     );
   }
   const range = readDateRange(field.state.value);
-  const from = config.issue
-    ? undefined
-    : parseCanonicalDate(
-        getDateKey(isRange ? range?.from : field.state.value, valueType, config.timeZone),
-      );
-  const to = config.issue
-    ? undefined
-    : parseCanonicalDate(getDateKey(range?.to, valueType, config.timeZone));
+  function selectedDay(endpoint: Endpoint) {
+    const raw = text[endpoint];
+    return showTime && raw !== undefined && config.compiled
+      ? parseDateText(splitText(raw).date, config.compiled)
+      : getEndpointKey(isRange ? range?.[endpoint] : field.state.value);
+  }
+  const from = config.issue ? undefined : parseCanonicalDate(selectedDay("from"));
+  const to = config.issue ? undefined : parseCanonicalDate(selectedDay("to"));
   const hasClearValue =
     isRange && range
       ? range.from !== null || range.to !== null
@@ -541,7 +787,7 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
     onMonthChange: setMonth,
     startMonth: parseCanonicalDate("0001-01-01"),
     endMonth: parseCanonicalDate("9999-12-01"),
-    numberOfMonths: isRange ? numberOfMonths : 1,
+    numberOfMonths: isRange && !showTime ? numberOfMonths : 1,
     pagedNavigation: false,
     reverseMonths: false,
     defaultMonth: undefined,
@@ -573,32 +819,11 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
     },
   };
   return (
-    <Popover
-      open={isOpen && interaction.isActive && !interaction.isLocked}
-      onOpenChange={(open, details) => {
-        if (open) {
-          return;
-        }
-        // Text inputs belong to this picker; their pointer/focus transitions keep its popup open.
-        const target = details.event.target;
-        const nextFocus = details.event instanceof FocusEvent ? details.event.relatedTarget : null;
-        const isOwnInput = (element: EventTarget | null) =>
-          element !== null && (element === fromInput.current || element === toInput.current);
-        if (
-          (details.reason === "outside-press" && isOwnInput(target)) ||
-          (details.reason === "focus-out" && isOwnInput(nextFocus))
-        ) {
-          details.cancel();
-          return;
-        }
-        returnFocus.current = details.reason === "escape-key";
-        setIsOpen(false);
-        field.handleBlur();
-      }}
-    >
+    <Popover open={isOpen} onOpenChange={onPopoverOpenChange}>
       <InputGroup
         ref={controlRoot}
         className="tenon-date-input"
+        onBlur={onCompoundBlur}
         role={isRange ? "group" : undefined}
         aria-labelledby={controlProps["aria-labelledby"]}
         aria-invalid={controlProps["aria-invalid"]}
@@ -606,10 +831,10 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
         {isRange && (
           <>
             <span id={`${controlProps.id}-from-label`} className="sr-only">
-              {t("form.date.from")}
+              {t(showTime ? "form.dateTime.from" : "form.date.from")}
             </span>
             <span id={`${controlProps.id}-to-label`} className="sr-only">
-              {t("form.date.to")}
+              {t(showTime ? "form.dateTime.to" : "form.date.to")}
             </span>
           </>
         )}
@@ -632,11 +857,11 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
                 disabled={controlProps.disabled}
                 aria-label={t("form.date.clear")}
                 onClick={() => {
+                  if (controlProps.disabled || !interaction.canInteract()) {
+                    return;
+                  }
                   markEditing();
-                  textRef.current = {};
-                  endpointIssues.current = {};
-                  setText({});
-                  reportIssue(undefined);
+                  discardPending();
                   publish(isRange ? { from: null, to: null } : null);
                   fromInput.current?.focus();
                 }}
@@ -653,7 +878,18 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
                 aria-label={t("form.date.open")}
               />
             }
-            onClick={(event) => openCalendar(event.currentTarget)}
+            onClick={() => {
+              prepareCalendar(activeEndpoint);
+              prepareTrigger();
+              if (!isOpen && fromInput.current) {
+                openInput(
+                  activeEndpoint === "to"
+                    ? (toInput.current ?? fromInput.current)
+                    : fromInput.current,
+                  true,
+                );
+              }
+            }}
           >
             <RiCalendarLine aria-hidden="true" className="size-4" />
           </PopoverTrigger>
@@ -661,39 +897,87 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
       </InputGroup>
       <PopoverContent
         ref={attachPopup}
-        className="tenon-date-popup w-auto max-w-[calc(100vw-2rem)] p-2"
+        className="tenon-date-popup max-h-(--available-height) w-auto max-w-[calc(100vw-2rem)] overflow-y-auto p-2"
         anchor={controlRoot}
         align="start"
         initialFocus={shouldFocusCalendar}
-        finalFocus={() => (returnFocus.current ? origin.current : false)}
+        finalFocus={false}
+        onBlur={onCompoundBlur}
         onKeyDown={(event) => {
           if (event.key === "Enter") {
             event.stopPropagation();
           }
         }}
       >
-        {isRange ? (
-          <Calendar
-            key={calendarKey}
-            {...calendar}
-            mode="range"
-            required
-            selected={from ? { from, to } : undefined}
-            onSelect={(_value, day) => selectDay(day)}
-          />
-        ) : (
-          <Calendar
-            key={calendarKey}
-            {...calendar}
-            mode="single"
-            required
-            selected={from}
-            onSelect={(day) => {
-              if (day) {
-                selectDay(day);
+        {showTime && isRange && (
+          <div className="flex gap-2" role="group" aria-label={t("form.dateTime.chooseEndpoint")}>
+            {(["from", "to"] as const).map((endpoint) => (
+              <Button
+                key={endpoint}
+                type="button"
+                variant={activeEndpoint === endpoint ? "default" : "ghost"}
+                aria-pressed={activeEndpoint === endpoint}
+                onClick={() => {
+                  if (!interaction.canInteract()) {
+                    return;
+                  }
+                  setActiveEndpoint(endpoint);
+                  const input = endpoint === "from" ? fromInput.current : toInput.current;
+                  if (input) {
+                    openInput(input);
+                  }
+                }}
+              >
+                {t(`form.dateTime.${endpoint}`)}
+              </Button>
+            ))}
+          </div>
+        )}
+        <div className={showTime ? "flex flex-wrap items-start gap-3" : undefined}>
+          {isRange && !showTime ? (
+            <Calendar
+              key={calendarKey}
+              {...calendar}
+              mode="range"
+              required
+              selected={from ? { from, to } : undefined}
+              onSelect={(_value, day) => selectDay(day)}
+            />
+          ) : (
+            <Calendar
+              key={calendarKey}
+              {...calendar}
+              mode="single"
+              required
+              selected={showTime && activeEndpoint === "to" ? to : from}
+              onSelect={(day) => {
+                if (day) {
+                  selectDay(day);
+                }
+              }}
+            />
+          )}
+          {showTime && (
+            <TimePanel
+              value={splitText(getDisplay(activeEndpoint)).clock}
+              precision={precision}
+              disabled={controlProps.disabled}
+              onChange={changeTimePart}
+            />
+          )}
+        </div>
+        {showTime && (
+          <div className="sticky bottom-0 mt-2 flex justify-end border-t bg-popover pt-2">
+            <Button
+              type="button"
+              disabled={
+                controlProps.disabled || getCandidate(field.state.value, text).issue !== undefined
               }
-            }}
-          />
+              onClick={confirm}
+            >
+              {t("form.dateTime.confirm")}
+            </Button>
+          </div>
         )}
         {(config.issue || bounds.issue) && (
           <p role="alert" className="px-2 text-sm text-destructive">
@@ -712,6 +996,8 @@ export function formatDateReadOnly(
   valueType: "date" | "string",
   config: ReturnType<typeof useTenonDateConfig>,
   invalidMessage: string,
+  showTime = false,
+  precision: TimePrecision = "minute",
 ): ReactNode {
   if (value === null || value === undefined) {
     return <TenonFormValueSymbol type="empty" />;
@@ -720,8 +1006,19 @@ export function formatDateReadOnly(
     if (entry === null || entry === undefined) {
       return <TenonFormValueSymbol type="empty" />;
     }
-    const key = config.issue ? undefined : getDateKey(entry, valueType, config.timeZone);
-    return key && config.compiled ? formatCalendarDate(key, config.compiled) : invalidMessage;
+    let key: string | undefined;
+    if (!config.issue) {
+      key = showTime
+        ? getDateTimeKey(entry, valueType, config.timeZone, precision)
+        : getDateKey(entry, valueType, config.timeZone);
+    }
+    if (key && config.compiled) {
+      return (
+        formatCalendarDate(key.slice(0, 10), config.compiled) +
+        (showTime ? ` ${key.slice(11)}` : "")
+      );
+    }
+    return showTime && typeof entry === "string" ? entry : invalidMessage;
   };
   const range = readDateRange(value);
   if (isRange) {

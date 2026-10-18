@@ -7,6 +7,7 @@ import { parseCanonicalDate } from "./date-format.util.ts";
 
 export type DateIssue =
   | "invalid"
+  | "precision"
   | "incomplete"
   | "order"
   | "bounds"
@@ -31,6 +32,11 @@ export function getDateKey(
   return projected.getFullYear() >= 1 && projected.getFullYear() <= 9999
     ? format(projected, "yyyy-MM-dd")
     : undefined;
+}
+
+// Zone-free string fields read a Date limit as its browser-local calendar day.
+export function getLocalDateLimit(limit: Date | string | null | undefined) {
+  return limit instanceof Date && isValid(limit) ? format(limit, "yyyy-MM-dd") : limit;
 }
 
 // Malformed limits fail closed; null removes only that endpoint's restriction.

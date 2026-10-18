@@ -21,10 +21,14 @@ export function TenonFormConfigProvider({
     }
   }
   declaration.description = resolveDescriptionConfig(parent.description, description);
-  declaration.date = {
-    format: date?.format ?? parent.date?.format,
-    timeZone: date?.timeZone ?? parent.date?.timeZone,
-  };
+  // Unchanged inheritance keeps Date-mode zone settings lazy for local-string consumers.
+  declaration.date =
+    date === undefined
+      ? parent.date
+      : {
+          format: date.format ?? parent.date?.format,
+          timeZone: date.timeZone ?? parent.date?.timeZone,
+        };
   declaration.checkboxGroup = {
     orientation: checkboxGroup?.orientation ?? parent.checkboxGroup?.orientation,
   };

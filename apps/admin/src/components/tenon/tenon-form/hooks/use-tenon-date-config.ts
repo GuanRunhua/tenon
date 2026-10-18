@@ -27,17 +27,24 @@ export function resolveDateLocale(language: string, preferences: readonly string
 }
 
 // Browser metadata is resolved after mounting, never captured from the server's process zone.
-export function useTenonDateConfig(settings: TenonDateConfig) {
+export function useTenonDateConfig(
+  settings: TenonDateConfig,
+  valueType: "date" | "string" = "date",
+) {
   const inherited = useContext(TenonFormConfigContext).date;
   const { i18n } = useTranslation();
   const browser = useSyncExternalStore(
     subscribeBrowserLanguage,
-    getBrowserDateSettings,
-    () => "UTC\nen-US",
+    valueType === "date" ? getBrowserDateSettings : getBrowserLanguages,
+    () => (valueType === "date" ? "UTC\nen-US" : "en-US"),
   );
-  const [browserTimeZone, ...preferences] = browser.split("\n");
+  const preferences = browser.split("\n");
+  const browserTimeZone = valueType === "date" ? preferences.shift() : undefined;
   const locale = resolveDateLocale(i18n.resolvedLanguage ?? i18n.language, preferences);
-  const timeZone = settings.timeZone ?? inherited?.timeZone ?? browserTimeZone ?? "UTC";
+  const timeZone =
+    valueType === "date"
+      ? (settings.timeZone ?? inherited?.timeZone ?? browserTimeZone ?? "UTC")
+      : "UTC";
   let autoFormat = "dd/MM/yyyy";
   if (locale === zhCN) {
     autoFormat = "yyyy-MM-dd";
@@ -48,7 +55,9 @@ export function useTenonDateConfig(settings: TenonDateConfig) {
   // One stable result per setting lets controls depend on it without re-subscribing every render.
   return useMemo(() => {
     try {
-      new Intl.DateTimeFormat("en-US", { timeZone }).format(0);
+      if (valueType === "date") {
+        new Intl.DateTimeFormat("en-US", { timeZone }).format(0);
+      }
       return {
         timeZone,
         locale,
@@ -62,7 +71,7 @@ export function useTenonDateConfig(settings: TenonDateConfig) {
       }
       return { timeZone, locale, pattern, compiled: undefined, issue: "configuration" as const };
     }
-  }, [timeZone, locale, pattern]);
+  }, [timeZone, locale, pattern, valueType]);
 }
 
 // Language changes update browser defaults without storing them as user preferences.
@@ -73,4 +82,8 @@ function subscribeBrowserLanguage(onChange: () => void) {
 // Read client metadata on demand; hydration has its own explicit server snapshot.
 function getBrowserDateSettings() {
   return [Intl.DateTimeFormat().resolvedOptions().timeZone, ...navigator.languages].join("\n");
+}
+// Local strings need language preferences only, never the browser's time-zone resolution.
+function getBrowserLanguages() {
+  return navigator.languages.join("\n");
 }

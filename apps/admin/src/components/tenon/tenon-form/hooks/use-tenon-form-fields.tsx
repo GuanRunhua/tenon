@@ -15,6 +15,7 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState } fro
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { TenonFormAutoComplete as AutoCompleteControl } from "../components/tenon-form-autocomplete/tenon-form-autocomplete.tsx";
 import {
   TenonFormCascader as CascaderControl,
   CascaderReadOnly,
@@ -77,6 +78,7 @@ import {
   TenonFormTextarea as TextareaControl,
   formatTextareaReadOnly,
 } from "../components/tenon-form-textarea/tenon-form-textarea.tsx";
+import { TenonFormTimePicker as TimeControl } from "../components/tenon-form-time-picker/tenon-form-time-picker.tsx";
 import {
   TenonFormTreeSelect as TreeSelectControl,
   TreeSelectReadOnly,
@@ -86,6 +88,8 @@ import {
   TenonFormUpload as UploadControl,
   isUploadFieldValue,
 } from "../components/tenon-form-upload/tenon-form-upload.tsx";
+import { TenonFormValueSymbol } from "../components/tenon-form-value-symbol/tenon-form-value-symbol.tsx";
+import type { TenonFormAutoCompleteProps } from "../types/tenon-form-autocomplete.types.ts";
 import type {
   CascaderFieldName,
   TenonFormCascaderProps,
@@ -117,20 +121,32 @@ import type {
 } from "../types/tenon-form-fields.types.ts";
 import type { TagFieldName, TenonFormTagInputProps } from "../types/tenon-form-tag.types.ts";
 import type {
+  TenonFormTimePickerProps,
+  TimeFieldName,
+  TimeClearMode,
+} from "../types/tenon-form-time.types.ts";
+import type {
   TenonFormTreeSelectProps,
   TreeSelectFieldName,
 } from "../types/tenon-form-tree-select.types.ts";
 import type { UploadFieldName, TenonFormUploadProps } from "../types/tenon-form-upload.types.ts";
 import { formatCalendarDate } from "../utils/date-format.util.ts";
+import { getDateTimeValueIssue, resolveDateTimeBounds } from "../utils/date-time-value.util.ts";
 import { createDateValidator, createDateAsyncValidator } from "../utils/date-validation.util.ts";
-import { getDateValueIssue, resolveDateBounds } from "../utils/date-value.util.ts";
-import type { DateIssue } from "../utils/date-value.util.ts";
+import {
+  getDateValueIssue,
+  getLocalDateLimit,
+  resolveDateBounds,
+} from "../utils/date-value.util.ts";
+import type { DateBounds, DateIssue } from "../utils/date-value.util.ts";
 import {
   createGuardedValidator,
   createGuardedAsyncValidator,
 } from "../utils/guarded-validator.util.ts";
 import { hasContent } from "../utils/react-node.util.ts";
 import { getTagConditions, readTags } from "../utils/tag-value.util.ts";
+import { getTimeValueIssue, resolveTimeBounds } from "../utils/time-value.util.ts";
+import type { TimeIssue } from "../utils/time-value.util.ts";
 import { useConstraintGuard } from "./use-constraint-guard.ts";
 import { useTenonDateConfig } from "./use-tenon-date-config.ts";
 import { useTenonFormConfig } from "./use-tenon-form-config.ts";
@@ -379,6 +395,42 @@ export function useTenonFormFields<
         </TenonFormItem>
       );
     };
+    // Autocomplete retains native free text and event details while sharing one bound Item.
+    const TenonFormAutoComplete: TenonFormMember<
+      TextFieldName<Model>,
+      TenonFormAutoCompleteProps
+    > = ({
+      items,
+      loading,
+      allowClear,
+      placeholder,
+      autoComplete,
+      maxLength,
+      autoFocus,
+      slotProps,
+      renderReadOnly,
+      ...options
+    }) => (
+      <TenonFormItem
+        {...options}
+        renderReadOnly={renderReadOnly ?? (({ value }) => formatInputReadOnly(value, "text"))}
+      >
+        {(binding) => (
+          <AutoCompleteControl
+            key={options.name}
+            {...binding}
+            items={items}
+            loading={loading}
+            allowClear={allowClear}
+            placeholder={placeholder}
+            autoComplete={autoComplete}
+            maxLength={maxLength}
+            autoFocus={autoFocus}
+            slotProps={slotProps}
+          />
+        )}
+      </TenonFormItem>
+    );
     const TenonFormTextarea: TenonFormMember<TextFieldName<Model>, TenonFormTextareaProps> = ({
       placeholder,
       rows,
@@ -532,6 +584,131 @@ export function useTenonFormFields<
         </FieldErrorsContext.Provider>
       );
     }
+    // Clock members reuse the native temporal validation slots without a second field.
+    function TenonFormTimePicker<
+      const Name extends DeepKeys<Model> & TimeFieldName<Model>,
+      OnMount extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnChange extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnChangeAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnBlur extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnBlurAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnSubmit extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnSubmitAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnDynamic extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnDynamicAsync extends
+        | undefined
+        | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    >(
+      props: TenonFormFieldOptions<
+        Name,
+        OnMount,
+        OnChange,
+        OnChangeAsync,
+        OnBlur,
+        OnBlurAsync,
+        OnSubmit,
+        OnSubmitAsync,
+        OnDynamic,
+        OnDynamicAsync
+      > &
+        TimeClearMode<Model, Name> &
+        TenonFormTimePickerProps,
+    ) {
+      const { t } = useTranslation(["common"]);
+      const syncSubmit = useRef<{ business: unknown; value: unknown } | undefined>(undefined);
+      const {
+        precision = "minute",
+        min,
+        max,
+        allowClear = false,
+        placeholder,
+        autoFocus,
+        slotProps,
+        openOnFocus,
+        open,
+        defaultOpen,
+        onOpenChange,
+        renderReadOnly,
+        validators,
+        ...options
+      } = props;
+      const { getDraftError } = useTenonFormScope(form.store);
+      const bounds = resolveTimeBounds(min, max, precision);
+      const getMessage = useCallback(
+        (issue: TimeIssue) =>
+          t(`form.time.${issue}`, { example: precision === "second" ? "09:30:00" : "09:30" }),
+        [t, precision],
+      );
+      const check = (value: unknown) => {
+        const draft = getDraftError(options.name);
+        const issue = getTimeValueIssue(value, precision, bounds);
+        return draft ?? (issue ? getMessage(issue) : undefined);
+      };
+      return (
+        <TenonFormItem
+          {...options}
+          validators={{
+            ...validators,
+            onChange: createDateValidator<Model, Name>(validators?.onChange, check),
+            onChangeAsync: validators?.onChangeAsync
+              ? createDateAsyncValidator<Model, Name>(validators.onChangeAsync, check)
+              : undefined,
+            onBlur: createDateValidator<Model, Name>(validators?.onBlur, check),
+            onBlurAsync: validators?.onBlurAsync
+              ? createDateAsyncValidator<Model, Name>(validators.onBlurAsync, check)
+              : undefined,
+            onSubmit: createDateValidator<Model, Name>(
+              validators?.onSubmit,
+              check,
+              (business, value) => {
+                syncSubmit.current = { business, value };
+              },
+            ),
+            onSubmitAsync: createDateAsyncValidator<Model, Name>(
+              validators?.onSubmitAsync,
+              check,
+              (value) =>
+                Object.is(syncSubmit.current?.value, value)
+                  ? syncSubmit.current?.business
+                  : undefined,
+            ),
+            onDynamic: validators?.onDynamic
+              ? createDateValidator<Model, Name>(validators.onDynamic, check)
+              : undefined,
+            onDynamicAsync: validators?.onDynamicAsync
+              ? createDateAsyncValidator<Model, Name>(validators.onDynamicAsync, check)
+              : undefined,
+          }}
+          renderReadOnly={
+            renderReadOnly ??
+            (({ value }) => {
+              if (value === null || value === undefined) {
+                return <TenonFormValueSymbol type="empty" />;
+              }
+              return typeof value === "string" ? value : getMessage("invalid");
+            })
+          }
+        >
+          {(binding) => (
+            <TimeControl
+              key={options.name}
+              {...binding}
+              precision={precision}
+              bounds={bounds}
+              getMessage={getMessage}
+              allowClear={allowClear}
+              placeholder={placeholder}
+              autoFocus={autoFocus}
+              slotProps={slotProps}
+              openOnFocus={openOnFocus}
+              open={open}
+              defaultOpen={defaultOpen}
+              onOpenChange={onOpenChange}
+            />
+          )}
+        </TenonFormItem>
+      );
+    }
     // The two public members share only calendar interaction and native validator composition.
     function createDateMember<IsRange extends boolean>(isRange: IsRange) {
       return function TenonDateMember<
@@ -573,6 +750,12 @@ export function useTenonFormFields<
         const syncSubmit = useRef<{ business: unknown; value: unknown } | undefined>(undefined);
         const {
           valueType = "date",
+          showTime = false,
+          precision = "minute",
+          openOnFocus,
+          open,
+          defaultOpen,
+          onOpenChange,
           allowClear = false,
           format,
           timeZone,
@@ -586,43 +769,65 @@ export function useTenonFormFields<
           ...options
         } = props;
         const formConfig = useTenonFormConfig();
-        const config = useTenonDateConfig({ format, timeZone });
-        const bounds = config.issue
-          ? { issue: config.issue }
-          : resolveDateBounds(minDate, maxDate, config.timeZone);
+        const config = useTenonDateConfig({ format, timeZone }, valueType);
+        const dateTimeBounds =
+          showTime && !config.issue
+            ? resolveDateTimeBounds(minDate, maxDate, valueType, config.timeZone, precision)
+            : { issue: config.issue };
+        const dayLimit = (limit: Date | string | null | undefined) =>
+          valueType === "string" ? getLocalDateLimit(limit) : limit;
+        let bounds: DateBounds;
+        if (config.issue) {
+          bounds = { issue: config.issue };
+        } else {
+          bounds = showTime
+            ? (dateTimeBounds.days ?? { issue: dateTimeBounds.issue })
+            : resolveDateBounds(dayLimit(minDate), dayLimit(maxDate), config.timeZone);
+        }
+        const exampleDate = config.compiled
+          ? formatCalendarDate("2026-02-01", config.compiled)
+          : "yyyy-mm-dd";
+        const exampleClock = precision === "second" ? "09:30:00" : "09:30";
         const { getDraftError } = useTenonFormScope(form.store);
         // Stable per language and format, so the control's draft registration does not churn.
         const getMessage = useCallback(
           (issue: DateIssue) =>
-            t(`form.date.${issue}`, {
-              example: config.compiled
-                ? formatCalendarDate("2026-02-01", config.compiled)
-                : "yyyy-mm-dd",
+            t(showTime ? `form.dateTime.${issue}` : `form.date.${issue}`, {
+              example: exampleDate + (showTime ? ` ${exampleClock}` : ""),
             }),
-          [t, config.compiled],
+          [t, exampleDate, exampleClock, showTime],
         );
-        const check = (value: unknown) => {
-          const draftError = getDraftError(options.name);
-          if (draftError) {
-            return draftError;
-          }
+        // Change/blur check committed values/business rules; showTime drafts own a separate submit blocker.
+        const checkValue = (value: unknown) => {
           const issue =
-            config.issue ?? getDateValueIssue(value, isRange, valueType, config.timeZone, bounds);
+            config.issue ??
+            (showTime
+              ? getDateTimeValueIssue(
+                  value,
+                  isRange,
+                  valueType,
+                  config.timeZone,
+                  precision,
+                  dateTimeBounds,
+                )
+              : getDateValueIssue(value, isRange, valueType, config.timeZone, bounds));
           return issue ? getMessage(issue) : undefined;
         };
+        const check = (value: unknown) => getDraftError(options.name) ?? checkValue(value);
+        const checkEdit = showTime ? checkValue : check;
         return (
           <TenonFormItem
             {...options}
             validators={{
               ...validators,
               onMount: validators?.onMount,
-              onChange: createDateValidator<Model, Name>(validators?.onChange, check),
+              onChange: createDateValidator<Model, Name>(validators?.onChange, checkEdit),
               onChangeAsync: validators?.onChangeAsync
-                ? createDateAsyncValidator<Model, Name>(validators.onChangeAsync, check)
+                ? createDateAsyncValidator<Model, Name>(validators.onChangeAsync, checkEdit)
                 : undefined,
-              onBlur: createDateValidator<Model, Name>(validators?.onBlur, check),
+              onBlur: createDateValidator<Model, Name>(validators?.onBlur, checkEdit),
               onBlurAsync: validators?.onBlurAsync
-                ? createDateAsyncValidator<Model, Name>(validators.onBlurAsync, check)
+                ? createDateAsyncValidator<Model, Name>(validators.onBlurAsync, checkEdit)
                 : undefined,
               onSubmit: createDateValidator<Model, Name>(
                 validators?.onSubmit,
@@ -649,15 +854,30 @@ export function useTenonFormFields<
             renderReadOnly={
               renderReadOnly ??
               (({ value }) =>
-                formatDateReadOnly(value, isRange, valueType, config, getMessage("invalid")))
+                formatDateReadOnly(
+                  value,
+                  isRange,
+                  valueType,
+                  config,
+                  getMessage("invalid"),
+                  showTime,
+                  precision,
+                ))
             }
           >
             {(binding) => (
               <DateControl
-                key={`${options.name}:${valueType}:${config.pattern}:${config.locale.code}:${config.timeZone}:${options.disabled ?? formConfig.disabled}`}
+                key={`${options.name}:${valueType}:${config.pattern}:${config.locale.code}:${config.timeZone}:${showTime}:${precision}:${options.disabled ?? formConfig.disabled}`}
                 {...binding}
                 config={config}
                 bounds={bounds}
+                validationBounds={showTime ? dateTimeBounds : bounds}
+                showTime={showTime}
+                precision={precision}
+                openOnFocus={openOnFocus}
+                open={open}
+                defaultOpen={defaultOpen}
+                onOpenChange={onOpenChange}
                 getMessage={getMessage}
                 isRange={isRange}
                 valueType={valueType}
@@ -1329,11 +1549,13 @@ export function useTenonFormFields<
       TenonFormDependency: createTenonFormDependency(form),
       TenonFormItem,
       TenonFormInput,
+      TenonFormAutoComplete,
       TenonFormTextarea,
       TenonFormCheckbox,
       TenonFormSwitch,
       TenonFormSelect,
       TenonFormNumberInput,
+      TenonFormTimePicker,
       TenonFormDatePicker,
       TenonFormDateRangePicker,
     };

@@ -53,6 +53,26 @@ export function NamedConsumer() {
     TenonFormItem,
   } = useTenonFormFields(form);
   <Single label="Date" name="date" />;
+  <Single
+    label="Date and time"
+    name="date"
+    showTime
+    precision="second"
+    openOnFocus={false}
+    defaultOpen
+  />;
+  <Range
+    label="Date-time range"
+    name="range"
+    showTime
+    open={false}
+    onOpenChange={(open) => assertAssignable<boolean>(open)}
+  />;
+  <Single label="Local date-time" name="nullableText" valueType="string" showTime allowClear />;
+  // @ts-expect-error separate DateTime members do not exist
+  void useTenonFormFields(form).TenonFormDateTimePicker;
+  // @ts-expect-error separate DateTimeRange members do not exist
+  void useTenonFormFields(form).TenonFormDateTimeRangePicker;
   <Single label="Date" name="date" valueType="date" allowClear={false} />;
   <Single label="Date" name="nullable" allowClear />;
   <Single label="Date" name="optional" allowClear />;
