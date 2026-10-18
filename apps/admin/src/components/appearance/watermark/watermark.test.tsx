@@ -1,9 +1,10 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
+// @vitest-environment jsdom
+import { PreferenceConfigProvider } from "#/components/appearance/preference-config-provider/preference-config-provider.tsx";
 import {
   getCachedAccount,
   removeCachedAccount,
@@ -11,7 +12,7 @@ import {
 } from "#/lib/apis/account/me.api.ts";
 import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 
 import { Watermark } from "./watermark.tsx";
 
@@ -38,7 +39,7 @@ afterEach(async () => {
 
 // Canvas/clock are native capability fixtures; account and appearance remain their actual ambient owners.
 async function mount(
-  appearance: Parameters<typeof appearanceSchema.parse>[0],
+  preferences: Parameters<typeof preferencesSchema.parse>[0],
   name = "Current account",
 ) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -74,7 +75,7 @@ async function mount(
     isPasswordSetupRequired: false,
     isSuperAdmin: false,
     permissions: [],
-    appearance: appearanceSchema.parse(appearance),
+    preferences: preferencesSchema.parse(preferences),
   };
   const queryClient = new QueryClient({
     defaultOptions: { queries: { gcTime: Infinity, retry: false } },
@@ -88,7 +89,9 @@ async function mount(
   await act(async () =>
     root?.render(
       <QueryClientProvider client={queryClient}>
-        <Watermark />
+        <PreferenceConfigProvider>
+          <Watermark />
+        </PreferenceConfigProvider>
       </QueryClientProvider>,
     ),
   );
@@ -99,7 +102,7 @@ it("paints literal HTML-looking text, complete Unicode and unrestricted generate
   const raw = "<img src=x onerror=alert(1)>\r\n😀";
   const name = "账户😀".repeat(90);
   const fixture = await mount(
-    { isWatermarkEnabled: true, watermarkText: raw, hasWatermarkAccountName: true },
+    { components: { watermark: { isEnabled: true, text: raw, hasAccountName: true } } },
     name,
   );
   const request = vi.spyOn(globalThis, "fetch");
@@ -117,7 +120,7 @@ it("paints literal HTML-looking text, complete Unicode and unrestricted generate
 
 it("uses the latest Query name without route invalidation and suppresses an empty name-only source while retaining its preference", async () => {
   const fixture = await mount(
-    { isWatermarkEnabled: true, watermarkText: "", hasWatermarkAccountName: true },
+    { components: { watermark: { isEnabled: true, text: "", hasAccountName: true } } },
     "First",
   );
   expect(fixture.painted.join("")).toBe("First");
@@ -132,12 +135,16 @@ it("uses the latest Query name without route invalidation and suppresses an empt
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
   expect(document.querySelector("[data-app-watermark]")).toBeNull();
-  expect(getCachedAccount(fixture.queryClient)?.appearance.hasWatermarkAccountName).toBe(true);
-  expect(getCachedAccount(fixture.queryClient)?.appearance.isWatermarkEnabled).toBe(true);
+  expect(
+    getCachedAccount(fixture.queryClient)?.preferences.components.watermark.hasAccountName,
+  ).toBe(true);
+  expect(getCachedAccount(fixture.queryClient)?.preferences.components.watermark.isEnabled).toBe(
+    true,
+  );
 });
 
 it("retires output immediately for pending setup, guest and same-account Query retirement", async () => {
-  const fixture = await mount({ isWatermarkEnabled: true });
+  const fixture = await mount({ components: { watermark: { isEnabled: true } } });
   expect(document.querySelector("[data-app-watermark]")).not.toBeNull();
   const pending = { ...fixture.account, isPasswordSetupRequired: true };
   await act(async () => {
@@ -166,9 +173,7 @@ it("advances at the local minute across midnight, resynchronizes foreground time
   let visibility: DocumentVisibilityState = "visible";
   vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
   const fixture = await mount({
-    isWatermarkEnabled: true,
-    watermarkText: "",
-    hasWatermarkTime: true,
+    components: { watermark: { isEnabled: true, text: "", hasTime: true } },
   });
   const request = vi.spyOn(globalThis, "fetch");
   expect(fixture.painted.at(-1)).toBe("2026-10-11 23:59");

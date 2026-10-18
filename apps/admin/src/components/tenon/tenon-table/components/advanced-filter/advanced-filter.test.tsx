@@ -580,7 +580,7 @@ it("keeps the date endpoints' field context and scopes Clear to the actual Form 
     applyAccountAppearance({
       id: "one",
       isPasswordSetupRequired: false,
-      appearance: { ...DEFAULT_APPEARANCE, form: { size: "large" } },
+      preferences: { ...DEFAULT_APPEARANCE, form: { size: "large" } },
     }),
   );
   const popup = await openDateRange(fixture.container);
@@ -605,7 +605,7 @@ it("keeps Clear in the portalled large Form action scope", async () => {
     applyAccountAppearance({
       id: "one",
       isPasswordSetupRequired: false,
-      appearance: { ...DEFAULT_APPEARANCE, form: { size: "large" } },
+      preferences: { ...DEFAULT_APPEARANCE, form: { size: "large" } },
     }),
   );
   const popup = await openDateRange(fixture.container);
@@ -636,7 +636,7 @@ it("keeps real condition controls outside personal Form presentation while prese
     applyAccountAppearance({
       id: "one",
       isPasswordSetupRequired: false,
-      appearance: { ...DEFAULT_APPEARANCE, form: { size: "large", layout: "vertical" } },
+      preferences: { ...DEFAULT_APPEARANCE, form: { size: "large", layout: "vertical" } },
     }),
   );
   const matchMode = fixture.container.querySelector('button[aria-label="Match mode"]');

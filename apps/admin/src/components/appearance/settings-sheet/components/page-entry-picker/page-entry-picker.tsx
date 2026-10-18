@@ -3,23 +3,24 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { RadioGroup } from "#/components/ui/radio-group.tsx";
-import { useAppearance } from "#/hooks/use-appearance.ts";
-import type { useChangeAppearance } from "#/hooks/use-change-appearance.ts";
 import { useMediaQuery } from "#/hooks/use-media-query.ts";
+import type { usePreferenceEditor } from "#/hooks/use-preference-editor.ts";
+import { usePreferences } from "#/hooks/use-preferences.ts";
 import { layoutPreferencesFieldsSchema } from "@tenon/contracts/schemas";
 
 import { PAGE_ENTRY_TILES } from "../../constants/settings-sheet.constants.ts";
 import { SettingsRow } from "../settings-row/settings-row.tsx";
 
 type PageEntryPickerProps = {
-  change: ReturnType<typeof useChangeAppearance>;
+  change: ReturnType<typeof usePreferenceEditor>;
   isReloadRequired: boolean;
 };
 
 // Only thumbnail content loops; the real PageOutlet entry timing and owner remain unchanged.
 export function PageEntryPicker({ change, isReloadRequired }: PageEntryPickerProps) {
   const { t } = useTranslation(["common"]);
-  const { appearance, isChanging } = useAppearance();
+  const preferences = usePreferences((state) => state.preferences);
+  const isChanging = usePreferences((state) => state.isChanging);
   const isReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const noteId = useId();
   return (
@@ -37,11 +38,11 @@ export function PageEntryPicker({ change, isReloadRequired }: PageEntryPickerPro
               [describedBy, isReducedMotion ? noteId : undefined].filter(Boolean).join(" ") ||
               undefined
             }
-            value={appearance.layout.pageTransition}
+            value={preferences.layout.pageTransition}
             readOnly={isChanging}
             disabled={isReloadRequired}
             onValueChange={(value) =>
-              void change.changeAppearance(
+              void change.update(
                 {
                   layout: {
                     pageTransition: layoutPreferencesFieldsSchema.shape.pageTransition.parse(value),

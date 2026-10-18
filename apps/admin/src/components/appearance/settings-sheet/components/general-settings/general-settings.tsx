@@ -4,9 +4,9 @@ import { useTranslation } from "react-i18next";
 
 import { LanguageSelector } from "#/components/locale/language-selector/language-selector.tsx";
 import { Textarea } from "#/components/ui/textarea.tsx";
-import { useAppearance } from "#/hooks/use-appearance.ts";
-import type { useChangeAppearance } from "#/hooks/use-change-appearance.ts";
 import { useCurrentAccount } from "#/hooks/use-current-account.ts";
+import type { usePreferenceEditor } from "#/hooks/use-preference-editor.ts";
+import { usePreferences } from "#/hooks/use-preferences.ts";
 import { watermarkTextSchema } from "@tenon/contracts/schemas";
 
 import { PageEntryPicker } from "../page-entry-picker/page-entry-picker.tsx";
@@ -14,40 +14,52 @@ import { SettingsRow } from "../settings-row/settings-row.tsx";
 import { SettingsSection } from "../settings-section/settings-section.tsx";
 import { SettingsToggle } from "../settings-toggle/settings-toggle.tsx";
 
+// Toggle labels keep their translation keys; saved values use the watermark component paths.
+const WATERMARK_SOURCE_LEAVES = {
+  hasWatermarkAccountName: "hasAccountName",
+  hasWatermarkTime: "hasTime",
+} as const;
 type GeneralSettingsProps = {
-  change: ReturnType<typeof useChangeAppearance>;
+  change: ReturnType<typeof usePreferenceEditor>;
   isReloadRequired: boolean;
   draftEpoch: number;
 };
 export function GeneralSettings({ change, isReloadRequired, draftEpoch }: GeneralSettingsProps) {
   const { t } = useTranslation(["common"]);
-  const { appearance, isChanging } = useAppearance();
+  const preferences = usePreferences((state) => state.preferences);
+  const isChanging = usePreferences((state) => state.isChanging);
   const { account } = useCurrentAccount();
-  const [draft, setDraft] = useState(appearance.watermarkText);
-  const [previous, setPrevious] = useState({ text: appearance.watermarkText, draftEpoch });
-  if (previous.text !== appearance.watermarkText || previous.draftEpoch !== draftEpoch) {
+  const [draft, setDraft] = useState(preferences.components.watermark.text);
+  const [previous, setPrevious] = useState({
+    text: preferences.components.watermark.text,
+    draftEpoch,
+  });
+  if (
+    previous.text !== preferences.components.watermark.text ||
+    previous.draftEpoch !== draftEpoch
+  ) {
     const hasDraft = draft !== previous.text;
     const hasAcknowledgedReset = previous.draftEpoch !== draftEpoch;
-    setPrevious({ text: appearance.watermarkText, draftEpoch });
+    setPrevious({ text: preferences.components.watermark.text, draftEpoch });
     if (!hasDraft || hasAcknowledgedReset) {
-      setDraft(appearance.watermarkText);
+      setDraft(preferences.components.watermark.text);
     }
   }
   const isValidText = watermarkTextSchema.safeParse(draft).success;
   const hasSource = Boolean(
     draft.trim() ||
-    (appearance.hasWatermarkAccountName && account?.name.trim()) ||
-    appearance.hasWatermarkTime,
+    (preferences.components.watermark.hasAccountName && account?.name.trim()) ||
+    preferences.components.watermark.hasTime,
   );
   const hasStoredSource = Boolean(
-    appearance.watermarkText.trim() ||
-    (appearance.hasWatermarkAccountName && account?.name.trim()) ||
-    appearance.hasWatermarkTime,
+    preferences.components.watermark.text.trim() ||
+    (preferences.components.watermark.hasAccountName && account?.name.trim()) ||
+    preferences.components.watermark.hasTime,
   );
   let watermarkError: string | undefined;
   if (!isValidText) {
     watermarkError = t("settings.invalidWatermarkText");
-  } else if (appearance.isWatermarkEnabled && !hasSource) {
+  } else if (preferences.components.watermark.isEnabled && !hasSource) {
     watermarkError = t("settings.watermarkSourceRequired");
   }
   function commitText() {
@@ -55,10 +67,10 @@ export function GeneralSettings({ change, isReloadRequired, draftEpoch }: Genera
       !isChanging &&
       !isReloadRequired &&
       isValidText &&
-      (hasSource || !appearance.isWatermarkEnabled) &&
-      draft !== appearance.watermarkText
+      (hasSource || !preferences.components.watermark.isEnabled) &&
+      draft !== preferences.components.watermark.text
     ) {
-      void change.changeAppearance({ watermarkText: draft }, { kind: "immediate" });
+      void change.update({ components: { watermark: { text: draft } } }, { kind: "immediate" });
     }
   }
   return (
@@ -72,12 +84,17 @@ export function GeneralSettings({ change, isReloadRequired, draftEpoch }: Genera
       <SettingsSection title={t("settings.sections.watermark")}>
         <SettingsToggle
           label={t("settings.isWatermarkEnabled")}
-          checked={appearance.isWatermarkEnabled}
-          disabled={isReloadRequired || (!appearance.isWatermarkEnabled && !hasStoredSource)}
+          checked={preferences.components.watermark.isEnabled}
+          disabled={
+            isReloadRequired || (!preferences.components.watermark.isEnabled && !hasStoredSource)
+          }
           readOnly={isChanging}
           reason={!hasStoredSource ? t("settings.watermarkSourceRequired") : undefined}
           onChange={(checked) =>
-            void change.changeAppearance({ isWatermarkEnabled: checked }, { kind: "immediate" })
+            void change.update(
+              { components: { watermark: { isEnabled: checked } } },
+              { kind: "immediate" },
+            )
           }
         />
         <SettingsRow
@@ -102,14 +119,18 @@ export function GeneralSettings({ change, isReloadRequired, draftEpoch }: Genera
           )}
         </SettingsRow>
         {(["hasWatermarkAccountName", "hasWatermarkTime"] as const).map((key) => {
+          const leaf = WATERMARK_SOURCE_LEAVES[key];
           const wouldHaveSource = Boolean(
-            appearance.watermarkText.trim() ||
+            preferences.components.watermark.text.trim() ||
             (key !== "hasWatermarkAccountName" &&
-              appearance.hasWatermarkAccountName &&
+              preferences.components.watermark.hasAccountName &&
               account?.name.trim()) ||
-            (key !== "hasWatermarkTime" && appearance.hasWatermarkTime),
+            (key !== "hasWatermarkTime" && preferences.components.watermark.hasTime),
           );
-          const isLastSource = appearance.isWatermarkEnabled && appearance[key] && !wouldHaveSource;
+          const isLastSource =
+            preferences.components.watermark.isEnabled &&
+            preferences.components.watermark[leaf] &&
+            !wouldHaveSource;
           let reason: string | undefined;
           if (key === "hasWatermarkAccountName" && !account?.name.trim()) {
             reason = t("settings.watermarkNameEmpty");
@@ -120,12 +141,15 @@ export function GeneralSettings({ change, isReloadRequired, draftEpoch }: Genera
             <SettingsToggle
               key={key}
               label={t(`settings.${key}`)}
-              checked={appearance[key]}
+              checked={preferences.components.watermark[leaf]}
               disabled={isReloadRequired || isLastSource}
               readOnly={isChanging}
               reason={reason}
               onChange={(checked) =>
-                void change.changeAppearance({ [key]: checked }, { kind: "immediate" })
+                void change.update(
+                  { components: { watermark: { [leaf]: checked } } },
+                  { kind: "immediate" },
+                )
               }
             />
           );

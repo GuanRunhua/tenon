@@ -9,9 +9,7 @@
 @import "./styles/theme-toggle.css";
 @import "./components/tenon/tenon-table/styles/tenon-table.css";
 @import "./styles/appearance.css";
-@import "./lib/theme-profiles/native-desk/styles/native-desk.css";
-@import "./lib/theme-profiles/baseline/styles/baseline.css";
-@import "./lib/theme-profiles/enterprise-grid/styles/enterprise-grid.css";
+@import "./styles/appearance-fonts.css";
 
 /* Shared geometry protects absolute targets even with a custom14px root, without resaving sizes. */
 @media (pointer: coarse) {
@@ -47,7 +45,7 @@
 
 /* Forced colours remove rings; inset system outlines stay painted inside clipped controls. */
 @media (forced-colors: active) {
-  :root[data-appearance-profile]
+  :root[data-tenon-config]
     :is(
       .group\/button,
       input:not([type="hidden"]),
@@ -62,16 +60,16 @@
       [role="menuitemradio"],
       [role="option"]
     ):focus-visible,
-  :root[data-appearance-profile] [data-slot="slider-thumb"]:has(input:focus-visible) {
+  :root[data-tenon-config] [data-slot="slider-thumb"]:has(input:focus-visible) {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
   /* Combobox focus stays on its input, so the highlighted row carries the outline; the others,
      whose hidden outline forced colours would paint, carry none. */
-  :root[data-appearance-profile] [data-slot="combobox-item"]:not([data-highlighted]) {
+  :root[data-tenon-config] [data-slot="combobox-item"]:not([data-highlighted]) {
     outline: none;
   }
-  :root[data-appearance-profile] [data-slot="combobox-item"][data-highlighted] {
+  :root[data-tenon-config] [data-slot="combobox-item"][data-highlighted] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }

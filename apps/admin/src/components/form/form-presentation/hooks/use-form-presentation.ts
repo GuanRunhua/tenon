@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
+import { useShallow } from "zustand/react/shallow";
 
-import { useAppearance } from "#/hooks/use-appearance.ts";
+import { usePreferences } from "#/hooks/use-preferences.ts";
 import type { FormPreferences } from "@tenon/contracts/schemas";
 
 // Developer declarations deliberately allow widths outside the personal preference grid.
@@ -26,8 +27,8 @@ export const FormPresentationContext = createContext<FormPresentationProfile>({}
 // Undefined inherits per property; false and explicit values equal to defaults remain intentional.
 export function useFormPresentation() {
   const explicit = useContext(FormPresentationContext);
-  const { appearance } = useAppearance();
-  const personal = appearance.form;
+  // Each preference parse rebuilds `form`; shallow equality keeps colour previews from re-rendering fields.
+  const personal = usePreferences(useShallow((state) => state.preferences.form));
   return {
     layout: explicit.layout ?? personal.layout ?? DEFAULT_FORM_PRESENTATION.layout,
     labelWidth: explicit.labelWidth ?? personal.labelWidth ?? DEFAULT_FORM_PRESENTATION.labelWidth,

@@ -15,10 +15,10 @@ type ContentColumnProps = { mainRef: RefObject<HTMLElement | null>; children: Re
 // floating panel that the selected tab joins. The page arrives as children from the layout, so an
 // appearance change re-renders this column without re-rendering the page.
 export function ContentColumn({ mainRef, children }: ContentColumnProps) {
-  const { isMobile, appearance, contentRef } = useAppFrame();
-  const { contentSurface } = appearance.layout;
+  const { isMobile, config, contentRef } = useAppFrame();
+  const { contentSurface } = config.layout;
   // Same breakpoint as the sidebar drawer, so no width shows neither layout.
-  const hasTabs = !isMobile && appearance.layout.tabs;
+  const hasTabs = !isMobile && config.layout.tabs;
   const isPanel = contentSurface === "panel";
   return (
     <div
@@ -45,12 +45,12 @@ export function ContentColumn({ mainRef, children }: ContentColumnProps) {
           id={MAIN_CONTENT_ID}
           tabIndex={-1}
           data-scroll-restoration-id={
-            appearance.layout.scrollMode === "content" ? MAIN_CONTENT_ID : INACTIVE_PAGE_SCROLL_ID
+            config.layout.scrollMode === "content" ? MAIN_CONTENT_ID : INACTIVE_PAGE_SCROLL_ID
           }
           className="app-content-main min-h-0 flex-1 outline-none"
         >
           {children}
-          {appearance.layout.isFooterVisible && <AppFooter />}
+          {config.layout.isFooterVisible && <AppFooter />}
         </main>
       </div>
     </div>

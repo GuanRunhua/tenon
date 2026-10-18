@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import { setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { getRouter } from "#/router.tsx";
 import { defineAbilityFor } from "@tenon/contracts/permissions";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS, TenonForbiddenException } from "@tenon/exceptions";
 
 import { requirePermission } from "./require-permission.util.ts";
@@ -42,7 +42,7 @@ it("keeps a denied real /users route at its address before its page can issue a 
     isPasswordSetupRequired: false,
     isSuperAdmin: false,
     permissions: [],
-    appearance: appearanceSchema.parse({}),
+    preferences: preferencesSchema.parse({}),
   });
   const fetch = vi.spyOn(globalThis, "fetch");
   await router.load();
@@ -77,7 +77,7 @@ it("denies the real Users route to a literal user.create-only actor before any l
     isPasswordSetupRequired: false,
     isSuperAdmin: false,
     permissions: ["user.create"],
-    appearance: appearanceSchema.parse({}),
+    preferences: preferencesSchema.parse({}),
   });
   const fetch = vi.spyOn(globalThis, "fetch");
   try {

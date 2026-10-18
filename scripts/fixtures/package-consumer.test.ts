@@ -42,17 +42,19 @@ assert.equal(schemas.localeSchema.parse("zh-CN"), "zh-CN");
 assert.deepEqual(schemas.updatePreferencesInputSchema.parse({ layout: { tabs: false } }), {
   layout: { tabs: false },
 });
-assert.equal(schemas.appearanceSchema.parse({}).layout.tabMaxWidth, 200);
-assert.deepEqual(schemas.appearanceSchema.parse({}).form, {});
+assert.equal(schemas.preferencesSchema.parse({}).layout.tabMaxWidth, 200);
+assert.deepEqual(schemas.preferencesSchema.parse({}).form, {});
 assert.deepEqual(
   schemas.updatePreferencesInputSchema.parse({
-    radius: 0,
-    fontSize: null,
     form: { size: null, hasColon: false },
+    tokens: { radius: { basePx: 0 }, typography: { rootFontSizePx: null } },
   }),
-  { radius: 0, fontSize: null, form: { size: null, hasColon: false } },
+  {
+    form: { size: null, hasColon: false },
+    tokens: { radius: { basePx: 0 }, typography: { rootFontSizePx: null } },
+  },
 );
-assert.equal(schemas.appearanceSchema.safeParse({ form: { size: null } }).success, false);
+assert.equal(schemas.preferencesSchema.safeParse({ form: { size: null } }).success, false);
 assert.equal(schemas.updatePreferencesInputSchema.safeParse({ form: {} }).success, false);
 assert.equal(contracts.passwordSchema, schemas.passwordSchema);
 assert.equal(typeof errors.base.input, "function");
@@ -171,27 +173,33 @@ type _AccountOutput = Assert<
       isPasswordSetupRequired: boolean;
       isSuperAdmin: boolean;
       locale: "en" | "zh-CN";
-      appearance: {
+      preferences: {
         themeMode: "light" | "dark" | "system";
-        brandColor: string;
-        infoColor: string;
-        successColor: string;
-        warningColor: string;
-        errorColor: string;
-        isColorRecommendationEnabled: boolean;
-        isInfoFollowingPrimary: boolean;
-        isGrayscaleEnabled: boolean;
-        isDarkSidebarEnabled: boolean;
-        fontSize: number | null;
-        radius: number;
-        themeProfile: "tenon-original" | "native-desk" | "baseline" | "enterprise-grid";
-        isThemeSwitchVisible: boolean;
-        isLanguageSwitchVisible: boolean;
-        isNavigationSearchVisible: boolean;
-        isWatermarkEnabled: boolean;
-        watermarkText: string;
-        hasWatermarkAccountName: boolean;
-        hasWatermarkTime: boolean;
+        themePreset: "tenon-original" | "native-desk" | "baseline" | "enterprise-grid";
+        tokens: {
+          colors: {
+            primary: string;
+            info: string;
+            success: string;
+            warning: string;
+            error: string;
+          };
+          colorPolicy: {
+            isColorRecommendationEnabled: boolean;
+            isInfoFollowingPrimary: boolean;
+            isGrayscaleEnabled: boolean;
+          };
+          typography: { rootFontSizePx: number | null };
+          radius: { basePx: number };
+        };
+        components: {
+          watermark: {
+            isEnabled: boolean;
+            text: string;
+            hasAccountName: boolean;
+            hasTime: boolean;
+          };
+        };
         form: {
           layout?: "horizontal" | "vertical" | "inline";
           labelWidth?: number;
@@ -230,6 +238,10 @@ type _AccountOutput = Assert<
           footerMinHeight: number;
           isFooterFixed: boolean;
           hasBreadcrumbIcons: boolean;
+          isDarkSidebarEnabled: boolean;
+          isThemeSwitchVisible: boolean;
+          isLanguageSwitchVisible: boolean;
+          isNavigationSearchVisible: boolean;
         };
       };
       permissions: Permission[];
@@ -243,10 +255,15 @@ type _FormDeletion = Assert<
   >
 >;
 type _FormRead = Assert<
-  Equal<Outputs["account"]["me"]["appearance"]["form"]["hasColon"], boolean | undefined>
+  Equal<Outputs["account"]["me"]["preferences"]["form"]["hasColon"], boolean | undefined>
 >;
 type _FontFollow = Assert<
-  Equal<Inputs["account"]["updatePreferences"]["fontSize"], number | null | undefined>
+  Equal<
+    NonNullable<
+      NonNullable<Inputs["account"]["updatePreferences"]["tokens"]>["typography"]
+    >["rootFontSizePx"],
+    number | null | undefined
+  >
 >;
 type _TabAuto = Assert<
   Equal<

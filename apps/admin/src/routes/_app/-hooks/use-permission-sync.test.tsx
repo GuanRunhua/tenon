@@ -31,7 +31,7 @@ import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { buildNavigation } from "#/lib/utils/navigation.util.ts";
 import { requirePermission } from "#/routes/_app/-utils/require-permission.util.ts";
 import { defineAbilityFor, PERMISSION } from "@tenon/contracts/permissions";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 
 import { usePermissionSync } from "./use-permission-sync.ts";
 
@@ -48,7 +48,7 @@ const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
   isSuperAdmin: false,
   permissions: [PERMISSION.USER.READ],
   locale: "en",
-  appearance: appearanceSchema.parse({}),
+  preferences: preferencesSchema.parse({}),
 };
 // The layout renders the real Users rename hook, as a Users page beneath it would.
 const captureUserUpdate = vi.fn<(hook: ReturnType<typeof useUpdateUser>) => void>();

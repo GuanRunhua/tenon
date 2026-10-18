@@ -71,7 +71,7 @@ async function mountKeywordSearch() {
     isPasswordSetupRequired: false,
     isSuperAdmin: false,
     permissions: [],
-    appearance: DEFAULT_APPEARANCE,
+    preferences: DEFAULT_APPEARANCE,
   });
   const change = vi.fn<(value: string) => void>();
   const read = vi.fn<

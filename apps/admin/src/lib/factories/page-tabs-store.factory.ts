@@ -25,11 +25,9 @@ type TabOperation = {
 };
 
 // Restores the account's saved tabs that still match a titled application page, then the page shown.
-function restoreTabs(router: AppRouter, accountId: string) {
+function restoreTabs(router: AppRouter, accountId: string, isRestorationEnabled: boolean) {
   const seen = new Set<string>();
-  const account = getCachedAccount(router.options.context.queryClient);
-  const savedTabs =
-    account?.appearance.layout.isTabRestorationEnabled === false ? [] : readTabsCache(accountId);
+  const savedTabs = !isRestorationEnabled ? [] : readTabsCache(accountId);
   const restored = savedTabs.flatMap((tab) => {
     const resolved = resolvePageTab(router, tab.href);
     if (resolved?.tab.path !== tab.path || seen.has(tab.path)) {
@@ -47,7 +45,11 @@ function restoreTabs(router: AppRouter, accountId: string) {
 // One signed-in session's tab store. `attach` starts persistence and returns its cleanup; every
 // asynchronous completion and storage write still needs the store's account cached, which a session
 // end removes before its page load.
-export function createPageTabsStore(router: AppRouter, accountId: string) {
+export function createPageTabsStore(
+  router: AppRouter,
+  accountId: string,
+  isRestorationEnabled: boolean,
+) {
   const { queryClient, i18n } = router.options.context;
   // Unique per store, so neither an earlier page load's nor an earlier session's history entry matches.
   const navigationPrefix = `${performance.timeOrigin}:${performance.now()}`;
@@ -154,7 +156,7 @@ export function createPageTabsStore(router: AppRouter, accountId: string) {
     }
 
     return {
-      ...restoreTabs(router, accountId),
+      ...restoreTabs(router, accountId, isRestorationEnabled),
       isBusy: false,
       notice: undefined,
       error: undefined,

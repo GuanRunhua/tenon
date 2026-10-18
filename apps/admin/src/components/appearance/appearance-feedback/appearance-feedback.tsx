@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
 import { toast } from "#/components/ui/toast.tsx";
-import { useAppearance } from "#/hooks/use-appearance.ts";
+import { usePreferences } from "#/hooks/use-preferences.ts";
 import { APPEARANCE_ERROR_TIMEOUT } from "#/lib/constants/appearance.constants.ts";
 
 import { AppearanceFeedbackMessage } from "./appearance-feedback-message.tsx";
@@ -9,7 +9,7 @@ import { ReloadLabel } from "./reload-label.tsx";
 
 // Only appearance actions create these toasts; persistent recovery also remains beside the switch.
 export function AppearanceFeedback() {
-  const { failure } = useAppearance();
+  const failure = usePreferences((state) => state.failure);
   useEffect(() => {
     if (!failure) {
       return;

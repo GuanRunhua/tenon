@@ -1,32 +1,36 @@
 import { Radio } from "@base-ui/react/radio";
 import { RiCheckLine } from "@remixicon/react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FormField } from "#/components/form/form-field/form-field.tsx";
+import { useTenonConfig } from "#/components/tenon/tenon-config-provider/hooks/use-tenon-config.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "#/components/ui/popover.tsx";
 import { RadioGroup } from "#/components/ui/radio-group.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
-import { useAppearance } from "#/hooks/use-appearance.ts";
-import type { useChangeAppearance } from "#/hooks/use-change-appearance.ts";
+import type { usePreferenceEditor } from "#/hooks/use-preference-editor.ts";
+import { usePreferences } from "#/hooks/use-preferences.ts";
 import { BRAND_PRESETS } from "#/lib/constants/appearance.constants.ts";
+import { deriveConfigColors } from "#/lib/utils/tenon-config.util.ts";
 import { brandColorSchema } from "@tenon/contracts/schemas";
 
 import { useSettingsPanel } from "../../hooks/use-settings-panel.ts";
 import { SettingsRow } from "../settings-row/settings-row.tsx";
 
-export type ColorPreference =
-  | "brandColor"
-  | "infoColor"
-  | "successColor"
-  | "warningColor"
-  | "errorColor";
+export type ColorPreference = "primary" | "info" | "success" | "warning" | "error";
+const COLOR_LABELS = {
+  primary: "brandColor",
+  info: "infoColor",
+  success: "successColor",
+  warning: "warningColor",
+  error: "errorColor",
+} as const;
 type ColorFieldProps = Pick<
-  ReturnType<typeof useChangeAppearance>,
-  "changeAppearance" | "previewChange" | "commitPreview"
+  ReturnType<typeof usePreferenceEditor>,
+  "update" | "preview" | "commit"
 > & {
   isReloadRequired: boolean;
   isContinuousReadOnly: boolean;
@@ -37,9 +41,9 @@ type ColorFieldProps = Pick<
 
 // Invalid hex stays a local draft; colour dragging uses the panel's single continuous operation.
 export function ColorField({
-  changeAppearance,
-  previewChange,
-  commitPreview,
+  update,
+  preview,
+  commit,
   isReloadRequired,
   isContinuousReadOnly,
   colorKey,
@@ -48,16 +52,13 @@ export function ColorField({
 }: ColorFieldProps) {
   const { isActive } = useSettingsPanel();
   const { t } = useTranslation(["common"]);
-  const { appearance, roles, isDark, isChanging } = useAppearance();
-  const role = {
-    brandColor: "primary",
-    infoColor: "info",
-    successColor: "success",
-    warningColor: "warning",
-    errorColor: "error",
-  } as const;
-  const colors = roles[role[colorKey]];
-  const raw = appearance[colorKey];
+  const preferences = usePreferences((state) => state.preferences);
+  const isChanging = usePreferences((state) => state.isChanging);
+  const config = useTenonConfig();
+  const colors = config.derived.colors[colorKey];
+  // The picker compares both modes while the public facade describes only the current mode.
+  const pairedColors = useMemo(() => deriveConfigColors(config)[colorKey], [config, colorKey]);
+  const raw = preferences.tokens.colors[colorKey];
   const isDisabled = isReloadRequired || isUnavailable;
   const id = useId();
   const [isOpen, setIsOpen] = useState(false);
@@ -86,10 +87,10 @@ export function ColorField({
   useEffect(() => {
     // React maps colour input to synthetic change; native change is the picker commit signal.
     const input = colorRef.current;
-    const commit = () => void commitPreview();
-    input?.addEventListener("change", commit);
-    return () => input?.removeEventListener("change", commit);
-  }, [commitPreview]);
+    const handleCommit = () => void commit();
+    input?.addEventListener("change", handleCommit);
+    return () => input?.removeEventListener("change", handleCommit);
+  }, [commit]);
 
   // Accept pasted six-digit hex, then use the contract's canonical lowercase value.
   function commitHex() {
@@ -102,7 +103,7 @@ export function ColorField({
     if (parsed.success) {
       setHex(parsed.data.toUpperCase());
       if (parsed.data !== raw) {
-        void changeAppearance({ [colorKey]: parsed.data }, { kind: "fade" });
+        void update({ tokens: { colors: { [colorKey]: parsed.data } } }, { kind: "fade" });
       }
     }
   }
@@ -114,7 +115,7 @@ export function ColorField({
     const color = brandColorSchema.parse(value);
     setHex(color.toUpperCase());
     setIsInvalid(false);
-    void changeAppearance({ [colorKey]: color }, { kind: "fade" });
+    void update({ tokens: { colors: { [colorKey]: color } } }, { kind: "fade" });
   }
   function previewColor(value: string) {
     if (isContinuousReadOnly || isDisabled) {
@@ -123,10 +124,9 @@ export function ColorField({
     const color = brandColorSchema.parse(value);
     setHex(color.toUpperCase());
     setIsInvalid(false);
-    previewChange({ [colorKey]: color });
+    preview({ tokens: { colors: { [colorKey]: color } } });
   }
-  const label = t(`settings.${colorKey}`);
-  const mode = isDark ? "dark" : "light";
+  const label = t(`settings.${COLOR_LABELS[colorKey]}`);
   const error = `${t("settings.invalidHex")} ${t("settings.hexDraftNotSaved")}`;
   return (
     <SettingsRow
@@ -134,16 +134,19 @@ export function ColorField({
       note={isUnavailable ? t("settings.infoFollowingNote") : undefined}
       error={isInvalid && !isOpen ? error : undefined}
       extra={
-        colorKey === "infoColor" ? (
+        colorKey === "info" ? (
           <label className="settings-follow-primary ml-1.5 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
             <Checkbox
               nativeButton
               render={<button type="button" aria-label={t("settings.isInfoFollowingPrimary")} />}
-              checked={appearance.isInfoFollowingPrimary}
+              checked={preferences.tokens.colorPolicy.isInfoFollowingPrimary}
               readOnly={isChanging}
               disabled={isReloadRequired}
               onCheckedChange={(checked) =>
-                void changeAppearance({ isInfoFollowingPrimary: checked }, { kind: "immediate" })
+                void update(
+                  { tokens: { colorPolicy: { isInfoFollowingPrimary: checked } } },
+                  { kind: "immediate" },
+                )
               }
             />
             {t("settings.followPrimary")}
@@ -157,7 +160,7 @@ export function ColorField({
           onOpenChange={(open) => {
             setIsOpen(open);
             if (!open) {
-              void commitPreview();
+              void commit();
             }
           }}
         >
@@ -168,13 +171,13 @@ export function ColorField({
                 type="button"
                 variant="outline"
                 className="settings-color-swatch"
-                aria-label={`${label} ${colors.actual[mode].toUpperCase()}`}
+                aria-label={`${label} ${colors.actualHex.toUpperCase()}`}
                 aria-describedby={describedBy}
                 data-invalid={isInvalid ? "" : undefined}
               />
             }
           >
-            <span aria-hidden="true" style={{ background: colors.css[mode] }} />
+            <span aria-hidden="true" style={{ background: colors.actualHex }} />
           </PopoverTrigger>
           <PopoverContent
             keepMounted
@@ -184,9 +187,9 @@ export function ColorField({
             align="end"
           >
             <PopoverTitle>{label}</PopoverTitle>
-            {colorKey === "brandColor" && (
+            {colorKey === "primary" && (
               <RadioGroup
-                aria-label={t(`settings.${colorKey}`)}
+                aria-label={t(`settings.${COLOR_LABELS[colorKey]}`)}
                 className="flex flex-wrap gap-1.5"
                 value={raw}
                 disabled={isDisabled}
@@ -221,17 +224,21 @@ export function ColorField({
                 data-form-color-accessory=""
                 ref={colorRef}
                 type="color"
-                aria-label={t("settings.customRoleColor", { role: t(`settings.${colorKey}`) })}
+                aria-label={t("settings.customRoleColor", {
+                  role: t(`settings.${COLOR_LABELS[colorKey]}`),
+                })}
                 value={raw}
                 disabled={isDisabled}
                 aria-disabled={isContinuousReadOnly || isDisabled}
                 className="settings-color-input"
                 onInput={(event) => previewColor(event.currentTarget.value)}
-                onBlur={() => void commitPreview()}
+                onBlur={() => void commit()}
               />
               <FormField
                 label={t("settings.hex")}
-                accessibleLabel={t("settings.roleHex", { role: t(`settings.${colorKey}`) })}
+                accessibleLabel={t("settings.roleHex", {
+                  role: t(`settings.${COLOR_LABELS[colorKey]}`),
+                })}
                 required
                 invalid={isInvalid}
                 className="min-w-0 flex-1 [&>.tenon-form-control-group]:col-span-full [&>.tenon-form-label]:sr-only"
@@ -276,7 +283,7 @@ export function ColorField({
               </span>
               <span>
                 {t("settings.recommendedColor")}{" "}
-                <span className="font-mono">{colors.recommended.toUpperCase()}</span>
+                <span className="font-mono">{colors.recommendedHex.toUpperCase()}</span>
               </span>
               <span>{t("settings.actualColor")}</span>
               {(["light", "dark"] as const).map((mode) => (
@@ -284,14 +291,14 @@ export function ColorField({
                   <span
                     aria-hidden="true"
                     className="size-3 rounded-full"
-                    style={{ background: colors.css[mode] }}
+                    style={{ background: pairedColors.css[mode] }}
                   />
                   {t(`appearance.${mode}`)}{" "}
-                  <span className="font-mono">{colors.actual[mode].toUpperCase()}</span>
+                  <span className="font-mono">{pairedColors.actual[mode].toUpperCase()}</span>
                 </span>
               ))}
             </div>
-            {(colors.isAdjusted.light || colors.isAdjusted.dark) && (
+            {(pairedColors.isAdjusted.light || pairedColors.isAdjusted.dark) && (
               <p className="text-xs text-muted-foreground">{t("settings.adjusted")}</p>
             )}
           </PopoverContent>

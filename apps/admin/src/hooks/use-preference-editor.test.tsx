@@ -10,12 +10,13 @@ import {
 import {
   applyAccountAppearance,
   getAppearanceSnapshot,
+  preferenceStore,
 } from "#/lib/instances/appearance.instance.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { getRouter } from "#/router.tsx";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
-import { useChangeAppearance } from "./use-change-appearance.ts";
+import { usePreferenceEditor } from "./use-preference-editor.ts";
 
 // Node has no document navigation; a session end is observed as a requested page load.
 const { startPageLoad } = vi.hoisted(() => ({ startPageLoad: vi.fn<(href: string) => void>() }));
@@ -32,7 +33,7 @@ function renderChangeHook(isGuest = false) {
     lastSignInAt: null,
     isPasswordSetupRequired: false,
     isSuperAdmin: false,
-    appearance: DEFAULT_APPEARANCE,
+    preferences: DEFAULT_APPEARANCE,
     permissions: [],
   };
   vi.stubGlobal("window", {
@@ -46,7 +47,12 @@ function renderChangeHook(isGuest = false) {
     documentElement: {
       dataset: {},
       classList: { toggle: () => {} },
-      style: { colorScheme: "", setProperty: () => {}, removeProperty: () => {}, fontSize: "" },
+      style: {
+        colorScheme: "",
+        setProperty: () => {},
+        removeProperty: () => {},
+        tokens: { typography: { rootFontSizePx: "" } },
+      },
     },
   });
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
@@ -55,9 +61,9 @@ function renderChangeHook(isGuest = false) {
     setCachedAccount(queryClient, account);
   }
   applyAccountAppearance(isGuest ? null : account);
-  const capture = vi.fn<(hook: ReturnType<typeof useChangeAppearance>) => void>();
+  const capture = vi.fn<(hook: ReturnType<typeof usePreferenceEditor>) => void>();
   function ChangeProbe() {
-    capture(useChangeAppearance());
+    capture(usePreferenceEditor());
     return null;
   }
   renderToStaticMarkup(
@@ -87,15 +93,8 @@ it.each(APPEARANCE_SAVE_PATHS)(
   "saves %s layout preferences without rerunning the active page or layout",
   async (path) => {
     expect(APPEARANCE_SAVE_PATHS).toHaveLength(2);
-    const {
-      changeAppearance,
-      previewChange,
-      commitPreview,
-      account,
-      queryClient,
-      invalidate,
-      router,
-    } = renderChangeHook();
+    const { update, preview, commit, account, queryClient, invalidate, router } =
+      renderChangeHook();
     invalidate.mockRestore();
     router.update({
       context: router.options.context,
@@ -119,24 +118,24 @@ it.each(APPEARANCE_SAVE_PATHS)(
       const location = router.state.location;
       const saved = {
         ...account,
-        appearance: {
-          ...account.appearance,
+        preferences: {
+          ...account.preferences,
           layout: {
-            ...account.appearance.layout,
+            ...account.preferences.layout,
             ...(path === "immediate" ? { breadcrumb: false } : { tabMaxWidth: 248 }),
           },
         },
       };
       const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ json: saved }));
       if (path === "immediate") {
-        await changeAppearance({ layout: { breadcrumb: false } }, { kind: "immediate" });
+        await update({ layout: { breadcrumb: false } }, { kind: "immediate" });
       } else {
-        previewChange({ layout: { tabMaxWidth: 248 } });
-        await commitPreview();
+        preview({ layout: { tabMaxWidth: 248 } });
+        await commit();
       }
       expect(fetch).toHaveBeenCalledOnce();
       expect(getCachedAccount(queryClient)).toStrictEqual(saved);
-      expect(getAppearanceSnapshot().appearance).toStrictEqual(saved.appearance);
+      expect(getAppearanceSnapshot().preferences).toStrictEqual(saved.preferences);
       expect(router.state.location).toStrictEqual(location);
       expect({
         layoutLoads: beforeLoad.mock.calls.length,
@@ -151,168 +150,212 @@ it.each(APPEARANCE_SAVE_PATHS)(
 
 it("previews continuous values and deduplicates idle, release and close commits", async () => {
   vi.useFakeTimers();
-  const { previewChange, commitPreview, account, queryClient } = renderChangeHook();
+  const { preview, commit, account, queryClient } = renderChangeHook();
   const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
     Response.json({
-      json: { ...account, appearance: { ...account.appearance, brandColor: "#108846" } },
+      json: {
+        ...account,
+        preferences: {
+          ...account.preferences,
+          tokens: {
+            ...account.preferences.tokens,
+            colors: { ...account.preferences.tokens.colors, primary: "#108846" },
+          },
+        },
+      },
     }),
   );
-  previewChange({ brandColor: "#ce2854" });
+  preview({ tokens: { colors: { primary: "#ce2854" } } });
   await vi.advanceTimersByTimeAsync(APPEARANCE_COMMIT_DELAY - 100);
-  previewChange({ brandColor: "#108846" });
-  expect(getAppearanceSnapshot().appearance.brandColor).toBe("#108846");
+  preview({ tokens: { colors: { primary: "#108846" } } });
+  expect(getAppearanceSnapshot().preferences.tokens.colors.primary).toBe("#108846");
   await vi.advanceTimersByTimeAsync(APPEARANCE_COMMIT_DELAY - 1);
   expect(fetch).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1);
-  await commitPreview();
-  await commitPreview();
+  await commit();
+  await commit();
   expect(fetch).toHaveBeenCalledOnce();
-  expect(getCachedAccount(queryClient)?.appearance.brandColor).toBe("#108846");
+  expect(getCachedAccount(queryClient)?.preferences.tokens.colors.primary).toBe("#108846");
   expect(getAppearanceSnapshot().isChanging).toBe(false);
   queryClient.clear();
 });
 
 it("keeps a newer preview through a late acknowledgement and saves only the latest intent", async () => {
-  const { previewChange, commitPreview, account, queryClient } = renderChangeHook();
+  const { preview, commit, account, queryClient } = renderChangeHook();
   const pending = Promise.withResolvers<Response>();
   const fetch = vi.spyOn(globalThis, "fetch").mockReturnValueOnce(pending.promise);
-  previewChange({ brandColor: "#ce2854" });
-  const first = commitPreview();
+  preview({ tokens: { colors: { primary: "#ce2854" } } });
+  const first = commit();
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-  previewChange({ brandColor: "#7d40c8" });
-  previewChange({ brandColor: "#108846", layout: { tabMaxWidth: 248 } });
-  const closing = commitPreview();
+  preview({ tokens: { colors: { primary: "#7d40c8" } } });
+  preview({ layout: { tabMaxWidth: 248 }, tokens: { colors: { primary: "#108846" } } });
+  const closing = commit();
   const observed: string[] = [];
-  const { subscribeAppearance } = await import("#/lib/instances/appearance.instance.ts");
-  const unsubscribe = subscribeAppearance(() =>
-    observed.push(getAppearanceSnapshot().appearance.brandColor),
+  const { preferenceStore } = await import("#/lib/instances/appearance.instance.ts");
+  const unsubscribe = preferenceStore.subscribe(() =>
+    observed.push(getAppearanceSnapshot().preferences.tokens.colors.primary),
   );
   const final = {
     ...account,
     locale: "zh-CN" as const,
-    appearance: {
-      ...account.appearance,
-      brandColor: "#108846",
-      layout: { ...account.appearance.layout, tabMaxWidth: 248 },
+    preferences: {
+      ...account.preferences,
+      layout: { ...account.preferences.layout, tabMaxWidth: 248 },
+      tokens: {
+        ...account.preferences.tokens,
+        colors: { ...account.preferences.tokens.colors, primary: "#108846" },
+      },
     },
   };
   fetch.mockResolvedValueOnce(Response.json({ json: final }));
   pending.resolve(
     Response.json({
-      json: { ...account, appearance: { ...account.appearance, brandColor: "#ce2854" } },
+      json: {
+        ...account,
+        preferences: {
+          ...account.preferences,
+          tokens: {
+            ...account.preferences.tokens,
+            colors: { ...account.preferences.tokens.colors, primary: "#ce2854" },
+          },
+        },
+      },
     }),
   );
   await Promise.all([first, closing]);
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(observed).not.toContain("#ce2854");
   expect(getCachedAccount(queryClient)).toStrictEqual(final);
-  expect(getAppearanceSnapshot().appearance).toStrictEqual(final.appearance);
+  expect(getAppearanceSnapshot().preferences).toStrictEqual(final.preferences);
   unsubscribe();
   queryClient.clear();
 });
 
 it("sends no delayed intent once the session ends, while its page load is pending", async () => {
   vi.useFakeTimers();
-  const { previewChange, commitPreview, queryClient } = renderChangeHook();
+  const { preview, commit, queryClient } = renderChangeHook();
   const fetch = vi.spyOn(globalThis, "fetch");
-  previewChange({ layout: { tabMaxWidth: 248 } });
+  preview({ layout: { tabMaxWidth: 248 } });
   leaveSession(queryClient, "/sign-in");
   await vi.advanceTimersByTimeAsync(APPEARANCE_COMMIT_DELAY);
-  await commitPreview();
+  await commit();
   expect(fetch).not.toHaveBeenCalled();
   expect(startPageLoad).toHaveBeenCalledExactlyOnceWith("/sign-in");
   expect(getAppearanceSnapshot()).toMatchObject({ accountId: null, isChanging: false });
-  expect(getAppearanceSnapshot().appearance.layout.tabMaxWidth).toBe(
+  expect(getAppearanceSnapshot().preferences.layout.tabMaxWidth).toBe(
     DEFAULT_APPEARANCE.layout.tabMaxWidth,
   );
   queryClient.clear();
 });
 
 it("flushes the latest input committed while a save is awaiting acknowledgement", async () => {
-  const { previewChange, commitPreview, account, queryClient } = renderChangeHook();
+  const { preview, commit, account, queryClient } = renderChangeHook();
   const pending = Promise.withResolvers<Response>();
-  const acknowledged = { ...account, appearance: { ...account.appearance, brandColor: "#ce2854" } };
+  const acknowledged = {
+    ...account,
+    preferences: {
+      ...account.preferences,
+      tokens: {
+        ...account.preferences.tokens,
+        colors: { ...account.preferences.tokens.colors, primary: "#ce2854" },
+      },
+    },
+  };
   const final = {
     ...acknowledged,
-    appearance: {
-      ...acknowledged.appearance,
-      layout: { ...acknowledged.appearance.layout, tabMaxWidth: 248 },
+    preferences: {
+      ...acknowledged.preferences,
+      layout: { ...acknowledged.preferences.layout, tabMaxWidth: 248 },
     },
   };
   const fetch = vi
     .spyOn(globalThis, "fetch")
     .mockReturnValueOnce(pending.promise)
     .mockResolvedValueOnce(Response.json({ json: final }));
-  previewChange({ brandColor: "#ce2854" });
-  const saving = commitPreview();
+  preview({ tokens: { colors: { primary: "#ce2854" } } });
+  const saving = commit();
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-  previewChange({ layout: { tabMaxWidth: 248 } });
-  const closing = commitPreview();
-  expect(getAppearanceSnapshot().appearance.layout.tabMaxWidth).toBe(248);
+  preview({ layout: { tabMaxWidth: 248 } });
+  const closing = commit();
+  expect(getAppearanceSnapshot().preferences.layout.tabMaxWidth).toBe(248);
   expect(fetch).toHaveBeenCalledOnce();
   pending.resolve(Response.json({ json: acknowledged }));
   await Promise.all([saving, closing]);
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(getCachedAccount(queryClient)).toStrictEqual(final);
-  expect(getAppearanceSnapshot().appearance).toStrictEqual(final.appearance);
+  expect(getAppearanceSnapshot().preferences).toStrictEqual(final.preferences);
   expect(getAppearanceSnapshot().isChanging).toBe(false);
   queryClient.clear();
 });
 
 it("keeps a continuous acknowledgement and drops unsaved input after display completion fails", async () => {
   vi.useFakeTimers();
-  const { previewChange, commitPreview, account, queryClient } = renderChangeHook();
+  const { preview, commit, account, queryClient } = renderChangeHook();
   const pending = Promise.withResolvers<Response>();
   const acknowledged = {
     ...account,
-    appearance: {
-      ...account.appearance,
-      brandColor: "#ce2854",
-      layout: { ...account.appearance.layout, tabMaxWidth: 248 },
+    preferences: {
+      ...account.preferences,
+      layout: { ...account.preferences.layout, tabMaxWidth: 248 },
+      tokens: {
+        ...account.preferences.tokens,
+        colors: { ...account.preferences.tokens.colors, primary: "#ce2854" },
+      },
     },
   };
   const fetch = vi.spyOn(globalThis, "fetch").mockReturnValueOnce(pending.promise);
-  previewChange({ brandColor: "#ce2854" });
-  const saving = commitPreview();
+  preview({ tokens: { colors: { primary: "#ce2854" } } });
+  const saving = commit();
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-  previewChange({ brandColor: "#108846" });
-  vi.spyOn(document.documentElement.classList, "toggle").mockImplementationOnce(() => {
+  preview({ tokens: { colors: { primary: "#108846" } } });
+  // A real store subscriber can fail during local completion after the RPC ACK.
+  const stop = preferenceStore.subscribe(() => {
+    stop();
     throw new Error("The confirmed display failed");
   });
   pending.resolve(Response.json({ json: acknowledged }));
   await saving;
   await vi.advanceTimersByTimeAsync(APPEARANCE_COMMIT_DELAY);
-  await commitPreview();
+  await commit();
   expect(fetch).toHaveBeenCalledOnce();
   expect(getCachedAccount(queryClient)).toStrictEqual(acknowledged);
-  expect(getAppearanceSnapshot().appearance).toStrictEqual(acknowledged.appearance);
+  expect(getAppearanceSnapshot().preferences).toStrictEqual(acknowledged.preferences);
   expect(getAppearanceSnapshot().failure?.kind).toBe("completion");
   expect(getAppearanceSnapshot().isChanging).toBe(false);
   queryClient.clear();
 });
 
 it("discards newer intent after an uncertain continuous save and blocks resubmission", async () => {
-  const { previewChange, commitPreview, account, queryClient } = renderChangeHook();
+  const { preview, commit, account, queryClient } = renderChangeHook();
   const pending = Promise.withResolvers<Response>();
   const fetch = vi.spyOn(globalThis, "fetch").mockReturnValueOnce(pending.promise);
-  previewChange({ brandColor: "#ce2854" });
-  const saving = commitPreview();
+  preview({ tokens: { colors: { primary: "#ce2854" } } });
+  const saving = commit();
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-  previewChange({ brandColor: "#108846" });
+  preview({ tokens: { colors: { primary: "#108846" } } });
   pending.resolve(new Response("Lost acknowledgement", { status: 502 }));
   await saving;
-  await commitPreview();
-  previewChange({ brandColor: "#7d40c8" });
+  await commit();
+  preview({ tokens: { colors: { primary: "#7d40c8" } } });
   expect(fetch).toHaveBeenCalledOnce();
   expect(getAppearanceSnapshot().failure?.kind).toBe("unconfirmed");
-  expect(getAppearanceSnapshot().appearance).toStrictEqual(account.appearance);
+  expect(getAppearanceSnapshot().preferences).toStrictEqual(account.preferences);
   queryClient.clear();
 });
 
 it("restores the last acknowledgement after a later continuous write is explicitly rejected", async () => {
-  const { previewChange, commitPreview, account, queryClient } = renderChangeHook();
+  const { preview, commit, account, queryClient } = renderChangeHook();
   const pending = Promise.withResolvers<Response>();
-  const acknowledged = { ...account, appearance: { ...account.appearance, brandColor: "#ce2854" } };
+  const acknowledged = {
+    ...account,
+    preferences: {
+      ...account.preferences,
+      tokens: {
+        ...account.preferences.tokens,
+        colors: { ...account.preferences.tokens.colors, primary: "#ce2854" },
+      },
+    },
+  };
   const fetch = vi
     .spyOn(globalThis, "fetch")
     .mockReturnValueOnce(pending.promise)
@@ -329,22 +372,22 @@ it("restores the last acknowledgement after a later continuous write is explicit
         { status: 403 },
       ),
     );
-  previewChange({ brandColor: "#ce2854" });
-  const saving = commitPreview();
+  preview({ tokens: { colors: { primary: "#ce2854" } } });
+  const saving = commit();
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-  previewChange({ brandColor: "#108846" });
-  const committing = commitPreview();
+  preview({ tokens: { colors: { primary: "#108846" } } });
+  const committing = commit();
   pending.resolve(Response.json({ json: acknowledged }));
   await Promise.all([saving, committing]);
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(getCachedAccount(queryClient)).toStrictEqual(acknowledged);
-  expect(getAppearanceSnapshot().appearance).toStrictEqual(acknowledged.appearance);
+  expect(getAppearanceSnapshot().preferences).toStrictEqual(acknowledged.preferences);
   expect(getAppearanceSnapshot().failure?.kind).toBe("rejected");
   queryClient.clear();
 });
 
 it("previews immediately, blocks duplicate clicks and retains acknowledgement after a failed visual transition", async () => {
-  const { changeAppearance, account, queryClient } = renderChangeHook();
+  const { update, account, queryClient } = renderChangeHook();
   vi.stubGlobal("window", {
     innerWidth: 1440,
     innerHeight: 900,
@@ -368,32 +411,38 @@ it("previews immediately, blocks duplicate clicks and retains acknowledgement af
   });
   const pending = Promise.withResolvers<Response>();
   const fetch = vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
-  const first = changeAppearance({ themeMode: "dark" }, { kind: "expand" });
-  await changeAppearance({ themeMode: "light" }, { kind: "immediate" });
-  expect(getAppearanceSnapshot().appearance.themeMode).toBe("dark");
+  const first = update({ themeMode: "dark" }, { kind: "expand" });
+  await update({ themeMode: "light" }, { kind: "immediate" });
+  expect(getAppearanceSnapshot().preferences.themeMode).toBe("dark");
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-  const saved = { ...account, appearance: { ...account.appearance, themeMode: "dark" } };
+  const saved = { ...account, preferences: { ...account.preferences, themeMode: "dark" } };
   pending.resolve(Response.json({ json: saved }));
   await first;
   expect(getCachedAccount(queryClient)).toStrictEqual(saved);
-  expect(getAppearanceSnapshot().appearance.themeMode).toBe("dark");
+  expect(getAppearanceSnapshot().preferences.themeMode).toBe("dark");
   expect(getAppearanceSnapshot().failure?.kind).toBe("completion");
-  await changeAppearance({ themeMode: "light" }, { kind: "immediate" });
+  await update({ themeMode: "light" }, { kind: "immediate" });
   expect(fetch).toHaveBeenCalledOnce();
   queryClient.clear();
 });
 
 it("rolls back explicit rejection to the latest confirmed account, permits retry and keeps cancellation quiet", async () => {
-  const { changeAppearance, account, queryClient } = renderChangeHook();
+  const { update, account, queryClient } = renderChangeHook();
   const pending = Promise.withResolvers<Response>();
   const fetch = vi.spyOn(globalThis, "fetch").mockReturnValueOnce(pending.promise);
-  const changing = changeAppearance({ themeMode: "dark" }, { kind: "immediate" });
+  const changing = update({ themeMode: "dark" }, { kind: "immediate" });
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
   // A serialized language save may refresh the account while this operation is pending.
   const confirmed = {
     ...account,
     locale: "zh-CN" as const,
-    appearance: { ...account.appearance, brandColor: "#ce2854" },
+    preferences: {
+      ...account.preferences,
+      tokens: {
+        ...account.preferences.tokens,
+        colors: { ...account.preferences.tokens.colors, primary: "#ce2854" },
+      },
+    },
   };
   setCachedAccount(queryClient, confirmed);
   pending.resolve(
@@ -410,52 +459,59 @@ it("rolls back explicit rejection to the latest confirmed account, permits retry
     ),
   );
   await changing;
-  expect(getAppearanceSnapshot().appearance).toStrictEqual(confirmed.appearance);
+  expect(getAppearanceSnapshot().preferences).toStrictEqual(confirmed.preferences);
   expect(getAppearanceSnapshot().failure?.kind).toBe("rejected");
   fetch.mockRejectedValueOnce(new DOMException("Cancelled", "AbortError"));
-  await changeAppearance({ themeMode: "dark" }, { kind: "immediate" });
+  await update({ themeMode: "dark" }, { kind: "immediate" });
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(getAppearanceSnapshot().failure).toBeUndefined();
-  expect(getAppearanceSnapshot().appearance).toStrictEqual(confirmed.appearance);
+  expect(getAppearanceSnapshot().preferences).toStrictEqual(confirmed.preferences);
   queryClient.clear();
 });
 
 it("locks an unconfirmed response until reload", async () => {
-  const { changeAppearance, queryClient, account } = renderChangeHook();
+  const { update, queryClient, account } = renderChangeHook();
   const fetch = vi
     .spyOn(globalThis, "fetch")
     .mockResolvedValueOnce(new Response("Proxy lost the response", { status: 502 }));
-  await changeAppearance({ themeMode: "dark" }, { kind: "immediate" });
-  expect(getAppearanceSnapshot().appearance).toStrictEqual(account.appearance);
+  await update({ themeMode: "dark" }, { kind: "immediate" });
+  expect(getAppearanceSnapshot().preferences).toStrictEqual(account.preferences);
   expect(getAppearanceSnapshot().failure?.kind).toBe("unconfirmed");
-  await changeAppearance({ themeMode: "dark" }, { kind: "immediate" });
+  await update({ themeMode: "dark" }, { kind: "immediate" });
   expect(fetch).toHaveBeenCalledOnce();
   queryClient.clear();
 });
 
 it("keeps guest changes entirely in the browser", async () => {
-  const { changeAppearance, queryClient, invalidate } = renderChangeHook(true);
+  const { update, queryClient, invalidate } = renderChangeHook(true);
   const fetch = vi.spyOn(globalThis, "fetch");
-  await changeAppearance({ themeMode: "dark" }, { kind: "immediate" });
-  expect(getAppearanceSnapshot().appearance.themeMode).toBe("dark");
+  await update({ themeMode: "dark" }, { kind: "immediate" });
+  expect(getAppearanceSnapshot().preferences.themeMode).toBe("dark");
   expect(fetch).not.toHaveBeenCalled();
   expect(invalidate).not.toHaveBeenCalled();
   queryClient.clear();
 });
 
 it("applies no acknowledgement that arrives after the session ended", async () => {
-  const { changeAppearance, queryClient, account } = renderChangeHook();
+  const { update, queryClient, account } = renderChangeHook();
   const pending = Promise.withResolvers<Response>();
   const fetch = vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
-  const changing = changeAppearance({ themeMode: "dark" }, { kind: "immediate" });
+  const changing = update({ themeMode: "dark" }, { kind: "immediate" });
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-  expect(getAppearanceSnapshot().appearance.themeMode).toBe("dark");
+  expect(getAppearanceSnapshot().preferences.themeMode).toBe("dark");
   leaveSession(queryClient, "/sign-in");
   pending.resolve(
     Response.json({
       json: {
         ...account,
-        appearance: { ...account.appearance, themeMode: "dark", brandColor: "#ce2854" },
+        preferences: {
+          ...account.preferences,
+          themeMode: "dark",
+          tokens: {
+            ...account.preferences.tokens,
+            colors: { ...account.preferences.tokens.colors, primary: "#ce2854" },
+          },
+        },
       },
     }),
   );
@@ -465,13 +521,15 @@ it("applies no acknowledgement that arrives after the session ended", async () =
     isChanging: false,
     failure: undefined,
   });
-  expect(getAppearanceSnapshot().appearance.brandColor).toBe(account.appearance.brandColor);
+  expect(getAppearanceSnapshot().preferences.tokens.colors.primary).toBe(
+    account.preferences.tokens.colors.primary,
+  );
   expect(startPageLoad).toHaveBeenCalledExactlyOnceWith("/sign-in");
   queryClient.clear();
 });
 
 it("does not let a fast save replace the old page before the transition takes its snapshot", async () => {
-  const { changeAppearance, queryClient, account } = renderChangeHook();
+  const { update, queryClient, account } = renderChangeHook();
   const updated = Promise.withResolvers<void>();
   const ready = Promise.withResolvers<void>();
   const finished = Promise.withResolvers<void>();
@@ -500,21 +558,21 @@ it("does not let a fast save replace the old page before the transition takes it
   });
   vi.spyOn(globalThis, "fetch").mockResolvedValue(
     Response.json({
-      json: { ...account, appearance: { ...account.appearance, themeMode: "dark" } },
+      json: { ...account, preferences: { ...account.preferences, themeMode: "dark" } },
     }),
   );
-  const changing = changeAppearance({ themeMode: "dark" }, { kind: "expand" });
-  await vi.waitFor(() => expect(getCachedAccount(queryClient)?.appearance.themeMode).toBe("dark"));
-  expect(getAppearanceSnapshot().appearance.themeMode).toBe("system");
-  const update = start.mock.calls[0]?.[0];
-  if (!update) {
+  const changing = update({ themeMode: "dark" }, { kind: "expand" });
+  await vi.waitFor(() => expect(getCachedAccount(queryClient)?.preferences.themeMode).toBe("dark"));
+  expect(getAppearanceSnapshot().preferences.themeMode).toBe("system");
+  const transitionUpdate = start.mock.calls[0]?.[0];
+  if (!transitionUpdate) {
     throw new Error("Expected a transition update");
   }
-  update();
+  transitionUpdate();
   updated.resolve();
   ready.resolve();
   finished.resolve();
   await changing;
-  expect(getAppearanceSnapshot().appearance.themeMode).toBe("dark");
+  expect(getAppearanceSnapshot().preferences.themeMode).toBe("dark");
   queryClient.clear();
 });

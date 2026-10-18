@@ -136,7 +136,7 @@ components:
 
 # Design System: Tenon Admin
 
-The frontmatter tokens describe Tenon Original in light mode. `THEME_PROFILES` (`src/lib/constants/theme-profile.constants.ts`), each preset's folder in `src/lib/theme-profiles/<id>/` (its values and its `styles/<id>.css`) and the `.dark` block in `src/styles/foundation.css` own the other three themes and dark mode.
+The frontmatter tokens describe Tenon Original in light mode. `TENON_THEME_PRESETS` (`src/lib/constants/theme-profile.constants.ts`) and each preset's data in `src/lib/theme-profiles/<id>/` supply finite values; shared `src/styles/appearance.css` consumes them. `src/styles/foundation.css` owns shared light/dark defaults, and `src/styles/appearance-fonts.css` registers static Latin faces.
 
 This file states what the Admin looks like. Behaviour (state, persistence, data flow, focus ownership, URLs, queries and gestures) lives in the [Admin application rules](../../docs/admin/application.md), [Lists](../../docs/admin/lists.md), [Table UI](../../docs/admin/table-ui.md) and [Management actions](../../docs/admin/management-actions.md); each section below links to its owner.
 
@@ -192,7 +192,7 @@ A paired neutral/material scale with five original colour roles. Frontmatter rec
 
 ### Complete appearance systems
 
-The finite catalogue is [THEME_PROFILES](src/lib/constants/theme-profile.constants.ts); IDs are tenon-original, native-desk, baseline and enterprise-grid. Keep functional sticky-column/drag/selection/focus cues even in flat themes.
+The finite catalogue is [TENON_THEME_PRESETS](src/lib/constants/theme-profile.constants.ts); `TenonConfigProvider` applies its source-independent token and component values. IDs are tenon-original, native-desk, baseline and enterprise-grid. Keep functional sticky-column/drag/selection/focus cues even in flat themes.
 
 | Theme                         | Presentation and English type                                                            | Preset base radius                                   |
 | ----------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------- |

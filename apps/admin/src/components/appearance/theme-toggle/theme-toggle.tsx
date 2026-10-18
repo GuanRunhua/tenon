@@ -4,6 +4,7 @@ import { useRef } from "react";
 import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useTenonConfig } from "#/components/tenon/tenon-config-provider/hooks/use-tenon-config.ts";
 import { Button } from "#/components/ui/button.tsx";
 import {
   Tooltip,
@@ -11,8 +12,8 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
-import { useAppearance } from "#/hooks/use-appearance.ts";
-import { useChangeAppearance } from "#/hooks/use-change-appearance.ts";
+import { usePreferenceEditor } from "#/hooks/use-preference-editor.ts";
+import { usePreferences } from "#/hooks/use-preferences.ts";
 import { THEME_TRANSITION_DURATION } from "#/lib/constants/appearance.constants.ts";
 
 const THEME_TOGGLE_STYLE: CSSProperties & Record<"--theme-duration", string> = {
@@ -22,12 +23,15 @@ const THEME_TOGGLE_STYLE: CSSProperties & Record<"--theme-duration", string> = {
 // The shared switch preserves keyboard focus while previewing and saving an explicit light/dark choice.
 export function ThemeToggle() {
   const { t } = useTranslation(["common"]);
-  const { appearance, isDark, isChanging, failure } = useAppearance();
-  const { changeAppearance } = useChangeAppearance();
+  const preferences = usePreferences((state) => state.preferences);
+  const isChanging = usePreferences((state) => state.isChanging);
+  const failure = usePreferences((state) => state.failure);
+  const isDark = useTenonConfig().themeMode === "dark";
+  const { update } = usePreferenceEditor();
   const ref = useRef<HTMLElement>(null);
   const isReloadRequired = failure !== undefined && failure.kind !== "rejected";
   let tip = t("appearance.darkMode");
-  if (appearance.themeMode === "system") {
+  if (preferences.themeMode === "system") {
     tip = t(isDark ? "appearance.systemDark" : "appearance.systemLight");
   }
   return (
@@ -45,11 +49,11 @@ export function ThemeToggle() {
                 checked={isDark}
                 readOnly={isChanging || isReloadRequired}
                 aria-disabled={isChanging || isReloadRequired}
-                aria-description={appearance.themeMode === "system" ? tip : undefined}
+                aria-description={preferences.themeMode === "system" ? tip : undefined}
                 aria-busy={isChanging}
                 onCheckedChange={(isChecked) => {
                   const rect = ref.current?.getBoundingClientRect();
-                  void changeAppearance(
+                  void update(
                     { themeMode: isChecked ? "dark" : "light" },
                     {
                       kind: isChecked ? "expand" : "shrink",

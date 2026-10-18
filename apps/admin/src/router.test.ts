@@ -6,7 +6,7 @@ import { TABS_STORAGE_KEY } from "#/lib/constants/tabs.constants.ts";
 import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS, TenonCommunicationException, TenonRemoteException } from "@tenon/exceptions";
 
 import { getRouter } from "./router.tsx";
@@ -45,7 +45,7 @@ const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
   lastSignInAt: null,
   isPasswordSetupRequired: false,
   isSuperAdmin: false,
-  appearance: appearanceSchema.parse({}),
+  preferences: preferencesSchema.parse({}),
   locale: "zh-CN",
   permissions: [],
 };
@@ -102,9 +102,9 @@ async function expectSessionLeft(storage: Map<string, string>, href: string) {
   await vi.waitFor(() => expect(startPageLoad).toHaveBeenCalled());
   expect(startPageLoad.mock.calls).toStrictEqual([[href]]);
   expect(storage.has(TABS_STORAGE_KEY)).toBe(false);
-  const appearance = vi.mocked(applyAccountAppearance).mock;
-  expect(appearance.lastCall).toStrictEqual([null]);
-  expect(appearance.invocationCallOrder.at(-1)).toBeLessThan(
+  const preferences = vi.mocked(applyAccountAppearance).mock;
+  expect(preferences.lastCall).toStrictEqual([null]);
+  expect(preferences.invocationCallOrder.at(-1)).toBeLessThan(
     startPageLoad.mock.invocationCallOrder[0] ?? 0,
   );
 }
@@ -126,7 +126,7 @@ describe("current-user route context", () => {
       lastSignInAt: null,
       isPasswordSetupRequired: false,
       isSuperAdmin: false,
-      appearance: appearanceSchema.parse({}),
+      preferences: preferencesSchema.parse({}),
       locale: "zh-CN",
       permissions: [],
     };
@@ -165,7 +165,7 @@ describe("current-user route context", () => {
       lastSignInAt: null,
       isPasswordSetupRequired: false,
       isSuperAdmin: false,
-      appearance: appearanceSchema.parse({}),
+      preferences: preferencesSchema.parse({}),
       locale: "zh-CN",
       permissions: [],
     };
@@ -287,7 +287,7 @@ it("applies account language over browser memory and refreshes route context fro
     lastSignInAt: null,
     isPasswordSetupRequired: false,
     isSuperAdmin: false,
-    appearance: appearanceSchema.parse({}),
+    preferences: preferencesSchema.parse({}),
     locale: "en",
     permissions: [],
   };
@@ -707,7 +707,8 @@ it("preserves a pending account's browser theme through revalidation and applies
   const router = createClientRouter("/password-setup");
   const { APPEARANCE_CACHE_VERSION, DEFAULT_BRAND_COLORS } =
     await import("#/lib/constants/appearance.constants.ts");
-  const { getAppearanceSnapshot } = await import("#/lib/instances/appearance.instance.ts");
+  const { getAppearanceSnapshot, initializePreferences } =
+    await import("#/lib/instances/appearance.instance.ts");
   const { setCachedAccount } = await import("#/lib/apis/account/me.api.ts");
   const pending = { ...ACCOUNT, isPasswordSetupRequired: true };
   vi.stubGlobal("localStorage", {
@@ -730,15 +731,16 @@ it("preserves a pending account's browser theme through revalidation and applies
       style: { colorScheme: "", setProperty: () => {}, removeProperty: () => {}, fontSize: "" },
     },
   });
+  initializePreferences();
   vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ json: pending }));
   await router.load();
-  expect(getAppearanceSnapshot().appearance.themeMode).toBe("dark");
+  expect(getAppearanceSnapshot().preferences.themeMode).toBe("dark");
   expect(getAppearanceSnapshot().canSave).toBe(false);
   await router.invalidate();
-  expect(getAppearanceSnapshot().appearance.themeMode).toBe("dark");
+  expect(getAppearanceSnapshot().preferences.themeMode).toBe("dark");
   setCachedAccount(router.options.context.queryClient, ACCOUNT);
   await router.invalidate();
   expect(getAppearanceSnapshot().canSave).toBe(true);
-  expect(getAppearanceSnapshot().appearance).toStrictEqual(ACCOUNT.appearance);
+  expect(getAppearanceSnapshot().preferences).toStrictEqual(ACCOUNT.preferences);
   router.options.context.queryClient.clear();
 });

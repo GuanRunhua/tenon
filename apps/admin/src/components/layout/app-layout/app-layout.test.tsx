@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 
 import { Field } from "@base-ui/react/field";
@@ -20,6 +19,8 @@ import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
+// @vitest-environment jsdom
+import { PreferenceConfigProvider } from "#/components/appearance/preference-config-provider/preference-config-provider.tsx";
 import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { PageContainer } from "#/components/layout/page-container/page-container.tsx";
@@ -32,11 +33,14 @@ import { Input } from "#/components/ui/input.tsx";
 import { usePageTabsStore } from "#/hooks/use-page-tabs.ts";
 import { getCachedAccount, setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
-import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
+import {
+  applyAccountAppearance,
+  getAppearanceSnapshot,
+} from "#/lib/instances/appearance.instance.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { createSearchConfig, VALUE_TYPES } from "@tenon/contracts";
 import { defineAbilityFor } from "@tenon/contracts/permissions";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 import type { LayoutPreferences } from "@tenon/contracts/schemas";
 
 import { AppLayout } from "./app-layout.tsx";
@@ -284,7 +288,7 @@ async function mountFrame(
     isSuperAdmin: false,
     permissions: ["user.read", "role.read"],
     locale: "en",
-    appearance: appearanceSchema.parse({ themeMode: "light", layout }),
+    preferences: preferencesSchema.parse({ themeMode: "light", layout }),
   };
   setCachedAccount(queryClient, account);
   applyAccountAppearance(account);
@@ -437,13 +441,15 @@ async function mountFrame(
     root?.render(
       <QueryClientProvider client={queryClient}>
         <I18nextProvider i18n={i18n}>
-          <RouterProvider router={router} />
+          <PreferenceConfigProvider>
+            <RouterProvider router={router} />
+          </PreferenceConfigProvider>
         </I18nextProvider>
       </QueryClientProvider>,
     ),
   );
-  async function setAppearance(patch: Parameters<typeof appearanceSchema.parse>[0]) {
-    account = { ...account, appearance: appearanceSchema.parse(patch) };
+  async function setAppearance(patch: Parameters<typeof preferencesSchema.parse>[0]) {
+    account = { ...account, preferences: preferencesSchema.parse(patch) };
     await act(async () => {
       setCachedAccount(queryClient, account);
       applyAccountAppearance(account);
@@ -451,8 +457,8 @@ async function mountFrame(
   }
   async function setLayout(patch: Partial<LayoutPreferences>) {
     await setAppearance({
-      ...account.appearance,
-      layout: { ...account.appearance.layout, ...patch },
+      ...account.preferences,
+      layout: { ...account.preferences.layout, ...patch },
     });
   }
   return {
@@ -536,10 +542,13 @@ it("keeps a dirty validated form, focus, real tabs and full URL through every mo
     expect(fixture.mounted).toHaveBeenCalledOnce();
   }
   await fixture.setAppearance({
-    ...fixture.frame().appearance,
+    ...getAppearanceSnapshot().preferences,
     themeMode: "light",
-    themeProfile: "enterprise-grid",
-    fontSize: 20,
+    themePreset: "enterprise-grid",
+    tokens: {
+      ...getAppearanceSnapshot().preferences.tokens,
+      typography: { ...getAppearanceSnapshot().preferences.tokens.typography, rootFontSizePx: 20 },
+    },
   });
   expect(fixture.container.querySelector("[data-form-field] input")).toBe(input);
   expect(input.value).toBe("x");
@@ -834,7 +843,10 @@ it("gates the existing auxiliary close while retaining Home and the mounted sess
 
 it("binds desktop sidebar text inside its local appearance region", async () => {
   const fixture = await mountFrame();
-  await fixture.setAppearance({ ...fixture.frame().appearance, isDarkSidebarEnabled: true });
+  await fixture.setAppearance({
+    ...getAppearanceSnapshot().preferences,
+    layout: { ...getAppearanceSnapshot().preferences.layout, isDarkSidebarEnabled: true },
+  });
   const sidebar = fixture.container.querySelector<HTMLElement>('[data-slot="sidebar-container"]');
   expect(document.documentElement.classList.contains("dark")).toBe(false);
   expect(sidebar?.dataset.appearanceRegion).toBe("dark");
@@ -845,7 +857,10 @@ it("binds desktop sidebar text inside its local appearance region", async () => 
 
 it("owns floating and drawer portals, dismisses on Escape and anchor exit, and preserves saved pin", async () => {
   const fixture = await mountFrame({ navigationMode: "vertical-mix", subpanelWidth: 288 });
-  await fixture.setAppearance({ ...fixture.frame().appearance, isDarkSidebarEnabled: true });
+  await fixture.setAppearance({
+    ...getAppearanceSnapshot().preferences,
+    layout: { ...getAppearanceSnapshot().preferences.layout, isDarkSidebarEnabled: true },
+  });
   const trigger = fixture.container.querySelector<HTMLElement>('[data-nav-entry="section:system"]');
   if (!trigger) {
     throw new Error("Expected primary rail trigger");
@@ -987,9 +1002,9 @@ it("saves pin/unpin through the actual preference mutation and keeps URL, store 
   }
   const saved = {
     ...account,
-    appearance: {
-      ...account.appearance,
-      layout: { ...account.appearance.layout, isSubpanelPinned: true },
+    preferences: {
+      ...account.preferences,
+      layout: { ...account.preferences.layout, isSubpanelPinned: true },
     },
   };
   const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({ json: saved }));
@@ -1015,7 +1030,7 @@ it("saves pin/unpin through the actual preference mutation and keeps URL, store 
       ? request.clone()
       : new Request(new URL(String(request), window.location.href), fetch.mock.calls[0]?.[1]);
   expect(await encodedRequest.json()).toEqual({ json: { layout: { isSubpanelPinned: true } } });
-  expect(getCachedAccount(fixture.queryClient)?.appearance.layout.isSubpanelPinned).toBe(true);
+  expect(getCachedAccount(fixture.queryClient)?.preferences.layout.isSubpanelPinned).toBe(true);
   expect(fixture.frame().isPanelPinned).toBe(true);
   expect(fixture.tabs()).toBe(store);
   expect(document.activeElement).toBe(
@@ -1024,9 +1039,9 @@ it("saves pin/unpin through the actual preference mutation and keeps URL, store 
   expect(fixture.router.state.location.href).toBe("/users?q=retained");
   const unpinned = {
     ...saved,
-    appearance: {
-      ...saved.appearance,
-      layout: { ...saved.appearance.layout, isSubpanelPinned: false },
+    preferences: {
+      ...saved.preferences,
+      layout: { ...saved.preferences.layout, isSubpanelPinned: false },
     },
   };
   fetch.mockResolvedValueOnce(Response.json({ json: unpinned }));
@@ -1210,7 +1225,10 @@ it("retires actual same-href navigation and mode round trips while profile edits
   await act(async () => trigger?.click());
   const store = fixture.tabs();
   const input = fixture.container.querySelector<HTMLInputElement>("[data-form-field] input");
-  await fixture.setAppearance({ ...fixture.frame().appearance, themeProfile: "enterprise-grid" });
+  await fixture.setAppearance({
+    ...getAppearanceSnapshot().preferences,
+    themePreset: "enterprise-grid",
+  });
   expect(fixture.frame().isPanelFloating).toBe(true);
   expect(fixture.container.querySelector("[data-form-field] input")).toBe(input);
   const before = fixture.router.state.resolvedLocation?.state.__TSR_key;
@@ -1337,6 +1355,30 @@ it("keeps an outside input and a new route h1 focused when floating navigation c
   expect(document.activeElement).toBe(trigger);
 });
 
+it("keeps later focus when pinning follows an unrelated floating close", async () => {
+  const fixture = await mountFrame({ navigationMode: "vertical-mix" });
+  seedNativePreventScrollFocus();
+  const trigger = fixture.container.querySelector<HTMLElement>('[data-nav-entry="section:system"]');
+  await act(async () => {
+    trigger?.focus();
+    trigger?.click();
+  });
+  expect(fixture.frame().isPanelFloating).toBe(true);
+  await act(async () => {
+    trigger?.click();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  });
+  expect(fixture.frame().isPanelFloating).toBe(false);
+  const input = fixture.container.querySelector<HTMLElement>("[data-form-field] input");
+  if (!input) {
+    throw new Error("Expected actual outside input");
+  }
+  input.focus();
+  await fixture.setLayout({ isSubpanelPinned: true });
+  expect(fixture.frame().isPanelPinned).toBe(true);
+  expect(document.activeElement).toBe(input);
+});
+
 async function searchShortcut() {
   await act(async () =>
     window.dispatchEvent(
@@ -1359,10 +1401,13 @@ async function searchInput(value: string) {
 it("keeps hidden search available with Meta/Ctrl K, includes actual overview and deep pages, and handles primitive keyboard navigation", async () => {
   const fixture = await mountFrame({ navigationMode: "horizontal" });
   await fixture.setAppearance({
-    ...fixture.frame().appearance,
-    isNavigationSearchVisible: false,
-    isThemeSwitchVisible: false,
-    isLanguageSwitchVisible: false,
+    ...getAppearanceSnapshot().preferences,
+    layout: {
+      ...getAppearanceSnapshot().preferences.layout,
+      isNavigationSearchVisible: false,
+      isThemeSwitchVisible: false,
+      isLanguageSwitchVisible: false,
+    },
   });
   const header = fixture.container.querySelector("header");
   expect(header?.querySelector('[aria-label="Search pages"]')).toBeNull();
@@ -1475,11 +1520,14 @@ it("returns cancelled search to its original connected focus and retires open se
 it("confirms whole reset through the actual Sheet ACK without resetting dirty business Form, Query, tabs or full URL", async () => {
   const fixture = await mountFrame({ scrollMode: "layout", isFooterVisible: true }, true);
   await fixture.setAppearance({
-    ...fixture.frame().appearance,
-    themeProfile: "enterprise-grid",
-    fontSize: 14,
-    radius: 0,
+    ...getAppearanceSnapshot().preferences,
+    themePreset: "enterprise-grid",
     form: { layout: "inline", hasColon: false },
+    tokens: {
+      ...getAppearanceSnapshot().preferences.tokens,
+      typography: { ...getAppearanceSnapshot().preferences.tokens.typography, rootFontSizePx: 14 },
+      radius: { ...getAppearanceSnapshot().preferences.tokens.radius, basePx: 0 },
+    },
   });
   const input = fixture.container.querySelector<HTMLInputElement>("[data-form-field] input");
   if (!input) {
@@ -1501,7 +1549,7 @@ it("confirms whole reset through the actual Sheet ACK without resetting dirty bu
   const request = vi
     .spyOn(globalThis, "fetch")
     .mockResolvedValue(
-      Response.json({ json: { ...account, appearance: appearanceSchema.parse({}) } }),
+      Response.json({ json: { ...account, preferences: preferencesSchema.parse({}) } }),
     );
   await act(async () =>
     fixture.container
@@ -1589,7 +1637,13 @@ it("associates an Auto tab-height number field with actual body height and prese
 
 it("covers real search options with the shared absolute coarse floor at root14 while keeping primitive selection", async () => {
   const fixture = await mountFrame();
-  await fixture.setAppearance({ ...fixture.frame().appearance, fontSize: 14 });
+  await fixture.setAppearance({
+    ...getAppearanceSnapshot().preferences,
+    tokens: {
+      ...getAppearanceSnapshot().preferences.tokens,
+      typography: { ...getAppearanceSnapshot().preferences.tokens.typography, rootFontSizePx: 14 },
+    },
+  });
   await searchShortcut();
   await searchInput("Users");
   const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')].filter(

@@ -2,9 +2,11 @@ import { z } from "zod";
 
 import { APPEARANCE_CACHE_VERSION } from "#/lib/constants/appearance.constants.ts";
 import { deriveColorCore } from "#/lib/utils/color-core.util.ts";
-import type { Appearance } from "@tenon/contracts/schemas";
+import type { ThemeMode } from "@tenon/contracts/schemas";
 
-type AppearanceCache = Pick<Appearance, "themeMode" | "brandColor"> & {
+type AppearanceCache = {
+  themeMode: ThemeMode;
+  brandColor: string;
   version: number;
   css: ReturnType<typeof deriveColorCore>["css"];
 };

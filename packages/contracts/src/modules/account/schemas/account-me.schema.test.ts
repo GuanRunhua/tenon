@@ -5,7 +5,7 @@ import { PERMISSIONS } from "#/permissions/constants/permission-catalog.constant
 import type { Permission } from "#/permissions/constants/permission-catalog.constants.ts";
 
 import { accountMeOutputSchema } from "./account-me.schema.ts";
-import { appearanceSchema } from "./preferences.schema.ts";
+import { preferencesSchema } from "./preferences.schema.ts";
 
 const ACCOUNT = {
   id: "019a17e4-3c4b-7000-8000-000000000001",
@@ -15,7 +15,7 @@ const ACCOUNT = {
   isPasswordSetupRequired: false,
   isSuperAdmin: false,
   locale: "en",
-  appearance: appearanceSchema.parse({}),
+  preferences: preferencesSchema.parse({}),
 };
 
 it("requires the explicit permission list for both ordinary and super-administrator accounts", () => {
@@ -43,7 +43,17 @@ it("rejects unknown permission keys instead of granting them", () => {
 
 it("accepts the expanded radius in complete account reads and rejects values outside its integer grid", () => {
   for (const radius of [0, 18, 24]) {
-    const account = { ...ACCOUNT, permissions: [], appearance: { ...ACCOUNT.appearance, radius } };
+    const account = {
+      ...ACCOUNT,
+      permissions: [],
+      preferences: {
+        ...ACCOUNT.preferences,
+        tokens: {
+          ...ACCOUNT.preferences.tokens,
+          radius: { ...ACCOUNT.preferences.tokens.radius, basePx: radius },
+        },
+      },
+    };
     expect(accountMeOutputSchema.parse(account)).toStrictEqual(account);
   }
   const invalid = [26, -2, 1, 1.5];
@@ -53,7 +63,13 @@ it("accepts the expanded radius in complete account reads and rejects values out
       accountMeOutputSchema.safeParse({
         ...ACCOUNT,
         permissions: [],
-        appearance: { ...ACCOUNT.appearance, radius },
+        preferences: {
+          ...ACCOUNT.preferences,
+          tokens: {
+            ...ACCOUNT.preferences.tokens,
+            radius: { ...ACCOUNT.preferences.tokens.radius, basePx: radius },
+          },
+        },
       }).success,
     ).toBe(false);
   }

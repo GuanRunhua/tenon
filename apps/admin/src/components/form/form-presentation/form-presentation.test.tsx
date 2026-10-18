@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { Field } from "@base-ui/react/field";
 import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { act } from "react";
@@ -7,6 +6,8 @@ import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
+// @vitest-environment jsdom
+import { PreferenceConfigProvider } from "#/components/appearance/preference-config-provider/preference-config-provider.tsx";
 import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { Input } from "#/components/ui/input.tsx";
@@ -176,7 +177,9 @@ async function mount(profile: Parameters<typeof FormPresentation>[0]["profile"] 
   await act(async () =>
     root?.render(
       <I18nextProvider i18n={i18n}>
-        <Draft />
+        <PreferenceConfigProvider>
+          <Draft />
+        </PreferenceConfigProvider>
       </I18nextProvider>,
     ),
   );
@@ -188,7 +191,7 @@ it("resolves each property from explicit declaration, sparse account intent and 
     applyAccountAppearance({
       id: "one",
       isPasswordSetupRequired: false,
-      appearance: {
+      preferences: {
         ...DEFAULT_APPEARANCE,
         form: {
           layout: "inline",
@@ -235,7 +238,7 @@ it("keeps the input, dirty value, validation feedback and focus through narrow c
     applyAccountAppearance({
       id: "one",
       isPasswordSetupRequired: false,
-      appearance: {
+      preferences: {
         ...DEFAULT_APPEARANCE,
         form: { requiredMark: "tag", labelWrap: "ellipsis", hasColon: false },
       },
@@ -268,7 +271,7 @@ it("preserves explicit default and personal false intents, then drops personal c
     applyAccountAppearance({
       id: "one",
       isPasswordSetupRequired: false,
-      appearance: { ...DEFAULT_APPEARANCE, form: { size: "large", hasColon: false } },
+      preferences: { ...DEFAULT_APPEARANCE, form: { size: "large", hasColon: false } },
     }),
   );
   const field = document.querySelector<HTMLElement>("[data-form-field]");
@@ -278,7 +281,7 @@ it("preserves explicit default and personal false intents, then drops personal c
     applyAccountAppearance({
       id: "pending",
       isPasswordSetupRequired: true,
-      appearance: { ...DEFAULT_APPEARANCE, form: { size: "large", hasColon: false } },
+      preferences: { ...DEFAULT_APPEARANCE, form: { size: "large", hasColon: false } },
     }),
   );
   expect(field?.dataset.formSize).toBe("medium");
@@ -329,10 +332,12 @@ it("labels a compound choice group without replacing each member's own name", as
   await act(async () =>
     root?.render(
       <I18nextProvider i18n={createI18n()}>
-        <FormField label="Members" required isGroup>
-          <Checkbox aria-label="First person" />
-          <Checkbox aria-label="Second person" />
-        </FormField>
+        <PreferenceConfigProvider>
+          <FormField label="Members" required isGroup>
+            <Checkbox aria-label="First person" />
+            <Checkbox aria-label="Second person" />
+          </FormField>
+        </PreferenceConfigProvider>
       </I18nextProvider>,
     ),
   );
@@ -399,7 +404,7 @@ it("counts inline marks, colon, gaps and declared control minima, then restores 
     applyAccountAppearance({
       id: "one",
       isPasswordSetupRequired: false,
-      appearance: { ...DEFAULT_APPEARANCE, form: { requiredMark: "hidden" } },
+      preferences: { ...DEFAULT_APPEARANCE, form: { requiredMark: "hidden" } },
     }),
   );
   const input = document.querySelector<HTMLInputElement>("input");
@@ -417,7 +422,7 @@ it("counts inline marks, colon, gaps and declared control minima, then restores 
     applyAccountAppearance({
       id: "one",
       isPasswordSetupRequired: false,
-      appearance: { ...DEFAULT_APPEARANCE, form: { requiredMark: "tag" } },
+      preferences: { ...DEFAULT_APPEARANCE, form: { requiredMark: "tag" } },
     }),
   );
   expect(field.dataset.formEffectiveLayout).toBe("stacked");
@@ -442,7 +447,7 @@ it("remeasures marker and colon intent without a resize notification", async () 
     applyAccountAppearance({
       id: "one",
       isPasswordSetupRequired: false,
-      appearance: { ...DEFAULT_APPEARANCE, form: { requiredMark: "tag" } },
+      preferences: { ...DEFAULT_APPEARANCE, form: { requiredMark: "tag" } },
     }),
   );
   expect(field?.dataset.formEffectiveLayout).toBe("stacked");
@@ -450,7 +455,7 @@ it("remeasures marker and colon intent without a resize notification", async () 
     applyAccountAppearance({
       id: "one",
       isPasswordSetupRequired: false,
-      appearance: { ...DEFAULT_APPEARANCE, form: { requiredMark: "hidden", hasColon: false } },
+      preferences: { ...DEFAULT_APPEARANCE, form: { requiredMark: "hidden", hasColon: false } },
     }),
   );
   expect(field?.dataset.formEffectiveLayout).toBe("inline");
@@ -480,9 +485,11 @@ it.each(["themeProfile", "fontSize"] as const)(
       applyAccountAppearance({
         id: "one",
         isPasswordSetupRequired: false,
-        appearance: {
+        preferences: {
           ...DEFAULT_APPEARANCE,
-          ...(property === "themeProfile" ? { themeProfile: "native-desk" } : { fontSize: 20 }),
+          ...(property === "themeProfile"
+            ? { themePreset: "native-desk" }
+            : { tokens: { ...DEFAULT_APPEARANCE.tokens, typography: { rootFontSizePx: 20 } } }),
         },
       }),
     );
@@ -539,18 +546,20 @@ it("associates invalid compound feedback and required/help descriptions only wit
   await act(async () =>
     root?.render(
       <I18nextProvider i18n={createI18n()}>
-        <FormField
-          label="Members"
-          required
-          isGroup
-          invalid
-          disabled
-          aria-describedby="members-help"
-          error="Choose a member"
-        >
-          <p id="members-help">Select from this page</p>
-          <Checkbox aria-label="First person" />
-        </FormField>
+        <PreferenceConfigProvider>
+          <FormField
+            label="Members"
+            required
+            isGroup
+            invalid
+            disabled
+            aria-describedby="members-help"
+            error="Choose a member"
+          >
+            <p id="members-help">Select from this page</p>
+            <Checkbox aria-label="First person" />
+          </FormField>
+        </PreferenceConfigProvider>
       </I18nextProvider>,
     ),
   );
@@ -624,25 +633,27 @@ it("leaves nested Select portal focus and Escape with the original popup owner",
   await act(async () =>
     root?.render(
       <I18nextProvider i18n={createI18n()}>
-        <FormPresentation profile={{ labelWrap: "ellipsis" }}>
-          <FormField label="Long name" required>
-            <Select
-              defaultValue="one"
-              items={[
-                { value: "one", label: "First" },
-                { value: "two", label: "Second" },
-              ]}
-            >
-              <SelectTrigger aria-label="Long name">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="one">First</SelectItem>
-                <SelectItem value="two">Second</SelectItem>
-              </SelectContent>
-            </Select>
-          </FormField>
-        </FormPresentation>
+        <PreferenceConfigProvider>
+          <FormPresentation profile={{ labelWrap: "ellipsis" }}>
+            <FormField label="Long name" required>
+              <Select
+                defaultValue="one"
+                items={[
+                  { value: "one", label: "First" },
+                  { value: "two", label: "Second" },
+                ]}
+              >
+                <SelectTrigger aria-label="Long name">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="one">First</SelectItem>
+                  <SelectItem value="two">Second</SelectItem>
+                </SelectContent>
+              </Select>
+            </FormField>
+          </FormPresentation>
+        </PreferenceConfigProvider>
       </I18nextProvider>,
     ),
   );

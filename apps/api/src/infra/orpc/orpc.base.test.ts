@@ -6,7 +6,7 @@ import { users } from "#/infra/db/schema/auth.table.ts";
 import { createLogger } from "#/infra/log/logger.factory.ts";
 import { createAuthRequest, createTestRuntime, getSessionCookie } from "#test/runtime.ts";
 import { PERMISSIONS } from "@tenon/contracts/permissions";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 
 import { os } from "./orpc.base.ts";
 
@@ -46,7 +46,7 @@ it("resolves permissions from the fresh session and carries them into the proced
       isPasswordSetupRequired: context.actor.isPasswordSetupRequired,
       isSuperAdmin: context.actor.isSuperAdmin,
       locale: "en",
-      appearance: appearanceSchema.parse({}),
+      preferences: preferencesSchema.parse({}),
       permissions: [...context.permissions],
       lastSignInAt: context.actor.lastSignInAt?.toISOString() ?? null,
     };

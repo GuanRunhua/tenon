@@ -4,21 +4,22 @@ import { useTranslation } from "react-i18next";
 
 import { useOptionalAppFrame } from "#/components/layout/app-layout/hooks/use-app-frame.ts";
 import { RadioGroup } from "#/components/ui/radio-group.tsx";
-import { useAppearance } from "#/hooks/use-appearance.ts";
-import type { useChangeAppearance } from "#/hooks/use-change-appearance.ts";
+import type { usePreferenceEditor } from "#/hooks/use-preference-editor.ts";
+import { usePreferences } from "#/hooks/use-preferences.ts";
 import { layoutPreferencesFieldsSchema } from "@tenon/contracts/schemas";
 
 import { NAVIGATION_LAYOUT_TILES } from "../../constants/settings-sheet.constants.ts";
 
 type NavigationLayoutPickerProps = {
-  change: ReturnType<typeof useChangeAppearance>;
+  change: ReturnType<typeof usePreferenceEditor>;
   isReloadRequired: boolean;
 };
 
 // These decorative frames project the same six saved modes; RadioGroup retains keyboard selection.
 export function NavigationLayoutPicker({ change, isReloadRequired }: NavigationLayoutPickerProps) {
   const { t } = useTranslation(["common"]);
-  const { appearance, isChanging } = useAppearance();
+  const preferences = usePreferences((state) => state.preferences);
+  const isChanging = usePreferences((state) => state.isChanging);
   const frame = useOptionalAppFrame();
   const noteId = useId();
   return (
@@ -27,11 +28,11 @@ export function NavigationLayoutPicker({ change, isReloadRequired }: NavigationL
         className="settings-navigation-grid mt-1.5 mb-2 grid grid-cols-3 gap-x-2.5 gap-y-3"
         aria-label={t("settings.navigationMode")}
         aria-describedby={frame?.isMobile ? noteId : undefined}
-        value={appearance.layout.navigationMode}
+        value={preferences.layout.navigationMode}
         readOnly={isChanging}
         disabled={isReloadRequired}
         onValueChange={(value) =>
-          void change.changeAppearance(
+          void change.update(
             {
               layout: {
                 navigationMode: layoutPreferencesFieldsSchema.shape.navigationMode.parse(value),

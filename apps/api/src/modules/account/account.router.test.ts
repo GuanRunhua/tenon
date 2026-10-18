@@ -13,7 +13,7 @@ import {
   TEST_ORIGIN,
 } from "#test/runtime.ts";
 import { PERMISSIONS } from "@tenon/contracts/permissions";
-import { appearanceSchema, USER_STATUS } from "@tenon/contracts/schemas";
+import { preferencesSchema, USER_STATUS } from "@tenon/contracts/schemas";
 
 let runtime: ReturnType<typeof createTestRuntime>;
 
@@ -105,7 +105,7 @@ it("signs in a database-generated user and returns only the account contract fie
     name: user.name,
     isSuperAdmin: false,
     isPasswordSetupRequired: false,
-    appearance: appearanceSchema.parse({}),
+    preferences: preferencesSchema.parse({}),
     locale: "en",
     permissions: [],
     lastSignInAt: expect.any(String),
@@ -123,7 +123,7 @@ it("returns all permissions for a super administrator and refreshes them through
     isSuperAdmin: true,
     isPasswordSetupRequired: false,
     locale: "en",
-    appearance: appearanceSchema.parse({}),
+    preferences: preferencesSchema.parse({}),
     permissions: [...PERMISSIONS],
     lastSignInAt: expect.any(String),
   };
@@ -132,17 +132,17 @@ it("returns all permissions for a super administrator and refreshes them through
     ...expected,
     locale: "zh-CN",
   });
-  const appearance = { ...expected.appearance, themeMode: "dark" };
+  const preferences = { ...expected.preferences, themeMode: "dark" };
   await expect(client.account.updatePreferences({ themeMode: "dark" })).resolves.toStrictEqual({
     ...expected,
     locale: "zh-CN",
-    appearance,
+    preferences,
   });
   await runtime.db.update(users).set({ isSuperAdmin: false }).where(eq(users.id, user.id));
   await expect(client.account.me()).resolves.toStrictEqual({
     ...expected,
     locale: "zh-CN",
-    appearance,
+    preferences,
     permissions: [],
     lastSignInAt: expect.any(String),
     isSuperAdmin: false,
@@ -164,7 +164,7 @@ it("rejects the same previously valid cookie after signing out", async () => {
     name: user.name,
     isSuperAdmin: false,
     isPasswordSetupRequired: false,
-    appearance: appearanceSchema.parse({}),
+    preferences: preferencesSchema.parse({}),
     locale: "en",
     permissions: [],
     lastSignInAt: expect.any(String),
@@ -325,7 +325,7 @@ it("reports pending first-password setup through account.me", async () => {
     name: user.name,
     isSuperAdmin: false,
     isPasswordSetupRequired: true,
-    appearance: appearanceSchema.parse({}),
+    preferences: preferencesSchema.parse({}),
     locale: "en",
     permissions: [],
     lastSignInAt: expect.any(String),
@@ -368,7 +368,7 @@ it("completes first-password setup, keeps the calling session and revokes the ot
     name: user.name,
     isSuperAdmin: false,
     isPasswordSetupRequired: false,
-    appearance: appearanceSchema.parse({}),
+    preferences: preferencesSchema.parse({}),
     locale: "en",
     permissions: [],
     lastSignInAt: expect.any(String),
@@ -546,7 +546,7 @@ it("creates one preference on concurrent first saves, reuses it and leaves authe
     name: user.name,
     isSuperAdmin: false,
     isPasswordSetupRequired: false,
-    appearance: appearanceSchema.parse({}),
+    preferences: preferencesSchema.parse({}),
     locale: "zh-CN",
     permissions: [],
     lastSignInAt: expect.any(String),
@@ -658,10 +658,23 @@ it("saves radius 24 through PostgreSQL and keeps it after rejecting 26", async (
   const { cookie } = await signIn();
   const client = createRpcClient(runtime.request, { cookie });
   const before = await client.account.me();
-  const expected = { ...before, appearance: { ...before.appearance, radius: 24 } };
-  await expect(client.account.updatePreferences({ radius: 24 })).resolves.toStrictEqual(expected);
+  const expected = {
+    ...before,
+    preferences: {
+      ...before.preferences,
+      tokens: {
+        ...before.preferences.tokens,
+        radius: { ...before.preferences.tokens.radius, basePx: 24 },
+      },
+    },
+  };
+  await expect(
+    client.account.updatePreferences({ tokens: { radius: { basePx: 24 } } }),
+  ).resolves.toStrictEqual(expected);
   await expect(client.account.me()).resolves.toStrictEqual(expected);
-  await expect(client.account.updatePreferences({ radius: 26 })).rejects.toMatchObject({
+  await expect(
+    client.account.updatePreferences({ tokens: { radius: { basePx: 26 } } }),
+  ).rejects.toMatchObject({
     code: "BAD_REQUEST",
   });
   await expect(client.account.me()).resolves.toStrictEqual(expected);
@@ -673,13 +686,16 @@ it("merges concurrent appearance fields, returns the full account and preserves 
   const client = createRpcClient(runtime.request, { cookie });
   const originalUser = await runtime.db.query.users.findFirst({ where: { id: user.id } });
   const defaults = await client.account.me();
-  expect(defaults.appearance).toStrictEqual(appearanceSchema.parse({}));
+  expect(defaults.preferences).toStrictEqual(preferencesSchema.parse({}));
   expect(
     await runtime.db.query.userPreferences.findMany({ where: { userId: user.id } }),
   ).toStrictEqual([]);
   await Promise.all([
     client.account.updatePreferences({ themeMode: "dark", layout: { tabs: false } }),
-    client.account.updatePreferences({ brandColor: "#d946ef", layout: { breadcrumb: false } }),
+    client.account.updatePreferences({
+      layout: { breadcrumb: false },
+      tokens: { colors: { primary: "#d946ef" } },
+    }),
     client.account.updatePreferences({
       layout: {
         tabMaxWidth: 320,
@@ -693,18 +709,21 @@ it("merges concurrent appearance fields, returns the full account and preserves 
   const expected = {
     ...defaults,
     locale: "zh-CN",
-    appearance: {
-      ...defaults.appearance,
+    preferences: {
+      ...defaults.preferences,
       themeMode: "dark",
-      brandColor: "#d946ef",
       layout: {
-        ...defaults.appearance.layout,
+        ...defaults.preferences.layout,
         tabs: false,
         breadcrumb: false,
         tabMaxWidth: 320,
         tabStyle: "solid",
         pageTransition: "none",
         contentSurface: "panel",
+      },
+      tokens: {
+        ...defaults.preferences.tokens,
+        colors: { ...defaults.preferences.tokens.colors, primary: "#d946ef" },
       },
     },
   };
@@ -718,16 +737,19 @@ it("merges concurrent appearance fields, returns the full account and preserves 
   await expect(client.account.updatePreferences({ layout: { tabs: true } })).resolves.toStrictEqual(
     {
       ...expected,
-      appearance: { ...expected.appearance, layout: { ...expected.appearance.layout, tabs: true } },
+      preferences: {
+        ...expected.preferences,
+        layout: { ...expected.preferences.layout, tabs: true },
+      },
     },
   );
   const updated = await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } });
   expect(updated?.updatedAt.getTime()).toBeGreaterThan(0);
   expect(updated?.createdAt).toStrictEqual(rows[0]?.createdAt);
   const saved = await client.account.updateLocale({ locale: "en" });
-  expect(saved.appearance).toStrictEqual({
-    ...expected.appearance,
-    layout: { ...expected.appearance.layout, tabs: true },
+  expect(saved.preferences).toStrictEqual({
+    ...expected.preferences,
+    layout: { ...expected.preferences.layout, tabs: true },
   });
   const secondSession = await requestSignIn(email, password);
   await expect(
@@ -735,7 +757,7 @@ it("merges concurrent appearance fields, returns the full account and preserves 
   ).resolves.toStrictEqual({ ...saved, lastSignInAt: expect.any(String) });
   await expect(
     createRpcClient(runtime.request, { cookie: other.cookie }).account.me(),
-  ).resolves.toMatchObject({ appearance: appearanceSchema.parse({}) });
+  ).resolves.toMatchObject({ preferences: preferencesSchema.parse({}) });
   expect(
     await runtime.db.query.userPreferences.findMany({ where: { userId: other.user.id } }),
   ).toStrictEqual([]);
@@ -745,46 +767,51 @@ it("merges concurrent appearance fields, returns the full account and preserves 
   });
 });
 
-it("atomically retains sparse Form intent and unrelated options through concurrent setting and clearing", async () => {
+it("atomically retains sparse Form intent and nested unknown siblings through concurrent setting and clearing", async () => {
   const { user, cookie } = await signIn();
   const client = createRpcClient(runtime.request, { cookie });
-  const clearedFirst = await client.account.updatePreferences({ form: { size: null } });
-  expect(clearedFirst.appearance.form).toStrictEqual({});
-  await runtime.pool.query(
-    "update user_preferences set appearance_options = $1 where user_id = $2",
-    [
-      JSON.stringify({ retiredTheme: "legacy", formSize: "large", formLabelAlign: "right" }),
-      user.id,
-    ],
-  );
+  const defaults = preferencesSchema.parse({});
+  await client.account.updatePreferences({ form: { size: null } });
+  await runtime.db
+    .update(userPreferences)
+    .set({
+      preferences: {
+        ...defaults,
+        retiredTheme: "legacy",
+        form: { size: "large", labelAlign: "right", retiredField: true },
+        tokens: {
+          ...defaults.tokens,
+          colors: { ...defaults.tokens.colors, futureRole: "retained" },
+        },
+      },
+    })
+    .where(eq(userPreferences.userId, user.id));
   await Promise.all([
     client.account.updatePreferences({ form: { size: null, hasColon: false } }),
-    client.account.updatePreferences({ form: { labelWidth: 112 }, radius: 0 }),
     client.account.updatePreferences({
-      themeProfile: "baseline",
+      form: { labelWidth: 112 },
+      tokens: { radius: { basePx: 0 }, colors: { primary: "#108846" } },
+    }),
+    client.account.updatePreferences({
+      themePreset: "baseline",
       layout: { isSubpanelPinned: true },
     }),
     client.account.updateLocale({ locale: "zh-CN" }),
   ]);
   const saved = await client.account.me();
-  expect(saved.appearance.form).toStrictEqual({
+  expect(saved.preferences.form).toStrictEqual({
     labelAlign: "right",
     labelWidth: 112,
     hasColon: false,
   });
-  expect(saved.appearance.radius).toBe(0);
-  expect(saved.appearance.themeProfile).toBe("baseline");
-  expect(saved.appearance.layout.isSubpanelPinned).toBe(true);
-  expect(saved.locale).toBe("zh-CN");
-  const stored = await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } });
-  expect(stored?.appearanceOptions).toStrictEqual({
-    retiredTheme: "legacy",
-    formLabelAlign: "right",
-    formLabelWidth: 112,
-    formHasColon: false,
-    radius: 0,
-    themeProfile: "baseline",
+  expect(saved.preferences.tokens.colors).toStrictEqual({
+    ...defaults.tokens.colors,
+    primary: "#108846",
   });
+  expect(saved.preferences.tokens.radius.basePx).toBe(0);
+  expect(saved.preferences.themePreset).toBe("baseline");
+  expect(saved.preferences.layout.isSubpanelPinned).toBe(true);
+  expect(saved.locale).toBe("zh-CN");
   const reset = await client.account.updatePreferences({
     form: {
       layout: null,
@@ -797,14 +824,16 @@ it("atomically retains sparse Form intent and unrelated options through concurre
       hasColon: null,
     },
   });
-  expect(reset.appearance.form).toStrictEqual({});
-  expect(reset.appearance.radius).toBe(0);
-  expect(reset.appearance.layout.isSubpanelPinned).toBe(true);
-  const row = await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } });
-  expect(row?.appearanceOptions).toStrictEqual({
+  expect(reset.preferences.form).toStrictEqual({});
+  const stored = await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } });
+  expect(stored?.preferences).toStrictEqual({
+    ...saved.preferences,
     retiredTheme: "legacy",
-    radius: 0,
-    themeProfile: "baseline",
+    form: { retiredField: true },
+    tokens: {
+      ...saved.preferences.tokens,
+      colors: { ...saved.preferences.tokens.colors, futureRole: "retained" },
+    },
   });
   await expect(client.account.updateLocale({ locale: "en" })).resolves.toStrictEqual({
     ...reset,
@@ -816,13 +845,13 @@ it("serializes the resulting watermark invariant and rolls back an invalid provi
   const { user, cookie } = await signIn();
   const client = createRpcClient(runtime.request, { cookie });
   await expect(
-    client.account.updatePreferences({ isWatermarkEnabled: true, watermarkText: "" }),
+    client.account.updatePreferences({ components: { watermark: { isEnabled: true, text: "" } } }),
   ).rejects.toMatchObject({
     code: "BAD_REQUEST",
     data: {
       tenon: {
         code: "BAD_REQUEST",
-        data: { issues: [{ path: ["watermarkText"], code: "INVALID_VALUE" }] },
+        data: { issues: [{ path: ["components", "watermark", "text"], code: "INVALID_VALUE" }] },
       },
     },
   });
@@ -830,23 +859,22 @@ it("serializes the resulting watermark invariant and rolls back an invalid provi
     await runtime.db.query.userPreferences.findMany({ where: { userId: user.id } }),
   ).toStrictEqual([]);
   await client.account.updatePreferences({
-    isWatermarkEnabled: true,
-    watermarkText: "Visible",
-    hasWatermarkTime: true,
+    components: { watermark: { isEnabled: true, text: "Visible", hasTime: true } },
   });
   // Either individual change is legal, but accepting both would leave an enabled empty watermark.
   const outcomes = await Promise.allSettled([
-    client.account.updatePreferences({ watermarkText: "" }),
-    client.account.updatePreferences({ hasWatermarkTime: false }),
+    client.account.updatePreferences({ components: { watermark: { text: "" } } }),
+    client.account.updatePreferences({ components: { watermark: { hasTime: false } } }),
   ]);
   expect(outcomes.filter((result) => result.status === "fulfilled")).toHaveLength(1);
   const rejected = outcomes.find((result) => result.status === "rejected");
   expect(rejected).toMatchObject({ reason: { code: "BAD_REQUEST" } });
   const saved = await client.account.me();
-  expect(saved.appearance.isWatermarkEnabled).toBe(true);
-  expect(Boolean(saved.appearance.watermarkText.trim()) || saved.appearance.hasWatermarkTime).toBe(
-    true,
-  );
+  expect(saved.preferences.components.watermark.isEnabled).toBe(true);
+  expect(
+    Boolean(saved.preferences.components.watermark.text.trim()) ||
+      saved.preferences.components.watermark.hasTime,
+  ).toBe(true);
 });
 
 it("does not invent watermark account-name content when the real name is empty", async () => {
@@ -855,32 +883,25 @@ it("does not invent watermark account-name content when the real name is empty",
   const client = createRpcClient(runtime.request, { cookie });
   await expect(
     client.account.updatePreferences({
-      isWatermarkEnabled: true,
-      watermarkText: "",
-      hasWatermarkAccountName: true,
+      components: { watermark: { isEnabled: true, text: "", hasAccountName: true } },
     }),
   ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   expect(
     await runtime.db.query.userPreferences.findMany({ where: { userId: user.id } }),
   ).toStrictEqual([]);
   const saved = await client.account.updatePreferences({
-    isWatermarkEnabled: true,
-    watermarkText: "",
-    hasWatermarkAccountName: true,
-    hasWatermarkTime: true,
+    components: { watermark: { isEnabled: true, text: "", hasAccountName: true, hasTime: true } },
   });
   expect(saved.name).toBe("  ");
-  expect(saved.appearance.watermarkText).toBe("");
-  expect(saved.appearance.hasWatermarkAccountName).toBe(true);
+  expect(saved.preferences.components.watermark.text).toBe("");
+  expect(saved.preferences.components.watermark.hasAccountName).toBe(true);
 });
 
 it("keeps locale saves usable after a later empty name leaves a name-only watermark without output", async () => {
   const { user, cookie } = await signIn();
   const client = createRpcClient(runtime.request, { cookie });
   const saved = await client.account.updatePreferences({
-    isWatermarkEnabled: true,
-    watermarkText: "",
-    hasWatermarkAccountName: true,
+    components: { watermark: { isEnabled: true, text: "", hasAccountName: true } },
   });
   const before = await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } });
   await runtime.db.update(users).set({ name: "" }).where(eq(users.id, user.id));
@@ -916,8 +937,8 @@ it("rejects invalid appearance patches and account states before writing prefere
     { layout: {} },
     { themeMode: "dark", userId: pending.user.id },
     { themeMode: "auto" },
-    { brandColor: "#ABCDEF" },
-    { brandColor: "#abc" },
+    { tokens: { colors: { primary: "#ABCDEF" } } },
+    { tokens: { colors: { primary: "#abc" } } },
     { layout: { tabs: null } },
     { layout: { tabMaxWidth: 121 } },
     { layout: { tabMaxWidth: 328 } },
@@ -954,20 +975,16 @@ it("rejects invalid appearance patches and account states before writing prefere
 
 it("does not silently replace invalid persisted layout fields with defaults", async () => {
   const { user, cookie } = await signIn();
-  await runtime.db
-    .insert(userPreferences)
-    .values({ userId: user.id, layout: { tabStyle: "invalid" } });
+  const malformed = { ...preferencesSchema.parse({}), layout: { tabStyle: "invalid" } };
+  await runtime.db.insert(userPreferences).values({ userId: user.id, preferences: malformed });
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   await expect(createRpcClient(runtime.request, { cookie }).account.me()).rejects.toMatchObject({
     code: "INTERNAL_SERVER_ERROR",
   });
   expect(log).toHaveBeenCalledOnce();
   expect(
-    await runtime.db.query.userPreferences.findFirst({
-      columns: { layout: true },
-      where: { userId: user.id },
-    }),
-  ).toStrictEqual({ layout: { tabStyle: "invalid" } });
+    (await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } }))?.preferences,
+  ).toStrictEqual(malformed);
 });
 
 it("preserves new option and Form leaves across concurrent first writes and returns complete acknowledgements", async () => {
@@ -976,14 +993,13 @@ it("preserves new option and Form leaves across concurrent first writes and retu
   const defaults = await client.account.me();
   await Promise.all([
     client.account.updatePreferences({
-      infoColor: "#7c3aed",
-      isInfoFollowingPrimary: false,
       form: { hasColon: false },
+      tokens: { colors: { info: "#7c3aed" }, colorPolicy: { isInfoFollowingPrimary: false } },
     }),
     client.account.updatePreferences({
-      themeProfile: "native-desk",
-      fontSize: 20,
+      themePreset: "native-desk",
       form: { labelWidth: 112 },
+      tokens: { typography: { rootFontSizePx: 20 } },
     }),
     client.account.updatePreferences({ layout: { tabHeight: 28, isFooterVisible: true } }),
     client.account.updateLocale({ locale: "zh-CN" }),
@@ -991,14 +1007,17 @@ it("preserves new option and Form leaves across concurrent first writes and retu
   const expected = {
     ...defaults,
     locale: "zh-CN",
-    appearance: {
-      ...defaults.appearance,
-      infoColor: "#7c3aed",
-      isInfoFollowingPrimary: false,
-      themeProfile: "native-desk",
-      fontSize: 20,
+    preferences: {
+      ...defaults.preferences,
+      themePreset: "native-desk",
       form: { hasColon: false, labelWidth: 112 },
-      layout: { ...defaults.appearance.layout, tabHeight: 28, isFooterVisible: true },
+      layout: { ...defaults.preferences.layout, tabHeight: 28, isFooterVisible: true },
+      tokens: {
+        ...defaults.preferences.tokens,
+        colors: { ...defaults.preferences.tokens.colors, info: "#7c3aed" },
+        colorPolicy: { ...defaults.preferences.tokens.colorPolicy, isInfoFollowingPrimary: false },
+        typography: { ...defaults.preferences.tokens.typography, rootFontSizePx: 20 },
+      },
     },
   };
   await expect(client.account.me()).resolves.toStrictEqual(expected);
@@ -1006,15 +1025,18 @@ it("preserves new option and Form leaves across concurrent first writes and retu
     await runtime.db.query.userPreferences.findMany({ where: { userId: user.id } }),
   ).toHaveLength(1);
   const saved = await client.account.updatePreferences({
-    fontSize: null,
     layout: { tabHeight: null },
+    tokens: { typography: { rootFontSizePx: null } },
   });
   expect(saved).toStrictEqual({
     ...expected,
-    appearance: {
-      ...expected.appearance,
-      fontSize: null,
-      layout: { ...expected.appearance.layout, tabHeight: null },
+    preferences: {
+      ...expected.preferences,
+      layout: { ...expected.preferences.layout, tabHeight: null },
+      tokens: {
+        ...expected.preferences.tokens,
+        typography: { ...expected.preferences.tokens.typography, rootFontSizePx: null },
+      },
     },
   });
   await expect(client.account.updateLocale({ locale: "en" })).resolves.toStrictEqual({
@@ -1023,63 +1045,61 @@ it("preserves new option and Form leaves across concurrent first writes and retu
   });
 });
 
-it("rejects malformed known stored appearance/Form values without deleting unknown or known data", async () => {
+it("rejects malformed known stored preferences/Form values without deleting unknown or known data", async () => {
   const { user, cookie } = await signIn();
   const client = createRpcClient(runtime.request, { cookie });
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
-  const invalidOptions = [
-    { themeProfile: "removed-profile", retiredTheme: "legacy" },
-    { formHasColon: null, retiredTheme: "legacy" },
+  const invalid = [
+    { ...preferencesSchema.parse({}), themePreset: "removed-profile", retiredTheme: true },
+    { ...preferencesSchema.parse({}), form: { hasColon: null }, retiredTheme: true },
   ];
-  expect(invalidOptions).toHaveLength(2);
+  expect(invalid).toHaveLength(2);
   await runtime.db.insert(userPreferences).values({ userId: user.id });
-  for (const appearanceOptions of invalidOptions) {
+  for (const preferences of invalid) {
     await runtime.db
       .update(userPreferences)
-      .set({ appearanceOptions })
+      .set({ preferences })
       .where(eq(userPreferences.userId, user.id));
     await expect(client.account.me()).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
-    const stored = await runtime.db.query.userPreferences.findFirst({
-      columns: { appearanceOptions: true },
-      where: { userId: user.id },
-    });
-    expect(stored?.appearanceOptions).toStrictEqual(appearanceOptions);
+    expect(
+      (await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } }))
+        ?.preferences,
+    ).toStrictEqual(preferences);
   }
   expect(log).toHaveBeenCalledTimes(2);
 });
 
 it("projects unknown stored layout keys away while keeping subsequent preference and locale saves usable", async () => {
   const { user, cookie } = await signIn();
+  const defaults = preferencesSchema.parse({});
   await runtime.db.insert(userPreferences).values({
     userId: user.id,
-    layout: { tabs: false, retiredSidebarMode: "legacy" },
+    preferences: { ...defaults, layout: { tabs: false, retiredSidebarMode: "legacy" } },
   });
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const client = createRpcClient(runtime.request, { cookie });
   const initial = await client.account.me();
-  expect(initial.appearance.layout).toStrictEqual({
-    ...appearanceSchema.parse({}).layout,
-    tabs: false,
-  });
+  expect(initial.preferences.layout).toStrictEqual({ ...defaults.layout, tabs: false });
   const changed = await client.account.updatePreferences({
     themeMode: "dark",
     layout: { breadcrumb: false },
   });
-  expect(changed.appearance).toStrictEqual({
-    ...initial.appearance,
+  expect(changed.preferences).toStrictEqual({
+    ...initial.preferences,
     themeMode: "dark",
-    layout: { ...initial.appearance.layout, breadcrumb: false },
+    layout: { ...initial.preferences.layout, breadcrumb: false },
   });
   await expect(client.account.updateLocale({ locale: "zh-CN" })).resolves.toStrictEqual({
     ...changed,
     locale: "zh-CN",
   });
   expect(
-    await runtime.db.query.userPreferences.findFirst({
-      columns: { layout: true },
-      where: { userId: user.id },
-    }),
-  ).toStrictEqual({ layout: { tabs: false, breadcrumb: false, retiredSidebarMode: "legacy" } });
+    (await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } }))?.preferences,
+  ).toStrictEqual({
+    ...defaults,
+    themeMode: "dark",
+    layout: { tabs: false, breadcrumb: false, retiredSidebarMode: "legacy" },
+  });
   expect(log).not.toHaveBeenCalled();
 });
 
@@ -1089,14 +1109,13 @@ it("renames an ordinary or super-admin caller with a complete ACK and self-targe
     const requestId = crypto.randomUUID();
     const client = createRpcClient(runtime.request, { cookie, "x-request-id": requestId });
     const before = await client.account.me();
-    const appearance = await client.account.updatePreferences({
-      isWatermarkEnabled: true,
-      hasWatermarkAccountName: true,
+    const preferences = await client.account.updatePreferences({
+      components: { watermark: { isEnabled: true, hasAccountName: true } },
     });
     const updated = await client.account.updateProfile({ name: "  Renamed member  " });
     expect(updated).toStrictEqual({
       ...before,
-      appearance: appearance.appearance,
+      preferences: preferences.preferences,
       name: "Renamed member",
     });
     expect(await client.account.me()).toStrictEqual(updated);
@@ -1518,9 +1537,13 @@ it("rolls back self-rename, passkey removal and session-only administration when
       (await isolated.db.query.auditLogs.findMany()).filter((row) => row.action !== "user.signIn"),
     ).toStrictEqual([]);
     await isolated.pool.query("alter table audit_logs drop constraint reject_success_fixture");
-    await isolated.db
-      .insert(userPreferences)
-      .values({ userId: admin.user.id, appearanceOptions: { radius: 99 } });
+    await isolated.db.insert(userPreferences).values({
+      userId: admin.user.id,
+      preferences: {
+        ...preferencesSchema.parse({}),
+        tokens: { ...preferencesSchema.parse({}).tokens, radius: { basePx: 99 } },
+      },
+    });
     await expect(
       client.account.updateProfile({ name: "Projection rolls back" }),
     ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
@@ -1653,3 +1676,51 @@ it.each(EXPIRING_ACCOUNT_OPERATIONS)(
     }
   },
 );
+
+it("applies a complete nested preset and resets all current personal inputs with one full ACK", async () => {
+  const { cookie } = await signIn();
+  const client = createRpcClient(runtime.request, { cookie });
+  await client.account.updateLocale({ locale: "zh-CN" });
+  const before = await client.account.updatePreferences({
+    themeMode: "dark",
+    tokens: { typography: { rootFontSizePx: 20 }, colorPolicy: { isGrayscaleEnabled: true } },
+    layout: { tabs: false },
+    form: { size: "small", hasColon: false },
+    components: { watermark: { text: "Independent" } },
+  });
+  const preset = {
+    themePreset: "enterprise-grid" as const,
+    tokens: {
+      colors: {
+        primary: "#108846",
+        info: "#0284c7",
+        success: "#108846",
+        warning: "#d97706",
+        error: "#dc2626",
+      },
+      radius: { basePx: 2 },
+    },
+  };
+  const saved = await client.account.updatePreferences(preset);
+  expect(saved.preferences).toStrictEqual({
+    ...before.preferences,
+    themePreset: "enterprise-grid",
+    tokens: { ...before.preferences.tokens, ...preset.tokens },
+  });
+  const defaults = preferencesSchema.parse({});
+  const reset = await client.account.updatePreferences({
+    ...defaults,
+    form: {
+      layout: null,
+      labelWidth: null,
+      labelAlign: null,
+      requiredMark: null,
+      variant: null,
+      size: null,
+      labelWrap: null,
+      hasColon: null,
+    },
+  });
+  expect(reset).toStrictEqual({ ...saved, preferences: defaults });
+  await expect(client.account.me()).resolves.toStrictEqual(reset);
+});

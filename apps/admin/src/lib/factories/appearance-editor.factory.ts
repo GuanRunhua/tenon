@@ -61,7 +61,7 @@ export function createAppearanceEditor({
   save,
   setPreviewOperation,
 }: AppearanceEditorOptions) {
-  let preview: PreviewChange | undefined;
+  let previewState: PreviewChange | undefined;
 
   // Only an account transition, including a session end, revokes the operation before it finishes.
   function isPreviewCurrent(candidate: PreviewChange) {
@@ -70,15 +70,15 @@ export function createAppearanceEditor({
 
   function releasePreview(candidate: PreviewChange) {
     clearTimeout(candidate.timer);
-    if (preview === candidate) {
-      preview = undefined;
+    if (previewState === candidate) {
+      previewState = undefined;
     }
     setPreviewOperation((current) => (current === candidate.operation ? undefined : current));
   }
 
   // Timer, release and close all flush the same latest patch; only one request can be in flight.
-  function commitPreview(): Promise<void> {
-    const candidate = preview;
+  function commit(): Promise<void> {
+    const candidate = previewState;
     if (!candidate) {
       return Promise.resolve();
     }
@@ -110,7 +110,7 @@ export function createAppearanceEditor({
             return;
           }
           hasSaved = true;
-          const confirmed = getCachedAccount(queryClient)?.appearance;
+          const confirmed = getCachedAccount(queryClient)?.preferences;
           // Input that arrived while the request was in flight stays on screen with the response.
           const pending = candidate.dirty;
           if (confirmed) {
@@ -125,7 +125,7 @@ export function createAppearanceEditor({
       if (isPreviewCurrent(candidate)) {
         rejectAppearanceChange(
           candidate.operation,
-          getCachedAccount(queryClient)?.appearance ?? candidate.operation.before,
+          getCachedAccount(queryClient)?.preferences ?? candidate.operation.before,
           toAppearanceFailure(error, hasSaved),
         );
       }
@@ -141,13 +141,13 @@ export function createAppearanceEditor({
   }
 
   // Inputs preview synchronously and replace the trailing intent rather than queueing every drag frame.
-  function previewChange(patch: UpdatePreferencesInput) {
-    const before = getAppearanceSnapshot().appearance;
+  function preview(patch: UpdatePreferencesInput) {
+    const before = getAppearanceSnapshot().preferences;
     const next = applyAppearancePatch(before, patch);
     if (JSON.stringify(next) === JSON.stringify(before)) {
       return;
     }
-    let candidate = preview;
+    let candidate = previewState;
     if (!candidate || !isPreviewCurrent(candidate)) {
       clearTimeout(candidate?.timer);
       const operation = beginAppearanceChange();
@@ -161,37 +161,37 @@ export function createAppearanceEditor({
         saving: undefined,
         hasCommit: false,
       };
-      preview = candidate;
+      previewState = candidate;
       setPreviewOperation(operation);
     }
     candidate.dirty = mergeAppearancePatches(candidate.dirty, patch);
     previewAppearance(candidate.operation, patch);
     candidate.hasCommit = false;
     clearTimeout(candidate.timer);
-    candidate.timer = setTimeout(() => void commitPreview(), APPEARANCE_COMMIT_DELAY);
+    candidate.timer = setTimeout(() => void commit(), APPEARANCE_COMMIT_DELAY);
   }
 
   // An account transition revokes the operation synchronously; stop its delayed intent too.
   function handleCacheChange() {
-    if (preview && !isPreviewCurrent(preview)) {
-      releasePreview(preview);
+    if (previewState && !isPreviewCurrent(previewState)) {
+      releasePreview(previewState);
     }
   }
 
   // Unmounting the owner commits like closing the panel: a save in flight still receives its
   // acknowledgement or recovery lock, and legal pending input is saved instead of discarded.
   function dispose() {
-    if (!preview) {
+    if (!previewState) {
       return;
     }
-    if (isPreviewCurrent(preview)) {
-      void commitPreview();
+    if (isPreviewCurrent(previewState)) {
+      void commit();
     } else {
-      releasePreview(preview);
+      releasePreview(previewState);
     }
   }
 
-  async function changeAppearance(
+  async function update(
     patch: UpdatePreferencesInput,
     transition: Parameters<typeof runThemeTransition>[0],
   ): Promise<boolean> {
@@ -223,7 +223,7 @@ export function createAppearanceEditor({
       // A fast RPC must not change the DOM before the transition captures its old snapshot.
       const confirmed = getCachedAccount(queryClient);
       if (hasSaved && isCurrent() && confirmed) {
-        confirmAppearanceChange(operation, confirmed.appearance);
+        confirmAppearanceChange(operation, confirmed.preferences);
       }
       if (!result.isSuccess) {
         throw result.error;
@@ -235,7 +235,7 @@ export function createAppearanceEditor({
         return false;
       }
       const confirmed = operation.canSave
-        ? (getCachedAccount(queryClient)?.appearance ?? operation.before)
+        ? (getCachedAccount(queryClient)?.preferences ?? operation.before)
         : operation.before;
       rejectAppearanceChange(operation, confirmed, toAppearanceFailure(error, hasSaved));
     } finally {
@@ -246,5 +246,5 @@ export function createAppearanceEditor({
     return didAcknowledge;
   }
 
-  return { changeAppearance, previewChange, commitPreview, handleCacheChange, dispose };
+  return { update, preview, commit, handleCacheChange, dispose };
 }

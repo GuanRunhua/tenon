@@ -40,6 +40,7 @@ it("enforces preference defaults, locale, uniqueness and the cascading user rela
     brandColor: DEFAULT_BRAND_COLOR,
     layout: {},
     appearanceOptions: {},
+    preferences: { themeMode: "system", tokens: { colors: { primary: "#245fd4" } } },
     createdAt: expect.any(Date),
     updatedAt: expect.any(Date),
   });
@@ -135,4 +136,38 @@ it("constrains appearance scalars and JSON object shape in PostgreSQL", async ()
       ]),
     ).rejects.toMatchObject({ code: "23502" });
   }
+});
+
+it("requires canonical nested mode and primary in PostgreSQL, including absent and JSON null rejection", async () => {
+  const [user] = await runtime.db
+    .insert(users)
+    .values({ name: "Nested", email: `${crypto.randomUUID()}@example.test` })
+    .returning({ id: users.id });
+  if (!user) {
+    throw new Error("Expected user fixture");
+  }
+  await runtime.db.insert(userPreferences).values({ userId: user.id });
+  const invalid = [
+    [],
+    null,
+    {},
+    { themeMode: null },
+    { themeMode: "auto" },
+    { themeMode: "system", tokens: { colors: { primary: null } } },
+    { themeMode: "system", tokens: { colors: { primary: "#ABCDEF" } } },
+  ];
+  expect(invalid).toHaveLength(7);
+  for (const preferences of invalid) {
+    await expect(
+      runtime.pool.query("update user_preferences set preferences = $1::jsonb where user_id = $2", [
+        JSON.stringify(preferences),
+        user.id,
+      ]),
+    ).rejects.toMatchObject({ code: "23514" });
+  }
+  await expect(
+    runtime.pool.query("update user_preferences set preferences = null where user_id = $1", [
+      user.id,
+    ]),
+  ).rejects.toMatchObject({ code: "23502" });
 });

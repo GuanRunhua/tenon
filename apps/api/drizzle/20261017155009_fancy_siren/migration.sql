@@ -1,0 +1,4 @@
+ALTER TABLE "user_preferences" ADD COLUMN "preferences" jsonb DEFAULT '{"themeMode":"system","tokens":{"colors":{"primary":"#245fd4"}}}' NOT NULL;--> statement-breakpoint
+ALTER TABLE "user_preferences" ADD CONSTRAINT "user_preferences_preferences_check" CHECK (jsonb_typeof("preferences") = 'object');--> statement-breakpoint
+ALTER TABLE "user_preferences" ADD CONSTRAINT "user_preferences_preferences_mode_check" CHECK (coalesce("preferences"->>'themeMode' in ('light', 'dark', 'system'), false));--> statement-breakpoint
+ALTER TABLE "user_preferences" ADD CONSTRAINT "user_preferences_preferences_primary_check" CHECK (coalesce("preferences"#>>'{tokens,colors,primary}' ~ '^#[0-9a-f]{6}$', false));

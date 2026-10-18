@@ -8,7 +8,7 @@ import type { PageTab } from "#/lib/types/tabs.types.ts";
 import { readTabsCache, writeTabsCache } from "#/lib/utils/tabs-storage.util.ts";
 import { routeTree } from "#/route-tree.gen.ts";
 import { getRouter } from "#/router.tsx";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 
 import { createPageTabsStore } from "./page-tabs-store.factory.ts";
 
@@ -23,7 +23,7 @@ const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
   lastSignInAt: null,
   isPasswordSetupRequired: false,
   isSuperAdmin: false,
-  appearance: appearanceSchema.parse({}),
+  preferences: preferencesSchema.parse({}),
   locale: "en",
   permissions: [],
 };
@@ -80,13 +80,17 @@ async function createStore(
   writeTabsCache(ACCOUNT.id, savedTabs);
   await router.load();
   cleanups.push(() => queryClient.clear());
-  return { router, queryClient, ...createPageTabsStore(router, ACCOUNT.id) };
+  return {
+    router,
+    queryClient,
+    ...createPageTabsStore(router, ACCOUNT.id, account.preferences.layout.isTabRestorationEnabled),
+  };
 }
 
 it("does not restore prior addresses when the actual account disables session restoration", async () => {
   const account = {
     ...ACCOUNT,
-    appearance: appearanceSchema.parse({ layout: { isTabRestorationEnabled: false } }),
+    preferences: preferencesSchema.parse({ layout: { isTabRestorationEnabled: false } }),
   };
   const { store, queryClient } = await createStore([A, B], A.href, account);
   expect(paths(store.getState().tabs)).toEqual(["/", A.path]);

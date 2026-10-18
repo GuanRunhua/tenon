@@ -29,6 +29,9 @@ export const userPreferences = pgTable(
     brandColor: text().notNull().default("#245fd4"),
     layout: jsonb().notNull().default({}),
     appearanceOptions: jsonb().notNull().default({}),
+    preferences: jsonb()
+      .notNull()
+      .default({ themeMode: "system", tokens: { colors: { primary: "#245fd4" } } }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true })
       .notNull()
@@ -41,6 +44,15 @@ export const userPreferences = pgTable(
       columns: [table.userId],
       foreignColumns: [users.id],
     }).onDelete("cascade"),
+    check("user_preferences_preferences_check", sql`jsonb_typeof(${table.preferences}) = 'object'`),
+    check(
+      "user_preferences_preferences_mode_check",
+      sql`coalesce(${table.preferences}->>'themeMode' in ('light', 'dark', 'system'), false)`,
+    ),
+    check(
+      "user_preferences_preferences_primary_check",
+      sql`coalesce(${table.preferences}#>>'{tokens,colors,primary}' ~ '^#[0-9a-f]{6}$', false)`,
+    ),
     check("user_preferences_locale_check", sql`${table.locale} in ('en', 'zh-CN')`),
     check(
       "user_preferences_theme_mode_check",

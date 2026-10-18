@@ -4,6 +4,7 @@ import { createRouter } from "@tanstack/react-router";
 import { I18nextProvider } from "react-i18next";
 
 import { AppearanceFeedback } from "#/components/appearance/appearance-feedback/appearance-feedback.tsx";
+import { PreferenceConfigProvider } from "#/components/appearance/preference-config-provider/preference-config-provider.tsx";
 import { PageNotFound } from "#/components/errors/page-not-found/page-not-found.tsx";
 import { RouteError } from "#/components/errors/route-error/route-error.tsx";
 import { MessageViewport } from "#/components/layout/message-viewport/message-viewport.tsx";
@@ -14,12 +15,14 @@ import { signOut } from "#/lib/apis/auth/sign-out.api.ts";
 import { MAIN_CONTENT_ID } from "#/lib/constants/navigation.constants.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
+import { initializePreferences } from "#/lib/instances/appearance.instance.ts";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { routeTree } from "./route-tree.gen.ts";
 
 // Router-local caches and recovery state keep independent browser roots isolated.
 export function getRouter() {
+  initializePreferences();
   let sessionRecovery: Promise<void> | undefined;
   // Queries that failed while one recovery verifies the session; a live session refetches them.
   let failedQueryKeys: QueryKey[] = [];
@@ -59,11 +62,13 @@ export function getRouter() {
     Wrap: ({ children }) => (
       <QueryClientProvider client={queryClient}>
         <I18nextProvider i18n={i18n}>
-          <Toaster>
-            {children}
-            <AppearanceFeedback />
-          </Toaster>
-          <MessageViewport />
+          <PreferenceConfigProvider>
+            <Toaster>
+              {children}
+              <AppearanceFeedback />
+            </Toaster>
+            <MessageViewport />
+          </PreferenceConfigProvider>
         </I18nextProvider>
       </QueryClientProvider>
     ),

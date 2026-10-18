@@ -5,9 +5,9 @@ import type { KeyboardEvent } from "react";
 import { useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useTenonConfig } from "#/components/tenon/tenon-config-provider/hooks/use-tenon-config.ts";
 import { ContextMenu, ContextMenuTrigger } from "#/components/ui/context-menu.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
-import { useAppearance } from "#/hooks/use-appearance.ts";
 import { useMediaQuery } from "#/hooks/use-media-query.ts";
 import { usePageTabs } from "#/hooks/use-page-tabs.ts";
 import { REDUCED_MOTION_QUERY } from "#/lib/constants/appearance.constants.ts";
@@ -48,7 +48,7 @@ export function TabItem({
   drag,
 }: TabItemProps) {
   const { t } = useTranslation(["common"]);
-  const { appearance } = useAppearance();
+  const config = useTenonConfig();
   const isBusy = usePageTabs((state) => state.isBusy);
   const activateTab = usePageTabs((state) => state.activateTab);
   const closeTabs = usePageTabs((state) => state.closeTabs);
@@ -96,7 +96,7 @@ export function TabItem({
         iconWidth +
         controlWidth;
       const minimum = Math.max(TAB_MIN_WIDTH, parseFloat(style.minWidth) + controlWidth);
-      const next = Math.min(appearance.layout.tabMaxWidth, Math.max(minimum, natural));
+      const next = Math.min(config.layout.tabMaxWidth, Math.max(minimum, natural));
       setWidth((previous) =>
         previous?.value === next ? previous : { value: next, isFirst: previous === undefined },
       );
@@ -108,7 +108,12 @@ export function TabItem({
       observer.observe(closeRef.current);
     }
     return () => observer.disconnect();
-  }, [appearance.layout.tabMaxWidth, title]);
+  }, [
+    config.layout.tabMaxWidth,
+    title,
+    config.tokens.typography.fontFamily,
+    config.tokens.typography.rootFontSizePx,
+  ]);
 
   // Keyboard and a held touch open the menu beneath the activation control, from either control.
   function openMenuAt(trigger: HTMLElement) {
@@ -203,7 +208,7 @@ export function TabItem({
           }
         }}
         onAuxClick={(event) => {
-          if (event.button === 1 && !isHome && appearance.layout.isMiddleClickCloseEnabled) {
+          if (event.button === 1 && !isHome && config.layout.isMiddleClickCloseEnabled) {
             event.preventDefault();
             void closeTabs(path, "one");
           }

@@ -39,6 +39,8 @@ export function PageHeader({ title, description, actions, sticky = false, tabs }
   const below = useRef<HTMLDivElement>(null);
   const isStuck = useStickyHeader(isSticky, { header, sentinel, titleRow, below });
   const sectionValue = tabs?.value;
+  // Business names can contain Chinese even when the interface language is English.
+  const hasHanTitle = /\p{Script=Han}/u.test(title);
   // Reveal the active tab horizontally, leaving page scroll and keyboard focus with their owners.
   useLayoutEffect(() => {
     const scroller = below.current;
@@ -90,11 +92,11 @@ export function PageHeader({ title, description, actions, sticky = false, tabs }
       >
         <div className="min-w-0 flex-1">
           <h1
+            data-heading-han={hasHanTitle || undefined}
             tabIndex={-1}
             className={cn(
               "page-heading text-2xl font-semibold text-balance outline-none",
-              // Business names can contain Chinese even when the interface language is English.
-              /\p{Script=Han}/u.test(title) ? "tracking-normal" : "tracking-tight",
+              hasHanTitle ? "tracking-normal" : "tracking-tight",
             )}
           >
             {title}

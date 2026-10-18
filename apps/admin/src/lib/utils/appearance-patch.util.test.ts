@@ -5,7 +5,7 @@ import { updatePreferencesInputSchema } from "@tenon/contracts/schemas";
 
 import {
   applyAppearancePatch,
-  getAppearanceResetPatch,
+  getPreferencesResetPatch,
   getThemePresetPatch,
   mergeAppearancePatches,
 } from "./appearance-patch.util.ts";
@@ -20,8 +20,15 @@ it("retains explicit equal/default/false intent and deletes only requested Form 
     labelWidth: 112,
   });
   expect(
-    applyAppearancePatch(explicit, { fontSize: null, layout: { tabHeight: null } }).form,
+    applyAppearancePatch(explicit, {
+      layout: { tabHeight: null },
+      tokens: { typography: { rootFontSizePx: null } },
+    }).form,
   ).toStrictEqual(explicit.form);
+  // Undefined is omission, as on the server; only null removes a saved leaf.
+  expect(
+    applyAppearancePatch(explicit, { form: { size: undefined, hasColon: true } }).form,
+  ).toStrictEqual({ size: "medium", hasColon: true, labelWidth: 112 });
   expect(
     mergeAppearancePatches({ form: { size: null, hasColon: false } }, { form: { size: "medium" } }),
   ).toStrictEqual({ form: { size: "medium", hasColon: false } });
@@ -33,27 +40,31 @@ it("retains explicit equal/default/false intent and deletes only requested Form 
 it("applies one complete bundle without changing independent saved intent, and reset clears all personal leaves", () => {
   const before = applyAppearancePatch(DEFAULT_APPEARANCE, {
     themeMode: "dark",
-    fontSize: 20,
-    isColorRecommendationEnabled: false,
-    isInfoFollowingPrimary: false,
-    isGrayscaleEnabled: true,
-    watermarkText: "Workspace",
     form: { layout: "inline", size: "large" },
     layout: { tabStyle: "underline", tabMaxWidth: 248 },
+    tokens: {
+      typography: { rootFontSizePx: 20 },
+      colorPolicy: {
+        isColorRecommendationEnabled: false,
+        isInfoFollowingPrimary: false,
+        isGrayscaleEnabled: true,
+      },
+    },
+    components: { watermark: { text: "Workspace" } },
   });
   const patch = getThemePresetPatch("baseline");
   expect(updatePreferencesInputSchema.safeParse(patch).success).toBe(true);
   const after = applyAppearancePatch(before, patch);
-  expect(after.brandColor).toBe("#171717");
-  expect(after.themeProfile).toBe("baseline");
+  expect(after.tokens.colors.primary).toBe("#171717");
+  expect(after.themePreset).toBe("baseline");
   expect(after.layout).toStrictEqual(before.layout);
   expect(after.form).toStrictEqual(before.form);
-  expect(after.fontSize).toBe(20);
+  expect(after.tokens.typography.rootFontSizePx).toBe(20);
   expect(after.themeMode).toBe("dark");
-  expect(after.isColorRecommendationEnabled).toBe(false);
-  expect(after.isInfoFollowingPrimary).toBe(false);
-  expect(after.watermarkText).toBe("Workspace");
-  const reset = getAppearanceResetPatch();
+  expect(after.tokens.colorPolicy.isColorRecommendationEnabled).toBe(false);
+  expect(after.tokens.colorPolicy.isInfoFollowingPrimary).toBe(false);
+  expect(after.components.watermark.text).toBe("Workspace");
+  const reset = getPreferencesResetPatch();
   expect(Object.values(reset.form ?? {})).toHaveLength(8);
   expect(updatePreferencesInputSchema.safeParse(reset).success).toBe(true);
   expect(applyAppearancePatch(after, reset)).toStrictEqual(DEFAULT_APPEARANCE);

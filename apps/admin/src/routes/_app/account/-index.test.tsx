@@ -13,7 +13,7 @@ import { getAppearanceSnapshot } from "#/lib/instances/appearance.instance.ts";
 import { message } from "#/lib/instances/message.instance.ts";
 import { startPageLoad } from "#/lib/utils/page-load.util.ts";
 import { getRouter } from "#/router.tsx";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS, VALIDATION_RULES } from "@tenon/exceptions";
 
 import { Route } from "./index.tsx";
@@ -31,7 +31,7 @@ const ACCOUNT = {
   isPasswordSetupRequired: false,
   isSuperAdmin: true,
   locale: "en" as const,
-  appearance: appearanceSchema.parse({}),
+  preferences: preferencesSchema.parse({}),
   permissions: [],
 };
 let root: ReturnType<typeof createRoot> | undefined;
@@ -458,7 +458,7 @@ it("keeps a dirty draft on background account updates and canceled section navig
   await act(async () =>
     setCachedAccount(router.options.context.queryClient, {
       ...ACCOUNT,
-      appearance: { ...ACCOUNT.appearance, themeMode: "dark" },
+      preferences: { ...ACCOUNT.preferences, themeMode: "dark" },
     }),
   );
   expect(input.value).toBe("Local draft");

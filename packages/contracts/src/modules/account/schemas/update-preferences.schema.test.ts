@@ -1,15 +1,12 @@
 import { expect, it } from "vite-plus/test";
 
-import {
-  DEFAULT_APPEARANCE_OPTIONS,
-  DEFAULT_LAYOUT_PREFERENCES,
-} from "#/modules/account/constants/preferences.constants.ts";
+import { DEFAULT_LAYOUT_PREFERENCES } from "#/modules/account/constants/preferences.constants.ts";
 
 import {
-  appearanceSchema,
+  preferencesSchema,
   layoutPreferencesFieldsSchema,
   layoutPreferencesSchema,
-  themeProfileSchema,
+  themePresetSchema,
 } from "./preferences.schema.ts";
 import { updatePreferencesInputSchema } from "./update-preferences.schema.ts";
 
@@ -17,10 +14,28 @@ it("keeps patches sparse while completing account appearance defaults", () => {
   expect(updatePreferencesInputSchema.parse({ layout: { tabs: false } })).toStrictEqual({
     layout: { tabs: false },
   });
-  expect(appearanceSchema.parse({})).toStrictEqual({
+  expect(preferencesSchema.parse({})).toStrictEqual({
+    themePreset: "tenon-original",
     themeMode: "system",
-    brandColor: "#245fd4",
-    ...DEFAULT_APPEARANCE_OPTIONS,
+    tokens: {
+      colors: {
+        primary: "#245fd4",
+        info: "#0284c7",
+        success: "#108846",
+        warning: "#d97706",
+        error: "#dc2626",
+      },
+      colorPolicy: {
+        isColorRecommendationEnabled: true,
+        isInfoFollowingPrimary: true,
+        isGrayscaleEnabled: false,
+      },
+      typography: { rootFontSizePx: null },
+      radius: { basePx: 10 },
+    },
+    components: {
+      watermark: { isEnabled: false, text: "Tenon", hasAccountName: false, hasTime: false },
+    },
     form: {},
     layout: DEFAULT_LAYOUT_PREFERENCES,
   });
@@ -31,7 +46,7 @@ it("keeps patches sparse while completing account appearance defaults", () => {
 });
 
 it("accepts exactly the four themes and six saved navigation modes independently of Form state", () => {
-  expect(themeProfileSchema.options).toStrictEqual([
+  expect(themePresetSchema.options).toStrictEqual([
     "tenon-original",
     "native-desk",
     "baseline",
@@ -45,13 +60,11 @@ it("accepts exactly the four themes and six saved navigation modes independently
     "vertical-mix",
     "vertical-hybrid-header-first",
   ]);
-  for (const themeProfile of themeProfileSchema.options) {
-    const patch = { themeProfile, form: { requiredMark: "hidden", hasColon: false } };
+  for (const themePreset of themePresetSchema.options) {
+    const patch = { themePreset, form: { requiredMark: "hidden", hasColon: false } };
     expect(updatePreferencesInputSchema.parse(patch)).toStrictEqual(patch);
   }
   const endpointPatch = {
-    fontSize: 20,
-    radius: 24,
     layout: {
       headerHeight: 80,
       sidebarExpandedWidth: 320,
@@ -70,6 +83,7 @@ it("accepts exactly the four themes and six saved navigation modes independently
       labelWrap: "ellipsis",
       hasColon: false,
     },
+    tokens: { typography: { rootFontSizePx: 20 }, radius: { basePx: 24 } },
   };
   expect(updatePreferencesInputSchema.parse(endpointPatch)).toStrictEqual(endpointPatch);
 });
@@ -77,14 +91,14 @@ it("accepts exactly the four themes and six saved navigation modes independently
 it("preserves sparse Form ownership, explicit false/equal values and deletion instructions", () => {
   const patch = { form: { hasColon: false, labelWidth: 112, size: null } };
   expect(updatePreferencesInputSchema.parse(patch)).toStrictEqual(patch);
-  expect(appearanceSchema.parse({ form: { hasColon: false, labelWidth: 112 } }).form).toStrictEqual(
-    {
-      hasColon: false,
-      labelWidth: 112,
-    },
-  );
-  expect(appearanceSchema.parse({}).form).toStrictEqual({});
-  expect(appearanceSchema.safeParse({ form: { size: null } }).success).toBe(false);
+  expect(
+    preferencesSchema.parse({ form: { hasColon: false, labelWidth: 112 } }).form,
+  ).toStrictEqual({
+    hasColon: false,
+    labelWidth: 112,
+  });
+  expect(preferencesSchema.parse({}).form).toStrictEqual({});
+  expect(preferencesSchema.safeParse({ form: { size: null } }).success).toBe(false);
   const invalid = [
     { form: {} },
     { form: { hasColon: undefined } },
@@ -103,10 +117,7 @@ it("preserves sparse Form ownership, explicit false/equal values and deletion in
 
 it("validates independent appearance inputs and saved frame bounds without adding patch defaults", () => {
   const patch = {
-    fontSize: null,
-    radius: 0,
-    isGrayscaleEnabled: false,
-    themeProfile: "baseline",
+    themePreset: "baseline",
     layout: {
       tabHeight: null,
       headerHeight: 48,
@@ -116,21 +127,30 @@ it("validates independent appearance inputs and saved frame bounds without addin
       footerMinHeight: 32,
       isSubpanelPinned: false,
     },
+    tokens: {
+      typography: { rootFontSizePx: null },
+      radius: { basePx: 0 },
+      colorPolicy: { isGrayscaleEnabled: false },
+    },
   };
   expect(updatePreferencesInputSchema.parse(patch)).toStrictEqual(patch);
   for (const radius of [0, 18, 24]) {
-    expect(updatePreferencesInputSchema.parse({ radius })).toStrictEqual({ radius });
-    expect(appearanceSchema.parse({ radius }).radius).toBe(radius);
+    expect(
+      updatePreferencesInputSchema.parse({ tokens: { radius: { basePx: radius } } }),
+    ).toStrictEqual({ tokens: { radius: { basePx: radius } } });
+    expect(
+      preferencesSchema.parse({ tokens: { radius: { basePx: radius } } }).tokens.radius.basePx,
+    ).toBe(radius);
   }
   const invalid = [
-    { radius: 1 },
-    { radius: 26 },
-    { radius: -2 },
-    { radius: 1.5 },
-    { fontSize: 13 },
-    { fontSize: 20.5 },
-    { themeProfile: "precision" },
-    { infoColor: "#ABCDEF" },
+    { tokens: { radius: { basePx: 1 } } },
+    { tokens: { radius: { basePx: 26 } } },
+    { tokens: { radius: { basePx: -2 } } },
+    { tokens: { radius: { basePx: 1.5 } } },
+    { tokens: { typography: { rootFontSizePx: 13 } } },
+    { tokens: { typography: { rootFontSizePx: 20.5 } } },
+    { themePreset: "precision" },
+    { tokens: { colors: { info: "#ABCDEF" } } },
     { layout: { tabHeight: 27 } },
     { layout: { tabHeight: 29 } },
     { layout: { headerHeight: 50 } },
@@ -138,22 +158,23 @@ it("validates independent appearance inputs and saved frame bounds without addin
     { layout: { sidebarCollapsedWidth: 56 } },
     { layout: { subpanelWidth: 328 } },
     { layout: { footerMinHeight: 34 } },
-    { watermarkText: "x".repeat(101) },
-    { watermarkText: "1\n2\n3\n4" },
-    { form: { hasColon: undefined }, radius: 2 },
-    { radius: undefined },
+    { components: { watermark: { text: "x".repeat(101) } } },
+    { components: { watermark: { text: "1\n2\n3\n4" } } },
+    { form: { hasColon: undefined }, tokens: { radius: { basePx: 2 } } },
+    { tokens: { radius: { basePx: undefined } } },
   ];
   expect(invalid).toHaveLength(19);
   for (const input of invalid) {
     expect(updatePreferencesInputSchema.safeParse(input).success).toBe(false);
   }
   // Astral characters count as one Unicode code point, and CRLF is one input line break.
-  expect(updatePreferencesInputSchema.parse({ watermarkText: "😀".repeat(100) })).toStrictEqual({
-    watermarkText: "😀".repeat(100),
-  });
-  expect(updatePreferencesInputSchema.parse({ watermarkText: "1\r\n2\r\n3" }).watermarkText).toBe(
-    "1\r\n2\r\n3",
-  );
+  expect(
+    updatePreferencesInputSchema.parse({ components: { watermark: { text: "😀".repeat(100) } } }),
+  ).toStrictEqual({ components: { watermark: { text: "😀".repeat(100) } } });
+  expect(
+    updatePreferencesInputSchema.parse({ components: { watermark: { text: "1\r\n2\r\n3" } } })
+      .components?.watermark?.text,
+  ).toBe("1\r\n2\r\n3");
 });
 
 it("rejects empty, unknown, null and malformed writes without filling omitted keys", () => {
@@ -163,8 +184,8 @@ it("rejects empty, unknown, null and malformed writes without filling omitted ke
     { userId: "other", themeMode: "dark" },
     { layout: { unknown: true } },
     { themeMode: null },
-    { brandColor: "#ABCDEF" },
-    { brandColor: "#fff" },
+    { tokens: { colors: { primary: "#ABCDEF" } } },
+    { tokens: { colors: { primary: "#fff" } } },
     { layout: null },
     { themeMode: "auto" },
     { layout: { tabMaxWidth: 119 } },
@@ -197,4 +218,26 @@ it("rejects empty, unknown, null and malformed writes without filling omitted ke
       layout: { contentSurface },
     });
   }
+});
+
+it("rejects removed flat keys and empty nested groups rather than silently aliasing them", () => {
+  const invalid = [
+    { brandColor: "#108846" },
+    { themeProfile: "baseline" },
+    { fontSize: 16 },
+    { radius: 0 },
+    { tokens: {} },
+    { tokens: { colors: {} } },
+    { tokens: { colors: { primary: undefined } } },
+    { components: {} },
+    { components: { watermark: {} } },
+    { tokens: { colors: { primary: "#108846", unknown: true } } },
+  ];
+  expect(invalid).toHaveLength(10);
+  for (const input of invalid) {
+    expect(updatePreferencesInputSchema.safeParse(input).success).toBe(false);
+  }
+  expect(
+    updatePreferencesInputSchema.parse({ tokens: { colors: { primary: "#108846" } } }),
+  ).toStrictEqual({ tokens: { colors: { primary: "#108846" } } });
 });

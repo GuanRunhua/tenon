@@ -1,8 +1,8 @@
 import { useTranslation } from "react-i18next";
 
 import { useOptionalAppFrame } from "#/components/layout/app-layout/hooks/use-app-frame.ts";
-import { useAppearance } from "#/hooks/use-appearance.ts";
-import type { useChangeAppearance } from "#/hooks/use-change-appearance.ts";
+import type { usePreferenceEditor } from "#/hooks/use-preference-editor.ts";
+import { usePreferences } from "#/hooks/use-preferences.ts";
 import { layoutPreferencesFieldsSchema } from "@tenon/contracts/schemas";
 
 import { useSharedReasons } from "../../hooks/use-shared-reasons.ts";
@@ -13,14 +13,15 @@ import { SettingsSection } from "../settings-section/settings-section.tsx";
 import { SettingsToggle } from "../settings-toggle/settings-toggle.tsx";
 
 type LayoutSettingsProps = {
-  change: ReturnType<typeof useChangeAppearance>;
+  change: ReturnType<typeof usePreferenceEditor>;
   isReloadRequired: boolean;
 };
 export function LayoutSettings({ change, isReloadRequired }: LayoutSettingsProps) {
   const { t } = useTranslation(["common"]);
-  const { appearance, isChanging } = useAppearance();
+  const preferences = usePreferences((state) => state.preferences);
+  const isChanging = usePreferences((state) => state.isChanging);
   const frame = useOptionalAppFrame();
-  const layout = appearance.layout;
+  const layout = preferences.layout;
   const availability = { disabled: isReloadRequired, readOnly: isChanging };
   const continuous = { disabled: isReloadRequired, readOnly: isChanging && !change.isPreviewing };
   const choices = ["tabStyle", "contentSurface", "scrollMode"] as const;
@@ -201,7 +202,7 @@ export function LayoutSettings({ change, isReloadRequired }: LayoutSettingsProps
         disabled={isReloadRequired || (key === "tabStyle" && !layout.tabs)}
         {...reasons[key]}
         onChange={(value) =>
-          void change.changeAppearance(
+          void change.update(
             { layout: { [key]: layoutPreferencesFieldsSchema.shape[key].parse(value) } },
             { kind: "immediate" },
           )
@@ -226,12 +227,11 @@ export function LayoutSettings({ change, isReloadRequired }: LayoutSettingsProps
         {...reasons[key]}
         note={key === "tabHeight" ? t("settings.tabBodyNote") : undefined}
         defaultValue={key === "tabHeight" ? defaultTabHeight : undefined}
-        onPreview={(value) => change.previewChange({ layout: { [key]: value } })}
-        onCommit={() => void change.commitPreview()}
+        onPreview={(value) => change.preview({ layout: { [key]: value } })}
+        onCommit={() => void change.commit()}
         onAuto={
           key === "tabHeight"
-            ? () =>
-                void change.changeAppearance({ layout: { tabHeight: null } }, { kind: "immediate" })
+            ? () => void change.update({ layout: { tabHeight: null } }, { kind: "immediate" })
             : undefined
         }
       />
@@ -248,7 +248,7 @@ export function LayoutSettings({ change, isReloadRequired }: LayoutSettingsProps
         {...reasons[key]}
         note={key === "isTabRestorationEnabled" ? t("settings.restorationNote") : undefined}
         onChange={(checked) =>
-          void change.changeAppearance({ layout: { [key]: checked } }, { kind: "immediate" })
+          void change.update({ layout: { [key]: checked } }, { kind: "immediate" })
         }
       />
     );
@@ -295,9 +295,9 @@ export function LayoutSettings({ change, isReloadRequired }: LayoutSettingsProps
             key={key}
             {...availability}
             label={t(`settings.${key}`)}
-            checked={appearance[key]}
+            checked={preferences.layout[key]}
             onChange={(checked) =>
-              void change.changeAppearance({ [key]: checked }, { kind: "immediate" })
+              void change.update({ layout: { [key]: checked } }, { kind: "immediate" })
             }
           />
         ))}

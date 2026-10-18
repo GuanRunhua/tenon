@@ -1,7 +1,7 @@
 import { Outlet } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { getAppearanceSnapshot } from "#/lib/instances/appearance.instance.ts";
+import { useTenonConfig } from "#/components/tenon/tenon-config-provider/hooks/use-tenon-config.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
 import type { LayoutPreferences } from "@tenon/contracts/schemas";
 
@@ -16,7 +16,8 @@ const ENTRY_CLASSES = {
 // reads the preference once instead of subscribing to every appearance change. The page pads
 // itself; a filling page container stretches this outlet through the stylesheet.
 export function PageOutlet() {
-  const [transition] = useState(() => getAppearanceSnapshot().appearance.layout.pageTransition);
+  const config = useTenonConfig();
+  const [transition] = useState(() => config.layout.pageTransition);
   return (
     <div
       data-page-transition={transition}

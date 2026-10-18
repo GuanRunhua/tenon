@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { getCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { getRouter } from "#/router.tsx";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 const ACCOUNT = {
@@ -17,7 +17,7 @@ const ACCOUNT = {
   isPasswordSetupRequired: false,
   isSuperAdmin: false,
   locale: "en" as const,
-  appearance: appearanceSchema.parse({}),
+  preferences: preferencesSchema.parse({}),
   permissions: [],
 };
 let root: ReturnType<typeof createRoot> | undefined;

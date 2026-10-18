@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { getCachedAccount, leaveSession, meQueryOptions, setCachedAccount } from "./me.api.ts";
@@ -23,7 +23,7 @@ const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
   isPasswordSetupRequired: false,
   isSuperAdmin: false,
   locale: "en",
-  appearance: appearanceSchema.parse({}),
+  preferences: preferencesSchema.parse({}),
   permissions: [],
 };
 afterEach(() => {
@@ -56,7 +56,7 @@ it("queues a profile write behind a preference write and keeps both ACKs over an
   }
   const oldRead = Promise.withResolvers<Response>();
   const preference = Promise.withResolvers<Response>();
-  const dark = { ...ACCOUNT, appearance: { ...ACCOUNT.appearance, themeMode: "dark" as const } };
+  const dark = { ...ACCOUNT, preferences: { ...ACCOUNT.preferences, themeMode: "dark" as const } };
   // The profile commits after the preference, so its complete ACK carries both changes.
   const renamed = { ...dark, name: "Confirmed name" };
   const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {

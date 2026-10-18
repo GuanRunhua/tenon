@@ -7,7 +7,7 @@ import { setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { getUserListQueryOptions } from "#/lib/apis/user/get-user-list.api.ts";
 import { getRouter } from "#/router.tsx";
 import { createSearchConfig, VALUE_TYPES, userSearchConfig } from "@tenon/contracts";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 
 import { toListInput } from "./list-input.util.ts";
 import { getListSearchCorrection, replaceListSearch } from "./list-navigation.util.ts";
@@ -193,7 +193,7 @@ it("keeps the real Users route in validation failure for a corrupt filter withou
     isPasswordSetupRequired: false,
     isSuperAdmin: false,
     locale: "en",
-    appearance: appearanceSchema.parse({}),
+    preferences: preferencesSchema.parse({}),
     permissions: ["user.read"],
   });
   const options = getUserListQueryOptions({

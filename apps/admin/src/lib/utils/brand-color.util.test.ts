@@ -3,11 +3,11 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vite-plus/test";
 
 import { BRAND_PRESETS } from "#/lib/constants/appearance.constants.ts";
-import { THEME_PROFILES } from "#/lib/constants/theme-profile.constants.ts";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { TENON_THEME_PRESETS } from "#/lib/constants/theme-profile.constants.ts";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 
-import { deriveAppearanceColors } from "./appearance-colors.util.ts";
 import { deriveBrandColors } from "./brand-color.util.ts";
+import { deriveConfigColors, resolveTenonConfig } from "./tenon-config.util.ts";
 
 // Independent matrix evaluation tests the serialized CSS, not internal solver state.
 function readColor(css: string) {
@@ -221,24 +221,27 @@ it("keeps all four contrast groups above 4.5 after final 8-bit rasterization", (
 });
 
 it("keeps semantic recipes readable on every selected material with recommendation off and grayscale", () => {
-  const profiles = Object.keys(THEME_PROFILES);
+  const profiles = Object.keys(TENON_THEME_PRESETS);
   expect(profiles).toHaveLength(4);
-  for (const themeProfile of profiles) {
+  for (const themePreset of profiles) {
     for (const isGrayscaleEnabled of [false, true]) {
       for (const raw of ["#ffffff", "#ffff00", "#00ffff", "#ff00ff", "#000000"]) {
-        const appearance = appearanceSchema.parse({
-          themeProfile,
-          brandColor: raw,
-          infoColor: raw,
-          successColor: raw,
-          warningColor: raw,
-          errorColor: raw,
-          isColorRecommendationEnabled: false,
-          isInfoFollowingPrimary: false,
-          isGrayscaleEnabled,
+        const preferences = preferencesSchema.parse({
+          themePreset,
+          tokens: {
+            colors: { primary: raw, info: raw, success: raw, warning: raw, error: raw },
+            colorPolicy: {
+              isColorRecommendationEnabled: false,
+              isInfoFollowingPrimary: false,
+              isGrayscaleEnabled: isGrayscaleEnabled,
+            },
+          },
         });
-        const recipe = THEME_PROFILES[appearance.themeProfile];
-        const colors = deriveAppearanceColors(appearance);
+        const config = resolveTenonConfig(TENON_THEME_PRESETS[preferences.themePreset], {
+          tokens: preferences.tokens,
+        });
+        const recipe = config.tokens.materials;
+        const colors = deriveConfigColors(config);
         const render = (rgb: number[]) => {
           const raster = quantizeColor(rgb);
           if (!isGrayscaleEnabled) {
@@ -260,13 +263,13 @@ it("keeps semantic recipes readable on every selected material with recommendati
             );
             expect(
               measureContrast(render(ink), render(foreground)),
-              `${themeProfile} ${mode} ${name} foreground`,
+              `${themePreset} ${mode} ${name} foreground`,
             ).toBeGreaterThanOrEqual(4.5);
             for (const [surfaceName, coordinates] of Object.entries(recipe[mode])) {
               const surface = readColor(`oklch(${coordinates.join(" ")})`);
               expect(
                 measureContrast(render(ink), render(surface)),
-                `${themeProfile} ${mode} ${name} ${surfaceName}`,
+                `${themePreset} ${mode} ${name} ${surfaceName}`,
               ).toBeGreaterThanOrEqual(4.5);
               let alpha = 0.1;
               if (mode === "dark") {
@@ -277,7 +280,7 @@ it("keeps semantic recipes readable on every selected material with recommendati
               );
               expect(
                 measureContrast(render(ink), render(tint)),
-                `${themeProfile} ${mode} ${name} tinted ${surfaceName}`,
+                `${themePreset} ${mode} ${name} tinted ${surfaceName}`,
               ).toBeGreaterThanOrEqual(4.5);
             }
           }
@@ -288,17 +291,25 @@ it("keeps semantic recipes readable on every selected material with recommendati
 });
 
 it("preserves valid achromatic emphasis and restores independent information when unlinked", () => {
-  const baseline = appearanceSchema.parse({
-    themeProfile: "baseline",
-    brandColor: "#171717",
-    infoColor: "#0284c7",
+  const baseline = preferencesSchema.parse({
+    themePreset: "baseline",
+    tokens: { colors: { primary: "#171717", info: "#0284c7" } },
   });
-  const linked = deriveAppearanceColors(baseline);
+  const linked = deriveConfigColors(
+    resolveTenonConfig(TENON_THEME_PRESETS[baseline.themePreset], { tokens: baseline.tokens }),
+  );
   expect(linked.primary.actual.light).toBe("#171717");
   expect(linked.primary.recommended).toBe("#171717");
   expect(linked.info.actual).toStrictEqual(linked.primary.actual);
-  const separate = deriveAppearanceColors({ ...baseline, isInfoFollowingPrimary: false });
+  const separate = deriveConfigColors(
+    resolveTenonConfig(TENON_THEME_PRESETS[baseline.themePreset], {
+      tokens: {
+        ...baseline.tokens,
+        colorPolicy: { ...baseline.tokens.colorPolicy, isInfoFollowingPrimary: false },
+      },
+    }),
+  );
   expect(separate.info.original).toBe("#0284c7");
   expect(separate.info.actual.light).not.toBe(linked.info.actual.light);
-  expect(baseline.infoColor).toBe("#0284c7");
+  expect(baseline.tokens.colors.info).toBe("#0284c7");
 });

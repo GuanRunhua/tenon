@@ -22,36 +22,8 @@ export const DEFAULT_LAYOUT_PREFERENCES = {
   footerMinHeight: 48,
   isFooterFixed: false,
   hasBreadcrumbIcons: false,
-} as const;
-
-export const DEFAULT_APPEARANCE_OPTIONS = {
-  infoColor: "#0284c7",
-  successColor: "#108846",
-  warningColor: "#d97706",
-  errorColor: "#dc2626",
-  isColorRecommendationEnabled: true,
-  isInfoFollowingPrimary: true,
-  isGrayscaleEnabled: false,
   isDarkSidebarEnabled: false,
-  fontSize: null,
-  radius: 10,
-  themeProfile: "tenon-original",
   isThemeSwitchVisible: true,
   isLanguageSwitchVisible: true,
   isNavigationSearchVisible: true,
-  isWatermarkEnabled: false,
-  watermarkText: "Tenon",
-  hasWatermarkAccountName: false,
-  hasWatermarkTime: false,
-} as const;
-
-export const FORM_PREFERENCE_STORAGE_KEYS = {
-  layout: "formLayout",
-  labelWidth: "formLabelWidth",
-  labelAlign: "formLabelAlign",
-  requiredMark: "formRequiredMark",
-  variant: "formVariant",
-  size: "formSize",
-  labelWrap: "formLabelWrap",
-  hasColon: "formHasColon",
 } as const;

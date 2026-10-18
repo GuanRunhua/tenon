@@ -1,51 +1,65 @@
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useTenonConfig } from "#/components/tenon/tenon-config-provider/hooks/use-tenon-config.ts";
 import { Button } from "#/components/ui/button.tsx";
-import { useAppearance } from "#/hooks/use-appearance.ts";
-import type { useChangeAppearance } from "#/hooks/use-change-appearance.ts";
+import type { usePreferenceEditor } from "#/hooks/use-preference-editor.ts";
+import { usePreferences } from "#/hooks/use-preferences.ts";
 import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
-import { getProfileSurfaces, THEME_PROFILES } from "#/lib/constants/theme-profile.constants.ts";
+import { TENON_THEME_PRESETS } from "#/lib/constants/theme-profile.constants.ts";
 import { getAppearanceSnapshot } from "#/lib/instances/appearance.instance.ts";
 import { getThemePresetPatch } from "#/lib/utils/appearance-patch.util.ts";
 import { deriveColorCore } from "#/lib/utils/color-core.util.ts";
-import { themeProfileSchema } from "@tenon/contracts/schemas";
-import type { ThemeProfile } from "@tenon/contracts/schemas";
+import { themePresetSchema } from "@tenon/contracts/schemas";
+import type { ThemePresetId } from "@tenon/contracts/schemas";
 
 import { SettingsSection } from "../settings-section/settings-section.tsx";
 
-const THEME_BUNDLE_FIELDS = [
-  "themeProfile",
-  "brandColor",
-  "infoColor",
-  "successColor",
-  "warningColor",
-  "errorColor",
-  "radius",
-] as const;
+// Compare only the preset's seven persisted choices, independent of all other personal settings.
+function isCustomized(
+  current: ReturnType<typeof getAppearanceSnapshot>["preferences"],
+  profile: ThemePresetId,
+) {
+  const patch = getThemePresetPatch(profile);
+  return (
+    current.themePreset !== profile ||
+    current.tokens.radius.basePx !== patch.tokens?.radius?.basePx ||
+    Object.entries(patch.tokens?.colors ?? {}).some(
+      ([key, value]) => Reflect.get(current.tokens.colors, key) !== value,
+    )
+  );
+}
 type PresetSettingsProps = {
   isReloadRequired: boolean;
   applyPreset: (
-    profile: Parameters<ReturnType<typeof useChangeAppearance>["applyThemePreset"]>[0],
+    profile: Parameters<ReturnType<typeof usePreferenceEditor>["applyThemePreset"]>[0],
   ) => Promise<void>;
 };
 
 // Comparison and pending focus are presentation-only; the Sheet consumes the acknowledgement.
 export function PresetSettings({ isReloadRequired, applyPreset }: PresetSettingsProps) {
   const { t } = useTranslation(["common"]);
-  const { appearance, isChanging, isDark } = useAppearance();
+  const preferences = usePreferences((state) => state.preferences);
+  const isChanging = usePreferences((state) => state.isChanging);
   const id = useId();
-  const [pending, setPending] = useState<{ profile: ThemeProfile; action: "apply" | "reapply" }>();
-  const surfaces = getProfileSurfaces(appearance.themeProfile);
-  const mode = isDark ? "dark" : "light";
+  const [pending, setPending] = useState<{ profile: ThemePresetId; action: "apply" | "reapply" }>();
+  const config = useTenonConfig();
+  const { materials } = config.tokens;
+  const surfaces = {
+    light: Object.values(materials.light),
+    dark: Object.values(materials.dark),
+    lightPanel: materials.light.panel,
+    darkPanel: materials.dark.panel,
+  };
+  const mode = config.themeMode;
   const roleColours = [
-    DEFAULT_APPEARANCE.infoColor,
-    DEFAULT_APPEARANCE.successColor,
-    DEFAULT_APPEARANCE.warningColor,
-    DEFAULT_APPEARANCE.errorColor,
+    DEFAULT_APPEARANCE.tokens.colors.info,
+    DEFAULT_APPEARANCE.tokens.colors.success,
+    DEFAULT_APPEARANCE.tokens.colors.warning,
+    DEFAULT_APPEARANCE.tokens.colors.error,
   ].map((color) => ({ key: color, css: deriveColorCore(color, { surfaces }).css[mode] }));
   async function apply(
-    profile: ThemeProfile,
+    profile: ThemePresetId,
     action: "apply" | "reapply",
     trigger: HTMLButtonElement,
   ) {
@@ -55,12 +69,12 @@ export function PresetSettings({ isReloadRequired, applyPreset }: PresetSettings
     const operation = { profile, action };
     setPending(operation);
     await applyPreset(profile);
-    const current = getAppearanceSnapshot().appearance;
-    const expected = getThemePresetPatch(profile);
+    const current = getAppearanceSnapshot().preferences;
+
     // A clean card replaces its action with Current after ACK; move focus within that same card.
     if (
-      current.themeProfile === profile &&
-      THEME_BUNDLE_FIELDS.every((field) => current[field] === expected[field]) &&
+      current.themePreset === profile &&
+      !isCustomized(current, profile) &&
       document.activeElement === trigger
     ) {
       trigger.closest<HTMLElement>("article")?.focus();
@@ -73,19 +87,18 @@ export function PresetSettings({ isReloadRequired, applyPreset }: PresetSettings
         {t("settings.presetThemeNote")}
       </p>
       <div className="mt-1.5 mb-2 flex flex-col gap-2.5">
-        {themeProfileSchema.options.map((profile) => {
-          const preset = THEME_PROFILES[profile];
-          const expected = getThemePresetPatch(profile);
-          const isCurrent = profile === appearance.themeProfile;
-          const isCustomized =
-            isCurrent && THEME_BUNDLE_FIELDS.some((field) => appearance[field] !== expected[field]);
+        {themePresetSchema.options.map((profile) => {
+          const preset = TENON_THEME_PRESETS[profile];
+
+          const isCurrent = profile === preferences.themePreset;
+          const hasCustomization = isCurrent && isCustomized(preferences, profile);
           const pendingAction = pending?.profile === profile ? pending.action : undefined;
           let action = pendingAction;
-          if (!action && (!isCurrent || isCustomized)) {
+          if (!action && (!isCurrent || hasCustomization)) {
             action = isCurrent ? "reapply" : "apply";
           }
           const nameId = `${id}-${profile}`;
-          const primary = deriveColorCore(preset.brandColor, { surfaces }).css[mode];
+          const primary = deriveColorCore(preset.tokens.colors.primary, { surfaces }).css[mode];
           return (
             <article
               key={profile}
@@ -124,7 +137,7 @@ export function PresetSettings({ isReloadRequired, applyPreset }: PresetSettings
               </div>
               <p className="mt-1 mb-2.5 text-xs text-muted-foreground">
                 {t(`settings.themePresets.${profile}.description`)}
-                {isCustomized && (
+                {hasCustomization && (
                   <>
                     {" "}
                     <span className="settings-preset-badge rounded-full px-2 py-px text-xs font-medium whitespace-nowrap text-muted-foreground ring-1 ring-input ring-inset">
@@ -144,7 +157,7 @@ export function PresetSettings({ isReloadRequired, applyPreset }: PresetSettings
                   ))}
                 </span>
                 <span>
-                  {t("settings.radius")} {preset.radius}px
+                  {t("settings.radius")} {preset.tokens.radius.basePx}px
                 </span>
               </div>
             </article>

@@ -1,65 +1,43 @@
 import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
-import { THEME_PROFILES } from "#/lib/constants/theme-profile.constants.ts";
-import { appearanceSchema } from "@tenon/contracts/schemas";
-import type { Appearance, ThemeProfile, UpdatePreferencesInput } from "@tenon/contracts/schemas";
+import { TENON_THEME_PRESETS } from "#/lib/constants/theme-profile.constants.ts";
+import { mergeConfigLeaves } from "#/lib/utils/tenon-config.util.ts";
+import { preferencesSchema, updatePreferencesInputSchema } from "@tenon/contracts/schemas";
+import type { Preferences, ThemePresetId, UpdatePreferencesInput } from "@tenon/contracts/schemas";
 
-// Null deletes only a personal Form override; nullable font/height remain ordinary saved values.
+// Only Form null deletes; nullable root size and tab height remain real saved values.
 export function applyAppearancePatch(
-  before: Appearance,
+  before: Preferences,
   patch: UpdatePreferencesInput,
-): Appearance {
-  const form: Record<string, unknown> = { ...before.form };
-  for (const [key, value] of Object.entries(patch.form ?? {})) {
-    if (value === null) {
-      delete form[key];
-    } else if (value !== undefined) {
-      form[key] = value;
-    }
-  }
-  return appearanceSchema.parse({
-    ...before,
-    ...patch,
-    layout: { ...before.layout, ...patch.layout },
-    form,
-  });
+): Preferences {
+  const merged = mergeConfigLeaves(before, patch);
+  // Undefined Form leaves are omissions, as on the server; null removes the saved leaf.
+  const form = Object.fromEntries(
+    Object.entries(mergeConfigLeaves(before.form, patch.form ?? {})).filter(
+      ([_key, value]) => value !== null,
+    ),
+  );
+  return preferencesSchema.parse({ ...merged, form });
 }
-
-// Accumulation retains trailing deletion intent until acknowledgement, instead of storing null.
+// Queue accumulation retains null deletion instructions until their full acknowledgement.
 export function mergeAppearancePatches(
   before: UpdatePreferencesInput | undefined,
   patch: UpdatePreferencesInput,
 ): UpdatePreferencesInput {
-  const merged: UpdatePreferencesInput = {
-    ...before,
-    ...patch,
-    layout: { ...before?.layout, ...patch.layout },
-    form: { ...before?.form, ...patch.form },
-  };
-  if (Object.keys(merged.layout ?? {}).length === 0) {
-    delete merged.layout;
-  }
-  if (Object.keys(merged.form ?? {}).length === 0) {
-    delete merged.form;
-  }
-  return merged;
+  return updatePreferencesInputSchema.parse(mergeConfigLeaves(before ?? {}, patch));
 }
-
-// A complete theme replaces only its finite appearance bundle and keeps every independent preference.
-export function getThemePresetPatch(themeProfile: ThemeProfile): UpdatePreferencesInput {
-  const profile = THEME_PROFILES[themeProfile];
+// Seven logical choices belong to a preset; independent personal settings remain untouched.
+export function getThemePresetPatch(themePreset: ThemePresetId): UpdatePreferencesInput {
+  const preset = TENON_THEME_PRESETS[themePreset];
   return {
-    themeProfile,
-    brandColor: profile.brandColor,
-    radius: profile.radius,
-    infoColor: DEFAULT_APPEARANCE.infoColor,
-    successColor: DEFAULT_APPEARANCE.successColor,
-    warningColor: DEFAULT_APPEARANCE.warningColor,
-    errorColor: DEFAULT_APPEARANCE.errorColor,
+    themePreset,
+    tokens: {
+      colors: { ...DEFAULT_APPEARANCE.tokens.colors, primary: preset.tokens.colors.primary },
+      radius: { basePx: preset.tokens.radius.basePx },
+    },
   };
 }
-
-// Reset removes personal Form intent rather than freezing project defaults into account overrides.
-export function getAppearanceResetPatch(): UpdatePreferencesInput {
+// Reset clears sparse Form intent instead of saving resolved presentation defaults.
+export function getPreferencesResetPatch(): UpdatePreferencesInput {
   return {
     ...DEFAULT_APPEARANCE,
     form: {

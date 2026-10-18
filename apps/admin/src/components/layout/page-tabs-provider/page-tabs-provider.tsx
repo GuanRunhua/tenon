@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { useStore } from "zustand";
 
+import { useTenonConfig } from "#/components/tenon/tenon-config-provider/hooks/use-tenon-config.ts";
 import { PageTabsContext } from "#/hooks/use-page-tabs.ts";
 import { createPageTabsStore } from "#/lib/factories/page-tabs-store.factory.ts";
 import { getCommittedPage } from "#/lib/utils/tabs-router.util.ts";
@@ -16,8 +17,11 @@ type PageTabsProviderProps = { children: ReactNode };
 // directly, so a tab change never re-renders the whole layout.
 export function PageTabsProvider({ children }: PageTabsProviderProps) {
   const router = useRouter();
+  const config = useTenonConfig();
   const { me } = useRouteContext({ from: "/_app" });
-  const [{ store, attach }] = useState(() => createPageTabsStore(router, me.id));
+  const [{ store, attach }] = useState(() =>
+    createPageTabsStore(router, me.id, config.layout.isTabRestorationEnabled),
+  );
   const committed = useRouterState({ select: getCommittedPage, structuralSharing: true });
   const committedPath = committed?.tab.path;
   const committedHref = committed?.tab.href;

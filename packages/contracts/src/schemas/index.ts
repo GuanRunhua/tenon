@@ -8,16 +8,20 @@ export { updateLocaleInputSchema } from "#/modules/account/schemas/update-locale
 export type { UpdateLocaleInput } from "#/modules/account/schemas/update-locale.schema.ts";
 export {
   DEFAULT_BRAND_COLOR,
-  DEFAULT_APPEARANCE_OPTIONS,
-  FORM_PREFERENCE_STORAGE_KEYS,
   DEFAULT_LAYOUT_PREFERENCES,
   DEFAULT_THEME_MODE,
 } from "#/modules/account/constants/preferences.constants.ts";
 export {
-  appearanceSchema,
-  appearanceOptionsFieldsSchema,
-  appearanceOptionsSchema,
-  themeProfileSchema,
+  preferencesSchema,
+  roleColorsFieldsSchema,
+  colorPolicyFieldsSchema,
+  typographyFieldsSchema,
+  radiusFieldsSchema,
+  watermarkFieldsSchema,
+  personalTokensSchema,
+  personalComponentsSchema,
+  watermarkSchema,
+  themePresetSchema,
   watermarkTextSchema,
   layoutPreferencesFieldsSchema,
   themeModeSchema,
@@ -25,11 +29,10 @@ export {
   layoutPreferencesSchema,
 } from "#/modules/account/schemas/preferences.schema.ts";
 export type {
-  Appearance,
+  Preferences,
   ThemeMode,
   LayoutPreferences,
-  ThemeProfile,
-  AppearanceOptions,
+  ThemePresetId,
 } from "#/modules/account/schemas/preferences.schema.ts";
 export {
   formPreferencesFieldsSchema,

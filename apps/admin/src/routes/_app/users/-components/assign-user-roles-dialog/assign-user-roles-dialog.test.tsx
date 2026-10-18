@@ -17,7 +17,7 @@ import { setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { SendUserSetupEmailDialog } from "#/routes/_app/users/-components/send-user-setup-email-dialog/send-user-setup-email-dialog.tsx";
 import { defineAbilityFor, PERMISSIONS } from "@tenon/contracts/permissions";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { AssignUserRolesDialog } from "./assign-user-roles-dialog.tsx";
@@ -54,7 +54,7 @@ function createAccount() {
     isPasswordSetupRequired: false,
     isSuperAdmin: actor.isSuperAdmin,
     permissions: actor.isSuperAdmin ? [...PERMISSIONS] : [],
-    appearance: appearanceSchema.parse({}),
+    preferences: preferencesSchema.parse({}),
   };
 }
 afterEach(async () => {

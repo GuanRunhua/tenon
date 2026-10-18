@@ -564,7 +564,7 @@ it("keeps a mounted dirty form, its server error and focused input through theme
   applyAccountAppearance({
     id: "theme-owner",
     isPasswordSetupRequired: false,
-    appearance: DEFAULT_APPEARANCE,
+    preferences: DEFAULT_APPEARANCE,
   });
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
     url === "/api/rpc/user/create"
@@ -607,7 +607,9 @@ it("keeps a mounted dirty form, its server error and focused input through theme
   }
   await act(async () => {
     previewAppearance(operation, getThemePresetPatch("baseline"));
-    previewAppearance(operation, { radius: 0, brandColor: "#7047eb" });
+    previewAppearance(operation, {
+      tokens: { radius: { basePx: 0 }, colors: { primary: "#7047eb" } },
+    });
     finishAppearanceChange(operation);
   });
   expect(document.querySelector('[role="dialog"]')).toBe(dialog);

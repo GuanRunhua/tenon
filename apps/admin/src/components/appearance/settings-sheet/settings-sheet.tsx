@@ -27,10 +27,10 @@ import {
   SheetTrigger,
 } from "#/components/ui/sheet.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
-import { useAppearance } from "#/hooks/use-appearance.ts";
-import { useChangeAppearance } from "#/hooks/use-change-appearance.ts";
+import { usePreferenceEditor } from "#/hooks/use-preference-editor.ts";
+import { usePreferences } from "#/hooks/use-preferences.ts";
 import type { AppearanceFailure } from "#/lib/instances/appearance.instance.ts";
-import { getAppearanceResetPatch } from "#/lib/utils/appearance-patch.util.ts";
+import { getPreferencesResetPatch } from "#/lib/utils/appearance-patch.util.ts";
 
 import { AppearanceSettings } from "./components/appearance-settings/appearance-settings.tsx";
 import { FormSettings } from "./components/form-settings/form-settings.tsx";
@@ -62,8 +62,9 @@ function getSaveStatus(isChanging: boolean, failure: AppearanceFailure | undefin
 // The Sheet owns mounted groups, browse positions, draft acknowledgements and reset/recovery.
 export function SettingsSheet() {
   const { t } = useTranslation(["common"]);
-  const { isChanging, failure } = useAppearance();
-  const change = useChangeAppearance();
+  const isChanging = usePreferences((state) => state.isChanging);
+  const failure = usePreferences((state) => state.failure);
+  const change = usePreferenceEditor();
   const frame = useOptionalAppFrame();
   const groupPanels = useRef<Record<string, HTMLDivElement | null>>({});
   const groupScroll = useRef<Record<string, number>>({});
@@ -90,7 +91,7 @@ export function SettingsSheet() {
     }
   }
   async function resetAppearance() {
-    if (await change.changeAppearance(getAppearanceResetPatch(), { kind: "fade" })) {
+    if (await change.update(getPreferencesResetPatch(), { kind: "fade" })) {
       setColorDraftEpoch((epoch) => epoch + 1);
       setGeneralDraftEpoch((epoch) => epoch + 1);
       frame?.resetWideCollapse();
@@ -120,7 +121,7 @@ export function SettingsSheet() {
         }
         setIsOpen(open);
         if (!open) {
-          void change.commitPreview();
+          void change.commit();
         }
       }}
     >

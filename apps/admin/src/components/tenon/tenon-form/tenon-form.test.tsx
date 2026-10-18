@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, useEffect } from "react";
@@ -8,6 +7,8 @@ import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
+// @vitest-environment jsdom
+import { PreferenceConfigProvider } from "#/components/appearance/preference-config-provider/preference-config-provider.tsx";
 import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import {
   DEFAULT_FORM_PRESENTATION,
@@ -196,7 +197,13 @@ async function mount(element: ReactNode = <Harness />) {
 }
 // Reuse the mounted native instance for parent/configuration transitions.
 async function render(element: ReactNode) {
-  await act(async () => root?.render(<I18nextProvider i18n={i18n}>{element}</I18nextProvider>));
+  await act(async () =>
+    root?.render(
+      <I18nextProvider i18n={i18n}>
+        <PreferenceConfigProvider>{element}</PreferenceConfigProvider>
+      </I18nextProvider>,
+    ),
+  );
 }
 // Await native validation timers and metadata publication after actual actions.
 async function settle(action: () => void | Promise<void>) {
@@ -382,7 +389,7 @@ it("sizes horizontal labels to the widest natural label, capped, with ellipsis b
     applyAccountAppearance({
       id: "form-test",
       isPasswordSetupRequired: false,
-      appearance: { ...DEFAULT_APPEARANCE, form: { labelWidth: 160 } },
+      preferences: { ...DEFAULT_APPEARANCE, form: { labelWidth: 160 } },
     }),
   );
   expect(labelWidths()).toStrictEqual(["160px", "160px"]);
@@ -512,7 +519,7 @@ it("preserves one registration, model, input and focus across config and ambient
     applyAccountAppearance({
       id: "form-test",
       isPasswordSetupRequired: false,
-      appearance: { ...DEFAULT_APPEARANCE, form: { layout: "vertical", labelWidth: 144 } },
+      preferences: { ...DEFAULT_APPEARANCE, form: { layout: "vertical", labelWidth: 144 } },
     }),
   );
   expect(input()).toBe(original);
@@ -694,7 +701,7 @@ it("has no provider DOM and preserves sparse, default-equal, false, zero and und
   applyAccountAppearance({
     id: "form-config-test",
     isPasswordSetupRequired: false,
-    appearance: {
+    preferences: {
       ...DEFAULT_APPEARANCE,
       form: { layout: "inline", hasColon: false, labelWidth: 144 },
     },

@@ -1,5 +1,5 @@
 /* Paired variables reach body portals; a local dark region selects the same profile's dark pair. */
-:root[data-appearance-profile],
+:root[data-tenon-config],
 [data-appearance-region="light"] {
   --background: var(--theme-background-light);
   --card: var(--theme-card-light);
@@ -16,7 +16,7 @@
   --info-soft: color-mix(in srgb, var(--info) 8%, var(--panel));
   --success-soft: color-mix(in srgb, var(--success) 10%, var(--panel));
 }
-:root[data-appearance-profile].dark,
+:root[data-tenon-config].dark,
 [data-appearance-region="dark"] {
   --background: var(--theme-background-dark);
   --card: var(--theme-card-dark);
@@ -93,5 +93,121 @@
 }
 
 :root:lang(zh-CN) .page-heading {
+  letter-spacing: 0;
+}
+
+/* Finite resolved recipes preserve primitive/caller defaults when no override is selected. */
+:root[data-floating-elevation="outline"],
+:root[data-floating-elevation="outline"] [data-appearance-region] {
+  --float-shadow: inset 0 0 0 1px var(--border);
+}
+:root[data-chrome-rounding="square"]
+  :is([data-slot="sidebar-wrapper"] > header, [data-slot="sidebar-inner"], .page-tabs) {
+  border-radius: 0;
+}
+:root[data-chrome-border="solid"]
+  :is([data-slot="sidebar-wrapper"] > header, [data-slot="sidebar-inner"], .page-tabs) {
+  border-color: var(--border);
+}
+:root[data-table-radius="base"] [data-slot="table-card"] {
+  border-radius: var(--radius);
+  border-color: var(--border);
+}
+:root[data-table-radius="none"] [data-slot="table-card"] {
+  border-radius: 0;
+  border-color: var(--border);
+}
+:root[data-table-border="transparent"] [data-slot="table-card"] {
+  border-color: transparent;
+}
+:root[data-table-elevation="outlined-raised"] [data-slot="table-card"] {
+  box-shadow:
+    inset 0 0 0 1px var(--border),
+    0 2px 10px var(--float-shadow-color);
+}
+:root[data-toolbar-surface="panel"] [data-slot="table-toolbar"] {
+  background: var(--panel);
+}
+:root[data-toolbar-divider="true"] [data-slot="table-toolbar"] {
+  border-bottom: 1px solid var(--border);
+}
+:root[data-table-header-surface="muted"] [data-slot="table-header"] {
+  background: var(--muted);
+}
+:root[data-table-cell-divider="true"] [data-slot="table-cell"] {
+  border-inline-end: 1px solid var(--border);
+}
+:root[data-dialog-variant="sectioned"] [data-slot="dialog-content"] {
+  padding: 0;
+  gap: 0;
+}
+:root[data-dialog-radius="true"] [data-slot="dialog-content"] {
+  border-radius: var(--config-dialog-radius);
+}
+:root[data-dialog-elevation="bordered-raised"] [data-slot="dialog-content"] {
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 32px var(--float-shadow-color);
+}
+:root[data-dialog-density="compact"] [data-slot="dialog-header"] {
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+:root[data-dialog-density="comfortable"] [data-slot="dialog-header"] {
+  padding: 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+:root[data-dialog-header-surface="panel"] [data-slot="dialog-header"] {
+  background: var(--panel);
+}
+:root[data-dialog-body-padding="section"] [data-slot="dialog-content"] form > div {
+  padding: 1.5rem;
+}
+:root[data-dialog-group="card-divided"] [data-slot="dialog-content"] fieldset {
+  border-radius: calc(var(--radius) * 1.25);
+  background: var(--card);
+}
+:root[data-dialog-group="card-divided"] [data-slot="dialog-content"] fieldset > div + div {
+  border-top: 1px solid var(--border);
+  padding-block-start: 1.25rem;
+}
+:root[data-dialog-variant="sectioned"] [data-slot="dialog-footer"] {
+  margin: 0;
+  padding: 1rem 1.5rem;
+  border-radius: 0 0 var(--config-dialog-radius) var(--config-dialog-radius);
+}
+:root[data-dialog-footer-surface="card"] [data-slot="dialog-footer"] {
+  background: var(--card);
+}
+:root[data-dialog-buttons="joined"] [data-slot="dialog-footer"] {
+  gap: 0;
+  padding: 0;
+  border-radius: 0;
+}
+:root[data-dialog-buttons="joined"] [data-slot="dialog-footer"] > button {
+  flex: 1;
+  margin: 0;
+  border-radius: 0;
+  min-height: max(3rem, 44px);
+}
+:root[data-menu-custom="true"]
+  :is([data-slot="dropdown-menu-content"], [data-slot="context-menu-content"]) {
+  padding: var(--config-menu-padding);
+  border-radius: var(--config-menu-radius);
+}
+:root[data-tenon-config] .page-heading {
+  font-weight: var(--config-heading-weight);
+  letter-spacing: var(--config-heading-spacing);
+}
+/* Static references keep Tailwind emitting each finite size's theme variables. */
+:root[data-heading-size="2xl"] .page-heading {
+  font-size: var(--text-2xl);
+  line-height: var(--text-2xl--line-height);
+}
+:root[data-heading-size="xl"] .page-heading {
+  font-size: var(--text-xl);
+  line-height: var(--text-xl--line-height);
+}
+:root[data-tenon-config] .page-heading[data-heading-han],
+:root[data-tenon-config]:lang(zh-CN) .page-heading {
   letter-spacing: 0;
 }

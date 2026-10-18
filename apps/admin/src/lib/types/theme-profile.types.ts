@@ -12,12 +12,3 @@ export type Materials = {
   accent: Color;
   secondary: Color;
 };
-
-export type ProfileRecipe = {
-  brandColor: string;
-  radius: number;
-  light: Materials;
-  dark: Materials;
-  radii: { small: number; item: number; card: number; guest: number; float: number };
-  isNeutralInverted: boolean;
-};

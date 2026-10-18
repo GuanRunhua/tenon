@@ -22,7 +22,7 @@ import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { ConfirmDialog } from "#/routes/_app/-components/confirm-dialog/confirm-dialog.tsx";
 import { defineAbilityFor } from "@tenon/contracts/permissions";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 
 import { DialogProvider } from "./dialog-provider.tsx";
 
@@ -78,7 +78,7 @@ it("preserves tablet sidebar state across pages while retiring dialogs without S
     lastSignInAt: null,
     isPasswordSetupRequired: false,
     isSuperAdmin: false,
-    appearance: appearanceSchema.parse({}),
+    preferences: preferencesSchema.parse({}),
     locale: "en",
     permissions: [],
   };

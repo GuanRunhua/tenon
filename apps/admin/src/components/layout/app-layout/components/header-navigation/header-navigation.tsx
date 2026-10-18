@@ -96,7 +96,12 @@ export function HeaderNavigation() {
       observer.disconnect();
       document.fonts?.removeEventListener("loadingdone", measure);
     };
-  }, [entries, t, frame.appearance.themeProfile, frame.appearance.fontSize]);
+  }, [
+    entries,
+    t,
+    frame.config.tokens.typography.fontFamily,
+    frame.config.tokens.typography.rootFontSizePx,
+  ]);
   const visible = entries.slice(0, visibleCount);
   const overflow = useMemo(() => entries.slice(visibleCount), [entries, visibleCount]);
   useLayoutEffect(() => {

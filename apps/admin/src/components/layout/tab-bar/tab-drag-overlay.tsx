@@ -2,7 +2,7 @@ import { RiCloseLine } from "@remixicon/react";
 import { m } from "motion/react";
 import { createPortal } from "react-dom";
 
-import { useAppearance } from "#/hooks/use-appearance.ts";
+import { useTenonConfig } from "#/components/tenon/tenon-config-provider/hooks/use-tenon-config.ts";
 import { useActivePagePath } from "#/hooks/use-page-tabs.ts";
 import { TAB_OPEN_DURATION_S } from "#/lib/constants/tabs.constants.ts";
 
@@ -13,7 +13,7 @@ type TabDragOverlayProps = { drag: TabDrag };
 // The visual copy is outside every scrolling ancestor and contributes no duplicate accessible control.
 // Reduced motion never reaches the settling phase: the drag hook clears the overlay on release.
 export function TabDragOverlay({ drag }: TabDragOverlayProps) {
-  const { appearance } = useAppearance();
+  const config = useTenonConfig();
   const activePath = useActivePagePath();
   const { overlay } = drag;
   const { setOverlayElement, finishDrop } = drag.actions;
@@ -35,7 +35,7 @@ export function TabDragOverlay({ drag }: TabDragOverlayProps) {
         ref={setOverlayElement}
         aria-hidden="true"
         data-tab-overlay={overlay.tab.path}
-        data-tab-style={appearance.layout.tabStyle}
+        data-tab-style={config.layout.tabStyle}
         data-active={overlay.tab.path === activePath}
         className="page-tab-overlay"
         style={{
@@ -52,7 +52,7 @@ export function TabDragOverlay({ drag }: TabDragOverlayProps) {
         ref={setOverlayElement}
         aria-hidden="true"
         data-tab-overlay={overlay.tab.path}
-        data-tab-style={appearance.layout.tabStyle}
+        data-tab-style={config.layout.tabStyle}
         data-active={overlay.tab.path === activePath}
         className="page-tab-overlay"
         style={{ width: overlay.width, height: overlay.height }}

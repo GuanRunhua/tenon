@@ -16,7 +16,7 @@ import {
   TEST_ORIGIN,
 } from "#test/runtime.ts";
 import { userSearchConfig } from "@tenon/contracts";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 
 // These process probes fail before using the database but still require valid startup configuration.
 const STARTUP_ENV = {
@@ -109,7 +109,7 @@ describe.each(NODE_ENTRIES)("Node entry %s", (entry) => {
         isPasswordSetupRequired: false,
         isSuperAdmin: false,
         locale: "en",
-        appearance: appearanceSchema.parse({}),
+        preferences: preferencesSchema.parse({}),
         lastSignInAt: expect.any(String),
         permissions: [],
       };
@@ -121,24 +121,32 @@ describe.each(NODE_ENTRIES)("Node entry %s", (entry) => {
       ).resolves.toStrictEqual(expectedAccount);
       const preferenceClient = createRpcClient(request, { cookie });
       const preferences = await preferenceClient.account.updatePreferences({
-        themeProfile: "native-desk",
-        fontSize: 14,
-        radius: 0,
-        infoColor: "#d946ef",
-        isInfoFollowingPrimary: false,
+        themePreset: "native-desk",
         form: { size: "medium", hasColon: false },
+        tokens: {
+          typography: { rootFontSizePx: 14 },
+          radius: { basePx: 0 },
+          colors: { info: "#d946ef" },
+          colorPolicy: { isInfoFollowingPrimary: false },
+        },
       });
-      expect(preferences.appearance).toStrictEqual({
-        ...expectedAccount.appearance,
-        themeProfile: "native-desk",
-        fontSize: 14,
-        radius: 0,
-        infoColor: "#d946ef",
-        isInfoFollowingPrimary: false,
+      expect(preferences.preferences).toStrictEqual({
+        ...expectedAccount.preferences,
+        themePreset: "native-desk",
         form: { size: "medium", hasColon: false },
+        tokens: {
+          ...expectedAccount.preferences.tokens,
+          typography: { ...expectedAccount.preferences.tokens.typography, rootFontSizePx: 14 },
+          radius: { ...expectedAccount.preferences.tokens.radius, basePx: 0 },
+          colors: { ...expectedAccount.preferences.tokens.colors, info: "#d946ef" },
+          colorPolicy: {
+            ...expectedAccount.preferences.tokens.colorPolicy,
+            isInfoFollowingPrimary: false,
+          },
+        },
       });
       const cleared = await preferenceClient.account.updatePreferences({ form: { size: null } });
-      expect(cleared.appearance.form).toStrictEqual({ hasColon: false });
+      expect(cleared.preferences.form).toStrictEqual({ hasColon: false });
       await expect(
         createRpcClient(runtime.request, { cookie }).account.me(),
       ).resolves.toStrictEqual(cleared);

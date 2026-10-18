@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { getSecurityActivityQueryOptions } from "./get-security-activity.api.ts";
@@ -21,7 +21,7 @@ const ACCOUNT = {
   isPasswordSetupRequired: false,
   isSuperAdmin: false,
   locale: "en" as const,
-  appearance: appearanceSchema.parse({}),
+  preferences: preferencesSchema.parse({}),
   permissions: [],
 };
 afterEach(() => vi.restoreAllMocks());

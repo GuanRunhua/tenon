@@ -17,7 +17,7 @@ import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { applyLocale } from "#/lib/utils/locale.util.ts";
 import enCommon from "#/locales/en/common.json";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 
 import { LocaleChangeProvider } from "./locale-change-provider.tsx";
 
@@ -53,7 +53,7 @@ async function mount() {
     isPasswordSetupRequired: false,
     isSuperAdmin: false,
     permissions: [],
-    appearance: appearanceSchema.parse({}),
+    preferences: preferencesSchema.parse({}),
   };
   setCachedAccount(queryClient, account);
   const i18n = createI18n();

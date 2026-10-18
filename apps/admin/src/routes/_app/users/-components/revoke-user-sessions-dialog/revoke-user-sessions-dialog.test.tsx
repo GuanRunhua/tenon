@@ -11,7 +11,7 @@ import { setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
 import type { User } from "@tenon/contracts";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { RevokeUserSessionsDialog } from "./revoke-user-sessions-dialog.tsx";
@@ -48,7 +48,7 @@ it("confirms administrative sign-out, keeps a rejected write retryable, and ackn
     name: "Actor",
     lastSignInAt: null,
     locale: "en",
-    appearance: appearanceSchema.parse({}),
+    preferences: preferencesSchema.parse({}),
     isSuperAdmin: false,
     isPasswordSetupRequired: false,
     permissions: ["user.read", "user.disable"],

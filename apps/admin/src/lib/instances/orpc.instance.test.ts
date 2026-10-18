@@ -3,7 +3,7 @@ import { expectTypeOf, it } from "vite-plus/test";
 
 import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
 import type {
-  Appearance,
+  Preferences,
   UpdatePreferencesInput,
   Locale,
   orpcContract,
@@ -19,7 +19,7 @@ it("infers account.me output from the public contract", () => {
 
   expectTypeOf(orpcClient.account.me).returns.resolves.toEqualTypeOf<Me>();
   expectTypeOf(orpcClient.account.me).returns.resolves.not.toBeAny();
-  expectTypeOf<Me["appearance"]>().toEqualTypeOf<Appearance>();
+  expectTypeOf<Me["preferences"]>().toEqualTypeOf<Preferences>();
   expectTypeOf<Me["permissions"]>().toEqualTypeOf<Permission[]>();
   expectTypeOf<Me["isSuperAdmin"]>().toEqualTypeOf<boolean>();
   expectTypeOf(orpcClient.account.updatePreferences)

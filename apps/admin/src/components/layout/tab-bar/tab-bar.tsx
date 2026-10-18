@@ -2,7 +2,7 @@ import { AnimatePresence, m } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useAppearance } from "#/hooks/use-appearance.ts";
+import { useTenonConfig } from "#/components/tenon/tenon-config-provider/hooks/use-tenon-config.ts";
 import { useMediaQuery } from "#/hooks/use-media-query.ts";
 import { useActivePagePath, usePageTabs, usePageTabViews } from "#/hooks/use-page-tabs.ts";
 import { REDUCED_MOTION_QUERY } from "#/lib/constants/appearance.constants.ts";
@@ -33,7 +33,7 @@ function getRevealDistance(viewport: DOMRect, bounds: DOMRect) {
 export function TabBar() {
   const { t } = useTranslation(["common"]);
   const tabs = usePageTabViews();
-  const { appearance } = useAppearance();
+  const config = useTenonConfig();
   const activePath = useActivePagePath();
   const notice = usePageTabs((state) => state.notice);
   const isReducedMotion = useMediaQuery(REDUCED_MOTION_QUERY);
@@ -145,8 +145,8 @@ export function TabBar() {
       aria-label={t("tabs.openPages")}
       className="page-tabs"
       data-app-tabs=""
-      data-custom-height={appearance.layout.tabHeight !== null}
-      data-tab-style={appearance.layout.tabStyle}
+      data-custom-height={config.layout.tabHeight !== null}
+      data-tab-style={config.layout.tabStyle}
     >
       {edges.hasOverflow && (
         <TabScrollButton

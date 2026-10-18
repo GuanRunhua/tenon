@@ -6,10 +6,10 @@ import { createAppearanceEditor } from "#/lib/factories/appearance-editor.factor
 import type { AppearanceOperation } from "#/lib/factories/appearance-editor.factory.ts";
 import { isAppearanceChangeCurrent } from "#/lib/instances/appearance.instance.ts";
 import { getThemePresetPatch } from "#/lib/utils/appearance-patch.util.ts";
-import type { ThemeProfile } from "@tenon/contracts/schemas";
+import type { ThemePresetId } from "@tenon/contracts/schemas";
 
 // Preview immediately; account saves and the visual transition have independent acknowledgement paths.
-export function useChangeAppearance() {
+export function usePreferenceEditor() {
   const queryClient = useQueryClient();
   const { mutateAsync } = useUpdatePreferences();
   const [previewOperation, setPreviewOperation] = useState<AppearanceOperation>();
@@ -27,11 +27,11 @@ export function useChangeAppearance() {
   }, [queryClient, editor]);
 
   return {
-    changeAppearance: editor.changeAppearance,
-    applyThemePreset: (profile: ThemeProfile) =>
-      editor.changeAppearance(getThemePresetPatch(profile), { kind: "fade" }),
-    previewChange: editor.previewChange,
-    commitPreview: editor.commitPreview,
+    update: editor.update,
+    applyThemePreset: (profile: ThemePresetId) =>
+      editor.update(getThemePresetPatch(profile), { kind: "fade" }),
+    preview: editor.preview,
+    commit: editor.commit,
     isPreviewing: Boolean(previewOperation && isAppearanceChangeCurrent(previewOperation)),
   };
 }

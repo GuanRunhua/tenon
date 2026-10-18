@@ -16,7 +16,7 @@ import {
 import { userSearchConfig } from "@tenon/contracts";
 import { PERMISSION } from "@tenon/contracts/permissions";
 type UserOperation = (typeof TARGET_OPERATIONS)[number];
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 
 const PASSWORD = crypto.randomUUID();
 const NEW_PASSWORD = crypto.randomUUID();
@@ -266,7 +266,7 @@ it("creates a normalized pending user, returns only its ID, and records exact sa
     isSuperAdmin: false,
     isPasswordSetupRequired: true,
     locale: "en",
-    appearance: appearanceSchema.parse({}),
+    preferences: preferencesSchema.parse({}),
     lastSignInAt: expect.any(String),
     permissions: [],
   });

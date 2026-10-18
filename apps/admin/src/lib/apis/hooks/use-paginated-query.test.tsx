@@ -48,7 +48,7 @@ const ACCOUNT: Parameters<typeof setCachedAccount>[1] = {
   isPasswordSetupRequired: false,
   isSuperAdmin: false,
   permissions: [],
-  appearance: DEFAULT_APPEARANCE,
+  preferences: DEFAULT_APPEARANCE,
 };
 const PAGE: Page = {
   items: [{ id: "record-1", title: "First", priority: 0, status: "ready" }],

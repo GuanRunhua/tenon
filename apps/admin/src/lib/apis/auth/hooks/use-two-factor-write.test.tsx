@@ -22,7 +22,7 @@ import { useVerifyTwoFactorBackupCode } from "#/lib/apis/auth/verify-two-factor-
 import { useVerifyTwoFactorEmail } from "#/lib/apis/auth/verify-two-factor-email.api.ts";
 import { useVerifyTwoFactorTotp } from "#/lib/apis/auth/verify-two-factor-totp.api.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 
 vi.mock("#/lib/utils/page-load.util.ts", () => ({
   startPageLoad: vi.fn<(href: string) => void>(),
@@ -35,7 +35,7 @@ const ACCOUNT = {
   isPasswordSetupRequired: false,
   isSuperAdmin: false,
   locale: "en" as const,
-  appearance: appearanceSchema.parse({}),
+  preferences: preferencesSchema.parse({}),
   permissions: [],
 };
 const URI = "otpauth://totp/Tenon:member@example.test?secret=JBSWY3DPEHPK3PXP&issuer=Tenon";

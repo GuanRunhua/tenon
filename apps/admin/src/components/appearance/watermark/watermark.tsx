@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
-import { useAppearance } from "#/hooks/use-appearance.ts";
+import { useTenonConfig } from "#/components/tenon/tenon-config-provider/hooks/use-tenon-config.ts";
 import { useCurrentAccount } from "#/hooks/use-current-account.ts";
 import { useMinuteTime } from "#/hooks/use-minute-time.ts";
+import { usePreferences } from "#/hooks/use-preferences.ts";
 
 import { createWatermarkTile } from "./utils/watermark-tile.util.ts";
 
@@ -16,15 +17,17 @@ function formatLocalMinute(minute: number) {
 
 // Body ownership avoids transformed frame ancestors; difference blending adapts to each real backdrop.
 export function Watermark() {
-  const { appearance, canSave, accountId } = useAppearance();
+  const canSave = usePreferences((state) => state.canSave);
+  const accountId = usePreferences((state) => state.accountId);
+  const config = useTenonConfig();
   const { account } = useCurrentAccount();
   const isEligible = canSave && account?.id === accountId && !account?.isPasswordSetupRequired;
-  const isActive = isEligible && appearance.isWatermarkEnabled;
-  const time = formatLocalMinute(useMinuteTime(isActive && appearance.hasWatermarkTime));
+  const isActive = isEligible && config.components.watermark.isEnabled;
+  const time = formatLocalMinute(useMinuteTime(isActive && config.components.watermark.hasTime));
   const lines = [
-    ...appearance.watermarkText.split(/\r\n|\r|\n/),
-    ...(appearance.hasWatermarkAccountName && account?.name.trim() ? [account.name] : []),
-    ...(appearance.hasWatermarkTime ? [time] : []),
+    ...config.components.watermark.text.split(/\r\n|\r|\n/),
+    ...(config.components.watermark.hasAccountName && account?.name.trim() ? [account.name] : []),
+    ...(config.components.watermark.hasTime ? [time] : []),
   ];
   const text = lines.join("\n");
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -46,7 +49,7 @@ export function Watermark() {
     render();
     document.fonts?.addEventListener("loadingdone", render);
     return () => document.fonts?.removeEventListener("loadingdone", render);
-  }, [isActive, text, appearance.themeProfile]);
+  }, [isActive, text, config.tokens.typography.fontFamily]);
   if (!isActive || !text.trim()) {
     return null;
   }

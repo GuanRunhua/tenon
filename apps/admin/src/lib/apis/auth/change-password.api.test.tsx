@@ -7,7 +7,7 @@ import { getAccountSessionsQueryOptions } from "#/lib/apis/account/get-sessions.
 import { getCachedAccount, meQueryOptions, setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
 import { getRouter } from "#/router.tsx";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { useChangePassword } from "./change-password.api.ts";
@@ -24,7 +24,7 @@ const ACCOUNT = {
   isPasswordSetupRequired: false,
   isSuperAdmin: false,
   locale: "en" as const,
-  appearance: appearanceSchema.parse({}),
+  preferences: preferencesSchema.parse({}),
   permissions: [],
 };
 const DEVICE = {

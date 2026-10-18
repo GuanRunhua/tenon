@@ -71,11 +71,10 @@ export type {
   SearchConfig,
 } from "./common/types/list-query.types.ts";
 export type {
-  Appearance,
+  Preferences,
   ThemeMode,
   LayoutPreferences,
-  ThemeProfile,
-  AppearanceOptions,
+  ThemePresetId,
 } from "./modules/account/schemas/preferences.schema.ts";
 export type {
   FormPreferences,

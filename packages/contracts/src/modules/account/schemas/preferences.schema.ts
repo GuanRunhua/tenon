@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import {
-  DEFAULT_APPEARANCE_OPTIONS,
   DEFAULT_BRAND_COLOR,
   DEFAULT_LAYOUT_PREFERENCES,
   DEFAULT_THEME_MODE,
@@ -10,15 +9,13 @@ import {
 import { formPreferencesSchema } from "./form-preferences.schema.ts";
 
 export const themeModeSchema = z.enum(["light", "dark", "system"]);
-export const themeProfileSchema = z.enum([
+export const themePresetSchema = z.enum([
   "tenon-original",
   "native-desk",
   "baseline",
   "enterprise-grid",
 ]);
 export const brandColorSchema = z.string().regex(/^#[0-9a-f]{6}$/);
-
-// Patch fields have no defaults: omission must never overwrite a stored preference.
 export const layoutPreferencesFieldsSchema = z.strictObject({
   tabs: z.boolean(),
   tabStyle: z.enum(["browser", "solid", "underline"]),
@@ -49,6 +46,10 @@ export const layoutPreferencesFieldsSchema = z.strictObject({
   footerMinHeight: z.int().min(32).max(96).multipleOf(4),
   isFooterFixed: z.boolean(),
   hasBreadcrumbIcons: z.boolean(),
+  isDarkSidebarEnabled: z.boolean(),
+  isThemeSwitchVisible: z.boolean(),
+  isLanguageSwitchVisible: z.boolean(),
+  isNavigationSearchVisible: z.boolean(),
 });
 export const layoutPreferencesSchema = z.strictObject({
   tabs: layoutPreferencesFieldsSchema.shape.tabs.default(DEFAULT_LAYOUT_PREFERENCES.tabs),
@@ -112,6 +113,18 @@ export const layoutPreferencesSchema = z.strictObject({
   hasBreadcrumbIcons: layoutPreferencesFieldsSchema.shape.hasBreadcrumbIcons.default(
     DEFAULT_LAYOUT_PREFERENCES.hasBreadcrumbIcons,
   ),
+  isDarkSidebarEnabled: layoutPreferencesFieldsSchema.shape.isDarkSidebarEnabled.default(
+    DEFAULT_LAYOUT_PREFERENCES.isDarkSidebarEnabled,
+  ),
+  isThemeSwitchVisible: layoutPreferencesFieldsSchema.shape.isThemeSwitchVisible.default(
+    DEFAULT_LAYOUT_PREFERENCES.isThemeSwitchVisible,
+  ),
+  isLanguageSwitchVisible: layoutPreferencesFieldsSchema.shape.isLanguageSwitchVisible.default(
+    DEFAULT_LAYOUT_PREFERENCES.isLanguageSwitchVisible,
+  ),
+  isNavigationSearchVisible: layoutPreferencesFieldsSchema.shape.isNavigationSearchVisible.default(
+    DEFAULT_LAYOUT_PREFERENCES.isNavigationSearchVisible,
+  ),
 });
 // Input limits count Unicode code points, with CRLF treated as one line break.
 export const watermarkTextSchema = z.string().superRefine((text, context) => {
@@ -123,93 +136,69 @@ export const watermarkTextSchema = z.string().superRefine((text, context) => {
   }
 });
 
-export const appearanceOptionsFieldsSchema = z.strictObject({
-  infoColor: brandColorSchema,
-  successColor: brandColorSchema,
-  warningColor: brandColorSchema,
-  errorColor: brandColorSchema,
+// Config and preferences share these serializable leaves; patches never acquire defaults.
+export const roleColorsFieldsSchema = z.strictObject({
+  primary: brandColorSchema,
+  info: brandColorSchema,
+  success: brandColorSchema,
+  warning: brandColorSchema,
+  error: brandColorSchema,
+});
+export const colorPolicyFieldsSchema = z.strictObject({
   isColorRecommendationEnabled: z.boolean(),
   isInfoFollowingPrimary: z.boolean(),
   isGrayscaleEnabled: z.boolean(),
-  isDarkSidebarEnabled: z.boolean(),
-  fontSize: z.int().min(14).max(20).nullable(),
-  radius: z.int().min(0).max(24).multipleOf(2),
-  themeProfile: themeProfileSchema,
-  isThemeSwitchVisible: z.boolean(),
-  isLanguageSwitchVisible: z.boolean(),
-  isNavigationSearchVisible: z.boolean(),
-  isWatermarkEnabled: z.boolean(),
-  watermarkText: watermarkTextSchema,
-  hasWatermarkAccountName: z.boolean(),
-  hasWatermarkTime: z.boolean(),
 });
-export const appearanceOptionsSchema = z.strictObject({
-  infoColor: appearanceOptionsFieldsSchema.shape.infoColor.default(
-    DEFAULT_APPEARANCE_OPTIONS.infoColor,
-  ),
-  successColor: appearanceOptionsFieldsSchema.shape.successColor.default(
-    DEFAULT_APPEARANCE_OPTIONS.successColor,
-  ),
-  warningColor: appearanceOptionsFieldsSchema.shape.warningColor.default(
-    DEFAULT_APPEARANCE_OPTIONS.warningColor,
-  ),
-  errorColor: appearanceOptionsFieldsSchema.shape.errorColor.default(
-    DEFAULT_APPEARANCE_OPTIONS.errorColor,
-  ),
-  isColorRecommendationEnabled:
-    appearanceOptionsFieldsSchema.shape.isColorRecommendationEnabled.default(
-      DEFAULT_APPEARANCE_OPTIONS.isColorRecommendationEnabled,
-    ),
-  isInfoFollowingPrimary: appearanceOptionsFieldsSchema.shape.isInfoFollowingPrimary.default(
-    DEFAULT_APPEARANCE_OPTIONS.isInfoFollowingPrimary,
-  ),
-  isGrayscaleEnabled: appearanceOptionsFieldsSchema.shape.isGrayscaleEnabled.default(
-    DEFAULT_APPEARANCE_OPTIONS.isGrayscaleEnabled,
-  ),
-  isDarkSidebarEnabled: appearanceOptionsFieldsSchema.shape.isDarkSidebarEnabled.default(
-    DEFAULT_APPEARANCE_OPTIONS.isDarkSidebarEnabled,
-  ),
-  fontSize: appearanceOptionsFieldsSchema.shape.fontSize.default(
-    DEFAULT_APPEARANCE_OPTIONS.fontSize,
-  ),
-  radius: appearanceOptionsFieldsSchema.shape.radius.default(DEFAULT_APPEARANCE_OPTIONS.radius),
-  themeProfile: appearanceOptionsFieldsSchema.shape.themeProfile.default(
-    DEFAULT_APPEARANCE_OPTIONS.themeProfile,
-  ),
-  isThemeSwitchVisible: appearanceOptionsFieldsSchema.shape.isThemeSwitchVisible.default(
-    DEFAULT_APPEARANCE_OPTIONS.isThemeSwitchVisible,
-  ),
-  isLanguageSwitchVisible: appearanceOptionsFieldsSchema.shape.isLanguageSwitchVisible.default(
-    DEFAULT_APPEARANCE_OPTIONS.isLanguageSwitchVisible,
-  ),
-  isNavigationSearchVisible: appearanceOptionsFieldsSchema.shape.isNavigationSearchVisible.default(
-    DEFAULT_APPEARANCE_OPTIONS.isNavigationSearchVisible,
-  ),
-  isWatermarkEnabled: appearanceOptionsFieldsSchema.shape.isWatermarkEnabled.default(
-    DEFAULT_APPEARANCE_OPTIONS.isWatermarkEnabled,
-  ),
-  watermarkText: appearanceOptionsFieldsSchema.shape.watermarkText.default(
-    DEFAULT_APPEARANCE_OPTIONS.watermarkText,
-  ),
-  hasWatermarkAccountName: appearanceOptionsFieldsSchema.shape.hasWatermarkAccountName.default(
-    DEFAULT_APPEARANCE_OPTIONS.hasWatermarkAccountName,
-  ),
-  hasWatermarkTime: appearanceOptionsFieldsSchema.shape.hasWatermarkTime.default(
-    DEFAULT_APPEARANCE_OPTIONS.hasWatermarkTime,
-  ),
+export const typographyFieldsSchema = z.strictObject({
+  rootFontSizePx: z.int().min(14).max(20).nullable(),
 });
-
-export const appearanceSchema = z.strictObject({
-  ...appearanceOptionsSchema.shape,
-  form: formPreferencesSchema.prefault({}),
+export const radiusFieldsSchema = z.strictObject({ basePx: z.int().min(0).max(24).multipleOf(2) });
+export const watermarkFieldsSchema = z.strictObject({
+  isEnabled: z.boolean(),
+  text: watermarkTextSchema,
+  hasAccountName: z.boolean(),
+  hasTime: z.boolean(),
+});
+// Per-leaf defaults complete reads while Form deliberately remains sparse.
+export const personalTokensSchema = z.strictObject({
+  colors: z
+    .strictObject({
+      primary: roleColorsFieldsSchema.shape.primary.default(DEFAULT_BRAND_COLOR),
+      info: roleColorsFieldsSchema.shape.info.default("#0284c7"),
+      success: roleColorsFieldsSchema.shape.success.default("#108846"),
+      warning: roleColorsFieldsSchema.shape.warning.default("#d97706"),
+      error: roleColorsFieldsSchema.shape.error.default("#dc2626"),
+    })
+    .prefault({}),
+  colorPolicy: z
+    .strictObject({
+      isColorRecommendationEnabled:
+        colorPolicyFieldsSchema.shape.isColorRecommendationEnabled.default(true),
+      isInfoFollowingPrimary: colorPolicyFieldsSchema.shape.isInfoFollowingPrimary.default(true),
+      isGrayscaleEnabled: colorPolicyFieldsSchema.shape.isGrayscaleEnabled.default(false),
+    })
+    .prefault({}),
+  typography: z
+    .strictObject({ rootFontSizePx: typographyFieldsSchema.shape.rootFontSizePx.default(null) })
+    .prefault({}),
+  radius: z.strictObject({ basePx: radiusFieldsSchema.shape.basePx.default(10) }).prefault({}),
+});
+export const watermarkSchema = z.strictObject({
+  isEnabled: watermarkFieldsSchema.shape.isEnabled.default(false),
+  text: watermarkFieldsSchema.shape.text.default("Tenon"),
+  hasAccountName: watermarkFieldsSchema.shape.hasAccountName.default(false),
+  hasTime: watermarkFieldsSchema.shape.hasTime.default(false),
+});
+export const personalComponentsSchema = z.strictObject({ watermark: watermarkSchema.prefault({}) });
+export const preferencesSchema = z.strictObject({
+  themePreset: themePresetSchema.default("tenon-original"),
   themeMode: themeModeSchema.default(DEFAULT_THEME_MODE),
-  brandColor: brandColorSchema.default(DEFAULT_BRAND_COLOR),
+  tokens: personalTokensSchema.prefault({}),
+  components: personalComponentsSchema.prefault({}),
   layout: layoutPreferencesSchema.prefault({}),
+  form: formPreferencesSchema.prefault({}),
 });
-
 export type ThemeMode = z.infer<typeof themeModeSchema>;
-export type Appearance = z.infer<typeof appearanceSchema>;
+export type ThemePresetId = z.infer<typeof themePresetSchema>;
+export type Preferences = z.infer<typeof preferencesSchema>;
 export type LayoutPreferences = z.infer<typeof layoutPreferencesSchema>;
-
-export type ThemeProfile = z.infer<typeof themeProfileSchema>;
-export type AppearanceOptions = z.infer<typeof appearanceOptionsSchema>;

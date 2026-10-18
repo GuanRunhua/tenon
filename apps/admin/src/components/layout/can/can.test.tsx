@@ -8,7 +8,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import { setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { getRouter } from "#/router.tsx";
 import { AUTHORIZATION, PERMISSION, PERMISSIONS } from "@tenon/contracts/permissions";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { Can } from "./can.tsx";
@@ -47,7 +47,7 @@ async function createActorRouter(isSuperAdmin = false) {
     isPasswordSetupRequired: false,
     isSuperAdmin,
     permissions: isSuperAdmin ? [...PERMISSIONS] : [PERMISSION.USER.READ],
-    appearance: appearanceSchema.parse({}),
+    preferences: preferencesSchema.parse({}),
   });
   await router.load();
   return router;

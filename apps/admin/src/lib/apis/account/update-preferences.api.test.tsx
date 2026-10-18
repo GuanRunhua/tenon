@@ -20,7 +20,7 @@ const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
   isPasswordSetupRequired: false,
   isSuperAdmin: false,
   locale: "en",
-  appearance: DEFAULT_APPEARANCE,
+  preferences: DEFAULT_APPEARANCE,
   permissions: [],
 };
 
@@ -59,7 +59,7 @@ it("serializes language and appearance writes and caches the latest complete acc
   setCachedAccount(queryClient, ACCOUNT);
   const { preferences, locale } = renderMutations(queryClient);
   const first = Promise.withResolvers<Response>();
-  const dark = { ...ACCOUNT, appearance: { ...ACCOUNT.appearance, themeMode: "dark" } };
+  const dark = { ...ACCOUNT, preferences: { ...ACCOUNT.preferences, themeMode: "dark" } };
   const localized = { ...dark, locale: "zh-CN" };
   const fetch = vi
     .spyOn(globalThis, "fetch")
@@ -112,7 +112,7 @@ it("keeps a preference ACK over a read begun before it and replaces an earlier r
       ...ACCOUNT,
       permissions: [PERMISSION.USER.READ],
       ...(kind === "appearance"
-        ? { appearance: { ...ACCOUNT.appearance, themeMode: "dark" } }
+        ? { preferences: { ...ACCOUNT.preferences, themeMode: "dark" } }
         : { locale: "zh-CN" }),
     };
     let nameBeforeAck: string | undefined;

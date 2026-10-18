@@ -6,8 +6,8 @@ import { SegmentItem } from "#/components/form/segment/components/segment-item/s
 import { Segment } from "#/components/form/segment/segment.tsx";
 import { useOptionalAppFrame } from "#/components/layout/app-layout/hooks/use-app-frame.ts";
 import { RadioGroup } from "#/components/ui/radio-group.tsx";
-import { useAppearance } from "#/hooks/use-appearance.ts";
-import type { useChangeAppearance } from "#/hooks/use-change-appearance.ts";
+import type { usePreferenceEditor } from "#/hooks/use-preference-editor.ts";
+import { usePreferences } from "#/hooks/use-preferences.ts";
 import { themeModeSchema } from "@tenon/contracts/schemas";
 
 import { ColorField } from "../color-field/color-field.tsx";
@@ -17,7 +17,7 @@ import { SettingsToggle } from "../settings-toggle/settings-toggle.tsx";
 
 const THEME_ICONS = { light: RiSunLine, dark: RiMoonLine, system: RiComputerLine };
 type AppearanceSettingsProps = {
-  change: ReturnType<typeof useChangeAppearance>;
+  change: ReturnType<typeof usePreferenceEditor>;
   isReloadRequired: boolean;
   draftEpoch: number;
 };
@@ -29,7 +29,9 @@ export function AppearanceSettings({
   draftEpoch,
 }: AppearanceSettingsProps) {
   const { t } = useTranslation(["common"]);
-  const { appearance, isDark, isChanging } = useAppearance();
+  const preferences = usePreferences((state) => state.preferences);
+  const isDark = usePreferences((state) => state.isDark);
+  const isChanging = usePreferences((state) => state.isChanging);
   const frame = useOptionalAppFrame();
   const isContinuousReadOnly = isChanging && !change.isPreviewing;
   return (
@@ -39,13 +41,13 @@ export function AppearanceSettings({
           render={<Segment />}
           className="settings-segment"
           aria-label={t("settings.themeMode")}
-          value={appearance.themeMode}
+          value={preferences.themeMode}
           disabled={isReloadRequired}
           readOnly={isChanging}
           aria-disabled={isChanging || isReloadRequired}
           onValueChange={(value) => {
             const mode = themeModeSchema.parse(value);
-            void change.changeAppearance({ themeMode: mode }, { kind: "immediate" });
+            void change.update({ themeMode: mode }, { kind: "immediate" });
           }}
         >
           {themeModeSchema.options.map((mode) => {
@@ -77,7 +79,11 @@ export function AppearanceSettings({
           <SettingsToggle
             key={key}
             label={t(`settings.${key}`)}
-            checked={appearance[key]}
+            checked={
+              key === "isDarkSidebarEnabled"
+                ? preferences.layout.isDarkSidebarEnabled
+                : preferences.tokens.colorPolicy.isGrayscaleEnabled
+            }
             disabled={
               isReloadRequired ||
               (key === "isDarkSidebarEnabled" && !frame?.applicability.darkSidebar)
@@ -89,7 +95,12 @@ export function AppearanceSettings({
                 : undefined
             }
             onChange={(checked) =>
-              void change.changeAppearance({ [key]: checked }, { kind: "immediate" })
+              void change.update(
+                key === "isDarkSidebarEnabled"
+                  ? { layout: { isDarkSidebarEnabled: checked } }
+                  : { tokens: { colorPolicy: { isGrayscaleEnabled: checked } } },
+                { kind: "immediate" },
+              )
             }
           />
         ))}
@@ -97,7 +108,7 @@ export function AppearanceSettings({
       <SettingsSection title={t("settings.sections.basics")}>
         <SettingsNumber
           label={t("settings.fontSize")}
-          value={appearance.fontSize}
+          value={preferences.tokens.typography.rootFontSizePx}
           actual={
             typeof document === "undefined"
               ? undefined
@@ -108,51 +119,58 @@ export function AppearanceSettings({
           step={1}
           disabled={isReloadRequired}
           readOnly={isContinuousReadOnly}
-          onPreview={(value) => change.previewChange({ fontSize: value })}
-          onCommit={() => void change.commitPreview()}
-          onAuto={() => void change.changeAppearance({ fontSize: null }, { kind: "immediate" })}
+          onPreview={(value) =>
+            change.preview({ tokens: { typography: { rootFontSizePx: value } } })
+          }
+          onCommit={() => void change.commit()}
+          onAuto={() =>
+            void change.update(
+              { tokens: { typography: { rootFontSizePx: null } } },
+              { kind: "immediate" },
+            )
+          }
           note={t("settings.fontSizeNote")}
           defaultValue={16}
         />
         <SettingsNumber
           label={t("settings.radius")}
           isThemeBundle
-          value={appearance.radius}
+          value={preferences.tokens.radius.basePx}
           min={0}
           max={24}
           step={2}
           disabled={isReloadRequired}
           readOnly={isContinuousReadOnly}
-          onPreview={(value) => change.previewChange({ radius: value })}
-          onCommit={() => void change.commitPreview()}
+          onPreview={(value) => change.preview({ tokens: { radius: { basePx: value } } })}
+          onCommit={() => void change.commit()}
         />
       </SettingsSection>
       <SettingsSection title={t("settings.sections.colors")}>
         <SettingsToggle
           label={t("settings.isColorRecommendationEnabled")}
-          checked={appearance.isColorRecommendationEnabled}
+          checked={preferences.tokens.colorPolicy.isColorRecommendationEnabled}
           disabled={isReloadRequired}
           readOnly={isChanging}
           onChange={(checked) =>
-            void change.changeAppearance(
-              { isColorRecommendationEnabled: checked },
+            void change.update(
+              { tokens: { colorPolicy: { isColorRecommendationEnabled: checked } } },
               { kind: "immediate" },
             )
           }
         />
-        {(["brandColor", "infoColor", "successColor", "warningColor", "errorColor"] as const).map(
-          (colorKey) => (
-            <ColorField
-              key={colorKey}
-              colorKey={colorKey}
-              draftEpoch={draftEpoch}
-              {...change}
-              isReloadRequired={isReloadRequired}
-              isContinuousReadOnly={isContinuousReadOnly}
-              isUnavailable={colorKey === "infoColor" && appearance.isInfoFollowingPrimary}
-            />
-          ),
-        )}
+        {(["primary", "info", "success", "warning", "error"] as const).map((colorKey) => (
+          <ColorField
+            key={colorKey}
+            colorKey={colorKey}
+            draftEpoch={draftEpoch}
+            {...change}
+            isReloadRequired={isReloadRequired}
+            isContinuousReadOnly={isContinuousReadOnly}
+            isUnavailable={
+              colorKey === "info" && preferences.tokens.colorPolicy.isInfoFollowingPrimary
+            }
+          />
+        ))}
       </SettingsSection>
     </>
   );

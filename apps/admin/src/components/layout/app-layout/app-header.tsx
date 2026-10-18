@@ -22,7 +22,7 @@ import { useAppFrame } from "./hooks/use-app-frame.ts";
 export function AppHeader() {
   const { t } = useTranslation(["common"]);
   const { isMobile, open, openMobile, state, toggleSidebar } = useSidebar();
-  const { appearance, projection, headerRef, hasNavigationToggle } = useAppFrame();
+  const { config, projection, headerRef, hasNavigationToggle } = useAppFrame();
   // With the sidebar open, the brand area ends at the content column, so the divider sits on the
   // column's edge and the breadcrumb starts where the page heading does.
   const isAligned = !isMobile && state === "expanded" && projection.hasSide;
@@ -74,24 +74,22 @@ export function AppHeader() {
           </Link>
         </div>
         {!isMobile && projection.hasHeaderMenu && <HeaderNavigation />}
-        {!isMobile &&
-          appearance.layout.breadcrumb &&
-          projection.breadcrumbPlacement === "header" && (
-            <div className="flex min-w-0 items-center max-md:hidden">
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "h-4.5 w-px shrink-0 bg-border transition-[margin] duration-200 ease-linear motion-reduce:transition-none",
-                  isAligned ? "mr-5.75" : "mr-2.5",
-                )}
-              />
-              <AppBreadcrumb />
-            </div>
-          )}
+        {!isMobile && config.layout.breadcrumb && projection.breadcrumbPlacement === "header" && (
+          <div className="flex min-w-0 items-center max-md:hidden">
+            <span
+              aria-hidden="true"
+              className={cn(
+                "h-4.5 w-px shrink-0 bg-border transition-[margin] duration-200 ease-linear motion-reduce:transition-none",
+                isAligned ? "mr-5.75" : "mr-2.5",
+              )}
+            />
+            <AppBreadcrumb />
+          </div>
+        )}
         <div data-app-utilities="" className="ml-auto flex shrink-0 items-center gap-0.5">
           <NavigationSearch />
-          {appearance.isThemeSwitchVisible && <ThemeToggle />}
-          {appearance.isLanguageSwitchVisible && <LanguageSelector isCompact />}
+          {config.layout.isThemeSwitchVisible && <ThemeToggle />}
+          {config.layout.isLanguageSwitchVisible && <LanguageSelector isCompact />}
           <SettingsSheet />
           <AccountMenu />
         </div>

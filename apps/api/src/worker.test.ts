@@ -24,7 +24,7 @@ import {
 import { createTotpCode } from "#test/two-factor.ts";
 import { userSearchConfig } from "@tenon/contracts";
 import { PERMISSION } from "@tenon/contracts/permissions";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 
 import workerEntry from "./worker.ts";
 
@@ -243,7 +243,7 @@ test("passwords and sessions work from Node to workerd and back after a self-ser
     name: user.name,
     isSuperAdmin: false,
     isPasswordSetupRequired: false,
-    appearance: appearanceSchema.parse({}),
+    preferences: preferencesSchema.parse({}),
     lastSignInAt: expect.any(String),
     locale: "en",
     permissions: [],
@@ -260,30 +260,36 @@ test("passwords and sessions work from Node to workerd and back after a self-ser
     localized,
   );
   expectedUser.locale = "zh-CN";
-  const appearance = await createRpcClient(requestWorker, { cookie }).account.updatePreferences({
+  const preferences = await createRpcClient(requestWorker, { cookie }).account.updatePreferences({
     themeMode: "dark",
-    brandColor: "#0d9488",
-    themeProfile: "enterprise-grid",
-    fontSize: null,
-    radius: 0,
-    isInfoFollowingPrimary: false,
-    infoColor: "#7c3aed",
+    themePreset: "enterprise-grid",
     form: { size: "medium", hasColon: false },
     layout: { tabs: false },
+    tokens: {
+      colors: { primary: "#0d9488", info: "#7c3aed" },
+      typography: { rootFontSizePx: null },
+      radius: { basePx: 0 },
+      colorPolicy: { isInfoFollowingPrimary: false },
+    },
   });
-  expectedUser.appearance = {
-    ...expectedUser.appearance,
+  expectedUser.preferences = {
+    ...expectedUser.preferences,
     themeMode: "dark",
-    brandColor: "#0d9488",
-    themeProfile: "enterprise-grid",
-    fontSize: null,
-    radius: 0,
-    isInfoFollowingPrimary: false,
-    infoColor: "#7c3aed",
+    themePreset: "enterprise-grid",
     form: { size: "medium", hasColon: false },
-    layout: { ...expectedUser.appearance.layout, tabs: false },
+    layout: { ...expectedUser.preferences.layout, tabs: false },
+    tokens: {
+      ...expectedUser.preferences.tokens,
+      colors: { ...expectedUser.preferences.tokens.colors, primary: "#0d9488", info: "#7c3aed" },
+      typography: { ...expectedUser.preferences.tokens.typography, rootFontSizePx: null },
+      radius: { ...expectedUser.preferences.tokens.radius, basePx: 0 },
+      colorPolicy: {
+        ...expectedUser.preferences.tokens.colorPolicy,
+        isInfoFollowingPrimary: false,
+      },
+    },
   };
-  expect(appearance).toStrictEqual(expectedUser);
+  expect(preferences).toStrictEqual(expectedUser);
   await expect(createRpcClient(runtime.request, { cookie }).account.me()).resolves.toStrictEqual(
     expectedUser,
   );
@@ -291,15 +297,14 @@ test("passwords and sessions work from Node to workerd and back after a self-ser
   const cleared = await createRpcClient(requestWorker, { cookie }).account.updatePreferences({
     form: { size: null },
   });
-  expectedUser.appearance.form = { hasColon: false };
+  expectedUser.preferences.form = { hasColon: false };
   expect(cleared).toStrictEqual(expectedUser);
   await expect(createRpcClient(runtime.request, { cookie }).account.me()).resolves.toStrictEqual(
     expectedUser,
   );
   await expect(
     createRpcClient(requestWorker, { cookie }).account.updatePreferences({
-      isWatermarkEnabled: true,
-      watermarkText: "",
+      components: { watermark: { isEnabled: true, text: "" } },
     }),
   ).rejects.toMatchObject({ code: "BAD_REQUEST" });
   await expect(createRpcClient(runtime.request, { cookie }).account.me()).resolves.toStrictEqual(
@@ -483,7 +488,7 @@ test("user management in the real workerd bundle shares credentials, sessions, l
     isSuperAdmin: false,
     isPasswordSetupRequired: true,
     locale: "en",
-    appearance: appearanceSchema.parse({}),
+    preferences: preferencesSchema.parse({}),
     lastSignInAt: expect.any(String),
     permissions: [],
   });

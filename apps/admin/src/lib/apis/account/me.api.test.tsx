@@ -13,7 +13,7 @@ import { useUpdateUser } from "#/lib/apis/user/update-user.api.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { PERMISSION } from "@tenon/contracts/permissions";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 
 import {
   getCachedAccount,
@@ -32,7 +32,7 @@ const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
   isPasswordSetupRequired: false,
   isSuperAdmin: false,
   permissions: [PERMISSION.USER.READ],
-  appearance: appearanceSchema.parse({}),
+  preferences: preferencesSchema.parse({}),
 };
 const caches: QueryClient[] = [];
 const subscriptions: (() => void)[] = [];

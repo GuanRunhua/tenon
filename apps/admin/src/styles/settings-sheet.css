@@ -168,7 +168,7 @@
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
-  :root[data-appearance-profile] .settings-number-input[data-form-control]:focus-visible {
+  :root[data-tenon-config] .settings-number-input[data-form-control]:focus-visible {
     outline: none;
   }
 }

@@ -2,60 +2,73 @@ import {
   APPEARANCE_CACHE_KEY,
   APPEARANCE_CACHE_VERSION,
   DEFAULT_APPEARANCE,
-  DEFAULT_BRAND_COLORS,
   SYSTEM_THEME_QUERY,
 } from "#/lib/constants/appearance.constants.ts";
 import { readAppearanceCache } from "#/lib/schemas/appearance-cache.schema.ts";
+import type { TenonConfig } from "#/lib/types/tenon-config.types.ts";
 
 import { deriveColorCore } from "./color-core.util.ts";
+import { getTenonConfigCss } from "./tenon-config-dom.util.ts";
+import { DEFAULT_TENON_CONFIG, deriveConfigColors } from "./tenon-config.util.ts";
 
 type BootstrapSettings = {
   key: string;
   version: number;
   systemQuery: string;
-  defaults: {
-    themeMode: typeof DEFAULT_APPEARANCE.themeMode;
-    css: typeof DEFAULT_BRAND_COLORS.css;
-  };
+  themeMode: typeof DEFAULT_APPEARANCE.themeMode;
+  config: TenonConfig;
 };
 
-// No free variables: the compiled function is serialized into the head before React or stylesheet paint.
+// No free variables: this compiled function runs before React, using the Provider's finite mapper.
 function applyInitialAppearance(
   settings: BootstrapSettings,
   readCache: typeof readAppearanceCache,
   derive: typeof deriveColorCore,
+  deriveRoles: typeof deriveConfigColors,
+  getCss: typeof getTenonConfigCss,
 ) {
-  let preference = settings.defaults;
+  let preference = {
+    themeMode: settings.themeMode,
+    brandColor: settings.config.tokens.colors.primary,
+  };
   try {
-    const cached: unknown = JSON.parse(localStorage.getItem(settings.key) ?? "null");
-    preference = readCache(cached, settings.version, derive) ?? preference;
+    preference =
+      readCache(
+        JSON.parse(localStorage.getItem(settings.key) ?? "null"),
+        settings.version,
+        derive,
+      ) ?? preference;
   } catch {
-    // Storage failures must still reach the system/default application below.
+    /* Storage denial still reaches the system/default application. */
   }
   let isSystemDark = false;
   try {
     isSystemDark = matchMedia(settings.systemQuery).matches;
   } catch {
-    // An engine without matchMedia uses the light fallback.
+    /* Match the runtime light fallback when media is unavailable. */
   }
   const isDark =
     preference.themeMode === "dark" || (preference.themeMode === "system" && isSystemDark);
+  const config = settings.config;
+  config.themeMode = isDark ? "dark" : "light";
+  config.tokens.colors.primary = preference.brandColor;
   const root = document.documentElement;
   root.classList.toggle("dark", isDark);
-  root.style.colorScheme = isDark ? "dark" : "light";
-  root.style.setProperty("--brand-light", preference.css.light);
-  root.style.setProperty("--brand-light-foreground", preference.css.lightForeground);
-  root.style.setProperty("--brand-dark", preference.css.dark);
-  root.style.setProperty("--brand-dark-foreground", preference.css.darkForeground);
+  root.style.colorScheme = config.themeMode;
+  root.dataset.tenonConfig = "";
+  for (const [name, value] of Object.entries(getCss(config, deriveRoles(config, derive)))) {
+    root.style.setProperty(name, value);
+  }
 }
 
-// Only build-time constants are interpolated; user-controlled cache data is parsed in the browser.
+// Only static finite defaults enter the script; permitted raw browser memory is parsed at execution.
 export function createAppearanceBootstrapScript() {
   const settings: BootstrapSettings = {
     key: APPEARANCE_CACHE_KEY,
     version: APPEARANCE_CACHE_VERSION,
     systemQuery: SYSTEM_THEME_QUERY,
-    defaults: { themeMode: DEFAULT_APPEARANCE.themeMode, css: DEFAULT_BRAND_COLORS.css },
+    themeMode: DEFAULT_APPEARANCE.themeMode,
+    config: DEFAULT_TENON_CONFIG,
   };
-  return `(${applyInitialAppearance.toString()})(${JSON.stringify(settings)},${readAppearanceCache.toString()},${deriveColorCore.toString()});`;
+  return `(${applyInitialAppearance.toString()})(${JSON.stringify(settings)},${readAppearanceCache.toString()},${deriveColorCore.toString()},${deriveConfigColors.toString()},${getTenonConfigCss.toString()});`;
 }

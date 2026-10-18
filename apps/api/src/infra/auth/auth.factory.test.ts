@@ -577,15 +577,18 @@ it("persists a brand change through a fresh login at one development origin", as
     expect((await send(main, "/api/auth/sign-in/email", { email, password })).status).toBe(200);
     const before = await client.account.me();
     expect(before.id).toBe(user.id);
-    expect(before.appearance.brandColor).toBe("#245fd4");
+    expect(before.preferences.tokens.colors.primary).toBe("#245fd4");
     expect(
-      (await send(main, "/api/rpc/account/updatePreferences", { json: { brandColor: "#ce2854" } }))
-        .status,
+      (
+        await send(main, "/api/rpc/account/updatePreferences", {
+          json: { tokens: { colors: { primary: "#ce2854" } } },
+        })
+      ).status,
     ).toBe(200);
     expect((await send(main, "/api/auth/sign-in/email", { email, password })).status).toBe(200);
     const after = await client.account.me();
     expect(after.id).toBe(user.id);
-    expect(after.appearance.brandColor).toBe("#ce2854");
+    expect(after.preferences.tokens.colors.primary).toBe("#ce2854");
   });
 });
 
@@ -612,7 +615,7 @@ it("keeps the first development origin signed in and persists its brand after a 
       expect((await send(main, "/api/auth/sign-in/email", { email, password })).status).toBe(200);
       const before = await client.account.me();
       expect(before.id).toBe(first.user.id);
-      expect(before.appearance.brandColor).toBe("#245fd4");
+      expect(before.preferences.tokens.colors.primary).toBe("#245fd4");
       const originalSession = cookieSessionResponseSchema.parse(
         await (await send(main, "/api/auth/get-session")).json(),
       );
@@ -623,7 +626,7 @@ it("keeps the first development origin signed in and persists its brand after a 
       const secondaryAccount = await secondaryClient.account.me();
       expect(secondaryAccount.id).toBe(second.user.id);
       const saved = await send(main, "/api/rpc/account/updatePreferences", {
-        json: { brandColor: "#ce2854" },
+        json: { tokens: { colors: { primary: "#ce2854" } } },
       });
       const saveError = cookieErrorResponseSchema.safeParse(await saved.json());
       const currentSession = cookieSessionResponseSchema.parse(
@@ -644,7 +647,7 @@ it("keeps the first development origin signed in and persists its brand after a 
         sessionAfterSecondarySignOutPreserved:
           sessionAfterSecondarySignOut?.session.id === originalSession?.session.id,
         sameAccount: after.id === first.user.id,
-        brandAfterLogin: after.appearance.brandColor,
+        brandAfterLogin: after.preferences.tokens.colors.primary,
       }).toStrictEqual({
         status: 200,
         code: "success",

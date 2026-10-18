@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { getAccountSessionsQueryOptions, resetAccountSessions } from "./get-sessions.api.ts";
@@ -18,7 +18,7 @@ const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
   isSuperAdmin: false,
   locale: "en",
   permissions: [],
-  appearance: appearanceSchema.parse({}),
+  preferences: preferencesSchema.parse({}),
 };
 const SESSION = {
   id: "019a17e4-3c4b-7000-8000-000000000002",

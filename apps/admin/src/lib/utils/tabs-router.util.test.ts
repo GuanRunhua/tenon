@@ -5,7 +5,7 @@ import { removeCachedAccount, setCachedAccount } from "#/lib/apis/account/me.api
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { routeTree } from "#/route-tree.gen.ts";
 import { getRouter } from "#/router.tsx";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { getCommittedPage, resolvePageTab } from "./tabs-router.util.ts";
@@ -18,7 +18,7 @@ const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
   lastSignInAt: null,
   isPasswordSetupRequired: false,
   isSuperAdmin: false,
-  appearance: appearanceSchema.parse({}),
+  preferences: preferencesSchema.parse({}),
   locale: "en",
   permissions: [],
 };

@@ -10,7 +10,7 @@ import type { PageTab } from "#/lib/types/tabs.types.ts";
 import { writeTabsCache } from "#/lib/utils/tabs-storage.util.ts";
 import { routeTree } from "#/route-tree.gen.ts";
 import { getRouter } from "#/router.tsx";
-import { appearanceSchema } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 
 import { PageTabsProvider } from "./page-tabs-provider.tsx";
 
@@ -21,7 +21,7 @@ const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
   lastSignInAt: null,
   isPasswordSetupRequired: false,
   isSuperAdmin: false,
-  appearance: appearanceSchema.parse({}),
+  preferences: preferencesSchema.parse({}),
   locale: "en",
   permissions: [],
 };

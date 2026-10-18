@@ -22,6 +22,7 @@ function runBootstrap(cache: unknown, isSystemDark: boolean, isStorageBlocked = 
   runInNewContext(createAppearanceBootstrapScript(), {
     document: {
       documentElement: {
+        dataset: {},
         classList: {
           toggle: (name: string, value: boolean) =>
             value ? classes.add(name) : classes.delete(name),
@@ -54,12 +55,15 @@ it("applies validated nondefault colours and the chosen mode before hydration", 
   const result = runBootstrap(cache, false);
   expect(result.classes.has("dark")).toBe(true);
   expect(result.style.colorScheme).toBe("dark");
-  expect(Object.fromEntries(result.properties)).toStrictEqual({
+  expect(Object.fromEntries(result.properties)).toMatchObject({
     "--brand-light": colors.css.light,
     "--brand-light-foreground": colors.css.lightForeground,
     "--brand-dark": colors.css.dark,
     "--brand-dark-foreground": colors.css.darkForeground,
   });
+  expect(result.properties.get("--appearance-font")).toBe('"Geist Variable"');
+  expect(result.properties.get("--float-gap")).toBe("12px");
+  expect(result.properties.get("--radius")).toBe("10px");
   expect(runBootstrap({ ...cache, themeMode: "light" }, true).classes.has("dark")).toBe(false);
   expect(runBootstrap({ ...cache, themeMode: "system" }, true).classes.has("dark")).toBe(true);
 });

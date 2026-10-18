@@ -5,8 +5,7 @@ import { useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "#/components/ui/button.tsx";
-import { useChangeAppearance } from "#/hooks/use-change-appearance.ts";
-import { getAppearanceSnapshot } from "#/lib/instances/appearance.instance.ts";
+import { usePreferenceEditor } from "#/hooks/use-preference-editor.ts";
 
 import { SideTree } from "../../app-sidebar.tsx";
 import { useAppFrame } from "../../hooks/use-app-frame.ts";
@@ -16,12 +15,18 @@ export function Subpanel() {
   const frame = useAppFrame();
   const popupRef = useRef<HTMLDivElement>(null);
   const dismissalReason = useRef<string | undefined>(undefined);
+  const needsPinnedFocus = useRef(false);
   useLayoutEffect(() => {
     if (frame.isPanelFloating) {
       dismissalReason.current = undefined;
+      needsPinnedFocus.current = false;
+    } else if (frame.isPanelPinned && needsPinnedFocus.current) {
+      // The primitive retired its popup before the replacement panel/anchor finished committing.
+      needsPinnedFocus.current = false;
+      frame.getPanelFocusTarget()?.focus({ preventScroll: true });
     }
-  }, [frame.isPanelFloating]);
-  const { changeAppearance, isPreviewing } = useChangeAppearance();
+  }, [frame]);
+  const { update, isPreviewing } = usePreferenceEditor();
   if (frame.isMobile || !frame.projection.panelItems.length) {
     return null;
   }
@@ -55,7 +60,7 @@ export function Subpanel() {
               if (frame.isPanelPinned) {
                 frame.openFloating();
               }
-              void changeAppearance(
+              void update(
                 { layout: { isSubpanelPinned: !frame.layout.isSubpanelPinned } },
                 { kind: "immediate" },
               );
@@ -147,17 +152,17 @@ export function Subpanel() {
               ) {
                 return false;
               }
-              // Cleanup precedes insertion of the replacement aside; read the same live appearance owner.
-              const hasPinnedReplacement =
-                frame.isWide && getAppearanceSnapshot().appearance.layout.isSubpanelPinned;
-              if (
-                dismissalReason.current === "escape-key" ||
-                (hasPinnedReplacement &&
-                  dismissalReason.current !== "outside-press" &&
-                  dismissalReason.current !== "focus-out")
-              ) {
+              if (dismissalReason.current === "escape-key") {
                 return frame.getPanelFocusTarget() ?? false;
               }
+              // Preserve only primitive-owned focus; the commit checks actual configured pinning.
+              needsPinnedFocus.current =
+                dismissalReason.current !== "outside-press" &&
+                dismissalReason.current !== "focus-out";
+              // A pinned replacement consumes this in the same commit; a later pin must not steal focus.
+              queueMicrotask(() => {
+                needsPinnedFocus.current = false;
+              });
               return false;
             }}
           >

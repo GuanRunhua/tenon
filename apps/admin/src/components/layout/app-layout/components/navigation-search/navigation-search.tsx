@@ -5,12 +5,13 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
+import { useTenonConfig } from "#/components/tenon/tenon-config-provider/hooks/use-tenon-config.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "#/components/ui/dialog.tsx";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import { useAppearance } from "#/hooks/use-appearance.ts";
 import { useCurrentAccount } from "#/hooks/use-current-account.ts";
+import { usePreferences } from "#/hooks/use-preferences.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import type { NavItem } from "#/lib/utils/navigation.util.ts";
 
@@ -45,10 +46,12 @@ function hasFocusOwner() {
 }
 
 export function NavigationSearch() {
+  const config = useTenonConfig();
   const { t } = useTranslation(["common"]);
   const router = useRouter();
   const { projection, sections, mainRef, headerRef } = useAppFrame();
-  const { appearance, accountId, canSave } = useAppearance();
+  const accountId = usePreferences((state) => state.accountId);
+  const canSave = usePreferences((state) => state.canSave);
   const { account } = useCurrentAccount();
   const isEligible = canSave && account?.id === accountId && !account?.isPasswordSetupRequired;
   const [isOpen, setIsOpen] = useState(false);
@@ -130,7 +133,7 @@ export function NavigationSearch() {
   }
   return (
     <>
-      {appearance.isNavigationSearchVisible && (
+      {config.layout.isNavigationSearchVisible && (
         <Button
           type="button"
           variant="ghost"

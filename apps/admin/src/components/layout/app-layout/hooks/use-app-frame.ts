@@ -9,8 +9,9 @@ import {
   useState,
 } from "react";
 
-import { useAppearance } from "#/hooks/use-appearance.ts";
+import { useTenonConfig } from "#/components/tenon/tenon-config-provider/hooks/use-tenon-config.ts";
 import { useMediaQuery } from "#/hooks/use-media-query.ts";
+import { usePreferences } from "#/hooks/use-preferences.ts";
 import { MAIN_CONTENT_ID } from "#/lib/constants/navigation.constants.ts";
 import { projectNavigation } from "#/lib/utils/navigation-projection.util.ts";
 import type { NavigationEntry } from "#/lib/utils/navigation-projection.util.ts";
@@ -73,8 +74,11 @@ export function getPageScrollElement() {
 }
 
 export function useCreateAppFrame() {
-  const { appearance, isDark, isChanging, failure } = useAppearance();
-  const layout = appearance.layout;
+  const isChanging = usePreferences((state) => state.isChanging);
+  const failure = usePreferences((state) => state.failure);
+  const config = useTenonConfig();
+  const { layout } = config;
+  const isDark = config.themeMode === "dark";
   const isWide = useMediaQuery("(min-width: 1024px)");
   const isMobile = useMediaQuery("(max-width: 767px)");
   const sections = useNavigation();
@@ -369,8 +373,9 @@ export function useCreateAppFrame() {
     };
   }, [
     layout,
-    appearance.themeProfile,
-    appearance.fontSize,
+    config.tokens.typography.fontFamily,
+    config.tokens.typography.rootFontSizePx,
+    config.tokens.floating.gapPx,
     isMobile,
     isWide,
     open,
@@ -381,9 +386,9 @@ export function useCreateAppFrame() {
     panelAnchor,
     getPanelFocusTarget,
   ]);
-  const sideRegion: "dark" | "light" = isDark || appearance.isDarkSidebarEnabled ? "dark" : "light";
+  const sideRegion: "dark" | "light" = isDark || layout.isDarkSidebarEnabled ? "dark" : "light";
   return {
-    appearance,
+    config,
     layout,
     sections,
     matchedIds,

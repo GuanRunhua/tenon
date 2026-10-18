@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -15,6 +14,8 @@ import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
+// @vitest-environment jsdom
+import { PreferenceConfigProvider } from "#/components/appearance/preference-config-provider/preference-config-provider.tsx";
 import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { Input } from "#/components/ui/input.tsx";
@@ -33,8 +34,8 @@ import {
 } from "#/lib/instances/appearance.instance.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { applyAppearancePatch } from "#/lib/utils/appearance-patch.util.ts";
-import { appearanceSchema, updatePreferencesInputSchema } from "@tenon/contracts/schemas";
-import type { Appearance } from "@tenon/contracts/schemas";
+import { deriveColorCore } from "#/lib/utils/color-core.util.ts";
+import { preferencesSchema, updatePreferencesInputSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { SettingsSheet } from "./settings-sheet.tsx";
@@ -56,7 +57,7 @@ afterEach(async () => {
 });
 
 // Real controls/editor/mutation use the existing account boundary; only browser APIs and HTTP are fixtures.
-async function mountSettings(appearance: Appearance = DEFAULT_APPEARANCE) {
+async function mountSettings(preferences = DEFAULT_APPEARANCE) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const mediaQueries = new Map<string, EventTarget & { matches: boolean }>();
   vi.stubGlobal("matchMedia", (query: string) => {
@@ -79,7 +80,7 @@ async function mountSettings(appearance: Appearance = DEFAULT_APPEARANCE) {
     isPasswordSetupRequired: false,
     isSuperAdmin: false,
     permissions: [],
-    appearance,
+    preferences,
   };
   const cache = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -121,7 +122,9 @@ async function mountSettings(appearance: Appearance = DEFAULT_APPEARANCE) {
       <QueryClientProvider client={cache}>
         <I18nextProvider i18n={i18n}>
           <TooltipProvider>
-            <RouterProvider router={router} />
+            <PreferenceConfigProvider>
+              <RouterProvider router={router} />
+            </PreferenceConfigProvider>
           </TooltipProvider>
         </I18nextProvider>
       </QueryClientProvider>,
@@ -196,15 +199,19 @@ function requestPatch(options: RequestInit | undefined) {
 }
 
 it("applies one complete preset and keeps independent account intent while pending controls stay focusable", async () => {
-  const before = appearanceSchema.parse({
+  const before = preferencesSchema.parse({
     themeMode: "dark",
-    fontSize: 20,
-    isColorRecommendationEnabled: false,
-    isInfoFollowingPrimary: false,
-    isGrayscaleEnabled: true,
-    watermarkText: "Workspace",
     form: { layout: "inline", hasColon: false },
     layout: { tabStyle: "underline", tabMaxWidth: 248 },
+    tokens: {
+      typography: { rootFontSizePx: 20 },
+      colorPolicy: {
+        isColorRecommendationEnabled: false,
+        isInfoFollowingPrimary: false,
+        isGrayscaleEnabled: true,
+      },
+    },
+    components: { watermark: { text: "Workspace" } },
   });
   const { account, cache } = await mountSettings(before);
   const pending = Promise.withResolvers<Response>();
@@ -222,43 +229,43 @@ it("applies one complete preset and keeps independent account intent while pendi
   expect(native.getAttribute("aria-disabled")).toBe("true");
   expect(document.activeElement).toBe(native);
   const patch = requestPatch(request.mock.calls[0]?.[1]);
-  expect(Object.keys(patch).sort()).toStrictEqual([
-    "brandColor",
-    "errorColor",
-    "infoColor",
-    "radius",
-    "successColor",
-    "themeProfile",
-    "warningColor",
+  expect(Object.keys(patch).sort()).toStrictEqual(["themePreset", "tokens"]);
+  expect(Object.keys(patch.tokens?.colors ?? {}).sort()).toStrictEqual([
+    "error",
+    "info",
+    "primary",
+    "success",
+    "warning",
   ]);
-  expect(patch.themeProfile).toBe("native-desk");
-  const confirmed = appearanceSchema.parse({ ...before, ...patch });
+  expect(patch.tokens?.radius).toStrictEqual({ basePx: 12 });
+  expect(patch.themePreset).toBe("native-desk");
+  const confirmed = applyAppearancePatch(before, patch);
   await act(async () =>
-    pending.resolve(Response.json({ json: { ...account, appearance: confirmed } })),
+    pending.resolve(Response.json({ json: { ...account, preferences: confirmed } })),
   );
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
   expect(presetCard("Native Desk").getAttribute("data-current")).toBe("true");
   expect(presetCard("Baseline").getAttribute("data-current")).toBe("false");
   expect(getCachedAccount(cache)?.locale).toBe(account.locale);
-  expect(getCachedAccount(cache)?.appearance).toStrictEqual(confirmed);
+  expect(getCachedAccount(cache)?.preferences).toStrictEqual(confirmed);
   expect(confirmed.form).toStrictEqual(before.form);
   expect(confirmed.layout).toStrictEqual(before.layout);
-  expect(confirmed.fontSize).toBe(20);
+  expect(confirmed.tokens.typography.rootFontSizePx).toBe(20);
   expect(confirmed.themeMode).toBe("dark");
-  expect(confirmed.isColorRecommendationEnabled).toBe(false);
-  expect(confirmed.isInfoFollowingPrimary).toBe(false);
-  expect(confirmed.isGrayscaleEnabled).toBe(true);
-  expect(confirmed.watermarkText).toBe("Workspace");
+  expect(confirmed.tokens.colorPolicy.isColorRecommendationEnabled).toBe(false);
+  expect(confirmed.tokens.colorPolicy.isInfoFollowingPrimary).toBe(false);
+  expect(confirmed.tokens.colorPolicy.isGrayscaleEnabled).toBe(true);
+  expect(confirmed.components.watermark.text).toBe("Workspace");
   expect(document.body.textContent).not.toContain("Customized");
   expect(request).toHaveBeenCalledOnce();
 });
 
 it("reapplies the same selected profile after a real hex edit and restores only its bundle", async () => {
-  const before = appearanceSchema.parse({
-    fontSize: 14,
+  const before = preferencesSchema.parse({
     themeMode: "dark",
     form: { size: "large" },
     layout: { tabs: false },
+    tokens: { typography: { rootFontSizePx: 14 } },
   });
   const { account, cache } = await mountSettings(before);
   const patches: ReturnType<typeof requestPatch>[] = [];
@@ -267,13 +274,13 @@ it("reapplies the same selected profile after a real hex edit and restores only 
     patches.push(patch);
     const current = getCachedAccount(cache) ?? account;
     return Response.json({
-      json: { ...current, appearance: appearanceSchema.parse({ ...current.appearance, ...patch }) },
+      json: { ...current, preferences: applyAppearancePatch(current.preferences, patch) },
     });
   });
   await act(async () => button("Presets").click());
   await act(async () => presetAction("Native Desk").click());
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
-  const preset = getCachedAccount(cache)?.appearance;
+  const preset = getCachedAccount(cache)?.preferences;
   if (!preset) {
     throw new Error("Expected confirmed theme");
   }
@@ -291,21 +298,23 @@ it("reapplies the same selected profile after a real hex edit and restores only 
   await act(async () => hex.blur());
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
   expect(patches).toHaveLength(2);
-  expect(patches[1]).toStrictEqual({ brandColor: "#ce2854" });
+  expect(patches[1]).toStrictEqual({ tokens: { colors: { primary: "#ce2854" } } });
   expect(presetCard("Native Desk").getAttribute("data-current")).toBe("true");
   expect(document.body.textContent).toContain("Customized");
   await act(async () => button("Presets").click());
   await act(async () => presetAction("Native Desk").click());
   await vi.waitFor(() => expect(patches).toHaveLength(3));
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
-  expect(getCachedAccount(cache)?.appearance).toStrictEqual(preset);
+  expect(getCachedAccount(cache)?.preferences).toStrictEqual(preset);
   expect(document.body.textContent).not.toContain("Customized");
   expect(request).toHaveBeenCalledTimes(3);
 });
 
 it("shows raw customization while information follows primary and localizes feedback without saving", async () => {
-  const appearance = appearanceSchema.parse({ infoColor: "#8422cc", isGrayscaleEnabled: true });
-  const { account, cache, i18n } = await mountSettings(appearance);
+  const preferences = preferencesSchema.parse({
+    tokens: { colors: { info: "#8422cc" }, colorPolicy: { isGrayscaleEnabled: true } },
+  });
+  const { account, cache, i18n } = await mountSettings(preferences);
   const request = vi.spyOn(globalThis, "fetch");
   expect(presetCard("Tenon Original").getAttribute("data-current")).toBe("true");
   expect(document.body.textContent).toContain("Customized");
@@ -319,14 +328,28 @@ it("shows raw customization while information follows primary and localizes feed
   expect(request).not.toHaveBeenCalled();
 });
 
+it("keeps distinct light and dark actual-colour readouts in the configured picker without saving", async () => {
+  const primary = "#171717";
+  await mountSettings(
+    preferencesSchema.parse({ themeMode: "dark", tokens: { colors: { primary } } }),
+  );
+  const request = vi.spyOn(globalThis, "fetch");
+  const role = deriveColorCore(primary);
+  expect(role.actual.light).not.toBe(role.actual.dark);
+  const popup = document.querySelector('[data-slot="popover-content"][data-open]');
+  expect(popup?.textContent).toContain(`Light ${role.actual.light.toUpperCase()}`);
+  expect(popup?.textContent).toContain(`Dark ${role.actual.dark.toUpperCase()}`);
+  expect(request).not.toHaveBeenCalled();
+});
+
 it("reveals localized original colour names without saving and preserves keyboard radio selection in grayscale", async () => {
   const { account, cache, i18n } = await mountSettings(
-    appearanceSchema.parse({ isGrayscaleEnabled: true }),
+    preferencesSchema.parse({ tokens: { colorPolicy: { isGrayscaleEnabled: true } } }),
   );
   const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
     const patch = requestPatch(options);
     return Response.json({
-      json: { ...account, appearance: appearanceSchema.parse({ ...account.appearance, ...patch }) },
+      json: { ...account, preferences: applyAppearancePatch(account.preferences, patch) },
     });
   });
   const blue = document.querySelector<HTMLButtonElement>('[role="radio"][aria-label="Blue"]');
@@ -354,9 +377,11 @@ it("reveals localized original colour names without saving and preserves keyboar
   );
   await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
-  expect(requestPatch(request.mock.calls[0]?.[1])).toStrictEqual({ brandColor: "#7d40c8" });
-  expect(getCachedAccount(cache)?.appearance.isGrayscaleEnabled).toBe(true);
-  expect(getCachedAccount(cache)?.appearance.themeProfile).toBe(account.appearance.themeProfile);
+  expect(requestPatch(request.mock.calls[0]?.[1])).toStrictEqual({
+    tokens: { colors: { primary: "#7d40c8" } },
+  });
+  expect(getCachedAccount(cache)?.preferences.tokens.colorPolicy.isGrayscaleEnabled).toBe(true);
+  expect(getCachedAccount(cache)?.preferences.themePreset).toBe(account.preferences.themePreset);
   expect(getCachedAccount(cache)?.locale).toBe(account.locale);
 });
 
@@ -370,11 +395,14 @@ it("restores acknowledged selection after rejection and lets the user retry the 
       Response.json({
         json: {
           ...account,
-          appearance: appearanceSchema.parse({
-            ...account.appearance,
-            themeProfile: "baseline",
-            brandColor: "#171717",
-            radius: 6,
+          preferences: preferencesSchema.parse({
+            ...account.preferences,
+            themePreset: "baseline",
+            tokens: {
+              ...account.preferences.tokens,
+              colors: { ...account.preferences.tokens.colors, primary: "#171717" },
+              radius: { ...account.preferences.tokens.radius, basePx: 6 },
+            },
           }),
         },
       }),
@@ -453,7 +481,9 @@ async function selectChoice(label: string, value: string) {
 }
 
 it("keeps all five group nodes, independent browse positions and invalid drafts", async () => {
-  await mountSettings(appearanceSchema.parse({ isInfoFollowingPrimary: false }));
+  await mountSettings(
+    preferencesSchema.parse({ tokens: { colorPolicy: { isInfoFollowingPrimary: false } } }),
+  );
   const request = vi.spyOn(globalThis, "fetch");
   const panels = [...document.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
   expect(panels).toHaveLength(5);
@@ -514,8 +544,8 @@ it("keeps the Sheet's complete fixed presentation while business fields follow p
   const input = business.querySelector("input");
   expect(input?.value).toBe("Unsaved name");
   const request = vi.spyOn(globalThis, "fetch");
-  const personal = appearanceSchema.parse({
-    ...account.appearance,
+  const personal = preferencesSchema.parse({
+    ...account.preferences,
     form: {
       layout: "vertical",
       labelWidth: 240,
@@ -528,8 +558,8 @@ it("keeps the Sheet's complete fixed presentation while business fields follow p
     },
   });
   await act(async () => {
-    setCachedAccount(cache, { ...account, appearance: personal });
-    applyAccountAppearance({ ...account, appearance: personal });
+    setCachedAccount(cache, { ...account, preferences: personal });
+    applyAccountAppearance({ ...account, preferences: personal });
   });
   const currentScopes = [...document.querySelectorAll(".settings-sheet [data-form-presentation]")];
   expect(scopes.every((scope, index) => scope === currentScopes[index])).toBe(true);
@@ -571,7 +601,7 @@ it("saves explicit false and default-equal Form intent and clears each property 
     const patch = requestPatch(options);
     patches.push(patch);
     const current = getCachedAccount(cache) ?? account;
-    const form = { ...current.appearance.form };
+    const form = { ...current.preferences.form };
     if (patch.form?.hasColon === null) {
       delete form.hasColon;
     } else if (patch.form?.hasColon !== undefined) {
@@ -583,7 +613,7 @@ it("saves explicit false and default-equal Form intent and clears each property 
       form.layout = patch.form.layout;
     }
     return Response.json({
-      json: { ...current, appearance: appearanceSchema.parse({ ...current.appearance, form }) },
+      json: { ...current, preferences: preferencesSchema.parse({ ...current.preferences, form }) },
     });
   });
   await group("Form");
@@ -591,16 +621,16 @@ it("saves explicit false and default-equal Form intent and clears each property 
   await selectChoice("Label colon", "Off");
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
   expect(patches.at(-1)).toStrictEqual({ form: { hasColon: false } });
-  expect(getCachedAccount(cache)?.appearance.form.hasColon).toBe(false);
+  expect(getCachedAccount(cache)?.preferences.form.hasColon).toBe(false);
   expect(button("Label colon")).toBe(control);
   await selectChoice("Label colon", "Follow project");
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
   expect(patches.at(-1)).toStrictEqual({ form: { hasColon: null } });
-  expect(getCachedAccount(cache)?.appearance.form).not.toHaveProperty("hasColon");
+  expect(getCachedAccount(cache)?.preferences.form).not.toHaveProperty("hasColon");
   await selectChoice("Arrangement", "Horizontal");
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
   expect(patches.at(-1)).toStrictEqual({ form: { layout: "horizontal" } });
-  expect(getCachedAccount(cache)?.appearance.form.layout).toBe("horizontal");
+  expect(getCachedAccount(cache)?.preferences.form.layout).toBe("horizontal");
   await selectChoice("Arrangement", "Vertical");
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
   expect(button("Label colon")).toBe(control);
@@ -612,7 +642,7 @@ it("saves explicit false and default-equal Form intent and clears each property 
 
 it("confirms a same-value whole reset once, clears inactive drafts only after current ACK and cancels without preview or write", async () => {
   const { account, cache } = await mountSettings();
-  const before = getAppearanceSnapshot().appearance;
+  const before = getAppearanceSnapshot().preferences;
   const pending = Promise.withResolvers<Response>();
   const request = vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
   const color = document.querySelector<HTMLInputElement>('input[autocomplete="off"][required]');
@@ -629,7 +659,7 @@ it("confirms a same-value whole reset once, clears inactive drafts only after cu
   await inputValue(textarea, "a\nb\nc\nd");
   await act(async () => textarea.blur());
   await act(async () => button("Restore defaults").click());
-  expect(getAppearanceSnapshot().appearance).toBe(before);
+  expect(getAppearanceSnapshot().preferences).toBe(before);
   await act(async () => button("Cancel").click());
   expect(request).not.toHaveBeenCalled();
   expect(color.value).toBe("invalid hex");
@@ -658,22 +688,24 @@ it("confirms a same-value whole reset once, clears inactive drafts only after cu
   expect(color.value).toBe("invalid hex");
   expect(textarea.value).toBe("a\nb\nc\nd");
   await act(async () =>
-    pending.resolve(Response.json({ json: { ...account, appearance: DEFAULT_APPEARANCE } })),
+    pending.resolve(Response.json({ json: { ...account, preferences: DEFAULT_APPEARANCE } })),
   );
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
-  expect(color.value).toBe(DEFAULT_APPEARANCE.brandColor.toUpperCase());
+  expect(color.value).toBe(DEFAULT_APPEARANCE.tokens.colors.primary.toUpperCase());
   expect(textarea.value).toBe("Tenon");
   expect(getCachedAccount(cache)?.locale).toBe(account.locale);
   expect(request).toHaveBeenCalledOnce();
 });
 
 it("preset ACK clears only colour drafts and keeps the non-bundle watermark draft", async () => {
-  const { account } = await mountSettings(appearanceSchema.parse({ radius: 8 }));
+  const { account } = await mountSettings(
+    preferencesSchema.parse({ tokens: { radius: { basePx: 8 } } }),
+  );
   const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) =>
     Response.json({
       json: {
         ...account,
-        appearance: appearanceSchema.parse({ ...account.appearance, ...requestPatch(options) }),
+        preferences: preferencesSchema.parse({ ...account.preferences, ...requestPatch(options) }),
       },
     }),
   );
@@ -693,7 +725,7 @@ it("preset ACK clears only colour drafts and keeps the non-bundle watermark draf
   await group("Presets");
   await act(async () => presetAction("Tenon Original").click());
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
-  expect(color.value).toBe(account.appearance.brandColor.toUpperCase());
+  expect(color.value).toBe(account.preferences.tokens.colors.primary.toUpperCase());
   expect(textarea.value).toBe("a\nb\nc\nd");
   expect(request).toHaveBeenCalledOnce();
 });
@@ -706,12 +738,12 @@ it("exposes all eight independent Form properties, saves default-equal values an
     patches.push(patch);
     const current = getCachedAccount(cache) ?? account;
     const form = Object.fromEntries(
-      Object.entries({ ...current.appearance.form, ...patch.form }).filter(
+      Object.entries({ ...current.preferences.form, ...patch.form }).filter(
         ([, value]) => value !== null,
       ),
     );
     return Response.json({
-      json: { ...current, appearance: appearanceSchema.parse({ ...current.appearance, form }) },
+      json: { ...current, preferences: preferencesSchema.parse({ ...current.preferences, form }) },
     });
   });
   await group("Form");
@@ -736,7 +768,7 @@ it("exposes all eight independent Form properties, saves default-equal values an
   await act(async () => button("Label width Follow").click());
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
   expect(patches.at(-1)).toStrictEqual({ form: { labelWidth: 112 } });
-  expect(getCachedAccount(cache)?.appearance.form).toStrictEqual({
+  expect(getCachedAccount(cache)?.preferences.form).toStrictEqual({
     layout: "horizontal",
     labelWidth: 112,
     labelAlign: "left",
@@ -756,17 +788,19 @@ it("exposes all eight independent Form properties, saves default-equal values an
   await act(async () => button("Label width Follow").click());
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
   expect(patches.at(-1)).toStrictEqual({ form: { labelWidth: null } });
-  expect(getCachedAccount(cache)?.appearance.form).toStrictEqual({});
+  expect(getCachedAccount(cache)?.preferences.form).toStrictEqual({});
   expect(patches).toHaveLength(16);
 });
 
 it("accepts 100 literal Unicode points and three CRLF lines without truncation, rejects overflow and retains disabled colour intent", async () => {
-  const { account, cache } = await mountSettings(appearanceSchema.parse({ infoColor: "#8422cc" }));
+  const { account, cache } = await mountSettings(
+    preferencesSchema.parse({ tokens: { colors: { info: "#8422cc" } } }),
+  );
   const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
     const patch = requestPatch(options);
     const current = getCachedAccount(cache) ?? account;
     return Response.json({
-      json: { ...current, appearance: appearanceSchema.parse({ ...current.appearance, ...patch }) },
+      json: { ...current, preferences: applyAppearancePatch(current.preferences, patch) },
     });
   });
   const colorInputs = [...document.querySelectorAll<HTMLInputElement>('input[type="color"]')];
@@ -784,9 +818,9 @@ it("accepts 100 literal Unicode points and three CRLF lines without truncation, 
   await act(async () => textarea.blur());
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
   expect(requestPatch(request.mock.calls[0]?.[1])).toStrictEqual({
-    watermarkText: valid.replace(/\r\n/g, "\n"),
+    components: { watermark: { text: valid.replace(/\r\n/g, "\n") } },
   });
-  expect(getCachedAccount(cache)?.appearance.infoColor).toBe("#8422cc");
+  expect(getCachedAccount(cache)?.preferences.tokens.colors.info).toBe("#8422cc");
   await inputValue(textarea, "😀".repeat(101));
   await act(async () => textarea.blur());
   expect(textarea.value).toBe("😀".repeat(101));
@@ -800,7 +834,10 @@ it.each(["rejected", "uncertain"] as const)(
   "keeps a pre-existing invalid colour draft through another preset's %s optimistic raw change",
   async (outcome) => {
     await mountSettings(
-      appearanceSchema.parse({ brandColor: "#aa1122", themeProfile: "baseline" }),
+      preferencesSchema.parse({
+        themePreset: "baseline",
+        tokens: { colors: { primary: "#aa1122" } },
+      }),
     );
     const color = document.querySelector<HTMLInputElement>('input[autocomplete="off"][required]');
     if (!color) {
@@ -830,7 +867,7 @@ it.each(["rejected", "uncertain"] as const)(
     await act(async () => response.resolve(rejection));
     await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
     expect(color.value).toBe("invalid hex");
-    expect(getAppearanceSnapshot().appearance.brandColor).toBe("#aa1122");
+    expect(getAppearanceSnapshot().preferences.tokens.colors.primary).toBe("#aa1122");
     expect(request).toHaveBeenCalledOnce();
   },
 );
@@ -839,7 +876,10 @@ it.each(["rejected", "uncertain"] as const)(
   "keeps non-default raw invalid colour and watermark drafts through whole reset's %s result",
   async (outcome) => {
     await mountSettings(
-      appearanceSchema.parse({ brandColor: "#aa1122", watermarkText: "Saved custom text" }),
+      preferencesSchema.parse({
+        tokens: { colors: { primary: "#aa1122" } },
+        components: { watermark: { text: "Saved custom text" } },
+      }),
     );
     const color = document.querySelector<HTMLInputElement>('input[autocomplete="off"][required]');
     if (!color) {
@@ -881,7 +921,7 @@ it.each(["rejected", "uncertain"] as const)(
       color: "invalid hex",
       text: "a\nb\nc\nd",
     });
-    expect(getAppearanceSnapshot().appearance.watermarkText).toBe("Saved custom text");
+    expect(getAppearanceSnapshot().preferences.components.watermark.text).toBe("Saved custom text");
     expect(request).toHaveBeenCalledOnce();
   },
 );
@@ -923,9 +963,8 @@ it.each(["😀".repeat(101), "a\nb\nc\nd", ""])(
   "associates the real watermark textarea's invalid draft with error/help and clears only the invalid semantics on correction (%s)",
   async (value) => {
     await mountSettings(
-      appearanceSchema.parse({
-        isWatermarkEnabled: true,
-        watermarkText: value === "" ? "" : "Tenon",
+      preferencesSchema.parse({
+        components: { watermark: { isEnabled: true, text: value === "" ? "" : "Tenon" } },
       }),
     );
     const request = vi.spyOn(globalThis, "fetch");
@@ -969,7 +1008,7 @@ it("associates existing Settings choice, switch and number descriptions without 
 });
 
 it("exposes notes with their info popup closed and shares one reason across consecutive disabled rows", async () => {
-  await mountSettings(appearanceSchema.parse({ layout: { tabs: false } }));
+  await mountSettings(preferencesSchema.parse({ layout: { tabs: false } }));
   await group("General");
   const note = descriptions(entryGroup());
   expect(note).toContain("next enter a page");
@@ -1024,13 +1063,15 @@ it("opens an info note on the first pointer focus and click sequence", async () 
 });
 
 it("coalesces rapid NumberField steps once and respects both radius bounds", async () => {
-  const { account, cache } = await mountSettings(appearanceSchema.parse({ radius: 18 }));
+  const { account, cache } = await mountSettings(
+    preferencesSchema.parse({ tokens: { radius: { basePx: 18 } } }),
+  );
   const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
     const current = getCachedAccount(cache) ?? account;
     return Response.json({
       json: {
         ...current,
-        appearance: applyAppearancePatch(current.appearance, requestPatch(options)),
+        preferences: applyAppearancePatch(current.preferences, requestPatch(options)),
       },
     });
   });
@@ -1038,18 +1079,20 @@ it("coalesces rapid NumberField steps once and respects both radius bounds", asy
   for (let index = 0; index < 3; index += 1) {
     await act(async () => increment.click());
   }
-  expect(getAppearanceSnapshot().appearance.radius).toBe(24);
+  expect(getAppearanceSnapshot().preferences.tokens.radius.basePx).toBe(24);
   expect(increment.disabled).toBe(true);
   expect(request).not.toHaveBeenCalled();
   await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
-  expect(requestPatch(request.mock.calls[0]?.[1])).toStrictEqual({ radius: 24 });
+  expect(requestPatch(request.mock.calls[0]?.[1])).toStrictEqual({
+    tokens: { radius: { basePx: 24 } },
+  });
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
   const input = field("Corner radius").querySelector<HTMLInputElement>("input");
   if (!input) {
     throw new Error("Expected radius input");
   }
   await inputValue(input, "26");
-  expect(getAppearanceSnapshot().appearance.radius).toBe(24);
+  expect(getAppearanceSnapshot().preferences.tokens.radius.basePx).toBe(24);
   await act(async () => input.blur());
   expect(input.value).toBe("24");
   expect(request).toHaveBeenCalledOnce();
@@ -1059,7 +1102,9 @@ it("coalesces rapid NumberField steps once and respects both radius bounds", asy
   );
   await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2));
   expect(button("Decrease Corner radius").disabled).toBe(true);
-  expect(requestPatch(request.mock.calls[1]?.[1])).toStrictEqual({ radius: 0 });
+  expect(requestPatch(request.mock.calls[1]?.[1])).toStrictEqual({
+    tokens: { radius: { basePx: 0 } },
+  });
 });
 
 it("activates Auto on the first numeric edit and round-trips explicit values and null Follow intent", async () => {
@@ -1070,7 +1115,7 @@ it("activates Auto on the first numeric edit and round-trips explicit values and
     const patch = requestPatch(options);
     patches.push(patch);
     return Response.json({
-      json: { ...current, appearance: applyAppearancePatch(current.appearance, patch) },
+      json: { ...current, preferences: applyAppearancePatch(current.preferences, patch) },
     });
   });
   const input = field("Text size").querySelector<HTMLInputElement>("input");
@@ -1087,13 +1132,13 @@ it("activates Auto on the first numeric edit and round-trips explicit values and
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
   );
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
-  expect(patches.at(-1)).toStrictEqual({ fontSize: 18 });
+  expect(patches.at(-1)).toStrictEqual({ tokens: { typography: { rootFontSizePx: 18 } } });
   await act(async () => {
     button("Text size Auto").focus();
     button("Text size Auto").click();
   });
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
-  expect(patches.at(-1)).toStrictEqual({ fontSize: null });
+  expect(patches.at(-1)).toStrictEqual({ tokens: { typography: { rootFontSizePx: null } } });
   expect(input.readOnly).toBe(true);
   await group("Form");
   const width = field("Label width").querySelector<HTMLInputElement>("input");
@@ -1116,8 +1161,8 @@ it("activates Auto on the first numeric edit and round-trips explicit values and
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
   expect(patches.at(-1)).toStrictEqual({ form: { labelWidth: null } });
   expect(patches).toStrictEqual([
-    { fontSize: 18 },
-    { fontSize: null },
+    { tokens: { typography: { rootFontSizePx: 18 } } },
+    { tokens: { typography: { rootFontSizePx: null } } },
     { form: { labelWidth: 240 } },
     { form: { labelWidth: null } },
   ]);
@@ -1125,14 +1170,14 @@ it("activates Auto on the first numeric edit and round-trips explicit values and
 
 it("keeps keyboard small/large steps on-grid and refuses typed off-grid and empty number writes", async () => {
   const { account, cache } = await mountSettings(
-    appearanceSchema.parse({ form: { labelWidth: 112 } }),
+    preferencesSchema.parse({ form: { labelWidth: 112 } }),
   );
   const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
     const current = getCachedAccount(cache) ?? account;
     return Response.json({
       json: {
         ...current,
-        appearance: applyAppearancePatch(current.appearance, requestPatch(options)),
+        preferences: applyAppearancePatch(current.preferences, requestPatch(options)),
       },
     });
   });
@@ -1144,11 +1189,11 @@ it("keeps keyboard small/large steps on-grid and refuses typed off-grid and empt
   await act(async () =>
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })),
   );
-  expect(getAppearanceSnapshot().appearance.form.labelWidth).toBe(120);
+  expect(getAppearanceSnapshot().preferences.form.labelWidth).toBe(120);
   await act(async () =>
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "PageUp", bubbles: true })),
   );
-  expect(getAppearanceSnapshot().appearance.form.labelWidth).toBe(160);
+  expect(getAppearanceSnapshot().preferences.form.labelWidth).toBe(160);
   expect(request).not.toHaveBeenCalled();
   await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
@@ -1163,7 +1208,7 @@ it("keeps keyboard small/large steps on-grid and refuses typed off-grid and empt
   }
   await new Promise((resolve) => setTimeout(resolve, 550));
   expect(request).toHaveBeenCalledOnce();
-  expect(getAppearanceSnapshot().appearance.form.labelWidth).toBe(160);
+  expect(getAppearanceSnapshot().preferences.form.labelWidth).toBe(160);
 });
 
 it("takes the first pasted numeric edit out of Auto through the primitive", async () => {
@@ -1173,7 +1218,7 @@ it("takes the first pasted numeric edit out of Auto through the primitive", asyn
     return Response.json({
       json: {
         ...current,
-        appearance: applyAppearancePatch(current.appearance, requestPatch(options)),
+        preferences: applyAppearancePatch(current.preferences, requestPatch(options)),
       },
     });
   });
@@ -1191,12 +1236,14 @@ it("takes the first pasted numeric edit out of Auto through the primitive", asyn
   const paste = new Event("paste", { bubbles: true, cancelable: true });
   Object.defineProperty(paste, "clipboardData", { value: { getData: () => "18" } });
   await act(async () => input.dispatchEvent(paste));
-  expect(getAppearanceSnapshot().appearance.fontSize).toBe(18);
+  expect(getAppearanceSnapshot().preferences.tokens.typography.rootFontSizePx).toBe(18);
   await act(async () =>
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
   );
   await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
-  expect(requestPatch(request.mock.calls[0]?.[1])).toStrictEqual({ fontSize: 18 });
+  expect(requestPatch(request.mock.calls[0]?.[1])).toStrictEqual({
+    tokens: { typography: { rootFontSizePx: 18 } },
+  });
 });
 
 it("toggles Auto off with its displayed default, then restores null without an extra blur write", async () => {
@@ -1207,7 +1254,7 @@ it("toggles Auto off with its displayed default, then restores null without an e
     const patch = requestPatch(options);
     patches.push(patch);
     return Response.json({
-      json: { ...current, appearance: applyAppearancePatch(current.appearance, patch) },
+      json: { ...current, preferences: applyAppearancePatch(current.preferences, patch) },
     });
   });
   const auto = button("Text size Auto");
@@ -1215,7 +1262,7 @@ it("toggles Auto off with its displayed default, then restores null without an e
   await act(async () => auto.click());
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
   expect(auto.getAttribute("aria-pressed")).toBe("false");
-  expect(patches.at(-1)).toStrictEqual({ fontSize: 16 });
+  expect(patches.at(-1)).toStrictEqual({ tokens: { typography: { rootFontSizePx: 16 } } });
   await act(async () => auto.click());
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
   expect(auto.getAttribute("aria-pressed")).toBe("true");
@@ -1228,7 +1275,10 @@ it("toggles Auto off with its displayed default, then restores null without an e
     auto.focus();
   });
   await new Promise((resolve) => setTimeout(resolve, 550));
-  expect(patches).toStrictEqual([{ fontSize: 16 }, { fontSize: null }]);
+  expect(patches).toStrictEqual([
+    { tokens: { typography: { rootFontSizePx: 16 } } },
+    { tokens: { typography: { rootFontSizePx: null } } },
+  ]);
 });
 
 it("retains the same invalid HEX node across popover close/reopen, exposes the closed error and lets Escape close only its popup", async () => {
@@ -1263,7 +1313,7 @@ it("retains the same invalid HEX node across popover close/reopen, exposes the c
 });
 
 it("covers actual Select options with the shared absolute coarse 44px source floor at root14", async () => {
-  await mountSettings(appearanceSchema.parse({ fontSize: 14 }));
+  await mountSettings(preferencesSchema.parse({ tokens: { typography: { rootFontSizePx: 14 } } }));
   await group("Form");
   await act(async () => button("Control appearance").click());
   const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')].filter(
@@ -1313,7 +1363,7 @@ it("retires numeric errors with canonical blur and clears same-value reset draft
   });
   await inputValue(input, "201");
   const restore = button("Restore defaults");
-  const beforeReset = getAppearanceSnapshot().appearance;
+  const beforeReset = getAppearanceSnapshot().preferences;
   await act(async () => {
     restore.focus();
     restore.click();
@@ -1329,7 +1379,7 @@ it("retires numeric errors with canonical blur and clears same-value reset draft
   expect(input.getAttribute("aria-invalid")).not.toBe("true");
   expect(input.value).toBe("112");
   expect(number()).toBe(input);
-  expect(getAppearanceSnapshot().appearance).toBe(beforeReset);
+  expect(getAppearanceSnapshot().preferences).toBe(beforeReset);
   expect(request).not.toHaveBeenCalled();
   await act(async () => {
     restore.focus();
@@ -1349,7 +1399,7 @@ it("retires numeric errors with canonical blur and clears same-value reset draft
   expect(input.getAttribute("aria-invalid")).not.toBe("true");
   expect(number()).toBe(input);
   await act(async () =>
-    pending.resolve(Response.json({ json: { ...account, appearance: DEFAULT_APPEARANCE } })),
+    pending.resolve(Response.json({ json: { ...account, preferences: DEFAULT_APPEARANCE } })),
   );
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
   expect(field("Label width")).toBe(row);
@@ -1365,14 +1415,14 @@ it("retires numeric errors with canonical blur and clears same-value reset draft
 
 it("keeps a shared disabled reason anchored when its first numeric row has a local error", async () => {
   const { account, cache } = await mountSettings(
-    appearanceSchema.parse({ layout: { isFooterVisible: true } }),
+    preferencesSchema.parse({ layout: { isFooterVisible: true } }),
   );
   vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) =>
     Response.json({
       json: {
         ...account,
-        appearance: applyAppearancePatch(
-          getCachedAccount(cache)?.appearance ?? account.appearance,
+        preferences: applyAppearancePatch(
+          getCachedAccount(cache)?.preferences ?? account.preferences,
           requestPatch(options),
         ),
       },
@@ -1407,8 +1457,8 @@ it("selects all six navigation thumbnails with one immediate patch and preserves
     return Response.json({
       json: {
         ...account,
-        appearance: applyAppearancePatch(
-          getCachedAccount(cache)?.appearance ?? account.appearance,
+        preferences: applyAppearancePatch(
+          getCachedAccount(cache)?.preferences ?? account.preferences,
           patch,
         ),
       },
@@ -1451,8 +1501,8 @@ it("keeps all four entry choices selectable under reduced motion and exposes the
     return Response.json({
       json: {
         ...account,
-        appearance: applyAppearancePatch(
-          getCachedAccount(cache)?.appearance ?? account.appearance,
+        preferences: applyAppearancePatch(
+          getCachedAccount(cache)?.preferences ?? account.preferences,
           patch,
         ),
       },
@@ -1481,8 +1531,8 @@ it("presents a clean Current card, turns raw customization into Reapply and keep
     Response.json({
       json: {
         ...account,
-        appearance: applyAppearancePatch(
-          getCachedAccount(cache)?.appearance ?? account.appearance,
+        preferences: applyAppearancePatch(
+          getCachedAccount(cache)?.preferences ?? account.preferences,
           requestPatch(options),
         ),
       },
@@ -1514,7 +1564,7 @@ it("updates the device reduced-motion note from actual media changes without cha
   await mountSettings();
   await group("General");
   const request = vi.spyOn(globalThis, "fetch");
-  const saved = getAppearanceSnapshot().appearance.layout.pageTransition;
+  const saved = getAppearanceSnapshot().preferences.layout.pageTransition;
   const radioGroup = entryGroup();
   const media = window.matchMedia("(prefers-reduced-motion: reduce)");
   expect(descriptions(radioGroup)).toContain("Your device reduces motion");
@@ -1529,7 +1579,7 @@ it("updates the device reduced-motion note from actual media changes without cha
   });
   expect(descriptions(radioGroup)).toContain("Your device reduces motion");
   expect(entryGroup()).toBe(radioGroup);
-  expect(getAppearanceSnapshot().appearance.layout.pageTransition).toBe(saved);
+  expect(getAppearanceSnapshot().preferences.layout.pageTransition).toBe(saved);
   expect(request).not.toHaveBeenCalled();
 });
 
@@ -1599,7 +1649,7 @@ it.each([
         },
       }),
     );
-    const { account } = await mountSettings(appearanceSchema.parse({ themeMode: "light" }));
+    const { account } = await mountSettings(preferencesSchema.parse({ themeMode: "light" }));
     const swatch = field("Brand colour").querySelector<HTMLButtonElement>(
       'button[aria-haspopup="dialog"]',
     );
@@ -1639,7 +1689,7 @@ it.each([
       Response.json({
         json: {
           ...account,
-          appearance: applyAppearancePatch(account.appearance, requestPatch(options)),
+          preferences: applyAppearancePatch(account.preferences, requestPatch(options)),
         },
       }),
     );
@@ -1706,7 +1756,7 @@ it.each([
         finished.resolve();
       });
       await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
-      expect(getAppearanceSnapshot().appearance.themeProfile).toBe("native-desk");
+      expect(getAppearanceSnapshot().preferences.themePreset).toBe("native-desk");
       expect(document.querySelector('[data-slot="sheet-content"]')).toBe(sheet);
       expect(sheet.hasAttribute("data-open")).toBe(true);
       await act(async () => button("Close settings").focus());
@@ -1758,7 +1808,7 @@ it.each([
 );
 
 it("changes Drawer Mode immediately without snapshots or visual completion waits and keeps a repeated Dark press open", async () => {
-  const { account } = await mountSettings(appearanceSchema.parse({ themeMode: "light" }));
+  const { account } = await mountSettings(preferencesSchema.parse({ themeMode: "light" }));
   const swatch = field("Brand colour").querySelector<HTMLButtonElement>(
     'button[aria-haspopup="dialog"]',
   );
@@ -1811,7 +1861,7 @@ it("changes Drawer Mode immediately without snapshots or visual completion waits
   try {
     await act(async () => press());
     expect(start).not.toHaveBeenCalled();
-    expect(getAppearanceSnapshot().appearance.themeMode).toBe("dark");
+    expect(getAppearanceSnapshot().preferences.themeMode).toBe("dark");
     expect(dark.hasAttribute("data-checked")).toBe(true);
     await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
     await act(async () => press());
@@ -1823,7 +1873,7 @@ it("changes Drawer Mode immediately without snapshots or visual completion waits
         Response.json({
           json: {
             ...account,
-            appearance: applyAppearancePatch(account.appearance, { themeMode: "dark" }),
+            preferences: applyAppearancePatch(account.preferences, { themeMode: "dark" }),
           },
         }),
       ),

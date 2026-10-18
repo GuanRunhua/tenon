@@ -48,7 +48,7 @@ const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
   isPasswordSetupRequired: false,
   isSuperAdmin: false,
   locale: "en",
-  appearance: DEFAULT_APPEARANCE,
+  preferences: DEFAULT_APPEARANCE,
   permissions: [],
 };
 

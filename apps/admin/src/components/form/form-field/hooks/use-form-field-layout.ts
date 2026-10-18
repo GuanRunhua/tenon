@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ResolvedFormPresentation } from "#/components/form/form-presentation/hooks/use-form-presentation.ts";
-import { useAppearance } from "#/hooks/use-appearance.ts";
+import { useTenonConfig } from "#/components/tenon/tenon-config-provider/hooks/use-tenon-config.ts";
 
 // Share measured reflow and label discovery without touching any control's value or identity.
 export function useFormFieldLayout(
@@ -13,7 +13,7 @@ export function useFormFieldLayout(
   required: boolean,
   isVisible = true,
 ) {
-  const { appearance } = useAppearance();
+  const config = useTenonConfig();
   const { t } = useTranslation(["common"]);
   const root = useRef<HTMLDivElement>(null);
   const labelText = useRef<HTMLSpanElement>(null);
@@ -131,8 +131,8 @@ export function useFormFieldLayout(
     required,
     label,
     t,
-    appearance.themeProfile,
-    appearance.fontSize,
+    config.tokens.typography.fontFamily,
+    config.tokens.typography.rootFontSizePx,
   ]);
   const effectiveLayout = geometry.isStacked ? "stacked" : profile.layout;
   const effectiveWrap = geometry.isStacked || geometry.isCoarse ? "wrap" : profile.labelWrap;

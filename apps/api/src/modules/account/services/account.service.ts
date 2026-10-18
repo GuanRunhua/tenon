@@ -1,5 +1,5 @@
+import type { SQL } from "drizzle-orm";
 import { eq, sql } from "drizzle-orm";
-import { z } from "zod";
 
 import type { Auth } from "#/infra/auth/auth.factory.ts";
 import {
@@ -42,10 +42,10 @@ import type {
   RenamePasskeyInput,
 } from "@tenon/contracts";
 import {
-  appearanceSchema,
-  appearanceOptionsSchema,
-  FORM_PREFERENCE_STORAGE_KEYS,
-  formPreferencesFieldsSchema,
+  preferencesSchema,
+  personalTokensSchema,
+  personalComponentsSchema,
+  watermarkSchema,
   formPreferencesSchema,
   layoutPreferencesSchema,
 } from "@tenon/contracts/schemas";
@@ -77,10 +77,7 @@ export async function getCurrentAccount(db: DbExecutor, actor: Actor | null) {
       preferences: {
         columns: {
           locale: true,
-          themeMode: true,
-          brandColor: true,
-          layout: true,
-          appearanceOptions: true,
+          preferences: true,
         },
       },
     },
@@ -100,49 +97,67 @@ export async function getCurrentAccount(db: DbExecutor, actor: Actor | null) {
   };
 }
 
-// Old or future layout keys are inert on read; known fields still validate and writes stay strict.
-const storedLayoutSchema = layoutPreferencesSchema.strip().prefault({});
-const storedOptionsSchema = appearanceOptionsSchema.strip();
-const storedFormSchema = formPreferencesSchema.strip();
-const storedOptionsObjectSchema = z.record(z.string(), z.unknown());
+// Reads drop unknown stored leaves at every known group; malformed known values still fail.
+const storedTokensSchema = personalTokensSchema
+  .extend({
+    colors: personalTokensSchema.shape.colors.unwrap().strip().prefault({}),
+    colorPolicy: personalTokensSchema.shape.colorPolicy.unwrap().strip().prefault({}),
+    typography: personalTokensSchema.shape.typography.unwrap().strip().prefault({}),
+    radius: personalTokensSchema.shape.radius.unwrap().strip().prefault({}),
+  })
+  .strip();
+const storedPreferencesSchema = preferencesSchema
+  .extend({
+    tokens: storedTokensSchema.prefault({}),
+    components: personalComponentsSchema
+      .extend({ watermark: watermarkSchema.strip().prefault({}) })
+      .strip()
+      .prefault({}),
+    layout: layoutPreferencesSchema.strip().prefault({}),
+    form: formPreferencesSchema.strip().prefault({}),
+  })
+  .strip();
 
-// Output defaults complete sparse storage without letting retired keys prevent account recovery.
+// Complete the public read without changing sparse saved intent or consulting obsolete columns.
 function projectPreferences(
-  preferences?: Pick<
-    typeof userPreferences.$inferSelect,
-    "locale" | "themeMode" | "brandColor" | "layout" | "appearanceOptions"
-  > | null,
+  row?: Pick<typeof userPreferences.$inferSelect, "locale" | "preferences"> | null,
 ) {
-  const options = storedOptionsObjectSchema.parse(preferences?.appearanceOptions ?? {});
-  const form = Object.fromEntries(
-    formPreferencesFieldsSchema
-      .keyof()
-      .options.map((key) => [key, options[FORM_PREFERENCE_STORAGE_KEYS[key]]])
-      .filter(([_key, value]) => value !== undefined),
-  );
   return {
-    locale: preferences?.locale ?? "en",
-    appearance: appearanceSchema.parse({
-      ...storedOptionsSchema.parse(options),
-      form: storedFormSchema.parse(form),
-      themeMode: preferences?.themeMode,
-      brandColor: preferences?.brandColor,
-      layout: storedLayoutSchema.parse(preferences?.layout),
-    }),
+    locale: row?.locale ?? "en",
+    preferences: storedPreferencesSchema.parse(row?.preferences ?? {}),
   };
 }
-
 const PREFERENCE_COLUMNS = {
   locale: userPreferences.locale,
-  themeMode: userPreferences.themeMode,
-  brandColor: userPreferences.brandColor,
-  layout: userPreferences.layout,
-  appearanceOptions: userPreferences.appearanceOptions,
+  preferences: userPreferences.preferences,
 };
-
 type PreferencePatch = UpdatePreferencesInput & Partial<UpdateLocaleInput>;
 
-// A row lock serializes resulting-value validation; invalid first writes roll back their provisional row.
+// Merge submitted leaves against the locked JSONB value; missing groups are objects, Form null deletes.
+function mergePreferenceSql(current: SQL, patch: object, isForm = false): SQL {
+  let result = current;
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) {
+      continue;
+    }
+    if (isForm && value === null) {
+      result = sql`(${result} - ${key})`;
+    } else {
+      const next =
+        typeof value === "object" && value !== null
+          ? mergePreferenceSql(
+              sql`coalesce(${current}->${key}, '{}'::jsonb)`,
+              value,
+              key === "form",
+            )
+          : sql`${JSON.stringify(value)}::jsonb`;
+      result = sql`jsonb_set(${result}, array[${key}]::text[], ${next}, true)`;
+    }
+  }
+  return result;
+}
+
+// Ensure/lock/merge/validate/full ACK share one transaction, including first-row failure rollback.
 async function savePreferences(db: DbExecutor, actor: Actor | null, patch: PreferencePatch) {
   if (!actor) {
     throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
@@ -161,73 +176,35 @@ async function savePreferences(db: DbExecutor, actor: Actor | null, patch: Prefe
       throw new TenonInternalException({ message: "Preference lock returned no row" });
     }
     const account = await getCurrentAccount(tx, actor);
-    const { themeMode, brandColor, layout, form, locale, ...optionPatch } = patch;
-    const options = Object.fromEntries(
-      Object.entries(optionPatch).filter(([_key, value]) => value !== undefined),
-    );
-    const personalForm = { ...account.appearance.form };
-    const assignments: Record<string, unknown> = { ...options };
-    const deletedKeys: string[] = [];
-    for (const key of formPreferencesFieldsSchema.keyof().options) {
-      const value = form?.[key];
-      if (value === null) {
-        delete personalForm[key];
-        deletedKeys.push(FORM_PREFERENCE_STORAGE_KEYS[key]);
-      } else if (value !== undefined) {
-        // Parsing the merged raw object below preserves the field-specific types without a cast.
-        assignments[FORM_PREFERENCE_STORAGE_KEYS[key]] = value;
-      }
-    }
-    const candidate = appearanceSchema.parse({
-      ...account.appearance,
-      ...options,
-      ...(themeMode === undefined ? {} : { themeMode }),
-      ...(brandColor === undefined ? {} : { brandColor }),
-      layout: { ...account.appearance.layout, ...layout },
-      form: {
-        ...personalForm,
-        ...Object.fromEntries(
-          Object.entries(form ?? {}).filter(
-            ([_key, value]) => value !== null && value !== undefined,
-          ),
-        ),
-      },
-    });
-    // A later empty account name must not block an unrelated language save.
-    if (
-      locale === undefined &&
-      candidate.isWatermarkEnabled &&
-      !candidate.watermarkText.trim() &&
-      !candidate.hasWatermarkTime &&
-      !(candidate.hasWatermarkAccountName && account.name.trim())
-    ) {
-      throw new TenonValidationException(TENON_ERRORS.BAD_REQUEST, {
-        data: { issues: toValidationIssues([{ code: "custom", path: ["watermarkText"] }]) },
-      });
-    }
-    // Bound scalar ARRAY elements avoid a JS-array SQL tuple; unknown stored siblings stay intact.
-    const deleted = sql`array[${sql.join(
-      deletedKeys.map((key) => sql`${key}`),
-      sql`, `,
-    )}]::text[]`;
-    const [preferences] = await tx
+    const { locale, ...input } = patch;
+    const expression = mergePreferenceSql(sql`${userPreferences.preferences}`, input);
+    const [row] = await tx
       .update(userPreferences)
-      .set({
-        locale,
-        themeMode,
-        brandColor,
-        layout:
-          layout === undefined
-            ? undefined
-            : sql`${userPreferences.layout} || ${JSON.stringify(layout)}::jsonb`,
-        appearanceOptions: sql`(${userPreferences.appearanceOptions} || ${JSON.stringify(assignments)}::jsonb) - ${deleted}`,
-      })
+      .set({ locale, preferences: expression })
       .where(eq(userPreferences.userId, actor.id))
       .returning(PREFERENCE_COLUMNS);
-    if (!preferences) {
+    if (!row) {
       throw new TenonInternalException({ message: "Preference update returned no row" });
     }
-    return { ...account, ...projectPreferences(preferences) };
+    const projected = projectPreferences(row);
+    const watermark = projected.preferences.components.watermark;
+    // A later empty account name cannot block an unrelated language save.
+    if (
+      locale === undefined &&
+      watermark.isEnabled &&
+      !watermark.text.trim() &&
+      !watermark.hasTime &&
+      !(watermark.hasAccountName && account.name.trim())
+    ) {
+      throw new TenonValidationException(TENON_ERRORS.BAD_REQUEST, {
+        data: {
+          issues: toValidationIssues([
+            { code: "custom", path: ["components", "watermark", "text"] },
+          ]),
+        },
+      });
+    }
+    return { ...account, ...projected };
   });
 }
 

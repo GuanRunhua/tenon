@@ -1,8 +1,8 @@
 import { useTranslation } from "react-i18next";
 
 import { DEFAULT_FORM_PRESENTATION } from "#/components/form/form-presentation/hooks/use-form-presentation.ts";
-import { useAppearance } from "#/hooks/use-appearance.ts";
-import type { useChangeAppearance } from "#/hooks/use-change-appearance.ts";
+import type { usePreferenceEditor } from "#/hooks/use-preference-editor.ts";
+import { usePreferences } from "#/hooks/use-preferences.ts";
 import { formPreferencesFieldsSchema } from "@tenon/contracts/schemas";
 
 import { SettingsChoice } from "../settings-choice/settings-choice.tsx";
@@ -10,15 +10,16 @@ import { SettingsNumber } from "../settings-number/settings-number.tsx";
 import { SettingsSection } from "../settings-section/settings-section.tsx";
 
 type FormSettingsProps = {
-  change: ReturnType<typeof useChangeAppearance>;
+  change: ReturnType<typeof usePreferenceEditor>;
   isReloadRequired: boolean;
 };
 
 // Sparse personal values remain independent; Follow removes only the selected property's override.
 export function FormSettings({ change, isReloadRequired }: FormSettingsProps) {
   const { t } = useTranslation(["common"]);
-  const { appearance, isChanging } = useAppearance();
-  const preference = appearance.form;
+  const preferences = usePreferences((state) => state.preferences);
+  const isChanging = usePreferences((state) => state.isChanging);
+  const preference = preferences.form;
   const choices = ["layout", "labelAlign", "requiredMark", "variant", "size", "labelWrap"] as const;
   const isWidthAvailable = (preference.layout ?? DEFAULT_FORM_PRESENTATION.layout) === "horizontal";
   // The same editor handles each enum, including values explicitly equal to the current default.
@@ -43,7 +44,7 @@ export function FormSettings({ change, isReloadRequired }: FormSettingsProps) {
           })),
         ]}
         onChange={(value) =>
-          void change.changeAppearance(
+          void change.update(
             {
               form: {
                 [key]:
@@ -72,11 +73,9 @@ export function FormSettings({ change, isReloadRequired }: FormSettingsProps) {
           reason={!isWidthAvailable ? t("settings.labelWidthOff") : undefined}
           readOnly={isChanging && !change.isPreviewing}
           disabled={isReloadRequired || !isWidthAvailable}
-          onPreview={(value) => change.previewChange({ form: { labelWidth: value } })}
-          onCommit={() => void change.commitPreview()}
-          onAuto={() =>
-            void change.changeAppearance({ form: { labelWidth: null } }, { kind: "immediate" })
-          }
+          onPreview={(value) => change.preview({ form: { labelWidth: value } })}
+          onCommit={() => void change.commit()}
+          onAuto={() => void change.update({ form: { labelWidth: null } }, { kind: "immediate" })}
         />
         {renderChoice("labelAlign")}
         {renderChoice("requiredMark")}
@@ -98,7 +97,7 @@ export function FormSettings({ change, isReloadRequired }: FormSettingsProps) {
           readOnly={isChanging}
           note={t("settings.colonNote")}
           onChange={(value) =>
-            void change.changeAppearance(
+            void change.update(
               { form: { hasColon: value === "follow" ? null : value === "true" } },
               { kind: "immediate" },
             )
