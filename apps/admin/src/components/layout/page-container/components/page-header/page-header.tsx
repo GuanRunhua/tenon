@@ -37,13 +37,14 @@ export function PageHeader({ title, description, actions, sticky = false, tabs }
   const sentinel = useRef<HTMLDivElement>(null);
   const titleRow = useRef<HTMLDivElement>(null);
   const below = useRef<HTMLDivElement>(null);
+  const tabScroller = useRef<HTMLDivElement>(null);
   const isStuck = useStickyHeader(isSticky, { header, sentinel, titleRow, below });
   const sectionValue = tabs?.value;
   // Business names can contain Chinese even when the interface language is English.
   const hasHanTitle = /\p{Script=Han}/u.test(title);
   // Reveal the active tab horizontally, leaving page scroll and keyboard focus with their owners.
   useLayoutEffect(() => {
-    const scroller = below.current;
+    const scroller = tabScroller.current;
     const list = scroller?.querySelector<HTMLElement>('[role="tablist"]');
     const selected = list?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
     if (sectionValue === undefined || !scroller || !list || !selected) {
@@ -53,10 +54,14 @@ export function PageHeader({ title, description, actions, sticky = false, tabs }
       if (scroller.clientWidth === 0) {
         return;
       }
+      // The row's scroll padding, as wide as its edge fades, keeps the revealed tab clear of them.
+      const style = getComputedStyle(scroller);
       const bounds = scroller.getBoundingClientRect();
       const tabBounds = selected.getBoundingClientRect();
-      const left = bounds.left + scroller.clientLeft;
-      const right = left + scroller.clientWidth;
+      const start = bounds.left + scroller.clientLeft;
+      const left = start + (Number.parseFloat(style.scrollPaddingLeft) || 0);
+      const right =
+        start + scroller.clientWidth - (Number.parseFloat(style.scrollPaddingRight) || 0);
       if (tabBounds.left < left) {
         scroller.scrollLeft += tabBounds.left - left;
       } else if (tabBounds.right > right) {
@@ -123,38 +128,51 @@ export function PageHeader({ title, description, actions, sticky = false, tabs }
         <div
           ref={below}
           className={cn(
-            // The rule bleeds to the page gutters, which also keep room for the first tab's focus
-            // ring. Tabs wider than the page scroll sideways here instead of widening the page; the
-            // bottom padding keeps the selected underline, which hangs just below the tab list,
-            // inside the scroll area and resting on the rule.
-            "-mx-(--page-gutter) mt-4 overflow-x-auto border-b px-(--page-gutter) pb-[0.5px] pointer-coarse:pb-px",
+            // The rule bleeds to the page gutters. It and the sticky surface sit outside the faded
+            // scroller, so both stay solid at its edges.
+            "-mx-(--page-gutter) mt-4 border-b",
             isSticky &&
               "sticky top-[calc(var(--page-sticky-top)+var(--page-sticky-gap)+var(--page-title-row-height))] z-5 bg-(--page-surface)",
           )}
         >
-          {/* Labels start on the title's left edge, 20px apart: the list pulls back over the first
-              tab's padding and border, and each underline spans only its label. The padding stays
-              for the focus ring and the touch area; on coarse pointers tabs keep the 44px floor. */}
-          <TabsList
-            variant="line"
-            aria-label={tabs.label}
-            className="-ml-[7px] gap-1.5 px-0 pointer-coarse:group-data-horizontal/tabs:h-auto"
+          <div
+            ref={tabScroller}
+            className={cn(
+              // Tabs wider than the page scroll sideways here instead of widening the page. The row
+              // hides its scrollbar and fades only an edge with hidden tabs; scroll padding as wide
+              // as a fade brings a focused tab clear of it. The gutters keep room for the end tabs'
+              // focus rings, and the bottom padding keeps the selected underline, which hangs just
+              // below the tab list, inside the scroll area and resting on the rule.
+              "scroll-px-10 scrollbar-none overflow-x-auto px-(--page-gutter) pb-[0.5px] pointer-coarse:pb-px",
+              // Without scroll-driven animations the fade would cover both ends at rest; skip it.
+              "supports-[animation-timeline:scroll()]:scroll-fade-x",
+            )}
           >
-            {tabs.items.map((item) => (
-              <TabsTrigger
-                key={item.value}
-                value={item.value}
-                disabled={item.disabled}
-                className="group-data-horizontal/tabs:after:inset-x-1.5 pointer-coarse:min-h-11"
-                // Arrow keys can reach a tab scrolled out of the row; bring it back into view.
-                onFocus={(event) =>
-                  event.currentTarget.scrollIntoView?.({ block: "nearest", inline: "nearest" })
-                }
-              >
-                {item.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+            {/* Labels start on the title's left edge, 20px apart: the list pulls back over the
+                first tab's padding and border, and each underline spans only its label. The padding
+                stays for the focus ring and the touch area; on coarse pointers tabs keep the 44px
+                floor. */}
+            <TabsList
+              variant="line"
+              aria-label={tabs.label}
+              className="-ml-[7px] gap-1.5 px-0 pointer-coarse:group-data-horizontal/tabs:h-auto"
+            >
+              {tabs.items.map((item) => (
+                <TabsTrigger
+                  key={item.value}
+                  value={item.value}
+                  disabled={item.disabled}
+                  className="group-data-horizontal/tabs:after:inset-x-1.5 pointer-coarse:min-h-11"
+                  // Arrow keys can reach a tab scrolled out of the row; bring it back into view.
+                  onFocus={(event) =>
+                    event.currentTarget.scrollIntoView?.({ block: "nearest", inline: "nearest" })
+                  }
+                >
+                  {item.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
         </div>
       )}
     </div>

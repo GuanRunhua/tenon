@@ -249,6 +249,15 @@
   margin: 12px 16px 4px;
   scrollbar-width: none;
 }
+/* Overflowing group tabs fade only at an edge with hidden tabs, and scroll padding as wide as the
+   fade brings a focused tab clear of it. Without scroll-driven animations the fade would cover both
+   ends at rest, so the row keeps none. */
+@supports (animation-timeline: scroll()) {
+  .settings-group-list {
+    scroll-padding-inline: calc(var(--spacing) * 10);
+    @apply scroll-fade-x;
+  }
+}
 .settings-group-tab {
   flex: 1 0 auto;
   min-height: 32px;

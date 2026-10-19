@@ -425,6 +425,61 @@ it("reveals selected section tabs on mount, value and width changes without movi
   expect(document.activeElement).toBe(document.body);
 });
 
+it("fades the section tab row without a scrollbar and reveals tabs clear of the fades", async () => {
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.className.includes("overflow-x-auto") ? 240 : 0;
+  });
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    if (this.getAttribute("role") === "tab") {
+      const index = [...document.querySelectorAll('[role="tab"]')].indexOf(this);
+      const scrollLeft = this.closest('[role="tablist"]')?.parentElement?.scrollLeft ?? 0;
+      return new DOMRect(10 + index * 100 - scrollLeft, 0, 90, 33);
+    }
+    return new DOMRect(10, 0, 240, 33);
+  });
+  // The stylesheet supplies the row's scroll padding, as wide as its edge fades, in a browser.
+  const getStyle = vi.mocked(window.getComputedStyle).getMockImplementation();
+  if (!getStyle) {
+    throw new Error("Expected the computed style stub");
+  }
+  vi.mocked(window.getComputedStyle).mockImplementation((element, pseudo) => {
+    const style = getStyle(element, pseudo);
+    if (!(element instanceof HTMLElement && element.className.includes("overflow-x-auto"))) {
+      return style;
+    }
+    return new Proxy(style, {
+      get: (target, key) => {
+        if (key === "scrollPaddingLeft" || key === "scrollPaddingRight") {
+          return "40px";
+        }
+        const value: unknown = Reflect.get(target, key);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+  });
+  const props = {
+    header: { title: "Form demo" },
+    tabs: { ...STAGES, value: "number", onValueChange: () => {} },
+  };
+  await render(props);
+  const strip = document.querySelector('[role="tablist"]')?.parentElement;
+  expect(strip?.className).toContain("scrollbar-none");
+  expect(strip?.className).toContain("scroll-fade-x");
+  expect(strip?.className).toContain("scroll-px-10");
+  // The rule sits outside the masked row, so the fade never thins it.
+  expect(strip?.className).not.toContain("border-b");
+  expect(strip?.parentElement?.className).toContain("border-b");
+  // The last tab ends 40px inside the strip's right edge rather than on it.
+  expect(strip?.scrollLeft).toBe(190);
+  // A tab hidden to the left stops 40px inside the strip's left edge.
+  await render({ ...props, tabs: { ...props.tabs, value: "basic" } });
+  expect(strip?.scrollLeft).toBe(60);
+});
+
 it("brings a section tab scrolled out of its row into view when it takes focus", async () => {
   const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
   const scrollIntoView = vi.fn<HTMLElement["scrollIntoView"]>();

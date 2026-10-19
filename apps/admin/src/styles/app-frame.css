@@ -299,14 +299,24 @@
   }
 }
 /* At enlarged browser type/zoom, utilities keep their actual targets and remain natively
-   scrollable in one row; focused commands reveal themselves without changing saved visibility. */
+   scrollable in one row without a scrollbar; focused commands reveal themselves without changing
+   saved visibility. */
 .app-header-row [data-app-utilities] {
   min-width: max(52px, calc(2.75rem + 8px));
   padding: 4px;
   flex-shrink: 1;
   overflow: auto clip;
   overscroll-behavior-x: contain;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+/* An edge with hidden utilities fades. The scrollport can be one button wide, so its scroll padding
+   follows the fade's own width, min(12%, 40px), and brings a focused command clear of it. Without
+   scroll-driven animations the fade would cover both ends at rest, so the row keeps none. */
+@supports (animation-timeline: scroll()) {
+  .app-header-row [data-app-utilities] {
+    scroll-padding-inline: min(12%, calc(var(--spacing) * 10));
+    @apply scroll-fade-x;
+  }
 }
 .app-rail-entry {
   height: auto;
