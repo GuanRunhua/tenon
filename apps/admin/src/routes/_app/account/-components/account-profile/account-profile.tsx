@@ -1,4 +1,4 @@
-import { revalidateLogic, useForm, useSelector } from "@tanstack/react-form";
+import { revalidateLogic, useSelector } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ShouldBlockFn } from "@tanstack/react-router";
 import { useBlocker } from "@tanstack/react-router";
@@ -8,6 +8,8 @@ import { useTranslation } from "react-i18next";
 import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
+import { useTenonFormFeedback } from "#/components/tenon/tenon-form/hooks/use-tenon-form-feedback.ts";
+import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import { TenonValue } from "#/components/tenon/tenon-value/tenon-value.tsx";
 import {
   AlertDialog,
@@ -24,8 +26,6 @@ import { usePageTabsStore } from "#/hooks/use-page-tabs.ts";
 import { getCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { useUpdateProfile } from "#/lib/apis/account/update-profile.api.ts";
 import { getFieldErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
-import { getFormErrors } from "#/lib/utils/form-error.util.ts";
-import type { FormFieldError } from "#/lib/utils/form-error.util.ts";
 import { updateProfileInputSchema } from "@tenon/contracts/schemas";
 
 // The mounted form owns its draft; presentation and preference replies never reinitialize it.
@@ -35,44 +35,36 @@ export function AccountProfile({ isCompact }: { isCompact: boolean }) {
   const queryClient = useQueryClient();
   const tabs = usePageTabsStore();
   const update = useUpdateProfile();
-  const [error, setError] = useState<unknown>();
   const [isUnconfirmed, setIsUnconfirmed] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [isRefreshBlocked, setIsRefreshBlocked] = useState(false);
   const cancel = useRef<HTMLButtonElement>(null);
   const refreshDecision = useRef<((accepted: boolean) => void) | undefined>(undefined);
-  const form = useForm({
+  const form = useTenonForm({
     defaultValues: { name: account?.name ?? "" },
     validationLogic: revalidateLogic(),
     validators: { onDynamic: updateProfileInputSchema },
     listeners: {
       onChange: () => {
-        if (!isUnconfirmed) {
-          setError(undefined);
-        }
         setIsSaved(false);
       },
     },
     onSubmit: async ({ value }) => {
-      if (isUnconfirmed) {
-        return;
-      }
-      setError(undefined);
-      try {
-        const acknowledged = await update.mutateAsync(value);
-        form.reset({ name: acknowledged.name });
-        setIsSaved(true);
-      } catch (failure) {
-        const result = getFormErrors(failure, { name: Array<FormFieldError>() });
-        form.setFieldMeta("name", (meta) => ({
-          ...meta,
-          errorMap: { ...meta.errorMap, onServer: result.fields.name },
-        }));
-        setError(result.formError);
+      // The account hook's cache update and list refresh never reject an acknowledged write, so
+      // a rejection is the write's own failure: shared feedback shows it, and an unconfirmed
+      // result also locks resubmission.
+      const acknowledged = await update.mutateAsync(value).catch((failure: unknown) => {
         setIsUnconfirmed(isUnconfirmedWrite(failure));
-      }
+        throw failure;
+      });
+      // The acknowledged account is already cached. The saved state comes first, and the draft
+      // reset retires this attempt, so nothing after the acknowledgement reaches write feedback
+      // or writes again.
+      setIsSaved(true);
+      feedback.reset({ name: acknowledged.name });
     },
   });
+  const feedback = useTenonFormFeedback(form);
   const isDirty = useSelector(form.store, (state) => state.isDirty);
   const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
   // A session end removes the account before its page load, so the draft raises no leave prompt.
@@ -132,7 +124,7 @@ export function AccountProfile({ isCompact }: { isCompact: boolean }) {
       return;
     }
     if (accepted) {
-      form.reset({ name: account?.name ?? "" });
+      feedback.reset({ name: account?.name ?? "" });
     }
     if (blocker.status === "blocked") {
       if (accepted) {
@@ -154,34 +146,34 @@ export function AccountProfile({ isCompact }: { isCompact: boolean }) {
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            void form.handleSubmit();
+            // An unconfirmed write stays locked, keeping its feedback and reload recovery.
+            if (!isUnconfirmed) {
+              void feedback.submit();
+            }
           }}
         >
           <fieldset disabled={isSubmitting} className="grid items-start gap-5 sm:grid-cols-2">
             <form.Field name="name">
-              {(field) => (
-                <FormField
-                  label={t("common:fields.name")}
-                  required
-                  invalid={field.state.meta.errors.length > 0}
-                  error={getFieldErrorMessage(field.state.meta.errors, t)}
-                >
-                  <Input
+              {(field) => {
+                const errors = feedback.getFieldErrors(field);
+                return (
+                  <FormField
+                    label={t("common:fields.name")}
                     required
-                    name="name"
-                    autoComplete="name"
-                    value={field.state.value}
-                    onChange={(event) => {
-                      form.setFieldMeta("name", (meta) => ({
-                        ...meta,
-                        errorMap: { ...meta.errorMap, onServer: undefined },
-                      }));
-                      field.handleChange(event.target.value);
-                    }}
-                    onBlur={field.handleBlur}
-                  />
-                </FormField>
-              )}
+                    invalid={errors.length > 0}
+                    error={getFieldErrorMessage(errors, t)}
+                  >
+                    <Input
+                      required
+                      name="name"
+                      autoComplete="name"
+                      value={field.state.value}
+                      onChange={(event) => field.handleChange(event.target.value)}
+                      onBlur={field.handleBlur}
+                    />
+                  </FormField>
+                );
+              }}
             </form.Field>
             <FormField label={t("common:fields.email")} required={false}>
               <Input
@@ -197,7 +189,7 @@ export function AccountProfile({ isCompact }: { isCompact: boolean }) {
               </p>
             </FormField>
           </fieldset>
-          <FormMessage tone="error" error={error} />
+          <FormMessage tone="error" error={feedback.formErrors[0]} />
           <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t pt-5">
             <p className="text-sm text-muted-foreground">
               {t("profile.lastSignIn")}:{" "}

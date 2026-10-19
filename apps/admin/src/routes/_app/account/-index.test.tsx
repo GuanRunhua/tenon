@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { QueryObserver } from "@tanstack/react-query";
 import { createBrowserHistory, createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -11,6 +12,7 @@ import { getCachedAccount, setCachedAccount } from "#/lib/apis/account/me.api.ts
 import { TABS_STORAGE_KEY } from "#/lib/constants/tabs.constants.ts";
 import { getAppearanceSnapshot } from "#/lib/instances/appearance.instance.ts";
 import { message } from "#/lib/instances/message.instance.ts";
+import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
 import { startPageLoad } from "#/lib/utils/page-load.util.ts";
 import { getRouter } from "#/router.tsx";
 import { preferencesSchema } from "@tenon/contracts/schemas";
@@ -774,11 +776,102 @@ it("clears only edited Profile server feedback and keeps uncertain writes locked
   await vi.waitFor(() =>
     expect(document.body.textContent).toContain("We could not confirm the result"),
   );
-  await changeName("Still uncertain");
+  const input = await changeName("Still uncertain");
   expect(button("Save").disabled).toBe(true);
   expect(button("Reload page")).toBeDefined();
   await act(async () => button("Save").click());
+  // A programmatic submission also keeps the lock and its recovery feedback.
+  await act(async () => input.form?.requestSubmit());
+  expect(document.body.textContent).toContain("We could not confirm the result");
   expect(attempts).toBe(2);
+});
+
+// The Profile form's own feedback region, which holds form-level write failures.
+function profileMessage() {
+  return (
+    document.querySelector('input[name="name"]')?.closest("form")?.querySelector("[aria-live]")
+      ?.textContent ?? ""
+  );
+}
+
+it("keeps a Profile form-level rejection through edits until the next attempt, then saves once", async () => {
+  const router = await mount();
+  const respond = vi.mocked(fetch).getMockImplementation();
+  const writes: unknown[] = [];
+  vi.mocked(fetch).mockImplementation(async (url, options) => {
+    if (url === "/api/rpc/account/updateProfile") {
+      writes.push(readJsonBody(options?.body));
+      if (writes.length === 1) {
+        return Response.json(
+          {
+            json: {
+              defined: true,
+              code: "CONFLICT",
+              message: TENON_ERRORS.CONFLICT.message,
+              data: { tenon: TENON_ERRORS.CONFLICT },
+            },
+          },
+          { status: 409 },
+        );
+      }
+    }
+    if (!respond) {
+      throw new Error("Expected the mounted request handler");
+    }
+    return respond(url, options);
+  });
+  const input = await changeName("Conflicting name");
+  await act(async () => button("Save").click());
+  await vi.waitFor(() =>
+    expect(profileMessage()).toContain("This change conflicts with an existing record."),
+  );
+  expect(input.getAttribute("aria-invalid")).not.toBe("true");
+  // An unrelated edit keeps the form-level failure; the next attempt clears it before validating.
+  await changeName("");
+  expect(profileMessage()).toContain("This change conflicts with an existing record.");
+  await act(async () => button("Save").click());
+  await vi.waitFor(() => expect(input.getAttribute("aria-invalid")).toBe("true"));
+  expect(profileMessage()).toBe("");
+  expect(writes).toHaveLength(1);
+  await changeName("Confirmed");
+  await act(async () => button("Save").click());
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Your profile was saved."));
+  expect(profileMessage()).toBe("");
+  expect(writes).toHaveLength(2);
+  expect(getCachedAccount(router.options.context.queryClient)?.name).toBe("Confirmed");
+  expect(button("Save").disabled).toBe(true);
+});
+
+it("keeps an acknowledged Profile save when its User list refresh fails, without a write error or another write", async () => {
+  const router = await mount();
+  const { queryClient } = router.options.context;
+  // A retained Users tab keeps its list observed, so the save's list refresh actually refetches.
+  let listReads = 0;
+  const lists = new QueryObserver(queryClient, {
+    queryKey: orpcQuery.user.list.key(),
+    queryFn: async () => {
+      listReads++;
+      if (listReads > 1) {
+        throw new TypeError("list refresh failed");
+      }
+      return null;
+    },
+  });
+  cleanups.push(lists.subscribe(() => {}));
+  await vi.waitFor(() => expect(lists.getCurrentResult().status).toBe("success"));
+  const input = await changeName("Confirmed");
+  await act(async () => button("Save").click());
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Your profile was saved."));
+  expect(lists.getCurrentResult().status).toBe("error");
+  expect(listReads).toBe(2);
+  expect(getCachedAccount(queryClient)?.name).toBe("Confirmed");
+  expect(input.value).toBe("Confirmed");
+  expect(input.getAttribute("aria-invalid")).not.toBe("true");
+  expect(profileMessage()).toBe("");
+  expect(button("Save").disabled).toBe(true);
+  expect(
+    vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/rpc/account/updateProfile"),
+  ).toHaveLength(1);
 });
 
 // The actual account route and observer exercise first/next/refresh failures without a UI seam.

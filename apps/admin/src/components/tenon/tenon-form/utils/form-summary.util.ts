@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 
+import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { TenonRemoteException } from "@tenon/exceptions";
 
 import type { FieldPresentation } from "../hooks/use-tenon-form-scope.ts";
-import { getTenonFieldFeedback } from "./form-feedback.util.ts";
+import type { TenonServerFeedbackState } from "../types/tenon-form-feedback.types.ts";
+import { getTenonFieldFeedback, getTenonServerFeedback } from "./form-feedback.util.ts";
 
 type SummaryContent = {
   rootMessages: string[];
@@ -11,15 +13,20 @@ type SummaryContent = {
   references: [string, TenonRemoteException][];
 };
 
-// Derive hidden/unrendered field and root issues from native state without a second error store.
+// Derive hidden/unrendered field and root issues from native state and the form's server feedback.
 // Before a submission, only explicitly revealed field names are listed; root issues still wait.
+// Server feedback exists only after a managed attempt, so it is listed whenever it applies.
 export function getSummaryContent(
   state: { submissionAttempts: number; errorMap: unknown; fieldMeta: unknown },
   presentations: ReadonlyMap<string, FieldPresentation>,
   revealed: ReadonlySet<string>,
   translate: Parameters<typeof getTenonFieldFeedback>[1],
+  server: TenonServerFeedbackState,
 ): SummaryContent {
-  const entries = new Map<string, { label: ReactNode; errorMap: unknown }>();
+  const entries = new Map<
+    string,
+    { label: ReactNode; errorMap: unknown; serverErrors?: readonly unknown[] }
+  >();
   const rootErrorMap: Record<string, unknown[]> = {};
   const isSubmitted = state.submissionAttempts > 0;
   if (isSubmitted || revealed.size > 0) {
@@ -71,21 +78,45 @@ export function getSummaryContent(
       }
     }
   }
+  // A registered hidden or unmounted field keeps its server issue in its summary row.
+  for (const [name, issues] of server.fields) {
+    const presentation = presentations.get(name);
+    if (!presentation?.isVisible) {
+      const entry = entries.get(name);
+      entries.set(name, {
+        label: entry?.label ?? presentation?.label ?? name,
+        errorMap: entry?.errorMap,
+        serverErrors: issues,
+      });
+    }
+  }
   const rows = [...entries]
     .map(([name, entry]) => ({
       name,
       label: entry.label,
-      feedback: getTenonFieldFeedback(entry.errorMap, translate).join(" · "),
+      feedback: [
+        ...new Set([
+          ...getTenonFieldFeedback(entry.errorMap, translate),
+          ...getTenonServerFeedback(entry.serverErrors ?? [], translate),
+        ]),
+      ].join(" · "),
     }))
     .filter((entry) => entry.feedback.length > 0);
   const references = new Map<string, TenonRemoteException>();
-  for (const error of Object.values(rootErrorMap).flat()) {
+  for (const error of [...Object.values(rootErrorMap).flat(), ...server.formErrors]) {
     if (error instanceof TenonRemoteException) {
       references.set(`${error.codeNumber}:${error.requestId ?? ""}`, error);
     }
   }
+  // Form-level server failures use write copy: remote errors their registry text, communication
+  // failures the unconfirmed-write text and local failures the generic text.
+  const serverMessages = server.formErrors.flatMap(
+    (error) => getErrorMessage(error, translate, "write") ?? [],
+  );
   return {
-    rootMessages: getTenonFieldFeedback(rootErrorMap, translate),
+    rootMessages: [
+      ...new Set([...getTenonFieldFeedback(rootErrorMap, translate), ...serverMessages]),
+    ],
     rows,
     references: [...references],
   };

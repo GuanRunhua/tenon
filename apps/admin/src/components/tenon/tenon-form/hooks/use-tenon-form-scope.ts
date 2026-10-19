@@ -1,6 +1,8 @@
 import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
 
+import type { ServerFeedback } from "../utils/server-feedback.util.ts";
+
 export type FieldPresentation = { label: ReactNode; isVisible: boolean };
 // A control whose visible text can be an unfinished draft, such as a lone "-" in a NumberInput,
 // reports it so a submit through the form stops before business submission.
@@ -11,9 +13,14 @@ export type FieldDraftProbe = {
 };
 export type TenonFormScope = {
   store: object;
+  // The form's one structured server-feedback source, read by fields, summary and workflows.
+  serverFeedback: ServerFeedback;
   checkDrafts: (names?: readonly string[]) => ReadonlySet<string>;
   reset: () => void;
-  submit: () => Promise<void>;
+  // Submits through the form and resolves whether the current attempt failed. The caller positions
+  // a failure, such as a step activating its owner, then calls focusErrors; only a plain form's
+  // native rejection asks for focus here, before it propagates.
+  submit: () => Promise<boolean>;
   focusErrors: (names?: ReadonlySet<string>) => void;
   // Lists the named fields' unrendered/hidden issues before any submission, then focuses errors.
   revealErrors: (names: readonly string[]) => void;

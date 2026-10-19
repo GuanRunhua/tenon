@@ -1,10 +1,10 @@
-import { useForm } from "@tanstack/react-form";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { TenonDescriptions } from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
 import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
 import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
+import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import type { TenonFormUploadAttachment } from "#/components/tenon/tenon-form/types/tenon-form-upload.types.ts";
 import { TenonStepsForm } from "#/components/tenon/tenon-steps-form/tenon-steps-form.tsx";
 import type {
@@ -13,6 +13,7 @@ import type {
 } from "#/components/tenon/tenon-steps-form/tenon-steps-form.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { FieldGroup } from "#/components/ui/field.tsx";
+import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 
 type Draft = {
   name: string;
@@ -51,6 +52,8 @@ const UNITS = [
   { key: "syd", title: "Sydney" },
   { key: "mel", title: "Melbourne" },
 ];
+const SAVE_RESULTS = ["success", "fieldError", "formError"] as const;
+type SaveResult = (typeof SAVE_RESULTS)[number];
 
 // This real mounted slice demonstrates the public workflow; its write is explicitly simulated.
 export function StepsFormDemo({ config }: { config: TenonFormConfig }) {
@@ -62,12 +65,22 @@ export function StepsFormDemo({ config }: { config: TenonFormConfig }) {
   const [customActions, setCustomActions] = useState(false);
   const [customSuccess, setCustomSuccess] = useState(false);
   const [savedNotice, setSavedNotice] = useState("");
+  const [saveResult, setSaveResult] = useState<SaveResult>("success");
   useEffect(() => () => clearTimeout(delayedCheck.current), []);
-  const form = useForm({
+  // Managed feedback shows a refused simulated write: EMAIL_TAKEN on the earlier Contact step's
+  // field, or a form-level conflict in the summary. Only an accepted write acknowledges the receipt.
+  const form = useTenonForm({
     defaultValues: DEFAULTS,
+    errorFields: { [TENON_ERRORS.EMAIL_TAKEN.code]: "email" },
     onSubmit: async () => {
       const acknowledge = reference.current?.prepareSuccess();
       await new Promise((resolve) => setTimeout(resolve, 900));
+      if (saveResult === "fieldError") {
+        throw new TenonRemoteException(TENON_ERRORS.EMAIL_TAKEN);
+      }
+      if (saveResult === "formError") {
+        throw new TenonRemoteException(TENON_ERRORS.CONFLICT);
+      }
       await acknowledge?.({ recordId: "DEMO-001" });
     },
   });
@@ -126,6 +139,22 @@ export function StepsFormDemo({ config }: { config: TenonFormConfig }) {
           >
             <option value="horizontal">{t("formDemo.stepsFields.horizontal")}</option>
             <option value="vertical">{t("formDemo.stepsFields.vertical")}</option>
+          </select>
+        </label>
+        <label className="flex items-center gap-2 pointer-coarse:min-h-[44px]">
+          {t("formDemo.stepsFields.saveResult")}
+          <select
+            className="rounded-md border bg-background px-2 py-1 pointer-coarse:min-h-[44px]"
+            value={saveResult}
+            onChange={(event) =>
+              setSaveResult(
+                SAVE_RESULTS.find((result) => result === event.target.value) ?? "success",
+              )
+            }
+          >
+            <option value="success">{t("formDemo.stepsFields.saveSuccess")}</option>
+            <option value="fieldError">{t("formDemo.stepsFields.saveFieldError")}</option>
+            <option value="formError">{t("formDemo.stepsFields.saveFormError")}</option>
           </select>
         </label>
         <label className="flex items-center gap-2 pointer-coarse:min-h-[44px]">

@@ -226,7 +226,6 @@ function runOwnedFormEvent<Event extends SyntheticEvent<HTMLFormElement>>(
 
 // The private workflow reads public native operations without narrowing the public Form signature.
 type WorkflowForm<Model> = TenonFormInstance<Model> & {
-  fieldInfo: Record<string, unknown>;
   validateField: (name: DeepKeys<Model>, cause: "submit") => unknown;
   getFieldMeta: (
     name: DeepKeys<Model>,
@@ -453,6 +452,16 @@ function StepsWorkflow<Model, Result>({
       form.store.get().values === attempt.values
     );
   }
+  // A final failure belongs to the first step owning a native error or an applicable server issue;
+  // root and unregistered issues have no owning step.
+  function findFailedStep() {
+    const serverFields = scope.serverFeedback.get().fields;
+    return steps.findIndex((step) =>
+      step.fields?.some(
+        (name) => serverFields.has(name) || Boolean(form.getFieldMeta(name)?.errors.length),
+      ),
+    );
+  }
   async function goTo(id: string, allowNext = false) {
     const target = steps.findIndex((step) => step.id === id);
     if (
@@ -563,14 +572,18 @@ function StepsWorkflow<Model, Result>({
       setView((previous) => ({ ...previous, submitting: true }));
       const names = steps.flatMap((step) => [...(step.fields ?? [])]);
       const subscription = observe(attempt, names);
+      // A plain form's business code may write native field errors and resolve without the
+      // receipt, so every unacknowledged plain attempt is positioned; a managed one only on failure.
+      const isManaged = scope.serverFeedback.isManaged();
       try {
-        await scope.submit();
+        const isFailed = await scope.submit();
         // The receipt already reports a notification failure to business code; only await settling.
         await attempt.notification?.catch(() => undefined);
-        if (isFresh(attempt) && !attempt.acknowledged) {
-          const failed = steps.findIndex((step) =>
-            step.fields?.some((name) => form.getFieldMeta(name)?.errors.length),
-          );
+        // Only this live, unacknowledged attempt positions its failure: the owning step activates
+        // first, then the Form focuses once. A failure without an owning step stays here with the
+        // summary. Native submit success is not persistence; only the receipt completes.
+        if ((isFailed || !isManaged) && isFresh(attempt) && !attempt.acknowledged) {
+          const failed = findFailedStep();
           if (failed >= 0) {
             move(failed, false);
           }
@@ -603,6 +616,9 @@ function StepsWorkflow<Model, Result>({
         }
         attempt.acknowledged = true;
         owner.complete();
+        // The write is acknowledged, so a later business failure, such as a rejected notification,
+        // is not feedback about it: retiring the managed attempt keeps it out of server feedback.
+        scope.serverFeedback.retire();
         const context = { values: submitted, result };
         setView((previous) => ({ ...previous, success: context }));
         attempt.notification = Promise.resolve().then(() => onSuccess?.(context));

@@ -10,10 +10,13 @@ import type {
   UseFieldOptionsBound,
   ValidationErrorMap,
 } from "@tanstack/react-form";
+import { useSelector } from "@tanstack/react-form";
 import type { QueryKey } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+
+import type { FormFieldError } from "#/lib/utils/form-error.util.ts";
 
 import { TenonFormAutoComplete as AutoCompleteControl } from "../components/tenon-form-autocomplete/tenon-form-autocomplete.tsx";
 import {
@@ -153,11 +156,19 @@ import { useTenonFormConfig } from "./use-tenon-form-config.ts";
 import { useTenonFormScope } from "./use-tenon-form-scope.ts";
 import { useUploadField } from "./use-upload-field.ts";
 
-// Selects the errors an Item's row shows from its field's error map. Only NumberInput narrows it,
-// so its draft message is not joined with errors about the value behind the draft.
+// Selects the errors an Item's row shows from its field's error map and server issues. Only
+// NumberInput narrows them, so its draft message is not joined with errors about the value behind
+// the draft.
 const FieldErrorsContext = createContext(
-  (errorMap: ValidationErrorMap): ValidationErrorMap => errorMap,
+  (
+    errorMap: ValidationErrorMap,
+    serverErrors: readonly FormFieldError[],
+  ): { errorMap: ValidationErrorMap; serverErrors: readonly FormFieldError[] } => ({
+    errorMap,
+    serverErrors,
+  }),
 );
+const NO_SERVER_ERRORS: readonly FormFieldError[] = [];
 
 // Keep component identity tied to the native instance, never to appearance or caller render state.
 export function useTenonFormFields<
@@ -288,7 +299,10 @@ export function useTenonFormFields<
         OnDynamic,
         OnDynamicAsync
       > & {
+        // errors holds the displayable native and server errors, untranslated; the default row
+        // still renders them.
         children: (binding: {
+          errors: readonly unknown[];
           field: FieldApi<
             Model,
             Name,
@@ -329,6 +343,11 @@ export function useTenonFormFields<
         ...presentation
       } = props;
       const selectErrors = useContext(FieldErrorsContext);
+      const { serverFeedback } = useTenonFormScope(form.store);
+      const serverErrors = useSelector(
+        serverFeedback,
+        (state) => state.fields.get(name) ?? NO_SERVER_ERRORS,
+      );
       return (
         <form.Field<
           Name,
@@ -350,24 +369,23 @@ export function useTenonFormFields<
           asyncDebounceMs={asyncDebounceMs}
           mode={mode}
         >
-          {(field) => (
-            <TenonFormField
-              {...presentation}
-              name={name}
-              store={form.store}
-              value={field.state.value}
-              errorMap={selectErrors(field.state.meta.errorMap)}
-              isTouched={field.state.meta.isTouched}
-              isValid={field.state.meta.isValid}
-              clearServerError={() => {
-                if (field.state.meta.errorMap.onServer !== undefined) {
-                  field.setErrorMap({ onServer: undefined });
-                }
-              }}
-            >
-              {(controlProps) => children({ field, controlProps })}
-            </TenonFormField>
-          )}
+          {(field) => {
+            const shown = selectErrors(field.state.meta.errorMap, serverErrors);
+            return (
+              <TenonFormField
+                {...presentation}
+                name={name}
+                store={form.store}
+                value={field.state.value}
+                errorMap={shown.errorMap}
+                serverErrors={shown.serverErrors}
+                isTouched={field.state.meta.isTouched}
+                isValid={field.state.meta.isValid}
+              >
+                {(controlProps, errors) => children({ field, controlProps, errors })}
+              </TenonFormField>
+            );
+          }}
         </form.Field>
       );
     }
@@ -391,7 +409,14 @@ export function useTenonFormFields<
           {...options}
           renderReadOnly={renderReadOnly ?? (({ value }) => formatInputReadOnly(value, type))}
         >
-          {(binding) => <InputControl {...binding} {...attributes} slotProps={slotProps} />}
+          {({ field, controlProps }) => (
+            <InputControl
+              field={field}
+              controlProps={controlProps}
+              {...attributes}
+              slotProps={slotProps}
+            />
+          )}
         </TenonFormItem>
       );
     };
@@ -415,10 +440,11 @@ export function useTenonFormFields<
         {...options}
         renderReadOnly={renderReadOnly ?? (({ value }) => formatInputReadOnly(value, "text"))}
       >
-        {(binding) => (
+        {({ field, controlProps }) => (
           <AutoCompleteControl
             key={options.name}
-            {...binding}
+            field={field}
+            controlProps={controlProps}
             items={items}
             loading={loading}
             allowClear={allowClear}
@@ -446,7 +472,14 @@ export function useTenonFormFields<
           {...options}
           renderReadOnly={renderReadOnly ?? (({ value }) => formatTextareaReadOnly(value))}
         >
-          {(binding) => <TextareaControl {...binding} {...attributes} slotProps={slotProps} />}
+          {({ field, controlProps }) => (
+            <TextareaControl
+              field={field}
+              controlProps={controlProps}
+              {...attributes}
+              slotProps={slotProps}
+            />
+          )}
         </TenonFormItem>
       );
     };
@@ -462,8 +495,8 @@ export function useTenonFormFields<
           {...options}
           renderReadOnly={renderReadOnly ?? (({ value }) => formatCheckboxReadOnly(value, t))}
         >
-          {(binding) => (
-            <CheckboxControl {...binding} slotProps={slotProps}>
+          {({ field, controlProps }) => (
+            <CheckboxControl field={field} controlProps={controlProps} slotProps={slotProps}>
               {children}
             </CheckboxControl>
           )}
@@ -482,8 +515,8 @@ export function useTenonFormFields<
           {...options}
           renderReadOnly={renderReadOnly ?? (({ value }) => formatSwitchReadOnly(value, t))}
         >
-          {(binding) => (
-            <SwitchControl {...binding} slotProps={slotProps}>
+          {({ field, controlProps }) => (
+            <SwitchControl field={field} controlProps={controlProps} slotProps={slotProps}>
               {children}
             </SwitchControl>
           )}
@@ -552,8 +585,13 @@ export function useTenonFormFields<
       const incompleteMessage = t("form.incompleteNumber");
       // While the draft's message shows it alone describes the field; the model's other errors
       // are about the value behind the draft and show again once the draft resolves.
-      const selectErrors = (errorMap: ValidationErrorMap) =>
-        errorMap.onSubmit === incompleteMessage ? { onSubmit: incompleteMessage } : errorMap;
+      const selectErrors = (
+        errorMap: ValidationErrorMap,
+        serverErrors: readonly FormFieldError[],
+      ) =>
+        errorMap.onSubmit === incompleteMessage
+          ? { errorMap: { onSubmit: incompleteMessage }, serverErrors: NO_SERVER_ERRORS }
+          : { errorMap, serverErrors };
       return (
         <FieldErrorsContext.Provider value={selectErrors}>
           <TenonFormItem
@@ -570,9 +608,10 @@ export function useTenonFormFields<
               renderReadOnly ?? (({ value }) => formatNumberInputReadOnly(value, format))
             }
           >
-            {(binding) => (
+            {({ field, controlProps }) => (
               <NumberInputControl
-                {...binding}
+                field={field}
+                controlProps={controlProps}
                 {...format}
                 placeholder={placeholder}
                 autoFocus={autoFocus}
@@ -689,10 +728,11 @@ export function useTenonFormFields<
             })
           }
         >
-          {(binding) => (
+          {({ field, controlProps }) => (
             <TimeControl
               key={options.name}
-              {...binding}
+              field={field}
+              controlProps={controlProps}
               precision={precision}
               bounds={bounds}
               getMessage={getMessage}
@@ -865,10 +905,11 @@ export function useTenonFormFields<
                 ))
             }
           >
-            {(binding) => (
+            {({ field, controlProps }) => (
               <DateControl
                 key={`${options.name}:${valueType}:${config.pattern}:${config.locale.code}:${config.timeZone}:${showTime}:${precision}:${options.disabled ?? formConfig.disabled}`}
-                {...binding}
+                field={field}
+                controlProps={controlProps}
                 config={config}
                 bounds={bounds}
                 validationBounds={showTime ? dateTimeBounds : bounds}
@@ -980,9 +1021,10 @@ export function useTenonFormFields<
             ))
           }
         >
-          {(binding) => (
+          {({ field, controlProps }) => (
             <SelectControl
-              {...binding}
+              field={field}
+              controlProps={controlProps}
               mode={mode}
               options={options}
               source={source}
@@ -1079,10 +1121,11 @@ export function useTenonFormFields<
             (({ value }) => <TagInputReadOnly value={value} tone={feedbackTone} />)
           }
         >
-          {(binding) => (
+          {({ field, controlProps }) => (
             <TagInputControl
               key={`${options.name}:${guard.retirement}:${isEditable}`}
-              {...binding}
+              field={field}
+              controlProps={controlProps}
               guard={guard}
               allowClear={allowClear}
               feedbackTone={feedbackTone}
@@ -1171,7 +1214,14 @@ export function useTenonFormFields<
             ))
           }
         >
-          {(binding) => <TreeSelectControl {...binding} options={options} selection={selection} />}
+          {({ field, controlProps }) => (
+            <TreeSelectControl
+              field={field}
+              controlProps={controlProps}
+              options={options}
+              selection={selection}
+            />
+          )}
         </TenonFormItem>
       );
     }
@@ -1213,9 +1263,10 @@ export function useTenonFormFields<
           {...item}
           renderReadOnly={renderReadOnly ?? (({ value }) => formatRadioReadOnly(value, options, t))}
         >
-          {(binding) => (
+          {({ field, controlProps }) => (
             <RadioControl<Model, Name>
-              {...binding}
+              field={field}
+              controlProps={controlProps}
               options={options}
               allowClear={allowClear}
               optionStyle={optionStyle ?? config.radioGroup.optionStyle}
@@ -1295,9 +1346,10 @@ export function useTenonFormFields<
             renderReadOnly ?? (({ value }) => formatCheckboxGroupReadOnly(value, options, t))
           }
         >
-          {(binding) => (
+          {({ field, controlProps }) => (
             <CheckboxGroupControl<Model, Name>
-              {...binding}
+              field={field}
+              controlProps={controlProps}
               options={options}
               allowClear={allowClear}
               showSelectAll={showSelectAll}
@@ -1525,9 +1577,10 @@ export function useTenonFormFields<
             ))
           }
         >
-          {(binding) => (
+          {({ field, controlProps }) => (
             <CascaderControl<Model, Name>
-              {...binding}
+              field={field}
+              controlProps={controlProps}
               index={index}
               multiple={multiple}
               allowClear={allowClear}

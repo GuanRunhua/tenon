@@ -12,6 +12,7 @@ import {
   TENON_AUTO_LABEL_WIDTH_MAX,
   TENON_FORM_CONTROL_HEIGHTS,
 } from "./constants/tenon-form-config.constants.ts";
+import { useServerFeedback } from "./hooks/use-server-feedback.ts";
 import { useTenonFormConfig } from "./hooks/use-tenon-form-config.ts";
 import type { TenonFormConfig } from "./hooks/use-tenon-form-config.ts";
 import {
@@ -22,6 +23,7 @@ import {
 import type { FieldDraftProbe, FieldPresentation } from "./hooks/use-tenon-form-scope.ts";
 import { focusFormControl } from "./utils/form-focus.util.ts";
 import { getSummaryContent, isSameSummaryContent } from "./utils/form-summary.util.ts";
+import type { ServerFeedback } from "./utils/server-feedback.util.ts";
 
 type TenonFormState<Model> = {
   values: Model;
@@ -30,12 +32,14 @@ type TenonFormState<Model> = {
   errorMap: unknown;
   fieldMeta: unknown;
 };
-// The semantic root reads only native submission/feedback; the bound family retains full validator types.
+// The semantic root reads only native submission/feedback; the bound family retains full validator
+// types. A managed attempt submits through useTenonForm's port in the feedback source instead.
 export type TenonFormInstance<Model> = {
   store: {
     get: () => TenonFormState<Model>;
     subscribe: (listener: (state: TenonFormState<Model>) => void) => { unsubscribe: () => void };
   };
+  fieldInfo: Record<string, unknown>;
   handleSubmit: () => Promise<void>;
   reset: (values?: Model) => void;
 };
@@ -115,7 +119,8 @@ function createResetOwner() {
   };
 }
 
-// Only visibility and labels live here; values and errors always come from the native store.
+// Only visibility and labels live here; values and native errors always come from the native store,
+// and server feedback from the form's one shared source.
 function FormScope<Model>({
   form,
   children,
@@ -125,6 +130,7 @@ function FormScope<Model>({
   ...props
 }: { form: TenonFormInstance<Model>; children: ReactNode } & ComponentProps<"form">) {
   const profile = useTenonFormConfig();
+  const serverFeedback = useServerFeedback(form);
   const elementRef = useRef<HTMLFormElement | null>(null);
   // The element is shared with the caller's ref; a stable callback reattaches only when that ref
   // changes, rather than on every render.
@@ -230,26 +236,45 @@ function FormScope<Model>({
     },
     [focusErrors],
   );
+  // A real reset retires late server continuations and their feedback before the native reset.
   const reset = useCallback(() => {
+    serverFeedback.retire();
     form.reset();
     resetOwner.reset();
     setRevealed(new Set());
-  }, [form, resetOwner]);
+  }, [form, resetOwner, serverFeedback]);
+  // Resolves whether the current attempt failed, so its owner can position the failure before one
+  // focusErrors call. A draft stop has already requested its own focus.
   const submit = useCallback(async () => {
     if (checkDrafts().size > 0) {
-      return;
+      return false;
     }
+    // A managed form's accepted attempt clears prior server feedback before native validation and
+    // carries its own metadata, from the latest committed options, through it; a plain native form
+    // submits unchanged.
+    const attempt = serverFeedback.begin();
     try {
-      await form.handleSubmit();
-    } finally {
-      if (!form.store.get().isSubmitSuccessful) {
+      await (attempt ? attempt.submission : form.handleSubmit());
+    } catch (error) {
+      // A plain form's native rejection skips its caller's positioning, so it asks for focus
+      // before propagating.
+      if (!attempt) {
         focusErrors();
       }
+      throw error;
     }
-  }, [form, checkDrafts, focusErrors]);
+    // A captured failure resolves as a native success; a retired attempt is no current failure.
+    if (!attempt) {
+      return !form.store.get().isSubmitSuccessful;
+    }
+    return (
+      attempt.isCurrent() && (!form.store.get().isSubmitSuccessful || attempt.hasCapturedFailure())
+    );
+  }, [form, checkDrafts, focusErrors, serverFeedback]);
   const scope = useMemo(
     () => ({
       store: form.store,
+      serverFeedback,
       registerReset,
       registerPresentation,
       registerLabelWidth,
@@ -265,6 +290,7 @@ function FormScope<Model>({
     }),
     [
       form.store,
+      serverFeedback,
       registerReset,
       registerPresentation,
       registerLabelWidth,
@@ -301,7 +327,11 @@ function FormScope<Model>({
           }
           event.preventDefault();
           event.stopPropagation();
-          void submit();
+          void submit().then((isFailed) => {
+            if (isFailed) {
+              focusErrors();
+            }
+          });
         }}
         onReset={(event) => {
           if (event.target !== event.currentTarget) {
@@ -311,7 +341,12 @@ function FormScope<Model>({
           reset();
         }}
       >
-        <FormSummary form={form} presentations={presentations} revealed={revealed} />
+        <FormSummary
+          form={form}
+          serverFeedback={serverFeedback}
+          presentations={presentations}
+          revealed={revealed}
+        />
         {/* A form nested in a step, such as in a portalled Dialog, is not that step's member. */}
         <TenonFormStepContext.Provider value={TENON_FORM_IDLE_STEP}>
           {children}
@@ -324,18 +359,21 @@ function FormScope<Model>({
 // Hidden/unrendered/root failures remain actionable without repeating visible fields' feedback.
 function FormSummary<Model>({
   form,
+  serverFeedback,
   presentations,
   revealed,
 }: {
   form: TenonFormInstance<Model>;
+  serverFeedback: ServerFeedback;
   presentations: ReadonlyMap<string, FieldPresentation>;
   revealed: ReadonlySet<string>;
 }) {
   const { t } = useTranslation(["common"]);
+  const server = useSelector(serverFeedback);
   // Select the rendered feedback, so edits that keep the same issues do not re-render the summary.
   const { rootMessages, rows, references } = useSelector(
     form.store,
-    (state) => getSummaryContent(state, presentations, revealed, t),
+    (state) => getSummaryContent(state, presentations, revealed, t, server),
     { compare: isSameSummaryContent },
   );
   const hasSummary = rows.length > 0 || rootMessages.length > 0;

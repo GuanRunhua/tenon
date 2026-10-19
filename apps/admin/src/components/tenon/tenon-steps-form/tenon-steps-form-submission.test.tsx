@@ -19,6 +19,7 @@ const DEFAULTS: Model = { name: "Sam", date: new Date("2026-10-18T00:00:00Z"), u
 const reference = createRef<TenonStepsFormHandle<Result>>();
 let root: ReturnType<typeof createRoot> | undefined;
 let setName: (name: string) => void;
+let writeNameError: () => void;
 let read: () => Model;
 let receipt: Receipt | undefined;
 let observed: Model | undefined;
@@ -61,6 +62,11 @@ function Fixture({
   const { TenonFormInput } = useTenonFormFields(form);
   useEffect(() => {
     setName = (value) => form.setFieldValue("name", value);
+    writeNameError = () =>
+      form.setFieldMeta("name", (before) => ({
+        ...before,
+        errorMap: { ...before.errorMap, onServer: "Name taken" },
+      }));
     read = () => form.store.get().values;
     nativeSubmit = () => form.handleSubmit();
   }, [form]);
@@ -187,6 +193,20 @@ it("keeps native no-ACK resolution and caught failure retryable", async () => {
   await act(async () => handle().submit());
   expect(notices).toHaveBeenCalledWith({ values: DEFAULTS, result: undefined });
   expect(write).toHaveBeenCalledTimes(2);
+});
+
+it("returns a native field error written without the receipt to its step and focuses it", async () => {
+  write.mockImplementationOnce(() => {
+    writeNameError();
+  });
+  await mount();
+  await review();
+  await act(async () => handle().submit());
+  const name = document.querySelector('input[name="name"]');
+  expect(active()).toBe("edit");
+  expect(name?.getAttribute("aria-invalid")).toBe("true");
+  expect(document.activeElement).toBe(name);
+  expect(notices).not.toHaveBeenCalled();
 });
 
 it("preserves terminal success when notification rejects without repeating persistence", async () => {

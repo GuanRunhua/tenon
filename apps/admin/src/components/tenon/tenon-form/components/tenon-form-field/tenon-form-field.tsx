@@ -1,6 +1,6 @@
 import { RiInformationLine } from "@remixicon/react";
 import { cn } from "cn";
-import { isValidElement, useEffect, useId, useState, useRef } from "react";
+import { isValidElement, useEffect, useId, useState } from "react";
 import type { ReactNode, CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -14,7 +14,11 @@ import { useTenonFormConfig } from "../../hooks/use-tenon-form-config.ts";
 import type { TenonFormConfig, TenonDescriptionConfig } from "../../hooks/use-tenon-form-config.ts";
 import { useTenonFormInteraction, useTenonFormScope } from "../../hooks/use-tenon-form-scope.ts";
 import { resolveDescriptionConfig } from "../../utils/description-config.util.ts";
-import { getTenonFieldFeedback } from "../../utils/form-feedback.util.ts";
+import {
+  getTenonFieldErrors,
+  getTenonFieldFeedback,
+  getTenonServerFeedback,
+} from "../../utils/form-feedback.util.ts";
 import { focusFormControl } from "../../utils/form-focus.util.ts";
 import { hasContent } from "../../utils/react-node.util.ts";
 import { TenonFormConfigProvider } from "../tenon-form-config-provider/tenon-form-config-provider.tsx";
@@ -58,10 +62,11 @@ type TenonFormFieldProps<Value, Name extends string> = TenonFormItemPresentation
   store: object;
   value: Value;
   errorMap: unknown;
+  // This field's applicable issues from the form's server feedback; native metadata never holds them.
+  serverErrors: readonly unknown[];
   isTouched: boolean;
   isValid: boolean;
-  clearServerError: () => void;
-  children: (controlProps: TenonControlAssociations) => ReactNode;
+  children: (controlProps: TenonControlAssociations, errors: readonly unknown[]) => ReactNode;
 };
 
 // Presentation scopes are separate from the native registration, which stays mounted when hidden.
@@ -105,9 +110,9 @@ function ItemPresentation<Value, Name extends string>({
   store,
   value,
   errorMap,
+  serverErrors,
   isTouched,
   isValid,
-  clearServerError,
   label,
   required = false,
   hidden = false,
@@ -121,14 +126,6 @@ function ItemPresentation<Value, Name extends string>({
   if (!interaction.ownsField(name)) {
     throw new Error(`TenonStepsForm field is rendered outside its declared step: ${name}`);
   }
-  // A server result belongs to the previous value, even while new local validation fails.
-  const previousValue = useRef(value);
-  useEffect(() => {
-    if (!Object.is(previousValue.current, value)) {
-      previousValue.current = value;
-      clearServerError();
-    }
-  }, [value, clearServerError]);
   const { registerPresentation, registerLabelWidth, autoLabelWidth } = useTenonFormScope(store);
   // An automatic width uses the form's shared column; a number fixes this row's column.
   const isAutoLabelWidth = profile.labelWidth === "auto";
@@ -179,8 +176,16 @@ function ItemPresentation<Value, Name extends string>({
     profile.layout,
     naturalLabelWidth,
   ]);
-  const errors = isTouched ? getTenonFieldFeedback(errorMap, t) : [];
-  const isInvalid = isTouched && !isValid;
+  // Native errors show once touched; an applicable server issue shows until a relevant edit, the
+  // next managed attempt or a real reset retires it. Both translate only here.
+  const errors = [...(isTouched ? getTenonFieldErrors(errorMap) : []), ...serverErrors];
+  const messages = [
+    ...new Set([
+      ...(isTouched ? getTenonFieldFeedback(errorMap, t) : []),
+      ...getTenonServerFeedback(serverErrors, t),
+    ]),
+  ];
+  const isInvalid = (isTouched && !isValid) || serverErrors.length > 0;
   const helper: { content: ReactNode; type: keyof typeof HELPER_TONES } = isFeedbackConfig(
     helperText,
   )
@@ -194,7 +199,7 @@ function ItemPresentation<Value, Name extends string>({
   const type = resolvedDescription.type ?? "text";
   const resolvedPosition = resolvedDescription.position;
   const descriptionContent = instructions.content;
-  const feedback = errors.length > 0 ? errors.join(" · ") : helper.content;
+  const feedback = messages.length > 0 ? messages.join(" · ") : helper.content;
   // Requiredness reaches assistive technology through aria-required on the control alone.
   const associations: TenonControlAssociations = {
     id,
@@ -367,7 +372,7 @@ function ItemPresentation<Value, Name extends string>({
                 {renderReadOnly ? renderReadOnly({ value, name }) : formatReadOnly(value)}
               </div>
             ) : (
-              children(associations)
+              children(associations, errors)
             )}
           </div>
           {type === "tooltip" && resolvedPosition === "control-inline-end" && popup}
@@ -379,7 +384,7 @@ function ItemPresentation<Value, Name extends string>({
           </div>
         )}
         {hasContent(feedback) &&
-          (errors.length > 0 ? (
+          (messages.length > 0 ? (
             <FieldError id={helperId}>{feedback}</FieldError>
           ) : (
             <div
