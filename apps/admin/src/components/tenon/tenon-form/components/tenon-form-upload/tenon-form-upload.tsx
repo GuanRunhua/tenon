@@ -127,7 +127,10 @@ export function TenonFormUpload({
   onBlur,
 }: UploadViewProps) {
   const interaction = useTenonFormInteraction();
-  const disabled = declaredDisabled || !interaction.isActive || interaction.isLocked;
+  const disabled =
+    declaredDisabled ||
+    !interaction.isActive ||
+    (interaction.isLocked && interaction.disablesWhenLocked);
   const { t } = useTranslation(["common"]);
   const fallbackId = useId(),
     picker = useRef<HTMLInputElement>(null),

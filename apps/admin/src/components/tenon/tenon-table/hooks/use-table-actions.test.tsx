@@ -116,6 +116,25 @@ it("injects dialog acknowledgement and restores a vanished trigger to the table"
   expect(injected?.returnFocus?.()).toBe(fixture.container.firstElementChild);
 });
 
+it("gives a route-level opener the same acknowledgement and captured focus and returns its outcome", async () => {
+  const fixture = await mountActions();
+  const outcome = { reason: "closed", result: "saved" } as const;
+  const opener = vi.fn<(props: TableDialogProps<{ title: string }>) => Promise<typeof outcome>>(
+    async () => outcome,
+  );
+  const trigger = fixture.container.querySelector("button");
+  trigger?.focus();
+  const opened = fixture.actions().openWith(opener, { title: "Edit One" });
+  expect(opener).toHaveBeenCalledOnce();
+  const passed = opener.mock.calls[0]?.[0];
+  expect(passed?.title).toBe("Edit One");
+  expect(passed?.onAcknowledged).toBe(fixture.actions().onAcknowledged);
+  // Focus captured at the call survives a focus move into the popup.
+  document.body.focus();
+  expect(passed?.returnFocus?.()).toBe(trigger);
+  expect(await opened).toBe(outcome);
+});
+
 it("restores the table when Query commits row removal after the owned focus frame", async () => {
   const fixture = await mountActions();
   const trigger = fixture.container.querySelector("button");

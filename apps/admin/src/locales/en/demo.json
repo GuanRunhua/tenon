@@ -520,6 +520,71 @@
       "saved": "Member created",
       "notice": "Confirmed result: {{id}}"
     },
+    "overlay": "Overlay forms",
+    "overlayFields": {
+      "edit": {
+        "title": "Edit record",
+        "description": "Dialog. The page chooses how the next save ends; each save waits 900ms. Edit a value and cancel to see the discard prompt; change it back and cancel to close without one.",
+        "saveResult": "Next save result",
+        "results": {
+          "success": "Success",
+          "fieldError": "Email already in use",
+          "unconfirmed": "Could not confirm"
+        },
+        "readOnly": "Open read-only",
+        "edit": "Edit",
+        "view": "View",
+        "dialogTitle": "Edit member",
+        "detailsTitle": "Member details",
+        "name": "Name",
+        "role": "Role",
+        "note": "Note",
+        "noteHelper": "Visible to administrators only.",
+        "roles": {
+          "viewer": "Viewer",
+          "editor": "Editor",
+          "admin": "Admin"
+        },
+        "saved": "Saved {{name}}."
+      },
+      "items": {
+        "title": "Page form with items",
+        "description": "Drawer. Add and Edit open a copy of the item: Apply writes it back into this page form, and Cancel leaves the page unchanged. Submit order checks the rows and submits the whole page after 900ms; a marked row shows its errors as soon as you edit it.",
+        "order": "Order",
+        "items": "Items",
+        "item": "Item",
+        "quantity": "Quantity",
+        "unitPrice": "Unit price",
+        "unitPriceHelper": "Excluding tax.",
+        "actions": "Actions",
+        "add": "Add item",
+        "edit": "Edit",
+        "rowIssue": "{{field}}: {{message}}",
+        "fixItems": "Fix the marked items before submitting. Edit a marked row to see its errors.",
+        "submit": "Submit order",
+        "submitted": "Order submitted (simulated). Items: {{total}}.",
+        "addTitle": "Add item",
+        "editTitle": "Edit item",
+        "addDescription": "The item is added to this order after you confirm.",
+        "editDescription": "Changes apply to this order after you confirm.",
+        "addAction": "Add",
+        "applyAction": "Apply",
+        "discardTitle": "Discard changes to this item?",
+        "discardDescription": "The order itself is not affected."
+      },
+      "tags": {
+        "title": "Create and continue",
+        "description": "Dialog. With Create another checked, a save resets the form and returns false, so the dialog stays open for the next tag; each save waits 700ms.",
+        "open": "New tag",
+        "dialogTitle": "New tag",
+        "dialogDescription": "Tags group records across lists.",
+        "name": "Name",
+        "descriptionField": "Description",
+        "create": "Create",
+        "createAnother": "Create another",
+        "created": "Created “{{name}}”. Add the next tag."
+      }
+    },
     "time": "Time",
     "timeFields": {
       "title": "Appointment time",

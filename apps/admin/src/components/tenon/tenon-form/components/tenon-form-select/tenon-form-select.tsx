@@ -441,8 +441,8 @@ function SelectCombobox<
     "aria-required": controlProps["aria-required"],
     disabled: controlProps.disabled,
     // A pick-only field keeps the input for keyboard browsing and the accessible name, without the
-    // text cursor and caret of a field that takes typing.
-    readOnly: !showSearch,
+    // text cursor and caret of a field that takes typing. A held workflow lock stops search text too.
+    readOnly: !showSearch || controlProps.readOnly,
     className: cn(!showSearch && "cursor-default caret-transparent"),
     autoFocus,
     onKeyDown: handleInputKeyDown,

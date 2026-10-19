@@ -37,7 +37,10 @@ export function SelectReadOnly<Value>({
 }: SelectReadOnlyProps<Value>) {
   const { disabled: declaredDisabled } = useTenonFormConfig();
   const interaction = useTenonFormInteraction();
-  const disabled = declaredDisabled || !interaction.isActive || interaction.isLocked;
+  const disabled =
+    declaredDisabled ||
+    !interaction.isActive ||
+    (interaction.isLocked && interaction.disablesWhenLocked);
   const optionsByValue = new Map(options?.map((option) => [option.value, option] as const));
   const names = useSelectedNames({
     values,

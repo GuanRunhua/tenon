@@ -151,6 +151,8 @@ export function TenonFormCheckboxGroup<Model, Name extends CheckboxGroupFieldNam
   ];
   const isBulkOverLimit = maxSelected !== undefined && new Set(proposed).size > maxSelected;
   const isAtLimit = maxSelected !== undefined && distinct.size >= maxSelected;
+  // A read-only group, such as one held by a workflow lock, keeps its controls enabled and refuses
+  // their writes; only a disabled group presents them disabled.
   const isBlocked = controlProps.disabled || controlProps.readOnly;
   const unmatched = [...distinct].filter(
     (entry) => !options.some((option) => option.value === entry),
@@ -202,7 +204,10 @@ export function TenonFormCheckboxGroup<Model, Name extends CheckboxGroupFieldNam
                   checked={isAllSelected}
                   indeterminate={isMixed}
                   aria-labelledby={`${controlProps.id}-all-label`}
-                  disabled={isBlocked || !enabled.length || (!isAllSelected && isBulkOverLimit)}
+                  disabled={
+                    controlProps.disabled || !enabled.length || (!isAllSelected && isBulkOverLimit)
+                  }
+                  readOnly={controlProps.readOnly}
                   aria-describedby={describedBy}
                   onCheckedChange={() => {
                     const currentValues = readValues(field.store.get().value);
@@ -248,7 +253,7 @@ export function TenonFormCheckboxGroup<Model, Name extends CheckboxGroupFieldNam
                 variant="ghost"
                 size="sm"
                 data-action=""
-                disabled={isBlocked || values.length === 0}
+                disabled={controlProps.disabled || values.length === 0}
                 aria-label={t("form.clearSelection")}
                 onClick={(event) => {
                   const button = event.currentTarget;
@@ -294,8 +299,11 @@ export function TenonFormCheckboxGroup<Model, Name extends CheckboxGroupFieldNam
                 aria-invalid={controlProps["aria-invalid"]}
                 aria-required={controlProps["aria-required"]}
                 disabled={
-                  isBlocked || option.disabled || (!distinct.has(option.value) && isAtLimit)
+                  controlProps.disabled ||
+                  option.disabled ||
+                  (!distinct.has(option.value) && isAtLimit)
                 }
+                readOnly={controlProps.readOnly}
                 checked={distinct.has(option.value)}
                 onCheckedChange={(checked) => {
                   const currentValues = readValues(field.store.get().value);

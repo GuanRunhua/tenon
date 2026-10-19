@@ -142,7 +142,10 @@ export function TreeSelectReadOnly<TNode extends object>({
 }) {
   const { disabled: declaredDisabled } = useTenonFormConfig();
   const interaction = useTenonFormInteraction();
-  const disabled = declaredDisabled || !interaction.isActive || interaction.isLocked;
+  const disabled =
+    declaredDisabled ||
+    !interaction.isActive ||
+    (interaction.isLocked && interaction.disablesWhenLocked);
   const [labelId, setLabelId] = useState<string>();
   const displayRef = useCallback((display: HTMLSpanElement | null) => {
     const group = display?.closest('[role="group"]');

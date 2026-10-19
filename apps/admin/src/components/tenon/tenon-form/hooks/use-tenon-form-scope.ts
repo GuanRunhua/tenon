@@ -11,16 +11,28 @@ export type FieldDraftProbe = {
   reportDraft: () => void;
   getError?: () => string | undefined;
 };
+// One submission through the form, for a workflow that reads its business outcome itself.
+export type TenonFormSubmitStatus = {
+  // The native submission attempt it started; undefined when an unfinished draft stopped it first.
+  submissionAttempt: number | undefined;
+  // Whether the live attempt failed natively or captured a failure, as submit() resolves.
+  isFailed: boolean;
+};
 export type TenonFormScope = {
   store: object;
   // The form's one structured server-feedback source, read by fields, summary and workflows.
   serverFeedback: ServerFeedback;
   checkDrafts: (names?: readonly string[]) => ReadonlySet<string>;
+  // Whether any mounted control holds an unfinished draft. Unlike checkDrafts, it reports nothing
+  // and requests no focus, so a close decision can ask it.
+  hasAnyDraft: () => boolean;
   reset: () => void;
   // Submits through the form and resolves whether the current attempt failed. The caller positions
   // a failure, such as a step activating its owner, then calls focusErrors; only a plain form's
   // native rejection asks for focus here, before it propagates.
   submit: () => Promise<boolean>;
+  // submit() that also tells which native attempt ran, so its owner can read that attempt's outcome.
+  submitWithStatus: () => Promise<TenonFormSubmitStatus>;
   focusErrors: (names?: ReadonlySet<string>) => void;
   // Lists the named fields' unrendered/hidden issues before any submission, then focuses errors.
   revealErrors: (names: readonly string[]) => void;
@@ -49,6 +61,9 @@ export function useTenonFormScope(store: object) {
 export const TENON_FORM_IDLE_STEP = {
   isActive: true,
   isLocked: false,
+  // Whether the workflow lock also presents controls as disabled. Steps disable a locked panel; an
+  // overlay keeps its controls enabled, readable and focused and blocks their edits itself.
+  disablesWhenLocked: true,
   canInteract: (): boolean => true,
   ownsField: (_name: string): boolean => true,
 };
@@ -59,3 +74,10 @@ export const TenonFormStepContext = createContext(TENON_FORM_IDLE_STEP);
 export function useTenonFormInteraction() {
   return useContext(TenonFormStepContext);
 }
+
+// Whether the workflow around a Form presents a form-level server failure itself, such as an
+// overlay's unconfirmed-write warning, so the Form's summary leaves it out. A Form nested inside
+// presents every failure of its own.
+export const TenonFormPresentedFailureContext = createContext<(failure: unknown) => boolean>(
+  () => false,
+);

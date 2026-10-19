@@ -2,16 +2,22 @@
 import { useForm } from "@tanstack/react-form";
 import { StrictMode, act, useEffect } from "react";
 import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { Input } from "#/components/ui/input.tsx";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
-import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
+import { isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
+import { TENON_ERRORS, TenonCommunicationException, TenonRemoteException } from "@tenon/exceptions";
 
 import { useTenonFormFields } from "./hooks/use-tenon-form-fields.tsx";
-import { useTenonFormScope } from "./hooks/use-tenon-form-scope.ts";
+import {
+  TenonFormPresentedFailureContext,
+  useTenonFormScope,
+} from "./hooks/use-tenon-form-scope.ts";
+import type { TenonFormScope, TenonFormSubmitStatus } from "./hooks/use-tenon-form-scope.ts";
 import { useTenonForm } from "./hooks/use-tenon-form.ts";
 import { TenonForm } from "./tenon-form.tsx";
 import type { TenonManagedSubmitMeta } from "./types/tenon-form-feedback.types.ts";
@@ -24,6 +30,7 @@ const i18n = createI18n();
 const writes: Model[] = [];
 const rawSubmits = new Map<string, () => Promise<void>>();
 let submitThroughForm: (() => Promise<boolean>) | undefined;
+let scopeThroughForm: TenonFormScope | undefined;
 let root: ReturnType<typeof createRoot> | undefined;
 
 // BAD_REQUEST with the given issues, as the API adapter decodes it.
@@ -90,16 +97,19 @@ function Harness({
       <TenonFormNumberInput name="amount" label="Amount" />
       <button type="submit">Save</button>
       <button type="reset">Reset</button>
+      <FormSubmitPort store={form.store} />
     </TenonForm>
   ) : null;
 }
 
 // The Form's submit port, which a workflow such as Steps awaits, so a native rejection is observable.
 function FormSubmitPort({ store }: { store: object }) {
-  const { submit } = useTenonFormScope(store);
+  const scope = useTenonFormScope(store);
+  const { submit } = scope;
   useEffect(() => {
     submitThroughForm = submit;
-  }, [submit]);
+    scopeThroughForm = scope;
+  }, [submit, scope]);
   return null;
 }
 
@@ -123,6 +133,35 @@ function PlainHarness({ failure }: { failure: unknown }) {
       <button type="submit">Save</button>
       <button type="reset">Reset</button>
     </TenonForm>
+  );
+}
+
+// A workflow that presents unconfirmed writes itself, around a Form with a portalled nested Form.
+function PresentingHarness({ respond }: { respond: Respond }) {
+  const outer = useTenonForm({
+    defaultValues: DEFAULTS,
+    onSubmit: async (submission) => {
+      await respond(submission);
+    },
+  });
+  const inner = useTenonForm({
+    defaultValues: DEFAULTS,
+    onSubmit: async (submission) => {
+      await respond(submission);
+    },
+  });
+  return (
+    <TenonFormPresentedFailureContext.Provider value={isUnconfirmedWrite}>
+      <TenonForm form={outer} data-form-id="outer">
+        <button type="submit">Save</button>
+        {createPortal(
+          <TenonForm form={inner} data-form-id="inner">
+            <button type="submit">Save</button>
+          </TenonForm>,
+          document.body,
+        )}
+      </TenonForm>
+    </TenonFormPresentedFailureContext.Provider>
   );
 }
 
@@ -197,6 +236,7 @@ afterEach(async () => {
   writes.length = 0;
   rawSubmits.clear();
   submitThroughForm = undefined;
+  scopeThroughForm = undefined;
   document.body.replaceChildren();
   vi.unstubAllGlobals();
 });
@@ -462,4 +502,68 @@ it("lets an unfinished number's draft message alone describe its field", async (
   // Completing a new number is a relevant edit, so the old server result does not return.
   await type(amount, "-7");
   expect(fieldError(amount)).toBeUndefined();
+});
+
+// Submits through the Form's scope, as a workflow that reads the business outcome itself does.
+async function submitWithStatus() {
+  let status: TenonFormSubmitStatus | undefined;
+  await settle(async () => {
+    status = await scopeThroughForm?.submitWithStatus();
+  });
+  return status;
+}
+
+it("reports which native attempt a submission through the Form ran, and none after a draft stop", async () => {
+  await mount(<Harness respond={() => undefined} />);
+  expect(await submitWithStatus()).toStrictEqual({ submissionAttempt: 1, isFailed: false });
+  await render(
+    <Harness
+      respond={() => {
+        throw new TenonRemoteException(TENON_ERRORS.EMAIL_TAKEN);
+      }}
+    />,
+  );
+  expect(await submitWithStatus()).toStrictEqual({ submissionAttempt: 2, isFailed: true });
+  // An unfinished draft stops the attempt before native submission counts it.
+  const amount = control("amount");
+  amount.focus();
+  await type(amount, "-");
+  expect(await submitWithStatus()).toStrictEqual({ submissionAttempt: undefined, isFailed: false });
+  expect(writes).toHaveLength(2);
+  expect(fieldError(amount)).toBe(i18n.t("form.incompleteNumber"));
+});
+
+it("answers whether any control holds a draft without reporting it or moving focus", async () => {
+  await mount(<Harness respond={() => undefined} />);
+  expect(scopeThroughForm?.hasAnyDraft()).toBe(false);
+  const amount = control("amount");
+  amount.focus();
+  await type(amount, "-");
+  let hasDraft: boolean | undefined;
+  await settle(() => {
+    hasDraft = scopeThroughForm?.hasAnyDraft();
+  });
+  expect(hasDraft).toBe(true);
+  // Unlike the submit-time check, the question leaves the field, its message and focus alone.
+  expect(fieldError(amount)).toBeUndefined();
+  expect(summary()?.textContent).toBe("");
+  expect(document.activeElement).toBe(amount);
+  expect(amount.value).toBe("-");
+  await type(amount, "-7");
+  expect(scopeThroughForm?.hasAnyDraft()).toBe(false);
+});
+
+it("leaves a failure its workflow presents out of the summary, while a nested Form lists its own", async () => {
+  await mount(
+    <PresentingHarness
+      respond={() => {
+        throw new TenonCommunicationException("network");
+      }}
+    />,
+  );
+  await press("Save", "outer");
+  expect(summary("outer")?.textContent).toBe("");
+  await press("Save", "inner");
+  expect(summary("inner")?.textContent).toContain("We could not confirm the result.");
+  expect(summary("outer")?.textContent).toBe("");
 });

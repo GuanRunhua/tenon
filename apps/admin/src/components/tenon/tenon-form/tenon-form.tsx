@@ -1,6 +1,6 @@
 import { useSelector } from "@tanstack/react-form";
 import { cn } from "cn";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentProps, ReactNode, CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -18,9 +18,14 @@ import type { TenonFormConfig } from "./hooks/use-tenon-form-config.ts";
 import {
   TENON_FORM_IDLE_STEP,
   TenonFormContext,
+  TenonFormPresentedFailureContext,
   TenonFormStepContext,
 } from "./hooks/use-tenon-form-scope.ts";
-import type { FieldDraftProbe, FieldPresentation } from "./hooks/use-tenon-form-scope.ts";
+import type {
+  FieldDraftProbe,
+  FieldPresentation,
+  TenonFormSubmitStatus,
+} from "./hooks/use-tenon-form-scope.ts";
 import { focusFormControl } from "./utils/form-focus.util.ts";
 import { getSummaryContent, isSameSummaryContent } from "./utils/form-summary.util.ts";
 import type { ServerFeedback } from "./utils/server-feedback.util.ts";
@@ -131,6 +136,7 @@ function FormScope<Model>({
 }: { form: TenonFormInstance<Model>; children: ReactNode } & ComponentProps<"form">) {
   const profile = useTenonFormConfig();
   const serverFeedback = useServerFeedback(form);
+  const isPresentedFailure = useContext(TenonFormPresentedFailureContext);
   const elementRef = useRef<HTMLFormElement | null>(null);
   // The element is shared with the caller's ref; a stable callback reattaches only when that ref
   // changes, rather than on every render.
@@ -195,6 +201,11 @@ function FormScope<Model>({
     };
   }, []);
   const hasDraft = useCallback((name: string) => drafts.current.get(name)?.hasDraft() ?? false, []);
+  // Asks every probe without reporting, so the answer leaves messages and focus untouched.
+  const hasAnyDraft = useCallback(
+    () => [...drafts.current.values()].some((probe) => probe.hasDraft()),
+    [],
+  );
   const getDraftError = useCallback((name: string) => drafts.current.get(name)?.getError?.(), []);
   // A failed submit through the form moves focus once the fields have rendered their errors.
   const [focusRequest, setFocusRequest] = useState<{
@@ -243,18 +254,22 @@ function FormScope<Model>({
     resetOwner.reset();
     setRevealed(new Set());
   }, [form, resetOwner, serverFeedback]);
-  // Resolves whether the current attempt failed, so its owner can position the failure before one
-  // focusErrors call. A draft stop has already requested its own focus.
-  const submit = useCallback(async () => {
+  // Resolves which native attempt ran and whether the current attempt failed, so its owner can
+  // position the failure before one focusErrors call. A draft stop has already requested its own
+  // focus and starts no native attempt.
+  const submitWithStatus = useCallback(async (): Promise<TenonFormSubmitStatus> => {
     if (checkDrafts().size > 0) {
-      return false;
+      return { submissionAttempt: undefined, isFailed: false };
     }
     // A managed form's accepted attempt clears prior server feedback before native validation and
     // carries its own metadata, from the latest committed options, through it; a plain native form
     // submits unchanged.
     const attempt = serverFeedback.begin();
+    const submission = attempt ? attempt.submission : form.handleSubmit();
+    // Native submission counts its attempt synchronously, before it validates.
+    const submissionAttempt = form.store.get().submissionAttempts;
     try {
-      await (attempt ? attempt.submission : form.handleSubmit());
+      await submission;
     } catch (error) {
       // A plain form's native rejection skips its caller's positioning, so it asks for focus
       // before propagating.
@@ -265,12 +280,16 @@ function FormScope<Model>({
     }
     // A captured failure resolves as a native success; a retired attempt is no current failure.
     if (!attempt) {
-      return !form.store.get().isSubmitSuccessful;
+      return { submissionAttempt, isFailed: !form.store.get().isSubmitSuccessful };
     }
-    return (
-      attempt.isCurrent() && (!form.store.get().isSubmitSuccessful || attempt.hasCapturedFailure())
-    );
+    return {
+      submissionAttempt,
+      isFailed:
+        attempt.isCurrent() &&
+        (!form.store.get().isSubmitSuccessful || attempt.hasCapturedFailure()),
+    };
   }, [form, checkDrafts, focusErrors, serverFeedback]);
+  const submit = useCallback(async () => (await submitWithStatus()).isFailed, [submitWithStatus]);
   const scope = useMemo(
     () => ({
       store: form.store,
@@ -283,8 +302,10 @@ function FormScope<Model>({
       hasDraft,
       getDraftError,
       checkDrafts,
+      hasAnyDraft,
       reset,
       submit,
+      submitWithStatus,
       focusErrors,
       revealErrors,
     }),
@@ -299,8 +320,10 @@ function FormScope<Model>({
       hasDraft,
       getDraftError,
       checkDrafts,
+      hasAnyDraft,
       reset,
       submit,
+      submitWithStatus,
       focusErrors,
       revealErrors,
     ],
@@ -344,32 +367,53 @@ function FormScope<Model>({
         <FormSummary
           form={form}
           serverFeedback={serverFeedback}
+          isPresentedFailure={isPresentedFailure}
           presentations={presentations}
           revealed={revealed}
         />
         {/* A form nested in a step, such as in a portalled Dialog, is not that step's member. */}
         <TenonFormStepContext.Provider value={TENON_FORM_IDLE_STEP}>
-          {children}
+          <TenonFormPresentedFailureContext.Provider value={isNeverPresented}>
+            {children}
+          </TenonFormPresentedFailureContext.Provider>
         </TenonFormStepContext.Provider>
       </form>
     </TenonFormContext.Provider>
   );
 }
 
+// A nested Form presents every form-level failure of its own.
+function isNeverPresented() {
+  return false;
+}
+
 // Hidden/unrendered/root failures remain actionable without repeating visible fields' feedback.
+// Form-level failures the surrounding workflow presents itself stay out.
 function FormSummary<Model>({
   form,
   serverFeedback,
+  isPresentedFailure,
   presentations,
   revealed,
 }: {
   form: TenonFormInstance<Model>;
   serverFeedback: ServerFeedback;
+  isPresentedFailure: (failure: unknown) => boolean;
   presentations: ReadonlyMap<string, FieldPresentation>;
   revealed: ReadonlySet<string>;
 }) {
   const { t } = useTranslation(["common"]);
-  const server = useSelector(serverFeedback);
+  const feedback = useSelector(serverFeedback);
+  const server = useMemo(
+    () =>
+      feedback.formErrors.some(isPresentedFailure)
+        ? {
+            ...feedback,
+            formErrors: feedback.formErrors.filter((failure) => !isPresentedFailure(failure)),
+          }
+        : feedback,
+    [feedback, isPresentedFailure],
+  );
   // Select the rendered feedback, so edits that keep the same issues do not re-render the summary.
   const { rootMessages, rows, references } = useSelector(
     form.store,

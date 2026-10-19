@@ -180,6 +180,7 @@
   border-color: var(--form-control-border);
   box-shadow: none;
 }
+/* A field held by a workflow lock is read-only only to stop edits, so it keeps its colours. */
 :is(.tenon-form-presentation, .tenon-form-field)
   :is(
     [data-slot="input"],
@@ -187,7 +188,7 @@
     [data-slot="select-trigger"],
     [data-form-control],
     [data-slot="input-group"]
-  ):is(:disabled, [aria-disabled="true"], [readonly]) {
+  ):is(:disabled, [aria-disabled="true"], [readonly]:not([data-form-held] *)) {
   background-color: var(--muted);
 }
 :is(.tenon-form-presentation, .tenon-form-field) [data-form-action] {
@@ -375,13 +376,10 @@
     min-height: 0;
   }
 }
-/* A coarse row is the 44px touch box in every layout; the checkbox target fills it on both axes. */
+/* A coarse row is the 44px touch box in every layout, which the checkbox's own target fills. */
 @media (pointer: coarse) {
   .tenon-form-choice {
     min-height: max(var(--form-control-height), 44px);
-  }
-  .tenon-form-choice [data-slot="checkbox"]::after {
-    inset: calc((100% - max(44px, 2.75rem)) / 2);
   }
 }
 /* Tenon small is 28px: the shared 0.25rem padding plus a 20px line and borders would floor it at 30px. */

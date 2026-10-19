@@ -159,7 +159,11 @@
 :root[data-dialog-header-surface="panel"] [data-slot="dialog-header"] {
   background: var(--panel);
 }
-:root[data-dialog-body-padding="section"] [data-slot="dialog-content"] form > div {
+/* The business body is a plain form's direct parts or an explicit dialog-body slot; a Tenon form
+   inside an explicit body keeps its own parts. */
+:root[data-dialog-body-padding="section"]
+  [data-slot="dialog-content"]
+  :is(form > div, [data-slot="dialog-body"]):not([data-slot="dialog-body"] *) {
   padding: 1.5rem;
 }
 :root[data-dialog-group="card-divided"] [data-slot="dialog-content"] fieldset {

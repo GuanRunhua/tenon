@@ -113,7 +113,10 @@ function CascaderView(props: Props) {
     controlProps,
     onBlur,
   } = props;
-  const disabled = declaredDisabled || !interaction.isActive || interaction.isLocked;
+  const disabled =
+    declaredDisabled ||
+    !interaction.isActive ||
+    (interaction.isLocked && interaction.disablesWhenLocked);
   const { t } = useTranslation(["common"]);
   const { owner, view } = useCascaderView({
     store,
@@ -772,6 +775,8 @@ export function TenonFormCascader<Model, Name extends CascaderFieldName<Model>>(
   maxSelected?: number;
   maxTagCount?: number;
 }) {
+  // A read-only control, such as one held by a workflow lock, keeps the editable view and refuses
+  // writes; the read-only display is CascaderReadOnly.
   function write(proposed: unknown) {
     if (controlProps.disabled || controlProps.readOnly) {
       return;
@@ -797,7 +802,6 @@ export function TenonFormCascader<Model, Name extends CascaderFieldName<Model>>(
     allowClear,
     maxSelected,
     maxTagCount,
-    readOnly: controlProps.readOnly,
     disabled: controlProps.disabled,
     onBlur: field.handleBlur,
   };

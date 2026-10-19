@@ -6,7 +6,7 @@ import type {
 } from "@tanstack/react-form";
 import { getBy, useSelector } from "@tanstack/react-form";
 import { useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState } from "react";
-import type { ComponentProps, ReactNode, Ref, ReactElement, SyntheticEvent } from "react";
+import type { ComponentProps, ReactNode, Ref, ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useTenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
@@ -17,6 +17,7 @@ import {
 } from "#/components/tenon/tenon-form/hooks/use-tenon-form-scope.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import type { TenonFormInstance } from "#/components/tenon/tenon-form/tenon-form.tsx";
+import { runOwnedFormEvent } from "#/components/tenon/tenon-form/utils/owned-form-event.util.ts";
 import { Button } from "#/components/ui/button.tsx";
 
 export type TenonStepsFormHandle<Result = undefined> = {
@@ -203,25 +204,6 @@ export function TenonStepsForm<
       />
     </TenonForm>
   );
-}
-
-// Only this form's own submit/reset is owned. A caller's cancellation skips the owned operation,
-// and the event never reaches FormScope's raw native one.
-function runOwnedFormEvent<Event extends SyntheticEvent<HTMLFormElement>>(
-  event: Event,
-  callerHandler: ((event: Event) => void) | undefined,
-  operation: () => void,
-): void {
-  callerHandler?.(event);
-  if (event.target !== event.currentTarget) {
-    return;
-  }
-  const isCancelled = event.defaultPrevented;
-  event.preventDefault();
-  event.stopPropagation();
-  if (!isCancelled) {
-    operation();
-  }
 }
 
 // The private workflow reads public native operations without narrowing the public Form signature.
@@ -726,6 +708,7 @@ function StepsWorkflow<Model, Result>({
               value={{
                 isActive: index === current,
                 isLocked: locked,
+                disablesWhenLocked: true,
                 canInteract: () =>
                   owner.isMounted() &&
                   !owner.isPending() &&

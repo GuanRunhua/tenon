@@ -200,6 +200,9 @@ function ItemPresentation<Value, Name extends string>({
   const resolvedPosition = resolvedDescription.position;
   const descriptionContent = instructions.content;
   const feedback = messages.length > 0 ? messages.join(" · ") : helper.content;
+  // A workflow lock that keeps controls enabled holds their values: they turn natively read-only,
+  // so even an IME composition cannot write, while colours and focus stay.
+  const isHeld = interaction.isLocked && !interaction.disablesWhenLocked;
   // Requiredness reaches assistive technology through aria-required on the control alone.
   const associations: TenonControlAssociations = {
     id,
@@ -215,8 +218,8 @@ function ItemPresentation<Value, Name extends string>({
     "aria-invalid": isInvalid,
     "aria-required": required,
     required,
-    readOnly: profile.readOnly,
-    disabled: profile.disabled || interaction.isLocked,
+    readOnly: profile.readOnly || isHeld,
+    disabled: profile.disabled || (interaction.isLocked && interaction.disablesWhenLocked),
   };
   const style: CSSProperties & { "--form-label-width": string; "--form-control-height": string } = {
     "--form-label-width": `${labelWidth}px`,
@@ -264,6 +267,7 @@ function ItemPresentation<Value, Name extends string>({
       data-form-required={String(required)}
       data-invalid={isInvalid}
       data-disabled={profile.disabled}
+      data-form-held={isHeld || undefined}
       className="tenon-form-field"
       style={style}
       ref={root}

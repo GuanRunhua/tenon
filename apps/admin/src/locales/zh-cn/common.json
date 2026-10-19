@@ -135,6 +135,11 @@
       "navigation": "步骤",
       "step": "第{{number}}步"
     },
+    "overlay": {
+      "reset": "重置",
+      "dialogWriteUnconfirmed": "此修改可能已经保存。请关闭此对话框并在列表中核实后再保存。",
+      "drawerWriteUnconfirmed": "此修改可能已经保存。请关闭此面板并在列表中核实后再保存。"
+    },
     "time": {
       "open": "打开时间选择器",
       "clear": "清空时间",

@@ -131,6 +131,16 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
         pendingFlashId = undefined;
       }
     }
+    // Capture the actual opening control before the popup takes focus; a row menu item stands
+    // for its row's trigger.
+    function buildTableDialogProps<Props extends object>(props: Props): TableDialogProps<Props> {
+      const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const captured = active?.closest("[role=menu]")
+        ? (table?.querySelector<HTMLElement>("[data-row-action-id][aria-expanded=true]") ?? active)
+        : active;
+      const rowId = captured?.dataset.rowActionId;
+      return { ...props, onAcknowledged, returnFocus: () => returnFocus(rowId, captured) };
+    }
     const actions = {
       store,
       registerTable: (element: HTMLDivElement | null) => {
@@ -138,23 +148,19 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
       },
       returnFocus,
       onAcknowledged,
-      // Capture the actual opening control before the popup takes focus.
       open<Props extends object>(
         Dialog: ReturnType<typeof NiceModal.create<TableDialogProps<Props>>>,
         props: Props,
       ) {
-        const active =
-          document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        const captured = active?.closest("[role=menu]")
-          ? (table?.querySelector<HTMLElement>("[data-row-action-id][aria-expanded=true]") ??
-            active)
-          : active;
-        const rowId = captured?.dataset.rowActionId;
-        return NiceModal.show(Dialog, {
-          ...props,
-          onAcknowledged,
-          returnFocus: () => returnFocus(rowId, captured),
-        });
+        return NiceModal.show(Dialog, buildTableDialogProps(props));
+      },
+      // Opens through a route-level opener with the same focus capture and acknowledgement, and
+      // returns the opener's own outcome.
+      openWith<Props extends object, Outcome>(
+        opener: (props: TableDialogProps<Props>) => Outcome,
+        props: Props,
+      ) {
+        return opener(buildTableDialogProps(props));
       },
       // The guard acts synchronously while Query owns request and cache completion.
       async run(rowId: string, write: () => Promise<unknown>, { success }: { success: ReactNode }) {

@@ -276,7 +276,7 @@ Deviations, each changing when its form adopts `TenonForm` or in its own task:
 - **Legacy FormPresentation forms (40px medium):** the management dialogs (users, roles, role members, passkeys), the Profile and password forms, their pickers and the 40px full-width submit button.
 - **Legacy confirmations:** ConfirmDialog, the FormDialog discard prompt and the Settings reset confirmation pass 40px (`h-10`) to AlertDialog's Action and Cancel, whose primitive keeps shadcn's 32px; the account profile and device confirmations already use 32px buttons.
 - **Filters:** the reference picker, the date range trigger and the Normal and quick filter fields follow the outlined 40px Form default.
-- **Other signed-in 40px buttons:** page header actions such as New user, the table settings dialog, pagination, the Settings sheet's buttons, the Detail Sheet close and Technical details trigger, and the account trigger.
+- **Other signed-in 40px buttons:** page header actions such as New user, the table settings dialog, pagination, the Settings sheet's buttons, the Detail Sheet close and Technical details trigger, the [overlay forms](#overlay-forms)' footer actions, discard prompt and Drawer close, and the account trigger.
 - **Off the 28/32/36px scale:** the 34px (`2.125rem`) page tab strip and Segment items, the 36px theme toggle box, the 40px Settings swatch and colour input, and the 40px Settings row line and rail entries (row and navigation heights, like sidebar items of at least 40px).
 
 ### Touch targets and indicators
@@ -404,7 +404,7 @@ shadcn, plus:
 - **Mixed:** a minus replaces the check while native mixed semantics remain intact.
 - **States:** invalid takes a destructive border and shadcn's faint destructive ring, at 50% while focused (local edit); disabled fades to 50% with a not-allowed cursor.
 - **Focus:** shadcn's ring-colour border and 3px ring at 50%.
-- **Hit area:** shadcn's invisible area extends 12px to each side and 8px above and below; on coarse pointers it extends 14px above and below, so the target reaches 44px without resizing the box (local edit).
+- **Hit area:** shadcn's invisible area extends 12px to each side and 8px above and below; on coarse pointers it is centred on the box at 44px (`max(44px, 2.75rem)`) on both axes, measured from inside the 1px border, so the target reaches 44 × 44px without resizing the box (local edit).
 - **Motion:** the colour transition stops under reduced motion (local edit).
 
 ### Switch
@@ -483,7 +483,7 @@ shadcn Dialog and AlertDialog, plus:
 - **Popup:** centred on the popover surface with 14px corners, a 10% foreground ring and one diffuse `shadow-xl` (local edit). Width is the viewport minus 32px, up to 30rem (480px at the default root) for Dialog and 26.25rem (420px) for AlertDialog, scaling with the root size; height is capped at the viewport minus 32px and the content scrolls (local edits). Padding is 24px, or 20px below 640px, with 20px between its parts (local edit).
 - **Backdrop:** 10% black with a small blur, 40% black in dark mode (local edit).
 - **Header:** a 16px/600 title (`heading`; local edit, shadcn 500) and a 14px Quiet Grey description. AlertDialog's header stays start-aligned on phones (local edit).
-- **Footer:** a hairline above a muted 50% tint with 16px vertical padding; actions align right from 640px and stack full-width, primary first, below it. Dialog's footer Close and AlertDialog's Action and Cancel keep shadcn's 32px buttons, 44px on coarse pointers; the legacy confirmations pass 40px ([Control heights](#control-heights)).
+- **Footer:** a hairline above a muted 50% tint with 16px vertical padding; actions align right from 640px and stack full-width, primary first, below it. Dialog's footer Close and AlertDialog's Action and Cancel keep shadcn's 32px buttons, 44px on coarse pointers; the legacy confirmations and the [overlay forms](#overlay-forms)' discard prompt pass 40px ([Control heights](#control-heights)).
 - **Close:** a 28px ghost icon button in the top-right corner, 44px on coarse pointers.
 - **Focus:** the close buttons and actions keep the Button's focus ring.
 - **Motion:** fade and scale from 98% over 150ms (local edit; shadcn 100ms from 95%); reduced motion skips the popup and backdrop animation and transitions.
@@ -497,7 +497,7 @@ shadcn Dialog and AlertDialog, plus:
 
 ### Form Message
 
-A box above the form with 10px corners and 12px by 10px padding: an error has a destructive 8% tint and a red warning icon, and an info message has an effective-info 8% tint and an info-coloured information icon. Body text stays Ink. Behaviour: [Components](../../docs/admin/application.md#components).
+A box above the form with 10px corners and 12px by 10px padding: an error has a destructive 8% tint and a red warning icon, a warning has a warning 8% tint and a warning-coloured alert triangle, and an info message has an effective-info 8% tint and an info-coloured information icon. Body text stays Ink. Behaviour: [Components](../../docs/admin/application.md#components).
 
 ### Language Selector
 
@@ -655,6 +655,19 @@ The Role create/edit dialog is a scoped wider form: compact basic fields precede
 
 Behaviour: [Management actions](../../docs/admin/management-actions.md).
 
+### Overlay Forms
+
+TenonDialogForm and TenonDrawerForm frame a business form in a header and a footer that stay in view while the body between them scrolls; the fields inside follow [Tenon Forms](#tenon-forms). Wider exceptions pass `className`.
+
+- **Dialog:** the centred 480px (30rem) [Dialog](#dialog), with the popup's own scroll replaced by its parts: a header with 20px padding (24px from 640px), a 28px ghost close in the top-right corner (44px coarse), a body with the same side padding, and the Dialog footer. They are the Dialog's own header, body and footer slots, so an appearance preset's header density and surface, section body padding (24px, once, around the whole body), footer surface and joined buttons restyle them as they restyle every Dialog.
+- **Drawer:** a right-hand floating Sheet (`.tenon-drawer-form`) on the [Detail Sheet](#detail-sheet) surface: the 12px Float gap, 16px radius, panel surface and Float shadow, 480px (30rem) wide, and the available width inside the gap on narrow screens. Its floating rule outranks width utilities, so a wider exception sets `--tenon-drawer-form-width` through `className`, such as `[--tenon-drawer-form-width:40rem]`, still capped inside the gap. A 56px header above a hairline holds the 16px/600 title and a 40px close (44px coarse); the body has 20px padding. The header and footer are the Sheet's header and footer slots.
+- **Footer:** a hairline above a muted 50% tint with 16px vertical padding. Actions are 40px, 44px on coarse pointers, aligned right from 640px with an optional Reset at the start; below 640px they stack full-width with the primary first and Reset last. Content a business adds at the footer's start, such as a Create another choice, stacks above the actions. Read-only shows Close only.
+- **Pending:** the primary keeps its width: a centred spinner replaces its label, at 80% opacity with the progress cursor, and stands still under reduced motion. Cancel and close are disabled. Fields keep their values, colours and focus; text controls turn read-only without the read-only tint, and every control and label shows the progress cursor. A disabled primary stays focusable at 50% opacity.
+- **Messages:** an unconfirmed write shows a warning [Form Message](#form-message) 16px above the fields, and an escaped failure an error one; no space is reserved while none shows. The message box itself takes focus, with the 3px ring at 50% around it.
+- **Discard prompt:** the 420px AlertDialog over its own backdrop, which dims the overlay beneath it, focused on Keep editing, with a destructive Discard; both are 40px (44px coarse).
+
+Behaviour: [TenonDialogForm and TenonDrawerForm](../../docs/admin/application.md#tenondialogform-and-tenondrawerform).
+
 ### Row Actions Menu and User Badges
 
 The shared RowActionsMenu holds a 32px ghost ellipsis trigger, 44px with coarse pointers; a pending immediate write replaces the ellipsis with a spinner on that row. Users' order is Rename, Reset sign-in methods, Assign roles and Resend setup email, a separated Sign out all devices and Disable/Enable group, separated Delete, then a separated Operation log group. Roles offer Edit and Members, separated Delete, then separated Operation log. Sign out all devices, Disable and Delete use status red. Items are 36px/44px tall with a 16px Remix icon, neutral hover and keyboard focus.
@@ -707,7 +720,7 @@ Remix Icon (`@remixicon/react`), 16px inside controls. [Components](../../docs/a
 - **Page entry:** settings choose none, fade, fade-up (the default 4px rise) or fade-scale (98%→100%), each animated mode lasting 150ms with ease-out.
 - **Disclosures:** collapsible panels and the search reveal open over 180ms and close over 150ms with `ease-out`.
 - **Current item:** the fill and bar slide to the new current item with a short spring.
-- **Drawer:** the sidebar slides in from the left and the settings and detail Sheets from the right while the backdrop fades in.
+- **Drawer:** the sidebar slides in from the left and the settings, detail and drawer-form Sheets from the right while the backdrop fades in.
 - **Reduced motion:** no page entry, the current item jumps instead of sliding, the drawer appears directly and the progress bar stands still.
 
 ## Do's and Don'ts

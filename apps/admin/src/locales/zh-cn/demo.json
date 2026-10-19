@@ -520,6 +520,71 @@
       "saved": "成员已创建",
       "notice": "已确认结果：{{id}}"
     },
+    "overlay": "弹层表单",
+    "overlayFields": {
+      "edit": {
+        "title": "编辑记录",
+        "description": "对话框。由页面选择下一次保存的结果，每次保存等待 900 毫秒。修改某个值后取消会出现放弃确认；改回原值后取消则直接关闭。",
+        "saveResult": "下一次保存结果",
+        "results": {
+          "success": "成功",
+          "fieldError": "邮箱已被使用",
+          "unconfirmed": "无法确认"
+        },
+        "readOnly": "以只读方式打开",
+        "edit": "编辑",
+        "view": "查看",
+        "dialogTitle": "编辑成员",
+        "detailsTitle": "成员详情",
+        "name": "姓名",
+        "role": "角色",
+        "note": "备注",
+        "noteHelper": "仅管理员可见。",
+        "roles": {
+          "viewer": "查看者",
+          "editor": "编辑者",
+          "admin": "管理员"
+        },
+        "saved": "已保存 {{name}}。"
+      },
+      "items": {
+        "title": "带明细的页面表单",
+        "description": "抽屉。添加和编辑会打开明细的副本：应用后写回此页面表单，取消则不改动页面。提交订单会检查各行，并在 900 毫秒后提交整个页面；编辑已标记的行会立即显示其错误。",
+        "order": "订单",
+        "items": "明细",
+        "item": "物品",
+        "quantity": "数量",
+        "unitPrice": "单价",
+        "unitPriceHelper": "不含税。",
+        "actions": "操作",
+        "add": "添加明细",
+        "edit": "编辑",
+        "rowIssue": "{{field}}：{{message}}",
+        "fixItems": "请先修正已标记的明细再提交。编辑已标记的行可查看其错误。",
+        "submit": "提交订单",
+        "submitted": "订单已提交（模拟）。明细数：{{total}}。",
+        "addTitle": "添加明细",
+        "editTitle": "编辑明细",
+        "addDescription": "确认后，此明细会添加到订单中。",
+        "editDescription": "确认后，修改会应用到此订单。",
+        "addAction": "添加",
+        "applyAction": "应用",
+        "discardTitle": "放弃对此明细的修改？",
+        "discardDescription": "订单本身不受影响。"
+      },
+      "tags": {
+        "title": "连续创建",
+        "description": "对话框。勾选“继续创建”后，保存会重置表单并返回 false，对话框保持打开以创建下一个标签；每次保存等待 700 毫秒。",
+        "open": "新建标签",
+        "dialogTitle": "新建标签",
+        "dialogDescription": "标签用于在各列表间归类记录。",
+        "name": "名称",
+        "descriptionField": "描述",
+        "create": "创建",
+        "createAnother": "继续创建",
+        "created": "已创建“{{name}}”。请添加下一个标签。"
+      }
+    },
     "time": "时间",
     "timeFields": {
       "title": "预约时间",

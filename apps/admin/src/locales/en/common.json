@@ -135,6 +135,11 @@
       "navigation": "Steps",
       "step": "Step {{number}}"
     },
+    "overlay": {
+      "reset": "Reset",
+      "dialogWriteUnconfirmed": "This change may already be saved. Close this dialog and check the list before saving again.",
+      "drawerWriteUnconfirmed": "This change may already be saved. Close this panel and check the list before saving again."
+    },
     "time": {
       "open": "Open time picker",
       "clear": "Clear time",
