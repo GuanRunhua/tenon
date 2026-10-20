@@ -738,7 +738,7 @@ it("resets to the opening values and clears a draft at equal values without clos
 it("locks pending edits, popups, resubmission, Reset and close while values stay readable", async () => {
   const save = Promise.withResolvers<false>();
   respond.mockReturnValue(save.promise);
-  await mount(<Editor hasBusinessActions />);
+  await mount(<Editor hasBusinessActions hasPortal />);
   const name = input("name");
   await act(async () => name.focus());
   await submitForm();
@@ -769,6 +769,15 @@ it("locks pending edits, popups, resubmission, Reset and close while values stay
     expect(
       name.dispatchEvent(new InputEvent("beforeinput", { bubbles: true, cancelable: true })),
     ).toBe(false);
+    // The native nonpassive capture shield also cancels touch before it can move focus.
+    expect(name.dispatchEvent(new Event("touchstart", { bubbles: true, cancelable: true }))).toBe(
+      false,
+    );
+    expect(document.activeElement).toBe(name);
+    // React ancestry does not make a business portal part of the shield's DOM subtree.
+    expect(
+      input("portal").dispatchEvent(new Event("touchstart", { bubbles: true, cancelable: true })),
+    ).toBe(true);
     expect(
       name.dispatchEvent(
         new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }),

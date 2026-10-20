@@ -140,6 +140,11 @@
       "dialogWriteUnconfirmed": "This change may already be saved. Close this dialog and check the list before saving again.",
       "drawerWriteUnconfirmed": "This change may already be saved. Close this panel and check the list before saving again."
     },
+    "slider": {
+      "invalid": "Enter a finite value on the slider grid, with ordered endpoints.",
+      "lower": "Lower value",
+      "upper": "Upper value"
+    },
     "time": {
       "open": "Open time picker",
       "clear": "Clear time",

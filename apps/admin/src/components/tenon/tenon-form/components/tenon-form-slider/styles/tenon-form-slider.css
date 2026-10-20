@@ -1,0 +1,10 @@
+.tenon-form-slider {
+  width: 100%;
+  min-width: min(15rem, 100%);
+}
+
+.tenon-form-field .tenon-form-slider[data-form-control] {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}

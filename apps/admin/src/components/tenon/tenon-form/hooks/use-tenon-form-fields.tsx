@@ -16,6 +16,11 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState } fro
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import {
+  formatSliderValue,
+  isSliderValueInDomain,
+  validateSliderDomain,
+} from "#/components/tenon/tenon-slider/utils/slider-value.util.ts";
 import type { FormFieldError } from "#/lib/utils/form-error.util.ts";
 
 import { TenonFormAutoComplete as AutoCompleteControl } from "../components/tenon-form-autocomplete/tenon-form-autocomplete.tsx";
@@ -71,6 +76,8 @@ import {
   checkStaticOptions,
   readSelectedValues,
 } from "../components/tenon-form-select/utils/select-option.util.ts";
+import { TenonFormSlider as SliderControl } from "../components/tenon-form-slider/tenon-form-slider.tsx";
+import { isSliderFieldValue } from "../components/tenon-form-slider/utils/slider-field-value.util.ts";
 import {
   TenonFormSwitch as SwitchControl,
   formatSwitchReadOnly,
@@ -122,6 +129,7 @@ import type {
   TenonFormTextareaProps,
   TextFieldName,
 } from "../types/tenon-form-fields.types.ts";
+import type { SliderFieldName, TenonFormSliderProps } from "../types/tenon-form-slider.types.ts";
 import type { TagFieldName, TenonFormTagInputProps } from "../types/tenon-form-tag.types.ts";
 import type {
   TenonFormTimePickerProps,
@@ -1041,6 +1049,109 @@ export function useTenonFormFields<
         </TenonFormItem>
       );
     }
+    // Intrinsic numeric validation stays registered even when presentation hides the control.
+    function TenonFormSlider<
+      const Name extends SliderFieldName<Model> & DeepKeys<Model>,
+      OnMount extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnChange extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnChangeAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnBlur extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnBlurAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnSubmit extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnSubmitAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnDynamic extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+      OnDynamicAsync extends
+        | undefined
+        | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    >(
+      props: TenonFormFieldOptions<
+        Name,
+        OnMount,
+        OnChange,
+        OnChangeAsync,
+        OnBlur,
+        OnBlurAsync,
+        OnSubmit,
+        OnSubmitAsync,
+        OnDynamic,
+        OnDynamicAsync
+      > &
+        TenonFormSliderProps<Model, NoInfer<Name>>,
+    ) {
+      const { t } = useTranslation(["common"]);
+      const profile = useTenonFormConfig();
+      const {
+        range = false,
+        min = 0,
+        max = 100,
+        step = 1,
+        marks,
+        formatValue,
+        thumbLabels,
+        onValueCommitted,
+        validators,
+        renderReadOnly,
+        ...options
+      } = props;
+      validateSliderDomain(min, max, step);
+      const isReadOnly = options.readOnly ?? profile.readOnly;
+      const guard = useConstraintGuard({
+        store: form.store,
+        name: options.name,
+        getAttempts: () => form.store.get().submissionAttempts,
+        getValue: () => form.getFieldValue(options.name),
+        getMeta: () => form.getFieldMeta(options.name),
+        setMeta: (update) => form.setFieldMeta(options.name, update),
+        getFailure: () => {
+          if (isReadOnly) {
+            return undefined;
+          }
+          const value = form.getFieldValue(options.name);
+          return isSliderFieldValue<Model, Name>(value, range) &&
+            isSliderValueInDomain(value, min, max, step)
+            ? undefined
+            : t("form.slider.invalid");
+        },
+        activateOnTouch: true,
+      });
+      return (
+        <TenonFormItem
+          {...options}
+          validators={{
+            ...validators,
+            onSubmit: createGuardedValidator<Model, Name>(validators?.onSubmit, guard.mergeSync),
+            onSubmitAsync: createGuardedAsyncValidator<Model, Name>(
+              validators?.onSubmitAsync,
+              (business) => guard.mergeAsync(business, validators?.onSubmitAsync === undefined),
+            ),
+          }}
+          renderReadOnly={
+            renderReadOnly ??
+            (({ value }) =>
+              isSliderFieldValue<Model, Name>(value, range)
+                ? formatSliderValue(value, formatValue)
+                : String(value))
+          }
+        >
+          {({ field, controlProps }) => (
+            <SliderControl
+              key={`${options.name}/${range}/${guard.retirement}`}
+              field={field}
+              controlProps={controlProps}
+              range={range}
+              min={min}
+              max={max}
+              step={step}
+              marks={marks}
+              formatValue={formatValue}
+              thumbLabels={thumbLabels}
+              onValueCommitted={onValueCommitted}
+            />
+          )}
+        </TenonFormItem>
+      );
+    }
+
     // The guard stays mounted outside presentation so hidden/read-only values keep their restrictions.
     function TenonFormTagInput<
       const Name extends TagFieldName<Model>,
@@ -1609,6 +1720,7 @@ export function useTenonFormFields<
       TenonFormSelect,
       TenonFormNumberInput,
       TenonFormTimePicker,
+      TenonFormSlider,
       TenonFormDatePicker,
       TenonFormDateRangePicker,
     };

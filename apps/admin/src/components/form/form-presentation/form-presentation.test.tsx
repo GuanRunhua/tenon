@@ -1,6 +1,7 @@
 import { Field } from "@base-ui/react/field";
 import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { act } from "react";
+import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
@@ -9,6 +10,8 @@ import { z } from "zod";
 // @vitest-environment jsdom
 import { PreferenceConfigProvider } from "#/components/appearance/preference-config-provider/preference-config-provider.tsx";
 import { FormField } from "#/components/form/form-field/form-field.tsx";
+import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
+import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import {
@@ -41,7 +44,10 @@ afterEach(async () => {
 });
 
 // Seed the real appearance store; presentation has no separate preference injection surface.
-async function mount(profile: Parameters<typeof FormPresentation>[0]["profile"] = {}) {
+async function mount(
+  profile: Parameters<typeof FormPresentation>[0]["profile"] = {},
+  content?: ReactNode,
+) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   width = 600;
   isCoarse = false;
@@ -169,6 +175,9 @@ async function mount(profile: Parameters<typeof FormPresentation>[0]["profile"] 
           <FormField label="Choices" required={false}>
             <Input />
           </FormField>
+          <form.Subscribe selector={(state) => state.values.name}>
+            {(name) => <output data-layout-model="">{JSON.stringify({ name })}</output>}
+          </form.Subscribe>
           <button type="submit">Save</button>
         </form>
       </FormPresentation>
@@ -177,11 +186,23 @@ async function mount(profile: Parameters<typeof FormPresentation>[0]["profile"] 
   await act(async () =>
     root?.render(
       <I18nextProvider i18n={i18n}>
-        <PreferenceConfigProvider>
-          <Draft />
-        </PreferenceConfigProvider>
+        <PreferenceConfigProvider>{content ?? <Draft />}</PreferenceConfigProvider>
       </I18nextProvider>,
     ),
+  );
+}
+
+// The same geometry observer also drives the independent native-bound presentation family.
+function NativeDraft() {
+  const form = useForm({ defaultValues: { name: "Draft" } });
+  const { TenonFormInput } = useTenonFormFields(form);
+  return (
+    <TenonForm form={form} layout="horizontal" labelWidth={112}>
+      <TenonFormInput name="name" label="Name" />
+      <form.Subscribe selector={(state) => state.values}>
+        {(values) => <output data-layout-model="">{JSON.stringify(values)}</output>}
+      </form.Subscribe>
+    </TenonForm>
   );
 }
 
@@ -434,6 +455,66 @@ it("counts inline marks, colon, gaps and declared control minima, then restores 
   expect(field.dataset.formEffectiveColon).toBe("true");
   expect(document.querySelector("input")).toBe(input);
 });
+
+it.each(["legacy", "native"])(
+  "uses a capped absolute control minimum for %s reflow without losing value, node or focus",
+  async (family) => {
+    await mount(
+      { layout: "horizontal", labelWidth: 112 },
+      family === "native" ? <NativeDraft /> : undefined,
+    );
+    const input = document.querySelector<HTMLInputElement>("input");
+    const field = input?.closest<HTMLElement>("[data-form-field]");
+    if (!input || !field) {
+      throw new Error("Missing mounted input and field");
+    }
+    field.style.fontSize = "16px";
+    input.style.minWidth = "min(240px, 100%)";
+    await act(async () => {
+      const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+      if (!descriptor?.set) {
+        throw new Error("Missing native value setter");
+      }
+      descriptor.set.call(input, "Retained draft");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.focus();
+    });
+    const observerCount = resize.size;
+    await act(async () => {
+      width = 348;
+      resize.forEach((listener) => listener());
+    });
+    // 348 fits112+12+13*16, but not the declared112+12+240 minimum.
+    expect(field.dataset.formEffectiveLayout).toBe("stacked");
+    expect(field.dataset.formEffectiveColon).toBe("false");
+    await act(async () => {
+      width = 160;
+      for (let measurement = 0; measurement < 4; measurement += 1) {
+        resize.forEach((listener) => listener());
+      }
+    });
+    expect(field.dataset.formEffectiveLayout).toBe("stacked");
+    expect(input.style.minWidth).toBe("min(240px, 100%)");
+    expect(resize.size).toBe(observerCount);
+    await act(async () => {
+      width = 364;
+      resize.forEach((listener) => listener());
+    });
+    expect(field.dataset.formEffectiveLayout).toBe("horizontal");
+    await act(async () => {
+      width = 600;
+      resize.forEach((listener) => listener());
+    });
+    expect(field.dataset.formEffectiveLayout).toBe("horizontal");
+    expect(field.dataset.formEffectiveColon).toBe("true");
+    expect(document.querySelector("input")).toBe(input);
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe("Retained draft");
+    expect(document.querySelector("[data-layout-model]")?.textContent).toBe(
+      '{"name":"Retained draft"}',
+    );
+  },
+);
 
 it("remeasures marker and colon intent without a resize notification", async () => {
   await mount({ layout: "inline" });

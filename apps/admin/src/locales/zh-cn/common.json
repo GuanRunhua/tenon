@@ -140,6 +140,11 @@
       "dialogWriteUnconfirmed": "此修改可能已经保存。请关闭此对话框并在列表中核实后再保存。",
       "drawerWriteUnconfirmed": "此修改可能已经保存。请关闭此面板并在列表中核实后再保存。"
     },
+    "slider": {
+      "invalid": "请输入滑块范围和步长内的有限数值，并保持端点顺序。",
+      "lower": "下限",
+      "upper": "上限"
+    },
     "time": {
       "open": "打开时间选择器",
       "clear": "清空时间",

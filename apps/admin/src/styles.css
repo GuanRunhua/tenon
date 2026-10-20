@@ -82,5 +82,7 @@
 @import "./components/tenon/tenon-form/components/tenon-form-tag-input/styles/tenon-form-tag-input.css";
 @import "./components/tenon/tenon-form/components/tenon-form-cascader/styles/tenon-form-cascader.css";
 @import "./components/tenon/tenon-tree-select/styles/tenon-tree-select.css";
+@import "./components/tenon/tenon-slider/styles/tenon-slider.css";
+@import "./components/tenon/tenon-form/components/tenon-form-slider/styles/tenon-form-slider.css";
 @import "./styles/app-frame.css";
 @import "./styles/settings-sheet.css";

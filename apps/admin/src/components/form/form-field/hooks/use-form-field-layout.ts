@@ -90,6 +90,12 @@ export function useFormFieldLayout(
         const minimum = getComputedStyle(control).minWidth;
         if (minimum.endsWith("px")) {
           controlMinimum = Math.max(controlMinimum, Number.parseFloat(minimum) || 0);
+        } else {
+          // A full-width cap lets stacked controls fit; its absolute minimum still decides reflow.
+          const cappedMinimum = /^min\((\d+(?:\.\d+)?)px,\s*100%\)$/.exec(minimum);
+          if (cappedMinimum) {
+            controlMinimum = Math.max(controlMinimum, Number(cappedMinimum[1]));
+          }
         }
       }
       const labelWidth = profile.layout === "horizontal" ? profile.labelWidth : naturalLabelWidth;

@@ -36,6 +36,7 @@ import { FormStateInspector } from "./-components/form-state-inspector/form-stat
 import { NumberInputDemo } from "./-components/number-input-demo/number-input-demo.tsx";
 import { OverlayFormsDemo } from "./-components/overlay-forms-demo/overlay-forms-demo.tsx";
 import { SelectDemo } from "./-components/select-demo/select-demo.tsx";
+import { SliderDemo } from "./-components/slider-demo/slider-demo.tsx";
 import { StepsFormDemo } from "./-components/steps-form-demo/steps-form-demo.tsx";
 import { TagInputDemo } from "./-components/tag-input-demo/tag-input-demo.tsx";
 import { TimePickerDemo } from "./-components/time-picker-demo/time-picker-demo.tsx";
@@ -69,6 +70,7 @@ const DEMO_STAGES = [
   "basic",
   "select",
   "number",
+  "slider",
   "time",
   "autocomplete",
   "dependencies",
@@ -187,6 +189,7 @@ function FormDemoPage() {
         <DatePickerDemo key="date-time-range" config={config} showTime isRange />
       )}
       {stage === "number" && <NumberInputDemo config={config} />}
+      {stage === "slider" && <SliderDemo config={config} />}
       {stage === "time" && <TimePickerDemo config={config} />}
       {stage === "autocomplete" && <AutoCompleteDemo config={config} />}
       {stage === "dependencies" && <FieldDependenciesDemo config={config} />}

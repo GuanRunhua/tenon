@@ -623,12 +623,19 @@ function OverlayFormBody<Model>({
   useEffect(() => {
     const element = fields.current;
     function block(event: Event) {
-      if (!owner.canEdit()) {
+      if (!owner.canEdit() && event.target instanceof Node && element?.contains(event.target)) {
         event.preventDefault();
+        if (event.type === "touchstart") {
+          event.stopPropagation();
+        }
       }
     }
     element?.addEventListener("beforeinput", block, true);
-    return () => element?.removeEventListener("beforeinput", block, true);
+    element?.addEventListener("touchstart", block, { capture: true, passive: false });
+    return () => {
+      element?.removeEventListener("beforeinput", block, true);
+      element?.removeEventListener("touchstart", block, true);
+    };
   }, [owner]);
   // The lock closes form-owned popups and rejects late events like a Steps lock, but keeps controls
   // enabled, so values stay readable and focus stays where it was.
