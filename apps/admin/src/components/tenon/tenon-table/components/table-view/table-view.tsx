@@ -80,6 +80,7 @@ export function TableView<
   actions,
   settings,
   height = "viewport",
+  loadingDelayMs,
   enableColumnResizing = true,
   renderedItems,
   renderDataRegion,
@@ -374,6 +375,7 @@ export function TableView<
       }
       isFetching={query.isFetching}
       isPending={query.isPending}
+      loadingDelayMs={loadingDelayMs}
       empty={emptyContent}
       focusRef={actions?.registerTable}
       label={label}

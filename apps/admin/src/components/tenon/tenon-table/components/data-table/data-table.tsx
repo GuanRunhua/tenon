@@ -1,11 +1,14 @@
 import { FlexRender, functionalUpdate, useTable } from "@tanstack/react-table";
 import type { Column, ColumnDef, Row } from "@tanstack/react-table";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode, Ref } from "react";
+import type { CSSProperties, ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Loading } from "#/components/feedback/loading/loading.tsx";
+import { useTenonConfig } from "#/components/tenon/tenon-config-provider/hooks/use-tenon-config.ts";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
 import { Table, TableBody, TableRow, TableCell } from "#/components/ui/table.tsx";
+import { tenonConfigSchema } from "#/lib/schemas/tenon-config.schema.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
 
 import {
@@ -40,6 +43,7 @@ type DataTableProps<Data extends { id: string }> = {
   total: number | undefined;
   isFetching: boolean;
   isPending: boolean;
+  loadingDelayMs?: number;
   empty: ReactNode;
   settings: ReturnType<typeof useTableSettings>;
   onPinCapChange?: (isCapped: boolean) => void;
@@ -64,6 +68,7 @@ export function DataTable<Data extends { id: string }>({
   total,
   isFetching,
   isPending,
+  loadingDelayMs,
   empty,
   settings,
   onPinCapChange,
@@ -76,6 +81,15 @@ export function DataTable<Data extends { id: string }>({
   columnPreferenceChangesDisabled = false,
 }: DataTableProps<Data>) {
   const { t } = useTranslation(["common"]);
+  const config = useTenonConfig();
+  // Use the global scalar contract for local overrides too; undefined inherits and zero survives.
+  const effectiveLoadingDelayMs =
+    tenonConfigSchema.shape.components.shape.table.shape.loadingDelayMs
+      .optional()
+      .parse(loadingDelayMs) ?? config.components.table.loadingDelayMs;
+  const loadingStyle: CSSProperties & { "--loading-delay": string } = {
+    "--loading-delay": `${effectiveLoadingDelayMs}ms`,
+  };
   const effectiveSort = sort ?? defaultSort;
   const element = useRef<HTMLTableElement>(null);
   const [width, setWidth] = useState(0);
@@ -246,6 +260,7 @@ export function DataTable<Data extends { id: string }>({
       tabIndex={-1}
       aria-label={label}
       aria-busy={isPending || isFetching}
+      style={loadingStyle}
       className={cn(
         "relative outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
         // The generated wrapper owns both axes so sticky headers and column pins share one scrollport.
@@ -253,13 +268,20 @@ export function DataTable<Data extends { id: string }>({
           "flex min-h-0 flex-1 flex-col [&>[data-slot=table-container]]:min-h-0 [&>[data-slot=table-container]]:flex-1 [&>[data-slot=table-container]]:overflow-auto",
       )}
     >
-      {isFetching && (
+      {isFetching && rows.length > 0 && (
         <div
           data-slot="table-progress"
           className="pointer-events-none absolute inset-x-0 top-0 z-40 h-0.5 overflow-hidden"
           aria-hidden="true"
         >
-          <div className="h-full w-1/3 animate-navigation-progress bg-primary motion-reduce:w-full motion-reduce:animate-none" />
+          <Loading
+            delay={effectiveLoadingDelayMs}
+            silent
+            className="block h-full"
+            indicator={
+              <span className="block h-full w-1/3 animate-navigation-progress bg-primary motion-reduce:w-full motion-reduce:animate-none" />
+            }
+          />
         </div>
       )}
       <Table
@@ -323,7 +345,7 @@ function SkeletonRows<Data extends { id: string }>({
   trailingDisplayColumnId,
 }: SkeletonRowsProps<Data>) {
   return (
-    <TableBody aria-hidden="true">
+    <TableBody aria-hidden="true" className="animate-loading-reveal">
       {[0, 1, 2, 3, 4].map((row) => {
         const endIndex = columns.findIndex((column) => column.getIsPinned() === "end");
         const beforeEnd = endIndex < 0 ? columns.length : endIndex;

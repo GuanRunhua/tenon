@@ -1,14 +1,45 @@
 import { expect, it } from "vite-plus/test";
 
+import { LOADING_DELAY_MS } from "#/components/feedback/loading/constants/loading.constants.ts";
 import { TENON_THEME_PRESETS } from "#/lib/constants/theme-profile.constants.ts";
 import { preferencesSchema } from "@tenon/contracts/schemas";
 
 import { getTenonConfigCss } from "./tenon-config-dom.util.ts";
 import {
+  DEFAULT_TENON_CONFIG,
   resolveTenonConfig,
   deriveConfigColors,
   getTenonConfigSnapshot,
 } from "./tenon-config.util.ts";
+
+it("inherits the shared table loading delay and preserves finite nonnegative overrides", () => {
+  expect(DEFAULT_TENON_CONFIG.components.table.loadingDelayMs).toBe(LOADING_DELAY_MS);
+  expect(
+    resolveTenonConfig({}, { components: { table: { loadingDelayMs: undefined } } }).components
+      .table.loadingDelayMs,
+  ).toBe(LOADING_DELAY_MS);
+  expect(
+    resolveTenonConfig(
+      { components: { table: { loadingDelayMs: 700 } } },
+      { components: { table: { loadingDelayMs: undefined } } },
+    ).components.table.loadingDelayMs,
+  ).toBe(700);
+  const delays = [0, 125.5, 900];
+  expect(delays).toHaveLength(3);
+  for (const loadingDelayMs of delays) {
+    expect(
+      resolveTenonConfig({}, { components: { table: { loadingDelayMs } } }).components.table
+        .loadingDelayMs,
+    ).toBe(loadingDelayMs);
+  }
+  const invalid = [-1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+  expect(invalid).toHaveLength(4);
+  for (const loadingDelayMs of invalid) {
+    expect(() => resolveTenonConfig({}, { components: { table: { loadingDelayMs } } })).toThrow(
+      /./,
+    );
+  }
+});
 
 it("renders each finite preset identically as a direct config without selection identity", () => {
   const presets = Object.values(TENON_THEME_PRESETS);

@@ -266,6 +266,16 @@ async function mount({
   toolbar = true,
   strict = false,
   initial = "/records",
+  loadingDelayMs,
+}: {
+  memory?: boolean;
+  second?: boolean;
+  ordinary?: boolean;
+  hidden?: boolean;
+  toolbar?: boolean;
+  strict?: boolean;
+  initial?: string;
+  loadingDelayMs?: number;
 } = {}) {
   let mode: Mode = "complete";
   let writeWait: Promise<void> | undefined;
@@ -373,6 +383,7 @@ async function mount({
             columns={COLUMNS}
             label={name}
             height="auto"
+            loadingDelayMs={loadingDelayMs}
             toolbar={toolbar ? { tools: { refresh: true } } : false}
             settings={{ value: hidden ? { hidden: ["budget"] } : null, onChange: settingsChanged }}
             editable={{
@@ -644,12 +655,29 @@ it("uses the actual public entry with native baseline equality, complete project
 });
 
 it("retains native control identity/draft through same-ID reads, absence, settled empty, error and reappearance without count fabrication", async () => {
-  const app = await mount();
+  const app = await mount({ loadingDelayMs: 125 });
   await act(async () => editButton().click());
   const name = editor();
   const budget = namedInput("a Budget");
   await act(async () => type(budget, "-"));
   expect(button("Save").disabled).toBe(false);
+  const pending = Promise.withResolvers<Page>();
+  app.request.mockReturnValueOnce(pending.promise);
+  await act(async () => {
+    void app.get().query.refetch();
+  });
+  await settle(() => expect(app.get().query.isFetching).toBe(true));
+  expect(namedInput("a Budget")).toBe(budget);
+  expect(budget.value).toBe("-");
+  expect(document.querySelector('[data-slot="skeleton"]')).toBeNull();
+  expect(
+    document
+      .querySelector<HTMLElement>('[data-slot="table-progress"] .animate-loading-reveal')
+      ?.style.getPropertyValue("--loading-delay"),
+  ).toBe("125ms");
+  await act(async () => pending.resolve(response([A, B])));
+  await settle(() => expect(app.get().query.isFetching).toBe(false));
+  expect(document.querySelector('[data-slot="table-progress"]')).toBeNull();
   await app.rows([{ ...A, name: "Remote" }, B]);
   await settle(() => expect(app.get().query.data?.items[0]?.name).toBe("Remote"));
   expect(editor()).toBe(name);

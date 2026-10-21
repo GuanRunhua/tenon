@@ -58,6 +58,7 @@ export const tenonConfigSchema = z.strictObject({
       letterSpacingEm: z.number(),
     }),
     table: z.strictObject({
+      loadingDelayMs: z.number().nonnegative(),
       card: z.strictObject({
         radius: z.enum(["default", "base", "none"]),
         border: z.enum(["default", "transparent"]),

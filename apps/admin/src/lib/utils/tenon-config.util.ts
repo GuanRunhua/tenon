@@ -1,3 +1,4 @@
+import { LOADING_DELAY_MS } from "#/components/feedback/loading/constants/loading.constants.ts";
 import { tenonConfigSchema } from "#/lib/schemas/tenon-config.schema.ts";
 import { TENON_ORIGINAL_THEME_PRESET } from "#/lib/theme-profiles/tenon-original/tenon-original.constants.ts";
 import type {
@@ -24,6 +25,7 @@ const defaults = {
     chrome: { rounding: "floating", border: "transparent" },
     heading: { size: "2xl", weight: 600, letterSpacingEm: -0.025 },
     table: {
+      loadingDelayMs: LOADING_DELAY_MS,
       card: { radius: "default", border: "default", elevation: "default" },
       toolbar: { surface: "default", hasDivider: false },
       header: { surface: "default" },

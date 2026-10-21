@@ -130,5 +130,7 @@ export type TenonTableProps<
   actions?: TablePresentationActions;
   settings?: TenonTableSettingsProp;
   height?: "viewport" | "auto";
+  // Undefined inherits the global delay; zero reveals table indicators immediately.
+  loadingDelayMs?: number;
   enableColumnResizing?: boolean;
 };

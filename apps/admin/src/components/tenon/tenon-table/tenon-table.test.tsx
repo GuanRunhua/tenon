@@ -152,6 +152,7 @@ async function mountCard({
   columns = COLUMNS,
   settings,
   enableColumnResizing,
+  loadingDelayMs,
 }: {
   search?: Record<string, unknown>;
   memory?: boolean;
@@ -161,6 +162,7 @@ async function mountCard({
   columns?: TenonTableProps<typeof DEFINITION>["columns"];
   settings?: TenonTableProps<typeof DEFINITION>["settings"];
   enableColumnResizing?: TenonTableProps<typeof DEFINITION>["enableColumnResizing"];
+  loadingDelayMs?: TenonTableProps<typeof DEFINITION>["loadingDelayMs"];
 } = {}) {
   const request = vi
     .fn<(input: Input, context: QueryFunctionContext<Key>) => Promise<Page>>()
@@ -207,6 +209,7 @@ async function mountCard({
         empty={empty}
         settings={settings}
         enableColumnResizing={enableColumnResizing}
+        loadingDelayMs={loadingDelayMs}
       />
     );
   }
@@ -1120,6 +1123,8 @@ it("keeps first-load pending distinct from an empty response", async () => {
   expect(fixture.container.querySelectorAll('tbody [data-slot="skeleton"]')).toHaveLength(10);
   expect(fixture.container.querySelectorAll("tbody tr")).toHaveLength(5);
   expect(fixture.container.querySelector("tbody")?.getAttribute("aria-hidden")).toBe("true");
+  expect(fixture.container.querySelector("tbody")?.classList).toContain("animate-loading-reveal");
+  expect(fixture.container.querySelector('[data-slot="table-progress"]')).toBeNull();
   expect(fixture.container.querySelector("[data-row-action-id]")).toBeNull();
   await act(async () =>
     pending.resolve({
@@ -1130,6 +1135,41 @@ it("keeps first-load pending distinct from an empty response", async () => {
   );
   await waitForCard(() => expect(fixture.container.textContent).toContain("No records yet"));
   expect(fixture.container.querySelector('[data-slot="skeleton"]')).toBeNull();
+  expect(fixture.container.querySelector('[data-slot="table-progress"]')).toBeNull();
+});
+
+it("forwards an explicit zero delay through the public table for skeletons and retained-row refresh", async () => {
+  const pending = Promise.withResolvers<Page>();
+  const fixture = await mountCard({ response: pending.promise, loadingDelayMs: 0 });
+  const group = fixture.container.querySelector<HTMLElement>(
+    '[role="group"][aria-label="Records"]',
+  );
+  expect(group?.style.getPropertyValue("--loading-delay")).toBe("0ms");
+  expect(fixture.container.querySelector("tbody")?.classList).toContain("animate-loading-reveal");
+  expect(fixture.container.querySelector('[data-slot="table-progress"]')).toBeNull();
+  await act(async () => pending.resolve(PAGE));
+  await waitForCard(() => expect(fixture.container.textContent).toContain("First record"));
+  const refresh = Promise.withResolvers<Page>();
+  fixture.request.mockReturnValueOnce(refresh.promise);
+  const button = fixture.container.querySelector<HTMLButtonElement>('button[aria-label="Refresh"]');
+  if (!button) {
+    throw new Error("Expected Refresh control");
+  }
+  await act(async () => button.click());
+  await waitForCard(() => expect(fixture.result().query.isFetching).toBe(true));
+  expect(button.disabled).toBe(true);
+  expect(button.querySelector("svg")?.classList).toContain("motion-safe:animate-spin");
+  expect(
+    fixture.container
+      .querySelector<HTMLElement>('[data-slot="table-progress"] .animate-loading-reveal')
+      ?.style.getPropertyValue("--loading-delay"),
+  ).toBe("0ms");
+  expect(fixture.container.querySelector('[data-slot="skeleton"]')).toBeNull();
+  expect(group?.querySelectorAll("output")).toHaveLength(1);
+  expect(group?.querySelector('[role="status"]')).toBeNull();
+  await act(async () => refresh.resolve(PAGE));
+  await waitForCard(() => expect(fixture.result().query.isFetching).toBe(false));
+  expect(button.disabled).toBe(false);
   expect(fixture.container.querySelector('[data-slot="table-progress"]')).toBeNull();
 });
 
@@ -1312,7 +1352,9 @@ it.each(["keyword", "sort", "page"])(
     expect(fixture.container.querySelector("tbody tr")).toBe(row);
     expect(row?.textContent).toContain("First record");
     expect(fixture.container.querySelector('[data-slot="skeleton"]')).toBeNull();
-    const progress = fixture.container.querySelector('[data-slot="table-progress"] > div');
+    const progress = fixture.container.querySelector(
+      '[data-slot="table-progress"] .animate-navigation-progress',
+    );
     expect(progress?.classList.contains("bg-primary")).toBe(true);
     expect(progress?.classList.contains("animate-navigation-progress")).toBe(true);
     expect(progress?.classList.contains("motion-reduce:animate-none")).toBe(true);
@@ -1354,6 +1396,7 @@ it("shows skeletons while refreshing its own zero-row response, then restores co
   expect(fixture.result().query.isPlaceholderData).toBe(false);
   expect(fixture.container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(10);
   expect(fixture.container.textContent).not.toContain("No matching results");
+  expect(fixture.container.querySelector('[data-slot="table-progress"]')).toBeNull();
   expect(
     [...fixture.container.querySelectorAll("button")].some(
       (button) => button.textContent === "Clear filters",

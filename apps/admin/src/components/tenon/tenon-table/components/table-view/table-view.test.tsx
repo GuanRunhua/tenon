@@ -324,8 +324,16 @@ it("retains native field nodes, metadata and local drafts through reads, absence
   await act(async () => fixture.result().table.setSearch({ q: "pending" }));
   await waitFor(() => expect(fixture.result().table.query.isFetching).toBe(true));
   expect(input("budget")).toBe(budget);
+  expect(document.querySelector('[data-slot="table-progress"]')).not.toBeNull();
+  expect(document.querySelector('[data-slot="skeleton"]')).toBeNull();
+  expect(
+    document
+      .querySelector<HTMLElement>('[data-slot="table-progress"] .animate-loading-reveal')
+      ?.style.getPropertyValue("--loading-delay"),
+  ).toBe("300ms");
   await act(async () => pending.reject(new Error("New address failed")));
   await waitFor(() => expect(fixture.result().table.query.isError).toBe(true));
+  expect(document.querySelector('[data-slot="table-progress"]')).toBeNull();
   expect(fixture.result().table.query.data).toBeUndefined();
   expect(input("budget")).toBe(budget);
   expect(document.querySelector('[role="alert"]')).not.toBeNull();
