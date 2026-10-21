@@ -1,6 +1,7 @@
 import type { z } from "zod";
 
 import type { pageTabSchema } from "#/lib/schemas/tabs-cache.schema.ts";
+import type { PageRefreshGuard } from "#/lib/types/page-guard.types.ts";
 
 export type PageTab = z.infer<typeof pageTabSchema>;
 export type TabCloseMode = "one" | "others" | "left" | "right" | "all";
@@ -47,6 +48,7 @@ export type PageTabsState = TabsState & {
   closeTabs: (path: string, mode: TabCloseMode) => Promise<void>;
   refreshTab: (path: string) => Promise<void>;
   registerBeforeRefresh: (confirm: () => Promise<boolean>) => () => void;
+  registerRefreshGuard: (guard: PageRefreshGuard) => () => void;
   moveTab: (path: string, direction: -1 | 1) => void;
   reorderTabs: (paths: readonly string[]) => void;
   reportTitle: (path: string, title: string) => void;

@@ -11,6 +11,10 @@ export type FieldDraftProbe = {
   reportDraft: () => void;
   getError?: () => string | undefined;
 };
+export type FormDraftRegistration = {
+  notify: () => void;
+  unregister: () => void;
+};
 // One submission through the form, for a workflow that reads its business outcome itself.
 export type TenonFormSubmitStatus = {
   // The native submission attempt it started; undefined when an unfinished draft stopped it first.
@@ -41,7 +45,10 @@ export type TenonFormScope = {
   // Rows with an automatic label width report their natural width and share the capped maximum.
   registerLabelWidth: (name: string, width: number) => () => void;
   autoLabelWidth: number;
-  registerDraft: (name: string, probe: FieldDraftProbe) => () => void;
+  registerDraft: (name: string, probe: FieldDraftProbe) => FormDraftRegistration;
+  // Local-only changes invalidate workflow readers without copying field/model state.
+  getDraftRevision: () => number;
+  subscribeDrafts: (listener: () => void) => () => void;
   // Whether the field's mounted control holds an unfinished draft; false without one.
   hasDraft: (name: string) => boolean;
   getDraftError: (name: string) => string | undefined;

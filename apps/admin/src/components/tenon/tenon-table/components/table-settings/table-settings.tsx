@@ -22,6 +22,7 @@ type TableSettingsProps<Row extends RowData, Value extends CellData> = {
   settings: ReturnType<typeof useTableSettings>;
   isCapped: boolean;
   enableColumnResizing: boolean;
+  disabled?: boolean;
 };
 
 // Each opening owns a fresh draft; every native dismissal retires it and restores trigger focus.
@@ -30,19 +31,27 @@ export function TableSettings<Row extends RowData, Value extends CellData>({
   settings,
   isCapped,
   enableColumnResizing,
+  disabled = false,
 }: TableSettingsProps<Row, Value>) {
   const { t } = useTranslation(["common"]);
   const [isOpen, setIsOpen] = useState(false);
   const [draftVersion, setDraftVersion] = useState(0);
+  // Retire the old draft before unlock; the primitive still owns its mounted exit.
+  if (disabled && isOpen) {
+    setIsOpen(false);
+  }
   // Reopening during the native exit animation still creates a fresh committed draft.
   function changeOpen(open: boolean) {
+    if (disabled && open) {
+      return;
+    }
     if (open) {
       setDraftVersion((version) => version + 1);
     }
     setIsOpen(open);
   }
   return (
-    <Dialog open={isOpen} onOpenChange={changeOpen}>
+    <Dialog open={isOpen && !disabled} onOpenChange={changeOpen}>
       <Tooltip>
         <TooltipTrigger
           render={
@@ -50,6 +59,7 @@ export function TableSettings<Row extends RowData, Value extends CellData>({
               render={
                 <Button
                   type="button"
+                  disabled={disabled}
                   variant="ghost"
                   aria-label={t("table.tools.settings")}
                   className={`${TABLE_TOOLBAR_ICON_CLASSES} focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid aria-expanded:bg-transparent aria-expanded:hover:bg-muted dark:aria-expanded:hover:bg-muted/50`}
@@ -65,10 +75,20 @@ export function TableSettings<Row extends RowData, Value extends CellData>({
         </TooltipTrigger>
         <TooltipContent>{t("table.tools.settings")}</TooltipContent>
       </Tooltip>
-      <DialogContent className="max-w-4xl gap-0 overflow-hidden p-0 sm:p-0">
+      <DialogContent
+        inert={disabled || !isOpen}
+        className="max-w-4xl gap-0 overflow-hidden p-0 sm:p-0"
+      >
         <TableSettingsEditor
           key={draftVersion}
-          settings={settings}
+          settings={{
+            ...settings,
+            save: (next) => {
+              if (!disabled && isOpen) {
+                settings.save(next);
+              }
+            },
+          }}
           labels={getColumnLabels(columns)}
           isCapped={isCapped}
           enableColumnResizing={enableColumnResizing}

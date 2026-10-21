@@ -18,6 +18,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover
 
 import { useTemporalPicker } from "../../hooks/use-temporal-picker.ts";
 import type { useTenonDateConfig } from "../../hooks/use-tenon-date-config.ts";
+import { useTenonFormDraft } from "../../hooks/use-tenon-form-draft.ts";
 import { useTenonFormInteraction, useTenonFormScope } from "../../hooks/use-tenon-form-scope.ts";
 import type {
   DateFieldName,
@@ -100,11 +101,11 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
   defaultOpen,
   onOpenChange,
 }: DateControlProps<Model, Name>) {
-  const { store, getMeta, setErrorMap, validate, name } = field;
+  const { store, getMeta, setErrorMap, validate } = field;
   const draftIssue = useRef<DateIssue | undefined>(undefined);
   const draftMessage = useRef<string | undefined>(undefined);
   const { t } = useTranslation(["common"]);
-  const { registerDraft, registerReset } = useTenonFormScope(field.form.store);
+  const { registerReset } = useTenonFormScope(field.form.store);
   const interaction = useTenonFormInteraction();
   const [text, setText] = useState<Partial<Record<Endpoint, string>>>({});
   const textRef = useRef(text);
@@ -119,6 +120,11 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
       setErrorMap({ onSubmit: message });
     }
   }, [setErrorMap]);
+  const notifyDraft = useTenonFormDraft(field, {
+    getError: () => draftMessage.current,
+    hasDraft: () => draftMessage.current !== undefined,
+    reportDraft,
+  });
   // One local editing session belongs to the native value it started from.
   function discardPending() {
     const message = draftMessage.current;
@@ -132,6 +138,9 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
     setText({});
     if (message && getMeta().errorMap.onSubmit === message) {
       setErrorMap({ onSubmit: undefined });
+    }
+    if (message !== undefined) {
+      notifyDraft();
     }
   }
   const {
@@ -220,16 +229,6 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
     return () => subscription.unsubscribe();
   }, [store]);
 
-  // Native submit preflight sees local invalid text, including while form-level async work waits.
-  useEffect(
-    () =>
-      registerDraft(name, {
-        getError: () => draftMessage.current,
-        hasDraft: () => draftMessage.current !== undefined,
-        reportDraft,
-      }),
-    [registerDraft, name, reportDraft],
-  );
   useEffect(
     () => () => {
       if (draftMessage.current && getMeta().errorMap.onSubmit === draftMessage.current) {
@@ -377,6 +376,7 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
     };
   }
   function stageText(raw: string, endpoint: Endpoint) {
+    const previousText = textRef.current[endpoint];
     const current = store.get().value;
     if (pendingBase.current && !Object.is(pendingBase.current.value, current)) {
       discardPending();
@@ -397,6 +397,9 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
       isOpen && !field.form.store.get().isSubmitting ? undefined : draftMessage.current;
     if (surfaced || (message && getMeta().errorMap.onSubmit === message)) {
       setErrorMap({ onSubmit: surfaced });
+    }
+    if (previousText !== raw || message !== draftMessage.current) {
+      notifyDraft();
     }
   }
   function confirm() {
@@ -432,9 +435,13 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
   }
   // Report new editing failures immediately so a pending native submit cannot use stale data.
   function reportIssue(issue: DateIssue | undefined) {
+    const previous = draftMessage.current;
     draftIssue.current = issue;
     draftMessage.current = issue ? getMessage(issue) : undefined;
     setErrorMap({ onSubmit: draftMessage.current });
+    if (previous !== undefined || draftMessage.current !== undefined) {
+      notifyDraft();
+    }
   }
   // Repairing one endpoint keeps the other endpoint's unresolved error active.
   function reportEndpointIssue(endpoint: Endpoint, issue: DateIssue | undefined) {

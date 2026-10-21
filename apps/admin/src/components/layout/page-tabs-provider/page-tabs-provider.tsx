@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { useStore } from "zustand";
 
+import { PageGuardProvider } from "#/components/layout/page-guard-provider/page-guard-provider.tsx";
 import { useTenonConfig } from "#/components/tenon/tenon-config-provider/hooks/use-tenon-config.ts";
 import { PageTabsContext } from "#/hooks/use-page-tabs.ts";
 import { createPageTabsStore } from "#/lib/factories/page-tabs-store.factory.ts";
@@ -38,5 +39,9 @@ export function PageTabsProvider({ children }: PageTabsProviderProps) {
   if (error !== undefined) {
     throw error;
   }
-  return <PageTabsContext value={store}>{children}</PageTabsContext>;
+  return (
+    <PageTabsContext value={store}>
+      <PageGuardProvider>{children}</PageGuardProvider>
+    </PageTabsContext>
+  );
 }

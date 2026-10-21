@@ -15,6 +15,7 @@ import { KeywordSearch } from "../keyword-search/keyword-search.tsx";
 type ListToolbarProps = {
   keyword: string;
   onKeywordChange: (value: string) => void;
+  onKeywordDraftChange?: () => void;
   placeholder?: string;
   quickFilters?: ReactNode;
   isExpanded: boolean;
@@ -31,6 +32,7 @@ type ListToolbarProps = {
 export function ListToolbar({
   keyword,
   onKeywordChange,
+  onKeywordDraftChange,
   placeholder,
   quickFilters,
   isExpanded,
@@ -59,6 +61,7 @@ export function ListToolbar({
             <KeywordSearch
               value={keyword}
               onChange={onKeywordChange}
+              onDraftChange={onKeywordDraftChange}
               placeholder={placeholder}
               state={searchState}
             />

@@ -12,6 +12,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover.tsx";
 
 import { useTemporalPicker } from "../../hooks/use-temporal-picker.ts";
+import { useTenonFormDraft } from "../../hooks/use-tenon-form-draft.ts";
 import { useTenonFormInteraction, useTenonFormScope } from "../../hooks/use-tenon-form-scope.ts";
 import type { TenonFormTimePickerProps, TimeUnit } from "../../types/tenon-form-time.types.ts";
 import { getTimeValueIssue, isTimeFieldWrite, parseTime } from "../../utils/time-value.util.ts";
@@ -58,7 +59,7 @@ export function TenonFormTimePicker<Model, Name extends DeepKeys<Model>>({
   allowClear: boolean;
 }) {
   const { t } = useTranslation(["common"]);
-  const { registerDraft, registerReset } = useTenonFormScope(field.form.store);
+  const { registerReset } = useTenonFormScope(field.form.store);
   const interaction = useTenonFormInteraction();
   const {
     isOpen,
@@ -85,13 +86,18 @@ export function TenonFormTimePicker<Model, Name extends DeepKeys<Model>>({
   const lastModel = useRef<unknown>(field.state.value);
   const lastWrite = useRef<{ value: unknown } | undefined>(undefined);
   const input = useRef<HTMLInputElement | null>(null);
-  const { store, name, getMeta, setErrorMap, validate } = field;
+  const { store, getMeta, setErrorMap, validate } = field;
   const { ref: slotRef, onClick, onPointerDown, ...attributes } = slotProps?.control ?? {};
   useImperativeHandle<HTMLInputElement | null, HTMLInputElement | null>(
     slotRef,
     () => input.current,
   );
   const display = text ?? (typeof field.state.value === "string" ? field.state.value : "");
+  const notifyDraft = useTenonFormDraft(field, {
+    hasDraft: () => draftMessage.current !== undefined,
+    getError: () => draftMessage.current,
+    reportDraft: () => setErrorMap({ onSubmit: draftMessage.current }),
+  });
 
   // Retire only this control's draft error, preserving later native and business feedback.
   function clearDraft() {
@@ -102,6 +108,9 @@ export function TenonFormTimePicker<Model, Name extends DeepKeys<Model>>({
       setErrorMap({ onSubmit: undefined });
     }
     setText(undefined);
+    if (message !== undefined) {
+      notifyDraft();
+    }
   }
   const retire = useEffectEvent(() => {
     clearDraft();
@@ -126,15 +135,6 @@ export function TenonFormTimePicker<Model, Name extends DeepKeys<Model>>({
     return () => subscription.unsubscribe();
   }, [store]);
   useEffect(
-    () =>
-      registerDraft(name, {
-        hasDraft: () => draftMessage.current !== undefined,
-        getError: () => draftMessage.current,
-        reportDraft: () => setErrorMap({ onSubmit: draftMessage.current }),
-      }),
-    [registerDraft, name, setErrorMap],
-  );
-  useEffect(
     () => () => {
       if (draftMessage.current && getMeta().errorMap.onSubmit === draftMessage.current) {
         setErrorMap({ onSubmit: undefined });
@@ -155,6 +155,7 @@ export function TenonFormTimePicker<Model, Name extends DeepKeys<Model>>({
     if (!store.get().meta.isTouched) {
       field.setMeta((previous) => ({ ...previous, isTouched: true }));
     }
+    const previousText = textRef.current;
     setText(raw);
     textRef.current = raw;
     const value = raw === "" ? null : parseTime(raw, precision);
@@ -177,6 +178,9 @@ export function TenonFormTimePicker<Model, Name extends DeepKeys<Model>>({
     }
     draftMessage.current = getMessage(getTimeValueIssue(raw, precision, {}) ?? "invalid");
     setErrorMap({ onSubmit: draftMessage.current });
+    if (previousText !== raw) {
+      notifyDraft();
+    }
   }
   // A capture handler may replace the clock before the panel acts; retain the current sibling units.
   function changePart(part: TimeUnit, unit: string) {

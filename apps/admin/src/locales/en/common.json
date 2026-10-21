@@ -135,6 +135,14 @@
       "navigation": "Steps",
       "step": "Step {{number}}"
     },
+    "editableTable": {
+      "edit": "Edit",
+      "actions": "Actions",
+      "saved": "Changes saved.",
+      "outsideResults": "This editing row is outside the current results.",
+      "unavailable": "Editing is unavailable. Your draft is retained; Cancel stays available.",
+      "deleted": "This record was confirmed deleted. Your draft is read-only; Cancel stays available."
+    },
     "overlay": {
       "reset": "Reset",
       "dialogWriteUnconfirmed": "This change may already be saved. Close this dialog and check the list before saving again.",
@@ -305,7 +313,8 @@
     "account": "My account",
     "formDemo": "Form components",
     "displayDemo": "Display components",
-    "treeDemo": "Tree components"
+    "treeDemo": "Tree components",
+    "tableDemo": "Editable table"
   },
   "account": {
     "signOut": "Sign out",

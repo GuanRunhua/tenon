@@ -1,19 +1,27 @@
 // @vitest-environment jsdom
 import { QueryObserver } from "@tanstack/react-query";
-import { createBrowserHistory, createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import {
+  createBrowserHistory,
+  createMemoryHistory,
+  createRoute,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
+import { usePageGuardScope } from "#/hooks/use-page-guard.ts";
 import { usePageTabsStore } from "#/hooks/use-page-tabs.ts";
 import { invalidateAccountSessions } from "#/lib/apis/account/get-sessions.api.ts";
 import { getTwoFactorStatusQueryOptions } from "#/lib/apis/account/get-two-factor-status.api.ts";
 import { getCachedAccount, setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { TABS_STORAGE_KEY } from "#/lib/constants/tabs.constants.ts";
+import type { PageGuardScope } from "#/lib/factories/page-guard-scope.factory.ts";
 import { getAppearanceSnapshot } from "#/lib/instances/appearance.instance.ts";
 import { message } from "#/lib/instances/message.instance.ts";
 import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
 import { startPageLoad } from "#/lib/utils/page-load.util.ts";
+import { routeTree } from "#/route-tree.gen.ts";
 import { getRouter } from "#/router.tsx";
 import { preferencesSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS, VALIDATION_RULES } from "@tenon/exceptions";
@@ -39,7 +47,9 @@ const ACCOUNT = {
 let root: ReturnType<typeof createRoot> | undefined;
 const cleanups: (() => void)[] = [];
 const routers: ReturnType<typeof getRouter>[] = [];
+const resizeCallbacks: (() => void)[] = [];
 let tabs: ReturnType<typeof usePageTabsStore> | undefined;
+let guard: PageGuardScope | undefined;
 afterEach(async () => {
   await act(async () => root?.unmount());
   for (const router of routers.splice(0)) {
@@ -49,6 +59,9 @@ afterEach(async () => {
     cleanup();
   }
   document.body.replaceChildren();
+  resizeCallbacks.length = 0;
+  tabs = undefined;
+  guard = undefined;
   vi.mocked(startPageLoad).mockReset();
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -83,19 +96,16 @@ async function mount(
   }));
   vi.stubGlobal(
     "ResizeObserver",
-    class {
+    class implements ResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        resizeCallbacks.push(() => callback([], this));
+      }
       observe() {}
+      unobserve() {}
       disconnect() {}
     },
   );
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  );
   const scrollBy = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollBy");
   const scrollTo = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollTo");
   Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, value() {} });
@@ -123,9 +133,11 @@ async function mount(
   }
   const CapturePage = () => {
     const store = usePageTabsStore();
+    const scope = usePageGuardScope();
     useEffect(() => {
       tabs = store;
-    }, [store]);
+      guard = scope;
+    }, [store, scope]);
     return <Component />;
   };
   Route.update({ component: CapturePage });
@@ -137,8 +149,9 @@ async function mount(
     : createMemoryHistory({ initialEntries: ["/", href] });
   if (useBrowserHistory) {
     history.replace("/");
+    history.flush();
     history.push(href);
-    history.flush?.();
+    history.flush();
     cleanups.push(() => history.destroy());
   }
   router.update({
@@ -224,6 +237,15 @@ function button(label: string) {
   }
   return result;
 }
+// Tab identity comes from the committed Router match, which retains the index route's trailing slash.
+function getAccountTabPath() {
+  const tab = tabs?.getState().tabs.find((entry) => entry.href.startsWith("/account"));
+  if (!tab) {
+    throw new Error("Expected the actual registered account tab");
+  }
+  return tab.path;
+}
+
 it("cancels the actual active-tab refresh before invalidation and remount", async () => {
   const router = await mount();
   await changeName("Keep this draft");
@@ -259,6 +281,322 @@ it("cancels the actual active-tab refresh before invalidation and remount", asyn
   await act(async () => accepted);
   expect(store.getState().refreshEpoch).toBe(epoch + 1);
   expect(invalidate).toHaveBeenCalledOnce();
+});
+
+// The migrated owner keeps the actual account route's raw Router search semantics.
+it.each([900, 390])(
+  "retains dirty Profile through harmless parsed search/hash changes at width %s",
+  async (width) => {
+    const router = await mount(width);
+    const input = await changeName("Harmless draft");
+    await act(async () =>
+      router.navigate({ href: "/account?section=%22profile%22&marker=kept#profile-anchor" }),
+    );
+    expect(document.querySelector('[role="alertdialog"][data-open]')).toBeNull();
+    expect(document.querySelector('input[name="name"]')).toBe(input);
+    expect(input.value).toBe("Harmless draft");
+    if (width === 900) {
+      await act(async () => router.navigate({ href: "/account?marker=still-kept#other-anchor" }));
+    }
+    expect(document.querySelector('[role="alertdialog"][data-open]')).toBeNull();
+    expect(input.value).toBe("Harmless draft");
+    void router.navigate({
+      href: width === 390 ? "/account?marker=kept" : "/account?section=security",
+    });
+    await vi.waitFor(() =>
+      expect(document.querySelector('[role="alertdialog"][data-open]')).not.toBeNull(),
+    );
+    await act(async () => button("Keep editing").click());
+    expect(input.value).toBe("Harmless draft");
+    expect(router.history.location.href).toContain(
+      width === 390 ? "section=" : "marker=still-kept",
+    );
+  },
+);
+
+it("retires actual Profile navigation when compact eligibility changes during a cooperative policy", async () => {
+  const router = await mount(900);
+  const input = await changeName("Retained across compact change");
+  if (!guard) {
+    throw new Error("Expected actual shared guard");
+  }
+  const scope = guard;
+  const entered = Promise.withResolvers<AbortSignal>();
+  const release = Promise.withResolvers<boolean>();
+  cleanups.push(
+    scope.registerPolicy(async (_target, signal) => {
+      entered.resolve(signal);
+      return release.promise;
+    }),
+  );
+  await act(async () => router.history.push("/account"));
+  const signal = await entered.promise;
+  expect(document.querySelector('[role="alertdialog"][data-open]')).toBeNull();
+  expect(router.history.location.href).toBe("/account?section=profile");
+  await act(async () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 390, 600),
+    );
+    const notifications = [...resizeCallbacks];
+    for (const notify of notifications) {
+      notify();
+    }
+  });
+  try {
+    expect(signal.aborted).toBe(true);
+  } finally {
+    await act(async () => release.resolve(true));
+  }
+  await vi.waitFor(() => expect(scope.isSealed()).toBe(false));
+  expect(router.history.location.href).toBe("/account?section=profile");
+  expect(router.state.resolvedLocation?.href).toBe("/account?section=profile");
+  expect(document.querySelector('input[name="name"]')).toBe(input);
+  expect(input.value).toBe("Retained across compact change");
+  expect(scope.hasProtection()).toBe(true);
+});
+
+it("protects raw duplicate section search before route validation and preserves native edit-and-revert dirty semantics", async () => {
+  const router = await mount();
+  await changeName("Temporary");
+  const input = await changeName("Before");
+  await act(async () => router.history.push("/account?section=profile&section=security"));
+  await vi.waitFor(() =>
+    expect(document.querySelector('[role="alertdialog"][data-open]')).not.toBeNull(),
+  );
+  await act(async () => button("Keep editing").click());
+  expect(router.history.location.href).toBe("/account?section=profile");
+  expect(input.value).toBe("Before");
+  expect(button("Save").disabled).toBe(false);
+});
+
+it("refuses actual Profile departure, refresh and duplicate semantic submits while the native write is pending", async () => {
+  const router = await mount();
+  await changeName("Pending draft");
+  const answer = Promise.withResolvers<Response>();
+  const original = vi.mocked(fetch).getMockImplementation();
+  if (!original || !tabs) {
+    throw new Error("Expected account transport and tabs");
+  }
+  const store = tabs;
+  let writes = 0;
+  vi.mocked(fetch).mockImplementation((url, options) => {
+    if (url === "/api/rpc/account/updateProfile") {
+      writes++;
+      return answer.promise;
+    }
+    return original(url, options);
+  });
+  await act(async () => button("Save").click());
+  await vi.waitFor(() => expect(writes).toBe(1));
+  const epoch = store.getState().refreshEpoch;
+  const invalidate = vi.spyOn(router, "invalidate");
+  void router.navigate({ href: "/account?section=security" });
+  await act(async () => store.getState().refreshTab(getAccountTabPath()));
+  const form = document.querySelector('input[name="name"]')?.closest("form");
+  if (!form) {
+    throw new Error("Expected actual Profile form");
+  }
+  await act(async () => {
+    form.requestSubmit();
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  expect(writes).toBe(1);
+  expect(document.querySelector('[role="alertdialog"][data-open]')).toBeNull();
+  expect(router.history.location.href).toBe("/account?section=profile");
+  expect(invalidate).not.toHaveBeenCalled();
+  expect(store.getState().refreshEpoch).toBe(epoch);
+  await act(async () =>
+    answer.resolve(Response.json({ json: { ...ACCOUNT, name: "Pending draft" } })),
+  );
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Saved"));
+});
+
+it("preserves actual Profile values until every cooperative policy accepts and reports a rejected policy", async () => {
+  const router = await mount();
+  const input = await changeName("Retained after policy failure");
+  if (!guard) {
+    throw new Error("Expected actual guard provider");
+  }
+  const scope = guard;
+  const entered = Promise.withResolvers<void>();
+  const decision = Promise.withResolvers<boolean>();
+  const failure = new Error("Policy unavailable");
+  cleanups.push(
+    scope.registerPolicy(async () => {
+      entered.resolve();
+      return decision.promise;
+    }),
+  );
+  const showFailure = vi.spyOn(message, "error");
+  void router.navigate({ href: "/account?section=security" });
+  await vi.waitFor(() =>
+    expect(document.querySelector('[role="alertdialog"][data-open]')).not.toBeNull(),
+  );
+  expect(document.querySelectorAll('[role="alertdialog"][data-open]')).toHaveLength(1);
+  await act(async () => button("Discard").click());
+  await entered.promise;
+  expect(input.value).toBe("Retained after policy failure");
+  await act(async () => decision.reject(failure));
+  await vi.waitFor(() => expect(showFailure).toHaveBeenCalledOnce());
+  expect(scope.store.getState().policyFailure).toBe(failure);
+  expect(router.history.location.href).toBe("/account?section=profile");
+  expect(input.value).toBe("Retained after policy failure");
+  expect(scope.isSealed()).toBe(false);
+});
+
+it("keeps actual Profile semantic entries sealed while an accepted destination loader is held", async () => {
+  const app = Object.values(routeTree.children ?? {}).find((route) => route.options.id === "/_app");
+  const children = app?.children;
+  if (!app || !children) {
+    throw new Error("Expected application routes");
+  }
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const destination = createRoute({
+    getParentRoute: () => app,
+    path: "__profile-held",
+    staticData: { title: "navigation.home" },
+    loader: async () => {
+      entered.resolve();
+      await release.promise;
+    },
+    component: () => <p>Held destination</p>,
+  });
+  app.addChildren([...Object.values(children), destination]);
+  cleanups.push(() => app.addChildren(children));
+  const router = await mount();
+  await changeName("Leaving draft");
+  if (!guard) {
+    throw new Error("Expected actual guard");
+  }
+  const scope = guard;
+  const requests = vi.mocked(fetch);
+  const input = document.querySelector<HTMLInputElement>('input[name="name"]');
+  const form = input?.closest("form");
+  const save = button("Save");
+  if (!input || !form) {
+    throw new Error("Expected actual Profile semantic entries");
+  }
+  let navigation: Promise<void> | undefined;
+  await act(async () => {
+    navigation = router.navigate({ href: "/__profile-held" });
+  });
+  await vi.waitFor(() =>
+    expect(document.querySelector('[role="alertdialog"][data-open]')).not.toBeNull(),
+  );
+  act(() => button("Discard").click());
+  await entered.promise;
+  try {
+    expect(scope.isSealed()).toBe(true);
+    expect(input.matches(":disabled")).toBe(true);
+    const writesBefore = requests.mock.calls.filter(
+      ([url]) => url === "/api/rpc/account/updateProfile",
+    ).length;
+    await act(async () => {
+      save.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+      );
+      form.requestSubmit();
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
+        input,
+        "Forbidden sealed edit",
+      );
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      setCachedAccount(router.options.context.queryClient, {
+        ...ACCOUNT,
+        preferences: { ...ACCOUNT.preferences, themeMode: "dark" },
+      });
+    });
+    expect(
+      requests.mock.calls.filter(([url]) => url === "/api/rpc/account/updateProfile"),
+    ).toHaveLength(writesBefore);
+    expect(input.value).toBe("Before");
+  } finally {
+    await act(async () => {
+      release.resolve();
+      await navigation;
+    });
+  }
+  expect(scope.isSealed()).toBe(false);
+});
+
+it("holds actual refreshed Profile through epoch remount and active Query refetch", async () => {
+  const router = await mount();
+  await changeName("Refresh draft");
+  if (!tabs || !guard) {
+    throw new Error("Expected actual protection owners");
+  }
+  const store = tabs;
+  const scope = guard;
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<string>();
+  const observer = new QueryObserver(router.options.context.queryClient, {
+    queryKey: ["held-profile-refresh"],
+    initialData: "Before refresh",
+    staleTime: Infinity,
+    queryFn: () => {
+      entered.resolve();
+      return release.promise;
+    },
+  });
+  const unsubscribe = observer.subscribe(() => {});
+  cleanups.push(unsubscribe);
+  const oldInput = document.querySelector('input[name="name"]');
+  let refreshing: Promise<void> | undefined;
+  await act(async () => {
+    refreshing = store.getState().refreshTab(getAccountTabPath());
+  });
+  await vi.waitFor(() =>
+    expect(document.querySelector('[role="alertdialog"][data-open]')).not.toBeNull(),
+  );
+  act(() => button("Discard").click());
+  await entered.promise;
+  try {
+    const input = document.querySelector<HTMLInputElement>('input[name="name"]');
+    const form = input?.closest("form");
+    if (!input || !form) {
+      throw new Error("Expected remounted Profile form");
+    }
+    expect(input).not.toBe(oldInput);
+    expect(scope.isSealed()).toBe(true);
+    expect(input.matches(":disabled")).toBe(true);
+    const unregister = scope.registerPolicy(async () => true);
+    unregister();
+    expect(scope.isSealed()).toBe(true);
+    const before = vi
+      .mocked(fetch)
+      .mock.calls.filter(([url]) => url === "/api/rpc/account/updateProfile").length;
+    await act(async () => form.requestSubmit());
+    expect(
+      vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/rpc/account/updateProfile"),
+    ).toHaveLength(before);
+  } finally {
+    await act(async () => {
+      release.resolve("After refresh");
+      await refreshing;
+    });
+  }
+  expect(scope.isSealed()).toBe(false);
+});
+
+it("releases actual accepted Back and Forward transitions without reviving discarded Profile values", async () => {
+  const router = await mount(900, "/account?section=profile", [], true);
+  await changeName("History draft");
+  const scope = guard;
+  await act(async () => router.history.back());
+  await vi.waitFor(() =>
+    expect(document.querySelector('[role="alertdialog"][data-open]')).not.toBeNull(),
+  );
+  await act(async () => button("Discard").click());
+  await vi.waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/"));
+  expect(scope?.isSealed()).toBe(false);
+  await act(async () => router.history.forward());
+  await vi.waitFor(() => expect(document.querySelector('input[name="name"]')).not.toBeNull());
+  expect(document.querySelector<HTMLInputElement>('input[name="name"]')?.value).toBe("Before");
+  expect(document.querySelector('[role="alertdialog"][data-open]')).toBeNull();
+  expect(scope?.isSealed()).toBe(false);
 });
 
 it("uses the phone section list and confirms Back before discarding Profile", async () => {
@@ -551,6 +889,7 @@ it("signs out a dirty Profile with one sign-in page load, clearing tabs and appe
   const ordinaryUnload = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(ordinaryUnload);
   expect(ordinaryUnload.defaultPrevented).toBe(true);
+  expect(guard?.hasProtection()).toBe(true);
   expect(sessionStorage.getItem(TABS_STORAGE_KEY)).not.toBeNull();
   expect(getAppearanceSnapshot()).toMatchObject({ accountId: ACCOUNT.id, canSave: true });
   const prompts: boolean[] = [];
@@ -580,6 +919,7 @@ it("signs out a dirty Profile with one sign-in page load, clearing tabs and appe
   expect(sessionStorage.getItem(TABS_STORAGE_KEY)).toBeNull();
   expect(getAppearanceSnapshot()).toMatchObject({ accountId: null, canSave: false });
   expect(getCachedAccount(router.options.context.queryClient)).toBeUndefined();
+  expect(guard?.hasProtection()).toBe(false);
   expect(document.querySelector('[role="alertdialog"]')).toBeNull();
   expect(router.state.location.pathname).toBe("/account");
 });
@@ -1026,10 +1366,55 @@ it("vetoes tab refresh on failed activity read with retained pages and supports 
   }
   const epoch = tabs.getState().refreshEpoch;
   answer.mockRejectedValueOnce(new TypeError("offline"));
-  await act(async () => tabs?.getState().refreshTab("/account"));
+  await act(async () => tabs?.getState().refreshTab(getAccountTabPath()));
   expect(tabs.getState().refreshEpoch).toBe(epoch);
   expect(router.state.location.search).toMatchObject({ section: "activity" });
   expect(activityBody().querySelectorAll("li")).toHaveLength(40);
+});
+
+it("preserves Activity's consumed-signal cancellation and one-page preparation under the shared refresh guard", async () => {
+  let reads = 0;
+  let abandonedSignal: AbortSignal | undefined;
+  const pendingRead = Promise.withResolvers<void>();
+  const answer = vi.fn<(options?: RequestInit) => Promise<Response>>((options) => {
+    reads++;
+    if (reads === 1) {
+      return Promise.resolve(Response.json({ json: activityPage(0) }));
+    }
+    if (reads === 2) {
+      const signal = options?.signal;
+      if (!signal) {
+        throw new Error("Expected consumed Activity signal");
+      }
+      abandonedSignal = signal;
+      pendingRead.resolve();
+      return new Promise<Response>((_resolve, reject) => {
+        signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), {
+          once: true,
+        });
+      });
+    }
+    return Promise.resolve(Response.json({ json: activityPage(100, false) }));
+  });
+  const router = await mount(900, "/account?section=activity", [], false, answer);
+  await vi.waitFor(() => expect(activityBody().querySelectorAll("li")).toHaveLength(20));
+  activityBody().scrollTop = 135;
+  await act(async () => button("Load more").click());
+  await pendingRead.promise;
+  if (!tabs || !guard) {
+    throw new Error("Expected shared session owners");
+  }
+  const store = tabs;
+  const scope = guard;
+  const epoch = store.getState().refreshEpoch;
+  await act(async () => store.getState().refreshTab(getAccountTabPath()));
+  expect(abandonedSignal?.aborted).toBe(true);
+  expect(store.getState().refreshEpoch).toBe(epoch + 1);
+  expect(router.state.location.search).toMatchObject({ section: "activity" });
+  expect(activityBody().querySelectorAll("li")).toHaveLength(20);
+  expect(activityBody().scrollTop).toBe(0);
+  expect(document.querySelector('[role="alertdialog"][data-open]')).toBeNull();
+  expect(scope.isSealed()).toBe(false);
 });
 
 it("keeps heading, Refresh and narrow Back outside the keyboard-scrollable activity body while loading", async () => {

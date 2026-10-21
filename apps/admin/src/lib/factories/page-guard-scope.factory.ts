@@ -1,0 +1,223 @@
+import { createStore } from "zustand";
+
+import type {
+  PageGuardOwner,
+  PageGuardPolicy,
+  PageGuardState,
+  PageGuardTarget,
+} from "#/lib/types/page-guard.types.ts";
+
+type Approval = {
+  entries: { owner: PageGuardOwner; state: PageGuardState }[];
+  cancelled: PromiseWithResolvers<boolean>;
+  abort: AbortController;
+  isConfirming: boolean;
+};
+
+// One cooperative owner coordinates decisions without duplicating native Form state.
+export function createPageGuardScope(
+  confirm: (names: readonly string[], signal: AbortSignal) => Promise<boolean>,
+) {
+  const owners = new Set<PageGuardOwner>();
+  const policies = new Set<PageGuardPolicy>();
+  const store = createStore<{ isSealed: boolean; policyFailure: unknown }>(() => ({
+    isSealed: false,
+    policyFailure: undefined,
+  }));
+  let current: Approval | undefined;
+  let accepted: Approval | undefined;
+
+  // Registration changes cancel preparation, never an already accepted operation's seal.
+  function retire() {
+    current?.abort.abort();
+    current?.cancelled.resolve(false);
+    current = undefined;
+    if (!accepted) {
+      store.setState({ isSealed: false });
+    }
+  }
+
+  // Late completion can release only its own prepared or accepted token.
+  function finish(approval: Approval) {
+    if (accepted === approval) {
+      accepted = undefined;
+      approval.abort.abort();
+      store.setState({ isSealed: false });
+    } else if (current === approval) {
+      retire();
+    }
+  }
+
+  // Every selected native owner must still describe the same idle editing session.
+  function isCurrent(approval: Approval) {
+    return (
+      current === approval &&
+      approval.entries.every(({ owner, state }) => {
+        const latest = owner.read();
+        return (
+          owners.has(owner) &&
+          latest.session === state.session &&
+          latest.revision === state.revision &&
+          latest.interactionRevision === state.interactionRevision &&
+          latest.isDirty === state.isDirty &&
+          !latest.isPending
+        );
+      })
+    );
+  }
+
+  // Confirm once, await nonmutating policies, then revalidate and seal synchronously.
+  async function prepare(owner?: PageGuardOwner, target: PageGuardTarget = { kind: "local" }) {
+    if (accepted) {
+      return undefined;
+    }
+    retire();
+    store.setState({ policyFailure: undefined });
+    if (owner && !owners.has(owner)) {
+      return undefined;
+    }
+    const selected = [...owners].filter((entry) =>
+      owner ? entry === owner : entry.affects?.(target) !== false,
+    );
+    const approval: Approval = {
+      entries: selected.map((entry) => ({ owner: entry, state: entry.read() })),
+      cancelled: Promise.withResolvers<boolean>(),
+      abort: new AbortController(),
+      isConfirming: false,
+    };
+    current = approval;
+    if (approval.entries.some(({ state }) => state.isPending)) {
+      retire();
+      return undefined;
+    }
+    const dirty = approval.entries.filter(({ state }) => state.isDirty);
+    try {
+      let confirmed = true;
+      if (dirty.length > 0) {
+        approval.isConfirming = true;
+        try {
+          confirmed = await Promise.race([
+            confirm(
+              dirty.map(({ owner: entry }) => entry.name),
+              approval.abort.signal,
+            ),
+            approval.cancelled.promise,
+          ]);
+        } finally {
+          approval.isConfirming = false;
+        }
+      }
+      if (!confirmed || !isCurrent(approval)) {
+        if (current === approval) {
+          retire();
+        }
+        return undefined;
+      }
+      // Registration can change while a policy awaits; keep this request's participant snapshot.
+      const participants = [...policies];
+      for (const policy of participants) {
+        const allowed = await Promise.race([
+          policy(target, approval.abort.signal),
+          approval.cancelled.promise,
+        ]);
+        if (!allowed || !isCurrent(approval)) {
+          if (current === approval) {
+            retire();
+          }
+          return undefined;
+        }
+      }
+    } catch (failure) {
+      if (current === approval) {
+        retire();
+        store.setState({ policyFailure: failure ?? new Error("Page protection policy failed") });
+      }
+      return undefined;
+    }
+    store.setState({ isSealed: true });
+    if (!isCurrent(approval)) {
+      retire();
+      return undefined;
+    }
+    return approval;
+  }
+
+  // Transfer ownership before remount or discard can unregister the original owners.
+  function accept(approval: Approval) {
+    if (!isCurrent(approval)) {
+      return false;
+    }
+    current = undefined;
+    accepted = approval;
+    return true;
+  }
+
+  // Only an accepted matching navigation may discard the captured native sessions.
+  function commit(approval: Approval) {
+    if (!accept(approval)) {
+      return false;
+    }
+    for (const { owner, state } of approval.entries) {
+      if (state.isDirty) {
+        owner.discard();
+      }
+    }
+    return true;
+  }
+
+  return {
+    store,
+    isSealed: () => store.getState().isSealed,
+    // Native menu cleanup can run before the confirmation popup mounts.
+    isConfirming: () => current?.isConfirming ?? false,
+    register(owner: PageGuardOwner) {
+      retire();
+      owners.add(owner);
+      return () => {
+        if (owners.delete(owner)) {
+          retire();
+        }
+      };
+    },
+    registerPolicy(policy: PageGuardPolicy) {
+      retire();
+      policies.add(policy);
+      return () => {
+        if (policies.delete(policy)) {
+          retire();
+        }
+      };
+    },
+    prepare,
+    isCurrent,
+    accept,
+    commit,
+    retire,
+    finish,
+    hasProtection: () =>
+      [...owners].some((owner) => {
+        const state = owner.read();
+        return state.isDirty || state.isPending;
+      }),
+    // Without an owner, every owner affected by a local transition joins the decision.
+    async runLocal(owner: PageGuardOwner | undefined, transition: () => void) {
+      const approval = await prepare(owner, { kind: "local" });
+      if (!approval) {
+        return false;
+      }
+      // A failed commit still owns the sealed preparation and must release it.
+      try {
+        if (!commit(approval)) {
+          return false;
+        }
+        transition();
+        return true;
+      } finally {
+        finish(approval);
+      }
+    },
+  };
+}
+
+export type PageGuardScope = ReturnType<typeof createPageGuardScope>;
+export type PageGuardApproval = NonNullable<Awaited<ReturnType<PageGuardScope["prepare"]>>>;

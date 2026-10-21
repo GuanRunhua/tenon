@@ -18,6 +18,7 @@ import { useTableRowState } from "../../hooks/use-table-actions-context.ts";
 import type { useTableSettings } from "../../hooks/use-table-settings.ts";
 import type { TenonTableSettings } from "../../types/tenon-table.types.ts";
 import type { TableSettingsDefaults } from "../../utils/table-settings.util.ts";
+import { TableCellContent } from "../table-cell-content/table-cell-content.tsx";
 import { ValueCell } from "../value-cell/value-cell.tsx";
 import { DataTableHeader } from "./components/data-table-header/data-table-header.tsx";
 import { useColumnSizing } from "./hooks/use-column-sizing.ts";
@@ -47,6 +48,8 @@ type DataTableProps<Data extends { id: string }> = {
   columnFilters?: ReadonlyMap<string, ReactNode>;
   bounded?: boolean;
   enableColumnResizing?: boolean;
+  temporarilyVisibleColumnIds?: readonly string[];
+  columnPreferenceChangesDisabled?: boolean;
 };
 // Server data/URL sorting stay authoritative; column settings only change presentation.
 export function DataTable<Data extends { id: string }>({
@@ -69,14 +72,23 @@ export function DataTable<Data extends { id: string }>({
   columnFilters,
   bounded = false,
   enableColumnResizing = true,
+  temporarilyVisibleColumnIds,
+  columnPreferenceChangesDisabled = false,
 }: DataTableProps<Data>) {
   const { t } = useTranslation(["common"]);
   const effectiveSort = sort ?? defaultSort;
   const element = useRef<HTMLTableElement>(null);
   const [width, setWidth] = useState(0);
+  // A row can reveal configured editor columns without ever changing saved preferences.
+  const renderedHidden = useMemo(
+    () => settings.value.hidden.filter((id) => !temporarilyVisibleColumnIds?.includes(id)),
+    [settings.value.hidden, temporarilyVisibleColumnIds],
+  );
   const { sizes, resizing, applied, changeSizes, changeResizing } = useColumnSizing(
     settings,
     width,
+    renderedHidden,
+    columnPreferenceChangesDisabled,
   );
   const table = useTable({
     features: TENON_TABLE_FEATURES,
@@ -93,11 +105,11 @@ export function DataTable<Data extends { id: string }>({
     manualSorting: true,
     rowCount: total,
     columnResizeMode: "onChange",
-    enableColumnResizing,
+    enableColumnResizing: enableColumnResizing && !columnPreferenceChangesDisabled,
     state: {
       columnOrder: settings.value.order,
       columnVisibility: Object.fromEntries(
-        settings.defaults.columns.map(({ id }) => [id, !settings.value.hidden.includes(id)]),
+        settings.defaults.columns.map(({ id }) => [id, !renderedHidden.includes(id)]),
       ),
       columnPinning: applied.pinning,
       columnSizing: sizes,
@@ -107,20 +119,29 @@ export function DataTable<Data extends { id: string }>({
     },
     onColumnSizingChange: changeSizes,
     onColumnResizingChange: changeResizing,
-    onColumnOrderChange: (updater) =>
-      settings.update({
-        ...settings.value,
-        order: functionalUpdate(updater, settings.value.order),
-      }),
+    onColumnOrderChange: (updater) => {
+      if (!columnPreferenceChangesDisabled) {
+        settings.update({
+          ...settings.value,
+          order: functionalUpdate(updater, settings.value.order),
+        });
+      }
+    },
     onColumnVisibilityChange: (updater) => {
+      if (columnPreferenceChangesDisabled) {
+        return;
+      }
       const next = functionalUpdate(updater, table.state.columnVisibility);
       settings.update({ ...settings.value, hidden: Object.keys(next).filter((id) => !next[id]) });
     },
-    onColumnPinningChange: (updater) =>
-      settings.update({
-        ...settings.value,
-        pinning: functionalUpdate(updater, settings.value.pinning),
-      }),
+    onColumnPinningChange: (updater) => {
+      if (!columnPreferenceChangesDisabled) {
+        settings.update({
+          ...settings.value,
+          pinning: functionalUpdate(updater, settings.value.pinning),
+        });
+      }
+    },
   });
   useLayoutEffect(() => {
     const scroll = element.current?.parentElement;
@@ -167,7 +188,7 @@ export function DataTable<Data extends { id: string }>({
     appliedStart,
     appliedEnd,
     settings.defaults,
-    settings.value.hidden,
+    renderedHidden,
     settings.value.order,
     width,
   ]);
@@ -188,7 +209,7 @@ export function DataTable<Data extends { id: string }>({
       : undefined;
   const layoutKey = JSON.stringify([
     settings.value.order,
-    settings.value.hidden,
+    renderedHidden,
     applied.pinning,
     hasSpacer,
   ]);
@@ -395,7 +416,9 @@ function TableRows<Data extends { id: string }>({
                     : getColumnStyle(cell.column, defaults)
                 }
               >
-                <FlexRender cell={cell} />
+                <TableCellContent rowId={row.id} columnId={cell.column.id}>
+                  <FlexRender cell={cell} />
+                </TableCellContent>
               </TableCell>,
             ])}
             {hasSpacer && !trailingDisplayColumnId && beforeEnd === cells.length && (

@@ -8,6 +8,7 @@ import { message } from "#/lib/instances/message.instance.ts";
 import { getErrorMessageKey, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 
 import { WriteFeedback } from "../components/write-feedback/write-feedback.tsx";
+import type { TableRowFeedbackState } from "../types/table-actions.types.ts";
 
 export type TableAcknowledgement = {
   rowId?: string;
@@ -27,9 +28,10 @@ type TableActionsQuery = {
 // One table owns presentation state; the returned facade and every operation retain their identities.
 export function useTableActions({ query }: { query: TableActionsQuery }) {
   const [owner] = useState(() => {
-    const store = createStore<{ flashRowId: string | undefined; busyRowId: string | undefined }>(
-      () => ({ flashRowId: undefined, busyRowId: undefined }),
-    );
+    const store = createStore<TableRowFeedbackState>(() => ({
+      flashRowId: undefined,
+      busyRowId: undefined,
+    }));
     let table: HTMLDivElement | null = null;
     let flashFrame: number | undefined;
     let focusFrame: number | undefined;

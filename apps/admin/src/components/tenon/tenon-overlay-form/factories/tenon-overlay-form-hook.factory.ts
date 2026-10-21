@@ -2,60 +2,14 @@ import type { FormAsyncValidateOrFn, FormValidateOrFn } from "@tanstack/react-fo
 
 import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import type { TenonFormOptions } from "#/components/tenon/tenon-form/types/tenon-form-feedback.types.ts";
-import { findManagedInvocation } from "#/components/tenon/tenon-form/utils/server-feedback.util.ts";
+import { runFormSubmit } from "#/components/tenon/tenon-form/utils/form-submit-outcome.util.ts";
 
 import type {
   TenonOverlayForm,
   TenonOverlayFormOptions,
   TenonOverlayKind,
-  TenonOverlayOutcome,
 } from "../types/tenon-overlay-form.types.ts";
-import { findOverlayForm, registerOverlayForm } from "../utils/overlay-form-registry.util.ts";
-
-// The parts of one native onSubmit invocation the outcome record reads.
-type OverlaySubmission = {
-  formApi: { store: object; state: { submissionAttempts: number } };
-  meta: { reportFailure: (error: unknown) => void };
-};
-
-// Runs the business onSubmit for one native invocation and records how it ended under that native
-// attempt. A thrown failure goes to the invocation's own reporter: a managed attempt captures it,
-// while a raw native call's default reporter rethrows it, so native rejection stays native.
-async function runOverlaySubmit<Submission extends OverlaySubmission>(
-  onSubmit: ((submission: Submission) => unknown) | undefined,
-  submission: Submission,
-): Promise<void> {
-  // The hook registered the form while rendering it, before any submission could start.
-  const registration = findOverlayForm(submission.formApi);
-  if (!registration) {
-    throw new Error("Tenon overlay form registration is missing");
-  }
-  // Native counts its attempt before validating, so this still names the attempt that got here.
-  const submissionAttempt = submission.formApi.state.submissionAttempts;
-  const invocation = findManagedInvocation(submission.meta);
-  let outcome: TenonOverlayOutcome;
-  try {
-    outcome = (await onSubmit?.(submission)) === false ? "kept-open" : "completed";
-  } catch (error) {
-    try {
-      submission.meta.reportFailure(error);
-    } catch (escaped) {
-      registration.outcomes.record(submissionAttempt, "escaped");
-      throw escaped;
-    }
-    outcome = "captured-failure";
-  }
-  // A retired attempt's result is dropped, as its late failure is. enter() is the managed attempt's
-  // own liveness check, which its reporter uses too; this attempt has already entered.
-  if (invocation && !invocation.enter()) {
-    return;
-  }
-  // A failure business code reported itself keeps the overlay open whatever it returned.
-  registration.outcomes.record(
-    submissionAttempt,
-    invocation?.hasCapturedFailure() ? "captured-failure" : outcome,
-  );
-}
+import { registerOverlayForm } from "../utils/overlay-form-registry.util.ts";
 
 // Creates the creation hook for one container kind. The hook builds on useTenonForm, so feedback is
 // always managed, and replaces only onSubmit with a wrapper that records each invocation's outcome.
@@ -290,7 +244,7 @@ export function createTenonOverlayFormHook<Kind extends TenonOverlayKind>(kind: 
     >({
       ...options,
       onSubmitMeta: options.onSubmitMeta,
-      onSubmit: (submission) => runOverlaySubmit(onSubmit, submission),
+      onSubmit: (submission) => runFormSubmit(onSubmit, submission),
     });
     registerOverlayForm(form, kind, onSubmit !== undefined);
     return form;

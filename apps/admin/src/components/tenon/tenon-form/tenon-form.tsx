@@ -12,6 +12,7 @@ import {
   TENON_AUTO_LABEL_WIDTH_MAX,
   TENON_FORM_CONTROL_HEIGHTS,
 } from "./constants/tenon-form-config.constants.ts";
+import { createFormDraftOwner } from "./factories/form-draft.factory.ts";
 import { useServerFeedback } from "./hooks/use-server-feedback.ts";
 import { useTenonFormConfig } from "./hooks/use-tenon-form-config.ts";
 import type { TenonFormConfig } from "./hooks/use-tenon-form-config.ts";
@@ -21,11 +22,7 @@ import {
   TenonFormPresentedFailureContext,
   TenonFormStepContext,
 } from "./hooks/use-tenon-form-scope.ts";
-import type {
-  FieldDraftProbe,
-  FieldPresentation,
-  TenonFormSubmitStatus,
-} from "./hooks/use-tenon-form-scope.ts";
+import type { FieldPresentation, TenonFormSubmitStatus } from "./hooks/use-tenon-form-scope.ts";
 import { focusFormControl } from "./utils/form-focus.util.ts";
 import { getSummaryContent, isSameSummaryContent } from "./utils/form-summary.util.ts";
 import type { ServerFeedback } from "./utils/server-feedback.util.ts";
@@ -190,23 +187,16 @@ function FormScope<Model>({
     labelWidths.size > 0
       ? Math.min(Math.max(...labelWidths.values()), TENON_AUTO_LABEL_WIDTH_MAX)
       : DEFAULT_FORM_PRESENTATION.labelWidth;
-  // Probes are read only when the form submits, so registering one never re-renders the form.
-  const drafts = useRef(new Map<string, FieldDraftProbe>());
-  const registerDraft = useCallback((name: string, probe: FieldDraftProbe) => {
-    drafts.current.set(name, probe);
-    return () => {
-      if (drafts.current.get(name) === probe) {
-        drafts.current.delete(name);
-      }
-    };
-  }, []);
-  const hasDraft = useCallback((name: string) => drafts.current.get(name)?.hasDraft() ?? false, []);
-  // Asks every probe without reporting, so the answer leaves messages and focus untouched.
-  const hasAnyDraft = useCallback(
-    () => [...drafts.current.values()].some((probe) => probe.hasDraft()),
-    [],
-  );
-  const getDraftError = useCallback((name: string) => drafts.current.get(name)?.getError?.(), []);
+  // Binding lifetimes and local-only changes publish a revision; native fields still own text.
+  const draftOwner = useMemo(() => createFormDraftOwner(form.store), [form.store]);
+  const {
+    register: registerDraft,
+    hasDraft,
+    hasAnyDraft,
+    getDraftError,
+    getRevision: getDraftRevision,
+    subscribe: subscribeDrafts,
+  } = draftOwner;
   // A failed submit through the form moves focus once the fields have rendered their errors.
   const [focusRequest, setFocusRequest] = useState<{
     form: HTMLFormElement;
@@ -218,19 +208,22 @@ function FormScope<Model>({
     }
   }, [focusRequest]);
   // Check mounted control drafts before native validation can submit their stale model values.
-  const checkDrafts = useCallback((names?: readonly string[]) => {
-    const drafted = [...drafts.current].filter(
-      ([name, probe]) => (!names || names.includes(name)) && probe.hasDraft(),
-    );
-    for (const [, probe] of drafted) {
-      probe.reportDraft();
-    }
-    const draftNames = new Set(drafted.map(([name]) => name));
-    if (draftNames.size && elementRef.current) {
-      setFocusRequest({ form: elementRef.current, draftNames });
-    }
-    return draftNames;
-  }, []);
+  const checkDrafts = useCallback(
+    (names?: readonly string[]) => {
+      const drafted = draftOwner
+        .entries()
+        .filter(([name, probe]) => (!names || names.includes(name)) && probe.hasDraft());
+      for (const [, probe] of drafted) {
+        probe.reportDraft();
+      }
+      const draftNames = new Set(drafted.map(([name]) => name));
+      if (draftNames.size && elementRef.current) {
+        setFocusRequest({ form: elementRef.current, draftNames });
+      }
+      return draftNames;
+    },
+    [draftOwner],
+  );
   const focusErrors = useCallback((draftNames: ReadonlySet<string> = new Set()) => {
     if (elementRef.current) {
       setFocusRequest({ form: elementRef.current, draftNames });
@@ -299,6 +292,8 @@ function FormScope<Model>({
       registerLabelWidth,
       autoLabelWidth,
       registerDraft,
+      getDraftRevision,
+      subscribeDrafts,
       hasDraft,
       getDraftError,
       checkDrafts,
@@ -317,6 +312,8 @@ function FormScope<Model>({
       registerLabelWidth,
       autoLabelWidth,
       registerDraft,
+      getDraftRevision,
+      subscribeDrafts,
       hasDraft,
       getDraftError,
       checkDrafts,

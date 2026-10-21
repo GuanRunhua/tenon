@@ -6,7 +6,7 @@ import type { NumberFormatValues } from "react-number-format";
 
 import { Input } from "#/components/ui/input.tsx";
 
-import { useTenonFormScope } from "../../hooks/use-tenon-form-scope.ts";
+import { useTenonFormDraft } from "../../hooks/use-tenon-form-draft.ts";
 import type {
   NumberInputControlSlot,
   ReadOnlyNumberFieldName,
@@ -36,11 +36,20 @@ export function TenonFormNumberInput<Model, Name extends ReadOnlyNumberFieldName
   controlProps: TenonControlAssociations;
   incompleteMessage: string;
 }) {
-  const { registerDraft } = useTenonFormScope(field.form.store);
   const { ref, onBlur, ...control } = slotProps?.control ?? NO_CONTROL;
   // Whether the visible text is an unfinished draft from an edit, such as "-" or ".". It is view
   // state of this control, not a second value: the model keeps its last number meanwhile.
   const draft = useRef(false);
+  const notifyDraft = useTenonFormDraft(field, {
+    hasDraft: () => draft.current,
+    reportDraft: () => {
+      if (!field.state.meta.isTouched) {
+        field.setMeta((previous) => ({ ...previous, isTouched: true }));
+      }
+      field.setErrorMap({ onSubmit: incompleteMessage });
+    },
+  });
+  const store = field.store;
   // allowNegative={false} restricts typing; a negative number already in the model keeps its sign,
   // which react-number-format would otherwise drop from the text.
   const isNegative = typeof field.state.value === "number" && field.state.value < 0;
@@ -49,30 +58,15 @@ export function TenonFormNumberInput<Model, Name extends ReadOnlyNumberFieldName
   const [revision, setRevision] = useState(0);
   // The notified state is current; the field's state getter may still be the previous one.
   useEffect(() => {
-    const subscription = field.store.subscribe((state) => {
+    const subscription = store.subscribe((state) => {
       if (draft.current && !state.meta.isTouched) {
         draft.current = false;
+        notifyDraft();
         setRevision((count) => count + 1);
       }
     });
     return () => subscription.unsubscribe();
-  }, [field]);
-  // A submit through the form, and the field's own submit check, ask this probe; reporting shows
-  // the draft's message in the field's submit slot, where the field's check puts it when
-  // handleSubmit() runs. Unmounting, as when the field turns read-only or hidden, drops the draft.
-  useEffect(
-    () =>
-      registerDraft(field.name, {
-        hasDraft: () => draft.current,
-        reportDraft: () => {
-          if (!field.state.meta.isTouched) {
-            field.setMeta((previous) => ({ ...previous, isTouched: true }));
-          }
-          field.setErrorMap({ onSubmit: incompleteMessage });
-        },
-      }),
-    [registerDraft, field, incompleteMessage],
-  );
+  }, [store, notifyDraft]);
   // The draft's message goes with it: a message left behind by an unmounted control would describe
   // text that no longer exists and block every submit. The field binding changes with each state
   // change, so this cleanup keys on its stable methods; a new message wording also drops the old one.
@@ -131,6 +125,9 @@ export function TenonFormNumberInput<Model, Name extends ReadOnlyNumberFieldName
           field.state.meta.errorMap.onSubmit === incompleteMessage
         ) {
           field.setErrorMap({ onSubmit: undefined });
+        }
+        if (wasDraft || draft.current) {
+          notifyDraft();
         }
       }}
       onBlur={(event) => {

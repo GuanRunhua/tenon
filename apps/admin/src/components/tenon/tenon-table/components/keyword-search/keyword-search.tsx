@@ -1,6 +1,6 @@
 import { RiSearchLine, RiCloseLine } from "@remixicon/react";
 import { useRouterState } from "@tanstack/react-router";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "#/components/ui/button.tsx";
@@ -17,11 +17,18 @@ import { useDebouncedValue } from "../../hooks/use-debounced-value.ts";
 type KeywordSearchProps = {
   value: string;
   onChange: (value: string) => void;
+  onDraftChange?: () => void;
   placeholder?: string;
   state?: { syncToUrl: boolean; search: object };
 };
 // Draft ownership stays private: URL mode follows href, memory mode follows committed list state.
-export function KeywordSearch({ value, onChange, placeholder, state }: KeywordSearchProps) {
+export function KeywordSearch({
+  value,
+  onChange,
+  onDraftChange,
+  placeholder,
+  state,
+}: KeywordSearchProps) {
   const { t } = useTranslation(["common"]);
   const [isExpanded, setIsExpanded] = useState(false);
   const inputId = useId();
@@ -38,14 +45,26 @@ export function KeywordSearch({ value, onChange, placeholder, state }: KeywordSe
   if (!isCurrentDraft) {
     setDraft({ source, sourceValue: value, value });
   }
+  const retireIntent = useEffectEvent(() => onDraftChange?.());
+  // The source owns retirement; callback identity/ordinary metadata renders do not.
+  useEffect(() => () => retireIntent(), [source, value]);
   const current = isCurrentDraft ? draft.value : value;
   const pending = useMemo(() => ({ source, value: current }), [source, current]);
   const debounced = useDebouncedValue(pending);
+  const consumed = useRef<typeof debounced | undefined>(undefined);
+  const [composing, setComposing] = useState(false);
   useEffect(() => {
-    if (debounced.source === source && debounced.value !== value && debounced.value === current) {
+    if (
+      !composing &&
+      consumed.current !== debounced &&
+      debounced.source === source &&
+      debounced.value !== value &&
+      debounced.value === current
+    ) {
+      consumed.current = debounced;
       onChange(debounced.value);
     }
-  }, [debounced, source, value, current, onChange]);
+  }, [debounced, source, value, current, onChange, composing]);
   // Only explicit opening moves focus; visibility never owns the draft or debounce timer.
   useEffect(() => {
     if (isExpanded) {
@@ -91,9 +110,15 @@ export function KeywordSearch({ value, onChange, placeholder, state }: KeywordSe
             aria-label={t("lists.search")}
             placeholder={placeholder ?? t("lists.searchPlaceholder")}
             className="pr-8 pointer-coarse:pr-[max(44px,2rem)] [&::-webkit-search-cancel-button]:appearance-none"
-            onChange={(event) =>
-              setDraft({ source, sourceValue: value, value: event.target.value })
-            }
+            onCompositionStart={() => {
+              setComposing(true);
+              onDraftChange?.();
+            }}
+            onCompositionEnd={() => setComposing(false)}
+            onChange={(event) => {
+              onDraftChange?.();
+              setDraft({ source, sourceValue: value, value: event.target.value });
+            }}
             onKeyDown={(event) => {
               if (event.key === "Escape" && !event.nativeEvent.isComposing) {
                 event.preventDefault();
@@ -109,6 +134,7 @@ export function KeywordSearch({ value, onChange, placeholder, state }: KeywordSe
               className="absolute top-0 right-0"
               aria-label={t("lists.clearSearch")}
               onClick={() => {
+                onDraftChange?.();
                 setDraft({ source, sourceValue: value, value: "" });
                 inputRef.current?.focus();
               }}

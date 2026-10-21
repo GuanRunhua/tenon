@@ -135,6 +135,14 @@
       "navigation": "步骤",
       "step": "第{{number}}步"
     },
+    "editableTable": {
+      "edit": "编辑",
+      "actions": "操作",
+      "saved": "更改已保存。",
+      "outsideResults": "正在编辑的记录不在当前结果中。",
+      "unavailable": "当前无法编辑。草稿已保留，仍可取消。",
+      "deleted": "此记录已确认删除。草稿已保留为只读，仍可取消。"
+    },
     "overlay": {
       "reset": "重置",
       "dialogWriteUnconfirmed": "此修改可能已经保存。请关闭此对话框并在列表中核实后再保存。",
@@ -305,7 +313,8 @@
     "account": "我的账号",
     "formDemo": "表单组件",
     "displayDemo": "展示组件",
-    "treeDemo": "树形组件"
+    "treeDemo": "树形组件",
+    "tableDemo": "可编辑表格"
   },
   "account": {
     "signOut": "退出登录",

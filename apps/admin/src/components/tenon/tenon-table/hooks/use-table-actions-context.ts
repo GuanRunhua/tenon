@@ -2,12 +2,16 @@ import { createContext, useContext } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 
-import type { TableActions } from "./use-table-actions.ts";
+import type {
+  TablePresentationActions,
+  TableRowFeedbackState,
+} from "../types/table-actions.types.ts";
 
-export const TableActionsContext = createContext<TableActions | undefined>(undefined);
-const EMPTY_STORE = createStore<{ flashRowId: string | undefined; busyRowId: string | undefined }>(
-  () => ({ flashRowId: undefined, busyRowId: undefined }),
-);
+export const TableActionsContext = createContext<TablePresentationActions | undefined>(undefined);
+const EMPTY_STORE = createStore<TableRowFeedbackState>(() => ({
+  flashRowId: undefined,
+  busyRowId: undefined,
+}));
 // Each row observes only its two flags, so another row's feedback cannot rerender it.
 export function useTableRowState(rowId: string) {
   const actions = useContext(TableActionsContext);

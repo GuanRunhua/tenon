@@ -7,9 +7,9 @@ import type { TenonValueType } from "#/components/tenon/tenon-value/types/tenon-
 import type { VALUE_TYPES, SearchConfig, ListPagination } from "@tenon/contracts";
 
 import type { TENON_TABLE_FEATURES } from "../constants/tenon-table.constants.ts";
-import type { TableActions } from "../hooks/use-table-actions.ts";
 import type { TableSearchController } from "../hooks/use-table-search.ts";
 import type { tableSettingsSchema } from "../schemas/table-settings.schema.ts";
+import type { TablePresentationActions } from "./table-actions.types.ts";
 import type { TableConfig } from "./table-config.types.ts";
 
 export type TableIcon = RemixiconComponentType;
@@ -127,7 +127,7 @@ export type TenonTableProps<
   filterLabels?: TableFilterLabels<NoInfer<Definition>>;
   // A reference field without a source is not offered by any filter editor.
   referenceSources?: ReferenceSources<NoInfer<Definition>>;
-  actions?: TableActions;
+  actions?: TablePresentationActions;
   settings?: TenonTableSettingsProp;
   height?: "viewport" | "auto";
   enableColumnResizing?: boolean;

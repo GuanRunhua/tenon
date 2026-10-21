@@ -27,29 +27,39 @@ function hasSameSizing(
 }
 
 // Preview native resize updates live while persisting only the completed gesture.
-export function useColumnSizing(settings: ReturnType<typeof useTableSettings>, width: number) {
+export function useColumnSizing(
+  settings: ReturnType<typeof useTableSettings>,
+  width: number,
+  renderedHidden: readonly string[] = settings.value.hidden,
+  disabled = false,
+) {
   const [liveSizes, setLiveSizes] = useState<ColumnSizingState | undefined>();
   const [liveResized, setLiveResized] = useState<readonly string[] | undefined>();
   const [resizing, setResizing] = useState(getDefaultColumnResizingState);
   const resizingRef = useRef(resizing);
+  const interruptedGestureRef = useRef<columnResizingState | undefined>(undefined);
   const sizesRef = useRef(settings.value.sizes);
-  const resized = liveResized ?? settings.value.resized;
+  const resized = disabled ? settings.value.resized : (liveResized ?? settings.value.resized);
   const resizedRef = useRef(resized);
   const didResizeRef = useRef(false);
   const gestureRef = useRef<{ sizes: ColumnSizingState; resized: readonly string[] } | undefined>(
     undefined,
   );
-  const baseSizes = liveSizes ?? settings.value.sizes;
-  const applied = getAppliedTablePinning({ ...settings.value, sizes: baseSizes }, width);
+  const baseSizes = disabled ? settings.value.sizes : (liveSizes ?? settings.value.sizes);
+  const presentation = { ...settings.value, hidden: [...renderedHidden] };
+  const applied = getAppliedTablePinning({ ...presentation, sizes: baseSizes }, width);
   const sizes = getTableColumnSizes(
     settings.defaults,
-    { ...settings.value, sizes: baseSizes, pinning: applied.pinning },
+    { ...presentation, sizes: baseSizes, pinning: applied.pinning },
     width,
     resized,
   );
   const renderedSizesRef = useRef(sizes);
   // Native sizing calls every move; browser persistence waits until its resizing state ends.
   function changeSizes(updater: Updater<ColumnSizingState>) {
+    if (disabled || interruptedGestureRef.current) {
+      return;
+    }
     const rendered = renderedSizesRef.current;
     const updated = { ...functionalUpdate(updater, rendered) };
     // Native rounding must not turn zero movement or a return to origin into a fractional edit.
@@ -97,13 +107,22 @@ export function useColumnSizing(settings: ReturnType<typeof useTableSettings>, w
   }
   // TanStack owns mouse/touch listeners and release; commit their final clamped size once.
   function changeResizing(updater: Updater<columnResizingState>) {
+    // Native listeners retain their gesture until mouseup/touchend/cancel, even after unlock.
+    if (interruptedGestureRef.current) {
+      const next = functionalUpdate(updater, interruptedGestureRef.current);
+      interruptedGestureRef.current = next.isResizingColumn ? next : undefined;
+      return;
+    }
+    if (disabled) {
+      return;
+    }
     let next = functionalUpdate(updater, resizingRef.current);
     if (!resizingRef.current.isResizingColumn && next.isResizingColumn) {
       gestureRef.current = { sizes: sizesRef.current, resized: resizedRef.current };
       // Group gestures resize only visible, enabled leaves, using their rendered starting widths.
       const leaves = next.columnSizingStart.filter(([id]) =>
         settings.defaults.columns.some(
-          (column) => column.id === id && column.canResize && !settings.value.hidden.includes(id),
+          (column) => column.id === id && column.canResize && !renderedHidden.includes(id),
         ),
       );
       next = {
@@ -131,11 +150,21 @@ export function useColumnSizing(settings: ReturnType<typeof useTableSettings>, w
     }
   }
   useLayoutEffect(() => {
+    if (disabled && resizingRef.current.isResizingColumn) {
+      interruptedGestureRef.current = resizingRef.current;
+      const idle = getDefaultColumnResizingState();
+      resizingRef.current = idle;
+      didResizeRef.current = false;
+      gestureRef.current = undefined;
+      setResizing(idle);
+      setLiveSizes(undefined);
+      setLiveResized(undefined);
+    }
     if (!resizingRef.current.isResizingColumn) {
       sizesRef.current = settings.value.sizes;
       resizedRef.current = resized;
     }
     renderedSizesRef.current = sizes;
-  }, [settings.value.sizes, resized, sizes]);
+  }, [disabled, settings.value.sizes, resized, sizes]);
   return { sizes, resizing, applied, changeSizes, changeResizing };
 }

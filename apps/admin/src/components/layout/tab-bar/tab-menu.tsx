@@ -1,3 +1,4 @@
+import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -5,6 +6,7 @@ import {
   ContextMenuItem,
   ContextMenuSeparator,
 } from "#/components/ui/context-menu.tsx";
+import { PageGuardContext } from "#/hooks/use-page-guard.ts";
 import { usePageTabs } from "#/hooks/use-page-tabs.ts";
 import type { PageTabView, TabCloseMode } from "#/lib/types/tabs.types.ts";
 import { getTabActivateSelector } from "#/lib/utils/tabs-router.util.ts";
@@ -36,9 +38,16 @@ function focusMenuOnMount(element: HTMLDivElement | null) {
 
 // Every input method invokes the same guarded operations; Home remains available in all menu scopes.
 export function TabMenu({ tab, anchor, opener }: TabMenuProps) {
+  const guard = useContext(PageGuardContext);
   // A closing tab may disappear before the popup finishes; never focus its detached trigger.
   function restoreFocus() {
-    if (document.activeElement?.matches("h1")) {
+    // A dialog opened by a menu action owns focus through its own close lifecycle.
+    if (
+      guard?.isConfirming() ||
+      document.activeElement?.matches("h1") ||
+      document.activeElement?.closest('[role="dialog"], [role="alertdialog"]') ||
+      document.querySelector('[role="dialog"][data-open], [role="alertdialog"][data-open]')
+    ) {
       return false;
     }
     if (opener?.isConnected && opener.closest('[data-present="true"]')) {

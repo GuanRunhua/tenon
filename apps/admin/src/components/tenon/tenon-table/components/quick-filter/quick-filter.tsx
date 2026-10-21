@@ -1,5 +1,5 @@
 import { RiFilterFill, RiFilterLine } from "@remixicon/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
@@ -30,7 +30,7 @@ type QuickFilterProps = {
   field: FieldDefinition;
   label: string;
   value: OrdinaryFilterValue | undefined;
-  onChange: (value: OrdinaryFilterValue | undefined) => boolean;
+  onChange: (value: OrdinaryFilterValue | undefined) => boolean | Promise<boolean | "cancelled">;
   labelValue: (value: string | boolean) => string;
   groups?: readonly { label: string; values: readonly (string | boolean)[] }[];
   allLabel?: string;
@@ -56,13 +56,15 @@ export function QuickFilter({
 }: QuickFilterProps) {
   const { t } = useTranslation(["common"]);
   const [open, setOpen] = useState(false);
+  const accepting = useRef(false);
   const [hasError, setHasError] = useState(false);
   // The owner validates the entire ordinary query before any immediate or confirmed commit.
-  function commit(next: OrdinaryFilterValue | undefined) {
-    const accepted = onChange(next);
-    setHasError(!accepted);
-    return accepted;
+  async function commit(next: OrdinaryFilterValue | undefined) {
+    const accepted = await onChange(next);
+    setHasError(accepted === false);
+    return accepted === true;
   }
+  const generation = useRef(0);
   const [draft, setDraft] = useState(value);
   const [badNative, setBadNative] = useState(false);
   const [draftKey, setDraftKey] = useState(0);
@@ -136,7 +138,9 @@ export function QuickFilter({
           </TooltipTrigger>
           <DropdownMenuContent align="end" className="w-auto max-w-[calc(100vw-2rem)] min-w-44">
             <DropdownMenuItem
-              onClick={() => commit(undefined)}
+              onClick={() => {
+                void commit(undefined);
+              }}
               className="min-h-10 pointer-coarse:min-h-11"
             >
               {allLabel ?? t("lists.all", { field: label })}
@@ -161,7 +165,7 @@ export function QuickFilter({
                               (item) => item === choice || selected.includes(item),
                             )
                           : selected.filter((item) => item !== choice);
-                        commit(next.length ? next : undefined);
+                        void commit(next.length ? next : undefined);
                       }}
                     >
                       {labelValue(choice)}
@@ -185,7 +189,12 @@ export function QuickFilter({
     <Tooltip>
       <Popover
         open={open}
-        onOpenChange={(next) => {
+        onOpenChange={(next, details) => {
+          if (!next && accepting.current) {
+            details.cancel();
+            return;
+          }
+          generation.current++;
           setOpen(next);
           if (next) {
             setDraft(value);
@@ -208,7 +217,10 @@ export function QuickFilter({
               label={label}
               value={draft}
               invalid={!result.success}
-              onChange={setDraft}
+              onChange={(next) => {
+                generation.current++;
+                setDraft(next);
+              }}
               onValidityChange={(valid) => setBadNative(!valid)}
               labelValue={labelValue}
             />
@@ -218,9 +230,20 @@ export function QuickFilter({
               className="h-10 pointer-coarse:h-11"
               disabled={badNative || !result.success}
               onClick={() => {
-                if (commit(draft)) {
-                  setOpen(false);
+                if (accepting.current) {
+                  return;
                 }
+                accepting.current = true;
+                const request = generation.current;
+                void commit(draft)
+                  .then((accepted) => {
+                    if (accepted && generation.current === request) {
+                      setOpen(false);
+                    }
+                  })
+                  .finally(() => {
+                    accepting.current = false;
+                  });
               }}
             >
               {t("lists.apply")}

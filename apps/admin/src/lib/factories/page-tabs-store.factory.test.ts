@@ -228,3 +228,50 @@ it("confirms before refreshing an active business draft and leaves invalidation/
   expect(store.getState().refreshEpoch).toBe(before);
   unregister();
 });
+
+it("keeps the legacy preparation slot's replacement and ownership-safe cleanup", async () => {
+  const { store } = await createStore();
+  const first = vi.fn<() => Promise<boolean>>(async () => false);
+  const second = vi.fn<() => Promise<boolean>>(async () => false);
+  const unregisterFirst = store.getState().registerBeforeRefresh(first);
+  const unregisterSecond = store.getState().registerBeforeRefresh(second);
+  unregisterFirst();
+  await store.getState().refreshTab(A.path);
+  expect(first).not.toHaveBeenCalled();
+  expect(second).toHaveBeenCalledOnce();
+  unregisterSecond();
+  await store.getState().refreshTab(A.path);
+  expect(first).not.toHaveBeenCalled();
+  expect(store.getState().refreshEpoch).toBe(1);
+});
+
+it("runs cooperative guards before data preparation and releases their token after a rejected preparation", async () => {
+  const { store, router } = await createStore();
+  const order: string[] = [];
+  const invalidate = vi.spyOn(router, "invalidate");
+  const release = vi.fn<() => void>(() => {
+    order.push("release");
+  });
+  const unregister = store.getState().registerRefreshGuard({
+    confirm: async () => {
+      order.push("guard");
+      return true;
+    },
+    isCurrent: () => true,
+    accept: () => {
+      order.push("accept");
+      return true;
+    },
+    release,
+  });
+  store.getState().registerBeforeRefresh(async () => {
+    order.push("prepare");
+    return false;
+  });
+  await store.getState().refreshTab(A.path);
+  expect(order).toStrictEqual(["guard", "prepare", "release"]);
+  expect(release).toHaveBeenCalledOnce();
+  expect(invalidate).not.toHaveBeenCalled();
+  expect(store.getState().refreshEpoch).toBe(0);
+  unregister();
+});

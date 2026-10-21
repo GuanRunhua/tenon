@@ -7,7 +7,7 @@ import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 
 import type { useConstraintGuard } from "../../hooks/use-constraint-guard.ts";
-import { useTenonFormScope } from "../../hooks/use-tenon-form-scope.ts";
+import { useTenonFormDraft } from "../../hooks/use-tenon-form-draft.ts";
 import type { TenonFormFieldBinding } from "../../types/tenon-form-fields.types.ts";
 import type { TagFieldName, TenonFormTagInputProps } from "../../types/tenon-form-tag.types.ts";
 import { isTagFieldValue } from "../../utils/field-value.util.ts";
@@ -32,12 +32,11 @@ export function TenonFormTagInput<Model, Name extends TagFieldName<Model>>({
   autoFocus,
   feedbackTone = "warning",
 }: TenonFormTagInputProps & {
-  field: TenonFormFieldBinding<Model, Name> & { form: { store: object } };
+  field: TenonFormFieldBinding<Model, Name> & { store: object; form: { store: object } };
   controlProps: TenonControlAssociations;
   guard: Guard;
 }) {
   const { t } = useTranslation(["common"]);
-  const { registerDraft } = useTenonFormScope(field.form.store);
   const [text, setText] = useState("");
   const [status, setStatus] = useState<{ added: number; skipped: number } | null>(null);
   const [isFocused, setIsFocused] = useState(false);
@@ -52,16 +51,25 @@ export function TenonFormTagInput<Model, Name extends TagFieldName<Model>>({
   const editable = !controlProps.disabled;
   const { setDraft, getDraft, publish } = guard;
   const handleBlur = field.handleBlur;
+  const notifyDraft = useTenonFormDraft(field, {
+    hasDraft: () => editable && getDraft().trim() !== "",
+    reportDraft: () => publish(true),
+    getError: () => (editable && getDraft().trim() !== "" ? t("form.tags.pending") : undefined),
+  });
 
   // Departure never commits text; native registration and structural permission outlive this view.
   const clearLocal = useCallback(() => {
+    const previous = getDraft();
     setDraft("");
+    if (previous !== "") {
+      notifyDraft();
+    }
     setText("");
     setStatus(null);
     setHit(null);
     composing.current = false;
     setIsComposing(false);
-  }, [setDraft]);
+  }, [setDraft, getDraft, notifyDraft]);
   useEffect(() => {
     const retire = () => clearLocal();
     const hide = () => {
@@ -79,15 +87,6 @@ export function TenonFormTagInput<Model, Name extends TagFieldName<Model>>({
       setDraft("");
     };
   }, [setDraft, clearLocal]);
-  useEffect(
-    () =>
-      registerDraft(field.name, {
-        hasDraft: () => editable && getDraft().trim() !== "",
-        reportDraft: () => publish(true),
-        getError: () => (editable && getDraft().trim() !== "" ? t("form.tags.pending") : undefined),
-      }),
-    [registerDraft, field.name, editable, getDraft, publish, t],
-  );
 
   // The group delegates blank pointer space to its real input; keyboard users reach that input normally.
   useEffect(() => {
@@ -270,9 +269,14 @@ export function TenonFormTagInput<Model, Name extends TagFieldName<Model>>({
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
           onChange={(event) => {
-            setText(event.currentTarget.value);
-            setDraft(event.currentTarget.value);
+            const next = event.currentTarget.value;
+            const previous = getDraft();
+            setText(next);
+            setDraft(next);
             setStatus(null);
+            if (previous !== next) {
+              notifyDraft();
+            }
           }}
           onCompositionStart={() => {
             composing.current = true;

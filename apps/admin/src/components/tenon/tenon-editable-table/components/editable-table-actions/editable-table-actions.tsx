@@ -1,0 +1,52 @@
+import type { CellContext, CellData } from "@tanstack/react-table";
+import { useTranslation } from "react-i18next";
+
+import type { TENON_TABLE_FEATURES } from "#/components/tenon/tenon-table/constants/tenon-table.constants.ts";
+import { Button } from "#/components/ui/button.tsx";
+
+import {
+  useEditableSessionContext,
+  useEditableTableContext,
+} from "../../hooks/use-editable-table-context.ts";
+
+// One stable native cell component keeps the action group independent of column factory identities.
+export function EditableTableActions<Data extends { id: string }, Value extends CellData>({
+  row,
+}: CellContext<typeof TENON_TABLE_FEATURES, Data, Value>) {
+  const { t } = useTranslation(["common"]);
+  const table = useEditableTableContext();
+  const session = useEditableSessionContext();
+  if (session?.id === row.original.id) {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="submit" disabled={!session.canSave} aria-busy={session.pending}>
+          {t("actions.save")}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          data-editable-cancel=""
+          disabled={!session.canCancel}
+          onClick={session.cancel}
+        >
+          {t("actions.cancel")}
+        </Button>
+      </div>
+    );
+  }
+  const state = table.getEditState(row.original.id);
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      data-editable-row-id={row.original.id}
+      disabled={session?.pending || table.sealed || !state.canEdit || state.isDeleted}
+      title={state.reason}
+      onClick={() => {
+        void table.edit(row.original.id);
+      }}
+    >
+      {t("form.editableTable.edit")}
+    </Button>
+  );
+}

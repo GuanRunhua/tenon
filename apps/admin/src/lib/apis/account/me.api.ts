@@ -15,6 +15,9 @@ import { clearPasskeysCache } from "./get-passkeys.api.ts";
 import { clearSecurityActivityCache } from "./get-security-activity.api.ts";
 import { clearAccountSessionsCache } from "./get-sessions.api.ts";
 import { clearTwoFactorStatusCache } from "./get-two-factor-status.api.ts";
+import { getCachedAccount } from "./utils/cached-account.util.ts";
+
+export { getCachedAccount } from "./utils/cached-account.util.ts";
 
 type Account = Awaited<ReturnType<typeof orpcClient.account.me>>;
 
@@ -34,11 +37,6 @@ export async function loadCurrentAccount(queryClient: QueryClient) {
     }
     throw error;
   });
-}
-
-// Session recovery reads the same account cache as layout loading.
-export function getCachedAccount(queryClient: QueryClient) {
-  return queryClient.getQueryData(orpcQuery.account.me.queryKey());
 }
 
 // Replace the cached account snapshot.

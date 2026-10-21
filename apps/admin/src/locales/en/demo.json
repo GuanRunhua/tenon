@@ -933,5 +933,119 @@
         }
       }
     }
+  },
+  "tableDemo": {
+    "introduction": "Synthetic records and simulated requests. This page makes no business API writes.",
+    "viewsLabel": "Editable table examples",
+    "views": {
+      "row": "Row editing",
+      "external": "External changes",
+      "multiple": "Multiple forms"
+    },
+    "guides": {
+      "row": {
+        "title": "Check independent row saving",
+        "purpose": "Each table edits and saves one existing row at a time.",
+        "step1": "Choose Edit and change Name, Budget, Enabled or Memo. Budget appears temporarily; Save stays disabled while unchanged or fully reverted.",
+        "step2": "Clear required Name and choose Save to check validation. Single-line Enter saves; Memo Enter adds a line. Cancel closes the draft.",
+        "step3": "Use Row save result to try success, field rejection, explicit false and uncertainty. Rejection and false retain input; an unconfirmed write may already have committed, and Cancel does not undo it.",
+        "step4": "Try a delayed save and Complete pending saves, a saved row leaving results, and a saved write followed by read failure. Recover list reads retries the read."
+      },
+      "external": {
+        "title": "Keep a draft through external changes",
+        "purpose": "Compare source updates, result membership and edit access while keeping the edit you started.",
+        "step1": "Select the same Record to change as the row you Edit. Change Name in your draft, then Publish a Budget change: your draft stays unchanged; saving against the changed source may report a conflict.",
+        "step2": "Remove from results, then Return to results. The editing draft stays available without becoming a second record; absence alone is not confirmed deletion.",
+        "step3": "Revoke edit access, then Restore edit access. The same draft becomes read-only and then editable again.",
+        "step4": "Confirm record deleted blocks Save while keeping Cancel. Use Restore fixture availability after testing; cancel and Edit again to start from current source values."
+      },
+      "multiple": {
+        "title": "Check shared departure protection",
+        "purpose": "Two tables and an ordinary Form save independently and join the same departure check.",
+        "step1": "Edit a row in Operations rules, a row in Notification rules and the Profile display name. Each saves independently; Profile is synthetic and does not change your account.",
+        "step2": "Switch a Demo tab, choose Leave page or Refresh page. One shared prompt protects all unsaved forms; Keep editing retains every draft.",
+        "step3": "Choose Delayed save · complete manually in Row save result, then save one row. While pending, departure is blocked. Use Complete pending saves before retrying.",
+        "step4": "Set Cooperative departure check to Wait for a manual decision. Request departure and choose Discard: approval remains provisional. Reject waiting check keeps drafts; repeat with Allow waiting check to complete departure."
+      },
+      "tools": "Scenario settings sets the next row save result and departure check. Fixture inspector keeps counters and the last simulated write as history, not the current save status."
+    },
+    "refresh": "Refresh page",
+    "leave": "Leave page",
+    "fields": {
+      "budget": "Budget",
+      "enabled": "Enabled",
+      "memo": "Memo"
+    },
+    "groups": {
+      "operations": "Operations rules",
+      "notifications": "Notification rules"
+    },
+    "hiddenBudget": "Budget starts hidden in column settings. Editing reveals it temporarily, then restores your preference.",
+    "results": {
+      "success": "Successful save",
+      "rejected": "Rejected with field feedback",
+      "false": "Explicit false · keep editing",
+      "unconfirmed": "Unconfirmed write",
+      "delayed": "Delayed save · complete manually",
+      "filtered": "Saved row leaves results",
+      "postAck": "Saved · ensuing read fails"
+    },
+    "policies": {
+      "allow": "Allow",
+      "wait": "Wait for a manual decision",
+      "deny": "Block departure"
+    },
+    "controls": {
+      "title": "Scenario settings",
+      "result": "Row save result",
+      "policy": "Cooperative departure check",
+      "lockUnconfirmed": "Lock unconfirmed saves",
+      "description": "Settings apply to the next save or check. An unconfirmed write may already have changed the example; Cancel only closes its draft. Check current records before unlocking another attempt.",
+      "completeSave": "Complete pending saves ({{count}})",
+      "waitingCheck": "Departure check is waiting.",
+      "allowCheck": "Allow waiting check",
+      "denyCheck": "Reject waiting check",
+      "recoverReads": "Recover list reads",
+      "releaseLock": "Unlock uncertain saves"
+    },
+    "external": {
+      "title": "External change controls",
+      "description": "Choose a record and edit it, then simulate a read or eligibility change. Missing results and confirmed deletion are separate facts.",
+      "record": "Record to change",
+      "change": "Publish a Budget change",
+      "absent": "Remove from results",
+      "return": "Return to results",
+      "revoke": "Revoke edit access",
+      "restoreAccess": "Restore edit access",
+      "delete": "Confirm record deleted",
+      "restore": "Restore fixture availability",
+      "current": "Current source: {{name}} · Budget {{budget}} · revision {{revision}}"
+    },
+    "reasons": {
+      "deleted": "This record was explicitly marked deleted. The draft remains available until Cancel.",
+      "revoked": "Edit access was revoked. Restoring access resumes this same draft.",
+      "unconfirmed": "The dispatched write is unconfirmed. Check current records before unlocking another attempt."
+    },
+    "profile": {
+      "title": "Profile",
+      "description": "An ordinary native Form joins the same departure check as both tables.",
+      "name": "Display name",
+      "save": "Save profile"
+    },
+    "inspector": {
+      "title": "Fixture inspector",
+      "reads": "Read attempts",
+      "writes": "Write attempts",
+      "pending": "Held requests",
+      "lastWrite": "Last simulated write · historical evidence",
+      "description": "Records and outcomes are local to this page. No durable recovery or real API guarantee is provided. Last-write evidence remains after a draft closes; closing it does not undo a dispatched request."
+    },
+    "phases": {
+      "pending": "Pending",
+      "acknowledged": "Acknowledged",
+      "refused": "Explicit false",
+      "rejected": "Rejected",
+      "unconfirmed": "Unconfirmed"
+    }
   }
 }

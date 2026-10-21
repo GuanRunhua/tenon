@@ -3,6 +3,7 @@ import { createStore } from "zustand";
 
 import { getCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { HOME_TAB } from "#/lib/constants/tabs.constants.ts";
+import type { PageRefreshGuard } from "#/lib/types/page-guard.types.ts";
 import type {
   PageTab,
   PageTabsState,
@@ -57,6 +58,7 @@ export function createPageTabsStore(
   let isAttached = true;
   let currentOperation: TabOperation | undefined;
   let beforeRefresh: (() => Promise<boolean>) | undefined;
+  const refreshGuards = new Set<PageRefreshGuard>();
 
   // The page on screen, or the destination of a navigation still loading: closing that tab must
   // navigate away first, or the navigation would reopen it when it commits.
@@ -200,6 +202,12 @@ export function createPageTabsStore(
           apply({ type: "close", paths: plan.paths });
           announce({ kind: "closed", count: plan.paths.length, title: "" });
         }),
+      registerRefreshGuard: (guard) => {
+        refreshGuards.add(guard);
+        return () => {
+          refreshGuards.delete(guard);
+        };
+      },
       registerBeforeRefresh: (confirm) => {
         beforeRefresh = confirm;
         return () => {
@@ -232,28 +240,49 @@ export function createPageTabsStore(
           if (!ownsSession() || operation.isCancelled) {
             return;
           }
-          if (beforeRefresh && !(await beforeRefresh())) {
-            return;
+          const guards = [...refreshGuards];
+          // Guard approval must remain current across data preparation and Router invalidation.
+          function canRefresh() {
+            return (
+              isStillShown() &&
+              guards.length === refreshGuards.size &&
+              guards.every((guard) => refreshGuards.has(guard) && guard.isCurrent())
+            );
           }
-          if (!isStillShown()) {
-            return;
+          try {
+            for (const guard of guards) {
+              if (!(await guard.confirm()) || !refreshGuards.has(guard) || !isStillShown()) {
+                return;
+              }
+            }
+            if (!canRefresh()) {
+              return;
+            }
+            if (beforeRefresh && !(await beforeRefresh())) {
+              return;
+            }
+            if (!canRefresh()) {
+              return;
+            }
+            const activeMatches = new Set(router.state.matches.map((match) => match.id));
+            operation.nextHref = tab.href;
+            await router.invalidate({ filter: (match) => activeMatches.has(match.id), sync: true });
+            if (!canRefresh() || !guards.every((guard) => guard.accept())) {
+              return;
+            }
+            // Accept before remount: owner cleanup cannot release the seal during the real refetch.
+            flushSync(() => apply({ type: "clear-title", path }, { type: "refresh" }));
+            // Query excludes static/disabled queries and shares the remounted observers' requests.
+            await queryClient.refetchQueries({ type: "active" }, { cancelRefetch: false });
+            if (!isStillShown()) {
+              return;
+            }
+            announce({ kind: "refreshed", count: 1, title: titleOf(tab) });
+          } finally {
+            for (const guard of guards) {
+              guard.release();
+            }
           }
-          const activeMatches = new Set(router.state.matches.map((match) => match.id));
-          operation.nextHref = tab.href;
-          await router.invalidate({ filter: (match) => activeMatches.has(match.id), sync: true });
-          if (!isStillShown()) {
-            return;
-          }
-          // Remount first: the old header leaves with the old entity title, the new page reports its
-          // own, and its mount fetches share one request per query with this refetch. A refresh
-          // abandoned before this point leaves the title as it was.
-          flushSync(() => apply({ type: "clear-title", path }, { type: "refresh" }));
-          // Query itself excludes static/disabled queries; no account key or unrelated cache is cleared.
-          await queryClient.refetchQueries({ type: "active" }, { cancelRefetch: false });
-          if (!isStillShown()) {
-            return;
-          }
-          announce({ kind: "refreshed", count: 1, title: titleOf(tab) });
         }),
       moveTab: (path, direction) => {
         const { isBusy, tabs } = get();
@@ -314,6 +343,7 @@ export function createPageTabsStore(
       unsubscribe();
       isAttached = false;
       beforeRefresh = undefined;
+      refreshGuards.clear();
       if (currentOperation) {
         currentOperation.isCancelled = true;
         currentOperation.unsubscribe?.();

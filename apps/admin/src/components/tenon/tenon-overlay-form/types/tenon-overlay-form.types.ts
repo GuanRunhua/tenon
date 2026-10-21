@@ -16,10 +16,6 @@ import type {
 // The container an overlay form is created for.
 export type TenonOverlayKind = "dialog" | "drawer";
 
-// How one native invocation of an overlay form's onSubmit ended: normal completion, an explicit
-// false, a failure the managed feedback captured, or a failure its reporter rethrew instead.
-export type TenonOverlayOutcome = "completed" | "kept-open" | "captured-failure" | "escaped";
-
 declare const TENON_OVERLAY_FORM: unique symbol;
 // Type-only mark of the container an overlay form was created for and whether it was created with
 // onSubmit. The form's runtime registration holds the same two facts.
