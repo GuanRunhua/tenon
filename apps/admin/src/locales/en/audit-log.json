@@ -88,7 +88,9 @@
     "removed": "Removed",
     "changedTo": "changed to",
     "noField": "No field changed",
-    "failed": "Nothing changed because the action failed"
+    "failed": "Nothing changed because the action failed",
+    "showFullValues": "Show full values",
+    "hideFullValues": "Hide full values"
   },
   "labels": {
     "search": "Search actor name or email…",

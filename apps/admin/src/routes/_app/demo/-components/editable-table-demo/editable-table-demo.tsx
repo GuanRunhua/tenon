@@ -1,6 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 
+import { TenonJsonViewer } from "#/components/tenon/tenon-json-viewer/tenon-json-viewer.tsx";
+
 import { TableDemoControls } from "./components/table-demo-controls/table-demo-controls.tsx";
 import { TableDemoExternalControls } from "./components/table-demo-external-controls/table-demo-external-controls.tsx";
 import { TableDemoList } from "./components/table-demo-list/table-demo-list.tsx";
@@ -64,9 +66,15 @@ export function EditableTableDemo({
               {t("tableDemo.inspector.lastWrite")} ·{" "}
               {t(`tableDemo.phases.${state.lastWrite.phase}`)}
             </p>
-            <pre className="mt-2 max-h-64 overflow-auto rounded-md bg-muted/40 p-3 break-words whitespace-pre-wrap">
-              {JSON.stringify(state.lastWrite, null, 2)}
-            </pre>
+            <div className="mt-2">
+              <TenonJsonViewer
+                value={state.lastWrite}
+                defaultExpandDepth={Number.POSITIVE_INFINITY}
+                maxHeight="16rem"
+                inline="never"
+                label={t("tableDemo.inspector.lastWrite")}
+              />
+            </div>
           </>
         )}
         <p className="mt-3 max-w-prose">{t("tableDemo.inspector.description")}</p>

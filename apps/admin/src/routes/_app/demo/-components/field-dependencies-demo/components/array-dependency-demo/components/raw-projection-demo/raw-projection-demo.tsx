@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
+import { TenonJsonViewer } from "#/components/tenon/tenon-json-viewer/tenon-json-viewer.tsx";
 
 import { formatDependencySnapshot } from "../../../../utils/format-dependency-snapshot.util.ts";
 import { DependencyToolSelect } from "../../../dependency-tool-select/dependency-tool-select.tsx";
@@ -51,12 +52,12 @@ export function RawProjectionDemo() {
       <p className="mt-3 text-sm text-muted-foreground">{t("formDemo.dependencyFields.rawHint")}</p>
       <TenonFormDependency names={["items[*].amount", "items[0].amount", "address.country"]}>
         {(selection) => (
-          <pre
-            data-demo-raw-projection=""
-            className="mt-3 rounded-lg bg-muted p-3 text-xs leading-6 [overflow-wrap:anywhere] whitespace-pre-wrap"
-          >
-            {formatDependencySnapshot(selection)}
-          </pre>
+          <div data-demo-raw-projection="" className="mt-3">
+            <TenonJsonViewer
+              text={formatDependencySnapshot(selection)}
+              label={t("formDemo.dependencyFields.rawTitle")}
+            />
+          </div>
         )}
       </TenonFormDependency>
     </details>

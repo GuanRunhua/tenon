@@ -91,7 +91,7 @@ it("retains raw reversed range order and blocks stale payloads", async () => {
   await type("days.from", "2026-02-25");
   await type("days.to", "2026-02-02");
   await submit();
-  expect(document.querySelector("[data-demo-payload]")?.textContent).toBe("—");
+  expect(document.querySelector("[data-demo-payload]")?.textContent).toBe("—Empty");
   expect(modelText()).toContain("2026-02-25");
   expect(input("days.to").value).toBe("2026-02-02");
 });
@@ -122,10 +122,10 @@ it("malformed scenes touch only fields rendered by the current stage", async () 
   expect(input("date").value).toBe("Invalid Date");
   expect(input("day").value).toBe("malformed");
   expect(document.querySelector("[data-demo-selection]")?.textContent).toContain(
-    '"period": {\n    "from": "Date"',
+    '"period": {"from": "Date"',
   );
   await submit();
-  expect(document.querySelector("[data-demo-payload]")?.textContent).toBe("—");
+  expect(document.querySelector("[data-demo-payload]")?.textContent).toBe("—Empty");
 });
 
 it("exposes integrated date-time models and submits the untouched native timestamp", async () => {
@@ -169,5 +169,5 @@ it("keeps date-time range positions and rejects a reversed same-day clock pair",
   expect(modelText()).toContain("2026-02-20T12:00");
   expect(input("days.to").value).toBe("2026-02-20 11:00");
   await submit();
-  expect(document.querySelector("[data-demo-payload]")?.textContent).toBe("—");
+  expect(document.querySelector("[data-demo-payload]")?.textContent).toBe("—Empty");
 });

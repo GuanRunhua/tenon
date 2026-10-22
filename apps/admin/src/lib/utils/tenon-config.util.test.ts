@@ -41,6 +41,22 @@ it("inherits the shared table loading delay and preserves finite nonnegative ove
   }
 });
 
+it("gives charts the shared loading delay with the same nonnegative overrides as tables", () => {
+  expect(DEFAULT_TENON_CONFIG.components.chart.loadingDelayMs).toBe(LOADING_DELAY_MS);
+  expect(
+    resolveTenonConfig({}, { components: { chart: { loadingDelayMs: 0 } } }).components.chart
+      .loadingDelayMs,
+  ).toBe(0);
+  // The two leaves are independent.
+  expect(
+    resolveTenonConfig({}, { components: { table: { loadingDelayMs: 700 } } }).components.chart
+      .loadingDelayMs,
+  ).toBe(LOADING_DELAY_MS);
+  expect(() => resolveTenonConfig({}, { components: { chart: { loadingDelayMs: -1 } } })).toThrow(
+    /./,
+  );
+});
+
 it("renders each finite preset identically as a direct config without selection identity", () => {
   const presets = Object.values(TENON_THEME_PRESETS);
   expect(presets).toHaveLength(4);

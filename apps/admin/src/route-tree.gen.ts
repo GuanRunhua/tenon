@@ -21,6 +21,7 @@ import { Route as AppAccountIndexRouteImport } from './routes/_app/account/index
 import { Route as AppAuditLogsIndexRouteImport } from './routes/_app/audit-logs/index.tsx'
 import { Route as AppDemoDisplayRouteImport } from './routes/_app/demo/display.tsx'
 import { Route as AppDemoFormsRouteImport } from './routes/_app/demo/forms.tsx'
+import { Route as AppDemoInsightsRouteImport } from './routes/_app/demo/insights.tsx'
 import { Route as AppDemoTableRouteImport } from './routes/_app/demo/table.tsx'
 import { Route as AppDemoTreeRouteImport } from './routes/_app/demo/tree.tsx'
 import { Route as AppRolesIndexRouteImport } from './routes/_app/roles/index.tsx'
@@ -84,6 +85,11 @@ const AppDemoFormsRoute = AppDemoFormsRouteImport.update({
   path: '/demo/forms',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppDemoInsightsRoute = AppDemoInsightsRouteImport.update({
+  id: '/demo/insights',
+  path: '/demo/insights',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppDemoTableRoute = AppDemoTableRouteImport.update({
   id: '/demo/table',
   path: '/demo/table',
@@ -114,6 +120,7 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof GuestSignInRoute
   '/demo/display': typeof AppDemoDisplayRoute
   '/demo/forms': typeof AppDemoFormsRoute
+  '/demo/insights': typeof AppDemoInsightsRoute
   '/demo/table': typeof AppDemoTableRoute
   '/demo/tree': typeof AppDemoTreeRoute
   '/account/': typeof AppAccountIndexRoute
@@ -130,6 +137,7 @@ export interface FileRoutesByTo {
   '/sign-in': typeof GuestSignInRoute
   '/demo/display': typeof AppDemoDisplayRoute
   '/demo/forms': typeof AppDemoFormsRoute
+  '/demo/insights': typeof AppDemoInsightsRoute
   '/demo/table': typeof AppDemoTableRoute
   '/demo/tree': typeof AppDemoTreeRoute
   '/account': typeof AppAccountIndexRoute
@@ -149,6 +157,7 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/_app/demo/display': typeof AppDemoDisplayRoute
   '/_app/demo/forms': typeof AppDemoFormsRoute
+  '/_app/demo/insights': typeof AppDemoInsightsRoute
   '/_app/demo/table': typeof AppDemoTableRoute
   '/_app/demo/tree': typeof AppDemoTreeRoute
   '/_app/account/': typeof AppAccountIndexRoute
@@ -167,6 +176,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/demo/display'
     | '/demo/forms'
+    | '/demo/insights'
     | '/demo/table'
     | '/demo/tree'
     | '/account/'
@@ -183,6 +193,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/demo/display'
     | '/demo/forms'
+    | '/demo/insights'
     | '/demo/table'
     | '/demo/tree'
     | '/account'
@@ -201,6 +212,7 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/_app/demo/display'
     | '/_app/demo/forms'
+    | '/_app/demo/insights'
     | '/_app/demo/table'
     | '/_app/demo/tree'
     | '/_app/account/'
@@ -300,6 +312,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDemoFormsRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/demo/insights': {
+      id: '/_app/demo/insights'
+      path: '/demo/insights'
+      fullPath: '/demo/insights'
+      preLoaderRoute: typeof AppDemoInsightsRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/demo/table': {
       id: '/_app/demo/table'
       path: '/demo/table'
@@ -336,6 +355,7 @@ interface AppRouteRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
   AppDemoDisplayRoute: typeof AppDemoDisplayRoute
   AppDemoFormsRoute: typeof AppDemoFormsRoute
+  AppDemoInsightsRoute: typeof AppDemoInsightsRoute
   AppDemoTableRoute: typeof AppDemoTableRoute
   AppDemoTreeRoute: typeof AppDemoTreeRoute
   AppAccountIndexRoute: typeof AppAccountIndexRoute
@@ -349,6 +369,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppIndexRoute: AppIndexRoute,
   AppDemoDisplayRoute: AppDemoDisplayRoute,
   AppDemoFormsRoute: AppDemoFormsRoute,
+  AppDemoInsightsRoute: AppDemoInsightsRoute,
   AppDemoTableRoute: AppDemoTableRoute,
   AppDemoTreeRoute: AppDemoTreeRoute,
   AppAccountIndexRoute: AppAccountIndexRoute,

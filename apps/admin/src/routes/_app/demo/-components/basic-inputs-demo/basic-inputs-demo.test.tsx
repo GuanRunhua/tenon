@@ -43,8 +43,8 @@ async function click(element: Element | null) {
 }
 // Parse a state panel's JSON; a dash means nothing has been submitted yet.
 function readPanel(selector: string): unknown {
-  const text = document.querySelector(selector)?.textContent ?? "";
-  return text === "—" ? null : JSON.parse(text);
+  const text = document.querySelector(`${selector} [role="group"]`)?.textContent ?? "";
+  return text === "" ? null : JSON.parse(text);
 }
 
 afterEach(async () => {

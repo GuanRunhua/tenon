@@ -1,5 +1,8 @@
 import { useTranslation } from "react-i18next";
 
+import { TenonJsonViewer } from "#/components/tenon/tenon-json-viewer/tenon-json-viewer.tsx";
+import { TenonValue } from "#/components/tenon/tenon-value/tenon-value.tsx";
+
 type FormStateInspectorProps = {
   description: string;
   model: unknown;
@@ -7,8 +10,9 @@ type FormStateInspectorProps = {
   selection?: { description: string; formattedValue: string };
 };
 
-// Every Demo stage shows its native model and last submitted payload the same way; JSON keeps
-// null visible and leaves an absent key out. Long values wrap, so the panel never scrolls sideways.
+// Every Demo stage shows its native model and last submitted payload the same way, fully expanded
+// in the JSON viewer: null stays visible and an absent key is left out. A payload not submitted yet
+// reads as the empty value.
 export function FormStateInspector({
   description,
   model,
@@ -20,31 +24,40 @@ export function FormStateInspector({
     <aside className="rounded-xl border bg-card p-5" aria-label={t("formDemo.inspector")}>
       <h2 className="font-semibold">{t("formDemo.model")}</h2>
       <p className="mt-1 mb-3 text-xs text-muted-foreground">{description}</p>
-      <pre
-        className="rounded-lg bg-muted p-3 text-xs leading-6 [overflow-wrap:anywhere] whitespace-pre-wrap"
-        data-demo-model=""
-      >
-        {JSON.stringify(model, null, 2)}
-      </pre>
+      <div data-demo-model="">
+        <TenonJsonViewer
+          value={model}
+          inline="never"
+          defaultExpandDepth={Number.POSITIVE_INFINITY}
+          label={t("formDemo.model")}
+        />
+      </div>
       {selection && (
         <>
           <h3 className="mt-5 mb-2 text-sm font-medium">{t("formDemo.selection")}</h3>
           <p className="mb-3 text-xs text-muted-foreground">{selection.description}</p>
-          <pre
-            data-demo-selection=""
-            className="rounded-lg bg-muted p-3 text-xs leading-6 [overflow-wrap:anywhere] whitespace-pre-wrap"
-          >
-            {selection.formattedValue}
-          </pre>
+          <div data-demo-selection="">
+            <TenonJsonViewer
+              text={selection.formattedValue}
+              defaultExpandDepth={Number.POSITIVE_INFINITY}
+              label={t("formDemo.selection")}
+            />
+          </div>
         </>
       )}
       <h3 className="mt-5 mb-2 text-sm font-medium">{t("formDemo.payload")}</h3>
-      <pre
-        className="rounded-lg bg-muted p-3 text-xs leading-6 [overflow-wrap:anywhere] whitespace-pre-wrap"
-        data-demo-payload=""
-      >
-        {payload === null ? "—" : JSON.stringify(payload, null, 2)}
-      </pre>
+      <div data-demo-payload="">
+        {payload === null ? (
+          <TenonValue value={null} />
+        ) : (
+          <TenonJsonViewer
+            value={payload}
+            inline="never"
+            defaultExpandDepth={Number.POSITIVE_INFINITY}
+            label={t("formDemo.payload")}
+          />
+        )}
+      </div>
     </aside>
   );
 }

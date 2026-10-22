@@ -53,11 +53,14 @@ function row(treeElement: Element, name: string) {
   }
   return element;
 }
-// The readouts of the block that holds an element.
+// The readouts of the block that holds an element: each value as the JSON viewer shows it, inline
+// or fully expanded, then its comment line.
 function readouts(element: Element) {
-  return [...(element.closest("section")?.querySelectorAll("pre") ?? [])].map(
-    (pre) => pre.textContent,
-  );
+  return [...(element.closest("section")?.querySelectorAll("h3 + div") ?? [])].map((readout) => {
+    const value = readout.querySelector('code, [role="group"]')?.textContent;
+    const note = readout.querySelector(":scope > div:last-child:not(:first-child)")?.textContent;
+    return note === undefined ? value : `${value}\n${note}`;
+  });
 }
 async function click(element: Element | null | undefined) {
   if (!(element instanceof HTMLElement)) {

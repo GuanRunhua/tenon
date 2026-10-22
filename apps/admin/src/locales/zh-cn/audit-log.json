@@ -88,7 +88,9 @@
     "removed": "移除",
     "changedTo": "改为",
     "noField": "没有字段变更",
-    "failed": "操作失败，未做任何变更"
+    "failed": "操作失败，未做任何变更",
+    "showFullValues": "显示完整值",
+    "hideFullValues": "收起完整值"
   },
   "labels": {
     "search": "搜索操作人姓名或邮箱…",

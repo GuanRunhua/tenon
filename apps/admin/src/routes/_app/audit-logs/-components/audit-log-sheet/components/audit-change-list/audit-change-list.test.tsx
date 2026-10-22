@@ -160,6 +160,65 @@ it("reads updates as from → to, with yes/no booleans and cleared text shown as
   }
 });
 
+it("lists an unknown structured change by its changed paths with the full values one disclosure away", async () => {
+  const from = { density: "compact", tokens: ["brand"] };
+  const to = { density: "comfortable", tokens: ["brand", "panel"], motion: {} };
+  const container = await mount({
+    ...BASE,
+    details: {
+      changes: { appearance: { from, to }, legacyFlag: { from: true, to: null } },
+    },
+  });
+  const [appearance, legacyFlag] = container.querySelectorAll("dl > div");
+  const rows = [...(appearance?.querySelectorAll("dd > div > ul > li") ?? [])].map(
+    (row) => row.textContent,
+  );
+  expect(rows).toStrictEqual([
+    'density"compact"changed to"comfortable"',
+    'tokens+Added "panel"',
+    "motionAdded{}",
+  ]);
+  // The old value is Quiet Grey and its syntax colours inherit it.
+  expect(
+    appearance?.querySelector(".text-muted-foreground.\\*\\*\\:text-inherit")?.textContent,
+  ).toBe('"compact"');
+  expect(legacyFlag?.querySelector("dd")?.textContent).toBe("truechanged to—Empty");
+
+  const trigger = appearance?.querySelector<HTMLButtonElement>("button[aria-expanded]");
+  expect(trigger?.getAttribute("aria-expanded")).toBe("false");
+  expect(appearance?.querySelector('[role="group"]')).toBeNull();
+  await act(async () => trigger?.click());
+  expect(trigger?.getAttribute("aria-expanded")).toBe("true");
+  const viewers = appearance?.querySelectorAll('[role="group"]');
+  expect(viewers).toHaveLength(1);
+  expect(viewers?.[0]?.getAttribute("aria-label")).toBe("appearance");
+  expect(viewers?.[0]?.textContent).toContain('"from": {');
+  expect(viewers?.[0]?.textContent).toContain('"motion": {}');
+});
+
+it("shows a long structure as its size and a created structure in the viewer", async () => {
+  const long = { a: "x".repeat(30), b: "y".repeat(30) };
+  const container = await mount({
+    ...BASE,
+    details: {
+      changes: {
+        profile: { from: { nested: long }, to: { nested: { ...long, c: 1 } } },
+        created: { from: null, to: { theme: "dark" } },
+      },
+    },
+  });
+  const [profile, created] = container.querySelectorAll("dl > div");
+  expect(profile?.querySelector("li")?.textContent).toBe("nested.cAdded1");
+  expect(created?.querySelector('[role="group"]')?.getAttribute("aria-label")).toBe("created");
+  await act(async () => root?.unmount());
+  document.body.replaceChildren();
+  const changed = await mount({
+    ...BASE,
+    details: { changes: { profile: { from: { nested: long }, to: { nested: [1, 2] } } } },
+  });
+  expect(changed.querySelector("li code")?.textContent).toBe("{…} 2 keys");
+});
+
 it("lists permission and role changes as neutral kept, added and removed tags", async () => {
   const permissions = await mount({
     ...BASE,

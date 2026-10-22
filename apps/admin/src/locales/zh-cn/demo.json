@@ -1047,5 +1047,131 @@
       "rejected": "已拒绝",
       "unconfirmed": "未确认"
     }
+  },
+  "insightsDemo": {
+    "introduction": "用合成数据展示时间线、JSON 查看器、图表和指标卡。本页不读写任何业务数据。",
+    "stagesLabel": "数据展示阶段",
+    "stages": {
+      "timeline": "时间线",
+      "json": "JSON 查看",
+      "charts": "图表",
+      "statistic": "指标卡"
+    },
+    "timeline": {
+      "auditTitle": "审计流程",
+      "auditDescription": "操作日志的“操作人 → 动作 → 对象”由时间线项渲染：自定义节点，内容居中。失败时动作节点换成关闭图标，下一段线变虚线，对象变灰。",
+      "success": "成功",
+      "failure": "失败",
+      "actor": "操作人",
+      "action": "动作",
+      "target": "对象",
+      "actorName": "张三",
+      "actorEmail": "zhangsan@example.test",
+      "actionLabel": "禁用用户",
+      "actionFailed": "（未完成）",
+      "targetName": "李四",
+      "targetDetail": "用户 · lisi@example.test",
+      "eventsTitle": "默认布局",
+      "eventsDescription": "按调用方给的顺序渲染，这里最新在前。时间跟在标题后，显示相对时间，悬停看完整时间；语气只有 TenonValue 的 neutral、positive、warning、danger。",
+      "columnTitle": "时间列",
+      "columnDescription": "time-column 模式把绝对日期时间放在单独一列。容器窄于 26rem 时收起，回到默认布局。",
+      "containerWidth": "容器宽度",
+      "events": {
+        "disabled": {
+          "title": "账号被禁用",
+          "content": "由 张三 操作"
+        },
+        "failedSignIns": {
+          "title": "连续 5 次登录失败",
+          "content": "IP 203.0.113.9"
+        },
+        "twoFactor": {
+          "title": "启用两步验证",
+          "content": "身份验证器应用"
+        },
+        "firstSignIn": {
+          "title": "首次登录",
+          "content": "Chrome · macOS"
+        },
+        "created": {
+          "title": "创建账号",
+          "content": "由 王五 创建，角色：编辑"
+        }
+      }
+    },
+    "json": {
+      "readoutTitle": "大 JSON",
+      "readoutDescription": "表单状态读数。容器按默认层数展开；超过最大高度时内容区滚动，可用键盘聚焦，底部淡出提示还有内容。",
+      "depth": "默认展开层数",
+      "allLevels": "全部",
+      "maxHeight": "最大高度",
+      "formState": "表单状态",
+      "inlineTitle": "行内值",
+      "inlineDescription": "48 个字符以内的标量和空容器行内显示，null 显示为空值；更长的值使用块状查看器。",
+      "textTitle": "纯文本",
+      "textDescription": "不是 JSON 对象或数组的文本用同样的框原样显示，不着色。",
+      "requestLog": "请求日志"
+    },
+    "charts": {
+      "paletteTitle": "分类配色",
+      "paletteDescription": "没有状态含义的系列按声明顺序使用 --chart-1 到 --chart-5：蓝、品红、紫、青、橙。状态系列使用 TenonValue 语气色。",
+      "lineTitle": "近 30 天登录",
+      "lineDescription": "状态系列使用语气色。有一天没有数据，日期轴留出空档。",
+      "areaTitle": "每日活跃会话",
+      "areaDescription": "分类系列堆叠；图例显示最新值。",
+      "barTitle": "各角色用户数",
+      "barDescription": "角色名由页面传入。",
+      "layout": "排列",
+      "grouped": "分组",
+      "stacked": "堆叠",
+      "donutTitle": "账号状态",
+      "donutDescription": "图例显示数量和占比。",
+      "users": "个用户",
+      "emptyTitle": "无数据行",
+      "errorTitle": "加载失败",
+      "errorDescription": "点重试后渲染图表。",
+      "loadingTitle": "加载中",
+      "loadingDescription": "骨架屏在加载延迟之后才出现，更快完成的加载不会闪一下。",
+      "duration": "加载耗时",
+      "chartType": "图表类型",
+      "types": {
+        "line": "折线",
+        "area": "面积",
+        "bar": "柱状",
+        "donut": "环形"
+      },
+      "reload": "重新加载",
+      "successful": "登录成功",
+      "failed": "登录失败",
+      "web": "网页",
+      "api": "API",
+      "mobile": "移动端",
+      "roles": {
+        "admin": "管理员",
+        "editor": "编辑",
+        "auditor": "审计员",
+        "viewer": "访客"
+      },
+      "active": "正常",
+      "disabled": "已禁用",
+      "pending": "待设密码"
+    },
+    "statistic": {
+      "title": "指标卡",
+      "description": "值通过 TenonValue 格式化。delta 的正负决定箭头，指标的“好方向”决定颜色；趋势线从 0 起画并标注周期。",
+      "reload": "重新加载",
+      "totalUsers": "用户总数",
+      "totalUsersDescription": "未删除的账号",
+      "failedSignIns": "登录失败",
+      "failedSignInsDescription": "近 7 天累计",
+      "monthlyCost": "本月费用",
+      "twoFactorCoverage": "两步验证覆盖率",
+      "activeSessions": "活跃会话",
+      "loadingCard": "加载中的卡片",
+      "vsLastWeek": "较上周",
+      "vsLastMonth": "较上月",
+      "last30Days": "近 30 天",
+      "last7Days": "近 7 天"
+    }
   }
 }

@@ -314,7 +314,8 @@
     "formDemo": "Form components",
     "displayDemo": "Display components",
     "treeDemo": "Tree components",
-    "tableDemo": "Editable table"
+    "tableDemo": "Editable table",
+    "insightsDemo": "Data display"
   },
   "account": {
     "signOut": "Sign out",
@@ -474,6 +475,32 @@
     "label": "Copy {{label}}",
     "copiedLabel": "Copied {{label}}",
     "fallback": "Couldn't copy automatically. The text below is selected — press ⌘C or Ctrl+C."
+  },
+  "json": {
+    "value": "JSON value",
+    "root": "root",
+    "text": "Text",
+    "expandAll": "Expand all",
+    "collapseAll": "Collapse all",
+    "object_one": "Object · {{count}} key",
+    "object_other": "Object · {{count}} keys",
+    "array_one": "Array · {{count}} item",
+    "array_other": "Array · {{count}} items",
+    "keys_one": "{{count}} key",
+    "keys_other": "{{count}} keys",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items"
+  },
+  "chart": {
+    "empty": "No data",
+    "emptyDescription": "There are no records to show.",
+    "error": "Couldn't load the chart",
+    "errorDescription": "Check your connection and try again.",
+    "retry": "Retry"
+  },
+  "statistic": {
+    "noChange": "No change",
+    "noComparison": "No comparison"
   },
   "masked": {
     "show": "Show {{label}}",

@@ -68,6 +68,7 @@ export const tenonConfigSchema = z.strictObject({
       header: z.strictObject({ surface: z.enum(["default", "muted"]) }),
       cell: z.strictObject({ hasEndDivider: z.boolean() }),
     }),
+    chart: z.strictObject({ loadingDelayMs: z.number().nonnegative() }),
     dialog: z.strictObject({
       variant: z.enum(["plain", "sectioned"]),
       content: z.strictObject({

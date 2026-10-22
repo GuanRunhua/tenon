@@ -1047,5 +1047,131 @@
       "rejected": "Rejected",
       "unconfirmed": "Unconfirmed"
     }
+  },
+  "insightsDemo": {
+    "introduction": "Timeline, JSON viewer, charts and statistic cards on synthetic data. Nothing here reads or writes business data.",
+    "stagesLabel": "Data display stages",
+    "stages": {
+      "timeline": "Timeline",
+      "json": "JSON viewer",
+      "charts": "Charts",
+      "statistic": "Statistics"
+    },
+    "timeline": {
+      "auditTitle": "Audit flow",
+      "auditDescription": "The operation log's actor → action → target flow as timeline items: custom nodes and centred bodies. A failure shows a close-circle action node, a dashed rail and a muted target.",
+      "success": "Succeeded",
+      "failure": "Failed",
+      "actor": "Actor",
+      "action": "Action",
+      "target": "Target",
+      "actorName": "Alex Chen",
+      "actorEmail": "alex@example.test",
+      "actionLabel": "Disable user",
+      "actionFailed": "(failed)",
+      "targetName": "Sam Lee",
+      "targetDetail": "User · sam@example.test",
+      "eventsTitle": "Default layout",
+      "eventsDescription": "Items render in the caller's order, newest first here. The time follows the title as a relative time with the full time on hover; tones are TenonValue's neutral, positive, warning and danger.",
+      "columnTitle": "Time column",
+      "columnDescription": "The time-column mode puts an absolute date and time in its own column. Below a 26rem container it folds back to the default layout.",
+      "containerWidth": "Container width",
+      "events": {
+        "disabled": {
+          "title": "Account disabled",
+          "content": "By Alex Chen"
+        },
+        "failedSignIns": {
+          "title": "5 failed sign-ins in a row",
+          "content": "IP 203.0.113.9"
+        },
+        "twoFactor": {
+          "title": "Two-factor authentication enabled",
+          "content": "Authenticator app"
+        },
+        "firstSignIn": {
+          "title": "First sign-in",
+          "content": "Chrome · macOS"
+        },
+        "created": {
+          "title": "Account created",
+          "content": "Created by Jordan, role: Editor"
+        }
+      }
+    },
+    "json": {
+      "readoutTitle": "Large value",
+      "readoutDescription": "A form state readout. Containers open to the default depth; past the maximum height the body scrolls, takes keyboard focus and fades at the bottom while more remains.",
+      "depth": "Default depth",
+      "allLevels": "All",
+      "maxHeight": "Max height",
+      "formState": "Form state",
+      "inlineTitle": "Inline values",
+      "inlineDescription": "Scalars up to 48 characters and empty containers render inline, and null reads as the empty value. Anything longer opens the block viewer.",
+      "textTitle": "Plain text",
+      "textDescription": "Text that is not a JSON object or array keeps the same frame without colours.",
+      "requestLog": "Request log"
+    },
+    "charts": {
+      "paletteTitle": "Categorical palette",
+      "paletteDescription": "Series without a status meaning take --chart-1 to --chart-5 in declared order: blue, magenta, violet, aqua and orange. Status series take TenonValue tones.",
+      "lineTitle": "Sign-ins, last 30 days",
+      "lineDescription": "Status series take tones. One day has no data, so the date axis leaves a gap.",
+      "areaTitle": "Daily active sessions",
+      "areaDescription": "Stacked categorical series; the legend shows the latest values.",
+      "barTitle": "Users per role",
+      "barDescription": "Role names come from the page.",
+      "layout": "Layout",
+      "grouped": "Grouped",
+      "stacked": "Stacked",
+      "donutTitle": "Account status",
+      "donutDescription": "The legend shows each count and share.",
+      "users": "users",
+      "emptyTitle": "No rows",
+      "errorTitle": "Failed load",
+      "errorDescription": "Retry renders the chart.",
+      "loadingTitle": "Loading",
+      "loadingDescription": "The skeleton appears after the loading delay, so a load that finishes sooner never flashes.",
+      "duration": "Load time",
+      "chartType": "Chart type",
+      "types": {
+        "line": "Line",
+        "area": "Area",
+        "bar": "Bar",
+        "donut": "Donut"
+      },
+      "reload": "Reload",
+      "successful": "Successful",
+      "failed": "Failed",
+      "web": "Web",
+      "api": "API",
+      "mobile": "Mobile",
+      "roles": {
+        "admin": "Admin",
+        "editor": "Editor",
+        "auditor": "Auditor",
+        "viewer": "Viewer"
+      },
+      "active": "Active",
+      "disabled": "Disabled",
+      "pending": "Password setup"
+    },
+    "statistic": {
+      "title": "Statistic cards",
+      "description": "Values format through TenonValue. The delta's sign sets the arrow, and the card's good direction sets its colour; the trend starts at zero and names its period.",
+      "reload": "Reload",
+      "totalUsers": "Total users",
+      "totalUsersDescription": "Accounts not deleted",
+      "failedSignIns": "Failed sign-ins",
+      "failedSignInsDescription": "Total over 7 days",
+      "monthlyCost": "Cost this month",
+      "twoFactorCoverage": "Two-factor coverage",
+      "activeSessions": "Active sessions",
+      "loadingCard": "Loading card",
+      "vsLastWeek": "vs last week",
+      "vsLastMonth": "vs last month",
+      "last30Days": "Last 30 days",
+      "last7Days": "Last 7 days"
+    }
   }
 }

@@ -1,26 +1,33 @@
-import { RiArrowRightLine } from "@remixicon/react";
+import { Collapsible } from "@base-ui/react/collapsible";
+import { RiArrowDownSLine, RiArrowRightLine } from "@remixicon/react";
 import type { ParseKeys } from "i18next";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { TenonDescriptions } from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
 import type { TenonDescriptionsItem } from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
+import { TenonJsonViewer } from "#/components/tenon/tenon-json-viewer/tenon-json-viewer.tsx";
 import { TenonValue } from "#/components/tenon/tenon-value/tenon-value.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
+import { Button } from "#/components/ui/button.tsx";
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
 import { DeletedMarker } from "#/routes/_app/audit-logs/-components/deleted-marker/deleted-marker.tsx";
+import { diffJson } from "#/routes/_app/audit-logs/-utils/json-diff.util.ts";
+import type { JsonDiffEntry } from "#/routes/_app/audit-logs/-utils/json-diff.util.ts";
 import type { AuditLog, AuditTargetType } from "@tenon/contracts";
 import { PERMISSIONS } from "@tenon/contracts/permissions";
 
 type FieldKind = "text" | "boolean" | "permissions" | "roles";
 type KnownField = { kind: FieldKind; label: ParseKeys<"audit-log"> };
-type ListKind = "permissions" | "roles";
+// `values` lists raw JSON items of an unknown field.
+type ListKind = "permissions" | "roles" | "values";
 // A listed item and what the change did to it; a creation's items carry no change.
 type ListedItem = { item: string; change: "added" | "removed" | null };
 
 // Fields current writers record, in reading order. Records are immutable, so anything else, such
-// as a historical field name, still renders under its raw name with its JSON value.
+// as a historical field name, still renders under its raw name with its JSON value: a scalar
+// inline, a structure as its changed paths with the full values one disclosure away.
 const KNOWN_FIELDS = {
   user: {
     name: { kind: "text", label: "fields.user.name" },
@@ -40,6 +47,15 @@ const KNOWN_FIELDS = {
 } as const satisfies Record<AuditTargetType, Record<string, KnownField>>;
 
 type AuditChangeListProps = { log: AuditLog };
+
+// A diff row's value stays one line: scalars inline, structures as text up to the inline limit and
+// as a size beyond it.
+const CHIP_MAX_LENGTH = 48;
+const CHIP = "rounded-sm bg-muted px-1.5 py-px font-mono text-xs wrap-anywhere";
+
+function isStructure(value: unknown) {
+  return typeof value === "object" && value !== null;
+}
 
 function isStringList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
@@ -93,7 +109,112 @@ export function AuditChangeList({ log }: AuditChangeListProps) {
     if (kind === "boolean" && typeof value === "boolean") {
       return <span>{t(value ? "values.yes" : "values.no")}</span>;
     }
-    return <code className="font-mono text-xs break-all">{JSON.stringify(value)}</code>;
+    return <TenonJsonViewer value={value} />;
+  }
+
+  // One compact value inside a diff row.
+  function renderChip(value: unknown) {
+    if (!isStructure(value)) {
+      return <TenonJsonViewer value={value} />;
+    }
+    const text = JSON.stringify(value);
+    if (text.length <= CHIP_MAX_LENGTH) {
+      return <code className={CHIP}>{text}</code>;
+    }
+    return (
+      <code className={CHIP}>
+        {Array.isArray(value)
+          ? `[…] ${t("common:json.items", { count: value.length })}`
+          : `{…} ${t("common:json.keys", { count: Object.keys(value).length })}`}
+      </code>
+    );
+  }
+
+  // A previous value in Quiet Grey, its syntax colours included.
+  function renderOld(value: ReactNode) {
+    return <span className="text-muted-foreground **:text-inherit">{value}</span>;
+  }
+
+  function renderDiffEntry(entry: JsonDiffEntry) {
+    switch (entry.kind) {
+      case "changed":
+        return (
+          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            {renderOld(renderChip(entry.from))}
+            <RiArrowRightLine
+              aria-hidden="true"
+              className="size-3.5 shrink-0 text-muted-foreground"
+            />
+            <span className="sr-only">{t("changes.changedTo")}</span>
+            {renderChip(entry.to)}
+          </span>
+        );
+      case "added":
+      case "removed":
+        return (
+          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            <span className="text-xs text-muted-foreground">
+              {t(entry.kind === "added" ? "changes.added" : "changes.removed")}
+            </span>
+            {entry.kind === "added" ? renderChip(entry.to) : renderOld(renderChip(entry.from))}
+          </span>
+        );
+      default:
+        return renderTags("values", [
+          ...entry.added.map((item): ListedItem => ({
+            item: JSON.stringify(item),
+            change: "added",
+          })),
+          ...entry.removed.map((item): ListedItem => ({
+            item: JSON.stringify(item),
+            change: "removed",
+          })),
+        ]);
+    }
+  }
+
+  // An unknown structured change lists only its changed paths; the recorded values open below in
+  // one viewer. A creation has nothing to compare, so it shows its value.
+  function renderStructured(name: string, from: unknown, to: unknown) {
+    if (from === null) {
+      return <TenonJsonViewer value={to} defaultExpandDepth={1} maxHeight="12rem" label={name} />;
+    }
+    return (
+      <div className="grid justify-items-start gap-2">
+        <ul className="grid w-full gap-1.5">
+          {diffJson(from, to).map((entry) => (
+            <li
+              key={entry.path.join("\u0000")}
+              className="grid grid-cols-[minmax(5rem,max-content)_minmax(0,1fr)] items-start gap-x-3 gap-y-1"
+            >
+              <span className="font-mono text-xs/5 wrap-anywhere text-muted-foreground">
+                {entry.path.join(".")}
+              </span>
+              {renderDiffEntry(entry)}
+            </li>
+          ))}
+        </ul>
+        <Collapsible.Root className="grid w-full justify-items-start gap-2">
+          <Collapsible.Trigger
+            render={<Button type="button" variant="ghost" size="sm" className="-ml-2.5 text-xs" />}
+          >
+            <RiArrowDownSLine
+              aria-hidden="true"
+              className="transition-transform duration-180 group-data-panel-open/button:rotate-180 motion-reduce:transition-none"
+            />
+            <span className="group-data-panel-open/button:hidden">
+              {t("changes.showFullValues")}
+            </span>
+            <span className="hidden group-data-panel-open/button:inline">
+              {t("changes.hideFullValues")}
+            </span>
+          </Collapsible.Trigger>
+          <Collapsible.Panel className="w-full">
+            <TenonJsonViewer value={{ from, to }} maxHeight="16rem" inline="never" label={name} />
+          </Collapsible.Panel>
+        </Collapsible.Root>
+      </div>
+    );
   }
 
   // One neutral tag: an added item is marked "+" and a removed one "−" and struck through, each with
@@ -181,11 +302,14 @@ export function AuditChangeList({ log }: AuditChangeListProps) {
   }
 
   // A creation (`from: null`) lists only its initial value; other changes read `from → to`.
-  function renderChange(field: KnownField | undefined, from: unknown, to: unknown) {
+  function renderChange(name: string, field: KnownField | undefined, from: unknown, to: unknown) {
     const kind =
       field && hasKindShape(field.kind, from) && hasKindShape(field.kind, to)
         ? field.kind
         : undefined;
+    if (!kind && (isStructure(from) || isStructure(to))) {
+      return renderStructured(name, from, to);
+    }
     if (kind === "permissions" || kind === "roles") {
       const items = isStringList(to) ? to : [];
       return renderTags(
@@ -215,7 +339,7 @@ export function AuditChangeList({ log }: AuditChangeListProps) {
     return {
       key: `changes.${name}`,
       label: field ? t(field.label) : <span className="font-mono break-all">{name}</span>,
-      render: () => renderChange(field, change.from, change.to),
+      render: () => renderChange(name, field, change.from, change.to),
     };
   });
   const { addedUserIds, removedUserIds, setupEmailRequested } = log.details;

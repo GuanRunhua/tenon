@@ -37,7 +37,7 @@ it("labels the simulation and submits only successful attachment metadata", asyn
   await mount();
   expect(document.body.textContent).toContain(i18n.t("demo:formDemo.uploadFields.simulation"));
   const model: unknown = JSON.parse(
-    document.querySelector("[data-demo-model]")?.textContent ?? "null",
+    document.querySelector('[data-demo-model] [role="group"]')?.textContent ?? "null",
   );
   expect(model).not.toHaveProperty("optional");
   expect(model).toMatchObject({
@@ -57,7 +57,7 @@ it("labels the simulation and submits only successful attachment metadata", asyn
     expect(document.querySelector("[data-demo-payload]")?.textContent).toContain('"simulation"'),
   );
   expect(
-    JSON.parse(document.querySelector("[data-demo-payload]")?.textContent ?? "null"),
+    JSON.parse(document.querySelector('[data-demo-payload] [role="group"]')?.textContent ?? "null"),
   ).toStrictEqual(model);
   expect(document.body.textContent).toContain(i18n.t("demo:formDemo.uploadFields.saved"));
 });

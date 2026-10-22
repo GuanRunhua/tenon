@@ -118,11 +118,12 @@
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: var(--brand);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  /* Categorical chart slots, brand-independent: blue, magenta, violet, aqua, orange. Magenta and aqua sit below 3:1 on white, so charts using them show values directly. */
+  --chart-1: #2a78d6;
+  --chart-2: #e87ba4;
+  --chart-3: #6250d6;
+  --chart-4: #1baf7a;
+  --chart-5: #eb6834;
   --radius: 10px;
   --tab-corner: 10px;
   /* Signed-in app layout: a grey canvas under white panels that float with one soft shadow. */
@@ -194,11 +195,11 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: var(--brand);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  --chart-1: #3987e5;
+  --chart-2: #d55181;
+  --chart-3: #9085e9;
+  --chart-4: #199e70;
+  --chart-5: #d95926;
   --sidebar: var(--panel);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: var(--brand);

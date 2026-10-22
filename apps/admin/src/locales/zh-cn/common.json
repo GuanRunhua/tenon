@@ -314,7 +314,8 @@
     "formDemo": "表单组件",
     "displayDemo": "展示组件",
     "treeDemo": "树形组件",
-    "tableDemo": "可编辑表格"
+    "tableDemo": "可编辑表格",
+    "insightsDemo": "数据展示"
   },
   "account": {
     "signOut": "退出登录",
@@ -474,6 +475,32 @@
     "label": "复制{{label}}",
     "copiedLabel": "已复制{{label}}",
     "fallback": "无法自动复制。已选中下面的文字，请按 ⌘C 或 Ctrl+C 复制。"
+  },
+  "json": {
+    "value": "JSON 值",
+    "root": "根节点",
+    "text": "文本",
+    "expandAll": "全部展开",
+    "collapseAll": "全部折叠",
+    "object_one": "对象 · {{count}} 个键",
+    "object_other": "对象 · {{count}} 个键",
+    "array_one": "数组 · {{count}} 项",
+    "array_other": "数组 · {{count}} 项",
+    "keys_one": "{{count}} 个键",
+    "keys_other": "{{count}} 个键",
+    "items_one": "{{count}} 项",
+    "items_other": "{{count}} 项"
+  },
+  "chart": {
+    "empty": "暂无数据",
+    "emptyDescription": "没有可显示的记录。",
+    "error": "无法加载图表",
+    "errorDescription": "请检查网络后重试。",
+    "retry": "重试"
+  },
+  "statistic": {
+    "noChange": "持平",
+    "noComparison": "无对比"
   },
   "masked": {
     "show": "显示{{label}}",

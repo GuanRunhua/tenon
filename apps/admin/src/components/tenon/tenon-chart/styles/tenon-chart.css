@@ -1,0 +1,27 @@
+/* TanStack Charts paints its tooltip and focus marks from these variables; Tenon maps them to theme
+   roles so charts follow the light and dark materials. */
+.tenon-chart {
+  --ts-chart-focus-fill: var(--card);
+  --ts-chart-tooltip-background: var(--popover);
+  --ts-chart-tooltip-color: var(--popover-foreground);
+  --ts-chart-tooltip-border: 1px solid var(--border);
+  --ts-chart-tooltip-border-radius: var(--radius-md);
+  --ts-chart-tooltip-shadow: var(--shadow-float);
+  --ts-chart-tooltip-padding: 8px 10px;
+  --ts-chart-tooltip-font: 500 var(--text-xs) / 1.5 var(--font-sans);
+}
+.tenon-chart svg:focus-visible {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .tenon-chart svg:focus-visible {
+    outline-color: Highlight;
+  }
+}
+/* Escape hides the hover or focus tooltip until the pointer or focus moves again (WCAG 1.4.13).
+   The library shows the tooltip with an inline display, which only !important outranks. */
+.tenon-chart[data-tooltip-dismissed] .ts-chart-tooltip {
+  display: none !important;
+}

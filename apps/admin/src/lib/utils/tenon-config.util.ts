@@ -31,6 +31,7 @@ const defaults = {
       header: { surface: "default" },
       cell: { hasEndDivider: false },
     },
+    chart: { loadingDelayMs: LOADING_DELAY_MS },
     dialog: {
       variant: "plain",
       content: { radiusFactor: "default", elevation: "default" },

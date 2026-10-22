@@ -52,11 +52,13 @@ async function click(text: string) {
   await settle(() => button(text).click());
 }
 function model(): unknown {
-  return JSON.parse(document.querySelector("[data-demo-model]")?.textContent ?? "null");
+  return JSON.parse(
+    document.querySelector('[data-demo-model] [role="group"]')?.textContent ?? "null",
+  );
 }
 function payload(): unknown {
-  const value = document.querySelector("[data-demo-payload]")?.textContent;
-  return value === "—" ? null : JSON.parse(value ?? "null");
+  const value = document.querySelector('[data-demo-payload] [role="group"]')?.textContent;
+  return value === undefined ? null : JSON.parse(value);
 }
 function input(name: string) {
   const element = document.querySelector(`input[name="${name}"]`);

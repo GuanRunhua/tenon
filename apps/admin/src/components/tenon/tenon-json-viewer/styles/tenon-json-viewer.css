@@ -1,0 +1,40 @@
+/* JSON syntax roles. Number is cyan, away from the brand blue; boolean is magenta, away from Native
+   Desk's purple. Each clears 4.5:1 on the panel and the card in both modes: light string 6.16,
+   number 6.08, boolean 6.55, null 5.51; dark 10.46, 9.33, 9.61 and 7.19 on the panel, at least 6.91
+   on the card. Keys keep the foreground and punctuation Quiet Grey. */
+:root {
+  --json-key: var(--foreground);
+  --json-string: oklch(0.48 0.12 155);
+  --json-number: oklch(0.5 0.11 200);
+  --json-boolean: oklch(0.52 0.16 340);
+  --json-null: var(--muted-foreground);
+}
+.dark {
+  --json-string: oklch(0.8 0.12 155);
+  --json-number: oklch(0.8 0.1 200);
+  --json-boolean: oklch(0.8 0.12 340);
+}
+
+/* The scroller fades at its bottom edge while content remains below. Without scroll-driven
+   animations, or without overflow (an inactive timeline), nothing fades. */
+@property --tenon-json-fade {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes tenon-json-fade {
+  from,
+  92% {
+    --tenon-json-fade: 28px;
+  }
+  to {
+    --tenon-json-fade: 0px;
+  }
+}
+@supports (animation-timeline: scroll()) {
+  .tenon-json-viewer-scroll {
+    mask-image: linear-gradient(to bottom, #000 calc(100% - var(--tenon-json-fade)), transparent);
+    animation: tenon-json-fade linear both;
+    animation-timeline: scroll(self);
+  }
+}

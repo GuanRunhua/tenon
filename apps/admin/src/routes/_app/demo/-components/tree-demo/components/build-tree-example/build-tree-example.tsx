@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 
+import { TenonJsonViewer } from "#/components/tenon/tenon-json-viewer/tenon-json-viewer.tsx";
 import { buildTree } from "#/components/tenon/tenon-tree/utils/build-tree.util.ts";
 import {
   Table,
@@ -57,15 +58,12 @@ export function BuildTreeExample() {
           <h3 className="mb-2 text-xs font-medium text-muted-foreground">
             {t("treeDemo.buildTree.output")}
           </h3>
-          <pre
-            // A named scrolling region, so the keyboard can scroll it.
-            tabIndex={0}
-            role="region"
-            aria-label={t("treeDemo.buildTree.output")}
-            className="max-h-96 overflow-auto rounded-lg bg-muted p-3 text-xs leading-5"
-          >
-            {JSON.stringify(treeData, null, 2)}
-          </pre>
+          <TenonJsonViewer
+            value={treeData}
+            defaultExpandDepth={Number.POSITIVE_INFINITY}
+            maxHeight="24rem"
+            label={t("treeDemo.buildTree.output")}
+          />
         </div>
       </div>
     </DemoBlock>

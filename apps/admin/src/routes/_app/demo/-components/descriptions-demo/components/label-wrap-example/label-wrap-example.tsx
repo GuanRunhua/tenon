@@ -5,8 +5,7 @@ import { TenonDescriptions } from "#/components/tenon/tenon-descriptions/tenon-d
 import type { TenonDescriptionsItem } from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
 import { DemoBlock } from "#/routes/_app/demo/-components/demo-block/demo-block.tsx";
 import { DemoSelect } from "#/routes/_app/demo/-components/demo-select/demo-select.tsx";
-
-import { WidthFrame } from "../width-frame/width-frame.tsx";
+import { WidthFrame } from "#/routes/_app/demo/-components/width-frame/width-frame.tsx";
 
 type SessionImpact = {
   revokedSessionCount: number;

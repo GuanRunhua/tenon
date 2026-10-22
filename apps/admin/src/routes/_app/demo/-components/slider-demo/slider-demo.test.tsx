@@ -33,8 +33,8 @@ async function mount(config: TenonFormConfig = {}) {
   );
 }
 function readPanel(selector: string): unknown {
-  const content = document.querySelector(selector)?.textContent ?? "";
-  return content === "—" ? null : JSON.parse(content);
+  const content = document.querySelector(`${selector} [role="group"]`)?.textContent ?? "";
+  return content === "" ? null : JSON.parse(content);
 }
 function fieldInput(label: string, index = 0) {
   const element = [...document.querySelectorAll("label")].find(
