@@ -574,6 +574,7 @@ export function useTenonFormFields<
         allowNegative,
         placeholder,
         autoFocus,
+        preserveDraftOnBlur,
         slotProps,
         renderReadOnly,
         validators,
@@ -623,6 +624,7 @@ export function useTenonFormFields<
                 {...format}
                 placeholder={placeholder}
                 autoFocus={autoFocus}
+                preserveDraftOnBlur={preserveDraftOnBlur}
                 slotProps={slotProps}
                 incompleteMessage={incompleteMessage}
               />
@@ -805,6 +807,7 @@ export function useTenonFormFields<
           defaultOpen,
           onOpenChange,
           allowClear = false,
+          allowOpenRange = false,
           format,
           timeZone,
           minDate,
@@ -858,7 +861,14 @@ export function useTenonFormFields<
                   precision,
                   dateTimeBounds,
                 )
-              : getDateValueIssue(value, isRange, valueType, config.timeZone, bounds));
+              : getDateValueIssue(
+                  value,
+                  isRange,
+                  valueType,
+                  config.timeZone,
+                  bounds,
+                  allowOpenRange,
+                ));
           return issue ? getMessage(issue) : undefined;
         };
         const check = (value: unknown) => getDraftError(options.name) ?? checkValue(value);

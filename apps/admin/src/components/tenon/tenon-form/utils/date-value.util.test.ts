@@ -82,3 +82,20 @@ it("uses UI locale and supported browser English preference independently of zon
   expect(resolveDateLocale("en", ["en-GB"]).code).toBe("en-GB");
   expect(resolveDateLocale("en", ["en-NZ"]).code).toBe("en-US");
 });
+
+it("opts into open completeness without weakening canonical, order or bounds checks", () => {
+  const cases = [
+    [{ from: "2026-01-01", to: null }, undefined],
+    [{ from: null, to: "2026-01-31" }, undefined],
+    [{ from: "2026-1-1", to: null }, "invalid"],
+    [{ from: "2026-01-", to: null }, "invalid"],
+    [{ from: "2026-02-01", to: null }, "bounds"],
+    [{ from: null, to: "2025-12-31" }, "bounds"],
+    [{ from: "2026-01-20", to: "2026-01-10" }, "order"],
+  ] as const;
+  expect(cases).toHaveLength(7);
+  const bounds = resolveDateBounds("2026-01-01", "2026-01-31", "UTC");
+  for (const [value, issue] of cases) {
+    expect(getDateValueIssue(value, true, "string", "UTC", bounds, true)).toBe(issue);
+  }
+});

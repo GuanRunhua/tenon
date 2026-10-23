@@ -19,6 +19,7 @@
     "nameUnavailable": "Name unavailable",
     "retryNames": "Retry loading names",
     "endOfOptions": "That's all",
+    "optionsTruncated": "More results available. Refine your search.",
     "clear": "Clear",
     "clearSelection": "Clear selection",
     "removeValue": "Remove {{name}}",

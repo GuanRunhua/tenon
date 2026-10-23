@@ -21,7 +21,17 @@ const CONFIG = createSearchConfig({
   defaultSort: "name",
 });
 let root: Root | undefined;
-beforeEach(() => vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true));
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    },
+  );
+});
 afterEach(async () => {
   await act(async () => root?.unmount());
   document.body.replaceChildren();

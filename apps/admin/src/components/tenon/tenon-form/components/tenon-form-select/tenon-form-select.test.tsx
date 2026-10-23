@@ -957,7 +957,11 @@ it("hides Clear and tag removal while disabled, as read-only display does", asyn
 
 type Assignment = { roleId: string | null; reviewerIds: string[]; note: string };
 // A missing next page number ends the list.
-type RolePage = { items: { id: string; name: string }[]; next?: number | null };
+type RolePage = {
+  items: { id: string; name: string }[];
+  next?: number | null;
+  truncated?: boolean;
+};
 const ROLES = [
   { id: "r-admin", name: "Administrator" },
   { id: "r-editor", name: "Editor" },
@@ -1036,6 +1040,7 @@ function AssignmentHarness({
     transform: (page: RolePage) => ({
       options: page.items.map((role) => ({ value: role.id, label: role.name })),
       nextPageParam: page.next ?? null,
+      isTruncated: page.truncated,
     }),
   };
   return (
@@ -1056,6 +1061,24 @@ function AssignmentHarness({
 function spinner() {
   return document.querySelector('[data-slot="combobox-content"] [role="status"] svg');
 }
+
+it("shows a terminal refine-search hint without requesting a fake next page", async () => {
+  const read = vi.fn<(search: string, page: number) => Promise<RolePage>>(async () => ({
+    items: ROLES,
+    truncated: true,
+  }));
+  await mount(<AssignmentHarness read={read} />);
+  const input = combobox("Role");
+  await openMenu(input);
+  await vi.waitFor(() => expect(options()).toHaveLength(3));
+  expect(listEndStatusText()).toBe("More results available. Refine your search.");
+  expect(listEndStatusText()).not.toBe(i18n.t("form.endOfOptions"));
+  await act(async () => i18n.changeLanguage("zh-CN"));
+  expect(listEndStatusText()).toBe("还有更多结果，请细化搜索条件。");
+  await pressEnter(input);
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(read.mock.calls[0]).toStrictEqual(["", 1]);
+});
 
 it("reads the first page when the menu first opens and returns to it after closing", async () => {
   const roles = createRoleReads();
@@ -1351,7 +1374,7 @@ function createPageReads() {
         reads.push({ page, resolve, reject });
       }),
     pages: () => reads.map((read) => read.page),
-    async answer(names: string[], next: number | null) {
+    async answer(names: string[], next: number | null, truncated = false) {
       const read = reads.at(-1);
       if (!read) {
         throw new Error("No pending read");
@@ -1360,6 +1383,7 @@ function createPageReads() {
         read.resolve({
           items: names.map((name) => ({ id: `r-${name.toLowerCase()}`, name })),
           next,
+          truncated,
         }),
       );
     },
@@ -1383,8 +1407,9 @@ it("loads the next page near the list's end and keeps every loaded page, each va
   await mount(<AssignmentHarness read={pages.read} />);
   const input = combobox("Reviewers");
   await openMenu(input);
-  await pages.answer(["Admin", "Editor", "Auditor"], 2);
+  await pages.answer(["Admin", "Editor", "Auditor"], 2, true);
   expect(optionTexts()).toStrictEqual(["Admin", "Editor", "Auditor"]);
+  expect(listEndStatusText()).toBe("");
   // Far from the end, scrolling reads nothing; within reach of it, the next page loads once.
   await geometry.scrollTo(100);
   expect(pages.pages()).toStrictEqual([1]);

@@ -39,6 +39,7 @@ export function SelectStatus({ status, hasSearch, isRetrying, placement }: Selec
         "page-error": t("form.optionsFailed"),
         "source-error": t("form.optionsFailed"),
         end: t("form.endOfOptions"),
+        truncated: t("form.optionsTruncated"),
       };
   const text = status === null ? undefined : texts[status];
   const isRequest = status === (isBlockStart ? "loading" : "loading-more");

@@ -1,4 +1,6 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
+import { useQueries } from "@tanstack/react-query";
+import type { QueryKey } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -19,12 +21,15 @@ import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { getShortReferenceLabel } from "#/lib/utils/reference-label.util.ts";
 
 import { useDebouncedValue } from "../../hooks/use-debounced-value.ts";
-import type { ReferenceOption, ReferenceSource } from "../../types/tenon-table.types.ts";
+import type {
+  ReferenceDefinition,
+  ReferenceOption,
+  ReferenceSource,
+} from "../../types/tenon-table.types.ts";
 
 type ReferencePickerProps = {
   source: ReferenceSource;
   label: string;
-  nullOption?: ReferenceOption;
   value: readonly string[];
   onChange: (value: string[]) => void;
   resolveOption?: (id: string) => ReferenceOption;
@@ -34,9 +39,14 @@ type ReferencePickerProps = {
 };
 
 // Searches a page-owned source and edits an ID set; every selection stays named and removable.
-export function ReferencePicker({
-  source,
-  nullOption,
+export function ReferencePicker(props: ReferencePickerProps) {
+  return props.source.withDefinition((definition) => (
+    <ReferenceQueryPicker {...props} definition={definition} />
+  ));
+}
+
+// A stable component preserves search, menu and focus when a page rebuilds its source declaration.
+function ReferenceQueryPicker<FnData, QueryError, Data, Key extends QueryKey>({
   label,
   value,
   onChange,
@@ -44,13 +54,17 @@ export function ReferencePicker({
   onPick,
   invalid = false,
   describedBy,
-}: ReferencePickerProps) {
+  definition,
+}: ReferencePickerProps & { definition: ReferenceDefinition<FnData, QueryError, Data, Key> }) {
   const { t } = useTranslation(["common"]);
   const [keyword, setKeyword] = useState("");
   const settledKeyword = useDebouncedValue(keyword.trim());
-  const { useOptions } = source;
-  const result = useOptions(settledKeyword);
-  const options = [...(nullOption ? [nullOption] : []), ...result.options];
+  const pages = [definition.getQueryOptions({ search: settledKeyword, pageParam: null })];
+  const results = useQueries({ queries: pages.map((page) => ({ ...page })) });
+  const result = results[0];
+  const data = result?.isPlaceholderData ? undefined : result?.data;
+  const page = data === undefined ? undefined : definition.transform(data);
+  const options = (page?.options ?? []).map(({ value: _value, ...option }) => option);
   const found = new Map(options.map((option) => [option.id, option] as const));
   function getOption(id: string) {
     return found.get(id) ?? resolveOption?.(id) ?? { id, label: getShortReferenceLabel(id) };
@@ -58,13 +72,14 @@ export function ReferencePicker({
   // An unfiltered list leads with selections no result returned, so each one can be removed.
   const missing = settledKeyword === "" ? value.filter((id) => !found.has(id)) : [];
   const items = [...missing, ...options.map((option) => option.id)];
-  const isSearching = result.isLoading || keyword.trim() !== settledKeyword;
+  const isSearching =
+    result?.isLoading || result?.isPlaceholderData || keyword.trim() !== settledKeyword;
   let status: string | undefined;
   if (isSearching) {
     status = t("lists.loading");
-  } else if (result.isError) {
+  } else if (result?.isError) {
     status = getErrorMessage(result.error, t);
-  } else if (result.hasMore) {
+  } else if (page?.isTruncated) {
     status = t("lists.referenceMore");
   }
   const selection = value.map((id) => getOption(id).label).join(", ");
@@ -130,18 +145,18 @@ export function ReferencePicker({
         <ComboboxPrimitive.Status className="px-3 pt-2 text-xs text-muted-foreground empty:p-0">
           {status}
         </ComboboxPrimitive.Status>
-        {result.isError && result.refetch && !isSearching && (
+        {result?.isError && !isSearching && (
           <Button
             type="button"
             variant="link"
             className="mx-3 h-10 justify-start px-0 pointer-coarse:h-11"
-            onClick={() => void result.refetch?.()}
+            onClick={() => void result.refetch()}
           >
             {t("navigation.retry")}
           </Button>
         )}
         <ComboboxEmpty>
-          {isSearching || result.isError ? null : t("lists.referenceNoMatches")}
+          {isSearching || result?.isError ? null : t("lists.referenceNoMatches")}
         </ComboboxEmpty>
         <ComboboxList>
           {(id: string) => {

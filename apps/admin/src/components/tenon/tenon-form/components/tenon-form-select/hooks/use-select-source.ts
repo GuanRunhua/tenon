@@ -129,7 +129,11 @@ export function useSelectSource<
   } else if (lastPage) {
     const nextPageParam = lastPage.nextPageParam;
     if (nextPageParam === null) {
-      status = options.length === 0 ? "empty" : "end";
+      if (lastPage.isTruncated) {
+        status = "truncated";
+      } else {
+        status = options.length === 0 ? "empty" : "end";
+      }
     } else {
       const nextPageKey = hashKey(
         source.getQueryOptions({ search: settledQuery, pageParam: nextPageParam }).queryKey,

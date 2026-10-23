@@ -3,15 +3,18 @@ import { createContext, useContext } from "react";
 import { DEFAULT_FORM_PRESENTATION } from "#/components/form/form-presentation/hooks/use-form-presentation.ts";
 import type { FormPresentationProfile } from "#/components/form/form-presentation/hooks/use-form-presentation.ts";
 
+import { TENON_AUTO_LABEL_WIDTH_MAX } from "../constants/tenon-form-config.constants.ts";
 import type { TenonDateConfig } from "../types/tenon-form-date.types.ts";
 import type { UploadConfig } from "../types/tenon-form-upload.types.ts";
 
 export type TenonDescriptionConfig =
   | { type?: "text"; position?: "label-block-end" | "control-block-end" }
   | { type: "tooltip"; position?: "label-inline-end" | "control-inline-end" };
-// "auto" sizes horizontal labels to the form's widest natural label, up to a cap.
+// "auto" sizes horizontal labels to their group's widest natural label, up to a cap.
 export type TenonFormConfig = Omit<FormPresentationProfile, "labelWidth"> & {
   labelWidth?: number | "auto";
+  labelGroup?: string;
+  labelWidthMax?: number;
   stepperOrientation?: "horizontal" | "vertical";
   readOnly?: boolean;
   disabled?: boolean;
@@ -36,6 +39,8 @@ export function useTenonFormConfig() {
     layout,
     stepperOrientation: declaration.stepperOrientation ?? "horizontal",
     labelWidth,
+    labelGroup: declaration.labelGroup ?? "",
+    labelWidthMax: declaration.labelWidthMax ?? TENON_AUTO_LABEL_WIDTH_MAX,
     labelAlign: declaration.labelAlign ?? DEFAULT_FORM_PRESENTATION.labelAlign,
     requiredMark: declaration.requiredMark ?? DEFAULT_FORM_PRESENTATION.requiredMark,
     variant: declaration.variant ?? DEFAULT_FORM_PRESENTATION.variant,

@@ -830,6 +830,7 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
       <InputGroup
         ref={controlRoot}
         className="tenon-date-input"
+        data-date-range={isRange && !showTime ? "" : undefined}
         onBlur={onCompoundBlur}
         role={isRange ? "group" : undefined}
         aria-labelledby={controlProps["aria-labelledby"]}

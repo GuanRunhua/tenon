@@ -15,6 +15,7 @@ Applies to web UI code. Library names are examples.
 - Choose form composition by the user's task: a business data-entry and submission flow, such as creating or editing a user or role, uses a form library and its field bindings.
 - Render standalone search, filter, condition-editor and tool inputs with direct UI controls; an input does not itself require a form library, field wrapper or inherited form presentation.
 - Keep a native HTML `form` when it provides useful submission semantics, such as Enter-to-search, without automatically adding form-library state or presentation wrappers.
+- TenonTable Normal filters are a complete config-generated filter form: use TenonForm and the corresponding field members for its shared draft, validation and explicit Search/Clear actions. Configuration still generates the fields; Router/Query retain query ownership. Keyword search, single-column quick filters and condition-editor inputs keep direct controls. This scoped choice does not make every filter input a form.
 - Prefer shadcn components or the library's official controls and registry adapters, retaining their default appearance, interaction and state handling.
 - Use supported component props for size, variant and composition before overriding styles or adding a wrapper.
 - Add wrappers or styling overrides only for a confirmed business requirement, necessary layout or accessibility gap; remove declarations that merely repeat the primitive's defaults.

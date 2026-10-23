@@ -17,7 +17,8 @@ export type SelectListStatus =
   | "loading-more"
   | "page-error"
   | "source-error"
-  | "end";
+  | "end"
+  | "truncated";
 
 // The options the menu shows, with the fields they add for `renderOption`, and its feedback.
 // `search` is the trimmed search those rows answer, which their highlight marks: the typed search

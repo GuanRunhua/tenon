@@ -1,17 +1,22 @@
 import { Tabs } from "@base-ui/react/tabs";
-import { revalidateLogic, useForm, useSelector } from "@tanstack/react-form";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import type { Ref } from "react";
+import { useSelector } from "@tanstack/react-form";
+import { lazy, Suspense, useEffect, useImperativeHandle, useRef, useState } from "react";
+import type { CSSProperties, Ref } from "react";
 import { useTranslation } from "react-i18next";
 import type { Field } from "react-querybuilder";
 
-import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
+import { TENON_FORM_CONTROL_HEIGHTS } from "#/components/tenon/tenon-form/constants/tenon-form-config.constants.ts";
+import { useTenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
+import { useTenonFormDraftRevision } from "#/components/tenon/tenon-form/hooks/use-tenon-form-draft.ts";
+import { useTenonFormScope } from "#/components/tenon/tenon-form/hooks/use-tenon-form-scope.ts";
+import type { TenonFormScope } from "#/components/tenon/tenon-form/hooks/use-tenon-form-scope.ts";
+import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { cn } from "#/lib/utils/class-names.util.ts";
 import { MAX_FILTER_RULES } from "@tenon/contracts";
 import type { FilterFields, FilterTree, SearchConfig } from "@tenon/contracts";
 
-import type { OrdinaryFilterValue, OrdinaryFilterValues } from "../../types/list-search.types.ts";
+import type { OrdinaryFilterValues } from "../../types/list-search.types.ts";
 import { toQueryBuilder, toFilterTree } from "../../utils/filter-tree.util.ts";
 import type { FilterQuery } from "../../utils/filter-tree.util.ts";
 import {
@@ -19,6 +24,8 @@ import {
   toOrdinaryFilterTree,
 } from "../../utils/ordinary-filter.util.ts";
 import { NormalFilterFields } from "./components/normal-filter-fields/normal-filter-fields.tsx";
+import { useNormalFilterForm } from "./hooks/use-normal-filter-form.ts";
+import { createNormalFilterModel, projectNormalFilters } from "./utils/normal-filter-model.util.ts";
 
 const ConditionBuilder = lazy(() => import("./components/condition-builder/condition-builder.tsx"));
 export type FilterMode = "normal" | "builder";
@@ -59,37 +66,24 @@ export function AdvancedFilter<Config extends SearchConfig>({
   onDirtyChange,
 }: AdvancedFilterProps<Config>) {
   const { t } = useTranslation(["common"]);
+  const presentation = useTenonFormConfig();
   const [mode, setMode] = useState<FilterMode>(filter ? "builder" : "normal");
   const [builder, setBuilder] = useState<FilterQuery | undefined>(() =>
     filter ? toQueryBuilder(filter, config.filters) : undefined,
   );
-  const [badNative, setBadNative] = useState<ReadonlySet<string>>(new Set());
+  const [hasDraft, setHasDraft] = useState(false);
   const [hasTransitionError, setHasTransitionError] = useState(false);
-  const [resetKey, setResetKey] = useState(0);
-  const formRef = useRef<HTMLFormElement>(null);
+  const lifecycle = useRef<TenonFormScope>(null);
   const [initialValues] = useState(() => values);
-  const draftValues: Record<string, OrdinaryFilterValue | undefined> = initialValues;
-  const form = useForm({
-    defaultValues: { values: draftValues },
-    validationLogic: revalidateLogic(),
-    validators: {
-      onDynamic: ({ value }) =>
-        toOrdinaryFilterTree(value.values, config).success ? undefined : "incomplete",
-    },
-    onSubmit: ({ value }) => {
-      if (mode === "normal") {
-        if (badNative.size === 0 && toOrdinaryFilterTree(value.values, config).success) {
-          onApplyOrdinary(createOrdinaryFilterSchema(config).parse(value.values));
-        }
-      } else if (builder) {
-        const result = toFilterTree<Config["filters"]>(builder, config.filters);
-        if (result.success) {
-          onApply(result.data);
-        }
-      }
-    },
+  const form = useNormalFilterForm(config, initialValues, (model) => {
+    const ordinary = projectNormalFilters(config.filters, model);
+    if (toOrdinaryFilterTree(ordinary, config).success) {
+      onApplyOrdinary(createOrdinaryFilterSchema(config).parse(ordinary));
+    }
   });
-  const ordinary = useSelector(form.store, (state) => state.values.values);
+  const model = useSelector(form.store, (state) => state.values);
+  const ordinary = projectNormalFilters(config.filters, model);
+  const normalDirty = useSelector(form.store, (state) => !state.isDefaultValue);
   const normalResult = toOrdinaryFilterTree(ordinary, config);
   const builderResult = builder
     ? toFilterTree<Config["filters"]>(builder, config.filters)
@@ -99,18 +93,16 @@ export function AdvancedFilter<Config extends SearchConfig>({
   const builderDirty = builderResult?.success
     ? JSON.stringify(builderResult.data) !== JSON.stringify(initialTree)
     : Boolean(builder?.rules.length || initialTree);
-  const dirty =
-    badNative.size > 0 ||
-    (mode === "normal" ? JSON.stringify(ordinary) !== JSON.stringify(initialValues) : builderDirty);
+  const dirty = hasDraft || (mode === "normal" ? normalDirty : builderDirty);
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
   const valid =
-    mode === "normal"
-      ? badNative.size === 0 && normalResult.success
-      : builderResult?.success === true;
+    mode === "normal" ? !hasDraft && normalResult.success : builderResult?.success === true;
   // Reset native controls as well as field values, including partial parts with an empty exposed value.
   function resetDraft(clear: boolean) {
-    formRef.current?.reset();
-    form.setFieldValue("values", clear ? {} : initialValues);
+    lifecycle.current?.reset();
+    form.reset(createNormalFilterModel(config.filters, clear ? {} : initialValues), {
+      keepDefaultValues: true,
+    });
     let nextBuilder: FilterQuery | undefined;
     if (clear) {
       nextBuilder = toQueryBuilder(undefined, config.filters);
@@ -118,13 +110,18 @@ export function AdvancedFilter<Config extends SearchConfig>({
       nextBuilder = toQueryBuilder(filter, config.filters);
     }
     setBuilder(nextBuilder);
-    setBadNative(new Set());
     setHasTransitionError(false);
-    setResetKey((key) => key + 1);
     if (!clear) {
       setMode(filter ? "builder" : "normal");
     }
   }
+  const footerStyle: CSSProperties & { "--form-control-height": string } = {
+    "--form-control-height": TENON_FORM_CONTROL_HEIGHTS[presentation.size],
+  };
+  const footerActionClassName =
+    mode === "normal"
+      ? "h-[var(--form-control-height)] pointer-coarse:min-h-11"
+      : "h-10 pointer-coarse:h-11";
   return (
     <section
       ref={ref}
@@ -136,88 +133,78 @@ export function AdvancedFilter<Config extends SearchConfig>({
         "forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight] forced-colors:focus-visible:outline-solid",
       )}
     >
-      <form
-        id={`${id}-form`}
-        ref={formRef}
-        onSubmit={(event) => {
-          event.preventDefault();
-          void form.handleSubmit();
+      <Tabs.Root
+        value={mode}
+        onValueChange={(next: unknown, details) => {
+          if (next === "builder" && mode === "normal") {
+            const result = toOrdinaryFilterTree(
+              projectNormalFilters(config.filters, form.store.get().values),
+              config,
+            );
+            if (lifecycle.current?.checkDrafts().size || !result.success) {
+              details.cancel();
+              setHasTransitionError(true);
+              return;
+            }
+            setBuilder(toQueryBuilder(result.data, config.filters));
+          } else if (next === "normal" && filter) {
+            lifecycle.current?.reset();
+            form.reset(createNormalFilterModel(config.filters, {}), { keepDefaultValues: true });
+          }
+          if (next === "normal" || next === "builder") {
+            setHasTransitionError(false);
+            setMode(next);
+          }
         }}
       >
-        <Tabs.Root
-          value={mode}
-          onValueChange={(next: unknown, details) => {
-            if (next === "builder" && mode === "normal") {
-              if (
-                !normalResult.success ||
-                badNative.size > 0 ||
-                formRef.current?.reportValidity() === false
-              ) {
-                details.cancel();
-                setHasTransitionError(true);
-                return;
-              }
-              setBuilder(toQueryBuilder(normalResult.data, config.filters));
-            } else if (next === "normal" && filter) {
-              form.setFieldValue("values", {});
-              setBadNative(new Set());
-              setResetKey((key) => key + 1);
-            }
-            if (next === "normal" || next === "builder") {
-              setHasTransitionError(false);
-              setMode(next);
-            }
-          }}
+        <Tabs.List
+          activateOnFocus
+          aria-label={t("lists.filterMode")}
+          className="mb-5 flex flex-wrap gap-1 border-b"
         >
-          <Tabs.List
-            activateOnFocus
-            aria-label={t("lists.filterMode")}
-            className="mb-5 flex flex-wrap gap-1 border-b"
-          >
-            {[
-              { value: "normal", label: t("lists.normalFilters") },
-              { value: "builder", label: t("lists.conditionBuilder") },
-            ].map((tab) => (
-              <Tabs.Tab
-                key={tab.value}
-                type="button"
-                data-form-action=""
-                value={tab.value}
-                className={cn(
-                  "min-h-10 border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground pointer-coarse:min-h-11 data-active:border-primary data-active:text-primary",
-                  "outline-ring focus-visible:outline-2 focus-visible:-outline-offset-2 forced-colors:focus-visible:outline-[Highlight] forced-colors:data-active:border-[Highlight]",
-                )}
-              >
-                {tab.label}
-              </Tabs.Tab>
-            ))}
-          </Tabs.List>
-          <Tabs.Panel value="normal" className="@container/normal-filter">
-            <FormPresentation profile={{ layout: "inline" }} className="contents">
-              <NormalFilterFields
-                key={resetKey}
-                config={config}
-                fields={definition}
-                values={ordinary}
-                onChange={(next) => form.setFieldValue("values", next)}
-                labelField={labelField}
-                labelValue={labelValue}
-                valueGroups={valueGroups}
-                onValidityChange={(name, valid) =>
-                  setBadNative((current) => {
-                    const next = new Set(current);
-                    if (valid) {
-                      next.delete(name);
-                    } else {
-                      next.add(name);
-                    }
-                    return next;
-                  })
+          {[
+            { value: "normal", label: t("lists.normalFilters") },
+            { value: "builder", label: t("lists.conditionBuilder") },
+          ].map((tab) => (
+            <Tabs.Tab
+              key={tab.value}
+              type="button"
+              data-form-action=""
+              value={tab.value}
+              className={cn(
+                "min-h-10 border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground pointer-coarse:min-h-11 data-active:border-primary data-active:text-primary",
+                "outline-ring focus-visible:outline-2 focus-visible:-outline-offset-2 forced-colors:focus-visible:outline-[Highlight] forced-colors:data-active:border-[Highlight]",
+              )}
+            >
+              {tab.label}
+            </Tabs.Tab>
+          ))}
+        </Tabs.List>
+        <Tabs.Panel value="normal" keepMounted className="@container/normal-filter">
+          <TenonForm id={`${id}-normal-form`} form={form}>
+            <FilterDraftLifecycle store={form.store} ref={lifecycle} onDraftChange={setHasDraft} />
+            <NormalFilterFields
+              form={form}
+              fields={definition}
+              labelField={labelField}
+              labelValue={labelValue}
+              valueGroups={valueGroups}
+            />
+          </TenonForm>
+        </Tabs.Panel>
+        <Tabs.Panel value="builder">
+          <form
+            id={`${id}-builder-form`}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (builder) {
+                const result = toFilterTree<Config["filters"]>(builder, config.filters);
+                if (result.success) {
+                  onApply(result.data);
                 }
-              />
-            </FormPresentation>
-          </Tabs.Panel>
-          <Tabs.Panel value="builder">
+              }
+            }}
+          >
             {builder && (
               <Suspense fallback={<output>{t("lists.loading")}</output>}>
                 <ConditionBuilder
@@ -229,52 +216,73 @@ export function AdvancedFilter<Config extends SearchConfig>({
                 />
               </Suspense>
             )}
-          </Tabs.Panel>
-        </Tabs.Root>
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-sm text-muted-foreground">
-            {mode === "builder" && <p>{t("lists.limit", { count: MAX_FILTER_RULES })}</p>}
-            {(!valid || hasTransitionError) && (
-              <output className="mt-1 text-destructive">
-                {t(mode === "builder" ? "lists.incomplete" : "lists.incompleteFilters")}
-              </output>
-            )}
-          </div>
-          <FormPresentation profile={{ layout: "inline" }} className="flex flex-wrap gap-2">
-            {dirty && (
-              <Button
-                type="button"
-                data-form-action=""
-                variant="ghost"
-                className="h-10 pointer-coarse:h-11"
-                onClick={() => resetDraft(false)}
-              >
-                {t("lists.discardFilters")}
-              </Button>
-            )}
+          </form>
+        </Tabs.Panel>
+      </Tabs.Root>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="text-sm text-muted-foreground">
+          {mode === "builder" && <p>{t("lists.limit", { count: MAX_FILTER_RULES })}</p>}
+          {(!valid || hasTransitionError) && (
+            <output className="mt-1 text-destructive">
+              {t(mode === "builder" ? "lists.incomplete" : "lists.incompleteFilters")}
+            </output>
+          )}
+        </div>
+        <div
+          className="ml-auto flex flex-wrap gap-2"
+          style={mode === "normal" ? footerStyle : undefined}
+        >
+          {dirty && (
             <Button
               type="button"
               data-form-action=""
-              variant="outline"
-              className="h-10 pointer-coarse:h-11"
-              onClick={() => {
-                resetDraft(true);
-                onClear(mode);
-              }}
+              variant="ghost"
+              className={footerActionClassName}
+              onClick={() => resetDraft(false)}
             >
-              {t("lists.clear")}
+              {t("lists.discardFilters")}
             </Button>
-            <Button
-              data-form-action=""
-              type="submit"
-              className="h-10 pointer-coarse:h-11"
-              disabled={!valid}
-            >
-              {t(mode === "normal" ? "lists.search" : "lists.apply")}
-            </Button>
-          </FormPresentation>
+          )}
+          <Button
+            type="button"
+            data-form-action=""
+            variant="outline"
+            className={footerActionClassName}
+            onClick={() => {
+              resetDraft(true);
+              onClear(mode);
+            }}
+          >
+            {t("lists.clear")}
+          </Button>
+          <Button
+            data-form-action=""
+            type="submit"
+            form={`${id}-${mode}-form`}
+            className={footerActionClassName}
+            disabled={!valid}
+          >
+            {t(mode === "normal" ? "lists.search" : "lists.apply")}
+          </Button>
         </div>
-      </form>
+      </div>
     </section>
   );
+}
+
+type FilterDraftLifecycleProps = {
+  store: object;
+  ref: Ref<TenonFormScope>;
+  onDraftChange: (hasDraft: boolean) => void;
+};
+
+// The workflow observes native control drafts; it never copies their ordinary values or errors.
+function FilterDraftLifecycle({ store, ref, onDraftChange }: FilterDraftLifecycleProps) {
+  const scope = useTenonFormScope(store);
+  const revision = useTenonFormDraftRevision(store);
+  useImperativeHandle(ref, () => scope, [scope]);
+  useEffect(() => {
+    onDraftChange(scope.hasAnyDraft());
+  }, [scope, revision, onDraftChange]);
+  return null;
 }

@@ -43,8 +43,8 @@ export type TenonFormScope = {
   registerReset: (listener: () => void) => () => void;
   registerPresentation: (name: string, presentation: FieldPresentation) => () => void;
   // Rows with an automatic label width report their natural width and share the capped maximum.
-  registerLabelWidth: (name: string, width: number) => () => void;
-  autoLabelWidth: number;
+  registerLabelWidth: (name: string, width: number, group: string) => () => void;
+  autoLabelWidths: ReadonlyMap<string, number>;
   registerDraft: (name: string, probe: FieldDraftProbe) => FormDraftRegistration;
   // Local-only changes invalidate workflow readers without copying field/model state.
   getDraftRevision: () => number;

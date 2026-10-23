@@ -6,10 +6,9 @@ import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
-import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
+import { TenonFormConfigProvider } from "#/components/tenon/tenon-form/components/tenon-form-config-provider/tenon-form-config-provider.tsx";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
-import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
-import { createSearchConfig, VALUE_TYPES } from "@tenon/contracts";
+import { createSearchConfig, FILTER_TEXT_MAX_LENGTH, VALUE_TYPES } from "@tenon/contracts";
 import type { FilterTree } from "@tenon/contracts";
 
 import type { OrdinaryFilterValues } from "../../types/list-search.types.ts";
@@ -47,12 +46,25 @@ const LABELS = {
 let root: Root | undefined;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    },
+  );
   vi.stubEnv("TZ", "Australia/Sydney");
+  vi.stubGlobal("matchMedia", (media: string) => ({
+    media,
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
 });
 afterEach(async () => {
   await act(async () => root?.unmount());
   root = undefined;
-  applyAccountAppearance(null);
   document.body.replaceChildren();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -68,6 +80,7 @@ async function mountFilter(
   const onApply = vi.fn<(values: OrdinaryFilterValues<typeof CONFIG>) => void>();
   const onApplyBuilder = vi.fn<(tree: FilterTree<typeof FIELDS>) => void>();
   const onClear = vi.fn<() => void>();
+  const onDirty = vi.fn<(dirty: boolean) => void>();
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -91,7 +104,7 @@ async function mountFilter(
           }
           return String(value);
         }}
-        onDirtyChange={() => {}}
+        onDirtyChange={onDirty}
         definition={FIELDS}
         fields={createQueryBuilderFields(FIELDS, LABELS, (operator) => operator)}
         onApply={onApplyBuilder}
@@ -103,11 +116,13 @@ async function mountFilter(
   await act(async () =>
     root?.render(
       <I18nextProvider i18n={i18n}>
-        <FilterView />
+        <TenonFormConfigProvider date={{ format: "yyyy-MM-dd" }}>
+          <FilterView />
+        </TenonFormConfigProvider>
       </I18nextProvider>,
     ),
   );
-  return { container, i18n, onApply, onApplyBuilder, onClear };
+  return { container, i18n, onApply, onApplyBuilder, onClear, onDirty };
 }
 
 // Native value events exercise Base UI inputs rather than modifying React state directly.
@@ -123,12 +138,25 @@ async function fill(input: Element | null, value: string) {
 
 // Native select actions preserve the real portal and multiselect behavior.
 async function choose(label: string, value: string) {
-  const trigger = document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  const native = [...document.querySelectorAll<HTMLInputElement>('input[role="combobox"]')].find(
+    (input) => input.labels?.[0]?.textContent?.replaceAll("\u2060", "").replace(/:$/, "") === label,
+  );
+  const trigger =
+    native ?? document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
   if (!trigger) {
     throw new Error(`Expected select: ${label}`);
   }
   if (trigger.getAttribute("aria-expanded") !== "true") {
-    await act(async () => trigger.click());
+    await act(async () => {
+      trigger.focus();
+      if (native) {
+        trigger.dispatchEvent(
+          new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }),
+        );
+      } else {
+        trigger.click();
+      }
+    });
   }
   const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
     (item) => item.textContent === value,
@@ -138,7 +166,9 @@ async function choose(label: string, value: string) {
   }
   await act(async () => option.click());
   await act(async () =>
-    trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+    trigger.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+    ),
   );
 }
 
@@ -153,198 +183,83 @@ function button(container: HTMLElement, text: string) {
   return target;
 }
 
-// The normal date field opens its actual portalled editor; closed fields mount no native inputs.
+// Real member names identify their typed dictionary; raw business keys never become native paths.
+function input(kind: "text" | "number") {
+  const element = document.querySelector<HTMLInputElement>(`input[name^="${kind}."]`);
+  if (!element) {
+    throw new Error(`Missing ${kind} member`);
+  }
+  return element;
+}
+function date(bound: "from" | "to") {
+  const element = document.querySelector<HTMLInputElement>(
+    `[data-date-range] input[name$=".${bound}"]`,
+  );
+  if (!element) {
+    throw new Error(`Missing ${bound} endpoint`);
+  }
+  return element;
+}
 async function openDateRange(container: HTMLElement) {
   const trigger = container.querySelector<HTMLButtonElement>(
-    'button[aria-label^="Created at date range"]',
+    '[data-date-range] button[aria-label="Open calendar"]',
   );
   if (!trigger) {
-    throw new Error("Expected a single date-range trigger");
+    throw new Error("Expected native compound range calendar");
   }
-  if (trigger.getAttribute("aria-expanded") !== "true") {
-    await act(async () => trigger.click());
-  }
+  await act(async () => trigger.click());
   const popup = document.querySelector<HTMLElement>('[data-slot="popover-content"]');
   if (!popup) {
-    throw new Error("Expected the range calendar popup");
+    throw new Error("Expected native calendar popup");
   }
   return popup;
 }
 
-it("uses one date range control and changes only the draft when selecting the real calendar", async () => {
-  const fixture = await mountFilter({ createdAt: { from: "2026-10-03" } });
-  expect(
-    fixture.container.querySelectorAll('button[aria-label^="Created at date range"]'),
-  ).toHaveLength(1);
-  expect(document.querySelector('input[type="date"]')).toBeNull();
-  const popup = await openDateRange(fixture.container);
-  expect(popup.getAttribute("role")).toBe("dialog");
-  expect(popup.querySelector('[data-slot="calendar"]')).not.toBeNull();
-  const sameDay = popup.querySelector<HTMLButtonElement>('td[data-day="2026-10-03"] button');
-  if (!sameDay) {
-    throw new Error("Expected October 3 in the visible calendar");
-  }
-  await act(async () => sameDay.click());
-  expect(popup.querySelector<HTMLInputElement>('input[aria-label="Created at from"]')?.value).toBe(
-    "2026-10-03",
-  );
-  expect(popup.querySelector<HTMLInputElement>('input[aria-label="Created at to"]')?.value).toBe(
-    "2026-10-03",
-  );
-  expect(fixture.onApply).not.toHaveBeenCalled();
-  const trigger = fixture.container.querySelector<HTMLButtonElement>(
-    'button[aria-label^="Created at date range"]',
-  );
-  await act(async () =>
-    popup.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
-  );
-  expect(document.activeElement).toBe(trigger);
-  await act(async () => button(fixture.container, "Search").click());
-  expect(fixture.onApply).toHaveBeenLastCalledWith({
-    createdAt: { from: "2026-10-03", to: "2026-10-03" },
+async function applySearch(fixture: Awaited<ReturnType<typeof mountFilter>>) {
+  const calls = fixture.onApply.mock.calls.length;
+  await act(async () => {
+    button(fixture.container, "Search").click();
+    await new Promise((resolve) => setTimeout(resolve, 10));
   });
-});
+  await vi.waitFor(() => expect(fixture.onApply).toHaveBeenCalledTimes(calls + 1));
+}
 
-it("completes an existing upper-only bound by selecting an earlier calendar day", async () => {
-  const fixture = await mountFilter({ createdAt: { to: "2026-10-08" } });
-  const popup = await openDateRange(fixture.container);
-  expect(popup.querySelector<HTMLInputElement>('input[aria-label="Created at from"]')?.value).toBe(
-    "",
-  );
-  const day = popup.querySelector<HTMLButtonElement>('td[data-day="2026-10-03"] button');
-  if (!day) {
-    throw new Error("Expected the earlier calendar day");
-  }
-  await act(async () => day.click());
-  expect(popup.querySelector<HTMLInputElement>('input[aria-label="Created at to"]')?.value).toBe(
-    "2026-10-08",
-  );
-  expect(fixture.onApply).not.toHaveBeenCalled();
-  await act(async () => button(fixture.container, "Search").click());
-  expect(fixture.onApply).toHaveBeenLastCalledWith({
-    createdAt: { from: "2026-10-03", to: "2026-10-08" },
-  });
-});
-
-it("retains partial native dates across popup close/reopen and keeps the whole draft invalid", async () => {
+it("generates one native form and preserves zero, false and a real empty enum value", async () => {
   const fixture = await mountFilter();
-  await fill(fixture.container.querySelector('input[type="text"]'), "Ada");
-  const popup = await openDateRange(fixture.container);
-  const date = popup.querySelector<HTMLInputElement>('input[aria-label="Created at from"]');
-  if (!date) {
-    throw new Error("Expected the native lower bound");
-  }
-  vi.spyOn(ValidityState.prototype, "badInput", "get").mockReturnValue(true);
-  await act(async () =>
-    date.dispatchEvent(new KeyboardEvent("keyup", { key: "2", bubbles: true })),
-  );
-  await act(async () =>
-    popup.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
-  );
-  expect(popup.getAttribute("aria-hidden")).toBe("true");
-  expect(popup.hasAttribute("inert")).toBe(true);
-  expect(date.isConnected).toBe(true);
-  const reopened = await openDateRange(fixture.container);
-  expect(reopened.querySelector('input[aria-label="Created at from"]')).toBe(date);
-  expect(button(fixture.container, "Search").disabled).toBe(true);
-  expect(fixture.onApply).not.toHaveBeenCalled();
-});
-
-it("clears only the range and preserves an unfinished number without resetting the parent form", async () => {
-  const fixture = await mountFilter();
-  await fill(fixture.container.querySelector('input[type="text"]'), "Ada");
-  const popup = await openDateRange(fixture.container);
-  await fill(popup.querySelector('input[aria-label="Created at from"]'), "2026-10-03");
-  const number = fixture.container.querySelector<HTMLInputElement>('input[type="number"]');
-  if (!number) {
-    throw new Error("Expected the numeric sibling");
-  }
-  vi.spyOn(ValidityState.prototype, "badInput", "get").mockReturnValue(true);
-  await act(async () =>
-    number.dispatchEvent(new InputEvent("input", { bubbles: true, data: "-" })),
-  );
-  const reset = vi.spyOn(HTMLFormElement.prototype, "reset");
-  await openDateRange(fixture.container);
-  await act(async () => button(popup, "Clear range").click());
-  expect(reset).not.toHaveBeenCalled();
-  expect(button(fixture.container, "Search").disabled).toBe(true);
-  expect(fixture.onClear).not.toHaveBeenCalled();
-  await act(async () => button(fixture.container, "Condition builder").click());
-  expect(fixture.container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe(
-    "Normal filters",
-  );
-  expect(fixture.container.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe(
-    "Ada",
-  );
-  expect(fixture.container.querySelector<HTMLInputElement>('input[type="number"]')?.value).toBe("");
-  expect(button(fixture.container, "Search").disabled).toBe(true);
-});
-
-it("translates an open calendar while retaining native editing focus and the range draft", async () => {
-  const fixture = await mountFilter();
-  const popup = await openDateRange(fixture.container);
-  const from = popup.querySelector<HTMLInputElement>('input[aria-label="Created at from"]');
-  await act(async () => from?.focus());
-  await fill(from, "2026-10-03");
-  expect(document.activeElement).toBe(from);
-  await act(async () => fixture.i18n.changeLanguage("zh-CN"));
-  expect(document.activeElement).toBe(from);
-  expect(from?.getAttribute("aria-label")).toBe("Created at开始日期");
-  expect(popup.querySelector('button[aria-label="前往下个月"]')).not.toBeNull();
-  expect(from?.value).toBe("2026-10-03");
-  expect(fixture.onApply).not.toHaveBeenCalled();
-});
-
-it("generates labeled controls, retaining number zero, false and an actual empty enum value", async () => {
-  const fixture = await mountFilter();
+  expect(fixture.container.querySelectorAll("form")).toHaveLength(1);
+  expect(fixture.container.querySelectorAll("[data-date-range]")).toHaveLength(1);
   expect(button(fixture.container, "Search").disabled).toBe(false);
-  expect(fixture.container.textContent).not.toContain("Up to 10 rules in two levels.");
-  expect(fixture.container.textContent).not.toContain("Complete each rule before applying.");
-  const name = fixture.container.querySelector<HTMLInputElement>('input[type="text"]');
-  expect(name?.labels?.[0]?.textContent).toBe("Name:");
-  await fill(fixture.container.querySelector('input[type="number"]'), "0");
+  await fill(input("number"), "0");
   await choose("Enabled", "No");
   await choose("State", "Empty state");
   expect(fixture.onApply).not.toHaveBeenCalled();
-  await act(async () => button(fixture.container, "Search").click());
-  expect(fixture.onApply).toHaveBeenLastCalledWith({
-    amount: 0,
-    enabled: false,
-    state: [""],
-  });
+  await applySearch(fixture);
+  expect(fixture.onApply).toHaveBeenLastCalledWith({ amount: 0, enabled: false, state: [""] });
   await choose("State", "Empty state");
-  await act(async () => button(fixture.container, "Search").click());
-  expect(fixture.onApply.mock.calls.at(-1)?.[0]).toStrictEqual({ amount: 0, enabled: false });
+  expect(button(fixture.container, "Search").disabled).toBe(false);
+  await applySearch(fixture);
+  expect(fixture.onApply).toHaveBeenLastCalledWith({ amount: 0, enabled: false });
 });
 
-it("applies single date bounds/ranges through the calendar protocol and rejects reversed/profile-invalid dates", async () => {
+it("uses independently optional date bounds and keeps calendar-to-instant conversion unchanged", async () => {
   const fixture = await mountFilter();
-  const popup = await openDateRange(fixture.container);
-  const from = popup.querySelector('input[aria-label="Created at from"]');
-  const to = popup.querySelector('input[aria-label="Created at to"]');
-  await fill(from, "2026-10-03");
-  await act(async () => button(fixture.container, "Search").click());
-  expect(fixture.onApply).toHaveBeenLastCalledWith({
-    createdAt: { from: "2026-10-03" },
-  });
-  await fill(from, "");
-  await fill(to, "2026-10-04");
-  await act(async () => button(fixture.container, "Search").click());
-  expect(fixture.onApply).toHaveBeenLastCalledWith({
-    createdAt: { to: "2026-10-04" },
-  });
-  await fill(from, "2026-10-03");
-  await act(async () => button(fixture.container, "Search").click());
-  const tree = fixture.onApply.mock.calls.at(-1)?.[0];
-  expect(tree).toStrictEqual({ createdAt: { from: "2026-10-03", to: "2026-10-04" } });
-  if (!tree) {
-    throw new Error("Expected committed calendar range");
+  await fill(date("from"), "2026-10-03");
+  await applySearch(fixture);
+  expect(fixture.onApply).toHaveBeenLastCalledWith({ createdAt: { from: "2026-10-03" } });
+  await fill(date("from"), "");
+  await fill(date("to"), "2026-10-04");
+  expect(button(fixture.container, "Search").disabled).toBe(false);
+  await applySearch(fixture);
+  expect(fixture.onApply).toHaveBeenCalledTimes(2);
+  expect(fixture.onApply).toHaveBeenLastCalledWith({ createdAt: { to: "2026-10-04" } });
+  await fill(date("from"), "2026-10-03");
+  await applySearch(fixture);
+  const ordinary = fixture.onApply.mock.calls.at(-1)?.[0];
+  const tree = toOrdinaryFilterTree(ordinary, CONFIG);
+  if (!tree.success || !tree.data) {
+    throw new Error("Expected complete range");
   }
-  const expression = toOrdinaryFilterTree(tree, CONFIG);
-  if (!expression.success || !expression.data) {
-    throw new Error("Expected a valid ordinary range");
-  }
-  expect(toInstantFilterTree(expression.data, FIELDS)).toStrictEqual({
+  expect(toInstantFilterTree(tree.data, FIELDS)).toStrictEqual({
     combinator: "and",
     rules: [
       {
@@ -354,165 +269,141 @@ it("applies single date bounds/ranges through the calendar protocol and rejects 
       },
     ],
   });
-  await fill(from, "2026-10-05");
+  await fill(date("from"), "2026-10-05");
   expect(button(fixture.container, "Search").disabled).toBe(true);
-  expect(
-    fixture.container
-      .querySelector('button[aria-label^="Created at date range"]')
-      ?.getAttribute("aria-invalid"),
-  ).toBe("true");
-  expect(from?.getAttribute("aria-invalid")).toBe("true");
-  expect(fixture.container.textContent).toContain("Enter a valid value.");
-  expect(fixture.onApply).toHaveBeenCalledTimes(3);
-  await fill(to, "");
-  await fill(from, "0001-01-01");
-  expect(button(fixture.container, "Search").disabled).toBe(true);
+  await act(async () => button(fixture.container, "Condition builder").click());
+  expect(button(fixture.container, "Normal filters").getAttribute("aria-selected")).toBe("true");
   expect(fixture.onApply).toHaveBeenCalledTimes(3);
 });
 
-it("keeps normal editing focus through translation and uses keyboard tabs with the same draft", async () => {
-  const fixture = await mountFilter();
-  const name = fixture.container.querySelector<HTMLInputElement>('input[type="text"]');
-  await fill(name, "Ada");
-  await act(async () => name?.focus());
+it("localizes the native summary when ordinary filter validation rejects the model", async () => {
+  const fixture = await mountFilter({ name: "x".repeat(FILTER_TEXT_MAX_LENGTH + 1) });
   await act(async () => fixture.i18n.changeLanguage("zh-CN"));
-  expect(document.activeElement).toBe(name);
-  expect(name?.value).toBe("Ada");
-  const normalTab = button(fixture.container, "常规筛选");
-  await act(async () => normalTab.focus());
   await act(async () =>
-    normalTab.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })),
+    fixture.container
+      .querySelector("form")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })),
   );
-  const builderTab = button(fixture.container, "条件组合");
-  expect(document.activeElement).toBe(builderTab);
-  expect(builderTab.getAttribute("aria-selected")).toBe("true");
-  expect(fixture.container.textContent).toContain("最多 10 条规则、两层分组。");
   await vi.waitFor(() =>
-    expect(fixture.container.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe(
-      "Ada",
-    ),
+    expect(
+      [...fixture.container.querySelectorAll('[data-slot="form-summary"] li')].map(
+        (item) => item.textContent,
+      ),
+    ).toContain(fixture.i18n.t("common:lists.incompleteFilters")),
   );
-  await act(async () => button(fixture.container, "清除筛选").click());
-  expect(fixture.onClear).toHaveBeenCalledOnce();
-  expect(button(fixture.container, "应用").disabled).toBe(true);
-});
-
-it("keeps an unfinished native number invalid instead of applying only its valid sibling", async () => {
-  const fixture = await mountFilter();
-  await fill(fixture.container.querySelector('input[type="text"]'), "Ada");
-  const number = fixture.container.querySelector<HTMLInputElement>('input[type="number"]');
-  await fill(number, "1");
-  vi.spyOn(ValidityState.prototype, "badInput", "get").mockReturnValue(true);
-  await fill(number, "");
-  expect(button(fixture.container, "Search").disabled).toBe(true);
-  await act(async () => button(fixture.container, "Search").click());
   expect(fixture.onApply).not.toHaveBeenCalled();
 });
 
 it.each(["from", "to"] as const)(
-  "keeps an unfinished native date %s invalid through the mode switch",
+  "blocks stale Search and transfer for unfinished %s text, then retires it on an equal-value Clear",
   async (bound) => {
     const fixture = await mountFilter();
-    await fill(fixture.container.querySelector('input[type="text"]'), "Ada");
-    const popup = await openDateRange(fixture.container);
-    const date = popup.querySelector(`input[aria-label="Created at ${bound}"]`);
-    await fill(date, "2026-10-08");
-    vi.spyOn(ValidityState.prototype, "badInput", "get").mockReturnValue(true);
-    await fill(date, "");
+    await fill(input("text"), "Ada");
+    const endpoint = date(bound);
+    await fill(endpoint, "2026-");
+    expect(endpoint.value).toBe("2026-");
     expect(button(fixture.container, "Search").disabled).toBe(true);
-    await act(async () => button(fixture.container, "Condition builder").click());
-    expect(button(fixture.container, "Search").disabled).toBe(true);
-    await act(async () => button(fixture.container, "Search").click());
-    expect(fixture.onApply).not.toHaveBeenCalled();
-  },
-);
-
-const INCOMPLETE_INPUTS = [
-  ['input[aria-label="Created at from"]', "02"],
-  ['input[aria-label="Created at to"]', "02"],
-  ['input[type="number"]', "-"],
-  ['input[type="number"]', "1e"],
-] as const;
-
-it.each(INCOMPLETE_INPUTS)(
-  "records native input on %s when %s leaves the exposed value empty",
-  async (selector, text) => {
-    expect(INCOMPLETE_INPUTS).toHaveLength(4);
-    const fixture = await mountFilter();
-    await fill(fixture.container.querySelector('input[type="text"]'), "Ada");
-    const editor = selector.includes("Created at")
-      ? await openDateRange(fixture.container)
-      : fixture.container;
-    const input = editor.querySelector<HTMLInputElement>(selector);
-    if (!input) {
-      throw new Error("Expected native filter input");
-    }
-    expect(input.value).toBe("");
-    expect(button(fixture.container, "Search").disabled).toBe(false);
-    vi.spyOn(ValidityState.prototype, "badInput", "get").mockReturnValue(true);
-    // Native date/number parts can change while value stays empty, so React change never fires.
+    expect(fixture.onDirty).toHaveBeenLastCalledWith(true);
     await act(async () =>
-      input.dispatchEvent(
-        new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }),
-      ),
+      fixture.container
+        .querySelector("form")
+        ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })),
     );
-    expect(input.value).toBe("");
-    expect(button(fixture.container, "Search").disabled).toBe(true);
-    await act(async () => button(fixture.container, "Condition builder").click());
-    expect(button(fixture.container, "Search").disabled).toBe(true);
-    await act(async () => button(fixture.container, "Search").click());
     expect(fixture.onApply).not.toHaveBeenCalled();
+    await act(async () => button(fixture.container, "Condition builder").click());
+    expect(button(fixture.container, "Normal filters").getAttribute("aria-selected")).toBe("true");
+    expect(endpoint.value).toBe("2026-");
+    await act(async () => button(fixture.container, "Clear filters").click());
+    expect(date(bound).value).toBe("");
+    expect(input("text").value).toBe("");
+    expect(button(fixture.container, "Search").disabled).toBe(false);
+    expect(fixture.onClear).toHaveBeenCalledOnce();
+    expect(fixture.onDirty).toHaveBeenLastCalledWith(false);
   },
 );
 
-it.each([
-  ["from", "keyup"],
-  ["to", "keyup"],
-  ["from", "focusout"],
-  ["to", "focusout"],
-] as const)("records an incomplete date %s using only %s", async (bound, eventType) => {
-  const fixture = await mountFilter();
-  await fill(fixture.container.querySelector('input[type="text"]'), "Ada");
-  const popup = await openDateRange(fixture.container);
-  const date = popup.querySelector<HTMLInputElement>(`input[aria-label="Created at ${bound}"]`);
-  if (!date) {
-    throw new Error("Expected native date input");
-  }
-  expect(date.value).toBe("");
-  vi.spyOn(ValidityState.prototype, "badInput", "get").mockReturnValue(true);
-  // Blink date parts can emit only keyup/blur while the exposed value remains empty.
+it("blocks unfinished numeric text through submit and transfer and restores its semantic baseline on Discard", async () => {
+  const fixture = await mountFilter({ name: "Applied", amount: 0 });
+  await fill(input("text"), "Draft");
+  await fill(input("number"), "-");
+  expect(input("number").value).toBe("-");
+  expect(button(fixture.container, "Search").disabled).toBe(true);
   await act(async () =>
-    date.dispatchEvent(
-      eventType === "keyup"
-        ? new KeyboardEvent("keyup", { key: "2", bubbles: true })
-        : new FocusEvent("focusout", { bubbles: true }),
-    ),
+    fixture.container
+      .querySelector("form")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })),
   );
-  expect(button(fixture.container, "Search").disabled).toBe(true);
-  await act(async () => button(fixture.container, "Condition builder").click());
-  expect(button(fixture.container, "Search").disabled).toBe(true);
   expect(fixture.onApply).not.toHaveBeenCalled();
+  await act(async () => button(fixture.container, "Condition builder").click());
+  expect(button(fixture.container, "Normal filters").getAttribute("aria-selected")).toBe("true");
+  await act(async () => button(fixture.container, "Discard draft").click());
+  expect(input("number").value).toBe("0");
+  expect(input("text").value).toBe("Applied");
+  expect(button(fixture.container, "Search").disabled).toBe(false);
+  expect(fixture.onDirty).toHaveBeenLastCalledWith(false);
 });
 
-it("resets native partial controls when explicitly clearing the filter draft", async () => {
-  const fixture = await mountFilter();
-  await fill(fixture.container.querySelector('input[type="text"]'), "Ada");
-  const popup = await openDateRange(fixture.container);
-  const date = popup.querySelector<HTMLInputElement>('input[type="date"]');
-  if (!date) {
-    throw new Error("Expected native date input");
-  }
-  expect(date.form).toBe(fixture.container.querySelector("form"));
-  vi.spyOn(ValidityState.prototype, "badInput", "get").mockReturnValue(true);
-  await act(async () =>
-    date.dispatchEvent(new KeyboardEvent("keyup", { key: "2", bubbles: true })),
+it("clears only the combined range and leaves an unfinished numeric sibling untouched", async () => {
+  const fixture = await mountFilter({ createdAt: { from: "2026-10-03" } });
+  await fill(input("number"), "-");
+  const clear = fixture.container.querySelector<HTMLButtonElement>(
+    '[data-date-range] button[aria-label="Clear dates"]',
   );
-  const reset = vi.spyOn(HTMLFormElement.prototype, "reset");
-  await act(async () => button(fixture.container, "Clear filters").click());
-  expect(reset).toHaveBeenCalledOnce();
-  expect(fixture.onClear).toHaveBeenCalledOnce();
-  expect(button(fixture.container, "Search").disabled).toBe(false);
-  expect(fixture.container.textContent).not.toContain("Enter a valid value.");
+  if (!clear) {
+    throw new Error("Expected native range Clear");
+  }
+  await act(async () => clear.click());
+  expect(date("from").value).toBe("");
+  expect(input("number").value).toBe("-");
+  expect(button(fixture.container, "Search").disabled).toBe(true);
+  expect(fixture.onClear).not.toHaveBeenCalled();
+});
+
+it("keeps field identity, draft and focus through translation, and transfers the latest values without querying", async () => {
+  const fixture = await mountFilter();
+  const name = input("text");
+  await fill(name, "Ada");
+  await act(async () => name.focus());
+  await act(async () => fixture.i18n.changeLanguage("zh-CN"));
+  expect(input("text")).toBe(name);
+  expect(document.activeElement).toBe(name);
+  expect(name.value).toBe("Ada");
+  await act(async () => fixture.i18n.changeLanguage("en"));
+  const normal = button(fixture.container, "Normal filters");
+  await act(async () => {
+    normal.focus();
+    normal.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }),
+    );
+  });
+  expect(document.activeElement).toBe(button(fixture.container, "Condition builder"));
+  expect(button(fixture.container, "Condition builder").getAttribute("aria-selected")).toBe("true");
+  await vi.waitFor(() =>
+    expect(
+      fixture.container.querySelector('input[aria-label="Value"]')?.getAttribute("value"),
+    ).toBe("Ada"),
+  );
+  expect(fixture.onApply).not.toHaveBeenCalled();
+  expect(fixture.onApplyBuilder).not.toHaveBeenCalled();
+  await act(async () => button(fixture.container, "Apply").click());
+  expect(fixture.onApplyBuilder).toHaveBeenCalledWith({
+    combinator: "and",
+    rules: [{ field: "name", operator: "contains", value: "Ada" }],
+  });
+});
+
+it("uses the real combined member calendar without querying on a date edit", async () => {
+  const fixture = await mountFilter({ createdAt: { from: "2026-10-03" } });
+  const popup = await openDateRange(fixture.container);
+  const sameDay = popup.querySelector<HTMLButtonElement>('td[data-day="2026-10-03"] button');
+  if (!sameDay) {
+    throw new Error("Expected October 3 in native calendar");
+  }
+  await act(async () => sameDay.click());
+  expect(fixture.onApply).not.toHaveBeenCalled();
+  expect(date("from").value).toBe("2026-10-03");
+  await applySearch(fixture);
+  expect(fixture.onApply).toHaveBeenCalled();
 });
 
 it("names AND and OR by match mode while locale changes retain the builder draft", async () => {
@@ -543,9 +434,10 @@ it("names AND and OR by match mode while locale changes retain the builder draft
     await fixture.i18n.changeLanguage("zh-CN");
   });
   expectMatchMode("匹配方式", "任一满足");
-  expect(fixture.container.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe(
-    "Ada",
-  );
+  expect(
+    fixture.container.querySelector<HTMLInputElement>('form[id$="builder-form"] input[type="text"]')
+      ?.value,
+  ).toBe("Ada");
   await choose("匹配方式", "全部满足");
   expectMatchMode("匹配方式", "全部满足");
   await act(async () => {
@@ -567,57 +459,11 @@ it("selects an empty ordinary draft from an applied OR without changing committe
   );
   await act(async () => button(fixture.container, "Normal filters").click());
   expect(fixture.container.querySelector('[role="alert"]')).toBeNull();
-  expect(fixture.container.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe("");
+  expect(input("text").value).toBe("");
   expect(fixture.onApply).not.toHaveBeenCalled();
   expect(fixture.onApplyBuilder).not.toHaveBeenCalled();
-  await act(async () => button(fixture.container, "Search").click());
+  await applySearch(fixture);
   expect(fixture.onApply).toHaveBeenCalledWith({});
-});
-
-it("keeps the date endpoints' field context and scopes Clear to the actual Form size", async () => {
-  const fixture = await mountFilter();
-  await act(async () =>
-    applyAccountAppearance({
-      id: "one",
-      isPasswordSetupRequired: false,
-      preferences: { ...DEFAULT_APPEARANCE, form: { size: "large" } },
-    }),
-  );
-  const popup = await openDateRange(fixture.container);
-  for (const bound of ["from", "to"]) {
-    const input = popup.querySelector(`input[aria-label="Created at ${bound}"]`);
-    const labelId = input?.getAttribute("aria-labelledby");
-    if (!labelId) {
-      throw new Error("Expected Base UI's real label association");
-    }
-    const label = document.getElementById(labelId)?.cloneNode(true);
-    if (!(label instanceof HTMLElement)) {
-      throw new Error("Expected a real endpoint label");
-    }
-    label.querySelectorAll('[aria-hidden="true"]').forEach((node) => node.remove());
-    expect(label.textContent?.trim()).toBe(`Created at ${bound}`);
-  }
-});
-
-it("keeps Clear in the portalled large Form action scope", async () => {
-  const fixture = await mountFilter();
-  await act(async () =>
-    applyAccountAppearance({
-      id: "one",
-      isPasswordSetupRequired: false,
-      preferences: { ...DEFAULT_APPEARANCE, form: { size: "large" } },
-    }),
-  );
-  const popup = await openDateRange(fixture.container);
-  const clear = [...popup.querySelectorAll<HTMLButtonElement>("button")].find(
-    (item) => item.textContent === "Clear range",
-  );
-  expect(clear?.hasAttribute("data-form-action")).toBe(true);
-  expect(
-    clear
-      ?.closest<HTMLElement>("[data-form-presentation]")
-      ?.style.getPropertyValue("--form-control-height"),
-  ).toBe("3rem");
 });
 
 // The actual lazy builder creates its rule through the same native controls as the table.
@@ -632,13 +478,6 @@ async function mountBuilderRule(fieldName: string) {
 
 it("keeps real condition controls outside personal Form presentation while preserving normal fields", async () => {
   const fixture = await mountBuilderRule("Amount");
-  await act(async () =>
-    applyAccountAppearance({
-      id: "one",
-      isPasswordSetupRequired: false,
-      preferences: { ...DEFAULT_APPEARANCE, form: { size: "large", layout: "vertical" } },
-    }),
-  );
   const matchMode = fixture.container.querySelector('button[aria-label="Match mode"]');
   expect(matchMode?.textContent).toBe("Match all");
   expect(matchMode?.closest("[data-form-field], [data-form-presentation]")).toBeNull();
@@ -648,9 +487,7 @@ it("keeps real condition controls outside personal Form presentation while prese
   expect(button(fixture.container, "Add rule").closest("[data-form-presentation]")).toBeNull();
   await act(async () => button(fixture.container, "Normal filters").click());
   expect(
-    fixture.container
-      .querySelector('input[aria-label="Name"]')
-      ?.closest("[data-form-presentation]"),
+    fixture.container.querySelector('input[name^="text."]')?.closest("[data-form-presentation]"),
   ).not.toBeNull();
 });
 
@@ -690,4 +527,41 @@ it("associates invalid enum feedback with its real Select and clears it on corre
   await choose("Value", "Active");
   expect(trigger?.getAttribute("aria-invalid")).not.toBe("true");
   expect(fixture.onApplyBuilder).not.toHaveBeenCalled();
+});
+
+it("keeps All as an empty placeholder and field Clear as a draft-only edit", async () => {
+  const fixture = await mountFilter({ enabled: false, state: [""] });
+  const boolean = [
+    ...fixture.container.querySelectorAll<HTMLInputElement>('input[role="combobox"]'),
+  ].find(
+    (input) =>
+      input.labels?.[0]?.textContent?.replaceAll("\u2060", "").replace(/:$/, "") === "Enabled",
+  );
+  if (!boolean) {
+    throw new Error("Expected boolean member");
+  }
+  await act(async () => {
+    boolean.focus();
+    boolean.dispatchEvent(
+      new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }),
+    );
+  });
+  expect(
+    [...document.querySelectorAll('[role="option"]')].map((option) => option.textContent),
+  ).toStrictEqual(["Yes", "No"]);
+  await act(async () =>
+    boolean.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+  );
+  const clear = boolean
+    .closest(".tenon-form-select")
+    ?.querySelector<HTMLButtonElement>('[data-slot="combobox-clear"]');
+  if (!clear) {
+    throw new Error("Expected member Clear");
+  }
+  await act(async () => clear.click());
+  expect(boolean.placeholder).toContain("All");
+  expect(fixture.onApply).not.toHaveBeenCalled();
+  expect(fixture.onClear).not.toHaveBeenCalled();
+  await applySearch(fixture);
+  expect(fixture.onApply).toHaveBeenCalledWith({ state: [""] });
 });

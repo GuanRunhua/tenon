@@ -1,8 +1,8 @@
 import type { DeepKeys, DeepValue, FieldValidateFn, FieldValidateOrFn } from "@tanstack/react-form";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { NumericFormat } from "react-number-format";
-import type { NumberFormatValues } from "react-number-format";
+import { NumberFormatBase, NumericFormat, useNumericFormat } from "react-number-format";
+import type { NumberFormatValues, NumericFormatProps } from "react-number-format";
 
 import { Input } from "#/components/ui/input.tsx";
 
@@ -30,6 +30,7 @@ export function TenonFormNumberInput<Model, Name extends ReadOnlyNumberFieldName
   controlProps,
   slotProps,
   incompleteMessage,
+  preserveDraftOnBlur = false,
   ...attributes
 }: TenonFormNumberInputProps & {
   field: TenonFormNumberFieldBinding<Model, Name>;
@@ -81,8 +82,9 @@ export function TenonFormNumberInput<Model, Name extends ReadOnlyNumberFieldName
   );
 
   return (
-    <NumericFormat
+    <DraftNumberFormat
       key={revision}
+      hasDraft={() => preserveDraftOnBlur && draft.current}
       {...control}
       {...controlProps}
       {...attributes}
@@ -133,6 +135,27 @@ export function TenonFormNumberInput<Model, Name extends ReadOnlyNumberFieldName
       onBlur={(event) => {
         onBlur?.(event);
         field.handleBlur();
+      }}
+    />
+  );
+}
+
+// NumericFormat normally clears a sign or decimal separator on blur. Keep that unresolved text
+// in the library's own input state so moving to another field cannot silently commit its old value.
+function DraftNumberFormat({
+  hasDraft,
+  ...props
+}: NumericFormatProps & { hasDraft: () => boolean }) {
+  const numeric = useNumericFormat(props);
+  return (
+    <NumberFormatBase
+      {...numeric}
+      onBlur={(event) => {
+        if (hasDraft()) {
+          props.onBlur?.(event);
+        } else {
+          numeric.onBlur?.(event);
+        }
       }}
     />
   );

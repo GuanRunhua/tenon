@@ -215,7 +215,9 @@ export function NamedConsumer() {
     }}
   </Item>;
   <Input name="title" label="Sibling" />;
-  <NumberInput name="count" label="Count" />;
+  <NumberInput name="count" label="Count" preserveDraftOnBlur />;
+  // @ts-expect-error the opt-in is a boolean production policy
+  <NumberInput name="count" label="Count" preserveDraftOnBlur="yes" />;
   <Select
     name="literal"
     label="Finite select"

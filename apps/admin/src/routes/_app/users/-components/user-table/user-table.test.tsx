@@ -67,6 +67,14 @@ async function mount(
   syncToUrl = false,
 ) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    },
+  );
   vi.stubGlobal("matchMedia", () => ({
     matches: true,
     addEventListener() {},
@@ -185,11 +193,23 @@ it("includes wide trailing residual space in unpinned Actions while retaining ma
 
 // Native Select choices exercise the generated boolean editor, including its portalled options.
 async function selectTwoFactor(value: string, scope: Document | HTMLElement = document) {
-  const trigger = scope.querySelector<HTMLButtonElement>('button[aria-label="2FA"]');
+  const native = [...scope.querySelectorAll<HTMLInputElement>('input[role="combobox"]')].find(
+    (input) => input.labels?.[0]?.textContent?.replaceAll("\u2060", "").replace(/:$/, "") === "2FA",
+  );
+  const trigger = native ?? scope.querySelector<HTMLButtonElement>('button[aria-label="2FA"]');
   if (!trigger) {
     throw new Error("Expected the 2FA select");
   }
-  await act(async () => trigger.click());
+  await act(async () => {
+    if (native) {
+      native.focus();
+      native.dispatchEvent(
+        new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }),
+      );
+    } else {
+      trigger.click();
+    }
+  });
   const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
     (element) => element.textContent === value,
   );
@@ -197,6 +217,11 @@ async function selectTwoFactor(value: string, scope: Document | HTMLElement = do
     throw new Error(`Expected 2FA choice ${value}`);
   }
   await act(async () => option.click());
+  if (native) {
+    await act(async () =>
+      native.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+    );
+  }
 }
 
 it("presents enabled/off 2FA without sort and keeps boolean false through quick, Normal, builder and URL filters", async () => {
@@ -226,14 +251,14 @@ it("presents enabled/off 2FA without sort and keeps boolean false through quick,
   await act(async () =>
     container.querySelector<HTMLButtonElement>('button[aria-label^="Filters"]')?.click(),
   );
-  await selectTwoFactor("Enabled", container);
+  await selectTwoFactor("Yes", container);
   await act(async () =>
     [...container.querySelectorAll<HTMLButtonElement>('button[type="submit"]')]
       .find((button) => button.textContent === "Search")
       ?.click(),
   );
   await vi.waitFor(() => expect(router.state.location.search.twoFactorEnabled).toBe(true));
-  await selectTwoFactor("Off", container);
+  await selectTwoFactor("No", container);
   await act(async () =>
     [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
       .find((button) => button.textContent === "Condition builder")

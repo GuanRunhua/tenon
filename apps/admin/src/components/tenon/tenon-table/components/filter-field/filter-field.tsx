@@ -62,7 +62,6 @@ export function FilterField({
     control = (
       <ReferencePicker
         source={reference.source}
-        nullOption={reference.source.nullOption}
         label={label}
         value={
           Array.isArray(value)

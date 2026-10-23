@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, queryOptions } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -23,10 +23,9 @@ import { createSearchConfig, VALUE_TYPES } from "@tenon/contracts";
 import { defineTableConfig } from "./factories/table-config.factory.ts";
 import type { TableSearchController } from "./hooks/use-table-search.ts";
 import { useTableSearch } from "./hooks/use-table-search.ts";
-import { TenonTable } from "./tenon-table.tsx";
+import { createReferenceSource, TenonTable } from "./tenon-table.tsx";
 import type {
   ReferenceOption,
-  ReferenceOptionsResult,
   ReferenceSource,
   ReferenceSources,
   TENON_TABLE_FEATURES,
@@ -74,15 +73,21 @@ const PEOPLE: readonly ReferenceOption[] = [
   { id: ADA, label: "Ada Lovelace", description: "ada@example.test" },
   { id: GRACE, label: "Grace Hopper", description: "grace@example.test", deleted: true },
 ];
-// Answers only explicit searches, so unsearched selections must be named by the table itself.
-function useActorOptions(keyword: string): ReferenceOptionsResult {
-  const needle = keyword.toLowerCase();
-  return {
-    options: needle ? PEOPLE.filter((person) => person.label.toLowerCase().includes(needle)) : [],
-    isLoading: false,
-    isError: false,
-    error: null,
-  };
+// Answers only explicit searches; the real Query definition is shared by every editor.
+function createActorReferenceSource(metadata: { knownOptions?: readonly ReferenceOption[] } = {}) {
+  return createReferenceSource({
+    ...metadata,
+    getQueryOptions: ({ search }) =>
+      queryOptions({
+        queryKey: ["table-reference-actors", search],
+        queryFn: async () =>
+          search
+            ? PEOPLE.filter((person) => person.label.toLowerCase().includes(search.toLowerCase()))
+            : [],
+        staleTime: Infinity,
+      }),
+    transform: (options) => ({ options }),
+  });
 }
 // Every request reads the same page; reference filters, not the transport, are under test.
 const BINDING = defineTableConfig(DEFINITION, {
@@ -95,6 +100,14 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   vi.stubGlobal("matchMedia", () => ({
     matches: true,
@@ -247,16 +260,32 @@ async function readOptionLabels(label: string) {
 
 // Search through the real picker input and pick one match, leaving the popup closed.
 async function pick(scope: ParentNode, keyword: string, optionText: string) {
-  const trigger = scope.querySelector<HTMLButtonElement>(`${PICKER}[aria-label="Actor"]`);
+  const direct = scope.querySelector<HTMLButtonElement>(`${PICKER}[aria-label="Actor"]`);
+  const trigger =
+    direct ??
+    [...scope.querySelectorAll<HTMLInputElement>('input[role="combobox"]')].find(
+      (input) => readAccessibleName(input)?.replaceAll("\u2060", "").replace(/:$/, "") === "Actor",
+    );
   if (!trigger) {
-    throw new Error("Expected the Actor picker");
+    throw new Error("Expected actual Actor member or direct picker");
   }
   if (trigger.getAttribute("aria-expanded") !== "true") {
-    await act(async () => trigger.click());
+    await act(async () => {
+      if (direct) {
+        direct.click();
+      } else {
+        trigger.focus();
+        trigger.dispatchEvent(
+          new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }),
+        );
+      }
+    });
   }
-  const input = document.querySelector<HTMLInputElement>('input[aria-label="Search Actor"]');
-  if (!input) {
-    throw new Error("Expected the picker search input");
+  const input = direct
+    ? document.querySelector<HTMLInputElement>('input[aria-label="Search Actor"]')
+    : trigger;
+  if (!(input instanceof HTMLInputElement)) {
+    throw new Error("Expected actual picker search input");
   }
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, keyword);
@@ -274,6 +303,23 @@ async function pick(scope: ParentNode, keyword: string, optionText: string) {
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
   );
   return trigger;
+}
+
+function normalPicker(scope: ParentNode) {
+  return [...scope.querySelectorAll<HTMLInputElement>('input[role="combobox"]')].find(
+    (input) => readAccessibleName(input)?.replaceAll("\u2060", "").replace(/:$/, "") === "Actor",
+  );
+}
+function selectionText(picker: Element | null | undefined) {
+  if (picker instanceof HTMLInputElement) {
+    return [
+      ...(picker.closest(".tenon-form-select")?.querySelectorAll('[data-slot="combobox-chip"]') ??
+        []),
+    ]
+      .map((chip) => chip.textContent)
+      .join(", ");
+  }
+  return picker?.textContent;
 }
 
 // Name precedence for these triggers: referenced label text without hidden parts, else aria-label.
@@ -299,16 +345,16 @@ function readAccessibleName(element: Element) {
 it("names the picker once, by its field label in the panel and its own label in a rule", async () => {
   const fixture = await mountTable({
     memory: true,
-    referenceSources: { actorId: { useOptions: useActorOptions } },
+    referenceSources: { actorId: createActorReferenceSource() },
   });
   await openFilters(fixture.container);
   const panelPickers = fixture.container.querySelectorAll(
-    `section[aria-label="Filters"] ${PICKER}`,
+    'section[aria-label="Filters"] input[role="combobox"]',
   );
   expect(panelPickers).toHaveLength(1);
   const [panelPicker] = panelPickers;
   expect(panelPicker?.getAttribute("aria-labelledby")?.split(" ")).toHaveLength(1);
-  expect(panelPicker && readAccessibleName(panelPicker)).toBe("Actor");
+  expect(panelPicker && readAccessibleName(panelPicker)?.replaceAll("\u2060", "")).toBe("Actor");
   await openBuilder(fixture.container);
   await act(async () => findButton(fixture.container, "Add rule").click());
   await selectOption("Field", "Actor");
@@ -320,6 +366,15 @@ it("names the picker once, by its field label in the panel and its own label in 
 });
 
 it("types page sources by the definition's reference fields", () => {
+  const source = createActorReferenceSource();
+  const supported: ReferenceSources<typeof DEFINITION> = { actorId: source };
+  expect(supported.actorId).toBe(source);
+  const unsupported: ReferenceSources<typeof DEFINITION> = {
+    // @ts-expect-error a text field cannot acquire a reference source
+    title: source,
+  };
+  expect(unsupported).toHaveProperty("title");
+  expectTypeOf<ReferenceSource>().not.toHaveProperty("useOptions");
   expectTypeOf<ReferenceSources<typeof DEFINITION>>().toEqualTypeOf<{
     actorId?: ReferenceSource;
     reviewerId?: ReferenceSource;
@@ -328,7 +383,7 @@ it("types page sources by the definition's reference fields", () => {
 
 it("offers a reference field nowhere without its page source", async () => {
   const fixture = await mountTable({
-    referenceSources: { actorId: { useOptions: useActorOptions } },
+    referenceSources: { actorId: createActorReferenceSource() },
   });
   expect(fixture.container.querySelector('th button[aria-label^="Filter Actor"]')).not.toBeNull();
   expect(fixture.container.querySelector('th button[aria-label^="Filter Reviewer"]')).toBeNull();
@@ -337,7 +392,7 @@ it("offers a reference field nowhere without its page source", async () => {
   if (!panel) {
     throw new Error("Expected the filter panel");
   }
-  expect(panel.querySelector(`${PICKER}[aria-label="Actor"]`)).not.toBeNull();
+  expect(normalPicker(panel)).toBeDefined();
   expect(panel.textContent).not.toContain("Reviewer");
   await openBuilder(fixture.container);
   await act(async () => findButton(fixture.container, "Add rule").click());
@@ -359,7 +414,7 @@ it("offers a reference field nowhere without its page source", async () => {
 
 it("submits ordinary membership as repeated URL values and keeps picked labels after reopening", async () => {
   const fixture = await mountTable({
-    referenceSources: { actorId: { useOptions: useActorOptions } },
+    referenceSources: { actorId: createActorReferenceSource() },
   });
   await openFilters(fixture.container);
   const panel = fixture.container.querySelector<HTMLElement>('section[aria-label="Filters"]');
@@ -368,7 +423,7 @@ it("submits ordinary membership as repeated URL values and keeps picked labels a
   }
   await pick(panel, "ada", "Ada Lovelace");
   const trigger = await pick(panel, "grace", "Grace Hopper");
-  expect(trigger.textContent).toBe("Ada Lovelace, Grace Hopper");
+  expect(selectionText(trigger)).toBe("Ada Lovelace, Grace Hopper");
   await act(async () => findButton(panel, "Search").click());
   await settle(() =>
     expect(fixture.router.state.location.search).toEqual({ actorId: [ADA, GRACE] }),
@@ -385,9 +440,7 @@ it("submits ordinary membership as repeated URL values and keeps picked labels a
   await openFilters(fixture.container);
   await openFilters(fixture.container);
   await settle(() =>
-    expect(
-      fixture.container.querySelector(`section[aria-label="Filters"] ${PICKER}`)?.textContent,
-    ).toBe("Ada Lovelace, Grace Hopper"),
+    expect(selectionText(normalPicker(fixture.container))).toBe("Ada Lovelace, Grace Hopper"),
   );
 });
 
@@ -395,10 +448,9 @@ it("restores repeated and scalar URL values with page-known labels and short-ID 
   const fixture = await mountTable({
     search: { actorId: [ADA, UNKNOWN] },
     referenceSources: {
-      actorId: {
-        useOptions: useActorOptions,
+      actorId: createActorReferenceSource({
         knownOptions: [{ id: ADA, label: "Ada from rows" }],
-      },
+      }),
     },
   });
   expect(fixture.table().filterValues).toStrictEqual({ actorId: [ADA, UNKNOWN] });
@@ -407,9 +459,7 @@ it("restores repeated and scalar URL values with page-known labels and short-ID 
     rules: [{ field: "actorId", operator: "in", value: [ADA, UNKNOWN] }],
   });
   await openFilters(fixture.container);
-  expect(
-    fixture.container.querySelector(`section[aria-label="Filters"] ${PICKER}`)?.textContent,
-  ).toBe("Ada from rows, …deadbeef");
+  expect(selectionText(normalPicker(fixture.container))).toBe("Ada from rows, …deadbeef");
   await act(async () =>
     fixture.history.push(`/records${defaultStringifySearch({ actorId: GRACE })}`),
   );
@@ -423,7 +473,7 @@ it("restores repeated and scalar URL values with page-known labels and short-ID 
 it("edits none-of rules with the picker in the condition builder", async () => {
   const fixture = await mountTable({
     memory: true,
-    referenceSources: { actorId: { useOptions: useActorOptions } },
+    referenceSources: { actorId: createActorReferenceSource() },
   });
   await openFilters(fixture.container);
   await openBuilder(fixture.container);
@@ -487,7 +537,7 @@ it("keeps a retained rule for a field without a source readable but not editable
 
 it("confirms a quick reference filter from its column header", async () => {
   const fixture = await mountTable({
-    referenceSources: { actorId: { useOptions: useActorOptions } },
+    referenceSources: { actorId: createActorReferenceSource() },
   });
   const header = fixture.container.querySelector<HTMLButtonElement>(
     'th button[aria-label^="Filter Actor"]',

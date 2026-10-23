@@ -103,7 +103,6 @@ export type DateCalendarSlot = Omit<ComponentProps<typeof Calendar>, OwnedCalend
 };
 export type TenonFormDateProps<IsRange extends boolean> = TenonDateConfig &
   TemporalPickerProps & {
-    showTime?: boolean;
     precision?: TimePrecision;
     minDate?: Date | string | null;
     maxDate?: Date | string | null;
@@ -112,4 +111,8 @@ export type TenonFormDateProps<IsRange extends boolean> = TenonDateConfig &
     slotProps?: { calendar?: DateCalendarSlot } & (IsRange extends true
       ? { fromInput?: DateInputSlot; toInput?: DateInputSlot; control?: never }
       : { control?: DateInputSlot; fromInput?: never; toInput?: never });
-  };
+  } & (
+    | { showTime?: boolean; allowOpenRange?: never }
+    // Open bounds retain date-only filtering semantics; date-time Confirm stays complete.
+    | { showTime?: false; allowOpenRange?: IsRange extends true ? boolean : never }
+  );

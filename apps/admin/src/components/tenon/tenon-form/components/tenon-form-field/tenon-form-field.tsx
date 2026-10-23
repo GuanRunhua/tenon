@@ -5,6 +5,7 @@ import type { ReactNode, CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useFormFieldLayout } from "#/components/form/form-field/hooks/use-form-field-layout.ts";
+import { DEFAULT_FORM_PRESENTATION } from "#/components/form/form-presentation/hooks/use-form-presentation.ts";
 import { Field, FieldLabel, FieldDescription, FieldError } from "#/components/ui/field.tsx";
 import { Popover, PopoverTrigger, PopoverContent } from "#/components/ui/popover.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
@@ -76,6 +77,8 @@ export function TenonFormField<Value, Name extends string>(
   const {
     layout,
     labelWidth,
+    labelGroup,
+    labelWidthMax,
     labelAlign,
     requiredMark,
     variant,
@@ -90,6 +93,8 @@ export function TenonFormField<Value, Name extends string>(
     <TenonFormConfigProvider
       layout={layout}
       labelWidth={labelWidth}
+      labelGroup={labelGroup}
+      labelWidthMax={labelWidthMax}
       labelAlign={labelAlign}
       requiredMark={requiredMark}
       variant={variant}
@@ -126,10 +131,16 @@ function ItemPresentation<Value, Name extends string>({
   if (!interaction.ownsField(name)) {
     throw new Error(`TenonStepsForm field is rendered outside its declared step: ${name}`);
   }
-  const { registerPresentation, registerLabelWidth, autoLabelWidth } = useTenonFormScope(store);
-  // An automatic width uses the form's shared column; a number fixes this row's column.
+  const { registerPresentation, registerLabelWidth, autoLabelWidths } = useTenonFormScope(store);
+  // An automatic width shares its label group; a number fixes this row's column.
   const isAutoLabelWidth = profile.labelWidth === "auto";
-  const labelWidth = profile.labelWidth === "auto" ? autoLabelWidth : profile.labelWidth;
+  const labelWidth =
+    profile.labelWidth === "auto"
+      ? Math.min(
+          autoLabelWidths.get(profile.labelGroup) ?? DEFAULT_FORM_PRESENTATION.labelWidth,
+          profile.labelWidthMax,
+        )
+      : profile.labelWidth;
   const { t } = useTranslation(["common"]);
   const id = useId();
   const labelId = `${id}-label`;
@@ -164,7 +175,7 @@ function ItemPresentation<Value, Name extends string>({
       profile.layout === "horizontal" &&
       naturalLabelWidth > 0
     ) {
-      return registerLabelWidth(name, Math.ceil(naturalLabelWidth));
+      return registerLabelWidth(name, Math.ceil(naturalLabelWidth), profile.labelGroup);
     }
     return undefined;
   }, [
@@ -174,6 +185,7 @@ function ItemPresentation<Value, Name extends string>({
     hidden,
     interaction.isActive,
     profile.layout,
+    profile.labelGroup,
     naturalLabelWidth,
   ]);
   // Native errors show once touched; an applicable server issue shows until a relevant edit, the

@@ -101,6 +101,8 @@ export type TenonFormSelectSourceParameters<PageParam> = {
 export type TenonFormSelectPage<Option extends TenonFormSelectOption<unknown>, PageParam> = {
   options: readonly Option[];
   nextPageParam: PageParam | null;
+  // The source intentionally stops before all matches; refine search rather than load another page.
+  isTruncated?: boolean;
 };
 // The data one page's Query result holds, typed as TanStack types `useQueries` results: the select
 // result when the options select, otherwise the query function's data. Pages are observed through
@@ -245,6 +247,8 @@ export type NumberInputControlSlot = Omit<
   [Key in NumberInputOwnedKey | NumberInputTopLevelKey]?: never;
 };
 export type TenonFormNumberInputProps = Pick<NumberInputControlProps, NumberInputTopLevelKey> & {
+  // Opt in when a workflow must not silently discard an unfinished sign or decimal on blur.
+  preserveDraftOnBlur?: boolean;
   slotProps?: { control?: NumberInputControlSlot };
 };
 

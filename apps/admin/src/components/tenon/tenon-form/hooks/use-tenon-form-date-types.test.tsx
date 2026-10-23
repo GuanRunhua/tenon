@@ -42,6 +42,7 @@ type Model = {
 declare const defaults: Model;
 declare function chooseName<Value extends string>(first: Value, second: Value): Value;
 declare function assertAssignable<Value>(value: Value): void;
+declare const dynamicShowTime: boolean;
 export function NamedConsumer() {
   const form = useForm({
     defaultValues: defaults,
@@ -84,6 +85,15 @@ export function NamedConsumer() {
   <Range label="Range" name="range" allowClear />;
   <Range label="Range" name="absentRange" allowClear />;
   <Range label="Range" name="stringRange" valueType="string" allowClear />;
+  <Range label="Open range" name="range" allowOpenRange />;
+  <Range label="Open local range" name="stringRange" valueType="string" allowOpenRange />;
+  <Range label="Dynamic date/time range" name="range" showTime={dynamicShowTime} />;
+  // @ts-expect-error scalar dates do not have range completeness
+  <Single label="Date" name="date" allowOpenRange />;
+  // @ts-expect-error open bounds are date-only; date-time Confirm remains complete
+  <Range label="Date-time range" name="range" showTime allowOpenRange />;
+  // @ts-expect-error an open date-only range cannot enable time dynamically
+  <Range label="Dynamic range" name="range" showTime={dynamicShowTime} allowOpenRange />;
   <Single
     label="Date"
     name="nullable"

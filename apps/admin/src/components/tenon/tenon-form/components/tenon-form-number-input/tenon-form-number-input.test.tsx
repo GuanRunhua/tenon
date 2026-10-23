@@ -43,6 +43,7 @@ let setServerError: () => void;
 // Amount validators a test supplies; their value is the field's number or null.
 type AmountValidator = (props: { value: number | null }) => string | undefined;
 type HarnessProps = {
+  preserveDraftOnBlur?: boolean;
   readOnly?: boolean;
   isAmountHidden?: boolean;
   decimalScale?: number;
@@ -58,6 +59,7 @@ type HarnessProps = {
 
 // Drive the public member on a real native form, capturing only its own public API.
 function Harness({
+  preserveDraftOnBlur,
   readOnly,
   isAmountHidden = false,
   decimalScale = 2,
@@ -95,6 +97,7 @@ function Harness({
       <TenonFormNumberInput
         name="amount"
         label="Amount"
+        preserveDraftOnBlur={preserveDraftOnBlur}
         hidden={isAmountHidden}
         asyncAlways={isAsyncAlways}
         decimalScale={decimalScale}
@@ -728,3 +731,35 @@ it("accepts number leaves holding null, and others only with a literal readOnly"
   await mount(<TypeCases />);
   expect(typeCases).toBeDefined();
 });
+
+it.each(["-", ".", "-."])(
+  "preserves opted-in unfinished %s across blur, guards submission, then allows correction and semantic reset",
+  async (draft) => {
+    const blurListener = vi.fn<() => void>();
+    await mount(<Harness preserveDraftOnBlur control={{ onBlur: blurListener }} />);
+    const amount = input("amount");
+    await typeText(amount, draft);
+    await blur(amount);
+    expect(amount.value).toBe(draft);
+    expect(readValues().amount).toBe(DEFAULTS.amount);
+    expect(blurListener).toHaveBeenCalledOnce();
+    expect(amount.hasAttribute("preserveDraftOnBlur")).toBe(false);
+    await settle(() => saveButton().click());
+    await settle(() => submitDirectly());
+    expect(submitted).toHaveLength(0);
+    expect(fieldError(amount)).toBe(i18n.t("form.incompleteNumber"));
+    await typeText(amount, "-5");
+    await blur(amount);
+    expect(readValues().amount).toBe(-5);
+    await settle(() => submitDirectly());
+    expect(submitted.at(-1)?.amount).toBe(-5);
+    await typeText(amount, draft);
+    await blur(amount);
+    await act(async () => document.querySelector("form")?.reset());
+    const reset = input("amount");
+    expect(reset.value).toBe("1.24");
+    expect(readValues().amount).toBe(DEFAULTS.amount);
+    await settle(() => submitDirectly());
+    expect(submitted.at(-1)?.amount).toBe(DEFAULTS.amount);
+  },
+);

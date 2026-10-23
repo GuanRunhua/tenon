@@ -47,6 +47,7 @@ let reset: () => void;
 let setWhen: (value: Date | null) => void;
 let setDay: (value: string | null) => void;
 let setOther: (value: string) => void;
+let setDays: (value: Model["days"]) => void;
 let readValidity: () => boolean;
 let receivedReadOnly: unknown;
 type HarnessProps = {
@@ -61,6 +62,7 @@ type HarnessProps = {
   disabled?: boolean;
   hidden?: boolean;
   allowClear?: boolean;
+  allowOpenRange?: boolean;
   minDate?: string | null;
   maxDate?: string | null;
   fieldAsync?: () => Promise<void>;
@@ -83,6 +85,7 @@ function Harness({
   disabled,
   hidden,
   allowClear = true,
+  allowOpenRange,
   minDate,
   maxDate,
   fieldAsync,
@@ -113,6 +116,7 @@ function Harness({
     setWhen = (value) => form.setFieldValue("when", value);
     setDay = (value) => form.setFieldValue("day", value);
     setOther = (value) => form.setFieldValue("other", value);
+    setDays = (value) => form.setFieldValue("days", value);
   }, [form]);
   return (
     <TenonFormConfigProvider date={{ format: "dd/MM/yyyy", timeZone: "Australia/Sydney" }}>
@@ -166,7 +170,12 @@ function Harness({
         />
         <TenonFormDatePicker name="required" label="Required" />
         <TenonFormDatePicker name="optional" label="Optional" allowClear />
-        <TenonFormDateRangePicker name="period" label="Period" allowClear={allowClear} />
+        <TenonFormDateRangePicker
+          name="period"
+          label="Period"
+          allowClear={allowClear}
+          allowOpenRange={allowOpenRange}
+        />
         <TenonFormDateRangePicker
           openOnFocus={openOnFocus}
           name="days"
@@ -174,6 +183,9 @@ function Harness({
           valueType="string"
           label="Days"
           allowClear={allowClear}
+          allowOpenRange={allowOpenRange}
+          minDate={minDate}
+          maxDate={maxDate}
         />
         <TenonFormInput name="other" label="Other" />
         <button type="submit">Save</button>
@@ -276,7 +288,42 @@ afterEach(async () => {
   submissions.length = 0;
   changes.length = 0;
   asyncCalls.mockClear();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it("stacks a range at its measured compound minimum and preserves its fields when it fits again", async () => {
+  let width = 400;
+  // jsdom supplies measured compound geometry; native CSS is verified separately in Ego.
+  const getStyles = window.getComputedStyle.bind(window);
+  vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudoElement) => {
+    const styles = getStyles(element, pseudoElement);
+    if (element.matches(".tenon-date-input[data-date-range]")) {
+      Object.defineProperty(styles, "minWidth", { value: "min(329.79px, 100%)" });
+    }
+    return styles;
+  });
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return new DOMRect(0, 0, this.matches(".tenon-form-label-tail") ? 0 : width, 40);
+  });
+  await mount({ allowOpenRange: true, openOnFocus: false });
+  const from = input("days.from");
+  const row = from.closest("[data-form-field]");
+  expect(row?.getAttribute("data-form-effective-layout")).toBe("stacked");
+  expect(
+    input("day").closest("[data-form-field]")?.getAttribute("data-form-effective-layout"),
+  ).toBe("horizontal");
+  await act(async () => from.focus());
+  await act(async () => {
+    width = 600;
+    window.dispatchEvent(new Event("resize"));
+  });
+  expect(row?.getAttribute("data-form-effective-layout")).toBe("horizontal");
+  expect(input("days.from")).toBe(from);
+  expect(document.activeElement).toBe(from);
+  expect(read().days).toStrictEqual(DEFAULTS.days);
 });
 
 it("renders initial native timestamps and declared absence without model writes", async () => {
@@ -393,6 +440,98 @@ it("retires equal-value reset/external hydration but preserves own echoes and un
   expect(input("when").value).toBe("2026-03-01");
   await act(async () => directSubmit());
   expect(submissions).toHaveLength(1);
+});
+
+it("accepts either open date bound only when the range opts in", async () => {
+  await mount({ allowOpenRange: true });
+  await type("days.to", "");
+  await act(async () => directSubmit());
+  expect(submissions.at(-1)?.days).toStrictEqual({ from: "2026-02-01", to: null });
+  await type("days.to", "2026-02-20");
+  await type("days.from", "");
+  await act(async () => directSubmit());
+  expect(submissions.at(-1)?.days).toStrictEqual({ from: null, to: "2026-02-20" });
+  await type("days.from", "2026-02-25");
+  await act(async () => directSubmit());
+  expect(submissions).toHaveLength(2);
+  await type("days.from", "2026-02-01");
+  await type("days.to", "2026-02-");
+  await act(async () => directSubmit());
+  expect(submissions).toHaveLength(2);
+  await type("days.to", "2026-02-20");
+  await type("days.from", "");
+  await render({});
+  await act(async () => directSubmit());
+  expect(submissions).toHaveLength(2);
+  expect(document.body.textContent).toContain(i18n.t("form.date.incomplete"));
+});
+
+it("keeps open-bound range draft guards and retires drafts on semantic equal-value Reset", async () => {
+  await mount({ allowOpenRange: true });
+  await type("days.to", "");
+  await type("days.from", "2026-02-");
+  await click(document.querySelector('button[type="submit"]'));
+  expect(submissions).toHaveLength(0);
+  expect(input("days.from").value).toBe("2026-02-");
+  const model = read().days;
+  const form = document.querySelector("form");
+  if (!form) {
+    throw new Error("Missing semantic form");
+  }
+  await act(async () =>
+    form.dispatchEvent(new Event("reset", { bubbles: true, cancelable: true })),
+  );
+  expect(input("days.from").value).toBe("2026-02-01");
+  expect(input("days.to").value).toBe("2026-02-20");
+  expect(model).toStrictEqual({ from: "2026-02-01", to: null });
+  await type("days.from", "2026-02-");
+  await act(async () =>
+    form.dispatchEvent(new Event("reset", { bubbles: true, cancelable: true })),
+  );
+  expect(input("days.from").value).toBe("2026-02-01");
+  await click(document.querySelector('button[type="submit"]'));
+  await vi.waitFor(() => expect(submissions).toHaveLength(1));
+});
+
+it("still validates the populated open endpoint against inclusive bounds", async () => {
+  await mount({ allowOpenRange: true, minDate: "2026-01-01", maxDate: "2026-03-01" });
+  await type("days.to", "");
+  await type("days.from", "2026-03-02");
+  await act(async () => directSubmit());
+  expect(submissions).toHaveLength(0);
+  expect(input("days.from").getAttribute("aria-invalid")).toBe("true");
+  await type("days.from", "2026-03-01");
+  await act(async () => directSubmit());
+  expect(submissions.at(-1)?.days).toStrictEqual({ from: "2026-03-01", to: null });
+});
+
+it("keeps an open range's untouched native Date and the other endpoint's unfinished text", async () => {
+  await mount({ allowOpenRange: true });
+  await type("period.to", "");
+  await act(async () => directSubmit());
+  expect(submissions.at(-1)?.period).toStrictEqual({ from: ORIGINAL, to: null });
+  expect(read().period.from).toBe(ORIGINAL);
+  await type("days.to", "2026-02-");
+  await type("days.from", "2026-02-10");
+  await act(async () => directSubmit());
+  expect(submissions).toHaveLength(1);
+  expect(input("days.to").value).toBe("2026-02-");
+});
+
+it("open-range edits use the current opposite endpoint after a real input capture write", async () => {
+  await mount({ allowOpenRange: true });
+  const form = document.querySelector("form");
+  if (!form) {
+    throw new Error("Missing semantic form");
+  }
+  form.addEventListener("input", () => setDays({ from: null, to: "2026-03-01" }), {
+    capture: true,
+    once: true,
+  });
+  await type("days.from", "2026-02-10");
+  expect(read().days).toStrictEqual({ from: "2026-02-10", to: "2026-03-01" });
+  await act(async () => directSubmit());
+  expect(submissions.at(-1)?.days).toStrictEqual(read().days);
 });
 it("format/zone changes retire text and preserve the raw model", async () => {
   await mount();

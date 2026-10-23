@@ -142,6 +142,14 @@ async function mountPage({
   items?: readonly AuditLog[];
 } = {}) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    },
+  );
   vi.stubGlobal("matchMedia", () => ({
     matches: true,
     addEventListener() {},
@@ -271,9 +279,17 @@ it("offers anonymous Actor selection to all log readers and named choices only w
   expect(container.querySelector('th button[aria-label^="Filter Actor"]')).not.toBeNull();
   const toggle = container.querySelector<HTMLButtonElement>('button[aria-label^="Filters"]');
   await act(async () => toggle?.click());
-  const trigger = container.querySelector<HTMLButtonElement>(`${PICKER}[aria-label="Actor"]`);
+  const trigger = [...container.querySelectorAll<HTMLInputElement>('input[role="combobox"]')].find(
+    (input) =>
+      input.labels?.[0]?.textContent?.replaceAll("\u2060", "").replace(/:$/, "") === "Actor",
+  );
   expect(trigger).not.toBeNull();
-  await act(async () => trigger?.click());
+  await act(async () => {
+    trigger?.focus();
+    trigger?.dispatchEvent(
+      new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }),
+    );
+  });
   await vi.waitFor(() => {
     const option = [...document.querySelectorAll('[role="option"]')].find((item) =>
       item.textContent?.startsWith("Ada Lovelace"),
@@ -300,7 +316,7 @@ it("offers anonymous Actor selection to all log readers and named choices only w
     'button[aria-label^="Filters"]',
   );
   await act(async () => hiddenToggle?.click());
-  expect(hidden.container.querySelector(PICKER)).not.toBeNull();
+  expect(hidden.container.querySelector('input[role="combobox"]')).not.toBeNull();
   expect(hidden.container.querySelector('section[aria-label="Filters"]')?.textContent).toContain(
     "Actor",
   );

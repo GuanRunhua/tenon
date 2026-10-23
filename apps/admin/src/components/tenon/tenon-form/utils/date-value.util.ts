@@ -108,6 +108,7 @@ export function getDateValueIssue(
   valueType: "date" | "string",
   timeZone: string,
   bounds: DateBounds,
+  allowOpenRange = false,
 ): DateIssue | undefined {
   if (bounds.issue) {
     return bounds.issue;
@@ -131,10 +132,13 @@ export function getDateValueIssue(
   if (!from && !to) {
     return undefined;
   }
-  if (!from || !to) {
+  if ((!from || !to) && !allowOpenRange) {
     return "incomplete";
   }
-  return from > to ? "order" : (getDateBoundsIssue(from, bounds) ?? getDateBoundsIssue(to, bounds));
+  return from && to && from > to
+    ? "order"
+    : ((from ? getDateBoundsIssue(from, bounds) : undefined) ??
+        (to ? getDateBoundsIssue(to, bounds) : undefined));
 }
 
 // The public name/mode boundary proves arbitrary values of this kind are writable.

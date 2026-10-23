@@ -12,7 +12,6 @@ import type {
   ReferenceOption,
   ReferenceSources,
   TenonTableProps,
-  ReferenceOptionsResult,
 } from "#/components/tenon/tenon-table/tenon-table.tsx";
 import { TenonValue } from "#/components/tenon/tenon-value/tenon-value.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -26,14 +25,13 @@ import {
   AUDIT_OUTCOME_OPTIONS,
   AUDIT_TARGET_TYPE_OPTIONS,
 } from "#/routes/_app/audit-logs/-constants/audit-log-options.constants.ts";
-import { useActorOptions } from "#/routes/_app/audit-logs/-hooks/use-actor-options.ts";
+import {
+  createActorSource,
+  createAnonymousActorSource,
+} from "#/routes/_app/audit-logs/-utils/actor-source.util.ts";
 import { auditLogSearchConfig, AUDIT_ACTION_GROUPS } from "@tenon/contracts";
 import type { AuditLog } from "@tenon/contracts";
 import { hasPermission, PERMISSION } from "@tenon/contracts/permissions";
-
-function useAnonymousActorOptions(): ReferenceOptionsResult {
-  return { options: [], isLoading: false, isError: false, error: null };
-}
 
 type AuditLogTableProps = {
   table: TableSearchController<typeof auditLogTableConfig>;
@@ -54,7 +52,7 @@ export function AuditLogTable({ table, actions, scope, onOpen }: AuditLogTablePr
   const referenceSources = useMemo((): ReferenceSources<typeof auditLogSearchConfig> => {
     const nullOption = { id: NULL_REFERENCE_VALUE, label: t("labels.notSignedIn") };
     if (!canPickActors) {
-      return { actorId: { useOptions: useAnonymousActorOptions, nullOption } };
+      return { actorId: createAnonymousActorSource(nullOption) };
     }
     // Listed rows name their actors, so URL-restored choices read as names rather than IDs.
     const knownOptions = new Map<string, ReferenceOption>();
@@ -70,11 +68,7 @@ export function AuditLogTable({ table, actions, scope, onOpen }: AuditLogTablePr
       });
     }
     return {
-      actorId: {
-        useOptions: useActorOptions,
-        nullOption,
-        knownOptions: [...knownOptions.values()],
-      },
+      actorId: createActorSource(nullOption, [...knownOptions.values()]),
     };
   }, [canPickActors, items, t]);
   const columns = useMemo(

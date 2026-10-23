@@ -1,8 +1,13 @@
 import type { RemixiconComponentType } from "@remixicon/react";
+import type { QueryKey } from "@tanstack/react-query";
 import type { CellData, ColumnDef, RowData, TableFeatures } from "@tanstack/react-table";
 import type { ReactNode } from "react";
 import type { z } from "zod";
 
+import type {
+  TenonFormSelectSource,
+  TenonFormSelectQueryData,
+} from "#/components/tenon/tenon-form/types/tenon-form-fields.types.ts";
 import type { TenonValueType } from "#/components/tenon/tenon-value/types/tenon-value.types.ts";
 import type { VALUE_TYPES, SearchConfig, ListPagination } from "@tenon/contracts";
 
@@ -79,19 +84,29 @@ export type ReferenceOption = {
   description?: string;
   deleted?: boolean;
 };
-// One keyword's answer, shaped after the page's own query hook result.
-export type ReferenceOptionsResult = {
-  options: readonly ReferenceOption[];
-  isLoading: boolean;
-  isError: boolean;
-  error: unknown;
-  hasMore?: boolean;
-  refetch?: () => unknown;
+export type ReferenceMemberOption = ReferenceOption & { value: string };
+export type ReferenceDefinition<
+  FnData,
+  QueryError,
+  Data,
+  Key extends QueryKey,
+> = TenonFormSelectSource<ReferenceMemberOption, never, FnData, QueryError, Data, Key>;
+export type ReferenceQueryDefinition<FnData, QueryError, Data, Key extends QueryKey> = {
+  getQueryOptions: ReferenceDefinition<FnData, QueryError, Data, Key>["getQueryOptions"];
+  transform: (data: TenonFormSelectQueryData<FnData, Data>) => {
+    options: readonly ReferenceOption[];
+    isTruncated?: boolean;
+  };
+  knownOptions?: readonly ReferenceOption[];
+  nullOption?: ReferenceOption;
 };
-// A page-owned lookup for one reference field, keeping the table independent of any backend.
+type ReferenceConsumer<Result> = <FnData, QueryError, Data, Key extends QueryKey>(
+  definition: ReferenceDefinition<FnData, QueryError, Data, Key>,
+) => Result;
+// The constructor keeps each source's exact native query types inside a heterogeneous dictionary.
 export type ReferenceSource = {
-  // A stable module-level hook; every mounted picker calls it with its settled keyword.
-  useOptions: (keyword: string) => ReferenceOptionsResult;
+  withDefinition: <Result>(consumer: ReferenceConsumer<Result>) => Result;
+  getOption: (id: string) => ReferenceOption | undefined;
   // Rows the page already holds, such as current results, label selections no search returned.
   knownOptions?: readonly ReferenceOption[];
   nullOption?: ReferenceOption;

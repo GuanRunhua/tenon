@@ -60,6 +60,14 @@ afterEach(async () => {
 // Native router, query, columns and settings exercise the real presentation/cache boundary.
 async function mount() {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    },
+  );
   vi.stubGlobal("matchMedia", () => ({
     matches: true,
     addEventListener() {},

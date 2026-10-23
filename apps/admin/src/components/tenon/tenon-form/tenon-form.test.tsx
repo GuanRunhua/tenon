@@ -397,6 +397,55 @@ it("sizes horizontal labels to the widest natural label, capped, with ellipsis b
   expect(labelWidths()).toStrictEqual(["144px", "144px"]);
 });
 
+// One native form can regroup its existing fields without changing their value or DOM identity.
+function LabelGroupsHarness({ regroup = false, hidden = false, cap = 80 } = {}) {
+  const form = useForm({ defaultValues: { first: "one", second: "two", third: "three" } });
+  const { TenonFormInput } = useTenonFormFields(form);
+  return (
+    <TenonForm form={form} labelWidth="auto" labelWidthMax={cap} hasColon={false}>
+      <TenonFormInput name="first" label="One" labelGroup="left" />
+      <TenonFormInput
+        name="second"
+        label="Longest label"
+        labelGroup={regroup ? "left" : "right"}
+        hidden={hidden}
+      />
+      <TenonFormInput name="third" label="Three" labelGroup={regroup ? "right" : "left"} />
+    </TenonForm>
+  );
+}
+
+it("isolates automatic label groups and cap while regrouping existing native fields", async () => {
+  vi.spyOn(Element.prototype, "scrollWidth", "get").mockImplementation(function (this: Element) {
+    return this.closest(".tenon-form-label-text") ? (this.textContent?.length ?? 0) * 10 : 0;
+  });
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return new DOMRect(0, 0, this.matches(".tenon-form-label-tail") ? 0 : 900, 40);
+  });
+  const widths = () =>
+    [...document.querySelectorAll<HTMLElement>("[data-form-field]")].map((row) =>
+      row.style.getPropertyValue("--form-label-width"),
+    );
+  await mount(<LabelGroupsHarness />);
+  expect(widths()).toStrictEqual(["50px", "80px", "50px"]);
+  const original = document.querySelector('input[name="first"]');
+  if (!(original instanceof HTMLInputElement)) {
+    throw new Error("Missing first input");
+  }
+  original.focus();
+  await render(<LabelGroupsHarness regroup cap={160} />);
+  expect(widths()).toStrictEqual(["130px", "130px", "50px"]);
+  expect(document.querySelector('input[name="first"]')).toBe(original);
+  expect(document.activeElement).toBe(original);
+  expect(original.value).toBe("one");
+  await render(<LabelGroupsHarness regroup hidden cap={160} />);
+  expect(widths()).toStrictEqual(["30px", "50px"]);
+  await render(<LabelGroupsHarness cap={160} />);
+  expect(widths()).toStrictEqual(["50px", "130px", "50px"]);
+});
+
 it("counts a label-inline-end description trigger when deciding whether an inline row stacks", async () => {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
     this: HTMLElement,

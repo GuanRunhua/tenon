@@ -14,6 +14,10 @@
   gap: 0;
   padding-block: 0;
 }
+/* Both ten-character bounds, input padding, separator and the two actions decide row stacking. */
+.tenon-date-input[data-date-range] {
+  min-width: min(calc(20ch + 6.5rem + 2px), 100%);
+}
 /* The shared shell, like Tenon's Select, owns focus/error paint and disabled opacity. */
 .tenon-form-field[data-slot="field"] .tenon-date-input:focus-within {
   border-color: var(--ring);
@@ -43,6 +47,9 @@
   min-height: var(--cell-size);
 }
 @media (pointer: coarse) {
+  .tenon-date-input[data-date-range] {
+    min-width: min(calc(20ch + 3.5rem + max(88px, 5.5rem) + 2px), 100%);
+  }
   .tenon-date-popup [data-slot="calendar"] {
     --cell-size: max(44px, 2.75rem);
   }
@@ -58,6 +65,18 @@
   }
   .tenon-date-popup [data-slot="calendar"] {
     padding: 0;
+  }
+}
+/* Narrow touch ranges spend inner padding on readable bounds while keeping their outer inset. */
+@media (pointer: coarse) and (width < 768px) {
+  .tenon-date-input[data-date-range] {
+    min-width: min(calc(20ch + 3rem + max(88px, 5.5rem) + 2px), 100%);
+  }
+  .tenon-date-input[data-date-range] > [data-slot="input-group-control"]:first-of-type {
+    padding-inline-end: 0.25rem;
+  }
+  .tenon-date-input[data-date-range] > [data-slot="input-group-control"]:last-of-type {
+    padding-inline-start: 0.25rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

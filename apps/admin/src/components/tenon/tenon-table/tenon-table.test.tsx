@@ -118,6 +118,14 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   vi.stubGlobal("matchMedia", () => ({
     matches: true,
@@ -791,7 +799,7 @@ it("keeps a disabled quick-filter hit area separate from sorting while a panel d
   await act(async () =>
     fixture.container.querySelector<HTMLButtonElement>('button[aria-label^="Filters"]')?.click(),
   );
-  const input = fixture.container.querySelector('input[type="number"]');
+  const input = fixture.container.querySelector('input[name^="number."]');
   if (!(input instanceof HTMLInputElement)) {
     throw new Error("Expected normal numeric field");
   }
@@ -808,6 +816,61 @@ it("keeps a disabled quick-filter hit area separate from sorting while a panel d
   expect(fixture.result().table.search.sort).toBeUndefined();
   expect(fixture.result().table.search).toStrictEqual(appliedSearch);
   expect(fixture.request).toHaveBeenCalledOnce();
+});
+
+it("restores working quick filters after manually reverting a normal draft", async () => {
+  const fixture = await mountCard({ search: { title: "First" } });
+  await waitForCard(() => expect(fixture.result().query.isSuccess).toBe(true));
+  await act(async () =>
+    fixture.container.querySelector<HTMLButtonElement>('button[aria-label^="Filters"]')?.click(),
+  );
+  const input = fixture.container.querySelector<HTMLInputElement>('input[name^="text."]');
+  const quick = fixture.container.querySelector<HTMLButtonElement>(
+    'button[aria-label="Filter Status"]',
+  );
+  if (!input || !quick) {
+    throw new Error("Expected normal text and quick-filter controls");
+  }
+  const appliedSearch = fixture.result().table.search;
+  const appliedHref = fixture.router.state.location.href;
+  expect(input.value).toBe("First");
+  await act(async () => typeInput(input, "Edited"));
+  expect(quick.disabled).toBe(true);
+  expect(fixture.container.textContent).toContain("Discard draft");
+
+  await act(async () => typeInput(input, "First"));
+  expect(quick.disabled).toBe(false);
+  expect(fixture.container.textContent).not.toContain("Discard draft");
+  expect(fixture.result().table.search).toStrictEqual(appliedSearch);
+  expect(fixture.router.state.location.href).toBe(appliedHref);
+  expect(fixture.navigate).not.toHaveBeenCalled();
+  expect(fixture.request).toHaveBeenCalledOnce();
+
+  await act(async () => quick.click());
+  const ready = [...document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')].find(
+    (item) => item.textContent === "Done",
+  );
+  if (!ready) {
+    throw new Error("Expected the quick-filter status choice");
+  }
+  await act(async () => ready.click());
+  await waitForCard(() => {
+    expect(fixture.result().table.search).toMatchObject({
+      title: "First",
+      status: "ready",
+    });
+    expect(fixture.request).toHaveBeenCalledTimes(2);
+  });
+  expect(fixture.result().table.input.filter).toStrictEqual({
+    combinator: "and",
+    rules: [
+      { field: "title", operator: "contains", value: "First" },
+      { field: "status", operator: "in", value: ["ready"] },
+    ],
+  });
+  expect(fixture.request.mock.lastCall?.[0]).toStrictEqual(fixture.result().table.input);
+  expect(fixture.navigate).toHaveBeenCalledOnce();
+  expect(fixture.router.state.location.href).not.toBe(appliedHref);
 });
 
 it("updates viewport-only growth without persisting preferences or rendering body cells", async () => {
@@ -1414,11 +1477,24 @@ it("shows skeletons while refreshing its own zero-row response, then restores co
 
 // Native button clicks operate the shipped Base UI select and its portalled options.
 async function selectOption(label: string, valueLabel: string) {
-  const trigger = document.querySelector(`button[aria-label="${label}"]`);
-  if (!(trigger instanceof HTMLButtonElement)) {
+  const native = [...document.querySelectorAll<HTMLInputElement>('input[role="combobox"]')].find(
+    (input) => input.labels?.[0]?.textContent?.replaceAll("\u2060", "").replace(/:$/, "") === label,
+  );
+  const trigger =
+    native ?? document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  if (!trigger) {
     throw new Error(`Missing select ${label}`);
   }
-  await act(async () => trigger.click());
+  await act(async () => {
+    if (native) {
+      native.focus();
+      native.dispatchEvent(
+        new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }),
+      );
+    } else {
+      trigger.click();
+    }
+  });
   const option = [...document.querySelectorAll("[role=option]")].find(
     (element) => element.textContent === valueLabel,
   );
@@ -1426,6 +1502,11 @@ async function selectOption(label: string, valueLabel: string) {
     throw new Error(`Missing option ${valueLabel}`);
   }
   await act(async () => option.click());
+  if (native) {
+    await act(async () =>
+      native.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
+    );
+  }
 }
 
 // Column filters retain native menu keyboard/selection semantics rather than a second state model.
@@ -1619,7 +1700,7 @@ it("inherits declared capabilities under native ids and retains criteria hidden 
   expect(names).not.toContain("Status");
   expect(names).not.toContain("Enabled");
   expect(names).not.toContain("Identifier");
-  const title = panel?.querySelector<HTMLInputElement>('input[type="text"]');
+  const title = panel?.querySelector<HTMLInputElement>('input[name^="text."]');
   if (!title) {
     throw new Error("Expected inherited ordinary field");
   }
@@ -1686,7 +1767,7 @@ it("preserves false and zero in ordinary controls and distinguishes empty enum m
   await act(async () =>
     fixture.container.querySelector<HTMLButtonElement>('button[aria-label^="Filters"]')?.click(),
   );
-  const number = fixture.container.querySelector<HTMLInputElement>('input[type="number"]');
+  const number = fixture.container.querySelector<HTMLInputElement>('input[name^="number."]');
   if (!number) {
     throw new Error("Expected an ordinary number");
   }
@@ -1755,8 +1836,8 @@ it("converts current ordinary edits to JSON only on builder Apply and replaces t
   await act(async () =>
     fixture.container.querySelector<HTMLButtonElement>('button[aria-label^="Filters"]')?.click(),
   );
-  const title = fixture.container.querySelector<HTMLInputElement>('input[type="text"]');
-  const priority = fixture.container.querySelector<HTMLInputElement>('input[type="number"]');
+  const title = fixture.container.querySelector<HTMLInputElement>('input[name^="text."]');
+  const priority = fixture.container.querySelector<HTMLInputElement>('input[name^="number."]');
   if (!title || !priority) {
     throw new Error("Expected generated ordinary fields");
   }
@@ -1790,7 +1871,7 @@ it("converts current ordinary edits to JSON only on builder Apply and replaces t
   const href = fixture.router.state.location.href;
   await clickFilterTab(fixture.container, "Normal filters");
   expect(fixture.router.state.location.href).toBe(href);
-  expect(fixture.container.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe("");
+  expect(fixture.container.querySelector<HTMLInputElement>('input[name^="text."]')?.value).toBe("");
   await act(async () =>
     [...fixture.container.querySelectorAll<HTMLButtonElement>('button[type="submit"]')]
       .find((button) => button.textContent === "Search")
@@ -1820,7 +1901,7 @@ it("opens OR expressions in the builder and selects an empty ordinary draft with
   const calls = fixture.request.mock.calls.length;
   const href = fixture.router.state.location.href;
   await clickFilterTab(fixture.container, "Normal filters");
-  expect(fixture.container.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe("");
+  expect(fixture.container.querySelector<HTMLInputElement>('input[name^="text."]')?.value).toBe("");
   expect(fixture.router.state.location.href).toBe(href);
   expect(fixture.request).toHaveBeenCalledTimes(calls);
   expect(fixture.result().table.search).not.toHaveProperty("status");
@@ -1914,7 +1995,7 @@ it.each([false, true])(
       'button[aria-label^="Filters"]',
     );
     await act(async () => toggle?.click());
-    const input = fixture.container.querySelector<HTMLInputElement>('input[type="text"]');
+    const input = fixture.container.querySelector<HTMLInputElement>('input[name^="text."]');
     if (!input) {
       throw new Error("Expected normal text input");
     }
@@ -1927,9 +2008,11 @@ it.each([false, true])(
         },
       }),
     );
-    expect(fixture.container.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe(
-      "External",
-    );
+    expect(
+      fixture.container.querySelector<HTMLInputElement>(
+        'form[id$="builder-form"] input[aria-label="Value"]',
+      )?.value,
+    ).toBe("External");
     expect(fixture.container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe(
       "Condition builder",
     );
@@ -1948,9 +2031,11 @@ it.each([false, true])(
       "Condition builder",
     );
     expect(
-      [...fixture.container.querySelectorAll<HTMLInputElement>('input[type="text"]')].map(
-        (element) => element.value,
-      ),
+      [
+        ...fixture.container.querySelectorAll<HTMLInputElement>(
+          'form[id$="builder-form"] input[type="text"]',
+        ),
+      ].map((element) => element.value),
     ).toStrictEqual(["Ada", "Grace"]);
     expect(
       fixture.container.querySelector('button[aria-label="Filters, Conditions: 2"]'),

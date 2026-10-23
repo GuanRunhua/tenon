@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider, queryOptions } from "@tanstack/react-query";
 // @vitest-environment jsdom
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -8,11 +9,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 
-import type {
-  ReferenceOption,
-  ReferenceOptionsResult,
-  ReferenceSource,
-} from "../../types/tenon-table.types.ts";
+import { createReferenceSource } from "../../factories/reference-source.factory.ts";
+import type { ReferenceOption, ReferenceSource } from "../../types/tenon-table.types.ts";
 import { ReferencePicker } from "./reference-picker.tsx";
 
 const ADA = "019a17e4-3c4b-7000-8000-00000000a0a1";
@@ -27,7 +25,6 @@ const PEOPLE: readonly ReferenceOption[] = [
 let root: Root | undefined;
 let requested: string[] = [];
 let failure: unknown;
-const refetch = vi.fn<() => void>();
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   requested = [];
@@ -41,38 +38,50 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-// A page-shaped source: one settled keyword per read, matching names case-insensitively.
-function useFixtureOptions(keyword: string): ReferenceOptionsResult {
-  if (requested.at(-1) !== keyword) {
-    requested.push(keyword);
-  }
-  const options = PEOPLE.filter((person) =>
-    person.label.toLowerCase().includes(keyword.toLowerCase()),
-  );
-  return {
-    options: failure ? [] : options,
-    isLoading: false,
-    isError: failure !== undefined,
-    error: failure,
-    hasMore: keyword === "",
-    refetch,
-  };
+// The fixture uses real Query ownership and leaves request timing to the mounted picker.
+function createFixtureSource() {
+  return createReferenceSource({
+    getQueryOptions: ({ search }) =>
+      queryOptions({
+        queryKey: ["reference-picker-fixture", search],
+        queryFn: async () => {
+          requested.push(search);
+          if (failure !== undefined) {
+            throw failure;
+          }
+          return {
+            options: PEOPLE.filter((person) =>
+              person.label.toLowerCase().includes(search.toLowerCase()),
+            ),
+            isTruncated: search === "",
+          };
+        },
+        staleTime: Infinity,
+        retry: false,
+      }),
+    transform: (page) => page,
+  });
 }
-const SOURCE: ReferenceSource = { useOptions: useFixtureOptions };
 
 // The owner holds the ID set, as ordinary filters and condition rules do.
 async function mountPicker({
   initial = [],
   resolveOption,
-}: { initial?: string[]; resolveOption?: (id: string) => ReferenceOption } = {}) {
+  source = createFixtureSource(),
+}: {
+  source?: ReferenceSource;
+  initial?: string[];
+  resolveOption?: (id: string) => ReferenceOption;
+} = {}) {
   const onChange = vi.fn<(value: string[]) => void>();
   const onPick = vi.fn<(options: readonly ReferenceOption[]) => void>();
   const i18n = createI18n();
+  const client = new QueryClient();
   function Owner() {
     const [value, setValue] = useState(initial);
     return (
       <ReferencePicker
-        source={SOURCE}
+        source={source}
         label="Actor"
         value={value}
         resolveOption={resolveOption}
@@ -90,10 +99,14 @@ async function mountPicker({
   await act(async () =>
     root?.render(
       <I18nextProvider i18n={i18n}>
-        <Owner />
+        <QueryClientProvider client={client}>
+          <Owner />
+        </QueryClientProvider>
       </I18nextProvider>,
     ),
   );
+  // Query observers publish successful/failed reads on their scheduled notification task.
+  await act(async () => new Promise<void>((resolve) => setTimeout(resolve, 0)));
   return { container, i18n, onChange, onPick };
 }
 
@@ -170,14 +183,17 @@ it("searches with the settled keyword only and selects several matches", async (
   expect(statusText()).toBe("Loading…");
   await vi.waitFor(() => expect(requested.at(-1)).toBe("gra"));
   expect(requested).toStrictEqual(["", "gra"]);
-  expect(options().map((item) => item.textContent)).toStrictEqual([
-    "Grace Hoppergrace@example.test",
-  ]);
+  await vi.waitFor(() =>
+    expect(options().map((item) => item.textContent)).toStrictEqual([
+      "Grace Hoppergrace@example.test",
+    ]),
+  );
   await act(async () => option("Grace Hopper").click());
   expect(fixture.onChange).toHaveBeenLastCalledWith([GRACE]);
   expect(fixture.onPick).toHaveBeenLastCalledWith([PEOPLE[1]]);
   // Base UI clears the query after a press; the unfiltered list keeps the selection checked.
-  await vi.waitFor(() => expect(requested.at(-1)).toBe(""));
+  await vi.waitFor(() => expect(option("Ada Lovelace")).toBeDefined());
+  expect(requested).toStrictEqual(["", "gra"]);
   expect(option("Grace Hopper").getAttribute("aria-selected")).toBe("true");
   await act(async () => option("Ada Lovelace").click());
   expect(fixture.onChange).toHaveBeenLastCalledWith([GRACE, ADA]);
@@ -250,7 +266,7 @@ it("shows a read failure with retry instead of an empty result", async () => {
     (button) => button.textContent === "Try again",
   );
   await act(async () => retry?.click());
-  expect(refetch).toHaveBeenCalledOnce();
+  await vi.waitFor(() => expect(requested).toStrictEqual(["", ""]));
 });
 
 it("reports no matches for an empty successful search", async () => {
@@ -259,6 +275,20 @@ it("reports no matches for an empty successful search", async () => {
   await type(input, "nobody");
   await vi.waitFor(() => expect(requested.at(-1)).toBe("nobody"));
   expect(options()).toHaveLength(0);
-  expect(document.body.textContent).toContain("No matches");
+  await vi.waitFor(() => expect(document.body.textContent).toContain("No matches"));
   expect(fixture.onChange).not.toHaveBeenCalled();
+});
+
+it("keeps a disabled definition without initial data idle instead of announcing a permanent load", async () => {
+  const read = vi.fn<() => Promise<readonly ReferenceOption[]>>(async () => PEOPLE);
+  const source = createReferenceSource({
+    getQueryOptions: () =>
+      queryOptions({ queryKey: ["disabled-reference"], queryFn: read, enabled: false }),
+    transform: (options) => ({ options }),
+  });
+  const fixture = await mountPicker({ source });
+  await open(fixture.container);
+  expect(read).not.toHaveBeenCalled();
+  expect(statusText()).not.toBe("Loading…");
+  expect(document.body.textContent).toContain("No matches");
 });

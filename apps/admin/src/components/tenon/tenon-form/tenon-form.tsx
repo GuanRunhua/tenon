@@ -5,13 +5,9 @@ import type { ComponentProps, ReactNode, CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
-import { DEFAULT_FORM_PRESENTATION } from "#/components/form/form-presentation/hooks/use-form-presentation.ts";
 
 import { TenonFormConfigProvider } from "./components/tenon-form-config-provider/tenon-form-config-provider.tsx";
-import {
-  TENON_AUTO_LABEL_WIDTH_MAX,
-  TENON_FORM_CONTROL_HEIGHTS,
-} from "./constants/tenon-form-config.constants.ts";
+import { TENON_FORM_CONTROL_HEIGHTS } from "./constants/tenon-form-config.constants.ts";
 import { createFormDraftOwner } from "./factories/form-draft.factory.ts";
 import { useServerFeedback } from "./hooks/use-server-feedback.ts";
 import { useTenonFormConfig } from "./hooks/use-tenon-form-config.ts";
@@ -57,6 +53,8 @@ export function TenonForm<Model>({
   children,
   layout,
   labelWidth,
+  labelGroup,
+  labelWidthMax,
   labelAlign,
   requiredMark,
   variant,
@@ -79,6 +77,8 @@ export function TenonForm<Model>({
     <TenonFormConfigProvider
       layout={layout}
       labelWidth={labelWidth}
+      labelGroup={labelGroup}
+      labelWidthMax={labelWidthMax}
       labelAlign={labelAlign}
       requiredMark={requiredMark}
       variant={variant}
@@ -166,14 +166,15 @@ function FormScope<Model>({
       );
     };
   }, []);
-  const [labelWidths, setLabelWidths] = useState<ReadonlyMap<string, number>>(new Map());
-  const registerLabelWidth = useCallback((name: string, width: number) => {
-    setLabelWidths((before) =>
-      before.get(name) === width ? before : new Map(before).set(name, width),
-    );
+  const [labelWidths, setLabelWidths] = useState<
+    ReadonlyMap<string, { width: number; group: string }>
+  >(new Map());
+  const registerLabelWidth = useCallback((name: string, width: number, group: string) => {
+    const entry = { width, group };
+    setLabelWidths((before) => new Map(before).set(name, entry));
     return () => {
       setLabelWidths((before) => {
-        if (!before.has(name)) {
+        if (before.get(name) !== entry) {
           return before;
         }
         const next = new Map(before);
@@ -182,11 +183,14 @@ function FormScope<Model>({
       });
     };
   }, []);
-  // Before any row has measured, the project width avoids an empty label column.
-  const autoLabelWidth =
-    labelWidths.size > 0
-      ? Math.min(Math.max(...labelWidths.values()), TENON_AUTO_LABEL_WIDTH_MAX)
-      : DEFAULT_FORM_PRESENTATION.labelWidth;
+  // Groups share natural widths; each presentation scope applies its own automatic-width cap.
+  const autoLabelWidths = useMemo(() => {
+    const widths = new Map<string, number>();
+    for (const { width, group } of labelWidths.values()) {
+      widths.set(group, Math.max(widths.get(group) ?? 0, width));
+    }
+    return widths;
+  }, [labelWidths]);
   // Binding lifetimes and local-only changes publish a revision; native fields still own text.
   const draftOwner = useMemo(() => createFormDraftOwner(form.store), [form.store]);
   const {
@@ -290,7 +294,7 @@ function FormScope<Model>({
       registerReset,
       registerPresentation,
       registerLabelWidth,
-      autoLabelWidth,
+      autoLabelWidths,
       registerDraft,
       getDraftRevision,
       subscribeDrafts,
@@ -310,7 +314,7 @@ function FormScope<Model>({
       registerReset,
       registerPresentation,
       registerLabelWidth,
-      autoLabelWidth,
+      autoLabelWidths,
       registerDraft,
       getDraftRevision,
       subscribeDrafts,
