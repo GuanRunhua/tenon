@@ -196,7 +196,7 @@ Apply these checks to `user.*`, the shared object-operation matrix, administrati
 | `user.setRoles`                | `super-admin`        | `{ userId, roleIds }`                      |
 | `user.sendSetupEmail`          | `user.create`        | `{ userId }`                               |
 
-Writes return exactly `{ userId }`. Shared object rules use `getAllowedUserOperations({ id, status, isSuperAdmin }, actorId)`. `runAuditedOperation(db, request, metadata, operation)` owns the transaction and audit; `operation(tx)` returns `{ result, changes, targetId?, details? }`. Create/reset hash beforehand. Email/mail checks stay inside; target writes lock before checking and mutating.
+Writes return exactly `{ userId }`. Shared target decisions use `getUserOperationRejection({ id, status, isSuperAdmin }, actorId, operation)`, returning `null` or an existing registry rejection definition. The compatible `getAllowedUserOperations` facade derives the ordered menu allow-list from the same decision. API services create and throw matching semantic exceptions inside the locked audited callback; provider readiness stays API-owned. `runAuditedOperation(db, request, metadata, operation)` owns the transaction and audit; `operation(tx)` returns `{ result, changes, targetId?, details? }`. Create/reset hash beforehand. Email/mail checks stay inside; target writes lock before checking and mutating.
 
 `runAuditedOperation<Result, Changes, Details, FailureDetails>` carries payload types through its callback and metadata. [User audit types](../../apps/api/src/modules/user/types/user-audit.types.ts) specialize these records with field whitelists. Callbacks declare `UserAuditedOperationResult`; metadata literals satisfy `UserAuditOperationMetadata`. Generic inference alone does not restrict fields.
 
@@ -236,7 +236,7 @@ Accepted native-auth concurrency limit: Better Auth sign-in, password change and
 
 ### Tests
 
-- Preserve the [16-case matrix](../../packages/contracts/src/modules/user/utils/user-operations.util.test.ts), access tables and handler/path coverage. Test all declared RPCs across rejected actors, invalid inputs and target states, including protected and unknown targets.
+- Preserve the independent [16-case allow-list matrix](../../packages/contracts/src/modules/user/utils/user-operations.util.test.ts), its operation order/mutable result and exact rejection definitions across all nine operations, including overlapping protection/state conditions and disabled setup mail. Retain access tables and handler/path coverage. Test all declared RPCs across rejected actors, invalid inputs and target states, including protected and unknown targets.
 - Assert exact outputs and independent error code/number/status. Cover accepted and adjacent rejected name/password bounds, email normalization/conflicts and real login. Lists cover literal `%`, `_`, backslash, advanced filters, ties, statuses, limits, totals and page correction.
 - Assert exact audit fields for every write; permission/input failures write none; own first-password setup commits with its security audit. Isolate table-wide fixtures and temporary CHECK constraints in real databases, without production test switches. Audit insertion failure restores the password, sessions and working reset links.
 - Retain disable/delete/reset in-flight setup tests and the helper's observed lock wait. Check the session in a separate statement after locking: a predicate evaluated before waiting can retain an old snapshot. Same-session setup races yield one success and one `PASSWORD_SETUP_NOT_REQUIRED`.
@@ -283,7 +283,7 @@ Send any setup email only after that promise succeeds. The transaction's rollbac
 - Create requires English and optional supported translations. Update applies a per-language patch: omitted keys retain, text replaces, optional null removes the key, and English cannot clear. Concurrent different-language patches both survive; equal/omitted values produce no name audit. Historical nameEn/nameZh audit JSON is unchanged.
 - UUID case variants count as duplicates. Write schemas reject extra fields. No new environment key is required; database and optional mail context retain their existing runtime owners.
 - Every write shares its success audit transaction; business failures roll back before their failure record. Role audits use `targetType: "role"`, whitelisted key/name.en/name.zh-CN/permissions/deleted changes, and actual addedUserIds/removedUserIds. A deleted role records all removed users; restoration preserves metadata and permissions with zero members. User deletion similarly records lost role keys; disabling preserves assignments.
-- `user.sendSetupEmail` locks before checks: super-admin protection, deleted state conflict, disabled SETUP_EMAIL_UNAVAILABLE, pending-only matrix, then provider availability. Consume a real log-provider link; missing provider, unknown/protected/wrong-state targets and post-commit SDK failure retain their distinct results and audit semantics.
+- `user.sendSetupEmail` locks before its shared target decision, preserving super-admin protection, deleted state conflict, disabled SETUP_EMAIL_UNAVAILABLE and the pending-only matrix; its API-owned provider check follows. Consume a real log-provider link; missing provider, unknown/protected/wrong-state targets and post-commit SDK failure retain their distinct results and audit semantics.
 
 ### 4. Validation and error matrix
 
@@ -308,7 +308,7 @@ Collision priority is key, English, then Chinese. Members must exist, be non-del
 
 ### 6. Required tests
 
-- Hold real database locks to test role deletion against `setRoles`/`addMembers` and user deletion against `addMembers`. Users lock before roles, and sets sort by ID in SQL. Assert no surviving membership and no deadlock, including reversed input orders.
+- Hold real database locks to test role deletion against `setRoles`/`addMembers` and user deletion against `addMembers`. Users lock before roles, and sets sort by ID in SQL. Assert no surviving membership and no deadlock, including reversed input orders. Member add/remove reuses the shared `setRoles` target decision from real locked state. Preserve batch rejection order: any missing requested user first, then per-user rejection in SQL ID order (protected before deleted for that user), then role checks. Mixed missing/deleted/protected batches and reversed request order must preserve the exact error, a single empty-details failure audit and unchanged assignments.
 - Exercise simultaneous creates and a held uncommitted deleted-name reservation: one winner, the precise role/locale conflict after savepoint rollback, and one audit per outcome. After an observed unique failure, move the winner before the follow-up read and retain the exact constraint-based conflict and original cause; unknown failures remain internal. Send uppercase user UUIDs and interleave role deletion between membership reading and deletion to verify that user audits contain only their actual removals. Force audit insertion failure in an isolated fixture database and prove the entire new role or membership replacement rolls back.
 - Assert full Role/User maps in both modes, nested name validation issues, patch/clear/no-op and different/same-language lock-queue behavior. Real PostgreSQL covers explicit-only uniqueness including deleted reservations/fallback homonyms, translation-value-only alias/count/page search and audit rollback. Fresh database initialization through the installed Kit command and ORM test fixture creates the canonical JSONB Role schema, validator, constraints/indexes and relationships directly; the original snapshot must agree with the current source. No legacy Role-name migration regression is required.
 - Preserve shared schema/source/packed negative types, bilingual error copy, all eight User menu actions and the Role action matrix, access-path coverage and real workerd role creation/assignment/list/next-request permission decisions in both runtimes.
@@ -320,7 +320,7 @@ Wrong: member add/remove takes a role lock before its user locks, reversing the 
 Correct: take user locks in SQL ID order first, then the role lock. The real member-add path starts with:
 
 ```ts
-await lockRoleMembers(tx, input.userIds);
+await lockRoleMembers(tx, input.userIds, request.actorId);
 // The role service then takes the role's FOR UPDATE lock.
 ```
 

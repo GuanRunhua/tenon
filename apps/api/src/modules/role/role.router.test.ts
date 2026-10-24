@@ -410,6 +410,134 @@ it("records unknown and wrong-state target failures without mutation", async () 
     }
   }
 });
+it("preserves missing-member and SQL target order before role failures", async () => {
+  // Fixed UUIDs make SQL target order independent of the request and fixture insertion order.
+  const deleted = await seedUser({
+    id: "00000000-0000-4000-8000-000000000001",
+    deletedAt: new Date(),
+    disabledAt: new Date(),
+    isPasswordSetupRequired: true,
+  });
+  const protectedDeleted = await seedUser({
+    id: "f0000000-0000-4000-8000-000000000001",
+    isSuperAdmin: true,
+    deletedAt: new Date(),
+  });
+  const pending = await seedUser({ isPasswordSetupRequired: true });
+  const activeRole = await seedRole();
+  const deletedRole = await seedRole({ deletedAt: new Date() });
+  const missingRoleId = crypto.randomUUID();
+  const missingUserId = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+  const existingRoles = [activeRole, deletedRole];
+  await runtime.db
+    .insert(userRoles)
+    .values(existingRoles.map((role) => ({ userId: actors.ordinary.id, roleId: role.id })));
+  const before = await Promise.all(
+    existingRoles.map((role) =>
+      runtime.db.query.userRoles.findMany({ where: { roleId: role.id } }),
+    ),
+  );
+  const batchCases = [
+    {
+      userIds: [pending.id, protectedDeleted.id, deleted.id, missingUserId],
+      code: "NOT_FOUND",
+      codeNumber: 10003,
+      status: 404,
+    },
+    {
+      userIds: [pending.id, protectedDeleted.id, deleted.id],
+      code: "USER_STATE_CONFLICT",
+      codeNumber: 21002,
+      status: 409,
+    },
+    {
+      userIds: [deleted.id, protectedDeleted.id, pending.id],
+      code: "USER_STATE_CONFLICT",
+      codeNumber: 21002,
+      status: 409,
+    },
+  ];
+  expect(batchCases).toHaveLength(3);
+  const cases = batchCases.flatMap((item) =>
+    [activeRole.id, missingRoleId, deletedRole.id].map((roleId) => ({
+      ...item,
+      operation: "addMembers",
+      input: { roleId, userIds: item.userIds },
+    })),
+  );
+  for (const operation of ["addMembers", "removeMember"] as const) {
+    for (const roleId of [missingRoleId, deletedRole.id]) {
+      for (const target of [
+        { userId: deleted.id, code: "USER_STATE_CONFLICT", codeNumber: 21002, status: 409 },
+        { userId: protectedDeleted.id, code: "USER_PROTECTED", codeNumber: 21001, status: 403 },
+      ]) {
+        const { response, requestId } = await raw(
+          operation,
+          inputFor(operation, roleId, target.userId),
+        );
+        expect(response.status).toBe(target.status);
+        expect(await response.json()).toMatchObject({
+          json: { code: target.code, data: { tenon: { codeNumber: target.codeNumber } } },
+        });
+        const records = await audit(requestId);
+        expect(records.map((record) => record.details)).toStrictEqual([{}]);
+        expect(records).toMatchObject([
+          {
+            actorId: actors.admin.id,
+            action: `role.${operation}`,
+            targetType: "role",
+            targetId: roleId,
+            outcome: "failure",
+            errorCode: target.code,
+            details: {},
+          },
+        ]);
+      }
+    }
+  }
+  expect(cases).toHaveLength(9);
+  for (const item of cases) {
+    const { response, requestId } = await raw(item.operation, item.input);
+    expect(response.status).toBe(item.status);
+    expect(await response.json()).toMatchObject({
+      json: { code: item.code, data: { tenon: { codeNumber: item.codeNumber } } },
+    });
+    const records = await audit(requestId);
+    expect(records.map((record) => record.details)).toStrictEqual([{}]);
+    expect(records).toMatchObject([
+      {
+        actorId: actors.admin.id,
+        action: "role.addMembers",
+        targetType: "role",
+        targetId: item.input.roleId,
+        outcome: "failure",
+        errorCode: item.code,
+        details: {},
+      },
+    ]);
+    expect(
+      await Promise.all(
+        existingRoles.map((role) =>
+          runtime.db.query.userRoles.findMany({ where: { roleId: role.id } }),
+        ),
+      ),
+    ).toStrictEqual(before);
+  }
+  const add = rpc();
+  await expect(
+    add.client.role.addMembers({ roleId: activeRole.id, userIds: [pending.id] }),
+  ).resolves.toStrictEqual({ roleId: activeRole.id });
+  expect(await audit(add.requestId)).toMatchObject([
+    { outcome: "success", details: { changes: {}, addedUserIds: [pending.id] } },
+  ]);
+  const remove = rpc();
+  await expect(
+    remove.client.role.removeMember({ roleId: activeRole.id, userId: pending.id }),
+  ).resolves.toStrictEqual({ roleId: activeRole.id });
+  expect(await audit(remove.requestId)).toMatchObject([
+    { outcome: "success", details: { changes: {}, removedUserIds: [pending.id] } },
+  ]);
+});
 it("reports key, English and explicit-Chinese uniqueness including deleted reservations", async () => {
   for (const isDeleted of [false, true]) {
     const base = await seedRole({

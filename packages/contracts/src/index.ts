@@ -24,7 +24,10 @@ export { resetUserPasswordInputSchema } from "./modules/user/schemas/reset-user-
 export type { ResetUserPasswordInput } from "./modules/user/schemas/reset-user-password.schema.ts";
 export { USER_OPERATIONS } from "./modules/user/constants/user-operations.constants.ts";
 export type { UserOperation } from "./modules/user/constants/user-operations.constants.ts";
-export { getAllowedUserOperations } from "./modules/user/utils/user-operations.util.ts";
+export {
+  getAllowedUserOperations,
+  getUserOperationRejection,
+} from "./modules/user/utils/user-operations.util.ts";
 export { userSearchConfig } from "./modules/user/factories/user-search.factory.ts";
 export type {
   ListUsersInput,

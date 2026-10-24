@@ -1,20 +1,47 @@
-import { ALLOWED_USER_OPERATIONS } from "#/modules/user/constants/user-operations.constants.ts";
-import type { UserStatus } from "#/modules/user/schemas/user.schema.ts";
+import {
+  ALLOWED_USER_OPERATIONS,
+  USER_OPERATIONS,
+} from "#/modules/user/constants/user-operations.constants.ts";
+import type { UserOperation } from "#/modules/user/constants/user-operations.constants.ts";
+import { USER_STATUS } from "#/modules/user/constants/user-status.constants.ts";
+import type { User } from "#/modules/user/schemas/user.schema.ts";
+import { TENON_ERRORS } from "@tenon/exceptions";
 
-// Server object rules and Admin menus use the same state matrix and self-protection rules.
-export function getAllowedUserOperations(
-  target: { id: string; status: UserStatus; isSuperAdmin: boolean },
+// Target protection precedes state conflicts; disabled setup mail keeps its dedicated rejection.
+export function getUserOperationRejection(
+  target: Pick<User, "id" | "status" | "isSuperAdmin">,
   actorId: string,
-) {
-  if (target.isSuperAdmin) {
-    return [];
+  operation: UserOperation,
+):
+  | null
+  | typeof TENON_ERRORS.USER_PROTECTED
+  | typeof TENON_ERRORS.USER_STATE_CONFLICT
+  | typeof TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE {
+  if (
+    target.isSuperAdmin ||
+    (target.id === actorId &&
+      (operation === "disable" ||
+        operation === "delete" ||
+        operation === "resetPassword" ||
+        operation === "revokeSessions"))
+  ) {
+    return TENON_ERRORS.USER_PROTECTED;
   }
-  return ALLOWED_USER_OPERATIONS[target.status].filter(
-    (operation) =>
-      target.id !== actorId ||
-      (operation !== "disable" &&
-        operation !== "delete" &&
-        operation !== "resetPassword" &&
-        operation !== "revokeSessions"),
+  if (operation === "sendSetupEmail" && target.status === USER_STATUS.DISABLED) {
+    return TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE;
+  }
+  if (!ALLOWED_USER_OPERATIONS[target.status].includes(operation)) {
+    return TENON_ERRORS.USER_STATE_CONFLICT;
+  }
+  return null;
+}
+
+// Keep the ordered, mutable allow-list facade for existing Admin and API consumers.
+export function getAllowedUserOperations(
+  target: Pick<User, "id" | "status" | "isSuperAdmin">,
+  actorId: string,
+): UserOperation[] {
+  return USER_OPERATIONS.filter(
+    (operation) => getUserOperationRejection(target, actorId, operation) === null,
   );
 }

@@ -250,7 +250,7 @@ export async function addRoleMembers(
       targetId: input.roleId,
     } satisfies RoleAuditOperationMetadata,
     async (tx): Promise<RoleAuditedOperationResult<RoleTarget>> => {
-      await lockRoleMembers(tx, input.userIds);
+      await lockRoleMembers(tx, input.userIds, request.actorId);
       await lockRole(tx, input.roleId);
       const added = await tx
         .insert(userRoles)
@@ -280,7 +280,7 @@ export async function removeRoleMember(
       targetId: input.roleId,
     } satisfies RoleAuditOperationMetadata,
     async (tx): Promise<RoleAuditedOperationResult<RoleTarget>> => {
-      await lockRoleMembers(tx, [input.userId]);
+      await lockRoleMembers(tx, [input.userId], request.actorId);
       await lockRole(tx, input.roleId);
       const removed = await tx
         .delete(userRoles)

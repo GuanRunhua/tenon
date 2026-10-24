@@ -1,7 +1,11 @@
 import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, inject, it, vi } from "vite-plus/test";
 
-import { hashPassword, insertCredentialUser } from "#/infra/auth/utils/password.util.ts";
+import {
+  hashPassword,
+  insertCredentialUser,
+  verifyPassword,
+} from "#/infra/auth/utils/password.util.ts";
 import { passkeys, sessions, users } from "#/infra/db/schema/auth.table.ts";
 import { roles, rolePermissions, userRoles } from "#/infra/db/schema/role.table.ts";
 import type { Logger } from "#/infra/log/logger.factory.ts";
@@ -764,6 +768,44 @@ it("sends one usable setup email after resetting an existing account", async () 
     { action: "user.resetPassword", outcome: "success" },
   ]);
   await resetFromMessage(target.email);
+});
+
+it("preserves a successful credential reset when its post-commit setup-mail SDK call fails", async () => {
+  const target = await createTarget();
+  const cause = new Error("Reset setup SDK diagnostic");
+  const sdk = vi.spyOn(mailRuntime.auth.api, "requestPasswordReset").mockRejectedValueOnce(cause);
+  const diagnostics = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const operation = rpc(actors.admin.cookie, mailRuntime);
+    await expect(
+      operation.client.user.resetPassword({
+        userId: target.id,
+        newPassword: NEW_PASSWORD,
+        sendSetupEmail: true,
+      }),
+    ).resolves.toStrictEqual({ userId: target.id });
+    const credential = await runtime.db.query.accounts.findFirst({
+      columns: { password: true },
+      where: { userId: target.id, providerId: "credential" },
+    });
+    expect(await verifyPassword(runtime.auth, credential?.password ?? "", NEW_PASSWORD)).toBe(true);
+    expect(await readAudit(operation.requestId)).toMatchObject([
+      {
+        outcome: "success",
+        errorCode: null,
+        details: {
+          changes: { passwordSetupRequired: { from: false, to: true } },
+          twoFactorCleared: false,
+          passkeysRemoved: 0,
+        },
+      },
+    ]);
+    expect(diagnostics).toHaveBeenCalledTimes(1);
+    expect(String(diagnostics.mock.calls[0]?.[0])).toContain("Reset setup SDK diagnostic");
+  } finally {
+    sdk.mockRestore();
+    diagnostics.mockRestore();
+  }
 });
 
 it("audits unavailable setup-email requests without changing users, credentials or verifications", async () => {
@@ -2027,6 +2069,117 @@ describe("role assignment and setup email", () => {
       const { response } = await raw("setRoles", { userId: user.id, roleIds: [roleId] });
       expect(response.status).toBe(code === "NOT_FOUND" ? 404 : 409);
       expect(await response.json()).toMatchObject({ json: { code } });
+    }
+  });
+  it("rejects replacement targets before missing or deleted requested roles", async () => {
+    const existingRole = await seedRole();
+    const deletedRole = await seedRole();
+    await runtime.db
+      .update(roles)
+      .set({ deletedAt: new Date() })
+      .where(eq(roles.id, deletedRole.id));
+    const cases = [
+      { isSuperAdmin: false, code: "USER_STATE_CONFLICT", codeNumber: 21002, status: 409 },
+      { isSuperAdmin: true, code: "USER_PROTECTED", codeNumber: 21001, status: 403 },
+    ];
+    expect(cases).toHaveLength(2);
+    for (const item of cases) {
+      const user = await target({
+        isSuperAdmin: item.isSuperAdmin,
+        deletedAt: new Date(),
+        disabledAt: new Date(),
+        isPasswordSetupRequired: true,
+      });
+      await runtime.db.insert(userRoles).values({ userId: user.id, roleId: existingRole.id });
+      const before = await runtime.db.query.users.findFirst({ where: { id: user.id } });
+      const memberships = await runtime.db.query.userRoles.findMany({ where: { userId: user.id } });
+      for (const roleId of [crypto.randomUUID(), deletedRole.id]) {
+        const { response, requestId } = await raw("setRoles", {
+          userId: user.id,
+          roleIds: [roleId],
+        });
+        expect(response.status).toBe(item.status);
+        expect(await response.json()).toMatchObject({
+          json: { code: item.code, data: { tenon: { codeNumber: item.codeNumber } } },
+        });
+        const records = await audit(requestId);
+        expect(records.map((record) => record.details)).toStrictEqual([{}]);
+        expect(records).toMatchObject([
+          {
+            actorId: actors.admin.id,
+            action: "user.setRoles",
+            targetType: "user",
+            targetId: user.id,
+            outcome: "failure",
+            errorCode: item.code,
+            details: {},
+          },
+        ]);
+        expect(await runtime.db.query.users.findFirst({ where: { id: user.id } })).toStrictEqual(
+          before,
+        );
+        expect(
+          await runtime.db.query.userRoles.findMany({ where: { userId: user.id } }),
+        ).toStrictEqual(memberships);
+      }
+    }
+  });
+  it("keeps setup-mail target rejection ahead of provider readiness without writes", async () => {
+    const cases = [
+      { fields: {}, code: "USER_STATE_CONFLICT", codeNumber: 21002, status: 409 },
+      {
+        fields: { deletedAt: new Date(), disabledAt: new Date(), isPasswordSetupRequired: true },
+        code: "USER_STATE_CONFLICT",
+        codeNumber: 21002,
+        status: 409,
+      },
+      {
+        fields: { isSuperAdmin: true, deletedAt: new Date(), disabledAt: new Date() },
+        code: "USER_PROTECTED",
+        codeNumber: 21001,
+        status: 403,
+      },
+      {
+        fields: { disabledAt: new Date(), isPasswordSetupRequired: true },
+        code: "SETUP_EMAIL_UNAVAILABLE",
+        codeNumber: 21005,
+        status: 409,
+      },
+      {
+        fields: { isPasswordSetupRequired: true },
+        code: "SETUP_EMAIL_UNAVAILABLE",
+        codeNumber: 21005,
+        status: 409,
+      },
+    ];
+    expect(cases).toHaveLength(5);
+    for (const item of cases) {
+      const user = await target(item.fields);
+      const before = await runtime.db.query.users.findFirst({ where: { id: user.id } });
+      const { response, requestId } = await raw("sendSetupEmail", { userId: user.id });
+      expect(response.status).toBe(item.status);
+      expect(await response.json()).toMatchObject({
+        json: { code: item.code, data: { tenon: { codeNumber: item.codeNumber } } },
+      });
+      const records = await audit(requestId);
+      expect(records.map((record) => record.details)).toStrictEqual([{}]);
+      expect(records).toMatchObject([
+        {
+          actorId: actors.admin.id,
+          action: "user.sendSetupEmail",
+          targetType: "user",
+          targetId: user.id,
+          outcome: "failure",
+          errorCode: item.code,
+          details: {},
+        },
+      ]);
+      expect(await runtime.db.query.users.findFirst({ where: { id: user.id } })).toStrictEqual(
+        before,
+      );
+      expect(
+        await runtime.db.query.verifications.findMany({ where: { value: user.id } }),
+      ).toStrictEqual([]);
     }
   });
   it("sends a usable setup link for a pending account and audits the request without credentials", async () => {

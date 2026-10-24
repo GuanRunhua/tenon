@@ -15,12 +15,17 @@ import type {
   SearchFields,
   ListPagination,
   User,
+  UserOperation,
   UserStatus,
 } from "@tenon/contracts";
 import type { Authorization, Permission } from "@tenon/contracts/permissions";
 import type { AccessPolicy } from "@tenon/contracts/policies";
 import type { CompletePasswordSetupInput, UpdatePreferencesInput } from "@tenon/contracts/schemas";
-import type { TenonBusinessException, TenonInternalException } from "@tenon/exceptions";
+import type {
+  TENON_ERRORS,
+  TenonBusinessException,
+  TenonInternalException,
+} from "@tenon/exceptions";
 
 // Load all pure entries before the root so cached chunks cannot hide transport dependencies.
 const hooks = registerHooks({
@@ -317,6 +322,39 @@ void checkPackedConflictTypes;
 type _UserStatus = Assert<
   Equal<UserStatus, "active" | "password-setup-required" | "disabled" | "deleted">
 >;
+type _AllowedUserOperations = Assert<
+  Equal<ReturnType<typeof contracts.getAllowedUserOperations>, UserOperation[]>
+>;
+type _UserOperationRejection = Assert<
+  Equal<
+    Exclude<ReturnType<typeof contracts.getUserOperationRejection>, null>,
+    (typeof TENON_ERRORS)["USER_PROTECTED" | "USER_STATE_CONFLICT" | "SETUP_EMAIL_UNAVAILABLE"]
+  >
+>;
+type _UserOperationAllowance = Assert<
+  Equal<Extract<ReturnType<typeof contracts.getUserOperationRejection>, null>, null>
+>;
+type _UserOperationRejectionInputs = Assert<
+  Equal<
+    Parameters<typeof contracts.getUserOperationRejection>,
+    [Pick<User, "id" | "status" | "isSuperAdmin">, string, UserOperation]
+  >
+>;
+// Consumers narrow the registry result directly into the existing semantic constructors.
+function checkPackedUserOperationTypes(operation: UserOperation) {
+  const target = { id: "target", status: schemas.USER_STATUS.ACTIVE, isSuperAdmin: false };
+  const rejection = contracts.getUserOperationRejection(target, "actor", operation);
+  if (rejection?.kind === "forbidden") {
+    new exceptions.TenonForbiddenException(rejection);
+  } else if (rejection) {
+    new exceptions.TenonConflictException(rejection);
+  }
+  // @ts-expect-error Creation is not an operation on an existing user.
+  contracts.getUserOperationRejection(target, "actor", "create");
+  // @ts-expect-error Targets must use the shared lifecycle statuses.
+  contracts.getUserOperationRejection({ ...target, status: "inactive" }, "actor", "update");
+}
+void checkPackedUserOperationTypes;
 type _UserRow = Assert<
   Equal<
     User,
@@ -409,6 +447,38 @@ assert.deepEqual(
     userId,
   ),
   ["update", "setRoles"],
+);
+assert.equal(
+  contracts.getUserOperationRejection(
+    { id: userId, status: schemas.USER_STATUS.ACTIVE, isSuperAdmin: false },
+    userId,
+    "update",
+  ),
+  null,
+);
+assert.equal(
+  contracts.getUserOperationRejection(
+    { id: userId, status: schemas.USER_STATUS.DELETED, isSuperAdmin: false },
+    userId,
+    "disable",
+  ),
+  exceptions.TENON_ERRORS.USER_PROTECTED,
+);
+assert.equal(
+  contracts.getUserOperationRejection(
+    { id: userId, status: schemas.USER_STATUS.DELETED, isSuperAdmin: false },
+    "actor",
+    "sendSetupEmail",
+  ),
+  exceptions.TENON_ERRORS.USER_STATE_CONFLICT,
+);
+assert.equal(
+  contracts.getUserOperationRejection(
+    { id: userId, status: schemas.USER_STATUS.DISABLED, isSuperAdmin: false },
+    "actor",
+    "sendSetupEmail",
+  ),
+  exceptions.TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE,
 );
 const deletedUserError = new exceptions.TenonConflictException(
   exceptions.TENON_ERRORS.EMAIL_BELONGS_TO_DELETED_USER,

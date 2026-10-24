@@ -28,7 +28,7 @@ import type {
   UserAuditOperationMetadata,
   UserAuditedOperationResult,
 } from "#/modules/user/types/user-audit.types.ts";
-import { getAllowedUserOperations } from "@tenon/contracts";
+import { getUserOperationRejection } from "@tenon/contracts";
 import type {
   SetUserRolesInput,
   CreateUserInput,
@@ -69,25 +69,19 @@ async function loadLockedUser(db: DbExecutor, userId: string) {
   return target;
 }
 
-// The shared object matrix protects only the named self-actions; other state failures stay conflicts.
+// Translate shared target decisions under the lock, inside the original audited transaction.
 async function lockUser(db: DbExecutor, userId: string, actorId: string, operation: UserOperation) {
   const target = await loadLockedUser(db, userId);
-  if (
-    !getAllowedUserOperations({ ...target, status: getAccountState(target) }, actorId).includes(
-      operation,
-    )
-  ) {
-    if (
-      target.isSuperAdmin ||
-      (target.id === actorId &&
-        (operation === "disable" ||
-          operation === "delete" ||
-          operation === "resetPassword" ||
-          operation === "revokeSessions"))
-    ) {
-      throw new TenonForbiddenException(TENON_ERRORS.USER_PROTECTED);
-    }
-    throw new TenonConflictException(TENON_ERRORS.USER_STATE_CONFLICT);
+  const rejection = getUserOperationRejection(
+    { ...target, status: getAccountState(target) },
+    actorId,
+    operation,
+  );
+  if (rejection?.kind === "forbidden") {
+    throw new TenonForbiddenException(rejection);
+  }
+  if (rejection) {
+    throw new TenonConflictException(rejection);
   }
   return target;
 }
@@ -329,24 +323,7 @@ export async function sendUserSetupEmail(
       targetId: input.userId,
     } satisfies UserAuditOperationMetadata,
     async (tx): Promise<UserAuditedOperationResult<UserTarget & { email: string }>> => {
-      const target = await loadLockedUser(tx, input.userId);
-      if (target.isSuperAdmin) {
-        throw new TenonForbiddenException(TENON_ERRORS.USER_PROTECTED);
-      }
-      if (target.deletedAt) {
-        throw new TenonConflictException(TENON_ERRORS.USER_STATE_CONFLICT);
-      }
-      if (target.disabledAt) {
-        throw new TenonConflictException(TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE);
-      }
-      if (
-        !getAllowedUserOperations(
-          { ...target, status: getAccountState(target) },
-          request.actorId,
-        ).includes("sendSetupEmail")
-      ) {
-        throw new TenonConflictException(TENON_ERRORS.USER_STATE_CONFLICT);
-      }
+      const target = await lockUser(tx, input.userId, request.actorId, "sendSetupEmail");
       if (config.MAIL_PROVIDER === undefined) {
         throw new TenonConflictException(TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE);
       }

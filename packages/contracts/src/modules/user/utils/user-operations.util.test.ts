@@ -1,9 +1,10 @@
-import { expect, it } from "vite-plus/test";
+import { expect, expectTypeOf, it } from "vite-plus/test";
 
 import { USER_OPERATIONS } from "#/modules/user/constants/user-operations.constants.ts";
 import { USER_STATUS, USER_STATUSES } from "#/modules/user/schemas/user.schema.ts";
+import { TENON_ERRORS } from "@tenon/exceptions";
 
-import { getAllowedUserOperations } from "./user-operations.util.ts";
+import { getAllowedUserOperations, getUserOperationRejection } from "./user-operations.util.ts";
 
 const ACTOR_ID = "019a17e4-3c4b-7000-8000-000000000001";
 const OTHER_ID = "019a17e4-3c4b-7000-8000-000000000002";
@@ -65,6 +66,103 @@ const OPERATION_CASES = [
   { status: USER_STATUS.DELETED, isSuperAdmin: true, isSelf: true, allowed: [] },
 ] as const;
 
+const {
+  USER_PROTECTED: PROTECTED,
+  USER_STATE_CONFLICT: STATE_CONFLICT,
+  SETUP_EMAIL_UNAVAILABLE: MAIL_UNAVAILABLE,
+} = TENON_ERRORS;
+// Columns follow the separately asserted public operation order; expected reasons are not derived
+// from the allow-list, so protection/state overlap and disabled mail stay independently observable.
+const REJECTIONS_BY_STATUS = {
+  [USER_STATUS.ACTIVE]: {
+    other: [null, null, STATE_CONFLICT, null, STATE_CONFLICT, null, null, STATE_CONFLICT, null],
+    self: [
+      null,
+      PROTECTED,
+      STATE_CONFLICT,
+      PROTECTED,
+      STATE_CONFLICT,
+      PROTECTED,
+      null,
+      STATE_CONFLICT,
+      PROTECTED,
+    ],
+  },
+  [USER_STATUS.PASSWORD_SETUP_REQUIRED]: {
+    other: [null, null, STATE_CONFLICT, null, STATE_CONFLICT, null, null, null, null],
+    self: [
+      null,
+      PROTECTED,
+      STATE_CONFLICT,
+      PROTECTED,
+      STATE_CONFLICT,
+      PROTECTED,
+      null,
+      null,
+      PROTECTED,
+    ],
+  },
+  [USER_STATUS.DISABLED]: {
+    other: [
+      null,
+      STATE_CONFLICT,
+      null,
+      null,
+      STATE_CONFLICT,
+      null,
+      null,
+      MAIL_UNAVAILABLE,
+      STATE_CONFLICT,
+    ],
+    self: [
+      null,
+      PROTECTED,
+      null,
+      PROTECTED,
+      STATE_CONFLICT,
+      PROTECTED,
+      null,
+      MAIL_UNAVAILABLE,
+      PROTECTED,
+    ],
+  },
+  [USER_STATUS.DELETED]: {
+    other: [
+      STATE_CONFLICT,
+      STATE_CONFLICT,
+      STATE_CONFLICT,
+      STATE_CONFLICT,
+      null,
+      STATE_CONFLICT,
+      STATE_CONFLICT,
+      STATE_CONFLICT,
+      STATE_CONFLICT,
+    ],
+    self: [
+      STATE_CONFLICT,
+      PROTECTED,
+      STATE_CONFLICT,
+      PROTECTED,
+      null,
+      PROTECTED,
+      STATE_CONFLICT,
+      STATE_CONFLICT,
+      PROTECTED,
+    ],
+  },
+} as const;
+const PROTECTED_REJECTIONS = [
+  PROTECTED,
+  PROTECTED,
+  PROTECTED,
+  PROTECTED,
+  PROTECTED,
+  PROTECTED,
+  PROTECTED,
+  PROTECTED,
+  PROTECTED,
+] as const;
+
 it("covers all sixteen account-state, super-administrator and self combinations", () => {
   expect(OPERATION_CASES).toHaveLength(16);
   expect(
@@ -88,6 +186,38 @@ it.each(OPERATION_CASES)(
     ).toStrictEqual(allowed);
   },
 );
+
+it.each(OPERATION_CASES)(
+  "returns exact rejection definitions for $status with super-admin=$isSuperAdmin and self=$isSelf",
+  ({ status, isSuperAdmin, isSelf }) => {
+    const rejections = isSuperAdmin
+      ? PROTECTED_REJECTIONS
+      : REJECTIONS_BY_STATUS[status][isSelf ? "self" : "other"];
+    expect(USER_OPERATIONS).toHaveLength(9);
+    expect(rejections).toHaveLength(9);
+    for (const [index, operation] of USER_OPERATIONS.entries()) {
+      expect(
+        getUserOperationRejection(
+          { id: isSelf ? ACTOR_ID : OTHER_ID, status, isSuperAdmin },
+          ACTOR_ID,
+          operation,
+        ),
+      ).toBe(rejections[index]);
+    }
+  },
+);
+
+it("retains the concrete nullable rejection type and mutable allow-list type", () => {
+  expectTypeOf<ReturnType<typeof getUserOperationRejection>>().toEqualTypeOf<
+    | null
+    | typeof TENON_ERRORS.USER_PROTECTED
+    | typeof TENON_ERRORS.USER_STATE_CONFLICT
+    | typeof TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE
+  >();
+  expectTypeOf<ReturnType<typeof getAllowedUserOperations>>().toEqualTypeOf<
+    (typeof USER_OPERATIONS)[number][]
+  >();
+});
 
 it("exports one status set and only the nine operations on an existing user", () => {
   expect(USER_STATUSES).toStrictEqual(["active", "password-setup-required", "disabled", "deleted"]);

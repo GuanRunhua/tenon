@@ -1,9 +1,11 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 
+import { getAccountState } from "#/infra/auth/utils/account-state.util.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { users } from "#/infra/db/schema/auth.table.ts";
 import { roles, userRoles } from "#/infra/db/schema/role.table.ts";
 import { relatedExists } from "#/infra/list-query/utils/related-exists.util.ts";
+import { getUserOperationRejection } from "@tenon/contracts";
 import type { RoleSummary } from "@tenon/contracts";
 import {
   TENON_ERRORS,
@@ -53,9 +55,15 @@ export function getUserRoleScope(table: typeof users, roleId: string | undefined
       );
 }
 // Users lock before roles in SQL ID order, so concurrent deletion cannot leave a new assignment.
-export async function lockRoleMembers(db: DbExecutor, userIds: readonly string[]) {
+export async function lockRoleMembers(db: DbExecutor, userIds: readonly string[], actorId: string) {
   const targets = await db
-    .select({ id: users.id, isSuperAdmin: users.isSuperAdmin, deletedAt: users.deletedAt })
+    .select({
+      id: users.id,
+      isSuperAdmin: users.isSuperAdmin,
+      deletedAt: users.deletedAt,
+      disabledAt: users.disabledAt,
+      isPasswordSetupRequired: users.isPasswordSetupRequired,
+    })
     .from(users)
     .where(inArray(users.id, userIds))
     .orderBy(asc(users.id))
@@ -64,11 +72,16 @@ export async function lockRoleMembers(db: DbExecutor, userIds: readonly string[]
     throw new TenonNotFoundException(TENON_ERRORS.NOT_FOUND);
   }
   for (const target of targets) {
-    if (target.isSuperAdmin) {
-      throw new TenonForbiddenException(TENON_ERRORS.USER_PROTECTED);
+    const rejection = getUserOperationRejection(
+      { ...target, status: getAccountState(target) },
+      actorId,
+      "setRoles",
+    );
+    if (rejection?.kind === "forbidden") {
+      throw new TenonForbiddenException(rejection);
     }
-    if (target.deletedAt) {
-      throw new TenonConflictException(TENON_ERRORS.USER_STATE_CONFLICT);
+    if (rejection) {
+      throw new TenonConflictException(rejection);
     }
   }
 }
