@@ -232,38 +232,37 @@ function SignInPage() {
                     />
                   )}
                 </form.Field>
-                <div className="grid gap-3">
-                  <form.Field name="password">
-                    {(field) => (
-                      <PasswordField
-                        label={t("common:fields.password")}
-                        value={field.state.value}
-                        onValueChange={field.handleChange}
-                        onBlur={field.handleBlur}
-                        autoComplete="current-password"
-                        enterKeyHint="go"
-                        error={getFieldErrorMessage(field.state.meta.errors, t)}
-                        disabled={isPending}
-                      />
-                    )}
-                  </form.Field>
-                  {/* A future "Remember me" checkbox takes the start of this row. It reserves the link's
-                touch height so the form does not shift when sign-in options arrive. */}
-                  <div className="flex min-h-5 items-center justify-end text-sm pointer-coarse:min-h-11">
-                    {signInOptions.data?.canResetPassword ? (
-                      <Link
-                        to="/forgot-password"
-                        className="inline-flex items-center font-medium text-brand underline-offset-4 hover:underline pointer-coarse:min-h-11"
-                      >
-                        {t("signIn.forgotPassword")}
-                      </Link>
-                    ) : (
-                      signInOptions.data && (
-                        <p className="text-muted-foreground">{t("signIn.contactAdministrator")}</p>
-                      )
-                    )}
-                  </div>
-                </div>
+                <form.Field name="password">
+                  {(field) => (
+                    <PasswordField
+                      label={t("common:fields.password")}
+                      labelAction={
+                        <div className="flex min-h-5 items-center text-sm pointer-coarse:min-h-11">
+                          {signInOptions.data?.canResetPassword && (
+                            <Link
+                              to="/forgot-password"
+                              className="inline-flex items-center font-medium text-brand underline-offset-4 hover:underline pointer-coarse:min-h-11"
+                            >
+                              {t("signIn.forgotPassword")}
+                            </Link>
+                          )}
+                        </div>
+                      }
+                      value={field.state.value}
+                      onValueChange={field.handleChange}
+                      onBlur={field.handleBlur}
+                      autoComplete="current-password"
+                      enterKeyHint="go"
+                      error={getFieldErrorMessage(field.state.meta.errors, t)}
+                      disabled={isPending}
+                    />
+                  )}
+                </form.Field>
+                {signInOptions.data && !signInOptions.data.canResetPassword && (
+                  <p className="text-sm text-muted-foreground">
+                    {t("signIn.contactAdministrator")}
+                  </p>
+                )}
                 {signInOptions.isError && getErrorMessage(signInOptions.error, t) && (
                   <div role="alert" className="text-sm text-destructive">
                     <p>

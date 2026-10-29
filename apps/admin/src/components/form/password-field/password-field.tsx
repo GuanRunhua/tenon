@@ -10,6 +10,7 @@ import { Input } from "#/components/ui/input.tsx";
 
 type PasswordFieldProps = {
   label: string;
+  labelAction?: ReactNode;
   value: string;
   isVisible?: boolean;
   onVisibilityChange?: (value: boolean) => void;
@@ -23,8 +24,10 @@ type PasswordFieldProps = {
   accessory?: ReactNode;
 };
 
+// Keep label actions separate from the input accessory and its controlled visibility.
 export function PasswordField({
   label,
+  labelAction,
   value,
   onValueChange,
   onBlur,
@@ -41,7 +44,13 @@ export function PasswordField({
   const [localVisible, setLocalVisible] = useState(false);
   const isVisible = controlledVisible ?? localVisible;
   return (
-    <FormField label={label} required invalid={error !== undefined} disabled={disabled}>
+    <FormField
+      label={label}
+      labelAction={labelAction}
+      required
+      invalid={error !== undefined}
+      disabled={disabled}
+    >
       <div className="flex min-w-0 flex-wrap items-start gap-2">
         <div className="relative min-w-0 flex-1 basis-[min(100%,12em)]">
           <Input

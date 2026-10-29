@@ -1,19 +1,37 @@
 import type { ComponentProps } from "react";
 
-type TenonMarkProps = ComponentProps<"svg">;
+type TenonMarkProps = ComponentProps<"svg"> & {
+  variant?: "optical" | "display";
+};
 
-// Placeholder mark until the official one exists: a beam end and the tenon projecting from it,
-// drawn in a 24-unit view box. The guest brand panel stacks these rectangles into its figure,
-// so replacing them here updates both.
-export const TENON_MARK_BEAM = { x: 2, y: 12, width: 20, height: 10, opacity: 0.55 } as const;
-export const TENON_MARK_TENON = { x: 8, y: 2, width: 8, height: 10 } as const;
+const OPTICAL_PATHS = [
+  "M1 2H11V11H6V7H1Z",
+  "M1 12H12V17H1Z",
+  "M6 18H11V22H6Z",
+  "M12 7L16 3Q17 2 18 2H23V7H18V17Q18 18 17 19L14 22H13V7Z",
+  "M19 12H23V17H19Z",
+];
+const DISPLAY_PATHS = [
+  "M0 0H49V50H24V24H0Z",
+  "M0 52H58V75H0Z",
+  "M24 77H49V100H24Z",
+  "M51 24L72 3Q75 0 79 0H108V24H84V75Q84 79 81 82L62 100H60V24Z",
+  "M86 52H108V75H86Z",
+];
 
-// Remix Icon's license forbids building a mark from its icons; keep this drawing original.
-export function TenonMark(props: TenonMarkProps) {
+// The optical drawing keeps one-pixel seams at the shared 24px header size.
+export function TenonMark({ variant = "optical", ...props }: TenonMarkProps) {
   return (
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" {...props}>
-      <rect {...TENON_MARK_BEAM} />
-      <rect {...TENON_MARK_TENON} />
+    <svg
+      viewBox={variant === "display" ? "0 0 108 100" : "0 0 24 24"}
+      fill="currentColor"
+      aria-hidden="true"
+      focusable="false"
+      {...props}
+    >
+      {(variant === "display" ? DISPLAY_PATHS : OPTICAL_PATHS).map((path) => (
+        <path key={path} d={path} />
+      ))}
     </svg>
   );
 }

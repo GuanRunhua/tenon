@@ -15,6 +15,7 @@ import { useFormFieldLayout } from "./hooks/use-form-field-layout.ts";
 type FormFieldProps = Omit<ComponentProps<"div">, "children" | "ref"> & {
   label: string;
   labelId?: string;
+  labelAction?: ReactNode;
   /** Full semantic name when a compact visible label needs its owning field/column context. */
   accessibleLabel?: string;
   error?: ReactNode;
@@ -29,6 +30,7 @@ type FormFieldProps = Omit<ComponentProps<"div">, "children" | "ref"> & {
 // Requiredness is declared from the owner's actual validation rule, never from its current value.
 export function FormField({
   label,
+  labelAction,
   labelId: explicitLabelId,
   accessibleLabel,
   error,
@@ -84,6 +86,43 @@ export function FormField({
   const Label = isGroup ? "div" : Field.Label;
   const RequiredDescription = isGroup ? "span" : Field.Description;
   const fieldState = isGroup ? {} : { invalid, disabled };
+  const fieldLabel = (
+    <Label id={labelId} className="tenon-form-label">
+      <Tooltip
+        actionsRef={tooltipActions}
+        disabled={!hasFullNamePopup}
+        open={hasFullNamePopup && (isPopupOpen || (hasFocus && !isFocusPopupDismissed))}
+        onOpenChange={(open, details) => {
+          setIsPopupOpen(open);
+          if (!open && details.reason !== "trigger-hover") {
+            setIsFocusPopupDismissed(true);
+          }
+        }}
+      >
+        <TooltipTrigger render={<span />} className="tenon-form-label-text" delay={0}>
+          <span
+            ref={labelText}
+            data-form-label-name=""
+            aria-hidden={accessibleLabel ? true : undefined}
+          >
+            {label}
+          </span>
+        </TooltipTrigger>
+        {hasFullNamePopup && <TooltipContent>{label}</TooltipContent>}
+      </Tooltip>
+      {accessibleLabel && <span className="sr-only">{accessibleLabel}</span>}
+      {mark && (
+        <span data-form-mark="" data-tag={profile.requiredMark === "tag"} aria-hidden="true">
+          {mark}
+        </span>
+      )}
+      {profile.hasColon && (
+        <span data-form-colon-mark="" aria-hidden="true">
+          :
+        </span>
+      )}
+    </Label>
+  );
   return (
     <Container
       {...props}
@@ -140,41 +179,14 @@ export function FormField({
         props.onBlurCapture?.(event);
       }}
     >
-      <Label id={labelId} className="tenon-form-label">
-        <Tooltip
-          actionsRef={tooltipActions}
-          disabled={!hasFullNamePopup}
-          open={hasFullNamePopup && (isPopupOpen || (hasFocus && !isFocusPopupDismissed))}
-          onOpenChange={(open, details) => {
-            setIsPopupOpen(open);
-            if (!open && details.reason !== "trigger-hover") {
-              setIsFocusPopupDismissed(true);
-            }
-          }}
-        >
-          <TooltipTrigger render={<span />} className="tenon-form-label-text" delay={0}>
-            <span
-              ref={labelText}
-              data-form-label-name=""
-              aria-hidden={accessibleLabel ? true : undefined}
-            >
-              {label}
-            </span>
-          </TooltipTrigger>
-          {hasFullNamePopup && <TooltipContent>{label}</TooltipContent>}
-        </Tooltip>
-        {accessibleLabel && <span className="sr-only">{accessibleLabel}</span>}
-        {mark && (
-          <span data-form-mark="" data-tag={profile.requiredMark === "tag"} aria-hidden="true">
-            {mark}
-          </span>
-        )}
-        {profile.hasColon && (
-          <span data-form-colon-mark="" aria-hidden="true">
-            :
-          </span>
-        )}
-      </Label>
+      {labelAction !== undefined ? (
+        <div className="tenon-form-label-region tenon-form-label-with-action">
+          {fieldLabel}
+          {labelAction}
+        </div>
+      ) : (
+        fieldLabel
+      )}
       <div
         className="tenon-form-control-group grid min-w-0 gap-2"
         role={isGroup ? "group" : undefined}

@@ -350,6 +350,10 @@ Wrong: run whole-form draft preflight on Confirm and return without moving to it
 
 ## Components
 
+- [GuestLayout](../../apps/admin/src/components/layout/guest-layout/guest-layout.tsx) shares the capped neutral frame, inset brand panel and open form composition across sign-in, first-password setup, forgot-password and reset-password. Its component stylesheet owns the 700px mobile boundary and content-driven height; route CardHeader/CardContent slots use zero card spacing inside this shell. Existing ThemeToggle/LanguageSelector and authentication owners remain in place.
+- [TenonMark](../../apps/admin/src/components/brand/tenon-mark/tenon-mark.tsx) owns the five-path identity: the default optical 24px geometry remains static in guest and signed-in headers, while `variant="display"` supplies the large drawing. [TenonWordmark](../../apps/admin/src/components/brand/tenon-wordmark/tenon-wordmark.tsx) owns outlined lettering, independent of installed fonts. The private guest BrandPanel alone owns the one-shot `/sign-in` assembly through native Web Animations; live visibility, desktop and reduced-motion changes cancel to the static identity, and route/unmount cleanup releases native resources. Theme, locale and form updates do not restart it. [Motion](../../apps/admin/DESIGN.md#motion) owns its exact timing.
+- Legacy FormField and PasswordField accept an optional `labelAction` presentation slot. It renders beside the real Base UI label, outside its interactive semantics; consumers without a slot retain their direct-label markup. Sign-in uses it for the existing conditional recovery link, reserving loading/touch height and retaining administrator guidance when recovery is unavailable. Input bindings, visibility, required/error association and authentication behavior stay with their existing owners.
+
 The signed-in `/demo/table` page uses the actual TenonEditableTable with local synthetic records. Row editing and External changes use URL search; Multiple forms has two independent memory tables and an ordinary native Form sharing page protection. Controlled view tabs obtain shared acceptance before replacing their owners. Save outcomes, held requests/policies, membership changes, eligibility and deletion are explicit simulations. Historical write evidence is labelled in the collapsed inspector; this page makes no business API writes and provides no durable recovery guarantee. [Editable row contracts](table-ui.md#editable-rows) describe the reusable component.
 
 - When a Base UI-backed `Button` renders a router `Link` or `<a>`, set `nativeButton={false}`. The rendered element is an anchor; leaving the native-button default produces a Base UI diagnostic even when TypeScript accepts the composition. Keep navigation on the link and verify the mounted control's keyboard behavior and browser diagnostics. A pending submit or confirmation button, such as [SubmitButton](../../apps/admin/src/components/form/submit-button/submit-button.tsx), is disabled with `focusableWhenDisabled`, so keyboard focus stays on it while it waits.
@@ -410,7 +414,7 @@ The signed-in `/demo/table` page uses the actual TenonEditableTable with local s
 ## Not implemented yet
 
 - Permission-based landing pages.
-- "Remember me" and third-party sign-in: the guest [layout](../../apps/admin/DESIGN.md#layout) reserves their slots, and neither is implemented.
+- "Remember me" and third-party sign-in are not implemented; the guest [layout](../../apps/admin/DESIGN.md#layout) retains the passkey/divider composition for future methods.
 - A production email provider remains planned. Two-factor authentication and passkeys are optional; email codes require a configured mail provider.
 - Release UI: prompt for reload when an old tab cannot load a newer release's chunk. The frame Footer retains its project-owned literal copy and links.
 

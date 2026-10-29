@@ -97,11 +97,11 @@ components:
     rounded: "{rounded.lg}"
     height: "32px"
     padding: "4px 10px"
-  card-guest:
-    backgroundColor: "{colors.card}"
+  guest-frame:
+    backgroundColor: "{colors.panel}"
     rounded: "{rounded.2xl}"
-    padding: "{spacing.card}"
-    width: "400px"
+    padding: "16px"
+    width: "1280px"
   menu:
     backgroundColor: "{colors.card}"
     rounded: "{rounded.lg}"
@@ -146,17 +146,17 @@ This file states what the Admin looks like. Behaviour (state, persistence, data 
 
 Tenon Admin is an Operate-mode tool: people come to finish a task quickly and leave. Tenon Original retains the polished enterprise default on shadcn base-nova/Base UI. Three optional finite systems vary paired materials, type hierarchy, component grouping, boundaries/elevation and shape on the same components and keep the Tenon mark. Primary remains the action identity, blue by default, while information and success/warning/error use independent semantic roles. The detailed baseline dimensions below describe Original unless a finite recipe explicitly varies presentation.
 
-The first built expression is the guest flow (sign-in, first-password setup, forgot and reset password). Its layout is a two-column split on wide screens: a brand panel carrying the mark, the wordmark and a figure stacked from the mark's own geometry, beside a faint brand-tinted ground holding one centred card. Narrow screens drop the panel and keep the card. The signed-in app layout carries the same world without the gradient: panels float on a cool grey canvas, each lifted by one soft shadow. A full-width top-bar card holds the sidebar toggle, the mark and wordmark, the breadcrumb, theme switch, language, interface settings and account; below it the floating sidebar holds the menu beside the content column. Page tabs head that column. By default pages sit directly on the canvas with their content blocks in cards; the panel content surface places them in one floating panel instead. Dark mode retains the same geometry with darker surfaces.
+The first built expression is the guest flow (sign-in, first-password setup, forgot and reset password). Its capped frame sits on a neutral canvas: an inset brand panel carries the geometric mark and outlined wordmark beside an open, centred form column. Narrow screens drop the panel and place the form near the top. The signed-in app layout carries the same identity: panels float on a cool grey canvas, each lifted by one soft shadow. A full-width top-bar card holds the sidebar toggle, the mark and wordmark, the breadcrumb, theme switch, language, interface settings and account; below it the floating sidebar holds the menu beside the content column. Page tabs head that column. By default pages sit directly on the canvas with their content blocks in cards; the panel content surface places them in one floating panel instead. Dark mode retains the same geometry with darker surfaces.
 
-Placeholders, stated plainly: the default blue and Tenon mark are stand-ins until official values exist.
+The approved identity uses five geometric SVG paths, a separate pixel-aligned optical drawing for small marks, and outlined Tenon lettering. Blue remains the incumbent default.
 
 **Key Characteristics:**
 
 - Primary for action, links, focus, selection, brand panel and daytime theme-switch track/sun; info/success/warning/error for their semantic meanings.
 - Coherent neutral/material structure in both modes under each finite theme; conventional semantic defaults and non-colour status cues.
-- Generous card radius with a soft two-layer guest-card shadow on a faint brand-tinted ground; dark mode uses neutral dark shadows.
+- Generous frame radius with a soft guest-shell shadow on a neutral canvas; dark mode uses neutral dark shadows.
 - Signed in: light or dark panels floating on a grey canvas, each with a single soft shadow.
-- 14px body and 24px titles. Signed-in controls default to 32px and the guest card's to 40px; coarse pointers get at least 44px ([Control heights](#control-heights)).
+- 14px body and 24px titles. Signed-in controls default to 32px and the guest form's to 40px; coarse pointers get at least 44px ([Control heights](#control-heights)).
 - Typeface follows the language: Geist for Latin, PingFang SC / Microsoft YaHei / Noto Sans SC for Simplified Chinese.
 
 ## Colors
@@ -165,7 +165,7 @@ A paired neutral/material scale with five original colour roles. Frontmatter rec
 
 ### Primary
 
-- **Default Blue (placeholder)** (`#245fd4`): the initial brand choice. Derived light/dark pairs adjust OKLCH lightness and fit the sRGB gamut; dark mode also softens chroma. `primary`, `ring` and sidebar brand aliases follow `brand`.
+- **Default Blue** (`#245fd4`): the initial brand choice. Derived light/dark pairs adjust OKLCH lightness and fit the sRGB gamut; dark mode also softens chroma. `primary`, `ring` and sidebar brand aliases follow `brand`.
 - **Readable pairs:** both modes keep at least 4.5:1 for foreground on brand, brand text on every base surface including the canvas, brand on muted/accent surfaces, and brand on a panel with 10% brand tint in light or 18% in dark. Keep browser rounding boundaries inside the contrast limit.
 - **Guest panel:** light mode uses brand with brand-foreground; dark mode mixes brand at 26% with a dark neutral and uses a separate light foreground. A dark button's foreground must not be reused on that dark panel.
 
@@ -186,7 +186,7 @@ A paired neutral/material scale with five original colour roles. Frontmatter rec
 
 **The Role Meaning Rule.** Primary appears on actions, links, focus, selection and the guest brand panel; information, success, warning and error use their own roles and conventional defaults. Users may override raw colours while text/icons/shapes retain meaning. The daytime switch track/sun retain primary decoration; moon/clouds/stars/craters remain neutral. Component grammar and structural materials come from the finite profile, not arbitrary accent painting.
 
-**The Tinted Ground Rule.** Large brand-coloured areas other than the brand panel use the brand at low alpha only: the form ground fades from brand at 10% through 4% to the current background, and info messages sit on their effective info role at 8%. Mix neutral colours in sRGB to avoid hue drift.
+**The Tinted Ground Rule.** Large brand-coloured areas other than the brand panel use the brand at low alpha only: the guest frame and form stay neutral, and info messages sit on their effective info role at 8%. Mix neutral colours in sRGB to avoid hue drift.
 
 **The Tinted Badge Text Rule.** Enum badges set their derived role colour as text on that role's tint: positive uses `success` on `success-soft`; warning and danger use 10% tone in light and 20% in dark, danger being shadcn's destructive badge recipe. The derived role pairs keep this small text at 4.5:1 on its final tint over card and hovered/flash rows in both modes. Status labels and icons retain their meaning in forced colours, where the transparent badge edge becomes visible.
 
@@ -223,14 +223,14 @@ Text uses Tailwind's type steps only, through `text-xs` … `text-2xl` or `var(-
 | --------------- | ----------- | ------ | ------------------------- | ------------------------------------------------------- |
 | `title`         | 24px / 32px | 600    | `text-2xl font-semibold`  | Page heading in Original, Baseline and Native Desk      |
 | `title-compact` | 20px / 28px | 400    | `text-xl font-normal`     | Page heading in Enterprise Grid                         |
-| `wordmark`      | 18px / 28px | 600    | `text-lg font-semibold`   | Brand panel wordmark                                    |
+| `wordmark`      | 18px / 28px | 600    | `text-lg font-semibold`   | My account section headings; two-factor step title      |
 | `heading`       | 16px / 24px | 600    | `text-base font-semibold` | Dialog, AlertDialog and Sheet titles; top-bar wordmarks |
 | `body`          | 14px / 20px | 400    | `text-sm`                 | Body copy, values, messages, menu items                 |
 | `label`         | 14px / 20px | 500    | `text-sm font-medium`     | Field labels, button text, page and section tabs        |
 | `caption`       | 12px / 16px | 400    | `text-xs`                 | Footer, secondary lines, badges, small headings         |
 
 - **`title`:** Original adds `tracking-tight` (−0.025em). Baseline and Native Desk keep the size and line height with neutral tracking. Enterprise Grid's `title-compact` also uses neutral tracking.
-- **`wordmark`:** `tracking-tight`; the top bars set the wordmark at the `heading` size. My account section headings and the two-factor step title use the same 18px/600 with neutral tracking.
+- **`wordmark`:** the retained 18px/600 scale serves My account section headings and the two-factor step title with neutral tracking. Guest wordmarks use outlined SVG paths; signed-in textual brand labels use the `heading` size with `tracking-tight`.
 - **`heading`:** Dialog's title keeps shadcn's `leading-none`. The Settings and Detail Sheet titles set 600 at the call site over shadcn's 500 SheetTitle.
 - **`body`:** also field values and read-only values, field errors, number inputs, the Detail Sheet label column and the credential slip password (monospace). At 600: the avatar initial, the current navigation item and the Detail Sheet actor name.
 - **`label`:** also page tab labels and their drag overlay.
@@ -244,12 +244,12 @@ Exceptions, each kept on purpose: input text below 768px has an absolute 16px fl
 
 ## Layout
 
-- **Guest layout:** full `min-height: 100dvh`. At `lg` (1024px) and up, a brand panel takes 45% width and the form column the rest; the card is vertically centred with 96px bottom padding, and the panel's figure shares that centre line. The panel header and form header share the same 40px-tall, 24px/40px padded row so the mark and the language trigger align.
-- **Below `lg`:** the brand panel is hidden; a top bar carries the mark and wordmark on the left and the theme switch plus language selector on the right (16px side padding, 24px from `sm`). The card sits near the top (16px below the bar) so the soft keyboard leaves the submit button visible.
-- **Card:** one component at every width, max 400px wide; internal spacing 24px on phones and 32px from `sm` (640px). Form fields stack with 20px gaps; label to input is 8px. Its controls are 40px tall.
+- **Guest layout:** a centred frame capped at 1280px on the neutral canvas, with 40px outer padding and a 16px panel inset. It has a minimum height of `min(760px, 100dvh - 80px)` and grows with tall setup, recovery or factor content. Its columns use a 1:1.85 ratio. The brand panel has 32px padding, a static 24px header mark and 61×16px outlined wordmark, then a centred 256px display mark and 172px wordmark separated by 24px.
+- **Responsive guest frame:** up to 960px, outer padding becomes 24px and columns use 1:1.6. At 700px and below the panel is hidden, the neutral frame fills the viewport without a shadow, and the header shows the static identity beside the existing theme/language controls. The form starts 64px below the header (40px at 360px and below) to keep mobile entry near the top.
+- **Open guest form:** max 360px wide on desktop and 400px on mobile, without a card border, fill or shadow. Heading-to-content spacing is 32px; fields retain 20px gaps and an 8px label-to-input gap. Existing controls remain 40px tall. The recovery link sits beside the password label as its sibling, with the loading/touch height reserved; unavailable recovery retains the administrator instruction below the field.
 - **Passkey sign-in:** below the submit button, a lowercase "or" divider (hairlines at either side, 12px Quiet Grey text) and a full-width 40px outline "Sign in with passkey" button with a fingerprint icon. While its browser prompt waits, the passkey button shows a spinner with "Waiting for passkey…". [Passkeys](../../docs/admin/application.md#passkeys) owns when it shows and what it disables.
 - **Touch:** on coarse pointers every control and link reaches 44px height, including the forgot-password link and menu items.
-- **Reserved slots:** a "Remember me" checkbox takes the start of the row under the password field, whose height is already reserved (20px, 44px on coarse pointers), so the form does not shift. Third-party sign-in buttons join the passkey button below the "or" divider.
+- **Future sign-in methods:** third-party sign-in buttons may join the passkey button below the "or" divider; remember-me is not implemented.
 
 ### App layout
 
@@ -264,7 +264,7 @@ Exceptions, each kept on purpose: input text below 768px has an absolute 16px fl
 
 ### Spacing and breakpoints
 
-Spacing follows Tailwind's 4px scale. The named spacings are the field gap (8px, label to control), the form gap (20px), guest card padding (24px on phones, 32px from 640px), the guest header row (40px), the 12px Float gap and the page gutter (16px, 24px from 768px). Breakpoints are Tailwind's: `sm` 640px, `md` 768px (phone drawer below it) and `lg` 1024px (wide frame from it).
+Spacing follows Tailwind's 4px scale. The named spacings are the field gap (8px, label to control), the form gap (20px), guest form gutters (24px on phones, 40px on desktop), the guest toolbar (64px minimum), the 12px Float gap and the page gutter (16px, 24px from 768px). Breakpoints are Tailwind's: `sm` 640px, `md` 768px (phone drawer below it) and `lg` 1024px (wide frame from it).
 
 ### Control heights
 
@@ -273,9 +273,9 @@ Buttons, inputs and select triggers share one rule:
 | Context         | Small        | Default       | Large        |
 | --------------- | ------------ | ------------- | ------------ |
 | Signed-in pages | 28px (`h-7`) | 32px (`h-8`)  | 36px (`h-9`) |
-| Guest card      | —            | 40px (`h-10`) | —            |
+| Guest form      | —            | 40px (`h-10`) | —            |
 
-On coarse pointers each reaches at least 44px (`pointer-coarse:h-11` or `min-h-11`). The signed-in sizes are shadcn's Button sizes (`sm`, default, `lg`), shadcn Input's 32px default and the Tenon Forms small/medium/large. In the frontmatter, `button-primary`, `button-ghost` and `input-field` describe the guest card's 40px submit, ghost and input controls, and `tenon-input-field` the signed-in 32px default. `menu-item` (36px) and `nav-item-active` (40px) are row heights, not control heights.
+On coarse pointers each reaches at least 44px (`pointer-coarse:h-11` or `min-h-11`). The signed-in sizes are shadcn's Button sizes (`sm`, default, `lg`), shadcn Input's 32px default and the Tenon Forms small/medium/large. In the frontmatter, `button-primary`, `button-ghost` and `input-field` describe the guest form's 40px submit, ghost and input controls, and `tenon-input-field` the signed-in 32px default. `menu-item` (36px) and `nav-item-active` (40px) are row heights, not control heights.
 
 Deviations, each changing when its form adopts `TenonForm` or in its own task:
 
@@ -328,23 +328,23 @@ Some values stay literal because no library default exists: forced-colours syste
 
 ## Elevation & Depth
 
-Mostly flat with a hairline ring. The lifted surfaces are the guest card and, signed in, the app layout's floating panels.
+Mostly flat with a hairline ring. The lifted surfaces are the guest frame and, signed in, the app layout's floating panels.
 
 ### Shadow Vocabulary
 
-- **Card lift** (`--guest-shadow`, exposed as `shadow-guest`, plus a 1px ring of foreground at 5%): the guest card. Light mode mixes the current brand at 6% for the `0 1px 2px` contact shadow and 28% for the `0 16px 40px -16px` drop. Dark mode uses `0 18px 44px -18px oklch(0 0 0 / 0.7)`.
+- **Card lift** (`--guest-shadow`, exposed as `shadow-guest`): the guest frame. Light mode mixes the current brand at 6% for the `0 1px 2px` contact shadow and 28% for the `0 16px 40px -16px` drop. Dark mode uses `0 18px 44px -18px oklch(0 0 0 / 0.7)`.
 - **Popover** (Tailwind `shadow-md` plus a 1px ring of foreground at 10%): dropdown menus and Select lists. Dialogs use `shadow-xl` with the same ring.
 - **Float** (`--float-shadow`, exposed as `shadow-float`): `0 8px 28px` with `--float-shadow-color`, `oklch(0.3 0.06 262 / 0.08)` in light mode and `oklch(0 0 0 / 0.32)` in dark. On the canvas surface, a tab strip with browser-style tabs uses `0 -6px 24px -6px` with the same colour, lifting its top and sides while the active tab joins the canvas below; a strip with solid/underline tabs uses the downward Float shadow. The header, sidebar and content panel use the downward Float shadow. Each panel retains a transparent 1px border for forced-colors mode; the content panel uses an inset transparent outline instead, so its content aligns with the canvas surface. The Tailwind `--shadow-float` alias points at `--float-shadow`; it is not the value token.
 
 ### Named Rules
 
-**The Soft Lift Rule.** Shadows are diffuse and tinted toward the brand hue, never hard-edged or offset. A card that floats on the tinted ground gets the two-layer lift; the app layout's floating panels get the single Float shadow, never two layers; other surfaces rely on the hairline ring.
+**The Soft Lift Rule.** Shadows are diffuse and tinted toward the brand hue, never hard-edged or offset. The guest frame on the neutral canvas gets the two-layer lift; the app layout's floating panels get the single Float shadow, never two layers; other surfaces rely on the hairline ring.
 
 ## Shapes
 
-The font-independent base radius is 0–24 CSS px in 2px steps, Original 10px; each theme's preset base and role factors are in [Complete appearance systems](#complete-appearance-systems). Original radius scale derives from `--radius` (10px). Buttons, inputs, message boxes and menus use `lg` (10px); menu items use `md` (8px); dialogs use `xl` (14px); the app layout's floating panels use `float` (16px, `--float-radius`); the guest card uses `2xl` (18px). Badges and tags cap their corners at 6px and the checkbox at 4px. At 0 ordinary rectangles/tab joining arcs are square and strip spacing cannot become negative. Connected internal edges stay straight; intentionally circular avatars/swatches, capsules and brand geometry retain their shape. The small day/night switch is the deliberate pill-shaped exception; other controls retain the shared radius scale. [Appearance](../../docs/admin/application.md#appearance) owns how manual radius changes and theme reapply set the base.
+The font-independent base radius is 0–24 CSS px in 2px steps, Original 10px; each theme's preset base and role factors are in [Complete appearance systems](#complete-appearance-systems). Original radius scale derives from `--radius` (10px). Buttons, inputs, message boxes and menus use `lg` (10px); menu items use `md` (8px); dialogs use `xl` (14px); the app layout's floating panels use `float` (16px, `--float-radius`); the guest frame uses `2xl` (18px). Badges and tags cap their corners at 6px and the checkbox at 4px. At 0 ordinary rectangles/tab joining arcs are square and strip spacing cannot become negative. Connected internal edges stay straight; intentionally circular avatars/swatches, capsules and brand geometry retain their shape. The small day/night switch is the deliberate pill-shaped exception; other controls retain the shared radius scale. [Appearance](../../docs/admin/application.md#appearance) owns how manual radius changes and theme reapply set the base.
 
-The Tenon mark is built from rectangles only: a beam (20 by 10, at 55% opacity) and a tenon (8 by 10) rising from it. The brand-panel figure stacks three marks, alternately offset by half a tenon, each tenon set into a mortise in the beam above. It is generated from the same constants, so replacing the mark updates the figure too.
+The Tenon mark has five joined geometric paths in a 108×100 display drawing and a separate 24×24 optical drawing with one-pixel seams. TenonMark owns both drawings; the brand panel renders its display variant alongside the outlined TenonWordmark, without duplicated geometry or font-dependent lettering.
 
 ## Components
 
@@ -507,10 +507,8 @@ shadcn Dialog and AlertDialog, plus:
 
 ### Cards / Containers
 
-- **Corner Style:** 18px on the guest card (base primitive is 14px).
-- **Background:** the current card surface on the faintly tinted ground.
-- **Shadow Strategy:** Card lift (see Elevation).
-- **Internal Padding:** 24px phone, 32px from 640px.
+- **Guest frame:** 18px corners at the default radius, neutral panel surface and Card lift (see Elevation); the inset brand panel keeps the base radius.
+- **Guest form:** open composition without card decoration or internal card padding; the shell owns its gutters. Shared route CardHeader/CardContent slots retain their semantics.
 
 ### Form Message
 
@@ -592,7 +590,7 @@ A 32px circle with the name's first character in 14px/600 Ink on Mist, inside a 
 One account workspace fills the available route content width, without its own centred maximum-width cap, and retains the selected theme, native controls and existing page typography. The title and description sit on the canvas, or in the content panel, above one card that holds the section navigation and the selected section; desktop places the navigation beside the selected pane, with a vertical rule and no nested cards. Keep the approved quiet hierarchy, spacing and focus treatment when the content container narrows independently of the viewport. These layouts keep native component defaults rather than adding a new visual system.
 
 - **Profile:** the existing business Form stack with vertical name/read-only email fields and last sign-in as [relative time](#value-text) (`Never` for null).
-- **Two-factor authentication:** the title/status and the Turn on/off action share one row at every width. Enabled state shows authenticator/email availability and remaining backup codes below. The QR code has a white scanner-safe ground and quiet zone in both themes; its manual key wraps on phones. The sign-in second step stays in the incumbent guest card, with no new visual system or trusted-device checkbox; Users' two-factor values, filter and Reset sign-in methods reuse native table/dialog treatments.
+- **Two-factor authentication:** the title/status and the Turn on/off action share one row at every width. Enabled state shows authenticator/email availability and remaining backup codes below. The QR code has a white scanner-safe ground and quiet zone in both themes; its manual key wraps on phones. The sign-in second step stays in the shared open guest form, with no new visual system or trusted-device checkbox; Users' two-factor values, filter and Reset sign-in methods reuse native table/dialog treatments.
 - **Passkeys:** a titled section after two-factor authentication: its description says passkeys replace the password ("and code" when two-factor authentication is on), with Add passkey at the right of the title row. Rows use the Signed-in devices grammar (`mt-6 divide-y border-y`, `py-5`): a fingerprint icon, the name, "Added <date time>" on one line, then outline Rename and Delete buttons. The icon and text group has a 14rem basis so the actions wrap; below `sm` the actions take their own row, aligned with the name and 12px apart. Empty shows the default [empty state](#empty-states-and-tenonresult) with a fingerprint icon and "No passkeys yet."; Signed-in devices and Recent activity do the same with their own icons. Adding uses one centred dialog with vertical labels, and Rename uses horizontal labels. Delete is a destructive confirmation that says the passkey stays in the password manager or security key and that password sign-in still works.
 - **Signed-in devices:** divided rows with browser/OS, IP, sign-in time and day-level activity. The other-device confirmation names that device and states that this device stays signed in.
 - **Recent activity:** divided event rows with a decorative action/failure icon, adjacent action/outcome and time to the second, at the right in a wide pane and below on narrow panes. IP and initiating device have separate labelled lines, followed by any failure reason, administrative initiator or revoked-device information. Zero revoked sessions remains visible.
@@ -749,6 +747,8 @@ Remix Icon (`@remixicon/react`), 16px inside controls. [Components](../../docs/a
 
 ## Motion
 
+- **Guest identity:** only the large `/sign-in` mark plays once at its first visible desktop opportunity. All five paths translate from `[-10,-10]`, `[-12,0]`, `[-8,12]`, `[12,-10]` and `[12,0]` over 1200ms with `cubic-bezier(0.45,0,0.55,1)`. Large lettering fades from 800–1200ms. Static 24px header identities never animate. Hidden/mobile/reduced-motion states and unsupported Web Animations show the complete static identity; live cancellation and route retirement release animations/listeners, and theme/language/form updates never replay it. Form interaction is never held by the decoration.
+
 - **Header theme toggle:** dark expands from the switch on light→dark; the old dark view contracts toward it on dark→light. Page and pill transitions share 800ms from [appearance constants](src/lib/constants/appearance.constants.ts), passed into CSS variables with the real page snapshots. Express the clip centre and radius as percentages of the snapshot reference box, preserving the switch position across pixel densities. For `circle()`, the percentage radius uses `hypot(width, height) / sqrt(2)`; cover the farthest viewport corner plus one CSS pixel.
 - **System theme change:** a 250ms crossfade. The first appearance applied on load has no transition.
 - **Theme fallback:** reduced motion updates the switch, page and switch tooltip directly. Without View Transitions the page changes directly while the switch can still animate.
@@ -762,7 +762,7 @@ Remix Icon (`@remixicon/react`), 16px inside controls. [Components](../../docs/a
 
 ### Do:
 
-- **Do** route every brand use through `--brand` / `primary` / `ring`, so replacing the placeholder is a single edit.
+- **Do** route every brand use through `--brand` / `primary` / `ring`, so changing the brand colour has one owner.
 - **Do** choose each style value in this order: a shadcn component with its own props (`size`, `variant`); then a Tailwind scale class, including v4 numeric spacing such as `h-8.5`; then a theme token such as `--radius` or `--float-gap`; and only then an arbitrary value, with its reason stated beside it.
 - **Do** edit `components/ui/` only for a Tenon requirement that applies to every use, and list the edit in the [edit register](../../docs/admin/application.md#components); a need of one page uses props or `className` at the call site.
 - **Do** follow the [control-height rule](#control-heights), retain 44px coarse-pointer targets, and keep input text at 16px on phones.

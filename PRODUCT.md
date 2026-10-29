@@ -55,11 +55,11 @@ Tenon is a reusable admin foundation: the capabilities every business admin need
 
 - The interface carries the Tenon name and mark. A tenon is the projecting half of a mortise-and-tenon joint.
 - Visual standard: a conventional, polished enterprise interface with Tenon Original as the incumbent blue default. Three optional finite systems—Native Desk(purple), Baseline(black/white) and Enterprise Grid(green)—vary English typography, neutral/material layers, component grouping, boundaries/elevation and per-role radius over the same stateful components. Chinese keeps system fallback. Primary/info/success/warning/error originals remain independently configurable; recommendation and info-follow-primary default on, while readability protection remains active when recommendation is off. Six primary-colour shortcuts remain separate from four complete themes. Choose a complete theme through the top-right Interface settings → Presets → Preset theme; the entry shows the current/customized choice and can reapply it. Theme application preserves saved root size, independent layout/Form/general choices and live business state; no arbitrary CSS, remote theme loader, component-stack replacement or new Chinese font delivery.
-- No mark, logo or voice guide exists yet.
+- The approved Tenon identity is an original five-part geometric SVG mark with pixel-aligned small geometry and outlined lettering. Guest sign-in uses an inset brand panel, neutral frame and open form; its decorative one-shot assembly respects reduced motion. No voice guide exists yet.
 
 ## Evidence on Hand
 
-- No logo, imagery, screenshots, customer names, testimonials or production deployments exist. Future work must not invent them.
+- The approved SVG identity and login design are implemented in Admin. No customer imagery, customer names, testimonials or production deployments exist. Future work must not invent them.
 - Product sources: [CONTEXT.md](CONTEXT.md) for terms and [docs/architecture.md](docs/architecture.md) for modules and their status.
 
 ## Product Principles
