@@ -1,5 +1,4 @@
 import { and, isNull, sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
 
 import { getAccountState } from "#/infra/auth/utils/account-state.util.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
@@ -69,22 +68,20 @@ function projectUser(row: Pick<typeof users.$inferSelect, keyof typeof USER_COLU
 export async function listUsers(db: DbExecutor, input: ListUsersInput) {
   const isDeletedIncluded = input.roles === undefined && includesDeleted(input.filter);
   // Members always exclude deleted users, even when an explicit status condition selects them.
-  function scopedWhere(table: typeof users, where: (table: typeof users) => SQL) {
-    return (
-      and(
-        isDeletedIncluded ? undefined : isNull(table.deletedAt),
-        getUserRoleScope(table, input.roles),
-        where(table),
-      ) ?? sql`false`
+  function getUserScope(table: typeof users) {
+    return and(
+      isDeletedIncluded ? undefined : isNull(table.deletedAt),
+      getUserRoleScope(table, input.roles),
     );
   }
   if (input.pagination === "cursor") {
     return USER_LIST.paginateCursor(input, {
+      scope: getUserScope,
       rows: async ({ where, orderBy, limit, cursorValue }) => {
         const rows = await db.query.users.findMany({
           columns: USER_COLUMNS,
           extras: { cursorValue },
-          where: { RAW: (table) => scopedWhere(table, where) },
+          where: { RAW: where },
           orderBy,
           limit,
         });
@@ -98,16 +95,16 @@ export async function listUsers(db: DbExecutor, input: ListUsersInput) {
         }));
       },
       exists: async (where) =>
-        (await db.select({ id: users.id }).from(users).where(scopedWhere(users, where)).limit(1))
-          .length > 0,
+        (await db.select({ id: users.id }).from(users).where(where(users)).limit(1)).length > 0,
     });
   }
   return USER_LIST.paginateOffset(input, {
-    count: (where) => db.$count(users, scopedWhere(users, where)),
+    scope: getUserScope,
+    count: (where) => db.$count(users, where(users)),
     rows: async ({ where, orderBy, limit, offset }) => {
       const rows = await db.query.users.findMany({
         columns: USER_COLUMNS,
-        where: { RAW: (table) => scopedWhere(table, where) },
+        where: { RAW: where },
         orderBy,
         limit,
         offset,

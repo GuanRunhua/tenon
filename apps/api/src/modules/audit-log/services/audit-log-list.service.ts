@@ -1,5 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
@@ -133,21 +132,15 @@ function projectAuditLog(
 
 // Rows and cursor existence share the target scope; names resolve in one batch per kind.
 export async function listAuditLogs(db: DbExecutor, input: ListAuditLogsInput) {
-  function scopedWhere(table: typeof auditLogs, where: (table: typeof auditLogs) => SQL) {
-    return (
-      and(
-        input.targetId === undefined ? undefined : eq(table.targetId, input.targetId),
-        where(table),
-      ) ?? sql`false`
-    );
-  }
   return await AUDIT_LOG_LIST.paginateCursor(input, {
+    scope: (table) =>
+      input.targetId === undefined ? undefined : eq(table.targetId, input.targetId),
     rows: async ({ where, orderBy, limit, cursorValue }) => {
       const rows = await db.query.auditLogs.findMany({
         columns: AUDIT_LOG_COLUMNS,
         with: { actor: { columns: { name: true, email: true, deletedAt: true } } },
         extras: { cursorValue },
-        where: { RAW: (table) => scopedWhere(table, where) },
+        where: { RAW: where },
         orderBy,
         limit,
       });
@@ -176,12 +169,7 @@ export async function listAuditLogs(db: DbExecutor, input: ListAuditLogsInput) {
       }));
     },
     exists: async (where) =>
-      (
-        await db
-          .select({ id: auditLogs.id })
-          .from(auditLogs)
-          .where(scopedWhere(auditLogs, where))
-          .limit(1)
-      ).length > 0,
+      (await db.select({ id: auditLogs.id }).from(auditLogs).where(where(auditLogs)).limit(1))
+        .length > 0,
   });
 }

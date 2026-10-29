@@ -21,10 +21,12 @@ export type ListPageQuery<Table> = {
   limit: number;
 };
 export type OffsetCallbacks<Table, Item> = {
+  scope: (table: Table) => SQL | undefined;
   count: (where: ListPredicate<Table>) => PromiseLike<number>;
   rows: (query: ListPageQuery<Table> & { offset: number }) => PromiseLike<Item[]>;
 };
 export type CursorCallbacks<Table, Item> = {
+  scope: (table: Table) => SQL | undefined;
   rows: (
     query: ListPageQuery<Table> & { cursorValue: (table: Table) => SQL<unknown> },
   ) => PromiseLike<{ item: Item; cursorValue: unknown }[]>;

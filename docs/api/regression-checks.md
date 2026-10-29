@@ -355,7 +355,7 @@ The log table is shared, so [audit-log.router.test.ts](../../apps/api/src/module
 
 Wrong: add the `targetId` condition only to the rows query. The opposite-side existence check then sees other targets' records and reports a page that the scoped list cannot reach.
 
-Correct: build one scoped predicate and pass it to both callbacks, as `listAuditLogs` does with `scopedWhere(table, where)`.
+Correct: provide the module's target predicate once as the required pagination `scope(table)`, as `listAuditLogs` does. The helper supplies the complete `where` to rows and existence; both callbacks execute it without separately stacking scope.
 
 ## List-query contract
 
@@ -370,17 +370,19 @@ Apply these checks when adding a list procedure, changing its declaration or col
 ```ts
 compile(input) => { where: (table) => SQL, orderBy: (table) => SQL[] }
 paginateOffset(input, {
+  scope: (table) => SQL | undefined,
   count: (where) => PromiseLike<number>,
   rows: ({ where, orderBy, limit, offset }) => PromiseLike<Item[]>,
 })
 paginateCursor(input, {
+  scope: (table) => SQL | undefined,
   rows: ({ where, orderBy, limit, cursorValue }) =>
     PromiseLike<{ item: Item; cursorValue: unknown }[]>,
   exists: (where) => PromiseLike<boolean>,
 })
 ```
 
-The callback types live in [list-query.types.ts](../../apps/api/src/infra/list-query/types/list-query.types.ts); every `where` and `cursorValue` is evaluated with the query's original or aliased table. Services execute the queries and add the same business predicate to each callback.
+The callback types live in [list-query.types.ts](../../apps/api/src/infra/list-query/types/list-query.types.ts); every `scope`, `where` and `cursorValue` is evaluated with the query's original or aliased table. Each pagination call requires an explicit module-owned scope; returning undefined means no extra restriction, while omitting the property is a type error. Pagination combines scope with the search expression before count/rows/retry/cursor-existence paths diverge; services execute the complete supplied `where`. The lower-level `compile(input)` remains search-only.
 
 The factory's `const Fields extends SearchFields<NoInfer<Item>>` keeps item keys/output types authoritative, rejects inline/predeclared extra keys and restricts defaultSort to enabled keys. Ordinary keyword eligibility allows nullable/optional strings and string enums, while localizedText permits flat string maps with required English and no filter/sort; the API proves text/JSONB physical compatibility respectively. Enum choices/nullability derive from the item schema through supported public APIs. `FilterField` remains derived compiler metadata; `createFilterTreeSchema` validates incoming expressions.
 
@@ -435,6 +437,7 @@ Timestamp cursor sorts use the same timezone-aware predicate as date filters. Su
 ### Tests
 
 - For each real list procedure, retain HTTP input/authentication/permission checks and prove identical full-expression/business scope for count, rows, cursor existence and offset retries. Users covers positive/negative/grouped status predicates, deleted precedence and recovery. No shared compiler test substitutes for module authorization.
+- Database-backed pagination mechanism tests provide scope only at the pagination entry; count, rows and exists execute the supplied predicate without adding it again. Cover corrected rows, both-direction external anchors, original/relational aliases and explicit undefined scope with keyword/filter conditions intact; type checks preserve required scope and concrete table/item inference.
 - Cover every enabled scalar/operator combination against PostgreSQL, including NULL exclusions, literal LIKE characters, SQL-looking text, fractional numeric bounds against integer columns, ISO offset/range boundaries, empty search fields and stable sort ties. Assert the size of each table-driven case set.
 - Related keyword fields match literally on core and aliased relational queries, correlating through the alias, and share one predicate across offset count, rows and cursor existence; a non-text related column fails at creation. REFERENCE filters accept only physical UUID columns, compile `in`/`notIn` against PostgreSQL and round-trip flat URL and condition-tree values in Admin. Assert the size of each mapping and operator case set.
 - Check physical/derived filter mappings at creation and selected cursor compatibility before callbacks, including text/native enums, enum subsets and Date/string timestamp modes. DATE display retains timestamp queries and MONEY display retains raw numeric queries; PgDate, currency transforms and new exact-money semantics remain unsupported. Assert case-set sizes; metadata-only fixtures need no database tables.

@@ -1,4 +1,4 @@
-import { and, isNull, sql } from "drizzle-orm";
+import { isNull, sql } from "drizzle-orm";
 
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { roles, userRoles } from "#/infra/db/schema/role.table.ts";
@@ -28,14 +28,11 @@ function includesDeleted(tree: FilterTree | undefined): boolean {
     ) ?? false
   );
 }
-// Count, corrected pages and rows all use the same explicit deleted opt-in.
-function getRoleScope(table: typeof roles, input: ListRolesInput) {
-  return includesDeleted(input.filter) ? undefined : isNull(table.deletedAt);
-}
 // Related permissions and member counts are projected without exposing private storage fields.
 export async function listRoles(db: DbExecutor, input: ListRolesInput) {
   return await ROLE_LIST.paginateOffset(input, {
-    count: (where) => db.$count(roles, and(getRoleScope(roles, input), where(roles))),
+    scope: (table) => (includesDeleted(input.filter) ? undefined : isNull(table.deletedAt)),
+    count: (where) => db.$count(roles, where(roles)),
     rows: async ({ where, orderBy, limit, offset }) => {
       const rows = await db.query.roles.findMany({
         columns: {
@@ -50,7 +47,7 @@ export async function listRoles(db: DbExecutor, input: ListRolesInput) {
           memberCount: (table) =>
             sql<number>`(select count(*)::int from ${userRoles} where ${userRoles.roleId} = ${table.id})`,
         },
-        where: { RAW: (table) => and(getRoleScope(table, input), where(table)) ?? sql`false` },
+        where: { RAW: where },
         orderBy,
         limit,
         offset,

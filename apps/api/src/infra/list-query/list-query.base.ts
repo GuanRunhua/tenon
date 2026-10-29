@@ -1,4 +1,5 @@
 import { and, asc, desc, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { z } from "zod";
 
@@ -137,12 +138,23 @@ export function createListQuery<Definition extends SearchConfig, Table extends P
       orderBy: (table: Table) => orderBy(table, input.sort),
     };
   }
+  // Pagination applies the module scope before any count, retry or cursor boundary uses it.
+  function compileScoped(
+    input: z.output<Definition["input"]> & ListQueryInput,
+    scope: (table: Table) => SQL | undefined,
+  ) {
+    const query = compile(input);
+    return {
+      ...query,
+      where: (table: Table) => and(scope(table), query.where(table)) ?? sql`false`,
+    };
+  }
   // Count and rows share the same compiled predicate; only a now-out-of-range page needs a re-read.
   async function paginateOffset(
     input: z.output<Definition["input"]> & ListQueryInput<typeof LIST_PAGINATION.OFFSET>,
     callbacks: OffsetCallbacks<Table, z.output<Definition["item"]>>,
   ) {
-    const query = compile(input);
+    const query = compileScoped(input, callbacks.scope);
     let page = input.page;
     const [total, initialItems] = await Promise.all([
       callbacks.count(query.where),
@@ -177,7 +189,7 @@ export function createListQuery<Definition extends SearchConfig, Table extends P
     input: z.output<Definition["input"]> & ListQueryInput<typeof LIST_PAGINATION.CURSOR>,
     callbacks: CursorCallbacks<Table, z.output<Definition["item"]>>,
   ) {
-    const query = compile(input);
+    const query = compileScoped(input, callbacks.scope);
     const isDescending = input.sort.startsWith("-");
     const sortField = isDescending ? input.sort.slice(1) : input.sort;
     const codec = createCursorCodec(input.sort, validateCursorSort(sortField));

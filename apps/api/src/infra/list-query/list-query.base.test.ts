@@ -1,4 +1,5 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import {
   bigint,
   json,
@@ -16,7 +17,7 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 import type { PgColumn } from "drizzle-orm/pg-core";
-import { beforeAll, expect, it } from "vite-plus/test";
+import { beforeAll, expect, expectTypeOf, it } from "vite-plus/test";
 import { z } from "zod";
 
 import { userPreferences } from "#/infra/db/schema/account.table.ts";
@@ -385,6 +386,7 @@ it.each(naiveCursorColumns)(
     }));
     await expect(
       list.paginateCursor(definition.cursorInput.parse({ pagination: "cursor" }), {
+        scope: () => undefined,
         rows: async () => {
           throw new Error("Unexpected SQL");
         },
@@ -691,22 +693,17 @@ it("runs offset count and rows concurrently and re-reads the last page within th
   const page = await offsetList.paginateOffset(
     offsetDefinition.offsetInput.parse({ page: 99, pageSize: 2 }),
     {
+      scope: (table) => inArray(table.id, fixtureIds.slice(0, 3)),
       count: async (where) => {
         await rowsStarted.promise;
-        return runtime.db.$count(
-          users,
-          and(inArray(users.id, fixtureIds.slice(0, 3)), where(users)),
-        );
+        return runtime.db.$count(users, where(users));
       },
       rows: async ({ where, orderBy, limit, offset }) => {
         offsets.push(offset);
         rowsStarted.resolve();
         return runtime.db.query.users.findMany({
           columns: { id: true, name: true },
-          where: {
-            RAW: (table) =>
-              and(inArray(table.id, fixtureIds.slice(0, 3)), where(table)) ?? sql`false`,
-          },
+          where: { RAW: where },
           orderBy,
           limit,
           offset,
@@ -732,11 +729,12 @@ it("returns corrected empty offset metadata and preserves keyword scope", async 
   const page = await offsetList.paginateOffset(
     offsetDefinition.offsetInput.parse({ page: 99, pageSize: 200, q: "no matching fixture" }),
     {
-      count: (where) => runtime.db.$count(users, and(inArray(users.id, fixtureIds), where(users))),
+      scope: (table) => inArray(table.id, fixtureIds),
+      count: (where) => runtime.db.$count(users, where(users)),
       rows: ({ where, orderBy, limit, offset }) =>
         runtime.db.query.users.findMany({
           columns: { id: true, name: true },
-          where: { RAW: (table) => and(inArray(table.id, fixtureIds), where(table)) ?? sql`false` },
+          where: { RAW: where },
           orderBy,
           limit,
           offset,
@@ -797,14 +795,12 @@ it.each(offsetCases)(
     const result = await offsetList.paginateOffset(
       offsetDefinition.offsetInput.parse({ page, pageSize }),
       {
-        count: (where) =>
-          runtime.db.$count(users, and(inArray(users.id, fixtureIds), where(users))),
+        scope: (table) => inArray(table.id, fixtureIds),
+        count: (where) => runtime.db.$count(users, where(users)),
         rows: ({ where, orderBy, limit, offset }) =>
           runtime.db.query.users.findMany({
             columns: { id: true, name: true },
-            where: {
-              RAW: (table) => and(inArray(table.id, fixtureIds), where(table)) ?? sql`false`,
-            },
+            where: { RAW: where },
             orderBy,
             limit,
             offset,
@@ -828,6 +824,91 @@ it.each(offsetCases)(
 const cursorDefinition = userDefinition;
 const cursorList = createListQuery(cursorDefinition, users, userColumns);
 
+it("requires a table-aware scope for both pagination modes", () => {
+  type Scope = { scope: (table: typeof users) => SQL | undefined };
+  expectTypeOf<
+    Pick<Parameters<typeof offsetList.paginateOffset>[1], "scope">
+  >().toEqualTypeOf<Scope>();
+  expectTypeOf<
+    Pick<Parameters<typeof cursorList.paginateCursor>[1], "scope">
+  >().toEqualTypeOf<Scope>();
+  expectTypeOf<Awaited<ReturnType<typeof offsetList.paginateOffset>>["items"]>().toEqualTypeOf<
+    { id: string; name: string }[]
+  >();
+});
+
+it("preserves keyword and field predicates when the explicit scope returns undefined", async () => {
+  const tag = crypto.randomUUID();
+  const name = `Search-${tag}-Included`;
+  const [matching] = await runtime.db
+    .insert(users)
+    .values([
+      { name, email: `${crypto.randomUUID()}@unscoped.test` },
+      { name: `Search-${tag}-Excluded`, email: `${crypto.randomUUID()}@unscoped.test` },
+      { name: `Other-${tag}-Included`, email: `${crypto.randomUUID()}@unscoped.test` },
+    ])
+    .returning({ id: users.id, name: users.name });
+  if (!matching) {
+    throw new Error("Expected the matching fixture");
+  }
+  const search = {
+    q: `Search-${tag}`,
+    filter: {
+      combinator: "and",
+      rules: [{ field: "name", operator: "contains", value: "Included" }],
+    },
+  };
+  const offset = await offsetList.paginateOffset(offsetDefinition.offsetInput.parse(search), {
+    scope: () => undefined,
+    count: (where) => runtime.db.$count(users, where(users)),
+    rows: ({ where, orderBy, limit, offset }) =>
+      runtime.db.query.users.findMany({
+        columns: { id: true, name: true },
+        where: { RAW: where },
+        orderBy,
+        limit,
+        offset,
+      }),
+  });
+  expect(offset.items).toStrictEqual([matching]);
+  expect(offset.pagination).toStrictEqual({
+    page: 1,
+    pageSize: 20,
+    total: 1,
+    pageCount: 1,
+    hasNextPage: false,
+    hasPreviousPage: false,
+  });
+  const cursor = await offsetList.paginateCursor(
+    offsetDefinition.cursorInput.parse({
+      ...search,
+      pagination: "cursor",
+    }),
+    {
+      scope: () => undefined,
+      rows: async ({ where, orderBy, limit, cursorValue }) =>
+        (
+          await runtime.db.query.users.findMany({
+            columns: { id: true, name: true },
+            extras: { cursorValue },
+            where: { RAW: where },
+            orderBy,
+            limit,
+          })
+        ).map(({ cursorValue, ...item }) => ({ item, cursorValue })),
+      exists: async (where) => (await runtime.db.$count(users, where(users))) > 0,
+    },
+  );
+  expect(cursor.items).toStrictEqual([matching]);
+  expect(cursor.pagination).toStrictEqual({
+    pageSize: 20,
+    hasNextPage: false,
+    hasPreviousPage: false,
+    startCursor: expect.any(String),
+    endCursor: expect.any(String),
+  });
+});
+
 const unsupportedCursorDates = [
   "0000-01-01T00:00:00Z",
   "2026-10-04T00:00:00+16:00",
@@ -845,6 +926,7 @@ it.each(unsupportedCursorDates)(
       .replaceAll("/", "_")
       .replaceAll("=", "");
     const callbacks = {
+      scope: () => undefined,
       rows: async () => {
         throw new Error("Rows must not execute for an invalid cursor");
       },
@@ -953,6 +1035,7 @@ async function readCursorPage(rawInput: unknown, scope: readonly string[] = fixt
       pagination: "cursor",
     }),
     {
+      scope: (table) => inArray(table.id, scope),
       rows: async ({ where, orderBy, limit, cursorValue }) => {
         const rows = await runtime.db.query.users.findMany({
           columns: {
@@ -964,7 +1047,7 @@ async function readCursorPage(rawInput: unknown, scope: readonly string[] = fixt
             createdAt: true,
           },
           extras: { cursorValue },
-          where: { RAW: (table) => and(inArray(table.id, scope), where(table)) ?? sql`false` },
+          where: { RAW: where },
           orderBy,
           limit,
         });
@@ -973,8 +1056,7 @@ async function readCursorPage(rawInput: unknown, scope: readonly string[] = fixt
           cursorValue: value,
         }));
       },
-      exists: async (where) =>
-        (await runtime.db.$count(users, and(inArray(users.id, scope), where(users)))) > 0,
+      exists: async (where) => (await runtime.db.$count(users, where(users))) > 0,
     },
   );
 }
@@ -1029,6 +1111,7 @@ it("allows offset-only sort mappings and rejects selected nullable cursor sorts 
   expect(list.compile(definition.offsetInput.parse({ sort: "image" }))).toBeDefined();
   await expect(
     list.paginateCursor(definition.cursorInput.parse({ pagination: "cursor" }), {
+      scope: () => undefined,
       rows: async () => [],
       exists: async () => false,
     }),
@@ -1047,6 +1130,7 @@ it("allows offset-only sort mappings and rejects selected nullable cursor sorts 
     list.paginateCursor(
       definition.cursorInput.parse({ pagination: "cursor", sort: "image", after: "invalid" }),
       {
+        scope: () => undefined,
         rows: async () => {
           callbackCount++;
           return [];
@@ -1074,6 +1158,7 @@ it("requires a non-null UUID cursor tie-breaker even when id is not the selected
     }));
     await expect(
       list.paginateCursor(definition.cursorInput.parse({ pagination: "cursor" }), {
+        scope: () => undefined,
         rows: async () => [],
         exists: async () => false,
       }),
@@ -1212,6 +1297,21 @@ it("computes cursor flags within the keyword scope and accepts a missing boundar
   ).rejects.toBeInstanceOf(TenonValidationException);
 });
 
+it("keeps rows and both opposite-side flags within scope for external anchors", async () => {
+  const all = await readCursorPage({ sort: "id", pageSize: 100 });
+  const scope = fixtureIds.slice(1, 3);
+  const pages = [
+    await readCursorPage({ sort: "id", after: all.pagination.startCursor }, scope),
+    await readCursorPage({ sort: "id", before: all.pagination.endCursor }, scope),
+  ];
+  expect(pages).toHaveLength(2);
+  for (const page of pages) {
+    expect(page.items.map(({ id }) => id)).toStrictEqual(scope);
+    expect(page.pagination.hasPreviousPage).toBe(false);
+    expect(page.pagination.hasNextPage).toBe(false);
+  }
+});
+
 it("pages through integer sort positions with service-owned projections", async () => {
   const definition = numberDefinition;
   const list = createListQuery(definition, rateLimits, (table) => ({
@@ -1222,6 +1322,7 @@ it("pages through integer sort positions with service-owned projections", async 
   const page = await list.paginateCursor(
     definition.cursorInput.parse({ pagination: "cursor", pageSize: 1, after }),
     {
+      scope: (table) => inArray(table.id, fixtureIds),
       rows: async ({ where, orderBy, limit, cursorValue }) => {
         const rows = await runtime.db
           .select({
@@ -1230,16 +1331,12 @@ it("pages through integer sort positions with service-owned projections", async 
             cursorValue: cursorValue(rateLimits),
           })
           .from(rateLimits)
-          .where(and(inArray(rateLimits.id, fixtureIds), where(rateLimits)))
+          .where(where(rateLimits))
           .orderBy(...orderBy(rateLimits))
           .limit(limit);
         return rows.map(({ cursorValue: value, ...item }) => ({ item, cursorValue: value }));
       },
-      exists: async (where) =>
-        (await runtime.db.$count(
-          rateLimits,
-          and(inArray(rateLimits.id, fixtureIds), where(rateLimits)),
-        )) > 0,
+      exists: async (where) => (await runtime.db.$count(rateLimits, where(rateLimits))) > 0,
     },
   );
   expect(page).toStrictEqual({
@@ -1308,8 +1405,9 @@ it("keeps localized value predicates alias-aware for count, relational rows and 
     name: table.name,
   }));
   const callbacks = {
+    scope: (table: typeof roles) => inArray(table.id, ids),
     count: (where: (table: typeof roles) => ReturnType<typeof sql>) =>
-      runtime.db.$count(roles, and(inArray(roles.id, ids), where(roles))),
+      runtime.db.$count(roles, where(roles)),
     rows: async ({
       where,
       orderBy,
@@ -1318,7 +1416,7 @@ it("keeps localized value predicates alias-aware for count, relational rows and 
     }: Parameters<Parameters<typeof list.paginateOffset>[1]["rows"]>[0]) =>
       runtime.db.query.roles.findMany({
         columns: { id: true, key: true, name: true },
-        where: { RAW: (table) => and(inArray(table.id, ids), where(table)) ?? sql`false` },
+        where: { RAW: where },
         orderBy,
         limit,
         offset,
@@ -1489,15 +1587,13 @@ it("shares the related keyword predicate across offset count, rows and cursor ex
   const offset = await auditList.paginateOffset(
     auditDefinition.offsetInput.parse({ q: String.raw`audit%_\actor`, page: 99, pageSize: 1 }),
     {
-      count: (where) =>
-        runtime.db.$count(auditLogs, and(inArray(auditLogs.id, auditIds), where(auditLogs))),
+      scope: (table) => inArray(table.id, auditIds),
+      count: (where) => runtime.db.$count(auditLogs, where(auditLogs)),
       rows: async ({ where, orderBy, limit, offset }) => {
         const rows = await runtime.db.query.auditLogs.findMany({
           columns: auditItemColumns,
           with: { actor: { columns: { name: true, email: true } } },
-          where: {
-            RAW: (table) => and(inArray(table.id, auditIds), where(table)) ?? sql`false`,
-          },
+          where: { RAW: where },
           orderBy,
           limit,
           offset,
@@ -1557,12 +1653,13 @@ async function readAuditCursorPage(rawInput: Record<string, unknown>) {
   return auditList.paginateCursor(
     auditDefinition.cursorInput.parse({ ...rawInput, pagination: "cursor" }),
     {
+      scope: (table) => inArray(table.id, auditIds),
       rows: async ({ where, orderBy, limit, cursorValue }) => {
         const rows = await runtime.db.query.auditLogs.findMany({
           columns: auditItemColumns,
           with: { actor: { columns: { name: true, email: true } } },
           extras: { cursorValue },
-          where: { RAW: (table) => and(inArray(table.id, auditIds), where(table)) ?? sql`false` },
+          where: { RAW: where },
           orderBy,
           limit,
         });
@@ -1576,7 +1673,7 @@ async function readAuditCursorPage(rawInput: Record<string, unknown>) {
           await runtime.db
             .select({ id: auditLogs.id })
             .from(auditLogs)
-            .where(and(inArray(auditLogs.id, auditIds), where(auditLogs)))
+            .where(where(auditLogs))
             .limit(1)
         ).length > 0,
     },
@@ -1672,11 +1769,12 @@ async function readNullableDatePage(rawInput: unknown, scope: string[]) {
   return nullableDateList.paginateCursor(
     nullableDateDefinition.cursorInput.parse({ ...raw, pagination: "cursor" }),
     {
+      scope: (table) => inArray(table.id, scope),
       rows: async ({ where, orderBy, limit, cursorValue }) => {
         const rows = await runtime.db.query.users.findMany({
           columns: { id: true, disabledAt: true },
           extras: { cursorValue },
-          where: { RAW: (table) => and(inArray(table.id, scope), where(table)) ?? sql`false` },
+          where: { RAW: where },
           orderBy,
           limit,
         });
@@ -1685,8 +1783,7 @@ async function readNullableDatePage(rawInput: unknown, scope: string[]) {
           cursorValue,
         }));
       },
-      exists: async (where) =>
-        (await runtime.db.$count(users, and(inArray(users.id, scope), where(users)))) > 0,
+      exists: async (where) => (await runtime.db.$count(users, where(users))) > 0,
     },
   );
 }
@@ -1718,12 +1815,13 @@ it("orders lowest-null timestamps with exact alias-safe bidirectional private cu
     const expected = sort.startsWith("-") ? scope.toReversed() : scope;
     const input = nullableDateDefinition.offsetInput.parse({ sort, pageSize: 100 });
     const offset = await nullableDateList.paginateOffset(input, {
-      count: (where) => runtime.db.$count(users, and(inArray(users.id, scope), where(users))),
+      scope: (table) => inArray(table.id, scope),
+      count: (where) => runtime.db.$count(users, where(users)),
       rows: async ({ where, orderBy, limit, offset }) =>
         (
           await runtime.db.query.users.findMany({
             columns: { id: true, disabledAt: true },
-            where: { RAW: (table) => and(inArray(table.id, scope), where(table)) ?? sql`false` },
+            where: { RAW: where },
             orderBy,
             limit,
             offset,

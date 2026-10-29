@@ -2,7 +2,7 @@
 status: accepted
 implementation: shared contracts, API list infrastructure and Admin list controllers
 date: 2026-10-04
-updated: 2026-10-14
+updated: 2026-10-25
 ---
 
 # Lists declare fields once and use flat URLs or a Tenon condition tree
@@ -29,7 +29,7 @@ The original formatQuery Drizzle export failed on Drizzle 1.0 rc.4:
 - It had no field whitelist, so prototype keys reached SQL.
 - Its like matching was case-sensitive and did not escape input.
 
-The API strictly validates every result-set parameter and strips undeclared outer keys. It corrects only integer pagination bounds and returns effective metadata; Admin owns URL correction. Services execute queries, own derived fields/business scope, and apply the identical scope to count, rows, retries and cursor existence. Users defaults to excluding deleted accounts; a positive status equality/membership selecting deleted expands scope before the full expression is evaluated. Status precedence remains deleted > disabled > password-setup-required > active.
+The API strictly validates every result-set parameter and strips undeclared outer keys. It corrects only integer pagination bounds and returns effective metadata; Admin owns URL correction. Services execute queries and own derived fields/business scope. Each pagination call explicitly supplies an alias-aware scope(table), returning SQL or undefined when no extra restriction applies; the helper combines it with keyword/full-filter conditions and supplies complete predicates to count, rows, retries and cursor existence. The lower-level compile(input) remains a search-only primitive. Users defaults to excluding deleted accounts; a positive status equality/membership selecting deleted expands scope before the full expression is evaluated. Status precedence remains deleted > disabled > password-setup-required > active.
 
 The same procedure supports caller-selected pagination: omission/default offset uses page; explicit pagination: cursor distinguishes the anchorless first request and uses after/before. Reject mode-incompatible keys, both anchors and unknown modes. Responses stay { items, pagination }: offset exposes effective page/size/count/flags, cursor exposes startCursor/endCursor and directional flags without fabricated totals/pages. The owning Admin API hook checks the selected page schema before exposing mode-specific Query results; generated keys and original Query context/signal retain cache/cancellation ownership.
 
