@@ -39,7 +39,7 @@ export function AppearanceSettings({
       <SettingsSection title={t("settings.themeMode")}>
         <RadioGroup
           render={<Segment />}
-          className="settings-segment"
+          className="grid auto-cols-fr grid-flow-col gap-1"
           aria-label={t("settings.themeMode")}
           value={preferences.themeMode}
           disabled={isReloadRequired}

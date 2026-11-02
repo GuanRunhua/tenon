@@ -58,6 +58,18 @@ export function isUploadFieldValue<Model, Name extends UploadFieldName<Model>>(
   return isAttachment(value);
 }
 type UploadController = ReturnType<typeof useUploadField>;
+// A row keeps Attachment's look with full names in a field-local grid; phones move its actions to a
+// second line. Read-only titles take the 16px phone text of other read-only values.
+const ROW_CLASS =
+  "grid w-full max-w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] max-md:grid-cols-[auto_minmax(0,1fr)] forced-colors:data-[state=error]:border-double";
+const MEDIA_CLASS = "forced-colors:border forced-colors:border-[CanvasText]";
+const TITLE_CLASS =
+  "wrap-anywhere whitespace-normal motion-reduce:animate-none max-md:in-[.tenon-form-read-only]:text-[max(16px,1rem)] max-md:in-[.tenon-form-read-only]:leading-normal";
+const DESCRIPTION_CLASS = "wrap-anywhere whitespace-normal";
+const ACTIONS_CLASS = "flex-wrap justify-end max-md:col-2";
+// Progress exposes no indicator prop, so these reach its one part.
+const PROGRESS_CLASS =
+  "mt-2 data-indeterminate:animate-pulse motion-reduce:animate-none motion-reduce:[&_[data-indeterminate]]:animate-none [&_[data-slot=progress-indicator]]:transition-none [&_[data-slot=progress-indicator][data-indeterminate]]:w-full forced-colors:[&_[data-slot=progress-indicator]]:bg-[Highlight]";
 const REJECTION_MESSAGES = {
   type: "form.upload.rejectType",
   size: "form.upload.rejectSize",
@@ -190,7 +202,7 @@ export function TenonFormUpload({
   }
   return (
     <div
-      className="tenon-upload"
+      className="[&_[aria-disabled=true]]:cursor-not-allowed"
       role="presentation"
       onFocusCapture={(event) => {
         if (event.target instanceof HTMLElement) {
@@ -249,7 +261,7 @@ export function TenonFormUpload({
       >
         {!readOnly && (
           <div
-            className="tenon-upload-picker flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-dashed p-3"
+            className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-dashed p-3 data-dragging:border-ring data-dragging:bg-muted"
             data-dragging={isDragging || undefined}
           >
             <Button
@@ -257,7 +269,8 @@ export function TenonFormUpload({
               id={`${id}-choose`}
               type="button"
               variant="outline"
-              className="tenon-upload-choose"
+              // Text-scale growth wraps the action within its field instead of spilling past the card.
+              className="h-auto min-h-(--form-control-height) max-w-full min-w-0 wrap-anywhere whitespace-normal pointer-coarse:min-h-[max(44px,var(--form-control-height))]!"
               disabled={disabled}
               data-action={pending.length ? undefined : ""}
               aria-invalid={controlProps?.["aria-invalid"] && !pending.length}
@@ -501,25 +514,25 @@ function PendingRow({
   return (
     <Attachment
       state={state}
-      className="tenon-upload-row w-full"
+      className={ROW_CLASS}
       data-upload-pending=""
       data-upload-state={item.state}
     >
-      <AttachmentMedia>
+      <AttachmentMedia className={MEDIA_CLASS}>
         <Icon aria-hidden="true" />
       </AttachmentMedia>
       <AttachmentContent>
-        <AttachmentTitle>{item.file.name}</AttachmentTitle>
-        <AttachmentDescription>{description}</AttachmentDescription>
+        <AttachmentTitle className={TITLE_CLASS}>{item.file.name}</AttachmentTitle>
+        <AttachmentDescription className={DESCRIPTION_CLASS}>{description}</AttachmentDescription>
         {item.state === "uploading" && (
           <Progress
             value={item.progress?.total ? (item.progress.loaded / item.progress.total) * 100 : null}
             aria-label={t("form.upload.progress", { name: item.file.name })}
-            className="tenon-upload-progress mt-2 data-indeterminate:animate-pulse motion-reduce:animate-none"
+            className={PROGRESS_CLASS}
           />
         )}
       </AttachmentContent>
-      <AttachmentActions>
+      <AttachmentActions className={ACTIONS_CLASS}>
         {item.state === "failed" && (
           <AttachmentAction
             type="button"
@@ -610,11 +623,11 @@ function CommittedRow({
   return (
     <Attachment
       state={attachment && !isDuplicate ? "done" : "error"}
-      className="tenon-upload-row w-full"
+      className={ROW_CLASS}
       data-upload-committed=""
       data-upload-duplicate={isDuplicate || undefined}
     >
-      <AttachmentMedia variant={hasThumbnail ? "image" : "icon"}>
+      <AttachmentMedia variant={hasThumbnail ? "image" : "icon"} className={MEDIA_CLASS}>
         {hasThumbnail ? (
           <img src={thumbnail} alt="" onError={() => setFailedSource(thumbnail)} />
         ) : (
@@ -622,13 +635,13 @@ function CommittedRow({
         )}
       </AttachmentMedia>
       <AttachmentContent>
-        <AttachmentTitle>{name}</AttachmentTitle>
+        <AttachmentTitle className={TITLE_CLASS}>{name}</AttachmentTitle>
         {attachment?.name && attachment.name !== attachment.originalName && (
-          <AttachmentDescription>
+          <AttachmentDescription className={DESCRIPTION_CLASS}>
             {t("form.upload.originalName", { name: attachment.originalName })}
           </AttachmentDescription>
         )}
-        <AttachmentDescription>{description}</AttachmentDescription>
+        <AttachmentDescription className={DESCRIPTION_CLASS}>{description}</AttachmentDescription>
       </AttachmentContent>
       {attachment && isImage && !disabled && (
         <AttachmentTrigger
@@ -636,7 +649,7 @@ function CommittedRow({
           onClick={(event) => preview(attachment, event.currentTarget)}
         />
       )}
-      <AttachmentActions>
+      <AttachmentActions className={ACTIONS_CLASS}>
         {attachment && (
           <AttachmentAction
             type="button"

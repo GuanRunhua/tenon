@@ -1903,7 +1903,7 @@ it("associates an Auto tab-height number field with actual body height and prese
   const row = [...document.querySelectorAll<HTMLElement>("[data-settings-row]")].find(
     (element) => element.querySelector("[data-settings-label]")?.textContent === "Tab height",
   );
-  const numberInput = row?.querySelector<HTMLInputElement>("input[data-form-control]");
+  const numberInput = row?.querySelector<HTMLInputElement>("input");
   if (!numberInput) {
     throw new Error("Expected tab-height number field");
   }
@@ -1923,7 +1923,7 @@ it("associates an Auto tab-height number field with actual body height and prese
       notify();
     }
   });
-  expect(row?.querySelector("input[data-form-control]")).toBe(numberInput);
+  expect(row?.querySelector("input")).toBe(numberInput);
   expect(numberInput.getAttribute("aria-describedby")).toBe(ids);
   expect(describedText()).toContain("Actual 78 px");
   expect(fixture.frame().layout.tabHeight).toBeNull();

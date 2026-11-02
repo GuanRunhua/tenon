@@ -17,7 +17,14 @@ export function Segment({ className, children, ...props }: SegmentProps) {
         reducedMotion={isReducedMotion ? "always" : "never"}
         transition={{ duration: isReducedMotion ? 0 : 0.18, ease: [0.25, 0.1, 0.25, 1] }}
       >
-        <m.div {...props} layoutScroll className={cn("segment", className)}>
+        <m.div
+          {...props}
+          layoutScroll
+          className={cn(
+            "segment group/segment relative isolate flex items-center gap-1 rounded-[calc(var(--radius)*1.2)] bg-muted p-1",
+            className,
+          )}
+        >
           {children}
         </m.div>
       </MotionConfig>

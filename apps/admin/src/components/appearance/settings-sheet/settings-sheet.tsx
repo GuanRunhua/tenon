@@ -187,14 +187,16 @@ export function SettingsSheet() {
         >
           <Tabs.List
             render={<Segment />}
-            className="settings-group-list"
+            // Scroll padding as wide as the edge fade brings a focused tab clear of it. Without
+            // scroll-driven animations the fade would cover both ends at rest, so the row keeps none.
+            className="mx-4 mt-3 mb-1 flex-none scrollbar-none gap-0.5 overflow-x-auto p-0.75 supports-[animation-timeline:scroll()]:scroll-fade-x supports-[animation-timeline:scroll()]:scroll-px-10"
             aria-label={t("settings.groups")}
           >
             {(["appearance", "layout", "form", "general", "presets"] as const).map((value) => (
               <Tabs.Tab
                 key={value}
                 value={value}
-                className="settings-group-tab"
+                className="min-h-8 flex-[1_0_auto] px-1.5 text-xs forced-colors:focus-visible:outline-[Highlight] pointer-coarse:min-h-[44px] data-active:font-semibold forced-colors:data-active:-outline-offset-2"
                 render={(props, state) => <SegmentItem {...props} selected={state.active} />}
               >
                 {t(`settings.${value}`)}
@@ -216,7 +218,7 @@ export function SettingsSheet() {
               }}
               hidden={group !== value}
               inert={group !== value}
-              className="settings-group-panel"
+              className="min-h-0 flex-1 overflow-auto overscroll-contain"
               tabIndex={-1}
             >
               <SettingsPanelContext.Provider

@@ -122,7 +122,9 @@ export function TenonFormRadioGroup<Model, Name extends RadioFieldName<Model>>({
           render={isSegment ? <Segment /> : undefined}
           className={(state) =>
             cn(
-              isSegment ? "tenon-form-radio-segment" : "grid min-w-0 flex-1 gap-2",
+              isSegment
+                ? "tenon-form-radio-segment w-fit max-w-full min-w-0 flex-[0_1_auto] scroll-px-1 overflow-x-auto overflow-y-hidden"
+                : "grid min-w-0 flex-1 gap-2",
               typeof control?.className === "function"
                 ? control.className(state)
                 : control?.className,
@@ -156,7 +158,14 @@ export function TenonFormRadioGroup<Model, Name extends RadioFieldName<Model>>({
                 onFocus={(event) =>
                   event.currentTarget.scrollIntoView?.({ block: "nearest", inline: "nearest" })
                 }
-                render={(props, state) => <SegmentItem {...props} selected={state.checked} />}
+                render={(props, state) => (
+                  <SegmentItem
+                    {...props}
+                    selected={state.checked}
+                    // Form Segment items follow the Form size; Settings keeps the shared 34px items.
+                    className="h-[calc(var(--form-control-height)-0.5rem)] flex-none px-3 text-sm"
+                  />
+                )}
               >
                 <span id={`${id}-option-label`} className="inline-flex items-center gap-[inherit]">
                   {option.label}
@@ -186,7 +195,7 @@ export function TenonFormRadioGroup<Model, Name extends RadioFieldName<Model>>({
             type="button"
             variant="ghost"
             size="sm"
-            className="tenon-form-radio-clear"
+            className="h-(--form-control-height) pointer-coarse:min-h-[max(44px,2.75rem)]!"
             disabled={controlProps.disabled}
             aria-label={t("form.clearSelection")}
             onClick={(event) => {

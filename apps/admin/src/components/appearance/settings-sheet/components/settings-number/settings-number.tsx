@@ -1,5 +1,6 @@
 import { NumberField } from "@base-ui/react/number-field";
 import { RiAddLine, RiSubtractLine } from "@remixicon/react";
+import { cn } from "cn";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -23,6 +24,25 @@ type SettingsNumberProps = SettingsControlAvailability & {
   defaultValue?: number;
   isThemeBundle?: boolean;
 };
+
+// Pixel sizes are deliberate: the 14-20px root setting must not resize the 28px steps or 44px targets.
+const GROUP_CLASS = cn(
+  // settings-number-group marks a whole disabled field for the row's muted label in settings-sheet.css.
+  "settings-number-group group/number flex h-(--form-control-height) flex-none items-center overflow-hidden rounded-md border border-input pointer-coarse:min-h-[44px]",
+  "focus-within:border-brand focus-within:ring-3 focus-within:ring-ring/50",
+  "data-disabled:border-input data-disabled:bg-muted data-disabled:text-muted-foreground data-disabled:ring-0",
+  // Forced colours remove the ring, so the group draws a system outline instead.
+  "forced-colors:focus-within:border-[Highlight] forced-colors:focus-within:outline-2 forced-colors:focus-within:outline-offset-2 forced-colors:focus-within:outline-[Highlight] forced-colors:focus-within:outline-solid",
+);
+// Focus belongs to the group, so the input also overrides the entry's unlayered forced-colours outline.
+const INPUT_CLASS =
+  "h-full w-[3.2em] flex-none text-right text-sm tabular-nums outline-none read-only:text-muted-foreground pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px] forced-colors:focus-visible:outline-none!";
+const STEP_BUTTON_CLASS = cn(
+  "inline-flex h-full w-[28px] flex-none items-center justify-center text-muted-foreground pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px]",
+  "enabled:hover:bg-muted enabled:hover:text-foreground",
+  // A step disabled at its bound fades alone; a disabled field fades once on its wrapper.
+  "disabled:opacity-40 group-data-disabled/number:disabled:opacity-100",
+);
 
 // The primitive owns numeric text/steps; the existing editor coalesces legal preview values.
 export function SettingsNumber({
@@ -72,7 +92,8 @@ export function SettingsNumber({
       }
     >
       {({ labelId, describedBy }) => (
-        <div className="settings-number flex items-center gap-1.5">
+        // settings-number marks this control for the row width rules in settings-sheet.css.
+        <div className={cn("settings-number flex items-center gap-1.5", disabled && "opacity-45")}>
           {isAuto && (
             <span id={autoDescriptionId} className="sr-only">
               {t(`settings.${autoLabel}`)}
@@ -91,7 +112,11 @@ export function SettingsNumber({
               aria-pressed={isAuto}
               disabled={disabled}
               aria-disabled={readOnly}
-              className="settings-number-auto"
+              // Important: these states hold over the outline variant's hover, focus and dark colours.
+              className={cn(
+                isAuto && !disabled && "border-brand! bg-brand-soft! text-brand!",
+                disabled && "border-input! bg-muted! text-muted-foreground! disabled:opacity-100",
+              )}
               onClick={() => {
                 if (!readOnly) {
                   setIsEditingAuto(false);
@@ -148,22 +173,21 @@ export function SettingsNumber({
               }
             }}
           >
-            <NumberField.Group className="settings-number-group">
+            <NumberField.Group className={GROUP_CLASS}>
               <NumberField.Decrement
                 aria-label={t("settings.decreaseValue", { label })}
-                className="settings-number-button"
+                className={STEP_BUTTON_CLASS}
               >
                 <RiSubtractLine aria-hidden="true" className="size-3.5" />
               </NumberField.Decrement>
               <NumberField.Input
-                data-form-control=""
                 aria-labelledby={labelId}
                 aria-describedby={
                   [describedBy, isAuto ? autoDescriptionId : undefined].filter(Boolean).join(" ") ||
                   undefined
                 }
                 aria-invalid={isInvalid || undefined}
-                className="settings-number-input"
+                className={INPUT_CLASS}
                 readOnly={readOnly || (isAuto && !isEditingAuto)}
                 onPasteCapture={(event) => {
                   if (isAuto && !readOnly && !disabled) {
@@ -219,7 +243,7 @@ export function SettingsNumber({
               </span>
               <NumberField.Increment
                 aria-label={t("settings.increaseValue", { label })}
-                className="settings-number-button"
+                className={STEP_BUTTON_CLASS}
               >
                 <RiAddLine aria-hidden="true" className="size-3.5" />
               </NumberField.Increment>

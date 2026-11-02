@@ -16,7 +16,10 @@ export function SettingsSection({
   const id = useId();
   return (
     <section className="settings-section" aria-labelledby={id}>
-      <h3 id={id} className="settings-section-title">
+      <h3
+        id={id}
+        className="mb-3 flex items-center justify-center gap-3 text-xs font-semibold before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
+      >
         {title}
         {note && <SettingsInfo label={title} note={note} />}
       </h3>

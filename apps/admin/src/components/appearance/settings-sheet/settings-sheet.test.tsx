@@ -1123,6 +1123,8 @@ it("activates Auto on the first numeric edit and round-trips explicit values and
     throw new Error("Expected text-size input");
   }
   expect(input.readOnly).toBe(true);
+  // The Form control recipe's read-only fill would paint a block inside the stepper.
+  expect(input.hasAttribute("data-form-control")).toBe(false);
   await act(async () =>
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "1", bubbles: true })),
   );

@@ -102,7 +102,7 @@ export function PresetSettings({ isReloadRequired, applyPreset }: PresetSettings
           return (
             <article
               key={profile}
-              className="settings-preset-card rounded-lg border px-3.5 py-3"
+              className="settings-preset-card rounded-lg border px-3.5 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[current=true]:border-brand data-[current=true]:bg-brand-soft"
               data-current={isCurrent}
               aria-labelledby={nameId}
               tabIndex={-1}
@@ -121,7 +121,7 @@ export function PresetSettings({ isReloadRequired, applyPreset }: PresetSettings
                     variant="outline"
                     size="sm"
                     data-form-action=""
-                    className="settings-preset-action bg-popover hover:bg-muted dark:bg-popover dark:hover:bg-input/50"
+                    className="rounded-full bg-popover px-3 text-xs hover:bg-muted dark:bg-popover dark:hover:bg-input/50"
                     aria-describedby={nameId}
                     disabled={isReloadRequired}
                     aria-disabled={isChanging || isReloadRequired}

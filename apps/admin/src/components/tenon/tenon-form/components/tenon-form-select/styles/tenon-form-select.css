@@ -1,0 +1,112 @@
+/* A Tenon Select's input group or chips box is the control: it takes the field's height, stroke,
+   radius and fill, and its inner input and button addon add no height or padding of their own. */
+.tenon-form-field[data-slot="field"]
+  .tenon-form-select
+  :is([data-slot="input-group"], [data-slot="input-group-addon"]) {
+  padding-block: 0;
+}
+.tenon-form-field[data-slot="field"] .tenon-form-select [data-slot="input-group-control"] {
+  align-self: stretch;
+  height: auto;
+  min-height: 0;
+  padding-block: 0;
+}
+/* Chips (21px) centre in the control height: 32px medium, 28px small, 36px large. */
+.tenon-form-field[data-slot="field"] .tenon-form-select [data-slot="combobox-chips"] {
+  min-height: var(--form-control-height);
+  padding-block: max(0px, calc((var(--form-control-height) - 2px - 1.3125rem) / 2));
+  border-width: var(--form-control-border-width);
+  border-bottom-width: var(--form-control-bottom-width);
+  border-radius: var(--form-control-radius);
+  background-color: var(--form-control-background);
+}
+/* The 24px Clear and chevron overlap the padding rather than raising the 21px chip row. */
+.tenon-form-field[data-slot="field"]
+  .tenon-form-select
+  [data-slot="combobox-chips"]
+  > [data-select-actions] {
+  margin-block: calc((1.3125rem - 1.5rem) / 2);
+}
+.tenon-form-field[data-slot="field"]
+  .tenon-form-select
+  [data-slot="combobox-chips"]:not(:focus-within):not(:has([aria-invalid="true"])) {
+  border-color: var(--form-control-border);
+}
+/* The box carries the focus and error treatments its inner input would show on its own; an
+   unfocused invalid box keeps shadcn's faint invalid ring, as the Tenon Input does. */
+.tenon-form-field[data-slot="field"]
+  .tenon-form-select
+  :is([data-slot="input-group"], [data-slot="combobox-chips"]):focus-within {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+}
+.tenon-form-field[data-slot="field"]
+  .tenon-form-select
+  :is([data-slot="input-group"], [data-slot="combobox-chips"]):has([aria-invalid="true"]) {
+  border-color: var(--destructive);
+  box-shadow: revert-layer;
+}
+.tenon-form-field[data-slot="field"]
+  .tenon-form-select
+  :is([data-slot="input-group"], [data-slot="combobox-chips"]):has(
+    [aria-invalid="true"]
+  ):focus-within {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 50%, transparent);
+}
+.tenon-form-field[data-slot="field"]
+  .tenon-form-select
+  :is([data-slot="input-group"], [data-slot="combobox-chips"]):has(input:disabled) {
+  background-color: var(--muted);
+  opacity: 0.5;
+}
+/* The disabled box fades once; its input and buttons keep their own opacity inside it. */
+.tenon-form-field[data-slot="field"]
+  .tenon-form-select
+  :is([data-slot="input-group"], [data-slot="combobox-chips"]):has(input:disabled)
+  :disabled {
+  opacity: 1;
+}
+/* A tag reached by the arrow keys takes an opaque 2px focus outline, which forced colours keep; its
+   remove button shows its button focus ring at full opacity. */
+.tenon-form-select [data-slot="combobox-chip"]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.tenon-form-select [data-slot="combobox-chip-remove"]:focus-visible {
+  opacity: 1;
+}
+/* Coarse pointers: tag remove buttons, "+n" and the multiple Clear and chevron keep their visible
+   size, and a 44px hit area centres on each. Tag rows sit 44px apart and items 20px apart, so
+   neighbouring hit areas meet without overlapping. */
+@media (pointer: coarse) {
+  .tenon-form-field[data-slot="field"]
+    .tenon-form-select
+    :is([data-slot="combobox-chips"], [data-slot="combobox-chips"] > [data-select-actions]) {
+    column-gap: calc(max(44px, 2.75rem) - 1.5rem);
+  }
+  .tenon-form-field[data-slot="field"] .tenon-form-select [data-slot="combobox-chips"] {
+    min-height: max(var(--form-control-height), 44px);
+    padding-block: calc((max(44px, 2.75rem) - 2px - 1.3125rem) / 2);
+    row-gap: calc(max(44px, 2.75rem) - 1.3125rem);
+  }
+  .tenon-form-field[data-slot="field"]
+    :is(
+      .tenon-form-select [data-slot="combobox-chip-remove"],
+      .tenon-form-select [data-slot="combobox-chips"] > [data-select-actions] > button,
+      [data-select-overflow]
+    ) {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+  }
+  .tenon-form-field[data-slot="field"]
+    :is(
+      .tenon-form-select [data-slot="combobox-chip-remove"],
+      .tenon-form-select [data-slot="combobox-chips"] > [data-select-actions] > button,
+      [data-select-overflow]
+    )::after {
+    content: "";
+    position: absolute;
+    inset: calc((100% - max(44px, 2.75rem)) / 2);
+  }
+}

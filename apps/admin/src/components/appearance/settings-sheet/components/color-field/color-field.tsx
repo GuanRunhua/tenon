@@ -1,5 +1,6 @@
 import { Radio } from "@base-ui/react/radio";
 import { RiCheckLine } from "@remixicon/react";
+import { cn } from "cn";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -38,6 +39,14 @@ type ColorFieldProps = Pick<
   draftEpoch: number;
   isUnavailable?: boolean;
 };
+
+// A swatch paints with currentColor, which carries its preset colour from the inline style.
+const SWATCH_CLASS = cn(
+  "group/swatch grid size-10 flex-none place-items-center rounded-full p-1 pointer-coarse:size-[max(44px,2.75rem)] data-disabled:opacity-45",
+  "data-checked:outline-2 data-checked:-outline-offset-1 data-checked:outline-current",
+  // Keyboard focus takes over the checked ring, which forced colours draw in Highlight.
+  "focus-visible:outline-2 focus-visible:outline-offset-2! focus-visible:outline-ring! forced-colors:data-checked:outline-[Highlight]!",
+);
 
 // Invalid hex stays a local draft; colour dragging uses the panel's single continuous operation.
 export function ColorField({
@@ -135,7 +144,7 @@ export function ColorField({
       error={isInvalid && !isOpen ? error : undefined}
       extra={
         colorKey === "info" ? (
-          <label className="settings-follow-primary ml-1.5 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+          <label className="ml-1.5 inline-flex items-center gap-1.5 text-xs text-muted-foreground pointer-coarse:min-h-[44px]">
             <Checkbox
               nativeButton
               render={<button type="button" aria-label={t("settings.isInfoFollowingPrimary")} />}
@@ -170,14 +179,18 @@ export function ColorField({
               <Button
                 type="button"
                 variant="outline"
-                className="settings-color-swatch"
+                className="size-8 rounded-[min(8px,var(--radius))] p-0.75 data-invalid:border-destructive! data-invalid:outline-2 data-invalid:outline-offset-2 data-invalid:outline-destructive data-invalid:outline-solid"
                 aria-label={`${label} ${colors.actualHex.toUpperCase()}`}
                 aria-describedby={describedBy}
                 data-invalid={isInvalid ? "" : undefined}
               />
             }
           >
-            <span aria-hidden="true" style={{ background: colors.actualHex }} />
+            <span
+              aria-hidden="true"
+              className="block size-6 rounded-[min(5px,var(--radius))]"
+              style={{ background: colors.actualHex }}
+            />
           </PopoverTrigger>
           <PopoverContent
             keepMounted
@@ -207,11 +220,14 @@ export function ColorField({
                           render={<button type="button" aria-label={t(`settings.${preset.id}`)} />}
                         />
                       }
-                      className="settings-swatch"
+                      className={SWATCH_CLASS}
                       style={{ color: preset.hex }}
                     >
-                      <span className="settings-swatch-color" aria-hidden="true">
-                        <RiCheckLine className="size-4.5" />
+                      <span
+                        className="grid size-full place-items-center rounded-full bg-current forced-colors:border forced-colors:border-[ButtonText]"
+                        aria-hidden="true"
+                      >
+                        <RiCheckLine className="size-4.5 text-neutral-50 opacity-0 group-data-checked/swatch:opacity-100" />
                       </span>
                     </Radio.Root>
                     <TooltipContent>{t(`settings.${preset.id}`)}</TooltipContent>
@@ -230,7 +246,7 @@ export function ColorField({
                 value={raw}
                 disabled={isDisabled}
                 aria-disabled={isContinuousReadOnly || isDisabled}
-                className="settings-color-input"
+                className="settings-color-input size-10 rounded-(--radius) border border-input p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:size-[max(44px,2.75rem)]"
                 onInput={(event) => previewColor(event.currentTarget.value)}
                 onBlur={() => void commit()}
               />

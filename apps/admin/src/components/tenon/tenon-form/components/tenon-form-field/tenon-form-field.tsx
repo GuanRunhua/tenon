@@ -33,6 +33,12 @@ const HELPER_TONES = {
   error: "text-destructive",
 } satisfies Record<"info" | "warning" | "error", string>;
 
+// Read-only text uses the control's type and padding, so a row keeps its height in either mode. A
+// Select's name Retry moves focus here, as a page heading takes it, without a ring. Tests select the
+// tenon-form-read-only class.
+const READ_ONLY_CLASS =
+  "tenon-form-read-only min-h-(--form-control-height) py-[max(calc(0.25rem+1px),calc((var(--form-control-height)-var(--form-read-only-line))/2))] text-sm/(--form-read-only-line) wrap-anywhere outline-none [--form-read-only-line:1.25rem] max-md:text-[max(1rem,16px)] max-md:[--form-read-only-line:1.5rem] [[data-slot=field][data-form-size=small]_&]:py-[max(calc(0.1875rem+1px),calc((var(--form-control-height)-var(--form-read-only-line))/2))]";
+
 export type TenonControlAssociations = {
   id: string;
   name: string;
@@ -383,7 +389,7 @@ function ItemPresentation<Value, Name extends string>({
                 aria-describedby={associations["aria-describedby"]}
                 data-form-invalid={isInvalid}
                 tabIndex={isInvalid ? -1 : undefined}
-                className="tenon-form-read-only"
+                className={READ_ONLY_CLASS}
               >
                 {renderReadOnly ? renderReadOnly({ value, name }) : formatReadOnly(value)}
               </div>

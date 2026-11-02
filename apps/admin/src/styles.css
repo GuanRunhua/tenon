@@ -79,6 +79,7 @@
 }
 
 @import "./styles/forms.css";
+@import "./components/tenon/tenon-form/components/tenon-form-select/styles/tenon-form-select.css";
 @import "./components/tenon/tenon-match-highlight/styles/tenon-match-highlight.css";
 @import "./components/tenon/tenon-form/components/tenon-form-date-picker/styles/tenon-form-date-picker.css";
 @import "./components/tenon/tenon-form/components/tenon-form-tag-input/styles/tenon-form-tag-input.css";

@@ -32,7 +32,7 @@ export function SettingsInfo({ label, note }: SettingsInfoProps) {
             type="button"
             variant="ghost"
             size="icon"
-            className="settings-info"
+            className="size-5 text-muted-foreground!"
             aria-label={t("settings.moreAbout", { label })}
           />
         }
