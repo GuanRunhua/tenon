@@ -119,12 +119,8 @@ it("assembles all five display paths once and finishes lettering at the same end
   );
   const lettering = animate.mock.results[5]?.value;
   expect(lettering?.options).toStrictEqual({ delay: 800, duration: 400, fill: "both" });
-  expect(document.querySelector(".guest-brand-header svg")?.getAttribute("viewBox")).toBe(
-    "0 0 24 24",
-  );
-  expect(document.querySelector(".guest-brand-header svg")?.querySelectorAll("path")).toHaveLength(
-    5,
-  );
+  expect(document.querySelector("aside svg")?.getAttribute("viewBox")).toBe("0 0 24 24");
+  expect(document.querySelector("aside svg")?.querySelectorAll("path")).toHaveLength(5);
   lettering?.onfinish();
   expect(animate.mock.results.every((result) => result.value.cancel.mock.calls.length === 1)).toBe(
     true,
