@@ -667,7 +667,7 @@ Behaviour, including date, number and money formatting: [Headers and value prese
 
 Forms use the 480px (30rem) [Dialog](#dialog) and confirmations the 420px (26.25rem) AlertDialog, both scaling with the root size; phones keep the centred form at the viewport width minus 32px, and no mobile drawer replaces it. Field groups are 20px apart and descriptions use Quiet Grey. Actions align right on desktop; phones stack full-width actions with primary first. Controls keep their 40px/44px sizing ([Control heights](#control-heights)) and the shared focus ring. Destructive confirmations and password reset use the pale red base-nova destructive variant.
 
-The Role create/edit dialog is a scoped wider form: compact basic fields precede a desktop module rail and permission pane; phones replace the rail with a module selector. The permission list scrolls independently while the header and save/cancel footer stay in view. Phone actions sit side by side in this editor, matching its compact workspace; ordinary management dialogs keep their stacked actions.
+The Role create/edit dialog is a scoped wider form: compact basic fields precede a desktop module rail and permission pane; phones replace the rail with a module selector. The permission list scrolls independently while the header and save/cancel footer stay in view; when the viewport is too short to keep about three permission rows visible, the dialog body scrolls as well. Phone actions sit side by side in this editor, matching its compact workspace; ordinary management dialogs keep their stacked actions.
 
 Behaviour: [Management actions](../../docs/admin/management-actions.md).
 

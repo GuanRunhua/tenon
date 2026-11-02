@@ -107,7 +107,9 @@ export const RoleFormDialog = NiceModal.create(
         {...dialog}
         form={form}
         className="h-[min(780px,calc(100dvh-2rem))] gap-4 overflow-hidden md:max-w-5xl [&_[data-slot=dialog-footer]]:shrink-0 [&_[data-slot=dialog-footer]]:flex-row [&_[data-slot=dialog-footer]>button]:flex-1 sm:[&_[data-slot=dialog-footer]>button]:flex-none [&_button]:motion-reduce:transition-none [&>[data-slot=dialog-header]]:shrink-0"
-        bodyClassName="flex min-h-0 flex-1 flex-col"
+        // A short viewport scrolls the body, keeping the permission list usable. The 4px inset keeps
+        // focus rings from clipping where the preset gives the body no padding of its own.
+        bodyClassName="flex min-h-0 flex-1 flex-col overflow-y-auto in-data-[dialog-body-padding=default]:-mx-1 in-data-[dialog-body-padding=default]:px-1"
         fieldsClassName="flex min-h-0 flex-1 flex-col gap-4"
         title={
           role
@@ -227,10 +229,7 @@ export const RoleFormDialog = NiceModal.create(
               }
             />
           </Collapsible.Trigger>
-          <Collapsible.Panel
-            keepMounted
-            className="max-h-40 overflow-y-auto overscroll-contain sm:max-h-[28dvh]"
-          >
+          <Collapsible.Panel keepMounted className="max-h-40 overflow-y-auto sm:max-h-[28dvh]">
             <div className="grid gap-3 border-t p-3 md:grid-cols-3">
               {(
                 [
@@ -288,7 +287,9 @@ export const RoleFormDialog = NiceModal.create(
                   : undefined
               }
               invalid={field.state.meta.errors.length > 0}
-              className="min-h-0 flex-1 [&>.tenon-form-control-group]:min-h-0 [&>.tenon-form-control-group]:grid-rows-[minmax(0,1fr)_auto]"
+              // The field aligns its children to the start, so the editor stretches into a bounded row
+              // to scroll inside the dialog. A label above the control takes the first row.
+              className="min-h-112 flex-1 grid-rows-[minmax(0,1fr)] data-[form-effective-layout=stacked]:grid-rows-[auto_minmax(0,1fr)] data-[form-effective-layout=vertical]:grid-rows-[auto_minmax(0,1fr)] [&>.tenon-form-control-group]:min-h-0 [&>.tenon-form-control-group]:grid-rows-[minmax(0,1fr)_auto] [&>.tenon-form-control-group]:self-stretch"
             >
               <PermissionFields value={field.state.value} onChange={field.handleChange} />
             </FormField>
