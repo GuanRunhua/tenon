@@ -38,6 +38,21 @@ it("loads a language's files before switching to it and remembers it", async () 
   expect(i18n.options.preload || []).not.toContain("zh-CN");
 });
 
+// Layouts apply the account's language on every navigation; each announcement re-renders every
+// translated component.
+it("announces a language only when it changes", async () => {
+  stubStorage();
+  const i18n = createI18n();
+  const announced: string[] = [];
+  i18n.on("languageChanged", (language) => announced.push(language));
+
+  await applyLocale(i18n, "en");
+  await applyLocale(i18n, "zh-CN");
+  await applyLocale(i18n, "zh-CN");
+
+  expect(announced).toStrictEqual(["zh-CN"]);
+});
+
 it("loads a language's files without switching to it, keeping the language when one fails", async () => {
   const i18n = createI18n();
 

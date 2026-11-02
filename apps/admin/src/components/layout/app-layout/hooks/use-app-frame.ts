@@ -82,8 +82,10 @@ export function useCreateAppFrame() {
   const isWide = useMediaQuery("(min-width: 1024px)");
   const isMobile = useMediaQuery("(max-width: 767px)");
   const sections = useNavigation();
+  // Structural sharing keeps match loading flags from re-rendering the frame before a page commits.
   const matchedIds: readonly string[] = useMatches({
     select: (matches) => matches.map((match) => match.routeId),
+    structuralSharing: true,
   });
   const href = useRouterState({
     select: (state) => state.resolvedLocation?.href ?? state.location.href,

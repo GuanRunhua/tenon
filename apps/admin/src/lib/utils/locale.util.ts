@@ -38,7 +38,11 @@ export async function loadLocale(i18n: i18n, locale: Locale) {
 export async function applyLocale(i18n: i18n, locale: Locale) {
   // i18next switches even when a file fails, mixing languages, so load first.
   await loadLocale(i18n, locale);
-  await i18n.changeLanguage(locale);
+  // Layouts call this on every navigation, and i18next announces even an unchanged language, which
+  // re-renders every translated component.
+  if (i18n.language !== locale) {
+    await i18n.changeLanguage(locale);
+  }
   try {
     localStorage.setItem(LOCALE_STORAGE_KEY, locale);
   } catch {
