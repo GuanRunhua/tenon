@@ -95,6 +95,13 @@ let footerHeight = 112;
 let anchorTop = 120;
 let tabBodyHeight = 40;
 let tabStripHeight = 42;
+const nativeAnimate = vi.hoisted(() =>
+  vi.fn<(element: Element, keyframes: { transform: string[] }) => { cancel: () => void }>(() => ({
+    cancel: () => {},
+  })),
+);
+vi.mock("motion/mini", () => ({ animate: nativeAnimate }));
+
 let reducedMotion = true;
 const mediaListeners = new Set<() => void>();
 const resizeListeners = new Set<() => void>();
@@ -237,6 +244,8 @@ async function mountFrame(
       left = 300;
       measuredWidth = width - 312;
       height = 650;
+    } else if (this.getAttribute("aria-hidden") === "true" && this.closest('a[href="/roles"]')) {
+      top = 240;
     } else if (this.id === "row") {
       const mainScroll =
         frame?.dataset.scrollMode === "content" ? (this.closest("main")?.scrollTop ?? 0) : 0;
@@ -583,6 +592,26 @@ async function setReducedMotion(reduced: boolean) {
     mediaListeners.forEach((listener) => listener());
   });
 }
+
+// Native animation keeps the slide running through the page's own renders; a clock kept on the main
+// thread spends those renders and shows the marker most of the way there on its first frame.
+it("slides the current marker natively from the item it replaces, unless motion is reduced", async () => {
+  const fixture = await mountFrame();
+  await setReducedMotion(false);
+  nativeAnimate.mockClear();
+
+  await act(async () => fixture.router.navigate({ href: "/roles" }));
+
+  expect(nativeAnimate).toHaveBeenCalledOnce();
+  const [element, keyframes] = nativeAnimate.mock.calls[0] ?? [];
+  expect(element?.closest("a")?.getAttribute("href")).toBe("/roles");
+  expect(keyframes?.transform).toStrictEqual(["translate(0px, -240px) scale(1, 1)", "none"]);
+
+  await setReducedMotion(true);
+  nativeAnimate.mockClear();
+  await act(async () => fixture.router.navigate({ href: "/users" }));
+  expect(nativeAnimate).not.toHaveBeenCalled();
+});
 
 it("keeps the visual outlet stable across navigation, preference edits and refresh without mount animation", async () => {
   const fixture = await mountFrame({ pageTransition: "fade" });

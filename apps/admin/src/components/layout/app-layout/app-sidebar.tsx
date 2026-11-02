@@ -1,7 +1,8 @@
 import { RiArrowDownSLine, RiCloseLine } from "@remixicon/react";
 import { Link } from "@tanstack/react-router";
-import { m } from "motion/react";
-import { useRef, useState } from "react";
+import { animate } from "motion/mini";
+import { spring } from "motion/react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -29,6 +30,7 @@ import {
   useSidebar,
 } from "#/components/ui/sidebar.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
+import { REDUCED_MOTION_QUERY } from "#/lib/constants/appearance.constants.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
 import type { NavItem, NavSection } from "#/lib/utils/navigation.util.ts";
 
@@ -56,7 +58,7 @@ const ITEM_CLASS = cn(
 // screens, except in the icon rail. The `!` overrides the sidebar buttons' own last-span truncation.
 const LABEL_CLASS = cn(
   // Fine-pointer labels stay on one line while their opacity follows rail transitions.
-  "relative min-w-0 flex-1 truncate transition-opacity duration-200 motion-reduce:transition-none",
+  "relative z-1 min-w-0 flex-1 truncate transition-opacity duration-200 motion-reduce:transition-none",
   // Expanded touch labels wrap in full.
   "pointer-coarse:wrap-break-word pointer-coarse:whitespace-normal!",
   // Hidden rail labels retain their accessible name and never wrap.
@@ -72,7 +74,7 @@ const SUB_ITEM_CLASS = cn(
 );
 const SUB_LABEL_CLASS = cn(
   // Fine-pointer names truncate inside the available row width.
-  "relative min-w-0 flex-1 truncate",
+  "relative z-1 min-w-0 flex-1 truncate",
   // Touch names wrap beyond the generated last-span truncation.
   "pointer-coarse:wrap-break-word pointer-coarse:whitespace-normal!",
 );
@@ -149,7 +151,7 @@ export function SideTree({ sections, matchedIds, isFullTree = false }: SideTreeP
             <SidebarGroupLabel
               className={cn(
                 // Expanded group headings reserve one quiet label row.
-                "h-6.5 px-2.5 text-muted-foreground",
+                "relative z-1 h-6.5 px-2.5 text-muted-foreground",
                 // Remove that row from the collapsed rail's flow.
                 "icon-rail:-mt-6.5",
               )}
@@ -239,7 +241,7 @@ function NavLinkItem({ item, isCurrent }: NavLinkItemProps) {
           }
         >
           {isCurrent && <CurrentMarker />}
-          <item.icon aria-hidden="true" className="relative" />
+          <item.icon aria-hidden="true" className="relative z-1" />
           <span ref={labelRef} className={LABEL_CLASS}>
             {title}
           </span>
@@ -270,7 +272,7 @@ function NavParentItem({ item, matchedIds, isFullTree = false }: NavParentItemPr
         <DropdownMenu>
           <DropdownMenuTrigger openOnHover render={<SidebarMenuButton className={ITEM_CLASS} />}>
             {hasCurrent && <CurrentMarker />}
-            <item.icon aria-hidden="true" className="relative" />
+            <item.icon aria-hidden="true" className="relative z-1" />
             <span className={LABEL_CLASS}>{title}</span>
           </DropdownMenuTrigger>
           <DropdownMenuContent
@@ -306,7 +308,7 @@ function NavParentItem({ item, matchedIds, isFullTree = false }: NavParentItemPr
           render={<TooltipTrigger />}
         >
           {hasCurrent && !isOpen && <CurrentMarker />}
-          <item.icon aria-hidden="true" className="relative" />
+          <item.icon aria-hidden="true" className="relative z-1" />
           <span ref={labelRef} className={LABEL_CLASS}>
             {title}
           </span>
@@ -472,25 +474,59 @@ function NavChevron({ isOpen }: NavChevronProps) {
     <RiArrowDownSLine
       aria-hidden="true"
       className={cn(
-        "relative transition-transform duration-200 motion-reduce:transition-none",
+        "relative z-1 transition-transform duration-200 motion-reduce:transition-none",
         isOpen && "rotate-180",
       )}
     />
   );
 }
 
-// The current item's neutral fill with a short brand bar. One shared layout ID lets it slide to
-// the next current item; `MotionConfig` in the app layout makes it jump when motion is reduced.
+// Where the marker leaving this commit sat, for the marker that replaces it.
+let leavingMarkerRect: DOMRect | undefined;
+
+function slideMarker(marker: HTMLElement, from: DOMRect, to: DOMRect) {
+  const offset = `translate(${from.left - to.left}px, ${from.top - to.top}px)`;
+  const scale = `scale(${from.width / to.width}, ${from.height / to.height})`;
+  return animate(
+    marker,
+    { transform: [`${offset} ${scale}`, "none"] },
+    { type: spring, stiffness: 520, damping: 42 },
+  );
+}
+
+// The current item's neutral fill with a short brand bar. It slides from the marker it replaces as a
+// native animation, which starts on its first presented frame and keeps running through the page's
+// renders; a main-thread layout animation spends that time unseen and jumps most of a long distance.
+// Row content and group labels stay at z-1, so the fill passes beneath the names on its way.
 // Forced-colors mode drops both fills, so the bar keeps the system highlight colour there.
 function CurrentMarker() {
+  const markerRef = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const marker = markerRef.current;
+    if (!marker) {
+      return;
+    }
+    const from = leavingMarkerRect;
+    const animation =
+      from && !matchMedia(REDUCED_MOTION_QUERY).matches
+        ? slideMarker(marker, from, marker.getBoundingClientRect())
+        : undefined;
+    return () => {
+      leavingMarkerRect = marker.getBoundingClientRect();
+      animation?.cancel();
+      // A marker mounted by a later commit has nothing to continue from.
+      queueMicrotask(() => {
+        leavingMarkerRect = undefined;
+      });
+    };
+  }, []);
   return (
-    <m.span
-      layoutId="nav-current"
-      transition={{ type: "spring", stiffness: 520, damping: 42 }}
+    <span
+      ref={markerRef}
       aria-hidden="true"
       className={cn(
-        // The neutral fill follows the complete row.
-        "absolute inset-0 rounded-lg bg-muted",
+        // The neutral fill follows the complete row; its slide scales from this corner.
+        "absolute inset-0 origin-top-left rounded-lg bg-muted",
         // A short leading bar supplies the selection's visible edge.
         "before:absolute before:top-1/2 before:left-1.25 before:h-4 before:w-0.75 before:-translate-y-1/2 before:rounded-full",
         // Preserve the bar when forced colours remove ordinary background fills.

@@ -26,6 +26,9 @@ import { preferencesSchema } from "@tenon/contracts/schemas";
 
 import { DialogProvider } from "./dialog-provider.tsx";
 
+// jsdom has no Web Animations; the current marker slides natively between these pages.
+vi.mock("motion/mini", () => ({ animate: () => ({ cancel: () => {} }) }));
+
 let root: ReturnType<typeof createRoot> | undefined;
 let queryClient: QueryClient | undefined;
 const scrollByDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollBy");
