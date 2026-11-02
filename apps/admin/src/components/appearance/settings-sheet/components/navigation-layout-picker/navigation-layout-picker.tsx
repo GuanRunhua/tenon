@@ -1,4 +1,5 @@
 import { Radio } from "@base-ui/react/radio";
+import { cn } from "cn";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -8,7 +9,12 @@ import type { usePreferenceEditor } from "#/hooks/use-preference-editor.ts";
 import { usePreferences } from "#/hooks/use-preferences.ts";
 import { layoutPreferencesFieldsSchema } from "@tenon/contracts/schemas";
 
-import { NAVIGATION_LAYOUT_TILES } from "../../constants/settings-sheet.constants.ts";
+import {
+  NAVIGATION_LAYOUT_TILES,
+  NAVIGATION_TONES,
+  SETTINGS_THUMBNAIL_CLASS,
+  SETTINGS_TILE_CLASS,
+} from "../../constants/settings-sheet.constants.ts";
 
 type NavigationLayoutPickerProps = {
   change: ReturnType<typeof usePreferenceEditor>;
@@ -48,22 +54,24 @@ export function NavigationLayoutPicker({ change, isReloadRequired }: NavigationL
             value={tile.value}
             nativeButton
             render={<button type="button" aria-label={t(`settings.options.${tile.value}`)} />}
-            className="settings-tile"
+            className={SETTINGS_TILE_CLASS}
           >
             <span
               aria-hidden="true"
-              className="settings-layout-thumbnail"
+              className={cn(
+                SETTINGS_THUMBNAIL_CLASS,
+                "aspect-[1.55] grid-rows-[22%_1fr]",
+                tile.columns,
+              )}
               data-mode={tile.value}
               data-rail={tile.rail}
             >
-              <span className={`settings-layout-header settings-nav-${tile.header}`} />
-              {tile.side && <span className={`settings-layout-side settings-nav-${tile.side}`} />}
-              {tile.panel && (
-                <span className={`settings-layout-panel settings-nav-${tile.panel}`} />
-              )}
-              <span className="settings-layout-content" />
+              <span className={cn("col-span-full", NAVIGATION_TONES[tile.header])} />
+              {tile.side && <span className={NAVIGATION_TONES[tile.side]} />}
+              {tile.panel && <span className={NAVIGATION_TONES[tile.panel]} />}
+              <span className="bg-muted-foreground/12" />
             </span>
-            <span className="settings-tile-caption">{t(`settings.options.${tile.value}`)}</span>
+            <span>{t(`settings.options.${tile.value}`)}</span>
           </Radio.Root>
         ))}
       </RadioGroup>

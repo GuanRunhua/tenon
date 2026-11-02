@@ -1,4 +1,5 @@
 import { Radio } from "@base-ui/react/radio";
+import { cn } from "cn";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -9,7 +10,12 @@ import type { usePreferenceEditor } from "#/hooks/use-preference-editor.ts";
 import { usePreferences } from "#/hooks/use-preferences.ts";
 import { layoutPreferencesFieldsSchema } from "@tenon/contracts/schemas";
 
-import { PAGE_ENTRY_TILES } from "../../constants/settings-sheet.constants.ts";
+import {
+  NAVIGATION_TONES,
+  PAGE_ENTRY_TILES,
+  SETTINGS_THUMBNAIL_CLASS,
+  SETTINGS_TILE_CLASS,
+} from "../../constants/settings-sheet.constants.ts";
 import { SettingsRow } from "../settings-row/settings-row.tsx";
 import { PageEntryPreview } from "./components/page-entry-preview/page-entry-preview.tsx";
 
@@ -34,7 +40,7 @@ export function PageEntryPicker({ change, isReloadRequired }: PageEntryPickerPro
       {({ labelId, describedBy }) => (
         <>
           <RadioGroup
-            className="settings-entry-grid"
+            className="mt-0.5 mb-2 grid grid-cols-4 gap-x-2 gap-y-3 @max-[300px]/settings-body:grid-cols-2"
             aria-labelledby={labelId}
             aria-describedby={
               [describedBy, isReducedMotion ? noteId : undefined].filter(Boolean).join(" ") ||
@@ -60,19 +66,28 @@ export function PageEntryPicker({ change, isReloadRequired }: PageEntryPickerPro
                 value={value}
                 nativeButton
                 render={<button type="button" aria-label={t(`settings.options.${value}`)} />}
-                className="settings-tile"
+                className={SETTINGS_TILE_CLASS}
               >
-                <span className="settings-entry-thumbnail" aria-hidden="true">
-                  <span className="settings-entry-header" />
-                  <span className="settings-entry-content" data-entry={value}>
-                    <span />
-                    <span />
+                <span
+                  className={cn(
+                    SETTINGS_THUMBNAIL_CLASS,
+                    "aspect-[1.2] grid-rows-[20%_1fr] overflow-hidden @max-[300px]/settings-body:aspect-[1.7]",
+                  )}
+                  aria-hidden="true"
+                >
+                  <span className={NAVIGATION_TONES.neutral} />
+                  <span
+                    className="grid min-h-0 grid-rows-[30%_1fr] gap-0.75 *:rounded-[3px]"
+                    data-entry={value}
+                  >
+                    <span className="bg-brand/30" />
+                    <span className="bg-muted-foreground/14" />
                   </span>
                 </span>
-                <span className="settings-tile-caption">
+                <span>
                   {t(`settings.options.${value}`)}
                   {value === "fade" && (
-                    <span className="settings-entry-default">
+                    <span className="block text-muted-foreground">
                       {t("settings.defaultTransition")}
                     </span>
                   )}

@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -88,7 +89,7 @@ export function PageEntryPreview() {
   }
 
   return (
-    <div className="settings-entry-example">
+    <div className="grid gap-2">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium">{t("settings.transitionPreview")}</span>
         <Button type="button" variant="outline" size="sm" disabled={!panel.isActive} onClick={play}>
@@ -98,24 +99,29 @@ export function PageEntryPreview() {
       <p className="text-xs text-muted-foreground">
         {t(`settings.transitionDescriptions.${effect}`)}
       </p>
-      <div className="settings-entry-preview" aria-hidden="true">
-        <div className="settings-entry-preview-header">
-          <span />
+      <div className="overflow-hidden rounded-lg border bg-popover" aria-hidden="true">
+        <div className="h-5 bg-muted px-2.5 py-1.75">
+          <span className="block h-1.5 w-1/4 rounded-xs bg-muted-foreground opacity-35" />
         </div>
-        <div ref={viewport} className="settings-entry-preview-viewport">
+        <div ref={viewport} className="relative isolate h-25 overflow-hidden">
           {(["previous", "next"] as const).map((value) => (
             <div
               key={value}
               ref={value === "previous" ? previous : next}
               hidden={value === "previous"}
-              className="settings-entry-preview-page"
+              className="absolute inset-0 grid content-start gap-2.5 bg-popover p-3"
               data-example={value}
             >
               <span className="text-xs font-medium">
                 {t(value === "previous" ? "settings.previewFirstPage" : "settings.previewNextPage")}
               </span>
-              <span className="settings-entry-preview-line" />
-              <span className="settings-entry-preview-line" />
+              <span className={cn("h-2 rounded-xs bg-brand/25", value === "previous" && "w-4/5")} />
+              <span
+                className={cn(
+                  "h-2 rounded-xs bg-muted-foreground/14",
+                  value === "previous" ? "w-4/5" : "w-7/10",
+                )}
+              />
             </div>
           ))}
         </div>

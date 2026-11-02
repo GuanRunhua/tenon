@@ -1475,7 +1475,7 @@ it("selects all six navigation thumbnails with one immediate patch and preserves
     if (!tile) {
       throw new Error("Expected navigation tile");
     }
-    const mode = tile.querySelector<HTMLElement>(".settings-layout-thumbnail")?.dataset.mode;
+    const mode = tile.querySelector<HTMLElement>("[data-mode]")?.dataset.mode;
     await act(async () => tile.click());
     await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
     expect(tile.getAttribute("aria-checked")).toBe("true");
@@ -1633,9 +1633,7 @@ it("plays one local preview, retires replacement and inactive/reduced playback, 
     });
     await act(async () => button("Play effect").click());
     expect(animations).toHaveLength(2);
-    const previous = document.querySelector<HTMLElement>(
-      '.settings-entry-preview-page[data-example="previous"]',
-    );
+    const previous = document.querySelector<HTMLElement>('[data-example="previous"]');
     expect(previous?.hidden).toBe(false);
     await act(async () => button("Play effect").click());
     expect(animations).toHaveLength(4);
