@@ -179,7 +179,7 @@ function presetAction(name: string) {
   return action;
 }
 function entryGroup() {
-  const control = field("Page entry animation").querySelector<HTMLElement>('[role="radiogroup"]');
+  const control = field("Page transition").querySelector<HTMLElement>('[role="radiogroup"]');
   if (!control) {
     throw new Error("Expected page entry radio group");
   }
@@ -1011,9 +1011,9 @@ it("exposes notes with their info popup closed and shares one reason across cons
   await mountSettings(preferencesSchema.parse({ layout: { tabs: false } }));
   await group("General");
   const note = descriptions(entryGroup());
-  expect(note).toContain("next enter a page");
+  expect(note).toContain("Plays on page changes");
   expect(document.querySelector('[data-slot="popover-content"][data-open]')).toBeNull();
-  const info = button("About Page entry animation");
+  const info = button("About Page transition");
   const matches = info.matches.bind(info);
   vi.spyOn(info, "matches").mockImplementation((selector) =>
     selector === ":focus-visible" ? true : matches(selector),
@@ -1022,7 +1022,7 @@ it("exposes notes with their info popup closed and shares one reason across cons
   await vi.waitFor(() =>
     expect(
       document.querySelector('[data-slot="popover-content"][data-open]')?.textContent,
-    ).toContain("next enter a page"),
+    ).toContain("Plays on page changes"),
   );
   await act(async () =>
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
@@ -1047,7 +1047,7 @@ it("exposes notes with their info popup closed and shares one reason across cons
 it("opens an info note on the first pointer focus and click sequence", async () => {
   await mountSettings();
   await group("General");
-  const info = button("About Page entry animation");
+  const info = button("About Page transition");
   const matches = info.matches.bind(info);
   vi.spyOn(info, "matches").mockImplementation((selector) =>
     selector === ":focus-visible" ? false : matches(selector),
@@ -1058,7 +1058,7 @@ it("opens an info note on the first pointer focus and click sequence", async () 
   await vi.waitFor(() =>
     expect(
       document.querySelector('[data-slot="popover-content"][data-open]')?.textContent,
-    ).toContain("next enter a page"),
+    ).toContain("Plays on page changes"),
   );
 });
 
@@ -1492,7 +1492,7 @@ it("selects all six navigation thumbnails with one immediate patch and preserves
   expect(patches.at(-1)).toStrictEqual({ layout: { navigationMode: "vertical-mix" } });
 });
 
-it("keeps all four entry choices selectable under reduced motion and exposes the device note", async () => {
+it("keeps all twelve transition choices selectable under reduced motion and exposes the device note", async () => {
   const { account, cache } = await mountSettings();
   const patches: ReturnType<typeof requestPatch>[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
@@ -1511,8 +1511,11 @@ it("keeps all four entry choices selectable under reduced motion and exposes the
   await group("General");
   expect(descriptions(entryGroup())).toContain("Your device reduces motion");
   const tiles = [...entryGroup().querySelectorAll<HTMLButtonElement>('[role="radio"]')];
-  expect(tiles).toHaveLength(4);
-  for (const tile of [...tiles.slice(1), tiles[0]]) {
+  expect(tiles).toHaveLength(12);
+  for (const tile of [
+    ...tiles.filter((item) => item.getAttribute("aria-checked") !== "true"),
+    tiles.find((item) => item.getAttribute("aria-checked") === "true"),
+  ]) {
     if (!tile) {
       throw new Error("Expected entry tile");
     }
@@ -1522,7 +1525,7 @@ it("keeps all four entry choices selectable under reduced motion and exposes the
     expect(tile.disabled).toBe(false);
     expect(patches.at(-1)).toStrictEqual({ layout: { pageTransition: value } });
   }
-  expect(patches).toHaveLength(4);
+  expect(patches).toHaveLength(12);
 });
 
 it("presents a clean Current card, turns raw customization into Reapply and keeps five readable dots", async () => {
@@ -1583,39 +1586,101 @@ it("updates the device reduced-motion note from actual media changes without cha
   expect(request).not.toHaveBeenCalled();
 });
 
-it("gives the reduced-motion override enough CSS priority to retire every entry variant", async () => {
+it.each([
+  ["fade-up", "slide"],
+  ["fade-scale", "zoom"],
+] as const)(
+  "projects saved %s to the %s radio without changing raw intent",
+  async (legacy, canonical) => {
+    const raw = preferencesSchema.parse({ layout: { pageTransition: legacy } });
+    await mountSettings(raw);
+    await group("General");
+    expect(
+      entryGroup()
+        .querySelector(`[data-entry="${canonical}"]`)
+        ?.closest("button")
+        ?.getAttribute("aria-checked"),
+    ).toBe("true");
+    expect(entryGroup().querySelector(`[data-entry="${legacy}"]`)).toBeNull();
+    expect(getAppearanceSnapshot().preferences.layout.pageTransition).toBe(legacy);
+  },
+);
+
+it("plays one local preview, retires replacement and inactive/reduced playback, and never writes preferences", async () => {
   await mountSettings();
-  const css = readFileSync("src/styles/settings-sheet.css", "utf8");
-  const reduced = [
-    ...css.matchAll(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?)\n\}/g),
-  ].find((block) => block[1]?.includes(".settings-entry-content"));
-  if (!reduced) {
-    throw new Error("Expected entry reduced-motion rule");
-  }
-  const override = /([^{}]+)\{([^{}]+)\}/.exec(reduced[1] ?? "");
-  const selector = override?.[1]?.trim();
-  if (!selector) {
-    throw new Error("Expected override selector");
-  }
-  const declaration = override?.[2] ?? "";
-  expect(declaration).toMatch(/animation:\s*none;/);
-  expect(declaration).toMatch(/opacity:\s*1;/);
-  expect(declaration).toMatch(/transform:\s*none;/);
-  // The bounded entry selectors contain only classes/attributes. Compare their specificity,
-  // since source order alone cannot override the three more-specific animation-name rules.
-  const priority = (value: string) => (value.match(/\.[\w-]+|\[[^\]]+\]/g) ?? []).length;
-  const variants = [
-    ...css.matchAll(
-      /(\.settings-entry-content\[data-entry="[^"]+"\])\s*\{[^}]*animation-name:[^}]+\}/g,
-    ),
-  ];
-  expect(variants).toHaveLength(3);
-  for (const variant of variants) {
-    expect(priority(selector)).toBeGreaterThanOrEqual(priority(variant[1] ?? ""));
-    expect(reduced.index).toBeGreaterThan(variant.index);
-  }
-  for (const tile of document.querySelectorAll(".settings-entry-content")) {
-    expect(tile.matches(selector)).toBe(true);
+  await group("General");
+  const before = getAppearanceSnapshot().preferences;
+  const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const animations: { cancel: () => void; finish: () => void }[] = [];
+  const descriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "animate");
+  Object.defineProperty(HTMLElement.prototype, "animate", {
+    configurable: true,
+    value: function (this: HTMLElement) {
+      const done = Promise.withResolvers<void>();
+      const cancel = vi.fn<() => void>(() => done.resolve());
+      animations.push({ cancel, finish: () => done.resolve() });
+      return { cancel, finished: done.promise };
+    },
+  });
+  try {
+    await act(async () => button("Play effect").click());
+    expect(animations).toHaveLength(0);
+    await act(async () => {
+      Object.defineProperty(media, "matches", { value: false, configurable: true });
+      media.dispatchEvent(new Event("change"));
+    });
+    await act(async () => button("Play effect").click());
+    expect(animations).toHaveLength(2);
+    const previous = document.querySelector<HTMLElement>(
+      '.settings-entry-preview-page[data-example="previous"]',
+    );
+    expect(previous?.hidden).toBe(false);
+    await act(async () => button("Play effect").click());
+    expect(animations).toHaveLength(4);
+    expect(
+      animations
+        .slice(0, 2)
+        .every((animation) => vi.mocked(animation.cancel).mock.calls.length === 1),
+    ).toBe(true);
+    expect(previous?.hidden).toBe(false);
+    await group("Appearance");
+    expect(
+      animations.slice(2).every((animation) => vi.mocked(animation.cancel).mock.calls.length === 1),
+    ).toBe(true);
+    expect(previous?.hidden).toBe(true);
+    await group("General");
+    await act(async () => button("Play effect").click());
+    expect(animations).toHaveLength(6);
+    await act(async () => {
+      Object.defineProperty(media, "matches", { value: true, configurable: true });
+      media.dispatchEvent(new Event("change"));
+    });
+    expect(
+      animations.slice(4).every((animation) => vi.mocked(animation.cancel).mock.calls.length === 1),
+    ).toBe(true);
+    expect(previous?.hidden).toBe(true);
+    await act(async () => {
+      Object.defineProperty(media, "matches", { value: false, configurable: true });
+      media.dispatchEvent(new Event("change"));
+    });
+    await act(async () => button("Play effect").click());
+    expect(animations).toHaveLength(8);
+    await act(async () => animations.slice(6).forEach((animation) => animation.finish()));
+    expect(previous?.hidden).toBe(true);
+    await act(async () => button("Play effect").click());
+    expect(animations).toHaveLength(10);
+    await act(async () => button("Close settings").click());
+    expect(
+      animations.slice(8).every((animation) => vi.mocked(animation.cancel).mock.calls.length === 1),
+    ).toBe(true);
+    expect(previous?.hidden).toBe(true);
+    expect(getAppearanceSnapshot().preferences).toBe(before);
+  } finally {
+    if (descriptor) {
+      Object.defineProperty(HTMLElement.prototype, "animate", descriptor);
+    } else {
+      Reflect.deleteProperty(HTMLElement.prototype, "animate");
+    }
   }
 });
 

@@ -49,6 +49,14 @@ export const NAVIGATION_LAYOUT_TILES = [
 export const PAGE_ENTRY_TILES = [
   "none",
   "fade",
-  "fade-up",
-  "fade-scale",
+  "slide",
+  "push",
+  "zoom",
+  "iris",
+  "wipe",
+  "bands",
+  "stack",
+  "flow",
+  "chop",
+  "random",
 ] as const satisfies readonly LayoutPreferences["pageTransition"][];

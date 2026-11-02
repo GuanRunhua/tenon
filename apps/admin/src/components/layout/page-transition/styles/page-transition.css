@@ -1,0 +1,43 @@
+/* Normal pages and theme operations keep this region inside the root snapshot. */
+:root:active-view-transition-type(tenon-page):not([data-vt]) [data-slot="page-transition"] {
+  view-transition-name: tenon-page;
+}
+:root:active-view-transition-type(tenon-page):not([data-vt])::view-transition-old(root) {
+  display: none;
+}
+:root:active-view-transition-type(tenon-page):not([data-vt])::view-transition-new(root) {
+  animation: none;
+}
+/* Keep one fixed viewport; independently placed images retain their captured scroll geometry. */
+:root:active-view-transition-type(tenon-page):not([data-vt])::view-transition-group(tenon-page) {
+  animation: none;
+  inset: var(--page-transition-inset, 0);
+  width: auto;
+  height: auto;
+  transform: none;
+}
+:root:active-view-transition-type(tenon-page):not([data-vt])::view-transition-old(tenon-page),
+:root:active-view-transition-type(tenon-page):not([data-vt])::view-transition-new(tenon-page) {
+  animation: none;
+  mix-blend-mode: normal;
+  background-color: var(--page-transition-background, canvas);
+  object-fit: fill;
+}
+:root:active-view-transition-type(tenon-page):not([data-vt])::view-transition-old(tenon-page) {
+  inset: var(--page-old-inset);
+  width: var(--page-old-width);
+  height: var(--page-old-height);
+}
+:root:active-view-transition-type(tenon-page):not([data-vt])::view-transition-new(tenon-page) {
+  inset: var(--page-new-inset);
+  width: var(--page-new-width);
+  /* The incoming image stays live as content grows after ready; keep its natural aspect. */
+  height: auto;
+}
+:root:active-view-transition-type(tenon-page):not(
+    [data-vt]
+  )::view-transition-image-pair(tenon-page) {
+  overflow: clip;
+  border-radius: var(--page-transition-radius, 0);
+  background-color: var(--page-transition-background, canvas);
+}

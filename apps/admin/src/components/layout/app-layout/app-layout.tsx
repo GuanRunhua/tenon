@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Watermark } from "#/components/appearance/watermark/watermark.tsx";
+import { PageTransition } from "#/components/layout/page-transition/page-transition.tsx";
 import { LocaleChangeProvider } from "#/components/locale/locale-change-provider/locale-change-provider.tsx";
 import { SidebarProvider } from "#/components/ui/sidebar.tsx";
 import { TooltipProvider } from "#/components/ui/tooltip.tsx";
@@ -104,7 +105,9 @@ export function AppLayout() {
                   <AppSidebar />
                   <Subpanel />
                   <ContentColumn mainRef={mainRef}>
-                    <PageOutlet key={contentKey} />
+                    <PageTransition>
+                      <PageOutlet key={contentKey} />
+                    </PageTransition>
                   </ContentColumn>
                 </div>
               </SidebarProvider>

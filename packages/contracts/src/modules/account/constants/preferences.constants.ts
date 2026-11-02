@@ -4,7 +4,7 @@ export const DEFAULT_LAYOUT_PREFERENCES = {
   tabs: true,
   tabStyle: "browser",
   breadcrumb: true,
-  pageTransition: "fade-up",
+  pageTransition: "fade",
   tabMaxWidth: 200,
   contentSurface: "canvas",
   navigationMode: "vertical",

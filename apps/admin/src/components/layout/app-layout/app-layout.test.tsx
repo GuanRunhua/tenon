@@ -95,6 +95,7 @@ let footerHeight = 112;
 let anchorTop = 120;
 let tabBodyHeight = 40;
 let tabStripHeight = 42;
+let reducedMotion = true;
 const mediaListeners = new Set<() => void>();
 const resizeListeners = new Set<() => void>();
 const restoreBrowserMethods: (() => void)[] = [];
@@ -107,6 +108,7 @@ afterEach(async () => {
   localStorage.clear();
   sessionStorage.clear();
   document.body.replaceChildren();
+  document.documentElement.removeAttribute("data-vt");
   mediaListeners.clear();
   resizeListeners.clear();
   vi.restoreAllMocks();
@@ -130,11 +132,12 @@ async function mountFrame(
   anchorTop = 120;
   tabBodyHeight = 40;
   tabStripHeight = 42;
+  reducedMotion = true;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("matchMedia", (query: string) => ({
     get matches() {
       if (query.includes("reduced-motion")) {
-        return true;
+        return reducedMotion;
       }
       const min = query.match(/min-width:\s*(\d+)px/);
       const max = query.match(/max-width:\s*(\d+)px/);
@@ -492,6 +495,298 @@ async function mountFrame(
     },
   };
 }
+
+// jsdom has no document snapshots or WAAPI; only those browser APIs are substituted, never Router.
+function installPageTransitionApi(typed = true, hasActiveApi = true) {
+  let current: ViewTransition | null = null;
+  const runs: { transition: ViewTransition; finish: () => void; skip: () => void }[] = [];
+  const animations: {
+    keyframes: Keyframe[] | PropertyIndexedKeyframes | null;
+    options?: number | KeyframeAnimationOptions;
+    cancel: ReturnType<typeof vi.fn>;
+  }[] = [];
+  const start = vi.fn<(options?: Parameters<Document["startViewTransition"]>[0]) => ViewTransition>(
+    (options) => {
+      const ready = Promise.withResolvers<void>();
+      const finished = Promise.withResolvers<void>();
+      const done = Promise.withResolvers<void>();
+      let skipped = false;
+      const transition = {
+        ready: ready.promise,
+        finished: finished.promise,
+        updateCallbackDone: done.promise,
+        types: new Set(typeof options === "object" ? options.types : []),
+        skipTransition: vi.fn<() => void>(() => {
+          skipped = true;
+          ready.reject(new DOMException("Skipped", "AbortError"));
+          void done.promise.then(() => finished.resolve());
+        }),
+      } satisfies ViewTransition;
+      current?.skipTransition();
+      current = transition;
+      runs.push({ transition, finish: () => finished.resolve(), skip: transition.skipTransition });
+      void finished.promise.then(() => {
+        if (current === transition) {
+          current = null;
+        }
+      });
+      const update = typeof options === "function" ? options : options?.update;
+      queueMicrotask(() => {
+        void Promise.resolve(update?.()).then(() => {
+          done.resolve();
+          if (!skipped) {
+            ready.resolve();
+          }
+        });
+      });
+      return transition;
+    },
+  );
+  const replacements: [object, string, PropertyDescriptor][] = [
+    [document, "startViewTransition", { value: start }],
+    [CSS, "supports", { value: vi.fn<() => boolean>(() => typed) }],
+    [
+      HTMLElement.prototype,
+      "animate",
+      {
+        value: (
+          keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
+          options?: number | KeyframeAnimationOptions,
+        ) => {
+          const cancel = vi.fn<() => void>();
+          animations.push({ keyframes, options, cancel });
+          return { cancel };
+        },
+      },
+    ],
+  ];
+  if (hasActiveApi) {
+    replacements.push([document, "activeViewTransition", { get: () => current }]);
+  }
+  for (const [target, name, descriptor] of replacements) {
+    const previous = Object.getOwnPropertyDescriptor(target, name);
+    Object.defineProperty(target, name, { configurable: true, ...descriptor });
+    restoreBrowserMethods.push(() => {
+      if (previous) {
+        Object.defineProperty(target, name, previous);
+        return;
+      }
+      Reflect.deleteProperty(target, name);
+    });
+  }
+  return { start, runs, animations };
+}
+
+async function setReducedMotion(reduced: boolean) {
+  await act(async () => {
+    reducedMotion = reduced;
+    mediaListeners.forEach((listener) => listener());
+  });
+}
+
+it("keeps the visual outlet stable across navigation, preference edits and refresh without mount animation", async () => {
+  const fixture = await mountFrame({ pageTransition: "fade" });
+  const outlet = fixture.container.querySelector("main > .app-page-outlet");
+  expect(outlet).not.toBeNull();
+  expect(outlet?.classList.contains("animate-in")).toBe(false);
+  await act(async () => fixture.router.navigate({ href: "/roles" }));
+  expect(fixture.container.querySelector("main > .app-page-outlet")).toBe(outlet);
+  await fixture.setLayout({ pageTransition: "zoom" });
+  expect(fixture.container.querySelector("main > .app-page-outlet")).toBe(outlet);
+  await act(async () => fixture.router.invalidate());
+  expect(fixture.container.querySelector("main > .app-page-outlet")).toBe(outlet);
+  await act(async () => fixture.tabs().getState().refreshTab("/roles"));
+  expect(fixture.container.querySelector("main > .app-page-outlet")).toBe(outlet);
+  expect(outlet?.classList.contains("animate-in")).toBe(false);
+});
+
+it("animates real Router pathname commits once while query, hash and current/background refresh keep their owners", async () => {
+  const native = installPageTransitionApi();
+  const fixture = await mountFrame({ pageTransition: "fade" });
+  expect(native.start).not.toHaveBeenCalled();
+  await setReducedMotion(false);
+  expect(native.start).not.toHaveBeenCalled();
+  await act(async () => fixture.router.navigate({ href: "/roles" }));
+  expect(native.start).toHaveBeenCalledTimes(1);
+  expect(native.runs[0]?.transition.types.has("tenon-page")).toBe(true);
+  expect(native.animations).toHaveLength(2);
+  expect(native.animations.map((animation) => animation.options)).toMatchObject([
+    { pseudoElement: "::view-transition-old(tenon-page)", duration: 150 },
+    { pseudoElement: "::view-transition-new(tenon-page)", duration: 300 },
+  ]);
+  await act(async () => native.runs[0]?.finish());
+  expect(document.documentElement.hasAttribute("data-page-transition")).toBe(false);
+  expect(native.animations.every((animation) => animation.cancel.mock.calls.length === 1)).toBe(
+    true,
+  );
+  await act(async () => fixture.router.navigate({ href: "/roles?q=updated#row" }));
+  await act(async () => fixture.tabs().getState().refreshTab("/roles"));
+  expect(native.start).toHaveBeenCalledTimes(1);
+  await act(async () => fixture.tabs().getState().refreshTab("/users"));
+  expect(native.start).toHaveBeenCalledTimes(2);
+  expect(fixture.router.state.resolvedLocation?.pathname).toBe("/users");
+  expect(fixture.tabs().getState().refreshEpoch).toBe(2);
+  await act(async () => native.runs[1]?.finish());
+  await act(async () => {
+    fixture.router.history.back();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  });
+  expect(fixture.router.state.resolvedLocation?.pathname).toBe("/roles");
+  expect(native.start).toHaveBeenCalledTimes(3);
+  await act(async () => native.runs[2]?.finish());
+  await act(async () => {
+    fixture.router.history.forward();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  });
+  expect(fixture.router.state.resolvedLocation?.pathname).toBe("/users");
+  expect(native.start).toHaveBeenCalledTimes(4);
+  await act(async () => native.runs[3]?.finish());
+});
+
+it.each([
+  [false, true],
+  [true, false],
+])("bypasses the whole native option without typed=%s or active API=%s", async (typed, active) => {
+  const native = installPageTransitionApi(typed, active);
+  const fixture = await mountFrame({ pageTransition: "fade" });
+  await setReducedMotion(false);
+  expect(fixture.router.options.defaultViewTransition).toBe(false);
+  await act(async () => fixture.router.navigate({ href: "/roles" }));
+  expect(native.start).not.toHaveBeenCalled();
+  expect(fixture.router.state.resolvedLocation?.pathname).toBe("/roles");
+});
+
+it.each(["content", "layout"] as const)(
+  "keeps old snapshot offsets and lets the live incoming image grow in %s scrolling",
+  async (scrollMode) => {
+    const native = installPageTransitionApi();
+    const fixture = await mountFrame({ pageTransition: "fade", scrollMode });
+    await setReducedMotion(false);
+    const owner = getPageScrollElement();
+    const outlet = fixture.container.querySelector<HTMLElement>("main > .app-page-outlet");
+    if (!owner || !outlet) {
+      throw new Error("Expected real scroll and visual owners");
+    }
+    // Shadow this one DOM node; spying on its inherited mock would replace every fixture box.
+    outlet.getBoundingClientRect = () =>
+      new DOMRect(300, 142 - owner.scrollTop, 1128, owner.scrollTop > 0 ? 1000 : 650);
+    await act(async () => {
+      owner.scrollTop = 120;
+      owner.dispatchEvent(new Event("scroll"));
+    });
+    await act(async () => fixture.router.navigate({ href: "/roles" }));
+    expect(owner.scrollTop).toBe(0);
+    const style = document.documentElement.style;
+    expect(style.getPropertyValue("--page-transition-inset")).toBe("142px 0px 0px 300px");
+    expect(style.getPropertyValue("--page-old-inset")).toBe("-120px auto auto 0px");
+    expect(style.getPropertyValue("--page-old-width")).toBe("1128px");
+    expect(style.getPropertyValue("--page-old-height")).toBe("1000px");
+    expect(style.getPropertyValue("--page-new-inset")).toBe("0px auto auto 0px");
+    expect(style.getPropertyValue("--page-new-width")).toBe("1128px");
+    // Native new snapshots recapture live content; a ready-time height must not squeeze it later.
+    expect(style.getPropertyValue("--page-new-height")).toBe("");
+    const heading = outlet.querySelector("h1");
+    const extraContent = document.createElement("section");
+    extraContent.textContent = "Late arriving content";
+    outlet.append(extraContent);
+    outlet.getBoundingClientRect = () => new DOMRect(300, 142, 1128, 1300);
+    expect(outlet.getBoundingClientRect().height).toBe(1300);
+    expect(outlet.querySelector("h1")).toBe(heading);
+    expect(style.getPropertyValue("--page-new-height")).toBe("");
+    expect(style.getPropertyValue("--page-old-height")).toBe("1000px");
+    expect(native.start).toHaveBeenCalledTimes(1);
+    expect(native.animations).toHaveLength(2);
+    await act(async () => native.runs[0]?.finish());
+    expect(style.getPropertyValue("--page-transition-inset")).toBe("");
+    expect(style.getPropertyValue("--page-old-inset")).toBe("");
+    await act(async () => {
+      fixture.router.history.back();
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(getPageScrollElement()).toBe(owner);
+    expect(owner.scrollTop).toBe(120);
+    expect(fixture.container.querySelector("main > .app-page-outlet")).toBe(outlet);
+    await act(async () => native.runs[1]?.finish());
+  },
+);
+
+it("honors off and live reduction, cancels owned snapshots, and leaves theme transitions independent", async () => {
+  const native = installPageTransitionApi();
+  const fixture = await mountFrame({ pageTransition: "none" });
+  await setReducedMotion(false);
+  await act(async () => fixture.router.navigate({ href: "/roles" }));
+  expect(native.start).not.toHaveBeenCalled();
+  await fixture.setLayout({ pageTransition: "zoom" });
+  expect(native.start).not.toHaveBeenCalled();
+  document.documentElement.dataset.vt = "expand";
+  await act(async () => fixture.router.navigate({ href: "/users" }));
+  expect(native.start).not.toHaveBeenCalled();
+  expect(document.documentElement.dataset.vt).toBe("expand");
+  delete document.documentElement.dataset.vt;
+  await act(async () => fixture.router.navigate({ href: "/roles" }));
+  expect(native.start).toHaveBeenCalledTimes(1);
+  expect(native.animations).toHaveLength(2);
+  await setReducedMotion(true);
+  expect(native.runs[0]?.skip).toHaveBeenCalledTimes(1);
+  expect(native.animations.every((animation) => animation.cancel.mock.calls.length > 0)).toBe(true);
+  expect(document.documentElement.hasAttribute("data-page-transition")).toBe(false);
+  await act(async () => fixture.router.navigate({ href: "/users" }));
+  expect(native.start).toHaveBeenCalledTimes(1);
+  expect(fixture.router.state.resolvedLocation?.pathname).toBe("/users");
+});
+
+it("does not create snapshots or alter history when the real native navigation blocker cancels", async () => {
+  const native = installPageTransitionApi();
+  const fixture = await mountFrame({ pageTransition: "fade" });
+  await setReducedMotion(false);
+  const before = fixture.router.history.location.href;
+  const blocker = vi.fn<() => boolean>(() => true);
+  const unblock = fixture.router.history.block({
+    blockerFn: blocker,
+    enableBeforeUnload: false,
+  });
+  await act(async () => {
+    // A canceled native history operation has no Router commit promise to await.
+    void fixture.router.navigate({ href: "/roles" });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  });
+  expect(blocker).toHaveBeenCalledTimes(1);
+  expect(native.start).not.toHaveBeenCalled();
+  expect(fixture.router.history.location.href).toBe(before);
+  expect(fixture.router.state.resolvedLocation?.href).toBe(before);
+  unblock();
+  await act(async () => fixture.router.navigate({ href: "/roles" }));
+  expect(native.start).toHaveBeenCalledTimes(1);
+  await act(async () => native.runs[0]?.finish());
+});
+
+it("keeps one random choice for each snapshot pair and prevents retired completion clearing its replacement", async () => {
+  const native = installPageTransitionApi();
+  const fixture = await mountFrame({ pageTransition: "random" });
+  await setReducedMotion(false);
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  const before = getAppearanceSnapshot().preferences;
+  await act(async () => fixture.router.navigate({ href: "/roles" }));
+  expect(document.documentElement.dataset.pageTransition).toBe("slide");
+  expect(native.animations.slice(0, 2).map((animation) => animation.keyframes)).toMatchObject([
+    { transform: ["none", "translateX(-60px)"] },
+    { transform: ["translateX(60px)", "none"] },
+  ]);
+  await act(async () => fixture.router.navigate({ href: "/users" }));
+  expect(document.documentElement.dataset.pageTransition).toBe("fade");
+  await act(async () => native.runs[0]?.finish());
+  expect(document.documentElement.dataset.pageTransition).toBe("fade");
+  expect(native.animations.slice(2).map((animation) => animation.keyframes)).toMatchObject([
+    { opacity: [1, 0] },
+    { opacity: [0, 1] },
+  ]);
+  expect(
+    native.animations.slice(2).every((animation) => animation.cancel.mock.calls.length === 0),
+  ).toBe(true);
+  expect(getAppearanceSnapshot().preferences).toBe(before);
+  await act(async () => native.runs[1]?.finish());
+  expect(document.documentElement.hasAttribute("data-page-transition")).toBe(false);
+});
 
 async function resizeTo(next: number) {
   await act(async () => {

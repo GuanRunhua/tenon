@@ -680,6 +680,49 @@ it("saves radius 24 through PostgreSQL and keeps it after rejecting 26", async (
   await expect(client.account.me()).resolves.toStrictEqual(expected);
 });
 
+it("round-trips every page transition while reads and unrelated writes preserve saved IDs", async () => {
+  const { user, cookie } = await signIn();
+  const client = createRpcClient(runtime.request, { cookie });
+  expect((await client.account.me()).preferences.layout.pageTransition).toBe("fade");
+  expect(
+    await runtime.db.query.userPreferences.findMany({ where: { userId: user.id } }),
+  ).toStrictEqual([]);
+  const transitions = [
+    "none",
+    "fade",
+    "slide",
+    "push",
+    "zoom",
+    "iris",
+    "wipe",
+    "bands",
+    "stack",
+    "flow",
+    "chop",
+    "random",
+    "fade-up",
+    "fade-scale",
+  ] as const;
+  expect(transitions).toHaveLength(14);
+  for (const pageTransition of transitions) {
+    const saved = await client.account.updatePreferences({ layout: { pageTransition } });
+    expect(saved.preferences.layout.pageTransition).toBe(pageTransition);
+    const stored = await runtime.db.query.userPreferences.findFirst({
+      where: { userId: user.id },
+    });
+    expect(stored?.preferences).toMatchObject({ layout: { pageTransition } });
+    await expect(client.account.me()).resolves.toStrictEqual(saved);
+    expect(
+      await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } }),
+    ).toStrictEqual(stored);
+    const unrelated = await client.account.updatePreferences({ layout: { tabs: false } });
+    expect(unrelated.preferences.layout.pageTransition).toBe(pageTransition);
+    expect((await client.account.updateLocale({ locale: "zh-CN" })).preferences).toStrictEqual(
+      unrelated.preferences,
+    );
+  }
+});
+
 it("merges concurrent appearance fields, returns the full account and preserves language and other accounts", async () => {
   const { user, cookie, email, password } = await signIn();
   const other = await signIn();

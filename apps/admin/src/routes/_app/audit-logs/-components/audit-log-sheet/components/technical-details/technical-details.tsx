@@ -60,7 +60,10 @@ export function TechnicalDetails({ log }: TechnicalDetailsProps) {
           />
         </Collapsible.Trigger>
       </h3>
-      <Collapsible.Panel className="-mx-1 h-(--collapsible-panel-height) overflow-hidden transition-[height,opacity] duration-180 ease-out data-ending-style:h-0 data-ending-style:opacity-0 data-ending-style:duration-150 data-starting-style:h-0 data-starting-style:opacity-0 motion-reduce:transition-none">
+      <Collapsible.Panel
+        className="tenon-disclosure-motion -mx-1 overflow-hidden"
+        render={(props, state) => <div {...props} inert={!state.open} aria-hidden={!state.open} />}
+      >
         <TenonDescriptions data={log} items={items} labelWidth="10rem" className="px-1" />
       </Collapsible.Panel>
     </Collapsible.Root>

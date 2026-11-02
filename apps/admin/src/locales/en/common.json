@@ -564,7 +564,7 @@
     "tabStyle": "Tab style",
     "tabMaxWidth": "Maximum tab width",
     "widthValue": "{{width}}px",
-    "pageTransition": "Page entry animation",
+    "pageTransition": "Page transition",
     "saving": "Saving…",
     "saved": "Account settings saved",
     "savedNeedsReload": "Saved; reload to finish applying it",
@@ -645,7 +645,7 @@
     "invalidWatermarkText": "Use at most 100 Unicode characters and 3 lines.",
     "watermarkSourceRequired": "Add text, a non-empty account name, or local time before enabling the watermark.",
     "watermarkNameEmpty": "Your account name is empty. Add text or time to keep a visible watermark.",
-    "transitionNote": "Applies when you next enter a page. Reduced motion follows your device preference.",
+    "transitionNote": "Plays on page changes. Refreshing or updating this page stays direct.",
     "options": {
       "vertical": "Vertical",
       "horizontal": "Horizontal",
@@ -676,10 +676,20 @@
       "large": "Large",
       "wrap": "Wrap",
       "ellipsis": "Ellipsis",
-      "none": "None",
+      "none": "Off",
       "fade": "Fade",
       "fade-up": "Fade up",
-      "fade-scale": "Fade and scale"
+      "fade-scale": "Fade and scale",
+      "slide": "Slide",
+      "push": "Push",
+      "zoom": "Zoom",
+      "iris": "Iris",
+      "wipe": "Wipe",
+      "bands": "Bands",
+      "stack": "Stack",
+      "flow": "Flow",
+      "chop": "Chop",
+      "random": "Random"
     },
     "formFields": {
       "layout": "Arrangement",
@@ -733,7 +743,26 @@
     "reducedMotionNote": "Your device reduces motion. Pages enter without animation; your saved choice applies when motion is allowed.",
     "apply": "Apply",
     "reapply": "Reapply",
-    "current": "Current"
+    "current": "Current",
+    "defaultTransition": "Default",
+    "transitionPreview": "Effect preview",
+    "playTransition": "Play effect",
+    "previewFirstPage": "Page A",
+    "previewNextPage": "Page B",
+    "transitionDescriptions": {
+      "none": "Show the next page directly.",
+      "fade": "A short fade with a soft blur.",
+      "slide": "Slide the page sideways with a fade.",
+      "push": "The next page pushes the previous page aside.",
+      "zoom": "A small zoom brings the next page into view.",
+      "iris": "Reveal the page from the interaction point.",
+      "wipe": "Uncover the next page from one side.",
+      "bands": "Reveal the page in five moving bands.",
+      "stack": "The next page slides over the previous page.",
+      "flow": "Flow sideways with a stronger blur.",
+      "chop": "A diagonal edge reveals the next page.",
+      "random": "Choose a different effect for each page change."
+    }
   },
   "table": {
     "density": {

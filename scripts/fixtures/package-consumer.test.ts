@@ -219,7 +219,21 @@ type _AccountOutput = Assert<
           tabs: boolean;
           tabStyle: "browser" | "solid" | "underline";
           breadcrumb: boolean;
-          pageTransition: "none" | "fade" | "fade-up" | "fade-scale";
+          pageTransition:
+            | "none"
+            | "fade"
+            | "slide"
+            | "push"
+            | "zoom"
+            | "iris"
+            | "wipe"
+            | "bands"
+            | "stack"
+            | "flow"
+            | "chop"
+            | "random"
+            | "fade-up"
+            | "fade-scale";
           tabMaxWidth: number;
           contentSurface: "canvas" | "panel";
           navigationMode:

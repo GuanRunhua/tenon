@@ -93,11 +93,11 @@ export function KeywordSearch({
         aria-hidden={!isExpanded}
         className={cn(
           // Animate the existing mounted input; inner padding protects its focus paint.
-          "min-w-0 overflow-hidden transition-[width,opacity] duration-180 ease-out motion-reduce:transition-none",
+          "tenon-search-motion min-w-0 overflow-hidden",
           // Collapse the hidden field's footprint without shrinking its exit paint.
           isExpanded
             ? "-my-1 w-[calc(15rem+12px)] opacity-100"
-            : "-my-2 w-0 opacity-0 duration-150 pointer-coarse:-my-1",
+            : "-my-2 w-0 opacity-0 pointer-coarse:-my-1",
         )}
       >
         <div className="relative my-1 mr-2 ml-1 min-w-0">

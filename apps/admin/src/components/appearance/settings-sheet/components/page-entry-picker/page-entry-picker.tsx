@@ -2,6 +2,7 @@ import { Radio } from "@base-ui/react/radio";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useTenonConfig } from "#/components/tenon/tenon-config-provider/hooks/use-tenon-config.ts";
 import { RadioGroup } from "#/components/ui/radio-group.tsx";
 import { useMediaQuery } from "#/hooks/use-media-query.ts";
 import type { usePreferenceEditor } from "#/hooks/use-preference-editor.ts";
@@ -10,16 +11,17 @@ import { layoutPreferencesFieldsSchema } from "@tenon/contracts/schemas";
 
 import { PAGE_ENTRY_TILES } from "../../constants/settings-sheet.constants.ts";
 import { SettingsRow } from "../settings-row/settings-row.tsx";
+import { PageEntryPreview } from "./components/page-entry-preview/page-entry-preview.tsx";
 
 type PageEntryPickerProps = {
   change: ReturnType<typeof usePreferenceEditor>;
   isReloadRequired: boolean;
 };
 
-// Only thumbnail content loops; the real PageOutlet entry timing and owner remain unchanged.
+// Canonical selection comes from rendering config; only an explicit radio change saves a value.
 export function PageEntryPicker({ change, isReloadRequired }: PageEntryPickerProps) {
   const { t } = useTranslation(["common"]);
-  const preferences = usePreferences((state) => state.preferences);
+  const effect = useTenonConfig().layout.pageTransition;
   const isChanging = usePreferences((state) => state.isChanging);
   const isReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const noteId = useId();
@@ -38,7 +40,7 @@ export function PageEntryPicker({ change, isReloadRequired }: PageEntryPickerPro
               [describedBy, isReducedMotion ? noteId : undefined].filter(Boolean).join(" ") ||
               undefined
             }
-            value={preferences.layout.pageTransition}
+            value={effect}
             readOnly={isChanging}
             disabled={isReloadRequired}
             onValueChange={(value) =>
@@ -67,10 +69,18 @@ export function PageEntryPicker({ change, isReloadRequired }: PageEntryPickerPro
                     <span />
                   </span>
                 </span>
-                <span className="settings-tile-caption">{t(`settings.options.${value}`)}</span>
+                <span className="settings-tile-caption">
+                  {t(`settings.options.${value}`)}
+                  {value === "fade" && (
+                    <span className="settings-entry-default">
+                      {t("settings.defaultTransition")}
+                    </span>
+                  )}
+                </span>
               </Radio.Root>
             ))}
           </RadioGroup>
+          <PageEntryPreview />
           {isReducedMotion && (
             <p
               id={noteId}

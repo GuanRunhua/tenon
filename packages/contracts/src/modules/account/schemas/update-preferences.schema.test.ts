@@ -45,6 +45,45 @@ it("keeps patches sparse while completing account appearance defaults", () => {
   expect(layoutPreferencesSchema.parse({ tabMaxWidth: 320 }).tabMaxWidth).toBe(320);
 });
 
+it("defaults page transitions to fade and preserves canonical and legacy IDs without rewriting", () => {
+  const transitions = [
+    "none",
+    "fade",
+    "slide",
+    "push",
+    "zoom",
+    "iris",
+    "wipe",
+    "bands",
+    "stack",
+    "flow",
+    "chop",
+    "random",
+    "fade-up",
+    "fade-scale",
+  ];
+  expect(transitions).toHaveLength(14);
+  expect(layoutPreferencesFieldsSchema.shape.pageTransition.options).toStrictEqual(transitions);
+  expect(DEFAULT_LAYOUT_PREFERENCES.pageTransition).toBe("fade");
+  expect(preferencesSchema.parse({}).layout.pageTransition).toBe("fade");
+  expect(layoutPreferencesSchema.parse({ tabs: false }).pageTransition).toBe("fade");
+  for (const pageTransition of transitions) {
+    const input = { layout: { pageTransition } };
+    const before = structuredClone(input);
+    expect(updatePreferencesInputSchema.parse(input)).toStrictEqual(input);
+    expect(preferencesSchema.parse(input).layout.pageTransition).toBe(pageTransition);
+    expect(input).toStrictEqual(before);
+  }
+  const invalid = [null, "unknown", "Fade", 0];
+  expect(invalid).toHaveLength(4);
+  for (const pageTransition of invalid) {
+    expect(preferencesSchema.safeParse({ layout: { pageTransition } }).success).toBe(false);
+    expect(updatePreferencesInputSchema.safeParse({ layout: { pageTransition } }).success).toBe(
+      false,
+    );
+  }
+});
+
 it("accepts exactly the four themes and six saved navigation modes independently of Form state", () => {
   expect(themePresetSchema.options).toStrictEqual([
     "tenon-original",
@@ -206,11 +245,6 @@ it("rejects empty, unknown, null and malformed writes without filling omitted ke
   for (const tabStyle of ["browser", "solid", "underline"]) {
     expect(updatePreferencesInputSchema.parse({ layout: { tabStyle } })).toStrictEqual({
       layout: { tabStyle },
-    });
-  }
-  for (const pageTransition of ["none", "fade", "fade-up", "fade-scale"]) {
-    expect(updatePreferencesInputSchema.parse({ layout: { pageTransition } })).toStrictEqual({
-      layout: { pageTransition },
     });
   }
   for (const contentSurface of ["canvas", "panel"]) {

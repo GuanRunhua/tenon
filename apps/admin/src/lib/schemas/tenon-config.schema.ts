@@ -89,6 +89,15 @@ export const tenonConfigSchema = z.strictObject({
     menu: z.strictObject({ paddingRem: z.number().nonnegative(), radiusFactor: factorSchema }),
     watermark: watermarkFieldsSchema,
   }),
-  layout: layoutPreferencesFieldsSchema,
+  // Raw declarations retain legacy IDs; the validated rendering output exposes canonical effects.
+  layout: layoutPreferencesFieldsSchema.transform((layout) => {
+    if (layout.pageTransition === "fade-up") {
+      return { ...layout, pageTransition: "slide" as const };
+    }
+    if (layout.pageTransition === "fade-scale") {
+      return { ...layout, pageTransition: "zoom" as const };
+    }
+    return { ...layout, pageTransition: layout.pageTransition };
+  }),
   form: z.custom<TenonFormConfig>(),
 });

@@ -2,7 +2,9 @@ import { expect, it } from "vite-plus/test";
 
 import { LOADING_DELAY_MS } from "#/components/feedback/loading/constants/loading.constants.ts";
 import { TENON_THEME_PRESETS } from "#/lib/constants/theme-profile.constants.ts";
+import type { TenonConfigInput } from "#/lib/types/tenon-config.types.ts";
 import { preferencesSchema } from "@tenon/contracts/schemas";
+import type { LayoutPreferences } from "@tenon/contracts/schemas";
 
 import { getTenonConfigCss } from "./tenon-config-dom.util.ts";
 import {
@@ -11,6 +13,51 @@ import {
   deriveConfigColors,
   getTenonConfigSnapshot,
 } from "./tenon-config.util.ts";
+
+it("resolves page-transition aliases only in rendering copies and keeps direct config compatible", () => {
+  expect(DEFAULT_TENON_CONFIG.layout.pageTransition).toBe("fade");
+  const aliases = [
+    ["fade-up", "slide"],
+    ["fade-scale", "zoom"],
+  ] as const;
+  expect(aliases).toHaveLength(2);
+  for (const [pageTransition, effective] of aliases) {
+    const raw = preferencesSchema.parse({ layout: { pageTransition, tabs: false } });
+    const before = structuredClone(raw);
+    const config = resolveTenonConfig({}, { layout: raw.layout });
+    const canonical: Exclude<LayoutPreferences["pageTransition"], "fade-up" | "fade-scale"> =
+      config.layout.pageTransition;
+    expect(canonical).toBe(effective);
+    expect(config.layout.pageTransition).toBe(effective);
+    expect(config.layout.tabs).toBe(false);
+    expect(raw).toStrictEqual(before);
+    const direct = { layout: { pageTransition } } satisfies TenonConfigInput;
+    expect(resolveTenonConfig({}, direct).layout.pageTransition).toBe(effective);
+    expect(direct.layout.pageTransition).toBe(pageTransition);
+  }
+  const canonical = [
+    "none",
+    "fade",
+    "slide",
+    "push",
+    "zoom",
+    "iris",
+    "wipe",
+    "bands",
+    "stack",
+    "flow",
+    "chop",
+    "random",
+  ] as const;
+  expect(canonical).toHaveLength(12);
+  for (const pageTransition of canonical) {
+    const direct = { layout: { pageTransition } } satisfies TenonConfigInput;
+    expect(resolveTenonConfig({}, direct).layout.pageTransition).toBe(pageTransition);
+  }
+  expect(
+    resolveTenonConfig({}, { layout: { pageTransition: undefined } }).layout.pageTransition,
+  ).toBe("fade");
+});
 
 it("inherits the shared table loading delay and preserves finite nonnegative overrides", () => {
   expect(DEFAULT_TENON_CONFIG.components.table.loadingDelayMs).toBe(LOADING_DELAY_MS);

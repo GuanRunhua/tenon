@@ -564,7 +564,7 @@
     "tabStyle": "标签样式",
     "tabMaxWidth": "标签最大宽度",
     "widthValue": "{{width}}px",
-    "pageTransition": "页面进入动画",
+    "pageTransition": "页面转场",
     "saving": "正在保存…",
     "saved": "账户设置已保存",
     "savedNeedsReload": "已保存，刷新页面后完成应用",
@@ -645,7 +645,7 @@
     "invalidWatermarkText": "请使用不超过 100 个 Unicode 字符和 3 行。",
     "watermarkSourceRequired": "启用水印前，请添加文字、非空账户姓名或本地时间。",
     "watermarkNameEmpty": "账户姓名为空，可添加文字或时间以显示水印。",
-    "transitionNote": "应用于下次进入页面，减少动态效果遵循设备偏好。",
+    "transitionNote": "仅页面切换时播放；当前页刷新和同页操作直接显示。",
     "options": {
       "vertical": "垂直",
       "horizontal": "水平",
@@ -676,10 +676,20 @@
       "large": "大",
       "wrap": "换行",
       "ellipsis": "省略",
-      "none": "无",
+      "none": "关闭",
       "fade": "淡入淡出",
       "fade-up": "上移淡入",
-      "fade-scale": "缩放淡入"
+      "fade-scale": "缩放淡入",
+      "slide": "滑动",
+      "push": "推移",
+      "zoom": "缩放",
+      "iris": "圆形展开",
+      "wipe": "擦除",
+      "bands": "条带",
+      "stack": "堆叠",
+      "flow": "流动",
+      "chop": "斜切",
+      "random": "随机"
     },
     "formFields": {
       "layout": "排列",
@@ -733,7 +743,26 @@
     "reducedMotionNote": "设备已减少动态效果，页面将直接显示；允许动态效果后会使用保存的选择。",
     "apply": "应用",
     "reapply": "重新应用",
-    "current": "当前"
+    "current": "当前",
+    "defaultTransition": "默认",
+    "transitionPreview": "效果预览",
+    "playTransition": "播放效果",
+    "previewFirstPage": "页面 A",
+    "previewNextPage": "页面 B",
+    "transitionDescriptions": {
+      "none": "直接显示下一个页面。",
+      "fade": "短暂淡入，带轻微模糊。",
+      "slide": "页面沿水平方向滑动并淡入。",
+      "push": "新页面将旧页面推向一侧。",
+      "zoom": "通过小幅缩放切换到新页面。",
+      "iris": "从交互位置向外展开新页面。",
+      "wipe": "从一侧逐步揭开新页面。",
+      "bands": "通过五条依次展开的条带显示页面。",
+      "stack": "新页面滑入并覆盖旧页面。",
+      "flow": "沿水平方向流动，带较明显的模糊。",
+      "chop": "通过斜向边缘揭开新页面。",
+      "random": "每次切换页面时选择不同的效果。"
+    }
   },
   "table": {
     "density": {

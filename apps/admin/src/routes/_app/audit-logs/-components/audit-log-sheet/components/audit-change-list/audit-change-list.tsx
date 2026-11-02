@@ -209,7 +209,12 @@ export function AuditChangeList({ log }: AuditChangeListProps) {
               {t("changes.hideFullValues")}
             </span>
           </Collapsible.Trigger>
-          <Collapsible.Panel className="w-full">
+          <Collapsible.Panel
+            className="tenon-disclosure-motion w-full overflow-hidden"
+            render={(props, state) => (
+              <div {...props} inert={!state.open} aria-hidden={!state.open} />
+            )}
+          >
             <TenonJsonViewer value={{ from, to }} maxHeight="16rem" inline="never" label={name} />
           </Collapsible.Panel>
         </Collapsible.Root>

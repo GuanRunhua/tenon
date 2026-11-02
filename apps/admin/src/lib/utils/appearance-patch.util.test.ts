@@ -41,7 +41,7 @@ it("applies one complete bundle without changing independent saved intent, and r
   const before = applyAppearancePatch(DEFAULT_APPEARANCE, {
     themeMode: "dark",
     form: { layout: "inline", size: "large" },
-    layout: { tabStyle: "underline", tabMaxWidth: 248 },
+    layout: { tabStyle: "underline", tabMaxWidth: 248, pageTransition: "fade-scale" },
     tokens: {
       typography: { rootFontSizePx: 20 },
       colorPolicy: {
@@ -58,6 +58,7 @@ it("applies one complete bundle without changing independent saved intent, and r
   expect(after.tokens.colors.primary).toBe("#171717");
   expect(after.themePreset).toBe("baseline");
   expect(after.layout).toStrictEqual(before.layout);
+  expect(after.layout.pageTransition).toBe("fade-scale");
   expect(after.form).toStrictEqual(before.form);
   expect(after.tokens.typography.rootFontSizePx).toBe(20);
   expect(after.themeMode).toBe("dark");
@@ -65,6 +66,7 @@ it("applies one complete bundle without changing independent saved intent, and r
   expect(after.tokens.colorPolicy.isInfoFollowingPrimary).toBe(false);
   expect(after.components.watermark.text).toBe("Workspace");
   const reset = getPreferencesResetPatch();
+  expect(reset.layout?.pageTransition).toBe("fade");
   expect(Object.values(reset.form ?? {})).toHaveLength(8);
   expect(updatePreferencesInputSchema.safeParse(reset).success).toBe(true);
   expect(applyAppearancePatch(after, reset)).toStrictEqual(DEFAULT_APPEARANCE);

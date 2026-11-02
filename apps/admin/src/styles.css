@@ -7,6 +7,8 @@
 @import "./styles/foundation.css";
 @import "./styles/page-tabs.css";
 @import "./styles/theme-toggle.css";
+@import "./components/layout/page-transition/styles/page-transition.css";
+@import "./styles/overlay-motion.css";
 @import "./components/tenon/tenon-table/styles/tenon-table.css";
 @import "./components/tenon/tenon-steps-form/styles/tenon-steps-form.css";
 @import "./styles/appearance.css";

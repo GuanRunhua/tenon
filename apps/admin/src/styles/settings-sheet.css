@@ -100,6 +100,10 @@
   [data-settings-label] {
   color: var(--muted-foreground);
 }
+/* Choice buttons follow their labels; editable inputs retain the mobile text-size floor. */
+.settings-sheet .settings-choice[data-slot="select-trigger"] {
+  font-size: var(--text-sm);
+}
 .settings-row-control {
   flex: 0 0 auto;
   max-width: 62%;
@@ -417,89 +421,12 @@
   grid-template-rows: 30% 1fr;
   gap: 3px;
   min-height: 0;
-  animation: settings-entry-none 5s infinite both;
 }
 .settings-entry-content > span {
   background: color-mix(in srgb, var(--brand) 30%, var(--popover));
 }
 .settings-entry-content > span + span {
   background: color-mix(in srgb, var(--muted-foreground) 14%, var(--popover));
-}
-.settings-entry-content[data-entry="fade"] {
-  animation-name: settings-entry-fade;
-}
-.settings-entry-content[data-entry="fade-up"] {
-  animation-name: settings-entry-rise;
-}
-.settings-entry-content[data-entry="fade-scale"] {
-  animation-name: settings-entry-scale;
-}
-@keyframes settings-entry-none {
-  0%,
-  11.99% {
-    opacity: 0;
-  }
-  12%,
-  92% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-@keyframes settings-entry-fade {
-  0%,
-  12% {
-    opacity: 0;
-    animation-timing-function: ease-in-out;
-  }
-  52%,
-  92% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-@keyframes settings-entry-rise {
-  0%,
-  12% {
-    opacity: 0;
-    transform: translateY(10px);
-    animation-timing-function: ease-in-out;
-  }
-  52%,
-  92% {
-    opacity: 1;
-    transform: none;
-  }
-  100% {
-    opacity: 0;
-    transform: none;
-  }
-}
-@keyframes settings-entry-scale {
-  0%,
-  12% {
-    opacity: 0;
-    transform: scale(0.86);
-    animation-timing-function: ease-in-out;
-  }
-  52%,
-  92% {
-    opacity: 1;
-    transform: none;
-  }
-  100% {
-    opacity: 0;
-    transform: none;
-  }
-}
-.settings-sheet[inert] .settings-entry-content,
-.settings-sheet[hidden] .settings-entry-content,
-.settings-group-panel[inert] .settings-entry-content,
-.settings-group-panel[hidden] .settings-entry-content {
-  animation-play-state: paused;
 }
 @container settings-body (max-width: 299px) {
   .settings-entry-grid {
@@ -522,12 +449,63 @@
     }
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .settings-entry-content[data-entry] {
-    animation: none;
-    opacity: 1;
-    transform: none;
-  }
+
+.settings-entry-default {
+  display: block;
+  color: var(--muted-foreground);
+}
+.settings-entry-example {
+  display: grid;
+  gap: 8px;
+}
+.settings-entry-preview {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--popover);
+}
+.settings-entry-preview-header {
+  height: 20px;
+  padding: 7px 10px;
+  background: var(--muted);
+}
+.settings-entry-preview-header > span {
+  display: block;
+  width: 25%;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--muted-foreground);
+  opacity: 0.35;
+}
+.settings-entry-preview-viewport {
+  position: relative;
+  height: 100px;
+  overflow: hidden;
+  isolation: isolate;
+}
+.settings-entry-preview-page {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 12px;
+  background: var(--popover);
+}
+.settings-entry-preview-page[hidden] {
+  display: none;
+}
+.settings-entry-preview-line {
+  height: 8px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--brand) 25%, var(--popover));
+}
+.settings-entry-preview-line + .settings-entry-preview-line {
+  width: 70%;
+  background: color-mix(in srgb, var(--muted-foreground) 14%, var(--popover));
+}
+.settings-entry-preview-page[data-example="previous"] .settings-entry-preview-line {
+  width: 80%;
 }
 .settings-preset-card[data-current="true"] {
   border-color: var(--brand);
