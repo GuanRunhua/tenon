@@ -237,7 +237,6 @@ export function ColorField({
             )}
             <div className="flex items-center gap-3">
               <input
-                data-form-color-accessory=""
                 ref={colorRef}
                 type="color"
                 aria-label={t("settings.customRoleColor", {
@@ -268,7 +267,7 @@ export function ColorField({
                   aria-disabled={isChanging || isDisabled}
                   spellCheck={false}
                   autoComplete="off"
-                  className="h-10 font-mono pointer-coarse:h-11"
+                  className="font-mono"
                   aria-describedby={[`${id}-commit`, isInvalid ? `${id}-error` : undefined]
                     .filter(Boolean)
                     .join(" ")}

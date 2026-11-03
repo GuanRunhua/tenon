@@ -100,13 +100,7 @@ function PasswordSetupPage() {
               >
                 {/* Password managers save the new password under this account name. */}
                 <FormField label={t("common:fields.email")} required={false}>
-                  <Input
-                    type="email"
-                    autoComplete="username"
-                    readOnly
-                    value={me.email}
-                    className="h-10 bg-muted/60 pointer-coarse:h-11"
-                  />
+                  <Input type="email" autoComplete="username" readOnly value={me.email} />
                 </FormField>
                 <form.Field name="newPassword">
                   {(field) => (

@@ -259,18 +259,16 @@ it("uses a compact standalone input with the generated default size and native c
   const { input, trigger, container } = await mountKeywordSearch();
   await act(async () => trigger.click());
   expect(input.closest("[data-form-presentation]")).toBeNull();
-  expect(input.hasAttribute("data-form-has-accessory")).toBe(false);
-  expect(input.classList.contains("h-8")).toBe(true);
+  expect(input.classList.contains("h-(--form-control-box-height,--spacing(8))")).toBe(true);
   expect(input.classList.contains("h-10")).toBe(false);
-  expect(input.classList.contains("border-input")).toBe(true);
-  expect(input.classList.contains("rounded-lg")).toBe(true);
+  expect(input.classList.contains("border-(--form-control-border,var(--input))")).toBe(true);
+  expect(input.classList.contains("rounded-(--form-control-radius,var(--radius))")).toBe(true);
   expect(input.classList.contains("pr-8")).toBe(true);
   expect(input.classList.contains("pointer-coarse:pr-[max(44px,2rem)]")).toBe(true);
   expect(input.closest('[aria-hidden="false"]')?.classList.contains("w-[calc(15rem+12px)]")).toBe(
     true,
   );
   const clear = container.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]');
-  expect(clear?.hasAttribute("data-form-accessory")).toBe(false);
   expect(clear?.classList.contains("size-8")).toBe(true);
   expect(clear?.classList.contains("size-10")).toBe(false);
 });

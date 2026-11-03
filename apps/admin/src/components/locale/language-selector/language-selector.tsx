@@ -14,6 +14,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
+import { FORM_CONTROL_CLASS } from "#/components/ui/input.tsx";
 import { useOptionalLocaleChange } from "#/hooks/use-locale-change.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
 
@@ -58,7 +59,12 @@ function LanguageControl({ isCompact = false, isLabelVisible = false }: Language
               variant="ghost"
               className={cn(
                 isLabelVisible
-                  ? "h-10 gap-2 px-3 pointer-coarse:min-h-11"
+                  ? [
+                      // The labelled selector sits in the Settings form and takes its control recipe.
+                      "h-(--form-control-box-height,--spacing(10)) gap-2 px-3 py-(--form-control-padding-block,0px) text-(length:--form-control-font-size,var(--text-sm))/(--text-sm--line-height) [--button-min-height:var(--form-control-min-height)]",
+                      "border-(--form-control-border,transparent) bg-(--form-control-background,transparent) hover:bg-(--form-control-background,var(--muted)) aria-expanded:bg-(--form-control-background,var(--muted)) dark:hover:bg-(--form-control-background,color-mix(in_oklab,var(--muted)_50%,transparent))",
+                      FORM_CONTROL_CLASS,
+                    ]
                   : "size-10 p-0 data-popup-open:bg-muted pointer-coarse:size-11",
                 isCompact && "size-9",
               )}

@@ -52,7 +52,6 @@ export function RolePicker({
           return (
             <Button
               data-form-action=""
-              className="h-10 pointer-coarse:h-11"
               key={id}
               type="button"
               size="sm"
@@ -68,7 +67,6 @@ export function RolePicker({
         {value.length > 0 && (
           <Button
             data-form-action=""
-            className="h-10 pointer-coarse:h-11"
             type="button"
             variant="link"
             disabled={disabled}
@@ -86,7 +84,6 @@ export function RolePicker({
       {query.isError && (
         <Button
           data-form-action=""
-          className="h-10 pointer-coarse:h-11"
           type="button"
           variant="outline"
           onClick={() => void query.refetch()}
@@ -132,7 +129,6 @@ export function RolePicker({
           <div className="flex gap-2">
             <Button
               data-form-action=""
-              className="h-10 pointer-coarse:h-11"
               type="button"
               variant="outline"
               disabled={disabled || !pagination.hasPreviousPage}
@@ -142,7 +138,6 @@ export function RolePicker({
             </Button>
             <Button
               data-form-action=""
-              className="h-10 pointer-coarse:h-11"
               type="button"
               variant="outline"
               disabled={disabled || !pagination.hasNextPage}

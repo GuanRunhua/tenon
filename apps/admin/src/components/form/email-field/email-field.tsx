@@ -49,7 +49,6 @@ export function EmailField({
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
         onBlur={onBlur}
-        className="h-10 pointer-coarse:h-11"
       />
       {error && (
         <Field.Error match className="text-sm text-destructive">

@@ -188,7 +188,6 @@ export function AccountProfile({ isCompact }: { isCompact: boolean }) {
                 value={account?.email ?? ""}
                 readOnly
                 aria-describedby="account-email-note"
-                className="bg-muted/40"
               />
               <p id="account-email-note" className="mt-2 text-xs text-muted-foreground">
                 {t("profile.emailDescription")}

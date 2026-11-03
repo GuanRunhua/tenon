@@ -16,6 +16,7 @@ import {
   ComboboxList,
   ComboboxTrigger,
 } from "#/components/ui/combobox.tsx";
+import { FORM_CONTROL_CLASS } from "#/components/ui/input.tsx";
 import { cn } from "#/lib/utils/class-names.util.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { getShortReferenceLabel } from "#/lib/utils/reference-label.util.ts";
@@ -112,7 +113,8 @@ function ReferenceQueryPicker<FnData, QueryError, Data, Key extends QueryKey>({
         title={selection || undefined}
         className={cn(
           // Matches the Select triggers beside it in ordinary filters and the condition builder.
-          "flex h-10 w-full min-w-0 items-center justify-between gap-1.5 rounded-lg border border-input bg-transparent py-2 pr-2 pl-2.5 text-sm whitespace-nowrap transition-colors outline-none select-none dark:bg-input/30 dark:hover:bg-input/50 pointer-coarse:h-11",
+          "flex h-(--form-control-box-height,--spacing(10)) min-h-(--form-control-min-height,auto) w-full min-w-0 items-center justify-between gap-1.5 border-(--form-control-border,var(--input)) bg-(--form-control-background,transparent) py-(--form-control-padding-block,--spacing(2)) pr-2 pl-2.5 text-(length:--form-control-font-size,var(--text-sm))/(--text-sm--line-height) whitespace-nowrap transition-colors outline-none select-none dark:bg-(--form-control-background,color-mix(in_oklab,var(--input)_30%,transparent)) dark:hover:bg-(--form-control-background,color-mix(in_oklab,var(--input)_50%,transparent)) pointer-coarse:h-(--form-control-box-height,--spacing(11))",
+          FORM_CONTROL_CLASS,
           // The Select trigger's focus, kept visible in forced colours.
           "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-[Highlight] forced-colors:focus-visible:outline-solid",
           // The shared disabled and invalid field treatment.

@@ -66,7 +66,7 @@ export function ColumnDetails({ column, label, draft, onChange }: ColumnDetailsP
             aria-label={t("table.settings.widthLabel", { column: label })}
             aria-invalid={hasInvalidWidth}
             aria-describedby={`${fieldId}-width-note`}
-            className="h-10 w-28 tabular-nums pointer-coarse:h-11"
+            className="w-28 tabular-nums"
             onChange={(event) =>
               onChange({
                 ...draft,
@@ -130,7 +130,7 @@ export function ColumnDetails({ column, label, draft, onChange }: ColumnDetailsP
             value={Number.isFinite(growth) ? growth : ""}
             aria-label={t("table.settings.weightLabel", { column: label })}
             aria-invalid={hasInvalidGrowth}
-            className="h-10 w-28 tabular-nums pointer-coarse:h-11"
+            className="w-28 tabular-nums"
             onChange={(event) =>
               onChange({
                 ...draft,

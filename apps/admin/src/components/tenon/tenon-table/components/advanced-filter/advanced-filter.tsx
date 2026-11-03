@@ -169,7 +169,6 @@ export function AdvancedFilter<Config extends SearchConfig>({
             <Tabs.Tab
               key={tab.value}
               type="button"
-              data-form-action=""
               value={tab.value}
               className={cn(
                 "min-h-10 border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground pointer-coarse:min-h-11 data-active:border-primary data-active:text-primary",

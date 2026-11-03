@@ -31,14 +31,17 @@ export function PasswordInput({
         autoCorrect="off"
         spellCheck={false}
         {...inputProps}
-        data-form-has-accessory=""
         type={isVisible ? "text" : "password"}
         disabled={disabled}
-        className={cn("pr-11 pointer-coarse:pr-12", className)}
+        // The text clears the visibility button, which is as wide as the control is tall in a form;
+        // outside one the fallbacks give `pr-11`, or `pr-12` on coarse pointers.
+        className={cn(
+          "pr-[calc(var(--form-control-min-height,--spacing(9))+--spacing(2))] pointer-coarse:pr-[calc(var(--form-control-min-height,--spacing(10))+--spacing(2))]",
+          className,
+        )}
       />
       <Button
         type="button"
-        data-form-accessory=""
         variant="ghost"
         aria-label={t(isVisible ? "fields.hidePassword" : "fields.showPassword")}
         aria-pressed={isVisible}
@@ -47,7 +50,7 @@ export function PasswordInput({
           setLocalVisible(!isVisible);
           onVisibilityChange?.(!isVisible);
         }}
-        className="absolute top-0 right-0 h-full w-10 rounded-l-none px-0 text-muted-foreground pointer-coarse:w-11"
+        className="absolute top-0 right-0 h-full w-10 rounded-l-none px-0 text-muted-foreground [--button-min-height:var(--form-control-min-height)] [--button-min-width:var(--form-control-min-height)] pointer-coarse:w-11"
       >
         {isVisible ? <RiEyeOffLine aria-hidden="true" /> : <RiEyeLine aria-hidden="true" />}
       </Button>

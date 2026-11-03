@@ -273,9 +273,9 @@ Buttons, inputs and select triggers share one rule:
 | Context         | Small        | Default       | Large        |
 | --------------- | ------------ | ------------- | ------------ |
 | Signed-in pages | 28px (`h-7`) | 32px (`h-8`)  | 36px (`h-9`) |
-| Guest form      | —            | 40px (`h-10`) | —            |
+| Guest form      | —            | 40px (medium) | —            |
 
-On coarse pointers each reaches at least 44px (`pointer-coarse:h-11` or `min-h-11`). The signed-in sizes are shadcn's Button sizes (`sm`, default, `lg`), shadcn Input's 32px default and the Tenon Forms small/medium/large. In the frontmatter, `button-primary`, `button-ghost` and `input-field` describe the guest form's 40px submit, ghost and input controls, and `tenon-input-field` the signed-in 32px default. `menu-item` (36px) and `nav-item-active` (40px) are row heights, not control heights.
+On coarse pointers each reaches at least 44px (`pointer-coarse:h-11` or `min-h-11`; inside a form, the form's control height token). The signed-in sizes are shadcn's Button sizes (`sm`, default, `lg`), shadcn Input's 32px default and the Tenon Forms small/medium/large. In the frontmatter, `button-primary`, `button-ghost` and `input-field` describe the guest form's 40px submit, ghost and input controls, and `tenon-input-field` the signed-in 32px default. `menu-item` (36px) and `nav-item-active` (40px) are row heights, not control heights.
 
 Deviations, each changing when its form adopts `TenonForm` or in its own task:
 
@@ -354,7 +354,7 @@ Generated primitives keep the shadcn base-nova look. Where a recipe below says "
 
 ### Buttons
 
-- **Shape and size:** shadcn's 10px corners and 28/32/36px sizes (`sm`, default, `lg`), with 500-weight 14px text and 16px icons; `sm` uses `md` corners, its `text-[0.8rem]` label and 14px icons. Guest and legacy forms use the full-width 40px submit button (`button-primary`), 44px on coarse pointers.
+- **Shape and size:** shadcn's 10px corners and 28/32/36px sizes (`sm`, default, `lg`), with 500-weight 14px text and 16px icons; `sm` uses `md` corners, its `text-[0.8rem]` label and 14px icons. Guest and legacy forms use the full-width submit button (`button-primary`) at the form's control height, 40px at medium and 44px on coarse pointers.
 - **Primary:** brand fill and the derived contrasting brand foreground. Hover uses the opaque `--primary-hover` fill: 90% brand mixed in sRGB with 10% black in light mode or 10% white in dark mode, keeping the foreground and its contrast (a local edit). Press nudges down 1px. A pending button shows a spinning Remix loader icon before its label.
 - **Outline:** a hairline border on the background, Mist on hover; dark mode uses the input tint.
 - **Ghost:** transparent, grey Mist fill on hover or while its menu is open; used for the language trigger, the password-visibility toggle and the top-bar controls (sidebar toggle, account trigger).
@@ -464,7 +464,7 @@ Behaviour: [Components](../../docs/admin/application.md#components).
 
 TenonTreeSelect, and the TenonForm member `TenonFormTreeSelect`, pick from a [Tree](#tree) in a popup:
 
-- **Field:** Tenon Select's box: the control stroke, 10px corners, 32px (44px on coarse pointers), a transparent fill (the input tint at 30% in dark), a Quiet Grey placeholder and a 16px Quiet Grey chevron at the end, with Clear, a 24px ghost button with a 16px icon, before it when allowed and set. A press anywhere on the box opens the popup. The box takes the input's focus and error treatments (the ring-colour border with the 3px ring at 50%, or the destructive border with the faint ring, at 50% while focused), fades to 50% when disabled, and takes a 2px Highlight outline under forced colours while focus is inside. In a Tenon field it takes the Form control recipe through `data-form-control`.
+- **Field:** Tenon Select's box: the control stroke, 10px corners, 32px (44px on coarse pointers), a transparent fill (the input tint at 30% in dark), a Quiet Grey placeholder and a 16px Quiet Grey chevron at the end, with Clear, a 24px ghost button with a 16px icon, before it when allowed and set. A press anywhere on the box opens the popup. The box takes the input's focus and error treatments (the ring-colour border with the 3px ring at 50%, or the destructive border with the faint ring, at 50% while focused), fades to 50% when disabled, and takes a 2px Highlight outline under forced colours while focus is inside. In a Tenon field it takes the Form control recipe through the field's control tokens.
 - **Single value:** the full path, its root included, on one line with Quiet Grey " / " separators; the ancestors truncate first, so the selected name stays visible, and the full path shows on hover. `display="name"` shows the name alone.
 - **Multiple values:** up to three 21px muted tags with 6px corners, each a name with its path on hover and a × at 50% opacity until hovered, then Tenon Select's "+n" tag and removable list (Select in [Tenon Forms](#tenon-forms)), with the same 2px outline on a tag reached by the arrow keys and the same coarse-pointer hit areas and spacing.
 - **Unloaded values:** a selected key whose node has not loaded, such as one in an unexpanded lazy branch, shows the caller's `valueLabels` text, or else the key, as given in the name's place, without Quiet Grey separators; once the node loads, its own path or name takes over.

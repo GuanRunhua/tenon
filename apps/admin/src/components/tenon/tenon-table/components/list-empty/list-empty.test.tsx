@@ -37,6 +37,6 @@ it("renders on the shared Empty with an icon box, table height and a default-siz
     "No matching results",
   );
   const action = empty?.querySelector('[data-slot="empty-content"] button');
-  expect(action?.className).toContain("h-8");
+  expect(action?.className).toContain("h-(--button-height,--spacing(8))");
   expect(action?.className).not.toContain("h-10");
 });

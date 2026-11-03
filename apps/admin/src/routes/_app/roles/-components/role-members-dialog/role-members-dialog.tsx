@@ -95,7 +95,6 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
         <FormPresentation profile={{ layout: "inline" }} className="contents">
           {/* The field keeps the typed text; list state holds the trimmed keyword and resets the page. */}
           <Input
-            className="h-10 pointer-coarse:h-11"
             aria-label={t("role:labels.searchUsers")}
             placeholder={t("role:labels.searchUsers")}
             maxLength={KEYWORD_MAX_LENGTH}

@@ -211,11 +211,11 @@ export function PermissionFields({
               aria-hidden="true"
             />
             <Input
-              data-form-has-accessory=""
               ref={searchInput}
               type="search"
               autoComplete="off"
-              className="h-10 pr-10 pl-9 pointer-coarse:h-11 [&::-webkit-search-cancel-button]:appearance-none"
+              // The text clears the Clear button, which is as wide as the control is tall.
+              className="pr-[calc(var(--form-control-min-height)+--spacing(2))] pl-9 [&::-webkit-search-cancel-button]:appearance-none"
               aria-label={t("permissionEditor.search")}
               placeholder={t("permissionEditor.search")}
               value={keyword}
@@ -228,11 +228,10 @@ export function PermissionFields({
             />
             {keyword && (
               <Button
-                data-form-accessory=""
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="absolute top-0 right-0 h-10 w-10 pointer-coarse:h-11 pointer-coarse:w-11"
+                className="absolute top-0 right-0 h-full w-10 [--button-min-height:var(--form-control-min-height)] [--button-min-width:var(--form-control-min-height)] pointer-coarse:w-11"
                 aria-label={t("permissionEditor.clearSearch")}
                 onClick={() => {
                   setKeyword("");

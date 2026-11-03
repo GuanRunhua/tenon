@@ -23,6 +23,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "#/components/ui/input-group.tsx";
+import { FORM_CONTROL_CLASS } from "#/components/ui/input.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover.tsx";
 
 import { TreeSelectPath } from "./components/tree-select-path/tree-select-path.tsx";
@@ -343,7 +344,8 @@ export function TenonTreeSelect<TNode extends object>(props: TenonTreeSelectProp
         ref={boxRef}
         data-form-control=""
         className={cn(
-          "tenon-tree-select relative flex min-h-8 w-full min-w-0 items-center gap-1.5 rounded-lg border border-input bg-transparent py-1 ps-2.5 pe-2 text-sm transition-colors dark:bg-input/30 pointer-coarse:min-h-11",
+          "tenon-tree-select relative flex min-h-(--form-control-min-height,--spacing(8)) w-full min-w-0 items-center gap-1.5 border-(--form-control-border,var(--input)) bg-(--form-control-background,transparent) py-1 ps-2.5 pe-2 text-(length:--form-control-font-size,var(--text-sm))/(--text-sm--line-height) transition-colors dark:bg-(--form-control-background,color-mix(in_oklab,var(--input)_30%,transparent)) pointer-coarse:min-h-(--form-control-min-height,--spacing(11))",
+          FORM_CONTROL_CLASS,
           "focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50",
           "has-aria-invalid:border-destructive has-aria-invalid:ring-3 has-aria-invalid:ring-destructive/20 has-aria-invalid:focus-within:ring-destructive/50 dark:has-aria-invalid:border-destructive/50 dark:has-aria-invalid:ring-destructive/40",
           "has-disabled:cursor-not-allowed has-disabled:opacity-50",

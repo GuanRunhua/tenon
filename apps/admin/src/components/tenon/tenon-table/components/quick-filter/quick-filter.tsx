@@ -227,7 +227,6 @@ export function QuickFilter({
             <Button
               type="button"
               data-form-action=""
-              className="h-10 pointer-coarse:h-11"
               disabled={badNative || !result.success}
               onClick={() => {
                 if (accepting.current) {

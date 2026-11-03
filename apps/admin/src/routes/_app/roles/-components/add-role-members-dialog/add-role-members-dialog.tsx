@@ -72,7 +72,6 @@ export function AddRoleMembersDialog({
       <FormPresentation profile={{ layout: "inline" }} className="contents">
         {/* The field keeps the typed text; list state holds the trimmed keyword and resets the page. */}
         <Input
-          className="h-10 pointer-coarse:h-11"
           aria-label={t("labels.searchUsers")}
           placeholder={t("labels.searchUsers")}
           maxLength={KEYWORD_MAX_LENGTH}
@@ -87,7 +86,6 @@ export function AddRoleMembersDialog({
       {query.isError && (
         <Button
           data-form-action=""
-          className="h-10 pointer-coarse:h-11"
           type="button"
           variant="outline"
           onClick={() => void query.refetch()}
@@ -116,7 +114,6 @@ export function AddRoleMembersDialog({
               {field.state.value.map((id) => (
                 <Button
                   data-form-action=""
-                  className="h-10 pointer-coarse:h-11"
                   key={id}
                   type="button"
                   size="sm"
@@ -184,7 +181,6 @@ export function AddRoleMembersDialog({
           </span>
           <Button
             data-form-action=""
-            className="h-10 pointer-coarse:h-11"
             type="button"
             variant="outline"
             disabled={!pagination.hasPreviousPage}
@@ -194,7 +190,6 @@ export function AddRoleMembersDialog({
           </Button>
           <Button
             data-form-action=""
-            className="h-10 pointer-coarse:h-11"
             type="button"
             variant="outline"
             disabled={!pagination.hasNextPage}

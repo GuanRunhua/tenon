@@ -275,7 +275,6 @@ export function SettingsSheet() {
               type="button"
               variant="outline"
               data-form-action=""
-              className="h-10 pointer-coarse:h-11"
               onClick={() => window.location.reload()}
             >
               {t("navigation.reload")}
@@ -286,7 +285,6 @@ export function SettingsSheet() {
               variant="outline"
               aria-disabled={isChanging}
               data-form-action=""
-              className="h-10 pointer-coarse:h-11"
               onClick={() => {
                 if (!isChanging) {
                   setIsResetOpen(true);

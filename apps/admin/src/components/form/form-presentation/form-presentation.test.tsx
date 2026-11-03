@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { Field } from "@base-ui/react/field";
 import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { act } from "react";
@@ -10,6 +12,8 @@ import { z } from "zod";
 // @vitest-environment jsdom
 import { PreferenceConfigProvider } from "#/components/appearance/preference-config-provider/preference-config-provider.tsx";
 import { FormField } from "#/components/form/form-field/form-field.tsx";
+import { PasswordInput } from "#/components/form/password-input/password-input.tsx";
+import { SubmitButton } from "#/components/form/submit-button/submit-button.tsx";
 import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
@@ -418,6 +422,89 @@ it.each(["outlined", "filled", "borderless", "underlined"] as const)(
     }
   },
 );
+
+// The form reaches its controls through tokens rather than an unlayered recipe, so a caller's
+// height class replaces the control's token height inside a form.
+it("lets a height class on an Input inside a form replace the form control height", async () => {
+  await mount(
+    {},
+    <FormPresentation>
+      <FormField label="Sized" required={false}>
+        <Input className="h-10" />
+      </FormField>
+    </FormPresentation>,
+  );
+  const input = document.querySelector<HTMLInputElement>('[data-slot="input"]');
+  expect(input?.closest(".tenon-form-presentation")).not.toBeNull();
+  expect(input?.classList.contains("h-10")).toBe(true);
+  expect(input?.classList.contains("h-(--form-control-box-height,--spacing(8))")).toBe(false);
+  expect(input?.classList.contains("min-h-(--form-control-min-height,auto)")).toBe(true);
+  const css = readFileSync("src/styles/forms.css", "utf8");
+  const inputRules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector]) =>
+    selector?.includes('[data-slot="input"]'),
+  );
+  expect(inputRules.some(([, , body]) => /(^|[\s;])(min-)?height\s*:/.test(body ?? ""))).toBe(
+    false,
+  );
+});
+
+// The unlayered coarse-pointer floor outranks every utility, so it reads the same form tokens:
+// a control, action or accessory above 44px keeps its form height on coarse pointers.
+it("lets the shared coarse floor keep a form height above 44px on controls, actions and accessories", async () => {
+  await mount(
+    {},
+    <FormPresentation profile={{ size: "large" }}>
+      <FormField label="Sized" required={false}>
+        <Input />
+      </FormField>
+      <FormField label="Secret" required={false}>
+        <PasswordInput />
+      </FormField>
+      <SubmitButton isPending={false}>Save</SubmitButton>
+    </FormPresentation>,
+  );
+  const coarseRules = [
+    ...readFileSync("src/styles.css", "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .matchAll(/@media\s*\(pointer:\s*coarse\)\s*\{([\s\S]*?)\n\}/g),
+  ].flatMap((block) =>
+    [...(block[1] ?? "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({
+      selectors: (selector ?? "").split(",").map((part) => part.trim()),
+      body: body ?? "",
+    })),
+  );
+  function floorFor(element: Element | null) {
+    return coarseRules
+      .filter((rule) => rule.selectors.some((selector) => element?.matches(selector)))
+      .map((rule) => rule.body.replace(/\s+/g, " ").trim());
+  }
+  const input = document.querySelector('[data-slot="input"]:not([type="password"])');
+  const save = document.querySelector('button[type="submit"]');
+  const reveal =
+    document.querySelector('input[type="password"]')?.parentElement?.querySelector("button") ??
+    null;
+  expect(floorFor(input)).toContain("min-height: max(44px, var(--form-control-min-height, 0px));");
+  expect(floorFor(save)).toContain(
+    "min-height: max(44px, var(--button-min-height, 0px)); min-width: max(44px, var(--button-min-width, 0px));",
+  );
+  expect(floorFor(reveal)).toContain(
+    "min-height: max(44px, var(--button-min-height, 0px)); min-width: max(44px, var(--button-min-width, 0px));",
+  );
+  expect(save?.hasAttribute("data-form-action")).toBe(true);
+  expect(save?.classList).toContain(
+    "data-form-action:[--button-min-height:var(--form-control-min-height)]",
+  );
+  expect(reveal?.classList).toContain("[--button-min-height:var(--form-control-min-height)]");
+  expect(reveal?.classList).toContain("[--button-min-width:var(--form-control-min-height)]");
+  expect(readFileSync("src/styles/forms.css", "utf8")).toContain(
+    "--form-control-min-height: max(var(--form-control-height), 44px);",
+  );
+  expect(
+    input
+      ?.closest<HTMLElement>(".tenon-form-presentation")
+      ?.style.getPropertyValue("--form-control-height"),
+  ).toBe("3rem");
+});
 
 it("counts inline marks, colon, gaps and declared control minima, then restores after stacking", async () => {
   await mount({ layout: "inline" });

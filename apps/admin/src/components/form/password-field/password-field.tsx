@@ -55,7 +55,6 @@ export function PasswordField({
           disabled={disabled}
           isVisible={isVisible}
           onVisibilityChange={onVisibilityChange}
-          className="h-10 pointer-coarse:h-11"
         />
         {accessory}
       </div>

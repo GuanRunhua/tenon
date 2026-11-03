@@ -29,7 +29,7 @@ export function SubmitButton({
       disabled={isPending || isDisabled}
       focusableWhenDisabled
       aria-busy={isPending}
-      className={cn("h-10 w-full pointer-coarse:h-11", className)}
+      className={cn("w-full", className)}
     >
       {isPending && <RiLoader4Line aria-hidden="true" className="animate-spin" />}
       {children}

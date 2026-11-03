@@ -263,6 +263,8 @@ export function TenonFormTagInput<Model, Name extends TagFieldName<Model>>({
           required={false}
           aria-describedby={describedBy}
           data-slot="tag-input-control"
+          // The tag box is the control and takes the field height; the text input inside it does not.
+          className="min-h-auto"
           value={text}
           placeholder={placeholder}
           autoFocus={autoFocus}

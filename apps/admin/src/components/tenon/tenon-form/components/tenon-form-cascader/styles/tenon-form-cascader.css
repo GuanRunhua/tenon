@@ -1,4 +1,5 @@
-/* The field owns its selector surface; primitive popup/checkbox semantics stay unchanged. */
+/* The field owns its selector surface; primitive popup/checkbox semantics stay unchanged. The inner
+   input draws the focus, so the editable box keeps its resting stroke and draws no ring. */
 .tenon-form-field[data-slot="field"] .tenon-cascader-control:not([data-read-only]) {
   min-height: var(--form-control-height);
   padding-block: max(0px, calc((var(--form-control-height) - 2px - 1.3125rem) / 2));
@@ -7,6 +8,7 @@
   border-color: var(--form-control-border);
   border-radius: var(--form-control-radius);
   background: var(--form-control-background);
+  box-shadow: none;
 }
 .tenon-cascader-control:focus-within {
   border-color: var(--ring);

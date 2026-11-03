@@ -16,10 +16,7 @@
 
 /* Shared geometry protects absolute targets even with a custom14px root, without resaving sizes. */
 @media (pointer: coarse) {
-  .group\/button,
   [data-slot="button"],
-  [data-slot="input"],
-  [data-slot="select-trigger"],
   [data-slot="dialog-close"],
   [data-slot="sidebar-menu-button"],
   [data-sidebar="menu-button"],
@@ -31,11 +28,20 @@
   [data-slot="sidebar-wrapper"] > header a[href="/"] {
     min-height: 44px;
   }
-  .group\/button,
   [data-slot="button"],
   [data-slot="dialog-close"],
   [data-slot="sidebar-wrapper"] > header a[href="/"] {
     min-width: 44px;
+  }
+  /* A form's controls, and the buttons that set their size tokens from it, keep a form height
+     above 44px; the tokens are unset elsewhere. */
+  [data-slot="input"],
+  [data-slot="select-trigger"] {
+    min-height: max(44px, var(--form-control-min-height, 0px));
+  }
+  .group\/button {
+    min-height: max(44px, var(--button-min-height, 0px));
+    min-width: max(44px, var(--button-min-width, 0px));
   }
 }
 @media (max-width: 767px) {

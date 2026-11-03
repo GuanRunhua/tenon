@@ -9,7 +9,9 @@
   background-color: oklch(1 0 0 / 22%);
 }
 
-/* Resolved Form recipes are inherited by controls; theme decoration never selects these values. */
+/* Resolved Form recipes are inherited by controls; theme decoration never selects these values.
+   Recipe primitives read the control tokens and fall back to their own values outside a form,
+   where every token here is unset. */
 .tenon-form-presentation,
 .tenon-form-field {
   --form-control-background: transparent;
@@ -17,7 +19,30 @@
   --form-control-border-width: 1px;
   --form-control-bottom-width: 1px;
   --form-control-radius: var(--radius);
+  --form-control-box-height: auto;
+  --form-control-min-height: var(--form-control-height);
+  --form-control-padding-block: 0.25rem;
+  --form-control-font-size: var(--text-sm);
+  --form-control-disabled-background: var(--muted);
+  --form-control-readonly-background: var(--muted);
   min-width: 0;
+}
+@media (width < 768px) {
+  .tenon-form-presentation,
+  .tenon-form-field {
+    --form-control-font-size: max(1rem, 16px);
+  }
+}
+@media (pointer: coarse) {
+  .tenon-form-presentation,
+  .tenon-form-field {
+    --form-control-min-height: max(var(--form-control-height), 44px);
+  }
+}
+/* A field held by a workflow lock is read-only only to stop edits, so it keeps its colours. */
+[data-form-held],
+[data-form-held] :is(.tenon-form-presentation, .tenon-form-field) {
+  --form-control-readonly-background: var(--form-control-background);
 }
 :is(.tenon-form-presentation, .tenon-form-field)[data-form-variant="filled"] {
   --form-control-background: var(--muted);
@@ -99,114 +124,6 @@
 .tenon-form-field[data-form-required="true"] [data-form-mark] {
   color: var(--destructive);
 }
-:is(.tenon-form-presentation, .tenon-form-field)
-  :is(
-    [data-slot="input"],
-    [data-slot="textarea"],
-    [data-slot="select-trigger"],
-    [data-form-control],
-    [data-slot="input-group"]
-  ) {
-  min-height: var(--form-control-height);
-  height: auto;
-  padding-block: 0.25rem;
-  border-width: var(--form-control-border-width);
-  border-bottom-width: var(--form-control-bottom-width);
-  border-radius: var(--form-control-radius);
-  background-color: var(--form-control-background);
-  font-size: var(--text-sm);
-}
-:is(.tenon-form-presentation, .tenon-form-field)
-  :is(
-    [data-slot="input"],
-    [data-slot="textarea"],
-    [data-slot="select-trigger"],
-    [data-form-control],
-    [data-slot="input-group"]
-  ):not(:focus-visible):not([aria-invalid="true"]) {
-  border-color: var(--form-control-border);
-  box-shadow: none;
-}
-/* A field held by a workflow lock is read-only only to stop edits, so it keeps its colours. */
-:is(.tenon-form-presentation, .tenon-form-field)
-  :is(
-    [data-slot="input"],
-    [data-slot="textarea"],
-    [data-slot="select-trigger"],
-    [data-form-control],
-    [data-slot="input-group"]
-  ):is(:disabled, [aria-disabled="true"], [readonly]:not([data-form-held] *)) {
-  background-color: var(--muted);
-}
-:is(.tenon-form-presentation, .tenon-form-field) [data-form-action] {
-  min-height: var(--form-control-height);
-  height: auto;
-}
-:is(.tenon-form-presentation, .tenon-form-field) [data-form-accessory] {
-  min-height: var(--form-control-height);
-  min-width: var(--form-control-height);
-  height: 100%;
-}
-:is(.tenon-form-presentation, .tenon-form-field) [data-form-has-accessory] {
-  padding-inline-end: calc(var(--form-control-height) + 0.5rem);
-}
-.tenon-form-field [data-form-color-accessory] {
-  flex: none;
-  width: var(--form-control-height);
-  height: var(--form-control-height);
-}
-@media (width < 768px) {
-  :is(.tenon-form-presentation, .tenon-form-field)
-    :is(
-      [data-slot="input"],
-      [data-slot="textarea"],
-      [data-slot="select-trigger"],
-      [data-form-control],
-      [data-slot="input-group"]
-    ) {
-    font-size: max(1rem, 16px);
-  }
-}
-@media (pointer: coarse) {
-  :is(.tenon-form-presentation, .tenon-form-field)
-    :is(
-      [data-slot="input"],
-      [data-slot="textarea"],
-      [data-slot="select-trigger"],
-      [data-form-control],
-      [data-slot="input-group"],
-      [data-form-action],
-      [data-form-accessory]
-    ) {
-    min-height: max(var(--form-control-height), 44px);
-  }
-  :is(.tenon-form-presentation, .tenon-form-field) [data-form-accessory] {
-    min-width: max(var(--form-control-height), 44px);
-  }
-  :is(.tenon-form-presentation, .tenon-form-field) [data-form-has-accessory] {
-    padding-inline-end: calc(max(var(--form-control-height), 44px) + 0.5rem);
-  }
-  .tenon-form-field [data-form-color-accessory] {
-    width: max(var(--form-control-height), 44px);
-    height: max(var(--form-control-height), 44px);
-  }
-}
-
-.tenon-form-presentation [data-slot="input-group-control"] {
-  font-size: var(--text-sm);
-  min-height: var(--form-control-height);
-}
-@media (width < 768px) {
-  .tenon-form-presentation [data-slot="input-group-control"] {
-    font-size: max(1rem, 16px);
-  }
-}
-@media (pointer: coarse) {
-  .tenon-form-presentation [data-slot="input-group-control"] {
-    min-height: max(var(--form-control-height), 44px);
-  }
-}
-
 /* The native-bound Field family shares existing recipes and measured reflow. */
 .tenon-form-field > .tenon-form-label-region {
   min-width: 0;

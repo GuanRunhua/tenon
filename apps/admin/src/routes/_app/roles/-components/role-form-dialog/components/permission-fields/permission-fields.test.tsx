@@ -186,7 +186,9 @@ it("shows partial module selection, supports selected-only empty recovery and ne
     // The dialog's small list area takes the compact empty state with a small action.
     const empty = document.querySelector('[data-slot="empty"]');
     expect(empty?.getAttribute("data-size")).toBe("compact");
-    expect(empty?.querySelector('[data-slot="empty-content"] button')?.className).toContain("h-7");
+    expect(empty?.querySelector('[data-slot="empty-content"] button')?.className).toContain(
+      "h-(--button-height,--spacing(7))",
+    );
     await act(async () => editorButton("Clear search and filters").click());
     expect(document.querySelectorAll("[data-permission-key]")).toHaveLength(6);
   } finally {

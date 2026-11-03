@@ -449,7 +449,9 @@ function CascaderView(props: Props) {
         data-form-control={readOnly ? undefined : ""}
         data-read-only={readOnly || undefined}
         data-invalid={controlProps?.["aria-invalid"] || undefined}
-        className={`tenon-cascader-control flex min-w-0 flex-wrap items-center gap-1 ${readOnly ? "" : "rounded-lg border p-1"}`}
+        // The stylesheet draws the editable box from the field's control tokens; the text size is
+        // the field's control text size.
+        className={`tenon-cascader-control flex min-w-0 flex-wrap items-center gap-1 ${readOnly ? "" : "rounded-lg border p-1 text-(length:--form-control-font-size,1em)"}`}
       >
         {props.multiple &&
           visible.map((entry) => (

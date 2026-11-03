@@ -148,7 +148,9 @@ export function TenonFormSlider<Model, Name extends DeepKeys<Model>>({
       aria-labelledby={controlProps["aria-labelledby"]}
       aria-describedby={controlProps["aria-describedby"]}
       tabIndex={-1}
-      className="tenon-form-slider"
+      // The field's control height, radius, resting border colour and text size; the slider draws
+      // no box, so its stylesheet clears the border width, padding and fill.
+      className="tenon-form-slider min-h-(--form-control-min-height,auto) rounded-(--form-control-radius,0px) border-(--form-control-border,currentcolor) text-(length:--form-control-font-size,1em)"
     >
       {typeof value === "number" ? (
         <TenonSlider key={revision} {...shared} value={value} />

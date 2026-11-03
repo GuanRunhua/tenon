@@ -1,6 +1,6 @@
-/* In a Tenon field the box takes the Form control recipe through data-form-control, whose
-   unfocused state drops shadows; as Tenon Select's box, it keeps the focus and error treatments of
-   the trigger inside it, and an unfocused invalid box keeps the faint invalid ring. */
+/* In a Tenon field the box takes the field's control tokens; as Tenon Select's box, it keeps the
+   focus and error treatments of the trigger inside it, and an unfocused invalid box keeps the faint
+   invalid ring. */
 .tenon-form-field[data-slot="field"] .tenon-tree-select:focus-within {
   border-color: var(--ring);
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);

@@ -63,8 +63,10 @@ export function AppearanceSettings({
                     {...props}
                     selected={state.checked}
                     type="button"
-                    data-form-action=""
                     aria-label={t(`appearance.${mode}`)}
+                    // The theme choices take the Settings form's control height, on coarse pointers
+                    // too, over the item's own floor.
+                    className="h-(--form-control-box-height) min-h-(--form-control-min-height) pointer-coarse:min-h-(--form-control-min-height)"
                   />
                 )}
               >

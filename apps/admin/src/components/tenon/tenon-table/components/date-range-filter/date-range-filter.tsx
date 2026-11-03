@@ -9,7 +9,7 @@ import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Calendar } from "#/components/ui/calendar.tsx";
-import { Input } from "#/components/ui/input.tsx";
+import { FORM_CONTROL_CLASS, Input } from "#/components/ui/input.tsx";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "#/components/ui/popover.tsx";
 import { cn } from "#/lib/utils/class-names.util.ts";
 
@@ -92,7 +92,10 @@ export function DateRangeFilter({
             type="button"
             variant="outline"
             className={cn(
-              "h-10 w-full min-w-0 justify-between font-normal pointer-coarse:h-11",
+              "h-(--form-control-box-height,--spacing(10)) w-full min-w-0 justify-between py-(--form-control-padding-block,0px) text-(length:--form-control-font-size,var(--text-sm))/(--text-sm--line-height) font-normal [--button-min-height:var(--form-control-min-height)] pointer-coarse:h-(--form-control-box-height,--spacing(11))",
+              // The filter field's control recipe replaces the outline variant's border and fills.
+              "border-(--form-control-border,var(--border)) bg-(--form-control-background,var(--background)) hover:bg-(--form-control-background,var(--muted)) aria-expanded:bg-(--form-control-background,var(--muted)) dark:border-(--form-control-border,var(--input)) dark:bg-(--form-control-background,color-mix(in_oklab,var(--input)_30%,transparent)) dark:hover:bg-(--form-control-background,color-mix(in_oklab,var(--input)_50%,transparent))",
+              FORM_CONTROL_CLASS,
               FOCUS_CLASS_NAME,
             )}
             aria-label={`${title}: ${text}`}
@@ -172,7 +175,7 @@ export function DateRangeFilter({
                   ref={item.ref}
                   form={nativeFormId}
                   type="date"
-                  className={cn("h-10 pointer-coarse:h-11", FOCUS_CLASS_NAME)}
+                  className={FOCUS_CLASS_NAME}
                   aria-label={t(index === 0 ? "lists.dateFrom" : "lists.dateTo", { field: label })}
                   aria-describedby={describedBy}
                   value={value[index] ?? ""}
@@ -187,10 +190,7 @@ export function DateRangeFilter({
             data-form-action=""
             type="button"
             variant="ghost"
-            className={cn(
-              "h-10 @min-[20rem]/date-range:col-span-2 pointer-coarse:h-11",
-              FOCUS_CLASS_NAME,
-            )}
+            className={cn("@min-[20rem]/date-range:col-span-2", FOCUS_CLASS_NAME)}
             onClick={clearRange}
           >
             {t("lists.clearDateRange")}
