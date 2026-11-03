@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
-import NiceModal from "@ebay/nice-modal-react";
 import { QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
@@ -9,6 +15,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
 import { message } from "#/lib/instances/message.instance.ts";
+import { DialogProvider } from "#/routes/_app/-components/dialog-provider/dialog-provider.tsx";
 
 import { AccountPasskeys } from "./account-passkeys.tsx";
 
@@ -94,6 +101,25 @@ async function mount({
   const i18n = createI18n();
   await i18n.loadNamespaces(["account"]);
   await i18n.changeLanguage(language);
+  // The section's openers need the signed-in layout's dialog provider, which reads the router.
+  // jsdom has no scrolling geometry for Router's scroll restoration.
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const rootRoute = createRootRoute();
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([
+      createRoute({
+        getParentRoute: () => rootRoute,
+        path: "/account",
+        component: () => (
+          <DialogProvider>
+            <AccountPasskeys />
+          </DialogProvider>
+        ),
+      }),
+    ]),
+    history: createMemoryHistory({ initialEntries: ["/account"] }),
+  });
+  await router.load();
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -101,9 +127,7 @@ async function mount({
     root?.render(
       <QueryClientProvider client={queryClient}>
         <I18nextProvider i18n={i18n}>
-          <NiceModal.Provider>
-            <AccountPasskeys />
-          </NiceModal.Provider>
+          <RouterProvider router={router} />
         </I18nextProvider>
       </QueryClientProvider>,
     ),

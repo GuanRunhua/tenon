@@ -102,6 +102,7 @@
     "codeSent": "Code sent. Use the latest email; the code expires after 3 minutes.",
     "verifyEnable": "Verify and turn on",
     "enabled": "Two-factor authentication was turned on.",
+    "saveCodesTitle": "Save your backup codes",
     "saveCodes": "Save these codes somewhere safe. They are only shown now. Each code works once if you lose access to your authenticator or email.",
     "copyCodes": "Copy codes",
     "downloadCodes": "Download .txt",

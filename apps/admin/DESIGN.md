@@ -279,7 +279,7 @@ On coarse pointers each reaches at least 44px (`pointer-coarse:h-11` or `min-h-1
 
 Deviations, each changing when its form adopts `TenonForm` or in its own task:
 
-- **Legacy FormPresentation forms (40px medium):** the management dialogs still on FormDialog (roles, role members, passkeys, two-factor), the Profile form, their pickers and the 40px full-width submit button.
+- **Legacy FormPresentation forms (40px medium):** the management dialogs still on FormDialog (roles, role members), the Profile form, their pickers and the 40px full-width submit button.
 - **Legacy confirmations:** the FormDialog discard prompt and the Settings reset confirmation pass 40px (`h-10`) to AlertDialog's Action and Cancel, whose primitive keeps shadcn's 32px; ConfirmDialog, the [overlay forms](#overlay-forms)' discard prompt and the account profile and device confirmations use 32px buttons.
 - **Filters:** the reference picker, the date range trigger and the Normal and quick filter fields follow the outlined 40px Form default.
 - **Other signed-in 40px buttons:** page header actions such as New user, the table settings dialog, pagination, the Settings sheet's buttons, the Detail Sheet close and Technical details trigger, the [Drawer form](#overlay-forms)'s close, and the account trigger.

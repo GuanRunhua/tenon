@@ -1,52 +1,43 @@
-import NiceModal from "@ebay/nice-modal-react";
-import { revalidateLogic, useForm } from "@tanstack/react-form";
+import { revalidateLogic } from "@tanstack/react-form";
 import { useTranslation } from "react-i18next";
-import { z } from "zod";
 
+import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
+import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
+import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { useRenamePasskey } from "#/lib/apis/account/rename-passkey.api.ts";
-import { FormDialog } from "#/routes/_app/-components/form-dialog/form-dialog.tsx";
-import { PasskeyNameField } from "#/routes/_app/account/-components/passkey-name-field/passkey-name-field.tsx";
+import { validatePasskeyName } from "#/routes/_app/account/-utils/passkey-name.util.ts";
 import { passkeyNameSchema } from "@tenon/contracts/schemas";
 
-const renamePasskeyFormSchema = z.object({ name: passkeyNameSchema });
+type PasskeyRenameDialogProps = Pick<TableDialogProps, "onAcknowledged"> & {
+  passkey: { id: string; name: string | null; label: string };
+};
 
 // Renaming changes only the label shown here; the password manager keeps its own entry.
-export const PasskeyRenameDialog = NiceModal.create(
-  ({
-    passkey,
-    ...dialog
-  }: TableDialogProps<{ passkey: { id: string; name: string | null; label: string } }>) => {
-    const { t } = useTranslation(["account", "common"]);
-    const rename = useRenamePasskey();
-    const form = useForm({
-      defaultValues: { name: passkey.name ?? "" },
-      validationLogic: revalidateLogic(),
-      validators: { onDynamic: renamePasskeyFormSchema },
-    });
-    return (
-      <FormDialog
-        {...dialog}
-        form={form}
-        title={t("passkeys.renameTitle", { name: passkey.label })}
-        submitLabel={t("common:actions.save")}
-        onSubmit={async (value, acknowledge) => {
-          const name = passkeyNameSchema.parse(value.name);
-          await rename.mutateAsync({ passkeyId: passkey.id, name });
-          acknowledge({ message: t("passkeys.renamed", { name }) });
+export function PasskeyRenameDialog({ passkey, onAcknowledged }: PasskeyRenameDialogProps) {
+  const { t } = useTranslation(["account"]);
+  const rename = useRenamePasskey();
+  const form = useTenonDialogForm({
+    defaultValues: { name: passkey.name ?? "" },
+    validationLogic: revalidateLogic(),
+    onSubmit: async ({ value }) => {
+      const name = passkeyNameSchema.parse(value.name);
+      await rename.mutateAsync({ passkeyId: passkey.id, name });
+      onAcknowledged?.({ message: t("passkeys.renamed", { name }) });
+    },
+  });
+  const { TenonFormInput } = useTenonFormFields(form);
+  return (
+    <TenonDialogForm form={form} title={t("passkeys.renameTitle", { name: passkey.label })}>
+      <TenonFormInput
+        name="name"
+        label={t("passkeys.name")}
+        required
+        autoComplete="off"
+        validators={{
+          onDynamic: ({ value }) => validatePasskeyName(value, t("passkeys.nameRequired")),
         }}
-      >
-        <form.Field name="name">
-          {(field) => (
-            <PasskeyNameField
-              value={field.state.value}
-              onValueChange={field.handleChange}
-              onBlur={field.handleBlur}
-              errors={field.state.meta.errors}
-            />
-          )}
-        </form.Field>
-      </FormDialog>
-    );
-  },
-);
+      />
+    </TenonDialogForm>
+  );
+}

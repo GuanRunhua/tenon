@@ -12,9 +12,13 @@ import { useGetPasskeys } from "#/lib/apis/account/get-passkeys.api.ts";
 import { useGetTwoFactorStatus } from "#/lib/apis/account/get-two-factor-status.api.ts";
 import { message } from "#/lib/instances/message.instance.ts";
 import { isPasskeySupported } from "#/lib/utils/passkey-support.util.ts";
+import { createDialogOpener } from "#/routes/_app/-factories/dialog-opener.factory.tsx";
 import { PasskeyAddDialog } from "#/routes/_app/account/-components/passkey-add-dialog/passkey-add-dialog.tsx";
 import { PasskeyDeleteDialog } from "#/routes/_app/account/-components/passkey-delete-dialog/passkey-delete-dialog.tsx";
 import { PasskeyRenameDialog } from "#/routes/_app/account/-components/passkey-rename-dialog/passkey-rename-dialog.tsx";
+
+const openPasskeyAddDialog = createDialogOpener(PasskeyAddDialog);
+const openPasskeyRenameDialog = createDialogOpener(PasskeyRenameDialog);
 
 // Existing passkeys stay manageable in any browser; only adding one needs WebAuthn here.
 export function AccountPasskeys() {
@@ -50,7 +54,7 @@ export function AccountPasskeys() {
             type="button"
             variant="outline"
             className="shrink-0"
-            onClick={() => void NiceModal.show(PasskeyAddDialog)}
+            onClick={() => void openPasskeyAddDialog({})}
           >
             {t("passkeys.add")}
           </Button>
@@ -123,7 +127,7 @@ export function AccountPasskeys() {
                     variant="outline"
                     aria-label={t("passkeys.renameLabel", { name: label })}
                     onClick={() =>
-                      void NiceModal.show(PasskeyRenameDialog, {
+                      void openPasskeyRenameDialog({
                         passkey: { id: item.id, name: item.name, label },
                         onAcknowledged,
                       })

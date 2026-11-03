@@ -1,4 +1,3 @@
-import NiceModal from "@ebay/nice-modal-react";
 import { useTranslation } from "react-i18next";
 
 import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
@@ -15,6 +14,8 @@ import { TwoFactorPasswordDialog } from "#/routes/_app/account/-components/two-f
 import { TwoFactorSetupDialog } from "#/routes/_app/account/-components/two-factor-setup-dialog/two-factor-setup-dialog.tsx";
 
 const openChangePasswordDialog = createDialogOpener(ChangePasswordDialog);
+const openTwoFactorPasswordDialog = createDialogOpener(TwoFactorPasswordDialog);
+const openTwoFactorSetupDialog = createDialogOpener(TwoFactorSetupDialog);
 
 // Protected status stays authoritative: a failed read never silently presents 2FA as off.
 export function AccountSecurity() {
@@ -68,10 +69,10 @@ export function AccountSecurity() {
                   return;
                 }
                 if (status.data.twoFactorEnabled) {
-                  void NiceModal.show(TwoFactorPasswordDialog, { mode: "disable", onAcknowledged });
-                } else {
-                  void NiceModal.show(TwoFactorSetupDialog, { mode: "enable", onAcknowledged });
+                  void openTwoFactorPasswordDialog({ mode: "disable", onAcknowledged });
+                  return;
                 }
+                void openTwoFactorSetupDialog({ mode: "enable", onAcknowledged });
               }}
             >
               {t(status.data.twoFactorEnabled ? "twoFactor.turnOff" : "twoFactor.turnOn")}
@@ -113,10 +114,7 @@ export function AccountSecurity() {
                   disabled={!canAct}
                   onClick={() => {
                     if (canAct) {
-                      void NiceModal.show(TwoFactorSetupDialog, {
-                        mode: "authenticator",
-                        onAcknowledged,
-                      });
+                      void openTwoFactorSetupDialog({ mode: "authenticator", onAcknowledged });
                     }
                   }}
                 >
@@ -151,10 +149,7 @@ export function AccountSecurity() {
                 disabled={!canAct}
                 onClick={() => {
                   if (canAct) {
-                    void NiceModal.show(TwoFactorPasswordDialog, {
-                      mode: "regenerate",
-                      onAcknowledged,
-                    });
+                    void openTwoFactorPasswordDialog({ mode: "regenerate", onAcknowledged });
                   }
                 }}
               >

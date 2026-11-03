@@ -102,6 +102,7 @@
     "codeSent": "验证码已发送。请查看最新邮件，验证码在 3 分钟后过期。",
     "verifyEnable": "验证并开启",
     "enabled": "两步验证已开启。",
+    "saveCodesTitle": "保存备用码",
     "saveCodes": "请将这些备用码保存在安全的地方，它们仅在此显示一次。无法使用验证器或邮箱时，每个备用码可用于登录一次。",
     "copyCodes": "复制备用码",
     "downloadCodes": "下载 .txt",

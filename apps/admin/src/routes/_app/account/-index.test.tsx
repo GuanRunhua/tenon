@@ -1514,9 +1514,7 @@ async function fillFactorCode(value: string) {
 }
 async function submitFactor() {
   await act(async () =>
-    document
-      .querySelector<HTMLButtonElement>('[role="dialog"] form button[type="submit"]')
-      ?.click(),
+    document.querySelector<HTMLButtonElement>('[role="dialog"] button[type="submit"]')?.click(),
   );
 }
 it.each(BACKUP_CODE_LISTS)(
@@ -1602,7 +1600,7 @@ it.each(BACKUP_CODE_LISTS)(
     for (const code of codes) {
       expect(state).not.toContain(code);
     }
-    await act(async () => button("Close").click());
+    await act(async () => button("Done").click());
     await vi.waitFor(() => expect(document.body.textContent).not.toContain(codes[0]));
     expect(button("Turn off")).toBeDefined();
   },
@@ -1720,7 +1718,7 @@ it.each(BACKUP_CODE_LISTS)(
     for (const code of codes) {
       expect(state).not.toContain(code);
     }
-    await act(async () => button("Close").click());
+    await act(async () => button("Done").click());
     await vi.waitFor(() => expect(document.body.textContent).not.toContain(codes[0]));
     await act(async () => button("Turn off").click());
     await vi.waitFor(() =>
@@ -1782,7 +1780,7 @@ it.each(MALFORMED_BACKUP_WRITES)(
     expect(button("Reload page")).toBeDefined();
     expect(
       document
-        .querySelector('[role="dialog"] form button[type="submit"]')
+        .querySelector('[role="dialog"] button[type="submit"]')
         ?.getAttribute("aria-disabled"),
     ).toBe("true");
     expect(document.querySelector('[aria-label="Backup codes"]')).toBeNull();
@@ -1882,7 +1880,7 @@ it.each(PASSWORD_FACTOR_OPERATIONS)(
     hasReadFailed = true;
     await act(async () => cache.refetchQueries({ queryKey: key }));
     const submit = document.querySelector<HTMLButtonElement>(
-      '[role="dialog"] form button[type="submit"]',
+      '[role="dialog"] button[type="submit"]',
     );
     await submitFactor();
     expect(nativeWrites).toBe(0);

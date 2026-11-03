@@ -1,26 +1,22 @@
-import NiceModal from "@ebay/nice-modal-react";
 import { RiCheckboxCircleLine, RiLoader4Line } from "@remixicon/react";
-import { revalidateLogic, useForm, useSelector } from "@tanstack/react-form";
+import { revalidateLogic } from "@tanstack/react-form";
 import { cn } from "cn";
 import { useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
-import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
-import { PasswordField } from "#/components/form/password-field/password-field.tsx";
-import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
+import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
+import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { DialogClose } from "#/components/ui/dialog.tsx";
 import { useGetPasskeys } from "#/lib/apis/account/get-passkeys.api.ts";
 import { useRenamePasskey } from "#/lib/apis/account/rename-passkey.api.ts";
 import { useAddPasskey } from "#/lib/apis/auth/add-passkey.api.ts";
 import { useConfirmPasskeyPassword } from "#/lib/apis/auth/confirm-passkey-password.api.ts";
-import { getFieldErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
-import { FormDialog } from "#/routes/_app/-components/form-dialog/form-dialog.tsx";
+import { isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { describeUserAgent } from "#/routes/_app/-utils/user-agent.util.ts";
-import { PasskeyNameField } from "#/routes/_app/account/-components/passkey-name-field/passkey-name-field.tsx";
+import { validatePasskeyName } from "#/routes/_app/account/-utils/passkey-name.util.ts";
 import { passkeyNameSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 
@@ -31,8 +27,9 @@ type Step =
   | { kind: "saved"; passkeyId: string; name: string };
 
 // Password confirmation, the browser prompt and naming share one dialog. The confirmed password
-// grant survives a cancelled or failed prompt, so Try again goes straight back to the browser.
-export const PasskeyAddDialog = NiceModal.create((dialog: TableDialogProps) => {
+// grant survives a cancelled or failed prompt, so Try again goes straight back to the browser. The
+// prompt runs outside the submission, so Cancel stays live during it.
+export function PasskeyAddDialog() {
   const { t } = useTranslation(["account", "common"]);
   const passkeys = useGetPasskeys();
   const confirm = useConfirmPasskeyPassword();
@@ -58,25 +55,44 @@ export const PasskeyAddDialog = NiceModal.create((dialog: TableDialogProps) => {
     if (step.kind === "saved") {
       nameInput.current?.focus();
       nameInput.current?.select();
-    } else {
-      title.current?.focus();
+      return;
     }
+    title.current?.focus();
   }, [step]);
   function goTo(next: Step) {
     hasStepChanged.current = true;
     setStep(next);
   }
-  const form = useForm({
+  const form = useTenonDialogForm({
     defaultValues: { password: "", name: "" },
     validationLogic: revalidateLogic(),
     validators: {
       onDynamic: z.object({
         password: step.kind === "confirm" ? z.string().min(1) : z.string(),
-        name: step.kind === "saved" ? passkeyNameSchema : z.string(),
+        name: z.string(),
       }),
     },
+    errorFields: { INVALID_PASSWORD: "password" },
+    onSubmit: async ({ value, formApi }) => {
+      if (step.kind === "confirm") {
+        await confirm.mutateAsync(value.password);
+        if (isMounted.current) {
+          // Clearing the password also clears its edit, so Cancel closes without a discard prompt.
+          formApi.reset();
+          void createPasskey();
+        }
+        return false;
+      }
+      if (step.kind !== "saved") {
+        return false;
+      }
+      const name = passkeyNameSchema.parse(value.name);
+      if (name !== step.name) {
+        await rename.mutateAsync({ passkeyId: step.passkeyId, name });
+      }
+    },
   });
-  const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
+  const { TenonFormInput } = useTenonFormFields(form);
   // The default label is the browser and OS, numbered when another passkey already uses it.
   function getDefaultName() {
     const base = describeUserAgent(navigator.userAgent) ?? t("passkeys.defaultName");
@@ -98,13 +114,13 @@ export const PasskeyAddDialog = NiceModal.create((dialog: TableDialogProps) => {
       if (!isMounted.current) {
         return;
       }
-      if (result.outcome === "saved") {
-        // A prefilled name is not an edit, so closing without changing it asks nothing.
-        form.setFieldValue("name", name, { dontUpdateMeta: true });
-        goTo({ kind: "saved", passkeyId: result.passkeyId, name });
-      } else {
+      if (result.outcome !== "saved") {
         goTo({ kind: "prompt", outcome: result.outcome });
+        return;
       }
+      // A prefilled name is not an edit, so closing without changing it asks nothing.
+      form.setFieldValue("name", name, { dontUpdateMeta: true });
+      goTo({ kind: "saved", passkeyId: result.passkeyId, name });
     } catch (error) {
       if (!isMounted.current) {
         return;
@@ -114,60 +130,13 @@ export const PasskeyAddDialog = NiceModal.create((dialog: TableDialogProps) => {
         error.code === TENON_ERRORS.PASSKEY_CONFIRMATION_REQUIRED.code
       ) {
         goTo({ kind: "confirm", isExpired: true });
-      } else {
-        goTo({ kind: "prompt", error });
+        return;
       }
+      goTo({ kind: "prompt", error });
     }
   }
-  const actionClassName = "h-10 pointer-coarse:h-11";
-  // Waiting offers only Cancel, a prompt outcome adds its recovery, and the saved step only Done.
-  function renderStepActions({ cancel, submit }: { cancel: ReactNode; submit: ReactNode }) {
-    if (step.kind === "saved") {
-      return submit;
-    }
-    if (step.kind !== "prompt" || (!step.outcome && step.error === undefined)) {
-      return cancel;
-    }
-    if (step.outcome === "previouslyRegistered") {
-      return (
-        <>
-          {cancel}
-          <Button
-            type="button"
-            variant="outline"
-            className={actionClassName}
-            onClick={() => void createPasskey("cross-platform")}
-          >
-            {t("passkeys.otherDevice")}
-          </Button>
-          <DialogClose render={<Button type="button" className={actionClassName} />}>
-            {t("common:actions.done")}
-          </DialogClose>
-        </>
-      );
-    }
-    // An unconfirmed verification may have saved the passkey; only a reload can tell.
-    if (isUnconfirmedWrite(step.error)) {
-      return cancel;
-    }
-    return (
-      <>
-        {cancel}
-        <Button type="button" className={actionClassName} onClick={() => void createPasskey()}>
-          {t("common:navigation.retry")}
-        </Button>
-      </>
-    );
-  }
-  let stepMessage: string | undefined;
-  if (step.kind === "confirm" && step.isExpired) {
-    stepMessage = t("common:errors.passkeyConfirmationRequired");
-  } else if (step.kind === "prompt" && step.outcome) {
-    stepMessage = t(
-      step.outcome === "cancelled" ? "passkeys.cancelled" : "passkeys.previouslyRegistered",
-    );
-  }
-  const stepError = step.kind === "prompt" ? step.error : undefined;
+  const isWaiting = step.kind === "prompt" && !step.outcome && step.error === undefined;
+  const stepMessageKey = getStepMessageKey(step);
   const titleKeys = {
     confirm: ["passkeys.confirmTitle", "passkeys.confirmDescription"],
     prompt: ["passkeys.promptTitle", "passkeys.promptDescription"],
@@ -175,8 +144,7 @@ export const PasskeyAddDialog = NiceModal.create((dialog: TableDialogProps) => {
   } as const;
   const [titleKey, descriptionKey] = titleKeys[step.kind];
   return (
-    <FormDialog
-      {...dialog}
+    <TenonDialogForm
       form={form}
       title={
         <span
@@ -192,50 +160,80 @@ export const PasskeyAddDialog = NiceModal.create((dialog: TableDialogProps) => {
       }
       description={t(descriptionKey)}
       submitLabel={t(step.kind === "saved" ? "common:actions.done" : "common:navigation.continue")}
-      fieldErrors={{ INVALID_PASSWORD: "password" }}
-      renderActions={step.kind === "confirm" ? undefined : renderStepActions}
-      onSubmit={async (value, acknowledge) => {
-        if (step.kind === "confirm") {
-          await confirm.mutateAsync(value.password);
-          if (isMounted.current) {
-            // Clearing the password also clears its edit, so Cancel closes without a discard prompt.
-            form.reset();
-            void createPasskey();
-          }
-        } else if (step.kind === "saved") {
-          const name = passkeyNameSchema.parse(value.name);
-          if (name !== step.name) {
-            await rename.mutateAsync({ passkeyId: step.passkeyId, name });
-          }
-          acknowledge({});
+      // Authentication steps stack their labels, so "Current password" never wraps.
+      formConfig={{ layout: "vertical" }}
+      // Waiting offers only Cancel, a prompt outcome adds its recovery, and the saved step only Done.
+      renderActions={({ cancel, submit, requestClose }) => {
+        if (step.kind === "saved") {
+          return submit;
         }
+        if (step.kind === "confirm") {
+          return (
+            <>
+              {cancel}
+              {submit}
+            </>
+          );
+        }
+        if (step.outcome === "previouslyRegistered") {
+          return (
+            <>
+              {cancel}
+              <Button
+                type="button"
+                variant="outline"
+                className="pointer-coarse:h-11"
+                onClick={() => void createPasskey("cross-platform")}
+              >
+                {t("passkeys.otherDevice")}
+              </Button>
+              <Button
+                type="button"
+                className="pointer-coarse:h-11"
+                onClick={() => void requestClose()}
+              >
+                {t("common:actions.done")}
+              </Button>
+            </>
+          );
+        }
+        // An unconfirmed verification may have saved the passkey; only a reload can tell.
+        if (isWaiting || isUnconfirmedWrite(step.error)) {
+          return cancel;
+        }
+        return (
+          <>
+            {cancel}
+            <Button
+              type="button"
+              className="pointer-coarse:h-11"
+              onClick={() => void createPasskey()}
+            >
+              {t("common:navigation.retry")}
+            </Button>
+          </>
+        );
       }}
     >
-      {/* Authentication steps stack their labels, so "Current password" never wraps. */}
-      <FormPresentation profile={{ layout: "vertical" }}>
+      {/* One child of the shell's field grid, so the mounted live region adds no gap while empty. */}
+      <div>
         <FormMessage
-          tone={stepError === undefined ? "info" : "error"}
+          tone={step.kind === "prompt" && step.error !== undefined ? "error" : "info"}
           className={step.kind === "prompt" ? "mb-0" : undefined}
-          message={stepMessage}
-          error={stepError}
+          message={stepMessageKey && t(stepMessageKey)}
+          error={step.kind === "prompt" ? step.error : undefined}
         />
         {step.kind === "confirm" && (
-          <form.Field name="password">
-            {(field) => (
-              <PasswordField
-                label={t("common:fields.currentPassword")}
-                value={field.state.value}
-                onValueChange={field.handleChange}
-                onBlur={field.handleBlur}
-                autoComplete="current-password"
-                enterKeyHint="go"
-                disabled={isSubmitting}
-                error={getFieldErrorMessage(field.state.meta.errors, t)}
-              />
-            )}
-          </form.Field>
+          <TenonFormInput
+            name="password"
+            label={t("common:fields.currentPassword")}
+            type="password"
+            required
+            autoComplete="current-password"
+            slotProps={{ control: { enterKeyHint: "go" } }}
+          />
         )}
-        {step.kind === "prompt" && !step.outcome && step.error === undefined && (
+        {isWaiting && (
           <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
             <RiLoader4Line
               aria-hidden="true"
@@ -245,20 +243,30 @@ export const PasskeyAddDialog = NiceModal.create((dialog: TableDialogProps) => {
           </p>
         )}
         {step.kind === "saved" && (
-          <form.Field name="name">
-            {(field) => (
-              <PasskeyNameField
-                inputRef={nameInput}
-                value={field.state.value}
-                onValueChange={field.handleChange}
-                onBlur={field.handleBlur}
-                errors={field.state.meta.errors}
-                description={t("passkeys.nameHelp")}
-              />
-            )}
-          </form.Field>
+          <TenonFormInput
+            name="name"
+            label={t("passkeys.name")}
+            required
+            autoComplete="off"
+            description={t("passkeys.nameHelp")}
+            validators={{
+              onDynamic: ({ value }) => validatePasskeyName(value, t("passkeys.nameRequired")),
+            }}
+            slotProps={{ control: { ref: nameInput } }}
+          />
         )}
-      </FormPresentation>
-    </FormDialog>
+      </div>
+    </TenonDialogForm>
   );
-});
+}
+
+// The step's own notice: an expired password grant, or how the browser prompt ended.
+function getStepMessageKey(step: Step) {
+  if (step.kind === "confirm" && step.isExpired) {
+    return "common:errors.passkeyConfirmationRequired";
+  }
+  if (step.kind !== "prompt" || !step.outcome) {
+    return undefined;
+  }
+  return step.outcome === "cancelled" ? "passkeys.cancelled" : "passkeys.previouslyRegistered";
+}
