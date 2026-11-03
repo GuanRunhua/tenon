@@ -6,6 +6,7 @@ Applies to web UI code. Library names are examples.
 
 - Keep private props types, small presentation constants and short helpers beside the component code that uses them.
 - Extract code when it has a distinct responsibility, is shared by multiple files, or obscures the component's main flow; choose the file by its responsibility rather than declaration syntax.
+- Inline logic used once by default. Extract it when it obscures the main flow or names a real concept, such as `requireConfig`, and place that helper below its main function, so the main function reads as the happy path.
 - Wrap stateful interaction or external synchronization in a focused custom hook when that makes its purpose and data flow clearer.
 - Keep event handlers with the state they depend on, preserving state ownership and update timing when moving that logic.
 - Place shared declarations at the nearest common owner of their actual consumers, creating supporting files and directories with their first real use.
@@ -66,3 +67,23 @@ For example, a toolbar search uses a plain Input with an accessible name; a cond
 
 - Build-time variables hold public settings only; secrets stay on the server.
 - Once an internationalization approach is chosen, route every user-visible string through it.
+
+## Browser and CSS traps
+
+- Give both states of a width transition a length: `auto` sizes cannot transition, so toggling a minimum width on and off jumps.
+- Supply outline style, width and a system colour for focus in forced-colours mode: it removes `box-shadow`, so a ring with `outline: none` leaves no indicator.
+- Repaint a state bar drawn by a pseudo-element's background in forced-colours mode, which drops that fill: set `forced-color-adjust: none` on it and use a system colour.
+- Pad a fixed-height bar through `box-sizing: content-box` rather than recomputing its height, so its contents keep their size.
+- Give a full-row `<button>` an explicit width and start-aligned text: a button shrinks to fit even with `display: flex`, so `justify-content: space-between` has no room.
+- Leave a list unlabelled when its items form an `aria-describedby` description: a labelled element contributes its `aria-label` instead of its content. jsdom does not compute this, so assert the absent label.
+- Keep labels at their final width inside a width-animated container and let the container clip them: labels that wrap reflow through the whole transition.
+- Match each animation variant's specificity in reduced-motion overrides: a single-class `animation: none` leaves an attribute variant's animation active. Check computed animation, opacity and transform under the real media query.
+- Check a state's look in the computed style rather than the class list: unlayered rules beat utility layers, and equal-specificity variants resolve by compiled order.
+- Call `input.select()` at the focusing press's `click`, only when the caret is collapsed: during pointer focus, the press's own caret placement replaces the selection.
+- Expect `position: sticky` to pin only within its parent's box: use `display: contents` on the wrapper or two sticky layers, rather than changing in-flow height.
+- Publish a value a portalled overlay must read on the document root and remove it on unmount: a portal cannot read custom properties set on an inner frame.
+- After a pointer submit, call `focus({ preventScroll: true, focusVisible: true })` on the first invalid control, then `scrollIntoView({ block: "nearest" })` on its row: plain `focus()` shows no `:focus-visible` on a checkbox and can leave its label under a sticky header.
+- Measure the widest label once and apply that capped width to every column when columns must stay equal: `repeat(auto-fill, …)` repeats only fixed track sizes, and per-column `fit-content` makes cells unequal.
+- Keep `word-break: break-all` on the value element and reset helper text inside it, which otherwise inherits it and splits words.
+- Use either a changing accessible name or `aria-pressed` on a toggle: with both, a screen reader says "Hide password, pressed".
+- Keep a raw-text fallback around `Date.prototype.toISOString()`: it throws `RangeError` for an Invalid Date, and one throwing cell takes a whole list down.

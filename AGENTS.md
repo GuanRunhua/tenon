@@ -104,6 +104,8 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | Any API behavior | [API regression checks](docs/api/regression-checks.md) |
 | UI | [frontend standard](docs/coding-standards/frontend.md), [product context](PRODUCT.md), [Admin design system](apps/admin/DESIGN.md) |
 | Admin behavior | Follow the conditional pointers in [Admin instructions](apps/admin/AGENTS.md) to [application rules](docs/admin/application.md), [list queries](docs/admin/lists.md), [table UI](docs/admin/table-ui.md) or [management actions](docs/admin/management-actions.md), as applicable |
+| Tenon kit internals: page protection, form dependencies, server feedback, overlay forms, Slider, temporal inputs, Normal filters, table loading | The matching contract in [docs/admin/contracts/](docs/admin/contracts/) |
+| Library behaviour or Admin styling traps | [Library and styling traps](docs/admin/library-traps.md) |
 | New module or package, new cross-workspace dependency | [architecture](docs/architecture.md) |
 | Dependencies; TypeScript, lint, format or Turbo configuration | [tooling](docs/tooling.md) |
 | Branches, worktrees, commits, PRs | [CONTRIBUTING.md](CONTRIBUTING.md) |
@@ -133,7 +135,7 @@ Shared packages export `dist` JavaScript and declarations. Root `check`, `test`,
 ## Boundaries
 
 - Always: stay within the task's scope; update the owning document in the same change as a rule or architecture change, and add any new document to the reading table above.
-- Ask first: adding a dependency; adding Git hooks, CI or dependency automation; destructive schema changes; changing lint, formatter, TypeScript or Turbo policy; resolving a conflict between rules, or between a rule and a requirement.
+- Ask first: adding a dependency; adding Git hooks, CI or dependency automation; destructive schema changes; changing lint, formatter, TypeScript or Turbo policy; resolving a conflict between rules, or between a rule and a requirement; adding complexity for a speculative or unlikely race or security edge case, after explaining the concrete failure, its likelihood and its complexity cost.
 - Never: commit, push, publish or deploy without the user's explicit permission for that specific action. Permission to commit is not permission to push, and approving a plan or a workflow step that includes a commit is not permission to commit; suggest a commit or draft a commit message before the user asks for a commit; modify other worktrees or other contributors' changes; commit `.env`, `.env.local`, `.dev.vars` or secrets; bypass a check with suppressions, skipped tests or casts.
 
 <!-- BEGIN:turborepo-agent-rules -->

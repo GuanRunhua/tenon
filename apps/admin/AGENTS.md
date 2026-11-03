@@ -58,7 +58,7 @@ RPC errors, fetch cancellation, references or retry handling: read [errors and r
 
 ## Components
 
-Component conventions, form composition, generated primitive adaptations, icons or styling: read [Controls and forms](../../docs/coding-standards/frontend.md#controls-and-forms), [components](../../docs/admin/application.md#components), [component organization](../../docs/coding-standards/frontend.md#component-organization) and [DESIGN.md](DESIGN.md).
+Component conventions, form composition, generated primitive adaptations, icons or styling: read [Controls and forms](../../docs/coding-standards/frontend.md#controls-and-forms), [components](../../docs/admin/application.md#components), [component organization](../../docs/coding-standards/frontend.md#component-organization), [library and styling traps](../../docs/admin/library-traps.md), the [kit contracts](../../docs/admin/contracts/) and [DESIGN.md](DESIGN.md).
 
 ## Configuration
 

@@ -1,0 +1,70 @@
+# Managed server feedback contracts
+
+## 1. Scope / Trigger
+
+Apply when changing `useTenonForm`, the per-form feedback runtime (`utils/server-feedback.util.ts`), FormScope managed submit/reset or its `submitWithStatus`/`hasAnyDraft` queries, Steps failure routing, `useTenonFormFeedback` adapters, or the overlay hooks built on them. [Forms and server state](../../../docs/admin/application.md#forms-and-server-state) owns the public behavior (D-497–D-500, D-512).
+
+## 2. Signatures
+
+- `useTenonForm(options)`: the input is native options plus `errorFields` and `onSubmitMeta`; the result is the unchanged native `ReactFormExtendedApi<…, TenonManagedSubmitMeta<Data>>`. The managed `onSubmit` receives `meta: { data, reportFailure }`, and `data` is exactly `undefined` when absent. `createManagedFormOptions` is kit-internal.
+- `getServerFeedback(form)`, keyed by `form.store`:
+  - `manage(port)` runs from the hook's layout effect.
+  - `begin()` returns `{ submission, isCurrent(), hasCapturedFailure() }`, or `undefined` for an unmanaged form.
+  - `isManaged()`, `retire()`, `get()` and `subscribe()`.
+- FormScope `submit(): Promise<boolean>` resolves `true` when the attempt failed. A direct caller then calls `focusErrors()` itself; the Form's own submit event already does.
+- FormScope `submitWithStatus(): Promise<{ submissionAttempt, isFailed }>` is `submit()` plus the native attempt it started, read synchronously after native submission begins; `submissionAttempt` is `undefined` when a draft stopped it first. An owner such as the overlay shell reads that attempt's own business outcome with it.
+- FormScope `hasAnyDraft()` asks every registered draft probe without reporting or requesting focus, so a close decision can call it; `checkDrafts` stays the submit-time reporter.
+- Internal `getFormSubmitOutcomes(form)` opts a workflow into one store-keyed `{ clear, take }` outcome source; `runFormSubmit(callback, submission)` is the neutral business wrapper shared by overlay and row owners. Ordinary managed Forms do not allocate outcome logs.
+- Internal `useTenonFormDraft(field, probe)` returns a source-owned notification callback; `useTenonFormDraftRevision(form.store)` subscribes to the Form's numeric revision. Native store/name/token determines registration lifetime; live probe callbacks update separately.
+- `TenonFormPresentedFailureContext` names the form-level failures the surrounding workflow presents itself, such as the overlay's unconfirmed-write warning; the Form's summary omits them, and FormScope resets it for a nested Form.
+- `useTenonFormFeedback(form)` returns `{ submit, reset(values?), getFieldErrors(field), formErrors }`, for native forms rendered without TenonForm.
+
+## 3. Contracts
+
+- Never read `form.options`. Native `useForm` returns a one-time spread copy (`@tanstack/react-form` 1.33.5 `useForm.tsx:228-247`), so its `options` stay at the first render, while the real FormApi gets `update(opts)` every commit. The latest `onSubmitMeta` and `errorFields` reach `begin()` only through the port.
+- Every `begin()` builds a fresh `{ data, reportFailure }`. The wrapped `onSubmit` identifies its attempt by that `reportFailure`. An attempt retired by a newer attempt, a reset or owner unmount fails `enter()` and never reaches business code; its late failure is dropped.
+- Server issues never enter native `errorMap`/`onServer`; member draft messages stay in `errorMap.onSubmit`.
+  - A relevant field edit permanently retires that field's issue, and a revert does not restore it.
+  - Relevant means the value at the issue's path changed. Each values snapshot is diffed structurally into terminal changed paths, independent of which fields were registered then. A change at the path, inside it or at an ancestor counts; a sibling or another array item does not, and a resized array or a missing key counts at that path. The same test drops the live request's issues and retires displayed ones.
+  - Form-level issues survive unrelated edits until the next managed attempt or a real reset.
+  - The last owner's unmount clears the feedback, so a container keeps its Form mounted while hidden.
+- ACK stays business-owned. When work after ACK can fail, retire the attempt at the ACK point with `reset(values)` (PasswordSetup passes `form.state.values` so the inputs are not cleared). Steps' receipt retires it automatically.
+- Raw `form.handleSubmit()` stays native: the default `reportFailure` rethrows and is never registered as an attempt.
+- A workflow clears outcomes before its owned attempt and takes only the number from `submitWithStatus`; capture that number before business native reset. Only current `completed` permits exit; false, captured/reported failure, escaped rejection and retired attempts do not. Reuse the neutral runner, never a fake overlay registration or a second business completion engine.
+- NumberInput, TagInput, TimePicker and shared DatePicker/ranges notify actual local/popup edits and retirement after updating their own refs/guards, including true-to-true draft edits. Workflow subscribers reread native equality/probes; no copied values/errors/text or public revision prop. Metadata changes must not re-register and loop. Old same-name registration cleanup/notifications cannot retire a replacement or affect another Form.
+
+## 4. Validation & Error Matrix
+
+| Condition | Result |
+| --- | --- |
+| BAD_REQUEST issue with an exact registered string path | Field issue; otherwise form level (root, numeric, unknown, unregistered) |
+| Captured `undefined`/non-error value | Generic form message (summary and `formErrors`) |
+| Cancelled communication exception | Captured, silent by design |
+| Failure after ACK/retirement, managed form | Dropped; `submit()` resolves |
+| Same failure, plain form | Native rejection; Form focuses the reachable error |
+| Final Steps failure | Owning step activates, then one focus; root errors stay in the summary; Next and retry never blocked |
+
+## 5. Good / Base / Bad Cases
+
+- Good: Steps `onSubmit` passed to `useTenonForm` reads `reference.current?.prepareSuccess()` and lints clean, the same as with `useForm`.
+- Base: Profile uses `useTenonFormFeedback`, checks its unconfirmed lock before `submit()` and retires at ACK.
+- Bad: a render-time options helper that freezes metadata, or closures passed to a non-hook call. The `react/refs` lint rejects ref reads in those closures.
+
+## 6. Tests Required
+
+- Re-render tests changing `onSubmitMeta` and `errorFields`, through both Form submit and `useTenonFormFeedback.submit`. They must fail when the options are frozen at the first render.
+- Falsifiable type negatives in `hooks/use-tenon-form.test.tsx` (each fails without its directive), plus the emitted-declaration consumer.
+- Draft notification tests assert a revision advance or subscribed workflow eligibility after each real source mutation/retirement, not only `hasAnyDraft()` (which directly reads the probe and can hide missing notifications). Cover numeric reversion then unfinished text, popup-only Time/DateTime changes, every Tag Escape/Clear/blur/pagehide/hidden/reset route, binding replacement, two Forms and StrictMode without metadata-driven revision loops.
+- Mounted lifecycle cases:
+  - stale attempt after a newer attempt, reset or unmount;
+  - StrictMode double effects;
+  - edit and revert, including a parent replacement before a nested field registers and an array item edit under a registered array field;
+  - same-value reset;
+  - post-ACK failure with no captured error and no repeated write;
+  - plain-form focus and Steps positioning parity.
+
+## 7. Wrong vs Correct
+
+Wrong: `getServerFeedback(form).begin(form.options.onSubmitMeta)`, or business code calling `useForm(createManagedFormOptions({...}))`.
+
+Correct: `const form = useTenonForm({...})`; the kit reads the port that the latest committed render installed.

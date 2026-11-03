@@ -5,6 +5,7 @@
 - Before adding a dependency, confirm that the standard library, the platform and existing dependencies cannot do the job, and state the reason in the change description.
 - Use a dependency's public API. Declare dependencies in the consuming package rather than relying on another package to provide them.
 - Validate data at trust boundaries before using it. List accepted input fields and exposed output fields explicitly so internal fields do not become public by accident.
+- Validate an unknown value once, at the boundary that owns it, then pass the typed value inward. Values a schema, constructor or internal type already guarantees need no further `typeof` or property checks.
 - Authorization is enforced on the server; client-side visibility controls do not grant access.
 
 ## Configuration
