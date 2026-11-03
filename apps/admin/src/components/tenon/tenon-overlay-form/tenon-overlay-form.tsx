@@ -89,15 +89,16 @@ const PRESENTATION = {
     body: "min-h-0 flex-1 overflow-y-auto p-5",
     Footer: SheetFooter,
     footer:
-      "mt-0 shrink-0 flex-col-reverse border-t bg-muted/50 px-5 py-4 sm:flex-row sm:items-center sm:justify-end",
+      "mt-0 shrink-0 flex-col-reverse border-t bg-muted/50 px-5 py-3 sm:flex-row sm:items-center sm:justify-end",
     close: "absolute top-2 right-2 size-10 pointer-coarse:size-11",
     closeSize: "icon",
     closeIcon: "size-4.5",
     unconfirmed: "form.overlay.drawerWriteUnconfirmed",
   },
 } as const;
-// Footer actions use the management-dialog size; phones stack them full width, primary first.
-const ACTION = "h-10 w-full pointer-coarse:h-11 sm:w-auto";
+// Footer actions keep the Button default, level with the fields; phones stack them full width,
+// primary first.
+const ACTION = "w-full pointer-coarse:h-11 sm:w-auto";
 // A shown message is its own focus target, with the ring on its box, 16px above the fields.
 const MESSAGE = "mb-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
@@ -583,12 +584,12 @@ export function TenonOverlayForm<Model, Kind extends TenonOverlayKind>(
           </AlertDialogHeader>
           <AlertDialogFooter>
             {/* Keep editing closes through the primitive, which returns focus where it was. */}
-            <AlertDialogCancel ref={keepEditing} className="h-10 pointer-coarse:h-11">
+            <AlertDialogCancel ref={keepEditing} className="pointer-coarse:h-11">
               {t("actions.keepEditing")}
             </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
-              className="h-10 pointer-coarse:h-11"
+              className="pointer-coarse:h-11"
               onClick={() => answer(true)}
             >
               {t("actions.discard")}

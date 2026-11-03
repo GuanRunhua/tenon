@@ -28,7 +28,10 @@ import { SendUserSetupEmailDialog } from "./-components/send-user-setup-email-di
 import { UserTable } from "./-components/user-table/user-table.tsx";
 import type { UserMenuOperation } from "./-utils/user-menu-items.util.ts";
 
+const openCreateUserDialog = createDialogOpener(CreateUserDialog);
 const openResetUserPasswordDialog = createDialogOpener(ResetUserPasswordDialog);
+const openRenameUserDialog = createDialogOpener(RenameUserDialog);
+const openAssignUserRolesDialog = createDialogOpener(AssignUserRolesDialog);
 
 export const Route = createFileRoute("/_app/users/")({
   validateSearch: userTableConfig.searchSchema,
@@ -53,13 +56,13 @@ function UsersPage() {
   function selectAction(operation: UserMenuOperation, user: User) {
     switch (operation) {
       case "update":
-        void actions.open(RenameUserDialog, { user });
+        void actions.openWith(openRenameUserDialog, { user });
         break;
       case "resetPassword":
         void actions.openWith(openResetUserPasswordDialog, { user });
         break;
       case "setRoles":
-        void actions.open(AssignUserRolesDialog, { user });
+        void actions.openWith(openAssignUserRolesDialog, { user });
         break;
       case "sendSetupEmail":
         void actions.open(SendUserSetupEmailDialog, { user });
@@ -105,7 +108,7 @@ function UsersPage() {
               type="button"
               className="h-10 pointer-coarse:h-11"
               onClick={() => {
-                void actions.open(CreateUserDialog, { onViewDeleted: viewDeleted });
+                void actions.openWith(openCreateUserDialog, { onViewDeleted: viewDeleted });
               }}
             >
               <RiUserAddLine aria-hidden="true" />

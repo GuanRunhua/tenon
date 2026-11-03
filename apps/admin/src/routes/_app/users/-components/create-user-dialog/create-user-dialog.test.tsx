@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import NiceModal from "@ebay/nice-modal-react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -13,6 +12,7 @@ import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
+import { PreferenceConfigProvider } from "#/components/appearance/preference-config-provider/preference-config-provider.tsx";
 import type { TableAcknowledgement } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
@@ -30,6 +30,7 @@ import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { CreateUserDialog } from "./create-user-dialog.tsx";
 
+const openCreateDialog = createDialogOpener(CreateUserDialog);
 const openResetDialog = createDialogOpener(ResetUserPasswordDialog);
 
 const actor = { isSuperAdmin: false };
@@ -44,7 +45,8 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 // Real API hooks cross the mocked HTTP boundary; fields and credential rendering stay real.
-// Dialogs render inside the signed-in layout route, as the application's dialog provider does.
+// Dialogs render inside the signed-in layout route, as the application's dialog provider does, and
+// under the provider that hands personal Form preferences to Tenon fields, as the router does.
 async function mountDialogs(isSuperAdmin = false) {
   actor.isSuperAdmin = isSuperAdmin;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -74,7 +76,9 @@ async function mountDialogs(isSuperAdmin = false) {
     root?.render(
       <QueryClientProvider client={queryClient}>
         <I18nextProvider i18n={i18n}>
-          <RouterProvider router={router} />
+          <PreferenceConfigProvider>
+            <RouterProvider router={router} />
+          </PreferenceConfigProvider>
         </I18nextProvider>
       </QueryClientProvider>,
     ),
@@ -108,20 +112,36 @@ async function fill(selector: string, value: string) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
-it("creates through contract fields and keeps the acknowledged credential slip until Close", async () => {
+// The setup-email choice, which appears once sign-in options load.
+function mailChoice() {
+  const choice = document.querySelector<HTMLElement>(
+    '[data-form-name="sendSetupEmail"] [role="checkbox"]',
+  );
+  if (!choice) {
+    throw new Error("Expected mail choice");
+  }
+  return choice;
+}
+it("creates through contract fields and keeps the acknowledged credential slip until Done", async () => {
   await mountDialogs();
   const acknowledge = vi.fn<(value: TableAcknowledgement) => void>();
   await act(async () => {
-    void NiceModal.show(CreateUserDialog, { onAcknowledged: acknowledge, onViewDeleted() {} });
+    void openCreateDialog({ onAcknowledged: acknowledge, onViewDeleted() {} });
   });
   await fill('input[autocomplete="off"]', "New Person");
   await fill('input[type="email"]', "new@example.test");
   await fill('input[autocomplete="new-password"]', "AbcD2345EfgH6789");
   await act(async () => button("Create user").click());
-  await vi.waitFor(() => expect(document.body.textContent).toContain("User created"));
+  await vi.waitFor(() => expect(document.querySelector("h2")?.textContent).toBe("User created"));
+  expect(document.querySelector("[role=dialog]")?.textContent).toContain(
+    "Give New Person their sign-in details.",
+  );
   expect(document.body.textContent).toContain("AbcD 2345 EfgH 6789");
   expect(acknowledge).toHaveBeenCalledOnce();
-  await act(async () => button("Close").click());
+  expect(acknowledge.mock.calls[0]?.[0].rowId).toBe("019a17e4-3c4b-7000-8000-000000000002");
+  expect(document.querySelector("input")).toBeNull();
+  await act(async () => button("Done").click());
+  expect(document.querySelector("[role=alertdialog]")).toBeNull();
   await vi.waitFor(() => expect(document.querySelector("[role=dialog]")).toBeNull());
   expect(document.body.textContent).not.toContain("AbcD");
 });
@@ -149,18 +169,106 @@ it("keeps deleted-email recovery module-owned with its email and row identity", 
       : Response.json({ json: { canResetPassword: true, canUseEmailCode: true } }),
   );
   await act(async () => {
-    void NiceModal.show(CreateUserDialog, { onViewDeleted });
+    void openCreateDialog({ onViewDeleted });
   });
   await fill('input[autocomplete="off"]', "New Person");
   await fill('input[type="email"]', "deleted@example.test");
   await fill('input[autocomplete="new-password"]', "AbcD2345EfgH6789");
   await act(async () => button("Create user").click());
-  await vi.waitFor(() => expect(document.body.textContent).toContain("View and restore"));
-  await act(async () => button("View and restore").click());
+  await vi.waitFor(() => expect(document.body.textContent).toContain("View and restore this user"));
+  expect(document.querySelector('input[type="email"]')?.getAttribute("aria-invalid")).toBe("true");
+  // It leads the footer: first in the row, with order moving it above the actions on phones.
+  const footer = document.querySelector('[data-slot="dialog-footer"]');
+  expect([...(footer?.querySelectorAll("button") ?? [])].map((item) => item.textContent)).toEqual([
+    "View and restore this user",
+    "Cancel",
+    "Create user",
+  ]);
+  expect(button("View and restore this user").className).toContain("order-last");
+  expect(button("View and restore this user").className).toContain("sm:order-none");
+  // The draft goes without a prompt, and the list changes once the close is accepted.
+  await act(async () => button("View and restore this user").click());
+  expect(document.querySelector("[role=alertdialog]")).toBeNull();
+  await vi.waitFor(() => expect(document.querySelector("[role=dialog]")).toBeNull());
+  expect(onViewDeleted).toHaveBeenCalledOnce();
   expect(onViewDeleted).toHaveBeenCalledWith(
     "deleted@example.test",
     "019a17e4-3c4b-7000-8000-000000000002",
   );
+});
+
+it("lands a taken email on its field without recovery, and an edit retires a deleted email's recovery", async () => {
+  await mountDialogs();
+  const conflict = (code: "EMAIL_TAKEN" | "EMAIL_BELONGS_TO_DELETED_USER") =>
+    Response.json(
+      {
+        json: {
+          defined: true,
+          code,
+          message: "Conflict",
+          data: {
+            tenon:
+              code === "EMAIL_TAKEN"
+                ? TENON_ERRORS.EMAIL_TAKEN
+                : {
+                    ...TENON_ERRORS.EMAIL_BELONGS_TO_DELETED_USER,
+                    data: { userId: "019a17e4-3c4b-7000-8000-000000000002" },
+                  },
+          },
+        },
+      },
+      { status: 409 },
+    );
+  let nextConflict: "EMAIL_TAKEN" | "EMAIL_BELONGS_TO_DELETED_USER" = "EMAIL_TAKEN";
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
+    url === "/api/rpc/user/create"
+      ? conflict(nextConflict)
+      : Response.json({ json: { canResetPassword: true, canUseEmailCode: true } }),
+  );
+  const acknowledge = vi.fn<(value: TableAcknowledgement) => void>();
+  await act(async () => {
+    void openCreateDialog({ onAcknowledged: acknowledge, onViewDeleted() {} });
+  });
+  await fill('input[autocomplete="off"]', "New Person");
+  await fill('input[type="email"]', "taken@example.test");
+  await fill('input[autocomplete="new-password"]', "AbcD2345EfgH6789");
+  await act(async () => button("Create user").click());
+  const email = () => document.querySelector<HTMLInputElement>('input[type="email"]');
+  await vi.waitFor(() => expect(email()?.getAttribute("aria-invalid")).toBe("true"));
+  await vi.waitFor(() => expect(document.activeElement).toBe(email()));
+  expect(
+    document.querySelector('[data-form-name="email"] [data-slot="field-error"]'),
+  ).not.toBeNull();
+  expect(document.body.textContent).not.toContain("View and restore this user");
+  await fill('input[type="email"]', "deleted@example.test");
+  expect(email()?.getAttribute("aria-invalid")).toBe("false");
+  nextConflict = "EMAIL_BELONGS_TO_DELETED_USER";
+  await act(async () => button("Create user").click());
+  await vi.waitFor(() => expect(document.body.textContent).toContain("View and restore this user"));
+  await fill('input[type="email"]', "other@example.test");
+  expect(document.body.textContent).not.toContain("View and restore this user");
+  expect(email()?.getAttribute("aria-invalid")).toBe("false");
+  // A new attempt that fails differently leaves no recovery behind.
+  await act(async () => button("Create user").click());
+  await vi.waitFor(() => expect(document.body.textContent).toContain("View and restore this user"));
+  nextConflict = "EMAIL_TAKEN";
+  await act(async () => button("Create user").click());
+  await vi.waitFor(() => expect(email()?.getAttribute("aria-invalid")).toBe("true"));
+  expect(document.body.textContent).not.toContain("View and restore this user");
+  // An attempt that validation stops also retires the email's error, so the link goes with it.
+  nextConflict = "EMAIL_BELONGS_TO_DELETED_USER";
+  await act(async () => button("Create user").click());
+  await vi.waitFor(() => expect(document.body.textContent).toContain("View and restore this user"));
+  await fill('input[autocomplete="off"]', "");
+  await act(async () => button("Create user").click());
+  await vi.waitFor(() =>
+    expect(document.querySelector('input[autocomplete="off"]')?.getAttribute("aria-invalid")).toBe(
+      "true",
+    ),
+  );
+  expect(email()?.getAttribute("aria-invalid")).toBe("false");
+  expect(document.body.textContent).not.toContain("View and restore this user");
+  expect(acknowledge).not.toHaveBeenCalled();
 });
 
 it.each(["create", "reset"] as const)(
@@ -181,7 +289,7 @@ it.each(["create", "reset"] as const)(
     const acknowledged = vi.fn<(value: TableAcknowledgement) => void>();
     await act(async () => {
       if (kind === "create") {
-        void NiceModal.show(CreateUserDialog, { onAcknowledged: acknowledged, onViewDeleted() {} });
+        void openCreateDialog({ onAcknowledged: acknowledged, onViewDeleted() {} });
       } else {
         void openResetDialog({
           onAcknowledged: acknowledged,
@@ -223,7 +331,7 @@ it.each(["create", "reset"] as const)(
     await vi.waitFor(() => expect(mutation?.state.status).toBe("success"));
     expect(mutation?.state.data).toStrictEqual({ userId: "019a17e4-3c4b-7000-8000-000000000002" });
     // A known write still acknowledges from the reset wrapper; the table's own mount guard drops its
-    // presentation. FormDialog drops the acknowledgement itself.
+    // presentation. Create stops at its mount check, so it never acknowledges after retiring.
     expect(acknowledged).toHaveBeenCalledTimes(kind === "reset" ? 1 : 0);
     expect(document.querySelector("[role=dialog]")).toBeNull();
     expect(document.body.textContent).not.toContain("AbcD");
@@ -287,7 +395,7 @@ it.each(["roles", "email"] as const)(
     });
     const acknowledge = vi.fn<() => void>();
     await act(async () => {
-      void NiceModal.show(CreateUserDialog, { onViewDeleted() {}, onAcknowledged: acknowledge });
+      void openCreateDialog({ onViewDeleted() {}, onAcknowledged: acknowledge });
     });
     await fill('input[autocomplete="off"]', "New Person");
     await fill('input[type="email"]', "new@example.test");
@@ -298,17 +406,23 @@ it.each(["roles", "email"] as const)(
     await act(async () =>
       document.querySelector<HTMLElement>('[aria-label="Editors (editors)"]')?.click(),
     );
-    const mail = Array.from(document.querySelectorAll<HTMLElement>('[role="checkbox"]')).find(
-      (element) => element.closest("label")?.textContent?.includes("Send a setup email"),
-    );
-    if (!mail) {
-      throw new Error("Expected mail selection");
-    }
-    await act(async () => mail.click());
+    await act(async () => mailChoice().click());
     await act(async () => button("Create user").click());
     await vi.waitFor(() => expect(document.body.textContent).toContain("Retry remaining steps"));
     expect(acknowledge).not.toHaveBeenCalled();
-    expect(document.querySelector<HTMLInputElement>('input[type="email"]')?.disabled).toBe(true);
+    // The identity locks, Generate included; only what stays unfinished keeps its skip.
+    for (const selector of [
+      'input[autocomplete="off"]',
+      'input[type="email"]',
+      'input[autocomplete="new-password"]',
+    ]) {
+      expect(document.querySelector<HTMLInputElement>(selector)?.disabled).toBe(true);
+    }
+    expect(button("Generate").disabled).toBe(true);
+    expect(document.body.textContent?.includes("Continue without assigning roles")).toBe(
+      stage === "roles",
+    );
+    expect(document.body.textContent).toContain("Continue without email");
     expect(calls.filter((path) => path.endsWith("sendSetupEmail"))).toHaveLength(
       stage === "roles" ? 0 : 1,
     );
@@ -392,7 +506,7 @@ it.each(["roles", "email"] as const)(
     });
     const acknowledge = vi.fn<() => void>();
     await act(async () => {
-      void NiceModal.show(CreateUserDialog, { onViewDeleted() {}, onAcknowledged: acknowledge });
+      void openCreateDialog({ onViewDeleted() {}, onAcknowledged: acknowledge });
     });
     await fill('input[autocomplete="off"]', "New Person");
     await fill('input[type="email"]', "new@example.test");
@@ -403,13 +517,7 @@ it.each(["roles", "email"] as const)(
     await act(async () =>
       document.querySelector<HTMLElement>('[aria-label="Editors (editors)"]')?.click(),
     );
-    const mail = Array.from(document.querySelectorAll<HTMLElement>('[role="checkbox"]')).find(
-      (element) => element.closest("label")?.textContent?.includes("Send a setup email"),
-    );
-    if (!mail) {
-      throw new Error("Expected mail choice");
-    }
-    await act(async () => mail.click());
+    await act(async () => mailChoice().click());
     await act(async () => button("Create user").click());
     await vi.waitFor(() =>
       expect(
@@ -443,6 +551,82 @@ it.each(["roles", "email"] as const)(
     request.mockRestore();
   },
 );
+it("skips an unfinished role stage on request, finishing without another write or a claim", async () => {
+  await mountDialogs(true);
+  const calls: string[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+    const path = requestPath(url);
+    calls.push(path);
+    if (path.endsWith("signInOptions")) {
+      return Response.json({ json: { canResetPassword: true, canUseEmailCode: true } });
+    }
+    if (path.endsWith("role/list")) {
+      return Response.json({
+        json: {
+          items: [
+            {
+              id: ROLE_ID,
+              key: "editors",
+              name: { en: "Editors" },
+              status: "active",
+              permissions: [],
+              memberCount: 0,
+              createdAt: "2026-10-01T00:00:00Z",
+            },
+          ],
+          pagination: {
+            page: 1,
+            pageSize: 20,
+            total: 1,
+            pageCount: 1,
+            hasNextPage: false,
+            hasPreviousPage: false,
+          },
+        },
+      });
+    }
+    if (path.endsWith("user/setRoles")) {
+      return Response.json(
+        {
+          json: {
+            defined: true,
+            code: "USER_STATE_CONFLICT",
+            message: "Conflict",
+            data: { tenon: TENON_ERRORS.USER_STATE_CONFLICT },
+          },
+        },
+        { status: 409 },
+      );
+    }
+    return Response.json({ json: { userId: "019a17e4-3c4b-7000-8000-000000000002" } });
+  });
+  const acknowledge = vi.fn<() => void>();
+  await act(async () => {
+    void openCreateDialog({ onViewDeleted() {}, onAcknowledged: acknowledge });
+  });
+  await fill('input[autocomplete="off"]', "New Person");
+  await fill('input[type="email"]', "new@example.test");
+  await fill('input[autocomplete="new-password"]', "AbcD2345EfgH6789");
+  await vi.waitFor(() =>
+    expect(document.querySelector('[aria-label="Editors (editors)"]')).not.toBeNull(),
+  );
+  await act(async () =>
+    document.querySelector<HTMLElement>('[aria-label="Editors (editors)"]')?.click(),
+  );
+  await act(async () => button("Create user").click());
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain("Continue without assigning roles"),
+  );
+  expect(document.body.textContent).toContain("Role assignment not confirmed.");
+  await act(async () => button("Continue without assigning roles").click());
+  expect(document.body.textContent).not.toContain("Continue without assigning roles");
+  await act(async () => button("Retry remaining steps").click());
+  await vi.waitFor(() => expect(acknowledge).toHaveBeenCalledOnce());
+  expect(calls.filter((path) => path.endsWith("user/create"))).toHaveLength(1);
+  expect(calls.filter((path) => path.endsWith("user/setRoles"))).toHaveLength(1);
+  expect(document.body.textContent).not.toContain("Role assignment confirmed.");
+  expect(document.body.textContent).toContain("AbcD 2345 EfgH 6789");
+});
 it("can explicitly finish without an unavailable email and cannot create twice synchronously", async () => {
   await mountDialogs();
   let sends = 0;
@@ -471,18 +655,12 @@ it("can explicitly finish without an unavailable email and cannot create twice s
   });
   const acknowledge = vi.fn<() => void>();
   await act(async () => {
-    void NiceModal.show(CreateUserDialog, { onViewDeleted() {}, onAcknowledged: acknowledge });
+    void openCreateDialog({ onViewDeleted() {}, onAcknowledged: acknowledge });
   });
   await fill('input[autocomplete="off"]', "New Person");
   await fill('input[type="email"]', "new@example.test");
   await fill('input[autocomplete="new-password"]', "AbcD2345EfgH6789");
-  const mail = Array.from(document.querySelectorAll<HTMLElement>('[role="checkbox"]')).find(
-    (element) => element.closest("label")?.textContent?.includes("Send a setup email"),
-  );
-  if (!mail) {
-    throw new Error("Expected mail choice");
-  }
-  await act(async () => mail.click());
+  await act(async () => mailChoice().click());
   await act(async () => {
     button("Create user").click();
     button("Create user").click();
@@ -536,13 +714,13 @@ it("keeps a mounted dirty form, its server error and focused input through theme
       : Response.json({ json: { canResetPassword: true, canUseEmailCode: true } }),
   );
   await act(async () => {
-    void NiceModal.show(CreateUserDialog, { onViewDeleted() {} });
+    void openCreateDialog({ onViewDeleted() {} });
   });
   await fill('input[autocomplete="off"]', "Retained draft");
   await fill('input[type="email"]', "deleted@example.test");
   await fill('input[autocomplete="new-password"]', "AbcD2345EfgH6789");
   await act(async () => button("Create user").click());
-  await vi.waitFor(() => expect(document.body.textContent).toContain("View and restore"));
+  await vi.waitFor(() => expect(document.body.textContent).toContain("View and restore this user"));
   const input = document.querySelector<HTMLInputElement>('input[type="email"]');
   if (!input) {
     throw new Error("Expected real email field");
@@ -572,12 +750,12 @@ it("keeps a mounted dirty form, its server error and focused input through theme
   vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (
     this: HTMLElement,
   ) {
-    return this.hasAttribute("data-form-label-name") ? 200 : 0;
+    return this.parentElement?.classList.contains("tenon-form-label-text") ? 200 : 0;
   });
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (
     this: HTMLElement,
   ) {
-    return this.hasAttribute("data-form-label-name") ? 112 : 0;
+    return this.parentElement?.classList.contains("tenon-form-label-text") ? 112 : 0;
   });
   const presentation = beginAppearanceChange();
   if (!presentation) {
@@ -602,7 +780,7 @@ it("keeps a mounted dirty form, its server error and focused input through theme
   expect(input.value).toBe("deleted@example.test");
   expect(input.getAttribute("aria-invalid")).toBe("true");
   expect(input.closest<HTMLElement>("[data-form-field]")?.dataset.formVariant).toBe("underlined");
-  expect(document.body.textContent).toContain("View and restore");
+  expect(document.body.textContent).toContain("View and restore this user");
   await vi.waitFor(() =>
     expect(document.querySelector('[data-slot="tooltip-content"][data-open]')).not.toBeNull(),
   );

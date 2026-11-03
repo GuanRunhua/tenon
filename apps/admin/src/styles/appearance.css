@@ -149,11 +149,11 @@
   box-shadow: 0 12px 32px var(--float-shadow-color);
 }
 :root[data-dialog-density="compact"] [data-slot="dialog-header"] {
-  padding: 1.25rem 1.5rem;
+  padding: 0.75rem 1.5rem;
   border-bottom: 1px solid var(--border);
 }
 :root[data-dialog-density="comfortable"] [data-slot="dialog-header"] {
-  padding: 1.5rem;
+  padding: 1rem 1.5rem;
   border-bottom: 1px solid var(--border);
 }
 :root[data-dialog-header-surface="panel"] [data-slot="dialog-header"] {
@@ -176,7 +176,7 @@
 }
 :root[data-dialog-variant="sectioned"] [data-slot="dialog-footer"] {
   margin: 0;
-  padding: 1rem 1.5rem;
+  padding: 0.75rem 1.5rem;
   border-radius: 0 0 var(--config-dialog-radius) var(--config-dialog-radius);
 }
 :root[data-dialog-footer-surface="card"] [data-slot="dialog-footer"] {

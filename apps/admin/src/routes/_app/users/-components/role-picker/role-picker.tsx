@@ -2,7 +2,6 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
-import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
@@ -35,17 +34,14 @@ export function RolePicker({
   const pagination = query.data?.pagination;
   return (
     <div className="grid gap-3">
-      <FormPresentation profile={{ layout: "inline" }} className="contents">
-        {/* The field keeps the typed text; list state holds the trimmed keyword and resets the page. */}
-        <Input
-          className="h-10 pointer-coarse:h-11"
-          aria-label={t("labels.searchRoles")}
-          placeholder={t("labels.searchRoles")}
-          maxLength={KEYWORD_MAX_LENGTH}
-          disabled={disabled}
-          onChange={(event) => void table.setSearch({ q: event.target.value })}
-        />
-      </FormPresentation>
+      {/* The field keeps the typed text; list state holds the trimmed keyword and resets the page. */}
+      <Input
+        aria-label={t("labels.searchRoles")}
+        placeholder={t("labels.searchRoles")}
+        maxLength={KEYWORD_MAX_LENGTH}
+        disabled={disabled}
+        onChange={(event) => void table.setSearch({ q: event.target.value })}
+      />
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted-foreground">
           {t("labels.selected", { count: value.length })}

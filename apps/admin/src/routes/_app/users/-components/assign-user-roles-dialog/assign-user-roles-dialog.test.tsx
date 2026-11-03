@@ -13,14 +13,19 @@ import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
+import type { TableAcknowledgement } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
+import { DialogProvider } from "#/routes/_app/-components/dialog-provider/dialog-provider.tsx";
+import { createDialogOpener } from "#/routes/_app/-factories/dialog-opener.factory.tsx";
 import { SendUserSetupEmailDialog } from "#/routes/_app/users/-components/send-user-setup-email-dialog/send-user-setup-email-dialog.tsx";
 import { defineAbilityFor, PERMISSIONS } from "@tenon/contracts/permissions";
 import { preferencesSchema } from "@tenon/contracts/schemas";
-import { TENON_ERRORS } from "@tenon/exceptions";
+import { TENON_ERRORS, VALIDATION_RULES } from "@tenon/exceptions";
 
 import { AssignUserRolesDialog } from "./assign-user-roles-dialog.tsx";
+
+const openAssignDialog = createDialogOpener(AssignUserRolesDialog);
 const actor = { isSuperAdmin: true };
 const USER = {
   id: "019a17e4-3c4b-7000-8000-000000000020",
@@ -82,7 +87,7 @@ async function mount() {
     getParentRoute: () => base,
     id: "_app",
     beforeLoad: () => ({ me: account, ability: defineAbilityFor(account.permissions) }),
-    component: () => <NiceModal.Provider />,
+    component: () => <DialogProvider>{null}</DialogProvider>,
   });
   const home = createRoute({ getParentRoute: () => app, path: "/" });
   const router = createRouter({
@@ -118,7 +123,7 @@ it("ordinary accounts cannot mount assignment catalog reads", async () => {
   await mount();
   const fetch = vi.spyOn(globalThis, "fetch");
   await act(async () => {
-    void NiceModal.show(AssignUserRolesDialog, { user: { ...USER, roles: USER.roles.slice() } });
+    void openAssignDialog({ user: { ...USER, roles: USER.roles.slice() } });
   });
   expect(fetch).not.toHaveBeenCalled();
   expect(document.querySelector("[role=dialog]")).toBeNull();
@@ -149,11 +154,14 @@ it("seeds off-page roles and submits clear-to-empty replacement exactly once", a
     input = JSON.parse(typeof options?.body === "string" ? options.body : "null").json;
     return Response.json({ json: { userId: USER.id } });
   });
-  const acknowledge = vi.fn<() => void>();
+  const trigger = document.createElement("button");
+  document.body.append(trigger);
+  const acknowledge = vi.fn<(value: TableAcknowledgement) => void>();
   await act(async () => {
-    void NiceModal.show(AssignUserRolesDialog, {
+    void openAssignDialog({
       user: { ...USER, roles: USER.roles.slice() },
       onAcknowledged: acknowledge,
+      returnFocus: () => trigger,
     });
   });
   await vi.waitFor(() =>
@@ -162,10 +170,68 @@ it("seeds off-page roles and submits clear-to-empty replacement exactly once", a
   await act(async () => button("Clear selection").click());
   await act(async () => button("Assign roles").click());
   await vi.waitFor(() => expect(acknowledge).toHaveBeenCalledOnce());
+  expect(acknowledge.mock.calls[0]?.[0].rowId).toBe(USER.id);
   expect(input).toStrictEqual({ userId: USER.id, roleIds: [] });
   expect(
     fetch.mock.calls.filter(([url]) => requestPath(url).endsWith("user/setRoles")),
   ).toHaveLength(1);
+  await vi.waitFor(() => expect(document.querySelector("[role=dialog]")).toBeNull());
+  await vi.waitFor(() => expect(document.activeElement).toBe(trigger));
+});
+it("lands a rejected assignment on the labelled picker and acknowledges nothing", async () => {
+  actor.isSuperAdmin = true;
+  await mount();
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+    if (requestPath(url).endsWith("role/list")) {
+      return Response.json({
+        json: {
+          items: [],
+          pagination: {
+            page: 1,
+            pageSize: 20,
+            total: 0,
+            pageCount: 0,
+            hasNextPage: false,
+            hasPreviousPage: false,
+          },
+        },
+      });
+    }
+    return Response.json(
+      {
+        json: {
+          defined: true,
+          code: "BAD_REQUEST",
+          message: TENON_ERRORS.BAD_REQUEST.message,
+          data: {
+            tenon: {
+              ...TENON_ERRORS.BAD_REQUEST,
+              data: { issues: [{ path: ["roleIds"], code: VALIDATION_RULES.INVALID_VALUE.code }] },
+            },
+          },
+        },
+      },
+      { status: 400 },
+    );
+  });
+  const acknowledge = vi.fn<(value: TableAcknowledgement) => void>();
+  await act(async () => {
+    void openAssignDialog({
+      user: { ...USER, roles: USER.roles.slice() },
+      onAcknowledged: acknowledge,
+    });
+  });
+  await act(async () => button("Assign roles").click());
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Check this field."));
+  const field = document.querySelector('[data-form-name="roleIds"]');
+  const group = field?.querySelector<HTMLElement>("[role=group]");
+  expect(group?.getAttribute("aria-labelledby")).toBe(
+    field?.querySelector("label")?.getAttribute("id"),
+  );
+  expect(group?.dataset.formInvalid).toBe("true");
+  await vi.waitFor(() => expect(document.activeElement).toBe(group));
+  expect(acknowledge).not.toHaveBeenCalled();
+  expect(document.querySelector("[role=dialog]")).not.toBeNull();
 });
 it("resend cancellation makes no request and unavailable delivery stays retryable until acknowledged", async () => {
   await mount();

@@ -1,31 +1,32 @@
-import NiceModal from "@ebay/nice-modal-react";
-import { revalidateLogic, useForm } from "@tanstack/react-form";
+import { revalidateLogic, useSelector } from "@tanstack/react-form";
 import { getRouteApi } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { z } from "zod";
 
-import { EmailField } from "#/components/form/email-field/email-field.tsx";
-import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
+import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
+import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
+import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { useCreateUser } from "#/lib/apis/user/create-user.api.ts";
 import { useSendUserSetupEmail } from "#/lib/apis/user/send-user-setup-email.api.ts";
 import { useSetUserRoles } from "#/lib/apis/user/set-user-roles.api.ts";
-import type { FormAcknowledgement } from "#/routes/_app/-components/form-dialog/form-dialog.tsx";
-import { FormDialog } from "#/routes/_app/-components/form-dialog/form-dialog.tsx";
 import { CredentialSlip } from "#/routes/_app/users/-components/credential-slip/credential-slip.tsx";
-import { InitialPasswordField } from "#/routes/_app/users/-components/initial-password-field/initial-password-field.tsx";
-import { RolePicker } from "#/routes/_app/users/-components/role-picker/role-picker.tsx";
-import { SetupEmailField } from "#/routes/_app/users/-components/setup-email-field/setup-email-field.tsx";
-import { UserNameField } from "#/routes/_app/users/-components/user-name-field/user-name-field.tsx";
+import { InitialPasswordControl } from "#/routes/_app/users/-components/initial-password-control/initial-password-control.tsx";
+import { RolePickerControl } from "#/routes/_app/users/-components/role-picker-control/role-picker-control.tsx";
 import { useUserSetupEmail } from "#/routes/_app/users/-hooks/use-user-setup-email.ts";
-import { getUserFieldError } from "#/routes/_app/users/-utils/user-form-error.util.ts";
 import { isAuthorized } from "@tenon/contracts/permissions";
 import { USER_POLICIES } from "@tenon/contracts/policies";
-import { createUserInputSchema, setUserRolesInputSchema } from "@tenon/contracts/schemas";
+import {
+  createUserInputSchema,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  setUserRolesInputSchema,
+} from "@tenon/contracts/schemas";
 import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
+
 const createUserFormSchema = createUserInputSchema.extend({
   email: z.string().trim().min(1).pipe(createUserInputSchema.shape.email),
   roleIds: setUserRolesInputSchema.shape.roleIds,
@@ -40,57 +41,55 @@ type CreatedUser = {
   hasAssignedRoles: boolean;
   emailComplete: boolean;
 };
+type DeletedTarget = { email: string; userId: string };
 type CreateUserDialogProps = TableDialogProps<{
   onViewDeleted: (email: string, userId: string) => void;
 }>;
-// Confirmed identity and stage progress remain mounted locally; Query receives no credentials or form closure.
-export const CreateUserDialog = NiceModal.create(
-  ({ onViewDeleted, ...dialog }: CreateUserDialogProps) => {
-    const modal = NiceModal.useModal();
-    const { me, ability } = getRouteApi("/_app").useRouteContext();
-    const canAssignRoles = isAuthorized(
-      { ability, isSuperAdmin: me.isSuperAdmin },
-      USER_POLICIES.setRoles.authorization,
-    );
-    const { t } = useTranslation(["user", "role", "common"]);
-    const create = useCreateUser();
-    const assign = useSetUserRoles();
-    const send = useSendUserSetupEmail();
-    const mail = useUserSetupEmail();
-    const isMounted = useRef(false);
-    const confirmed = useRef<CreatedUser | undefined>(undefined);
-    const [progress, setProgress] = useState<CreatedUser>();
-    const [doneName, setDoneName] = useState<string>();
-    const [deletedTarget, setDeletedTarget] = useState<{ email: string; userId: string }>();
-    useEffect(() => {
-      isMounted.current = true;
-      return () => {
-        isMounted.current = false;
-      };
-    }, []);
-    const form = useForm({
-      defaultValues: {
-        name: "",
-        email: "",
-        password: "",
-        roleIds: Array<string>(),
-        sendSetupEmail: false,
-      },
-      validationLogic: revalidateLogic(),
-      validators: { onDynamic: createUserFormSchema },
-      listeners: {
-        onChange: ({ fieldApi }) => {
-          if (fieldApi.name === "email") {
-            setDeletedTarget(undefined);
-          }
-        },
-      },
-    });
+
+// Confirmed identity and stage progress remain mounted locally; Query receives no credentials or
+// form closure. A confirmed save keeps the dialog open on the credentials.
+export function CreateUserDialog({
+  onViewDeleted,
+  onAcknowledged,
+  returnFocus,
+}: CreateUserDialogProps) {
+  const { me, ability } = getRouteApi("/_app").useRouteContext();
+  const canAssignRoles = isAuthorized(
+    { ability, isSuperAdmin: me.isSuperAdmin },
+    USER_POLICIES.setRoles.authorization,
+  );
+  const { t } = useTranslation(["user", "role", "common"]);
+  const create = useCreateUser();
+  const assign = useSetUserRoles();
+  const send = useSendUserSetupEmail();
+  const mail = useUserSetupEmail();
+  const isMounted = useRef(false);
+  const confirmed = useRef<CreatedUser | undefined>(undefined);
+  const [progress, setProgress] = useState<CreatedUser>();
+  const [issued, setIssued] = useState<CreatedUser>();
+  const [deletedTarget, setDeletedTarget] = useState<DeletedTarget>();
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
+  const form = useTenonDialogForm({
+    defaultValues: {
+      name: "",
+      email: "",
+      password: "",
+      roleIds: Array<string>(),
+      sendSetupEmail: false,
+    },
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: createUserFormSchema },
+    errorFields: { EMAIL_TAKEN: "email", EMAIL_BELONGS_TO_DELETED_USER: "email" },
+    // Every attempt retires the email's error, so the link it explains goes with it.
+    onSubmitInvalid: () => setDeletedTarget(undefined),
     // A known create acknowledgement is recorded before any later RPC; retirement stops the sequence.
-    async function submit(
-      value: typeof form.state.values,
-      acknowledge: (value: FormAcknowledgement) => void,
-    ) {
+    onSubmit: async ({ value }) => {
+      setDeletedTarget(undefined);
       try {
         let current = confirmed.current;
         if (!current) {
@@ -100,7 +99,7 @@ export const CreateUserDialog = NiceModal.create(
             password: value.password,
           });
           if (!isMounted.current) {
-            return;
+            return false;
           }
           current = {
             userId: output.userId,
@@ -115,14 +114,14 @@ export const CreateUserDialog = NiceModal.create(
           setProgress(current);
         }
         if (!isMounted.current) {
-          return;
+          return false;
         }
         if (!current.rolesComplete) {
           if (value.roleIds.length > 0) {
             await assign.mutateAsync({ userId: current.userId, roleIds: value.roleIds });
             current = { ...current, hasAssignedRoles: true };
             if (!isMounted.current) {
-              return;
+              return false;
             }
           }
           current = { ...current, rolesComplete: true };
@@ -130,33 +129,26 @@ export const CreateUserDialog = NiceModal.create(
           setProgress(current);
         }
         if (!isMounted.current) {
-          return;
+          return false;
         }
         if (value.sendSetupEmail && !current.emailComplete) {
           await send.mutateAsync({ userId: current.userId });
           if (!isMounted.current) {
-            return;
+            return false;
           }
           current = { ...current, emailComplete: true };
           confirmed.current = current;
           setProgress(current);
         }
         if (!isMounted.current) {
-          return;
+          return false;
         }
-        setDoneName(current.name);
-        const completed = current;
-        acknowledge({
+        onAcknowledged?.({
           rowId: current.userId,
           message: <Trans ns="user" i18nKey="feedback.create" values={{ name: current.name }} />,
-          result: (
-            <CredentialSlip
-              email={completed.email}
-              password={completed.password}
-              sendSetupEmail={completed.emailComplete}
-            />
-          ),
         });
+        setIssued(current);
+        return false;
       } catch (error) {
         if (!isMounted.current) {
           throw error;
@@ -174,150 +166,160 @@ export const CreateUserDialog = NiceModal.create(
         await mail.handleError(error);
         throw error;
       }
+    },
+  });
+  const sendSetupEmail = useSelector(form.store, (state) => state.values.sendSetupEmail);
+  const { TenonFormItem, TenonFormInput, TenonFormCheckbox } = useTenonFormFields(form);
+  // The reset leaves no draft for the close to ask about, so the link closes without a prompt.
+  async function viewDeleted(target: DeletedTarget, requestClose: () => Promise<boolean>) {
+    form.reset();
+    if (await requestClose()) {
+      onViewDeleted(target.email, target.userId);
     }
-    return (
-      <FormDialog
-        {...dialog}
-        form={form}
-        title={t(doneName ? "dialog.createdTitle" : "dialog.createTitle")}
-        description={
-          doneName
-            ? t("dialog.createdDescription", { name: doneName })
-            : t("dialog.createDescription")
-        }
-        submitLabel={t(progress ? "dialog.retryRemaining" : "dialog.createSubmit")}
-        fieldErrors={{ EMAIL_TAKEN: "email", EMAIL_BELONGS_TO_DELETED_USER: "email" }}
-        onSubmit={submit}
+  }
+  return (
+    <TenonDialogForm
+      form={form}
+      className="max-w-160"
+      title={t(issued ? "dialog.createdTitle" : "dialog.createTitle")}
+      description={
+        issued
+          ? t("dialog.createdDescription", { name: issued.name })
+          : t("dialog.createDescription")
+      }
+      submitLabel={t(progress ? "dialog.retryRemaining" : "dialog.createSubmit")}
+      finalFocus={returnFocus}
+      resultContent={
+        issued && (
+          <CredentialSlip
+            email={issued.email}
+            password={issued.password}
+            sendSetupEmail={issued.emailComplete}
+          />
+        )
+      }
+      // The link sits at the footer's start; phones stack it above the actions.
+      renderActions={({ cancel, submit, requestClose, pending }) => (
+        <>
+          {deletedTarget && (
+            <Button
+              type="button"
+              variant="link"
+              className="order-last w-full sm:order-none sm:mr-auto sm:w-auto pointer-coarse:h-11"
+              disabled={pending}
+              onClick={() => void viewDeleted(deletedTarget, requestClose)}
+            >
+              {t("feedback.viewRestore")}
+            </Button>
+          )}
+          {cancel}
+          {submit}
+        </>
+      )}
+    >
+      {progress && (
+        <FormMessage tone="info" className="mb-0">
+          <span>
+            {t("dialog.partial")}{" "}
+            {canAssignRoles && progress.hasAssignedRoles && t("dialog.rolesDone")}
+            {canAssignRoles &&
+              !progress.hasAssignedRoles &&
+              t(progress.rolesComplete ? "labels.noRoles" : "dialog.rolesRemaining")}{" "}
+            {sendSetupEmail && !progress.emailComplete ? t("dialog.emailRemaining") : null}
+          </span>
+        </FormMessage>
+      )}
+      <TenonFormInput
+        name="name"
+        label={t("common:fields.name")}
+        required
+        autoComplete="off"
+        disabled={Boolean(progress)}
+      />
+      <TenonFormInput
+        name="email"
+        type="email"
+        label={t("common:fields.email")}
+        required
+        autoComplete="username"
+        disabled={Boolean(progress)}
+        listeners={{ onChange: () => setDeletedTarget(undefined) }}
+        slotProps={{
+          control: {
+            autoCapitalize: "none",
+            autoCorrect: "off",
+            spellCheck: false,
+            inputMode: "email",
+            enterKeyHint: "next",
+          },
+        }}
+      />
+      <TenonFormItem
+        name="password"
+        label={t("common:credentials.password")}
+        required
+        disabled={Boolean(progress)}
+        description={t("password.rule", { min: PASSWORD_MIN_LENGTH, max: PASSWORD_MAX_LENGTH })}
       >
-        {progress && (
-          <FormMessage tone="info">
-            <span>
-              {t("dialog.partial")}{" "}
-              {canAssignRoles && progress.hasAssignedRoles && t("dialog.rolesDone")}
-              {canAssignRoles &&
-                !progress.hasAssignedRoles &&
-                t(progress.rolesComplete ? "labels.noRoles" : "dialog.rolesRemaining")}{" "}
-              {form.state.values.sendSetupEmail && !progress.emailComplete
-                ? t("dialog.emailRemaining")
-                : null}
-            </span>
-          </FormMessage>
+        {({ field, controlProps }) => (
+          <InitialPasswordControl
+            {...controlProps}
+            value={field.state.value}
+            onValueChange={field.handleChange}
+            onBlur={field.handleBlur}
+          />
         )}
-        <fieldset disabled={Boolean(progress)} className="grid gap-5">
-          <form.Field name="name">
-            {(field) => (
-              <UserNameField
-                value={field.state.value}
-                onChange={field.handleChange}
-                onBlur={field.handleBlur}
-                errors={field.state.meta.errors}
-              />
-            )}
-          </form.Field>
-          <form.Field name="email">
-            {(field) => (
-              <div>
-                <EmailField
-                  autoFocus={false}
-                  value={field.state.value}
-                  onValueChange={field.handleChange}
-                  onBlur={field.handleBlur}
-                  error={getUserFieldError(field.state.meta.errors, t)}
-                  disabled={create.isPending || Boolean(progress)}
-                  enterKeyHint="next"
-                />
-                {deletedTarget && (
-                  <Button
-                    data-form-action=""
-                    className="h-10 pointer-coarse:h-11"
-                    type="button"
-                    variant="link"
-                    onClick={() => {
-                      form.reset();
-                      modal.resolve();
-                      void modal.hide();
-                      onViewDeleted(deletedTarget.email, deletedTarget.userId);
-                    }}
-                  >
-                    {t("feedback.viewRestore")}
-                  </Button>
-                )}
-              </div>
-            )}
-          </form.Field>
-          <form.Field name="password">
-            {(field) => (
-              <InitialPasswordField
-                value={field.state.value}
-                onValueChange={field.handleChange}
-                onBlur={field.handleBlur}
-                error={getUserFieldError(field.state.meta.errors, t)}
-                disabled={create.isPending || Boolean(progress)}
-              />
-            )}
-          </form.Field>
-        </fieldset>
-        {canAssignRoles && (
-          <form.Field name="roleIds">
-            {(field) => (
-              <FormField
-                label={t("fields.roles")}
-                required={false}
-                isGroup
-                error={
-                  field.state.meta.errors.length > 0
-                    ? getUserFieldError(field.state.meta.errors, t)
-                    : undefined
-                }
-                invalid={field.state.meta.errors.length > 0}
+      </TenonFormItem>
+      {canAssignRoles && (
+        <TenonFormItem
+          name="roleIds"
+          label={t("fields.roles")}
+          disabled={progress?.rolesComplete === true}
+        >
+          {({ field, controlProps }) => (
+            <RolePickerControl
+              {...controlProps}
+              value={field.state.value}
+              onChange={field.handleChange}
+            >
+              {progress && !progress.rolesComplete && field.state.value.length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-form-action=""
+                  className="justify-self-start"
+                  onClick={() => field.handleChange([])}
+                >
+                  {t("dialog.skipRoles")}
+                </Button>
+              )}
+            </RolePickerControl>
+          )}
+        </TenonFormItem>
+      )}
+      {(mail.canSendEmail || (progress && sendSetupEmail)) && (
+        <TenonFormCheckbox
+          name="sendSetupEmail"
+          label={t("setupEmail.label")}
+          disabled={progress?.emailComplete === true}
+          helperText={
+            progress &&
+            sendSetupEmail &&
+            !progress.emailComplete && (
+              <Button
+                type="button"
+                variant="outline"
+                data-form-action=""
+                onClick={() => form.setFieldValue("sendSetupEmail", false)}
               >
-                <RolePicker
-                  value={field.state.value}
-                  onChange={field.handleChange}
-                  disabled={progress?.rolesComplete === true}
-                />
-                {progress && !progress.rolesComplete && field.state.value.length > 0 && (
-                  <Button
-                    data-form-action=""
-                    className="h-10 pointer-coarse:h-11"
-                    type="button"
-                    variant="outline"
-                    onClick={() => field.handleChange([])}
-                  >
-                    {t("dialog.skipRoles")}
-                  </Button>
-                )}
-              </FormField>
-            )}
-          </form.Field>
-        )}
-        {(mail.canSendEmail || (progress && form.state.values.sendSetupEmail)) && (
-          <form.Field name="sendSetupEmail">
-            {(field) => (
-              <div>
-                <fieldset disabled={progress?.emailComplete}>
-                  <SetupEmailField
-                    checked={field.state.value}
-                    onChange={field.handleChange}
-                    errors={field.state.meta.errors}
-                  />
-                </fieldset>
-                {progress && field.state.value && !progress.emailComplete && (
-                  <Button
-                    data-form-action=""
-                    className="h-10 pointer-coarse:h-11"
-                    type="button"
-                    variant="outline"
-                    onClick={() => field.handleChange(false)}
-                  >
-                    {t("dialog.skipEmail")}
-                  </Button>
-                )}
-              </div>
-            )}
-          </form.Field>
-        )}
-      </FormDialog>
-    );
-  },
-);
+                {t("dialog.skipEmail")}
+              </Button>
+            )
+          }
+        >
+          {t("setupEmail.help")}
+        </TenonFormCheckbox>
+      )}
+    </TenonDialogForm>
+  );
+}

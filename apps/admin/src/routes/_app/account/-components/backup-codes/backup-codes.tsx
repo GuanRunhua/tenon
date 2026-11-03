@@ -45,7 +45,7 @@ export function BackupCodes({ codes }: BackupCodesProps) {
           value={text}
           label={t("twoFactor.backupCodes")}
           variant="default"
-          className="h-10 pointer-coarse:h-11"
+          className="h-8 pointer-coarse:h-11"
           fallbackContainer={fallbackSlot}
         >
           {t("twoFactor.copyCodes")}
@@ -53,7 +53,7 @@ export function BackupCodes({ codes }: BackupCodesProps) {
         <Button
           type="button"
           variant="outline"
-          className="h-10 pointer-coarse:h-11"
+          className="pointer-coarse:h-11"
           onClick={downloadCodes}
         >
           {t("twoFactor.downloadCodes")}

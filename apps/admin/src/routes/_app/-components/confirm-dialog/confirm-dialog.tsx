@@ -130,12 +130,12 @@ export function ConfirmDialog({
           recovery={<></>}
         />
         <AlertDialogFooter>
-          <AlertDialogCancel ref={cancel} disabled={isPending} className="h-10 pointer-coarse:h-11">
+          <AlertDialogCancel ref={cancel} disabled={isPending} className="pointer-coarse:h-11">
             {t("actions.cancel")}
           </AlertDialogCancel>
           <AlertDialogAction
             variant={tone === "destructive" ? "destructive" : "default"}
-            className="h-10 pointer-coarse:h-11"
+            className="pointer-coarse:h-11"
             disabled={isPending || isAcknowledged}
             focusableWhenDisabled
             aria-busy={isPending}

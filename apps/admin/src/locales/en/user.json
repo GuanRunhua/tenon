@@ -98,7 +98,7 @@
     "delete": "Deleted {{name}}",
     "restore": "Restored {{name}}",
     "stateChanged": "This user's status has changed. Refresh the list to see the current account.",
-    "viewRestore": "View and restore",
+    "viewRestore": "View and restore this user",
     "setRoles": "Updated roles for {{name}}",
     "sendSetupEmail": "Sent a setup email to {{name}}",
     "revokeSessions": "Signed out {{name}} on all devices"
