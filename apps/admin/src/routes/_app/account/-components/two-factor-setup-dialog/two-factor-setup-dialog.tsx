@@ -186,7 +186,7 @@ export const TwoFactorSetupDialog = NiceModal.create(
                   ? { message: t("twoFactor.authenticatorAdded") }
                   : {
                       message: t("twoFactor.enabled"),
-                      result: (close) => <BackupCodes codes={codes} onDone={close} />,
+                      result: <BackupCodes codes={codes} />,
                     },
               );
             }

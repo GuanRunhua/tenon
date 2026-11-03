@@ -262,6 +262,87 @@ it("shows entered text, a fixed password mask and a dash for empty values when r
   expect(hiddenSymbols().map((symbol) => symbol.textContent)).toStrictEqual(["••••••••"]);
 });
 
+// A password member with whichever visibility and control props a case passes.
+function PasswordPage(
+  props: Pick<TenonFormInputProps, "passwordVisible" | "onPasswordVisibleChange" | "slotProps">,
+) {
+  const form = useProfileForm();
+  useEffect(() => {
+    readValues = () => form.state.values;
+  }, [form]);
+  const { TenonFormInput } = useTenonFormFields(form);
+  return (
+    <TenonForm form={form}>
+      <TenonFormInput
+        name="password"
+        label="Password"
+        type="password"
+        required
+        autoComplete="new-password"
+        {...props}
+      />
+    </TenonForm>
+  );
+}
+// The visibility button beside a password input.
+function eye() {
+  const element = document.querySelector<HTMLButtonElement>(
+    '[data-form-field] button[type="button"]',
+  );
+  if (!element) {
+    throw new Error("Eye button missing");
+  }
+  return element;
+}
+
+it("reveals a password with the same binding, associations and control slot", async () => {
+  const ref = createRef<HTMLInputElement>();
+  const onBlur = vi.fn<() => void>();
+  await mount(
+    <PasswordPage
+      slotProps={{ control: { ref, enterKeyHint: "go", className: "caller-class", onBlur } }}
+    />,
+  );
+  const element = input("password");
+  const label = document.getElementById(element.getAttribute("aria-labelledby") ?? "");
+  expect(label?.getAttribute("for")).toBe(element.id);
+  expect(element.type).toBe("password");
+  expect(element.required).toBe(true);
+  expect(element.autocomplete).toBe("new-password");
+  expect(element.getAttribute("enterkeyhint")).toBe("go");
+  expect(element.className).toContain("caller-class");
+  expect(ref.current).toBe(element);
+  await typeText(element, "Secret 1");
+  expect(readValues().password).toBe("Secret 1");
+  expect(eye().getAttribute("aria-label")).toBe("Show password");
+  await act(async () => eye().click());
+  // The same input stays mounted and keeps its text.
+  expect(input("password")).toBe(element);
+  expect(element.type).toBe("text");
+  expect(element.value).toBe("Secret 1");
+  expect(eye().getAttribute("aria-label")).toBe("Hide password");
+  await act(async () => {
+    element.focus();
+    element.blur();
+  });
+  expect(onBlur).toHaveBeenCalledOnce();
+});
+
+it("keeps password visibility controllable by the page", async () => {
+  const change = vi.fn<(isVisible: boolean) => void>();
+  await mount(<PasswordPage passwordVisible onPasswordVisibleChange={change} />);
+  expect(input("password").type).toBe("text");
+  await act(async () => eye().click());
+  expect(change).toHaveBeenCalledExactlyOnceWith(false);
+  expect(input("password").type).toBe("text");
+});
+
+it("gives an ordinary text input no visibility button", async () => {
+  await mount(<Harness />);
+  expect(input("nickname").closest("[data-form-field]")?.querySelector("button")).toBeNull();
+  expect(input("password").closest("[data-form-field]")?.querySelector("button")).not.toBeNull();
+});
+
 it("accepts only plain string paths of the model, including in a section typed by the form hook", async () => {
   let typeCases: ReactNode;
   // Each invalid element exists only for the compiler; none of them renders.
@@ -284,6 +365,8 @@ it("accepts only plain string paths of the model, including in a section typed b
         <TenonFormInput name="name" label="Name" slotProps={{ control: { placeholder: "x" } }} />
         {/* @ts-expect-error -- Numbers belong to NumberInput. */}
         <TenonFormInput name="name" label="Name" type="number" />
+        {/* @ts-expect-error -- Other input attributes go through the control slot. */}
+        <TenonFormInput name="password" label="Password" type="password" enterKeyHint="go" />
       </>
     );
     useEffect(() => {

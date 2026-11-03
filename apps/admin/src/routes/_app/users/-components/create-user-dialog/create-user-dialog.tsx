@@ -149,12 +149,11 @@ export const CreateUserDialog = NiceModal.create(
         acknowledge({
           rowId: current.userId,
           message: <Trans ns="user" i18nKey="feedback.create" values={{ name: current.name }} />,
-          result: (close) => (
+          result: (
             <CredentialSlip
               email={completed.email}
               password={completed.password}
               sendSetupEmail={completed.emailComplete}
-              onClose={close}
             />
           ),
         });

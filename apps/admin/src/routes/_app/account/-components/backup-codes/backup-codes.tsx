@@ -1,18 +1,22 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { TenonCopyButton } from "#/components/tenon/tenon-copy-button/tenon-copy-button.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { DialogFooter } from "#/components/ui/dialog.tsx";
 
-type BackupCodesProps = { codes: string[]; onDone: () => void };
+type BackupCodesProps = { codes: string[] };
 
-// Codes live only in this dialog; closing removes their sole presentation owner. A clipboard failure
-// opens the selected codes below the actions for manual copying.
-export function BackupCodes({ codes, onDone }: BackupCodesProps) {
+// Codes live only in this dialog; closing removes their sole presentation owner, and its footer owns
+// closing. Escape and the backdrop close it too, so focus starts on Copy. A clipboard failure opens
+// the selected codes below the actions for manual copying.
+export function BackupCodes({ codes }: BackupCodesProps) {
   const { t } = useTranslation(["account", "common"]);
+  const copyButton = useRef<HTMLButtonElement>(null);
   const [fallbackSlot, setFallbackSlot] = useState<HTMLDivElement | null>(null);
   const text = codes.join("\n");
+  useEffect(() => {
+    copyButton.current?.focus();
+  }, []);
   function downloadCodes() {
     const url = URL.createObjectURL(new Blob([text + "\n"], { type: "text/plain;charset=utf-8" }));
     const anchor = document.createElement("a");
@@ -37,22 +41,25 @@ export function BackupCodes({ codes, onDone }: BackupCodesProps) {
       </ul>
       <div className="flex flex-wrap gap-2">
         <TenonCopyButton
+          ref={copyButton}
           value={text}
           label={t("twoFactor.backupCodes")}
+          variant="default"
+          className="h-10 pointer-coarse:h-11"
           fallbackContainer={fallbackSlot}
         >
           {t("twoFactor.copyCodes")}
         </TenonCopyButton>
-        <Button type="button" variant="outline" onClick={downloadCodes}>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-10 pointer-coarse:h-11"
+          onClick={downloadCodes}
+        >
           {t("twoFactor.downloadCodes")}
         </Button>
       </div>
       <div ref={setFallbackSlot} className="empty:hidden" />
-      <DialogFooter>
-        <Button type="button" onClick={onDone}>
-          {t("twoFactor.done")}
-        </Button>
-      </DialogFooter>
     </div>
   );
 }

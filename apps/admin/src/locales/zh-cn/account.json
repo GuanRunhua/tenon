@@ -26,7 +26,8 @@
     "changePassword": "修改密码",
     "dialogTitle": "修改你的密码",
     "dialogDescription": "其他设备将被登出，你仍会在此设备保持登录。",
-    "changed": "密码已修改。"
+    "changed": "密码已修改。",
+    "writeUnconfirmed": "未能确认操作结果。请重新加载页面，再到「最近活动」核实后再提交。"
   },
   "devices": {
     "description": "查看已登录的设备，登出不认识的设备。",
@@ -104,7 +105,6 @@
     "saveCodes": "请将这些备用码保存在安全的地方，它们仅在此显示一次。无法使用验证器或邮箱时，每个备用码可用于登录一次。",
     "copyCodes": "复制备用码",
     "downloadCodes": "下载 .txt",
-    "done": "完成",
     "addTitle": "添加验证器",
     "verifyAuthenticator": "验证验证器",
     "authenticatorAdded": "验证器已添加，已有备用码继续有效。",

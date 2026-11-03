@@ -407,6 +407,8 @@ export function useTenonFormFields<
       autoComplete,
       maxLength,
       autoFocus,
+      passwordVisible,
+      onPasswordVisibleChange,
       slotProps,
       renderReadOnly,
       ...options
@@ -422,6 +424,8 @@ export function useTenonFormFields<
               field={field}
               controlProps={controlProps}
               {...attributes}
+              passwordVisible={passwordVisible}
+              onPasswordVisibleChange={onPasswordVisibleChange}
               slotProps={slotProps}
             />
           )}

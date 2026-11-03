@@ -972,7 +972,7 @@ async function fillPassword(autoComplete: string, value: string, index = 0) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
-it("maps a native current-password rejection to its field, translates it, and locks uncertain retry in the real FormDialog", async () => {
+it("maps a native current-password rejection to its field, translates it, and locks uncertain retry in the real dialog", async () => {
   const router = await mount();
   await act(async () => router.navigate({ to: "/account", search: { section: "security" } }));
   await act(async () => button("Change password").click());
@@ -1006,6 +1006,9 @@ it("maps a native current-password rejection to its field, translates it, and lo
     expect(document.body.textContent).toContain("The current password is incorrect."),
   );
   expect(document.body.textContent).not.toContain("Private native text");
+  const currentPassword = document.querySelector('input[autocomplete="current-password"]');
+  expect(currentPassword?.getAttribute("aria-invalid")).toBe("true");
+  await vi.waitFor(() => expect(document.activeElement).toBe(currentPassword));
   await act(async () => router.options.context.i18n.changeLanguage("zh-CN"));
   expect(document.body.textContent).toContain("当前密码不正确");
   await act(async () => router.options.context.i18n.changeLanguage("en"));
@@ -1017,14 +1020,46 @@ it("maps a native current-password rejection to its field, translates it, and lo
   await act(async () => submit().click());
   await vi.waitFor(() => expect(attempts).toBe(2));
   await vi.waitFor(() =>
-    expect(document.body.textContent).toContain("We could not confirm the result"),
+    expect(document.body.textContent).toContain(
+      "We could not confirm the result. Reload the page, then check Recent activity before submitting again.",
+    ),
   );
   expect(submit().getAttribute("aria-disabled")).toBe("true");
   expect(attempts).toBe(2);
-  expect(document.body.textContent).toContain("We could not confirm the result");
   expect(button("Reload page")).toBeDefined();
+  // The warning takes focus ahead of any field, in the dialog's warning box.
+  const warning = document.querySelector('[data-slot="overlay-form-message"] p');
+  expect(warning?.querySelector("svg.text-warning")).not.toBeNull();
+  await vi.waitFor(() => expect(document.activeElement).toBe(warning));
   await act(async () => submit().click());
   expect(attempts).toBe(2);
+  await act(async () => router.options.context.i18n.changeLanguage("zh-CN"));
+  expect(warning?.textContent).toContain(
+    "未能确认操作结果。请重新加载页面，再到「最近活动」核实后再提交。",
+  );
+  expect(button("重新加载页面")).toBeDefined();
+  await act(async () => router.options.context.i18n.changeLanguage("en"));
+});
+
+it("reveals each password field on its own with a show and hide button", async () => {
+  const router = await mount();
+  await act(async () => router.navigate({ to: "/account", search: { section: "security" } }));
+  await act(async () => button("Change password").click());
+  await vi.waitFor(() =>
+    expect(document.querySelector('input[autocomplete="current-password"]')).not.toBeNull(),
+  );
+  const current = document.querySelector<HTMLInputElement>(
+    'input[autocomplete="current-password"]',
+  );
+  const created = document.querySelector<HTMLInputElement>('input[autocomplete="new-password"]');
+  expect(current?.type).toBe("password");
+  await act(async () =>
+    current?.closest("[data-form-field]")?.querySelector<HTMLElement>("button")?.click(),
+  );
+  expect(current?.type).toBe("text");
+  expect(created?.type).toBe("password");
+  await fillPassword("current-password", "still-editable");
+  expect(current?.value).toBe("still-editable");
 });
 
 it("announces a confirmed password change through the shared success message", async () => {
@@ -1567,7 +1602,7 @@ it.each(BACKUP_CODE_LISTS)(
     for (const code of codes) {
       expect(state).not.toContain(code);
     }
-    await act(async () => button("Done").click());
+    await act(async () => button("Close").click());
     await vi.waitFor(() => expect(document.body.textContent).not.toContain(codes[0]));
     expect(button("Turn off")).toBeDefined();
   },
@@ -1685,7 +1720,7 @@ it.each(BACKUP_CODE_LISTS)(
     for (const code of codes) {
       expect(state).not.toContain(code);
     }
-    await act(async () => button("Done").click());
+    await act(async () => button("Close").click());
     await vi.waitFor(() => expect(document.body.textContent).not.toContain(codes[0]));
     await act(async () => button("Turn off").click());
     await vi.waitFor(() =>

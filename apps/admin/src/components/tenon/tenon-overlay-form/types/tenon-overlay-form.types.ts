@@ -171,6 +171,15 @@ export type TenonOverlayFormProps<Model, Kind extends TenonOverlayKind> = TenonO
   resetLabel?: ReactNode;
   // Business eligibility for submission, computed in the wrapper.
   submitDisabled?: boolean;
+  // The owned submit button's tone, such as a pale red Save for a destructive reset.
+  submitTone?: "destructive";
+  // Replaces the kind's fixed copy in the unconfirmed-write warning and adds a recovery action. A
+  // wrapper that locks sets its own submitDisabled.
+  unconfirmedFeedback?: { message: ReactNode; recovery?: ReactNode };
+  // What a save returning false leaves to show, such as one-time credentials. While present it
+  // replaces the form and clears its native values, and the footer holds one Done action whose
+  // close never prompts. Nullish or false means absent, so `issued && <Slip />` works.
+  resultContent?: ReactNode;
   discardTitle?: ReactNode;
   discardDescription?: ReactNode;
   renderActions?: (actions: TenonOverlayFormActions<NoInfer<Model>>) => ReactNode;

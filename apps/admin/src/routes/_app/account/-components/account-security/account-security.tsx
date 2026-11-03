@@ -8,10 +8,13 @@ import { useGetSignInOptions } from "#/lib/apis/account/get-sign-in-options.api.
 import { useGetTwoFactorStatus } from "#/lib/apis/account/get-two-factor-status.api.ts";
 import { message } from "#/lib/instances/message.instance.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
+import { createDialogOpener } from "#/routes/_app/-factories/dialog-opener.factory.tsx";
 import { AccountPasskeys } from "#/routes/_app/account/-components/account-passkeys/account-passkeys.tsx";
 import { ChangePasswordDialog } from "#/routes/_app/account/-components/change-password-dialog/change-password-dialog.tsx";
 import { TwoFactorPasswordDialog } from "#/routes/_app/account/-components/two-factor-password-dialog/two-factor-password-dialog.tsx";
 import { TwoFactorSetupDialog } from "#/routes/_app/account/-components/two-factor-setup-dialog/two-factor-setup-dialog.tsx";
+
+const openChangePasswordDialog = createDialogOpener(ChangePasswordDialog);
 
 // Protected status stays authoritative: a failed read never silently presents 2FA as off.
 export function AccountSecurity() {
@@ -35,10 +38,7 @@ export function AccountSecurity() {
           <h3 className="font-medium">{t("security.password")}</h3>
           <p className="mt-1 text-sm text-muted-foreground">{t("security.passwordDescription")}</p>
         </div>
-        <Button
-          variant="outline"
-          onClick={() => void NiceModal.show(ChangePasswordDialog, { onAcknowledged })}
-        >
+        <Button variant="outline" onClick={() => void openChangePasswordDialog({ onAcknowledged })}>
           {t("security.changePassword")}
         </Button>
       </div>

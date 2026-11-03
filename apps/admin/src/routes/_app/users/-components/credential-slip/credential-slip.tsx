@@ -5,14 +5,12 @@ import { useTranslation } from "react-i18next";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { TenonCopyButton } from "#/components/tenon/tenon-copy-button/tenon-copy-button.tsx";
 import { TenonMaskedText } from "#/components/tenon/tenon-masked-text/tenon-masked-text.tsx";
-import { Button } from "#/components/ui/button.tsx";
 import { getSignInDetails } from "#/routes/_app/users/-utils/sign-in-details.util.ts";
 
 type CredentialSlipProps = {
   email: string;
   password: string;
   sendSetupEmail: boolean;
-  onClose: () => void;
 };
 
 // Groups of four keep a generated password readable while it is typed elsewhere.
@@ -20,9 +18,10 @@ function groupInFours(value: string) {
   return value.match(/.{1,4}/g)?.join(" ") ?? value;
 }
 
-// The dialog owns credentials until close; a clipboard failure opens selected text above the actions
-// for manual handoff.
-export function CredentialSlip({ email, password, sendSetupEmail, onClose }: CredentialSlipProps) {
+// The dialog owns credentials until close and its footer owns closing. Escape and the backdrop close
+// it too, so focus starts on Copy; a clipboard failure opens selected text above it for manual
+// handoff.
+export function CredentialSlip({ email, password, sendSetupEmail }: CredentialSlipProps) {
   const { t } = useTranslation(["common", "user"]);
   const copyButton = useRef<HTMLButtonElement>(null);
   const [fallbackSlot, setFallbackSlot] = useState<HTMLDivElement | null>(null);
@@ -62,15 +61,7 @@ export function CredentialSlip({ email, password, sendSetupEmail, onClose }: Cre
         </p>
       )}
       <div ref={setFallbackSlot} className="empty:hidden" />
-      <div className="-mx-5 -mb-5 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 px-5 py-4 sm:-mx-6 sm:-mb-6 sm:flex-row sm:justify-end sm:px-6">
-        <Button
-          type="button"
-          variant="outline"
-          className="h-10 pointer-coarse:h-11"
-          onClick={onClose}
-        >
-          {t("actions.done")}
-        </Button>
+      <div className="flex flex-wrap gap-2">
         <TenonCopyButton
           ref={copyButton}
           value={text}

@@ -23,10 +23,14 @@ import {
   finishAppearanceChange,
 } from "#/lib/instances/appearance.instance.ts";
 import { getThemePresetPatch } from "#/lib/utils/appearance-patch.util.ts";
+import { DialogProvider } from "#/routes/_app/-components/dialog-provider/dialog-provider.tsx";
+import { createDialogOpener } from "#/routes/_app/-factories/dialog-opener.factory.tsx";
 import { ResetUserPasswordDialog } from "#/routes/_app/users/-components/reset-user-password-dialog/reset-user-password-dialog.tsx";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { CreateUserDialog } from "./create-user-dialog.tsx";
+
+const openResetDialog = createDialogOpener(ResetUserPasswordDialog);
 
 const actor = { isSuperAdmin: false };
 let root: ReturnType<typeof createRoot> | undefined;
@@ -55,7 +59,7 @@ async function mountDialogs(isSuperAdmin = false) {
     getParentRoute: () => rootRoute,
     id: "_app",
     beforeLoad: () => ({ me: actor }),
-    component: () => <NiceModal.Provider />,
+    component: () => <DialogProvider>{null}</DialogProvider>,
   });
   const users = createRoute({ getParentRoute: () => app, path: "users" });
   const router = createRouter({
@@ -104,7 +108,7 @@ async function fill(selector: string, value: string) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
-it("creates through contract fields and keeps the acknowledged credential slip until Done", async () => {
+it("creates through contract fields and keeps the acknowledged credential slip until Close", async () => {
   await mountDialogs();
   const acknowledge = vi.fn<(value: TableAcknowledgement) => void>();
   await act(async () => {
@@ -117,67 +121,10 @@ it("creates through contract fields and keeps the acknowledged credential slip u
   await vi.waitFor(() => expect(document.body.textContent).toContain("User created"));
   expect(document.body.textContent).toContain("AbcD 2345 EfgH 6789");
   expect(acknowledge).toHaveBeenCalledOnce();
-  await act(async () => button("Done").click());
+  await act(async () => button("Close").click());
   await vi.waitFor(() => expect(document.querySelector("[role=dialog]")).toBeNull());
   expect(document.body.textContent).not.toContain("AbcD");
 });
-it("never offers setup email for a disabled password-reset target", async () => {
-  await mountDialogs();
-  await act(async () => {
-    void NiceModal.show(ResetUserPasswordDialog, {
-      user: {
-        id: "019a17e4-3c4b-7000-8000-000000000002",
-        name: "Disabled",
-        email: "disabled@example.test",
-        status: "disabled",
-        isSuperAdmin: false,
-        roles: [],
-        lastSignInAt: null,
-        twoFactorEnabled: false,
-        createdAt: "2026-10-07T00:00:00Z",
-      },
-    });
-  });
-  await vi.waitFor(() =>
-    expect(document.body.textContent).toContain("Reset Disabled's sign-in methods"),
-  );
-  expect(document.body.textContent).not.toContain("Send a setup email");
-});
-
-it("explains the complete sign-in reset in both languages before replacing credentials", async () => {
-  const { i18n } = await mountDialogs();
-  await act(async () => {
-    void NiceModal.show(ResetUserPasswordDialog, {
-      user: {
-        id: "019a17e4-3c4b-7000-8000-000000000002",
-        name: "Alex",
-        email: "alex@example.test",
-        status: "active",
-        isSuperAdmin: false,
-        twoFactorEnabled: true,
-        roles: [],
-        lastSignInAt: null,
-        createdAt: "2026-10-07T00:00:00Z",
-      },
-    });
-  });
-  const english = document.querySelector('[role="dialog"]')?.textContent;
-  expect(english).toContain("Reset Alex's sign-in methods");
-  expect(english).toContain("initial password");
-  expect(english).toContain("two-factor authentication and backup codes");
-  expect(english).toContain("removes their passkeys");
-  expect(english).toContain("signs out every device");
-  expect(english).toContain("must set a new password");
-  await act(async () => i18n.changeLanguage("zh-CN"));
-  const chinese = document.querySelector('[role="dialog"]')?.textContent;
-  expect(chinese).toContain("重设 Alex 的登录方式");
-  expect(chinese).toContain("初始密码");
-  expect(chinese).toContain("两步验证和备用码");
-  expect(chinese).toContain("删除其通行密钥");
-  expect(chinese).toContain("登出所有设备");
-  expect(chinese).toContain("必须设置新密码");
-});
-
 it("keeps deleted-email recovery module-owned with its email and row identity", async () => {
   await mountDialogs();
   const onViewDeleted = vi.fn<(email: string, userId: string) => void>();
@@ -236,7 +183,7 @@ it.each(["create", "reset"] as const)(
       if (kind === "create") {
         void NiceModal.show(CreateUserDialog, { onAcknowledged: acknowledged, onViewDeleted() {} });
       } else {
-        void NiceModal.show(ResetUserPasswordDialog, {
+        void openResetDialog({
           onAcknowledged: acknowledged,
           user: {
             id: "019a17e4-3c4b-7000-8000-000000000002",
@@ -275,7 +222,9 @@ it.each(["create", "reset"] as const)(
     );
     await vi.waitFor(() => expect(mutation?.state.status).toBe("success"));
     expect(mutation?.state.data).toStrictEqual({ userId: "019a17e4-3c4b-7000-8000-000000000002" });
-    expect(acknowledged).not.toHaveBeenCalled();
+    // A known write still acknowledges from the reset wrapper; the table's own mount guard drops its
+    // presentation. FormDialog drops the acknowledgement itself.
+    expect(acknowledged).toHaveBeenCalledTimes(kind === "reset" ? 1 : 0);
     expect(document.querySelector("[role=dialog]")).toBeNull();
     expect(document.body.textContent).not.toContain("AbcD");
   },

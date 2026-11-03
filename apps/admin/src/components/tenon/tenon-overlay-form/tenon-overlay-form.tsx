@@ -193,6 +193,9 @@ export function TenonOverlayForm<Model, Kind extends TenonOverlayKind>(
     showReset = false,
     resetLabel,
     submitDisabled = false,
+    submitTone,
+    unconfirmedFeedback,
+    resultContent,
     discardTitle,
     discardDescription,
     renderActions,
@@ -220,7 +223,11 @@ export function TenonOverlayForm<Model, Kind extends TenonOverlayKind>(
   const [messageFocus, setMessageFocus] = useState(0);
   const [isDiscardOpen, setIsDiscardOpen] = useState(false);
   const keepEditing = useRef<HTMLButtonElement>(null);
+  const result = useRef<HTMLDivElement>(null);
   const formId = useId();
+  // Nullish or false means absent, so a wrapper can pass `issued && <Slip />`.
+  const hasResult =
+    resultContent !== undefined && resultContent !== null && resultContent !== false;
   // Retirement precedes the popup's focus return: on unmount React runs this ancestor's layout
   // cleanup before the focus manager computes its return element, so finalFocus sees it.
   useLayoutEffect(() => {
@@ -230,6 +237,24 @@ export function TenonOverlayForm<Model, Kind extends TenonOverlayKind>(
       owner.answerDiscard(false);
     };
   }, [owner]);
+  // Credentials leave the native store in the commit that shows the result.
+  useLayoutEffect(() => {
+    if (hasResult) {
+      form.reset();
+    }
+  }, [form, hasResult]);
+  // Unmounting the form drops any focus it held. A child's own mount effect has already run, so a
+  // control it focused keeps focus.
+  useEffect(() => {
+    const element = result.current;
+    if (
+      element &&
+      (document.activeElement === document.body ||
+        !element.closest("[role=dialog]")?.contains(document.activeElement))
+    ) {
+      element.focus({ preventScroll: true });
+    }
+  }, [hasResult]);
 
   function showFailure(error: unknown) {
     setFailure({ error });
@@ -319,9 +344,11 @@ export function TenonOverlayForm<Model, Kind extends TenonOverlayKind>(
     if (owner.isPending()) {
       return Promise.resolve(false);
     }
+    // A result step has nothing left to discard.
     const hasChanges =
-      (form.state.isDirty && !form.state.isDefaultValue) ||
-      (owner.getScope()?.hasAnyDraft() ?? false);
+      !hasResult &&
+      ((form.state.isDirty && !form.state.isDefaultValue) ||
+        (owner.getScope()?.hasAnyDraft() ?? false));
     if (!hasChanges) {
       accept();
       return Promise.resolve(true);
@@ -358,6 +385,7 @@ export function TenonOverlayForm<Model, Kind extends TenonOverlayKind>(
     return finalFocus?.current ?? true;
   };
 
+  const editingCancelKey = readOnly ? "actions.close" : "actions.cancel";
   const cancelAction = (
     <Button
       type="button"
@@ -368,7 +396,7 @@ export function TenonOverlayForm<Model, Kind extends TenonOverlayKind>(
         void requestClose();
       }}
     >
-      {cancelLabel ?? t(readOnly ? "actions.close" : "actions.cancel")}
+      {cancelLabel ?? t(hasResult ? "actions.done" : editingCancelKey)}
     </Button>
   );
   // The busy indicator covers the kept label, so the primary keeps its width and focus.
@@ -376,6 +404,7 @@ export function TenonOverlayForm<Model, Kind extends TenonOverlayKind>(
     <Button
       type="submit"
       form={formId}
+      variant={submitTone}
       className={cn(
         ACTION,
         "relative aria-busy:cursor-progress aria-busy:opacity-80 data-disabled:not-aria-busy:opacity-50",
@@ -416,6 +445,19 @@ export function TenonOverlayForm<Model, Kind extends TenonOverlayKind>(
     form,
   };
   const { Header, Title, Description, Footer } = presentation;
+  // A result step leaves only the action that closes it.
+  let footerActions: ReactNode = cancelAction;
+  if (!hasResult) {
+    footerActions = renderActions ? (
+      renderActions(actions)
+    ) : (
+      <>
+        {showReset && resetAction}
+        {cancelAction}
+        {submitAction}
+      </>
+    );
+  }
   const content = (
     <>
       <Header className={presentation.header}>
@@ -423,51 +465,53 @@ export function TenonOverlayForm<Model, Kind extends TenonOverlayKind>(
         {description && <Description>{description}</Description>}
       </Header>
       <div data-slot={presentation.bodySlot} className={presentation.body}>
-        {/* The overlay presents an unconfirmed write as its own warning, not a summary error. */}
-        <TenonFormPresentedFailureContext.Provider value={isUnconfirmedWrite}>
-          <TenonForm
-            form={form}
-            {...formConfig}
-            readOnly={readOnly}
-            disabled={disabled}
-            id={formId}
-            onSubmitCapture={(event) => {
-              runOwnedFormEvent(event, undefined, () => {
-                void submit();
-              });
-            }}
-            onResetCapture={(event) => {
-              runOwnedFormEvent(event, undefined, () => {
-                reset();
-              });
-            }}
+        {hasResult ? (
+          <div
+            ref={result}
+            data-slot="overlay-form-result"
+            tabIndex={-1}
+            className="grid gap-5 outline-none"
           >
-            <OverlayFormBody
-              form={form}
-              owner={owner}
-              pending={pending}
-              failure={failure}
-              messageFocus={messageFocus}
-              unconfirmedCopy={t(presentation.unconfirmed)}
-              revealErrorsOnOpen={revealErrorsOnOpen}
-              onEscaped={showFailure}
-            >
-              {children}
-            </OverlayFormBody>
-          </TenonForm>
-        </TenonFormPresentedFailureContext.Provider>
-      </div>
-      <Footer className={presentation.footer}>
-        {renderActions ? (
-          renderActions(actions)
+            {resultContent}
+          </div>
         ) : (
-          <>
-            {showReset && resetAction}
-            {cancelAction}
-            {submitAction}
-          </>
+          // The overlay presents an unconfirmed write as its own warning, not a summary error.
+          <TenonFormPresentedFailureContext.Provider value={isUnconfirmedWrite}>
+            <TenonForm
+              form={form}
+              {...formConfig}
+              readOnly={readOnly}
+              disabled={disabled}
+              id={formId}
+              onSubmitCapture={(event) => {
+                runOwnedFormEvent(event, undefined, () => {
+                  void submit();
+                });
+              }}
+              onResetCapture={(event) => {
+                runOwnedFormEvent(event, undefined, () => {
+                  reset();
+                });
+              }}
+            >
+              <OverlayFormBody
+                form={form}
+                owner={owner}
+                pending={pending}
+                failure={failure}
+                messageFocus={messageFocus}
+                unconfirmedCopy={t(presentation.unconfirmed)}
+                unconfirmedFeedback={unconfirmedFeedback}
+                revealErrorsOnOpen={revealErrorsOnOpen}
+                onEscaped={showFailure}
+              >
+                {children}
+              </OverlayFormBody>
+            </TenonForm>
+          </TenonFormPresentedFailureContext.Provider>
         )}
-      </Footer>
+      </div>
+      <Footer className={presentation.footer}>{footerActions}</Footer>
       {/* Last in the popup, so the primitive's default initial focus reaches the fields first. */}
       <Button
         type="button"
@@ -565,6 +609,7 @@ function OverlayFormBody<Model>({
   failure,
   messageFocus,
   unconfirmedCopy,
+  unconfirmedFeedback,
   revealErrorsOnOpen,
   onEscaped,
   children,
@@ -575,6 +620,7 @@ function OverlayFormBody<Model>({
   failure: { error: unknown } | undefined;
   messageFocus: number;
   unconfirmedCopy: string;
+  unconfirmedFeedback: TenonOverlayFormProps<Model, TenonOverlayKind>["unconfirmedFeedback"];
   revealErrorsOnOpen: boolean;
   onEscaped: (error: unknown) => void;
   children: ReactNode;
@@ -583,9 +629,10 @@ function OverlayFormBody<Model>({
   const { t } = useTranslation(["common"]);
   const message = useRef<HTMLDivElement>(null);
   const fields = useRef<HTMLDivElement>(null);
-  const isUnconfirmed = useSelector(scope.serverFeedback, (state) =>
-    state.formErrors.some(isUnconfirmedWrite),
+  const unconfirmedFailure = useSelector(scope.serverFeedback, (state) =>
+    state.formErrors.find(isUnconfirmedWrite),
   );
+  const isUnconfirmed = unconfirmedFailure !== undefined;
   const fallback = failure ? getErrorMessage(failure.error, t) : undefined;
   const hasMessage = isUnconfirmed || Boolean(fallback);
   useLayoutEffect(() => owner.attach(scope), [owner, scope]);
@@ -668,13 +715,17 @@ function OverlayFormBody<Model>({
       {/* Rendered only with content, so an empty message adds no space above the fields. */}
       {hasMessage && (
         <div ref={message} data-slot="overlay-form-message">
-          {/* A possible write is a warning, not an error, and Save stays available. */}
+          {/* A possible write is a warning, not an error. Save stays available unless the wrapper
+              locks it. Only a wrapper's own feedback passes the failure, which FormMessage needs
+              before it shows a recovery action. */}
           {isUnconfirmed && (
             <FormMessage
               tone="warning"
               tabIndex={-1}
               className={MESSAGE}
-              message={unconfirmedCopy}
+              error={unconfirmedFeedback && unconfirmedFailure}
+              message={unconfirmedFeedback?.message ?? unconfirmedCopy}
+              recovery={unconfirmedFeedback?.recovery ?? false}
             />
           )}
           {fallback ? (

@@ -81,7 +81,7 @@ export const TwoFactorPasswordDialog = NiceModal.create(
               const { backupCodes } = await regenerate.mutateAsync(value.password);
               acknowledge({
                 message: t("twoFactor.regenerated"),
-                result: (close) => <BackupCodes codes={backupCodes} onDone={close} />,
+                result: <BackupCodes codes={backupCodes} />,
               });
             }
           } catch (error) {

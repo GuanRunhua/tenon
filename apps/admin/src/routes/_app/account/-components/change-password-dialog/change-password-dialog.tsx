@@ -1,104 +1,79 @@
-import NiceModal from "@ebay/nice-modal-react";
-import { revalidateLogic, useForm, useSelector } from "@tanstack/react-form";
+import { revalidateLogic, useSelector } from "@tanstack/react-form";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { PasswordField } from "#/components/form/password-field/password-field.tsx";
 import { PasswordRequirements } from "#/components/form/password-requirements/password-requirements.tsx";
+import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
+import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
+import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
-import { Button } from "#/components/ui/button.tsx";
 import { useChangePassword } from "#/lib/apis/auth/change-password.api.ts";
-import { getFieldErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
-import { FormDialog } from "#/routes/_app/-components/form-dialog/form-dialog.tsx";
+import { isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
+import { useReloadUnconfirmedFeedback } from "#/routes/_app/account/-hooks/use-reload-unconfirmed-feedback.tsx";
 import { changePasswordFormSchema } from "#/routes/_app/account/-schemas/change-password-form.schema.ts";
 
 // Native uncertainty locks this form; its only recovery checks the current session through reload.
-export const ChangePasswordDialog = NiceModal.create((dialog: TableDialogProps) => {
+export function ChangePasswordDialog({ onAcknowledged }: Pick<TableDialogProps, "onAcknowledged">) {
   const { t } = useTranslation(["account", "common"]);
   const change = useChangePassword();
+  const unconfirmedFeedback = useReloadUnconfirmedFeedback();
   const [isUnconfirmed, setIsUnconfirmed] = useState(false);
-  const form = useForm({
+  const form = useTenonDialogForm({
     defaultValues: { currentPassword: "", newPassword: "", confirmPassword: "" },
     validationLogic: revalidateLogic(),
     validators: { onDynamic: changePasswordFormSchema },
+    errorFields: { INVALID_PASSWORD: "currentPassword" },
+    onSubmit: async ({ value }) => {
+      try {
+        await change.mutateAsync({
+          currentPassword: value.currentPassword,
+          newPassword: value.newPassword,
+        });
+        onAcknowledged?.({ message: t("security.changed") });
+      } catch (error) {
+        if (isUnconfirmedWrite(error)) {
+          setIsUnconfirmed(true);
+        }
+        throw error;
+      }
+    },
   });
   const newPassword = useSelector(form.store, (state) => state.values.newPassword);
-  const isSubmitting = useSelector(form.store, (state) => state.isSubmitting);
+  const { TenonFormInput } = useTenonFormFields(form);
   return (
-    <FormDialog
-      {...dialog}
+    <TenonDialogForm
       form={form}
       title={t("security.dialogTitle")}
       description={t("security.dialogDescription")}
       submitLabel={t("security.changePassword")}
       submitDisabled={isUnconfirmed}
-      fieldErrors={{ INVALID_PASSWORD: "currentPassword" }}
-      unconfirmedFeedback={{
-        message: t("common:errors.writeUnconfirmed"),
-        recovery: (
-          <Button type="button" variant="link" onClick={() => window.location.reload()}>
-            {t("common:navigation.reload")}
-          </Button>
-        ),
-      }}
-      onSubmit={async (value, acknowledge) => {
-        try {
-          await change.mutateAsync({
-            currentPassword: value.currentPassword,
-            newPassword: value.newPassword,
-          });
-          acknowledge({ message: t("security.changed") });
-        } catch (error) {
-          if (isUnconfirmedWrite(error)) {
-            setIsUnconfirmed(true);
-          }
-          throw error;
-        }
-      }}
+      unconfirmedFeedback={unconfirmedFeedback}
     >
-      <form.Field name="currentPassword">
-        {(field) => (
-          <PasswordField
-            label={t("common:fields.currentPassword")}
-            value={field.state.value}
-            onValueChange={field.handleChange}
-            onBlur={field.handleBlur}
-            autoComplete="current-password"
-            enterKeyHint="next"
-            disabled={isSubmitting}
-            error={getFieldErrorMessage(field.state.meta.errors, t)}
-          />
-        )}
-      </form.Field>
-      <form.Field name="newPassword">
-        {(field) => (
-          <PasswordField
-            label={t("common:fields.newPassword")}
-            value={field.state.value}
-            onValueChange={field.handleChange}
-            onBlur={field.handleBlur}
-            autoComplete="new-password"
-            enterKeyHint="next"
-            disabled={isSubmitting}
-            error={getFieldErrorMessage(field.state.meta.errors, t)}
-            description={<PasswordRequirements password={newPassword} />}
-          />
-        )}
-      </form.Field>
-      <form.Field name="confirmPassword">
-        {(field) => (
-          <PasswordField
-            label={t("common:fields.confirmPassword")}
-            value={field.state.value}
-            onValueChange={field.handleChange}
-            onBlur={field.handleBlur}
-            autoComplete="new-password"
-            enterKeyHint="go"
-            disabled={isSubmitting}
-            error={getFieldErrorMessage(field.state.meta.errors, t)}
-          />
-        )}
-      </form.Field>
-    </FormDialog>
+      <TenonFormInput
+        name="currentPassword"
+        label={t("common:fields.currentPassword")}
+        type="password"
+        required
+        autoComplete="current-password"
+        slotProps={{ control: { enterKeyHint: "next" } }}
+      />
+      <TenonFormInput
+        name="newPassword"
+        label={t("common:fields.newPassword")}
+        type="password"
+        required
+        autoComplete="new-password"
+        description={<PasswordRequirements password={newPassword} />}
+        slotProps={{ control: { enterKeyHint: "next" } }}
+      />
+      <TenonFormInput
+        name="confirmPassword"
+        label={t("common:fields.confirmPassword")}
+        type="password"
+        required
+        autoComplete="new-password"
+        slotProps={{ control: { enterKeyHint: "go" } }}
+      />
+    </TenonDialogForm>
   );
-});
+}

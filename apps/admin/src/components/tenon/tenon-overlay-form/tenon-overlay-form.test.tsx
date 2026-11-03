@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, StrictMode, useEffect, useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import { act, StrictMode, useEffect, useMemo, useRef, useState } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
@@ -28,6 +28,7 @@ import { TENON_ERRORS, TenonCommunicationException, TenonRemoteException } from 
 import { TenonOverlayInteractionContext } from "./hooks/use-tenon-overlay-interaction.ts";
 import type {
   TenonOverlayCloseReason,
+  TenonOverlayFormActions,
   TenonOverlayInteraction,
 } from "./types/tenon-overlay-form.types.ts";
 
@@ -51,6 +52,8 @@ let native: {
   setName: (name: string) => void;
 };
 let readInventory: () => Inventory;
+// Actions a business kept from the editing step, which outlive the form they submitted.
+let heldActions: Pick<TenonOverlayFormActions<Model>, "submitAction" | "resetAction"> | undefined;
 let root: ReturnType<typeof createRoot> | undefined;
 // A validator that throws until a test repairs it.
 let isValidatorBroken = false;
@@ -99,6 +102,8 @@ type EditorProps = {
   disabled?: boolean;
   showReset?: boolean;
   submitDisabled?: boolean;
+  submitTone?: ComponentProps<typeof TenonDialogForm>["submitTone"];
+  unconfirmedFeedback?: ComponentProps<typeof TenonDialogForm>["unconfirmedFeedback"];
   isNameRequired?: boolean;
   hasBusinessActions?: boolean;
   hasPortal?: boolean;
@@ -111,6 +116,8 @@ function Editor({
   disabled,
   showReset,
   submitDisabled,
+  submitTone,
+  unconfirmedFeedback,
   isNameRequired = false,
   hasBusinessActions = false,
   hasPortal = false,
@@ -139,6 +146,8 @@ function Editor({
       disabled={disabled}
       showReset={showReset}
       submitDisabled={submitDisabled}
+      submitTone={submitTone}
+      unconfirmedFeedback={unconfirmedFeedback}
       discardTitle={discardTitle}
       renderActions={
         hasBusinessActions
@@ -244,6 +253,92 @@ function RevealEditor({ revealErrorsOnOpen }: { revealErrorsOnOpen: boolean }) {
       />
       <TenonFormInput name="note" label="Note" hidden />
     </TenonDialogForm>
+  );
+}
+
+// A password member under the overlay's pending lock.
+function PasswordEditor() {
+  const form = useTenonDialogForm({
+    defaultValues: { password: "Secret" },
+    onSubmit: () => respond({ value: DEFAULTS, reset: () => undefined }),
+  });
+  const { TenonFormInput } = useTenonFormFields(form);
+  return (
+    <TenonDialogForm form={form} title="Change password">
+      <TenonFormInput name="password" label="Password" type="password" />
+    </TenonDialogForm>
+  );
+}
+
+// A result step: the awaited save sets its state and keeps the overlay open, as credentials do.
+function ResultEditor({
+  renderResult = (name) => <p data-result="">Saved {name}</p>,
+  absentResult,
+  cancelLabel,
+  hasBusinessActions = false,
+}: {
+  renderResult?: (name: string) => ReactNode;
+  absentResult?: null | false;
+  cancelLabel?: string;
+  hasBusinessActions?: boolean;
+}) {
+  const [issued, setIssued] = useState<string>();
+  const form = useTenonDialogForm({
+    defaultValues: DEFAULTS,
+    onSubmit: async ({ value }) => {
+      setIssued(value.name);
+      await respond({ value, reset: () => form.reset() });
+      return false;
+    },
+  });
+  useEffect(() => {
+    native = {
+      read: () => form.store.get().values,
+      attempts: () => form.store.get().submissionAttempts,
+      setName: (name) => form.setFieldValue("name", name),
+    };
+  }, [form]);
+  const { TenonFormInput } = useTenonFormFields(form);
+  return (
+    <TenonDialogForm
+      form={form}
+      title={issued ? "Saved item" : "Edit item"}
+      cancelLabel={cancelLabel}
+      showReset
+      resultContent={issued ? renderResult(issued) : absentResult}
+      renderActions={
+        hasBusinessActions
+          ? ({ cancel, submit, submitAction, resetAction }) => (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    heldActions = { submitAction, resetAction };
+                  }}
+                >
+                  Business action
+                </button>
+                {cancel}
+                {submit}
+              </>
+            )
+          : undefined
+      }
+    >
+      <TenonFormInput name="name" label="Name" />
+    </TenonDialogForm>
+  );
+}
+// A result child that focuses its own action on mount, as a credential slip does.
+function FocusedResult() {
+  const action = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    action.current?.focus();
+  }, []);
+  return (
+    <button ref={action} type="button">
+      Copy result
+    </button>
   );
 }
 
@@ -373,24 +468,21 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function mount(element: ReactNode, { withInteraction = true } = {}) {
+async function mount(element: ReactNode, { withInteraction = true, isStrict = true } = {}) {
   if (!root) {
     const container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
   }
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  await act(async () =>
-    root?.render(
-      <StrictMode>
-        <I18nextProvider i18n={createI18n()}>
-          <QueryClientProvider client={cache}>
-            {withInteraction ? <Interaction>{element}</Interaction> : element}
-          </QueryClientProvider>
-        </I18nextProvider>
-      </StrictMode>,
-    ),
+  const tree = (
+    <I18nextProvider i18n={createI18n()}>
+      <QueryClientProvider client={cache}>
+        {withInteraction ? <Interaction>{element}</Interaction> : element}
+      </QueryClientProvider>
+    </I18nextProvider>
   );
+  await act(async () => root?.render(isStrict ? <StrictMode>{tree}</StrictMode> : tree));
 }
 function button(label: string) {
   const target = [...document.querySelectorAll("button")].find(
@@ -516,6 +608,7 @@ it("warns about an unconfirmed write, focuses the warning and keeps Save availab
   await mount(<Editor />);
   await click("Save");
   expect(endings).not.toHaveBeenCalled();
+  // Exact text: without a wrapper's feedback the fixed copy gains no reference line or recovery.
   expect(message()?.textContent).toBe(UNCONFIRMED);
   expect(message()?.querySelector("svg.text-warning")).not.toBeNull();
   // The summary's refresh copy asks for something the overlay cannot offer.
@@ -528,6 +621,226 @@ it("warns about an unconfirmed write, focuses the warning and keeps Save availab
   await click("Save");
   expect(respond).toHaveBeenCalledTimes(2);
 });
+
+it("shows a wrapper's unconfirmed message and recovery in the same warning, with the same focus", async () => {
+  respond.mockRejectedValue(new TenonCommunicationException("network"));
+  const recover = vi.fn<() => void>();
+  await mount(
+    <Editor
+      unconfirmedFeedback={{
+        message: "Reload, then check Recent activity.",
+        recovery: (
+          <button type="button" onClick={recover}>
+            Reload now
+          </button>
+        ),
+      }}
+    />,
+  );
+  await click("Save");
+  expect(endings).not.toHaveBeenCalled();
+  expect(message()?.textContent).toBe("Reload, then check Recent activity.Reload now");
+  expect(message()?.querySelector("svg.text-warning")).not.toBeNull();
+  expect(document.body.textContent).not.toContain(UNCONFIRMED);
+  expect(document.body.textContent).not.toContain("Please review the form errors.");
+  await vi.waitFor(() => expect(document.activeElement).toBe(messageBox()));
+  await click("Reload now");
+  expect(recover).toHaveBeenCalledOnce();
+  // The lock stays the wrapper's own choice, through submitDisabled.
+  expect(button("Save").getAttribute("aria-disabled")).not.toBe("true");
+});
+
+it("adds no recovery action to a wrapper's unconfirmed message that has none", async () => {
+  respond.mockRejectedValue(new TenonCommunicationException("network"));
+  await mount(<Editor unconfirmedFeedback={{ message: "Check the activity first." }} />);
+  await click("Save");
+  expect(message()?.textContent).toBe("Check the activity first.");
+  expect(message()?.querySelector("button")).toBeNull();
+});
+
+it("passes submitTone to the owned submit button and keeps its busy state", async () => {
+  const save = Promise.withResolvers<false>();
+  respond.mockReturnValue(save.promise);
+  await mount(<Editor submitTone="destructive" />);
+  expect(button("Save").className).toContain("bg-destructive/10");
+  expect(button("Save").className).not.toContain("bg-primary");
+  await click("Save");
+  expect(button("Save").getAttribute("aria-busy")).toBe("true");
+  expect(button("Save").querySelector("span.invisible")?.textContent).toBe("Save");
+  expect(button("Save").querySelector("svg.animate-spin")).not.toBeNull();
+  await act(async () => save.resolve(false));
+  await act(async () => root?.unmount());
+  root = undefined;
+  await mount(<Editor />);
+  expect(button("Save").className).toContain("bg-primary");
+  expect(button("Save").className).not.toContain("bg-destructive/10");
+});
+
+it("replaces the form with resultContent, resets the native values and leaves one Done action", async () => {
+  respond.mockResolvedValue(undefined);
+  await mount(<ResultEditor />);
+  await type(input("name"), "Credential");
+  await click("Save");
+  expect(respond.mock.calls[0]?.[0].value.name).toBe("Credential");
+  const result = document.querySelector<HTMLElement>('[data-slot="overlay-form-result"]');
+  expect(result?.textContent).toBe("Saved Credential");
+  expect(result?.tabIndex).toBe(-1);
+  expect(result?.className).toContain("grid gap-5");
+  // The body keeps it; the form and its fields are gone.
+  expect(result?.parentElement?.getAttribute("data-slot")).toBe("dialog-body");
+  expect(document.querySelector("[role=dialog] form")).toBeNull();
+  expect(document.querySelector("input")).toBeNull();
+  expect(document.querySelector("[role=dialog]")?.textContent).toContain("Saved item");
+  // Credentials leave the native store, and the save never counts as a completed close.
+  expect(native.read()).toStrictEqual(DEFAULTS);
+  expect(endings).not.toHaveBeenCalled();
+  const footer = document.querySelector('[data-slot="dialog-footer"]');
+  expect(footer?.querySelectorAll("button")).toHaveLength(1);
+  expect(button("Done").getAttribute("type")).toBe("button");
+  expect(button("Done").className).toContain("border-border");
+  // The corner close stays beside it.
+  expect(document.querySelector('[role=dialog] > button[aria-label="Close"]')).not.toBeNull();
+  // The native reset runs once, so a later business write stays.
+  await act(async () => native.setName("Later"));
+  await mount(<ResultEditor />);
+  expect(document.querySelector('[data-slot="overlay-form-result"]')).not.toBeNull();
+  expect(native.read().name).toBe("Later");
+});
+
+it("uses cancelLabel for the Done action and leaves renderActions out of a result step", async () => {
+  respond.mockResolvedValue(undefined);
+  await mount(<ResultEditor hasBusinessActions cancelLabel="Finish" />);
+  expect(button("Business action")).toBeDefined();
+  await click("Save");
+  const footer = document.querySelector('[data-slot="dialog-footer"]');
+  expect([...(footer?.querySelectorAll("button") ?? [])].map((item) => item.textContent)).toEqual([
+    "Finish",
+  ]);
+});
+
+it("refuses a held submit and Reset once the result replaced the form", async () => {
+  respond.mockResolvedValue(undefined);
+  await mount(<ResultEditor hasBusinessActions />);
+  await click("Business action");
+  await type(input("name"), "Credential");
+  await click("Save");
+  expect(document.querySelector('[data-slot="overlay-form-result"]')).not.toBeNull();
+  await act(async () => native.setName("Later"));
+  const attempts = native.attempts();
+  await act(async () => heldActions?.submitAction());
+  expect(respond).toHaveBeenCalledOnce();
+  expect(native.attempts()).toBe(attempts);
+  expect(heldActions?.resetAction()).toBe(false);
+  expect(native.read().name).toBe("Later");
+});
+
+it.each([
+  ["Done", () => click("Done")],
+  ["the close button", () => click("Close")],
+  [
+    "Escape",
+    () => escape(document.querySelector('[data-slot="overlay-form-result"]') ?? overlayForm()),
+  ],
+])("closes a result step through %s without a discard prompt", async (_name, close) => {
+  respond.mockResolvedValue(undefined);
+  await mount(<ResultEditor />);
+  await type(input("name"), "Credential");
+  await click("Save");
+  // Even a value written after the reset never prompts in the result step.
+  await act(async () => native.setName("Later"));
+  await close();
+  expect(document.querySelector("[role=alertdialog]")).toBeNull();
+  expect(endings.mock.calls).toStrictEqual([["dismissed"]]);
+  await vi.waitFor(() => expect(isOpen()).toBe(false));
+  expect(document.body.textContent).not.toContain("Saved Credential");
+});
+
+it("refuses a result close while its save is still pending", async () => {
+  const save = Promise.withResolvers<void>();
+  respond.mockReturnValue(save.promise);
+  await mount(<ResultEditor />);
+  await click("Save");
+  expect(document.querySelector('[data-slot="overlay-form-result"]')).not.toBeNull();
+  expect(button("Done").disabled).toBe(true);
+  expect(button("Close").disabled).toBe(true);
+  await escape(document.querySelector('[data-slot="overlay-form-result"]') ?? overlayForm());
+  expect(endings).not.toHaveBeenCalled();
+  expect(isOpen()).toBe(true);
+  await act(async () => save.resolve());
+  expect(button("Done").disabled).toBe(false);
+  await click("Done");
+  expect(endings.mock.calls).toStrictEqual([["dismissed"]]);
+});
+
+it("keeps the result step after a later failure and still closes without a prompt", async () => {
+  respond.mockRejectedValue(new Error("Completion failed"));
+  await mount(<ResultEditor />);
+  await type(input("name"), "Credential");
+  await click("Save");
+  expect(respond).toHaveBeenCalledOnce();
+  expect(document.body.textContent).toContain("Saved Credential");
+  expect(document.querySelector("input")).toBeNull();
+  await click("Done");
+  expect(document.querySelector("[role=alertdialog]")).toBeNull();
+  expect(endings.mock.calls).toStrictEqual([["dismissed"]]);
+});
+
+// StrictMode replays a new child's effect after the shell's, which would hide this order.
+it("lets a result child's own mount focus win", async () => {
+  respond.mockResolvedValue(undefined);
+  await mount(<ResultEditor renderResult={() => <FocusedResult />} />, { isStrict: false });
+  await act(async () => button("Save").focus());
+  await click("Save");
+  await vi.waitFor(() => expect(document.activeElement).toBe(button("Copy result")));
+});
+
+it("moves focus to the result wrapper when focus was lost with the form", async () => {
+  respond.mockResolvedValue(undefined);
+  await mount(<ResultEditor />);
+  await act(async () => button("Save").focus());
+  await click("Save");
+  await vi.waitFor(() =>
+    expect(document.activeElement).toBe(
+      document.querySelector('[data-slot="overlay-form-result"]'),
+    ),
+  );
+});
+
+it("moves focus to the result wrapper when focus sits outside the popup", async () => {
+  const save = Promise.withResolvers<void>();
+  respond.mockReturnValue(save.promise);
+  const outside = document.createElement("button");
+  document.body.append(outside);
+  await mount(<ResultEditor />);
+  await act(async () => button("Save").focus());
+  // The save holds the state update back, so focus can leave before the result commits.
+  await act(async () => {
+    button("Save").click();
+    outside.focus();
+  });
+  await vi.waitFor(() =>
+    expect(document.activeElement).toBe(
+      document.querySelector('[data-slot="overlay-form-result"]'),
+    ),
+  );
+  await act(async () => save.resolve());
+});
+
+it.each([[undefined], [null], [false as const]])(
+  "treats resultContent %s as absent",
+  async (absentResult) => {
+    await mount(<ResultEditor absentResult={absentResult} />);
+    expect(document.querySelector('[data-slot="overlay-form-result"]')).toBeNull();
+    expect(input("name").value).toBe("Sam");
+    await type(input("name"), "Kept");
+    expect(native.read().name).toBe("Kept");
+    expect(button("Save").getAttribute("type")).toBe("submit");
+    expect(button("Cancel")).toBeDefined();
+    expect(button("Reset")).toBeDefined();
+    await click("Cancel");
+    expect(document.querySelector("[role=alertdialog]")).not.toBeNull();
+  },
+);
 
 it("stops draft- and validation-blocked attempts before business code and keeps them open", async () => {
   await mount(<Editor isNameRequired />);
@@ -815,6 +1128,27 @@ it("locks pending edits, popups, resubmission, Reset and close while values stay
   await act(async () => input("accepted").click());
   expect(native.read().accepted).toBe(true);
   expect(endings).not.toHaveBeenCalled();
+});
+
+it("holds a password input and its visibility button under the pending lock", async () => {
+  const save = Promise.withResolvers<false>();
+  respond.mockReturnValue(save.promise);
+  await mount(<PasswordEditor />);
+  const password = input("password");
+  await act(async () => password.focus());
+  await click("Show password");
+  expect(password.type).toBe("text");
+  await click("Save");
+  expect(button("Save").getAttribute("aria-busy")).toBe("true");
+  expect(password.disabled).toBe(false);
+  expect(password.readOnly).toBe(true);
+  // The shield reaches the button, so the shown value stays as it was while the save runs.
+  await click("Hide password");
+  expect(password.type).toBe("text");
+  await act(async () => save.resolve(false));
+  expect(password.readOnly).toBe(false);
+  await click("Hide password");
+  expect(password.type).toBe("password");
 });
 
 it("closes an open form-owned popup when pending starts", async () => {

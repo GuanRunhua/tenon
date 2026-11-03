@@ -1,99 +1,105 @@
-import NiceModal from "@ebay/nice-modal-react";
-import { revalidateLogic, useForm } from "@tanstack/react-form";
+import { revalidateLogic } from "@tanstack/react-form";
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
+import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
+import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
+import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { useResetUserPassword } from "#/lib/apis/user/reset-user-password.api.ts";
-import { FormDialog } from "#/routes/_app/-components/form-dialog/form-dialog.tsx";
 import { CredentialSlip } from "#/routes/_app/users/-components/credential-slip/credential-slip.tsx";
-import { InitialPasswordField } from "#/routes/_app/users/-components/initial-password-field/initial-password-field.tsx";
-import { SetupEmailField } from "#/routes/_app/users/-components/setup-email-field/setup-email-field.tsx";
+import { InitialPasswordControl } from "#/routes/_app/users/-components/initial-password-control/initial-password-control.tsx";
 import { useUserSetupEmail } from "#/routes/_app/users/-hooks/use-user-setup-email.ts";
-import { getUserFieldError } from "#/routes/_app/users/-utils/user-form-error.util.ts";
 import type { User } from "@tenon/contracts";
-import { resetUserPasswordInputSchema } from "@tenon/contracts/schemas";
+import {
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  resetUserPasswordInputSchema,
+} from "@tenon/contracts/schemas";
+
 const resetUserFormSchema = resetUserPasswordInputSchema.extend({
   sendSetupEmail: resetUserPasswordInputSchema.shape.sendSetupEmail.unwrap(),
 });
-// Reset owns the local credential handoff and keeps disabled targets out of setup-mail selection.
-export const ResetUserPasswordDialog = NiceModal.create(
-  ({ user, ...dialog }: TableDialogProps<{ user: User }>) => {
-    const { t } = useTranslation(["user", "common"]);
-    const reset = useResetUserPassword();
-    const mail = useUserSetupEmail(user.status);
-    const [hasCredentials, setHasCredentials] = useState(false);
-    const form = useForm({
-      defaultValues: { userId: user.id, newPassword: "", sendSetupEmail: false },
-      validationLogic: revalidateLogic(),
-      validators: { onDynamic: resetUserFormSchema },
-    });
-    return (
-      <FormDialog
-        {...dialog}
-        form={form}
-        title={t(hasCredentials ? "dialog.resetDoneTitle" : "dialog.resetTitle", {
-          name: user.name,
-        })}
-        description={
-          hasCredentials ? t("dialog.resetDoneDescription", { name: user.name }) : user.email
+// The notice's rows, which name everything a reset replaces or removes.
+const RESET_CONSEQUENCES = ["password", "twoFactor", "passkeys", "sessions"] as const;
+
+// Reset owns the local credential handoff and keeps disabled targets out of setup-mail selection. A
+// confirmed save keeps the dialog open on the credentials, which live only in this state.
+export function ResetUserPasswordDialog({
+  user,
+  onAcknowledged,
+  returnFocus,
+}: TableDialogProps<{ user: User }>) {
+  const { t } = useTranslation(["user", "common"]);
+  const reset = useResetUserPassword();
+  const mail = useUserSetupEmail(user.status);
+  const [issued, setIssued] = useState<{ password: string; sendSetupEmail: boolean }>();
+  const form = useTenonDialogForm({
+    defaultValues: { userId: user.id, newPassword: "", sendSetupEmail: false },
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: resetUserFormSchema },
+    onSubmit: async ({ value, formApi }) => {
+      const sendSetupEmail = mail.canSendEmail && value.sendSetupEmail;
+      try {
+        const output = await reset.mutateAsync({ ...value, sendSetupEmail });
+        onAcknowledged?.({
+          rowId: output.userId,
+          message: (
+            <Trans ns="user" i18nKey="feedback.resetPassword" values={{ name: user.name }} />
+          ),
+        });
+        setIssued({ password: value.newPassword, sendSetupEmail });
+        return false;
+      } catch (error) {
+        if (await mail.handleError(error)) {
+          formApi.setFieldValue("sendSetupEmail", false);
         }
-        submitLabel={t("actions.resetPassword")}
-        submitTone="destructive"
-        onSubmit={async (value, acknowledge) => {
-          const sendSetupEmail = mail.canSendEmail && value.sendSetupEmail;
-          try {
-            const output = await reset.mutateAsync({ ...value, sendSetupEmail });
-            setHasCredentials(true);
-            acknowledge({
-              rowId: output.userId,
-              message: (
-                <Trans ns="user" i18nKey="feedback.resetPassword" values={{ name: user.name }} />
-              ),
-              result: (close) => (
-                <CredentialSlip
-                  email={user.email}
-                  password={value.newPassword}
-                  sendSetupEmail={sendSetupEmail}
-                  onClose={close}
-                />
-              ),
-            });
-          } catch (error) {
-            if (await mail.handleError(error)) {
-              form.setFieldValue("sendSetupEmail", false);
-            }
-            throw error;
-          }
-        }}
+        throw error;
+      }
+    },
+  });
+  const { TenonFormItem, TenonFormCheckbox } = useTenonFormFields(form);
+  return (
+    <TenonDialogForm
+      form={form}
+      title={t(issued ? "dialog.resetDoneTitle" : "dialog.resetTitle", { name: user.name })}
+      description={issued ? t("dialog.resetDoneDescription", { name: user.name }) : user.email}
+      submitLabel={t("actions.resetPassword")}
+      submitTone="destructive"
+      finalFocus={returnFocus}
+      resultContent={issued && <CredentialSlip {...issued} email={user.email} />}
+    >
+      <FormMessage tone="warning" className="mb-0">
+        <span className="grid gap-1">
+          <span className="font-medium">{t("dialog.resetNotice.intro", { name: user.name })}</span>
+          {RESET_CONSEQUENCES.map((consequence) => (
+            <span key={consequence} className="ms-4 list-item list-disc">
+              {t(`dialog.resetNotice.${consequence}`)}
+            </span>
+          ))}
+        </span>
+      </FormMessage>
+      <TenonFormItem
+        name="newPassword"
+        label={t("common:credentials.password")}
+        required
+        description={t("password.rule", { min: PASSWORD_MIN_LENGTH, max: PASSWORD_MAX_LENGTH })}
       >
-        <FormMessage tone="info" className="mb-0">
-          {t("dialog.resetNotice", { name: user.name })}
-        </FormMessage>
-        <form.Field name="newPassword">
-          {(field) => (
-            <InitialPasswordField
-              value={field.state.value}
-              onValueChange={field.handleChange}
-              onBlur={field.handleBlur}
-              error={getUserFieldError(field.state.meta.errors, t)}
-              disabled={reset.isPending}
-            />
-          )}
-        </form.Field>
-        {mail.canSendEmail && (
-          <form.Field name="sendSetupEmail">
-            {(field) => (
-              <SetupEmailField
-                checked={field.state.value}
-                onChange={field.handleChange}
-                errors={field.state.meta.errors}
-              />
-            )}
-          </form.Field>
+        {({ field, controlProps }) => (
+          <InitialPasswordControl
+            {...controlProps}
+            value={field.state.value}
+            onValueChange={field.handleChange}
+            onBlur={field.handleBlur}
+          />
         )}
-      </FormDialog>
-    );
-  },
-);
+      </TenonFormItem>
+      {mail.canSendEmail && (
+        <TenonFormCheckbox name="sendSetupEmail" label={t("setupEmail.label")}>
+          {t("setupEmail.help")}
+        </TenonFormCheckbox>
+      )}
+    </TenonDialogForm>
+  );
+}

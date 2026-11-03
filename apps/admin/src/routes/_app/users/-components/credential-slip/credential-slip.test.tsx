@@ -37,12 +37,7 @@ async function mount(language = "en") {
   await act(async () =>
     root?.render(
       <I18nextProvider i18n={i18n}>
-        <CredentialSlip
-          email="new@example.test"
-          password={PASSWORD}
-          sendSetupEmail={false}
-          onClose={() => {}}
-        />
+        <CredentialSlip email="new@example.test" password={PASSWORD} sendSetupEmail={false} />
       </I18nextProvider>,
     ),
   );
@@ -72,6 +67,9 @@ it("focuses the labelled copy action and opens a selected manual copy above the 
   const container = await mount();
   const copy = document.activeElement;
   expect(copy?.textContent).toBe("Copy sign-in details");
+  // Copy is the slip's primary action; the overlay's footer owns closing, so the slip has no Done.
+  expect(copy?.className).toContain("bg-primary");
+  expect(container.querySelectorAll("dl ~ * button")).toHaveLength(1);
   await act(async () => (copy instanceof HTMLButtonElement ? copy.click() : undefined));
   expect(writeText).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(PASSWORD));
   const fallback = container.querySelector("textarea");
@@ -80,6 +78,6 @@ it("focuses the labelled copy action and opens a selected manual copy above the 
   expect(fallback?.value).toContain(`Initial password: ${PASSWORD}`);
   expect(document.activeElement).toBe(fallback);
   expect(fallback?.selectionEnd).toBe(fallback?.value.length);
-  // The manual copy sits in the dialog body, before the footer that holds the actions.
+  // The manual copy sits in the dialog body, directly above the copy action.
   expect(fallback?.closest("div.empty\\:hidden")?.nextElementSibling?.contains(copy)).toBe(true);
 });

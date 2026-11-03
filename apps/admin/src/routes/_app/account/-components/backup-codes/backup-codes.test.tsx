@@ -27,7 +27,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function mount(onDone: () => void = () => {}) {
+async function mount() {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   await i18n.loadNamespaces("account");
   const container = document.createElement("div");
@@ -36,7 +36,7 @@ async function mount(onDone: () => void = () => {}) {
   await act(async () =>
     root?.render(
       <I18nextProvider i18n={i18n}>
-        <BackupCodes codes={CODES} onDone={onDone} />
+        <BackupCodes codes={CODES} />
       </I18nextProvider>,
     ),
   );
@@ -51,6 +51,16 @@ function button(label: string) {
   }
   return element;
 }
+
+it("focuses a primary copy action beside an outline download and leaves closing to its dialog", async () => {
+  await mount();
+  const copy = button("Copy codes");
+  expect(document.activeElement).toBe(copy);
+  expect(copy.className).toContain("bg-primary");
+  expect(button("Download .txt").className).toContain("border-border");
+  expect(document.querySelectorAll("button")).toHaveLength(2);
+  expect(document.querySelector('[data-slot="dialog-footer"]')).toBeNull();
+});
 
 it("swaps the copy action to Copied and announces it, keeping download beside it", async () => {
   const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue();
@@ -83,7 +93,7 @@ it("recovers a denied clipboard copy with selected, read-only codes and an annou
     document.getElementById(fallback?.getAttribute("aria-describedby") ?? "")?.textContent,
   ).toBe(hint);
   expect(document.querySelector('[aria-live="polite"]')?.textContent).toBe(hint);
-  // The manual copy opens below the actions, before the dialog footer.
+  // The manual copy opens below the actions, inside the dialog body.
   expect(fallback?.closest("div.empty\\:hidden")?.previousElementSibling?.textContent).toContain(
     "Download .txt",
   );
@@ -104,10 +114,7 @@ it.each(DOWNLOAD_STATES)(
       },
     );
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-    await mount(() => {
-      root?.unmount();
-      root = undefined;
-    });
+    await mount();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     await act(async () => button("Download .txt").click());
     expect(revokeObjectURL).not.toHaveBeenCalled();
@@ -131,7 +138,8 @@ it.each(DOWNLOAD_STATES)(
     await loaded;
     expect(reader.result).toBe(CODES.join("\n") + "\n");
     if (state === "closed") {
-      await act(async () => button("Done").click());
+      await act(async () => root?.unmount());
+      root = undefined;
     }
     expect(document.querySelector("button") === null).toBe(state === "closed");
     await vi.advanceTimersByTimeAsync(999);

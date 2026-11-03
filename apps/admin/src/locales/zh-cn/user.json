@@ -49,7 +49,13 @@
     "renameTitle": "改名",
     "renameDescription": "修改 {{email}} 显示的姓名。",
     "resetTitle": "重设 {{name}} 的登录方式",
-    "resetNotice": "此操作会将 {{name}} 的密码替换为初始密码，清除两步验证和备用码，删除其通行密钥，并立即登出所有设备。下次登录时必须设置新密码。",
+    "resetNotice": {
+      "intro": "重设 {{name}} 的登录方式后：",
+      "password": "密码替换为初始密码，下次登录时必须设置新密码",
+      "twoFactor": "两步验证和备用码被清除",
+      "passkeys": "通行密钥被删除",
+      "sessions": "所有设备立即登出"
+    },
     "createdTitle": "已创建用户",
     "resetDoneTitle": "已重设登录方式",
     "createdDescription": "把登录信息交给 {{name}}。",

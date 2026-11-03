@@ -193,6 +193,10 @@ type InputTopLevelKey = "placeholder" | "autoComplete" | "maxLength" | "autoFocu
 export type TenonFormInputProps = Pick<InputProps, InputTopLevelKey> & {
   // Numbers belong to NumberInput, so Input keeps the text-entry types.
   type?: "text" | "email" | "password" | "url" | "tel" | "search";
+  // With type="password": whether the value shows, held by the input unless the page passes it, and
+  // each toggle of its show and hide button.
+  passwordVisible?: boolean;
+  onPasswordVisibleChange?: (isVisible: boolean) => void;
   slotProps?: { control?: Omit<InputProps, TenonOwnedControlKey | InputTopLevelKey | "type"> };
 };
 

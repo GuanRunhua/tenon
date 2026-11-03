@@ -69,6 +69,32 @@ function ItemEditor({ className }: { className?: string }) {
   );
 }
 
+// The shared additions: a toned submit, its own unconfirmed copy and a result step.
+function ResultDrawer() {
+  const [isApplied, setIsApplied] = useState(false);
+  const form = useTenonDrawerForm({
+    defaultValues: ITEM,
+    onSubmit: async ({ value }) => {
+      await respond(value);
+      setIsApplied(true);
+      return false;
+    },
+  });
+  const { TenonFormInput } = useTenonFormFields(form);
+  return (
+    <TenonDrawerForm
+      form={form}
+      title="Edit item"
+      submitLabel="Apply"
+      submitTone="destructive"
+      unconfirmedFeedback={{ message: "Check your activity first." }}
+      resultContent={isApplied && <p>Applied</p>}
+    >
+      <TenonFormInput name="label" label="Label" />
+    </TenonDrawerForm>
+  );
+}
+
 // Only a drawer form fits TenonDrawerForm.
 function Mismatched() {
   const form = useTenonDialogForm({ defaultValues: ITEM, onSubmit: () => undefined });
@@ -201,6 +227,29 @@ it("words an unconfirmed write for the panel", async () => {
     "This change may already be saved. Close this panel and check the list before saving again.",
   );
   await vi.waitFor(() => expect(document.activeElement).toBe(message));
+});
+
+it("takes a submit tone, unconfirmed copy and a result step in the panel's own parts", async () => {
+  respond.mockRejectedValueOnce(new TenonCommunicationException("timeout"));
+  await mount(<ResultDrawer />);
+  expect(button("Apply").className).toContain("bg-destructive/10");
+  await act(async () => button("Apply").click());
+  expect(document.querySelector('[data-slot="overlay-form-message"] p')?.textContent).toBe(
+    "Check your activity first.",
+  );
+  await type(input("label"), "Changed");
+  await act(async () => button("Apply").click());
+  const result = document.querySelector('[data-slot="overlay-form-result"]');
+  expect(result?.textContent).toBe("Applied");
+  expect(result?.parentElement?.getAttribute("data-slot")).toBe("sheet-body");
+  expect(document.querySelector("[role=dialog] form")).toBeNull();
+  const footer = document.querySelector('[data-slot="sheet-footer"]');
+  expect([...(footer?.querySelectorAll("button") ?? [])].map((item) => item.textContent)).toEqual([
+    "Done",
+  ]);
+  await act(async () => button("Done").click());
+  expect(document.querySelector("[role=alertdialog]")).toBeNull();
+  expect(endings.mock.calls).toStrictEqual([["dismissed"]]);
 });
 
 it("rejects a dialog form as a configuration error", async () => {

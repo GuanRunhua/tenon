@@ -9,6 +9,7 @@ import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-s
 import { Button } from "#/components/ui/button.tsx";
 import { useEnableUser } from "#/lib/apis/user/enable-user.api.ts";
 import { useRestoreUser } from "#/lib/apis/user/restore-user.api.ts";
+import { createDialogOpener } from "#/routes/_app/-factories/dialog-opener.factory.tsx";
 import { userTableConfig } from "#/routes/_app/-instances/user-table-config.instance.ts";
 import { requirePermission } from "#/routes/_app/-utils/require-permission.util.ts";
 import type { User } from "@tenon/contracts";
@@ -26,6 +27,8 @@ import { RevokeUserSessionsDialog } from "./-components/revoke-user-sessions-dia
 import { SendUserSetupEmailDialog } from "./-components/send-user-setup-email-dialog/send-user-setup-email-dialog.tsx";
 import { UserTable } from "./-components/user-table/user-table.tsx";
 import type { UserMenuOperation } from "./-utils/user-menu-items.util.ts";
+
+const openResetUserPasswordDialog = createDialogOpener(ResetUserPasswordDialog);
 
 export const Route = createFileRoute("/_app/users/")({
   validateSearch: userTableConfig.searchSchema,
@@ -53,7 +56,7 @@ function UsersPage() {
         void actions.open(RenameUserDialog, { user });
         break;
       case "resetPassword":
-        void actions.open(ResetUserPasswordDialog, { user });
+        void actions.openWith(openResetUserPasswordDialog, { user });
         break;
       case "setRoles":
         void actions.open(AssignUserRolesDialog, { user });
