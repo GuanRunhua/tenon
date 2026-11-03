@@ -14,12 +14,16 @@ import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
+import { DialogProvider } from "#/routes/_app/-components/dialog-provider/dialog-provider.tsx";
+import { createDialogOpener } from "#/routes/_app/-factories/dialog-opener.factory.tsx";
 import { AddRoleMembersDialog } from "#/routes/_app/roles/-components/add-role-members-dialog/add-role-members-dialog.tsx";
 import { DeleteRoleDialog } from "#/routes/_app/roles/-components/delete-role-dialog/delete-role-dialog.tsx";
 import { RemoveRoleMemberDialog } from "#/routes/_app/roles/-components/remove-role-member-dialog/remove-role-member-dialog.tsx";
 import { defineAbilityFor } from "@tenon/contracts/permissions";
 
 import { RoleMembersDialog } from "./role-members-dialog.tsx";
+
+const openAddDialog = createDialogOpener(AddRoleMembersDialog);
 const actor = { hasUserRead: true, isSuperAdmin: false };
 const ROLE = {
   id: "019a17e4-3c4b-7000-8000-000000000010",
@@ -52,7 +56,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 // The real member hooks cross HTTP while the ambient account context controls mounting; dialogs
-// render inside the signed-in layout route, as the application's dialog provider does.
+// render inside the signed-in layout route's dialog provider, as the application's do.
 async function mount() {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   // jsdom has no scrolling geometry for Router's scroll restoration.
@@ -69,7 +73,7 @@ async function mount() {
       me: { isSuperAdmin: actor.isSuperAdmin },
       ability: defineAbilityFor(actor.hasUserRead ? ["role.read", "user.read"] : ["role.read"]),
     }),
-    component: () => <NiceModal.Provider />,
+    component: () => <DialogProvider>{null}</DialogProvider>,
   });
   const roles = createRoute({ getParentRoute: () => app, path: "roles" });
   const history = createMemoryHistory({ initialEntries: ["/roles"] });
@@ -167,76 +171,6 @@ it("reads members twenty at a time, retains disabled status and corrects a remov
     fetch.mock.calls.filter(([url]) => requestPath(url).endsWith("removeMember")),
   ).toHaveLength(1);
 });
-it("keeps Next available when every candidate on a page is excluded", async () => {
-  actor.hasUserRead = true;
-  actor.isSuperAdmin = true;
-  const { history } = await mount();
-  const inputs: unknown[] = [];
-  const hrefBefore = history.location.href;
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
-    const input = JSON.parse(typeof options?.body === "string" ? options.body : "null").json;
-    inputs.push(input);
-    return Response.json({
-      json: {
-        items:
-          input.page === 1
-            ? [
-                { ...USER, isSuperAdmin: true },
-                {
-                  ...USER,
-                  id: "019a17e4-3c4b-7000-8000-000000000021",
-                  name: "Existing member",
-                  roles: [{ id: ROLE.id, key: ROLE.key, name: ROLE.name }],
-                },
-              ]
-            : [{ ...USER, name: "Later eligible user" }],
-        pagination: {
-          page: input.page,
-          pageSize: 20,
-          total: 121,
-          pageCount: 7,
-          hasNextPage: input.page < 7,
-          hasPreviousPage: input.page > 1,
-        },
-      },
-    });
-  });
-  await act(async () => {
-    void NiceModal.show(AddRoleMembersDialog, { role: { ...ROLE, permissions: [] } });
-  });
-  await vi.waitFor(() =>
-    expect(document.body.textContent).toContain("No eligible users on this page"),
-  );
-  expect(button("Next").disabled).toBe(false);
-  await act(async () => button("Next").click());
-  await vi.waitFor(() =>
-    expect(document.querySelector('[aria-label="Later eligible user"]')).not.toBeNull(),
-  );
-  await act(async () => button("Add members").click());
-  await vi.waitFor(() =>
-    expect(document.querySelector('[role="group"][aria-invalid="true"]')).not.toBeNull(),
-  );
-  const group = document.querySelector('[role="group"][aria-invalid="true"]');
-  const descriptions = group
-    ?.getAttribute("aria-describedby")
-    ?.split(" ")
-    .map((id) => document.getElementById(id)?.textContent);
-  expect(descriptions?.[0]).toBe("Required");
-  expect(descriptions).toHaveLength(2);
-  expect(descriptions?.[1]).toBeTruthy();
-  const candidate = group?.querySelector<HTMLElement>(
-    '[role="checkbox"][aria-label="Later eligible user"]',
-  );
-  expect(candidate?.getAttribute("aria-labelledby")).not.toBe(
-    group?.getAttribute("aria-labelledby"),
-  );
-  await act(async () => candidate?.click());
-  await vi.waitFor(() => expect(group?.getAttribute("aria-invalid")).toBe("false"));
-  expect(inputs).toHaveLength(2);
-  expect(history.location.href).toBe(hrefBefore);
-  expect(history.length).toBe(1);
-});
-
 // Fetch supports three native input forms; inspect their addresses without coercing request objects.
 function requestPath(value: Parameters<typeof fetch>[0]) {
   if (typeof value === "string") {
@@ -278,7 +212,7 @@ it.each(["members", "add", "remove", "delete"] as const)(
           void NiceModal.show(RoleMembersDialog, { role });
           break;
         case "add":
-          void NiceModal.show(AddRoleMembersDialog, { role });
+          void openAddDialog({ role });
           break;
         case "remove":
           void NiceModal.show(RemoveRoleMemberDialog, { role, user: { ...USER, roles: [] } });

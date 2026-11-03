@@ -191,10 +191,9 @@ it("keeps the header and actions outside the scrolling body of a centered 480px 
   await vi.waitFor(() => expect(document.activeElement).toBe(field("name")));
 });
 
-// The body-padding recipe pads the explicit body once and leaves the Tenon form's own parts alone,
-// while a plain form's direct parts keep their padding.
+// The body-padding recipe pads the explicit body once and leaves the Tenon form's own parts alone.
 it.each([
-  ["section", ["dialog-body", "legacy-body", "legacy-footer"]],
+  ["section", ["dialog-body"]],
   ["default", []],
 ])("pads only the business body with body padding %s", async (padding, expected) => {
   const css = readFileSync("src/styles/appearance.css", "utf8");
@@ -207,21 +206,37 @@ it.each([
       <Editor />
     </Interaction>,
   );
-  const legacy = document.createElement("div");
-  legacy.dataset.slot = "dialog-content";
-  legacy.innerHTML =
-    '<form><div data-legacy="legacy-body"></div><div data-legacy="legacy-footer"></div></form>';
-  document.body.append(legacy);
   document.documentElement.dataset.dialogBodyPadding = padding;
   try {
     const padded = [...document.querySelectorAll<HTMLElement>(selector)].map(
-      (element) => element.dataset.legacy ?? element.dataset.slot,
+      (element) => element.dataset.slot,
     );
     expect(padded).toStrictEqual(expected);
     expect(popup().querySelector("form > div")).not.toBeNull();
   } finally {
     delete document.documentElement.dataset.dialogBodyPadding;
   }
+});
+
+// Sticky content offsets by the body's top padding, so the preset that changes the padding also
+// sets the property the body pads its top with.
+it("pads the body's top through the property the body-padding preset sets", async () => {
+  const css = readFileSync("src/styles/appearance.css", "utf8");
+  const declarations = /:root\[data-dialog-body-padding="section"\][^{]+\{([^}]+)\}/.exec(css)?.[1];
+  expect(declarations).toContain("--dialog-body-padding-top: 1.5rem;");
+  expect(declarations).toContain("padding: 1.5rem;");
+  await mount(
+    <Interaction>
+      <Editor />
+    </Interaction>,
+  );
+  const body = popup().querySelector<HTMLElement>('[data-slot="dialog-body"]');
+  expect(body?.className.split(" ")).toEqual(
+    expect.arrayContaining([
+      "pt-(--dialog-body-padding-top)",
+      "[--dialog-body-padding-top:--spacing(5)]",
+    ]),
+  );
 });
 
 it("localizes the close button and default actions", async () => {

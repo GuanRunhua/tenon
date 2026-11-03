@@ -6,7 +6,7 @@ Apply when changing `useTenonForm`, the per-form feedback runtime (`utils/server
 
 ## 2. Signatures
 
-- `useTenonForm(options)`: the input is native options plus `errorFields` and `onSubmitMeta`; the result is the unchanged native `ReactFormExtendedApi<…, TenonManagedSubmitMeta<Data>>`. The managed `onSubmit` receives `meta: { data, reportFailure }`, and `data` is exactly `undefined` when absent. `createManagedFormOptions` is kit-internal.
+- `useTenonForm(options)`: the input is native options plus `errorFields` and `onSubmitMeta`; the result is the unchanged native `ReactFormExtendedApi<…, TenonManagedSubmitMeta<Data>>`. An `errorFields` value is a field name or a resolver `(error: TenonRemoteException) => name | undefined`. The managed `onSubmit` receives `meta: { data, reportFailure }`, and `data` is exactly `undefined` when absent. `createManagedFormOptions` is kit-internal.
 - `getServerFeedback(form)`, keyed by `form.store`:
   - `manage(port)` runs from the hook's layout effect.
   - `begin()` returns `{ submission, isCurrent(), hasCapturedFailure() }`, or `undefined` for an unmanaged form.
@@ -23,7 +23,8 @@ Apply when changing `useTenonForm`, the per-form feedback runtime (`utils/server
 
 - Never read `form.options`. Native `useForm` returns a one-time spread copy (`@tanstack/react-form` 1.33.5 `useForm.tsx:228-247`), so its `options` stay at the first render, while the real FormApi gets `update(opts)` every commit. The latest `onSubmitMeta` and `errorFields` reach `begin()` only through the port.
 - Every `begin()` builds a fresh `{ data, reportFailure }`. The wrapped `onSubmit` identifies its attempt by that `reportFailure`. An attempt retired by a newer attempt, a reset or owner unmount fails `enter()` and never reaches business code; its late failure is dropped.
-- Server issues never enter native `errorMap`/`onServer`; member draft messages stay in `errorMap.onSubmit`.
+- `publishFailure` resolves a code's binding once, when the failure is published: a resolver reads the failure's data, such as a name collision's locale, and its result passes the same registered-field check as a plain name. The issue then behaves like any bound one: its row turns invalid and a relevant edit retires it. A resolver that returns `undefined` or an unregistered name leaves the failure at form level. A resolver validates the data it reads, since `error.data` is unknown.
+- Server issues never enter native `errorMap`/`onServer`; member draft messages stay in `errorMap.onSubmit`. A wrapper that reacts to a failure, such as opening the collapsed panel that holds its field, does so by error code in its `onSubmit` catch before rethrowing, not by selecting native `fieldMeta`.
   - A relevant field edit permanently retires that field's issue, and a revert does not restore it.
   - Relevant means the value at the issue's path changed. Each values snapshot is diffed structurally into terminal changed paths, independent of which fields were registered then. A change at the path, inside it or at an ancestor counts; a sibling or another array item does not, and a resized array or a missing key counts at that path. The same test drops the live request's issues and retires displayed ones.
   - Form-level issues survive unrelated edits until the next managed attempt or a real reset.
@@ -53,6 +54,7 @@ Apply when changing `useTenonForm`, the per-form feedback runtime (`utils/server
 ## 6. Tests Required
 
 - Re-render tests changing `onSubmitMeta` and `errorFields`, through both Form submit and `useTenonFormFeedback.submit`. They must fail when the options are frozen at the first render.
+- A resolver binding lands on the field it names, an edit retires it, and an `undefined` result stays at form level (`server-feedback.util.test.ts`).
 - Falsifiable type negatives in `hooks/use-tenon-form.test.tsx` (each fails without its directive), plus the emitted-declaration consumer.
 - Draft notification tests assert a revision advance or subscribed workflow eligibility after each real source mutation/retirement, not only `hasAnyDraft()` (which directly reads the probe and can hide missing notifications). Cover numeric reversion then unfinished text, popup-only Time/DateTime changes, every Tag Escape/Clear/blur/pagehide/hidden/reset route, binding replacement, two Forms and StrictMode without metadata-driven revision loops.
 - Mounted lifecycle cases:

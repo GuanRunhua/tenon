@@ -202,6 +202,39 @@ it("binds semantic codes only to registered fields, so an unregistered target st
   expect(harness.formErrors()).toStrictEqual([failure]);
 });
 
+it("binds a code through a resolver reading the failure, and an edit retires that issue", async () => {
+  let failure = new TenonRemoteException({
+    ...TENON_ERRORS.ROLE_NAME_TAKEN,
+    data: { locale: "en" },
+  });
+  const harness = createHarness({
+    write: () => {
+      throw failure;
+    },
+    // The locale names the field; a locale with no field leaves the failure at form level.
+    errorFields: {
+      ROLE_NAME_TAKEN: (error) => {
+        const data = TENON_ERRORS.ROLE_NAME_TAKEN.data.safeParse(error.data);
+        return data.success && data.data.locale === "en" ? "name" : undefined;
+      },
+    },
+  });
+  await harness.submit();
+  expect(harness.fields()).toStrictEqual({ name: [failure] });
+  expect(harness.formErrors()).toStrictEqual([]);
+  harness.form.setFieldValue("email", "other@example.test");
+  expect(harness.fields()).toStrictEqual({ name: [failure] });
+  harness.form.setFieldValue("name", "Alex");
+  expect(harness.fields()).toStrictEqual({});
+  failure = new TenonRemoteException({
+    ...TENON_ERRORS.ROLE_NAME_TAKEN,
+    data: { locale: "zh-CN" },
+  });
+  await harness.submit();
+  expect(harness.fields()).toStrictEqual({});
+  expect(harness.formErrors()).toStrictEqual([failure]);
+});
+
 it("captures automatic and explicit failures with business metadata under data", async () => {
   const seen: Submission["meta"][] = [];
   const communication = new TenonCommunicationException("network");

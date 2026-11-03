@@ -1,6 +1,7 @@
 import { RiCloseLine, RiSearchLine } from "@remixicon/react";
 import { cn } from "cn";
 import { useId, useLayoutEffect, useRef, useState } from "react";
+import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
@@ -27,10 +28,22 @@ import type { Permission } from "@tenon/contracts/permissions";
 
 import { PermissionRow } from "./components/permission-row/permission-row.tsx";
 
-type PermissionFieldsProps = { value: Permission[]; onChange: (value: Permission[]) => void };
+type PermissionFieldsProps = Pick<
+  ComponentProps<"div">,
+  "id" | "aria-labelledby" | "aria-describedby" | "aria-invalid"
+> & { value: Permission[]; onChange: (value: Permission[]) => void };
 type PermissionModule = Permission extends `${infer Module}.${string}` ? Module : never;
 // Navigation and filtering remain local UI state; only explicit selection changes the role draft.
-export function PermissionFields({ value, onChange }: PermissionFieldsProps) {
+// The editor is the control a TenonFormItem renders, so its labelled group takes a failed submit's
+// focus. It scrolls with the dialog body, while its search row and desktop module rail stick.
+export function PermissionFields({
+  id,
+  "aria-labelledby": labelledBy,
+  "aria-describedby": describedBy,
+  "aria-invalid": isInvalid,
+  value,
+  onChange,
+}: PermissionFieldsProps) {
   const { t } = useTranslation(["role", "common"]);
   const [keyword, setKeyword] = useState("");
   const [isSelectedOnly, setIsSelectedOnly] = useState(false);
@@ -39,6 +52,8 @@ export function PermissionFields({ value, onChange }: PermissionFieldsProps) {
   const [activeModule, setActiveModule] = useState(
     firstPermission?.slice(0, firstPermission.indexOf(".")) ?? "",
   );
+  const editor = useRef<HTMLDivElement>(null);
+  const searchRow = useRef<HTMLDivElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const rows = useRef<HTMLDivElement>(null);
   const changedControl = useRef<Element | null>(null);
@@ -89,6 +104,25 @@ export function PermissionFields({ value, onChange }: PermissionFieldsProps) {
   const currentModule =
     visibleModules.find((module) => module.id === activeModule) ?? visibleModules[0];
   const isFiltered = Boolean(query) || isSelectedOnly;
+  const selectedCount = t("permissionEditor.selected", {
+    selected: value.length,
+    total: PERMISSIONS.length,
+  });
+
+  // The stuck search row's height, which wraps and changes with the phone module row, places the
+  // rail below it and keeps a focused row from scrolling under it.
+  useLayoutEffect(() => {
+    const element = editor.current;
+    const row = searchRow.current;
+    if (!element || !row || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      element.style.setProperty("--permission-search-height", `${row.offsetHeight}px`);
+    });
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, []);
 
   // If selected-only removes the focused row, return focus to the next row or search, never the page body.
   useLayoutEffect(() => {
@@ -141,145 +175,167 @@ export function PermissionFields({ value, onChange }: PermissionFieldsProps) {
     searchInput.current?.focus();
   }
   return (
-    <section className="flex min-h-0 flex-1 flex-col gap-3" aria-label={t("fields.permissions")}>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <h2 className="text-sm font-medium">{t("fields.permissions")}</h2>
-        <div className="flex gap-3 text-xs text-muted-foreground" aria-live="polite">
-          <span>
-            {t("permissionEditor.selected", { selected: value.length, total: PERMISSIONS.length })}
-          </span>
-          <span className="hidden sm:inline">
-            {t("permissionEditor.moduleCount", {
-              selected: modules.filter((module) => module.selected > 0).length,
-            })}
-          </span>
-        </div>
+    <div
+      ref={editor}
+      id={id}
+      role="group"
+      data-form-composite=""
+      data-form-invalid={isInvalid}
+      tabIndex={-1}
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      className="grid gap-3"
+    >
+      <div
+        className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"
+        aria-live="polite"
+      >
+        <span>{selectedCount}</span>
+        <span className="hidden sm:inline">
+          {t("permissionEditor.moduleCount", {
+            selected: modules.filter((module) => module.selected > 0).length,
+          })}
+        </span>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <FormPresentation profile={{ layout: "inline" }} className="relative min-w-0 flex-1">
-          <RiSearchLine
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            data-form-has-accessory=""
-            ref={searchInput}
-            type="search"
-            autoComplete="off"
-            className="h-10 pr-10 pl-9 pointer-coarse:h-11 [&::-webkit-search-cancel-button]:appearance-none"
-            aria-label={t("permissionEditor.search")}
-            placeholder={t("permissionEditor.search")}
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-              }
-            }}
-          />
-          {keyword && (
-            <Button
-              data-form-accessory=""
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="absolute top-0 right-0 h-10 w-10 pointer-coarse:h-11 pointer-coarse:w-11"
-              aria-label={t("permissionEditor.clearSearch")}
-              onClick={() => {
-                setKeyword("");
-                searchInput.current?.focus();
+      {/* Sticks at the body's top edge, rising through the body padding the preset sets. Phones
+          keep the module selector and the selected count in it. */}
+      <FormPresentation
+        ref={searchRow}
+        profile={{ layout: "inline" }}
+        className="sticky -top-(--dialog-body-padding-top) z-10 grid gap-2 bg-popover py-2.5"
+      >
+        <div className="flex items-center gap-3">
+          <div className="relative min-w-0 flex-1">
+            <RiSearchLine
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              data-form-has-accessory=""
+              ref={searchInput}
+              type="search"
+              autoComplete="off"
+              className="h-10 pr-10 pl-9 pointer-coarse:h-11 [&::-webkit-search-cancel-button]:appearance-none"
+              aria-label={t("permissionEditor.search")}
+              placeholder={t("permissionEditor.search")}
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                }
+              }}
+            />
+            {keyword && (
+              <Button
+                data-form-accessory=""
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="absolute top-0 right-0 h-10 w-10 pointer-coarse:h-11 pointer-coarse:w-11"
+                aria-label={t("permissionEditor.clearSearch")}
+                onClick={() => {
+                  setKeyword("");
+                  searchInput.current?.focus();
+                }}
+              >
+                <RiCloseLine aria-hidden="true" />
+              </Button>
+            )}
+          </div>
+          <label className="flex min-h-10 shrink-0 cursor-pointer items-center gap-2 px-1 text-sm pointer-coarse:min-h-11">
+            <Checkbox
+              aria-label={t("permissionEditor.selectedOnly")}
+              aria-labelledby={selectedOnlyLabelId}
+              checked={isSelectedOnly}
+              onCheckedChange={setIsSelectedOnly}
+            />
+            <span id={selectedOnlyLabelId}>{t("permissionEditor.selectedOnly")}</span>
+          </label>
+        </div>
+        {currentModule && (
+          <div className="flex items-center gap-3 md:hidden">
+            <Select
+              value={currentModule.id}
+              onValueChange={(moduleId) => {
+                if (
+                  typeof moduleId === "string" &&
+                  visibleModules.some((module) => module.id === moduleId)
+                ) {
+                  setActiveModule(moduleId);
+                }
               }}
             >
-              <RiCloseLine aria-hidden="true" />
-            </Button>
-          )}
-        </FormPresentation>
-        <label className="flex min-h-10 cursor-pointer items-center gap-2 px-1 text-sm pointer-coarse:min-h-11">
-          <Checkbox
-            aria-label={t("permissionEditor.selectedOnly")}
-            aria-labelledby={selectedOnlyLabelId}
-            checked={isSelectedOnly}
-            onCheckedChange={setIsSelectedOnly}
-          />
-          <span id={selectedOnlyLabelId}>{t("permissionEditor.selectedOnly")}</span>
-        </label>
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border md:flex-row">
+              <SelectTrigger
+                className="min-w-0 flex-1"
+                aria-label={t("permissionEditor.moduleSelector")}
+              >
+                <SelectValue>{currentModule.label}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {visibleModules.map((module) => (
+                  <SelectItem key={module.id} value={module.id}>
+                    {module.label} · {module.selected}/{module.permissions.length}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <span className="shrink-0 text-xs text-muted-foreground">{selectedCount}</span>
+          </div>
+        )}
+      </FormPresentation>
+      {/* Clipping without scrolling keeps the rounded corners and leaves the rail free to stick. */}
+      <div className="flex min-h-90 flex-col overflow-clip rounded-lg border **:scroll-mt-[calc(var(--permission-search-height,0px)+--spacing(2))] md:flex-row">
         <nav
-          className="hidden w-52 shrink-0 overflow-y-auto border-r bg-muted/30 p-2 md:block"
+          className="hidden w-52 shrink-0 border-r bg-muted/30 p-2 md:block"
           aria-label={t("permissionEditor.moduleNavigation")}
         >
-          {visibleModules.map((module) => {
-            const selectedVisible = module.visible.filter((permission) =>
-              value.includes(permission),
-            ).length;
-            return (
-              <div
-                key={module.id}
-                className={cn(
-                  "flex min-h-11 items-center gap-3 rounded-md px-3 hover:bg-muted/50",
-                  currentModule?.id === module.id && "bg-primary/8 text-primary",
-                )}
-              >
-                <Checkbox
-                  aria-label={t("permissionEditor.moduleToggle", { name: module.label })}
-                  checked={selectedVisible === module.visible.length}
-                  indeterminate={selectedVisible > 0 && selectedVisible < module.visible.length}
-                  className="data-indeterminate:border-primary data-indeterminate:bg-primary data-indeterminate:text-primary-foreground data-indeterminate:before:h-0.5 data-indeterminate:before:w-2 data-indeterminate:before:bg-current data-indeterminate:[&_svg]:hidden"
-                  onCheckedChange={(checked) => {
-                    setActiveModule(module.id);
-                    changeSelection(module.id, module.visible, checked ? "select" : "clear");
-                  }}
-                />
-                <button
-                  type="button"
-                  className="flex min-h-10 min-w-0 flex-1 items-center justify-between gap-2 rounded-sm text-left text-sm outline-none pointer-coarse:min-h-11"
-                  aria-current={currentModule?.id === module.id ? "true" : undefined}
-                  onClick={() => setActiveModule(module.id)}
+          <div className="sticky top-[calc(var(--permission-search-height,0px)-var(--dialog-body-padding-top,0px)+--spacing(3))] grid gap-0.5">
+            {visibleModules.map((module) => {
+              const selectedVisible = module.visible.filter((permission) =>
+                value.includes(permission),
+              ).length;
+              return (
+                <div
+                  key={module.id}
+                  className={cn(
+                    "flex min-h-11 items-center gap-3 rounded-md px-3 hover:bg-muted/50",
+                    currentModule?.id === module.id && "bg-primary/8 text-primary",
+                  )}
                 >
-                  <span className="truncate">{module.label}</span>
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {t("permissionEditor.moduleSelected", {
-                      selected: module.selected,
-                      total: module.permissions.length,
-                    })}
-                  </span>
-                </button>
-              </div>
-            );
-          })}
+                  <Checkbox
+                    aria-label={t("permissionEditor.moduleToggle", { name: module.label })}
+                    checked={selectedVisible === module.visible.length}
+                    indeterminate={selectedVisible > 0 && selectedVisible < module.visible.length}
+                    className="data-indeterminate:border-primary data-indeterminate:bg-primary data-indeterminate:text-primary-foreground data-indeterminate:before:h-0.5 data-indeterminate:before:w-2 data-indeterminate:before:bg-current data-indeterminate:[&_svg]:hidden"
+                    onCheckedChange={(checked) => {
+                      setActiveModule(module.id);
+                      changeSelection(module.id, module.visible, checked ? "select" : "clear");
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="flex min-h-10 min-w-0 flex-1 items-center justify-between gap-2 rounded-sm text-left text-sm outline-none pointer-coarse:min-h-11"
+                    aria-current={currentModule?.id === module.id ? "true" : undefined}
+                    onClick={() => setActiveModule(module.id)}
+                  >
+                    <span className="truncate">{module.label}</span>
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {t("permissionEditor.moduleSelected", {
+                        selected: module.selected,
+                        total: module.permissions.length,
+                      })}
+                    </span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
         </nav>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col">
           {currentModule ? (
             <>
-              <div className="shrink-0 border-b p-3">
-                <div className="mb-2 md:hidden">
-                  <Select
-                    value={currentModule.id}
-                    onValueChange={(id) => {
-                      if (
-                        typeof id === "string" &&
-                        visibleModules.some((module) => module.id === id)
-                      ) {
-                        setActiveModule(id);
-                      }
-                    }}
-                  >
-                    <SelectTrigger
-                      className="w-full"
-                      aria-label={t("permissionEditor.moduleSelector")}
-                    >
-                      <SelectValue>{currentModule.label}</SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {visibleModules.map((module) => (
-                        <SelectItem key={module.id} value={module.id}>
-                          {module.label} · {module.selected}/{module.permissions.length}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+              <div className="border-b p-3">
                 <h3 className="hidden text-sm font-medium md:block">{currentModule.label}</h3>
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   {currentModule.description}
@@ -288,7 +344,7 @@ export function PermissionFields({ value, onChange }: PermissionFieldsProps) {
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-10 pointer-coarse:h-11"
+                    className="pointer-coarse:h-11"
                     aria-label={t(
                       isFiltered
                         ? "permissionEditor.selectResults"
@@ -303,7 +359,7 @@ export function PermissionFields({ value, onChange }: PermissionFieldsProps) {
                   <Button
                     type="button"
                     variant="ghost"
-                    className="h-10 pointer-coarse:h-11"
+                    className="pointer-coarse:h-11"
                     aria-label={t(
                       isFiltered ? "permissionEditor.readResults" : "permissionEditor.readModule",
                     )}
@@ -314,7 +370,7 @@ export function PermissionFields({ value, onChange }: PermissionFieldsProps) {
                   <Button
                     type="button"
                     variant="ghost"
-                    className="h-10 pointer-coarse:h-11"
+                    className="pointer-coarse:h-11"
                     aria-label={t(
                       isFiltered ? "permissionEditor.clearResults" : "permissionEditor.clearModule",
                     )}
@@ -329,7 +385,7 @@ export function PermissionFields({ value, onChange }: PermissionFieldsProps) {
                   {t(isFiltered ? "permissionEditor.scopeResults" : "permissionEditor.scopeModule")}
                 </p>
               </div>
-              <div ref={rows} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              <div ref={rows}>
                 {currentModule.visible.map((permission) => {
                   const read = PERMISSIONS.find((key) => key === currentModule.id + ".read");
                   const isLocked =
@@ -355,7 +411,7 @@ export function PermissionFields({ value, onChange }: PermissionFieldsProps) {
               </div>
             </>
           ) : (
-            <Empty size="compact" className="min-h-0 overflow-y-auto">
+            <Empty size="compact">
               <EmptyHeader>
                 <EmptyMedia>
                   <RiSearchLine aria-hidden="true" />
@@ -387,6 +443,6 @@ export function PermissionFields({ value, onChange }: PermissionFieldsProps) {
       <p className="hidden text-xs leading-relaxed text-muted-foreground md:block">
         {t("permissionEditor.dependency")}
       </p>
-    </section>
+    </div>
   );
 }

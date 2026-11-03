@@ -159,11 +159,10 @@
 :root[data-dialog-header-surface="panel"] [data-slot="dialog-header"] {
   background: var(--panel);
 }
-/* The business body is a plain form's direct parts or an explicit dialog-body slot; a Tenon form
-   inside an explicit body keeps its own parts. */
-:root[data-dialog-body-padding="section"]
-  [data-slot="dialog-content"]
-  :is(form > div, [data-slot="dialog-body"]):not([data-slot="dialog-body"] *) {
+/* The business body is the explicit dialog-body slot; a Tenon form inside it keeps its own parts. */
+:root[data-dialog-body-padding="section"] [data-slot="dialog-content"] [data-slot="dialog-body"] {
+  /* Sticky content in an overlay form's body reads its top padding from this property. */
+  --dialog-body-padding-top: 1.5rem;
   padding: 1.5rem;
 }
 :root[data-dialog-group="card-divided"] [data-slot="dialog-content"] fieldset {

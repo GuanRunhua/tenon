@@ -20,6 +20,7 @@ import {
 import { Input } from "#/components/ui/input.tsx";
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
+import { createDialogOpener } from "#/routes/_app/-factories/dialog-opener.factory.tsx";
 import { userTableConfig } from "#/routes/_app/-instances/user-table-config.instance.ts";
 import { AddRoleMembersDialog } from "#/routes/_app/roles/-components/add-role-members-dialog/add-role-members-dialog.tsx";
 import { RemoveRoleMemberDialog } from "#/routes/_app/roles/-components/remove-role-member-dialog/remove-role-member-dialog.tsx";
@@ -27,6 +28,9 @@ import { KEYWORD_MAX_LENGTH } from "@tenon/contracts";
 import type { Role } from "@tenon/contracts";
 import { hasPermission, isAuthorized, PERMISSION } from "@tenon/contracts/permissions";
 import { ROLE_POLICIES } from "@tenon/contracts/policies";
+
+const openAddRoleMembersDialog = createDialogOpener(AddRoleMembersDialog);
+
 // The guarded adapter mounts private member reads only for accounts with user.read.
 export const RoleMembersDialog = NiceModal.create(
   ({ role, ...dialog }: TableDialogProps<{ role: Role }>) => {
@@ -102,7 +106,7 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
           <Button
             className="h-10 pointer-coarse:h-11"
             type="button"
-            onClick={() => void actions.open(AddRoleMembersDialog, { role })}
+            onClick={() => void actions.openWith(openAddRoleMembersDialog, { role })}
           >
             {t("role:actions.addMembers")}
           </Button>

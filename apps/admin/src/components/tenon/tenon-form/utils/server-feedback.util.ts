@@ -17,7 +17,11 @@ export type ServerFeedbackForm = {
   fieldInfo: Record<string, unknown>;
 };
 
-type ErrorFieldBindings = Partial<Record<TenonErrorCode, unknown>>;
+// A code's field name, or a resolver that reads it from the failure; checked against registered
+// fields when the failure arrives.
+type ErrorFieldBindings = Partial<
+  Record<TenonErrorCode, string | ((error: TenonRemoteException) => string | undefined)>
+>;
 // Segments of a model value path, array indices as numbers.
 type ValuePath = readonly (string | number)[];
 
@@ -178,11 +182,12 @@ function createServerFeedback(form: ServerFeedbackForm) {
       publish({ ...state, fields });
     }
   }
-  // Classifies each issue once: exact registered paths and registered semantic bindings become
-  // field issues, everything else stays form-level. Issues of fields whose values changed during
-  // the request are dropped rather than relabelled as form errors. Only a remote error can be
-  // absorbed by its fields; any other captured value, undefined included, stays form-level, where
-  // the error helpers give it their generic communication or local-error copy.
+  // Classifies each issue once: exact registered paths and registered semantic bindings, resolved
+  // from the failure where a resolver binds the code, become field issues; everything else stays
+  // form-level. Issues of fields whose values changed during the request are dropped rather than
+  // relabelled as form errors. Only a remote error can be absorbed by its fields; any other
+  // captured value, undefined included, stays form-level, where the error helpers give it their
+  // generic communication or local-error copy.
   function publishFailure(
     error: unknown,
     errorFields: ErrorFieldBindings,
@@ -191,8 +196,9 @@ function createServerFeedback(form: ServerFeedbackForm) {
     const registered = Object.keys(form.fieldInfo).filter(isRegistered);
     const bindings: Partial<Record<TenonErrorCode, string>> = {};
     if (error instanceof TenonRemoteException) {
-      const target = errorFields[error.code];
-      if (typeof target === "string" && registered.includes(target)) {
+      const binding = errorFields[error.code];
+      const target = typeof binding === "function" ? binding(error) : binding;
+      if (target !== undefined && registered.includes(target)) {
         bindings[error.code] = target;
       }
     }

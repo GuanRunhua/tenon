@@ -1,15 +1,27 @@
 // @vitest-environment jsdom
-import NiceModal from "@ebay/nice-modal-react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
+import { DialogProvider } from "#/routes/_app/-components/dialog-provider/dialog-provider.tsx";
+import { createDialogOpener } from "#/routes/_app/-factories/dialog-opener.factory.tsx";
+import type { Role } from "@tenon/contracts";
+import { defineAbilityFor } from "@tenon/contracts/permissions";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { RoleFormDialog } from "./role-form-dialog.tsx";
+
+const openRoleDialog = createDialogOpener(RoleFormDialog);
 const ROLE_ID = "019a17e4-3c4b-7000-8000-000000000010";
 let root: ReturnType<typeof createRoot> | undefined;
 let cache: QueryClient | undefined;
@@ -21,13 +33,29 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
-// Real forms and native SDK calls retain validation and field-error retirement.
+// Real forms and native SDK calls retain validation and field-error retirement; the editor opens
+// through the route-level opener inside the signed-in layout's dialog provider.
 async function mount() {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  // jsdom has no scrolling geometry for Router's scroll restoration.
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
   const i18n = createI18n();
   await i18n.loadNamespaces("role");
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   cache = queryClient;
+  const rootRoute = createRootRoute();
+  const app = createRoute({
+    getParentRoute: () => rootRoute,
+    id: "_app",
+    beforeLoad: () => ({ me: { isSuperAdmin: true }, ability: defineAbilityFor(["role.read"]) }),
+    component: () => <DialogProvider>{null}</DialogProvider>,
+  });
+  const roles = createRoute({ getParentRoute: () => app, path: "roles" });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([app.addChildren([roles])]),
+    history: createMemoryHistory({ initialEntries: ["/roles"] }),
+  });
+  await router.load();
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -35,22 +63,24 @@ async function mount() {
     root?.render(
       <QueryClientProvider client={queryClient}>
         <I18nextProvider i18n={i18n}>
-          <NiceModal.Provider />
+          <RouterProvider router={router} />
         </I18nextProvider>
       </QueryClientProvider>,
     ),
   );
   return { i18n };
 }
-// Base UI associates fields; the three concrete inputs keep their authored order.
-async function fill(index: number, value: string) {
-  const input = document.querySelectorAll<HTMLInputElement>('input[autocomplete="off"]')[index];
-  if (!input) {
-    throw new Error("Expected role text field");
+function input(name: string) {
+  return document.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+}
+async function fill(name: string, value: string) {
+  const target = input(name);
+  if (!target) {
+    throw new Error(`Expected ${name}`);
   }
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(target, value);
+    target.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
 function button(label: string) {
@@ -62,118 +92,127 @@ function button(label: string) {
   }
   return result;
 }
-it("keeps an edit key readonly and omits it from the update wire", async () => {
+function basics() {
+  const trigger = document.querySelector<HTMLElement>('[aria-label="Role details"]');
+  if (!trigger) {
+    throw new Error("Expected collapsible role details");
+  }
+  return trigger;
+}
+function invalidInputs() {
+  return document.querySelectorAll('input[aria-invalid="true"]');
+}
+function conflict(code: string, tenon: object) {
+  return Response.json(
+    { json: { defined: true, code, message: "Reserved", data: { tenon } } },
+    { status: 409 },
+  );
+}
+function editedRole(name: Role["name"], memberCount = 0): Role {
+  return {
+    id: ROLE_ID,
+    key: "editors",
+    name,
+    status: "active",
+    permissions: ["user.read"],
+    memberCount,
+    createdAt: "2026-10-01T00:00:00Z",
+  };
+}
+
+it("shows an edit key read-only and omits it from the update wire", async () => {
   await mount();
-  let input: unknown;
+  let wire: unknown;
   vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
-    input = JSON.parse(typeof options?.body === "string" ? options.body : "null").json;
+    wire = JSON.parse(typeof options?.body === "string" ? options.body : "null").json;
     return Response.json({ json: { roleId: ROLE_ID } });
   });
   const acknowledge = vi.fn<() => void>();
   await act(async () => {
-    void NiceModal.show(RoleFormDialog, {
-      role: {
-        id: ROLE_ID,
-        key: "editors",
-        name: { en: "Editors" },
-        status: "active",
-        permissions: ["user.read"],
-        memberCount: 8,
-        createdAt: "2026-10-01T00:00:00Z",
-      },
+    void openRoleDialog({
+      role: editedRole({ en: "Editors" }, 8),
       onViewDeleted() {},
       onAcknowledged: acknowledge,
     });
   });
-  expect(document.querySelector<HTMLInputElement>('input[autocomplete="off"]')?.readOnly).toBe(
-    true,
+  expect(input("key")).toBeNull();
+  expect(document.querySelector('[data-form-name="key"] .tenon-form-read-only')?.textContent).toBe(
+    "editors",
   );
   expect(document.body.textContent).toContain("Current members: 8");
-  await fill(1, "Reviewers");
+  await fill("name.en", "Reviewers");
   await act(async () => button("Save role").click());
   await vi.waitFor(() => expect(acknowledge).toHaveBeenCalledOnce());
-  expect(input).toStrictEqual({
+  expect(wire).toStrictEqual({
     roleId: ROLE_ID,
     name: { en: "Reviewers" },
     permissions: ["user.read"],
   });
   expect(document.querySelector("[role=alertdialog]")).toBeNull();
+  await vi.waitFor(() => expect(document.querySelector("[role=dialog]")).toBeNull());
 });
-it("recovers a deleted-name collision using the collided name even when its role key differs", async () => {
+
+it("opens collapsed basics on a deleted name's collision, focuses that field and leads the footer with recovery", async () => {
   await mount();
   const onViewDeleted = vi.fn<(keyword: string, roleId: string) => void>();
   vi.spyOn(globalThis, "fetch").mockResolvedValue(
-    Response.json(
-      {
-        json: {
-          defined: true,
-          code: "ROLE_NAME_BELONGS_TO_DELETED_ROLE",
-          message: "Reserved",
-          data: {
-            tenon: {
-              ...TENON_ERRORS.ROLE_NAME_BELONGS_TO_DELETED_ROLE,
-              data: { locale: "en", roleId: ROLE_ID },
-            },
-          },
-        },
-      },
-      { status: 409 },
-    ),
+    conflict("ROLE_NAME_BELONGS_TO_DELETED_ROLE", {
+      ...TENON_ERRORS.ROLE_NAME_BELONGS_TO_DELETED_ROLE,
+      data: { locale: "en", roleId: ROLE_ID },
+    }),
   );
   await act(async () => {
-    void NiceModal.show(RoleFormDialog, { onViewDeleted });
+    void openRoleDialog({ onViewDeleted });
   });
-  await fill(0, "brand-new-key");
-  await fill(1, "Reserved role name");
-  await act(async () =>
-    document.querySelector<HTMLElement>('[aria-label="Role details"]')?.click(),
-  );
+  await fill("key", "brand-new-key");
+  await fill("name.en", "Reserved role name");
+  await act(async () => basics().click());
+  expect(basics().getAttribute("aria-expanded")).toBe("false");
   await act(async () => button("Save role").click());
   await vi.waitFor(() =>
     expect(document.body.textContent).toContain("View deleted roles and restore"),
   );
-  expect(document.querySelector('[aria-label="Role details"]')?.getAttribute("aria-expanded")).toBe(
-    "true",
-  );
-  await vi.waitFor(() =>
-    expect(document.querySelector('input[aria-invalid="true"]')).toBe(document.activeElement),
-  );
+  expect(basics().getAttribute("aria-expanded")).toBe("true");
+  // The shell skips controls inside hidden content, so this focus proves the panel opened first.
+  await vi.waitFor(() => expect(document.activeElement).toBe(input("name.en")));
+  expect(input("name.en")?.getAttribute("aria-invalid")).toBe("true");
+  const footer = document.querySelector('[data-slot="dialog-footer"]');
+  expect([...(footer?.querySelectorAll("button") ?? [])].map((item) => item.textContent)).toEqual([
+    "View deleted roles and restore",
+    "Cancel",
+    "Save role",
+  ]);
+  // The draft goes without a prompt, and the list changes once the close is accepted.
   await act(async () => button("View deleted roles and restore").click());
-  expect(onViewDeleted).toHaveBeenCalledWith("Reserved role name", ROLE_ID);
+  expect(document.querySelector("[role=alertdialog]")).toBeNull();
+  await vi.waitFor(() => expect(onViewDeleted).toHaveBeenCalledWith("Reserved role name", ROLE_ID));
+  expect(onViewDeleted).toHaveBeenCalledOnce();
+  await vi.waitFor(() => expect(document.querySelector("[role=dialog]")).toBeNull());
 });
-it("places a Chinese collision on its field and clears that server feedback after editing", async () => {
+
+it("places a Chinese collision on its field and retires it only when that field changes", async () => {
   await mount();
   vi.spyOn(globalThis, "fetch").mockResolvedValue(
-    Response.json(
-      {
-        json: {
-          defined: true,
-          code: "ROLE_NAME_TAKEN",
-          message: "Reserved",
-          data: { tenon: { ...TENON_ERRORS.ROLE_NAME_TAKEN, data: { locale: "zh-CN" } } },
-        },
-      },
-      { status: 409 },
-    ),
+    conflict("ROLE_NAME_TAKEN", { ...TENON_ERRORS.ROLE_NAME_TAKEN, data: { locale: "zh-CN" } }),
   );
   await act(async () => {
-    void NiceModal.show(RoleFormDialog, { onViewDeleted() {} });
+    void openRoleDialog({ onViewDeleted() {} });
   });
-  await fill(0, "brand-new-key");
-  await fill(1, "New role");
-  await fill(2, "Reserved Chinese");
+  await fill("key", "brand-new-key");
+  await fill("name.en", "New role");
+  await fill("name.zh-CN", "Reserved Chinese");
   await act(async () => button("Save role").click());
-  await vi.waitFor(() =>
-    expect(document.querySelectorAll('input[aria-invalid="true"]')).toHaveLength(1),
-  );
-  const field = document.querySelector('input[aria-invalid="true"]')?.closest("[data-form-field]");
-  expect(field?.textContent).toContain("Simplified Chinese name");
-  await fill(1, "Other English");
-  expect(document.querySelectorAll('input[aria-invalid="true"]')).toHaveLength(1);
-  await fill(0, "another-new-key");
-  expect(document.querySelectorAll('input[aria-invalid="true"]')).toHaveLength(1);
-  await fill(2, "Changed Chinese");
-  expect(document.querySelectorAll('input[aria-invalid="true"]')).toHaveLength(0);
+  await vi.waitFor(() => expect(invalidInputs()).toHaveLength(1));
+  expect(input("name.zh-CN")?.getAttribute("aria-invalid")).toBe("true");
+  expect(
+    document.querySelector('[data-form-name="name.zh-CN"] [data-slot="field-error"]'),
+  ).not.toBeNull();
+  expect(document.body.textContent).not.toContain("View deleted roles and restore");
+  await fill("name.en", "Other English");
+  await fill("key", "another-new-key");
+  expect(invalidInputs()).toHaveLength(1);
+  await fill("name.zh-CN", "Changed Chinese");
+  expect(invalidInputs()).toHaveLength(0);
 });
 
 it("keeps permission search and navigation out of a valid edit draft and prevents search Enter from saving", async () => {
@@ -182,24 +221,12 @@ it("keeps permission search and navigation out of a valid edit draft and prevent
     .spyOn(globalThis, "fetch")
     .mockResolvedValue(Response.json({ json: { roleId: ROLE_ID } }));
   await act(async () => {
-    void NiceModal.show(RoleFormDialog, {
-      role: {
-        id: ROLE_ID,
-        key: "editors",
-        name: { en: "Editors" },
-        status: "active",
-        permissions: ["user.read"],
-        memberCount: 0,
-        createdAt: "2026-10-01T00:00:00Z",
-      },
-      onViewDeleted() {},
-    });
+    void openRoleDialog({ role: editedRole({ en: "Editors" }), onViewDeleted() {} });
   });
-  const basics = document.querySelector<HTMLElement>('[aria-label="Role details"]');
-  expect(basics?.getAttribute("aria-expanded")).toBe("false");
-  expect(document.querySelectorAll('input[autocomplete="off"]:not([type="search"])')).toHaveLength(
-    3,
-  );
+  // Collapsed basics keep their fields registered.
+  expect(basics().getAttribute("aria-expanded")).toBe("false");
+  expect(input("name.en")).not.toBeNull();
+  expect(input("name.zh-CN")).not.toBeNull();
   const search = document.querySelector<HTMLInputElement>('input[type="search"]');
   if (!search) {
     throw new Error("Expected permission search");
@@ -220,6 +247,7 @@ it("keeps permission search and navigation out of a valid edit draft and prevent
   expect(request).not.toHaveBeenCalled();
   await act(async () => button("Cancel").click());
   expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+  await vi.waitFor(() => expect(document.querySelector("[role=dialog]")).toBeNull());
   expect(request).not.toHaveBeenCalled();
 });
 
@@ -227,44 +255,37 @@ it("reopens collapsed registered basics for validation and preserves ordinary in
   await mount();
   const request = vi.spyOn(globalThis, "fetch");
   await act(async () => {
-    void NiceModal.show(RoleFormDialog, { onViewDeleted() {} });
+    void openRoleDialog({ onViewDeleted() {} });
   });
-  const basics = document.querySelector<HTMLElement>('[aria-label="Role details"]');
-  if (!basics) {
-    throw new Error("Expected collapsible role details");
-  }
-  expect(basics.getAttribute("aria-expanded")).toBe("true");
-  await act(async () => basics.click());
-  expect(basics.getAttribute("aria-expanded")).toBe("false");
+  expect(basics().getAttribute("aria-expanded")).toBe("true");
+  await act(async () => basics().click());
+  expect(basics().getAttribute("aria-expanded")).toBe("false");
   expect(document.querySelectorAll('input[autocomplete="off"]:not([type="search"])')).toHaveLength(
     3,
   );
   await act(async () => button("Save role").click());
-  expect(basics.getAttribute("aria-expanded")).toBe("true");
-  expect(document.querySelectorAll('input[aria-invalid="true"]')).toHaveLength(2);
-  await vi.waitFor(() =>
-    expect(document.querySelector('input[aria-invalid="true"]')).toBe(document.activeElement),
-  );
+  expect(basics().getAttribute("aria-expanded")).toBe("true");
+  expect(invalidInputs()).toHaveLength(2);
+  await vi.waitFor(() => expect(document.activeElement).toBe(input("key")));
   expect(request).not.toHaveBeenCalled();
-  const key = document.querySelector<HTMLInputElement>('input[autocomplete="off"]');
   const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
-  key?.dispatchEvent(enter);
+  input("key")?.dispatchEvent(enter);
   expect(enter.defaultPrevented).toBe(false);
 });
 
 it("treats scoped selection as a dirty draft and saves only actual catalog grants through the create API", async () => {
   await mount();
-  let input: unknown;
+  let wire: unknown;
   const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
-    input = JSON.parse(typeof options?.body === "string" ? options.body : "null").json;
+    wire = JSON.parse(typeof options?.body === "string" ? options.body : "null").json;
     return Response.json({ json: { roleId: ROLE_ID } });
   });
   const acknowledge = vi.fn<() => void>();
   await act(async () => {
-    void NiceModal.show(RoleFormDialog, { onViewDeleted() {}, onAcknowledged: acknowledge });
+    void openRoleDialog({ onViewDeleted() {}, onAcknowledged: acknowledge });
   });
-  await fill(0, "preview-editors");
-  await fill(1, "Preview editors");
+  await fill("key", "preview-editors");
+  await fill("name.en", "Preview editors");
   const search = document.querySelector<HTMLInputElement>('input[type="search"]');
   if (!search) {
     throw new Error("Expected permission search");
@@ -283,7 +304,7 @@ it("treats scoped selection as a dirty draft and saves only actual catalog grant
   await act(async () => button("Keep editing").click());
   await act(async () => button("Save role").click());
   await vi.waitFor(() => expect(acknowledge).toHaveBeenCalledOnce());
-  expect(input).toStrictEqual({
+  expect(wire).toStrictEqual({
     key: "preview-editors",
     name: { en: "Preview editors" },
     permissions: ["user.read", "user.create"],
@@ -336,37 +357,27 @@ it.each([
   },
 ])("sends semantic per-language patches: $label", async ({ original, english, chinese, patch }) => {
   await mount();
-  let input: unknown;
+  let wire: unknown;
   vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
-    input = JSON.parse(typeof options?.body === "string" ? options.body : "null").json;
+    wire = JSON.parse(typeof options?.body === "string" ? options.body : "null").json;
     return Response.json({ json: { roleId: ROLE_ID } });
   });
   const acknowledge = vi.fn<() => void>();
   await act(async () => {
-    void NiceModal.show(RoleFormDialog, {
-      role: {
-        id: ROLE_ID,
-        key: "editors",
-        name: original,
-        status: "active",
-        permissions: ["user.read"],
-        memberCount: 0,
-        createdAt: "2026-10-01T00:00:00Z",
-      },
+    void openRoleDialog({
+      role: editedRole(original),
       onViewDeleted() {},
       onAcknowledged: acknowledge,
     });
   });
-  expect(document.querySelectorAll<HTMLInputElement>('input[autocomplete="off"]')[2]?.value).toBe(
-    original["zh-CN"] ?? "",
-  );
-  await fill(1, "Temporary English");
-  await fill(2, "临时中文");
-  await fill(1, english);
-  await fill(2, chinese);
+  expect(input("name.zh-CN")?.value).toBe(original["zh-CN"] ?? "");
+  await fill("name.en", "Temporary English");
+  await fill("name.zh-CN", "临时中文");
+  await fill("name.en", english);
+  await fill("name.zh-CN", chinese);
   await act(async () => button("Save role").click());
   await vi.waitFor(() => expect(acknowledge).toHaveBeenCalledOnce());
-  expect(input).toStrictEqual({ roleId: ROLE_ID, name: patch, permissions: ["user.read"] });
+  expect(wire).toStrictEqual({ roleId: ROLE_ID, name: patch, permissions: ["user.read"] });
 });
 
 it("normalizes bilingual creation and rejects clearing English", async () => {
@@ -375,37 +386,30 @@ it("normalizes bilingual creation and rejects clearing English", async () => {
     .spyOn(globalThis, "fetch")
     .mockResolvedValue(Response.json({ json: { roleId: ROLE_ID } }));
   await act(async () => {
-    void NiceModal.show(RoleFormDialog, { onViewDeleted() {} });
+    void openRoleDialog({ onViewDeleted() {} });
   });
-  await fill(0, "new-editors");
-  await fill(1, " ");
-  await fill(2, " 编辑 ");
+  await fill("key", "new-editors");
+  await fill("name.en", " ");
+  await fill("name.zh-CN", " 编辑 ");
   await act(async () => button("Save role").click());
   expect(request).not.toHaveBeenCalled();
-  expect(
-    document
-      .querySelectorAll<HTMLInputElement>('input[autocomplete="off"]')[1]
-      ?.getAttribute("aria-invalid"),
-  ).toBe("true");
+  expect(input("name.en")?.getAttribute("aria-invalid")).toBe("true");
   await act(async () => {
     await i18n.loadLanguages("zh-CN");
     await i18n.changeLanguage("zh-CN");
   });
-  expect(document.querySelectorAll<HTMLInputElement>('input[autocomplete="off"]')[2]?.value).toBe(
-    " 编辑 ",
-  );
+  expect(input("name.zh-CN")?.value).toBe(" 编辑 ");
   await act(async () => {
     await i18n.changeLanguage("en");
   });
-  await fill(1, " Editors ");
+  await fill("name.en", " Editors ");
   await act(async () => button("Save role").click());
   await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
   const body = request.mock.calls[0]?.[1]?.body;
   if (typeof body !== "string") {
     throw new Error("Expected a serialized Role input");
   }
-  const input = JSON.parse(body).json;
-  expect(input).toStrictEqual({
+  expect(JSON.parse(body).json).toStrictEqual({
     key: "new-editors",
     name: { en: "Editors", "zh-CN": "编辑" },
     permissions: [],
@@ -438,67 +442,45 @@ it("binds nested BAD_REQUEST to collapsed actual-value controls and permanently 
     ),
   );
   await act(async () => {
-    void NiceModal.show(RoleFormDialog, {
-      role: {
-        id: ROLE_ID,
-        key: "editors",
-        name: { en: "Editors", "zh-CN": "编辑" },
-        status: "active",
-        permissions: [],
-        memberCount: 0,
-        createdAt: "2026-10-01T00:00:00Z",
-      },
+    void openRoleDialog({
+      role: { ...editedRole({ en: "Editors", "zh-CN": "编辑" }), permissions: [] },
       onViewDeleted() {},
     });
   });
+  expect(basics().getAttribute("aria-expanded")).toBe("false");
   await act(async () => button("Save role").click());
-  await vi.waitFor(() =>
-    expect(document.querySelectorAll('input[aria-invalid="true"]')).toHaveLength(2),
-  );
-  expect(document.querySelector('[aria-label="Role details"]')?.getAttribute("aria-expanded")).toBe(
-    "true",
-  );
-  await fill(1, "Reviewers");
-  await fill(1, "Editors");
-  expect(document.querySelectorAll('input[aria-invalid="true"]')).toHaveLength(1);
-  await fill(2, "审核");
-  await fill(2, "编辑");
-  expect(document.querySelectorAll('input[aria-invalid="true"]')).toHaveLength(0);
+  await vi.waitFor(() => expect(invalidInputs()).toHaveLength(2));
+  expect(basics().getAttribute("aria-expanded")).toBe("true");
+  await vi.waitFor(() => expect(document.activeElement).toBe(input("name.en")));
+  await fill("name.en", "Reviewers");
+  await fill("name.en", "Editors");
+  expect(invalidInputs()).toHaveLength(1);
+  await fill("name.zh-CN", "审核");
+  await fill("name.zh-CN", "编辑");
+  expect(invalidInputs()).toHaveLength(0);
 });
 
 it("recovers a deleted Chinese reservation using only the explicit Chinese value", async () => {
   await mount();
   vi.spyOn(globalThis, "fetch").mockResolvedValue(
-    Response.json(
-      {
-        json: {
-          defined: true,
-          code: "ROLE_NAME_BELONGS_TO_DELETED_ROLE",
-          message: "Reserved",
-          data: {
-            tenon: {
-              ...TENON_ERRORS.ROLE_NAME_BELONGS_TO_DELETED_ROLE,
-              data: { locale: "zh-CN", roleId: ROLE_ID },
-            },
-          },
-        },
-      },
-      { status: 409 },
-    ),
+    conflict("ROLE_NAME_BELONGS_TO_DELETED_ROLE", {
+      ...TENON_ERRORS.ROLE_NAME_BELONGS_TO_DELETED_ROLE,
+      data: { locale: "zh-CN", roleId: ROLE_ID },
+    }),
   );
   const recover = vi.fn<(keyword: string, roleId: string) => void>();
   await act(async () => {
-    void NiceModal.show(RoleFormDialog, { onViewDeleted: recover });
+    void openRoleDialog({ onViewDeleted: recover });
   });
-  await fill(0, "new-editors");
-  await fill(1, "Unrelated English");
-  await fill(2, " 保留中文 ");
+  await fill("key", "new-editors");
+  await fill("name.en", "Unrelated English");
+  await fill("name.zh-CN", " 保留中文 ");
   await act(async () => button("Save role").click());
-  await vi.waitFor(() =>
-    expect(document.querySelector('input[aria-invalid="true"]')).not.toBeNull(),
-  );
-  await fill(1, "Changed English");
+  await vi.waitFor(() => expect(input("name.zh-CN")?.getAttribute("aria-invalid")).toBe("true"));
+  // Only an edit to the reserved Chinese name retires the link.
+  await fill("name.en", "Changed English");
   expect(document.body.textContent).toContain("View deleted roles and restore");
   await act(async () => button("View deleted roles and restore").click());
-  expect(recover).toHaveBeenCalledWith("保留中文", ROLE_ID);
+  await vi.waitFor(() => expect(recover).toHaveBeenCalledWith("保留中文", ROLE_ID));
+  expect(recover).toHaveBeenCalledOnce();
 });

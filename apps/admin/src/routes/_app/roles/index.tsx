@@ -8,6 +8,7 @@ import { useTableActions } from "#/components/tenon/tenon-table/hooks/use-table-
 import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { useRestoreRole } from "#/lib/apis/role/restore-role.api.ts";
+import { createDialogOpener } from "#/routes/_app/-factories/dialog-opener.factory.tsx";
 import { roleTableConfig } from "#/routes/_app/-instances/role-table-config.instance.ts";
 import { requirePermission } from "#/routes/_app/-utils/require-permission.util.ts";
 import type { Role } from "@tenon/contracts";
@@ -20,6 +21,9 @@ import { RoleMembersDialog } from "./-components/role-members-dialog/role-member
 import { RoleNameFeedback } from "./-components/role-name-feedback/role-name-feedback.tsx";
 import { RoleTable } from "./-components/role-table/role-table.tsx";
 import type { RoleOperation } from "./-utils/role-menu-items.util.ts";
+
+const openRoleFormDialog = createDialogOpener(RoleFormDialog);
+
 export const Route = createFileRoute("/_app/roles/")({
   validateSearch: roleTableConfig.searchSchema,
   beforeLoad: ({ context }) => requirePermission(context, PERMISSION.ROLE.READ),
@@ -44,7 +48,7 @@ function RolesPage() {
   function selectAction(operation: RoleOperation, role: Role) {
     switch (operation) {
       case "update":
-        void actions.open(RoleFormDialog, { role, onViewDeleted: viewDeleted });
+        void actions.openWith(openRoleFormDialog, { role, onViewDeleted: viewDeleted });
         break;
       case "delete":
         void actions.open(DeleteRoleDialog, { role });
@@ -72,7 +76,9 @@ function RolesPage() {
             <Button
               className="h-10 pointer-coarse:h-11"
               type="button"
-              onClick={() => void actions.open(RoleFormDialog, { onViewDeleted: viewDeleted })}
+              onClick={() =>
+                void actions.openWith(openRoleFormDialog, { onViewDeleted: viewDeleted })
+              }
             >
               <RiAddLine aria-hidden="true" />
               {t("actions.create")}

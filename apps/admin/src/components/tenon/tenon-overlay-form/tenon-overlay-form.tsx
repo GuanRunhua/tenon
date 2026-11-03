@@ -67,7 +67,9 @@ const PRESENTATION = {
     title: "",
     Description: DialogDescription,
     bodySlot: "dialog-body",
-    body: "min-h-0 flex-1 overflow-y-auto p-5 sm:px-6",
+    // The top padding is a property that the body-padding preset also sets, so sticky content
+    // can rise through it to the body's edge.
+    body: "min-h-0 flex-1 overflow-y-auto px-5 pt-(--dialog-body-padding-top) pb-5 [--dialog-body-padding-top:--spacing(5)] sm:px-6",
     Footer: DialogFooter,
     // The Dialog footer brings its hairline, tint, padding and phone stacking.
     footer: "mx-0 mb-0 shrink-0 sm:mx-0 sm:mb-0 sm:items-center",

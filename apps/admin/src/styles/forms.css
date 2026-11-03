@@ -36,6 +36,8 @@
   grid-template-columns: minmax(0, var(--form-label-width)) minmax(0, 1fr);
   gap: 0.5rem 0.75rem;
   align-items: start;
+  /* A field stretched by a taller neighbour in a grid row keeps its rows at the top. */
+  align-content: start;
 }
 .tenon-form-field[data-form-effective-layout="inline"] {
   grid-template-columns: auto minmax(0, 1fr);
@@ -190,11 +192,6 @@
   }
 }
 
-/* A joined theme footer retains its seams, while the resolved Form size owns the action height. */
-[data-form-presentation][data-form-size] [data-slot="dialog-footer"] > [data-form-action] {
-  min-height: var(--form-control-height);
-  height: auto;
-}
 .tenon-form-presentation [data-slot="input-group-control"] {
   font-size: var(--text-sm);
   min-height: var(--form-control-height);
@@ -205,7 +202,6 @@
   }
 }
 @media (pointer: coarse) {
-  [data-form-presentation][data-form-size] [data-slot="dialog-footer"] > [data-form-action],
   .tenon-form-presentation [data-slot="input-group-control"] {
     min-height: max(var(--form-control-height), 44px);
   }

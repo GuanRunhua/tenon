@@ -6,7 +6,7 @@ import type {
 } from "@tanstack/react-form";
 
 import type { FormFieldError } from "#/lib/utils/form-error.util.ts";
-import type { TenonErrorCode } from "@tenon/exceptions";
+import type { TenonErrorCode, TenonRemoteException } from "@tenon/exceptions";
 
 // Opted-in submission metadata: the business value moves under data, beside the reporter bound to
 // this submission attempt.
@@ -15,8 +15,15 @@ export type TenonManagedSubmitMeta<Data> = {
   reportFailure: (error: unknown) => void;
 };
 
-// Binds a semantic error code to the model field that displays it; unbound codes stay form-level.
-export type TenonFormErrorFields<Model> = Partial<Record<TenonErrorCode, DeepKeys<Model>>>;
+// Binds a semantic error code to the model field that displays it, or to a resolver that picks the
+// field from the failure's data, such as a name collision's locale. Unbound codes, and a resolver
+// that returns undefined, stay form-level.
+export type TenonFormErrorFields<Model> = Partial<
+  Record<
+    TenonErrorCode,
+    DeepKeys<Model> | ((error: TenonRemoteException) => DeepKeys<Model> | undefined)
+  >
+>;
 
 // useTenonForm's input apart from the business onSubmitMeta: native useForm options whose onSubmit
 // receives managed metadata, plus the optional semantic error bindings.
