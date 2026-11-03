@@ -31,21 +31,27 @@
   background-color: var(--muted);
   opacity: 0.5;
 }
-.tenon-form-field[data-slot="field"] .tenon-date-input:has(input:disabled) :disabled {
-  opacity: 1;
+@layer components {
+  .tenon-form-field[data-slot="field"] .tenon-date-input:has(input:disabled) :disabled {
+    opacity: 1;
+  }
 }
+
 .tenon-date-popup {
   max-width: min(var(--available-width), calc(100vw - 2rem));
 }
 .tenon-date-popup [data-slot="calendar"] {
   --cell-size: 2rem;
 }
-.tenon-date-popup .rdp-months {
-  flex-direction: row;
+@layer components {
+  .tenon-date-popup .rdp-months {
+    flex-direction: row;
+  }
+  .tenon-date-popup .rdp-day_button {
+    min-height: var(--cell-size);
+  }
 }
-.tenon-date-popup .rdp-day_button {
-  min-height: var(--cell-size);
-}
+
 @media (pointer: coarse) {
   .tenon-date-input[data-date-range] {
     min-width: min(calc(20ch + 3.5rem + max(88px, 5.5rem) + 2px), 100%);

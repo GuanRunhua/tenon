@@ -1,20 +1,23 @@
-/* In a Tenon field the box takes the field's control tokens; as Tenon Select's box, it keeps the
-   focus and error treatments of the trigger inside it, and an unfocused invalid box keeps the faint
-   invalid ring. */
-.tenon-form-field[data-slot="field"] .tenon-tree-select:focus-within {
-  border-color: var(--ring);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+@layer components {
+  /* In a Tenon field the box takes the field's control tokens; as Tenon Select's box, it keeps the
+     focus and error treatments of the trigger inside it, and an unfocused invalid box keeps the faint
+     invalid ring. */
+  .tenon-form-field[data-slot="field"] .tenon-tree-select:focus-within {
+    border-color: var(--ring);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+  }
+  .tenon-form-field[data-slot="field"] .tenon-tree-select:has([aria-invalid="true"]) {
+    border-color: var(--destructive);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 20%, transparent);
+  }
+  .tenon-form-field[data-slot="field"] .tenon-tree-select:has([aria-invalid="true"]):focus-within {
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 50%, transparent);
+  }
+  .tenon-form-field[data-slot="field"] .tenon-tree-select:has(:disabled) {
+    background-color: var(--muted);
+  }
 }
-.tenon-form-field[data-slot="field"] .tenon-tree-select:has([aria-invalid="true"]) {
-  border-color: var(--destructive);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 20%, transparent);
-}
-.tenon-form-field[data-slot="field"] .tenon-tree-select:has([aria-invalid="true"]):focus-within {
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 50%, transparent);
-}
-.tenon-form-field[data-slot="field"] .tenon-tree-select:has(:disabled) {
-  background-color: var(--muted);
-}
+
 /* Coarse pointers: tag remove buttons, "+n" and Clear keep their drawn size with a centred 44px
    hit area, and items sit 20px apart and tag rows 44px apart, so neighbouring areas meet without
    overlapping. */
@@ -41,10 +44,12 @@
     row-gap: calc(max(44px, 2.75rem) - 1.3125rem);
   }
 }
-/* Forced colours remove the box's ring, so the box takes the system outline while focus is in it. */
-@media (forced-colors: active) {
-  .tenon-tree-select:focus-within {
-    outline: 2px solid Highlight;
-    outline-offset: 2px;
+@layer components {
+  /* Forced colours remove the box's ring, so the box takes the system outline while focus is in it. */
+  @media (forced-colors: active) {
+    .tenon-tree-select:focus-within {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
   }
 }

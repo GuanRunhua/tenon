@@ -13,15 +13,18 @@
   box-shadow: var(--float-shadow);
   overflow: hidden;
 }
-/* Read-only detail panels and drawer forms share that surface with room for longer values. */
-.detail-sheet[data-side="right"] {
-  width: min(30rem, calc(100% - 2 * var(--float-gap)));
+@layer components {
+  /* Read-only detail panels and drawer forms share that surface with room for longer values. */
+  .detail-sheet[data-side="right"] {
+    width: min(30rem, calc(100% - 2 * var(--float-gap)));
+  }
+  /* These rules beat width utilities, so a wider drawer form sets the property through className,
+     such as [--tenon-drawer-form-width:40rem], and still stays inside the gap. */
+  .tenon-drawer-form[data-side="right"] {
+    width: min(var(--tenon-drawer-form-width, 30rem), calc(100% - 2 * var(--float-gap)));
+  }
 }
-/* These rules beat width utilities, so a wider drawer form sets the property through className,
-   such as [--tenon-drawer-form-width:40rem], and still stays inside the gap. */
-.tenon-drawer-form[data-side="right"] {
-  width: min(var(--tenon-drawer-form-width, 30rem), calc(100% - 2 * var(--float-gap)));
-}
+
 @media (prefers-reduced-motion: reduce) {
   .settings-sheet,
   .detail-sheet,
@@ -38,112 +41,101 @@
   --side-collapsed-width: max(var(--side-collapsed-stored), calc(2.25rem + 28px));
   --subpanel-width: max(var(--subpanel-stored-width), calc(10rem + 40px));
 }
-.app-frame {
-  overflow: clip;
-  isolation: isolate;
-  /* Page padding, which sticky page parts bleed to, and where a sticky page header stops: one
-     gutter below main's top in content mode. */
-  --page-gutter: calc(var(--spacing) * 4);
-  --page-sticky-top: 0px;
-  --page-sticky-gap: var(--page-gutter);
-  /* The Header and page tabs above main, with the float gap above each, before any scrolling. */
-  --page-top-chrome: calc(var(--app-header-height) + var(--app-tabs-height) + 2 * var(--float-gap));
-}
-@media (width >= 48rem) {
+@layer components {
   .app-frame {
-    --page-gutter: calc(var(--spacing) * 6);
+    overflow: clip;
+    isolation: isolate;
+    /* Page padding, which sticky page parts bleed to, and where a sticky page header stops: one
+       gutter below main's top in content mode. */
+    --page-gutter: calc(var(--spacing) * 4);
+    --page-sticky-top: 0px;
+    --page-sticky-gap: var(--page-gutter);
+    /* The Header and page tabs above main, with the float gap above each, before any scrolling. */
+    --page-top-chrome: calc(
+      var(--app-header-height) + var(--app-tabs-height) + 2 * var(--float-gap)
+    );
+  }
+  @media (width >= 48rem) {
+    .app-frame {
+      --page-gutter: calc(var(--spacing) * 6);
+    }
+  }
+  .app-frame[data-scroll-mode="content"] .app-content-main {
+    overflow: auto;
+    /* Without a sticky page header the root variable is absent, which leaves this unset. */
+    scroll-padding-top: calc(var(--page-sticky-gap) + var(--page-sticky-header-height));
+  }
+  .app-frame[data-scroll-mode="layout"] {
+    --page-sticky-gap: 0px;
+    overflow: hidden auto;
+    scroll-padding-top: var(--page-sticky-header-height);
+    scroll-padding-bottom: max(var(--app-footer-reserve), var(--page-footer-toolbar-height, 0px));
+  }
+  .app-frame[data-scroll-mode="layout"][data-top-fixed="true"] {
+    --page-sticky-top: var(--page-top-chrome);
+    scroll-padding-top: calc(var(--page-sticky-top) + var(--page-sticky-header-height, 0px));
+  }
+  /* Opaque ground behind sticky page parts: the canvas, or the content panel. A page ends one gutter
+     above main's bottom, except a filling page on the canvas from 768px, which ends one float gap
+     above it, level with the sidebar; other pages keep the gutter, as themes with no float gap would
+     otherwise leave their last content flush with the bottom. */
+  .app-content-column {
+    --page-surface: var(--canvas);
+    --page-bottom-gap: var(--page-gutter);
+  }
+  .app-content-column[data-content-surface="panel"] {
+    --page-surface: var(--panel);
+  }
+  @media (width >= 48rem) {
+    .app-content-column[data-content-surface="canvas"] [data-page-fill] {
+      --page-bottom-gap: var(--float-gap);
+    }
+  }
+  /* A filling page container takes at least the visible page area, so its body can bound a child to
+     it without measuring. Content scrolling stretches it through the outlet to main's content box,
+     which excludes a fixed app footer's reserve. */
+  .app-frame[data-scroll-mode="content"] .app-page-outlet:has(> [data-page-fill]) {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+  .app-frame[data-scroll-mode="content"] .app-page-outlet > [data-page-fill] {
+    flex-grow: 1;
+  }
+  /* Layout scrolling gives main no definite height, so the container takes the viewport below the
+     Header and page tabs, above a fixed app footer and, on the panel surface, the panel's float gap. */
+  .app-frame[data-scroll-mode="layout"] [data-page-fill] {
+    min-height: calc(100dvh - var(--page-top-chrome) - var(--app-footer-reserve));
+  }
+  .app-frame[data-scroll-mode="layout"] [data-content-surface="panel"] [data-page-fill] {
+    min-height: calc(
+      100dvh - var(--page-top-chrome) - var(--float-gap) - var(--app-footer-reserve)
+    );
+  }
+  .app-content-main {
+    padding-bottom: var(--app-footer-reserve);
+    /* A sticky page footer toolbar publishes its clearance above the fixed footer on the root. */
+    scroll-padding-bottom: max(var(--app-footer-reserve), var(--page-footer-toolbar-height, 0px));
+  }
+  .app-header {
+    z-index: 20;
+    min-height: max(var(--app-header-stored-height), calc(2.25rem + 14px));
+  }
+  .app-header-row {
+    min-height: max(calc(var(--app-header-stored-height) - 2px), calc(2.25rem + 12px));
+  }
+  .app-frame[data-scroll-mode="layout"][data-top-fixed="true"] .app-header {
+    position: sticky;
+    top: var(--float-gap);
+  }
+  .app-frame[data-scroll-mode="layout"][data-top-fixed="true"] .page-tabs {
+    position: sticky;
+    top: calc(var(--app-header-height) + 2 * var(--float-gap));
+    z-index: 15;
+    background: var(--canvas);
   }
 }
-.app-frame[data-scroll-mode="content"] .app-content-main {
-  overflow: auto;
-  /* Without a sticky page header the root variable is absent, which leaves this unset. */
-  scroll-padding-top: calc(var(--page-sticky-gap) + var(--page-sticky-header-height));
-}
-.app-frame[data-scroll-mode="layout"] {
-  --page-sticky-gap: 0px;
-  overflow: hidden auto;
-  scroll-padding-top: var(--page-sticky-header-height);
-  scroll-padding-bottom: max(var(--app-footer-reserve), var(--page-footer-toolbar-height, 0px));
-}
-.app-frame[data-scroll-mode="layout"][data-top-fixed="true"] {
-  --page-sticky-top: var(--page-top-chrome);
-  scroll-padding-top: calc(var(--page-sticky-top) + var(--page-sticky-header-height, 0px));
-}
-/* Opaque ground behind sticky page parts: the canvas, or the content panel. A page ends one gutter
-   above main's bottom, except a filling page on the canvas from 768px, which ends one float gap
-   above it, level with the sidebar; other pages keep the gutter, as themes with no float gap would
-   otherwise leave their last content flush with the bottom. */
-.app-content-column {
-  --page-surface: var(--canvas);
-  --page-bottom-gap: var(--page-gutter);
-}
-.app-content-column[data-content-surface="panel"] {
-  --page-surface: var(--panel);
-}
-@media (width >= 48rem) {
-  .app-content-column[data-content-surface="canvas"] [data-page-fill] {
-    --page-bottom-gap: var(--float-gap);
-  }
-}
-/* A filling page container takes at least the visible page area, so its body can bound a child to
-   it without measuring. Content scrolling stretches it through the outlet to main's content box,
-   which excludes a fixed app footer's reserve. */
-.app-frame[data-scroll-mode="content"] .app-page-outlet:has(> [data-page-fill]) {
-  display: flex;
-  flex-direction: column;
-  min-height: 100%;
-}
-.app-frame[data-scroll-mode="content"] .app-page-outlet > [data-page-fill] {
-  flex-grow: 1;
-}
-/* Layout scrolling gives main no definite height, so the container takes the viewport below the
-   Header and page tabs, above a fixed app footer and, on the panel surface, the panel's float gap. */
-.app-frame[data-scroll-mode="layout"] [data-page-fill] {
-  min-height: calc(100dvh - var(--page-top-chrome) - var(--app-footer-reserve));
-}
-.app-frame[data-scroll-mode="layout"] [data-content-surface="panel"] [data-page-fill] {
-  min-height: calc(100dvh - var(--page-top-chrome) - var(--float-gap) - var(--app-footer-reserve));
-}
-.app-frame[data-scroll-mode="layout"] .app-frame-body {
-  flex: 1 0 auto;
-  min-height: calc(100dvh - var(--app-header-height) - var(--float-gap));
-}
-.app-frame[data-scroll-mode="layout"] :is(.app-content-body, .app-content-main) {
-  min-height: auto;
-  overflow: visible;
-}
-.app-frame[data-scroll-mode="layout"] .app-content-body {
-  overflow: clip;
-}
-.app-frame[data-has-side="false"] .app-content-column {
-  padding-left: var(--float-gap);
-}
-.app-content-main {
-  padding-bottom: var(--app-footer-reserve);
-  /* A sticky page footer toolbar publishes its clearance above the fixed footer on the root. */
-  scroll-padding-bottom: max(var(--app-footer-reserve), var(--page-footer-toolbar-height, 0px));
-}
-/* Toasts rise above a sticky page footer toolbar; without one they keep their 16px offset. */
-[data-slot="toast-viewport"] {
-  bottom: calc(var(--spacing) * 4 + var(--page-footer-toolbar-height, 0px));
-}
-.app-header {
-  z-index: 20;
-  min-height: max(var(--app-header-stored-height), calc(2.25rem + 14px));
-}
-.app-header-row {
-  min-height: max(calc(var(--app-header-stored-height) - 2px), calc(2.25rem + 12px));
-}
-.app-frame[data-scroll-mode="layout"][data-top-fixed="true"] .app-header {
-  position: sticky;
-  top: var(--float-gap);
-}
-.app-frame[data-scroll-mode="layout"][data-top-fixed="true"] .page-tabs {
-  position: sticky;
-  top: calc(var(--app-header-height) + 2 * var(--float-gap));
-  z-index: 15;
-  background: var(--canvas);
-}
+
 .app-top-entry {
   display: inline-flex;
   flex: none;
@@ -170,49 +162,52 @@
 .app-rail-entry:focus-visible {
   outline: 2px solid var(--ring);
 }
-/* Parent entries render a Button; without its ring they show the single outline of leaf links. */
-.app-rail-entry:focus-visible {
-  box-shadow: none;
+@layer components {
+  /* Parent entries render a Button; without its ring they show the single outline of leaf links. */
+  .app-rail-entry:focus-visible {
+    box-shadow: none;
+  }
+  .app-rail-entry {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+    min-height: 40px;
+    width: 100%;
+    padding: 8px 12px;
+    border-radius: min(var(--radius), 8px);
+    font-size: var(--text-sm);
+    color: var(--sidebar-foreground);
+    outline-offset: -2px;
+  }
+  .app-rail-entry:is(:hover, [data-browsed]) {
+    background: var(--sidebar-accent);
+  }
+  .app-rail-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .app-navigation-rail[data-expanded="false"] .app-rail-entry {
+    justify-content: center;
+    width: 40px;
+    margin-inline: auto;
+    padding-inline: 0;
+  }
+  .app-navigation-rail[data-expanded="false"] .app-rail-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .app-subpanel-reservation {
+    flex: none;
+    width: calc(var(--subpanel-width) + var(--float-gap));
+  }
 }
-.app-rail-entry {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 12px;
-  min-height: 40px;
-  width: 100%;
-  padding: 8px 12px;
-  border-radius: min(var(--radius), 8px);
-  font-size: var(--text-sm);
-  color: var(--sidebar-foreground);
-  outline-offset: -2px;
-}
-.app-rail-entry:is(:hover, [data-browsed]) {
-  background: var(--sidebar-accent);
-}
-.app-rail-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.app-navigation-rail[data-expanded="false"] .app-rail-entry {
-  justify-content: center;
-  width: 40px;
-  margin-inline: auto;
-  padding-inline: 0;
-}
-.app-navigation-rail[data-expanded="false"] .app-rail-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-.app-subpanel-reservation {
-  flex: none;
-  width: calc(var(--subpanel-width) + var(--float-gap));
-}
+
 .app-subpanel {
   display: flex;
   flex-direction: column;
@@ -225,42 +220,48 @@
   box-shadow: var(--float-shadow);
   outline: none;
 }
-.app-subpanel-pinned {
-  position: fixed;
-  z-index: 10;
-  top: calc(var(--app-header-bottom) + var(--float-gap));
-  bottom: var(--float-gap);
-  left: calc(var(--app-side-actual-width) + 2 * var(--float-gap));
+@layer components {
+  .app-subpanel-pinned {
+    position: fixed;
+    z-index: 10;
+    top: calc(var(--app-header-bottom) + var(--float-gap));
+    bottom: var(--float-gap);
+    left: calc(var(--app-side-actual-width) + 2 * var(--float-gap));
+  }
 }
+
 .app-subpanel-floating {
   max-height: var(--available-height);
   max-width: min(var(--available-width), calc(100vw - 2 * var(--float-gap)));
 }
-.app-footer a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  color: var(--brand);
-  text-underline-offset: 3px;
+@layer components {
+  .app-footer a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    color: var(--brand);
+    text-underline-offset: 3px;
+  }
+  .app-footer[data-fixed="true"] {
+    position: fixed;
+    z-index: 12;
+    bottom: var(--float-gap);
+    border-radius: 0 0 var(--float-radius) var(--float-radius);
+    background: var(--panel);
+  }
+  .app-frame .page-tabs[data-custom-height="true"] {
+    --tab-body-height: max(var(--app-tab-height), calc(1.25em + 8px), 24px);
+    height: auto;
+    min-height: var(--tab-body-height);
+  }
+  .app-frame .page-tabs[data-custom-height="true"] :is(.page-tab-scroller, .page-tab-list) {
+    height: var(--tab-body-height);
+  }
+  .app-frame .page-tabs {
+    min-height: calc(1.25em + 8px);
+  }
 }
-.app-footer[data-fixed="true"] {
-  position: fixed;
-  z-index: 12;
-  bottom: var(--float-gap);
-  border-radius: 0 0 var(--float-radius) var(--float-radius);
-  background: var(--panel);
-}
-.app-frame .page-tabs[data-custom-height="true"] {
-  --tab-body-height: max(var(--app-tab-height), calc(1.25em + 8px), 24px);
-  height: auto;
-  min-height: var(--tab-body-height);
-}
-.app-frame .page-tabs[data-custom-height="true"] :is(.page-tab-scroller, .page-tab-list) {
-  height: var(--tab-body-height);
-}
-.app-frame .page-tabs {
-  min-height: calc(1.25em + 8px);
-}
+
 @media (pointer: coarse) {
   .app-header {
     min-height: max(var(--app-header-stored-height), 56px, calc(2.75rem + 12px));
@@ -298,26 +299,28 @@
     outline: 1px solid Highlight;
   }
 }
-/* At enlarged browser type/zoom, utilities keep their actual targets and remain natively
-   scrollable in one row without a scrollbar; focused commands reveal themselves without changing
-   saved visibility. */
-.app-header-row [data-app-utilities] {
-  min-width: max(52px, calc(2.75rem + 8px));
-  padding: 4px;
-  flex-shrink: 1;
-  overflow: auto clip;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-}
-/* An edge with hidden utilities fades. The scrollport can be one button wide, so its scroll padding
-   follows the fade's own width, min(12%, 40px), and brings a focused command clear of it. Without
-   scroll-driven animations the fade would cover both ends at rest, so the row keeps none. */
-@supports (animation-timeline: scroll()) {
+@layer components {
+  /* At enlarged browser type/zoom, utilities keep their actual targets and remain natively
+     scrollable in one row without a scrollbar; focused commands reveal themselves without changing
+     saved visibility. */
   .app-header-row [data-app-utilities] {
-    scroll-padding-inline: min(12%, calc(var(--spacing) * 10));
-    @apply scroll-fade-x;
+    min-width: max(52px, calc(2.75rem + 8px));
+    padding: 4px;
+    flex-shrink: 1;
+    overflow: auto clip;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
   }
-}
-.app-rail-entry {
-  height: auto;
+  /* An edge with hidden utilities fades. The scrollport can be one button wide, so its scroll padding
+     follows the fade's own width, min(12%, 40px), and brings a focused command clear of it. Without
+     scroll-driven animations the fade would cover both ends at rest, so the row keeps none. */
+  @supports (animation-timeline: scroll()) {
+    .app-header-row [data-app-utilities] {
+      scroll-padding-inline: min(12%, calc(var(--spacing) * 10));
+      @apply scroll-fade-x;
+    }
+  }
+  .app-rail-entry {
+    height: auto;
+  }
 }

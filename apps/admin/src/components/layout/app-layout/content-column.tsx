@@ -25,7 +25,7 @@ export function ContentColumn({ mainRef, children }: ContentColumnProps) {
       ref={contentRef}
       data-content-surface={contentSurface}
       className={cn(
-        "app-content-column flex min-w-0 flex-1 flex-col pt-(--float-gap) pr-(--float-gap) max-md:pl-(--float-gap)",
+        "app-content-column flex min-w-0 flex-1 flex-col pt-(--float-gap) pr-(--float-gap) in-data-[has-side=false]:pl-(--float-gap) max-md:pl-(--float-gap)",
         isPanel && "pb-(--float-gap)",
       )}
     >
@@ -34,7 +34,7 @@ export function ContentColumn({ mainRef, children }: ContentColumnProps) {
           inset outline rather than a border, so content starts where it does on the canvas. */}
       <div
         className={cn(
-          "app-content-body relative flex min-h-0 flex-1 flex-col",
+          "app-content-body relative flex min-h-0 flex-1 flex-col in-data-[scroll-mode=layout]:min-h-auto in-data-[scroll-mode=layout]:overflow-clip",
           isPanel &&
             "overflow-hidden rounded-(--float-radius) bg-panel shadow-float outline-1 -outline-offset-1 outline-transparent",
         )}
@@ -47,7 +47,7 @@ export function ContentColumn({ mainRef, children }: ContentColumnProps) {
           data-scroll-restoration-id={
             config.layout.scrollMode === "content" ? MAIN_CONTENT_ID : INACTIVE_PAGE_SCROLL_ID
           }
-          className="app-content-main min-h-0 flex-1 outline-none"
+          className="app-content-main min-h-0 flex-1 outline-none in-data-[scroll-mode=layout]:min-h-auto in-data-[scroll-mode=layout]:overflow-visible"
         >
           {children}
           {config.layout.isFooterVisible && <AppFooter />}

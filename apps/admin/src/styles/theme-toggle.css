@@ -1,209 +1,212 @@
-/* Snapshot layers reveal the real destination page from the control, never an opaque overlay. */
-html[data-vt="expand"]::view-transition-old(root),
-html[data-vt="expand"]::view-transition-new(root),
-html[data-vt="shrink"]::view-transition-old(root),
-html[data-vt="shrink"]::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-html[data-vt="shrink"]::view-transition-old(root) {
-  z-index: 2;
-}
-html[data-vt="shrink"]::view-transition-new(root) {
-  z-index: 1;
-}
-html[data-vt="expand"]::view-transition-new(root) {
-  clip-path: circle(0% at var(--vt-x) var(--vt-y));
-  animation: theme-expand var(--vt-dur) cubic-bezier(0.65, 0, 0.35, 1) both;
-}
-html[data-vt="shrink"]::view-transition-old(root) {
-  animation: theme-shrink var(--vt-dur) cubic-bezier(0.65, 0, 0.35, 1) both;
-}
-html[data-vt="fade"]::view-transition-old(root),
-html[data-vt="fade"]::view-transition-new(root) {
-  animation-duration: var(--vt-dur);
-}
-::view-transition-group(theme-toggle),
-::view-transition-new(theme-toggle) {
-  animation: none;
-}
-::view-transition-old(theme-toggle) {
-  animation: none;
-  opacity: 0;
-}
-@keyframes theme-expand {
-  from {
+@layer components {
+  /* Snapshot layers reveal the real destination page from the control, never an opaque overlay. */
+  html[data-vt="expand"]::view-transition-old(root),
+  html[data-vt="expand"]::view-transition-new(root),
+  html[data-vt="shrink"]::view-transition-old(root),
+  html[data-vt="shrink"]::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  html[data-vt="shrink"]::view-transition-old(root) {
+    z-index: 2;
+  }
+  html[data-vt="shrink"]::view-transition-new(root) {
+    z-index: 1;
+  }
+  html[data-vt="expand"]::view-transition-new(root) {
     clip-path: circle(0% at var(--vt-x) var(--vt-y));
+    animation: theme-expand var(--vt-dur) cubic-bezier(0.65, 0, 0.35, 1) both;
   }
-  to {
-    clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y));
+  html[data-vt="shrink"]::view-transition-old(root) {
+    animation: theme-shrink var(--vt-dur) cubic-bezier(0.65, 0, 0.35, 1) both;
   }
-}
-@keyframes theme-shrink {
-  from {
-    clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y));
+  html[data-vt="fade"]::view-transition-old(root),
+  html[data-vt="fade"]::view-transition-new(root) {
+    animation-duration: var(--vt-dur);
   }
-  to {
-    clip-path: circle(0% at var(--vt-x) var(--vt-y));
+  ::view-transition-group(theme-toggle),
+  ::view-transition-new(theme-toggle) {
+    animation: none;
+  }
+  ::view-transition-old(theme-toggle) {
+    animation: none;
+    opacity: 0;
+  }
+  @keyframes theme-expand {
+    from {
+      clip-path: circle(0% at var(--vt-x) var(--vt-y));
+    }
+    to {
+      clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y));
+    }
+  }
+  @keyframes theme-shrink {
+    from {
+      clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y));
+    }
+    to {
+      clip-path: circle(0% at var(--vt-x) var(--vt-y));
+    }
+  }
+
+  /* The approved day/night pill uses em geometry so it follows the user's text size. */
+  .theme-toggle {
+    view-transition-name: theme-toggle;
+    position: relative;
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    height: 2.25rem;
+    padding: 0 0.375rem;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    font-size: 0.6rem;
+  }
+  /* A separate pill snapshot would escape the open settings modal's backdrop and paint over it. */
+  :root:has(.settings-sheet[data-open]) .theme-toggle {
+    view-transition-name: none;
+  }
+  .theme-toggle:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .theme-toggle[aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+  .theme-toggle[aria-busy="true"] {
+    cursor: wait;
+  }
+  .theme-toggle-track {
+    position: relative;
+    display: block;
+    width: 5.625em;
+    height: 2.5em;
+    border-radius: 100em;
+    overflow: hidden;
+    background: var(--theme-track);
+    box-shadow: inset 0 0.05em 0.187em oklch(0 0 0 / 0.32);
+    transition: background-color var(--theme-duration) ease;
+  }
+  .theme-toggle-track::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border: 1px solid var(--theme-border);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .theme-toggle-sun {
+    position: absolute;
+    top: 0.1875em;
+    left: 0;
+    width: 2.125em;
+    height: 2.125em;
+    border-radius: 50%;
+    overflow: hidden;
+    background: var(--brand);
+    transform: translateX(0.1875em);
+    box-shadow:
+      0.05em 0.125em 0.125em oklch(0 0 0 / 0.25),
+      0 0 0 0.625em oklch(1 0 0 / 0.14),
+      0 0 0 1.25em oklch(1 0 0 / 0.1),
+      0 0 0 1.875em oklch(1 0 0 / 0.07);
+    transition: transform var(--theme-duration) cubic-bezier(0.65, 0, 0.35, 1);
+    z-index: 1;
+  }
+  .theme-toggle[data-checked] .theme-toggle-sun {
+    transform: translateX(calc(5.625em - 2.125em - 0.1875em));
+  }
+  .theme-toggle-moon {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--theme-moon);
+    transform: translateX(100%);
+    transition: transform var(--theme-duration) cubic-bezier(0.65, 0, 0.35, 1);
+    box-shadow:
+      inset 0.06em 0.06em 0.06em oklch(1 0 0 / 0.5),
+      inset 0 -0.06em 0.06em oklch(0 0 0 / 0.25);
+  }
+  .theme-toggle[data-checked] .theme-toggle-moon {
+    transform: translateX(0);
+  }
+  .theme-toggle-crater {
+    position: absolute;
+    border-radius: 50%;
+    background: var(--theme-crater);
+    box-shadow: inset 0 0.03em 0.06em oklch(0 0 0 / 0.25);
+  }
+  .theme-toggle-crater:nth-child(1) {
+    top: 0.75em;
+    left: 0.3em;
+    width: 0.75em;
+    height: 0.75em;
+  }
+  .theme-toggle-crater:nth-child(2) {
+    top: 0.9em;
+    left: 1.375em;
+    width: 0.375em;
+    height: 0.375em;
+  }
+  .theme-toggle-crater:nth-child(3) {
+    top: 0.3em;
+    left: 0.8em;
+    width: 0.25em;
+    height: 0.25em;
+  }
+  .theme-toggle-stars {
+    position: absolute;
+    left: 0.4em;
+    top: 0;
+    width: 2.6em;
+    height: 2.2em;
+    color: var(--theme-star);
+    transform: translateY(-2.4em);
+    transition: transform var(--theme-duration) cubic-bezier(0.65, 0, 0.35, 1);
+  }
+  .theme-toggle[data-checked] .theme-toggle-stars {
+    transform: translateY(0.15em);
+  }
+  .theme-toggle-clouds {
+    position: absolute;
+    left: 0.3em;
+    top: 1.95em;
+    width: 1.25em;
+    height: 1.25em;
+    border-radius: 50%;
+    background: var(--theme-cloud);
+    z-index: 2;
+    box-shadow:
+      0.937em 0.312em var(--theme-cloud),
+      1.437em 0.375em var(--theme-cloud),
+      2.187em 0 var(--theme-cloud),
+      2.937em 0.312em var(--theme-cloud),
+      3.625em -0.062em var(--theme-cloud),
+      4.5em -0.312em var(--theme-cloud),
+      4.625em -1.75em 0 0.437em var(--theme-cloud),
+      -0.312em -0.312em var(--theme-cloud-back),
+      0.5em -0.125em var(--theme-cloud-back),
+      1.25em -0.062em var(--theme-cloud-back),
+      2em -0.312em var(--theme-cloud-back),
+      2.625em 0 var(--theme-cloud-back),
+      3.375em -0.437em var(--theme-cloud-back),
+      4em -0.625em var(--theme-cloud-back),
+      4.125em -2.125em 0 0.437em var(--theme-cloud-back);
+    transition: transform var(--theme-duration) cubic-bezier(0.65, 0, 0.35, 1);
+  }
+  .theme-toggle[data-checked] .theme-toggle-clouds {
+    transform: translateY(3em);
+  }
+  @media (pointer: coarse) {
+    .theme-toggle {
+      min-width: max(44px, 2.75rem);
+      height: max(44px, 2.75rem);
+    }
   }
 }
 
-/* The approved day/night pill uses em geometry so it follows the user's text size. */
-.theme-toggle {
-  view-transition-name: theme-toggle;
-  position: relative;
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  height: 2.25rem;
-  padding: 0 0.375rem;
-  border: 0;
-  border-radius: var(--radius);
-  background: none;
-  font-size: 0.6rem;
-}
-/* A separate pill snapshot would escape the open settings modal's backdrop and paint over it. */
-:root:has(.settings-sheet[data-open]) .theme-toggle {
-  view-transition-name: none;
-}
-.theme-toggle:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-.theme-toggle[aria-disabled="true"] {
-  cursor: not-allowed;
-}
-.theme-toggle[aria-busy="true"] {
-  cursor: wait;
-}
-.theme-toggle-track {
-  position: relative;
-  display: block;
-  width: 5.625em;
-  height: 2.5em;
-  border-radius: 100em;
-  overflow: hidden;
-  background: var(--theme-track);
-  box-shadow: inset 0 0.05em 0.187em oklch(0 0 0 / 0.32);
-  transition: background-color var(--theme-duration) ease;
-}
-.theme-toggle-track::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  border: 1px solid var(--theme-border);
-  border-radius: inherit;
-  pointer-events: none;
-}
-.theme-toggle-sun {
-  position: absolute;
-  top: 0.1875em;
-  left: 0;
-  width: 2.125em;
-  height: 2.125em;
-  border-radius: 50%;
-  overflow: hidden;
-  background: var(--brand);
-  transform: translateX(0.1875em);
-  box-shadow:
-    0.05em 0.125em 0.125em oklch(0 0 0 / 0.25),
-    0 0 0 0.625em oklch(1 0 0 / 0.14),
-    0 0 0 1.25em oklch(1 0 0 / 0.1),
-    0 0 0 1.875em oklch(1 0 0 / 0.07);
-  transition: transform var(--theme-duration) cubic-bezier(0.65, 0, 0.35, 1);
-  z-index: 1;
-}
-.theme-toggle[data-checked] .theme-toggle-sun {
-  transform: translateX(calc(5.625em - 2.125em - 0.1875em));
-}
-.theme-toggle-moon {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--theme-moon);
-  transform: translateX(100%);
-  transition: transform var(--theme-duration) cubic-bezier(0.65, 0, 0.35, 1);
-  box-shadow:
-    inset 0.06em 0.06em 0.06em oklch(1 0 0 / 0.5),
-    inset 0 -0.06em 0.06em oklch(0 0 0 / 0.25);
-}
-.theme-toggle[data-checked] .theme-toggle-moon {
-  transform: translateX(0);
-}
-.theme-toggle-crater {
-  position: absolute;
-  border-radius: 50%;
-  background: var(--theme-crater);
-  box-shadow: inset 0 0.03em 0.06em oklch(0 0 0 / 0.25);
-}
-.theme-toggle-crater:nth-child(1) {
-  top: 0.75em;
-  left: 0.3em;
-  width: 0.75em;
-  height: 0.75em;
-}
-.theme-toggle-crater:nth-child(2) {
-  top: 0.9em;
-  left: 1.375em;
-  width: 0.375em;
-  height: 0.375em;
-}
-.theme-toggle-crater:nth-child(3) {
-  top: 0.3em;
-  left: 0.8em;
-  width: 0.25em;
-  height: 0.25em;
-}
-.theme-toggle-stars {
-  position: absolute;
-  left: 0.4em;
-  top: 0;
-  width: 2.6em;
-  height: 2.2em;
-  color: var(--theme-star);
-  transform: translateY(-2.4em);
-  transition: transform var(--theme-duration) cubic-bezier(0.65, 0, 0.35, 1);
-}
-.theme-toggle[data-checked] .theme-toggle-stars {
-  transform: translateY(0.15em);
-}
-.theme-toggle-clouds {
-  position: absolute;
-  left: 0.3em;
-  top: 1.95em;
-  width: 1.25em;
-  height: 1.25em;
-  border-radius: 50%;
-  background: var(--theme-cloud);
-  z-index: 2;
-  box-shadow:
-    0.937em 0.312em var(--theme-cloud),
-    1.437em 0.375em var(--theme-cloud),
-    2.187em 0 var(--theme-cloud),
-    2.937em 0.312em var(--theme-cloud),
-    3.625em -0.062em var(--theme-cloud),
-    4.5em -0.312em var(--theme-cloud),
-    4.625em -1.75em 0 0.437em var(--theme-cloud),
-    -0.312em -0.312em var(--theme-cloud-back),
-    0.5em -0.125em var(--theme-cloud-back),
-    1.25em -0.062em var(--theme-cloud-back),
-    2em -0.312em var(--theme-cloud-back),
-    2.625em 0 var(--theme-cloud-back),
-    3.375em -0.437em var(--theme-cloud-back),
-    4em -0.625em var(--theme-cloud-back),
-    4.125em -2.125em 0 0.437em var(--theme-cloud-back);
-  transition: transform var(--theme-duration) cubic-bezier(0.65, 0, 0.35, 1);
-}
-.theme-toggle[data-checked] .theme-toggle-clouds {
-  transform: translateY(3em);
-}
-@media (pointer: coarse) {
-  .theme-toggle {
-    min-width: max(44px, 2.75rem);
-    height: max(44px, 2.75rem);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   /* Unlayered rule also wins over generated tooltip data-open/data-closed animations. */
   .theme-tooltip {
@@ -217,23 +220,25 @@ html[data-vt="fade"]::view-transition-new(root) {
     animation: none;
   }
 }
-@media (forced-colors: active) {
-  .theme-toggle-track {
-    background: Canvas;
-  }
-  .theme-toggle-track::after {
-    border-color: ButtonText;
-  }
-  .theme-toggle-sun,
-  .theme-toggle-moon {
-    background: ButtonText;
-  }
-  .theme-toggle-clouds,
-  .theme-toggle-stars,
-  .theme-toggle-crater {
-    display: none;
-  }
-  .theme-toggle:focus-visible {
-    outline-color: Highlight;
+@layer components {
+  @media (forced-colors: active) {
+    .theme-toggle-track {
+      background: Canvas;
+    }
+    .theme-toggle-track::after {
+      border-color: ButtonText;
+    }
+    .theme-toggle-sun,
+    .theme-toggle-moon {
+      background: ButtonText;
+    }
+    .theme-toggle-clouds,
+    .theme-toggle-stars,
+    .theme-toggle-crater {
+      display: none;
+    }
+    .theme-toggle:focus-visible {
+      outline-color: Highlight;
+    }
   }
 }

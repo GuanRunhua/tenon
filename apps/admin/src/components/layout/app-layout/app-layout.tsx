@@ -101,7 +101,7 @@ export function AppLayout() {
                 </a>
                 <Watermark />
                 <AppHeader />
-                <div className="app-frame-body flex min-h-0 flex-1">
+                <div className="app-frame-body flex min-h-0 flex-1 in-data-[scroll-mode=layout]:min-h-[calc(100dvh-var(--app-header-height)-var(--float-gap))] in-data-[scroll-mode=layout]:flex-[1_0_auto]">
                   <AppSidebar />
                   <Subpanel />
                   <ContentColumn mainRef={mainRef}>

@@ -7,10 +7,10 @@
 @import "./styles/foundation.css";
 @import "./styles/page-tabs.css";
 @import "./styles/theme-toggle.css";
-@import "./components/layout/page-transition/styles/page-transition.css";
+@import "./components/layout/page-transition/styles/page-transition.css" layer(components);
 @import "./styles/overlay-motion.css";
-@import "./components/tenon/tenon-table/styles/tenon-table.css";
-@import "./components/tenon/tenon-steps-form/styles/tenon-steps-form.css";
+@import "./components/tenon/tenon-table/styles/tenon-table.css" layer(components);
+@import "./components/tenon/tenon-steps-form/styles/tenon-steps-form.css" layer(components);
 @import "./styles/appearance.css";
 @import "./styles/appearance-fonts.css";
 
@@ -86,14 +86,15 @@
 
 @import "./styles/forms.css";
 @import "./components/tenon/tenon-form/components/tenon-form-select/styles/tenon-form-select.css";
-@import "./components/tenon/tenon-match-highlight/styles/tenon-match-highlight.css";
+@import "./components/tenon/tenon-match-highlight/styles/tenon-match-highlight.css"
+  layer(components);
 @import "./components/tenon/tenon-form/components/tenon-form-date-picker/styles/tenon-form-date-picker.css";
 @import "./components/tenon/tenon-form/components/tenon-form-tag-input/styles/tenon-form-tag-input.css";
 @import "./components/tenon/tenon-form/components/tenon-form-cascader/styles/tenon-form-cascader.css";
 @import "./components/tenon/tenon-tree-select/styles/tenon-tree-select.css";
-@import "./components/tenon/tenon-slider/styles/tenon-slider.css";
+@import "./components/tenon/tenon-slider/styles/tenon-slider.css" layer(components);
 @import "./components/tenon/tenon-form/components/tenon-form-slider/styles/tenon-form-slider.css";
-@import "./components/tenon/tenon-json-viewer/styles/tenon-json-viewer.css";
-@import "./components/tenon/tenon-chart/styles/tenon-chart.css";
+@import "./components/tenon/tenon-json-viewer/styles/tenon-json-viewer.css" layer(components);
+@import "./components/tenon/tenon-chart/styles/tenon-chart.css" layer(components);
 @import "./styles/app-frame.css";
 @import "./styles/settings-sheet.css";

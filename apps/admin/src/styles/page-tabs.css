@@ -1,130 +1,133 @@
-/* Canvas surface: the page tabs are their own floating panel at the top of the content column. */
-[data-content-surface="canvas"] .page-tabs {
-  box-sizing: content-box;
-  padding-top: 6px;
-  border: 1px solid transparent;
-  border-radius: var(--float-radius);
-  background: var(--panel);
-  box-shadow: var(--float-shadow);
+@layer components {
+  /* Canvas surface: the page tabs are their own floating panel at the top of the content column. */
+  [data-content-surface="canvas"] .page-tabs {
+    box-sizing: content-box;
+    padding-top: 6px;
+    border: 1px solid transparent;
+    border-radius: var(--float-radius);
+    background: var(--panel);
+    box-shadow: var(--float-shadow);
+  }
+  /* The active browser-style tab opens through the strip's bottom edge directly onto the canvas. */
+  [data-content-surface="canvas"] .page-tabs[data-tab-style="browser"] {
+    border-bottom-width: 0;
+    box-shadow: 0 -6px 24px -6px var(--float-shadow-color);
+  }
+  /* Panel surface: the tabs sit on the canvas and the selected tab joins the content panel below. */
+  [data-content-surface="panel"] {
+    --chrome-tab: var(--panel);
+  }
+  /* Keeps the first tab's concave foot off the panel's rounded corner. */
+  [data-content-surface="panel"] .page-tabs[data-tab-style="browser"] .page-tab-scroller {
+    padding-left: calc(2 * var(--tab-corner));
+  }
+  .page-tabs {
+    display: flex;
+    flex: none;
+    align-items: flex-end;
+    height: 2.5rem;
+    min-width: 0;
+    padding-inline: max(0px, calc(var(--float-radius) - var(--tab-corner))) 6px;
+    font-size: var(--text-sm);
+    font-weight: 500;
+  }
+  .page-tab-scroller {
+    display: flex;
+    flex: 1;
+    align-items: flex-end;
+    min-width: 0;
+    height: 100%;
+    overflow: auto hidden;
+    padding-inline: 10px;
+    scrollbar-width: none;
+    touch-action: pan-x;
+    overscroll-behavior-x: contain;
+    overflow-anchor: none;
+  }
+  .page-tab-scroller::-webkit-scrollbar {
+    display: none;
+  }
+  .page-tab-list {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: flex-end;
+    width: max-content;
+    height: 100%;
+    overflow-anchor: none;
+  }
+  .page-tab {
+    position: relative;
+    display: flex;
+    flex: none;
+    height: 100%;
+    min-width: 0;
+    border-radius: var(--tab-corner) var(--tab-corner) 0 0;
+    color: var(--chrome-tab-label);
+    background: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: pan-x;
+  }
+  .page-tab[data-active="true"] {
+    z-index: 1;
+    color: var(--foreground);
+    background: var(--chrome-tab);
+  }
+  .page-tab[data-active="false"]:hover,
+  .page-tab[data-active="false"][data-armed="true"] {
+    color: var(--foreground);
+    background: color-mix(in srgb, var(--chrome-tab) 70%, transparent);
+    border-radius: min(8px, var(--radius));
+  }
+  /* A held finger arms the tab: it lifts before it can move, or opens its menu on release. */
+  .page-tab[data-armed="true"] {
+    box-shadow: var(--chrome-tab-lift);
+  }
+  .page-tabs[data-tab-style="browser"] .page-tab[data-active="true"]::before,
+  .page-tabs[data-tab-style="browser"] .page-tab[data-active="true"]::after {
+    position: absolute;
+    bottom: 0;
+    width: var(--tab-corner);
+    height: var(--tab-corner);
+    content: "";
+    pointer-events: none;
+  }
+  .page-tabs[data-tab-style="browser"] .page-tab[data-active="true"]::before {
+    left: calc(-1 * var(--tab-corner));
+    background: radial-gradient(
+      circle at 0 0,
+      transparent calc(var(--tab-corner) - 0.5px),
+      var(--chrome-tab) var(--tab-corner)
+    );
+  }
+  .page-tabs[data-tab-style="browser"] .page-tab[data-active="true"]::after {
+    right: calc(-1 * var(--tab-corner));
+    background: radial-gradient(
+      circle at 100% 0,
+      transparent calc(var(--tab-corner) - 0.5px),
+      var(--chrome-tab) var(--tab-corner)
+    );
+  }
+  .page-tabs[data-tab-style="browser"] .page-tab[data-active="false"]::after {
+    position: absolute;
+    inset: 10px 0 8px auto;
+    width: 1px;
+    background: var(--border);
+    content: "";
+    pointer-events: none;
+  }
+  .page-tabs[data-tab-style="browser"] .page-tab[data-active="false"]:hover::after,
+  .page-tabs[data-tab-style="browser"] .page-tab[data-active="false"][data-armed="true"]::after,
+  .page-tabs[data-tab-style="browser"] .page-tab:has(+ .page-tab[data-active="true"])::after,
+  .page-tabs[data-tab-style="browser"] .page-tab[data-active="false"]:has(+ .page-tab:hover)::after,
+  .page-tabs[data-tab-style="browser"]
+    .page-tab[data-active="false"]:has(+ .page-tab[data-armed="true"])::after,
+  .page-tabs[data-tab-style="browser"] .page-tab:last-child[data-active="false"]::after {
+    display: none;
+  }
 }
-/* The active browser-style tab opens through the strip's bottom edge directly onto the canvas. */
-[data-content-surface="canvas"] .page-tabs[data-tab-style="browser"] {
-  border-bottom-width: 0;
-  box-shadow: 0 -6px 24px -6px var(--float-shadow-color);
-}
-/* Panel surface: the tabs sit on the canvas and the selected tab joins the content panel below. */
-[data-content-surface="panel"] {
-  --chrome-tab: var(--panel);
-}
-/* Keeps the first tab's concave foot off the panel's rounded corner. */
-[data-content-surface="panel"] .page-tabs[data-tab-style="browser"] .page-tab-scroller {
-  padding-left: calc(2 * var(--tab-corner));
-}
-.page-tabs {
-  display: flex;
-  flex: none;
-  align-items: flex-end;
-  height: 2.5rem;
-  min-width: 0;
-  padding-inline: max(0px, calc(var(--float-radius) - var(--tab-corner))) 6px;
-  font-size: var(--text-sm);
-  font-weight: 500;
-}
-.page-tab-scroller {
-  display: flex;
-  flex: 1;
-  align-items: flex-end;
-  min-width: 0;
-  height: 100%;
-  overflow: auto hidden;
-  padding-inline: 10px;
-  scrollbar-width: none;
-  touch-action: pan-x;
-  overscroll-behavior-x: contain;
-  overflow-anchor: none;
-}
-.page-tab-scroller::-webkit-scrollbar {
-  display: none;
-}
-.page-tab-list {
-  position: relative;
-  display: flex;
-  flex: none;
-  align-items: flex-end;
-  width: max-content;
-  height: 100%;
-  overflow-anchor: none;
-}
-.page-tab {
-  position: relative;
-  display: flex;
-  flex: none;
-  height: 100%;
-  min-width: 0;
-  border-radius: var(--tab-corner) var(--tab-corner) 0 0;
-  color: var(--chrome-tab-label);
-  background: transparent;
-  user-select: none;
-  -webkit-user-select: none;
-  touch-action: pan-x;
-}
-.page-tab[data-active="true"] {
-  z-index: 1;
-  color: var(--foreground);
-  background: var(--chrome-tab);
-}
-.page-tab[data-active="false"]:hover,
-.page-tab[data-active="false"][data-armed="true"] {
-  color: var(--foreground);
-  background: color-mix(in srgb, var(--chrome-tab) 70%, transparent);
-  border-radius: min(8px, var(--radius));
-}
-/* A held finger arms the tab: it lifts before it can move, or opens its menu on release. */
-.page-tab[data-armed="true"] {
-  box-shadow: var(--chrome-tab-lift);
-}
-.page-tabs[data-tab-style="browser"] .page-tab[data-active="true"]::before,
-.page-tabs[data-tab-style="browser"] .page-tab[data-active="true"]::after {
-  position: absolute;
-  bottom: 0;
-  width: var(--tab-corner);
-  height: var(--tab-corner);
-  content: "";
-  pointer-events: none;
-}
-.page-tabs[data-tab-style="browser"] .page-tab[data-active="true"]::before {
-  left: calc(-1 * var(--tab-corner));
-  background: radial-gradient(
-    circle at 0 0,
-    transparent calc(var(--tab-corner) - 0.5px),
-    var(--chrome-tab) var(--tab-corner)
-  );
-}
-.page-tabs[data-tab-style="browser"] .page-tab[data-active="true"]::after {
-  right: calc(-1 * var(--tab-corner));
-  background: radial-gradient(
-    circle at 100% 0,
-    transparent calc(var(--tab-corner) - 0.5px),
-    var(--chrome-tab) var(--tab-corner)
-  );
-}
-.page-tabs[data-tab-style="browser"] .page-tab[data-active="false"]::after {
-  position: absolute;
-  inset: 10px 0 8px auto;
-  width: 1px;
-  background: var(--border);
-  content: "";
-  pointer-events: none;
-}
-.page-tabs[data-tab-style="browser"] .page-tab[data-active="false"]:hover::after,
-.page-tabs[data-tab-style="browser"] .page-tab[data-active="false"][data-armed="true"]::after,
-.page-tabs[data-tab-style="browser"] .page-tab:has(+ .page-tab[data-active="true"])::after,
-.page-tabs[data-tab-style="browser"] .page-tab[data-active="false"]:has(+ .page-tab:hover)::after,
-.page-tabs[data-tab-style="browser"]
-  .page-tab[data-active="false"]:has(+ .page-tab[data-armed="true"])::after,
-.page-tabs[data-tab-style="browser"] .page-tab:last-child[data-active="false"]::after {
-  display: none;
-}
+
 .page-tab-activate {
   display: flex;
   flex: 1;
@@ -189,9 +192,12 @@
 .page-tab-arrow[aria-disabled="true"] {
   pointer-events: none;
 }
-.page-tab-arrow[aria-disabled="true"] svg {
-  opacity: 0.5;
+@layer components {
+  .page-tab-arrow[aria-disabled="true"] svg {
+    opacity: 0.5;
+  }
 }
+
 .page-tab-menu-item {
   min-height: 2.25rem;
   padding-inline: 0.75rem;
@@ -200,46 +206,49 @@
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
-/* The original controls stay mounted at full width while an inaccessible visual follows the pointer. */
-.page-tab[data-placeholder="true"] {
-  opacity: 0 !important;
-  pointer-events: none;
+@layer components {
+  /* The original controls stay mounted at full width while an inaccessible visual follows the pointer. */
+  .page-tab[data-placeholder="true"] {
+    opacity: 0 !important;
+    pointer-events: none;
+  }
+  .page-tab-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 80;
+    display: flex;
+    border: 1px solid transparent;
+    border-radius: var(--tab-corner);
+    background: var(--popover);
+    color: var(--foreground);
+    box-shadow: 0 4px 16px var(--float-shadow-color);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    pointer-events: none;
+    will-change: transform;
+  }
+  .page-tab-overlay-label {
+    align-self: center;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    padding-inline: 10px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .page-tab-overlay-close {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2rem;
+  }
+  .page-tab-dragging,
+  .page-tab-dragging * {
+    cursor: grabbing !important;
+  }
 }
-.page-tab-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 80;
-  display: flex;
-  border: 1px solid transparent;
-  border-radius: var(--tab-corner);
-  background: var(--popover);
-  color: var(--foreground);
-  box-shadow: 0 4px 16px var(--float-shadow-color);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  pointer-events: none;
-  will-change: transform;
-}
-.page-tab-overlay-label {
-  align-self: center;
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  padding-inline: 10px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.page-tab-overlay-close {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 2rem;
-}
-.page-tab-dragging,
-.page-tab-dragging * {
-  cursor: grabbing !important;
-}
+
 @media (pointer: coarse) {
   .page-tabs,
   .page-tab-arrow {
@@ -260,105 +269,107 @@
     min-height: max(44px, 2.75rem);
   }
 }
-@media (forced-colors: active) {
-  .page-tab,
-  .page-tab-overlay {
-    outline: 1px solid CanvasText;
-    outline-offset: -1px;
+@layer components {
+  @media (forced-colors: active) {
+    .page-tab,
+    .page-tab-overlay {
+      outline: 1px solid CanvasText;
+      outline-offset: -1px;
+    }
+    .page-tab[data-active="true"] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+    .page-tab::before,
+    .page-tab::after {
+      display: none;
+    }
   }
-  .page-tab[data-active="true"] {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
-  .page-tab::before,
-  .page-tab::after {
-    display: none;
-  }
-}
 
-/* The alternative tab styles stay inside the strip rather than opening into the canvas; above a
-   content panel they sit on the canvas with a gap. */
-.page-tabs:not([data-tab-style="browser"]) {
-  align-items: center;
-  padding-inline: 6px;
-  padding-bottom: 6px;
-}
-[data-content-surface] .page-tabs:not([data-tab-style="browser"]) {
-  height: 2.125rem;
-}
-[data-content-surface="panel"] .page-tabs:not([data-tab-style="browser"]) {
-  margin-bottom: 8px;
-  padding-bottom: 0;
-}
-/* On the canvas a Mist hover would vanish; a translucent panel fill shows it, as browser style does. */
-[data-content-surface="panel"]
-  .page-tabs:not([data-tab-style="browser"])
-  .page-tab[data-active="false"]:hover,
-[data-content-surface="panel"]
-  .page-tabs:not([data-tab-style="browser"])
-  .page-tab[data-armed="true"] {
-  background: color-mix(in srgb, var(--panel) 70%, transparent);
-}
-.page-tabs:not([data-tab-style="browser"]) .page-tab-list {
-  gap: 4px;
-}
-.page-tabs:not([data-tab-style="browser"]) .page-tab {
-  border-radius: min(8px, var(--radius));
-}
-.page-tabs:not([data-tab-style="browser"]) .page-tab[data-active="true"] {
-  color: var(--brand);
-  background: transparent;
-}
-.page-tabs:not([data-tab-style="browser"]) .page-tab[data-active="false"]:hover,
-.page-tabs:not([data-tab-style="browser"]) .page-tab[data-armed="true"] {
-  background: var(--muted);
-}
-.page-tabs[data-tab-style="underline"] {
-  padding-bottom: 0;
-}
-.page-tabs[data-tab-style="underline"] .page-tab {
-  border-radius: 0;
-}
-.page-tabs[data-tab-style="underline"] .page-tab-list {
-  gap: 2px;
-}
-.page-tabs[data-tab-style="solid"] .page-tab[data-active="true"],
-.page-tab-overlay[data-tab-style="solid"][data-active="true"] {
-  background: var(--brand-soft);
-  color: var(--brand);
-  font-weight: 600;
-}
-/* The tint alone is too faint to mark the selection; a brand edge keeps 3:1 against the panel. */
-.page-tabs[data-tab-style="solid"] .page-tab[data-active="true"] {
-  box-shadow: inset 0 0 0 1px var(--brand);
-}
-.page-tabs[data-tab-style="solid"] .page-tab[data-active="true"][data-armed="true"] {
-  box-shadow:
-    inset 0 0 0 1px var(--brand),
-    var(--chrome-tab-lift);
-}
-.page-tab-overlay[data-tab-style="solid"][data-active="true"] {
-  box-shadow:
-    inset 0 0 0 1px var(--brand),
-    0 4px 16px var(--float-shadow-color);
-}
-.page-tabs[data-tab-style="underline"] .page-tab[data-active="true"]::after,
-.page-tab-overlay[data-tab-style="underline"][data-active="true"]::after {
-  position: absolute;
-  inset: auto 10px 0;
-  height: 2px;
-  background: var(--brand);
-  content: "";
-  pointer-events: none;
-}
-.page-tab-overlay[data-tab-style="underline"][data-active="true"] {
-  color: var(--brand);
-}
-@media (pointer: coarse) {
+  /* The alternative tab styles stay inside the strip rather than opening into the canvas; above a
+     content panel they sit on the canvas with a gap. */
   .page-tabs:not([data-tab-style="browser"]) {
-    padding-bottom: 0;
+    align-items: center;
+    padding-inline: 6px;
+    padding-bottom: 6px;
   }
   [data-content-surface] .page-tabs:not([data-tab-style="browser"]) {
-    height: max(44px, 2.75rem);
+    height: 2.125rem;
+  }
+  [data-content-surface="panel"] .page-tabs:not([data-tab-style="browser"]) {
+    margin-bottom: 8px;
+    padding-bottom: 0;
+  }
+  /* On the canvas a Mist hover would vanish; a translucent panel fill shows it, as browser style does. */
+  [data-content-surface="panel"]
+    .page-tabs:not([data-tab-style="browser"])
+    .page-tab[data-active="false"]:hover,
+  [data-content-surface="panel"]
+    .page-tabs:not([data-tab-style="browser"])
+    .page-tab[data-armed="true"] {
+    background: color-mix(in srgb, var(--panel) 70%, transparent);
+  }
+  .page-tabs:not([data-tab-style="browser"]) .page-tab-list {
+    gap: 4px;
+  }
+  .page-tabs:not([data-tab-style="browser"]) .page-tab {
+    border-radius: min(8px, var(--radius));
+  }
+  .page-tabs:not([data-tab-style="browser"]) .page-tab[data-active="true"] {
+    color: var(--brand);
+    background: transparent;
+  }
+  .page-tabs:not([data-tab-style="browser"]) .page-tab[data-active="false"]:hover,
+  .page-tabs:not([data-tab-style="browser"]) .page-tab[data-armed="true"] {
+    background: var(--muted);
+  }
+  .page-tabs[data-tab-style="underline"] {
+    padding-bottom: 0;
+  }
+  .page-tabs[data-tab-style="underline"] .page-tab {
+    border-radius: 0;
+  }
+  .page-tabs[data-tab-style="underline"] .page-tab-list {
+    gap: 2px;
+  }
+  .page-tabs[data-tab-style="solid"] .page-tab[data-active="true"],
+  .page-tab-overlay[data-tab-style="solid"][data-active="true"] {
+    background: var(--brand-soft);
+    color: var(--brand);
+    font-weight: 600;
+  }
+  /* The tint alone is too faint to mark the selection; a brand edge keeps 3:1 against the panel. */
+  .page-tabs[data-tab-style="solid"] .page-tab[data-active="true"] {
+    box-shadow: inset 0 0 0 1px var(--brand);
+  }
+  .page-tabs[data-tab-style="solid"] .page-tab[data-active="true"][data-armed="true"] {
+    box-shadow:
+      inset 0 0 0 1px var(--brand),
+      var(--chrome-tab-lift);
+  }
+  .page-tab-overlay[data-tab-style="solid"][data-active="true"] {
+    box-shadow:
+      inset 0 0 0 1px var(--brand),
+      0 4px 16px var(--float-shadow-color);
+  }
+  .page-tabs[data-tab-style="underline"] .page-tab[data-active="true"]::after,
+  .page-tab-overlay[data-tab-style="underline"][data-active="true"]::after {
+    position: absolute;
+    inset: auto 10px 0;
+    height: 2px;
+    background: var(--brand);
+    content: "";
+    pointer-events: none;
+  }
+  .page-tab-overlay[data-tab-style="underline"][data-active="true"] {
+    color: var(--brand);
+  }
+  @media (pointer: coarse) {
+    .page-tabs:not([data-tab-style="browser"]) {
+      padding-bottom: 0;
+    }
+    [data-content-surface] .page-tabs:not([data-tab-style="browser"]) {
+      height: max(44px, 2.75rem);
+    }
   }
 }
