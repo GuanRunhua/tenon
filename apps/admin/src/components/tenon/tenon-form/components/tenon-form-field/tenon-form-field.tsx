@@ -73,6 +73,10 @@ type TenonFormFieldProps<Value, Name extends string> = TenonFormItemPresentation
   serverErrors: readonly unknown[];
   isTouched: boolean;
   isValid: boolean;
+  // A structural List's control composes its row fields. Read-only keeps composing them, since
+  // the row members present read-only themselves (a page's renderReadOnly still replaces them),
+  // and without a label the rows take the whole field instead of a label column.
+  composesRows?: boolean;
   children: (controlProps: TenonControlAssociations, errors: readonly unknown[]) => ReactNode;
 };
 
@@ -130,6 +134,7 @@ function ItemPresentation<Value, Name extends string>({
   description,
   helperText,
   renderReadOnly,
+  composesRows = false,
   children,
 }: TenonFormFieldProps<Value, Name>) {
   const profile = useTenonFormConfig();
@@ -271,6 +276,13 @@ function ItemPresentation<Value, Name extends string>({
       label={t("form.descriptionFor", { name: typeof label === "string" ? label : name })}
     />
   ) : null;
+  // A List of rows without a label takes no label column or gap, unless its description sits at
+  // the label; every other field keeps its label region.
+  const hasLabelRegion =
+    !composesRows ||
+    hasContent(label) ||
+    (hasContent(descriptionContent) &&
+      (resolvedPosition === "label-block-end" || resolvedPosition === "label-inline-end"));
   return (
     <Field
       data-form-field=""
@@ -322,65 +334,76 @@ function ItemPresentation<Value, Name extends string>({
         }
       }}
     >
-      <div className="tenon-form-label-region">
-        {/* Antd order: text, mark, description trigger, colon; the trigger stays outside the label's name. */}
-        <div className="tenon-form-label-row">
-          <FieldLabel
-            id={labelId}
-            htmlFor={profile.readOnly ? undefined : id}
-            onClick={(event) => {
-              const target = event.currentTarget.ownerDocument.getElementById(id);
-              if (!profile.readOnly && target?.hasAttribute("data-form-composite")) {
-                event.preventDefault();
-                focusFormControl(target);
-              }
-            }}
-            className="tenon-form-label"
-          >
-            <Tooltip
-              actionsRef={tooltipActions}
-              disabled={!hasFullNamePopup || !interaction.isActive || interaction.isLocked}
-              open={
-                interaction.isActive &&
-                !interaction.isLocked &&
-                hasFullNamePopup &&
-                (isPopupOpen || (hasFocus && !isFocusPopupDismissed))
-              }
-              onOpenChange={(open, details) => {
-                setIsPopupOpen(open);
-                if (!open && details.reason !== "trigger-hover") {
-                  setIsFocusPopupDismissed(true);
+      {hasLabelRegion && (
+        <div className="tenon-form-label-region">
+          {/* Antd order: text, mark, description trigger, colon; the trigger stays outside the label's name. */}
+          <div className="tenon-form-label-row">
+            <FieldLabel
+              id={labelId}
+              htmlFor={profile.readOnly ? undefined : id}
+              onClick={(event) => {
+                const target = event.currentTarget.ownerDocument.getElementById(id);
+                if (!profile.readOnly && target?.hasAttribute("data-form-composite")) {
+                  event.preventDefault();
+                  focusFormControl(target);
                 }
               }}
+              className="tenon-form-label"
             >
-              <TooltipTrigger render={<span />} className="tenon-form-label-text" delay={0}>
-                <span ref={labelText}>{label}</span>
-              </TooltipTrigger>
-              {hasFullNamePopup && <TooltipContent>{label}</TooltipContent>}
-            </Tooltip>
-          </FieldLabel>
-          {/* The word joiner keeps this tail on the label's last line instead of wrapping alone. */}
-          <span className="tenon-form-label-tail">
-            {"\u2060"}
-            {mark && (
-              <span data-form-mark="" data-tag={profile.requiredMark === "tag"} aria-hidden="true">
-                {mark}
-              </span>
-            )}
-            {type === "tooltip" && resolvedPosition === "label-inline-end" && popup}
-            {profile.hasColon && (
-              <span data-form-colon-mark="" aria-hidden="true">
-                :
-              </span>
-            )}
-          </span>
+              <Tooltip
+                actionsRef={tooltipActions}
+                disabled={!hasFullNamePopup || !interaction.isActive || interaction.isLocked}
+                open={
+                  interaction.isActive &&
+                  !interaction.isLocked &&
+                  hasFullNamePopup &&
+                  (isPopupOpen || (hasFocus && !isFocusPopupDismissed))
+                }
+                onOpenChange={(open, details) => {
+                  setIsPopupOpen(open);
+                  if (!open && details.reason !== "trigger-hover") {
+                    setIsFocusPopupDismissed(true);
+                  }
+                }}
+              >
+                <TooltipTrigger render={<span />} className="tenon-form-label-text" delay={0}>
+                  <span ref={labelText}>{label}</span>
+                </TooltipTrigger>
+                {hasFullNamePopup && <TooltipContent>{label}</TooltipContent>}
+              </Tooltip>
+            </FieldLabel>
+            {/* The word joiner keeps this tail on the label's last line instead of wrapping alone. */}
+            <span className="tenon-form-label-tail">
+              {"\u2060"}
+              {mark && (
+                <span
+                  data-form-mark=""
+                  data-tag={profile.requiredMark === "tag"}
+                  aria-hidden="true"
+                >
+                  {mark}
+                </span>
+              )}
+              {type === "tooltip" && resolvedPosition === "label-inline-end" && popup}
+              {profile.hasColon && (
+                <span data-form-colon-mark="" aria-hidden="true">
+                  :
+                </span>
+              )}
+            </span>
+          </div>
+          {type === "text" && resolvedPosition === "label-block-end" && descriptionNode}
         </div>
-        {type === "text" && resolvedPosition === "label-block-end" && descriptionNode}
-      </div>
-      <div className="tenon-form-control-group grid min-w-0 gap-2">
+      )}
+      <div
+        className={cn(
+          "tenon-form-control-group grid min-w-0 gap-2",
+          !hasLabelRegion && "col-span-full",
+        )}
+      >
         <div className="flex min-w-0 items-start gap-2">
           <div className="min-w-0 flex-1">
-            {profile.readOnly ? (
+            {profile.readOnly && (!composesRows || renderReadOnly) ? (
               // ARIA names only roled elements, so the value region is a labelled group.
               <div
                 role="group"

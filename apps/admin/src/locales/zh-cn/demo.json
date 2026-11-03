@@ -648,6 +648,45 @@
       "complete": "提供结果",
       "fail": "模拟读取失败",
       "model": "每个字段只有一个原生文本值，建议不会限制可输入内容。"
+    },
+    "list": "动态列表",
+    "listFields": {
+      "title": "新建采购单",
+      "intro": "订单明细的每一行都是 TenonFormList 的一行。可以添加、上移、下移、拖动把手或删除；错误跟着所在的行走，下方的模型里永远没有 UI key。",
+      "loadServer": "载入服务器数据",
+      "supplier": "供应商",
+      "supplierRequired": "请填写供应商",
+      "items": "订单明细",
+      "itemsDescription": "每行一个商品。用把手拖动，或用上移、下移调整顺序。",
+      "itemsRequired": "至少需要一行明细",
+      "columns": {
+        "name": "商品名称",
+        "quantity": "数量",
+        "price": "单价",
+        "subtotal": "小计"
+      },
+      "nameLabel": "商品名称 {{index}}",
+      "quantityLabel": "数量 {{index}}",
+      "priceLabel": "单价 {{index}}",
+      "nameRequired": "请填写商品名称",
+      "quantityInvalid": "需为正整数",
+      "drag": "拖动第 {{index}} 行",
+      "moveUp": "上移第 {{index}} 行",
+      "moveDown": "下移第 {{index}} 行",
+      "remove": "删除第 {{index}} 行",
+      "add": "添加明细",
+      "empty": "还没有明细",
+      "dragTip": "拖动中：松开放下，按 Esc 取消。",
+      "total": "合计",
+      "modelDescription": "提交的就是这个原生模型，UI key 不在里面。",
+      "keys": "UI key 与业务 ID，仅在 List 内部。载入服务器数据后，ID 101–103 保留原来的 key，新行拿到新 key。",
+      "defaultSupplier": "星河办公用品",
+      "samples": {
+        "paper": "A4 复印纸（箱）",
+        "pen": "黑色签字笔",
+        "binder": "装订夹",
+        "marker": "白板笔"
+      }
     }
   },
   "displayDemo": {

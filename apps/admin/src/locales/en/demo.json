@@ -648,6 +648,45 @@
       "complete": "Supply results",
       "fail": "Simulate failed read",
       "model": "One native text value per field; suggestions do not constrain membership."
+    },
+    "list": "Form list",
+    "listFields": {
+      "title": "New purchase order",
+      "intro": "Line items are TenonFormList rows. Add, move up and down, drag a handle or delete; errors follow their row, and the model below never holds a UI key.",
+      "loadServer": "Load server data",
+      "supplier": "Supplier",
+      "supplierRequired": "Enter a supplier.",
+      "items": "Order lines",
+      "itemsDescription": "One item per row. Drag a handle, or use Move up and Move down.",
+      "itemsRequired": "Add at least one line.",
+      "columns": {
+        "name": "Item",
+        "quantity": "Quantity",
+        "price": "Unit price",
+        "subtotal": "Subtotal"
+      },
+      "nameLabel": "Item {{index}}",
+      "quantityLabel": "Quantity {{index}}",
+      "priceLabel": "Unit price {{index}}",
+      "nameRequired": "Enter an item name.",
+      "quantityInvalid": "Enter a whole number above 0.",
+      "drag": "Drag row {{index}}",
+      "moveUp": "Move row {{index}} up",
+      "moveDown": "Move row {{index}} down",
+      "remove": "Delete row {{index}}",
+      "add": "Add line",
+      "empty": "No lines yet",
+      "dragTip": "Dragging: release to drop, press Esc to cancel.",
+      "total": "Total",
+      "modelDescription": "The native model is what submits; UI keys never enter it.",
+      "keys": "UI keys and business IDs, internal to the List. Loading server data keeps the keys of IDs 101 to 103 and gives the new line a fresh key.",
+      "defaultSupplier": "Galaxy Office Supplies",
+      "samples": {
+        "paper": "A4 copy paper (box)",
+        "pen": "Black gel pen",
+        "binder": "Binder clips",
+        "marker": "Whiteboard marker"
+      }
     }
   },
   "displayDemo": {

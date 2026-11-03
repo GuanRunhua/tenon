@@ -58,6 +58,7 @@ import {
   TenonFormInput as InputControl,
   formatInputReadOnly,
 } from "../components/tenon-form-input/tenon-form-input.tsx";
+import { createTenonFormList } from "../components/tenon-form-list/tenon-form-list.tsx";
 import {
   TenonFormNumberInput as NumberInputControl,
   createDraftSubmitCheck,
@@ -1725,6 +1726,7 @@ export function useTenonFormFields<
       TenonFormTagInput,
       TenonFormTreeSelect,
       TenonFormDependency: createTenonFormDependency(form),
+      TenonFormList: createTenonFormList(form),
       TenonFormItem,
       TenonFormInput,
       TenonFormAutoComplete,
