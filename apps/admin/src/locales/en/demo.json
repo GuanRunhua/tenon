@@ -1360,10 +1360,7 @@
         "loading": "Loading",
         "missing": "Not found",
         "forbidden": "No access"
-      },
-      "missingTitle": "This member can't be found",
-      "missingDescription": "The member may have been deleted, or the link is wrong.",
-      "backToList": "Back to members"
+      }
     },
     "wizard": {
       "title": "New project",

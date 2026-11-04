@@ -1360,10 +1360,7 @@
         "loading": "加载中",
         "missing": "不存在",
         "forbidden": "无权访问"
-      },
-      "missingTitle": "找不到这位成员",
-      "missingDescription": "成员可能已被删除，或者链接有误。",
-      "backToList": "返回成员列表"
+      }
     },
     "wizard": {
       "title": "新建项目",

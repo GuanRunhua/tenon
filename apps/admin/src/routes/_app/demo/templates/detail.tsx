@@ -9,11 +9,11 @@ import { TenonDescriptions } from "#/components/tenon/tenon-descriptions/tenon-d
 import { TenonValue } from "#/components/tenon/tenon-value/tenon-value.tsx";
 import type { EnumOptions } from "#/components/tenon/tenon-value/types/tenon-value.types.ts";
 import { Button } from "#/components/ui/button.tsx";
+import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 
 import { MemberActions } from "./-components/member-actions/member-actions.tsx";
 import { MemberHistory } from "./-components/member-history/member-history.tsx";
 import { MemberOverview } from "./-components/member-overview/member-overview.tsx";
-import { MemberUnavailable } from "./-components/member-unavailable/member-unavailable.tsx";
 
 const VIEWS = ["overview", "devices", "activity"] as const;
 const DEMO_STATES = ["loading", "missing", "forbidden"] as const;
@@ -22,6 +22,8 @@ const detailTemplateSearchSchema = z.object({
   // Demo only: previews the template's loading and unavailable states.
   state: z.enum(DEMO_STATES).optional().catch(undefined),
 });
+// A sample request ID, so the denial shows its reference as a real API failure does.
+const SAMPLE_REQUEST_ID = "req_01JAB2E5H8K1M4P7R0T3V6XYZB";
 const STATUS_OPTIONS = {
   active: { label: "demo:templatesDemo.detail.statuses.active", tone: "positive" },
   disabled: {
@@ -42,7 +44,8 @@ export const Route = createFileRoute("/_app/demo/templates/detail")({
 });
 
 // The full-page detail template on a sample member: the record name with its status tag, Edit plus
-// the More menu, `?tab=` views, and the loading and unavailable states. Nothing here writes data.
+// the More menu, `?tab=` views, and the loading and unavailable states. A missing or denied record
+// throws the API's error, which the route's error component renders. Nothing here writes data.
 function DetailTemplatePage() {
   const { t } = useTranslation(["demo", "common"]);
   const navigate = useNavigate();
@@ -57,8 +60,12 @@ function DetailTemplatePage() {
       />
     );
   }
-  if (state === "missing" || state === "forbidden") {
-    return <MemberUnavailable status={state === "missing" ? "404" : "403"} />;
+  // Stands in for the record read's failure.
+  if (state === "missing") {
+    throw new TenonRemoteException({ ...TENON_ERRORS.NOT_FOUND });
+  }
+  if (state === "forbidden") {
+    throw new TenonRemoteException({ ...TENON_ERRORS.FORBIDDEN, requestId: SAMPLE_REQUEST_ID });
   }
   const view = tab ?? "overview";
   const name = t("templatesDemo.detail.name");

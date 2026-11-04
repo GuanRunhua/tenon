@@ -168,6 +168,29 @@ it("keeps Edit as a button and puts the other actions, grouped and confirmed, in
   expect(document.querySelector('[role="menu"]')?.textContent).toContain("Enable");
 });
 
+it("renders More through the shared actions menu, which returns focus after a confirmation", async () => {
+  await mount("/demo/templates/detail", "Alex Morgan");
+  const more = document.querySelector<HTMLButtonElement>('main button[aria-label="More actions"]');
+  await act(async () => more?.click());
+  await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).not.toBeNull());
+  // The shared menu's reduced-motion popup and coarse-pointer item height.
+  const menu = document.querySelector('[role="menu"]');
+  expect(menu?.className).toContain("motion-reduce:data-open:animate-none");
+  const items = [...(menu?.querySelectorAll('[role="menuitem"]') ?? [])];
+  expect(items).toHaveLength(3);
+  expect(items.every((item) => item.className.includes("pointer-coarse:min-h-11"))).toBe(true);
+  // Selecting focuses the trigger first, so the confirmation returns focus to it.
+  await act(async () => control('[role="menuitem"]', "Reset sign-in methods").click());
+  await vi.waitFor(() =>
+    expect(document.querySelector('[role="alertdialog"] h2')?.textContent).toBe(
+      "Reset Alex Morgan's sign-in methods?",
+    ),
+  );
+  await act(async () => control('[role="alertdialog"] button', "Cancel").click());
+  await vi.waitFor(() => expect(document.querySelector('[role="alertdialog"]')).toBeNull());
+  await vi.waitFor(() => expect(document.activeElement).toBe(more));
+});
+
 it("selects the views through ?tab= and keeps the overview at the bare address", async () => {
   const instance = await mount("/demo/templates/detail", "Alex Morgan");
   const viewNames = [...document.querySelectorAll('main [role="tab"]')].map(
@@ -192,23 +215,37 @@ it("loads under a generic title without the record's tag, actions or views", asy
   expect(document.querySelector('main [aria-busy="true"]')).not.toBeNull();
 });
 
-it("shows a missing or forbidden record as the page's TenonResult with a way back", async () => {
-  // Only the forbidden outcome carries an error reference, as the access page does.
+it("shows a missing or forbidden record through RouteError as the page's TenonResult", async () => {
+  // The thrown API errors carry their references; only the denial has a request ID. The parent
+  // crumb is the Page templates menu parent, which has no page, so the way back is Home.
   const cases = [
-    { state: "missing", heading: "This member can't be found", status: "404", reference: false },
-    { state: "forbidden", heading: "You don't have access", status: "403", reference: true },
+    {
+      state: "missing",
+      heading: "This item can't be found",
+      status: "404",
+      reference: "Error 10003",
+      requestId: false,
+    },
+    {
+      state: "forbidden",
+      heading: "You don't have access",
+      status: "403",
+      reference: "Error 10002",
+      requestId: true,
+    },
   ] as const;
   expect(cases).toHaveLength(2);
-  for (const { state, heading, status, reference } of cases) {
+  for (const { state, heading, status, reference, requestId } of cases) {
     await mount(`/demo/templates/detail?state=${state}`, heading);
     expect(document.title).toBe(`${heading} · Tenon Admin`);
     expect(document.querySelectorAll("main h1")).toHaveLength(1);
     const result = document.querySelector(`main [data-status="${status}"]`);
     expect(result).not.toBeNull();
-    expect(result?.textContent?.includes("Error 10002")).toBe(reference);
-    expect(control("main a", "Back to members").getAttribute("href")).toBe(
-      "/demo/templates/detail",
-    );
+    expect(result?.textContent).toContain(reference);
+    expect(result?.textContent?.includes("req_01JAB2E5H8K1M4P7R0T3V6XYZB")).toBe(requestId);
+    expect(control("main a", "Go to Home").getAttribute("href")).toBe("/");
+    expect(document.querySelector('main button[aria-label="More actions"]')).toBeNull();
+    expect(document.querySelector('main [role="alert"]')).toBeNull();
     await act(async () => root?.unmount());
     root = undefined;
     router?.history.destroy();

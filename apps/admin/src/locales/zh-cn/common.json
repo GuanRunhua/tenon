@@ -448,6 +448,11 @@
     "description": "你没有查看此页面的权限。如需访问，请联系管理员。",
     "home": "返回首页"
   },
+  "itemNotFound": {
+    "title": "找不到这项内容",
+    "description": "它可能已被删除，或者链接有误。",
+    "back": "返回{{page}}"
+  },
   "actions": {
     "cancel": "取消",
     "close": "关闭",

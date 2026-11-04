@@ -448,6 +448,11 @@
     "description": "You don't have permission to view this page. Ask an administrator if you need access.",
     "home": "Go to Home"
   },
+  "itemNotFound": {
+    "title": "This item can't be found",
+    "description": "It may have been deleted, or the link is wrong.",
+    "back": "Back to {{page}}"
+  },
   "actions": {
     "cancel": "Cancel",
     "close": "Close",

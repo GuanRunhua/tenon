@@ -1,8 +1,9 @@
 import type { ErrorComponentProps } from "@tanstack/react-router";
-import { Link, useRouter } from "@tanstack/react-router";
+import { Link, useMatch, useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
+import { useParentPage } from "#/components/layout/app-layout/hooks/use-breadcrumb-crumbs.ts";
 import { ContentBreadcrumb } from "#/components/layout/content-breadcrumb/content-breadcrumb.tsx";
 import { DocumentTitle } from "#/components/layout/document-title/document-title.tsx";
 import { TenonResult } from "#/components/tenon/tenon-result/tenon-result.tsx";
@@ -12,6 +13,7 @@ import {
   TENON_ERRORS,
   TenonForbiddenException,
   TenonCommunicationException,
+  TenonNotFoundException,
   TenonRemoteException,
 } from "@tenon/exceptions";
 
@@ -27,8 +29,9 @@ export function RouteError(props: ErrorComponentProps) {
   );
 }
 
-// Reads can retry in place; local rendering or chunk failures recover through a full reload. A
-// cancelled read stays quiet but still needs a way back to the page.
+// Denials and missing items replace the page with their outcome. Reads can retry in place; local
+// rendering or chunk failures recover through a full reload. A cancelled read stays quiet but still
+// needs a way back to the page.
 function RouteErrorContent({ error }: ErrorComponentProps) {
   const { t } = useTranslation(["common"]);
   const router = useRouter();
@@ -56,6 +59,12 @@ function RouteErrorContent({ error }: ErrorComponentProps) {
       </>
     );
   }
+  if (
+    (error instanceof TenonNotFoundException || error instanceof TenonRemoteException) &&
+    error.code === TENON_ERRORS.NOT_FOUND.code
+  ) {
+    return <ItemNotFound error={error} />;
+  }
   const message = getErrorMessage(error, t);
   const canRetry =
     error instanceof TenonRemoteException || error instanceof TenonCommunicationException;
@@ -74,5 +83,52 @@ function RouteErrorContent({ error }: ErrorComponentProps) {
         {t(canRetry ? "navigation.retry" : "navigation.reload")}
       </Button>
     </div>
+  );
+}
+
+// The parent page comes from the signed-in layout's menu, so only a failure under that layout looks
+// for one.
+function ItemNotFound({ error }: { error: unknown }) {
+  const isInApp = useMatch({ from: "/_app", shouldThrow: false, select: () => true }) ?? false;
+  return isInApp ? <AppItemNotFound error={error} /> : <ItemNotFoundResult error={error} />;
+}
+
+function AppItemNotFound({ error }: { error: unknown }) {
+  return <ItemNotFoundResult error={error} parent={useParentPage()} />;
+}
+
+// A missing item: the way back is the page the breadcrumb links above it, or Home without one.
+function ItemNotFoundResult({
+  error,
+  parent,
+}: {
+  error: unknown;
+  parent?: ReturnType<typeof useParentPage>;
+}) {
+  const { t } = useTranslation(["common"]);
+  return (
+    <>
+      <DocumentTitle page={t("itemNotFound.title")} />
+      <TenonResult
+        status="404"
+        title={t("itemNotFound.title")}
+        description={
+          <>
+            {t("itemNotFound.description")}
+            <ErrorReference error={error} />
+          </>
+        }
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            nativeButton={false}
+            render={<Link to={parent?.pathname ?? "/"} />}
+          >
+            {parent ? t("itemNotFound.back", { page: t(parent.title) }) : t("access.home")}
+          </Button>
+        }
+      />
+    </>
   );
 }
