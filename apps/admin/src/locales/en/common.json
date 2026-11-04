@@ -316,7 +316,11 @@
     "displayDemo": "Display components",
     "treeDemo": "Tree components",
     "tableDemo": "Editable table",
-    "insightsDemo": "Data display"
+    "insightsDemo": "Data display",
+    "templatesDemo": "Page templates",
+    "settingsTemplate": "Settings page",
+    "detailTemplate": "Detail page",
+    "wizardTemplate": "Step wizard"
   },
   "account": {
     "signOut": "Sign out",

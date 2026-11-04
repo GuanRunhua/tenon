@@ -316,7 +316,11 @@
     "displayDemo": "展示组件",
     "treeDemo": "树形组件",
     "tableDemo": "可编辑表格",
-    "insightsDemo": "数据展示"
+    "insightsDemo": "数据展示",
+    "templatesDemo": "页面模板",
+    "settingsTemplate": "设置页",
+    "detailTemplate": "详情页",
+    "wizardTemplate": "分步向导"
   },
   "account": {
     "signOut": "退出登录",

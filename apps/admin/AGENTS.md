@@ -14,6 +14,8 @@ TanStack Start SPA consuming shared contracts. The root [AGENTS.md](../../AGENTS
 
 Routes, navigation, breadcrumbs or file placement: read [application structure](../../docs/admin/application.md#structure).
 
+Settings, detail or step-wizard pages: read [page templates](../../docs/admin/application.md#page-templates).
+
 ## SPA loading and authentication
 
 Router startup, layout redirects, account cache, session recovery or sign-out, login transitions or password rotation: read [SPA loading and authentication](../../docs/admin/application.md#spa-loading-and-authentication).

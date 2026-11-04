@@ -1212,5 +1212,186 @@
       "last30Days": "近 30 天",
       "last7Days": "近 7 天"
     }
+  },
+  "templatesDemo": {
+    "settings": {
+      "title": "工作区设置",
+      "description": "这些设置对工作区的所有成员生效。",
+      "sectionsLabel": "设置分区",
+      "general": {
+        "label": "基本信息",
+        "description": "工作区名称、说明与时区",
+        "name": "工作区名称",
+        "nameDefault": "星河办公用品",
+        "notes": "说明",
+        "notesDefault": "采购与库存管理",
+        "timeZone": "时区",
+        "timeZoneDescription": "报表和操作记录按这个时区显示时间。",
+        "timeZones": {
+          "shanghai": "(UTC+08:00) 北京",
+          "sydney": "(UTC+10:00) 悉尼",
+          "utc": "(UTC+00:00) 协调世界时"
+        },
+        "reset": "重置",
+        "save": "保存",
+        "saved": "设置已在示例中保存，没有发送任何请求。"
+      },
+      "notifications": {
+        "label": "通知",
+        "description": "邮件与站内消息",
+        "orders": {
+          "title": "订单状态变更",
+          "description": "供应商确认或取消订单时通知我。"
+        },
+        "weekly": {
+          "title": "每周汇总邮件",
+          "description": "每周一 9:00 发送上周采购汇总。"
+        },
+        "stock": {
+          "title": "库存预警",
+          "description": "库存低于安全线时站内提醒。"
+        }
+      },
+      "security": {
+        "label": "安全",
+        "description": "登录方式与会话时长",
+        "methods": "登录方式",
+        "methodsValue": "密码 + 两步验证",
+        "session": "会话时长",
+        "sessionValue": "7 天",
+        "allowedIps": "允许的 IP",
+        "change": "修改",
+        "changeNote": "这个示例没有安全设置表单。"
+      },
+      "activity": {
+        "label": "操作记录",
+        "description": "最近的设置变更",
+        "events": {
+          "timeZone": "修改时区",
+          "stock": "开启库存预警",
+          "weekly": "关闭每周汇总邮件",
+          "rename": "修改工作区名称",
+          "session": "会话时长缩短为 7 天",
+          "twoFactor": "要求两步验证",
+          "ip": "移除一个允许的 IP 段",
+          "created": "创建工作区"
+        },
+        "byAdmin": "管理员 王小明",
+        "byPurchasing": "采购 李娜"
+      }
+    },
+    "detail": {
+      "genericTitle": "成员详情",
+      "name": "王小明",
+      "email": "wang.xiaoming@example.test",
+      "summary": "wang.xiaoming@example.test · 最近登录 2 小时前",
+      "statuses": {
+        "active": "已启用",
+        "disabled": "已停用"
+      },
+      "edit": "编辑",
+      "editNote": "编辑会打开成员的编辑表单；这个示例没有表单。",
+      "more": "更多操作",
+      "actions": {
+        "resetSignIn": "重置登录方式",
+        "signOut": "登出所有设备",
+        "disable": "停用",
+        "enable": "启用"
+      },
+      "confirm": {
+        "resetSignInTitle": "重置{{name}}的登录方式？",
+        "resetSignInDescription": "两步验证和通行密钥会被移除，密码仍然可用。",
+        "resetSignInDone": "已在示例中重置{{name}}的登录方式。",
+        "signOutTitle": "让{{name}}在所有设备下线？",
+        "signOutDescription": "{{name}}已登录的所有设备都会退出登录。",
+        "signOutDone": "已在示例中让{{name}}在所有设备下线。",
+        "disableTitle": "停用{{name}}？",
+        "disableDescription": "{{name}}会退出登录，重新启用前无法登录。",
+        "disableDone": "已在示例中停用{{name}}。",
+        "enableDone": "已在示例中启用{{name}}。"
+      },
+      "viewsLabel": "成员视图",
+      "views": {
+        "overview": "概览",
+        "devices": "登录设备",
+        "activity": "操作记录"
+      },
+      "basics": "基本信息",
+      "access": "角色与安全",
+      "history": "操作记录",
+      "viewAll": "全部",
+      "fields": {
+        "name": "姓名",
+        "employeeId": "工号",
+        "email": "邮箱",
+        "phone": "手机",
+        "department": "部门",
+        "manager": "直属上级",
+        "notes": "备注",
+        "roles": "角色",
+        "twoFactor": "两步验证",
+        "passkeys": "通行密钥",
+        "createdAt": "创建时间"
+      },
+      "sample": {
+        "department": "采购部",
+        "notes": "负责华东区办公用品供应商，季度考核由采购总监审批。",
+        "leadRole": "采购主管",
+        "reportRole": "报表查看",
+        "twoFactor": "已开启"
+      },
+      "events": {
+        "role": "修改角色",
+        "roleDetail": "王小明 → 采购主管",
+        "reset": "重置登录方式",
+        "byAdmin": "由 管理员 张伟 操作",
+        "failed": "登录失败",
+        "failedDetail": "密码错误，IP 203.0.113.9",
+        "created": "创建账号"
+      },
+      "devices": {
+        "mac": "Chrome · macOS",
+        "macDetail": "上海 · 203.0.113.4 · 当前活跃",
+        "phone": "Safari · iOS",
+        "phoneDetail": "上海 · 203.0.113.18 · 昨天"
+      },
+      "states": {
+        "label": "这个示例的其他状态：",
+        "loading": "加载中",
+        "missing": "不存在",
+        "forbidden": "无权访问"
+      },
+      "missingTitle": "找不到这位成员",
+      "missingDescription": "成员可能已被删除，或者链接有误。",
+      "backToList": "返回成员列表"
+    },
+    "wizard": {
+      "title": "新建项目",
+      "description": "分三步填写，最后一步确认后提交。",
+      "cancel": "取消",
+      "steps": {
+        "basics": "基本信息",
+        "budget": "预算与周期",
+        "confirm": "确认"
+      },
+      "fields": {
+        "name": "项目名称",
+        "namePlaceholder": "例如：华东区年度采购",
+        "owner": "负责人",
+        "budget": "预算",
+        "period": "起止日期"
+      },
+      "owners": {
+        "alex": "王小明",
+        "lin": "李娜"
+      },
+      "currency": "CNY",
+      "budgetPrefix": "¥",
+      "periodValue": "{{from}} 至 {{to}}",
+      "createdTitle": "项目已创建",
+      "createdDescription": "「{{name}}」已在示例中创建，没有发送任何请求。",
+      "viewProject": "查看项目",
+      "createAnother": "再建一个"
+    }
   }
 }

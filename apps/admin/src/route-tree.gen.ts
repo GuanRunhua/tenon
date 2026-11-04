@@ -23,9 +23,13 @@ import { Route as AppDemoDisplayRouteImport } from './routes/_app/demo/display.t
 import { Route as AppDemoFormsRouteImport } from './routes/_app/demo/forms.tsx'
 import { Route as AppDemoInsightsRouteImport } from './routes/_app/demo/insights.tsx'
 import { Route as AppDemoTableRouteImport } from './routes/_app/demo/table.tsx'
+import { Route as AppDemoTemplatesRouteRouteImport } from './routes/_app/demo/templates/route.tsx'
 import { Route as AppDemoTreeRouteImport } from './routes/_app/demo/tree.tsx'
 import { Route as AppRolesIndexRouteImport } from './routes/_app/roles/index.tsx'
 import { Route as AppUsersIndexRouteImport } from './routes/_app/users/index.tsx'
+import { Route as AppDemoTemplatesDetailRouteImport } from './routes/_app/demo/templates/detail.tsx'
+import { Route as AppDemoTemplatesSettingsRouteImport } from './routes/_app/demo/templates/settings.tsx'
+import { Route as AppDemoTemplatesWizardRouteImport } from './routes/_app/demo/templates/wizard.tsx'
 
 const AppRouteRoute = AppRouteRouteImport.update({
   id: '/_app',
@@ -95,6 +99,11 @@ const AppDemoTableRoute = AppDemoTableRouteImport.update({
   path: '/demo/table',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppDemoTemplatesRouteRoute = AppDemoTemplatesRouteRouteImport.update({
+  id: '/demo/templates',
+  path: '/demo/templates',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppDemoTreeRoute = AppDemoTreeRouteImport.update({
   id: '/demo/tree',
   path: '/demo/tree',
@@ -110,6 +119,22 @@ const AppUsersIndexRoute = AppUsersIndexRouteImport.update({
   path: '/users/',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppDemoTemplatesDetailRoute = AppDemoTemplatesDetailRouteImport.update({
+  id: '/detail',
+  path: '/detail',
+  getParentRoute: () => AppDemoTemplatesRouteRoute,
+} as any)
+const AppDemoTemplatesSettingsRoute =
+  AppDemoTemplatesSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => AppDemoTemplatesRouteRoute,
+  } as any)
+const AppDemoTemplatesWizardRoute = AppDemoTemplatesWizardRouteImport.update({
+  id: '/wizard',
+  path: '/wizard',
+  getParentRoute: () => AppDemoTemplatesRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -118,6 +143,7 @@ export interface FileRoutesByFullPath {
   '/password-setup': typeof GuestPasswordSetupRoute
   '/reset-password': typeof GuestResetPasswordRoute
   '/sign-in': typeof GuestSignInRoute
+  '/demo/templates': typeof AppDemoTemplatesRouteRouteWithChildren
   '/demo/display': typeof AppDemoDisplayRoute
   '/demo/forms': typeof AppDemoFormsRoute
   '/demo/insights': typeof AppDemoInsightsRoute
@@ -127,6 +153,9 @@ export interface FileRoutesByFullPath {
   '/audit-logs/': typeof AppAuditLogsIndexRoute
   '/roles/': typeof AppRolesIndexRoute
   '/users/': typeof AppUsersIndexRoute
+  '/demo/templates/detail': typeof AppDemoTemplatesDetailRoute
+  '/demo/templates/settings': typeof AppDemoTemplatesSettingsRoute
+  '/demo/templates/wizard': typeof AppDemoTemplatesWizardRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
@@ -135,6 +164,7 @@ export interface FileRoutesByTo {
   '/password-setup': typeof GuestPasswordSetupRoute
   '/reset-password': typeof GuestResetPasswordRoute
   '/sign-in': typeof GuestSignInRoute
+  '/demo/templates': typeof AppDemoTemplatesRouteRouteWithChildren
   '/demo/display': typeof AppDemoDisplayRoute
   '/demo/forms': typeof AppDemoFormsRoute
   '/demo/insights': typeof AppDemoInsightsRoute
@@ -144,6 +174,9 @@ export interface FileRoutesByTo {
   '/audit-logs': typeof AppAuditLogsIndexRoute
   '/roles': typeof AppRolesIndexRoute
   '/users': typeof AppUsersIndexRoute
+  '/demo/templates/detail': typeof AppDemoTemplatesDetailRoute
+  '/demo/templates/settings': typeof AppDemoTemplatesSettingsRoute
+  '/demo/templates/wizard': typeof AppDemoTemplatesWizardRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -155,6 +188,7 @@ export interface FileRoutesById {
   '/_guest/reset-password': typeof GuestResetPasswordRoute
   '/_guest/sign-in': typeof GuestSignInRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/demo/templates': typeof AppDemoTemplatesRouteRouteWithChildren
   '/_app/demo/display': typeof AppDemoDisplayRoute
   '/_app/demo/forms': typeof AppDemoFormsRoute
   '/_app/demo/insights': typeof AppDemoInsightsRoute
@@ -164,6 +198,9 @@ export interface FileRoutesById {
   '/_app/audit-logs/': typeof AppAuditLogsIndexRoute
   '/_app/roles/': typeof AppRolesIndexRoute
   '/_app/users/': typeof AppUsersIndexRoute
+  '/_app/demo/templates/detail': typeof AppDemoTemplatesDetailRoute
+  '/_app/demo/templates/settings': typeof AppDemoTemplatesSettingsRoute
+  '/_app/demo/templates/wizard': typeof AppDemoTemplatesWizardRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -174,6 +211,7 @@ export interface FileRouteTypes {
     | '/password-setup'
     | '/reset-password'
     | '/sign-in'
+    | '/demo/templates'
     | '/demo/display'
     | '/demo/forms'
     | '/demo/insights'
@@ -183,6 +221,9 @@ export interface FileRouteTypes {
     | '/audit-logs/'
     | '/roles/'
     | '/users/'
+    | '/demo/templates/detail'
+    | '/demo/templates/settings'
+    | '/demo/templates/wizard'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -191,6 +232,7 @@ export interface FileRouteTypes {
     | '/password-setup'
     | '/reset-password'
     | '/sign-in'
+    | '/demo/templates'
     | '/demo/display'
     | '/demo/forms'
     | '/demo/insights'
@@ -200,6 +242,9 @@ export interface FileRouteTypes {
     | '/audit-logs'
     | '/roles'
     | '/users'
+    | '/demo/templates/detail'
+    | '/demo/templates/settings'
+    | '/demo/templates/wizard'
   id:
     | '__root__'
     | '/_app'
@@ -210,6 +255,7 @@ export interface FileRouteTypes {
     | '/_guest/reset-password'
     | '/_guest/sign-in'
     | '/_app/'
+    | '/_app/demo/templates'
     | '/_app/demo/display'
     | '/_app/demo/forms'
     | '/_app/demo/insights'
@@ -219,6 +265,9 @@ export interface FileRouteTypes {
     | '/_app/audit-logs/'
     | '/_app/roles/'
     | '/_app/users/'
+    | '/_app/demo/templates/detail'
+    | '/_app/demo/templates/settings'
+    | '/_app/demo/templates/wizard'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -326,6 +375,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDemoTableRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/demo/templates': {
+      id: '/_app/demo/templates'
+      path: '/demo/templates'
+      fullPath: '/demo/templates'
+      preLoaderRoute: typeof AppDemoTemplatesRouteRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/demo/tree': {
       id: '/_app/demo/tree'
       path: '/demo/tree'
@@ -347,12 +403,51 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppUsersIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/demo/templates/detail': {
+      id: '/_app/demo/templates/detail'
+      path: '/detail'
+      fullPath: '/demo/templates/detail'
+      preLoaderRoute: typeof AppDemoTemplatesDetailRouteImport
+      parentRoute: typeof AppDemoTemplatesRouteRoute
+    }
+    '/_app/demo/templates/settings': {
+      id: '/_app/demo/templates/settings'
+      path: '/settings'
+      fullPath: '/demo/templates/settings'
+      preLoaderRoute: typeof AppDemoTemplatesSettingsRouteImport
+      parentRoute: typeof AppDemoTemplatesRouteRoute
+    }
+    '/_app/demo/templates/wizard': {
+      id: '/_app/demo/templates/wizard'
+      path: '/wizard'
+      fullPath: '/demo/templates/wizard'
+      preLoaderRoute: typeof AppDemoTemplatesWizardRouteImport
+      parentRoute: typeof AppDemoTemplatesRouteRoute
+    }
   }
 }
+
+interface AppDemoTemplatesRouteRouteChildren {
+  AppDemoTemplatesDetailRoute: typeof AppDemoTemplatesDetailRoute
+  AppDemoTemplatesSettingsRoute: typeof AppDemoTemplatesSettingsRoute
+  AppDemoTemplatesWizardRoute: typeof AppDemoTemplatesWizardRoute
+}
+
+const AppDemoTemplatesRouteRouteChildren: AppDemoTemplatesRouteRouteChildren = {
+  AppDemoTemplatesDetailRoute: AppDemoTemplatesDetailRoute,
+  AppDemoTemplatesSettingsRoute: AppDemoTemplatesSettingsRoute,
+  AppDemoTemplatesWizardRoute: AppDemoTemplatesWizardRoute,
+}
+
+const AppDemoTemplatesRouteRouteWithChildren =
+  AppDemoTemplatesRouteRoute._addFileChildren(
+    AppDemoTemplatesRouteRouteChildren,
+  )
 
 interface AppRouteRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppDemoTemplatesRouteRoute: typeof AppDemoTemplatesRouteRouteWithChildren
   AppDemoDisplayRoute: typeof AppDemoDisplayRoute
   AppDemoFormsRoute: typeof AppDemoFormsRoute
   AppDemoInsightsRoute: typeof AppDemoInsightsRoute
@@ -367,6 +462,7 @@ interface AppRouteRouteChildren {
 const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppSplatRoute: AppSplatRoute,
   AppIndexRoute: AppIndexRoute,
+  AppDemoTemplatesRouteRoute: AppDemoTemplatesRouteRouteWithChildren,
   AppDemoDisplayRoute: AppDemoDisplayRoute,
   AppDemoFormsRoute: AppDemoFormsRoute,
   AppDemoInsightsRoute: AppDemoInsightsRoute,

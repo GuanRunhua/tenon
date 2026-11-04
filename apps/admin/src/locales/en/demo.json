@@ -1212,5 +1212,186 @@
       "last30Days": "Last 30 days",
       "last7Days": "Last 7 days"
     }
+  },
+  "templatesDemo": {
+    "settings": {
+      "title": "Workspace settings",
+      "description": "These settings apply to every member of the workspace.",
+      "sectionsLabel": "Settings sections",
+      "general": {
+        "label": "General",
+        "description": "Workspace name, description and time zone",
+        "name": "Workspace name",
+        "nameDefault": "Northwind Office Supplies",
+        "notes": "Description",
+        "notesDefault": "Purchasing and stock management",
+        "timeZone": "Time zone",
+        "timeZoneDescription": "Reports and the activity log show times in this time zone.",
+        "timeZones": {
+          "shanghai": "(UTC+08:00) Beijing",
+          "sydney": "(UTC+10:00) Sydney",
+          "utc": "(UTC+00:00) Coordinated Universal Time"
+        },
+        "reset": "Reset",
+        "save": "Save",
+        "saved": "Settings saved in this sample; nothing was sent."
+      },
+      "notifications": {
+        "label": "Notifications",
+        "description": "Email and in-app messages",
+        "orders": {
+          "title": "Order status changes",
+          "description": "Notify me when a supplier confirms or cancels an order."
+        },
+        "weekly": {
+          "title": "Weekly summary email",
+          "description": "Sends last week's purchasing summary every Monday at 9:00."
+        },
+        "stock": {
+          "title": "Low stock alerts",
+          "description": "Shows an in-app reminder when stock falls below its safety level."
+        }
+      },
+      "security": {
+        "label": "Security",
+        "description": "Sign-in methods and session length",
+        "methods": "Sign-in methods",
+        "methodsValue": "Password and two-factor authentication",
+        "session": "Session length",
+        "sessionValue": "7 days",
+        "allowedIps": "Allowed IPs",
+        "change": "Change",
+        "changeNote": "This sample has no security form."
+      },
+      "activity": {
+        "label": "Activity",
+        "description": "Recent settings changes",
+        "events": {
+          "timeZone": "Changed the time zone",
+          "stock": "Turned on low stock alerts",
+          "weekly": "Turned off the weekly summary email",
+          "rename": "Renamed the workspace",
+          "session": "Shortened sessions to 7 days",
+          "twoFactor": "Required two-factor authentication",
+          "ip": "Removed an allowed IP range",
+          "created": "Created the workspace"
+        },
+        "byAdmin": "Admin Alex Morgan",
+        "byPurchasing": "Purchasing Lin Mei"
+      }
+    },
+    "detail": {
+      "genericTitle": "Member details",
+      "name": "Alex Morgan",
+      "email": "alex.morgan@example.test",
+      "summary": "alex.morgan@example.test · Last signed in 2 hours ago",
+      "statuses": {
+        "active": "Active",
+        "disabled": "Disabled"
+      },
+      "edit": "Edit",
+      "editNote": "Edit opens the member's edit form; this sample has none.",
+      "more": "More actions",
+      "actions": {
+        "resetSignIn": "Reset sign-in methods",
+        "signOut": "Sign out all devices",
+        "disable": "Disable",
+        "enable": "Enable"
+      },
+      "confirm": {
+        "resetSignInTitle": "Reset {{name}}'s sign-in methods?",
+        "resetSignInDescription": "Two-factor authentication and passkeys are removed. The password still works.",
+        "resetSignInDone": "{{name}}'s sign-in methods were reset in this sample.",
+        "signOutTitle": "Sign {{name}} out everywhere?",
+        "signOutDescription": "Every device {{name}} is signed in on is signed out.",
+        "signOutDone": "{{name}} was signed out everywhere in this sample.",
+        "disableTitle": "Disable {{name}}?",
+        "disableDescription": "{{name}} is signed out and can't sign in until enabled again.",
+        "disableDone": "{{name}} was disabled in this sample.",
+        "enableDone": "{{name}} was enabled in this sample."
+      },
+      "viewsLabel": "Member views",
+      "views": {
+        "overview": "Overview",
+        "devices": "Signed-in devices",
+        "activity": "Activity"
+      },
+      "basics": "Basic information",
+      "access": "Roles and security",
+      "history": "Activity",
+      "viewAll": "View all",
+      "fields": {
+        "name": "Name",
+        "employeeId": "Employee ID",
+        "email": "Email",
+        "phone": "Phone",
+        "department": "Department",
+        "manager": "Manager",
+        "notes": "Notes",
+        "roles": "Roles",
+        "twoFactor": "Two-factor authentication",
+        "passkeys": "Passkeys",
+        "createdAt": "Created"
+      },
+      "sample": {
+        "department": "Purchasing",
+        "notes": "Looks after office supply vendors in the eastern region. Quarterly reviews go to the purchasing director.",
+        "leadRole": "Purchasing lead",
+        "reportRole": "Report viewer",
+        "twoFactor": "On"
+      },
+      "events": {
+        "role": "Changed role",
+        "roleDetail": "Alex Morgan → Purchasing lead",
+        "reset": "Reset sign-in methods",
+        "byAdmin": "By admin Sam Lee",
+        "failed": "Sign-in failed",
+        "failedDetail": "Wrong password, IP 203.0.113.9",
+        "created": "Account created"
+      },
+      "devices": {
+        "mac": "Chrome · macOS",
+        "macDetail": "Sydney · 203.0.113.4 · Active now",
+        "phone": "Safari · iOS",
+        "phoneDetail": "Sydney · 203.0.113.18 · Yesterday"
+      },
+      "states": {
+        "label": "This sample in other states:",
+        "loading": "Loading",
+        "missing": "Not found",
+        "forbidden": "No access"
+      },
+      "missingTitle": "This member can't be found",
+      "missingDescription": "The member may have been deleted, or the link is wrong.",
+      "backToList": "Back to members"
+    },
+    "wizard": {
+      "title": "New project",
+      "description": "Fill in three steps, then confirm and submit.",
+      "cancel": "Cancel",
+      "steps": {
+        "basics": "Basic information",
+        "budget": "Budget and schedule",
+        "confirm": "Confirm"
+      },
+      "fields": {
+        "name": "Project name",
+        "namePlaceholder": "For example: Eastern region annual purchasing",
+        "owner": "Owner",
+        "budget": "Budget",
+        "period": "Start and end dates"
+      },
+      "owners": {
+        "alex": "Alex Morgan",
+        "lin": "Lin Mei"
+      },
+      "currency": "USD",
+      "budgetPrefix": "$",
+      "periodValue": "{{from}} to {{to}}",
+      "createdTitle": "Project created",
+      "createdDescription": "“{{name}}” was created in this sample; nothing was sent.",
+      "viewProject": "View project",
+      "createAnother": "Create another"
+    }
   }
 }
