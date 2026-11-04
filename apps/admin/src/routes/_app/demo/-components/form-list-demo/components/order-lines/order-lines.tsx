@@ -4,7 +4,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Empty, EmptyHeader, EmptyTitle } from "#/components/ui/empty.tsx";
 import { cn } from "#/lib/utils/class-names.util.ts";
@@ -30,7 +29,6 @@ type FocusTarget = { key?: string; selector: string };
 // action and the Demo-owned drag. The List itself renders no row UI.
 export function OrderLines({ form, binding, cancelDragRef, onKeysChange }: OrderLinesProps) {
   const { t, i18n } = useTranslation(["demo"]);
-  const { TenonFormDependency } = useTenonFormFields(form);
   const { rows, add, readOnly, disabled } = binding;
   const listRef = useRef<HTMLDivElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
@@ -191,7 +189,7 @@ export function OrderLines({ form, binding, cancelDragRef, onKeysChange }: Order
             {t("formDemo.listFields.add")}
           </Button>
         )}
-        <TenonFormDependency names={["items[*].quantity", "items[*].price"]}>
+        <form.Dependency names={["items[*].quantity", "items[*].price"]}>
           {(values) => (
             <span className="text-sm text-muted-foreground">
               {t("formDemo.listFields.total")}
@@ -206,7 +204,7 @@ export function OrderLines({ form, binding, cancelDragRef, onKeysChange }: Order
               </output>
             </span>
           )}
-        </TenonFormDependency>
+        </form.Dependency>
       </div>
     </div>
   );

@@ -1,10 +1,9 @@
-import { useForm } from "@tanstack/react-form";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { TenonFormConfigProvider } from "#/components/tenon/tenon-form/components/tenon-form-config-provider/tenon-form-config-provider.tsx";
 import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
+import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import type { TenonDateRange } from "#/components/tenon/tenon-form/types/tenon-form-date.types.ts";
 import { Button } from "#/components/ui/button.tsx";
@@ -52,14 +51,13 @@ export function DatePickerDemo({
   const [isBounded, setIsBounded] = useState(true);
   const [payload, setPayload] = useState<DateDemoModel | null>(null);
   const [isSuccessful, setIsSuccessful] = useState(false);
-  const form = useForm({
+  const form = useTenonForm({
     defaultValues: showTime ? DATE_TIME_DEFAULTS : DEFAULTS,
     onSubmit: ({ value }) => {
       setPayload(value);
       setIsSuccessful(true);
     },
   });
-  const { TenonFormDatePicker, TenonFormDateRangePicker } = useTenonFormFields(form);
   const minimum = showTime ? "2026-02-01T09:30" : "2026-02-01";
   const maximum = showTime ? "2026-02-28T17:00" : "2026-02-28";
   const limits = { minDate: isBounded ? minimum : null, maxDate: isBounded ? maximum : null };
@@ -119,14 +117,14 @@ export function DatePickerDemo({
             <FieldGroup>
               {isRange ? (
                 <>
-                  <TenonFormDateRangePicker
+                  <form.DateRangePicker
                     showTime={showTime}
                     name="period"
                     label={t("formDemo.dateFields.nativeRange")}
                     allowClear={allowClear}
                     description={t(`${fieldCopyPrefix}.rangeDescription`)}
                   />
-                  <TenonFormDateRangePicker
+                  <form.DateRangePicker
                     showTime={showTime}
                     name="days"
                     valueType="string"
@@ -139,14 +137,14 @@ export function DatePickerDemo({
                 </>
               ) : (
                 <>
-                  <TenonFormDatePicker
+                  <form.DatePicker
                     showTime={showTime}
                     name="date"
                     label={t("formDemo.dateFields.nativeDate")}
                     allowClear={allowClear}
                     description={t(`${fieldCopyPrefix}.nativeDescription`)}
                   />
-                  <TenonFormDatePicker
+                  <form.DatePicker
                     showTime={showTime}
                     name="day"
                     valueType="string"
@@ -155,7 +153,7 @@ export function DatePickerDemo({
                     allowClear={allowClear}
                     description={t(`${fieldCopyPrefix}.stringDescription`)}
                   />
-                  <TenonFormDatePicker
+                  <form.DatePicker
                     showTime={showTime}
                     name="bounded"
                     valueType="string"

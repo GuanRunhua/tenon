@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 
 import type { OverlayDemoFormConfig } from "../../../../types/overlay-forms-demo.types.ts";
@@ -39,7 +38,6 @@ export function TagDialog({ formConfig, onCreate }: TagDialogProps) {
       return false;
     },
   });
-  const { TenonFormInput, TenonFormTextarea } = useTenonFormFields(form);
   return (
     <TenonDialogForm
       form={form}
@@ -68,7 +66,7 @@ export function TagDialog({ formConfig, onCreate }: TagDialogProps) {
           {t("formDemo.overlayFields.tags.created", { name: lastCreated })}
         </p>
       )}
-      <TenonFormInput
+      <form.Input
         name="name"
         label={t("formDemo.overlayFields.tags.name")}
         required
@@ -78,10 +76,7 @@ export function TagDialog({ formConfig, onCreate }: TagDialogProps) {
             value.trim() === "" ? t("common:validation.required") : undefined,
         }}
       />
-      <TenonFormTextarea
-        name="description"
-        label={t("formDemo.overlayFields.tags.descriptionField")}
-      />
+      <form.Textarea name="description" label={t("formDemo.overlayFields.tags.descriptionField")} />
     </TenonDialogForm>
   );
 }

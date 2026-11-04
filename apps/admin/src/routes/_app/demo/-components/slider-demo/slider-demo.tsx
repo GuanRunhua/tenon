@@ -3,7 +3,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { TenonSlider } from "#/components/tenon/tenon-slider/tenon-slider.tsx";
@@ -43,7 +42,6 @@ export function SliderDemo({ config }: { config: TenonFormConfig }) {
       setSuccessful(true);
     },
   });
-  const { TenonFormSlider } = useTenonFormFields(form);
   const percent = (value: number) => t("formDemo.sliderFields.percent", { value });
   const marks = [0, 50, 100].map((value) => ({ value, label: percent(value) }));
   return (
@@ -57,7 +55,7 @@ export function SliderDemo({ config }: { config: TenonFormConfig }) {
         </p>
         <TenonForm form={form} {...config} onSubmitCapture={() => setSuccessful(false)}>
           <FieldGroup>
-            <TenonFormSlider
+            <form.Slider
               name="capacity"
               label={t("formDemo.sliderFields.capacity")}
               marks={marks}
@@ -68,7 +66,7 @@ export function SliderDemo({ config }: { config: TenonFormConfig }) {
                   value > 90 ? t("formDemo.sliderFields.capacityLimit") : undefined,
               }}
             />
-            <TenonFormSlider
+            <form.Slider
               name="budget"
               label={t("formDemo.sliderFields.budget")}
               range
@@ -79,7 +77,7 @@ export function SliderDemo({ config }: { config: TenonFormConfig }) {
               ]}
               helperText={t("formDemo.sliderFields.equalExplanation")}
             />
-            <TenonFormSlider
+            <form.Slider
               name="ratio"
               label={t("formDemo.sliderFields.ratio")}
               min={0}
@@ -87,21 +85,21 @@ export function SliderDemo({ config }: { config: TenonFormConfig }) {
               step={0.1}
               description={t("formDemo.sliderFields.ratioDescription")}
             />
-            <TenonFormSlider
+            <form.Slider
               name="archived"
               label={t("formDemo.sliderFields.archived")}
               readOnly
               formatValue={percent}
               description={t("formDemo.sliderFields.archivedDescription")}
             />
-            <TenonFormSlider
+            <form.Slider
               name="reserved"
               label={t("formDemo.sliderFields.reserved")}
               disabled
               formatValue={percent}
               description={t("formDemo.sliderFields.reservedDescription")}
             />
-            <TenonFormSlider name="internal" label={t("formDemo.sliderFields.internal")} hidden />
+            <form.Slider name="internal" label={t("formDemo.sliderFields.internal")} hidden />
           </FieldGroup>
           <div className="mt-6 flex flex-wrap items-center gap-2">
             <Button type="submit" data-form-action="" disabled={config.disabled}>

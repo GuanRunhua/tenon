@@ -1,8 +1,7 @@
-import { useForm } from "@tanstack/react-form";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
+import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import { TenonJsonViewer } from "#/components/tenon/tenon-json-viewer/tenon-json-viewer.tsx";
 
 import { formatDependencySnapshot } from "../../../../utils/format-dependency-snapshot.util.ts";
@@ -26,8 +25,7 @@ const FIXTURES: Record<"rows" | "missing" | "null" | "ancestor", RawModel> = {
 export function RawProjectionDemo() {
   const { t } = useTranslation(["demo"]);
   const [fixture, setFixture] = useState<keyof typeof FIXTURES>("rows");
-  const form = useForm({ defaultValues: FIXTURES.rows });
-  const { TenonFormDependency } = useTenonFormFields(form);
+  const form = useTenonForm({ defaultValues: FIXTURES.rows });
   return (
     <details className="mt-5 border-t pt-4">
       <summary className="cursor-pointer text-sm font-medium pointer-coarse:py-3">
@@ -50,7 +48,7 @@ export function RawProjectionDemo() {
         />
       </div>
       <p className="mt-3 text-sm text-muted-foreground">{t("formDemo.dependencyFields.rawHint")}</p>
-      <TenonFormDependency names={["items[*].amount", "items[0].amount", "address.country"]}>
+      <form.Dependency names={["items[*].amount", "items[0].amount", "address.country"]}>
         {(selection) => (
           <div data-demo-raw-projection="" className="mt-3">
             <TenonJsonViewer
@@ -59,7 +57,7 @@ export function RawProjectionDemo() {
             />
           </div>
         )}
-      </TenonFormDependency>
+      </form.Dependency>
     </details>
   );
 }

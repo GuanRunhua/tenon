@@ -1,9 +1,8 @@
-import { useForm } from "@tanstack/react-form";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
+import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { FieldGroup } from "#/components/ui/field.tsx";
@@ -21,14 +20,13 @@ export function AutoCompleteDemo({ config }: { config: TenonFormConfig }) {
   const [loading, setLoading] = useState(false);
   const [payload, setPayload] = useState<DemoModel | null>(null);
   const [successful, setSuccessful] = useState(false);
-  const form = useForm({
+  const form = useTenonForm({
     defaultValues: DEFAULTS,
     onSubmit: ({ value }) => {
       setPayload(value);
       setSuccessful(true);
     },
   });
-  const { TenonFormAutoComplete } = useTenonFormFields(form);
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <section
@@ -43,7 +41,7 @@ export function AutoCompleteDemo({ config }: { config: TenonFormConfig }) {
         </p>
         <TenonForm form={form} {...config} onSubmitCapture={() => setSuccessful(false)}>
           <FieldGroup>
-            <TenonFormAutoComplete
+            <form.AutoComplete
               name="person"
               label={t("formDemo.autocompleteFields.person")}
               items={PEOPLE}
@@ -55,7 +53,7 @@ export function AutoCompleteDemo({ config }: { config: TenonFormConfig }) {
                   value === "" ? t("common:validation.required") : undefined,
               }}
             />
-            <TenonFormAutoComplete
+            <form.AutoComplete
               name="team"
               label={t("formDemo.autocompleteFields.team")}
               items={items}
@@ -64,7 +62,7 @@ export function AutoCompleteDemo({ config }: { config: TenonFormConfig }) {
               slotProps={{ root: { filter: null } }}
               description={t("formDemo.autocompleteFields.teamDescription")}
             />
-            <TenonFormAutoComplete
+            <form.AutoComplete
               name="optional"
               label={t("formDemo.autocompleteFields.optional")}
               items={[]}

@@ -1,10 +1,9 @@
-import { useForm } from "@tanstack/react-form";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { TenonFormConfigProvider } from "#/components/tenon/tenon-form/components/tenon-form-config-provider/tenon-form-config-provider.tsx";
 import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
+import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { FieldGroup } from "#/components/ui/field.tsx";
@@ -24,7 +23,7 @@ const FIELD_MODES = ["inherit", "editable", "readOnly", "disabled"] as const;
 
 // Native validators own the bound and submission, including values that are currently hidden.
 function useConditionalForm(onSubmit: (value: ConditionalModel) => void) {
-  return useForm({ defaultValues: DEFAULTS, onSubmit: ({ value }) => onSubmit(value) });
+  return useTenonForm({ defaultValues: DEFAULTS, onSubmit: ({ value }) => onSubmit(value) });
 }
 
 // Keep hooks in a component while Dependency supplies only the selected values used for presentation.
@@ -38,7 +37,6 @@ function AmountField({
   mode: (typeof FIELD_MODES)[number];
 }) {
   const { t } = useTranslation(["demo", "common"]);
-  const { TenonFormNumberInput } = useTenonFormFields(form);
   const validateAmount = ({ value }: { value: number | null }) => {
     if (value === null || !Number.isFinite(value)) {
       return t("formDemo.dependencyFields.validAmount");
@@ -49,7 +47,7 @@ function AmountField({
       : undefined;
   };
   return (
-    <TenonFormNumberInput
+    <form.NumberInput
       name="amount"
       label={t("formDemo.dependencyFields.amount")}
       required
@@ -88,8 +86,6 @@ export function ConditionalFieldsDemo({ config }: { config: TenonFormConfig }) {
     setSubmitted(value);
     setIsSuccessful(true);
   });
-  const { TenonFormDependency, TenonFormSwitch, TenonFormInput, TenonFormSelect } =
-    useTenonFormFields(form);
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <section
@@ -110,16 +106,16 @@ export function ConditionalFieldsDemo({ config }: { config: TenonFormConfig }) {
             onSubmitCapture={() => setIsSuccessful(false)}
           >
             <FieldGroup>
-              <TenonFormSwitch
+              <form.Switch
                 name="invoiceEnabled"
                 label={t("formDemo.dependencyFields.invoiceSettings")}
               >
                 {t("formDemo.dependencyFields.invoiceEnabled")}
-              </TenonFormSwitch>
-              <TenonFormDependency names={["invoiceEnabled"]}>
+              </form.Switch>
+              <form.Dependency names={["invoiceEnabled"]}>
                 {({ invoiceEnabled }) =>
                   (invoiceEnabled || visibility === "hidden") && (
-                    <TenonFormInput
+                    <form.Input
                       name="taxId"
                       label={t("formDemo.dependencyFields.taxId")}
                       required
@@ -134,8 +130,8 @@ export function ConditionalFieldsDemo({ config }: { config: TenonFormConfig }) {
                     />
                   )
                 }
-              </TenonFormDependency>
-              <TenonFormSelect
+              </form.Dependency>
+              <form.Select
                 name="plan"
                 label={t("formDemo.dependencyFields.plan")}
                 options={[
@@ -143,9 +139,9 @@ export function ConditionalFieldsDemo({ config }: { config: TenonFormConfig }) {
                   { value: "pro", label: t("formDemo.dependencyFields.proPlan") },
                 ]}
               />
-              <TenonFormDependency names={["plan"]}>
+              <form.Dependency names={["plan"]}>
                 {({ plan }) => <AmountField form={form} plan={plan} mode={fieldMode} />}
-              </TenonFormDependency>
+              </form.Dependency>
             </FieldGroup>
             <div className="mt-6 flex flex-wrap items-center gap-2">
               <Button type="submit" data-form-action="" disabled={config.disabled}>
@@ -168,7 +164,7 @@ export function ConditionalFieldsDemo({ config }: { config: TenonFormConfig }) {
                 </span>
               )}
             </div>
-            <TenonFormDependency names={["invoiceEnabled"]}>
+            <form.Dependency names={["invoiceEnabled"]}>
               {({ invoiceEnabled }) =>
                 !invoiceEnabled &&
                 visibility === "hidden" && (
@@ -195,7 +191,7 @@ export function ConditionalFieldsDemo({ config }: { config: TenonFormConfig }) {
                   </form.Subscribe>
                 )
               }
-            </TenonFormDependency>
+            </form.Dependency>
           </TenonForm>
         </TenonFormConfigProvider>
         <details open className="mt-6 border-t pt-4">
@@ -239,7 +235,7 @@ export function ConditionalFieldsDemo({ config }: { config: TenonFormConfig }) {
           </p>
         </details>
       </section>
-      <TenonFormDependency names={["invoiceEnabled", "plan"]}>
+      <form.Dependency names={["invoiceEnabled", "plan"]}>
         {(selection) => (
           <form.Subscribe selector={(state) => state.values}>
             {(values) => (
@@ -259,7 +255,7 @@ export function ConditionalFieldsDemo({ config }: { config: TenonFormConfig }) {
             )}
           </form.Subscribe>
         )}
-      </TenonFormDependency>
+      </form.Dependency>
     </div>
   );
 }

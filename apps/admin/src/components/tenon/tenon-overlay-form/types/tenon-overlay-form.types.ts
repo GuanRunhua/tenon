@@ -12,6 +12,7 @@ import type {
   TenonFormOptions,
   TenonManagedSubmitMeta,
 } from "#/components/tenon/tenon-form/types/tenon-form-feedback.types.ts";
+import type { TenonFormMembers } from "#/components/tenon/tenon-form/types/tenon-form-members.types.ts";
 
 // The container an overlay form is created for.
 export type TenonOverlayKind = "dialog" | "drawer";
@@ -74,7 +75,8 @@ export type TenonOverlayFormOptions<
       }
     : { onSubmit?: undefined });
 
-// The unchanged native form an overlay hook returns: managed metadata plus its container brand.
+// The form an overlay hook returns: useTenonForm's native form with managed metadata and attached
+// members, plus its container brand.
 export type TenonOverlayForm<
   Model,
   OnMount extends undefined | FormValidateOrFn<Model>,
@@ -104,6 +106,20 @@ export type TenonOverlayForm<
   OnServer,
   TenonManagedSubmitMeta<Data>
 > &
+  TenonFormMembers<
+    Model,
+    OnMount,
+    OnChange,
+    OnChangeAsync,
+    OnBlur,
+    OnBlurAsync,
+    OnSubmit,
+    OnSubmitAsync,
+    OnDynamic,
+    OnDynamicAsync,
+    OnServer,
+    TenonManagedSubmitMeta<Data>
+  > &
   TenonOverlayBrand<Kind, HasSubmit>;
 
 // The native members an overlay reads besides TenonForm's semantic root: the dirty state of its

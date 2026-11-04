@@ -7,7 +7,6 @@ import { z } from "zod";
 import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -68,7 +67,6 @@ export function TwoFactorPasswordDialog({ mode, onAcknowledged }: TwoFactorPassw
       }
     },
   });
-  const { TenonFormInput } = useTenonFormFields(form);
   const canAct = status.isSuccess && !status.isFetching && Boolean(status.data?.twoFactorEnabled);
   const formTitle = isDisable ? "twoFactor.disableTitle" : "twoFactor.regenerateTitle";
   const formDescription = isDisable
@@ -106,7 +104,7 @@ export function TwoFactorPasswordDialog({ mode, onAcknowledged }: TwoFactorPassw
           {t("twoFactor.statusChanged")}
         </p>
       )}
-      <TenonFormInput
+      <form.Input
         name="password"
         label={t("common:fields.currentPassword")}
         type="password"

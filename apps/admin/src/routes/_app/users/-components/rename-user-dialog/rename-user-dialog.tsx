@@ -3,7 +3,6 @@ import { Trans, useTranslation } from "react-i18next";
 
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { useUpdateUser } from "#/lib/apis/user/update-user.api.ts";
 import type { User } from "@tenon/contracts";
@@ -31,7 +30,6 @@ export function RenameUserDialog({
     },
   });
   const name = useSelector(form.store, (state) => state.values.name);
-  const { TenonFormInput } = useTenonFormFields(form);
   return (
     <TenonDialogForm
       form={form}
@@ -40,7 +38,7 @@ export function RenameUserDialog({
       submitDisabled={name.trim() === user.name}
       finalFocus={returnFocus}
     >
-      <TenonFormInput name="name" label={t("common:fields.name")} required autoComplete="off" />
+      <form.Input name="name" label={t("common:fields.name")} required autoComplete="off" />
     </TenonDialogForm>
   );
 }

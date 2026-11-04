@@ -1,11 +1,11 @@
-import { revalidateLogic, useForm } from "@tanstack/react-form";
+import { revalidateLogic } from "@tanstack/react-form";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { TenonFormConfigProvider } from "#/components/tenon/tenon-form/components/tenon-form-config-provider/tenon-form-config-provider.tsx";
 import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
+import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import type {
   CascaderPrimitive,
@@ -64,7 +64,7 @@ export function CascaderDemo({ config }: { config: TenonFormConfig }) {
   const [example, setExample] = useState<Example>("multiple");
   const [submitted, setSubmitted] = useState<Model | null>(null),
     [successful, setSuccessful] = useState(false);
-  const form = useForm({
+  const form = useTenonForm({
     defaultValues: DEFAULTS,
     validationLogic: revalidateLogic(),
     validators: { onDynamic: SCHEMA },
@@ -73,7 +73,6 @@ export function CascaderDemo({ config }: { config: TenonFormConfig }) {
       setSuccessful(true);
     },
   });
-  const { TenonFormCascader } = useTenonFormFields(form);
   const label = (
     key:
       | "asia"
@@ -245,7 +244,7 @@ export function CascaderDemo({ config }: { config: TenonFormConfig }) {
           >
             <FieldGroup>
               {isSingle ? (
-                <TenonFormCascader
+                <form.Cascader
                   name="region"
                   label={t("formDemo.cascaderFields.region")}
                   allowClear
@@ -253,7 +252,7 @@ export function CascaderDemo({ config }: { config: TenonFormConfig }) {
                   description={t("formDemo.cascaderFields.singleHelp")}
                 />
               ) : (
-                <TenonFormCascader
+                <form.Cascader
                   name="regions"
                   label={t("formDemo.cascaderFields.regions")}
                   multiple
@@ -267,7 +266,7 @@ export function CascaderDemo({ config }: { config: TenonFormConfig }) {
                 />
               )}
               {example === "empty" && (
-                <TenonFormCascader
+                <form.Cascader
                   name="region"
                   label={t("formDemo.cascaderFields.disabled")}
                   options={options.map((option) => ({ ...option, disabled: true }))}

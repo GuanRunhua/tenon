@@ -425,26 +425,22 @@ async function mount({
                   return undefined;
                 },
               }),
-              columns: ({ fields, editor: field }, record) => [
+              columns: ({ form, editor: field }, record) => [
                 field({
                   columnId: "name",
                   name: "name",
-                  render: (name) => (
-                    <fields.TenonFormInput name={name} label={`${record.id} Name`} />
-                  ),
+                  render: (name) => <form.Input name={name} label={`${record.id} Name`} />,
                 }),
                 field({
                   columnId: "budget",
                   name: "budget",
-                  render: (name) => (
-                    <fields.TenonFormNumberInput name={name} label={`${record.id} Budget`} />
-                  ),
+                  render: (name) => <form.NumberInput name={name} label={`${record.id} Budget`} />,
                 }),
                 field({
                   columnId: "appointment",
                   name: "appointment",
                   render: (name) => (
-                    <fields.TenonFormDatePicker
+                    <form.DatePicker
                       name={name}
                       label={`${record.id} Appointment`}
                       showTime
@@ -456,9 +452,7 @@ async function mount({
                 field({
                   columnId: "memo",
                   name: "memo",
-                  render: (name) => (
-                    <fields.TenonFormTextarea name={name} label={`${record.id} Memo`} />
-                  ),
+                  render: (name) => <form.Textarea name={name} label={`${record.id} Memo`} />,
                 }),
               ],
               getEditState: () => ({

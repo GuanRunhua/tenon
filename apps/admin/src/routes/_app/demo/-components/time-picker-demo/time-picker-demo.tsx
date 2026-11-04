@@ -1,9 +1,8 @@
-import { useForm } from "@tanstack/react-form";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
+import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { FieldGroup } from "#/components/ui/field.tsx";
@@ -17,14 +16,13 @@ export function TimePickerDemo({ config }: { config: TenonFormConfig }) {
   const { t } = useTranslation(["demo"]);
   const [submitted, setSubmitted] = useState<TimeDemoModel | null>(null);
   const [successful, setSuccessful] = useState(false);
-  const form = useForm({
+  const form = useTenonForm({
     defaultValues: DEFAULTS,
     onSubmit: ({ value }) => {
       setSubmitted(value);
       setSuccessful(true);
     },
   });
-  const { TenonFormTimePicker } = useTenonFormFields(form);
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <section className="rounded-xl border bg-card p-5 sm:p-6" aria-labelledby="demo-time-title">
@@ -36,7 +34,7 @@ export function TimePickerDemo({ config }: { config: TenonFormConfig }) {
         </p>
         <TenonForm form={form} {...config} onSubmitCapture={() => setSuccessful(false)}>
           <FieldGroup>
-            <TenonFormTimePicker
+            <form.TimePicker
               name="appointment"
               label={t("formDemo.timeFields.appointment")}
               min="09:30"
@@ -44,13 +42,13 @@ export function TimePickerDemo({ config }: { config: TenonFormConfig }) {
               allowClear
               description={t("formDemo.timeFields.bounds")}
             />
-            <TenonFormTimePicker
+            <form.TimePicker
               name="clock"
               label={t("formDemo.timeFields.seconds")}
               precision="second"
               allowClear
             />
-            <TenonFormTimePicker
+            <form.TimePicker
               name="optional"
               label={t("formDemo.timeFields.optional")}
               openOnFocus={false}

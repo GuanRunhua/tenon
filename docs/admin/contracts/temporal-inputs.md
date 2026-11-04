@@ -6,7 +6,7 @@ Apply when changing TimePicker, DatePicker/DateRangePicker `showTime`, AutoCompl
 
 ## 2. Signatures
 
-- `useTenonFormFields(form)` exposes TimePicker/AutoComplete and the existing date members with `showTime`; one native Field/Item owns each model.
+- A Tenon form exposes TimePicker/AutoComplete and the existing date members with `showTime` as `form.TimePicker`, `form.AutoComplete`, `form.DatePicker` and `form.DateRangePicker`; one native Field/Item owns each model.
 - `TimePanel.onChange(part: TimeUnit, unit: string)` reports unit intent. The bound adapter reads `field.store.get().value` before composing the endpoint/clock/range write.
 
 ## 3. Contracts

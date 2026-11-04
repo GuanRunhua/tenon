@@ -80,37 +80,29 @@ export function TableDemoList({ fixture, group, syncToUrl }: TableDemoListProps)
               await queryClient.invalidateQueries({ queryKey: fixture.queryPrefix(group) });
             },
           }),
-          columns: ({ fields, editor }) => [
+          columns: ({ form, editor }) => [
             editor({
               columnId: "name",
               name: "name",
-              render: (name) => (
-                <fields.TenonFormInput name={name} label={t("common:fields.name")} required />
-              ),
+              render: (name) => <form.Input name={name} label={t("common:fields.name")} required />,
             }),
             editor({
               columnId: "budget",
               name: "budget",
               render: (name) => (
-                <fields.TenonFormNumberInput
-                  name={name}
-                  label={t("tableDemo.fields.budget")}
-                  allowNegative
-                />
+                <form.NumberInput name={name} label={t("tableDemo.fields.budget")} allowNegative />
               ),
             }),
             editor({
               columnId: "enabled",
               name: "enabled",
-              render: (name) => (
-                <fields.TenonFormCheckbox name={name} label={t("tableDemo.fields.enabled")} />
-              ),
+              render: (name) => <form.Checkbox name={name} label={t("tableDemo.fields.enabled")} />,
             }),
             editor({
               columnId: "memo",
               name: "memo",
               render: (name) => (
-                <fields.TenonFormTextarea name={name} label={t("tableDemo.fields.memo")} rows={2} />
+                <form.Textarea name={name} label={t("tableDemo.fields.memo")} rows={2} />
               ),
             }),
           ],

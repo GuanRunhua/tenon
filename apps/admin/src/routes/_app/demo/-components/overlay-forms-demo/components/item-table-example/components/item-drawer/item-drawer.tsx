@@ -2,7 +2,6 @@ import { useTranslation } from "react-i18next";
 
 import { useTenonDrawerForm } from "#/components/tenon/tenon-drawer-form/hooks/use-tenon-drawer-form.ts";
 import { TenonDrawerForm } from "#/components/tenon/tenon-drawer-form/tenon-drawer-form.tsx";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 
 import type { OverlayDemoFormConfig } from "../../../../types/overlay-forms-demo.types.ts";
 import type { OrderItem } from "../../types/order-item.types.ts";
@@ -42,7 +41,6 @@ export function ItemDrawer({
       onApply(value);
     },
   });
-  const { TenonFormInput, TenonFormNumberInput } = useTenonFormFields(form);
   return (
     <TenonDrawerForm
       form={form}
@@ -64,14 +62,14 @@ export function ItemDrawer({
       revealErrorsOnOpen={revealErrorsOnOpen}
       formConfig={formConfig}
     >
-      <TenonFormInput name="name" label={t("formDemo.overlayFields.items.item")} required />
-      <TenonFormNumberInput
+      <form.Input name="name" label={t("formDemo.overlayFields.items.item")} required />
+      <form.NumberInput
         name="quantity"
         label={t("formDemo.overlayFields.items.quantity")}
         required
         decimalScale={0}
       />
-      <TenonFormNumberInput
+      <form.NumberInput
         name="unitPrice"
         label={t("formDemo.overlayFields.items.unitPrice")}
         required

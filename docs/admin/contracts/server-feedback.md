@@ -6,7 +6,7 @@ Apply when changing `useTenonForm`, the per-form feedback runtime (`utils/server
 
 ## 2. Signatures
 
-- `useTenonForm(options)`: the input is native options plus `errorFields` and `onSubmitMeta`; the result is the unchanged native `ReactFormExtendedApi<…, TenonManagedSubmitMeta<Data>>`. An `errorFields` value is a field name or a resolver `(error: TenonRemoteException) => name | undefined`. The managed `onSubmit` receives `meta: { data, reportFailure }`, and `data` is exactly `undefined` when absent. `createManagedFormOptions` is kit-internal.
+- `useTenonForm(options)`: the input is native options plus `errorFields` and `onSubmitMeta`; the result is the same native `ReactFormExtendedApi<…, TenonManagedSubmitMeta<Data>>` object with the `TenonFormMembers` attached under short names, such as `form.Input`. An `errorFields` value is a field name or a resolver `(error: TenonRemoteException) => name | undefined`. The managed `onSubmit` receives `meta: { data, reportFailure }`, and `data` is exactly `undefined` when absent. `createManagedFormOptions` is kit-internal.
 - `getServerFeedback(form)`, keyed by `form.store`:
   - `manage(port)` runs from the hook's layout effect.
   - `begin()` returns `{ submission, isCurrent(), hasCapturedFailure() }`, or `undefined` for an unmanaged form.

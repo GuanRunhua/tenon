@@ -1,10 +1,9 @@
-import { useForm } from "@tanstack/react-form";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { TenonFormConfigProvider } from "#/components/tenon/tenon-form/components/tenon-form-config-provider/tenon-form-config-provider.tsx";
 import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
+import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import type {
   TagCondition,
@@ -34,14 +33,13 @@ export function TagInputDemo({ config }: { config: TenonFormConfig }) {
   const [hidden, setHidden] = useState(false);
   const [payload, setPayload] = useState<TagDemoModel | null>(null);
   const [isSuccessful, setIsSuccessful] = useState(false);
-  const form = useForm({
+  const form = useTenonForm({
     defaultValues: DEFAULTS,
     onSubmit: ({ value }) => {
       setPayload(value);
       setIsSuccessful(true);
     },
   });
-  const { TenonFormTagInput } = useTenonFormFields(form);
   // Replacing committed values deliberately preserves a still-active append draft.
   function replace(tags: TagDemoModel["tags"]) {
     form.setFieldValue("tags", tags);
@@ -116,7 +114,7 @@ export function TagInputDemo({ config }: { config: TenonFormConfig }) {
             onSubmitCapture={() => setIsSuccessful(false)}
             onInputCapture={() => setIsSuccessful(false)}
           >
-            <TenonFormTagInput
+            <form.TagInput
               name="tags"
               label={t("formDemo.tagFields.skills")}
               placeholder={t("formDemo.tagFields.placeholder")}

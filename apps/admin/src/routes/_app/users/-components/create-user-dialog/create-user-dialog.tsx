@@ -7,7 +7,6 @@ import { z } from "zod";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { useCreateUser } from "#/lib/apis/user/create-user.api.ts";
@@ -169,7 +168,6 @@ export function CreateUserDialog({
     },
   });
   const sendSetupEmail = useSelector(form.store, (state) => state.values.sendSetupEmail);
-  const { TenonFormItem, TenonFormInput, TenonFormCheckbox } = useTenonFormFields(form);
   // The reset leaves no draft for the close to ask about, so the link closes without a prompt.
   async function viewDeleted(target: DeletedTarget, requestClose: () => Promise<boolean>) {
     form.reset();
@@ -229,14 +227,14 @@ export function CreateUserDialog({
           </span>
         </FormMessage>
       )}
-      <TenonFormInput
+      <form.Input
         name="name"
         label={t("common:fields.name")}
         required
         autoComplete="off"
         disabled={Boolean(progress)}
       />
-      <TenonFormInput
+      <form.Input
         name="email"
         type="email"
         label={t("common:fields.email")}
@@ -254,7 +252,7 @@ export function CreateUserDialog({
           },
         }}
       />
-      <TenonFormItem
+      <form.Item
         name="password"
         label={t("common:credentials.password")}
         required
@@ -269,9 +267,9 @@ export function CreateUserDialog({
             onBlur={field.handleBlur}
           />
         )}
-      </TenonFormItem>
+      </form.Item>
       {canAssignRoles && (
-        <TenonFormItem
+        <form.Item
           name="roleIds"
           label={t("fields.roles")}
           disabled={progress?.rolesComplete === true}
@@ -295,10 +293,10 @@ export function CreateUserDialog({
               )}
             </RolePickerControl>
           )}
-        </TenonFormItem>
+        </form.Item>
       )}
       {(mail.canSendEmail || (progress && sendSetupEmail)) && (
-        <TenonFormCheckbox
+        <form.Checkbox
           name="sendSetupEmail"
           label={t("setupEmail.label")}
           disabled={progress?.emailComplete === true}
@@ -318,7 +316,7 @@ export function CreateUserDialog({
           }
         >
           {t("setupEmail.help")}
-        </TenonFormCheckbox>
+        </form.Checkbox>
       )}
     </TenonDialogForm>
   );

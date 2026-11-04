@@ -150,7 +150,6 @@ function NativeRowHarness(props: ProbeProps) {
   }));
   const ownerForm = useProbeForm(props, defaults);
   const form = ownerForm.session.form;
-  const members = ownerForm.session.fields;
   const state = useSelector(form.store, (value) => value);
   const [pending, setPending] = useState(false);
   const [completed, setCompleted] = useState(false);
@@ -285,7 +284,7 @@ function NativeRowHarness(props: ProbeProps) {
                     <>
                       <td>
                         {!containsEntry && <p>Editing row is outside current results</p>}
-                        <members.TenonFormInput
+                        <form.Input
                           name="name"
                           label="Name"
                           validators={{
@@ -294,13 +293,13 @@ function NativeRowHarness(props: ProbeProps) {
                         />
                       </td>
                       <td aria-label="Budget editor">
-                        <members.TenonFormNumberInput name="budget" label="Budget" allowNegative />
+                        <form.NumberInput name="budget" label="Budget" allowNegative />
                       </td>
                       <td aria-label="Memo editor">
-                        <members.TenonFormTextarea name="memo" label="Memo" />
+                        <form.Textarea name="memo" label="Memo" />
                       </td>
                       <td aria-label="Enabled editor">
-                        <members.TenonFormCheckbox name="enabled" label="Enabled" />
+                        <form.Checkbox name="enabled" label="Enabled" />
                       </td>
                       <td>
                         <SaveAction form={form} locked={locked} pending={pending} />

@@ -1,5 +1,5 @@
 import { RiInputField, RiLayoutLine } from "@remixicon/react";
-import { useForm, revalidateLogic } from "@tanstack/react-form";
+import { revalidateLogic } from "@tanstack/react-form";
 import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,7 +8,7 @@ import { z } from "zod";
 import { PageContainer } from "#/components/layout/page-container/page-container.tsx";
 import { TenonFormConfigProvider } from "#/components/tenon/tenon-form/components/tenon-form-config-provider/tenon-form-config-provider.tsx";
 import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
+import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -110,7 +110,7 @@ function FormDemoPage() {
   // The status reports the latest submit only: each submit clears it first, so a failed one leaves
   // no success text. The inspector keeps the last payload.
   const [isSubmitSuccessful, setIsSubmitSuccessful] = useState(false);
-  const form = useForm({
+  const form = useTenonForm({
     defaultValues: DEMO_DEFAULTS,
     validationLogic: revalidateLogic(),
     validators: { onDynamic: DEMO_MODEL_SCHEMA },
@@ -120,7 +120,6 @@ function FormDemoPage() {
       setIsSubmitSuccessful(true);
     },
   });
-  const { TenonFormItem } = useTenonFormFields(form);
   const pageOptions = (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button type="button" variant="outline" />}>
@@ -213,7 +212,7 @@ function FormDemoPage() {
                 onSubmitCapture={() => setIsSubmitSuccessful(false)}
               >
                 <FieldGroup>
-                  <TenonFormItem
+                  <form.Item
                     name="name"
                     label={t("formDemo.name")}
                     required
@@ -228,8 +227,8 @@ function FormDemoPage() {
                         onChange={(event) => field.handleChange(event.target.value)}
                       />
                     )}
-                  </TenonFormItem>
-                  <TenonFormItem
+                  </form.Item>
+                  <form.Item
                     name="recordId"
                     label={t("formDemo.recordId")}
                     readOnly
@@ -248,8 +247,8 @@ function FormDemoPage() {
                         onChange={(event) => field.handleChange(event.target.value)}
                       />
                     )}
-                  </TenonFormItem>
-                  <TenonFormItem
+                  </form.Item>
+                  <form.Item
                     name="uiNote"
                     readOnly={false}
                     label={t("formDemo.uiNote")}
@@ -264,15 +263,15 @@ function FormDemoPage() {
                         onChange={(event) => field.handleChange(event.target.value)}
                       />
                     )}
-                  </TenonFormItem>
-                  <TenonFormItem
+                  </form.Item>
+                  <form.Item
                     name="requestSource"
                     label={t("formDemo.requestSource")}
                     hidden
                     required
                   >
                     {() => null}
-                  </TenonFormItem>
+                  </form.Item>
                 </FieldGroup>
                 <div className="mt-6 flex flex-wrap items-center gap-2">
                   <Button type="submit" data-form-action="" disabled={config.disabled}>

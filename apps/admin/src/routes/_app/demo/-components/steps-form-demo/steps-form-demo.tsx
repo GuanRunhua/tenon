@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 
 import { TenonDescriptions } from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
 import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import type { TenonFormUploadAttachment } from "#/components/tenon/tenon-form/types/tenon-form-upload.types.ts";
 import { TenonStepsForm } from "#/components/tenon/tenon-steps-form/tenon-steps-form.tsx";
@@ -84,16 +83,6 @@ export function StepsFormDemo({ config }: { config: TenonFormConfig }) {
       await acknowledge?.({ recordId: "DEMO-001" });
     },
   });
-  const {
-    TenonFormInput,
-    TenonFormSelect,
-    TenonFormTreeSelect,
-    TenonFormCascader,
-    TenonFormNumberInput,
-    TenonFormDatePicker,
-    TenonFormTagInput,
-    TenonFormUpload,
-  } = useTenonFormFields(form);
   const required = ({ value }: { value: string }) =>
     value ? undefined : t("common:validation.required");
   // Both required text fields use the same visible validation delay in this Demo.
@@ -202,33 +191,33 @@ export function StepsFormDemo({ config }: { config: TenonFormConfig }) {
             fields: ["name", "amount", "city", "unit", "area", "secret", "attachment"],
             render: () => (
               <FieldGroup>
-                <TenonFormInput
+                <form.Input
                   name="name"
                   label={t("formDemo.name")}
                   disabled={false}
                   readOnly={false}
                   validators={{ onSubmitAsync: validateRequiredAfterDelay }}
                 />
-                <TenonFormNumberInput name="amount" label={t("formDemo.stepsFields.amount")} />
-                <TenonFormSelect
+                <form.NumberInput name="amount" label={t("formDemo.stepsFields.amount")} />
+                <form.Select
                   name="city"
                   label={t("formDemo.stepsFields.city")}
                   options={CITIES}
                   disabled={false}
                 />
-                <TenonFormTreeSelect
+                <form.TreeSelect
                   name="unit"
                   label={t("formDemo.stepsFields.unit")}
                   treeData={UNITS}
                   disabled={false}
                 />
-                <TenonFormCascader
+                <form.Cascader
                   name="area"
                   label={t("formDemo.stepsFields.area")}
                   options={CITIES}
                   disabled={false}
                 />
-                <TenonFormUpload
+                <form.Upload
                   name="attachment"
                   label={t("formDemo.uploadFields.required")}
                   accept="image/*"
@@ -240,7 +229,7 @@ export function StepsFormDemo({ config }: { config: TenonFormConfig }) {
                     mimeType: "image/png",
                   })}
                 />
-                <TenonFormInput
+                <form.Input
                   name="secret"
                   label={t("formDemo.requestSource")}
                   hidden
@@ -255,19 +244,19 @@ export function StepsFormDemo({ config }: { config: TenonFormConfig }) {
             fields: ["email", "day", "tags"],
             render: () => (
               <FieldGroup>
-                <TenonFormInput
+                <form.Input
                   name="email"
                   label={t("common:fields.email")}
                   validators={{ onSubmitAsync: validateRequiredAfterDelay }}
                 />
-                <TenonFormDatePicker
+                <form.DatePicker
                   name="day"
                   label={t("formDemo.stepsFields.day")}
                   valueType="string"
                   format="yyyy-MM-dd"
                   disabled={false}
                 />
-                <TenonFormTagInput name="tags" label={t("formDemo.stepsFields.tags")} />
+                <form.TagInput name="tags" label={t("formDemo.stepsFields.tags")} />
               </FieldGroup>
             ),
           },

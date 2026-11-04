@@ -6,11 +6,11 @@ import type {
 import type { ReactNode } from "react";
 import type { z } from "zod";
 
-import type { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import type {
   TenonFormOptions,
   TenonManagedSubmitMeta,
 } from "#/components/tenon/tenon-form/types/tenon-form-feedback.types.ts";
+import type { TenonFormMembers } from "#/components/tenon/tenon-form/types/tenon-form-members.types.ts";
 import type {
   TenonTableDefinition,
   TenonTableProps,
@@ -116,9 +116,8 @@ export type TenonEditableTableSession<
     OnDynamicAsync,
     OnServer,
     TenonManagedSubmitMeta<Data>
-  >;
-  fields: ReturnType<
-    typeof useTenonFormFields<
+  > &
+    TenonFormMembers<
       Model,
       OnMount,
       OnChange,
@@ -131,8 +130,7 @@ export type TenonEditableTableSession<
       OnDynamicAsync,
       OnServer,
       TenonManagedSubmitMeta<Data>
-    >
-  >;
+    >;
   editor: ReturnType<typeof createEditableRowEditor<Model>>;
 };
 

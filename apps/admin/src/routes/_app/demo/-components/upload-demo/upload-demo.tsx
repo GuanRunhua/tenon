@@ -1,10 +1,9 @@
-import { useForm } from "@tanstack/react-form";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { TenonFormConfigProvider } from "#/components/tenon/tenon-form/components/tenon-form-config-provider/tenon-form-config-provider.tsx";
 import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
+import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import type {
   TenonFormUploadAdapter,
@@ -54,14 +53,13 @@ export function UploadDemo({ config }: { config: TenonFormConfig }) {
   const attempts = useRef(new WeakMap<File, number>());
   const [payload, setPayload] = useState<Model | null>(null);
   const [isSuccessful, setIsSuccessful] = useState(false);
-  const form = useForm({
+  const form = useTenonForm({
     defaultValues: DEFAULTS,
     onSubmit: ({ value }) => {
       setPayload(value);
       setIsSuccessful(true);
     },
   });
-  const { TenonFormUpload } = useTenonFormFields(form);
   const upload: TenonFormUploadAdapter<Attachment> = (file, { signal, onProgress }) =>
     new Promise((resolve, reject) => {
       const attempt = (attempts.current.get(file) ?? 0) + 1;
@@ -116,7 +114,7 @@ export function UploadDemo({ config }: { config: TenonFormConfig }) {
         <TenonFormConfigProvider layout="vertical">
           <TenonForm form={form} {...config} onSubmitCapture={() => setIsSuccessful(false)}>
             <FieldGroup>
-              <TenonFormUpload
+              <form.Upload
                 name="files"
                 label={t("formDemo.uploadFields.files")}
                 multiple
@@ -124,32 +122,32 @@ export function UploadDemo({ config }: { config: TenonFormConfig }) {
                 upload={upload}
                 description={t("formDemo.uploadFields.description")}
               />
-              <TenonFormUpload
+              <form.Upload
                 name="replacement"
                 label={t("formDemo.uploadFields.replacement")}
                 upload={upload}
                 description={t("formDemo.uploadFields.replacementDescription")}
               />
-              <TenonFormUpload
+              <form.Upload
                 name="required"
                 label={t("formDemo.uploadFields.required")}
                 upload={upload}
                 description={t("formDemo.uploadFields.requiredDescription")}
               />
-              <TenonFormUpload
+              <form.Upload
                 name="optional"
                 label={t("formDemo.uploadFields.optional")}
                 allowClear
                 upload={upload}
                 description={t("formDemo.uploadFields.optionalDescription")}
               />
-              <TenonFormUpload
+              <form.Upload
                 name="readOnly"
                 label={t("formDemo.uploadFields.readOnly")}
                 multiple
                 readOnly
               />
-              <TenonFormUpload
+              <form.Upload
                 name="disabled"
                 label={t("formDemo.uploadFields.disabled")}
                 multiple

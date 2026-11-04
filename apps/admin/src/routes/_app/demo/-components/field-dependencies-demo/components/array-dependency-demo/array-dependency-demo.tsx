@@ -1,11 +1,10 @@
 import { RiArrowUpLine, RiCloseLine } from "@remixicon/react";
-import { useForm } from "@tanstack/react-form";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { TenonFormConfigProvider } from "#/components/tenon/tenon-form/components/tenon-form-config-provider/tenon-form-config-provider.tsx";
 import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
+import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import type { TenonFormDependencyTiming } from "#/components/tenon/tenon-form/types/tenon-form-dependency.types.ts";
 import { Button } from "#/components/ui/button.tsx";
@@ -32,8 +31,7 @@ const TIMING_MODES = ["realtime", "debounce", "throttle"] as const;
 // Only publication is timed: native fields and all programmatic writes remain immediate.
 export function ArrayDependencyDemo({ config }: { config: TenonFormConfig }) {
   const { t, i18n } = useTranslation(["demo", "common"]);
-  const form = useForm({ defaultValues: DEFAULTS });
-  const { TenonFormDependency, TenonFormInput, TenonFormNumberInput } = useTenonFormFields(form);
+  const form = useTenonForm({ defaultValues: DEFAULTS });
   const [timingMode, setTimingMode] = useState<(typeof TIMING_MODES)[number]>("realtime");
   const [intervalMs, setIntervalMs] = useState(600);
   const [intervalDraft, setIntervalDraft] = useState("600");
@@ -80,7 +78,7 @@ export function ArrayDependencyDemo({ config }: { config: TenonFormConfig }) {
     scenarioTimers.add(timer);
   };
   return (
-    <TenonFormDependency names={names} {...timing}>
+    <form.Dependency names={names} {...timing}>
       {(published) => {
         const amounts = published["items[*].amount"];
         const isValidTotal = amounts.every(
@@ -165,13 +163,13 @@ export function ArrayDependencyDemo({ config }: { config: TenonFormConfig }) {
                               data-row-id={item.id}
                               className="grid items-start gap-3 border-b pb-4 sm:grid-cols-[minmax(0,1fr)_8rem_auto]"
                             >
-                              <TenonFormInput
+                              <form.Input
                                 name={`items[${index}].description`}
                                 label={t("formDemo.dependencyFields.rowDescription", {
                                   index: index + 1,
                                 })}
                               />
-                              <TenonFormNumberInput
+                              <form.NumberInput
                                 name={`items[${index}].amount`}
                                 label={t("formDemo.dependencyFields.rowAmount", {
                                   index: index + 1,
@@ -381,6 +379,6 @@ export function ArrayDependencyDemo({ config }: { config: TenonFormConfig }) {
           </div>
         );
       }}
-    </TenonFormDependency>
+    </form.Dependency>
   );
 }

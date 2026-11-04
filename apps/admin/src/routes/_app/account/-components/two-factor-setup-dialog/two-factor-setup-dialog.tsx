@@ -9,7 +9,6 @@ import { ErrorReference } from "#/components/errors/error-reference/error-refere
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { useCurrentAccount } from "#/hooks/use-current-account.ts";
@@ -146,7 +145,6 @@ export function TwoFactorSetupDialog({ mode, onAcknowledged }: TwoFactorSetupDia
       }
     },
   });
-  const { TenonFormInput } = useTenonFormFields(form);
   // Resends leave the setup row/codes intact and replace only the email challenge.
   async function sendCode() {
     if (!canUpdateFactor() || send.isPending || Date.now() < resendUntil || isUnconfirmed) {
@@ -239,7 +237,7 @@ export function TwoFactorSetupDialog({ mode, onAcknowledged }: TwoFactorSetupDia
               </Button>
             </div>
           )}
-          <TenonFormInput
+          <form.Input
             name="password"
             label={t("common:fields.currentPassword")}
             type="password"
@@ -286,7 +284,7 @@ export function TwoFactorSetupDialog({ mode, onAcknowledged }: TwoFactorSetupDia
               </p>
             </>
           )}
-          <TenonFormInput
+          <form.Input
             name="code"
             label={t("twoFactor.code")}
             required

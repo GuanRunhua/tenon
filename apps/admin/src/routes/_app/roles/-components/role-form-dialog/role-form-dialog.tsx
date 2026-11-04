@@ -7,7 +7,6 @@ import { z } from "zod";
 
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
@@ -138,7 +137,6 @@ export function RoleFormDialog({
       }
     },
   });
-  const { TenonFormItem, TenonFormInput } = useTenonFormFields(form);
   // The reset leaves no draft for the close to ask about, so the link closes without a prompt.
   async function viewDeleted(target: DeletedRole, requestClose: () => Promise<boolean>) {
     form.reset();
@@ -214,19 +212,19 @@ export function RoleFormDialog({
         </Collapsible.Trigger>
         <Collapsible.Panel keepMounted>
           <div className="grid gap-3 border-t p-3 md:grid-cols-3">
-            <TenonFormInput
+            <form.Input
               name="key"
               label={t("fields.key")}
               required
               readOnly={role !== undefined}
               autoComplete="off"
             />
-            <TenonFormInput name="name.en" label={t("fields.nameEn")} required autoComplete="off" />
-            <TenonFormInput name="name.zh-CN" label={t("fields.nameZh")} autoComplete="off" />
+            <form.Input name="name.en" label={t("fields.nameEn")} required autoComplete="off" />
+            <form.Input name="name.zh-CN" label={t("fields.nameZh")} autoComplete="off" />
           </div>
         </Collapsible.Panel>
       </Collapsible.Root>
-      <TenonFormItem name="permissions" label={t("fields.permissions")}>
+      <form.Item name="permissions" label={t("fields.permissions")}>
         {({ field, controlProps }) => (
           <PermissionFields
             {...controlProps}
@@ -234,7 +232,7 @@ export function RoleFormDialog({
             onChange={field.handleChange}
           />
         )}
-      </TenonFormItem>
+      </form.Item>
     </TenonDialogForm>
   );
 }

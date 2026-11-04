@@ -1,7 +1,6 @@
 import type { FormAsyncValidateOrFn, FormValidateOrFn } from "@tanstack/react-form";
 import { useState } from "react";
 
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import {
   getFormSubmitOutcomes,
@@ -75,7 +74,6 @@ export function useEditableTableForm<
     onSubmit: (submission) => runFormSubmit(options.onSubmit, submission),
   });
   const outcomes = getFormSubmitOutcomes(form);
-  const fields = useTenonFormFields(form);
-  const session = { form, fields, editor: createEditableRowEditor<Model>() };
+  const session = { form, editor: createEditableRowEditor<Model>() };
   return { session, editors: configuration.columns(session, record), outcomes };
 }

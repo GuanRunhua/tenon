@@ -1,4 +1,4 @@
-import { revalidateLogic, useForm } from "@tanstack/react-form";
+import { revalidateLogic } from "@tanstack/react-form";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { TenonFormConfigProvider } from "#/components/tenon/tenon-form/components/tenon-form-config-provider/tenon-form-config-provider.tsx";
 import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
+import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import type {
   TenonFormSelectOption,
@@ -116,7 +116,7 @@ export function SelectDemo({ config }: { config: TenonFormConfig }) {
   // The status reports the latest submit only: each submit through the form clears it first, so a
   // failed one leaves no success text. The inspector keeps the last payload.
   const [isSubmitSuccessful, setIsSubmitSuccessful] = useState(false);
-  const form = useForm({
+  const form = useTenonForm({
     defaultValues: SELECT_DEFAULTS,
     validationLogic: revalidateLogic(),
     validators: { onDynamic: SELECT_SCHEMA },
@@ -125,7 +125,6 @@ export function SelectDemo({ config }: { config: TenonFormConfig }) {
       setIsSubmitSuccessful(true);
     },
   });
-  const { TenonFormSelect } = useTenonFormFields(form);
   // The next name read fails once, so Retry beside the field can read it again.
   const failNextNameRead = useRef(false);
   const [addedRoleCount, setAddedRoleCount] = useState(0);
@@ -194,7 +193,7 @@ export function SelectDemo({ config }: { config: TenonFormConfig }) {
             onSubmitCapture={() => setIsSubmitSuccessful(false)}
           >
             <FieldGroup>
-              <TenonFormSelect
+              <form.Select
                 name="city"
                 label={t("formDemo.selectFields.city")}
                 options={cityOptions}
@@ -202,7 +201,7 @@ export function SelectDemo({ config }: { config: TenonFormConfig }) {
                 placeholder={t("formDemo.selectFields.cityPlaceholder")}
                 description={t("formDemo.selectFields.cityDescription")}
               />
-              <TenonFormSelect
+              <form.Select
                 name="skills"
                 label={t("formDemo.selectFields.skills")}
                 required
@@ -217,7 +216,7 @@ export function SelectDemo({ config }: { config: TenonFormConfig }) {
                     value.length > 0 ? undefined : t("formDemo.selectFields.skillsRequired"),
                 }}
               />
-              <TenonFormSelect
+              <form.Select
                 name="status"
                 label={t("formDemo.selectFields.status")}
                 required
@@ -229,7 +228,7 @@ export function SelectDemo({ config }: { config: TenonFormConfig }) {
                 ]}
                 description={t("formDemo.selectFields.statusDescription")}
               />
-              <TenonFormSelect
+              <form.Select
                 name="priority"
                 label={t("formDemo.selectFields.priority")}
                 allowClear
@@ -240,14 +239,14 @@ export function SelectDemo({ config }: { config: TenonFormConfig }) {
                 ]}
                 description={t("formDemo.selectFields.priorityDescription")}
               />
-              <TenonFormSelect
+              <form.Select
                 name="timeZone"
                 label={t("formDemo.selectFields.timeZone")}
                 options={TIME_ZONES}
                 virtual
                 description={t("formDemo.selectFields.timeZoneDescription")}
               />
-              <TenonFormSelect
+              <form.Select
                 name="ownerRoleId"
                 label={t("formDemo.selectFields.owner")}
                 source={roleSource}
@@ -259,7 +258,7 @@ export function SelectDemo({ config }: { config: TenonFormConfig }) {
                 placeholder={t("formDemo.selectFields.rolePlaceholder")}
                 description={t("formDemo.selectFields.ownerDescription")}
               />
-              <TenonFormSelect
+              <form.Select
                 name="reviewerRoleIds"
                 label={t("formDemo.selectFields.reviewers")}
                 multiple
@@ -269,7 +268,7 @@ export function SelectDemo({ config }: { config: TenonFormConfig }) {
                 placeholder={t("formDemo.selectFields.rolePlaceholder")}
                 description={t("formDemo.selectFields.reviewersDescription")}
               />
-              <TenonFormSelect
+              <form.Select
                 name="endorsedSkills"
                 label={t("formDemo.selectFields.endorsed")}
                 multiple
@@ -277,7 +276,7 @@ export function SelectDemo({ config }: { config: TenonFormConfig }) {
                 options={skillOptions}
                 description={t("formDemo.selectFields.endorsedDescription")}
               />
-              <TenonFormSelect
+              <form.Select
                 name="region"
                 label={t("formDemo.selectFields.region")}
                 disabled

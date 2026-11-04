@@ -4,7 +4,6 @@ import type { PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { TenonFormConfigProvider } from "#/components/tenon/tenon-form/components/tenon-form-config-provider/tenon-form-config-provider.tsx";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { cn } from "#/lib/utils/class-names.util.ts";
 
@@ -52,7 +51,6 @@ export function OrderLine({
   onRemove,
 }: OrderLineProps) {
   const { t } = useTranslation(["demo"]);
-  const { TenonFormInput, TenonFormNumberInput, TenonFormDependency } = useTenonFormFields(form);
   const number = row.index + 1;
   const names = {
     name: row.getFieldName("name"),
@@ -92,7 +90,7 @@ export function OrderLine({
       )}
       <TenonFormConfigProvider layout="vertical">
         <div className="col-span-2 min-w-0 @xl:col-span-1">
-          <TenonFormInput
+          <form.Input
             name={names.name}
             label={t("formDemo.listFields.nameLabel", { index: number })}
             required
@@ -103,7 +101,7 @@ export function OrderLine({
           />
         </div>
         <div className={NUMBER_CELL}>
-          <TenonFormNumberInput
+          <form.NumberInput
             name={names.quantity}
             label={t("formDemo.listFields.quantityLabel", { index: number })}
             required
@@ -117,7 +115,7 @@ export function OrderLine({
           />
         </div>
         <div className={NUMBER_CELL}>
-          <TenonFormNumberInput
+          <form.NumberInput
             name={names.price}
             label={t("formDemo.listFields.priceLabel", { index: number })}
             decimalScale={2}
@@ -129,13 +127,13 @@ export function OrderLine({
         <span className="text-xs text-muted-foreground @xl:sr-only">
           {t("formDemo.listFields.columns.subtotal")}
         </span>
-        <TenonFormDependency names={[names.quantity, names.price]}>
+        <form.Dependency names={[names.quantity, names.price]}>
           {(values) => (
             <output className="text-sm tabular-nums">
               {formatMoney((values[names.quantity] ?? 0) * (values[names.price] ?? 0))}
             </output>
           )}
-        </TenonFormDependency>
+        </form.Dependency>
       </div>
       <div className="flex items-start justify-end self-end @xl:self-start">
         {hasStructure && (

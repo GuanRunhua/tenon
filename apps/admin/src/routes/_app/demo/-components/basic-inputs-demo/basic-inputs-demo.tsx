@@ -1,11 +1,11 @@
-import { revalidateLogic, useForm } from "@tanstack/react-form";
+import { revalidateLogic } from "@tanstack/react-form";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { TenonFormConfigProvider } from "#/components/tenon/tenon-form/components/tenon-form-config-provider/tenon-form-config-provider.tsx";
 import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
+import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { FieldGroup } from "#/components/ui/field.tsx";
@@ -104,7 +104,7 @@ export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
   // The status reports the latest submit only: each submit through the form clears it first, so a
   // failed one leaves no success text. The inspector keeps the last payload.
   const [isSubmitSuccessful, setIsSubmitSuccessful] = useState(false);
-  const form = useForm({
+  const form = useTenonForm({
     defaultValues: BASIC_DEFAULTS,
     validationLogic: revalidateLogic(),
     validators: { onDynamic: BASIC_SCHEMA },
@@ -113,14 +113,6 @@ export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
       setIsSubmitSuccessful(true);
     },
   });
-  const {
-    TenonFormInput,
-    TenonFormTextarea,
-    TenonFormCheckbox,
-    TenonFormSwitch,
-    TenonFormRadioGroup,
-    TenonFormCheckboxGroup,
-  } = useTenonFormFields(form);
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <section className="rounded-xl border bg-card p-5 sm:p-6" aria-labelledby="demo-basic-title">
@@ -137,7 +129,7 @@ export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
             onSubmitCapture={() => setIsSubmitSuccessful(false)}
           >
             <FieldGroup>
-              <TenonFormInput
+              <form.Input
                 name="displayName"
                 label={t("formDemo.basicInputs.displayName")}
                 required
@@ -154,7 +146,7 @@ export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
                       : undefined,
                 }}
               />
-              <TenonFormInput
+              <form.Input
                 name="email"
                 label={t("formDemo.basicInputs.email")}
                 required
@@ -162,32 +154,32 @@ export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
                 autoComplete="email"
                 helperText={t("formDemo.basicInputs.emailHelper")}
               />
-              <TenonFormInput
+              <form.Input
                 name="nickname"
                 label={t("formDemo.basicInputs.nickname")}
                 description={t("formDemo.basicInputs.nicknameDescription")}
               />
-              <TenonFormInput
+              <form.Input
                 name="password"
                 label={t("formDemo.basicInputs.password")}
                 type="password"
                 autoComplete="new-password"
                 description={t("formDemo.basicInputs.passwordDescription")}
               />
-              <TenonFormTextarea
+              <form.Textarea
                 name="note"
                 label={t("formDemo.basicInputs.note")}
                 rows={3}
                 description={t("formDemo.basicInputs.noteDescription")}
               />
-              <TenonFormTextarea
+              <form.Textarea
                 name="bio"
                 label={t("formDemo.basicInputs.bio")}
                 placeholder={t("formDemo.basicInputs.bioPlaceholder")}
                 maxLength={200}
                 description={t("formDemo.basicInputs.bioDescription")}
               />
-              <TenonFormCheckbox
+              <form.Checkbox
                 name="isAccepted"
                 label={t("formDemo.basicInputs.accepted")}
                 required
@@ -198,36 +190,36 @@ export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
                 }}
               >
                 {t("formDemo.basicInputs.acceptedText")}
-              </TenonFormCheckbox>
-              <TenonFormCheckbox
+              </form.Checkbox>
+              <form.Checkbox
                 name="isSubscribed"
                 label={t("formDemo.basicInputs.subscribed")}
                 description={t("formDemo.basicInputs.subscribedDescription")}
               >
                 {t("formDemo.basicInputs.subscribedText")}
-              </TenonFormCheckbox>
-              <TenonFormSwitch
+              </form.Checkbox>
+              <form.Switch
                 name="isNotifying"
                 label={t("formDemo.basicInputs.notifying")}
                 helperText={t("formDemo.basicInputs.notifyingHelper")}
               >
                 {t("formDemo.basicInputs.notifyingText")}
-              </TenonFormSwitch>
-              <TenonFormCheckbox
+              </form.Switch>
+              <form.Checkbox
                 name="isLocked"
                 label={t("formDemo.basicInputs.locked")}
                 disabled
                 description={t("formDemo.basicInputs.lockedDescription")}
               >
                 {t("formDemo.basicInputs.lockedText")}
-              </TenonFormCheckbox>
-              <TenonFormSwitch
+              </form.Checkbox>
+              <form.Switch
                 name="isArchived"
                 label={t("formDemo.basicInputs.archived")}
                 readOnly
                 description={t("formDemo.basicInputs.archivedDescription")}
               />
-              <TenonFormRadioGroup
+              <form.RadioGroup
                 name="channel"
                 label={t("formDemo.basicInputs.channel")}
                 allowClear
@@ -237,7 +229,7 @@ export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
                   { value: "sms", label: t("formDemo.basicInputs.channelSms") },
                 ]}
               />
-              <TenonFormRadioGroup
+              <form.RadioGroup
                 name="cadence"
                 label={t("formDemo.basicInputs.cadence")}
                 optionStyle="segment"
@@ -249,7 +241,7 @@ export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
                   { value: "quarterly", label: t("formDemo.basicInputs.quarterly") },
                 ]}
               />
-              <TenonFormRadioGroup
+              <form.RadioGroup
                 name="primitive"
                 label={t("formDemo.basicInputs.primitive")}
                 description={t("formDemo.basicInputs.primitiveDescription")}
@@ -261,7 +253,7 @@ export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
                   { value: "1", label: t("formDemo.basicInputs.stringOne") },
                 ]}
               />
-              <TenonFormRadioGroup
+              <form.RadioGroup
                 name="optionalChannel"
                 label={t("formDemo.basicInputs.optionalChannel")}
                 description={t("formDemo.basicInputs.optionalChannelDescription")}
@@ -270,14 +262,14 @@ export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
                   { value: "sms", label: t("formDemo.basicInputs.channelSms") },
                 ]}
               />
-              <TenonFormRadioGroup
+              <form.RadioGroup
                 name="legacyChannel"
                 label={t("formDemo.basicInputs.legacyChannel")}
                 allowClear
                 description={t("formDemo.basicInputs.legacyChannelDescription")}
                 options={[{ value: "email", label: t("formDemo.basicInputs.channelEmail") }]}
               />
-              <TenonFormRadioGroup
+              <form.RadioGroup
                 name="lockedChannel"
                 label={t("formDemo.basicInputs.lockedChannel")}
                 disabled
@@ -286,7 +278,7 @@ export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
                   { value: "sms", label: t("formDemo.basicInputs.channelSms") },
                 ]}
               />
-              <TenonFormRadioGroup
+              <form.RadioGroup
                 name="readOnlyChannel"
                 label={t("formDemo.basicInputs.readOnlyChannel")}
                 readOnly
@@ -295,7 +287,7 @@ export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
                   { value: "sms", label: t("formDemo.basicInputs.channelSms") },
                 ]}
               />
-              <TenonFormCheckboxGroup
+              <form.CheckboxGroup
                 name="methods"
                 label={t("formDemo.basicInputs.groupMethods")}
                 minSelected={1}
@@ -309,7 +301,7 @@ export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
                   { value: "sms", label: t("formDemo.basicInputs.channelSms") },
                 ]}
               />
-              <TenonFormCheckboxGroup
+              <form.CheckboxGroup
                 name="primitiveMethods"
                 label={t("formDemo.basicInputs.groupPrimitives")}
                 maxSelected={3}
@@ -324,7 +316,7 @@ export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
                   { value: "1", label: t("formDemo.basicInputs.stringOne") },
                 ]}
               />
-              <TenonFormCheckboxGroup
+              <form.CheckboxGroup
                 name="optionalMethods"
                 label={t("formDemo.basicInputs.groupOptional")}
                 description={t("formDemo.basicInputs.groupOptionalDescription")}
@@ -333,7 +325,7 @@ export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
                   { value: "sms", label: t("formDemo.basicInputs.channelSms") },
                 ]}
               />
-              <TenonFormCheckboxGroup
+              <form.CheckboxGroup
                 name="retainedMethods"
                 label={t("formDemo.basicInputs.groupRetained")}
                 description={t("formDemo.basicInputs.groupRetainedDescription")}
@@ -345,7 +337,7 @@ export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
                   { value: "locked", label: t("formDemo.basicInputs.groupLocked"), disabled: true },
                 ]}
               />
-              <TenonFormCheckboxGroup
+              <form.CheckboxGroup
                 name="readOnlyMethods"
                 label={t("formDemo.basicInputs.groupReadOnly")}
                 readOnly
@@ -356,14 +348,14 @@ export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
                   },
                 ]}
               />
-              <TenonFormCheckboxGroup
+              <form.CheckboxGroup
                 name="emptyMethods"
                 label={t("formDemo.basicInputs.groupEmpty")}
                 options={[]}
                 showSelectAll
                 allowClear
               />
-              <TenonFormCheckboxGroup
+              <form.CheckboxGroup
                 name="disabledMethods"
                 label={t("formDemo.basicInputs.groupDisabled")}
                 showSelectAll
@@ -372,7 +364,7 @@ export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
                   { value: "locked", label: t("formDemo.basicInputs.groupLocked"), disabled: true },
                 ]}
               />
-              <TenonFormCheckboxGroup
+              <form.CheckboxGroup
                 name="zeroMethods"
                 label={t("formDemo.basicInputs.groupZero")}
                 maxSelected={0}

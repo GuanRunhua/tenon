@@ -1,11 +1,10 @@
-import { useForm } from "@tanstack/react-form";
 import { queryOptions, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { TenonFormConfigProvider } from "#/components/tenon/tenon-form/components/tenon-form-config-provider/tenon-form-config-provider.tsx";
 import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
+import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import type { TenonFormSelectSourceParameters } from "#/components/tenon/tenon-form/types/tenon-form-fields.types.ts";
 import { Button } from "#/components/ui/button.tsx";
@@ -78,7 +77,7 @@ function getCityQueryOptions(
 
 // Complete reset/hydration is deliberate; only ordinary Country changes invoke the clearing listener.
 function useAddressForm(onSubmit: (value: AddressModel) => void) {
-  return useForm({ defaultValues: DEFAULTS, onSubmit: ({ value }) => onSubmit(value) });
+  return useTenonForm({ defaultValues: DEFAULTS, onSubmit: ({ value }) => onSubmit(value) });
 }
 
 // A real child owns its hooks and source assembly; the dependency callback remains a pure render.
@@ -98,7 +97,6 @@ function DependentCity({
   reader: ReturnType<typeof createCityReader>;
 }) {
   const { t } = useTranslation(["demo", "common"]);
-  const { TenonFormSelect } = useTenonFormFields(form);
   const presentation = {
     name: "address.city",
     label: t("formDemo.dependencyFields.city"),
@@ -119,14 +117,11 @@ function DependentCity({
   } as const;
   if (sourceMode === "static") {
     return (
-      <TenonFormSelect
-        {...presentation}
-        options={CITIES.filter((city) => city.country === country)}
-      />
+      <form.Select {...presentation} options={CITIES.filter((city) => city.country === country)} />
     );
   }
   return (
-    <TenonFormSelect
+    <form.Select
       {...presentation}
       source={{
         getQueryOptions: ({ search }: TenonFormSelectSourceParameters<never>) => ({
@@ -153,7 +148,6 @@ export function CountryCityDemo({ config }: { config: TenonFormConfig }) {
     setSubmitted(value);
     setIsSuccessful(true);
   });
-  const { TenonFormSelect, TenonFormDependency } = useTenonFormFields(form);
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <section
@@ -169,7 +163,7 @@ export function CountryCityDemo({ config }: { config: TenonFormConfig }) {
         <TenonFormConfigProvider layout="vertical">
           <TenonForm form={form} {...config} onSubmitCapture={() => setIsSuccessful(false)}>
             <FieldGroup>
-              <TenonFormSelect
+              <form.Select
                 name="address.country"
                 label={t("formDemo.dependencyFields.country")}
                 placeholder={t("formDemo.dependencyFields.chooseCountry")}
@@ -188,7 +182,7 @@ export function CountryCityDemo({ config }: { config: TenonFormConfig }) {
                   onChange: ({ fieldApi }) => fieldApi.form.setFieldValue("address.city", null),
                 }}
               />
-              <TenonFormDependency names={["address.country"]}>
+              <form.Dependency names={["address.country"]}>
                 {({ "address.country": country }) => (
                   <DependentCity
                     form={form}
@@ -199,7 +193,7 @@ export function CountryCityDemo({ config }: { config: TenonFormConfig }) {
                     reader={reader}
                   />
                 )}
-              </TenonFormDependency>
+              </form.Dependency>
             </FieldGroup>
             <div className="mt-6 flex flex-wrap items-center gap-2">
               <Button type="submit" data-form-action="" disabled={config.disabled}>
@@ -292,7 +286,7 @@ export function CountryCityDemo({ config }: { config: TenonFormConfig }) {
           </p>
         </details>
       </section>
-      <TenonFormDependency names={["address.country"]}>
+      <form.Dependency names={["address.country"]}>
         {(selection) => (
           <form.Subscribe selector={(state) => state.values}>
             {(values) => (
@@ -312,7 +306,7 @@ export function CountryCityDemo({ config }: { config: TenonFormConfig }) {
             )}
           </form.Subscribe>
         )}
-      </TenonFormDependency>
+      </form.Dependency>
     </div>
   );
 }

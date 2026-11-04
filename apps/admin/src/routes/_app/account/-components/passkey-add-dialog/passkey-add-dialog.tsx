@@ -8,7 +8,6 @@ import { z } from "zod";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { useGetPasskeys } from "#/lib/apis/account/get-passkeys.api.ts";
 import { useRenamePasskey } from "#/lib/apis/account/rename-passkey.api.ts";
@@ -92,7 +91,6 @@ export function PasskeyAddDialog() {
       }
     },
   });
-  const { TenonFormInput } = useTenonFormFields(form);
   // The default label is the browser and OS, numbered when another passkey already uses it.
   function getDefaultName() {
     const base = describeUserAgent(navigator.userAgent) ?? t("passkeys.defaultName");
@@ -224,7 +222,7 @@ export function PasskeyAddDialog() {
           error={step.kind === "prompt" ? step.error : undefined}
         />
         {step.kind === "confirm" && (
-          <TenonFormInput
+          <form.Input
             name="password"
             label={t("common:fields.currentPassword")}
             type="password"
@@ -243,7 +241,7 @@ export function PasskeyAddDialog() {
           </p>
         )}
         {step.kind === "saved" && (
-          <TenonFormInput
+          <form.Input
             name="name"
             label={t("passkeys.name")}
             required

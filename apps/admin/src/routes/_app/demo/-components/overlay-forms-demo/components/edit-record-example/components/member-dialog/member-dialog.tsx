@@ -2,7 +2,6 @@ import { useTranslation } from "react-i18next";
 
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import type { DialogOpenerProps } from "#/routes/_app/-factories/dialog-opener.factory.tsx";
 import { TENON_ERRORS, TenonCommunicationException, TenonRemoteException } from "@tenon/exceptions";
 
@@ -45,7 +44,6 @@ export function MemberDialog({
       setResult(value);
     },
   });
-  const { TenonFormInput, TenonFormSelect, TenonFormTextarea } = useTenonFormFields(form);
   const required = ({ value }: { value: string }) =>
     value.trim() === "" ? t("common:validation.required") : undefined;
   return (
@@ -60,19 +58,19 @@ export function MemberDialog({
       readOnly={readOnly}
       formConfig={formConfig}
     >
-      <TenonFormInput
+      <form.Input
         name="name"
         label={t("formDemo.overlayFields.edit.name")}
         required
         validators={{ onSubmit: required }}
       />
-      <TenonFormInput
+      <form.Input
         name="email"
         label={t("common:fields.email")}
         required
         validators={{ onSubmit: required }}
       />
-      <TenonFormSelect
+      <form.Select
         name="role"
         label={t("formDemo.overlayFields.edit.role")}
         options={ROLES.map((role) => ({
@@ -80,7 +78,7 @@ export function MemberDialog({
           label: t(`formDemo.overlayFields.edit.roles.${role}`),
         }))}
       />
-      <TenonFormTextarea
+      <form.Textarea
         name="note"
         label={t("formDemo.overlayFields.edit.note")}
         helperText={t("formDemo.overlayFields.edit.noteHelper")}

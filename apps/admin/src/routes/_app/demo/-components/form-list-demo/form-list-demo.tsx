@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 
 import { TenonFormConfigProvider } from "#/components/tenon/tenon-form/components/tenon-form-config-provider/tenon-form-config-provider.tsx";
 import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { FieldGroup } from "#/components/ui/field.tsx";
@@ -36,7 +35,6 @@ export function FormListDemo({ config }: { config: TenonFormConfig }) {
     setSubmitted(value);
     setIsSubmitSuccessful(true);
   });
-  const { TenonFormInput, TenonFormList } = useTenonFormFields(form);
   // Fresh server rows: known IDs 101–103 keep their UI keys in a new order, and the new line,
   // which has no ID yet, gets a fresh key.
   const loadServerData = () => {
@@ -77,7 +75,7 @@ export function FormListDemo({ config }: { config: TenonFormConfig }) {
             }}
           >
             <FieldGroup>
-              <TenonFormInput
+              <form.Input
                 name="supplier"
                 label={t("formDemo.listFields.supplier")}
                 required
@@ -86,7 +84,7 @@ export function FormListDemo({ config }: { config: TenonFormConfig }) {
                     value.trim() ? undefined : t("formDemo.listFields.supplierRequired"),
                 }}
               />
-              <TenonFormList
+              <form.List
                 name="items"
                 label={t("formDemo.listFields.items")}
                 description={t("formDemo.listFields.itemsDescription")}
@@ -104,7 +102,7 @@ export function FormListDemo({ config }: { config: TenonFormConfig }) {
                     onKeysChange={setKeys}
                   />
                 )}
-              </TenonFormList>
+              </form.List>
             </FieldGroup>
             <div className="mt-6 flex flex-wrap items-center gap-2">
               <Button type="submit" data-form-action="" disabled={config.disabled}>

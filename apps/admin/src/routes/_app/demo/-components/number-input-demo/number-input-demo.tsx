@@ -1,11 +1,11 @@
-import { revalidateLogic, useForm } from "@tanstack/react-form";
+import { revalidateLogic } from "@tanstack/react-form";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { TenonFormConfigProvider } from "#/components/tenon/tenon-form/components/tenon-form-config-provider/tenon-form-config-provider.tsx";
 import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
+import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { FieldGroup } from "#/components/ui/field.tsx";
@@ -53,7 +53,7 @@ export function NumberInputDemo({ config }: { config: TenonFormConfig }) {
   // one that fails or stops at an unfinished number leaves no success text. The inspector keeps
   // the last payload.
   const [isSubmitSuccessful, setIsSubmitSuccessful] = useState(false);
-  const form = useForm({
+  const form = useTenonForm({
     defaultValues: NUMBER_DEFAULTS,
     validationLogic: revalidateLogic(),
     validators: { onDynamic: NUMBER_SCHEMA },
@@ -62,7 +62,6 @@ export function NumberInputDemo({ config }: { config: TenonFormConfig }) {
       setIsSubmitSuccessful(true);
     },
   });
-  const { TenonFormNumberInput } = useTenonFormFields(form);
   const required = ({ value }: { value: number | null }) =>
     value === null ? t("common:validation.required") : undefined;
   // Typed "." and "-" stay in the text, so "1.5" and "-5" reach validation instead of turning into
@@ -86,7 +85,7 @@ export function NumberInputDemo({ config }: { config: TenonFormConfig }) {
             onSubmitCapture={() => setIsSubmitSuccessful(false)}
           >
             <FieldGroup>
-              <TenonFormNumberInput
+              <form.NumberInput
                 name="amount"
                 label={t("formDemo.numberFields.amount")}
                 required
@@ -97,33 +96,33 @@ export function NumberInputDemo({ config }: { config: TenonFormConfig }) {
                 description={t("formDemo.numberFields.amountDescription")}
                 validators={{ onDynamic: required }}
               />
-              <TenonFormNumberInput
+              <form.NumberInput
                 name="quantity"
                 label={t("formDemo.numberFields.quantity")}
                 required
                 description={t("formDemo.numberFields.quantityDescription")}
                 validators={{ onDynamic: requiredWholeNumber }}
               />
-              <TenonFormNumberInput
+              <form.NumberInput
                 name="percentage"
                 label={t("formDemo.numberFields.percentage")}
                 suffix="%"
                 decimalScale={1}
                 description={t("formDemo.numberFields.percentageDescription")}
               />
-              <TenonFormNumberInput
+              <form.NumberInput
                 name="adjustment"
                 label={t("formDemo.numberFields.adjustment")}
                 placeholder={t("formDemo.numberFields.adjustmentPlaceholder")}
                 description={t("formDemo.numberFields.adjustmentDescription")}
               />
-              <TenonFormNumberInput
+              <form.NumberInput
                 name="exchangeRate"
                 label={t("formDemo.numberFields.exchangeRate")}
                 decimalScale={2}
                 description={t("formDemo.numberFields.exchangeRateDescription")}
               />
-              <TenonFormNumberInput
+              <form.NumberInput
                 name="total"
                 label={t("formDemo.numberFields.total")}
                 readOnly
@@ -133,7 +132,7 @@ export function NumberInputDemo({ config }: { config: TenonFormConfig }) {
                 fixedDecimalScale
                 description={t("formDemo.numberFields.totalDescription")}
               />
-              <TenonFormNumberInput
+              <form.NumberInput
                 name="refunded"
                 label={t("formDemo.numberFields.refunded")}
                 readOnly
@@ -142,7 +141,7 @@ export function NumberInputDemo({ config }: { config: TenonFormConfig }) {
                 fixedDecimalScale
                 description={t("formDemo.numberFields.refundedDescription")}
               />
-              <TenonFormNumberInput
+              <form.NumberInput
                 name="fee"
                 label={t("formDemo.numberFields.fee")}
                 readOnly

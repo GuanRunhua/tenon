@@ -6,7 +6,6 @@ import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
 import { Button } from "#/components/ui/button.tsx";
@@ -52,7 +51,6 @@ export function AddRoleMembersDialog({
       }
     },
   });
-  const { TenonFormItem } = useTenonFormFields(form);
   const candidates = (query.data?.items ?? []).filter(
     (user) =>
       !user.isSuperAdmin &&
@@ -93,7 +91,7 @@ export function AddRoleMembersDialog({
           {t("labels.retry")}
         </Button>
       )}
-      <TenonFormItem name="userIds" label={t("actions.members")} required>
+      <form.Item name="userIds" label={t("actions.members")} required>
         {({ field, controlProps }) => (
           // The picker keeps its own choice labels, so its row names a group that takes a failed
           // submit's focus.
@@ -170,7 +168,7 @@ export function AddRoleMembersDialog({
             </div>
           </div>
         )}
-      </TenonFormItem>
+      </form.Item>
       {pagination && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-muted-foreground">

@@ -1,8 +1,8 @@
-import { revalidateLogic, useForm } from "@tanstack/react-form";
+import { revalidateLogic } from "@tanstack/react-form";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
+import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import type { TreeSelectDisplay } from "#/components/tenon/tenon-tree-select/types/tenon-tree-select.types.ts";
 import { Button } from "#/components/ui/button.tsx";
@@ -39,12 +39,11 @@ export function FormTreeSelectExample({
     name: t("treeDemo.treeSelect.form.nameValue"),
     unitId: RECORD_UNIT_ID,
   };
-  const form = useForm({
+  const form = useTenonForm({
     defaultValues,
     validationLogic: revalidateLogic(),
     onSubmit: ({ value }) => setSubmitted(value),
   });
-  const { TenonFormInput, TenonFormTreeSelect } = useTenonFormFields(form);
   return (
     <DemoBlock
       title={t("treeDemo.treeSelect.form.title")}
@@ -65,8 +64,8 @@ export function FormTreeSelectExample({
       <div className="grid gap-6 md:grid-cols-2">
         <TenonForm<StaffModel> form={form} layout="horizontal" readOnly={isReadOnly}>
           <FieldGroup>
-            <TenonFormInput name="name" label={t("treeDemo.treeSelect.form.name")} />
-            <TenonFormTreeSelect
+            <form.Input name="name" label={t("treeDemo.treeSelect.form.name")} />
+            <form.TreeSelect
               {...units.treeProps}
               name="unitId"
               label={t("treeDemo.treeSelect.unit")}

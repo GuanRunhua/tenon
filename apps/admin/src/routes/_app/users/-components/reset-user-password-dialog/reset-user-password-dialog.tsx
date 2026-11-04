@@ -5,7 +5,6 @@ import { Trans, useTranslation } from "react-i18next";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { useResetUserPassword } from "#/lib/apis/user/reset-user-password.api.ts";
 import { CredentialSlip } from "#/routes/_app/users/-components/credential-slip/credential-slip.tsx";
@@ -59,7 +58,6 @@ export function ResetUserPasswordDialog({
       }
     },
   });
-  const { TenonFormItem, TenonFormCheckbox } = useTenonFormFields(form);
   return (
     <TenonDialogForm
       form={form}
@@ -80,7 +78,7 @@ export function ResetUserPasswordDialog({
           ))}
         </span>
       </FormMessage>
-      <TenonFormItem
+      <form.Item
         name="newPassword"
         label={t("common:credentials.password")}
         required
@@ -94,11 +92,11 @@ export function ResetUserPasswordDialog({
             onBlur={field.handleBlur}
           />
         )}
-      </TenonFormItem>
+      </form.Item>
       {mail.canSendEmail && (
-        <TenonFormCheckbox name="sendSetupEmail" label={t("setupEmail.label")}>
+        <form.Checkbox name="sendSetupEmail" label={t("setupEmail.label")}>
           {t("setupEmail.help")}
-        </TenonFormCheckbox>
+        </form.Checkbox>
       )}
     </TenonDialogForm>
   );

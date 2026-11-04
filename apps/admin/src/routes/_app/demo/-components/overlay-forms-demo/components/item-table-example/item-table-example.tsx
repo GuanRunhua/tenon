@@ -3,7 +3,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { TenonValue } from "#/components/tenon/tenon-value/tenon-value.tsx";
@@ -59,7 +58,6 @@ export function ItemTableExample({ config, formConfig }: ItemTableExampleProps) 
       setSubmittedTotal(value.items.length);
     },
   });
-  const { TenonFormInput } = useTenonFormFields(form);
   const items = useSelector(form.store, (state) => state.values.items);
   // Rows show their errors once a page submit has checked them.
   const isChecked = useSelector(form.store, (state) => state.submissionAttempts > 0);
@@ -95,7 +93,7 @@ export function ItemTableExample({ config, formConfig }: ItemTableExampleProps) 
     >
       <TenonForm form={form} {...config} onSubmitCapture={() => setSubmittedTotal(null)}>
         <FieldGroup>
-          <TenonFormInput
+          <form.Input
             name="title"
             label={t("formDemo.overlayFields.items.order")}
             required

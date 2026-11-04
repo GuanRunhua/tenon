@@ -6,7 +6,6 @@ import { z } from "zod";
 import { useStore } from "zustand";
 
 import { useTenonFormFeedback } from "#/components/tenon/tenon-form/hooks/use-tenon-form-feedback.ts";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -45,7 +44,6 @@ export function TableDemoProfile({ fixture }: { fixture: TableDemoFixture }) {
     },
   });
   const feedback = useTenonFormFeedback(form);
-  const { TenonFormInput } = useTenonFormFields(form);
   const pending = useSelector(form.store, (state) => state.isSubmitting);
   const unchanged = useSelector(form.store, (state) => state.isDefaultValue);
   const [owner] = useState<PageGuardOwner>(() => {
@@ -98,7 +96,7 @@ export function TableDemoProfile({ fixture }: { fixture: TableDemoFixture }) {
         }}
       >
         <fieldset disabled={pending || sealed} className="grid gap-4">
-          <TenonFormInput name="name" label={t("tableDemo.profile.name")} required />
+          <form.Input name="name" label={t("tableDemo.profile.name")} required />
           <div>
             <Button type="submit" disabled={pending || sealed || unchanged}>
               {t("tableDemo.profile.save")}

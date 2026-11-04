@@ -5,7 +5,6 @@ import { useTranslation } from "react-i18next";
 import { PasswordRequirements } from "#/components/form/password-requirements/password-requirements.tsx";
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { useChangePassword } from "#/lib/apis/auth/change-password.api.ts";
 import { isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
@@ -39,7 +38,6 @@ export function ChangePasswordDialog({ onAcknowledged }: Pick<TableDialogProps, 
     },
   });
   const newPassword = useSelector(form.store, (state) => state.values.newPassword);
-  const { TenonFormInput } = useTenonFormFields(form);
   return (
     <TenonDialogForm
       form={form}
@@ -49,7 +47,7 @@ export function ChangePasswordDialog({ onAcknowledged }: Pick<TableDialogProps, 
       submitDisabled={isUnconfirmed}
       unconfirmedFeedback={unconfirmedFeedback}
     >
-      <TenonFormInput
+      <form.Input
         name="currentPassword"
         label={t("common:fields.currentPassword")}
         type="password"
@@ -57,7 +55,7 @@ export function ChangePasswordDialog({ onAcknowledged }: Pick<TableDialogProps, 
         autoComplete="current-password"
         slotProps={{ control: { enterKeyHint: "next" } }}
       />
-      <TenonFormInput
+      <form.Input
         name="newPassword"
         label={t("common:fields.newPassword")}
         type="password"
@@ -66,7 +64,7 @@ export function ChangePasswordDialog({ onAcknowledged }: Pick<TableDialogProps, 
         description={<PasswordRequirements password={newPassword} />}
         slotProps={{ control: { enterKeyHint: "next" } }}
       />
-      <TenonFormInput
+      <form.Input
         name="confirmPassword"
         label={t("common:fields.confirmPassword")}
         type="password"

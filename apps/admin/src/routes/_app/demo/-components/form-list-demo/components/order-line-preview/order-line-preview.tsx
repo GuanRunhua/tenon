@@ -4,7 +4,6 @@ import type { MotionValue } from "motion/react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import { cn } from "#/lib/utils/class-names.util.ts";
 
 import { ORDER_LINE_GRID } from "../../constants/form-list-demo.constants.ts";
@@ -27,7 +26,6 @@ export function OrderLinePreview({
   formatMoney: (value: number) => string;
 }) {
   const { t } = useTranslation(["demo"]);
-  const { TenonFormDependency } = useTenonFormFields(form);
   const names = {
     name: row.getFieldName("name"),
     quantity: row.getFieldName("quantity"),
@@ -46,7 +44,7 @@ export function OrderLinePreview({
       <span className="row-span-3 flex size-8 items-center justify-center text-muted-foreground @xl:row-span-1 pointer-coarse:size-11">
         <RiDraggable className="size-4" />
       </span>
-      <TenonFormDependency names={[names.name, names.quantity, names.price]}>
+      <form.Dependency names={[names.name, names.quantity, names.price]}>
         {(values) => (
           <>
             <PreviewValue
@@ -69,7 +67,7 @@ export function OrderLinePreview({
             </span>
           </>
         )}
-      </TenonFormDependency>
+      </form.Dependency>
     </m.div>
   );
 }

@@ -7,7 +7,7 @@ Apply when changing standalone TenonSlider, the bound TenonFormSlider, numeric-d
 ## 2. Signatures
 
 - Standalone `value`/`onValueChange` are required: number, or `range: true` with an exact readonly two-number input and a mutable two-number callback value. `onValueCommitted` has the same numeric shape.
-- `useTenonFormFields(form).TenonFormSlider` binds an ordinary number or exact numeric tuple name, preserving the twelve native Form generics and field validators/listeners. Whole-name unions must be writable for every possible name; no value/form/store override is public.
+- `form.Slider`, the `TenonFormSlider` member a Tenon form carries, binds an ordinary number or exact numeric tuple name, preserving the twelve native Form generics and field validators/listeners. Whole-name unions must be writable for every possible name; no value/form/store override is public.
 - One shared `TenonSliderOptions` owns `min`, `max`, `step`, marks and formatting. The adapter imports the standalone owner; standalone source imports no Form member, config, scope or TanStack Form state.
 
 ## 3. Contracts

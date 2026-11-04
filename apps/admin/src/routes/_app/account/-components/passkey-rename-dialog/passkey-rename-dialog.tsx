@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { useRenamePasskey } from "#/lib/apis/account/rename-passkey.api.ts";
 import { validatePasskeyName } from "#/routes/_app/account/-utils/passkey-name.util.ts";
@@ -26,10 +25,9 @@ export function PasskeyRenameDialog({ passkey, onAcknowledged }: PasskeyRenameDi
       onAcknowledged?.({ message: t("passkeys.renamed", { name }) });
     },
   });
-  const { TenonFormInput } = useTenonFormFields(form);
   return (
     <TenonDialogForm form={form} title={t("passkeys.renameTitle", { name: passkey.label })}>
-      <TenonFormInput
+      <form.Input
         name="name"
         label={t("passkeys.name")}
         required

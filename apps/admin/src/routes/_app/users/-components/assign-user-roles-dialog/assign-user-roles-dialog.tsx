@@ -4,7 +4,6 @@ import { Trans, useTranslation } from "react-i18next";
 import { Can } from "#/components/layout/can/can.tsx";
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
-import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { useSetUserRoles } from "#/lib/apis/user/set-user-roles.api.ts";
 import { RolePickerControl } from "#/routes/_app/users/-components/role-picker-control/role-picker-control.tsx";
@@ -39,7 +38,6 @@ function AssignmentForm({ user, onAcknowledged, returnFocus }: TableDialogProps<
       });
     },
   });
-  const { TenonFormItem } = useTenonFormFields(form);
   return (
     <TenonDialogForm
       className="max-w-160"
@@ -49,7 +47,7 @@ function AssignmentForm({ user, onAcknowledged, returnFocus }: TableDialogProps<
       submitLabel={t("user:actions.setRoles")}
       finalFocus={returnFocus}
     >
-      <TenonFormItem name="roleIds" label={t("user:fields.roles")}>
+      <form.Item name="roleIds" label={t("user:fields.roles")}>
         {({ field, controlProps }) => (
           <RolePickerControl
             {...controlProps}
@@ -58,7 +56,7 @@ function AssignmentForm({ user, onAcknowledged, returnFocus }: TableDialogProps<
             initialRoles={user.roles}
           />
         )}
-      </TenonFormItem>
+      </form.Item>
     </TenonDialogForm>
   );
 }
