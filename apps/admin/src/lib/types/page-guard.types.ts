@@ -20,7 +20,8 @@ export type PageGuardState = {
 };
 
 export type PageGuardOwner = {
-  name: string;
+  // The shared prompt names no owner; a name only labels a hand-built owner.
+  name?: string;
   read: () => PageGuardState;
   discard: () => void;
   affects?: (target: PageGuardTarget) => boolean;

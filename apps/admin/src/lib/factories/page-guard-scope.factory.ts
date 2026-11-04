@@ -87,6 +87,15 @@ export function createPageGuardScope(
     };
     current = approval;
     if (approval.entries.some(({ state }) => state.isPending)) {
+      // A navigate() inside onSubmit runs while TanStack Form still reports isSubmitting, so it is
+      // refused without a prompt; name the reason and the intended exit in development.
+      if (import.meta.env.DEV && target.kind === "navigation") {
+        console.warn(
+          `Page guard refused navigation to ${target.next.href}: a protected form is still saving. ` +
+            "To leave after a confirmed save, or from an explicit discard-and-leave control, " +
+            "navigate with { ignoreBlocker: true }.",
+        );
+      }
       retire();
       return undefined;
     }
@@ -98,7 +107,7 @@ export function createPageGuardScope(
         try {
           confirmed = await Promise.race([
             confirm(
-              dirty.map(({ owner: entry }) => entry.name),
+              dirty.flatMap(({ owner: entry }) => entry.name ?? []),
               approval.abort.signal,
             ),
             approval.cancelled.promise,

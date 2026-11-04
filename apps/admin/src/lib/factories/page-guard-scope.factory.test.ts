@@ -1,7 +1,11 @@
 import { FormApi } from "@tanstack/react-form";
-import { afterEach, expect, it } from "vite-plus/test";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 
-import type { PageGuardOwner } from "#/lib/types/page-guard.types.ts";
+import type {
+  PageGuardLocation,
+  PageGuardOwner,
+  PageGuardTarget,
+} from "#/lib/types/page-guard.types.ts";
 
 import { createPageGuardScope } from "./page-guard-scope.factory.ts";
 
@@ -88,4 +92,47 @@ it("reports a policy rejection without losing native values, including a rejecte
   expect(form.state.values.name).toBe("Retained draft");
   expect(scope.store.getState().policyFailure).toBeInstanceOf(Error);
   expect(scope.isSealed()).toBe(false);
+});
+
+it("warns in development when a saving form refuses a navigation, naming ignoreBlocker", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  cleanups.push(() => warn.mockRestore());
+  const scope = createPageGuardScope(() => Promise.resolve(true));
+  const save = Promise.withResolvers<void>();
+  const form = new FormApi({ defaultValues: { name: "Original" }, onSubmit: () => save.promise });
+  cleanups.push(form.mount());
+  const owner: PageGuardOwner = {
+    read: () => ({
+      session: form.store,
+      revision: 0,
+      interactionRevision: 0,
+      isDirty: false,
+      isPending: form.state.isSubmitting,
+    }),
+    discard: () => form.reset(),
+  };
+  cleanups.push(scope.register(owner));
+  const submission = form.handleSubmit();
+  await vi.waitFor(() => expect(form.state.isSubmitting).toBe(true));
+  const location = (href: string): PageGuardLocation => ({
+    href,
+    pathname: href,
+    routeId: href,
+    search: {},
+  });
+  const target: PageGuardTarget = {
+    kind: "navigation",
+    current: location("/new"),
+    next: location("/records/1"),
+  };
+  // A navigate() from onSubmit lands here while the form still reports its submission.
+  expect(await scope.prepare(undefined, target)).toBeUndefined();
+  expect(warn).toHaveBeenCalledOnce();
+  expect(warn.mock.calls[0]?.[0]).toContain("/records/1");
+  expect(warn.mock.calls[0]?.[0]).toContain("{ ignoreBlocker: true }");
+  // Only navigation has that exit, so refusing a local transition stays quiet.
+  expect(await scope.prepare(undefined, { kind: "local" })).toBeUndefined();
+  expect(warn).toHaveBeenCalledOnce();
+  save.resolve();
+  await submission;
 });

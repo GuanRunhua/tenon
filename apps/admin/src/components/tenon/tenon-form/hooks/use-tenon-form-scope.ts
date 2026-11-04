@@ -31,6 +31,8 @@ export type TenonFormScope = {
   // and requests no focus, so a close decision can ask it.
   hasAnyDraft: () => boolean;
   reset: () => void;
+  // Marks a completed workflow's form settled: page protection reads it clean until its next reset.
+  markSettled: () => void;
   // Submits through the form and resolves whether the current attempt failed. The caller positions
   // a failure, such as a step activating its owner, then calls focusErrors; only a plain form's
   // native rejection asks for focus here, before it propagates.

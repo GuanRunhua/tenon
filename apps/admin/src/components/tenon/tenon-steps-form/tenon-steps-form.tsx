@@ -16,7 +16,10 @@ import {
   useTenonFormScope,
 } from "#/components/tenon/tenon-form/hooks/use-tenon-form-scope.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
-import type { TenonFormInstance } from "#/components/tenon/tenon-form/tenon-form.tsx";
+import type {
+  TenonFormInstance,
+  TenonFormUnsavedChangesWarning,
+} from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { runOwnedFormEvent } from "#/components/tenon/tenon-form/utils/owned-form-event.util.ts";
 import { Button } from "#/components/ui/button.tsx";
 
@@ -91,6 +94,8 @@ export type TenonStepsFormProps<
     stepperOrientation?: "horizontal" | "vertical";
     readOnly?: boolean;
     disabled?: boolean;
+    // TenonForm's page protection; the success state reads clean until a reset resumes editing.
+    warnWhenUnsavedChanges?: TenonFormUnsavedChangesWarning;
     renderActions?: (context: TenonStepsFormActions<NoInfer<Model>, NoInfer<Result>>) => ReactNode;
     renderSuccess?: (
       context: TenonStepsFormSuccess<NoInfer<Model>, NoInfer<Result>> &
@@ -598,6 +603,8 @@ function StepsWorkflow<Model, Result>({
         }
         attempt.acknowledged = true;
         owner.complete();
+        // The acknowledged write leaves nothing unsaved, so page protection releases the form.
+        scope.markSettled();
         // The write is acknowledged, so a later business failure, such as a rejected notification,
         // is not feedback about it: retiring the managed attempt keeps it out of server feedback.
         scope.serverFeedback.retire();

@@ -2,7 +2,7 @@ import type { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { RiCloseLine, RiLoader4Line } from "@remixicon/react";
 import { useSelector } from "@tanstack/react-form";
 import { cn } from "cn";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement, ReactNode, SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -14,6 +14,7 @@ import {
 } from "#/components/tenon/tenon-form/hooks/use-tenon-form-scope.ts";
 import type { TenonFormScope } from "#/components/tenon/tenon-form/hooks/use-tenon-form-scope.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
+import type { TenonFormUnsavedChangesWarning } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { runOwnedFormEvent } from "#/components/tenon/tenon-form/utils/owned-form-event.util.ts";
 import {
   AlertDialog,
@@ -42,6 +43,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "#/components/ui/sheet.tsx";
+import { PageGuardContext } from "#/hooks/use-page-guard.ts";
 import { getErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 
 import { useTenonOverlayInteraction } from "./hooks/use-tenon-overlay-interaction.ts";
@@ -103,6 +105,12 @@ const PRESENTATION = {
 const ACTION = "w-full pointer-coarse:h-11 sm:w-auto";
 // A shown message is its own focus target, with the ring on its box, 16px above the fields.
 const MESSAGE = "mb-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+// Page protection for the open overlay's input covers the targets that drop the overlay: a refresh,
+// a local replacement or a pathname change. DialogProvider keeps it open across a search-only change.
+const OVERLAY_UNSAVED_CHANGES = {
+  affects: (target) =>
+    target.kind !== "navigation" || target.next.pathname !== target.current.pathname,
+} satisfies TenonFormUnsavedChangesWarning;
 
 // Synchronous guards of one mounted overlay. Refusals read them before rendered disabled props and
 // portals have caught up.
@@ -219,6 +227,9 @@ export function TenonOverlayForm<Model, Kind extends TenonOverlayKind>(
   }
   const { outcomes } = registration;
   const { t } = useTranslation(["common"]);
+  // The overlay joins the page's protection where the page has one; elsewhere its own close guard
+  // is the only one.
+  const hasPageGuard = useContext(PageGuardContext) !== undefined;
   const [owner] = useState(createOverlayOwner);
   owner.assertForm(form.store);
   const [pending, setPending] = useState(false);
@@ -485,6 +496,7 @@ export function TenonOverlayForm<Model, Kind extends TenonOverlayKind>(
               {...formConfig}
               readOnly={readOnly}
               disabled={disabled}
+              warnWhenUnsavedChanges={hasPageGuard ? OVERLAY_UNSAVED_CHANGES : undefined}
               id={formId}
               onSubmitCapture={(event) => {
                 runOwnedFormEvent(event, undefined, () => {

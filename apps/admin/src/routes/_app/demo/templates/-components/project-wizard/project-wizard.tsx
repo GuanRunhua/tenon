@@ -1,6 +1,5 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { TenonDescriptions } from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
@@ -12,13 +11,6 @@ import type { TenonStepsFormHandle } from "#/components/tenon/tenon-steps-form/t
 import { TenonValue } from "#/components/tenon/tenon-value/tenon-value.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { FieldGroup } from "#/components/ui/field.tsx";
-import {
-  usePageGuardIsSealed,
-  usePageGuardOwner,
-  usePageGuardScope,
-} from "#/hooks/use-page-guard.ts";
-import { getCachedAccount } from "#/lib/apis/account/utils/cached-account.util.ts";
-import type { PageGuardOwner } from "#/lib/types/page-guard.types.ts";
 
 const OWNERS = ["alex", "lin"] as const;
 type ProjectDraft = {
@@ -36,20 +28,11 @@ const DEFAULTS: ProjectDraft = {
 // Stands in for the write, so Submit shows its real busy state.
 const SAMPLE_WRITE_MS = 400;
 
-// The step-wizard template's card: TenonStepsForm owns steps, actions and busy states; this owner
-// adds the page guard, so leaving with unsaved input confirms, and its success releases it.
+// The step-wizard template's card: TenonStepsForm owns steps, actions, busy states and the page
+// guard, so leaving with unsaved input confirms, and its success releases it.
 export function ProjectWizard() {
   const { t } = useTranslation(["demo", "common"]);
-  const queryClient = useQueryClient();
-  const page = usePageGuardScope();
-  const isSealed = usePageGuardIsSealed();
   const steps = useRef<TenonStepsFormHandle<{ name: string }>>(null);
-  const isCreated = useRef(false);
-  const interactionRevision = useRef(0);
-  const label = useRef(t("templatesDemo.wizard.title"));
-  useLayoutEffect(() => {
-    label.current = t("templatesDemo.wizard.title");
-  }, [t]);
   const form = useTenonForm({
     defaultValues: DEFAULTS,
     onSubmit: async ({ value }) => {
@@ -58,35 +41,6 @@ export function ProjectWizard() {
       await acknowledge?.({ name: value.name });
     },
   });
-  const [owner] = useState<PageGuardOwner>(() => {
-    let previous = form.store.get().values;
-    let revision = 0;
-    return {
-      get name() {
-        return label.current;
-      },
-      read: () => {
-        const native = form.store.get();
-        const hasSession = getCachedAccount(queryClient) !== undefined;
-        if (native.values !== previous) {
-          previous = native.values;
-          revision++;
-        }
-        return {
-          session: form.store,
-          revision,
-          interactionRevision: interactionRevision.current,
-          // A created project leaves nothing unsaved, so success releases the guard.
-          isDirty: hasSession && !isCreated.current && !native.isDefaultValue,
-          isPending: hasSession && native.isSubmitting,
-        };
-      },
-      discard: () => {
-        steps.current?.reset();
-      },
-    };
-  });
-  usePageGuardOwner(owner);
   const required = ({ value }: { value: string }) =>
     value.trim() ? undefined : t("common:validation.required");
   return (
@@ -95,18 +49,7 @@ export function ProjectWizard() {
         form={form}
         ref={steps}
         layout="vertical"
-        disabled={isSealed}
-        onInputCapture={(event) => {
-          if (page.isSealed()) {
-            event.preventDefault();
-            event.stopPropagation();
-            return;
-          }
-          interactionRevision.current++;
-        }}
-        onSuccess={() => {
-          isCreated.current = true;
-        }}
+        warnWhenUnsavedChanges
         renderSuccess={({ values, reset }) => (
           <TenonResult
             status="success"
@@ -123,9 +66,7 @@ export function ProjectWizard() {
                   type="button"
                   variant="outline"
                   onClick={() => {
-                    if (reset()) {
-                      isCreated.current = false;
-                    }
+                    reset();
                   }}
                 >
                   {t("templatesDemo.wizard.createAnother")}
