@@ -9,7 +9,15 @@ import { PageHeader } from "./components/page-header/page-header.tsx";
 import type { SectionTabs } from "./types/page-container.types.ts";
 
 type PageContainerProps = {
-  header: { title: string; description?: string; actions?: ReactNode; sticky?: boolean };
+  // `title` stays plain text, since it also names the document and the page tab; `tags`, such as
+  // a status badge, follow it on its line.
+  header: {
+    title: string;
+    tags?: ReactNode;
+    description?: string;
+    actions?: ReactNode;
+    sticky?: boolean;
+  };
   // `fill` makes the container at least the visible page area, so a body child with `grow
   // basis-0 min-h-0` ends at its bottom gap; a child of natural height still lets the page scroll.
   content?: { loading?: boolean; fill?: boolean };

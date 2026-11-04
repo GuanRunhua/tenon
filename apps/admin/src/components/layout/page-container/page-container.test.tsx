@@ -190,6 +190,49 @@ it("renders the title, description and actions on the page, with the body below 
   expect(rootVariable("--page-sticky-header-height")).toBe("");
 });
 
+it("puts header tags after the plain title on its line, and names the document with the title alone", async () => {
+  await render({
+    header: {
+      title: "Alex Morgan",
+      tags: <span data-slot="badge">Active</span>,
+      description: "alex@example.test",
+      actions: <button type="button">Edit</button>,
+    },
+  });
+  const heading = document.querySelector("h1");
+  expect(heading?.textContent).toBe("Alex Morgan");
+  expect(document.title).toBe("Alex Morgan · Tenon Admin");
+  const tag = heading?.nextElementSibling;
+  expect(tag?.textContent).toBe("Active");
+  const line = tag?.parentElement;
+  expect(line?.className.split(" ")).toStrictEqual(
+    expect.arrayContaining(["flex", "flex-wrap", "items-center"]),
+  );
+  // The description stays under the title line, and the actions beside the title column.
+  expect(line?.nextElementSibling?.textContent).toBe("alex@example.test");
+  expect(line?.parentElement?.nextElementSibling?.querySelector("button")?.textContent).toBe(
+    "Edit",
+  );
+});
+
+it("keeps header tags in the pinned title row of a sticky header", async () => {
+  await render({
+    header: {
+      title: "Alex Morgan",
+      tags: <span data-slot="badge">Active</span>,
+      description: "alex@example.test",
+      sticky: true,
+    },
+  });
+  const heading = document.querySelector("h1");
+  const row = heading?.closest('[class*="sticky top-"]');
+  expect(row?.querySelector('[data-slot="badge"]')?.textContent).toBe("Active");
+  // The description still scrolls under the pinned row.
+  expect(row?.textContent).not.toContain("alex@example.test");
+  expect(row?.nextElementSibling?.textContent).toBe("alex@example.test");
+  expect(document.title).toBe("Alex Morgan · Tenon Admin");
+});
+
 it("pads the page with its gutters and lets a filling body grow into the page area", async () => {
   await render({ header: { title: "Account" }, children: <section aria-label="Card" /> });
   const container = scroller.firstElementChild;

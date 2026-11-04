@@ -17,6 +17,7 @@ const STICKY_HEADER_QUERY = "(min-width: 768px) and (min-height: 720px)";
 
 type PageHeaderProps = {
   title: string;
+  tags?: ReactNode;
   description?: string;
   actions?: ReactNode;
   sticky?: boolean;
@@ -29,7 +30,14 @@ type PageHeaderProps = {
 // it above the title row. A sticky header pins the title row and the section tabs as two layers
 // positioned against the page container, so its in-flow height never changes; the breadcrumb
 // above them and the description between them scroll under the title row.
-export function PageHeader({ title, description, actions, sticky = false, tabs }: PageHeaderProps) {
+export function PageHeader({
+  title,
+  tags,
+  description,
+  actions,
+  sticky = false,
+  tabs,
+}: PageHeaderProps) {
   // Outside the signed-in layout there are no tabs to name and no breadcrumb.
   const store = useOptionalPageTabsStore();
   const isSticky = useMediaQuery(STICKY_HEADER_QUERY) && sticky;
@@ -78,6 +86,18 @@ export function PageHeader({ title, description, actions, sticky = false, tabs }
   const descriptionText = description && (
     <p className="mt-1 max-w-prose text-muted-foreground">{description}</p>
   );
+  const heading = (
+    <h1
+      data-heading-han={hasHanTitle || undefined}
+      tabIndex={-1}
+      className={cn(
+        "page-heading text-2xl font-semibold text-balance outline-none",
+        hasHanTitle ? "tracking-normal" : "tracking-tight",
+      )}
+    >
+      {title}
+    </h1>
+  );
   return (
     <div ref={header} className={isSticky ? "contents" : undefined}>
       <DocumentTitle page={title} />
@@ -96,16 +116,15 @@ export function PageHeader({ title, description, actions, sticky = false, tabs }
         )}
       >
         <div className="min-w-0 flex-1">
-          <h1
-            data-heading-han={hasHanTitle || undefined}
-            tabIndex={-1}
-            className={cn(
-              "page-heading text-2xl font-semibold text-balance outline-none",
-              hasHanTitle ? "tracking-normal" : "tracking-tight",
-            )}
-          >
-            {title}
-          </h1>
+          {tags ? (
+            // Tags sit on the title's line, centred on it, and wrap below a title that fills it.
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
+              {heading}
+              {tags}
+            </div>
+          ) : (
+            heading
+          )}
           {!isSticky && descriptionText}
         </div>
         {actions && <div className="flex flex-wrap gap-2 empty:hidden">{actions}</div>}
