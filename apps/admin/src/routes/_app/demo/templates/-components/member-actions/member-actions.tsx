@@ -2,7 +2,6 @@ import NiceModal from "@ebay/nice-modal-react";
 import {
   RiLockUnlockLine,
   RiLogoutBoxRLine,
-  RiMoreLine,
   RiPencilLine,
   RiUserFollowLine,
   RiUserForbidLine,
@@ -12,19 +11,12 @@ import { useTranslation } from "react-i18next";
 
 import type { TableAcknowledgement } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { Button } from "#/components/ui/button.tsx";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "#/components/ui/dropdown-menu.tsx";
 import { message } from "#/lib/instances/message.instance.ts";
+import { ActionsMenu } from "#/routes/_app/-components/actions-menu/actions-menu.tsx";
 import { ConfirmDialog } from "#/routes/_app/-components/confirm-dialog/confirm-dialog.tsx";
 
 // The shared management confirmation, opened as a NiceModal like the Users dialogs.
 const SampleConfirmDialog = NiceModal.create(ConfirmDialog);
-const MENU_ITEM = "min-h-9 gap-2 px-2 pointer-coarse:min-h-11";
 
 type MemberActionsProps = {
   name: string;
@@ -33,14 +25,14 @@ type MemberActionsProps = {
 };
 
 // The detail header's actions: the primary Edit stays a button, and secondary and destructive
-// operations sit in the More menu, grouped as the Users row actions are. Each confirms first.
+// operations sit in the shared More menu, grouped as the Users row actions are. Each confirms first.
 export function MemberActions({ name, isDisabled, onDisabledChange }: MemberActionsProps) {
   const { t } = useTranslation(["demo"]);
   const trigger = useRef<HTMLButtonElement>(null);
   const onAcknowledged = ({ message: text }: TableAcknowledgement) => message.success(text);
-  // The sample acknowledges at once; a real page awaits its write before acknowledging.
+  // The sample acknowledges at once; a real page awaits its write before acknowledging. The menu
+  // has focused its trigger, where the confirmation returns focus.
   function confirm(action: "resetSignIn" | "signOut" | "disable") {
-    trigger.current?.focus();
     void NiceModal.show(SampleConfirmDialog, {
       title: t(`templatesDemo.detail.confirm.${action}Title`, { name }),
       description: t(`templatesDemo.detail.confirm.${action}Description`, { name }),
@@ -67,56 +59,46 @@ export function MemberActions({ name, isDisabled, onDisabledChange }: MemberActi
         <RiPencilLine aria-hidden="true" />
         {t("templatesDemo.detail.edit")}
       </Button>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          ref={trigger}
-          aria-label={t("templatesDemo.detail.more")}
-          render={<Button type="button" variant="outline" size="icon" />}
-        >
-          <RiMoreLine aria-hidden="true" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          // A confirmation opened from the menu owns focus while the menu finishes closing.
-          finalFocus={() => !document.querySelector('[role="alertdialog"][data-open]')}
-          className="min-w-46"
-        >
-          <DropdownMenuItem className={MENU_ITEM} onClick={() => confirm("resetSignIn")}>
-            <RiLockUnlockLine aria-hidden="true" />
-            {t("templatesDemo.detail.actions.resetSignIn")}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            variant="destructive"
-            className={MENU_ITEM}
-            onClick={() => confirm("signOut")}
-          >
-            <RiLogoutBoxRLine aria-hidden="true" />
-            {t("templatesDemo.detail.actions.signOut")}
-          </DropdownMenuItem>
-          {isDisabled ? (
-            <DropdownMenuItem
-              className={MENU_ITEM}
-              onClick={() => {
-                onDisabledChange(false);
-                message.success(t("templatesDemo.detail.confirm.enableDone", { name }));
-              }}
-            >
-              <RiUserFollowLine aria-hidden="true" />
-              {t("templatesDemo.detail.actions.enable")}
-            </DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem
-              variant="destructive"
-              className={MENU_ITEM}
-              onClick={() => confirm("disable")}
-            >
-              <RiUserForbidLine aria-hidden="true" />
-              {t("templatesDemo.detail.actions.disable")}
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <ActionsMenu
+        label={t("templatesDemo.detail.more")}
+        trigger={<Button ref={trigger} type="button" variant="outline" size="icon" />}
+        items={[
+          {
+            key: "resetSignIn",
+            group: "edit",
+            label: t("templatesDemo.detail.actions.resetSignIn"),
+            icon: RiLockUnlockLine,
+            onSelect: () => confirm("resetSignIn"),
+          },
+          {
+            key: "signOut",
+            group: "state",
+            label: t("templatesDemo.detail.actions.signOut"),
+            icon: RiLogoutBoxRLine,
+            tone: "destructive",
+            onSelect: () => confirm("signOut"),
+          },
+          isDisabled
+            ? {
+                key: "enable",
+                group: "state",
+                label: t("templatesDemo.detail.actions.enable"),
+                icon: RiUserFollowLine,
+                onSelect: () => {
+                  onDisabledChange(false);
+                  message.success(t("templatesDemo.detail.confirm.enableDone", { name }));
+                },
+              }
+            : {
+                key: "disable",
+                group: "state",
+                label: t("templatesDemo.detail.actions.disable"),
+                icon: RiUserForbidLine,
+                tone: "destructive",
+                onSelect: () => confirm("disable"),
+              },
+        ]}
+      />
     </>
   );
 }
