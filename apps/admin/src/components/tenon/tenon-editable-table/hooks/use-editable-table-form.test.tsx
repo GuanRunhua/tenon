@@ -616,7 +616,13 @@ it("locks actual fields and duplicate save/Cancel while an actual managed busine
   await act(async () => {
     pending = capture().requestSave();
   });
-  expect(writes).toHaveLength(1);
+  // Native async submit validation runs first, so the write starts a few ticks later.
+  await vi.waitFor(async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(writes).toHaveLength(1);
+  });
   expect(input("name").readOnly).toBe(true);
   expect(saveButton().disabled).toBe(true);
   expect(document.querySelector<HTMLButtonElement>('[data-action="cancel"]')?.disabled).toBe(true);
