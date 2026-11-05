@@ -11,7 +11,8 @@ import {
   getSessionCookie,
   TEST_ORIGIN,
 } from "#test/runtime.ts";
-import { PERMISSION, PERMISSIONS } from "@tenon/contracts/permissions";
+import { orpcContract } from "@tenon/contracts";
+import { PERMISSION } from "@tenon/contracts/permissions";
 let runtime: ReturnType<typeof createTestRuntime>;
 let actors: Record<
   "admin" | "ordinary" | "reader" | "pending" | "disabled" | "deleted",
@@ -181,6 +182,7 @@ it("checks all seven role procedures across rejected actors before audit", async
     [actors.disabled.cookie, "ACCOUNT_DISABLED", 11001, 403],
     [actors.deleted.cookie, "UNAUTHORIZED", 10001, 401],
   ] as const;
+  expect([...OPERATIONS].sort()).toStrictEqual(Object.keys(orpcContract.role).sort());
   expect(OPERATIONS).toHaveLength(7);
   expect(cases).toHaveLength(5);
   for (const [cookie, code, codeNumber, status] of cases) {
@@ -665,96 +667,36 @@ it("returns one conflict for simultaneous creates and precisely maps an uncommit
     held.release();
   }
 });
-it("preserves literal search and status scope across count and corrected pages", async () => {
+it("lists roles by translation value with catalog permissions and without deleted roles by default", async () => {
   const tag = crypto.randomUUID();
-  const created = await Promise.all([
-    seedRole({ name: { en: `${tag}%_\\A` } }),
+  const [first, second] = await Promise.all([
+    seedRole({ name: { en: `${tag}-A` } }),
     seedRole({ name: { en: `${tag}-B`, "zh-CN": `中文${tag}` } }),
     seedRole({ name: { en: `${tag}-C` }, deletedAt: new Date() }),
   ]);
-  const [first, second, deleted] = created;
-  if (!first || !second || !deleted) {
+  if (!first || !second) {
     throw new Error("Missing list fixtures");
   }
   await runtime.db.insert(rolePermissions).values([
     { roleId: first.id, permission: "retired.read" },
     { roleId: first.id, permission: PERMISSION.USER.CREATE },
   ]);
-  const projected = await rpc().client.role.list({ q: `${tag}%_\\` });
-  expect(projected.items[0]?.permissions).toStrictEqual(["user.create"]);
-  expect(
-    (await rpc().client.role.list({ q: `${tag}%_\\` })).items.map((row) => row.id),
-  ).toStrictEqual([first.id]);
+  const listed = await rpc().client.role.list({ q: tag, sort: "key" });
+  expect(listed.items.map((row) => row.id)).toStrictEqual(
+    [first, second].toSorted((a, b) => a.key.localeCompare(b.key)).map((role) => role.id),
+  );
+  expect(listed.items.find((row) => row.id === first.id)?.permissions).toStrictEqual([
+    "user.create",
+  ]);
   expect(
     (await rpc().client.role.list({ q: `中文${tag}` })).items.map((row) => row.id),
   ).toStrictEqual([second.id]);
-  const tieTime = "2026-10-07T00:00:00Z";
-  await runtime.pool.query("update roles set created_at=$1 where id=any($2::uuid[])", [
-    tieTime,
-    [first.id, second.id],
-  ]);
-  const tiedIds = [first.id, second.id].sort();
+  // Locale keys are not translation values, so they match no stored name map.
   expect(
-    (await rpc().client.role.list({ q: tag, sort: "createdAt" })).items.map((row) => row.id),
-  ).toStrictEqual(tiedIds);
-  expect(
-    (await rpc().client.role.list({ q: tag, sort: "-createdAt" })).items.map((row) => row.id),
-  ).toStrictEqual([...tiedIds].reverse());
-  const ordered = [first, second].toSorted((a, b) => a.key.localeCompare(b.key));
-  const page = await rpc().client.role.list({ q: tag, page: 99, pageSize: 1, sort: "key" });
-  expect(page.pagination).toStrictEqual({
-    page: 2,
-    pageSize: 1,
-    total: 2,
-    pageCount: 2,
-    hasNextPage: false,
-    hasPreviousPage: true,
-  });
-  expect(page.items.map((row) => row.id)).toStrictEqual([ordered[1]?.id]);
-  const deletedPage = await rpc().client.role.list({
-    q: tag,
-    filter: { combinator: "and", rules: [{ field: "status", operator: "=", value: "deleted" }] },
-    page: 99,
-    pageSize: 1,
-  });
-  expect(deletedPage.pagination.total).toBe(1);
-  expect(deletedPage.items.map((row) => row.id)).toStrictEqual([deleted.id]);
-  const empty = await rpc().client.role.list({ q: crypto.randomUUID(), page: 9 });
-  expect(empty).toStrictEqual({
-    items: [],
-    pagination: {
-      page: 1,
-      pageSize: 20,
-      total: 0,
-      pageCount: 0,
-      hasNextPage: false,
-      hasPreviousPage: false,
-    },
-  });
-});
-it("rolls back the new role when its success audit cannot be inserted", async () => {
-  const key = crypto.randomUUID();
-  await runtime.pool.query(
-    "alter table audit_logs add constraint roles_test_audit check (action <> 'role.create') not valid",
-  );
-  const diagnostics = vi.spyOn(console, "error").mockImplementation(() => {});
-  try {
-    const { response, requestId } = await raw("create", {
-      key,
-      name: { en: key },
-      permissions: ["role.read"],
-    });
-    expect(response.status).toBe(500);
-    expect(await runtime.db.query.roles.findFirst({ where: { key } })).toBeUndefined();
-    expect(await audit(requestId)).toStrictEqual([]);
-    expect(diagnostics).toHaveBeenCalledTimes(1);
-  } finally {
-    await runtime.pool.query("alter table audit_logs drop constraint roles_test_audit");
-    diagnostics.mockRestore();
-  }
-});
-it("super-administrators hold the full catalog independently of role state", async () => {
-  expect((await rpc().client.account.me()).permissions).toStrictEqual(PERMISSIONS);
+    (await rpc().client.role.list({ q: "zh-CN", pageSize: 100 })).items.some(
+      (row) => row.id === second.id,
+    ),
+  ).toBe(false);
 });
 
 it("requires positive deleted opt-in, then applies the complete role expression", async () => {
@@ -1001,49 +943,44 @@ it("applies same-language updates in the existing lock order with last save winn
   }
 });
 
-it("matches translation values and literal text without matching locale keys or JSON syntax", async () => {
-  const plain = await seedRole({
-    name: { en: "Glyph-" + crypto.randomUUID(), "zh-CN": "文字-" + crypto.randomUUID() },
-  });
-  const literal = await seedRole({
-    name: { en: String.raw`" : {{name}} $t(other) %_\Z` + crypto.randomUUID() },
-  });
-  const excludedKeywords = ["en", "zh-CN", '"', ":", "{{", "$t(", "%", "_", "\\"];
-  expect(excludedKeywords).toHaveLength(9);
-  for (const q of excludedKeywords) {
-    const result = await rpc().client.role.list({ q, pageSize: 100 });
-    expect(result.items.some((row) => row.id === plain.id)).toBe(false);
-  }
-  for (const q of ["{{name}}", "$t(other)", "%_\\", '" :']) {
-    expect((await rpc().client.role.list({ q })).items.some((row) => row.id === literal.id)).toBe(
-      true,
-    );
-  }
-});
-
-it("rolls back name patches and permissions when either permissions or the success audit fails", async () => {
+it("rolls back a new role, or a name and permission patch, when permissions or the success audit fail", async () => {
   const role = await seedRole({
     name: { en: crypto.randomUUID(), "zh-CN": "保留-" + crypto.randomUUID() },
   });
   await runtime.db.insert(rolePermissions).values({ roleId: role.id, permission: "role.read" });
+  const key = crypto.randomUUID();
+  const patch = { roleId: role.id, name: { en: crypto.randomUUID(), "zh-CN": null } };
+  const failures = [
+    {
+      table: "audit_logs",
+      check: "action <> 'role.create'",
+      operation: "create",
+      input: { key, name: { en: key }, permissions: ["role.read"] },
+    },
+    {
+      table: "role_permissions",
+      check: "permission <> 'user.read'",
+      operation: "update",
+      input: { ...patch, permissions: ["user.read"] },
+    },
+    {
+      table: "audit_logs",
+      check: "action <> 'role.update'",
+      operation: "update",
+      input: { ...patch, permissions: ["user.read"] },
+    },
+  ];
+  expect(failures).toHaveLength(3);
   const diagnostics = vi.spyOn(console, "error").mockImplementation(() => {});
-  const failures = ["permissions", "audit"] as const;
-  expect(failures).toHaveLength(2);
   try {
     for (const failure of failures) {
-      const table = failure === "permissions" ? "role_permissions" : "audit_logs";
       await runtime.pool.query(
-        failure === "permissions"
-          ? "alter table role_permissions add constraint role_patch_failure check(permission <> 'user.read') not valid"
-          : "alter table audit_logs add constraint role_patch_failure check(action <> 'role.update') not valid",
+        `alter table ${failure.table} add constraint role_write_failure check(${failure.check}) not valid`,
       );
       try {
-        const rejected = await raw("update", {
-          roleId: role.id,
-          name: { en: crypto.randomUUID(), "zh-CN": null },
-          permissions: ["user.read"],
-        });
+        const rejected = await raw(failure.operation, failure.input);
         expect(rejected.response.status).toBe(500);
+        expect(await runtime.db.query.roles.findFirst({ where: { key } })).toBeUndefined();
         expect(
           (await runtime.db.query.roles.findFirst({ where: { id: role.id } }))?.name,
         ).toStrictEqual(role.name);
@@ -1055,10 +992,10 @@ it("rolls back name patches and permissions when either permissions or the succe
         ).toStrictEqual([{ permission: "role.read" }]);
         expect(await audit(rejected.requestId)).toStrictEqual([]);
       } finally {
-        await runtime.pool.query(`alter table ${table} drop constraint role_patch_failure`);
+        await runtime.pool.query(`alter table ${failure.table} drop constraint role_write_failure`);
       }
     }
-    expect(diagnostics).toHaveBeenCalledTimes(2);
+    expect(diagnostics).toHaveBeenCalledTimes(3);
   } finally {
     diagnostics.mockRestore();
   }

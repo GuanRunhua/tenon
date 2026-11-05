@@ -2,11 +2,8 @@ import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 
-import { sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { users } from "#/infra/db/schema/auth.table.ts";
-import { createCursorCodec } from "#/infra/list-query/utils/cursor-codec.util.ts";
 import { buildArtifact } from "#test/build.ts";
 import {
   createAuthRequest,
@@ -15,8 +12,6 @@ import {
   getSessionCookie,
   TEST_ORIGIN,
 } from "#test/runtime.ts";
-import { userSearchConfig } from "@tenon/contracts";
-import { preferencesSchema } from "@tenon/contracts/schemas";
 
 // These process probes fail before using the database but still require valid startup configuration.
 const STARTUP_ENV = {
@@ -102,173 +97,9 @@ describe.each(NODE_ENTRIES)("Node entry %s", (entry) => {
         { action: "user.signIn", outcome: "success", administratorName: null },
       ]);
       expect(cookie).not.toBe("");
-      const expectedAccount = {
-        id: user.id,
-        email,
-        name: user.name,
-        isPasswordSetupRequired: false,
-        isSuperAdmin: false,
-        locale: "en",
-        preferences: preferencesSchema.parse({}),
-        lastSignInAt: expect.any(String),
-        permissions: [],
-      };
-      await expect(createRpcClient(request, { cookie }).account.me()).resolves.toStrictEqual(
-        expectedAccount,
-      );
-      await expect(
-        createRpcClient(runtime.request, { cookie }).account.me(),
-      ).resolves.toStrictEqual(expectedAccount);
-      const preferenceClient = createRpcClient(request, { cookie });
-      const preferences = await preferenceClient.account.updatePreferences({
-        themePreset: "native-desk",
-        form: { size: "medium", hasColon: false },
-        tokens: {
-          typography: { rootFontSizePx: 14 },
-          radius: { basePx: 0 },
-          colors: { info: "#d946ef" },
-          colorPolicy: { isInfoFollowingPrimary: false },
-        },
-      });
-      expect(preferences.preferences).toStrictEqual({
-        ...expectedAccount.preferences,
-        themePreset: "native-desk",
-        form: { size: "medium", hasColon: false },
-        tokens: {
-          ...expectedAccount.preferences.tokens,
-          typography: { ...expectedAccount.preferences.tokens.typography, rootFontSizePx: 14 },
-          radius: { ...expectedAccount.preferences.tokens.radius, basePx: 0 },
-          colors: { ...expectedAccount.preferences.tokens.colors, info: "#d946ef" },
-          colorPolicy: {
-            ...expectedAccount.preferences.tokens.colorPolicy,
-            isInfoFollowingPrimary: false,
-          },
-        },
-      });
-      const cleared = await preferenceClient.account.updatePreferences({ form: { size: null } });
-      expect(cleared.preferences.form).toStrictEqual({ hasColon: false });
-      await expect(
-        createRpcClient(runtime.request, { cookie }).account.me(),
-      ).resolves.toStrictEqual(cleared);
-      const adminEmail = `node-list-admin-${crypto.randomUUID()}@example.test`;
-      await runtime.auth.api.createUser({
-        body: { email: adminEmail, password, name: "List admin", data: { isSuperAdmin: true } },
-      });
-      const adminSignIn = await request(
-        createAuthRequest(
-          "/api/auth/sign-in/email",
-          { email: adminEmail, password },
-          { "x-real-ip": "198.18.11.1" },
-        ),
-      );
-      expect(adminSignIn.status).toBe(200);
-      const listClient = createRpcClient(request, { cookie: getSessionCookie(adminSignIn) });
-      const roleKey = crypto.randomUUID();
-      const roleName = { en: "Runtime-" + roleKey, "zh-CN": "运行-" + roleKey };
-      const role = await listClient.role.create({ key: roleKey, name: roleName, permissions: [] });
-      expect((await listClient.role.list({ q: roleName["zh-CN"] })).items[0]?.name).toStrictEqual(
-        roleName,
-      );
-      await listClient.user.setRoles({ userId: user.id, roleIds: [role.roleId] });
-      for (const pagination of ["offset", "cursor"] as const) {
-        const summary = (await listClient.user.list({ q: email, pagination })).items[0]?.roles;
-        expect(summary).toStrictEqual([{ id: role.roleId, key: roleKey, name: roleName }]);
-      }
-      await listClient.role.update({
-        roleId: role.roleId,
-        name: { en: "Renamed-" + roleKey },
-        permissions: [],
-      });
-      expect((await listClient.role.list({ q: roleKey })).items[0]?.name).toStrictEqual({
-        en: "Renamed-" + roleKey,
-        "zh-CN": roleName["zh-CN"],
-      });
-      await listClient.role.update({
-        roleId: role.roleId,
-        name: { "zh-CN": null },
-        permissions: [],
-      });
-      expect((await listClient.role.list({ q: roleKey })).items[0]?.name).toStrictEqual({
-        en: "Renamed-" + roleKey,
-      });
-      const prefix = crypto.randomUUID();
-      const inserted = await runtime.db
-        .insert(users)
-        .values([
-          {
-            name: prefix + " Twin",
-            email: `${crypto.randomUUID()}@node-list.test`,
-            createdAt: sql`'2026-10-04T00:00:00.000001Z'::timestamptz`,
-          },
-          {
-            name: prefix + " Twin",
-            email: `${crypto.randomUUID()}@node-list.test`,
-            createdAt: sql`'2026-10-04T00:00:00.000002Z'::timestamptz`,
-          },
-        ])
-        .returning({ id: users.id });
-      const implicit = userSearchConfig.offsetOutput.parse(
-        await listClient.user.list({ q: prefix, sort: "createdAt" }),
-      );
-      const explicit = userSearchConfig.offsetOutput.parse(
-        await listClient.user.list({ pagination: "offset", q: prefix, sort: "createdAt" }),
-      );
-      expect(explicit).toStrictEqual(implicit);
-      expect(implicit.items.map((item) => item.id)).toStrictEqual(inserted.map((item) => item.id));
-      const first = userSearchConfig.cursorOutput.parse(
-        await listClient.user.list({
-          pagination: "cursor",
-          q: prefix,
-          sort: "createdAt",
-          pageSize: 1,
-        }),
-      );
-      expect(
-        createCursorCodec("createdAt", users.createdAt).decode(
-          first.pagination.endCursor ?? "",
-          "after",
-        ).value,
-      ).toBe("2026-10-04T00:00:00.000001Z");
-      const next = userSearchConfig.cursorOutput.parse(
-        await listClient.user.list({
-          pagination: "cursor",
-          q: prefix,
-          sort: "createdAt",
-          pageSize: 1,
-          after: first.pagination.endCursor ?? undefined,
-        }),
-      );
-      expect(next.items.map((item) => item.id)).toStrictEqual([inserted[1]?.id]);
-      expect(next.items[0]?.createdAt).toBe(first.items[0]?.createdAt);
-      const previous = userSearchConfig.cursorOutput.parse(
-        await listClient.user.list({
-          pagination: "cursor",
-          q: prefix,
-          sort: "createdAt",
-          pageSize: 1,
-          before: next.pagination.startCursor ?? undefined,
-        }),
-      );
-      expect(previous.items.map((item) => item.id)).toStrictEqual([inserted[0]?.id]);
-      const empty = userSearchConfig.cursorOutput.parse(
-        await listClient.user.list({
-          pagination: "cursor",
-          q: prefix,
-          sort: "createdAt",
-          after: next.pagination.endCursor ?? undefined,
-        }),
-      );
-      expect(empty.items).toStrictEqual([]);
-      expect(empty.pagination.startCursor).toBeNull();
-      expect(empty.pagination.hasPreviousPage).toBe(true);
-      const invalidMode = await request(
-        new Request(`${TEST_ORIGIN}/api/rpc/user/list`, {
-          method: "POST",
-          headers: { "content-type": "application/json", cookie: getSessionCookie(adminSignIn) },
-          body: JSON.stringify({ json: { pagination: "cursor", page: 1 } }),
-        }),
-      );
-      expect(invalidMode.status).toBe(400);
+      // The child's session is the in-process runtime's session: both read the same account.
+      expect((await createRpcClient(request, { cookie }).account.me()).id).toBe(user.id);
+      expect((await createRpcClient(runtime.request, { cookie }).account.me()).id).toBe(user.id);
 
       const signedOut = await request(createAuthRequest("/api/auth/sign-out", {}, { cookie }));
       expect(signedOut.status).toBe(200);

@@ -483,9 +483,6 @@ it("reuses raw microsecond cursor positions under fixed self scope with no audit
   await expect(client.auditLog.list({ pagination: "cursor" })).rejects.toMatchObject({
     code: "FORBIDDEN",
   });
-  await expect(
-    createRpcClient(runtime.request).account.listSecurityActivity({}),
-  ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   const first = await client.account.listSecurityActivity({});
   expect(first.items).toHaveLength(20);
   const second = await client.account.listSecurityActivity({
@@ -565,12 +562,9 @@ it.each([false, true])(
     }
   },
 );
-it("denies pending security reads and still preserves original failed credentials when recording fails", async () => {
+it("preserves a pending account's original failed credentials when recording fails", async () => {
   const pending = await createUser(true);
-  const cookie = await signIn(pending);
-  await expect(
-    createRpcClient(runtime.request, { cookie }).account.listSecurityActivity({}),
-  ).rejects.toMatchObject({ code: "PASSWORD_SETUP_REQUIRED" });
+  await signIn(pending);
   await runtime.pool.query(
     "alter table audit_logs add constraint reject_failure_record check(outcome <> 'failure') not valid",
   );

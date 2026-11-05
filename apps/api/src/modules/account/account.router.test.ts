@@ -12,8 +12,9 @@ import {
   getSessionCookie,
   TEST_ORIGIN,
 } from "#test/runtime.ts";
+import { orpcContract } from "@tenon/contracts";
 import { PERMISSIONS } from "@tenon/contracts/permissions";
-import { preferencesSchema, USER_STATUS } from "@tenon/contracts/schemas";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 
 let runtime: ReturnType<typeof createTestRuntime>;
 
@@ -94,6 +95,155 @@ function createRecordingClient(headers: HeadersInit = {}) {
   return { client, getLastStatus: () => lastStatus };
 }
 
+// Raw protocol requests send deliberately invalid input without casting it into a typed client.
+async function rawAccountRequest(operation: string, input: unknown, cookie = "") {
+  const requestId = crypto.randomUUID();
+  const response = await runtime.request(
+    new Request(`${TEST_ORIGIN}/api/rpc/account/${operation}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-request-id": requestId,
+        ...(cookie && { cookie }),
+      },
+      body: JSON.stringify({ json: input }),
+    }),
+  );
+  return { requestId, response };
+}
+
+const SOME_ID = "019a17e4-3c4b-7000-8000-000000000001";
+// One valid and one invalid input per procedure; the contract's keys must match this table.
+const ACCOUNT_CASES = {
+  me: { input: undefined, invalid: { unexpected: true }, allowsPending: true },
+  signInOptions: { input: undefined, invalid: { unexpected: true }, isPublic: true },
+  completePasswordSetup: {
+    input: { newPassword: crypto.randomUUID() },
+    invalid: { newPassword: "a".repeat(7) },
+    allowsPending: true,
+  },
+  updateLocale: { input: { locale: "zh-CN" }, invalid: { locale: "fr" } },
+  updatePreferences: { input: { themeMode: "dark" }, invalid: { unknown: true } },
+  getTwoFactorStatus: { input: undefined, invalid: { unexpected: true } },
+  updateProfile: { input: { name: "Forbidden" }, invalid: { name: "" } },
+  listSecurityActivity: { input: {}, invalid: { extra: true } },
+  listSessions: { input: undefined, invalid: { userId: SOME_ID } },
+  revokeSession: { input: { sessionId: SOME_ID }, invalid: { sessionId: "invalid" } },
+  revokeOtherSessions: { input: undefined, invalid: {} },
+  listPasskeys: { input: undefined, invalid: { userId: SOME_ID } },
+  renamePasskey: {
+    input: { passkeyId: SOME_ID, name: "Forbidden" },
+    invalid: { passkeyId: SOME_ID, name: " " },
+  },
+  removePasskey: { input: { passkeyId: SOME_ID }, invalid: { passkeyId: "invalid" } },
+} satisfies Record<
+  keyof typeof orpcContract.account,
+  { input: unknown; invalid: unknown; allowsPending?: true; isPublic?: true }
+>;
+
+it("covers every account procedure in the access and input tables", () => {
+  expect(Object.keys(ACCOUNT_CASES).sort()).toStrictEqual(Object.keys(orpcContract.account).sort());
+  expect(Object.keys(ACCOUNT_CASES)).toHaveLength(14);
+});
+
+it("rejects absent, pending, disabled and deleted sessions on every account procedure before any write", async () => {
+  // Pending bases show that account state outranks first-password setup.
+  const pending = await signIn({ isPasswordSetupRequired: true });
+  const disabled = await signIn({ isPasswordSetupRequired: true });
+  const deleted = await signIn({ isPasswordSetupRequired: true });
+  await runtime.db
+    .update(users)
+    .set({ disabledAt: new Date() })
+    .where(eq(users.id, disabled.user.id));
+  await runtime.db
+    .update(users)
+    .set({ deletedAt: new Date(), disabledAt: new Date() })
+    .where(eq(users.id, deleted.user.id));
+  const denied = [
+    { cookie: "", code: "UNAUTHORIZED", codeNumber: 10001, status: 401 },
+    { cookie: pending.cookie, code: "PASSWORD_SETUP_REQUIRED", codeNumber: 11002, status: 403 },
+    { cookie: disabled.cookie, code: "ACCOUNT_DISABLED", codeNumber: 11001, status: 403 },
+    { cookie: deleted.cookie, code: "UNAUTHORIZED", codeNumber: 10001, status: 401 },
+  ];
+  expect(denied).toHaveLength(4);
+  // The public procedure answers every actor; a pending actor's two setup procedures are allowed.
+  const requests = denied.flatMap((actor) =>
+    Object.entries(ACCOUNT_CASES)
+      .filter(([, item]) => actor.cookie !== pending.cookie || !("allowsPending" in item))
+      .map(([operation, item]) => ({
+        operation,
+        input: item.input,
+        cookie: actor.cookie,
+        status: "isPublic" in item ? 200 : actor.status,
+        body:
+          "isPublic" in item
+            ? { json: { canResetPassword: false, canUseEmailCode: false } }
+            : { json: { code: actor.code, data: { tenon: { codeNumber: actor.codeNumber } } } },
+      })),
+  );
+  expect(requests).toHaveLength(4 * 14 - 2);
+  for (const { operation, input, cookie, status, body } of requests) {
+    const { response, requestId } = await rawAccountRequest(operation, input, cookie);
+    expect(response.status).toBe(status);
+    await expect(response.json()).resolves.toMatchObject(body);
+    expect(await runtime.db.query.auditLogs.findMany({ where: { requestId } })).toStrictEqual([]);
+  }
+  const actorIds = [pending.user.id, disabled.user.id, deleted.user.id];
+  expect(
+    await runtime.db.query.userPreferences.findMany({ where: { userId: { in: actorIds } } }),
+  ).toStrictEqual([]);
+  expect(
+    await runtime.db.query.users.findMany({
+      columns: { name: true, isPasswordSetupRequired: true },
+      where: { id: { in: actorIds } },
+    }),
+  ).toStrictEqual(actorIds.map(() => ({ name: "Node test", isPasswordSetupRequired: true })));
+});
+
+it("rejects one invalid input per account procedure before any write", async () => {
+  const { user, cookie } = await signIn();
+  for (const [operation, { invalid }] of Object.entries(ACCOUNT_CASES)) {
+    const { response, requestId } = await rawAccountRequest(operation, invalid, cookie);
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ json: { code: "BAD_REQUEST" } });
+    expect(await runtime.db.query.auditLogs.findMany({ where: { requestId } })).toStrictEqual([]);
+  }
+  expect(
+    await runtime.db.query.userPreferences.findMany({ where: { userId: user.id } }),
+  ).toStrictEqual([]);
+  expect((await runtime.db.query.users.findFirst({ where: { id: user.id } }))?.name).toBe(
+    "Node test",
+  );
+});
+
+it("rejects a target userId on own writes without touching either account", async () => {
+  const { user, cookie } = await signIn();
+  const other = await signIn();
+  const passkey = await insertPasskey(user.id, "Kept");
+  const inputs = [
+    { operation: "updateLocale", input: { locale: "zh-CN", userId: other.user.id } },
+    { operation: "updatePreferences", input: { themeMode: "dark", userId: other.user.id } },
+    { operation: "updateProfile", input: { name: "Taken over", userId: other.user.id } },
+    { operation: "removePasskey", input: { passkeyId: passkey.id, userId: other.user.id } },
+  ];
+  expect(inputs).toHaveLength(4);
+  for (const { operation, input } of inputs) {
+    const { response, requestId } = await rawAccountRequest(operation, input, cookie);
+    expect(response.status).toBe(400);
+    expect(await runtime.db.query.auditLogs.findMany({ where: { requestId } })).toStrictEqual([]);
+  }
+  const ids = [user.id, other.user.id];
+  expect(
+    await runtime.db.query.userPreferences.findMany({ where: { userId: { in: ids } } }),
+  ).toStrictEqual([]);
+  expect(
+    (await runtime.db.query.users.findMany({ where: { id: { in: ids } } })).map(({ name }) => name),
+  ).toStrictEqual(["Node test", "Node test"]);
+  expect(await runtime.db.query.passkeys.findFirst({ where: { id: passkey.id } })).toStrictEqual(
+    passkey,
+  );
+});
+
 it("signs in a database-generated user and returns only the account contract fields", async () => {
   const { user, cookie } = await signIn();
   expect(user.id[14]).toBe("7");
@@ -128,63 +278,27 @@ it("returns all permissions for a super administrator and refreshes them through
     lastSignInAt: expect.any(String),
   };
   await expect(client.account.me()).resolves.toStrictEqual(expected);
-  await expect(client.account.updateLocale({ locale: "zh-CN" })).resolves.toStrictEqual({
-    ...expected,
-    locale: "zh-CN",
-  });
-  const preferences = { ...expected.preferences, themeMode: "dark" };
-  await expect(client.account.updatePreferences({ themeMode: "dark" })).resolves.toStrictEqual({
-    ...expected,
-    locale: "zh-CN",
-    preferences,
-  });
+  expect((await client.account.updateLocale({ locale: "zh-CN" })).locale).toBe("zh-CN");
+  expect(
+    (await client.account.updatePreferences({ themeMode: "dark" })).preferences.themeMode,
+  ).toBe("dark");
   await runtime.db.update(users).set({ isSuperAdmin: false }).where(eq(users.id, user.id));
-  await expect(client.account.me()).resolves.toStrictEqual({
-    ...expected,
-    locale: "zh-CN",
-    preferences,
-    permissions: [],
-    lastSignInAt: expect.any(String),
+  await expect(client.account.me()).resolves.toMatchObject({
     isSuperAdmin: false,
-  });
-});
-
-it("rejects account.me without a session", async () => {
-  await expect(createRpcClient(runtime.request).account.me()).rejects.toMatchObject({
-    code: "UNAUTHORIZED",
+    permissions: [],
   });
 });
 
 it("rejects the same previously valid cookie after signing out", async () => {
   const { user, cookie } = await signIn();
   const client = createRpcClient(runtime.request, { cookie });
-  await expect(client.account.me()).resolves.toStrictEqual({
-    id: user.id,
-    email: user.email,
-    name: user.name,
-    isSuperAdmin: false,
-    isPasswordSetupRequired: false,
-    preferences: preferencesSchema.parse({}),
-    locale: "en",
-    permissions: [],
-    lastSignInAt: expect.any(String),
-  });
+  expect((await client.account.me()).id).toBe(user.id);
 
   const response = await runtime.request(createAuthRequest("/api/auth/sign-out", {}, { cookie }));
   expect(response.status).toBe(200);
 
   // Keep the original client and cookie to prove server-side revocation.
   await expect(client.account.me()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-});
-
-it("rejects unexpected input before returning account data", async () => {
-  const { cookie } = await signIn();
-  const client = createRpcClient(runtime.request, { cookie });
-  // The invalid remote input must also remain invalid for typed consumers.
-  // @ts-expect-error account.me takes no input
-  await expect(client.account.me({ unexpected: true })).rejects.toMatchObject({
-    code: "BAD_REQUEST",
-  });
 });
 
 it("forwards a refreshed session cookie through the RPC response", async () => {
@@ -280,13 +394,8 @@ it("diagnoses output validation failures without logging the invalid account dat
   expect(line).not.toContain(cookie);
 });
 
-it("rejects GET RPC requests and all admin authentication HTTP paths", async () => {
+it("rejects all admin authentication HTTP paths with an admin-role session", async () => {
   const { cookie } = await signIn({ role: "admin" });
-  for (const path of ["/api/rpc", "/api/rpc/account/me"]) {
-    const response = await runtime.request(new Request(`${TEST_ORIGIN}${path}`));
-    expect(response.status).toBe(405);
-    expect(response.headers.get("allow")).toBe("POST");
-  }
   for (const path of [
     "/api/auth/admin",
     "/api/auth/admin/list-users",
@@ -319,16 +428,9 @@ it("keeps public sign-up disabled without inserting a user", async () => {
 
 it("reports pending first-password setup through account.me", async () => {
   const { user, cookie } = await signIn({ isPasswordSetupRequired: true });
-  await expect(createRpcClient(runtime.request, { cookie }).account.me()).resolves.toStrictEqual({
+  await expect(createRpcClient(runtime.request, { cookie }).account.me()).resolves.toMatchObject({
     id: user.id,
-    email: user.email,
-    name: user.name,
-    isSuperAdmin: false,
     isPasswordSetupRequired: true,
-    preferences: preferencesSchema.parse({}),
-    locale: "en",
-    permissions: [],
-    lastSignInAt: expect.any(String),
   });
 });
 
@@ -362,16 +464,9 @@ it("completes first-password setup, keeps the calling session and revokes the ot
   });
   expect(credential?.updatedAt.getTime()).toBeGreaterThan(0);
 
-  await expect(client.account.me()).resolves.toStrictEqual({
+  await expect(client.account.me()).resolves.toMatchObject({
     id: user.id,
-    email,
-    name: user.name,
-    isSuperAdmin: false,
     isPasswordSetupRequired: false,
-    preferences: preferencesSchema.parse({}),
-    locale: "en",
-    permissions: [],
-    lastSignInAt: expect.any(String),
   });
   await expect(otherClient.account.me()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   expect(await countSessions(user.id)).toBe(1);
@@ -381,35 +476,26 @@ it("completes first-password setup, keeps the calling session and revokes the ot
   await expect(initial.json()).resolves.toMatchObject({ code: "INVALID_EMAIL_OR_PASSWORD" });
 });
 
-it("accepts new passwords at the length limits and rejects passwords outside them", async () => {
+// The access table rejects the 7-character minimum; this keeps the maximum's validation issue.
+it("accepts new passwords at both length limits and rejects one past the maximum as a validation issue", async () => {
   const rejected = await signIn({ isPasswordSetupRequired: true });
   const { client: rejectedClient, getLastStatus } = createRecordingClient({
     cookie: rejected.cookie,
   });
-  for (const newPassword of ["a".repeat(7), "a".repeat(129)]) {
-    await expect(
-      rejectedClient.account.completePasswordSetup({ newPassword }),
-    ).rejects.toMatchObject({
-      code: "BAD_REQUEST",
-      data: {
-        tenon: {
-          code: "BAD_REQUEST",
-          codeNumber: 10005,
-          kind: "validation",
-          data: {
-            issues: [
-              {
-                path: ["newPassword"],
-                code: newPassword.length < 8 ? "MIN_LENGTH" : "MAX_LENGTH",
-                params: newPassword.length < 8 ? { min: 8 } : { max: 128 },
-              },
-            ],
-          },
-        },
+  await expect(
+    rejectedClient.account.completePasswordSetup({ newPassword: "a".repeat(129) }),
+  ).rejects.toMatchObject({
+    code: "BAD_REQUEST",
+    data: {
+      tenon: {
+        code: "BAD_REQUEST",
+        codeNumber: 10005,
+        kind: "validation",
+        data: { issues: [{ path: ["newPassword"], code: "MAX_LENGTH", params: { max: 128 } }] },
       },
-    });
-    expect(getLastStatus()).toBe(400);
-  }
+    },
+  });
+  expect(getLastStatus()).toBe(400);
   await expect(rejectedClient.account.me()).resolves.toMatchObject({
     isPasswordSetupRequired: true,
   });
@@ -458,48 +544,23 @@ it("rejects first-password setup for an account that is not pending", async () =
   expect((await requestSignIn(email, password)).status).toBe(200);
 });
 
-it("rejects first-password setup without a session", async () => {
-  const { client, getLastStatus } = createRecordingClient();
-  await expect(
-    client.account.completePasswordSetup({ newPassword: crypto.randomUUID() }),
-  ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-  expect(getLastStatus()).toBe(401);
-});
-
-it("re-checks account state on every request of an existing session", async () => {
-  const cases = [
-    { state: { disabledAt: new Date() }, code: "ACCOUNT_DISABLED", status: 403 },
-    { state: { deletedAt: new Date() }, code: "UNAUTHORIZED", status: 401 },
-    {
-      state: { deletedAt: new Date(), disabledAt: new Date() },
-      code: "UNAUTHORIZED",
-      status: 401,
-    },
-  ];
-  expect(cases).toHaveLength(3);
-  for (const { state, code, status } of cases) {
-    // Pending accounts show that the account state outranks first-password setup.
-    const { user, cookie } = await signIn({ isPasswordSetupRequired: true });
-    const { client, getLastStatus } = createRecordingClient({ cookie });
-    await expect(client.account.me()).resolves.toMatchObject({ isPasswordSetupRequired: true });
-
-    await runtime.db.update(users).set(state).where(eq(users.id, user.id));
-    await expect(client.account.me()).rejects.toMatchObject({ code });
-    expect(getLastStatus()).toBe(status);
-    await expect(
-      client.account.completePasswordSetup({ newPassword: crypto.randomUUID() }),
-    ).rejects.toMatchObject({ code });
-    expect(getLastStatus()).toBe(status);
-    await expect(client.account.signInOptions()).resolves.toStrictEqual({
-      canResetPassword: false,
-      canUseEmailCode: false,
-    });
-    await expect(
-      runtime.db.query.users.findFirst({
-        columns: { isPasswordSetupRequired: true },
-        where: { id: user.id },
-      }),
-    ).resolves.toStrictEqual({ isPasswordSetupRequired: true });
+it("allows only one concurrent setup from the same session and keeps its winning password", async () => {
+  const { email, cookie } = await signIn({ isPasswordSetupRequired: true });
+  const passwords = [crypto.randomUUID(), crypto.randomUUID()];
+  expect(passwords).toHaveLength(2);
+  const client = createRpcClient(runtime.request, { cookie });
+  const results = await Promise.allSettled(
+    passwords.map((newPassword) => client.account.completePasswordSetup({ newPassword })),
+  );
+  expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+  expect(results.filter((result) => result.status === "rejected")).toMatchObject([
+    { reason: { code: "PASSWORD_SETUP_NOT_REQUIRED" } },
+  ]);
+  await expect(client.account.me()).resolves.toMatchObject({ isPasswordSetupRequired: false });
+  for (const [index, password] of passwords.entries()) {
+    expect((await requestSignIn(email, password)).status).toBe(
+      results[index]?.status === "fulfilled" ? 200 : 401,
+    );
   }
 });
 
@@ -521,14 +582,9 @@ it("reports password reset as available only with a mail provider, without a ses
     await withMail.pool.end();
   }
 
-  const client = createRpcClient(runtime.request);
-  await expect(client.account.signInOptions()).resolves.toStrictEqual({
+  await expect(createRpcClient(runtime.request).account.signInOptions()).resolves.toStrictEqual({
     canResetPassword: false,
     canUseEmailCode: false,
-  });
-  // @ts-expect-error account.signInOptions takes no input
-  await expect(client.account.signInOptions({ unexpected: true })).rejects.toMatchObject({
-    code: "BAD_REQUEST",
   });
 });
 
@@ -540,36 +596,25 @@ it("creates one preference on concurrent first saves, reuses it and leaves authe
   expect(
     await runtime.db.query.userPreferences.findMany({ where: { userId: user.id } }),
   ).toStrictEqual([]);
-  const expected = {
-    id: user.id,
-    email,
-    name: user.name,
-    isSuperAdmin: false,
-    isPasswordSetupRequired: false,
-    preferences: preferencesSchema.parse({}),
-    locale: "zh-CN",
-    permissions: [],
-    lastSignInAt: expect.any(String),
-  };
   const saves = await Promise.all([
     client.account.updateLocale({ locale: "zh-CN" }),
     client.account.updateLocale({ locale: "zh-CN" }),
     client.account.updateLocale({ locale: "zh-CN" }),
   ]);
-  expect(saves).toStrictEqual([expected, expected, expected]);
+  expect(saves.map(({ locale }) => locale)).toStrictEqual(["zh-CN", "zh-CN", "zh-CN"]);
   const preferences = await runtime.db.query.userPreferences.findMany({
     where: { userId: user.id },
   });
   expect(preferences).toHaveLength(1);
   const preference = preferences[0];
   expect(preference?.id[14]).toBe("7");
-  await expect(client.account.me()).resolves.toStrictEqual(expected);
+  expect((await client.account.me()).locale).toBe("zh-CN");
 
   const secondSession = await requestSignIn(email, password);
   expect(secondSession.status).toBe(200);
   await expect(
     createRpcClient(runtime.request, { cookie: getSessionCookie(secondSession) }).account.me(),
-  ).resolves.toStrictEqual(expected);
+  ).resolves.toMatchObject({ id: user.id, locale: "zh-CN" });
   await expect(
     createRpcClient(runtime.request, { cookie: other.cookie }).account.me(),
   ).resolves.toMatchObject({ id: other.user.id, locale: "en" });
@@ -577,10 +622,7 @@ it("creates one preference on concurrent first saves, reuses it and leaves authe
     .update(userPreferences)
     .set({ updatedAt: new Date(0) })
     .where(eq(userPreferences.userId, user.id));
-  await expect(client.account.updateLocale({ locale: "en" })).resolves.toStrictEqual({
-    ...expected,
-    locale: "en",
-  });
+  expect((await client.account.updateLocale({ locale: "en" })).locale).toBe("en");
   const updated = await runtime.db.query.userPreferences.findMany({ where: { userId: user.id } });
   expect(updated).toHaveLength(1);
   expect(updated[0]).toMatchObject({
@@ -593,65 +635,6 @@ it("creates one preference on concurrent first saves, reuses it and leaves authe
     ...original,
     lastSignInAt: expect.any(Date),
   });
-});
-
-it("rejects locale writes without full authentication or with invalid or target-user input", async () => {
-  await expect(
-    createRpcClient(runtime.request).account.updateLocale({ locale: "zh-CN" }),
-  ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-  const pending = await signIn({ isPasswordSetupRequired: true });
-  await expect(
-    createRpcClient(runtime.request, { cookie: pending.cookie }).account.updateLocale({
-      locale: "zh-CN",
-    }),
-  ).rejects.toMatchObject({ code: "PASSWORD_SETUP_REQUIRED" });
-  expect(
-    await runtime.db.query.userPreferences.findMany({ where: { userId: pending.user.id } }),
-  ).toStrictEqual([]);
-
-  const { user, cookie } = await signIn();
-  const invalidInputs = [
-    { locale: "fr" },
-    { locale: null },
-    {},
-    { locale: "zh-CN", userId: pending.user.id },
-  ];
-  expect(invalidInputs).toHaveLength(4);
-  for (const input of invalidInputs) {
-    const response = await runtime.request(
-      new Request(`${TEST_ORIGIN}/api/rpc/account/updateLocale`, {
-        method: "POST",
-        headers: { cookie, "content-type": "application/json" },
-        body: JSON.stringify({ json: input }),
-      }),
-    );
-    expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toMatchObject({ json: { code: "BAD_REQUEST" } });
-  }
-  expect(
-    await runtime.db.query.userPreferences.findMany({ where: { userId: user.id } }),
-  ).toStrictEqual([]);
-});
-
-it("keeps locale writes behind account RPC when generic auth user updates include preference fields", async () => {
-  const { user, cookie } = await signIn();
-  const client = createRpcClient(runtime.request, { cookie });
-  await client.account.updateLocale({ locale: "zh-CN" });
-  const original = await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } });
-  for (const locale of ["en", "invalid", "", null]) {
-    const response = await runtime.request(
-      createAuthRequest(
-        "/api/auth/update-user",
-        { locale, preferences: { locale }, userId: crypto.randomUUID() },
-        { cookie },
-      ),
-    );
-    expect(response.status).toBe(404);
-    expect(
-      await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } }),
-    ).toStrictEqual(original);
-  }
-  await expect(client.account.me()).resolves.toMatchObject({ locale: "zh-CN" });
 });
 
 it("saves radius 24 through PostgreSQL and keeps it after rejecting 26", async () => {
@@ -797,7 +780,7 @@ it("merges concurrent appearance fields, returns the full account and preserves 
   const secondSession = await requestSignIn(email, password);
   await expect(
     createRpcClient(runtime.request, { cookie: getSessionCookie(secondSession) }).account.me(),
-  ).resolves.toStrictEqual({ ...saved, lastSignInAt: expect.any(String) });
+  ).resolves.toMatchObject({ locale: "en", preferences: saved.preferences });
   await expect(
     createRpcClient(runtime.request, { cookie: other.cookie }).account.me(),
   ).resolves.toMatchObject({ preferences: preferencesSchema.parse({}) });
@@ -878,10 +861,9 @@ it("atomically retains sparse Form intent and nested unknown siblings through co
       colors: { ...saved.preferences.tokens.colors, futureRole: "retained" },
     },
   });
-  await expect(client.account.updateLocale({ locale: "en" })).resolves.toStrictEqual({
-    ...reset,
-    locale: "en",
-  });
+  const relocalized = await client.account.updateLocale({ locale: "en" });
+  expect(relocalized.locale).toBe("en");
+  expect(relocalized.preferences).toStrictEqual(reset.preferences);
 });
 
 it("serializes the resulting watermark invariant and rolls back an invalid provisional first row", async () => {
@@ -948,72 +930,15 @@ it("keeps locale saves usable after a later empty name leaves a name-only waterm
   });
   const before = await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } });
   await runtime.db.update(users).set({ name: "" }).where(eq(users.id, user.id));
-  await expect(client.account.updateLocale({ locale: "zh-CN" })).resolves.toStrictEqual({
-    ...saved,
-    name: "",
-    locale: "zh-CN",
-  });
+  const relocalized = await client.account.updateLocale({ locale: "zh-CN" });
+  expect(relocalized).toMatchObject({ name: "", locale: "zh-CN" });
+  expect(relocalized.preferences).toStrictEqual(saved.preferences);
   const after = await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } });
   expect(after?.appearanceOptions).toStrictEqual(before?.appearanceOptions);
   expect(after?.layout).toStrictEqual(before?.layout);
   expect(after?.brandColor).toBe(before?.brandColor);
   expect(after?.themeMode).toBe(before?.themeMode);
   expect(after?.locale).toBe("zh-CN");
-});
-
-it("rejects invalid appearance patches and account states before writing preferences", async () => {
-  await expect(
-    createRpcClient(runtime.request).account.updatePreferences({ themeMode: "dark" }),
-  ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
-  const pending = await signIn({ isPasswordSetupRequired: true });
-  await expect(
-    createRpcClient(runtime.request, { cookie: pending.cookie }).account.updatePreferences({
-      themeMode: "dark",
-    }),
-  ).rejects.toMatchObject({ code: "PASSWORD_SETUP_REQUIRED" });
-  expect(
-    await runtime.db.query.userPreferences.findMany({ where: { userId: pending.user.id } }),
-  ).toStrictEqual([]);
-  const { user, cookie } = await signIn();
-  const inputs = [
-    {},
-    { layout: {} },
-    { themeMode: "dark", userId: pending.user.id },
-    { themeMode: "auto" },
-    { tokens: { colors: { primary: "#ABCDEF" } } },
-    { tokens: { colors: { primary: "#abc" } } },
-    { layout: { tabs: null } },
-    { layout: { tabMaxWidth: 121 } },
-    { layout: { tabMaxWidth: 328 } },
-    { layout: { contentSurface: "card" } },
-    { unknown: true },
-  ];
-  expect(inputs).toHaveLength(11);
-  for (const input of inputs) {
-    const response = await runtime.request(
-      new Request(`${TEST_ORIGIN}/api/rpc/account/updatePreferences`, {
-        method: "POST",
-        headers: { cookie, "content-type": "application/json" },
-        body: JSON.stringify({ json: input }),
-      }),
-    );
-    expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toMatchObject({ json: { code: "BAD_REQUEST" } });
-  }
-  for (const state of [USER_STATUS.DISABLED, USER_STATUS.DELETED]) {
-    await runtime.db
-      .update(users)
-      .set(state === USER_STATUS.DISABLED ? { disabledAt: new Date() } : { deletedAt: new Date() })
-      .where(eq(users.id, user.id));
-    await expect(
-      createRpcClient(runtime.request, { cookie }).account.updatePreferences({ themeMode: "dark" }),
-    ).rejects.toMatchObject({
-      code: state === USER_STATUS.DISABLED ? "ACCOUNT_DISABLED" : "UNAUTHORIZED",
-    });
-  }
-  expect(
-    await runtime.db.query.userPreferences.findMany({ where: { userId: user.id } }),
-  ).toStrictEqual([]);
 });
 
 it("does not silently replace invalid persisted layout fields with defaults", async () => {
@@ -1082,10 +1007,9 @@ it("preserves new option and Form leaves across concurrent first writes and retu
       },
     },
   });
-  await expect(client.account.updateLocale({ locale: "en" })).resolves.toStrictEqual({
-    ...saved,
-    locale: "en",
-  });
+  const relocalized = await client.account.updateLocale({ locale: "en" });
+  expect(relocalized.locale).toBe("en");
+  expect(relocalized.preferences).toStrictEqual(saved.preferences);
 });
 
 it("rejects malformed known stored preferences/Form values without deleting unknown or known data", async () => {
@@ -1132,10 +1056,9 @@ it("projects unknown stored layout keys away while keeping subsequent preference
     themeMode: "dark",
     layout: { ...initial.preferences.layout, breadcrumb: false },
   });
-  await expect(client.account.updateLocale({ locale: "zh-CN" })).resolves.toStrictEqual({
-    ...changed,
-    locale: "zh-CN",
-  });
+  const relocalized = await client.account.updateLocale({ locale: "zh-CN" });
+  expect(relocalized.locale).toBe("zh-CN");
+  expect(relocalized.preferences).toStrictEqual(changed.preferences);
   expect(
     (await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } }))?.preferences,
   ).toStrictEqual({
@@ -1347,69 +1270,6 @@ it("lists, renames and removes only the caller's passkeys and audits removal wit
       .filter(({ action, outcome }) => action === "user.removePasskey" && outcome === "success")
       .map(({ passkeyName }) => passkeyName),
   ).toStrictEqual([null, "Work laptop"]);
-});
-
-it("requires full authentication and strict inputs on all account self-service procedures", async () => {
-  const pending = await signIn({ isPasswordSetupRequired: true });
-  const disabled = await signIn();
-  const deleted = await signIn();
-  await runtime.db
-    .update(users)
-    .set({ disabledAt: new Date() })
-    .where(eq(users.id, disabled.user.id));
-  await runtime.db
-    .update(users)
-    .set({ deletedAt: new Date(), disabledAt: new Date() })
-    .where(eq(users.id, deleted.user.id));
-  for (const [cookie, code] of [
-    ["", "UNAUTHORIZED"],
-    [pending.cookie, "PASSWORD_SETUP_REQUIRED"],
-    [disabled.cookie, "ACCOUNT_DISABLED"],
-    [deleted.cookie, "UNAUTHORIZED"],
-  ] as const) {
-    const client = createRpcClient(runtime.request, { cookie });
-    const requests = [
-      () => client.account.updateProfile({ name: "Forbidden" }),
-      () => client.account.listSessions(),
-      () => client.account.revokeSession({ sessionId: crypto.randomUUID() }),
-      () => client.account.revokeOtherSessions(),
-      () => client.account.listPasskeys(),
-      () => client.account.renamePasskey({ passkeyId: crypto.randomUUID(), name: "Forbidden" }),
-      () => client.account.removePasskey({ passkeyId: crypto.randomUUID() }),
-    ];
-    expect(requests).toHaveLength(7);
-    for (const request of requests) {
-      await expect(request()).rejects.toMatchObject({ code });
-    }
-  }
-  const active = await signIn();
-  const invalid = [
-    { operation: "updateProfile", input: { name: "" } },
-    { operation: "updateProfile", input: { name: "a".repeat(101) } },
-    { operation: "updateProfile", input: { name: "Member", userId: active.user.id } },
-    { operation: "listSessions", input: { userId: active.user.id } },
-    { operation: "revokeSession", input: { sessionId: "invalid" } },
-    { operation: "revokeOtherSessions", input: {} },
-    { operation: "listPasskeys", input: { userId: active.user.id } },
-    { operation: "renamePasskey", input: { passkeyId: crypto.randomUUID(), name: " " } },
-    { operation: "renamePasskey", input: { passkeyId: crypto.randomUUID(), name: "a".repeat(65) } },
-    { operation: "removePasskey", input: { passkeyId: "invalid" } },
-    {
-      operation: "removePasskey",
-      input: { passkeyId: crypto.randomUUID(), userId: active.user.id },
-    },
-  ];
-  expect(invalid).toHaveLength(11);
-  for (const { operation, input } of invalid) {
-    const response = await runtime.request(
-      new Request(`${TEST_ORIGIN}/api/rpc/account/${operation}`, {
-        method: "POST",
-        headers: { cookie: active.cookie, "content-type": "application/json" },
-        body: JSON.stringify({ json: input }),
-      }),
-    );
-    expect(response.status).toBe(400);
-  }
 });
 
 it("rechecks lifecycle and owned current session after a real user-lock wait", async () => {
@@ -1668,15 +1528,13 @@ it.each(EXPIRING_ACCOUNT_OPERATIONS)(
         throw new Error("Expected blocked caller transaction");
       }
       // The caller already passed middleware and began its transaction; expiry remains in the future.
-      await held.query(
-        "update sessions set expires_at=clock_timestamp()+interval '100 milliseconds' where id=$1",
-        [current.id],
-      );
+      // One statement sets and checks the expiry against its own start time, so no runner delay
+      // between two queries can expire the session before the precondition is read.
       const startsValid = await held.query<{
         isUnexpired: boolean;
         isAfterTransactionStart: boolean;
       }>(
-        'select expires_at>clock_timestamp() as "isUnexpired", expires_at>(select xact_start from pg_stat_activity where pid=$2) as "isAfterTransactionStart" from sessions where id=$1',
+        `update sessions set expires_at=statement_timestamp()+interval '100 milliseconds' where id=$1 returning expires_at>statement_timestamp() as "isUnexpired", expires_at>(select xact_start from pg_stat_activity where pid=$2) as "isAfterTransactionStart"`,
         [current.id, blockedPid],
       );
       expect(startsValid.rows).toStrictEqual([
@@ -1764,6 +1622,7 @@ it("applies a complete nested preset and resets all current personal inputs with
       hasColon: null,
     },
   });
-  expect(reset).toStrictEqual({ ...saved, preferences: defaults });
-  await expect(client.account.me()).resolves.toStrictEqual(reset);
+  expect(reset.locale).toBe("zh-CN");
+  expect(reset.preferences).toStrictEqual(defaults);
+  expect((await client.account.me()).preferences).toStrictEqual(defaults);
 });

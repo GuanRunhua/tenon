@@ -601,10 +601,8 @@ it("clears factors, sessions and pending challenge codes atomically during admin
   expect(await login.json()).not.toHaveProperty("twoFactorRedirect");
 });
 
-it("keeps the factor-status read protected and applies lifecycle rules before active-factor guards", async () => {
-  await expect(createRpcClient(runtime.request).account.getTwoFactorStatus()).rejects.toMatchObject(
-    { code: "UNAUTHORIZED" },
-  );
+// The account access table owns the factor-status RPC's denials; this keeps the native gate.
+it("applies lifecycle rules before active-factor guards on native two-factor enable", async () => {
   const lifecycleCases = [
     [{ isPasswordSetupRequired: true }, "PASSWORD_SETUP_REQUIRED", 403],
     [{ disabledAt: new Date() }, "ACCOUNT_DISABLED", 403],
@@ -628,9 +626,6 @@ it("keeps the factor-status read protected and applies lifecycle rules before ac
         where: { userId: owner.userId },
       });
       const auditsBefore = await runtime.db.$count(auditLogs, eq(auditLogs.targetId, owner.userId));
-      await expect(
-        createRpcClient(runtime.request, { cookie: owner.cookie }).account.getTwoFactorStatus(),
-      ).rejects.toMatchObject({ code });
       const denied = await request(
         "/two-factor/enable",
         { password: owner.password },

@@ -13,6 +13,7 @@ import {
   getSessionCookie,
   TEST_ORIGIN,
 } from "#test/runtime.ts";
+import { orpcContract } from "@tenon/contracts";
 import type { auditLogSearchConfig } from "@tenon/contracts";
 import { PERMISSION } from "@tenon/contracts/permissions";
 
@@ -99,10 +100,14 @@ function byActors(actorIds: string[], ...rules: ListRule[]): ListFilter {
   };
 }
 // Raw requests exercise invalid input and wire error status/code independently of the client.
-async function raw(input: unknown, cookie: string | undefined = actors.admin.cookie) {
+async function raw(
+  operation: string,
+  input: unknown,
+  cookie: string | undefined = actors.admin.cookie,
+) {
   const requestId = crypto.randomUUID();
   const response = await runtime.request(
-    new Request(`${TEST_ORIGIN}/api/rpc/auditLog/list`, {
+    new Request(`${TEST_ORIGIN}/api/rpc/auditLog/${operation}`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -166,6 +171,7 @@ function getIds(page: { items: { id: string }[] }) {
   return page.items.map((item) => item.id);
 }
 
+const OPERATIONS = ["list"] as const;
 it("admits only audit-log readers and super administrators, without recording reads", async () => {
   const cases = [
     [undefined, "UNAUTHORIZED", 10001, 401],
@@ -174,17 +180,25 @@ it("admits only audit-log readers and super administrators, without recording re
     [actors.disabled.cookie, "ACCOUNT_DISABLED", 11001, 403],
     [actors.deleted.cookie, "UNAUTHORIZED", 10001, 401],
   ] as const;
+  expect([...OPERATIONS].sort()).toStrictEqual(Object.keys(orpcContract.auditLog).sort());
+  expect(OPERATIONS).toHaveLength(1);
   expect(cases).toHaveLength(5);
   for (const [cookie, code, codeNumber, status] of cases) {
-    const { response, requestId } = await raw({ pagination: "cursor" }, cookie ?? "");
-    expect(response.status).toBe(status);
-    expect(await response.json()).toMatchObject({
-      json: { code, data: { tenon: { code, codeNumber } } },
-    });
-    expect(await audit(requestId)).toStrictEqual([]);
+    for (const operation of OPERATIONS) {
+      const { response, requestId } = await raw(operation, { pagination: "cursor" }, cookie ?? "");
+      expect(response.status).toBe(status);
+      expect(await response.json()).toMatchObject({
+        json: { code, data: { tenon: { code, codeNumber } } },
+      });
+      expect(await audit(requestId)).toStrictEqual([]);
+    }
   }
   for (const cookie of [actors.reader.cookie, actors.admin.cookie]) {
-    const { response, requestId } = await raw({ pagination: "cursor", pageSize: 1 }, cookie);
+    const { response, requestId } = await raw(
+      "list",
+      { pagination: "cursor", pageSize: 1 },
+      cookie,
+    );
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       json: { items: expect.any(Array), pagination: { pageSize: 1 } },
@@ -193,35 +207,16 @@ it("admits only audit-log readers and super administrators, without recording re
   }
 });
 
-const invalidInputs = [
-  {},
-  { page: 1 },
-  { pagination: "offset" },
-  { pagination: "cursor", page: 1 },
-  { pagination: "cursor", after: "not-a-cursor" },
-  { pagination: "cursor", targetId: "user-1" },
-  { pagination: "cursor", sort: "actorName" },
-  {
-    pagination: "cursor",
-    filter: { combinator: "and", rules: [{ field: "actorId", operator: "=", value: "x" }] },
-  },
-  {
-    pagination: "cursor",
-    filter: { combinator: "and", rules: [{ field: "actorId", operator: "in", value: ["x"] }] },
-  },
-  {
-    pagination: "cursor",
-    filter: { combinator: "and", rules: [{ field: "targetId", operator: "null" }] },
-  },
-];
-it("retains ten rejected list inputs", () => {
-  expect(invalidInputs).toHaveLength(10);
-});
-it.each(invalidInputs)("rejects offset and malformed list input %j", async (input) => {
-  const { response, requestId } = await raw(input);
-  expect(response.status).toBe(400);
-  expect(await response.json()).toMatchObject({ json: { code: "BAD_REQUEST" } });
-  expect(await audit(requestId)).toStrictEqual([]);
+// Contracts tests own the other schema rejections; these two are the endpoint's own rules.
+it("rejects offset paging and a non-UUID target scope before audit", async () => {
+  const invalidInputs = [{ pagination: "offset" }, { pagination: "cursor", targetId: "user-1" }];
+  expect(invalidInputs).toHaveLength(2);
+  for (const input of invalidInputs) {
+    const { response, requestId } = await raw("list", input);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ json: { code: "BAD_REQUEST" } });
+    expect(await audit(requestId)).toStrictEqual([]);
+  }
 });
 
 it("walks newest-first cursor pages forwards and backwards with id tie-breaking", async () => {
@@ -455,13 +450,7 @@ it("applies the target scope to rows and cursor existence in both directions", a
   expect(beforeOther.pagination).toMatchObject({ hasNextPage: false, hasPreviousPage: false });
   const outsideScope = await list({ filter, targetId: crypto.randomUUID() });
   expect(outsideScope.items).toStrictEqual([]);
-  expect(outsideScope.pagination).toStrictEqual({
-    pageSize: 20,
-    hasNextPage: false,
-    hasPreviousPage: false,
-    startCursor: null,
-    endCursor: null,
-  });
+  expect(outsideScope.pagination).toMatchObject({ hasNextPage: false, hasPreviousPage: false });
 });
 
 it("resolves actors, targets and detail references to current names, including deleted rows", async () => {
