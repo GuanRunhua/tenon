@@ -15,6 +15,12 @@ export type FormDraftRegistration = {
   notify: () => void;
   unregister: () => void;
 };
+// A step workflow inside a protected form reports its current step when the form's draft stays
+// with its page tab, and returns to that step when the draft replays.
+export type TenonFormDraftStep = {
+  read: () => string | undefined;
+  restore: (stepId: string) => void;
+};
 // One submission through the form, for a workflow that reads its business outcome itself.
 export type TenonFormSubmitStatus = {
   // The native submission attempt it started; undefined when an unfinished draft stopped it first.
@@ -54,6 +60,11 @@ export type TenonFormScope = {
   // Whether the field's mounted control holds an unfinished draft; false without one.
   hasDraft: (name: string) => boolean;
   getDraftError: (name: string) => string | undefined;
+  // Work that cannot outlive the mounted control, such as an upload in progress, keeps a page
+  // tab from retaining the form's input, so leaving asks instead. The probe is read when needed;
+  // registration returns its removal.
+  registerLocalWork: (isActive: () => boolean) => () => void;
+  registerDraftStep: (step: TenonFormDraftStep) => () => void;
 };
 export const TenonFormContext = createContext<TenonFormScope | null>(null);
 
@@ -76,6 +87,10 @@ export const TENON_FORM_IDLE_STEP = {
   canInteract: (): boolean => true,
   ownsField: (_name: string): boolean => true,
 };
+// Whether a protected form here can keep its unsaved input with its page tab. Overlays turn it off
+// for everything they render: their forms always ask before a departure discards them.
+export const TenonFormRetentionContext = createContext(true);
+
 // Workflow presentation is independent of business hidden/readOnly/disabled declarations.
 export const TenonFormStepContext = createContext(TENON_FORM_IDLE_STEP);
 

@@ -3,7 +3,7 @@ import { m } from "motion/react";
 import { createPortal } from "react-dom";
 
 import { useTenonConfig } from "#/components/tenon/tenon-config-provider/hooks/use-tenon-config.ts";
-import { useActivePagePath } from "#/hooks/use-page-tabs.ts";
+import { useActivePagePath, usePageTabs } from "#/hooks/use-page-tabs.ts";
 import { TAB_OPEN_DURATION_S } from "#/lib/constants/tabs.constants.ts";
 
 import type { TabDrag } from "./hooks/use-tab-drag.ts";
@@ -17,12 +17,18 @@ export function TabDragOverlay({ drag }: TabDragOverlayProps) {
   const activePath = useActivePagePath();
   const { overlay } = drag;
   const { setOverlayElement, finishDrop } = drag.actions;
+  const hasDraft = usePageTabs((state) =>
+    overlay ? state.draftPaths.includes(overlay.tab.path) : false,
+  );
   if (!overlay) {
     return null;
   }
   const content = (
     <>
-      <span className="page-tab-overlay-label">{overlay.tab.title}</span>
+      <span className="page-tab-overlay-label">
+        {hasDraft && <span aria-hidden="true" className="page-tab-draft" />}
+        {overlay.tab.title}
+      </span>
       <span className="page-tab-overlay-close">
         <RiCloseLine aria-hidden="true" className="size-4" />
       </span>

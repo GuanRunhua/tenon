@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import {
   TenonFormPresentedFailureContext,
+  TenonFormRetentionContext,
   TenonFormStepContext,
   useTenonFormScope,
 } from "#/components/tenon/tenon-form/hooks/use-tenon-form-scope.ts";
@@ -489,40 +490,43 @@ export function TenonOverlayForm<Model, Kind extends TenonOverlayKind>(
             {resultContent}
           </div>
         ) : (
-          // The overlay presents an unconfirmed write as its own warning, not a summary error.
+          // The overlay presents an unconfirmed write as its own warning, not a summary error. Its
+          // forms always ask before a departure discards them, rather than staying with a page tab.
           <TenonFormPresentedFailureContext.Provider value={isUnconfirmedWrite}>
-            <TenonForm
-              form={form}
-              {...formConfig}
-              readOnly={readOnly}
-              disabled={disabled}
-              warnWhenUnsavedChanges={hasPageGuard ? OVERLAY_UNSAVED_CHANGES : undefined}
-              id={formId}
-              onSubmitCapture={(event) => {
-                runOwnedFormEvent(event, undefined, () => {
-                  void submit();
-                });
-              }}
-              onResetCapture={(event) => {
-                runOwnedFormEvent(event, undefined, () => {
-                  reset();
-                });
-              }}
-            >
-              <OverlayFormBody
+            <TenonFormRetentionContext value={false}>
+              <TenonForm
                 form={form}
-                owner={owner}
-                pending={pending}
-                failure={failure}
-                messageFocus={messageFocus}
-                unconfirmedCopy={t(presentation.unconfirmed)}
-                unconfirmedFeedback={unconfirmedFeedback}
-                revealErrorsOnOpen={revealErrorsOnOpen}
-                onEscaped={showFailure}
+                {...formConfig}
+                readOnly={readOnly}
+                disabled={disabled}
+                warnWhenUnsavedChanges={hasPageGuard ? OVERLAY_UNSAVED_CHANGES : undefined}
+                id={formId}
+                onSubmitCapture={(event) => {
+                  runOwnedFormEvent(event, undefined, () => {
+                    void submit();
+                  });
+                }}
+                onResetCapture={(event) => {
+                  runOwnedFormEvent(event, undefined, () => {
+                    reset();
+                  });
+                }}
               >
-                {children}
-              </OverlayFormBody>
-            </TenonForm>
+                <OverlayFormBody
+                  form={form}
+                  owner={owner}
+                  pending={pending}
+                  failure={failure}
+                  messageFocus={messageFocus}
+                  unconfirmedCopy={t(presentation.unconfirmed)}
+                  unconfirmedFeedback={unconfirmedFeedback}
+                  revealErrorsOnOpen={revealErrorsOnOpen}
+                  onEscaped={showFailure}
+                >
+                  {children}
+                </OverlayFormBody>
+              </TenonForm>
+            </TenonFormRetentionContext>
           </TenonFormPresentedFailureContext.Provider>
         )}
       </div>

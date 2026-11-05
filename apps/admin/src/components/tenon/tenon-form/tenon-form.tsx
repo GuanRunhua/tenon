@@ -19,8 +19,10 @@ import {
   usePageGuardOwner,
   usePageGuardScope,
 } from "#/hooks/use-page-guard.ts";
+import { useOptionalPageTabsStore } from "#/hooks/use-page-tabs.ts";
 import { getCachedAccount } from "#/lib/apis/account/utils/cached-account.util.ts";
 import type { PageGuardOwner, PageGuardTarget } from "#/lib/types/page-guard.types.ts";
+import type { TabDraft, TabDraftForm } from "#/lib/types/tabs.types.ts";
 
 import { TenonFormConfigProvider } from "./components/tenon-form-config-provider/tenon-form-config-provider.tsx";
 import { TENON_FORM_CONTROL_HEIGHTS } from "./constants/tenon-form-config.constants.ts";
@@ -32,12 +34,18 @@ import {
   TENON_FORM_IDLE_STEP,
   TenonFormContext,
   TenonFormPresentedFailureContext,
+  TenonFormRetentionContext,
   TenonFormStepContext,
 } from "./hooks/use-tenon-form-scope.ts";
-import type { FieldPresentation, TenonFormSubmitStatus } from "./hooks/use-tenon-form-scope.ts";
+import type {
+  FieldPresentation,
+  TenonFormDraftStep,
+  TenonFormSubmitStatus,
+} from "./hooks/use-tenon-form-scope.ts";
 import { focusFormControl } from "./utils/form-focus.util.ts";
 import { getSummaryContent, isSameSummaryContent } from "./utils/form-summary.util.ts";
 import type { ServerFeedback } from "./utils/server-feedback.util.ts";
+import { readChangedFields, writeChangedFields } from "./utils/tab-draft.util.ts";
 
 type TenonFormState<Model> = {
   values: Model;
@@ -59,12 +67,18 @@ export type TenonFormInstance<Model> = {
   fieldInfo: Record<string, unknown>;
   handleSubmit: () => Promise<void>;
   reset: (values?: Model) => void;
+  // A page tab draft replays recorded paths through the native write, as a user change would.
+  setFieldValue(name: string, value: unknown): void;
 };
 // Page protection for the form's unsaved input: leaving the page, refreshing it or a local
 // replacement asks before discarding it. `affects` narrows the targets to those that drop the form.
+// With page tabs shown, a departure that keeps the page's tab open keeps the input with that tab
+// instead; `draftKey` tells apart the page's protected forms when it has more than one.
 export type TenonFormUnsavedChangesWarning =
   | true
-  | { affects?: (target: PageGuardTarget) => boolean };
+  | { affects?: (target: PageGuardTarget) => boolean; draftKey?: string };
+// The key of a page's single protected form.
+const DEFAULT_DRAFT_KEY = "form";
 type TenonFormProps<Model> = Omit<
   ComponentProps<"form">,
   keyof TenonFormConfig | "onSubmit" | "onReset" | "children"
@@ -163,6 +177,15 @@ function createGuardState() {
   let interactionRevision = 0;
   let isSettled = false;
   let readSeal = () => false;
+  const listeners = new Set<() => void>();
+  function setSettled(next: boolean) {
+    if (isSettled !== next) {
+      isSettled = next;
+      for (const listener of listeners) {
+        listener();
+      }
+    }
+  }
   return {
     getInteractionRevision: () => interactionRevision,
     countInteraction() {
@@ -170,10 +193,17 @@ function createGuardState() {
     },
     isSettled: () => isSettled,
     markSettled(this: void) {
-      isSettled = true;
+      setSettled(true);
     },
     clearSettled() {
-      isSettled = false;
+      setSettled(false);
+    },
+    // A settled form stops reading dirty without a native store change.
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
     isSealed: () => readSeal(),
     attachSeal(reader: () => boolean) {
@@ -187,6 +217,54 @@ function createGuardState() {
   };
 }
 type GuardState = ReturnType<typeof createGuardState>;
+
+// Controls' unfinished local work, such as uploads in progress, that a page tab cannot retain.
+function createLocalWork() {
+  const probes = new Set<() => boolean>();
+  const listeners = new Set<() => void>();
+  function notify() {
+    for (const listener of listeners) {
+      listener();
+    }
+  }
+  return {
+    register(this: void, isActive: () => boolean) {
+      const probe = () => isActive();
+      probes.add(probe);
+      notify();
+      return () => {
+        if (probes.delete(probe)) {
+          notify();
+        }
+      };
+    },
+    isActive: () => [...probes].some((probe) => probe()),
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+type LocalWork = ReturnType<typeof createLocalWork>;
+
+// The form's step workflow, if any, which a page tab draft records and restores.
+function createDraftStepOwner() {
+  let current: TenonFormDraftStep | undefined;
+  return {
+    register(this: void, step: TenonFormDraftStep) {
+      current = step;
+      return () => {
+        if (current === step) {
+          current = undefined;
+        }
+      };
+    },
+    get: () => current,
+  };
+}
+type DraftStepOwner = ReturnType<typeof createDraftStepOwner>;
 
 // Only visibility and labels live here; values and native errors always come from the native store,
 // and server feedback from the form's one shared source.
@@ -227,6 +305,8 @@ function FormScope<Model>({
   // Semantic reset is an explicit view action even when native values and metadata stay equal.
   const [resetOwner] = useState(createResetOwner);
   const [guard] = useState(createGuardState);
+  const [localWork] = useState(createLocalWork);
+  const [draftSteps] = useState(createDraftStepOwner);
   const registerReset = resetOwner.register;
   const [presentations, setPresentations] = useState<ReadonlyMap<string, FieldPresentation>>(
     new Map(),
@@ -392,6 +472,8 @@ function FormScope<Model>({
       submitWithStatus,
       focusErrors,
       revealErrors,
+      registerLocalWork: localWork.register,
+      registerDraftStep: draftSteps.register,
     }),
     [
       form.store,
@@ -413,6 +495,8 @@ function FormScope<Model>({
       submitWithStatus,
       focusErrors,
       revealErrors,
+      localWork,
+      draftSteps,
     ],
   );
   const scopeStyle: CSSProperties & { "--form-control-height": string } = {
@@ -423,10 +507,13 @@ function FormScope<Model>({
     <TenonFormContext.Provider value={scope}>
       {warnWhenUnsavedChanges && (
         <UnsavedChangesOwner
-          store={form.store}
+          form={form}
           warning={warnWhenUnsavedChanges}
           guard={guard}
           hasAnyDraft={hasAnyDraft}
+          subscribeDrafts={subscribeDrafts}
+          localWork={localWork}
+          draftSteps={draftSteps}
           discard={resetForm}
           onSealedChange={onSealedChange}
         />
@@ -494,28 +581,43 @@ function FormScope<Model>({
 // revision and input its interaction revision; it is dirty for a changed value or a control draft
 // until a workflow marks it settled. `affects` and the discard are read at call time, so a new
 // closure never re-registers. Protection ends with the cached session, as every owner's does.
+// Under page tabs, a page form also keeps its input with its tab: it reports itself live while a
+// departure would retain it, stores its changed fields as an accepted retaining departure unmounts
+// it, and replays the tab's draft for its key once when it mounts.
 function UnsavedChangesOwner<Model>({
-  store,
+  form,
   warning,
   guard,
   hasAnyDraft,
+  subscribeDrafts,
+  localWork,
+  draftSteps,
   discard,
   onSealedChange,
 }: {
-  store: TenonFormInstance<Model>["store"];
+  form: TenonFormInstance<Model>;
   warning: TenonFormUnsavedChangesWarning;
   guard: GuardState;
   hasAnyDraft: () => boolean;
+  subscribeDrafts: (listener: () => void) => () => void;
+  localWork: LocalWork;
+  draftSteps: DraftStepOwner;
   discard: () => void;
   onSealedChange: (isSealed: boolean) => void;
 }) {
+  const { store } = form;
   const page = usePageGuardScope();
   const isSealed = usePageGuardIsSealed();
   const queryClient = useQueryClient();
+  const tabs = useOptionalPageTabsStore();
+  const canTabRetain = useContext(TenonFormRetentionContext) && tabs !== undefined;
+  const draftKey = (warning === true ? undefined : warning.draftKey) ?? DEFAULT_DRAFT_KEY;
   const latest = useRef({ warning, discard });
   useLayoutEffect(() => {
     latest.current = { warning, discard };
   });
+  // The form's registration with its tab's drafts, absent outside page tabs or for a duplicate key.
+  const draftForm = useRef<TabDraftForm | undefined>(undefined);
   const owner = useMemo<PageGuardOwner>(() => {
     const readRevision = createRevisionReader(store);
     return {
@@ -538,14 +640,73 @@ function UnsavedChangesOwner<Model>({
         const current = latest.current.warning;
         return current === true || (current.affects?.(target) ?? true);
       },
+      // A control's unfinished text or an upload in progress cannot outlive the mounted form.
+      canRetain: canTabRetain
+        ? () => draftForm.current !== undefined && !hasAnyDraft() && !localWork.isActive()
+        : undefined,
     };
-  }, [store, guard, hasAnyDraft, queryClient]);
+  }, [store, guard, hasAnyDraft, localWork, queryClient, canTabRetain]);
   usePageGuardOwner(owner);
   useLayoutEffect(() => guard.attachSeal(page.isSealed), [guard, page]);
   useLayoutEffect(() => {
     onSealedChange(isSealed);
   }, [isSealed, onSealedChange]);
   useLayoutEffect(() => () => onSealedChange(false), [onSealedChange]);
+  useLayoutEffect(() => {
+    const registration = canTabRetain ? tabs.getState().registerDraftForm(draftKey) : undefined;
+    if (!registration) {
+      return;
+    }
+    draftForm.current = registration;
+    const publish = () => {
+      const state = owner.read();
+      registration.setLive(state.isDirty && !state.isPending && (owner.canRetain?.() ?? false));
+    };
+    publish();
+    const subscription = store.subscribe(publish);
+    const unsubscribers = [
+      subscribeDrafts(publish),
+      localWork.subscribe(publish),
+      guard.subscribe(publish),
+    ];
+    return () => {
+      subscription.unsubscribe();
+      for (const unsubscribe of unsubscribers) {
+        unsubscribe();
+      }
+      // Owner cleanup has run, but the accepted departure still lists this owner as retained.
+      if (page.isRetained(owner) && owner.read().isDirty) {
+        const draft: TabDraft = { fields: readChangedFields(form) };
+        const step = draftSteps.get()?.read();
+        registration.put(step === undefined ? draft : { ...draft, step });
+      }
+      registration.unregister();
+      draftForm.current = undefined;
+    };
+  }, [
+    canTabRetain,
+    tabs,
+    draftKey,
+    owner,
+    store,
+    form,
+    page,
+    guard,
+    subscribeDrafts,
+    localWork,
+    draftSteps,
+  ]);
+  // Fields and a step workflow register in layout effects, so the replay waits for them.
+  useEffect(() => {
+    const draft = draftForm.current?.take();
+    if (!draft) {
+      return;
+    }
+    writeChangedFields(form, draft.fields);
+    if (draft.step !== undefined) {
+      draftSteps.get()?.restore(draft.step);
+    }
+  }, [form, draftSteps, draftKey, canTabRetain]);
   return null;
 }
 

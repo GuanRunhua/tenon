@@ -29,7 +29,8 @@ const DEFAULTS: ProjectDraft = {
 const SAMPLE_WRITE_MS = 400;
 
 // The step-wizard template's card: TenonStepsForm owns steps, actions, busy states and the page
-// guard, so leaving with unsaved input confirms, and its success releases it.
+// guard, so unsaved input stays with the page tab, or leaving confirms without tabs, and its
+// success releases it.
 export function ProjectWizard() {
   const { t } = useTranslation(["demo", "common"]);
   const steps = useRef<TenonStepsFormHandle<{ name: string }>>(null);

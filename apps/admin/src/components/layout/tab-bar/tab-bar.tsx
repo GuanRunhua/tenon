@@ -4,7 +4,12 @@ import { useTranslation } from "react-i18next";
 
 import { useTenonConfig } from "#/components/tenon/tenon-config-provider/hooks/use-tenon-config.ts";
 import { useMediaQuery } from "#/hooks/use-media-query.ts";
-import { useActivePagePath, usePageTabs, usePageTabViews } from "#/hooks/use-page-tabs.ts";
+import {
+  useActivePagePath,
+  usePageTabs,
+  usePageTabsStore,
+  usePageTabViews,
+} from "#/hooks/use-page-tabs.ts";
 import { REDUCED_MOTION_QUERY } from "#/lib/constants/appearance.constants.ts";
 import {
   TAB_PAGE_SCROLL_FRACTION,
@@ -36,6 +41,7 @@ export function TabBar() {
   const config = useTenonConfig();
   const activePath = useActivePagePath();
   const notice = usePageTabs((state) => state.notice);
+  const store = usePageTabsStore();
   const isReducedMotion = useMediaQuery(REDUCED_MOTION_QUERY);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -51,6 +57,9 @@ export function TabBar() {
   });
   const previousTabs = useRef(tabs);
   const activeTitle = tabs.find((tab) => tab.path === activePath)?.title;
+
+  // Drafts stay with their tabs only while the bar shows those tabs; without it, leaving asks.
+  useLayoutEffect(() => store.getState().registerTabBar(), [store]);
 
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;

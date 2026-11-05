@@ -5,7 +5,15 @@ import type {
   ReactFormExtendedApi,
 } from "@tanstack/react-form";
 import { getBy, useSelector } from "@tanstack/react-form";
-import { useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { ComponentProps, ReactNode, Ref, ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -15,6 +23,7 @@ import {
   TenonFormStepContext,
   useTenonFormScope,
 } from "#/components/tenon/tenon-form/hooks/use-tenon-form-scope.ts";
+import type { TenonFormDraftStep } from "#/components/tenon/tenon-form/hooks/use-tenon-form-scope.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import type {
   TenonFormInstance,
@@ -407,6 +416,36 @@ function StepsWorkflow<Model, Result>({
     });
     return () => subscription.unsubscribe();
   }, [form]);
+  // A page tab draft records the shown step and returns to it when the draft replays, skipping the
+  // step checks: the replayed values are the user's own, and nothing is announced or focused.
+  const stepDraft = useRef<TenonFormDraftStep | undefined>(undefined);
+  useLayoutEffect(() => {
+    stepDraft.current = {
+      read: () => (owner.isCompleted() ? undefined : steps[owner.getCurrent()]?.id),
+      restore: (id) => {
+        const target = steps.findIndex((step) => step.id === id);
+        if (target <= 0 || !owner.isMounted() || owner.isPending() || owner.isCompleted()) {
+          return;
+        }
+        owner.move(target);
+        setView((previous) => ({
+          ...previous,
+          current: target,
+          focusHeading: false,
+          completedSteps: Array.from({ length: target }, (_, index) => index),
+        }));
+      },
+    };
+  });
+  const { registerDraftStep } = scope;
+  useLayoutEffect(
+    () =>
+      registerDraftStep({
+        read: () => stepDraft.current?.read(),
+        restore: (id) => stepDraft.current?.restore(id),
+      }),
+    [registerDraftStep],
+  );
   // Synchronous refs close the gap before disabled attributes and portals have rerendered.
   function canNavigate() {
     return owner.isMounted() && !owner.isPending() && !owner.isCompleted() && !config.disabled;

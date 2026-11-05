@@ -1,6 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 
@@ -67,6 +67,28 @@ export function PageGuardProvider({ children }: { children: ReactNode }) {
   );
   const policyFailure = useStore(scope.store, (state) => state.policyFailure);
 
+  // The shown tab's stored drafts, such as a settings section's left for another section, join a
+  // Refresh decision as one owner, so Refresh asks once for them and the live forms; the accepted
+  // refresh drops them as it remounts the page.
+  useLayoutEffect(
+    () =>
+      scope.register({
+        read: () => {
+          const { revision, hasStoredDraft } = tabs.getState().getShownDraftState();
+          return {
+            session: tabs,
+            revision,
+            interactionRevision: 0,
+            isDirty: hasStoredDraft,
+            isPending: false,
+          };
+        },
+        discard: () => tabs.getState().dropShownDrafts(),
+        affects: (target) => target.kind === "refresh",
+      }),
+    [scope, tabs],
+  );
+
   useEffect(() => {
     if (policyFailure !== undefined) {
       const text = getErrorMessage(policyFailure, t);
@@ -102,7 +124,8 @@ export function PageGuardProvider({ children }: { children: ReactNode }) {
     }
 
     const unblock = router.history.block({
-      enableBeforeUnload: scope.hasProtection,
+      // Drafts kept with page tabs live in memory, so a reload or unload loses them too.
+      enableBeforeUnload: () => scope.hasProtection() || tabs.getState().hasDrafts(),
       blockerFn: async ({ currentLocation, nextLocation }) => {
         const request = ++generation;
         if (navigationApproval) {
@@ -115,7 +138,9 @@ export function PageGuardProvider({ children }: { children: ReactNode }) {
           next: getLocation(nextLocation),
         };
         claimPageGuardNavigation(router, target);
-        const approval = await scope.prepare(undefined, target);
+        // Page tabs decide whether this departure keeps retainable input with the shown tab.
+        const departure = tabs.getState().getDeparture(target, nextLocation.state.tabNavigationId);
+        const approval = await scope.prepare(undefined, target, departure);
         if (request !== generation || !approval || !isPageGuardNavigationCurrent(target)) {
           if (approval) {
             scope.finish(approval);

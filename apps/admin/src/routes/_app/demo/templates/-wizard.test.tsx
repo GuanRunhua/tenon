@@ -36,13 +36,21 @@ afterEach(async () => {
   }
   root = undefined;
   router = undefined;
+  // Each test starts with only Home and the wizard's tab, so closing it returns Home.
+  sessionStorage.clear();
   document.body.replaceChildren();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
+// Without page tabs, every departure that drops unsaved input asks, as before tab drafts.
+const ACCOUNT_WITHOUT_TABS = {
+  ...ACCOUNT,
+  preferences: preferencesSchema.parse({ layout: { tabs: false } }),
+};
+
 // The actual generated route inside the signed-in app layout and its shared page guard.
-async function mount() {
+async function mount(account = ACCOUNT) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
@@ -85,7 +93,7 @@ async function mount() {
     isServer: false,
     scrollRestoration: false,
   });
-  setCachedAccount(instance.options.context.queryClient, ACCOUNT);
+  setCachedAccount(instance.options.context.queryClient, account);
   await instance.load();
   root = createRoot(document);
   await act(async () => root?.render(<RouterProvider router={instance} />));
@@ -118,7 +126,24 @@ async function typeName(value: string) {
 }
 
 async function leaveThroughCancel() {
-  await act(async () => control("main a", "Cancel").click());
+  await act(async () => control("main button", "Cancel").click());
+}
+
+const WIZARD_TAB = '[data-page-tab="/demo/templates/wizard"]';
+
+// The open prompt's copy once Cancel has taken focus, as it does before the modal hides its opener.
+async function readPrompt() {
+  await vi.waitFor(() =>
+    expect(document.activeElement).toBe(
+      control('[role="alertdialog"][data-open] button', "Cancel"),
+    ),
+  );
+  const dialog = document.querySelector('[role="alertdialog"][data-open]');
+  return {
+    title: dialog?.querySelector("h2")?.textContent,
+    description: dialog?.querySelector("p")?.textContent,
+    actions: [...(dialog?.querySelectorAll("button") ?? [])].map((button) => button.textContent),
+  };
 }
 
 it("registers the wizard as the Demo menu's third template", () => {
@@ -129,15 +154,56 @@ it("registers the wizard as the Demo menu's third template", () => {
   });
 });
 
-it("leaves a clean wizard through Cancel without asking", async () => {
+it("closes a clean wizard's tab through Cancel without asking", async () => {
   const instance = await mount();
+  await vi.waitFor(() => expect(document.querySelector(WIZARD_TAB)).not.toBeNull());
+  await leaveThroughCancel();
+  await vi.waitFor(() => expect(instance.state.location.pathname).toBe("/"));
+  expect(document.querySelector(WIZARD_TAB)).toBeNull();
+  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+});
+
+it("asks with the named close prompt before Cancel closes a drafted wizard's tab", async () => {
+  const instance = await mount();
+  const input = await typeName("Eastern purchasing");
+  await vi.waitFor(() =>
+    expect(document.querySelector(`${WIZARD_TAB} [data-tab-draft]`)).not.toBeNull(),
+  );
+  await leaveThroughCancel();
+  expect(await readPrompt()).toStrictEqual({
+    title: "Close “New project”?",
+    description: "This tab has unsaved changes. They won't be saved.",
+    actions: ["Cancel", "Close and discard"],
+  });
+  await act(async () => control('[role="alertdialog"][data-open] button', "Cancel").click());
+  await vi.waitFor(() =>
+    expect(document.querySelector('[role="alertdialog"][data-open]')).toBeNull(),
+  );
+  expect(instance.state.location.pathname).toBe("/demo/templates/wizard");
+  expect(document.querySelector(`${WIZARD_TAB} [data-tab-draft]`)).not.toBeNull();
+  expect(document.querySelector('main input[name="name"]')).toBe(input);
+  expect(input.value).toBe("Eastern purchasing");
+
+  await leaveThroughCancel();
+  await readPrompt();
+  await act(async () =>
+    control('[role="alertdialog"][data-open] button', "Close and discard").click(),
+  );
+  await vi.waitFor(() => expect(instance.state.location.pathname).toBe("/"));
+  // The accepted close discards the input, so leaving asks nothing more.
+  expect(document.querySelector('[role="alertdialog"][data-open]')).toBeNull();
+  expect(document.querySelector(WIZARD_TAB)).toBeNull();
+});
+
+it("leaves a clean wizard through Cancel without page tabs, without asking", async () => {
+  const instance = await mount(ACCOUNT_WITHOUT_TABS);
   await leaveThroughCancel();
   await vi.waitFor(() => expect(instance.state.location.pathname).toBe("/demo/templates/detail"));
   expect(document.querySelector('[role="alertdialog"]')).toBeNull();
 });
 
-it("confirms before Cancel discards unsaved input, and keeps it on Keep editing", async () => {
-  const instance = await mount();
+it("confirms before Cancel discards unsaved input without page tabs, and keeps it on Keep editing", async () => {
+  const instance = await mount(ACCOUNT_WITHOUT_TABS);
   const input = await typeName("Eastern purchasing");
   await leaveThroughCancel();
   await vi.waitFor(() =>
@@ -186,7 +252,7 @@ it("requires a name, submits through the steps, and releases the guard on succes
 });
 
 it("starts a fresh wizard from Create another, which protects new input again", async () => {
-  await mount();
+  await mount(ACCOUNT_WITHOUT_TABS);
   await typeName("Eastern purchasing");
   await act(async () => control("main button", "Next").click());
   await vi.waitFor(() =>

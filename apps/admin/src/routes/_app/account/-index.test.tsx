@@ -883,6 +883,25 @@ function menuItem(label: string) {
   return item;
 }
 
+function promptButton(label: string) {
+  const button = [
+    ...document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"][data-open] button'),
+  ].find((element) => element.textContent === label);
+  if (!button) {
+    throw new Error(`Expected the sign-out prompt's ${label}`);
+  }
+  return button;
+}
+
+// A draft kept with the shown tab, as a protected page form stores it when its page is left.
+async function keepTabDraft() {
+  const kept = tabs?.getState().registerDraftForm("kept");
+  await act(async () => {
+    kept?.put({ fields: new Map([["name", "Kept draft"]]) });
+    kept?.unregister();
+  });
+}
+
 it("signs out a dirty Profile with one sign-in page load, clearing tabs and appearance without a leave prompt", async () => {
   const router = await mount(900, "/account?section=profile", [], true);
   await changeName("Unsaved before sign-out");
@@ -924,6 +943,92 @@ it("signs out a dirty Profile with one sign-in page load, clearing tabs and appe
   expect(router.state.location.pathname).toBe("/account");
 });
 
+it("asks before signing out while a page tab holds a draft, and Cancel keeps the session", async () => {
+  const router = await mount(900, "/account?section=profile", [], true);
+  await keepTabDraft();
+  const prompts: boolean[] = [];
+  vi.mocked(startPageLoad).mockImplementation(() => {
+    const unload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+    prompts.push(unload.defaultPrevented);
+  });
+  const signOuts: string[] = [];
+  vi.mocked(fetch).mockImplementation(async (url) => {
+    const path = getRequestPath(url);
+    if (path === "/api/auth/sign-out") {
+      signOuts.push(path);
+      return Response.json({ success: true });
+    }
+    throw new Error("Unexpected request");
+  });
+
+  await openAccountMenu();
+  await act(async () => menuItem("Sign out").click());
+  await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull());
+  const dialog = document.querySelector('[role="alertdialog"][data-open]');
+  expect(dialog?.querySelector("h2")?.textContent).toBe("Sign out?");
+  expect(dialog?.querySelector("p")?.textContent).toBe(
+    "1 tab has unsaved changes. They won't be saved.",
+  );
+  await vi.waitFor(() => expect(document.activeElement).toBe(promptButton("Cancel")));
+  await act(async () => promptButton("Cancel").click());
+  await vi.waitFor(() =>
+    expect(document.querySelector('[role="alertdialog"][data-open]')).toBeNull(),
+  );
+  expect(signOuts).toHaveLength(0);
+  expect(startPageLoad).not.toHaveBeenCalled();
+  expect(getCachedAccount(router.options.context.queryClient)).toStrictEqual(ACCOUNT);
+
+  await openAccountMenu();
+  await act(async () => menuItem("Sign out").click());
+  await vi.waitFor(() => expect(promptButton("Sign out")).toBeDefined());
+  await act(async () => promptButton("Sign out").click());
+  await vi.waitFor(() => expect(startPageLoad).toHaveBeenCalled());
+  expect(vi.mocked(startPageLoad).mock.calls).toStrictEqual([["/sign-in"]]);
+  expect(signOuts).toHaveLength(1);
+  // The session ends before the page load, so the kept draft raises no native leave prompt.
+  expect(prompts).toStrictEqual([false]);
+});
+
+it("shows a sign-out failure after the drafts prompt as a global error message, and keeps it in the menu", async () => {
+  const router = await mount(900, "/account?section=profile", [], true);
+  await keepTabDraft();
+  const signOuts: string[] = [];
+  vi.mocked(fetch).mockImplementation(async (url) => {
+    const path = getRequestPath(url);
+    if (path !== "/api/auth/sign-out") {
+      throw new Error("Unexpected request");
+    }
+    signOuts.push(path);
+    throw new TypeError("Failed to fetch");
+  });
+  const unconfirmed = "We could not confirm the result. Refresh to check before submitting again.";
+
+  await openAccountMenu();
+  await act(async () => menuItem("Sign out").click());
+  await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull());
+  await vi.waitFor(() => expect(document.activeElement).toBe(promptButton("Cancel")));
+  await act(async () => promptButton("Sign out").click());
+
+  // The menu closed for the prompt, so the failure shows as a global message.
+  await vi.waitFor(() =>
+    expect(
+      [...document.querySelectorAll('[data-slot="message"]')].map((item) => item.textContent),
+    ).toStrictEqual([unconfirmed]),
+  );
+  expect(signOuts).toHaveLength(1);
+  expect(startPageLoad).not.toHaveBeenCalled();
+  expect(getCachedAccount(router.options.context.queryClient)).toStrictEqual(ACCOUNT);
+  // The session and its drafts stay.
+  expect(tabs?.getState().draftPaths).toHaveLength(1);
+
+  // Reopening the menu still shows the failure with Reload, since the result is unknown.
+  await openAccountMenu();
+  expect(document.querySelector('[role="menu"] [role="alert"]')?.textContent).toBe(unconfirmed);
+  expect(menuItem("Reload page")).toBeDefined();
+  expect(menuItem("Sign out").hasAttribute("data-disabled")).toBe(true);
+});
+
 it("keeps sign-out failures in the menu, with reload recovery for an unconfirmed one and no page load", async () => {
   const router = await mount();
   let attempts = 0;
@@ -953,6 +1058,7 @@ it("keeps sign-out failures in the menu, with reload recovery for an unconfirmed
   await act(async () => menuItem("Sign out").click());
   await vi.waitFor(() => expect(menuItem("Reload page")).toBeDefined());
   expect(document.querySelector('[role="menu"] [role="alert"]')).not.toBeNull();
+  expect(document.querySelector('[data-slot="message"]')).toBeNull();
   expect(menuItem("Sign out").hasAttribute("data-disabled")).toBe(true);
   expect(attempts).toBe(2);
   expect(startPageLoad).not.toHaveBeenCalled();

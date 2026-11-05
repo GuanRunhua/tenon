@@ -586,6 +586,62 @@ it("keeps shared discard focus when the actual tab menu completes its close", as
   }
 });
 
+it("keeps the named close prompt's focus when the actual tab menu completes its close", async () => {
+  const fixture = await mountOwners(false, true);
+  // A live draft on the shown tab, as a retainable protected form reports one under the tab bar
+  // that holds the actual menu.
+  const unregisterTabBar = fixture.store.getState().registerTabBar();
+  const seeded = fixture.store.getState().registerDraftForm("seeded");
+  await act(async () => seeded?.setLive(true));
+  const opener = document.querySelector("[data-tab-activate]");
+  if (!(opener instanceof HTMLButtonElement)) {
+    throw new Error("Expected actual native menu opener");
+  }
+  await act(async () => {
+    opener.focus();
+    opener.dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }),
+    );
+  });
+  await settle(() => expect(document.querySelector('[role="menu"][data-open]')).not.toBeNull());
+  const close = [...document.querySelectorAll('[role="menuitem"]')].find(
+    (element) => element.textContent === "Close",
+  );
+  if (!(close instanceof HTMLElement)) {
+    throw new Error("Expected native tab Close item");
+  }
+  const stolenWhilePromptOpen: Element[] = [];
+  function recordFocus(event: FocusEvent) {
+    if (event.target instanceof Element && event.target === opener && openPrompts().length > 0) {
+      stolenWhilePromptOpen.push(event.target);
+    }
+  }
+  function cancel() {
+    return [...(openPrompts()[0]?.querySelectorAll("button") ?? [])].find(
+      (element) => element.textContent === "Cancel",
+    );
+  }
+  document.addEventListener("focusin", recordFocus);
+  try {
+    await act(async () => {
+      close.focus();
+      close.click();
+    });
+    await fixture.menuClosed;
+    await settle(() => expect(document.querySelector('[role="menu"]')).toBeNull());
+    expect(openPrompts()).toHaveLength(1);
+    expect(openPrompts()[0]?.querySelector("h2")?.textContent).toBe("Close “System”?");
+    expect(stolenWhilePromptOpen).toStrictEqual([]);
+    expect(document.activeElement).toBe(cancel());
+  } finally {
+    document.removeEventListener("focusin", recordFocus);
+    await act(async () => cancel()?.click());
+    seeded?.unregister();
+    unregisterTabBar();
+  }
+  expect(fixture.store.getState().tabs.map((tab) => tab.path)).toContain(PATH);
+});
+
 it("commits all three native resets only after Router accepts, once, while retaining foreign query/hash", async () => {
   const fixture = await mountOwners();
   for (const name of ["table-a", "table-b", "ordinary-form"]) {

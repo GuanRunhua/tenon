@@ -361,7 +361,16 @@
     "scrollRight": "Scroll tabs right",
     "closed": "Pages closed: {{count}}.",
     "moved": "Moved {{title}} to position {{position}} of {{count}}.",
-    "refreshed": "Refreshed {{title}}."
+    "refreshed": "Refreshed {{title}}.",
+    "closeDraft": {
+      "titleOne": "Close “{{title}}”?",
+      "descriptionOne": "This tab has unsaved changes. They won't be saved.",
+      "titleMany": "Close {{count}} tabs?",
+      "descriptionMany_one": "{{titles}} has unsaved changes. They won't be saved.",
+      "descriptionMany_other": "{{titles}} have unsaved changes. They won't be saved.",
+      "quoted": "“{{title}}”",
+      "confirm": "Close and discard"
+    }
   },
   "lists": {
     "search": "Search",
@@ -467,6 +476,12 @@
   "discard": {
     "title": "Discard changes?",
     "description": "What you've entered won't be saved."
+  },
+  "signOutDraft": {
+    "title": "Sign out?",
+    "description_one": "{{count}} tab has unsaved changes. They won't be saved.",
+    "description_other": "{{count}} tabs have unsaved changes. They won't be saved.",
+    "confirm": "Sign out"
   },
   "credentials": {
     "url": "Sign-in URL",

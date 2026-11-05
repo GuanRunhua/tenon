@@ -12,7 +12,15 @@ import type {
 } from "@tanstack/react-form";
 import { useSelector } from "@tanstack/react-form";
 import type { QueryKey } from "@tanstack/react-query";
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -1558,6 +1566,15 @@ export function useTenonFormFields<
         getMeta: () => form.getFieldMeta(name),
         setMeta: (updater) => form.setFieldMeta(name, updater),
       });
+      // Queued, uploading or failed attempts exist only in this mounted control, so a page tab
+      // cannot keep them: while any remain, leaving the page asks.
+      const { registerLocalWork } = useTenonFormScope(form.store);
+      const { queue } = controller;
+      const hasQueuedWork = queue.getItems().length > 0;
+      useLayoutEffect(
+        () => (hasQueuedWork ? registerLocalWork(() => queue.getItems().length > 0) : undefined),
+        [registerLocalWork, queue, hasQueuedWork],
+      );
       return (
         <TenonFormItem
           {...item}

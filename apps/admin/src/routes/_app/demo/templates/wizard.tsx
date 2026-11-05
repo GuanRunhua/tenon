@@ -1,9 +1,10 @@
 import { RiListOrdered2 } from "@remixicon/react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { PageContainer } from "#/components/layout/page-container/page-container.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { useCloseShownPage } from "#/hooks/use-page-tabs.ts";
 
 import { ProjectWizard } from "./-components/project-wizard/project-wizard.tsx";
 
@@ -16,10 +17,13 @@ export const Route = createFileRoute("/_app/demo/templates/wizard")({
   component: WizardTemplatePage,
 });
 
-// The step-wizard template on a sample project. Cancel is ordinary navigation, so the page guard
-// confirms it like any other departure while the wizard holds unsaved input.
+// The step-wizard template on a sample project. Cancel abandons the wizard: while page tabs show,
+// it closes the wizard's tab, and the named close prompt asks for unsaved input; without them it
+// returns to the detail template, and the page guard asks.
 function WizardTemplatePage() {
   const { t } = useTranslation(["demo"]);
+  const navigate = useNavigate();
+  const closeShownPage = useCloseShownPage();
   return (
     <PageContainer
       header={{
@@ -29,8 +33,11 @@ function WizardTemplatePage() {
           <Button
             type="button"
             variant="outline"
-            nativeButton={false}
-            render={<Link to="/demo/templates/detail" />}
+            onClick={() =>
+              closeShownPage(() => {
+                void navigate({ to: "/demo/templates/detail" });
+              })
+            }
           >
             {t("templatesDemo.wizard.cancel")}
           </Button>

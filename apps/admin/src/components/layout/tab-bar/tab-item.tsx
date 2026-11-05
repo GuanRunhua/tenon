@@ -52,6 +52,8 @@ export function TabItem({
   const isBusy = usePageTabs((state) => state.isBusy);
   const activateTab = usePageTabs((state) => state.activateTab);
   const closeTabs = usePageTabs((state) => state.closeTabs);
+  // A stored or live draft marks the tab with a primary dot.
+  const hasDraft = usePageTabs((state) => state.draftPaths.includes(path));
   const isReducedMotion = useMediaQuery(REDUCED_MOTION_QUERY);
   const isPresent = useIsPresent();
   // Motion's public presence context marks children rendered with the bar's AnimatePresence, which
@@ -88,12 +90,19 @@ export function TabItem({
       const style = getComputedStyle(activate);
       const icon = activate.querySelector("svg");
       const iconWidth = icon ? icon.getBoundingClientRect().width + parseFloat(style.columnGap) : 0;
+      const dot = activate.querySelector("[data-tab-draft]");
+      const dotWidth = dot
+        ? dot.getBoundingClientRect().width +
+          (parseFloat(getComputedStyle(dot).marginInlineEnd) || 0) +
+          (parseFloat(style.columnGap) || 0)
+        : 0;
       const controlWidth = closeRef.current?.getBoundingClientRect().width ?? 0;
       const natural =
         Math.ceil(measure.getBoundingClientRect().width) +
         parseFloat(style.paddingLeft) +
         parseFloat(style.paddingRight) +
         iconWidth +
+        dotWidth +
         controlWidth;
       const minimum = Math.max(TAB_MIN_WIDTH, parseFloat(style.minWidth) + controlWidth);
       const next = Math.min(config.layout.tabMaxWidth, Math.max(minimum, natural));
@@ -111,6 +120,7 @@ export function TabItem({
   }, [
     config.layout.tabMaxWidth,
     title,
+    hasDraft,
     config.tokens.typography.fontFamily,
     config.tokens.typography.rootFontSizePx,
   ]);
@@ -239,6 +249,7 @@ export function TabItem({
               }}
             >
               {isHome && <RiHome4Line aria-hidden="true" className="size-4 shrink-0" />}
+              {hasDraft && <span aria-hidden="true" className="page-tab-draft" data-tab-draft="" />}
               <span className="grid min-w-0 flex-1" aria-hidden="true">
                 <AnimatePresence initial={false}>
                   <m.span

@@ -46,8 +46,14 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+// Without page tabs, every departure that drops unsaved input asks, as before tab drafts.
+const ACCOUNT_WITHOUT_TABS = {
+  ...ACCOUNT,
+  preferences: preferencesSchema.parse({ layout: { tabs: false } }),
+};
+
 // The actual generated route inside the signed-in app layout, at a card width the test chooses.
-async function mount(href: string, width = 1200) {
+async function mount(href: string, width = 1200, account = ACCOUNT) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
@@ -90,7 +96,7 @@ async function mount(href: string, width = 1200) {
     isServer: false,
     scrollRestoration: false,
   });
-  setCachedAccount(instance.options.context.queryClient, ACCOUNT);
+  setCachedAccount(instance.options.context.queryClient, account);
   await instance.load();
   root = createRoot(document);
   await act(async () => root?.render(<RouterProvider router={instance} />));
@@ -232,8 +238,8 @@ it("opens a section from the compact list and returns to the list through Back",
   expect(nav?.hasAttribute("hidden")).toBe(false);
 });
 
-it("confirms before another section discards the General draft, and keeps it on Keep editing", async () => {
-  const instance = await mount("/demo/templates/settings");
+it("confirms before another section discards the General draft without page tabs, and keeps it on Keep editing", async () => {
+  const instance = await mount("/demo/templates/settings", 1200, ACCOUNT_WITHOUT_TABS);
   const input = await typeName("Eastern branch");
   // General is already the shown section, so its own link keeps the draft without asking.
   await act(async () => sectionLink("General").click());
@@ -266,4 +272,25 @@ it("confirms before another section discards the General draft, and keeps it on 
     ),
   );
   expect(document.querySelector('[role="alertdialog"][data-open]')).toBeNull();
+});
+
+it("keeps the General draft with its page tab when another section opens, and restores it", async () => {
+  const instance = await mount("/demo/templates/settings");
+  await typeName("Eastern branch");
+  await act(async () => sectionLink("Notifications").click());
+  await vi.waitFor(() =>
+    expect(instance.state.location.search).toHaveProperty("section", "notifications"),
+  );
+  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+  expect(document.querySelector('main input[name="name"]')).toBeNull();
+  expect(
+    document.querySelector('[data-page-tab="/demo/templates/settings"] [data-tab-draft]'),
+  ).not.toBeNull();
+  await act(async () => sectionLink("General").click());
+  await vi.waitFor(() =>
+    expect(document.querySelector<HTMLInputElement>('main input[name="name"]')?.value).toBe(
+      "Eastern branch",
+    ),
+  );
+  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
 });

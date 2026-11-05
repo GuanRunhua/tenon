@@ -1993,3 +1993,50 @@ it("covers real search options with the shared absolute coarse floor at root14 w
     expect(fixture.router.state.resolvedLocation?.pathname).toBe("/settings/detail"),
   );
 });
+
+it("marks stored and live drafts with a decorative dot before the title in every tab style", async () => {
+  const fixture = await mountFrame();
+  const store = fixture.tabs();
+  // A live draft: the shown page holds a dirty form that leaving would retain.
+  const live = store.getState().registerDraftForm("form");
+  await act(async () => live?.setLive(true));
+  // A stored draft, kept with the Roles tab after its page was left.
+  await act(async () => fixture.router.navigate({ href: "/roles" }));
+  await vi.waitFor(() =>
+    expect(fixture.container.querySelector('[data-page-tab="/roles"]')).not.toBeNull(),
+  );
+  const stored = store.getState().registerDraftForm("form");
+  await act(async () => {
+    stored?.put({ fields: new Map([["name", "Roles draft"]]) });
+    stored?.unregister();
+  });
+  expect(stored?.path).toBe("/roles");
+  function dot(path: string) {
+    return fixture.container.querySelector(`[data-page-tab="${path}"] [data-tab-draft]`);
+  }
+  const styles = ["browser", "solid", "underline"] as const;
+  expect(styles).toHaveLength(3);
+  for (const tabStyle of styles) {
+    await fixture.setLayout({ tabStyle });
+    for (const [path, title] of [
+      ["/users", "Users"],
+      ["/roles", "System"],
+    ] as const) {
+      const mark = dot(path);
+      expect({ tabStyle, path, hasDot: mark !== null }).toStrictEqual({
+        tabStyle,
+        path,
+        hasDot: true,
+      });
+      expect(mark?.getAttribute("aria-hidden")).toBe("true");
+      expect(mark?.className).toBe("page-tab-draft");
+      // The dot precedes the title inside the activation control, whose name stays the title.
+      expect(mark?.parentElement?.getAttribute("aria-label")).toBe(title);
+      expect(mark?.nextElementSibling?.textContent).toBe(title);
+    }
+    expect(dot("/")).toBeNull();
+  }
+  await act(async () => live?.setLive(false));
+  expect(dot("/users")).toBeNull();
+  expect(dot("/roles")).not.toBeNull();
+});

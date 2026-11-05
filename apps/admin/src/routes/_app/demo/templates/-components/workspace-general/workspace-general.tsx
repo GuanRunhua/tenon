@@ -28,7 +28,7 @@ const GENERAL_UNSAVED_CHANGES = {
 } satisfies TenonFormUnsavedChangesWarning;
 
 // The settings sample's form section; Save only establishes the new baseline locally. Leaving the
-// section with unsaved input confirms first.
+// section with unsaved input keeps it with the page tab, or confirms first without page tabs.
 export function WorkspaceGeneral() {
   const { t } = useTranslation(["demo"]);
   const [defaults] = useState<WorkspaceGeneral>(() => ({

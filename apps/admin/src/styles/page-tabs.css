@@ -146,6 +146,25 @@
 .page-tab:not([data-page-tab="/"]) .page-tab-activate {
   cursor: grab;
 }
+/* A tab with unsaved input shows a 6px primary dot before its title, 7px from it: a state mark
+   that a bold title cannot turn into a bullet. */
+.page-tab-draft {
+  display: inline-block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 1px;
+  border-radius: 50%;
+  background: var(--primary);
+  vertical-align: middle;
+}
+/* Forced colours drop the dot's fill, so it repaints in the system text colour. */
+@media (forced-colors: active) {
+  .page-tab-draft {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
 .page-tab-close {
   display: grid;
   flex: none;
@@ -236,6 +255,9 @@
     padding-inline: 10px;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .page-tab-overlay-label .page-tab-draft {
+    margin-inline-end: 7px;
   }
   .page-tab-overlay-close {
     display: grid;

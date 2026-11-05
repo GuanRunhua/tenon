@@ -1,6 +1,7 @@
 import { createStore } from "zustand";
 
 import type {
+  PageGuardDeparture,
   PageGuardOwner,
   PageGuardPolicy,
   PageGuardState,
@@ -8,11 +9,15 @@ import type {
 } from "#/lib/types/page-guard.types.ts";
 
 type Approval = {
-  entries: { owner: PageGuardOwner; state: PageGuardState }[];
+  // A retained entry keeps its input with its page tab: it is neither asked about nor discarded.
+  entries: { owner: PageGuardOwner; state: PageGuardState; isRetained: boolean }[];
   cancelled: PromiseWithResolvers<boolean>;
   abort: AbortController;
   isConfirming: boolean;
 };
+
+// Every target but a page-tab navigation discards dirty input after asking.
+const ASK_EVERY_OWNER: PageGuardDeparture = { canRetain: false, isDiscardAccepted: false };
 
 // One cooperative owner coordinates decisions without duplicating native Form state.
 export function createPageGuardScope(
@@ -66,8 +71,14 @@ export function createPageGuardScope(
     );
   }
 
-  // Confirm once, await nonmutating policies, then revalidate and seal synchronously.
-  async function prepare(owner?: PageGuardOwner, target: PageGuardTarget = { kind: "local" }) {
+  // Confirm once, await nonmutating policies, then revalidate and seal synchronously. A page-tab
+  // departure lets retainable dirty owners keep their input, or reports that a tab close already
+  // accepted discarding it; pending owners refuse either way.
+  async function prepare(
+    owner?: PageGuardOwner,
+    target: PageGuardTarget = { kind: "local" },
+    departure: PageGuardDeparture = ASK_EVERY_OWNER,
+  ) {
     if (accepted) {
       return undefined;
     }
@@ -80,7 +91,18 @@ export function createPageGuardScope(
       owner ? entry === owner : entry.affects?.(target) !== false,
     );
     const approval: Approval = {
-      entries: selected.map((entry) => ({ owner: entry, state: entry.read() })),
+      entries: selected.map((entry) => {
+        const state = entry.read();
+        return {
+          owner: entry,
+          state,
+          isRetained:
+            departure.canRetain &&
+            state.isDirty &&
+            !state.isPending &&
+            (entry.canRetain?.() ?? false),
+        };
+      }),
       cancelled: Promise.withResolvers<boolean>(),
       abort: new AbortController(),
       isConfirming: false,
@@ -99,7 +121,12 @@ export function createPageGuardScope(
       retire();
       return undefined;
     }
-    const dirty = approval.entries.filter(({ state }) => state.isDirty);
+    const dirty = approval.entries.filter(
+      ({ owner: entry, state, isRetained }) =>
+        state.isDirty &&
+        !isRetained &&
+        !(departure.isDiscardAccepted && (entry.canRetain?.() ?? false)),
+    );
     try {
       let confirmed = true;
       if (dirty.length > 0) {
@@ -166,8 +193,8 @@ export function createPageGuardScope(
     if (!accept(approval)) {
       return false;
     }
-    for (const { owner, state } of approval.entries) {
-      if (state.isDirty) {
+    for (const { owner, state, isRetained } of approval.entries) {
+      if (state.isDirty && !isRetained) {
         owner.discard();
       }
     }
@@ -177,6 +204,9 @@ export function createPageGuardScope(
   return {
     store,
     isSealed: () => store.getState().isSealed,
+    // Whether the accepted departure keeps this owner's input with its tab, read as it unmounts.
+    isRetained: (owner: PageGuardOwner) =>
+      accepted?.entries.some((entry) => entry.owner === owner && entry.isRetained) ?? false,
     // Native menu cleanup can run before the confirmation popup mounts.
     isConfirming: () => current?.isConfirming ?? false,
     register(owner: PageGuardOwner) {

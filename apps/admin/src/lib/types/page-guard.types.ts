@@ -25,7 +25,14 @@ export type PageGuardOwner = {
   read: () => PageGuardState;
   discard: () => void;
   affects?: (target: PageGuardTarget) => boolean;
+  // Whether its unsaved input can stay with its page tab right now instead of being discarded.
+  // Owners without it, such as overlays and hand-built owners, always ask.
+  canRetain?: () => boolean;
 };
+
+// How page tabs treat one navigation: whether a dirty owner that can retain its input keeps it
+// with its tab, and whether closing that tab has already accepted discarding such input.
+export type PageGuardDeparture = { canRetain: boolean; isDiscardAccepted: boolean };
 
 export type PageGuardPolicy = (target: PageGuardTarget, signal: AbortSignal) => Promise<boolean>;
 

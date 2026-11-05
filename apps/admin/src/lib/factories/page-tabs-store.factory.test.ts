@@ -29,6 +29,7 @@ const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
 };
 const A = { path: "/__tabs-store/a", href: "/__tabs-store/a" };
 const B = { path: "/__tabs-store/b", href: "/__tabs-store/b?page=2" };
+const C = { path: "/__tabs-store/c", href: "/__tabs-store/c" };
 const cleanups: (() => void)[] = [];
 let storage: Map<string, string>;
 
@@ -274,4 +275,218 @@ it("runs cooperative guards before data preparation and releases their token aft
   expect(invalidate).not.toHaveBeenCalled();
   expect(store.getState().refreshEpoch).toBe(0);
   unregister();
+});
+
+// A draft as a protected form stores it: changed fields by path and an optional wizard step.
+function draftOf(name: string, step?: string) {
+  return step === undefined
+    ? { fields: new Map([["name", name]]) }
+    : { fields: new Map([["name", name]]), step };
+}
+
+it("keeps drafts in memory per tab and form key, each taken once by its own form", async () => {
+  const { router, store, attach } = await createStore();
+  attach();
+  const general = store.getState().registerDraftForm("general");
+  const notes = store.getState().registerDraftForm("notes");
+  general?.put(draftOf("General draft"));
+  notes?.put(draftOf("Notes draft", "second"));
+  general?.unregister();
+  notes?.unregister();
+  expect(store.getState().draftPaths).toStrictEqual([A.path]);
+  expect(store.getState().hasDrafts()).toBe(true);
+  expect([...storage.keys()]).toStrictEqual([TABS_STORAGE_KEY]);
+  expect(storage.get(TABS_STORAGE_KEY)).not.toContain("draft");
+
+  await router.navigate({ href: B.href });
+  const other = store.getState().registerDraftForm("general");
+  expect(other?.path).toBe(B.path);
+  expect(other?.take()).toBeUndefined();
+  other?.put(draftOf("Other tab"));
+  other?.unregister();
+  expect([...store.getState().draftPaths].sort()).toStrictEqual([A.path, B.path]);
+
+  await router.navigate({ href: A.href });
+  const returning = store.getState().registerDraftForm("notes");
+  expect(returning?.take()).toStrictEqual(draftOf("Notes draft", "second"));
+  expect(returning?.take()).toBeUndefined();
+  returning?.unregister();
+  const generalAgain = store.getState().registerDraftForm("general");
+  expect(generalAgain?.take()).toStrictEqual(draftOf("General draft"));
+  generalAgain?.unregister();
+  expect(store.getState().draftPaths).toStrictEqual([B.path]);
+});
+
+it("marks a live draft while its form is registered and ignores a page without a tab", async () => {
+  const { router, store, attach } = await createStore([A]);
+  attach();
+  cleanups.push(store.getState().registerTabBar());
+  const live = store.getState().registerDraftForm("form");
+  live?.setLive(true);
+  expect(store.getState().draftPaths).toStrictEqual([A.path]);
+  live?.setLive(false);
+  expect(store.getState().draftPaths).toStrictEqual([]);
+  live?.setLive(true);
+  live?.unregister();
+  expect(store.getState().draftPaths).toStrictEqual([]);
+  expect(store.getState().hasDrafts()).toBe(false);
+
+  // The page has no tab in this session yet, so a draft has nothing to return to.
+  await router.navigate({ href: "/__tabs-store/untabbed" });
+  const untabbed = store.getState().registerDraftForm("form");
+  untabbed?.put(draftOf("Lost"));
+  untabbed?.unregister();
+  expect(store.getState().draftPaths).toStrictEqual([]);
+});
+
+it("counts a live form only while the tab bar shows its open tab, as leaving would retain it", async () => {
+  const { router, store, attach } = await createStore([A]);
+  attach();
+  const live = store.getState().registerDraftForm("form");
+  live?.setLive(true);
+  // Without a tab bar, as on phones, leaving asks instead: no dot, no unload or sign-out draft.
+  expect(store.getState().draftPaths).toStrictEqual([]);
+  expect(store.getState().hasDrafts()).toBe(false);
+  await expect(store.getState().confirmSignOut()).resolves.toBe(true);
+  expect(store.getState().prompt).toBeUndefined();
+  expect(store.getState().hasTabBar()).toBe(false);
+  const unregisterTabBar = store.getState().registerTabBar();
+  expect(store.getState().hasTabBar()).toBe(true);
+  expect(store.getState().draftPaths).toStrictEqual([A.path]);
+  unregisterTabBar();
+  expect(store.getState().hasTabBar()).toBe(false);
+  expect(store.getState().draftPaths).toStrictEqual([]);
+  live?.unregister();
+
+  // A page whose tab has not opened yet is marked once it opens.
+  cleanups.push(store.getState().registerTabBar());
+  await router.navigate({ href: C.href });
+  const opening = store.getState().registerDraftForm("form");
+  opening?.setLive(true);
+  expect(store.getState().draftPaths).toStrictEqual([]);
+  store.getState().openTab(C);
+  expect(store.getState().draftPaths).toStrictEqual([C.path]);
+  opening?.unregister();
+  expect(store.getState().draftPaths).toStrictEqual([]);
+});
+
+it("fails in development when two mounted forms on one tab share a draft key", async () => {
+  const { store } = await createStore();
+  const first = store.getState().registerDraftForm("form");
+  expect(() => store.getState().registerDraftForm("form")).toThrow(
+    'Two mounted protected forms on /__tabs-store/a share the draft key "form"',
+  );
+  expect(store.getState().registerDraftForm("other")).toBeDefined();
+  first?.unregister();
+  expect(store.getState().registerDraftForm("form")).toBeDefined();
+});
+
+it("asks once before closing drafted tabs, keeps everything on Cancel and drops only the closed drafts", async () => {
+  const { router, store, attach } = await createStore([A, B, { path: C.path, href: C.href }]);
+  attach();
+  await router.navigate({ href: B.href });
+  const drafted = store.getState().registerDraftForm("form");
+  drafted?.put(draftOf("B draft"));
+  drafted?.unregister();
+  await router.navigate({ href: C.href });
+  const other = store.getState().registerDraftForm("form");
+  other?.put(draftOf("C draft"));
+  other?.unregister();
+  await router.navigate({ href: A.href });
+  store.getState().reportTitle(A.path, "Alpha");
+
+  const cancelled = store.getState().closeTabs(B.path, "one");
+  expect(store.getState().prompt).toStrictEqual({
+    kind: "close",
+    count: 1,
+    titles: [router.options.context.i18n.t("navigation.systemGroup")],
+  });
+  expect(store.getState().isConfirming()).toBe(true);
+  store.getState().answerPrompt(false);
+  await cancelled;
+  expect(store.getState().prompt).toBeUndefined();
+  expect(paths(store.getState().tabs)).toStrictEqual(["/", A.path, B.path, C.path]);
+  expect([...store.getState().draftPaths].sort()).toStrictEqual([B.path, C.path]);
+
+  const closing = store.getState().closeTabs(A.path, "others");
+  expect(store.getState().prompt).toMatchObject({ kind: "close", count: 2 });
+  store.getState().answerPrompt(true);
+  await closing;
+  expect(paths(store.getState().tabs)).toStrictEqual(["/", A.path]);
+  expect(store.getState().draftPaths).toStrictEqual([]);
+  expect(store.getState().notice).toMatchObject({ kind: "closed", count: 2 });
+});
+
+it("closes tabs without drafts as before, without a prompt", async () => {
+  const { store, attach } = await createStore();
+  attach();
+  await store.getState().closeTabs(B.path, "one");
+  expect(store.getState().prompt).toBeUndefined();
+  expect(paths(store.getState().tabs)).toStrictEqual(["/", A.path]);
+});
+
+it("confirms discarding a background tab's draft before refreshing it, and drops it on Discard", async () => {
+  const { router, store, attach } = await createStore();
+  attach();
+  await router.navigate({ href: B.href });
+  const form = store.getState().registerDraftForm("form");
+  form?.put(draftOf("B draft"));
+  form?.unregister();
+  await router.navigate({ href: A.href });
+  const navigate = vi.spyOn(router, "navigate");
+
+  const kept = store.getState().refreshTab(B.path);
+  expect(store.getState().prompt).toStrictEqual({ kind: "discard" });
+  store.getState().answerPrompt(false);
+  await kept;
+  expect(navigate).not.toHaveBeenCalled();
+  expect(store.getState().draftPaths).toStrictEqual([B.path]);
+  expect(store.getState().refreshEpoch).toBe(0);
+
+  const refreshing = store.getState().refreshTab(B.path);
+  store.getState().answerPrompt(true);
+  await refreshing;
+  expect(router.state.resolvedLocation?.href).toBe(B.href);
+  expect(store.getState().draftPaths).toStrictEqual([]);
+  expect(store.getState().refreshEpoch).toBe(1);
+});
+
+it("asks before signing out while a draft exists and goes ahead at once without one", async () => {
+  const { store, attach } = await createStore();
+  attach();
+  await expect(store.getState().confirmSignOut()).resolves.toBe(true);
+  expect(store.getState().prompt).toBeUndefined();
+
+  cleanups.push(store.getState().registerTabBar());
+  const form = store.getState().registerDraftForm("form");
+  form?.setLive(true);
+  const declined = store.getState().confirmSignOut();
+  expect(store.getState().prompt).toStrictEqual({ kind: "signOut", count: 1 });
+  store.getState().answerPrompt(false);
+  await expect(declined).resolves.toBe(false);
+  const accepted = store.getState().confirmSignOut();
+  store.getState().answerPrompt(true);
+  await expect(accepted).resolves.toBe(true);
+});
+
+it("retains only while a tab bar is shown and the navigation keeps the shown tab open", async () => {
+  const { router, store } = await createStore();
+  const parse = (href: string) => {
+    const pathname = new URL(href, "http://localhost").pathname;
+    const [, , route] = router.getMatchedRoutes(pathname);
+    return { href, pathname, routeId: route?.id ?? "__notFound__", search: {} };
+  };
+  const target = { kind: "navigation" as const, current: parse(A.href), next: parse(B.href) };
+  expect(store.getState().getDeparture(target, undefined)).toStrictEqual({
+    canRetain: false,
+    isDiscardAccepted: false,
+  });
+  const unregister = store.getState().registerTabBar();
+  expect(store.getState().getDeparture(target, undefined).canRetain).toBe(true);
+  expect(store.getState().getDeparture({ kind: "refresh" }, undefined).canRetain).toBe(false);
+  expect(
+    store.getState().getDeparture({ ...target, next: parse("/sign-in") }, undefined).canRetain,
+  ).toBe(false);
+  unregister();
+  expect(store.getState().getDeparture(target, undefined).canRetain).toBe(false);
 });
