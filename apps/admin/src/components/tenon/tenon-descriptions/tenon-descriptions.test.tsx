@@ -135,12 +135,9 @@ it("renders a dl of dt/dd groups whose values share the table value presentation
     ITEMS.map((item) => item.label),
   );
   expect(values[0]?.textContent).toBe("Lin Mei");
-  expect(values[0]?.querySelector(".truncate")).toBeNull();
+  // Values wrap rather than truncate, so they carry no hover title.
+  expect(values[0]?.querySelector("[title]")).toBeNull();
   expect(values[1]?.querySelector("button")?.getAttribute("aria-label")).toBe("Copy Email");
-  // Rows holding a button grow on coarse pointers, so its 44px target stays within the row.
-  expect(
-    groups.every((group) => group.className.includes("pointer-coarse:has-[button]:py-3")),
-  ).toBe(true);
   expect(values[2]?.querySelector('[data-slot="badge"]')?.textContent).toBe("Loading…");
   expect(values[3]?.textContent).toBe("Operations · Auditor");
   expect(values[4]?.querySelector("time")?.textContent).toBe("Mar 3, 2026, 09:15 AM");
@@ -150,7 +147,7 @@ it("renders a dl of dt/dd groups whose values share the table value presentation
   expect(values[7]?.querySelector('[aria-hidden="true"]')?.textContent).toBe("—");
 });
 
-it("lets an empty override replace the dash and its announcement, keeps render for non-member keys and marks mono values", async () => {
+it("lets an empty override replace the dash and its announcement and keeps render for non-member keys", async () => {
   width = 448;
   const list = await mount(
     <TenonDescriptions
@@ -164,14 +161,11 @@ it("lets an empty override replace the dash and its announcement, keeps render f
     />,
   );
   const values = items(list).map((group) => group.querySelector("dd"));
-  // "Not recorded" is the whole announcement, in the label's type rather than the value's mono.
+  // "Not recorded" is the whole announcement.
   expect(values[0]?.textContent).toBe("Not recorded");
   expect(values[0]?.querySelector(".sr-only")).toBeNull();
-  expect(values[0]?.className).not.toContain("font-mono");
   expect(values[1]?.textContent).toBe("—Empty");
   expect(values[2]?.textContent).toBe("Lin Mei (pending)");
-  expect(values[3]?.className).toContain("font-mono");
-  expect(values[2]?.className).not.toContain("font-mono");
 });
 
 it("drops automatic columns below 20rem cells and stacks labels in a narrow block", async () => {
@@ -183,32 +177,17 @@ it("drops automatic columns below 20rem cells and stacks labels in a narrow bloc
     "repeat(3, min(72px, calc((100% - 3rem) / 3 * 0.4)) minmax(0, 1fr))",
   );
   const groups = items(list);
-  // Three per row: the first row draws no hairline; Notes spans its three label/value pairs.
-  expect(groups.map((group) => group.classList.contains("border-t-0"))).toStrictEqual([
-    true,
-    true,
-    true,
-    false,
-    false,
-    false,
-    false,
-    false,
-  ]);
+  // Three per row: Notes spans its three label/value pairs.
   expect(groups[7]?.style.gridColumn).toBe("span 6");
-  expect(groups[0]?.classList.contains("grid-cols-subgrid")).toBe(true);
-  expect(groups[0]?.querySelector("dd")?.className).toContain("-ms-3");
   await resize(800);
   expect(list.dataset.columns).toBe("2");
   expect(groups[7]?.style.gridColumn).toBe("span 4");
-  expect(groups.filter((group) => group.classList.contains("border-t-0"))).toHaveLength(2);
   await resize(320);
   expect(list.dataset.columns).toBe("1");
   expect(list.hasAttribute("data-stacked")).toBe(false);
   await resize(319);
   expect(list.dataset.stacked).toBe("true");
   expect(list.style.gridTemplateColumns).toBe("repeat(1, minmax(0, 1fr))");
-  expect(groups[0]?.classList.contains("grid-cols-subgrid")).toBe(false);
-  expect(groups[0]?.querySelector("dd")?.className).not.toContain("-ms-3");
   expect(groups[7]?.style.gridColumn).toBe("span 1");
 });
 
@@ -250,9 +229,7 @@ it("fixes the label track with labelWidth and stacks vertical blocks and items a
     />,
   );
   expect(list.style.gridTemplateColumns).toBe("repeat(1, 10rem minmax(0, 1fr))");
-  const [name, notes] = items(list);
-  expect(name?.classList.contains("grid-cols-subgrid")).toBe(true);
-  expect(notes?.classList.contains("grid-cols-subgrid")).toBe(false);
+  const [, notes] = items(list);
   expect(notes?.style.gridColumn).toBe("span 2");
   await act(async () =>
     root?.render(
@@ -274,11 +251,6 @@ it("fixes the label track with labelWidth and stacks vertical blocks and items a
   expect(list.style.gridTemplateColumns).toBe(
     "repeat(2, min(40px, calc((100% - 1.5rem) / 2 * 0.4)) minmax(0, 1fr))",
   );
-  expect(items(list).map((group) => group.classList.contains("grid-cols-subgrid"))).toStrictEqual([
-    false,
-    false,
-    true,
-  ]);
   await act(async () =>
     root?.render(
       <I18nextProvider i18n={createI18n()}>
@@ -303,10 +275,6 @@ it("keeps one-line labels beside values up to 60% of a cell, then stacks the who
   expect(list.style.gridTemplateColumns).toBe(
     "repeat(1, min(200px, calc((100% - 0rem) / 1 * 0.6)) minmax(0, 1fr))",
   );
-  const labels = items(list).map((group) => group.querySelector("dt"));
-  expect(labels[0]?.className).toContain("truncate");
-  expect(labels[0]?.className).not.toContain("wrap-anywhere");
-  expect(labels[2]?.className).not.toContain("truncate");
   expect(list.hasAttribute("data-stacked")).toBe(false);
   labelWidths = { Name: 120, "Two-factor": 241 };
   await resize(400);
@@ -325,7 +293,6 @@ it("keeps one-line labels beside values up to 60% of a cell, then stacks the who
   await resize(330);
   expect(list.style.gridTemplateColumns).toBe("repeat(1, 5rem minmax(0, 1fr))");
   expect(list.hasAttribute("data-stacked")).toBe(false);
-  expect(items(list)[0]?.querySelector("dt")?.className).not.toContain("truncate");
 });
 
 it("gives every column's label track the block's widest label, so unequal labels keep cells equal", async () => {
@@ -367,7 +334,7 @@ it("gives every column's label track the block's widest label, so unequal labels
   expect(list.style.gridTemplateColumns).toBe("repeat(2, 10rem minmax(0, 1fr))");
 });
 
-it("breaks a long unbroken wrapping label anywhere while one-line labels stay on one line", async () => {
+it("holds a long wrapping label to 40% of its cell and stacks a one-line label past 60%", async () => {
   width = 370;
   const identifier = "organization_membership_invitation_expiry_timestamp";
   labelWidths = { [identifier]: 380 };
@@ -380,9 +347,6 @@ it("breaks a long unbroken wrapping label anywhere while one-line labels stay on
   expect(list.style.gridTemplateColumns).toBe(
     "repeat(1, min(380px, calc((100% - 0rem) / 1 * 0.4)) minmax(0, 1fr))",
   );
-  const [wrapping] = items(list).map((group) => group.querySelector("dt"));
-  expect(wrapping?.className).toContain("wrap-anywhere");
-  expect(wrapping?.className).not.toContain("truncate");
   await act(async () =>
     root?.render(
       <I18nextProvider i18n={createI18n()}>
@@ -392,9 +356,6 @@ it("breaks a long unbroken wrapping label anywhere while one-line labels stay on
   );
   // One line keeps its 60% rule: the label exceeds 222px, so the block stacks instead of wrapping.
   expect(list.dataset.stacked).toBe("true");
-  const [oneLine] = items(list).map((group) => group.querySelector("dt"));
-  expect(oneLine?.className).toContain("truncate");
-  expect(oneLine?.className).not.toContain("wrap-anywhere");
 });
 
 it("types value items by their data member and lets render items name any key", () => {

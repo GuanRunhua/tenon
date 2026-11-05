@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-import { readFileSync } from "node:fs";
-
 import { useForm } from "@tanstack/react-form";
 import { act, StrictMode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -157,7 +155,7 @@ function field(name: string) {
   return document.querySelector<HTMLInputElement>(`input[name="${name}"]`);
 }
 
-it("keeps the header and actions outside the scrolling body of a centered 480px dialog", async () => {
+it("keeps the header and actions outside the dialog body", async () => {
   await mount(
     <Interaction>
       <Editor showReset />
@@ -165,7 +163,6 @@ it("keeps the header and actions outside the scrolling body of a centered 480px 
   );
   const dialog = popup();
   expect(dialog.dataset.slot).toBe("dialog-content");
-  expect(dialog.className).toContain("max-w-120");
   const title = dialog.querySelector("h2");
   expect(title?.textContent).toBe("Edit item");
   expect(dialog.getAttribute("aria-labelledby")).toBe(title?.id);
@@ -174,13 +171,11 @@ it("keeps the header and actions outside the scrolling body of a centered 480px 
   expect(header?.contains(title ?? null)).toBe(true);
   const body = dialog.querySelector("form")?.parentElement;
   expect(body?.dataset.slot).toBe("dialog-body");
-  expect(body?.className).toContain("overflow-y-auto");
   expect(body?.contains(title ?? null)).toBe(false);
   const footer = dialog.querySelector('[data-slot="dialog-footer"]');
   expect(footer?.parentElement).toBe(dialog);
   expect(body?.contains(footer)).toBe(false);
-  // Phones stack the actions with the primary first; desktop keeps Reset at the start.
-  expect(footer?.className).toContain("flex-col-reverse");
+  // In DOM order Reset comes first.
   expect([...(footer?.querySelectorAll("button") ?? [])].map((item) => item.textContent)).toEqual([
     "Reset",
     "Cancel",
@@ -189,54 +184,6 @@ it("keeps the header and actions outside the scrolling body of a centered 480px 
   expect(dialog.lastElementChild?.getAttribute("aria-label")).toBe("Close");
   // The primitive's default initial focus reaches the first field before the close button.
   await vi.waitFor(() => expect(document.activeElement).toBe(field("name")));
-});
-
-// The body-padding recipe pads the explicit body once and leaves the Tenon form's own parts alone.
-it.each([
-  ["section", ["dialog-body"]],
-  ["default", []],
-])("pads only the business body with body padding %s", async (padding, expected) => {
-  const css = readFileSync("src/styles/appearance.css", "utf8");
-  const selector = /(:root\[data-dialog-body-padding="section"\][^{]+)\{/.exec(css)?.[1]?.trim();
-  if (!selector) {
-    throw new Error("Missing the body-padding recipe");
-  }
-  await mount(
-    <Interaction>
-      <Editor />
-    </Interaction>,
-  );
-  document.documentElement.dataset.dialogBodyPadding = padding;
-  try {
-    const padded = [...document.querySelectorAll<HTMLElement>(selector)].map(
-      (element) => element.dataset.slot,
-    );
-    expect(padded).toStrictEqual(expected);
-    expect(popup().querySelector("form > div")).not.toBeNull();
-  } finally {
-    delete document.documentElement.dataset.dialogBodyPadding;
-  }
-});
-
-// Sticky content offsets by the body's top padding, so the preset that changes the padding also
-// sets the property the body pads its top with.
-it("pads the body's top through the property the body-padding preset sets", async () => {
-  const css = readFileSync("src/styles/appearance.css", "utf8");
-  const declarations = /:root\[data-dialog-body-padding="section"\][^{]+\{([^}]+)\}/.exec(css)?.[1];
-  expect(declarations).toContain("--dialog-body-padding-top: 1.5rem;");
-  expect(declarations).toContain("padding: 1.5rem;");
-  await mount(
-    <Interaction>
-      <Editor />
-    </Interaction>,
-  );
-  const body = popup().querySelector<HTMLElement>('[data-slot="dialog-body"]');
-  expect(body?.className.split(" ")).toEqual(
-    expect.arrayContaining([
-      "pt-(--dialog-body-padding-top)",
-      "[--dialog-body-padding-top:--spacing(5)]",
-    ]),
-  );
 });
 
 it("localizes the close button and default actions", async () => {

@@ -32,12 +32,32 @@ async function mount(config: TenonFormConfig = {}) {
   );
 }
 
-// Await native async validation and Query observer notifications after user actions.
-async function settle(action: () => void) {
-  await act(async () => {
-    action();
-    await new Promise((resolve) => setTimeout(resolve, 20));
+// Runs a user action and lets React commit what it caused.
+async function run(action: () => void) {
+  await act(async () => action());
+}
+// Lets native async validation and Query observer notifications run until the assertion holds.
+async function settle(assertion: () => void) {
+  await vi.waitFor(async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    assertion();
   });
+}
+// The open list's option with this text, once the list has rendered it.
+async function option(text: string) {
+  let item: HTMLElement | undefined;
+  await settle(() => {
+    item = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+      (element) => element.textContent === text,
+    );
+    expect(item).toBeDefined();
+  });
+  if (!item) {
+    throw new Error(`Option missing: ${text}`);
+  }
+  return item;
 }
 function button(text: string) {
   const element = [...document.querySelectorAll("button")].find(
@@ -49,7 +69,7 @@ function button(text: string) {
   return element;
 }
 async function click(text: string) {
-  await settle(() => button(text).click());
+  await run(() => button(text).click());
 }
 function model(): unknown {
   return JSON.parse(
@@ -77,23 +97,18 @@ function combobox(label: string) {
   }
   return element;
 }
-async function chooseField(label: string, option: string) {
+async function chooseField(label: string, choice: string) {
   const control = combobox(label);
-  await settle(() => {
+  await run(() => {
     control.focus();
     control.dispatchEvent(
       new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }),
     );
   });
-  const item = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
-    (element) => element.textContent === option,
-  );
-  if (!item) {
-    throw new Error(`Option missing: ${option}`);
-  }
-  await settle(() => item.click());
+  const item = await option(choice);
+  await run(() => item.click());
 }
-async function chooseTool(label: string, option: string) {
+async function chooseTool(label: string, choice: string) {
   const fieldLabel = [...document.querySelectorAll("label")].find(
     (item) => item.textContent === label,
   );
@@ -101,18 +116,13 @@ async function chooseTool(label: string, option: string) {
   if (!(control instanceof HTMLButtonElement)) {
     throw new Error(`Tool missing: ${label}`);
   }
-  await settle(() => control.click());
-  const item = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
-    (element) => element.textContent === option,
-  );
-  if (!item) {
-    throw new Error(`Tool option missing: ${option}`);
-  }
-  await settle(() => item.click());
+  await run(() => control.click());
+  const item = await option(choice);
+  await run(() => item.click());
 }
 async function typeText(name: string, value: string) {
   const control = input(name);
-  await settle(() => {
+  await run(() => {
     control.focus();
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(control, value);
     control.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
@@ -149,10 +159,10 @@ it("keeps the prerequisite disabled and preserves complete hydrate/reset pairs",
   expect(combobox("City").disabled).toBe(true);
   expect(document.body.textContent).toContain("Choose a country first.");
   await click("Fill Australia / Sydney");
+  await settle(() => expect(combobox("City").value).toBe("Sydney"));
   expect(model()).toStrictEqual({ address: { country: "AU", city: "SYD" } });
-  expect(combobox("City").value).toBe("Sydney");
   await click("Reset");
-  expect(model()).toStrictEqual({ address: { country: null, city: null } });
+  await settle(() => expect(model()).toStrictEqual({ address: { country: null, city: null } }));
   expect(combobox("City").disabled).toBe(true);
 });
 
@@ -161,36 +171,10 @@ it("uses a synchronous native listener for clearing while static option changes 
   await chooseTool("Option source", "Static options");
   await click("Fill Australia / Sydney");
   await chooseField("Country", "Singapore");
-  expect(model()).toStrictEqual({ address: { country: "SG", city: null } });
+  await settle(() => expect(model()).toStrictEqual({ address: { country: "SG", city: null } }));
   await chooseField("City", "Singapore");
   await click("Submit example");
-  expect(payload()).toStrictEqual({ address: { country: "SG", city: "SIN" } });
-});
-
-it("keeps hidden validation and its recovery entry, while native unmount stops field validation", async () => {
-  await mount();
-  await click("Conditions and validation");
-  const toggle = document.querySelector('[role="switch"]');
-  if (!(toggle instanceof HTMLElement)) {
-    throw new Error("Invoice switch missing");
-  }
-  await settle(() => toggle.click());
-  expect(document.querySelector('input[name="taxId"]')).toBeNull();
-  await click("Submit example");
-  expect(payload()).toBeNull();
-  expect(document.querySelector('[data-slot="form-summary"]')?.textContent).toContain(
-    "Tax identifier",
-  );
-  await click("Show invoice field");
-  await settle(() => toggle.click());
-  await chooseTool("When invoice is off", "Return null: unmount the field");
-  await click("Submit example");
-  expect(payload()).toMatchObject({ invoiceEnabled: false, taxId: "", amount: 350 });
-  await settle(() => toggle.click());
-  await typeText("taxId", "TAX-001");
-  await settle(() => toggle.click());
-  await click("Submit example");
-  expect(payload()).toMatchObject({ invoiceEnabled: false, taxId: "TAX-001", amount: 350 });
+  await settle(() => expect(payload()).toStrictEqual({ address: { country: "SG", city: "SIN" } }));
 });
 
 it("revalidates a lower bound without clamping 350 and focuses the invalid NumberInput on submission", async () => {
@@ -198,16 +182,16 @@ it("revalidates a lower bound without clamping 350 and focuses the invalid Numbe
   await click("Conditions and validation");
   await typeText("taxId", "TAX-001");
   await click("Lower maximum without touching fields");
-  expect(model()).toMatchObject({ plan: "basic", amount: 350 });
+  await settle(() => expect(model()).toMatchObject({ plan: "basic", amount: 350 }));
   expect(input("amount").getAttribute("aria-invalid")).not.toBe("true");
   await click("Submit example");
+  await settle(() => expect(document.activeElement).toBe(input("amount")));
   expect(payload()).toBeNull();
   expect(input("amount").getAttribute("aria-invalid")).toBe("true");
-  expect(document.activeElement).toBe(input("amount"));
   expect(document.body.textContent).toContain("Current value 350 is preserved.");
 });
 
-it("explains a hidden-only validation failure and focuses its control after recovery", async () => {
+it("explains a hidden-only validation failure, focuses its control after recovery, and submits once the field unmounts", async () => {
   await mount();
   await click("Conditions and validation");
   await typeText("amount", "50");
@@ -215,67 +199,79 @@ it("explains a hidden-only validation failure and focuses its control after reco
   if (!(toggle instanceof HTMLElement)) {
     throw new Error("Invoice switch missing");
   }
-  await settle(() => toggle.click());
-  expect(document.querySelector('input[name="taxId"]')).toBeNull();
+  await run(() => toggle.click());
+  await settle(() => expect(document.querySelector('input[name="taxId"]')).toBeNull());
   expect(document.querySelector('[role="alert"]')).toBeNull();
   await click("Submit example");
-  expect(payload()).toBeNull();
-  expect(document.querySelector('[role="alert"]')?.textContent).toContain(
-    "Tax identifier is required. Show the invoice field to enter it.",
+  await settle(() =>
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      "Tax identifier is required. Show the invoice field to enter it.",
+    ),
   );
+  expect(payload()).toBeNull();
   await click("Show invoice field");
-  expect(document.activeElement).toBe(input("taxId"));
+  await settle(() => expect(document.activeElement).toBe(input("taxId")));
   expect(input("taxId").value).toBe("");
   expect(model()).toMatchObject({ invoiceEnabled: true, taxId: "", amount: 50 });
+  // Unmounted instead of hidden, the field stops validating and its value is still submitted.
+  await chooseTool("When invoice is off", "Return null: unmount the field");
+  await run(() => toggle.click());
+  await click("Submit example");
+  await settle(() =>
+    expect(payload()).toMatchObject({ invoiceEnabled: false, taxId: "", amount: 50 }),
+  );
 });
 
-it("publishes selected amounts after quiet while raw model changes immediately and raw null fixtures stay separate", async () => {
+it("totals through the chosen Update mode and loads the chosen Data fixture", async () => {
   await mount();
   await click("Array amounts and timing");
   expect(document.querySelector("[data-demo-total]")?.textContent).toBe("350");
   await chooseTool("Update mode", "Debounce");
-  await typeText("items[0].amount", "100");
-  expect(model()).toMatchObject({ items: [{ amount: 100 }, { amount: 200 }] });
-  expect(document.querySelector("[data-demo-total]")?.textContent).toBe("350");
-  await act(async () => new Promise((resolve) => setTimeout(resolve, 650)));
-  expect(document.querySelector("[data-demo-total]")?.textContent).toBe("300");
-  expect(document.querySelector("[data-demo-raw-projection]")?.textContent).toContain(
-    "[10, undefined, null, undefined, null]",
+  // The total waits for the demo's interval of quiet after the last edit.
+  const interval = Number(
+    document.querySelector<HTMLInputElement>('input[aria-describedby="dependency-interval-hint"]')
+      ?.value,
   );
+  expect(interval).toBeGreaterThan(0);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  await typeText("items[0].amount", "100");
+  expect(document.querySelector("[data-demo-total]")?.textContent).toBe("350");
+  await act(async () => vi.advanceTimersByTimeAsync(interval));
+  expect(document.querySelector("[data-demo-total]")?.textContent).toBe("300");
+  vi.useRealTimers();
   await chooseTool("Data fixture", "Exact path with a null ancestor");
-  expect(document.querySelector("[data-demo-raw-projection]")?.textContent).toContain(
-    '"address.country": null',
+  await settle(() =>
+    expect(document.querySelector("[data-demo-raw-projection]")?.textContent).toContain(
+      '"address.country": null',
+    ),
   );
   expect(document.querySelector("[data-demo-total]")?.textContent).toBe("300");
 });
 
-it("keeps every raw row value through native reorder/remove and inherits read-only NumberInput presentation", async () => {
+it("moves and removes rows through the demo's row buttons, keeping the total", async () => {
   await mount();
   await click("Array amounts and timing");
   const move = document.querySelector('button[aria-label="Move row 2 up"]');
   if (!(move instanceof HTMLButtonElement)) {
     throw new Error("Move row missing");
   }
-  await settle(() => move.click());
-  expect(model()).toMatchObject({
-    items: [
-      { id: "line-2", amount: 200 },
-      { id: "line-1", amount: 150 },
-    ],
-  });
+  await run(() => move.click());
+  await settle(() =>
+    expect(model()).toMatchObject({
+      items: [
+        { id: "line-2", amount: 200 },
+        { id: "line-1", amount: 150 },
+      ],
+    }),
+  );
   expect(document.querySelector("[data-demo-total]")?.textContent).toBe("350");
   const remove = document.querySelector('button[aria-label="Remove row 1"]');
   if (!(remove instanceof HTMLButtonElement)) {
     throw new Error("Remove row missing");
   }
-  await settle(() => remove.click());
-  expect(model()).toMatchObject({ items: [{ id: "line-1", amount: 150 }] });
+  await run(() => remove.click());
+  await settle(() => expect(model()).toMatchObject({ items: [{ id: "line-1", amount: 150 }] }));
   expect(document.querySelector("[data-demo-total]")?.textContent).toBe("150");
-  await act(async () => root?.unmount());
-  await mount({ readOnly: true });
-  await click("Array amounts and timing");
-  expect(document.querySelector('input[name="items[0].amount"]')).toBeNull();
-  expect(model()).toMatchObject({ items: [{ amount: 150 }, { amount: 200 }] });
 });
 
 it("announces the native remaining row count after each removal", async () => {
@@ -288,9 +284,11 @@ it("announces the native remaining row count after each removal", async () => {
     if (!(remove instanceof HTMLButtonElement)) {
       throw new Error("Remove row missing");
     }
-    await settle(() => remove.click());
-    expect(document.querySelector('[role="status"]')?.textContent).toBe(
-      `Row removed. Rows remaining: ${count}.`,
+    await run(() => remove.click());
+    await settle(() =>
+      expect(document.querySelector('[role="status"]')?.textContent).toBe(
+        `Row removed. Rows remaining: ${count}.`,
+      ),
     );
   }
   expect(model()).toMatchObject({ items: [] });

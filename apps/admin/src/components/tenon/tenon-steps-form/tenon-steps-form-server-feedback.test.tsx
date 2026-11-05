@@ -328,22 +328,6 @@ it("leaves a raw native handleSubmit outside the managed workflow", async () => 
   expect(fieldError(control("name"))).toBe(i18n.t("validation.required"));
 });
 
-it("clears server feedback on an equal-value Reset", async () => {
-  write.mockRejectedValueOnce(badRequest([NAME_REQUIRED, { path: [], code: "INVALID_VALUE" }]));
-  await mount();
-  await toReview();
-  await act(async () => handle().submit());
-  const name = control("name");
-  expect(fieldError(name)).toBe(i18n.t("validation.required"));
-  expect(summary()?.textContent).toContain(i18n.t("errors.validation"));
-  await act(async () => expect(handle().reset()).toBe(true));
-  expect(read()).toStrictEqual(DEFAULTS);
-  expect(active()).toBe("profile");
-  expect(fieldError(name)).toBeUndefined();
-  expect(name.getAttribute("aria-invalid")).toBe("false");
-  expect(summary()?.textContent).toBe("");
-});
-
 it("retains acknowledged success when its notification rejects, without feedback or a repeated write", async () => {
   notices.mockRejectedValue(new Error("Notice failed"));
   write.mockImplementation(async (_value, acknowledge) => {

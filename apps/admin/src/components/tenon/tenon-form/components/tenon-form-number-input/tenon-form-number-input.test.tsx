@@ -162,16 +162,25 @@ async function typeText(element: HTMLInputElement, value: string) {
 async function blur(element: HTMLInputElement) {
   await act(async () => element.blur());
 }
-// Await native async submission and validation after an action.
-async function settle(action: () => void | Promise<void>) {
+// Runs an action and lets React commit what it caused. A submit without async validators settles
+// in microtasks, which the act drains.
+async function run(action: () => void | Promise<void>) {
   await act(async () => {
     await action();
-    await new Promise((resolve) => setTimeout(resolve, 25));
+  });
+}
+// Lets async validators, which the native form starts on timers, run until the assertion holds.
+async function settle(assertion: () => void) {
+  await vi.waitFor(async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    assertion();
   });
 }
 // Enter in a text field submits its form; jsdom has no implicit submission, so request it.
 async function pressEnter(element: HTMLInputElement) {
-  await settle(() => {
+  await run(() => {
     element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     element.form?.requestSubmit();
   });
@@ -290,7 +299,7 @@ it("blocks Enter and a submit button while a draft is unfinished, and submits on
   expect(amount.getAttribute("aria-invalid")).toBe("true");
   expect(document.activeElement).toBe(amount);
   // A button press that leaves focus in the field is blocked too.
-  await settle(() => saveButton().click());
+  await run(() => saveButton().click());
   expect(submitted).toHaveLength(0);
   expect(amount.value).toBe("-");
   // Completing the number removes the message and the next submit goes through.
@@ -328,14 +337,14 @@ it.each(["default", "revalidate"] as const)(
     await mount(<Harness strategy={strategy} />);
     const amount = input("amount");
     await typeText(amount, ".");
-    await settle(() => submitDirectly());
+    await run(() => submitDirectly());
     expect(submitted).toHaveLength(0);
     expect(amount.value).toBe(".");
     expect(fieldError(amount)).toBe(i18n.t("form.incompleteNumber"));
     // Clearing the draft also removes its message.
     await typeText(amount, "");
     expect(fieldError(amount)).toBeUndefined();
-    await settle(() => submitDirectly());
+    await run(() => submitDirectly());
     expect(submitted).toHaveLength(1);
     expect(submitted[0]?.amount).toBeNull();
   },
@@ -346,9 +355,9 @@ it("keeps a submit through the form blocked when an async submit validator alway
   const amount = input("amount");
   await typeText(amount, "-");
   await pressEnter(amount);
-  await settle(() => saveButton().click());
+  await run(() => saveButton().click());
+  await settle(() => expect(fieldError(amount)).toBe(i18n.t("form.incompleteNumber")));
   expect(submitted).toHaveLength(0);
-  expect(fieldError(amount)).toBe(i18n.t("form.incompleteNumber"));
 });
 
 it("removes the draft's message once it is resolved, even while other validation of the new value fails", async () => {
@@ -424,7 +433,7 @@ it("keeps caller sync, Standard Schema and async submit validators working besid
   // While a draft is unfinished the check answers instead of judging the unchanged model.
   await typeText(amount, "-");
   await pressEnter(amount);
-  await settle(() => submitDirectly());
+  await run(() => submitDirectly());
   expect(seen).toStrictEqual([]);
   await typeText(amount, "");
   await pressEnter(amount);
@@ -432,11 +441,11 @@ it("keeps caller sync, Standard Schema and async submit validators working besid
   expect(fieldError(amount)).toBe("Amount required");
   await typeText(amount, "13");
   await pressEnter(amount);
-  expect(fieldError(amount)).toBe("Unlucky amount");
+  await settle(() => expect(fieldError(amount)).toBe("Unlucky amount"));
   expect(submitted).toHaveLength(0);
   await typeText(amount, "14");
   await pressEnter(amount);
-  expect(submitted.map((order) => order.amount)).toStrictEqual([14]);
+  await settle(() => expect(submitted.map((order) => order.amount)).toStrictEqual([14]));
   await act(async () => root?.unmount());
   // A Standard Schema validator composes the same way.
   function SchemaPage() {
@@ -744,14 +753,14 @@ it.each(["-", ".", "-."])(
     expect(readValues().amount).toBe(DEFAULTS.amount);
     expect(blurListener).toHaveBeenCalledOnce();
     expect(amount.hasAttribute("preserveDraftOnBlur")).toBe(false);
-    await settle(() => saveButton().click());
-    await settle(() => submitDirectly());
+    await run(() => saveButton().click());
+    await run(() => submitDirectly());
     expect(submitted).toHaveLength(0);
     expect(fieldError(amount)).toBe(i18n.t("form.incompleteNumber"));
     await typeText(amount, "-5");
     await blur(amount);
     expect(readValues().amount).toBe(-5);
-    await settle(() => submitDirectly());
+    await run(() => submitDirectly());
     expect(submitted.at(-1)?.amount).toBe(-5);
     await typeText(amount, draft);
     await blur(amount);
@@ -759,7 +768,7 @@ it.each(["-", ".", "-."])(
     const reset = input("amount");
     expect(reset.value).toBe("1.24");
     expect(readValues().amount).toBe(DEFAULTS.amount);
-    await settle(() => submitDirectly());
+    await run(() => submitDirectly());
     expect(submitted.at(-1)?.amount).toBe(DEFAULTS.amount);
   },
 );

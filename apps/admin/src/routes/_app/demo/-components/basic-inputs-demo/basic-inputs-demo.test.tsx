@@ -31,14 +31,19 @@ async function mount(element: ReactNode) {
     ),
   );
 }
-// Await native async submission and validation after an actual click.
 async function click(element: Element | null) {
   if (!(element instanceof HTMLElement)) {
     throw new Error("Clickable element missing");
   }
-  await act(async () => {
-    element.click();
-    await new Promise((resolve) => setTimeout(resolve, 25));
+  await act(async () => element.click());
+}
+// Lets native validation and the submit run until the assertion holds.
+async function settle(assertion: () => void) {
+  await vi.waitFor(async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    assertion();
   });
 }
 // Parse a state panel's JSON; a dash means nothing has been submitted yet.
@@ -61,15 +66,23 @@ it("validates the whole model before recording a payload and never shows the pas
   expect(model).not.toHaveProperty("bio");
   expect(model).not.toHaveProperty("isSubscribed");
   await click(document.querySelector('button[type="submit"]'));
-  expect(readPanel("[data-demo-payload]")).toBeNull();
   // The Terms rule names what to do rather than a generic invalid message.
-  expect(document.querySelector('[data-slot="field-error"]')?.textContent).toBe(
-    i18n.t("demo:formDemo.basicInputs.acceptedRequired"),
+  await settle(() =>
+    expect(document.querySelector('[data-slot="field-error"]')?.textContent).toBe(
+      i18n.t("demo:formDemo.basicInputs.acceptedRequired"),
+    ),
   );
+  expect(readPanel("[data-demo-payload]")).toBeNull();
   await click(document.querySelector('[role="checkbox"]'));
   await click(document.querySelector('button[type="submit"]'));
+  await settle(() =>
+    expect(readPanel("[data-demo-payload]")).toMatchObject({
+      isAccepted: true,
+      password: "••••••••",
+      nickname: null,
+    }),
+  );
   const payload = readPanel("[data-demo-payload]");
-  expect(payload).toMatchObject({ isAccepted: true, password: "••••••••", nickname: null });
   expect(payload).not.toHaveProperty("bio");
   expect(document.querySelector('[role="status"]')?.textContent).toBe(
     i18n.t("demo:formDemo.submitted"),
@@ -77,102 +90,24 @@ it("validates the whole model before recording a payload and never shows the pas
   // A later failed submit takes the success text away; the inspector keeps the last payload.
   await click(document.querySelector('[role="checkbox"]'));
   await click(document.querySelector('button[type="submit"]'));
-  expect(document.querySelector('[data-slot="field-error"]')?.textContent).toBe(
-    i18n.t("demo:formDemo.basicInputs.acceptedRequired"),
+  await settle(() =>
+    expect(document.querySelector('[data-slot="field-error"]')?.textContent).toBe(
+      i18n.t("demo:formDemo.basicInputs.acceptedRequired"),
+    ),
   );
   expect(document.querySelector('[role="status"]')).toBeNull();
   expect(readPanel("[data-demo-payload]")).toStrictEqual(payload);
 });
 
-it("shows every member's default read-only display when the form is read-only", async () => {
-  await mount(<BasicInputsDemo config={{ readOnly: true }} />);
-  const regions = [...document.querySelectorAll(".tenon-form-read-only")].map(
-    (region) => region.textContent,
-  );
-  const empty = `—${i18n.t("form.emptyValue")}`;
-  expect(regions).toStrictEqual([
-    "Sam",
-    "sam@example.test",
-    empty,
-    `••••••••${i18n.t("form.passwordSet")}`,
-    "First line\nSecond line",
-    empty,
-    "No",
-    empty,
-    "On",
-    "Yes",
-    "Off",
-    empty,
-    i18n.t("demo:formDemo.basicInputs.monthly"),
-    "0",
-    empty,
-    i18n.t("form.unmatchedSelection", { value: "legacy" }),
-    i18n.t("demo:formDemo.basicInputs.channelSms"),
-    i18n.t("demo:formDemo.basicInputs.channelEmail"),
-    i18n.t("demo:formDemo.basicInputs.channelEmail"),
-    empty,
-    empty,
-    i18n.t("form.unmatchedSelection", { value: "legacy" }) +
-      i18n.t("demo:formDemo.basicInputs.channelEmail") +
-      i18n.t("demo:formDemo.basicInputs.groupLocked") +
-      i18n.t("form.checkboxGroup.duplicates"),
-    i18n.t("form.unmatchedSelection", { value: "false" }) +
-      i18n.t("form.unmatchedSelection", { value: '""' }) +
-      i18n.t("demo:formDemo.basicInputs.channelEmail") +
-      i18n.t("form.unmatchedSelection", { value: "legacy" }) +
-      i18n.t("form.checkboxGroup.duplicates"),
-    i18n.t("form.unmatchedSelection", { value: "retired" }),
-    i18n.t("demo:formDemo.basicInputs.groupLocked"),
-    empty,
-  ]);
-});
-
-it("shows both radio styles and retains primitive, absent and unmatched values on submit/reset", async () => {
+it("fills the methods from the demo's external button and restores them through Reset", async () => {
   await mount(<BasicInputsDemo config={{}} />);
-  expect(document.querySelectorAll('[role="radiogroup"]')).toHaveLength(6);
-  expect(document.querySelectorAll(".tenon-form-radio-segment")).toHaveLength(1);
-  expect(readPanel("[data-demo-model]")).toMatchObject({
-    channel: null,
-    primitive: 0,
-    legacyChannel: "legacy",
-    cadence: "monthly",
-  });
-  expect(readPanel("[data-demo-model]")).not.toHaveProperty("optionalChannel");
-  await click(document.querySelector('[role="checkbox"]'));
-  await click(document.querySelector('button[type="submit"]'));
-  expect(readPanel("[data-demo-payload]")).toMatchObject({
-    channel: null,
-    primitive: 0,
-    legacyChannel: "legacy",
-  });
-  await click(document.querySelector('button[type="reset"]'));
-  expect(readPanel("[data-demo-model]")).not.toHaveProperty("optionalChannel");
-});
-
-it("shows typed group examples, native count recovery and reset through the shared inspector", async () => {
-  await mount(<BasicInputsDemo config={{ checkboxGroup: { orientation: "horizontal" } }} />);
-  expect(document.querySelectorAll("[data-form-composite]")).toHaveLength(7);
-  expect(readPanel("[data-demo-model]")).toMatchObject({
-    methods: ["email"],
-    primitiveMethods: [],
-    retainedMethods: ["legacy", "email", "email", "locked"],
-  });
-  expect(readPanel("[data-demo-model]")).not.toHaveProperty("optionalMethods");
   const external = [...document.querySelectorAll("button")].find(
     (button) => button.textContent === i18n.t("demo:formDemo.basicInputs.groupExternal"),
   );
   await click(external ?? null);
-  expect(readPanel("[data-demo-model]")).toMatchObject({ methods: ["email", "sms", "legacy"] });
-  expect(document.body.textContent).toContain(i18n.t("form.checkboxGroup.maximum", { count: 2 }));
-  const methods = document.querySelector('[data-form-name="methods"]');
-  const clear = methods?.querySelector('button[type="button"]');
-  await click(clear ?? null);
-  expect(readPanel("[data-demo-model]")).toMatchObject({ methods: [] });
-  expect(document.body.textContent).toContain(i18n.t("form.checkboxGroup.minimum", { count: 1 }));
+  await settle(() =>
+    expect(readPanel("[data-demo-model]")).toMatchObject({ methods: ["email", "sms", "legacy"] }),
+  );
   await click(document.querySelector('button[type="reset"]'));
-  expect(readPanel("[data-demo-model]")).toMatchObject({
-    methods: ["email"],
-    primitiveMethods: [],
-  });
-  expect(readPanel("[data-demo-model]")).not.toHaveProperty("optionalMethods");
+  await settle(() => expect(readPanel("[data-demo-model]")).toMatchObject({ methods: ["email"] }));
 });

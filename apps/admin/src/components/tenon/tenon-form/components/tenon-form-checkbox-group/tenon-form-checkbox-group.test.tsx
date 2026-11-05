@@ -223,7 +223,15 @@ async function domSubmit() {
     document
       .querySelector("form")
       ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    await new Promise((resolve) => setTimeout(resolve, 30));
+  });
+}
+// Lets native validation and the failed submit's focus run until the assertion holds.
+async function settle(assertion: () => void) {
+  await vi.waitFor(async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    assertion();
   });
 }
 beforeEach(() => {
@@ -377,9 +385,9 @@ it("late form async validation observes current values and bounds in direct subm
   let pending: Promise<void> | undefined;
   await act(async () => {
     pending = direct();
-    await new Promise((resolve) => setTimeout(resolve, 30));
   });
-  expect(release).toBeTypeOf("function");
+  // The form's async validator starts on a native timer.
+  await settle(() => expect(release).toBeTypeOf("function"));
   await change({ max: 1 });
   await act(async () => {
     release?.();
@@ -434,15 +442,17 @@ it("one named group has unique item IDs, common description and whole-composite 
 it("submit error focus prefers an option, then group action, then container", async () => {
   await render({ min: 1 });
   await domSubmit();
-  expect(document.activeElement).toBe(checkbox("Alpha"));
+  await settle(() => expect(document.activeElement).toBe(checkbox("Alpha")));
   await change({ options: [], showSelectAll: false });
   await seed(["legacy"]);
   await change({ min: 2 });
   await domSubmit();
-  expect(document.activeElement).toBe(clear());
+  await settle(() => expect(document.activeElement).toBe(clear()));
   await change({ allowClear: false });
   await domSubmit();
-  expect(document.activeElement).toBe(document.querySelector("[data-form-composite]"));
+  await settle(() =>
+    expect(document.activeElement).toBe(document.querySelector("[data-form-composite]")),
+  );
 });
 it("empty and all-disabled scopes are unchecked and nonoperable", async () => {
   await render({ options: [] });
@@ -518,10 +528,14 @@ it("native async field business failure survives a count constraint roundtrip", 
 it("readonly count errors focus the rendered static group, hidden errors use the native summary", async () => {
   await render({ readOnly: true, min: 1 });
   await domSubmit();
-  expect(document.activeElement?.getAttribute("class")).toContain("tenon-form-read-only");
+  await settle(() =>
+    expect(document.activeElement?.getAttribute("class")).toContain("tenon-form-read-only"),
+  );
   await change({ hidden: true });
   await domSubmit();
-  expect(document.activeElement?.getAttribute("data-slot")).toBe("form-summary");
+  await settle(() =>
+    expect(document.activeElement?.getAttribute("data-slot")).toBe("form-summary"),
+  );
   expect(document.querySelector("[data-form-composite]")).toBeNull();
 });
 it("disabled field retains nonoperable actions and error focus falls back to the group", async () => {
@@ -531,7 +545,9 @@ it("disabled field retains nonoperable actions and error focus falls back to the
   await click(checkbox("Alpha"));
   expect(getValue()).toStrictEqual(["a"]);
   await domSubmit();
-  expect(document.activeElement).toBe(document.querySelector("[data-form-composite]"));
+  await settle(() =>
+    expect(document.activeElement).toBe(document.querySelector("[data-form-composite]")),
+  );
 });
 
 it("blur before first submit activates count errors; correction and current bounds reevaluate without writes", async () => {

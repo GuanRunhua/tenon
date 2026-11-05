@@ -68,8 +68,15 @@ it("serializes language and appearance writes and caches the latest complete acc
   const changingAppearance = preferences.mutateAsync({ themeMode: "dark" });
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
   const changingLanguage = locale.mutateAsync({ locale: "zh-CN" });
-  await Promise.resolve();
-  await Promise.resolve();
+  // The language write waits in the shared account scope until the appearance write settles.
+  await vi.waitFor(() =>
+    expect(
+      queryClient
+        .getMutationCache()
+        .getAll()
+        .map((mutation) => mutation.state.isPaused),
+    ).toStrictEqual([false, true]),
+  );
   expect(fetch).toHaveBeenCalledOnce();
   first.resolve(Response.json({ json: dark }));
   await Promise.all([changingAppearance, changingLanguage]);

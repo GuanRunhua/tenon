@@ -249,8 +249,7 @@ it("retries a cancelled prompt without the password, then saves a changed name",
     expect(document.body.textContent).toContain("The browser prompt was cancelled or timed out."),
   );
   expect(footerLabels()).toStrictEqual(["Cancel", "Try again"]);
-  // Business actions take the footer's own size: the Button default, 44px on coarse pointers.
-  expect(button("Try again").className).toContain("h-(--button-height,--spacing(8))");
+  // Business actions keep 44px on coarse pointers.
   expect(button("Try again").className).toContain("pointer-coarse:h-11");
   await act(async () => button("Try again").click());
   await vi.waitFor(() => expect(dialogTitle()).toBe("Passkey saved"));

@@ -30,14 +30,19 @@ async function mount(element: ReactNode) {
     ),
   );
 }
-// Await native async submission and validation after an actual click.
 async function click(element: Element | null) {
   if (!(element instanceof HTMLElement)) {
     throw new Error("Clickable element missing");
   }
-  await act(async () => {
-    element.click();
-    await new Promise((resolve) => setTimeout(resolve, 25));
+  await act(async () => element.click());
+}
+// Lets native validation and the submit run until the assertion holds.
+async function settle(assertion: () => void) {
+  await vi.waitFor(async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    assertion();
   });
 }
 // Parse a state panel's JSON; a dash means nothing has been submitted yet.
@@ -68,7 +73,7 @@ it("keeps numbers, null and arrays in the model and submits them unchanged", asy
     region: "apac",
   });
   await click(document.querySelector('button[type="submit"]'));
-  expect(readPanel("[data-demo-payload]")).toStrictEqual(model);
+  await settle(() => expect(readPanel("[data-demo-payload]")).toStrictEqual(model));
   expect(document.querySelector('[role="status"].text-success')?.textContent).toBe(
     i18n.t("demo:formDemo.submitted"),
   );
@@ -79,54 +84,13 @@ it("keeps numbers, null and arrays in the model and submits them unchanged", asy
       ?.querySelector('[data-slot="combobox-clear"]') ?? null,
   );
   await click(document.querySelector('button[type="submit"]'));
-  expect(document.querySelector('[data-slot="field-error"]')?.textContent).toBe(
-    i18n.t("demo:formDemo.selectFields.skillsRequired"),
+  await settle(() =>
+    expect(document.querySelector('[data-slot="field-error"]')?.textContent).toBe(
+      i18n.t("demo:formDemo.selectFields.skillsRequired"),
+    ),
   );
   expect(document.querySelector('[role="status"].text-success')).toBeNull();
   expect(readPanel("[data-demo-payload]")).toStrictEqual(model);
-});
-
-it("shows every scene's default read-only display, naming the seeded role at once", async () => {
-  await mount(<SelectDemo config={{ readOnly: true }} />);
-  // The text each display shows, without the visually hidden text a loading name adds for screen
-  // readers.
-  const regions = () =>
-    [...document.querySelectorAll(".tenon-form-read-only")].map((region) => {
-      const shown = region.cloneNode(true);
-      if (shown instanceof Element) {
-        for (const hidden of shown.querySelectorAll(".sr-only")) {
-          hidden.remove();
-        }
-      }
-      return shown.textContent;
-    });
-  const loading = i18n.t("form.loadingName");
-  expect(regions()).toStrictEqual([
-    "Sydney",
-    "AccessibilityTestingDesign+1",
-    "Draft",
-    "Low",
-    "Australia/Sydney",
-    "Seeded example role",
-    `${loading}${loading}`,
-    "AccessibilityTestingDesign+2",
-    "Asia Pacific",
-  ]);
-  // Names read on their own wait for Loading's 300ms delay before they show.
-  const reviewerLoading = document
-    .querySelectorAll(".tenon-form-read-only")
-    .item(6)
-    .querySelectorAll<HTMLElement>(".animate-loading-reveal");
-  expect(
-    [...reviewerLoading].map((element) => element.style.getPropertyValue("--loading-delay")),
-  ).toStrictEqual(["300ms", "300ms"]);
-  // The example resolver names one reviewer and leaves the other unavailable beside its short
-  // reference.
-  await vi.waitFor(() =>
-    expect(regions()[6]).toBe(
-      `${i18n.t("demo:formDemo.selectFields.archivedRole")}${i18n.t("form.nameUnavailable")}·…-unknown`,
-    ),
-  );
 });
 
 // Find a field's combobox input through the field label that names it.
@@ -139,26 +103,8 @@ function combobox(label: string) {
   }
   throw new Error(`Combobox ${label} missing`);
 }
-// Open a field's menu, report whether it renders virtual rows and close it again.
-async function rendersVirtualRows(label: "city" | "timeZone") {
-  const input = combobox(i18n.t(`demo:formDemo.selectFields.${label}`));
-  const press = (key: string) =>
-    act(async () =>
-      input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })),
-    );
-  await act(async () => {
-    input.focus();
-    input.dispatchEvent(
-      new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }),
-    );
-  });
-  const rows = [...document.querySelectorAll('[role="option"]')];
-  await press("Escape");
-  return rows.length > 0 && rows.every((row) => row.hasAttribute("data-index"));
-}
-
 // Open a field's menu and type a search into it, as the keyboard does.
-async function search(label: "city" | "timeZone" | "owner", text: string) {
+async function search(label: "owner", text: string) {
   const input = combobox(i18n.t(`demo:formDemo.selectFields.${label}`));
   await act(async () => {
     input.focus();
@@ -179,12 +125,7 @@ function markTexts(element: Element | undefined) {
   return [...(element?.querySelectorAll("mark") ?? [])].map((mark) => mark.textContent);
 }
 
-it("highlights the search in static, virtual and role rows, the role name and key both", async () => {
-  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
-    this: HTMLElement,
-  ) {
-    return this.getAttribute("role") === "listbox" ? 200 : 28;
-  });
+it("highlights the search in both the role name and key of a role row", async () => {
   // Every role page read answers with one role, whatever the search.
   vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
     Response.json({
@@ -212,29 +153,27 @@ it("highlights the search in static, virtual and role rows, the role name and ke
     }),
   );
   await mount(<SelectDemo config={{}} />);
-  await search("city", "syd");
-  expect(rows().map((row) => row.textContent)).toStrictEqual(["Sydney"]);
-  expect(markTexts(rows()[0])).toStrictEqual(["Syd"]);
-  await search("timeZone", "sydney");
-  expect(rows().every((row) => row.hasAttribute("data-index"))).toBe(true);
-  expect(rows().map((row) => row.textContent)).toStrictEqual(["Australia/Sydney"]);
-  expect(markTexts(rows()[0])).toStrictEqual(["Sydney"]);
   await search("owner", "fin");
   await vi.waitFor(() => expect(markTexts(rows()[0])).toStrictEqual(["Fin", "fin"]));
   expect(rows()[0]?.textContent).toBe("Finance operator finance-operator");
 });
 
-it("applies the panel's Form-level virtual list to fields without their own setting", async () => {
-  // jsdom has no layout; the virtual list renders rows only into a list with a height.
-  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
-    this: HTMLElement,
-  ) {
-    return this.getAttribute("role") === "listbox" ? 200 : 28;
-  });
-  await mount(<SelectDemo config={{ select: { virtual: false } }} />);
-  expect(await rendersVirtualRows("city")).toBe(false);
-  expect(await rendersVirtualRows("timeZone")).toBe(true);
-  await act(async () => root?.unmount());
-  await mount(<SelectDemo config={{ select: { virtual: true } }} />);
-  expect(await rendersVirtualRows("city")).toBe(true);
+it("names the reviewers its example resolver knows when read-only, leaving the other unavailable", async () => {
+  await mount(<SelectDemo config={{ readOnly: true }} />);
+  // The reviewers' display text, without the visually hidden text a loading name adds for screen
+  // readers.
+  const reviewers = () => {
+    const shown = document.querySelectorAll(".tenon-form-read-only").item(6).cloneNode(true);
+    if (shown instanceof Element) {
+      for (const hidden of shown.querySelectorAll(".sr-only")) {
+        hidden.remove();
+      }
+    }
+    return shown.textContent;
+  };
+  await vi.waitFor(() =>
+    expect(reviewers()).toBe(
+      `${i18n.t("demo:formDemo.selectFields.archivedRole")}${i18n.t("form.nameUnavailable")}·…-unknown`,
+    ),
+  );
 });

@@ -119,8 +119,6 @@ it("passes top-level attributes, fixes explicit rows and keeps Tenon's binding o
   expect(element.value).toBe(DEFAULTS.summary);
   expect(ref.current).toBe(element);
   expect(element.className).toContain("caller-class");
-  expect(element.className).toContain("field-sizing-fixed");
-  expect(textarea("details").className).not.toContain("field-sizing-fixed");
   expect(element.rows).toBe(4);
   expect(element.maxLength).toBe(200);
   expect(element.placeholder).toBe("Describe the change");

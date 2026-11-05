@@ -130,14 +130,6 @@ async function mount(href: string) {
   return instance;
 }
 
-function card() {
-  const element = document.querySelector("nav")?.closest(".rounded-xl");
-  if (!element) {
-    throw new Error("Expected the settings card");
-  }
-  return element;
-}
-
 function sectionLink(label: string) {
   const link = [...document.querySelectorAll<HTMLAnchorElement>("nav a")].find((element) =>
     element.textContent?.startsWith(label),
@@ -164,11 +156,8 @@ async function resize(width: number) {
 
 it("places the navigation beside the selected section in one wide card and marks the current link", async () => {
   await mount("/settings?view=compact&section=notify");
-  const grid = card().firstElementChild;
-  expect(grid?.className).toContain("grid-cols-[232px_minmax(0,1fr)]");
   const nav = document.querySelector("nav");
   expect(nav?.getAttribute("aria-label")).toBe("Settings sections");
-  expect(nav?.className.split(" ")).toStrictEqual(["border-r", "pr-5", "min-h-80"]);
   expect(nav?.hasAttribute("hidden")).toBe(false);
   const links = [...document.querySelectorAll<HTMLAnchorElement>("nav a")];
   expect(links.map((link) => link.textContent)).toStrictEqual([
@@ -181,7 +170,6 @@ it("places the navigation beside the selected section in one wide card and marks
     "page",
     null,
   ]);
-  expect(sectionLink("Notifications").className).toContain("bg-primary/10");
   expect(document.body.textContent).toContain("Notification settings");
   expect(document.body.textContent).not.toContain("General settings");
   // Wide cards have neither the back button nor the list's descriptions.
@@ -191,7 +179,7 @@ it("places the navigation beside the selected section in one wide card and marks
 
 it("shows the first section for a missing parameter when wide", async () => {
   await mount("/settings");
-  expect(sectionLink("General").className).toContain("bg-primary/10");
+  expect(sectionLink("General").getAttribute("aria-current")).toBe("page");
   expect(document.querySelector('p[data-compact="false"]')?.textContent).toBe("General settings");
 });
 
@@ -218,14 +206,10 @@ it("links each section by changing only the page's own parameter on the current 
 it("lists the sections alone in a compact card, with descriptions and chevrons", async () => {
   layout.width = 390;
   await mount("/settings?view=compact");
-  const grid = card().firstElementChild;
-  expect(grid?.className).not.toContain("grid");
   const nav = document.querySelector("nav");
   expect(nav?.hasAttribute("hidden")).toBe(false);
-  expect(nav?.className).toBe("");
   const general = sectionLink("General");
   expect(general.textContent).toBe("GeneralName and time zone");
-  expect(general.className).toContain("border-b");
   expect(general.querySelectorAll("svg")).toHaveLength(2);
   expect(general.getAttribute("aria-current")).toBeNull();
   expect(nav?.nextElementSibling?.hasAttribute("hidden")).toBe(true);
@@ -237,7 +221,6 @@ it("opens a compact section at full width under a back button that clears only t
   expect(document.querySelector("nav")?.hasAttribute("hidden")).toBe(true);
   const pane = document.querySelector("nav")?.nextElementSibling;
   expect(pane?.hasAttribute("hidden")).toBe(false);
-  expect(pane?.className).not.toContain("pl-8");
   const back = pane?.firstElementChild;
   if (!(back instanceof HTMLAnchorElement)) {
     throw new Error("Expected the back link");
@@ -264,23 +247,4 @@ it("passes the layout to section content and keeps that content mounted when the
   await resize(1024);
   expect(document.querySelector('p[data-compact="false"]')).toBe(before);
   expect(document.body.textContent).not.toContain("Workspace settings");
-});
-
-it("makes the card fill the page for a filling section, so only its own list scrolls", async () => {
-  await mount("/settings?section=activity");
-  expect(card().className.split(" ")).toStrictEqual(
-    expect.arrayContaining(["flex", "min-h-0", "grow", "basis-0", "flex-col", "overflow-hidden"]),
-  );
-  // The wide grid replaces the column's flex display and keeps its height.
-  expect(card().firstElementChild?.className).toBe(
-    "min-h-0 flex-1 flex-col grid grid-cols-[232px_minmax(0,1fr)]",
-  );
-  // The navigation drops its minimum height, and the pane passes the height on.
-  expect(document.querySelector("nav")?.className).toBe("border-r pr-5");
-  expect(document.querySelector("nav")?.nextElementSibling?.className).toBe(
-    "min-w-0 flex min-h-0 flex-1 flex-col pl-8",
-  );
-  await act(async () => sectionLink("General").click());
-  await vi.waitFor(() => expect(document.body.textContent).toContain("General settings"));
-  expect(card().className).toBe("w-full rounded-xl border bg-card p-5 sm:p-8");
 });

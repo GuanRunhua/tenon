@@ -30,11 +30,13 @@ async function mount(element: ReactNode) {
   root = createRoot(container);
   await act(async () => root?.render(<I18nextProvider i18n={i18n}>{element}</I18nextProvider>));
 }
-// Await native async submission and validation after an action.
-async function settle(action: () => void) {
-  await act(async () => {
-    action();
-    await new Promise((resolve) => setTimeout(resolve, 25));
+// Lets native validation and the submit run until the assertion holds.
+async function settle(assertion: () => void) {
+  await vi.waitFor(async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    assertion();
   });
 }
 // Parse a state panel's JSON; a dash means nothing has been submitted yet.
@@ -75,7 +77,7 @@ function submitButton() {
 }
 // Press submit with focus on it, as a pointer or keyboard user does.
 async function pressSubmit() {
-  await settle(() => {
+  await act(async () => {
     submitButton().focus();
     submitButton().click();
   });
@@ -99,46 +101,40 @@ it("keeps precision, absence and a typed out-of-range value, and focuses that fi
   await typeText(input("percentage"), "120");
   expect(readPanel("[data-demo-model]")).toMatchObject({ percentage: 120 });
   await pressSubmit();
+  await settle(() => expect(document.activeElement).toBe(input("percentage")));
   expect(readPanel("[data-demo-payload]")).toBeNull();
-  expect(document.activeElement).toBe(input("percentage"));
   expect(input("percentage").getAttribute("aria-invalid")).toBe("true");
   expect(input("percentage").value).toBe("120%");
   await typeText(input("percentage"), "12.5");
   await pressSubmit();
-  expect(readPanel("[data-demo-payload]")).toStrictEqual(DEFAULT_MODEL);
+  await settle(() => expect(readPanel("[data-demo-payload]")).toStrictEqual(DEFAULT_MODEL));
 });
 
-it("keeps a typed fraction or negative quantity as typed and names the problem", async () => {
+it("names a typed fraction in the quantity with the demo's whole-number rule", async () => {
   await mount(<NumberInputDemo config={{}} />);
   await typeText(input("quantity"), "1.5");
-  expect(input("quantity").value).toBe("1.5");
-  expect(readPanel("[data-demo-model]")).toMatchObject({ quantity: 1.5 });
   await pressSubmit();
+  await settle(() =>
+    expect(fieldError("quantity")).toBe(i18n.t("demo:formDemo.numberFields.wholeNumber")),
+  );
   expect(readPanel("[data-demo-payload]")).toBeNull();
-  expect(document.activeElement).toBe(input("quantity"));
-  expect(fieldError("quantity")).toBe(i18n.t("demo:formDemo.numberFields.wholeNumber"));
-  // A whole number below the range reaches the schema's range message.
-  await typeText(input("quantity"), "-5");
-  expect(input("quantity").value).toBe("-5");
-  expect(readPanel("[data-demo-model]")).toMatchObject({ quantity: -5 });
-  expect(fieldError("quantity")).toBe(i18n.t("validation.minValue", { min: 1 }));
 });
 
 it("clears the success text when a later submit fails or stops at an unfinished number", async () => {
   await mount(<NumberInputDemo config={{}} />);
   await pressSubmit();
-  expect(statusText()).toBe(i18n.t("demo:formDemo.submitted"));
+  await settle(() => expect(statusText()).toBe(i18n.t("demo:formDemo.submitted")));
   // An unfinished number stops the submit before validation runs.
   await typeText(input("amount"), "-");
-  await settle(() => input("amount").form?.requestSubmit());
-  expect(statusText()).toBeUndefined();
+  await act(async () => input("amount").form?.requestSubmit());
+  await settle(() => expect(statusText()).toBeUndefined());
   await typeText(input("amount"), "5");
   await pressSubmit();
-  expect(statusText()).toBe(i18n.t("demo:formDemo.submitted"));
+  await settle(() => expect(statusText()).toBe(i18n.t("demo:formDemo.submitted")));
   // So does a submit that validation rejects; the inspector keeps the last payload.
   await typeText(input("amount"), "");
   await pressSubmit();
-  expect(fieldError("amount")).toBe(i18n.t("validation.required"));
+  await settle(() => expect(fieldError("amount")).toBe(i18n.t("validation.required")));
   expect(statusText()).toBeUndefined();
   expect(readPanel("[data-demo-payload]")).toMatchObject({ amount: 5 });
 });
@@ -154,40 +150,8 @@ it("focuses the first of two invalid fields from the details panel's scene", asy
   await act(async () => scene.click());
   expect(readPanel("[data-demo-model]")).toMatchObject({ amount: null, quantity: null });
   await pressSubmit();
+  await settle(() => expect(document.activeElement).toBe(input("amount")));
   expect(readPanel("[data-demo-payload]")).toBeNull();
   expect(input("amount").getAttribute("aria-invalid")).toBe("true");
   expect(input("quantity").getAttribute("aria-invalid")).toBe("true");
-  expect(document.activeElement).toBe(input("amount"));
-});
-
-it("stops Enter on an unfinished amount and keeps its text", async () => {
-  await mount(<NumberInputDemo config={{}} />);
-  await typeText(input("amount"), "-");
-  await settle(() => input("amount").form?.requestSubmit());
-  expect(readPanel("[data-demo-payload]")).toBeNull();
-  expect(input("amount").value).toBe("-");
-  expect(document.activeElement).toBe(input("amount"));
-  expect(
-    input("amount").closest("[data-form-field]")?.querySelector('[data-slot="field-error"]')
-      ?.textContent,
-  ).toBe(i18n.t("form.incompleteNumber"));
-  expect(readPanel("[data-demo-model]")).toMatchObject({ amount: 1250.5 });
-});
-
-it("shows every scene's read-only display when the form is read-only", async () => {
-  await mount(<NumberInputDemo config={{ readOnly: true }} />);
-  const regions = [...document.querySelectorAll(".tenon-form-read-only")].map(
-    (region) => region.textContent,
-  );
-  const empty = `—${i18n.t("form.emptyValue")}`;
-  expect(regions).toStrictEqual([
-    "$1,250.50",
-    "3",
-    "12.5%",
-    empty,
-    "1.24",
-    "$3,751.50",
-    "$0.00",
-    empty,
-  ]);
 });

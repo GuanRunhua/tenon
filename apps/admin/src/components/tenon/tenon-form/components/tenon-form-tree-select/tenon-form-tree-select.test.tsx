@@ -116,9 +116,15 @@ async function open(label: string) {
   await act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
 }
 async function submit() {
-  await act(async () => {
-    document.querySelector("form")?.requestSubmit();
-    await new Promise((resolve) => setTimeout(resolve, 25));
+  await act(async () => document.querySelector("form")?.requestSubmit());
+}
+// Lets native validation and the submit run until the assertion holds.
+async function settle(assertion: () => void) {
+  await vi.waitFor(async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    assertion();
   });
 }
 
@@ -173,8 +179,8 @@ it("validates a required unit, focuses it and writes the keyboard's choice", asy
   await mount(<StaffForm />);
   const unit = trigger("Unit");
   await submit();
+  await settle(() => expect(unit.getAttribute("aria-invalid")).toBe("true"));
   expect(submitted).toHaveLength(0);
-  expect(unit.getAttribute("aria-invalid")).toBe("true");
   const describedBy = unit.getAttribute("aria-describedby") ?? "";
   expect(document.getElementById(describedBy)?.textContent).toBe("Select a unit.");
   expect(document.activeElement).toBe(unit);
@@ -191,7 +197,7 @@ it("validates a required unit, focuses it and writes the keyboard's choice", asy
   expect(unit.getAttribute("aria-invalid")).toBe("false");
   expect(accessibleName(unit)).toBe("Unit Head office\u00a0/\u00a0East China");
   await submit();
-  expect(submitted).toStrictEqual([{ ...EMPTY, unitId: "east" }]);
+  await settle(() => expect(submitted).toStrictEqual([{ ...EMPTY, unitId: "east" }]));
 });
 
 it("clears a nullable single field to null and a multiple field to []", async () => {

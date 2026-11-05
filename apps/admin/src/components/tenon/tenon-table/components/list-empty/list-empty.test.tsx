@@ -20,7 +20,7 @@ it("distinguishes missing data from a filtered result and offers clearing only f
   expect(render(true)).toContain("Clear filters");
 });
 
-it("renders on the shared Empty with an icon box, table height and a default-size action", () => {
+it("renders on the shared Empty with an icon box", () => {
   const i18n = createI18n();
   const container = document.createElement("div");
   container.innerHTML = renderToStaticMarkup(
@@ -29,14 +29,10 @@ it("renders on the shared Empty with an icon box, table height and a default-siz
     </I18nextProvider>,
   );
   const empty = container.querySelector('[data-slot="empty"]');
-  expect(empty?.classList.contains("min-h-60")).toBe(true);
   expect(empty?.querySelector('[data-slot="empty-icon"]')?.getAttribute("data-variant")).toBe(
     "icon",
   );
   expect(empty?.querySelector('[data-slot="empty-title"]')?.textContent).toBe(
     "No matching results",
   );
-  const action = empty?.querySelector('[data-slot="empty-content"] button');
-  expect(action?.className).toContain("h-(--button-height,--spacing(8))");
-  expect(action?.className).not.toContain("h-10");
 });

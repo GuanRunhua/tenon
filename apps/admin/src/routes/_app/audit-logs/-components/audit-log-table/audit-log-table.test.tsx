@@ -331,7 +331,6 @@ it("opens the record Sheet from its action button and returns focus there on Esc
   const reads = requests.length;
   await act(async () => trigger?.click());
   const sheet = document.querySelector<HTMLElement>('[role="dialog"]');
-  expect(sheet?.classList.contains("detail-sheet")).toBe(true);
   expect(sheet?.querySelector("h2")?.textContent).toBe("Disable user");
   expect(sheet?.querySelector("ol")?.textContent).toContain("AdaDeletedUser · ada@example.test");
   expect(sheet?.textContent).toContain("DisabledNochanged toYes");

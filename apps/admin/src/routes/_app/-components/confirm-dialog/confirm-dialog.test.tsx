@@ -52,8 +52,6 @@ it.each(["neutral", "destructive"] as const)(
     await act(async () => vi.advanceTimersByTimeAsync(100));
     expect(document.activeElement?.textContent).toBe("Cancel");
     const action = document.querySelector<HTMLButtonElement>("[data-slot=alert-dialog-action]");
-    expect(action?.classList.contains("bg-destructive/10")).toBe(tone === "destructive");
-    expect(action?.classList.contains("bg-primary")).toBe(tone === "neutral");
     await act(async () => action?.click());
     expect(action?.getAttribute("aria-busy")).toBe("true");
     await act(async () =>

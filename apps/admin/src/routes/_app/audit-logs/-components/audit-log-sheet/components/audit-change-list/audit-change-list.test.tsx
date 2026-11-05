@@ -153,8 +153,6 @@ it("reads updates as from → to, with yes/no booleans and cleared text shown as
   for (const [log, expected] of cases) {
     const container = await mount(log);
     expect(readEntries(container)).toStrictEqual(expected);
-    // The old value stays readable: muted, never struck through.
-    expect(container.querySelector(".line-through")).toBeNull();
     await act(async () => root?.unmount());
     document.body.replaceChildren();
   }

@@ -40,18 +40,31 @@ type ProbeProps = {
   waitForWrite?: Promise<void>;
   waitForValidation?: Promise<unknown>;
   onWrite?: (value: WriteModel) => void;
+  onValidate?: () => void;
   onRecovery?: () => void;
   onExit?: (session: string) => void;
   children?: ReactNode;
 };
 
+// The complete Form model of a read, built anew on every call as a business options factory does.
+function toFormModel(record: ReadRow): FormModel {
+  return {
+    name: record.name,
+    budget: record.budget,
+    memo: "",
+    enabled: true,
+    localOnly: "kept in complete Form model",
+  };
+}
+
 // The actual fixed row hook and neutral Form outcome owner replace the historical borrowed Dialog.
-function useProbeForm(props: ProbeProps, defaults: FormModel) {
+// The options carry each newer read's model, so only the hook keeps the entry baseline.
+function useProbeForm(props: ProbeProps) {
   return useEditableTableForm(
     {
-      getFormOptions: (_record: ReadRow) => ({
+      getFormOptions: (record: ReadRow) => ({
         onSubmitMeta: undefined,
-        defaultValues: defaults,
+        defaultValues: toFormModel(record),
         errorFields: { EMAIL_TAKEN: "name" },
         validators: { onSubmitAsync: async () => await props.waitForValidation },
         onSubmit: async ({ value, meta }) => {
@@ -141,14 +154,7 @@ function SaveAction({
 
 // A kit-owned row harness verifies actual native owners before the complete W4 table integration.
 function NativeRowHarness(props: ProbeProps) {
-  const [defaults] = useState<FormModel>(() => ({
-    name: props.entry.name,
-    budget: props.entry.budget,
-    memo: "",
-    enabled: true,
-    localOnly: "kept in complete Form model",
-  }));
-  const ownerForm = useProbeForm(props, defaults);
+  const ownerForm = useProbeForm(props);
   const form = ownerForm.session.form;
   const state = useSelector(form.store, (value) => value);
   const [pending, setPending] = useState(false);
@@ -288,7 +294,11 @@ function NativeRowHarness(props: ProbeProps) {
                           name="name"
                           label="Name"
                           validators={{
-                            onSubmit: ({ value }) => (value.trim() ? undefined : "Name required"),
+                            // Runs once for every native submission attempt.
+                            onSubmit: ({ value }) => {
+                              props.onValidate?.();
+                              return value.trim() ? undefined : "Name required";
+                            },
                           }}
                         />
                       </td>
@@ -423,6 +433,15 @@ async function type(name: string, value: string) {
 async function save() {
   await act(async () => capture().requestSave());
 }
+// The text of the field's described feedback, such as its error message.
+function feedback(name: string) {
+  const ids = input(name).getAttribute("aria-describedby")?.split(" ") ?? [];
+  return ids.map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
+}
+// The Form summary's text; it is empty while every failure shows at its field.
+function summary() {
+  return document.querySelector('[data-slot="form-summary"]')?.textContent;
+}
 function deferred<Value>() {
   let resolve: (value: Value) => void = () => {
     throw new Error("Deferred not initialized");
@@ -461,36 +480,29 @@ it("uses native current values and equality to reject unchanged and reverted sav
   await type("name", "Changed");
   expect(saveButton().disabled).toBe(false);
   await type("name", "Entry");
-  expect(capture().form.store.get().isDefaultValue).toBe(true);
   expect(saveButton().disabled).toBe(true);
   await save();
   expect(writes).toStrictEqual([]);
-  expect(capture().form.store.get().submissionAttempts).toBe(0);
 });
 
-it("preserves actual field node/store, metadata, entry baseline and local draft across same-ID refresh/retention/reappearance", async () => {
+it("preserves actual field nodes, shown errors, entry baseline and local draft across same-ID refresh/retention/reappearance", async () => {
   await renderRow();
   await type("name", "Draft name");
   await type("budget", "-");
   const node = input("budget");
-  const native = capture().form.store;
-  const fieldStore = capture().form.fieldInfo.name?.instance?.store;
-  await act(async () =>
-    capture().form.setFieldMeta("name", (meta) => ({
-      ...meta,
-      isTouched: true,
-      errorMap: { ...meta.errorMap, onBlur: "Retained metadata" },
-    })),
-  );
-  expect(capture().scope.hasAnyDraft()).toBe(true);
+  // The blocked save shows the unfinished draft's error on its field.
+  await save();
+  expect(node.getAttribute("aria-invalid")).toBe("true");
+  const error = feedback("budget");
+  expect(error).not.toBe("");
   await renderRow({ entry: { ...ENTRY, name: "Server changed", budget: 100 }, items: [OTHER] });
   expect(document.querySelector('[data-row="a"]')?.getAttribute("data-retained")).toBe("true");
   expect(document.querySelector('[data-count="server"]')?.textContent).toBe("1");
   expect(input("budget")).toBe(node);
   expect(node.value).toBe("-");
-  expect(capture().form.store).toBe(native);
-  expect(capture().form.fieldInfo.name?.instance?.store).toBe(fieldStore);
-  expect(capture().form.getFieldMeta("name")?.errorMap.onBlur).toBe("Retained metadata");
+  expect(node.getAttribute("aria-invalid")).toBe("true");
+  expect(feedback("budget")).toBe(error);
+  expect(input("name").value).toBe("Draft name");
   expect(capture().form.store.get().values.name).toBe("Draft name");
   await renderRow({
     entry: { ...ENTRY, name: "Latest read" },
@@ -501,42 +513,50 @@ it("preserves actual field node/store, metadata, entry baseline and local draft 
   expect(node.value).toBe("-");
   await type("budget", "7");
   await type("name", "Entry");
-  expect(capture().form.store.get().isDefaultValue).toBe(true);
+  // Back at the entry's values, not the newer reads', so there is nothing to save.
+  expect(saveButton().disabled).toBe(true);
 });
 
 it("blocks actual unfinished NumberInput draft before native attempt or business write", async () => {
   const writes: WriteModel[] = [];
-  await renderRow({ onWrite: (value) => writes.push(value) });
+  let validations = 0;
+  await renderRow({
+    onWrite: (value) => writes.push(value),
+    onValidate: () => {
+      validations += 1;
+    },
+  });
   await type("budget", "-");
   expect(capture().form.store.get().values.budget).toBe(7);
-  expect(capture().scope.hasAnyDraft()).toBe(true);
   expect(saveButton().disabled).toBe(false);
   await save();
+  expect(validations).toBe(0);
   expect(writes).toStrictEqual([]);
-  expect(capture().form.store.get().submissionAttempts).toBe(0);
   expect(input("budget").getAttribute("aria-invalid")).toBe("true");
 });
 
 it("enables Save for an already-touched reverted numeric draft and uses actual Form draft preflight", async () => {
   const writes: WriteModel[] = [];
-  await renderRow({ onWrite: (value) => writes.push(value) });
+  let validations = 0;
+  await renderRow({
+    onWrite: (value) => writes.push(value),
+    onValidate: () => {
+      validations += 1;
+    },
+  });
   await type("budget", "9");
   await type("budget", "7");
-  expect(capture().form.getFieldMeta("budget")?.isTouched).toBe(true);
   expect(saveButton().disabled).toBe(true);
   const values = capture().form.store.get().values;
   await type("budget", "-");
   expect(input("budget").value).toBe("-");
   expect(capture().form.store.get().values).toBe(values);
-  expect(capture().form.store.get().isDefaultValue).toBe(true);
-  expect(capture().scope.hasAnyDraft()).toBe(true);
   expect(saveButton().disabled).toBe(false);
   await act(async () => saveButton().click());
+  expect(validations).toBe(0);
   expect(writes).toStrictEqual([]);
-  expect(capture().form.store.get().submissionAttempts).toBe(0);
   expect(input("budget").getAttribute("aria-invalid")).toBe("true");
-  const describedBy = input("budget").getAttribute("aria-describedby")?.split(" ") ?? [];
-  expect(describedBy.some((id) => Boolean(document.getElementById(id)?.textContent))).toBe(true);
+  expect(feedback("budget")).not.toBe("");
 });
 
 it("observes further local-only numeric input and reversion to clean without a copied canonical value", async () => {
@@ -545,23 +565,16 @@ it("observes further local-only numeric input and reversion to clean without a c
   await type("budget", "7");
   const values = capture().form.store.get().values;
   await type("budget", "-");
-  const revision = capture().scope.getDraftRevision();
   await type("budget", "-.");
   expect(input("budget").value).toBe("-.");
   expect(capture().form.store.get().values).toBe(values);
-  expect(capture().scope.getDraftRevision()).toBeGreaterThan(revision);
-  expect(capture().scope.hasAnyDraft()).toBe(true);
   expect(saveButton().disabled).toBe(false);
   await type("budget", "7");
-  expect(capture().scope.hasAnyDraft()).toBe(false);
-  expect(capture().form.store.get().isDefaultValue).toBe(true);
   expect(saveButton().disabled).toBe(true);
   await type("budget", ".");
   expect(capture().form.store.get().values.budget).toBe(7);
-  expect(capture().scope.hasAnyDraft()).toBe(true);
   expect(saveButton().disabled).toBe(false);
   await type("budget", "7");
-  expect(capture().scope.hasAnyDraft()).toBe(false);
   expect(saveButton().disabled).toBe(true);
 });
 
@@ -589,15 +602,16 @@ it("does not mistake normal settlement/native success for explicit false, thrown
     await renderRow({ session: mode, mode, onExit: (value) => exits.push(value) });
     await type("name", "Changed");
     await save();
-    expect(capture().form.store.get().isSubmitSuccessful).toBe(true);
     expect(exits).toStrictEqual([]);
     expect(input("name").value).toBe("Changed");
     expect(saveButton().disabled).toBe(false);
     const fieldFailed = mode === "throw" || mode === "report";
     expect(input("name").getAttribute("aria-invalid") === "true").toBe(fieldFailed);
-    expect(capture().scope.serverFeedback.get().fields.has("name")).toBe(fieldFailed);
-    expect(capture().scope.serverFeedback.get().formErrors).toHaveLength(
-      mode === "unconfirmed" ? 1 : 0,
+    expect(feedback("name").includes("This email address is already in use.")).toBe(fieldFailed);
+    expect(summary()).toBe(
+      mode === "unconfirmed"
+        ? "Please review the form errors.We could not confirm the result. Refresh to check before submitting again."
+        : "",
     );
   }
 });
@@ -747,7 +761,7 @@ it("lets business own a post-ACK refresh failure without repeating the confirmed
   expect(writes).toHaveLength(1);
   expect(recoveries).toBe(1);
   expect(exits).toStrictEqual(["one"]);
-  expect(capture().scope.serverFeedback.get().formErrors).toStrictEqual([]);
+  expect(summary()).toBe("");
 });
 
 it("keeps real Cancel reachable after edit-only eligibility loss or confirmed deletion", async () => {

@@ -10,7 +10,7 @@ import {
   APPEARANCE_CACHE_KEY,
   APPEARANCE_CACHE_VERSION,
 } from "#/lib/constants/appearance.constants.ts";
-import { initializePreferences, preferenceStore } from "#/lib/instances/appearance.instance.ts";
+import { initializePreferences } from "#/lib/instances/appearance.instance.ts";
 import { createAppearanceBootstrapScript } from "#/lib/utils/appearance-bootstrap.util.ts";
 import { deriveColorCore } from "#/lib/utils/color-core.util.ts";
 
@@ -44,12 +44,17 @@ it("keeps valid prepaint dark/primary through the first controlled hydration com
   runInNewContext(createAppearanceBootstrapScript(), { document, localStorage, matchMedia });
   expect(document.documentElement.classList.contains("dark")).toBe(true);
   initializePreferences();
-  expect(preferenceStore.getInitialState().isDark).toBe(false);
-  expect(preferenceStore.getState().isDark).toBe(true);
   const container = document.createElement("div");
   container.innerHTML = markup;
   document.body.append(container);
-  const toggle = vi.spyOn(document.documentElement.classList, "toggle");
+  // Record every class change on the root, so a light frame between prepaint and hydration shows.
+  const classRecords: MutationRecord[] = [];
+  const classChanges = new MutationObserver((records) => classRecords.push(...records));
+  classChanges.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["class"],
+    attributeOldValue: true,
+  });
   const errors = vi.fn<(error: unknown) => void>();
   let root: ReturnType<typeof hydrateRoot> | undefined;
   await act(async () => {
@@ -62,9 +67,11 @@ it("keeps valid prepaint dark/primary through the first controlled hydration com
     );
   });
   expect(errors).not.toHaveBeenCalled();
-  expect(
-    toggle.mock.calls.filter(([name]) => name === "dark").map(([, value]) => value),
-  ).toStrictEqual([true]);
+  classRecords.push(...classChanges.takeRecords());
+  classChanges.disconnect();
+  const previousClasses = classRecords.map((record) => record.oldValue ?? "");
+  expect(previousClasses.filter((value) => !value.split(" ").includes("dark"))).toStrictEqual([]);
+  expect(document.documentElement.classList.contains("dark")).toBe(true);
   expect(document.documentElement.style.getPropertyValue("--brand-dark")).toBe(
     deriveColorCore(primary).css.dark,
   );

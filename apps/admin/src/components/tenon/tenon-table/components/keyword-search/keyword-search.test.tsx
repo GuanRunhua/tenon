@@ -154,8 +154,12 @@ async function mountKeywordSearch() {
       </I18nextProvider>,
     );
   });
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 0));
+  // The Router renders the list page once its first load resolves.
+  await vi.waitFor(async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(container.querySelector("button[aria-controls]")).not.toBeNull();
   });
   const input = container.querySelector("input");
   const trigger = container.querySelector("button[aria-controls]");
@@ -237,17 +241,12 @@ it("discloses the retained active keyword with focus without submitting or rerea
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
   expect(trigger.getAttribute("aria-controls")).toBe(input.id);
   expect(trigger.getAttribute("aria-label")).toBe("Show search (active: Alpha)");
-  expect(trigger.querySelector("svg")?.classList.contains("text-primary")).toBe(true);
-  expect(trigger.querySelector("svg")?.classList.contains("duration-150")).toBe(true);
   expect(trigger.querySelector("svg")?.classList.contains("motion-reduce:transition-none")).toBe(
     true,
   );
-  expect(trigger.classList.contains("bg-secondary")).toBe(false);
   expect(input.closest("[inert]")).not.toBeNull();
   await act(async () => trigger.click());
   expect(trigger.getAttribute("aria-expanded")).toBe("true");
-  expect(trigger.querySelector("svg")?.classList.contains("text-primary")).toBe(true);
-  expect(trigger.classList.contains("aria-expanded:bg-(--brand-soft)")).toBe(false);
   expect(input.closest("[inert]")).toBeNull();
   expect(document.activeElement).toBe(input);
   expect(input.value).toBe("Alpha");
@@ -255,22 +254,10 @@ it("discloses the retained active keyword with focus without submitting or rerea
   expect(change).not.toHaveBeenCalled();
 });
 
-it("uses a compact standalone input with the generated default size and native clear button", async () => {
-  const { input, trigger, container } = await mountKeywordSearch();
+it("keeps the standalone input outside Form presentation", async () => {
+  const { input, trigger } = await mountKeywordSearch();
   await act(async () => trigger.click());
   expect(input.closest("[data-form-presentation]")).toBeNull();
-  expect(input.classList.contains("h-(--form-control-box-height,--spacing(8))")).toBe(true);
-  expect(input.classList.contains("h-10")).toBe(false);
-  expect(input.classList.contains("border-(--form-control-border,var(--input))")).toBe(true);
-  expect(input.classList.contains("rounded-(--form-control-radius,var(--radius))")).toBe(true);
-  expect(input.classList.contains("pr-8")).toBe(true);
-  expect(input.classList.contains("pointer-coarse:pr-[max(44px,2rem)]")).toBe(true);
-  expect(input.closest('[aria-hidden="false"]')?.classList.contains("w-[calc(15rem+12px)]")).toBe(
-    true,
-  );
-  const clear = container.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]');
-  expect(clear?.classList.contains("size-8")).toBe(true);
-  expect(clear?.classList.contains("size-10")).toBe(false);
 });
 
 it("adds an expanded collapse mark while keeping the same outline glyph and independent Clear", async () => {

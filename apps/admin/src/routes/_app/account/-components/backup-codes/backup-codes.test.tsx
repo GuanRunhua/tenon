@@ -52,12 +52,10 @@ function button(label: string) {
   return element;
 }
 
-it("focuses a primary copy action beside an outline download and leaves closing to its dialog", async () => {
+it("focuses the copy action beside download and leaves closing to its dialog", async () => {
   await mount();
   const copy = button("Copy codes");
   expect(document.activeElement).toBe(copy);
-  expect(copy.className).toContain("bg-primary");
-  expect(button("Download .txt").className).toContain("border-border");
   expect(document.querySelectorAll("button")).toHaveLength(2);
   expect(document.querySelector('[data-slot="dialog-footer"]')).toBeNull();
 });

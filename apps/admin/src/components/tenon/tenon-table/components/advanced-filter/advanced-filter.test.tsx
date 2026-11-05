@@ -217,11 +217,14 @@ async function openDateRange(container: HTMLElement) {
 
 async function applySearch(fixture: Awaited<ReturnType<typeof mountFilter>>) {
   const calls = fixture.onApply.mock.calls.length;
-  await act(async () => {
-    button(fixture.container, "Search").click();
-    await new Promise((resolve) => setTimeout(resolve, 10));
+  await act(async () => button(fixture.container, "Search").click());
+  // Native validation runs first; the search applies once it passes.
+  await vi.waitFor(async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(fixture.onApply).toHaveBeenCalledTimes(calls + 1);
   });
-  await vi.waitFor(() => expect(fixture.onApply).toHaveBeenCalledTimes(calls + 1));
 }
 
 it("generates one native form and preserves zero, false and a real empty enum value", async () => {

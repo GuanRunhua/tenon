@@ -870,8 +870,8 @@ it("R9: a List without a label renders no label region and names no group", asyn
   );
 });
 
-it("R9: an ordinary field without a label keeps its label region and control column", async () => {
-  expect.assertions(2);
+it("R9: an ordinary field without a label keeps its label region", async () => {
+  expect.assertions(1);
   function Unlabelled() {
     const unlabelledForm = useForm({ defaultValues: { note: "" } });
     const { TenonFormItem } = useTenonFormFields(unlabelledForm);
@@ -886,9 +886,6 @@ it("R9: an ordinary field without a label keeps its label region and control col
   await render(<Unlabelled />);
   const field = document.querySelector('[data-form-name="note"]');
   expect(field?.querySelector(":scope > .tenon-form-label-region")).not.toBeNull();
-  expect(field?.querySelector(":scope > .tenon-form-control-group")?.classList).not.toContain(
-    "col-span-full",
-  );
 });
 
 it("Q38: remove returns void, and a superseded debounced array validation leaves no caller waiting", async () => {

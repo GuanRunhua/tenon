@@ -141,6 +141,8 @@ it("uses the shared standalone default on native skeletons with immediate busy/o
     "TBODY",
   ]);
   const body = table?.querySelector("tbody");
+  // The skeleton body waits out the delay through Loading's reveal; it does not render Loading, so
+  // loading.browser.test.tsx does not cover it.
   expect(body?.classList).toContain("animate-loading-reveal");
   expect(body?.getAttribute("aria-hidden")).toBe("true");
   expect(body?.querySelectorAll(":scope > tr > td > [data-slot=skeleton]")).toHaveLength(5);

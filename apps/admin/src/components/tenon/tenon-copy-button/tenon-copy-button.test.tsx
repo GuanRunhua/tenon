@@ -76,7 +76,7 @@ it("copies with an icon-only check, a Copied tooltip and a polite announcement t
   expect(tooltip()?.hasAttribute("data-open") ?? false).toBe(false);
 });
 
-it("swaps a labelled button's text and icon to Copied and back, keeping its variant and ref", async () => {
+it("swaps a labelled button's text and icon to Copied and back, keeping its ref", async () => {
   vi.useFakeTimers();
   stubClipboard(async () => {});
   let focused: HTMLButtonElement | null = null;
@@ -96,7 +96,6 @@ it("swaps a labelled button's text and icon to Copied and back, keeping its vari
   expect(focused).toBe(button);
   expect(button?.textContent).toBe("Copy all");
   expect(button?.getAttribute("aria-label")).toBeNull();
-  expect(button?.classList.contains("bg-primary")).toBe(true);
   const before = button?.querySelector("svg")?.outerHTML;
   await act(async () => button?.click());
   expect(button?.textContent).toBe("Copied");
@@ -124,8 +123,6 @@ it("falls back to a selected read-only textarea named after the value and descri
   const describedBy = textarea?.getAttribute("aria-describedby");
   expect(describedBy ? document.getElementById(describedBy)?.textContent : undefined).toBe(hint);
   expect(liveRegion(container)?.textContent).toBe(hint);
-  // The hint reads in sans type and breaks between words, even beneath a mono value.
-  expect(textarea?.parentElement?.className).toContain("font-sans break-normal");
   expect(button?.getAttribute("aria-label")).toBe("Copy Request ID");
   expect(tooltip()).toBeNull();
   // The manual copy stays available until a later copy succeeds.

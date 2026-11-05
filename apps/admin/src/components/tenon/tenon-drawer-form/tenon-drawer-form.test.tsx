@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-import { readFileSync } from "node:fs";
-
 import { act, StrictMode, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -156,50 +154,27 @@ async function type(element: HTMLInputElement, value: string) {
   });
 }
 
-it("opens as the right-side floating panel with its header, scrolling body and footer", async () => {
+it("opens as the right-side panel with its header, body and footer", async () => {
   await mount(<ItemEditor />);
   const panel = document.querySelector<HTMLElement>("[role=dialog]");
   expect(panel?.dataset.slot).toBe("sheet-content");
   expect(panel?.dataset.side).toBe("right");
-  expect(panel?.classList.contains("tenon-drawer-form")).toBe(true);
-  // The Sheet's own header and footer slots around the scrolling body.
+  // The Sheet's own header and footer slots around the body.
   expect(panel?.querySelector('[data-slot="sheet-header"] h2')?.textContent).toBe("Edit item");
   const body = panel?.querySelector("form")?.parentElement;
   expect(body?.dataset.slot).toBe("sheet-body");
-  expect(body?.className).toContain("overflow-y-auto");
   expect(body?.contains(panel?.querySelector("h2") ?? null)).toBe(false);
   const footer = panel?.querySelector('[data-slot="sheet-footer"]');
   expect(footer?.parentElement).toBe(panel);
-  expect(footer?.className).toContain("flex-col-reverse");
   expect(body?.contains(footer ?? null)).toBe(false);
   const close = panel?.lastElementChild;
   expect(close?.getAttribute("aria-label")).toBe("Close");
-  expect(close?.className).toContain("size-10");
   await vi.waitFor(() => expect(document.activeElement).toBe(input("label")));
 });
 
-// The width that wins for a panel: the last declaration of the floating rules naming its selector.
-function floatingWidth(selector: string) {
-  const css = readFileSync("src/styles/app-frame.css", "utf8").replaceAll(/\/\*[\s\S]*?\*\//g, "");
-  const widths = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-    .filter((rule) => (rule[1] ?? "").split(",").some((item) => item.trim() === selector))
-    .flatMap((rule) => [...(rule[2] ?? "").matchAll(/(?:^|[;\s])width:\s*([^;]+);/g)])
-    .map((declaration) => declaration[1]?.trim());
-  return widths.at(-1);
-}
-
-it("stays 480px within the gap by default and widens through a caller className", async () => {
-  // The floating rule outranks width utilities, so the caller sets the property it reads.
-  expect(floatingWidth('.tenon-drawer-form[data-side="right"]')).toBe(
-    "min(var(--tenon-drawer-form-width, 30rem), calc(100% - 2 * var(--float-gap)))",
-  );
-  // The Detail Sheet keeps its fixed width.
-  expect(floatingWidth('.detail-sheet[data-side="right"]')).toBe(
-    "min(30rem, calc(100% - 2 * var(--float-gap)))",
-  );
+it("forwards a caller className, such as a width property, to the panel", async () => {
   await mount(<ItemEditor className="[--tenon-drawer-form-width:40rem]" />);
   const panel = document.querySelector<HTMLElement>("[role=dialog]");
-  expect(panel?.classList.contains("tenon-drawer-form")).toBe(true);
   expect(panel?.classList.contains("[--tenon-drawer-form-width:40rem]")).toBe(true);
 });
 
@@ -229,10 +204,9 @@ it("words an unconfirmed write for the panel", async () => {
   await vi.waitFor(() => expect(document.activeElement).toBe(message));
 });
 
-it("takes a submit tone, unconfirmed copy and a result step in the panel's own parts", async () => {
+it("takes unconfirmed copy and a result step in the panel's own parts", async () => {
   respond.mockRejectedValueOnce(new TenonCommunicationException("timeout"));
   await mount(<ResultDrawer />);
-  expect(button("Apply").className).toContain("bg-destructive/10");
   await act(async () => button("Apply").click());
   expect(document.querySelector('[data-slot="overlay-form-message"] p')?.textContent).toBe(
     "Check your activity first.",

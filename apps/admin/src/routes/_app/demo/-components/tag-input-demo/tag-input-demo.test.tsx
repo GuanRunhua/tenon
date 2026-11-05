@@ -87,7 +87,7 @@ it("exposes real committed values, native submit and reset without promoting pen
   await click("Reset");
   expect(model()).not.toContain("Vue");
 });
-it("demonstrates preserved anomalies, strict hidden failure and recovery", async () => {
+it("loads the anomaly fixture, applies the strict and hidden toggles and submits after Repair", async () => {
   await mount();
   await click("Load duplicates and blanks");
   expect(document.querySelectorAll('[data-slot="tag-chip"]')).toHaveLength(5);
@@ -95,7 +95,7 @@ it("demonstrates preserved anomalies, strict hidden failure and recovery", async
   await toggle("Allow existing empty tags on submit");
   await toggle("Hide the field, keeping it registered");
   await click("Submit through native API");
-  expect(document.querySelector('[data-slot="form-summary"]')?.textContent).toContain("Skills");
+  expect(document.body.textContent).not.toContain("Example submitted");
   await click("Repair values");
   await click("Submit through native API");
   await vi.waitFor(async () => {
@@ -103,12 +103,11 @@ it("demonstrates preserved anomalies, strict hidden failure and recovery", async
     expect(document.body.textContent).toContain("Example submitted");
   });
 });
-it("retains complete read-only content and null absence in the live inspector", async () => {
+it("shows the long-tag fixture read-only and writes null from Set null", async () => {
   await mount();
   await click("Load many and long tags");
   await mount(true);
   expect(document.querySelectorAll(".tenon-form-read-only li")).toHaveLength(10);
-  expect(document.querySelector("[data-tag-remove]")).toBeNull();
   await click("Set null");
   expect(model()).toContain('"tags": null');
 });

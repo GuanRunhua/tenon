@@ -159,7 +159,6 @@ it("proves a code before handing over the backup codes in place of the form", as
   expect(document.body.textContent).toContain("JBSWY3DPEHPK3PXP");
   expect(document.body.textContent).not.toContain(CODES[0]);
   expect(acknowledged).not.toHaveBeenCalled();
-  expect(codeInput().className).toContain("font-mono");
   // A malformed code never reaches the native proof.
   await act(async () => button("Verify and turn on").click());
   await vi.waitFor(() => expect(codeInput().getAttribute("aria-invalid")).toBe("true"));

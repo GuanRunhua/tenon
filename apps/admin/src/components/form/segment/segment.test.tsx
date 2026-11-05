@@ -116,7 +116,7 @@ function button(name: string) {
   }
   return result;
 }
-it("composes native controlled Radio and Tabs keyboard/ref semantics with independent selected indicators", async () => {
+it("composes native controlled Radio and Tabs keyboard/ref semantics", async () => {
   await render();
   const radioA = button("Radio a");
   const tabA = button("Tab a");
@@ -125,15 +125,12 @@ it("composes native controlled Radio and Tabs keyboard/ref semantics with indepe
   expect(tabRef.current).toBe(tabA);
   expect(groupRef.current?.getAttribute("role")).toBe("radiogroup");
   expect(listRef.current?.getAttribute("role")).toBe("tablist");
-  expect(document.querySelectorAll(".segment-indicator")).toHaveLength(2);
   await act(async () => {
     radioA.focus();
     radioA.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
   });
   await vi.waitFor(() => expect(button("Radio b").getAttribute("aria-checked")).toBe("true"));
   expect(changeRadio).toHaveBeenCalledExactlyOnceWith("b");
-  expect(button("Radio b").querySelector(".segment-indicator")).not.toBeNull();
-  expect(tabA.querySelector(".segment-indicator")).not.toBeNull();
   await act(async () => {
     tabA.focus();
     tabA.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
@@ -147,10 +144,7 @@ it("composes native controlled Radio and Tabs keyboard/ref semantics with indepe
     selected.click();
   });
   await vi.waitFor(() => expect(button("Tab b").getAttribute("aria-selected")).toBe("true"));
-  expect(button("Tab b").querySelector(".segment-indicator")).not.toBeNull();
-  expect(button("Radio b").querySelector(".segment-indicator")).not.toBeNull();
   expect(document.querySelector('input[aria-label="Draft"]')).toBe(draft);
-  expect(document.querySelectorAll(".segment-indicator")).toHaveLength(2);
 });
 it("preserves true disabled buttons and readOnly selection without changing the native control nodes", async () => {
   await render();
@@ -183,6 +177,4 @@ it("updates both instances to zero-duration layout motion when the actual device
   }
   await act(async () => button("Radio b").click());
   expect(button("Radio b").getAttribute("aria-checked")).toBe("true");
-  expect(button("Radio b").querySelector(".segment-indicator")).not.toBeNull();
-  expect(button("Tab a").querySelector(".segment-indicator")).not.toBeNull();
 });

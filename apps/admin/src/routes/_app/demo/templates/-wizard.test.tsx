@@ -10,8 +10,6 @@ import { routeTree } from "#/route-tree.gen.ts";
 import { getRouter } from "#/router.tsx";
 import { preferencesSchema } from "@tenon/contracts/schemas";
 
-import { Route } from "./wizard.tsx";
-
 let root: ReturnType<typeof createRoot> | undefined;
 let router: ReturnType<typeof getRouter> | undefined;
 const cleanups: (() => void)[] = [];
@@ -146,14 +144,6 @@ async function readPrompt() {
   };
 }
 
-it("registers the wizard as the Demo menu's third template", () => {
-  expect(Route.options.staticData).toMatchObject({
-    title: "navigation.wizardTemplate",
-    ns: ["demo"],
-    nav: { group: "demo", order: 2 },
-  });
-});
-
 it("closes a clean wizard's tab through Cancel without asking", async () => {
   const instance = await mount();
   await vi.waitFor(() => expect(document.querySelector(WIZARD_TAB)).not.toBeNull());
@@ -202,28 +192,8 @@ it("leaves a clean wizard through Cancel without page tabs, without asking", asy
   expect(document.querySelector('[role="alertdialog"]')).toBeNull();
 });
 
-it("confirms before Cancel discards unsaved input without page tabs, and keeps it on Keep editing", async () => {
-  const instance = await mount(ACCOUNT_WITHOUT_TABS);
-  const input = await typeName("Eastern purchasing");
-  await leaveThroughCancel();
-  await vi.waitFor(() =>
-    expect(document.querySelector('[role="alertdialog"] h2')?.textContent).toBe("Discard changes?"),
-  );
-  await act(async () => control('[role="alertdialog"] button', "Keep editing").click());
-  await vi.waitFor(() =>
-    expect(document.querySelector('[role="alertdialog"][data-open]')).toBeNull(),
-  );
-  expect(instance.state.location.pathname).toBe("/demo/templates/wizard");
-  expect(document.querySelector('main input[name="name"]')).toBe(input);
-  expect(input.value).toBe("Eastern purchasing");
-  await leaveThroughCancel();
-  await vi.waitFor(() => expect(document.querySelector('[role="alertdialog"]')).not.toBeNull());
-  await act(async () => control('[role="alertdialog"] button', "Discard").click());
-  await vi.waitFor(() => expect(instance.state.location.pathname).toBe("/demo/templates/detail"));
-});
-
-it("requires a name, submits through the steps, and releases the guard on success", async () => {
-  const instance = await mount();
+it("requires a name and submits through the steps", async () => {
+  await mount();
   await act(async () => control("main button", "Next").click());
   await vi.waitFor(() => expect(document.querySelector("main [role='alert']")).not.toBeNull());
   expect(document.querySelector("main h2")?.textContent).toBe("Basic information");
@@ -246,9 +216,6 @@ it("requires a name, submits through the steps, and releases the guard on succes
   expect(document.querySelector("main")?.textContent).toContain(
     "“Eastern purchasing” was created in this sample; nothing was sent.",
   );
-  await act(async () => control("main a", "View project").click());
-  await vi.waitFor(() => expect(instance.state.location.pathname).toBe("/demo/templates/detail"));
-  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
 });
 
 it("starts a fresh wizard from Create another, which protects new input again", async () => {

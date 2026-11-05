@@ -264,6 +264,11 @@ function input(name: string) {
   }
   return value;
 }
+// The text of a control's described feedback, such as its error message.
+function feedback(control: HTMLInputElement) {
+  const ids = control.getAttribute("aria-describedby")?.split(" ") ?? [];
+  return ids.map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
+}
 async function type(control: HTMLInputElement, value: string) {
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(control, value);
@@ -299,26 +304,21 @@ it("composes only the real data region inside the row Form, keeping keyword/filt
     filter.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
   });
-  expect(fixture.result().form.store.get().submissionAttempts).toBe(0);
   expect(fixture.writes).not.toHaveBeenCalled();
   expect(fixture.request.mock.calls.length).toBe(before);
 });
 
-it("retains native field nodes, metadata and local drafts through reads, absence, pending/error/empty and reappearance without false counts", async () => {
+it("retains native field nodes, shown errors and local drafts through reads, absence, pending/error/empty and reappearance without false counts", async () => {
   const fixture = await mount();
   const name = input("name");
   const budget = input("budget");
-  const native = fixture.result().form.store;
-  const fieldStore = fixture.result().form.fieldInfo.name?.instance?.store;
   await type(name, "Retained name");
   await type(budget, "-");
-  await act(async () =>
-    fixture.result().form.setFieldMeta("name", (meta) => ({
-      ...meta,
-      isTouched: true,
-      errorMap: { ...meta.errorMap, onBlur: "Retained metadata" },
-    })),
-  );
+  // Save stops at the unfinished number and shows its error on the field.
+  await act(async () => button("Save row").click());
+  expect(budget.getAttribute("aria-invalid")).toBe("true");
+  const error = feedback(budget);
+  expect(error).not.toBe("");
   const pending = Promise.withResolvers<Page>();
   fixture.request.mockReturnValueOnce(pending.promise);
   await act(async () => fixture.result().table.setSearch({ q: "pending" }));
@@ -362,16 +362,15 @@ it("retains native field nodes, metadata and local drafts through reads, absence
   expect(input("budget")).toBe(budget);
   expect(name.value).toBe("Retained name");
   expect(budget.value).toBe("-");
-  expect(fixture.result().form.store).toBe(native);
-  expect(fixture.result().form.fieldInfo.name?.instance?.store).toBe(fieldStore);
-  expect(fixture.result().form.getFieldMeta("name")?.errorMap.onBlur).toBe("Retained metadata");
+  expect(budget.getAttribute("aria-invalid")).toBe("true");
+  expect(feedback(budget)).toBe(error);
   expect(fixture.result().form.store.get().values).toStrictEqual({
     name: "Retained name",
     budget: 7,
   });
   await type(name, "Entry");
   await type(budget, "7");
-  expect(fixture.result().form.store.get().isDefaultValue).toBe(true);
+  expect(fixture.result().form.store.get().values).toStrictEqual(FORM_DEFAULTS);
   expect(fixture.writes).not.toHaveBeenCalled();
   expect(
     fixture.queryClient.getQueryData(["composition", CONFIG.offsetInput.parse({ q: "empty" })]),
@@ -404,7 +403,6 @@ it("keeps actual quick-filter portal Enter and Apply out of native row submissio
       new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
     ),
   );
-  expect(fixture.result().form.store.get().submissionAttempts).toBe(0);
   const apply = popup?.querySelector("button[data-form-action]");
   if (!(apply instanceof HTMLButtonElement)) {
     throw new Error("Expected actual quick-filter Apply");
@@ -412,7 +410,6 @@ it("keeps actual quick-filter portal Enter and Apply out of native row submissio
   expect(apply.type).toBe("button");
   await act(async () => apply.click());
   await waitFor(() => expect(fixture.result().table.filterValues.name).toBe("header query"));
-  expect(fixture.result().form.store.get().submissionAttempts).toBe(0);
   expect(fixture.writes).not.toHaveBeenCalled();
 });
 

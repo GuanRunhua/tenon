@@ -273,7 +273,13 @@ it("locks Reset through a notification even when business does not await its rec
   await act(async () => {
     pending = handle().submit();
   });
-  expect(finish).toBeTypeOf("function");
+  // Native submit validation runs first, so the write and its notification start a few ticks later.
+  await vi.waitFor(async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(finish).toBeTypeOf("function");
+  });
   await act(async () => expect(handle().reset()).toBe(false));
   await act(async () => {
     finish?.();

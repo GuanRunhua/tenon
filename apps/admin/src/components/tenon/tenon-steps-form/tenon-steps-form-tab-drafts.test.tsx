@@ -15,6 +15,7 @@ import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { PageTabsProvider } from "#/components/layout/page-tabs-provider/page-tabs-provider.tsx";
+import { TabBar } from "#/components/layout/tab-bar/tab-bar.tsx";
 import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import { useActivePagePath, usePageTabsStore } from "#/hooks/use-page-tabs.ts";
 import { setCachedAccount } from "#/lib/apis/account/me.api.ts";
@@ -45,6 +46,19 @@ let validations = 0;
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
   validations = 0;
 });
 afterEach(async () => {
@@ -94,18 +108,20 @@ function Wizard() {
   );
 }
 
-// The page tabs and guard of the signed-in layout, with the tab bar shown.
+// The page tabs and guard of the signed-in layout, with the real tab bar shown.
 function Session() {
   const store = usePageTabsStore();
   const path = useActivePagePath();
   useLayoutEffect(() => {
     tabs = store;
   }, [store]);
-  useLayoutEffect(() => store.getState().registerTabBar(), [store]);
   return (
-    <Fragment key={path}>
-      <Outlet />
-    </Fragment>
+    <>
+      <TabBar />
+      <Fragment key={path}>
+        <Outlet />
+      </Fragment>
+    </>
   );
 }
 
@@ -160,7 +176,9 @@ async function mount() {
     ),
   );
   await act(async () => router.navigate({ href: "/wizard" }));
-  await vi.waitFor(() => expect(tabs?.getState().tabs.map((tab) => tab.path)).toContain("/wizard"));
+  await vi.waitFor(() =>
+    expect(document.querySelector('[data-page-tab="/wizard"]')).not.toBeNull(),
+  );
   const store = tabs;
   if (!store) {
     throw new Error("Expected the real page tabs");
@@ -191,7 +209,8 @@ it("returns a retained wizard to its step with its input, without checking the s
   await act(async () => store.getState().activateTab("/other"));
   await vi.waitFor(() => expect(document.body.textContent).toContain("Other page"));
   expect(document.querySelector('[role="alertdialog"]')).toBeNull();
-  expect(store.getState().draftPaths).toStrictEqual(["/wizard"]);
+  // The wizard's tab keeps its input, marked by the strip's draft dot.
+  expect(document.querySelector('[data-page-tab="/wizard"] [data-tab-draft]')).not.toBeNull();
 
   await act(async () => store.getState().activateTab("/wizard"));
   await vi.waitFor(() => expect(heading()).toBe("Budget"));

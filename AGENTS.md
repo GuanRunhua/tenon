@@ -35,7 +35,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 
 - Source files and directories use kebab-case (`unicorn/filename-case`). TanStack route files in `apps/admin/src/routes/` follow TanStack's naming instead. Test/spec files there need a `-`-prefixed filename or ancestor directory, such as `account/-index.test.tsx`, so the route generator ignores them; lint enforces this placement.
 - In Admin, `.client.*` and `.server.*` are TanStack Start's client-only and server-only markers, enforced by its import protection; never use `client` or `server` as a kind.
-- Files in a module, an infrastructure area or a contracts directory are named `<name>.<kind>.ts`; tests sit beside their file as `<name>.<kind>.test.ts`.
+- Files in a module, an infrastructure area or a contracts directory are named `<name>.<kind>.ts`; tests sit beside their file as `<name>.<kind>.test.ts`. An Admin test that runs in Vitest Browser Mode puts `browser` before `test`, such as `tenon-form-select.browser.test.tsx`; the Admin test config selects its environment by that name.
 
 | Kind | Holds |
 | --- | --- |
@@ -128,7 +128,7 @@ Run from the repository root, using Node from `.node-version` and pnpm from `pac
 | Selected test files | `pnpm --filter <admin\|api\|@tenon/contracts\|@tenon/exceptions> exec vp test run --maxWorkers=4 <path-inside-package> [more-paths]` |
 | Generate a migration | `pnpm --filter api db:generate` |
 
-Follow [test execution](docs/coding-standards/testing.md#execution) when running tests; [test tooling](docs/tooling.md#tests) explains runner defaults and workspace scheduling. API tests, and therefore `pnpm check`, need `DATABASE_URL` exported in the shell. It must point at a PostgreSQL 18 server whose role can create and drop databases; each run creates and removes its own temporary database. Tests do not load `.env` files.
+Follow [test execution](docs/coding-standards/testing.md#execution) when running tests; [test tooling](docs/tooling.md#tests) explains runner defaults, workspace scheduling, coverage and the Admin test projects, whose Browser Mode needs Playwright's Chromium installed. API tests, and therefore `pnpm check`, need `DATABASE_URL` exported in the shell. It must point at a PostgreSQL 18 server whose role can create and drop databases; each run creates and removes its own temporary database. Tests do not load `.env` files.
 
 Shared packages export `dist` JavaScript and declarations. Root `check`, `test`, `build` and `dev` arrange their dependency builds. Before a direct workspace command or single-file test, run `pnpm build:packages` after installation or shared-package changes; this also prepares seed and auth-generation commands. Keep emitted artifacts out of Git.
 

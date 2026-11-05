@@ -237,9 +237,6 @@ it("shows entered text, a fixed password mask and a dash for empty values when r
   const empty = `—${i18n.t("form.emptyValue")}`;
   expect(readOnlyTexts()).toStrictEqual(["Sam", empty, empty, empty, "Sydney"]);
   expect(hiddenSymbols().map((symbol) => symbol.textContent)).toStrictEqual(["—", "—", "—"]);
-  expect(
-    hiddenSymbols().every((symbol) => symbol.classList.contains("text-muted-foreground")),
-  ).toBe(true);
   await act(async () => root?.unmount());
   // A set password and a page-supplied read-only display.
   function PasswordPage({ password }: { password: string }) {

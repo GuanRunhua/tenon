@@ -622,9 +622,9 @@ it("rechecks a draft introduced during field async validation", async () => {
   let submission: Promise<void> | undefined;
   await act(async () => {
     submission = directSubmit();
-    await Promise.resolve();
   });
-  expect(started).toBe(true);
+  // The native form starts async validators on a timer.
+  await vi.waitFor(() => expect(started).toBe(true));
   await type("when", "bad");
   await act(async () => {
     pending.finish();
@@ -634,12 +634,18 @@ it("rechecks a draft introduced during field async validation", async () => {
 });
 it("rechecks the current model after field async validation", async () => {
   const pending = deferred();
-  await mount({ fieldAsync: async () => pending.promise });
+  let started = false;
+  await mount({
+    fieldAsync: async () => {
+      started = true;
+      await pending.promise;
+    },
+  });
   let submission: Promise<void> | undefined;
   await act(async () => {
     submission = directSubmit();
-    await Promise.resolve();
   });
+  await vi.waitFor(() => expect(started).toBe(true));
   await act(async () => setWhen(new Date(NaN)));
   await act(async () => {
     pending.finish();

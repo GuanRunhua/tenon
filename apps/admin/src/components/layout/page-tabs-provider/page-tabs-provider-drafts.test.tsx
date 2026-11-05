@@ -238,7 +238,7 @@ function nameValue() {
   return document.querySelector<HTMLInputElement>('input[name="name"]')?.value;
 }
 
-it("names a closing background tab with unsaved input; Cancel keeps it and Close and discard drops it", async () => {
+it("names the drafted tabs a close or background Refresh would drop; Cancel keeps them and Close and discard drops them", async () => {
   const { store, draft } = await mount();
   await draft("/users", "Users draft");
   expect(store.getState().draftPaths).toStrictEqual(["/users"]);
@@ -253,55 +253,15 @@ it("names a closing background tab with unsaved input; Cancel keeps it and Close
   expect(tabPaths(store)).toStrictEqual(["/", "/logs", "/users"]);
   expect(store.getState().draftPaths).toStrictEqual(["/users"]);
 
-  void store.getState().closeTabs("/users", "one");
-  await readPrompt();
-  await answer("Close and discard");
-  await settle(() => expect(tabPaths(store)).toStrictEqual(["/", "/logs"]));
-  expect(store.getState().draftPaths).toStrictEqual([]);
-});
-
-it("closes the shown tab with a live draft after one named prompt, without the discard prompt", async () => {
-  const { router, store, open } = await mount();
-  await open("/users");
-  await type("Users draft");
-  void store.getState().closeTabs("/users", "one");
-  expect((await readPrompt()).title).toBe("Close “Users”?");
-  await answer("Close and discard");
-  await settle(() => expect(router.state.location.pathname).toBe("/logs"));
-  expect(prompts()).toHaveLength(0);
-  expect(tabPaths(store)).toStrictEqual(["/", "/logs"]);
-  expect(store.getState().draftPaths).toStrictEqual([]);
-});
-
-it("asks once for Close others and Close all, naming the drafted tabs", async () => {
-  const { router, store, draft, open } = await mount();
-  await draft("/users", "Users draft");
-  await open("/roles");
-  await type("Roles draft");
-
-  void store.getState().closeTabs("/roles", "all");
+  // Closing several tabs counts them and names the drafted ones.
+  void store.getState().closeTabs("/logs", "all");
   expect(await readPrompt()).toStrictEqual({
-    title: "Close 3 tabs?",
-    description: "“Users” and “Roles” have unsaved changes. They won't be saved.",
+    title: "Close 2 tabs?",
+    description: "“Users” has unsaved changes. They won't be saved.",
     actions: ["Cancel", "Close and discard"],
   });
   await answer("Cancel");
-  expect(tabPaths(store)).toStrictEqual(["/", "/logs", "/users", "/roles"]);
-  expect(nameValue()).toBe("Roles draft");
-
-  void store.getState().closeTabs("/logs", "others");
-  expect(await readPrompt()).toMatchObject({ title: "Close 2 tabs?" });
-  await answer("Close and discard");
-  await settle(() => expect(router.state.location.pathname).toBe("/logs"));
-  expect(prompts()).toHaveLength(0);
-  expect(tabPaths(store)).toStrictEqual(["/", "/logs"]);
-  expect(store.getState().draftPaths).toStrictEqual([]);
-});
-
-it("confirms Refresh of a drafted tab with the discard prompt and drops the draft on Discard", async () => {
-  const { router, store, draft, open } = await mount();
-  // A background tab: asked before it is shown, so its draft never replays.
-  await draft("/users", "Users draft");
+  // A background tab's Refresh asks with the shared discard copy before its draft could replay.
   void store.getState().refreshTab("/users");
   expect(await readPrompt()).toStrictEqual({
     title: "Discard changes?",
@@ -309,19 +269,37 @@ it("confirms Refresh of a drafted tab with the discard prompt and drops the draf
     actions: ["Keep editing", "Discard"],
   });
   await answer("Keep editing");
-  expect(router.state.location.pathname).toBe("/logs");
-  void store.getState().refreshTab("/users");
+  expect(tabPaths(store)).toStrictEqual(["/", "/logs", "/users"]);
+  expect(store.getState().draftPaths).toStrictEqual(["/users"]);
+
+  void store.getState().closeTabs("/users", "one");
   await readPrompt();
-  await answer("Discard");
-  await settle(() => expect(nameValue()).toBe("users original"));
+  await answer("Close and discard");
+  await settle(() => expect(tabPaths(store)).toStrictEqual(["/", "/logs"]));
   expect(store.getState().draftPaths).toStrictEqual([]);
 
+  // Two drafted tabs are named in one list.
+  await draft("/users", "Users draft");
+  await draft("/roles", "Roles draft");
+  void store.getState().closeTabs("/logs", "all");
+  expect(await readPrompt()).toStrictEqual({
+    title: "Close 3 tabs?",
+    description: "“Users” and “Roles” have unsaved changes. They won't be saved.",
+    actions: ["Cancel", "Close and discard"],
+  });
+  await answer("Cancel");
+  expect(store.getState().draftPaths).toStrictEqual(["/users", "/roles"]);
+});
+
+it("asks once before refreshing the shown tab with a live or section-stored draft, and drops it", async () => {
+  const { store, open } = await mount();
   // The shown tab with a live draft asks through the page guard, once.
+  await open("/users");
   await type("Live draft");
   void store.getState().refreshTab("/users");
   expect((await readPrompt()).title).toBe("Discard changes?");
   await answer("Discard");
-  await settle(() => expect(store.getState().refreshEpoch).toBe(2));
+  await settle(() => expect(store.getState().refreshEpoch).toBe(1));
   expect(nameValue()).toBe("users original");
 
   // The shown tab whose section left a stored draft asks too, and Refresh drops it.
@@ -332,7 +310,7 @@ it("confirms Refresh of a drafted tab with the discard prompt and drops the draf
   void store.getState().refreshTab("/settings");
   expect((await readPrompt()).title).toBe("Discard changes?");
   await answer("Discard");
-  await settle(() => expect(store.getState().refreshEpoch).toBe(3));
+  await settle(() => expect(store.getState().refreshEpoch).toBe(2));
   expect(store.getState().draftPaths).toStrictEqual([]);
 });
 

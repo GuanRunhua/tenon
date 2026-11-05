@@ -149,6 +149,7 @@ afterEach(async () => {
   document.body.replaceChildren();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 function response(items: Row[] = [A, B], page = 1): Page {
   return {
@@ -163,11 +164,8 @@ function response(items: Row[] = [A, B], page = 1): Page {
     },
   };
 }
-async function debounceKeyword() {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 350));
-  });
-}
+// How long useDebouncedValue waits after typing stops before the keyword applies.
+const KEYWORD_DEBOUNCE_MS = 300;
 async function settle(assertion: () => void) {
   await vi.waitFor(async () => {
     await act(async () => {
@@ -1019,22 +1017,23 @@ it("consumes one declined keyword draft through metadata renders and retires an 
     throw new Error("Missing keyword");
   }
   await act(async () => type(keyword, "First keyword"));
-  await debounceKeyword();
+  // The debounced keyword asks once typing pauses; decide waits for that confirmation.
   await decide(false);
+  // A metadata render must not ask again, even after a whole debounce.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   await app.render();
-  await debounceKeyword();
+  await act(async () => vi.advanceTimersByTimeAsync(KEYWORD_DEBOUNCE_MS));
+  vi.useRealTimers();
   expect(prompt()).toBeNull();
   expect(keyword.value).toBe("First keyword");
   expect(editor().value).toBe("Row draft");
   await act(async () => type(keyword, "Second keyword"));
-  await debounceKeyword();
   await settle(() => expect(prompt()).not.toBeNull());
   await act(async () => type(keyword, "Newest keyword"));
   await decide(true);
   await settle(() => expect(app.get().search.q).toBeUndefined());
   expect(editor().value).toBe("Row draft");
   expect(keyword.value).toBe("Newest keyword");
-  await debounceKeyword();
   await decide(false);
 });
 
@@ -1052,7 +1051,6 @@ it("retires a keyword confirmation after actual automatic memory source correcti
     throw new Error("Missing keyword");
   }
   await act(async () => type(keyword, "Retired keyword"));
-  await debounceKeyword();
   await settle(() => expect(prompt()).not.toBeNull());
   await app.correction(1);
   await settle(() => expect(app.get().search.page).toBeUndefined());

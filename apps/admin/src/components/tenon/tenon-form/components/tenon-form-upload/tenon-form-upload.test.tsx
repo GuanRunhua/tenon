@@ -391,6 +391,9 @@ it("keeps media failures independent from canonical validity and offers readonly
   };
   await act(async () => api.replace([image]));
   await render({ readOnly: true, missing: true });
+  // Read-only display offers viewing only: no picker and no removal.
+  expect(document.querySelector('input[type="file"]')).toBeNull();
+  expect(document.querySelector('button[aria-label^="Remove "]')).toBeNull();
   const thumbnail = document.querySelector("img");
   if (!thumbnail) {
     throw new Error("Missing thumbnail");

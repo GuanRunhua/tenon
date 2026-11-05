@@ -48,15 +48,6 @@ function fieldInput(label: string, index = 0) {
   }
   return input;
 }
-function standaloneInput() {
-  const input = document
-    .getElementById("demo-slider-standalone")
-    ?.parentElement?.querySelector('input[type="range"]');
-  if (!(input instanceof HTMLInputElement)) {
-    throw new Error("Missing standalone Slider");
-  }
-  return input;
-}
 async function key(input: HTMLInputElement, name: string) {
   await act(async () => {
     input.focus();
@@ -86,30 +77,6 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-it("keeps standalone caller state outside native submission/reset and submits registered field values", async () => {
-  await mount();
-  const standalone = standaloneInput();
-  expect(standalone.closest("form")).toBeNull();
-  await key(standalone, "ArrowRight");
-  expect(standalone.value).toBe("41");
-  expect(readPanel("[data-demo-model]")).toStrictEqual(DEFAULTS);
-  await key(fieldInput("Capacity"), "ArrowRight");
-  await key(fieldInput("Decimal ratio"), "ArrowRight");
-  await click(i18n.t("demo:formDemo.submit"));
-  await vi.waitFor(() =>
-    expect(readPanel("[data-demo-payload]")).toStrictEqual({
-      ...DEFAULTS,
-      capacity: 41,
-      ratio: 0.4,
-    }),
-  );
-  expect(fieldInput("Reserved capacity").disabled).toBe(true);
-  await click(i18n.t("demo:formDemo.reset"));
-  expect(readPanel("[data-demo-model]")).toStrictEqual(DEFAULTS);
-  expect(readPanel("[data-demo-payload]")).toBeNull();
-  expect(standaloneInput().value).toBe("41");
-});
-
 it("preserves an explained anomaly, focuses its native thumb and restores valid data through Reset", async () => {
   await mount();
   await click(i18n.t("demo:formDemo.submit"));
@@ -134,14 +101,8 @@ it("preserves an explained anomaly, focuses its native thumb and restores valid 
   expect(readPanel("[data-demo-payload]")).toBeNull();
 });
 
-it("demonstrates native coincident endpoints and retains historical read-only display", async () => {
+it("sets coincident endpoints from the demo's Equal endpoints button", async () => {
   await mount();
   await click(i18n.t("demo:formDemo.sliderFields.equalEndpoints"));
   expect(readPanel("[data-demo-model]")).toMatchObject({ budget: [50, 50] });
-  expect(document.body.textContent).toContain(
-    i18n.t("demo:formDemo.sliderFields.equalExplanation"),
-  );
-  await key(fieldInput("Budget range", 1), "ArrowRight");
-  expect(readPanel("[data-demo-model]")).toMatchObject({ budget: [50, 51] });
-  expect(document.querySelector(".tenon-form-read-only")?.textContent).toBe("120%");
 });

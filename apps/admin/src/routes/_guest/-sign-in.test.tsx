@@ -200,8 +200,6 @@ it("shows the entered long email destination, auto-sends once across StrictMode 
     (paragraph) => paragraph.textContent === `Email: ${email}`,
   );
   expect(destination).toBeDefined();
-  // jsdom verifies the explicit wrapping adaptation; physical 390px layout remains an Ego check.
-  expect(destination?.classList.contains("break-all")).toBe(true);
   expect(document.body.textContent).toContain("It expires after 3 minutes.");
   await act(async () => router.options.context.i18n.changeLanguage("zh-CN"));
   expect(document.body.textContent).toContain("邮件验证码暂不可用");

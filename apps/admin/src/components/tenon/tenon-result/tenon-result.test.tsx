@@ -45,47 +45,22 @@ it.each([
     ],
   ],
   ["zh-CN", ["操作成功", "出错了", "提示", "警告", "无权访问", "找不到页面"]],
-] as const)(
-  "gives every status an icon in its role colour and a default %s title",
-  async (language, titles) => {
-    expect(STATUSES).toHaveLength(6);
-    const container = await mount(
-      STATUSES.map((status) => <TenonResult key={status} status={status} headingLevel={2} />),
-      language,
-    );
-    const results = Array.from(container.querySelectorAll<HTMLElement>('[data-slot="empty"]'));
-    expect(results.map((result) => result.dataset.status)).toStrictEqual([...STATUSES]);
-    expect(results.map((result) => result.querySelector("h2")?.textContent)).toStrictEqual([
-      ...titles,
-    ]);
-    const media = results.map((result) => result.querySelector('[data-slot="empty-icon"]'));
-    expect(
-      media.map((node) => node?.querySelector('svg[aria-hidden="true"]') !== null),
-    ).toStrictEqual(STATUSES.map(() => true));
-    const tones = [
-      "text-success",
-      "text-destructive",
-      "text-info",
-      "text-warning",
-      "text-muted-foreground",
-      "text-muted-foreground",
-    ];
-    expect(media.map((node, index) => node?.classList.contains(tones[index] ?? ""))).toStrictEqual(
-      STATUSES.map(() => true),
-    );
-    expect(media.every((node) => !node?.classList.contains("text-foreground"))).toBe(true);
-    // Chinese titles use neutral tracking.
-    expect(
-      results.every(
-        (result) =>
-          result
-            .querySelector('[data-slot="empty-title"]')
-            ?.classList.contains("tracking-normal") ===
-          (language === "zh-CN"),
-      ),
-    ).toBe(true);
-  },
-);
+] as const)("gives every status an icon and a default %s title", async (language, titles) => {
+  expect(STATUSES).toHaveLength(6);
+  const container = await mount(
+    STATUSES.map((status) => <TenonResult key={status} status={status} headingLevel={2} />),
+    language,
+  );
+  const results = Array.from(container.querySelectorAll<HTMLElement>('[data-slot="empty"]'));
+  expect(results.map((result) => result.dataset.status)).toStrictEqual([...STATUSES]);
+  expect(results.map((result) => result.querySelector("h2")?.textContent)).toStrictEqual([
+    ...titles,
+  ]);
+  const media = results.map((result) => result.querySelector('[data-slot="empty-icon"]'));
+  expect(
+    media.map((node) => node?.querySelector('svg[aria-hidden="true"]') !== null),
+  ).toStrictEqual(STATUSES.map(() => true));
+});
 
 it("renders a full page's outcome as a focusable h1 with overridden title, description and actions", async () => {
   const container = await mount(
@@ -116,10 +91,9 @@ it("renders a full page's outcome as a focusable h1 with overridden title, descr
     "Go to Home",
     "Retry",
   ]);
-  expect(actions?.classList.contains("flex-row")).toBe(true);
 });
 
-it("replaces a preset's icon while keeping its role colour", async () => {
+it("replaces a preset's icon", async () => {
   const container = await mount(
     <>
       <TenonResult status="success" icon={RiMailSendLine} headingLevel={2} />
@@ -127,7 +101,6 @@ it("replaces a preset's icon while keeping its role colour", async () => {
     </>,
   );
   const media = container.querySelector('[data-slot="empty-icon"]');
-  expect(media?.classList.contains("text-success")).toBe(true);
   expect(media?.querySelector('svg[aria-hidden="true"] path')?.getAttribute("d")).toBe(
     container.querySelector("svg[data-reference] path")?.getAttribute("d"),
   );

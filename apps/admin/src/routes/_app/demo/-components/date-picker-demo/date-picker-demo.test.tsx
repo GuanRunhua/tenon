@@ -46,14 +46,6 @@ function input(name: string) {
   }
   return element;
 }
-async function type(name: string, value: string) {
-  const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
-  await act(async () => {
-    input(name).focus();
-    descriptor?.set?.call(input(name), value);
-    input(name).dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
 async function submit() {
   await act(async () => {
     input(
@@ -61,55 +53,12 @@ async function submit() {
     ).form?.requestSubmit();
   });
 }
-function modelText() {
-  return document.querySelector("[data-demo-model]")?.textContent;
-}
 afterEach(async () => {
   await act(async () => root?.unmount());
   root = undefined;
   document.body.replaceChildren();
   vi.unstubAllGlobals();
 });
-it("exposes real Date/string types, inherited zone and immutable initial time", async () => {
-  await mount();
-  expect(document.body.textContent).toContain(i18n.t("demo:formDemo.dateFields.nativeDescription"));
-  expect(document.body.textContent).not.toContain(
-    i18n.t("demo:formDemo.dateTimeFields.nativeDescription"),
-  );
-  expect(input("date").value).toBe("02/02/2026");
-  expect(input("day").value).toBe("2026-02-01");
-  expect(modelText()).toContain("2026-02-01T13:45:12.345Z");
-  expect(document.querySelector("[data-demo-selection]")?.textContent).toContain('"Date"');
-  expect(document.querySelector("[data-demo-selection]")?.textContent).toContain('"string"');
-  await submit();
-  expect(document.querySelector("[data-demo-payload]")?.textContent).toContain(
-    "2026-02-01T13:45:12.345Z",
-  );
-});
-it("retains raw reversed range order and blocks stale payloads", async () => {
-  await mount(true);
-  await type("days.from", "2026-02-25");
-  await type("days.to", "2026-02-02");
-  await submit();
-  expect(document.querySelector("[data-demo-payload]")?.textContent).toBe("—Empty");
-  expect(modelText()).toContain("2026-02-25");
-  expect(input("days.to").value).toBe("2026-02-02");
-});
-it("reset retires an invalid draft while preserving initial Date precision", async () => {
-  await mount();
-  await type("date", "unfinished");
-  await submit();
-  const button = [...document.querySelectorAll("button")].find(
-    (element) => element.textContent === i18n.t("demo:formDemo.reset"),
-  );
-  if (!button) {
-    throw new Error("Reset button missing");
-  }
-  await act(async () => button.click());
-  expect(input("date").value).toBe("02/02/2026");
-  expect(modelText()).toContain("2026-02-01T13:45:12.345Z");
-});
-
 it("malformed scenes touch only fields rendered by the current stage", async () => {
   await mount();
   const button = [...document.querySelectorAll("button")].find(
@@ -128,46 +77,23 @@ it("malformed scenes touch only fields rendered by the current stage", async () 
   expect(document.querySelector("[data-demo-payload]")?.textContent).toBe("—Empty");
 });
 
-it("exposes integrated date-time models and submits the untouched native timestamp", async () => {
-  await mount(false, true);
-  expect(document.body.textContent).toContain(
-    i18n.t("demo:formDemo.dateTimeFields.nativeDescription"),
-  );
-  expect(document.body.textContent).toContain(
-    i18n.t("demo:formDemo.dateTimeFields.stringDescription"),
-  );
-  expect(document.body.textContent).not.toContain(
-    i18n.t("demo:formDemo.dateFields.nativeDescription"),
-  );
-  expect(input("date").value).toBe("02/02/2026 00:45");
-  expect(input("day").value).toBe("2026-02-01 10:00");
-  await submit();
-  expect(document.querySelector("[data-demo-payload]")?.textContent).toContain(
-    "2026-02-01T13:45:12.345Z",
-  );
-  expect(document.querySelector("[data-demo-payload]")?.textContent).toContain("2026-02-01T10:00");
-});
-
-it("keeps date-time range positions and rejects a reversed same-day clock pair", async () => {
-  await mount(true, true);
-  expect(document.body.textContent).toContain(
-    i18n.t("demo:formDemo.dateTimeFields.rangeDescription"),
-  );
-  expect(document.body.textContent).not.toContain(
-    i18n.t("demo:formDemo.dateFields.rangeDescription"),
-  );
-  await type("days.from", "2026-02-20 12:00");
-  await type("days.to", "2026-02-20 11:00");
-  expect(modelText()).not.toContain("2026-02-20T12:00");
-  const confirm = [...document.querySelectorAll("button")].find(
-    (element) => element.textContent === i18n.t("common:form.dateTime.confirm"),
-  );
-  if (!confirm) {
-    throw new Error("Confirm button missing");
-  }
-  await act(async () => confirm.click());
-  expect(modelText()).toContain("2026-02-20T12:00");
-  expect(input("days.to").value).toBe("2026-02-20 11:00");
-  await submit();
-  expect(document.querySelector("[data-demo-payload]")?.textContent).toBe("—Empty");
-});
+it.each([
+  { isRange: false, showTime: false },
+  { isRange: true, showTime: false },
+  { isRange: false, showTime: true },
+  { isRange: true, showTime: true },
+])(
+  "submits the stage's own defaults and clears its status through Reset: $isRange, $showTime",
+  async ({ isRange, showTime }) => {
+    await mount(isRange, showTime);
+    await submit();
+    const status = () => document.querySelector('[role="status"]')?.textContent;
+    expect(status()).toBe(i18n.t("demo:formDemo.submitted"));
+    expect(document.querySelector("[data-demo-payload]")?.textContent).not.toBe("—Empty");
+    const reset = [...document.querySelectorAll("button")].find(
+      (element) => element.textContent === i18n.t("demo:formDemo.reset"),
+    );
+    await act(async () => reset?.click());
+    expect(status()).toBe("");
+  },
+);

@@ -336,7 +336,7 @@ it("uses accepted Escape and chip deletion priorities without clearing confirmed
   expect(current.state.values.tags).toStrictEqual([]);
 });
 it.each([{ tags: null }, { tags: undefined }, { tags: [] }])(
-  "preserves absent or empty containers until an actual tag mutation: $tags",
+  "preserves absent or empty containers until an actual tag mutation, and reads them as empty: $tags",
   async ({ tags }) => {
     await mount({ defaults: { ...DEFAULTS, tags }, allowClear: true, allow: [] });
     await type("Draft");
@@ -350,6 +350,9 @@ it.each([{ tags: null }, { tags: undefined }, { tags: [] }])(
     expect(current.state.values.tags).toStrictEqual(["New"]);
     await click("Clear tags");
     expect(current.state.values.tags).toStrictEqual([]);
+    await mount({ defaults: { ...DEFAULTS, tags }, mode: "readOnly" });
+    expect(document.querySelector("[data-slot='tag-chip']")).toBeNull();
+    expect(document.body.textContent).toContain("—Empty");
   },
 );
 it("clears equal-value reset, window departure and new binding without restoring drafts", async () => {

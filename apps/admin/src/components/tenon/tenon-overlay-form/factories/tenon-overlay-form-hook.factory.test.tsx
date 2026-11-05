@@ -330,11 +330,19 @@ async function render(element: ReactNode) {
   }
   await act(async () => root?.render(<I18nextProvider i18n={i18n}>{element}</I18nextProvider>));
 }
-// Await native validation, the business callback and the Form's effects after an action.
-async function settle(action: () => unknown) {
+// Runs an action and lets React commit the Form's effects.
+async function run(action: () => unknown) {
   await act(async () => {
     await action();
-    await new Promise((resolve) => setTimeout(resolve, 25));
+  });
+}
+// Lets native validation and the business callback run until the assertion holds.
+async function settle(assertion: () => void) {
+  await vi.waitFor(async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    assertion();
   });
 }
 function currentPort() {
@@ -353,7 +361,7 @@ function outcomes() {
 // Submits through the Form's scope, as an owning container does.
 async function submitThroughForm() {
   let status: TenonFormSubmitStatus | undefined;
-  await settle(async () => {
+  await run(async () => {
     status = await currentPort().scope.submitWithStatus();
   });
   return status;
@@ -368,7 +376,7 @@ function control(name: keyof Model) {
 // Type through the browser setter so React receives a real controlled input event.
 async function type(element: HTMLInputElement, value: string) {
   const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
-  await settle(() => {
+  await run(() => {
     descriptor?.set?.call(element, value);
     element.dispatchEvent(new Event("input", { bubbles: true }));
   });
@@ -449,7 +457,7 @@ it("records an escaped failure when a raw native submission's reporter rethrows 
     />,
   );
   let rejection: unknown;
-  await settle(async () => {
+  await run(async () => {
     await currentPort()
       .form.handleSubmit()
       .catch((error: unknown) => {
@@ -457,7 +465,6 @@ it("records an escaped failure when a raw native submission's reporter rethrows 
       });
   });
   expect(rejection).toBe(failure);
-  expect(currentPort().form.store.get().submissionAttempts).toBe(1);
   expect(outcomes().take(1)).toBe("escaped");
   // A raw native call stays native: nothing enters the managed feedback.
   expect(document.querySelector('[data-slot="form-summary"]')?.textContent).toBe("");
@@ -482,15 +489,16 @@ it("drops a retired attempt's late failure and reads the newer attempt's own out
   ];
   await render(<Harness respond={(submission) => responses.shift()?.(submission)} />);
   let first: Promise<TenonFormSubmitStatus> | undefined;
-  await settle(() => {
+  await run(() => {
     first = currentPort().scope.submitWithStatus();
   });
-  expect(writes).toHaveLength(1);
+  // Native submit validation runs first, so the write starts a few ticks later.
+  await settle(() => expect(writes).toHaveLength(1));
   // A newer attempt retires the pending one.
   expect(await submitThroughForm()).toStrictEqual({ submissionAttempt: 2, isFailed: false });
   expect(outcomes().take(2)).toBe("completed");
   let firstStatus: TenonFormSubmitStatus | undefined;
-  await settle(async () => {
+  await run(async () => {
     rejectFirst(emailTaken());
     firstStatus = await first;
   });
@@ -511,13 +519,14 @@ it("drops the completion of an attempt that a Reset retired", async () => {
     />,
   );
   let pending: Promise<TenonFormSubmitStatus> | undefined;
-  await settle(() => {
+  await run(() => {
     pending = currentPort().scope.submitWithStatus();
   });
-  expect(writes).toHaveLength(1);
-  await settle(() => currentPort().scope.reset());
+  // Native submit validation runs first, so the write starts a few ticks later.
+  await settle(() => expect(writes).toHaveLength(1));
+  await run(() => currentPort().scope.reset());
   let status: TenonFormSubmitStatus | undefined;
-  await settle(async () => {
+  await run(async () => {
     completeFirst();
     status = await pending;
   });

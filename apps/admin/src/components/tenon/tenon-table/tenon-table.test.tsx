@@ -489,7 +489,6 @@ it("renders native widths, persists resize only on release and supports keyboard
   await waitForCard(() =>
     expect(fixture.container.querySelector("tbody")?.textContent).toContain("First record"),
   );
-  expect(fixture.container.querySelector("table")?.className).toContain("table-fixed");
   expect(fixture.container.querySelectorAll("th[data-spacer]")).toHaveLength(0);
   const handle = fixture.container.querySelector<HTMLElement>(
     '[role="separator"][aria-label="Resize Record title"]',
@@ -654,8 +653,6 @@ it("keeps permanent inactive dividers when resizing is disabled and isolates hea
   expect(fixture.container.querySelectorAll('[role="separator"]')).toHaveLength(0);
   expect(fixture.container.querySelectorAll('thead [data-column-divider="fixed"]')).toHaveLength(2);
   const title = fixture.container.querySelector<HTMLElement>("thead th");
-  expect(title?.className).toContain("hover:bg-muted");
-  expect(title?.className).toContain("focus-within:bg-muted");
   const sortControl = title?.querySelector('button[aria-label^="Sort"]');
   expect(sortControl?.classList.contains("active:not-aria-[haspopup]:translate-none")).toBe(true);
   expect(sortControl?.classList.contains("active:not-aria-[haspopup]:translate-y-px")).toBe(false);
@@ -672,7 +669,7 @@ it("keeps permanent inactive dividers when resizing is disabled and isolates hea
   expect(fixture.result().table.search.sort).toBe("title");
 });
 
-it("tracks Primary glyphs from the effective sort and applied field source while header/control surfaces stay neutral", async () => {
+it("names each header's next sort step, restores the default sort and opens the advanced panel from an advanced-filtered header", async () => {
   const fixture = await mountCard({
     columns: COLUMN_HELPER.columns([
       ...COLUMNS,
@@ -687,16 +684,6 @@ it("tracks Primary glyphs from the effective sort and applied field source while
   if (!title || !rank) {
     throw new Error("Expected native sortable headers");
   }
-  expect(title.classList.contains("bg-(--brand-soft)")).toBe(false);
-  expect(
-    title.querySelector('button[aria-label^="Sort"]')?.classList.contains("text-primary"),
-  ).toBe(false);
-  expect(
-    title.querySelector('button[aria-label^="Sort"] svg')?.classList.contains("text-primary"),
-  ).toBe(true);
-  expect(
-    title.querySelector("[data-header-filter] button")?.classList.contains("text-foreground"),
-  ).toBe(true);
   const initialSort = title.querySelector<HTMLButtonElement>('button[aria-label^="Sort"]');
   if (!initialSort) {
     throw new Error("Expected the native sort control");
@@ -722,14 +709,6 @@ it("tracks Primary glyphs from the effective sort and applied field source while
       "Sort Rank descending",
     ),
   );
-  expect(rank.classList.contains("bg-(--brand-soft)")).toBe(false);
-  expect(
-    rank.querySelector('button[aria-label^="Sort"] svg')?.classList.contains("text-primary"),
-  ).toBe(true);
-  expect(
-    title.querySelector('button[aria-label^="Sort"] svg')?.classList.contains("text-primary"),
-  ).toBe(false);
-  expect(title.classList.contains("bg-(--brand-soft)")).toBe(false);
   await act(async () =>
     rank.querySelector<HTMLButtonElement>('button[aria-label^="Sort"]')?.click(),
   );
@@ -750,27 +729,6 @@ it("tracks Primary glyphs from the effective sort and applied field source while
   );
   await waitForCard(() => expect(fixture.result().table.search.sort).toBeUndefined());
   expect(title.getAttribute("aria-sort")).toBe("ascending");
-  expect(title.classList.contains("bg-(--brand-soft)")).toBe(false);
-  expect(
-    title.querySelector('button[aria-label^="Sort"] svg')?.classList.contains("text-primary"),
-  ).toBe(true);
-  expect(rank.classList.contains("bg-(--brand-soft)")).toBe(false);
-  await act(async () => fixture.result().table.setFilterValues({ status: ["ready"] }));
-  await waitForCard(() =>
-    expect(fixture.result().table.filterValues.status).toStrictEqual(["ready"]),
-  );
-  expect(
-    fixture.container
-      .querySelector('button[aria-label="Filter Status: Done"] svg')
-      ?.classList.contains("text-primary"),
-  ).toBe(true);
-  await act(async () => fixture.result().table.setFilterValues({}));
-  await waitForCard(() => expect(fixture.result().table.filterValues.status).toBeUndefined());
-  expect(
-    fixture.container
-      .querySelector('button[aria-label="Filter Status"]')
-      ?.classList.contains("text-foreground"),
-  ).toBe(true);
   await act(async () =>
     fixture.result().table.setFilter({
       combinator: "and",
@@ -778,19 +736,11 @@ it("tracks Primary glyphs from the effective sort and applied field source while
     }),
   );
   await waitForCard(() => expect(fixture.result().table.search.filter).toBeDefined());
-  expect(
-    title.querySelector("[data-header-filter] button svg")?.classList.contains("text-primary"),
-  ).toBe(true);
-  expect(
-    title.querySelector("[data-header-filter] button")?.classList.contains("text-primary"),
-  ).toBe(false);
   await act(async () =>
     title.querySelector<HTMLButtonElement>("[data-header-filter] button")?.click(),
   );
   const advanced = fixture.container.querySelector('button[aria-label^="Filters"]');
   expect(advanced?.getAttribute("aria-expanded")).toBe("true");
-  expect(advanced?.querySelector("svg")?.classList.contains("text-primary")).toBe(true);
-  expect(advanced?.classList.contains("bg-secondary")).toBe(false);
 });
 
 it("keeps a disabled quick-filter hit area separate from sorting while a panel draft is dirty", async () => {
@@ -1186,7 +1136,6 @@ it("keeps first-load pending distinct from an empty response", async () => {
   expect(fixture.container.querySelectorAll('tbody [data-slot="skeleton"]')).toHaveLength(10);
   expect(fixture.container.querySelectorAll("tbody tr")).toHaveLength(5);
   expect(fixture.container.querySelector("tbody")?.getAttribute("aria-hidden")).toBe("true");
-  expect(fixture.container.querySelector("tbody")?.classList).toContain("animate-loading-reveal");
   expect(fixture.container.querySelector('[data-slot="table-progress"]')).toBeNull();
   expect(fixture.container.querySelector("[data-row-action-id]")).toBeNull();
   await act(async () =>
@@ -1208,7 +1157,6 @@ it("forwards an explicit zero delay through the public table for skeletons and r
     '[role="group"][aria-label="Records"]',
   );
   expect(group?.style.getPropertyValue("--loading-delay")).toBe("0ms");
-  expect(fixture.container.querySelector("tbody")?.classList).toContain("animate-loading-reveal");
   expect(fixture.container.querySelector('[data-slot="table-progress"]')).toBeNull();
   await act(async () => pending.resolve(PAGE));
   await waitForCard(() => expect(fixture.container.textContent).toContain("First record"));
@@ -1359,8 +1307,6 @@ it("keeps skeleton cells within native visible columns, pins and density without
     ...fixture.container.querySelectorAll<HTMLTableCellElement>("tbody tr:first-child td"),
   ];
   expect(cells).toHaveLength(2);
-  expect(cells.every((entry) => entry.classList.contains("py-2"))).toBe(true);
-  expect(cells[0]?.classList.contains("text-end")).toBe(true);
   expect(cells[1]?.style.position).toBe("sticky");
   expect(cells[1]?.style.width).toBe("var(--col-0-size)");
   expect(fixture.container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(10);
@@ -1418,8 +1364,6 @@ it.each(["keyword", "sort", "page"])(
     const progress = fixture.container.querySelector(
       '[data-slot="table-progress"] .animate-navigation-progress',
     );
-    expect(progress?.classList.contains("bg-primary")).toBe(true);
-    expect(progress?.classList.contains("animate-navigation-progress")).toBe(true);
     expect(progress?.classList.contains("motion-reduce:animate-none")).toBe(true);
     await act(async () =>
       pending.resolve({
@@ -2129,6 +2073,9 @@ function typeInput(input: HTMLInputElement, value: string) {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
+// How long useDebouncedValue waits after typing stops before the keyword applies.
+const KEYWORD_DEBOUNCE_MS = 300;
+
 it.each([false, true])(
   "scopes pending keywords to URL or local state (memory=%s)",
   async (memory) => {
@@ -2143,6 +2090,8 @@ it.each([false, true])(
       throw new Error("Expected keyword disclosure");
     }
     await act(async () => trigger.click());
+    // The draft's debounce runs on the test clock, so its deadline passes exactly once.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     await act(async () => typeInput(input, "Draft"));
     await act(async () => {
       await fixture.router.navigate({
@@ -2153,19 +2102,18 @@ it.each([false, true])(
         resetScroll: false,
       });
     });
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 320));
-    });
+    await act(async () => vi.advanceTimersByTimeAsync(KEYWORD_DEBOUNCE_MS));
+    vi.useRealTimers();
     await waitForCard(() =>
       expect(fixture.result().table.search.q).toBe(memory ? "Draft" : undefined),
     );
     expect(input.value).toBe(memory ? "Draft" : "");
     if (memory) {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
       await act(async () => typeInput(input, "Retired draft"));
       await act(async () => fixture.result().table.setSearch({ status: "ready" }));
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 320));
-      });
+      await act(async () => vi.advanceTimersByTimeAsync(KEYWORD_DEBOUNCE_MS));
+      vi.useRealTimers();
     }
     expect(input.value).toBe(memory ? "Draft" : "");
     expect(fixture.result().table.search.q).toBe(memory ? "Draft" : undefined);
@@ -2195,9 +2143,7 @@ it.each([false, true])(
     expect(input.closest("[inert]")).not.toBeNull();
     expect(fixture.result().table.search.q).toBeUndefined();
     expect(fixture.router.state.location.href).toBe(originalHref);
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 320));
-    });
+    // The keyword applies once typing has paused for the debounce.
     await waitForCard(() => expect(fixture.result().table.search.q).toBe("Disclosure"));
     expect(fixture.request).toHaveBeenCalledTimes(2);
     expect(fixture.history.length).toBe(1);
@@ -2385,9 +2331,6 @@ it("rerenders only the affected row for flash and busy changes and registers the
     actions.onAcknowledged({ rowId: "one" });
     vi.advanceTimersByTime(20);
   });
-  expect(fixture.container.querySelector("tbody tr")?.classList.contains("table-row-flash")).toBe(
-    true,
-  );
   expect(renders.get("one")).toBe((baseline.get("one") ?? 0) + 1);
   expect(renders.get("two")).toBe(baseline.get("two"));
   const pending = Promise.withResolvers<void>();

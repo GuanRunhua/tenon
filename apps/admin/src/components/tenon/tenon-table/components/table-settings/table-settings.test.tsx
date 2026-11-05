@@ -506,28 +506,22 @@ it("restores focus to the replacement column grip after pinning and unpinning ac
   expect(fixture.changed).not.toHaveBeenCalled();
 });
 
-it("moves Primary selection between rows, density and pin choices without applying the draft", async () => {
+it("moves the pressed selection between rows, density and pin choices without applying the draft", async () => {
   const fixture = await mount();
-  const name = document.querySelector('[data-column-id="name"]');
-  const email = document.querySelector('[data-column-id="email"]');
-  expect(name?.classList.contains("bg-(--brand-soft)")).toBe(true);
-  expect(email?.classList.contains("bg-(--brand-soft)")).toBe(false);
+  const name = document.querySelector('[data-column-id="name"] button[aria-label="Name"]');
+  const email = document.querySelector('[data-column-id="email"] button[aria-label="Email"]');
+  expect(name?.getAttribute("aria-pressed")).toBe("true");
+  expect(email?.getAttribute("aria-pressed")).toBe("false");
   await click("Email");
-  expect(name?.classList.contains("bg-(--brand-soft)")).toBe(false);
-  expect(email?.classList.contains("bg-(--brand-soft)")).toBe(true);
+  expect(name?.getAttribute("aria-pressed")).toBe("false");
+  expect(email?.getAttribute("aria-pressed")).toBe("true");
   await click("Compact");
   expect(button("Compact").getAttribute("aria-pressed")).toBe("true");
-  expect(button("Compact").classList.contains("aria-pressed:text-primary")).toBe(true);
   expect(button("Standard").getAttribute("aria-pressed")).toBe("false");
   await click("Pin Email left");
   expect(button("Unpin Email").getAttribute("aria-pressed")).toBe("true");
-  expect(button("Unpin Email").classList.contains("aria-pressed:bg-(--brand-soft)")).toBe(false);
-  expect(button("Unpin Email").querySelector("svg")?.classList.contains("text-primary")).toBe(true);
   await click("Unpin Email");
   expect(button("Pin Email left").getAttribute("aria-pressed")).toBe("false");
-  expect(button("Pin Email left").querySelector("svg")?.classList.contains("text-primary")).toBe(
-    false,
-  );
   expect(fixture.changed).not.toHaveBeenCalled();
 });
 

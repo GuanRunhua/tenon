@@ -86,11 +86,10 @@ async function mount(scenario: Scenario) {
   root = createRoot(host);
   await act(async () => root?.render(<Harness scenario={scenario} />));
 }
+// Nothing these forms run after a click waits on a timer: no async validator, no debounced
+// listener. The act drains the microtasks and React work the click starts.
 async function click(name: string) {
-  await act(async () => {
-    target(name).click();
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  });
+  await act(async () => target(name).click());
 }
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -242,10 +241,8 @@ it("current Upload admission already reads native capture-time records before qu
     configurable: true,
     value: [new File(["x"], "fresh.pdf")],
   });
-  await act(async () => {
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  });
+  // Upload admission runs in microtasks, which the act drains.
+  await act(async () => input.dispatchEvent(new Event("change", { bubbles: true })));
   expect(readFiles?.()).toStrictEqual([attachment]);
   expect(upload).not.toHaveBeenCalled();
 });

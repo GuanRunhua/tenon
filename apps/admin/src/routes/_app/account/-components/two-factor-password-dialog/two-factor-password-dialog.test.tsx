@@ -111,7 +111,7 @@ async function waitForAction(label: string) {
   await vi.waitFor(() => expect(button(label).getAttribute("aria-disabled")).toBe("false"));
 }
 
-it("turns off through a pale red action, acknowledges the write and closes", async () => {
+it("turns off, acknowledges the write and closes", async () => {
   const { writes } = await mountPage(() => Response.json({ status: true }));
   const acknowledged = vi.fn<(value: TableAcknowledgement) => void>();
   await act(async () => {
@@ -119,7 +119,6 @@ it("turns off through a pale red action, acknowledges the write and closes", asy
   });
   expect(document.querySelector("h2")?.textContent).toBe("Turn off two-factor authentication?");
   await waitForAction("Turn off");
-  expect(button("Turn off").className).toContain("bg-destructive/10");
   await fillPassword("secret-current-password");
   await act(async () => button("Turn off").click());
   await vi.waitFor(() => expect(document.querySelector("[role=dialog]")).toBeNull());
@@ -140,7 +139,6 @@ it("hands over regenerated codes in place of the form, closing on Done without a
   });
   expect(document.querySelector("h2")?.textContent).toBe("Replace your backup codes?");
   await waitForAction("Regenerate");
-  expect(button("Regenerate").className).not.toContain("bg-destructive/10");
   await fillPassword("secret-current-password");
   await act(async () => button("Regenerate").click());
   await vi.waitFor(() => expect(document.body.textContent).toContain(CODES[0]));

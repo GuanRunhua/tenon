@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-
 import { Field } from "@base-ui/react/field";
 import { RiHome5Line, RiSettings3Line, RiShieldUserLine, RiTeamLine } from "@remixicon/react";
 import { useForm } from "@tanstack/react-form";
@@ -502,6 +500,11 @@ async function mountFrame(
       }
       return tabs;
     },
+    // The pages the tab strip shows, in order.
+    stripTabs: () =>
+      [...container.querySelectorAll("[data-page-tab]")].map((tab) =>
+        tab.getAttribute("data-page-tab"),
+      ),
   };
 }
 
@@ -592,6 +595,15 @@ async function setReducedMotion(reduced: boolean) {
     mediaListeners.forEach((listener) => listener());
   });
 }
+// Lets Router, Base UI and React finish what an action started until the assertion holds.
+async function settle(assertion: () => void) {
+  await vi.waitFor(async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    assertion();
+  });
+}
 
 // Native animation keeps the slide running through the page's own renders; a clock kept on the main
 // thread spends those renders and shows the marker most of the way there on its first frame.
@@ -613,11 +625,10 @@ it("slides the current marker natively from the item it replaces, unless motion 
   expect(nativeAnimate).not.toHaveBeenCalled();
 });
 
-it("keeps the visual outlet stable across navigation, preference edits and refresh without mount animation", async () => {
+it("keeps the visual outlet stable across navigation, preference edits and refresh", async () => {
   const fixture = await mountFrame({ pageTransition: "fade" });
   const outlet = fixture.container.querySelector("main > .app-page-outlet");
   expect(outlet).not.toBeNull();
-  expect(outlet?.classList.contains("animate-in")).toBe(false);
   await act(async () => fixture.router.navigate({ href: "/roles" }));
   expect(fixture.container.querySelector("main > .app-page-outlet")).toBe(outlet);
   await fixture.setLayout({ pageTransition: "zoom" });
@@ -626,7 +637,6 @@ it("keeps the visual outlet stable across navigation, preference edits and refre
   expect(fixture.container.querySelector("main > .app-page-outlet")).toBe(outlet);
   await act(async () => fixture.tabs().getState().refreshTab("/roles"));
   expect(fixture.container.querySelector("main > .app-page-outlet")).toBe(outlet);
-  expect(outlet?.classList.contains("animate-in")).toBe(false);
 });
 
 it("animates real Router pathname commits once while query, hash and current/background refresh keep their owners", async () => {
@@ -649,25 +659,22 @@ it("animates real Router pathname commits once while query, hash and current/bac
     true,
   );
   await act(async () => fixture.router.navigate({ href: "/roles?q=updated#row" }));
+  // Each refresh remounts its page: the current one at once, the background one after its visit.
+  const mounts = fixture.mounted.mock.calls.length;
   await act(async () => fixture.tabs().getState().refreshTab("/roles"));
   expect(native.start).toHaveBeenCalledTimes(1);
+  expect(fixture.mounted).toHaveBeenCalledTimes(mounts + 1);
   await act(async () => fixture.tabs().getState().refreshTab("/users"));
   expect(native.start).toHaveBeenCalledTimes(2);
   expect(fixture.router.state.resolvedLocation?.pathname).toBe("/users");
-  expect(fixture.tabs().getState().refreshEpoch).toBe(2);
+  expect(fixture.mounted).toHaveBeenCalledTimes(mounts + 3);
   await act(async () => native.runs[1]?.finish());
-  await act(async () => {
-    fixture.router.history.back();
-    await new Promise((resolve) => setTimeout(resolve, 30));
-  });
-  expect(fixture.router.state.resolvedLocation?.pathname).toBe("/roles");
+  await act(async () => fixture.router.history.back());
+  await settle(() => expect(fixture.router.state.resolvedLocation?.pathname).toBe("/roles"));
   expect(native.start).toHaveBeenCalledTimes(3);
   await act(async () => native.runs[2]?.finish());
-  await act(async () => {
-    fixture.router.history.forward();
-    await new Promise((resolve) => setTimeout(resolve, 30));
-  });
-  expect(fixture.router.state.resolvedLocation?.pathname).toBe("/users");
+  await act(async () => fixture.router.history.forward());
+  await settle(() => expect(fixture.router.state.resolvedLocation?.pathname).toBe("/users"));
   expect(native.start).toHaveBeenCalledTimes(4);
   await act(async () => native.runs[3]?.finish());
 });
@@ -728,10 +735,8 @@ it.each(["content", "layout"] as const)(
     await act(async () => native.runs[0]?.finish());
     expect(style.getPropertyValue("--page-transition-inset")).toBe("");
     expect(style.getPropertyValue("--page-old-inset")).toBe("");
-    await act(async () => {
-      fixture.router.history.back();
-      await new Promise((resolve) => setTimeout(resolve, 30));
-    });
+    await act(async () => fixture.router.history.back());
+    await settle(() => expect(fixture.router.state.resolvedLocation?.pathname).toBe("/users"));
     expect(getPageScrollElement()).toBe(owner);
     expect(owner.scrollTop).toBe(120);
     expect(fixture.container.querySelector("main > .app-page-outlet")).toBe(outlet);
@@ -777,9 +782,8 @@ it("does not create snapshots or alter history when the real native navigation b
   await act(async () => {
     // A canceled native history operation has no Router commit promise to await.
     void fixture.router.navigate({ href: "/roles" });
-    await new Promise((resolve) => setTimeout(resolve, 30));
   });
-  expect(blocker).toHaveBeenCalledTimes(1);
+  await settle(() => expect(blocker).toHaveBeenCalledTimes(1));
   expect(native.start).not.toHaveBeenCalled();
   expect(fixture.router.history.location.href).toBe(before);
   expect(fixture.router.state.resolvedLocation?.href).toBe(before);
@@ -844,8 +848,8 @@ it("keeps a dirty validated form, focus, real tabs and full URL through every mo
     input.focus();
   });
   expect(form.textContent).toContain("Too short");
-  const store = fixture.tabs();
-  const beforeTabs = store.getState().tabs;
+  const tabs = fixture.stripTabs();
+  expect(tabs).toStrictEqual(["/", "/users"]);
   const modes: LayoutPreferences["navigationMode"][] = [
     "horizontal",
     "top-hybrid-header-first",
@@ -860,8 +864,7 @@ it("keeps a dirty validated form, focus, real tabs and full URL through every mo
     expect(input.value).toBe("x");
     expect(document.activeElement).toBe(input);
     expect(form.textContent).toContain("Too short");
-    expect(fixture.tabs()).toBe(store);
-    expect(store.getState().tabs).toBe(beforeTabs);
+    expect(fixture.stripTabs()).toStrictEqual(tabs);
     expect(fixture.router.state.location.href).toBe("/users?q=retained");
     expect(fixture.mounted).toHaveBeenCalledOnce();
   }
@@ -1078,15 +1081,13 @@ it.each(["content", "layout"] as const)(
       owner.scrollTop = 48;
       owner.dispatchEvent(new Event("scroll"));
       fixture.router.history.back();
-      await new Promise((resolve) => setTimeout(resolve, 30));
     });
-    expect(fixture.router.state.resolvedLocation?.href).toBe("/users?q=retained");
+    await settle(() =>
+      expect(fixture.router.state.resolvedLocation?.href).toBe("/users?q=retained"),
+    );
     expect(owner.scrollTop).toBe(200);
-    await act(async () => {
-      fixture.router.history.forward();
-      await new Promise((resolve) => setTimeout(resolve, 30));
-    });
-    expect(fixture.router.state.resolvedLocation?.href).toBe(otherHref);
+    await act(async () => fixture.router.history.forward());
+    await settle(() => expect(fixture.router.state.resolvedLocation?.href).toBe(otherHref));
     expect(owner.scrollTop).toBe(48);
   },
 );
@@ -1108,10 +1109,8 @@ it("keeps the existing full-href cache valid after both owners have been tracked
     main.dispatchEvent(new Event("scroll"));
   });
   await fixture.setLayout({ scrollMode: "layout" });
-  await act(async () => {
-    fixture.router.history.back();
-    await new Promise((resolve) => setTimeout(resolve, 30));
-  });
+  await act(async () => fixture.router.history.back());
+  await settle(() => expect(fixture.router.state.resolvedLocation?.href).toBe("/users?q=retained"));
   const frame = getPageScrollElement();
   expect(frame).not.toBe(main);
   expect(frame?.scrollTop).toBe(200);
@@ -1122,17 +1121,12 @@ it("keeps the existing full-href cache valid after both owners have been tracked
   expect(main.scrollTop).toBe(48);
   await act(async () => main.dispatchEvent(new Event("scroll")));
   await fixture.setLayout({ scrollMode: "layout" });
-  await act(async () => {
-    fixture.router.history.back();
-    await new Promise((resolve) => setTimeout(resolve, 30));
-  });
+  await act(async () => fixture.router.history.back());
+  await settle(() => expect(fixture.router.state.resolvedLocation?.href).toBe("/users?q=retained"));
   expect(getPageScrollElement()).toBe(frame);
   expect(frame?.scrollTop).toBe(200);
-  await act(async () => {
-    fixture.router.history.forward();
-    await new Promise((resolve) => setTimeout(resolve, 30));
-  });
-  expect(fixture.router.state.resolvedLocation?.href).toBe(otherHref);
+  await act(async () => fixture.router.history.forward());
+  await settle(() => expect(fixture.router.state.resolvedLocation?.href).toBe(otherHref));
   expect(frame?.scrollTop).toBe(48);
 });
 
@@ -1146,7 +1140,7 @@ it("gates the existing auxiliary close while retaining Home and the mounted sess
   await act(async () =>
     users.dispatchEvent(new MouseEvent("auxclick", { button: 1, bubbles: true, cancelable: true })),
   );
-  expect(store.getState().tabs.map((tab) => tab.path)).toEqual(["/", "/users"]);
+  expect(fixture.stripTabs()).toStrictEqual(["/", "/users"]);
   await fixture.setLayout({ isMiddleClickCloseEnabled: true });
   await act(async () => {
     store.getState().openTab({ path: "/roles", href: "/roles?q=last" });
@@ -1160,9 +1154,10 @@ it("gates the existing auxiliary close while retaining Home and the mounted sess
     home.dispatchEvent(new MouseEvent("auxclick", { button: 1, bubbles: true, cancelable: true }));
     roles.dispatchEvent(new MouseEvent("auxclick", { button: 1, bubbles: true, cancelable: true }));
   });
-  expect(fixture.tabs()).toBe(store);
-  expect(store.getState().tabs.map((tab) => tab.path)).toEqual(["/", "/users"]);
+  expect(fixture.stripTabs()).toStrictEqual(["/", "/users"]);
   expect(fixture.router.state.location.href).toBe("/users?q=retained");
+  // The session and its page stay mounted.
+  expect(fixture.mounted).toHaveBeenCalledOnce();
 });
 
 it("binds desktop sidebar text inside its local appearance region", async () => {
@@ -1174,8 +1169,7 @@ it("binds desktop sidebar text inside its local appearance region", async () => 
   const sidebar = fixture.container.querySelector<HTMLElement>('[data-slot="sidebar-container"]');
   expect(document.documentElement.classList.contains("dark")).toBe(false);
   expect(sidebar?.dataset.appearanceRegion).toBe("dark");
-  // A parent outside the region resolves its text colour against the overall light mode.
-  expect(sidebar?.classList.contains("text-sidebar-foreground")).toBe(true);
+  // The region's text colour is checked in Browser Mode (app-layout.browser.test.tsx).
   expect(sidebar?.querySelector('[aria-current="page"]')?.textContent).toBe("Users");
 });
 
@@ -1272,12 +1266,7 @@ it("publishes actual tab body separately from strip controls while retaining sav
   expect(fixture.frame().layout.tabHeight).toBe(28);
   await fixture.setLayout({ tabs: true, tabHeight: null });
   expect(fixture.frame().layout.tabHeight).toBeNull();
-  expect(
-    fixture
-      .tabs()
-      .getState()
-      .tabs.map((tab) => tab.path),
-  ).toEqual(["/", "/users"]);
+  expect(fixture.stripTabs()).toStrictEqual(["/", "/users"]);
 });
 
 it("stretches the outlet for a filling page and publishes the chrome its height excludes", async () => {
@@ -1295,12 +1284,6 @@ it("stretches the outlet for a filling page and publishes the chrome its height 
   }
   // The stylesheet stretches the outlet only around a filling container, its direct child.
   expect(page.hasAttribute("data-page-fill")).toBe(true);
-  // The page owns its gutters and bottom gap; the outlet keeps only the entry transition.
-  expect(outlet.className).not.toContain("page-gutter");
-  expect(page.className).toContain("px-(--page-gutter) pt-(--page-gutter) pb-(--page-bottom-gap)");
-  expect(page.querySelector('[aria-label="Filled card"]')?.parentElement?.className).toContain(
-    "grow",
-  );
   // Layout scrolling fills the viewport below these, read by the stylesheet rather than measured.
   expect(frame.style.getPropertyValue("--app-header-height")).toBe("76px");
   expect(frame.style.getPropertyValue("--app-tabs-height")).toBe("42px");
@@ -1340,10 +1323,11 @@ it("saves pin/unpin through the actual preference mutation and keeps URL, store 
   if (!pin) {
     throw new Error("Expected actual pin control");
   }
-  await act(async () => {
-    pin.click();
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  });
+  await act(async () => pin.click());
+  // The pin shows at once; the cached account follows the acknowledged write.
+  await settle(() =>
+    expect(getCachedAccount(fixture.queryClient)?.preferences.layout.isSubpanelPinned).toBe(true),
+  );
   expect(fetch).toHaveBeenCalledOnce();
   const request = fetch.mock.calls[0]?.[0];
   if (!request) {
@@ -1369,10 +1353,12 @@ it("saves pin/unpin through the actual preference mutation and keeps URL, store 
     },
   };
   fetch.mockResolvedValueOnce(Response.json({ json: unpinned }));
-  await act(async () => {
-    document.querySelector<HTMLButtonElement>('button[aria-label="Unpin submenu"]')?.click();
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  });
+  await act(async () =>
+    document.querySelector<HTMLButtonElement>('button[aria-label="Unpin submenu"]')?.click(),
+  );
+  await settle(() =>
+    expect(getCachedAccount(fixture.queryClient)?.preferences.layout.isSubpanelPinned).toBe(false),
+  );
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(fixture.frame().isPanelPinned).toBe(false);
   expect(fixture.frame().isPanelFloating).toBe(true);
@@ -1475,12 +1461,11 @@ async function pressOutside(input: HTMLElement) {
       }),
     );
     input.dispatchEvent(new MouseEvent("click", { bubbles: true, button: 0, detail: 1 }));
-    await new Promise((resolve) => setTimeout(resolve, 30));
   });
 }
 
 it.each(["vertical", "vertical-mix", "top-hybrid-sidebar-first"] as const)(
-  "keeps the long collapsed %s menu vertically scrollable in a low viewport",
+  "keeps the page still while a long collapsed %s menu scrolls in a low viewport",
   async (navigationMode) => {
     const fixture = await mountFrame({ navigationMode }, false, 24);
     vi.spyOn(window, "innerHeight", "get").mockReturnValue(320);
@@ -1490,9 +1475,6 @@ it.each(["vertical", "vertical-mix", "top-hybrid-sidebar-first"] as const)(
       fixture.container.querySelector('[data-slot="sidebar"]')?.getAttribute("data-state"),
     ).toBe("collapsed");
     expect(menu?.querySelectorAll("a[href]").length).toBeGreaterThan(24);
-    expect(menu?.classList.contains("overflow-y-auto")).toBe(true);
-    expect(menu?.classList.contains("overflow-x-hidden")).toBe(true);
-    expect(menu?.className).not.toContain("group-data-[collapsible=icon]:overflow-hidden");
     const owner = getPageScrollElement();
     const pageOffset = owner?.scrollTop;
     await act(async () => {
@@ -1527,11 +1509,8 @@ it.each(["top-hybrid-header-first", "vertical-mix", "vertical-hybrid-header-firs
     }
     expect(fixture.frame().projection.selectedPrimaryId).toBe("section:system");
     await act(async () => fixture.router.navigate({ href: "/users?review-back=true" }));
-    await act(async () => {
-      fixture.router.history.back();
-      await new Promise((resolve) => setTimeout(resolve, 30));
-    });
-    expect(fixture.router.state.resolvedLocation?.href).toBe("/");
+    await act(async () => fixture.router.history.back());
+    await settle(() => expect(fixture.router.state.resolvedLocation?.href).toBe("/"));
     expect(fixture.frame().projection.selectedPrimaryId).toBe(
       fixture.frame().projection.currentPrimaryId,
     );
@@ -1556,11 +1535,10 @@ it("retires actual same-href navigation and mode round trips while profile edits
   expect(fixture.frame().isPanelFloating).toBe(true);
   expect(fixture.container.querySelector("[data-form-field] input")).toBe(input);
   const before = fixture.router.state.resolvedLocation?.state.__TSR_key;
-  await act(async () => {
-    fixture.router.history.push("/users?q=retained");
-    await new Promise((resolve) => setTimeout(resolve, 30));
-  });
-  expect(fixture.router.state.resolvedLocation?.state.__TSR_key).not.toBe(before);
+  await act(async () => fixture.router.history.push("/users?q=retained"));
+  await settle(() =>
+    expect(fixture.router.state.resolvedLocation?.state.__TSR_key).not.toBe(before),
+  );
   expect(fixture.frame().isPanelFloating).toBe(false);
   expect(fixture.tabs()).toBe(store);
   await act(async () => trigger?.click());
@@ -1584,16 +1562,16 @@ it("gives the actual floating dialog its localized visible group name", async ()
   await act(async () =>
     fixture.container.querySelector<HTMLElement>('[data-nav-entry="section:system"]')?.click(),
   );
-  const popup = document.querySelector<HTMLElement>('[data-app-subpanel][role="dialog"]');
-  const label =
-    popup?.getAttribute("aria-label") ??
-    popup
+  const popup = () => document.querySelector<HTMLElement>('[data-app-subpanel][role="dialog"]');
+  const label = () =>
+    popup()?.getAttribute("aria-label") ??
+    popup()
       ?.getAttribute("aria-labelledby")
       ?.split(" ")
       .map((id) => document.getElementById(id)?.textContent)
       .join(" ");
-  expect(label).toBe("System");
-  expect(popup?.textContent).toContain("System");
+  await settle(() => expect(label()).toBe("System"));
+  expect(popup()?.textContent).toContain("System");
 });
 
 it.each(["vertical-mix", "vertical-hybrid-header-first"] as const)(
@@ -1625,7 +1603,7 @@ it.each(["vertical-mix", "vertical-hybrid-header-first"] as const)(
       throw new Error("Expected actual outside input");
     }
     await pressOutside(input);
-    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    await settle(() => expect(trigger.getAttribute("aria-expanded")).toBe("false"));
     await fixture.setLayout({ isSubpanelPinned: true });
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
     expect(trigger.hasAttribute("data-browsed")).toBe(true);
@@ -1656,17 +1634,16 @@ it("keeps an outside input and a new route h1 focused when floating navigation c
     throw new Error("Expected actual outside input");
   }
   await pressOutside(input);
-  expect(fixture.frame().isPanelFloating).toBe(false);
+  await settle(() => expect(fixture.frame().isPanelFloating).toBe(false));
   expect(document.activeElement).toBe(input);
   await act(async () => {
     trigger?.focus();
     trigger?.click();
   });
   await act(async () => fixture.router.navigate({ href: "/roles?focus-owner=true" }));
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 30));
-  });
-  expect(document.activeElement).toBe(fixture.container.querySelector("main h1"));
+  await settle(() =>
+    expect(document.activeElement).toBe(fixture.container.querySelector("main h1")),
+  );
   await act(async () => {
     trigger?.focus();
     trigger?.click();
@@ -1688,11 +1665,8 @@ it("keeps later focus when pinning follows an unrelated floating close", async (
     trigger?.click();
   });
   expect(fixture.frame().isPanelFloating).toBe(true);
-  await act(async () => {
-    trigger?.click();
-    await new Promise((resolve) => setTimeout(resolve, 30));
-  });
-  expect(fixture.frame().isPanelFloating).toBe(false);
+  await act(async () => trigger?.click());
+  await settle(() => expect(fixture.frame().isPanelFloating).toBe(false));
   const input = fixture.container.querySelector<HTMLElement>("[data-form-field] input");
   if (!input) {
     throw new Error("Expected actual outside input");
@@ -1782,15 +1756,12 @@ it("does not take a dirty Form or actual modal/owned popup focus, and filters pe
   await searchShortcut();
   await vi.waitFor(() => expect(document.querySelector('input[role="combobox"]')).not.toBeNull());
   expect(document.querySelectorAll('[role="option"]')).toHaveLength(3);
-  // The announcing status stays mounted and empty while results are listed, and leaves the
-  // dialog's flow, so they gain no empty block or gap; the empty state renders inside it only
-  // when nothing matches, and the then-empty list leaves the flow instead.
+  // The announcing status stays mounted and empty while results are listed; the empty state
+  // renders inside it only when nothing matches.
   const status = document.querySelector<HTMLElement>('[role="dialog"] [role="status"]');
   const list = document.querySelector<HTMLElement>('[role="option"]')?.parentElement;
   expect(status?.getAttribute("aria-live")).toBe("polite");
-  expect(status?.className).toBe("empty:absolute");
   expect(status?.matches(":empty")).toBe(true);
-  expect(list?.classList.contains("empty:hidden")).toBe(true);
   expect(list?.matches(":empty")).toBe(false);
   const search = await searchInput("no such page");
   expect(document.querySelector('input[role="combobox"]')).toBe(search);
@@ -1959,7 +1930,7 @@ it("associates an Auto tab-height number field with actual body height and prese
   expect(request).not.toHaveBeenCalled();
 });
 
-it("covers real search options with the shared absolute coarse floor at root14 while keeping primitive selection", async () => {
+it("navigates by pressing a real search option at a 14px root", async () => {
   const fixture = await mountFrame();
   await fixture.setAppearance({
     ...getAppearanceSnapshot().preferences,
@@ -1974,20 +1945,6 @@ it("covers real search options with the shared absolute coarse floor at root14 w
     (option) => !option.closest("[hidden], [inert], [data-closed]"),
   );
   expect(options).toHaveLength(2);
-  const css = readFileSync("src/styles.css", "utf8");
-  const selectors = [...css.matchAll(/@media\s*\(pointer:\s*coarse\)\s*\{([\s\S]*?)\n\}/g)].flatMap(
-    (block) =>
-      [...(block[1] ?? "").matchAll(/([^{}]+)\{[^{}]*min-height:\s*44px;[^{}]*\}/g)].flatMap(
-        (rule) =>
-          (rule[1] ?? "")
-            .trim()
-            .split(",")
-            .map((selector) => selector.trim()),
-      ),
-  );
-  expect(options.every((option) => selectors.some((selector) => option.matches(selector)))).toBe(
-    true,
-  );
   await act(async () => options[1]?.click());
   await vi.waitFor(() =>
     expect(fixture.router.state.resolvedLocation?.pathname).toBe("/settings/detail"),
@@ -2029,7 +1986,6 @@ it("marks stored and live drafts with a decorative dot before the title in every
         hasDot: true,
       });
       expect(mark?.getAttribute("aria-hidden")).toBe("true");
-      expect(mark?.className).toBe("page-tab-draft");
       // The dot precedes the title inside the activation control, whose name stays the title.
       expect(mark?.parentElement?.getAttribute("aria-label")).toBe(title);
       expect(mark?.nextElementSibling?.textContent).toBe(title);

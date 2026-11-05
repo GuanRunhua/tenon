@@ -13,6 +13,7 @@ catalog:
   "@orpc/client": 2.0.0-beta.40
   "@orpc/contract": 2.0.0-beta.40
   "@types/node": 26.6.3
+  "@vitest/coverage-v8": 5.0.1
   better-auth: 1.7.7
   typescript: 7.0.2
   vitest: 5.0.1

@@ -184,8 +184,6 @@ it("keeps deleted-email recovery module-owned with its email and row identity", 
     "Cancel",
     "Create user",
   ]);
-  expect(button("View and restore this user").className).toContain("order-last");
-  expect(button("View and restore this user").className).toContain("sm:order-none");
   // The draft goes without a prompt, and the list changes once the close is accepted.
   await act(async () => button("View and restore this user").click());
   expect(document.querySelector("[role=alertdialog]")).toBeNull();

@@ -180,6 +180,15 @@ async function mount(props: Props = {}) {
   root = createRoot(container);
   await render(props);
 }
+// Lets the native form's validation timers and React run until the assertion holds.
+async function settle(assertion: () => void) {
+  await vi.waitFor(async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    assertion();
+  });
+}
 function input(name = "date") {
   const result = document.querySelector(`input[name="${name}"]`);
   if (!(result instanceof HTMLInputElement)) {
@@ -822,20 +831,17 @@ it("preserves async business blur errors while an outside-dismissed edit stays p
   const validateBlurAsync = vi.fn<() => Promise<string>>(() => gate.promise);
   await mount({ validateBlurAsync });
   await type("2026-02-02 11:30");
-  await act(async () => {
-    button("Outside").focus();
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  });
-  await act(async () => {
-    gate.resolve("Async business blur failure");
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  });
-  expect(validateBlurAsync).toHaveBeenCalled();
+  await act(async () => button("Outside").focus());
+  // The native form starts the async blur validator on a timer.
+  await settle(() => expect(validateBlurAsync).toHaveBeenCalled());
+  await act(async () => gate.resolve("Async business blur failure"));
+  await settle(() =>
+    expect(inspect()).toMatchObject({
+      isValid: false,
+      date: { errorMap: { onBlur: "Async business blur failure" } },
+    }),
+  );
   expect(read().date).toBe(ORIGINAL);
-  expect(inspect()).toMatchObject({
-    isValid: false,
-    date: { errorMap: { onBlur: "Async business blur failure" } },
-  });
   expect(changes).not.toHaveBeenCalled();
 });
 const BOUND_CASES = [
@@ -911,11 +917,12 @@ it("keeps an already settled async business error when Escape cancels a later pe
   await act(async () => {
     input().focus();
     button("Outside").focus();
-    await new Promise((resolve) => setTimeout(resolve, 25));
   });
-  expect(inspect()).toMatchObject({
-    date: { errorMap: { onBlur: "Existing async business failure" } },
-  });
+  await settle(() =>
+    expect(inspect()).toMatchObject({
+      date: { errorMap: { onBlur: "Existing async business failure" } },
+    }),
+  );
   await type("2026-02-02 11:30");
   await escape(input());
   expect(inspect()).toMatchObject({
@@ -964,8 +971,9 @@ it.each(["2026-02-02 11:30", "2026-02-02 11:"])(
     let submission: Promise<void> | undefined;
     await act(async () => {
       submission = submit();
-      await new Promise((resolve) => setTimeout(resolve, 25));
     });
+    // The submit's async validator holds the attempt pending.
+    await settle(() => expect(validateSubmit).toHaveBeenCalled());
     await type(pending);
     await render({ validateSubmit, open: true, min: new Date("2026-02-01T00:00:00Z") });
     await act(async () => button("Outside").focus());

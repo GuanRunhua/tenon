@@ -178,13 +178,11 @@ it("renders the title, description and actions on the page, with the body below 
   });
   const heading = document.querySelector("h1");
   expect(heading?.textContent).toBe("Users");
-  expect(heading?.classList.contains("page-heading")).toBe(true);
   expect(document.title).toBe("Users · Tenon Admin");
   // Today's title row: the description sits beside the actions, under the title.
   expect(titleRow().textContent).toContain("Manage the accounts that can sign in.");
   expect(titleRow().querySelector("button")?.textContent).toBe("New user");
   const body = document.querySelector('[aria-label="User list"]')?.parentElement;
-  expect(body?.className).toContain("mt-6");
   expect(body?.previousElementSibling?.contains(heading ?? null)).toBe(true);
   expect(document.querySelector('[role="tablist"]')).toBeNull();
   expect(rootVariable("--page-sticky-header-height")).toBe("");
@@ -205,9 +203,6 @@ it("puts header tags after the plain title on its line, and names the document w
   const tag = heading?.nextElementSibling;
   expect(tag?.textContent).toBe("Active");
   const line = tag?.parentElement;
-  expect(line?.className.split(" ")).toStrictEqual(
-    expect.arrayContaining(["flex", "flex-wrap", "items-center"]),
-  );
   // The description stays under the title line, and the actions beside the title column.
   expect(line?.nextElementSibling?.textContent).toBe("alex@example.test");
   expect(line?.parentElement?.nextElementSibling?.querySelector("button")?.textContent).toBe(
@@ -233,30 +228,18 @@ it("keeps header tags in the pinned title row of a sticky header", async () => {
   expect(document.title).toBe("Alex Morgan · Tenon Admin");
 });
 
-it("pads the page with its gutters and lets a filling body grow into the page area", async () => {
+it("marks a filling page, with or without section tabs, for the stylesheet to size", async () => {
   await render({ header: { title: "Account" }, children: <section aria-label="Card" /> });
   const container = scroller.firstElementChild;
-  expect(container?.className).toContain(
-    "px-(--page-gutter) pt-(--page-gutter) pb-(--page-bottom-gap)",
-  );
   expect(container?.hasAttribute("data-page-fill")).toBe(false);
-  const body = document.querySelector('[aria-label="Card"]')?.parentElement;
-  expect(body?.className).not.toContain("grow");
   await render({
     header: { title: "Account" },
     content: { fill: true },
     children: <section aria-label="Card" className="min-h-0 grow basis-0" />,
   });
-  // The stylesheet sizes a marked container to the visible page area; its body is a column the
-  // card grows into, so nothing is measured.
+  // The stylesheet sizes a marked container to the visible page area, so nothing is measured.
   expect(scroller.firstElementChild).toBe(container);
   expect(container?.hasAttribute("data-page-fill")).toBe(true);
-  expect(container?.className.split(" ")).toStrictEqual(
-    expect.arrayContaining(["flex", "flex-col"]),
-  );
-  expect(body?.className.split(" ")).toStrictEqual(
-    expect.arrayContaining(["mt-6", "flex", "grow", "flex-col"]),
-  );
   await render({
     header: { title: "Form demo" },
     tabs: { ...STAGES, value: "basic", onValueChange: () => {} },
@@ -265,16 +248,11 @@ it("pads the page with its gutters and lets a filling body grow into the page ar
   });
   const tabsRoot = scroller.firstElementChild;
   expect(tabsRoot?.hasAttribute("data-page-fill")).toBe(true);
-  expect(tabsRoot?.className).toContain("pb-(--page-bottom-gap)");
-  expect(document.querySelector('[role="tabpanel"]')?.className.split(" ")).toStrictEqual(
-    expect.arrayContaining(["flex", "grow", "flex-col"]),
-  );
 });
 
 it("keeps the header in the page flow unless it opts into sticking", async () => {
   await render({ header: { title: "Form demo", description: "Local examples." } });
-  expect(titleRow().className).not.toContain("sticky");
-  expect(titleRow().parentElement?.className).not.toContain("contents");
+  expect(titleRow().textContent).toContain("Local examples.");
   expect(intersections).toHaveLength(0);
 });
 
@@ -286,20 +264,12 @@ it("pins the title row and the section tabs as two layers, with the description 
   });
   const row = titleRow();
   const header = row.parentElement;
-  expect(header?.className).toBe("contents");
-  expect(row.className).toContain(
-    "sticky top-[calc(var(--page-sticky-top)+var(--page-sticky-gap))]",
-  );
-  expect(row.className).toContain("bg-(--page-surface)");
   // The description leaves the pinned row, so it scrolls beneath it.
   expect(row.textContent).not.toContain("Local examples.");
   const description = row.nextElementSibling;
   expect(description?.textContent).toBe("Local examples.");
   const tabs = description?.nextElementSibling;
   expect(tabs?.querySelector('[role="tablist"]')).not.toBeNull();
-  expect(tabs?.className).toContain(
-    "sticky top-[calc(var(--page-sticky-top)+var(--page-sticky-gap)+var(--page-title-row-height))]",
-  );
   expect(header?.style.getPropertyValue("--page-title-row-height")).toBe("40px");
   expect(rootVariable("--page-sticky-header-height")).toBe("73px");
   // The sentinel before the title row is watched against the actual page scroll element, below
@@ -311,7 +281,6 @@ it("pins the title row and the section tabs as two layers, with the description 
   expect(intersections[0]?.targets).toStrictEqual([row.previousElementSibling]);
   await stick(true);
   expect(row.hasAttribute("data-stuck")).toBe(true);
-  expect(row.className).toContain("data-stuck:before:h-(--page-sticky-gap)");
   await stick(false);
   expect(row.hasAttribute("data-stuck")).toBe(false);
   await act(async () => root?.unmount());
@@ -319,16 +288,13 @@ it("pins the title row and the section tabs as two layers, with the description 
   expect(rootVariable("--page-sticky-header-height")).toBe("");
 });
 
-it("shows a rule under the stuck title row when there are no section tabs", async () => {
+it("lets the strip under a sticky title row without tabs take the pointer only while stuck", async () => {
   await render({ header: { title: "Settings", description: "Local examples.", sticky: true } });
   const separator = titleRow().querySelector(".top-full");
-  expect(separator?.className).toContain("border-transparent");
   // Until it sticks, the strip lies over the description and must not take its pointer.
   expect(separator?.className).toContain("pointer-events-none");
   expect(rootVariable("--page-sticky-header-height")).toBe("53px");
   await stick(true);
-  expect(separator?.className).toContain("border-border");
-  expect(separator?.className).toContain("bg-(--page-surface)");
   // While stuck it covers content, which must not be clickable through it.
   expect(separator?.className).not.toContain("pointer-events-none");
 });
@@ -342,7 +308,6 @@ it("keeps a sticky header static on narrow or short screens", async () => {
   for (const size of cases) {
     Object.assign(viewport, size);
     await render({ header: { title: "Form demo", description: "Local examples.", sticky: true } });
-    expect(titleRow().className).not.toContain("sticky");
     expect(titleRow().textContent).toContain("Local examples.");
     expect(rootVariable("--page-sticky-header-height")).toBe("");
     expect(intersections).toHaveLength(0);
@@ -468,7 +433,7 @@ it("reveals selected section tabs on mount, value and width changes without movi
   expect(document.activeElement).toBe(document.body);
 });
 
-it("fades the section tab row without a scrollbar and reveals tabs clear of the fades", async () => {
+it("reveals a selected section tab clear of the row's edge fades", async () => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (
     this: HTMLElement,
   ) {
@@ -510,12 +475,6 @@ it("fades the section tab row without a scrollbar and reveals tabs clear of the 
   };
   await render(props);
   const strip = document.querySelector('[role="tablist"]')?.parentElement;
-  expect(strip?.className).toContain("scrollbar-none");
-  expect(strip?.className).toContain("scroll-fade-x");
-  expect(strip?.className).toContain("scroll-px-10");
-  // The rule sits outside the masked row, so the fade never thins it.
-  expect(strip?.className).not.toContain("border-b");
-  expect(strip?.parentElement?.className).toContain("border-b");
   // The last tab ends 40px inside the strip's right edge rather than on it.
   expect(strip?.scrollLeft).toBe(190);
   // A tab hidden to the left stops 40px inside the strip's left edge.
@@ -563,7 +522,6 @@ it("replaces the body with a busy skeleton card while the title and tabs stay", 
   expect(document.querySelectorAll('[role="tab"]')).toHaveLength(4);
   expect(document.body.textContent).not.toContain("Loaded body");
   const card = document.querySelector('[aria-busy="true"]');
-  expect(card?.className).toContain("bg-card");
   expect(card?.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(8);
   // The same status element announces the change.
   expect(document.querySelector("output")).toBe(status);
@@ -592,23 +550,15 @@ it("follows a short body with a sticky footer toolbar and publishes its clearanc
     children: <p>Two fields</p>,
   });
   const bar = [...document.querySelectorAll("button")].at(-1)?.parentElement;
-  expect(bar?.className).toContain("sticky bottom-(--app-footer-reserve)");
-  // It bleeds through the page's side gutters and bottom gap to the edges of the page area.
-  expect(bar?.className).toContain("-mx-(--page-gutter) -mb-(--page-bottom-gap)");
-  expect(bar?.className).toContain("justify-end");
-  expect(bar?.className).toContain("border-t");
   // No fill pushes the bar down; it comes right after the body.
   const body = document.querySelector("p")?.parentElement;
   expect(body?.nextElementSibling).toBe(bar);
-  expect(body?.className).not.toContain("flex-1");
   expect(rootVariable("--page-footer-toolbar-height")).toBe("56px");
   await render({
     header: { title: "Form demo" },
     footer: { actions, sticky: false },
     children: <p>Two fields</p>,
   });
-  expect(bar?.className).not.toContain("sticky");
-  expect(bar?.className).toContain("border-t");
   expect(rootVariable("--page-footer-toolbar-height")).toBe("");
   await render({
     header: { title: "Form demo" },

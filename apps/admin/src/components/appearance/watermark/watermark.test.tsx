@@ -97,6 +97,15 @@ async function mount(
   );
   return { account, queryClient, painted, context, container };
 }
+// Lets Query notify its observers and React commit until the assertion holds.
+async function settle(assertion: () => void) {
+  await vi.waitFor(async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    assertion();
+  });
+}
 
 it("paints literal HTML-looking text, complete Unicode and unrestricted generated names through a noninteractive body portal", async () => {
   const raw = "<img src=x onerror=alert(1)>\r\n😀";
@@ -125,16 +134,12 @@ it("uses the latest Query name without route invalidation and suppresses an empt
   );
   expect(fixture.painted.join("")).toBe("First");
   fixture.painted.length = 0;
-  await act(async () => {
-    setCachedAccount(fixture.queryClient, { ...fixture.account, name: "Latest" });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
-  expect(fixture.painted.join("")).toBe("Latest");
-  await act(async () => {
-    setCachedAccount(fixture.queryClient, { ...fixture.account, name: "  " });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
-  expect(document.querySelector("[data-app-watermark]")).toBeNull();
+  await act(async () =>
+    setCachedAccount(fixture.queryClient, { ...fixture.account, name: "Latest" }),
+  );
+  await settle(() => expect(fixture.painted.join("")).toBe("Latest"));
+  await act(async () => setCachedAccount(fixture.queryClient, { ...fixture.account, name: "  " }));
+  await settle(() => expect(document.querySelector("[data-app-watermark]")).toBeNull());
   expect(
     getCachedAccount(fixture.queryClient)?.preferences.components.watermark.hasAccountName,
   ).toBe(true);

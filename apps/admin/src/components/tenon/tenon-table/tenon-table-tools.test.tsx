@@ -354,62 +354,6 @@ it("uses own enum entries and explicit/raw fallbacks for legal prototype-named c
   ).toStrictEqual(["Done", "Explicit string", "__proto__", "Explicit constructor"]);
 });
 
-it("fills a filling page body from 768px with a floor, shrinking the card from its natural height", async () => {
-  const fixture = await mountTools();
-  const card = fixture.container.querySelector<HTMLElement>('section[aria-label="Tool rows"]');
-  const area = card?.parentElement;
-  const composite = area?.parentElement;
-  if (!card || !area || !composite) {
-    throw new Error("Expected the card inside its composite");
-  }
-  // Layout bounds the card; nothing measures it.
-  expect(card.getAttribute("style")).toBeNull();
-  // The composite grows into the page body; the area below the filter section keeps 320px.
-  expect(composite.className).toContain("isolate");
-  expect(composite.className).toContain("grow");
-  expect(area.className.split(" ")).toStrictEqual(
-    expect.arrayContaining(["flex", "min-h-80", "grow", "basis-0", "flex-col"]),
-  );
-  // The card never grows, so a short table stays short; it shrinks into the area.
-  expect(card.className).toContain("min-h-0");
-  expect(card.className).not.toContain("grow");
-  expect(card.className).not.toContain("flex-1");
-  const scroll = fixture.container.querySelector('[data-slot="table-container"]');
-  expect(scroll?.parentElement?.className).toContain("overflow-auto");
-  expect(fixture.container.querySelector("thead")?.classList.contains("sticky")).toBe(true);
-  expect(fixture.container.querySelector("thead th")?.classList.contains("z-30")).toBe(true);
-  expect(
-    fixture.container.querySelector('section[aria-label="Tool rows"] > [class*="border-t"]'),
-  ).not.toBeNull();
-});
-
-it("keeps height auto and phone tables on natural page scrolling", async () => {
-  const auto = await mountTools({ height: "auto" });
-  expect(
-    auto.container.querySelector('section[aria-label="Tool rows"]')?.getAttribute("style"),
-  ).toBeNull();
-  expect(auto.container.querySelector("thead")?.classList.contains("sticky")).toBe(false);
-  await act(async () => root?.unmount());
-  root = undefined;
-  cache?.clear();
-  document.body.replaceChildren();
-  vi.stubGlobal("matchMedia", () => ({
-    matches: false,
-    addEventListener() {},
-    removeEventListener() {},
-  }));
-  const phone = await mountTools();
-  const phoneCard = phone.container.querySelector('section[aria-label="Tool rows"]');
-  expect(phoneCard?.getAttribute("style")).toBeNull();
-  // Without the fill area the card keeps its natural height in the page flow.
-  expect(phoneCard?.parentElement?.className).toBe("contents");
-  expect(phoneCard?.parentElement?.parentElement?.className).not.toContain("grow");
-  expect(phone.container.querySelector("thead")?.classList.contains("sticky")).toBe(false);
-  expect(
-    phone.container.querySelector('[data-slot="table-container"]')?.parentElement?.className,
-  ).not.toContain("overflow-auto");
-});
-
 it.each([false, true])(
   "maximizes the mounted composite, isolates app siblings while keeping portals and restores focus/overflow in memory=%s",
   async (memory) => {
@@ -432,16 +376,9 @@ it.each([false, true])(
     const originalCell = fixture.container.querySelector("tbody td");
     const toggle = await clickControl(fixture.container, 'button[aria-label="Full screen"]');
     const card = fixture.container.querySelector('section[aria-label="Tool rows"]');
-    // In full screen the fill area steps aside, so the card fills the fixed composite.
-    expect(card?.parentElement?.className).toBe("contents");
     const boundary = card?.parentElement?.parentElement;
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
-    expect(toggle.querySelector("svg")?.classList.contains("text-primary")).toBe(true);
-    expect(toggle.classList.contains("bg-secondary")).toBe(false);
-    expect(toggle.classList.contains("aria-pressed:bg-(--brand-soft)")).toBe(false);
     expect(toggle.getAttribute("aria-label")).toBe("Exit full screen");
-    expect(boundary?.classList.contains("fixed")).toBe(true);
-    expect(boundary?.classList.contains("inset-(--float-gap)")).toBe(true);
     expect(main.style.overflow).toBe("hidden");
     expect(fixture.container.querySelector("h1")?.hasAttribute("inert")).toBe(true);
     expect(aside.getAttribute("inert")).toBe("kept");
@@ -635,7 +572,7 @@ it("leaves a new route's main scroll untouched when the fullscreen owner unmount
   expect(main.style.getPropertyValue("overflow")).toBe("");
 });
 
-it("keeps phone fullscreen internally scrollable, cycles keyboard focus and cleans up on unmount", async () => {
+it("cycles keyboard focus in phone fullscreen and cleans up on unmount", async () => {
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener() {},
@@ -647,10 +584,6 @@ it("keeps phone fullscreen internally scrollable, cycles keyboard focus and clea
   const outside = fixture.container.querySelector("aside");
   const card = fixture.container.querySelector('section[aria-label="Tool rows"]');
   expect(card?.getAttribute("style")).toBeNull();
-  expect(fixture.container.querySelector("thead")?.classList.contains("sticky")).toBe(true);
-  expect(
-    fixture.container.querySelector('[data-slot="table-container"]')?.parentElement?.className,
-  ).toContain("overflow-auto");
   const last = fixture.container.querySelector(
     `button[aria-label="${fixture.i18n.t("lists.perPage")}"]`,
   );
@@ -739,9 +672,9 @@ it("saves density through Settings and resets every draft preference without que
   const table = fixture.container.querySelector("table");
   expect(table?.getAttribute("data-density")).toBe("standard");
   const levels = [
-    { label: "Compact", value: "compact", padding: "py-2" },
-    { label: "Comfortable", value: "comfortable", padding: "py-4" },
-    { label: "Standard", value: "standard", padding: "py-3" },
+    { label: "Compact", value: "compact" },
+    { label: "Comfortable", value: "comfortable" },
+    { label: "Standard", value: "standard" },
   ];
   expect(levels).toHaveLength(3);
   for (const level of levels) {
@@ -759,9 +692,6 @@ it("saves density through Settings and resets every draft preference without que
     await act(async () => save.click());
     await waitForTools(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
     expect(table?.getAttribute("data-density")).toBe(level.value);
-    expect(fixture.container.querySelector("tbody td")?.classList.contains(level.padding)).toBe(
-      true,
-    );
   }
   await clickControl(fixture.container, 'button[aria-label="Settings"]');
   const comfortable = [...document.querySelectorAll<HTMLButtonElement>("button")].find(

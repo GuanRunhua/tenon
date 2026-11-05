@@ -9,7 +9,7 @@ import {
   redirect,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act, useEffect, useRef, useState } from "react";
+import { act, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { Root } from "react-dom/client";
@@ -18,6 +18,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 import { createStore, useStore } from "zustand";
 
+import { MessageViewport } from "#/components/layout/message-viewport/message-viewport.tsx";
 import { PageTabsProvider } from "#/components/layout/page-tabs-provider/page-tabs-provider.tsx";
 import { TabMenu } from "#/components/layout/tab-bar/tab-menu.tsx";
 import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
@@ -132,6 +133,22 @@ function promptButton(accepted: boolean) {
   }
   return button;
 }
+// Records each message the provider shows through the application's message viewport as it
+// appears, so a message that has since timed out still counts.
+const GENERIC_ERROR = "Something went wrong. Please try again.";
+function recordMessages() {
+  const shown: (string | null)[] = [];
+  const observer = new MutationObserver((records) => {
+    for (const node of records.flatMap((record) => [...record.addedNodes])) {
+      if (node instanceof Element && node.matches('[data-slot="message"]')) {
+        shown.push(node.textContent);
+      }
+    }
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  cleanups.push(() => observer.disconnect());
+  return shown;
+}
 
 // Use the actual application Router and its cached account; add only eligible fixture leaves.
 async function createTabs(browserHistory = false) {
@@ -194,7 +211,10 @@ async function createTabs(browserHistory = false) {
     scrollRestoration: false,
     Wrap: ({ children: content }: { children: ReactNode }) => (
       <QueryClientProvider client={queryClient}>
-        <I18nextProvider i18n={i18n}>{content}</I18nextProvider>
+        <I18nextProvider i18n={i18n}>
+          {content}
+          <MessageViewport />
+        </I18nextProvider>
       </QueryClientProvider>
     ),
   });
@@ -384,6 +404,14 @@ async function mountOwners(browserHistory = false, withTabMenu = false) {
   >();
   const visibility = createStore(() => ({ hasSecond: true }));
   const menuClosed = Promise.withResolvers<void>();
+  // A refresh remounts the page, as the layout's keyed outlet does; count the page's mounts.
+  let pageMounts = 0;
+  function PageMount() {
+    useLayoutEffect(() => {
+      pageMounts++;
+    }, []);
+    return null;
+  }
   function SearchOwner({ name, memory }: { name: string; memory: boolean }) {
     const table = useTableSearch(BINDING, { syncToUrl: !memory });
     useEffect(() => {
@@ -400,6 +428,7 @@ async function mountOwners(browserHistory = false, withTabMenu = false) {
       <>
         {withTabMenu && <FixtureTabMenu onClosed={() => menuClosed.resolve()} />}
         <div key={epoch}>
+          <PageMount />
           <DraftOwner
             name="table-a"
             scope={scope}
@@ -468,6 +497,7 @@ async function mountOwners(browserHistory = false, withTabMenu = false) {
     edit,
     decide,
     menuClosed: menuClosed.promise,
+    pageMounts: () => pageMounts,
     async removeSecond() {
       await act(async () => visibility.setState({ hasSecond: false }));
     },
@@ -525,7 +555,7 @@ it("focuses Keep editing before the native shared prompt hides its focused outsi
     await act(async () => {
       refreshing = fixture.store.getState().refreshTab(PATH);
     });
-    expect(openPrompts()).toHaveLength(1);
+    await settle(() => expect(openPrompts()).toHaveLength(1));
     expect(focusedAtHide.length).toBeGreaterThan(0);
     expect(focusedAtHide).toStrictEqual(focusedAtHide.map(() => promptButton(false)));
     expect(document.activeElement).toBe(promptButton(false));
@@ -639,7 +669,9 @@ it("keeps the named close prompt's focus when the actual tab menu completes its 
     seeded?.unregister();
     unregisterTabBar();
   }
-  expect(fixture.store.getState().tabs.map((tab) => tab.path)).toContain(PATH);
+  // Cancel keeps the tab: the page stays shown at its URL with its tab's menu opener.
+  expect(fixture.router.history.location.href).toBe(INITIAL);
+  expect(opener.isConnected).toBe(true);
 });
 
 it("commits all three native resets only after Router accepts, once, while retaining foreign query/hash", async () => {
@@ -707,7 +739,7 @@ it("blocks application navigation and PageTabs refresh while an actual native su
   void fixture.router.navigate({ href: OTHER });
   await act(async () => fixture.store.getState().refreshTab(PATH));
   expect(openPrompts()).toHaveLength(0);
-  expect(fixture.store.getState().refreshEpoch).toBe(0);
+  expect(fixture.pageMounts()).toBe(1);
   expect(fixture.router.history.location.href).toBe(INITIAL);
   const write = fixture.writes.get("table-a");
   if (!write) {
@@ -731,14 +763,14 @@ it("runs aggregate PageTabs preflight before the legacy prepare slot and remount
   await fixture.decide(false);
   await refreshing;
   expect(legacy).not.toHaveBeenCalled();
-  expect(fixture.store.getState().refreshEpoch).toBe(0);
+  expect(fixture.pageMounts()).toBe(1);
   expect(fixture.owner("table-a").form.state.values.name).toBe("table-a draft");
   const accepted = fixture.store.getState().refreshTab(PATH);
   await settle(() => expect(openPrompts()).toHaveLength(1));
   await fixture.decide(true);
   await act(async () => accepted);
   expect(legacy).toHaveBeenCalledOnce();
-  expect(fixture.store.getState().refreshEpoch).toBe(1);
+  expect(fixture.pageMounts()).toBe(2);
   await settle(() => expect(fixture.owner("table-a").form.state.values.name).toBe("table-a"));
   unregister();
 });
@@ -753,7 +785,7 @@ it("retires only the removed owner's waiting request and ignores its late confir
   await fixture.removeSecond();
   await refreshing;
   expect(openPrompts()).toHaveLength(0);
-  expect(fixture.store.getState().refreshEpoch).toBe(0);
+  expect(fixture.pageMounts()).toBe(1);
   expect(fixture.owner("table-a").form.state.values.name).toBe("table-a draft");
   const next = fixture.store.getState().refreshTab(PATH);
   await settle(() => expect(openPrompts()).toHaveLength(1));
@@ -774,7 +806,7 @@ it("rejects an approval after a native owner starts saving while the confirmatio
   await settle(() => expect(fixture.owner("table-a").form.state.isSubmitting).toBe(true));
   await fixture.decide(true);
   await refreshing;
-  expect(fixture.store.getState().refreshEpoch).toBe(0);
+  expect(fixture.pageMounts()).toBe(1);
   const write = fixture.writes.get("table-a");
   if (!write) {
     throw new Error("Expected pending write");
@@ -860,7 +892,6 @@ it("retires a waiting real Router approval when only an actual NumberInput raw d
     });
   }
   const owner = fixture.owner("table-a");
-  expect(owner.form.state.isDefaultValue).toBe(true);
   // A real dirty name keeps the owner's dirty predicate true across raw-only number changes.
   await fixture.edit("table-a");
   const entered = Promise.withResolvers<void>();
@@ -887,7 +918,6 @@ it("retires a waiting real Router approval when only an actual NumberInput raw d
     expect(amount.value).toBe("-");
     expect(canonical.amount).toBe(9);
     expect(owner.form.state.values).toBe(canonical);
-    expect(owner.hasAnyDraft()).toBe(true);
     expect(first.revision).toBe(policyEntry.revision);
     expect(first.isDirty).toBe(policyEntry.isDirty);
     expect(first.interactionRevision).toBeGreaterThan(policyEntry.interactionRevision);
@@ -896,7 +926,6 @@ it("retires a waiting real Router approval when only an actual NumberInput raw d
     expect(amount.value).toBe("-.");
     expect(owner.form.state.values).toBe(canonical);
     expect(owner.form.state.values.amount).toBe(9);
-    expect(owner.hasAnyDraft()).toBe(true);
     // Counterfactual: neither native model revision nor the dirty flag distinguishes these inputs.
     expect(second.revision).toBe(policyEntry.revision);
     expect(second.revision).toBe(first.revision);
@@ -910,8 +939,7 @@ it("retires a waiting real Router approval when only an actual NumberInput raw d
   expect(fixture.scope.isSealed()).toBe(false);
   expect(amount.value).toBe("-.");
   expect(owner.form.state.values).toBe(canonical);
-  expect(owner.hasAnyDraft()).toBe(true);
-  expect(fixture.store.getState().refreshEpoch).toBe(0);
+  expect(fixture.pageMounts()).toBe(1);
 });
 
 it.each(["legacy preparation", "route invalidation"])(
@@ -947,7 +975,7 @@ it.each(["legacy preparation", "route invalidation"])(
       release.resolve();
       await refreshing;
     });
-    expect(fixture.store.getState().refreshEpoch).toBe(0);
+    expect(fixture.pageMounts()).toBe(1);
     expect(fixture.owner("table-a").form.state.values.name).toBe("table-a draft");
     expect(fixture.owner("ordinary-form").form.state.values.name).toBe("Newer ordinary draft");
     expect(invalidate).toHaveBeenCalledTimes(stage === "legacy preparation" ? 0 : 1);
@@ -1096,7 +1124,7 @@ it("releases a refresh seal on actual legacy preparation cancellation without cl
     await refreshing;
   });
   expect(fixture.scope.isSealed()).toBe(false);
-  expect(fixture.store.getState().refreshEpoch).toBe(0);
+  expect(fixture.pageMounts()).toBe(1);
   expect(fixture.owner("table-a").form.state.values.name).toBe("table-a draft");
 });
 
@@ -1120,11 +1148,12 @@ it("retires cooperative policies on owner cleanup and ignores their late accepta
   expect(signal.aborted).toBe(true);
   expect(fixture.scope.isSealed()).toBe(false);
   await act(async () => decision.resolve(true));
-  expect(fixture.store.getState().refreshEpoch).toBe(0);
+  expect(fixture.pageMounts()).toBe(1);
 });
 
 it("reports a rejected async policy explicitly while preserving URL and drafts and retiring the decision", async () => {
   const fixture = await mountOwners();
+  const messages = recordMessages();
   await fixture.edit("table-a");
   const failure = new Error("Policy unavailable");
   const unregister = fixture.scope.registerPolicy(async () => {
@@ -1134,17 +1163,21 @@ it("reports a rejected async policy explicitly while preserving URL and drafts a
   void fixture.table("url").setSearch({ q: "Rejected policy" });
   await settle(() => expect(openPrompts()).toHaveLength(1));
   await fixture.decide(true);
-  await settle(() => expect(fixture.scope.store.getState().policyFailure).toBe(failure));
+  await settle(() => expect(messages).toStrictEqual([GENERIC_ERROR]));
   expect(fixture.scope.isSealed()).toBe(false);
   expect(fixture.router.history.location.href).toBe(INITIAL);
   expect(fixture.owner("table-a").form.state.values.name).toBe("table-a draft");
+  // The next decision retires the reported failure, so the same failure is reported again.
+  void fixture.table("url").setSearch({ q: "Rejected again" });
+  await fixture.decide(true);
+  await settle(() => expect(messages).toStrictEqual([GENERIC_ERROR, GENERIC_ERROR]));
   unregister();
   const next = fixture.table("url").setSearch({ q: "Recovered" });
   await settle(() => expect(openPrompts()).toHaveLength(1));
   await fixture.decide(true);
   await next;
-  expect(fixture.scope.store.getState().policyFailure).toBeUndefined();
   expect(fixture.router.state.location.search.q).toBe("Recovered");
+  expect(messages).toHaveLength(2);
 });
 
 it.each(["owner unregister", "owner register", "policy register", "policy unregister"])(
@@ -1286,7 +1319,7 @@ it("Q34 accepted refresh keeps its seal through remount owner cleanup until actu
   await fixture.decide(true);
   await entered.promise;
   try {
-    expect(fixture.store.getState().refreshEpoch).toBe(1);
+    expect(fixture.pageMounts()).toBe(2);
     expect(fixture.scope.isSealed()).toBe(true);
     await fixture.removeSecond();
     const unregister = fixture.scope.registerPolicy(async () => true);

@@ -97,14 +97,13 @@ it("retires the actual ordinary Demo owner's pending protection when the cached 
   fixture.store.setState({ result: "delayed" });
   try {
     await act(async () => save.click());
-    await vi.waitFor(() =>
-      expect(fixture.store.getState().pendingWrites).toStrictEqual(["profile"]),
-    );
-    expect(name.matches(":disabled")).toBe(true);
+    // The held write locks the form until it completes.
+    await vi.waitFor(() => expect(name.matches(":disabled")).toBe(true));
     expect(scope.hasProtection()).toBe(true);
     await act(async () => removeCachedAccount(queryClient));
     expect(getCachedAccount(queryClient)).toBeUndefined();
-    expect(fixture.store.getState().pendingWrites).toStrictEqual(["profile"]);
+    // The write is still pending, yet the ended session no longer protects it.
+    expect(name.matches(":disabled")).toBe(true);
     expect(scope.hasProtection()).toBe(false);
   } finally {
     await act(async () => fixture.completeWrites());

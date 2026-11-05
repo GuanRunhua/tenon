@@ -271,14 +271,12 @@ it("Segment forwards the group ref/inputRef, radio roles and native ArrowRight k
   await act(async () => radio("Zero").click());
   expect(controlRef.current?.getAttribute("role")).toBe("radiogroup");
   expect(inputRef.current?.type).toBe("radio");
-  expect(document.querySelectorAll(".segment-indicator")).toHaveLength(1);
   await act(async () => {
     radio("Zero").focus();
     radio("Zero").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
   });
   await vi.waitFor(() => expect(getValue()).toBe(false));
   expect(document.activeElement).toBe(radio("False label"));
-  expect(document.querySelectorAll(".segment-indicator")).toHaveLength(1);
 });
 it("canceling the native callback leaves model and checked state unchanged", async () => {
   await render();
@@ -318,6 +316,10 @@ it.each([0, false, ""])(
       `${value === "" ? '""' : String(value)} · No matching option`,
     );
     expect(getValue()).toBe(value);
+    // Only null and undefined read as empty.
+    await act(async () => setValue(null));
+    expect(document.body.textContent).toContain("—Empty");
+    expect(document.body.textContent).not.toContain("No matching option");
   },
 );
 it("custom readOnly receives original typed value and name", async () => {
@@ -418,18 +420,19 @@ it("merges Provider/Form leaves, inherits undefined and permits an explicit radi
     providerConfig: { radioGroup: { optionStyle: "segment" } },
     formConfig: { radioGroup: { optionStyle: undefined } },
   });
-  expect(controlRef.current?.classList.contains("segment")).toBe(true);
+  // A Segment option is a pressable surface holding its own label; a radio option sits beside one.
+  expect(radio("Zero").textContent).toBe("Zero");
   await act(async () => radio("Zero").click());
   await render({
     providerConfig: { radioGroup: { optionStyle: "segment" } },
     formConfig: { radioGroup: { optionStyle: "radio" } },
   });
-  expect(controlRef.current?.classList.contains("segment")).toBe(false);
+  expect(radio("Zero").textContent).toBe("");
   await render({
     providerConfig: { radioGroup: { optionStyle: "segment" } },
     optionStyle: "radio",
   });
-  expect(controlRef.current?.classList.contains("segment")).toBe(false);
+  expect(radio("Zero").textContent).toBe("");
   expect(getValue()).toBe(0);
 });
 it("keeps all four variants while changing appearance without replacing native metadata", async () => {

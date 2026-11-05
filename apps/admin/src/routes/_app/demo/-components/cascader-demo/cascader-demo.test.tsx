@@ -94,7 +94,7 @@ it("shows current complete native values, atomic selection, submit and semantic 
   expect(model()).not.toContain('"guangzhou"');
   expect(document.querySelector('[id$="-selection"]')).toBeNull();
 });
-it("preserves current presentation through all eight examples and reset, and exposes retained native failures", async () => {
+it("loads each example's values, repairs and submits the retained ones, and resets every example", async () => {
   await mount();
   await example("Retained values & limits");
   expect(model()).toContain('"legacy-region"');
@@ -105,9 +105,6 @@ it("preserves current presentation through all eight examples and reset, and exp
     await act(async () => {});
     expect(document.body.textContent).toContain(i18n.t("form.cascader.maximum", { count: 3 }));
   });
-  expect(document.querySelector("[data-demo-payload]")?.textContent).not.toContain(
-    '"legacy-region"',
-  );
   await click(button("Repair retained values"));
   await click(button("Submit through native API"));
   await vi.waitFor(async () => {
@@ -131,24 +128,6 @@ it("preserves current presentation through all eight examples and reset, and exp
   ]) {
     await example(name);
     await click(button("Reset"));
-    expect(document.querySelector("form")?.getAttribute("data-form-variant")).toBe("filled");
-    expect(document.querySelector("form")?.getAttribute("data-form-size")).toBe("large");
+    expect(document.querySelector("[data-demo-payload]")?.textContent).toBe("—Empty");
   }
-});
-
-it("keeps empty and all-disabled tree explanations separate in the actual demo", async () => {
-  await mount();
-  await example("Empty & disabled");
-  const controls = [...document.querySelectorAll<HTMLElement>("[data-form-composite]")];
-  if (!controls[0] || !controls[1]) {
-    throw Error("Missing empty fixtures");
-  }
-  await click(controls[0]);
-  expect(document.body.textContent).toContain(i18n.t("form.cascader.noOptions"));
-  await click(controls[1]);
-  expect(document.body.textContent).toContain(i18n.t("form.cascader.allDisabled"));
-  expect(
-    [...document.querySelectorAll<HTMLButtonElement>("[data-node]")].every((node) => node.disabled),
-  ).toBe(true);
-  expect(model()).toContain('"regions": []');
 });

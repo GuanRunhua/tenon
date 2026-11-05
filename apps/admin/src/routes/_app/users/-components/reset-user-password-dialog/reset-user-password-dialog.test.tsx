@@ -123,7 +123,7 @@ async function fillPassword(value: string) {
   });
 }
 
-it("saves through a pale red action, acknowledges the real write and hands over the credentials", async () => {
+it("saves, acknowledges the real write and hands over the credentials", async () => {
   const { request } = await mountPage(() => Response.json({ json: { userId: USER.id } }));
   const acknowledged = vi.fn<(value: TableAcknowledgement) => void>();
   let opening: ReturnType<typeof openResetDialog> | undefined;
@@ -143,7 +143,6 @@ it("saves through a pale red action, acknowledges the real write and hands over 
   expect(passwordInput().type).toBe("password");
 
   const save = button("Reset sign-in methods");
-  expect(save.className).toContain("bg-destructive/10");
   await vi.waitFor(() => expect(document.body.textContent).toContain("Send a setup email"));
   await act(async () => document.querySelector<HTMLElement>('[role="checkbox"]')?.click());
   await act(async () => save.click());
@@ -166,14 +165,12 @@ it("saves through a pale red action, acknowledges the real write and hands over 
   });
   expect(document.querySelector("input")).toBeNull();
   expect(document.body.textContent).toContain("A setup email is on its way to alex@example.test");
-  // Copy is primary and focused; the footer holds only an outline Done.
+  // Copy is focused; the footer holds only Done.
   await vi.waitFor(() => expect(document.activeElement).toBe(button("Copy sign-in details")));
-  expect(button("Copy sign-in details").className).toContain("bg-primary");
   const footer = document.querySelector('[data-slot="dialog-footer"]');
   expect([...(footer?.querySelectorAll("button") ?? [])].map((item) => item.textContent)).toEqual([
     "Done",
   ]);
-  expect(button("Done").className).toContain("border-border");
   await act(async () => button("Done").click());
   expect(document.querySelector("[role=alertdialog]")).toBeNull();
   await vi.waitFor(() => expect(document.querySelector("[role=dialog]")).toBeNull());
@@ -230,9 +227,8 @@ it("lists the consequences in both languages and never offers setup email to a d
   await act(async () => {
     void openResetDialog({ user: { ...USER, status: "disabled" } });
   });
-  // The notice is a warning, and its list keeps one row per consequence.
+  // The notice's list keeps one row per consequence.
   const notice = document.querySelector("[role=dialog] [aria-live] p");
-  expect(notice?.querySelector("svg.text-warning")).not.toBeNull();
   expect(
     [...(notice?.querySelectorAll(".list-item") ?? [])].map((item) => item.textContent),
   ).toEqual([

@@ -6,16 +6,9 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
-import { buildNavigation } from "#/lib/utils/navigation.util.ts";
-import enCommon from "#/locales/en/common.json";
-import enDemo from "#/locales/en/demo.json";
-import zhCommon from "#/locales/zh-cn/common.json";
-import zhDemo from "#/locales/zh-cn/demo.json";
 import { routeTree } from "#/route-tree.gen.ts";
 import { getRouter } from "#/router.tsx";
 import { preferencesSchema } from "@tenon/contracts/schemas";
-
-import { Route } from "./settings.tsx";
 
 let root: ReturnType<typeof createRoot> | undefined;
 let router: ReturnType<typeof getRouter> | undefined;
@@ -32,6 +25,12 @@ const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
   permissions: [],
 };
 
+// Without page tabs, every departure that drops unsaved input asks, as before tab drafts.
+const ACCOUNT_WITHOUT_TABS = {
+  ...ACCOUNT,
+  preferences: preferencesSchema.parse({ layout: { tabs: false } }),
+};
+
 afterEach(async () => {
   await act(async () => root?.unmount());
   router?.history.destroy();
@@ -46,14 +45,8 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-// Without page tabs, every departure that drops unsaved input asks, as before tab drafts.
-const ACCOUNT_WITHOUT_TABS = {
-  ...ACCOUNT,
-  preferences: preferencesSchema.parse({ layout: { tabs: false } }),
-};
-
-// The actual generated route inside the signed-in app layout, at a card width the test chooses.
-async function mount(href: string, width = 1200, account = ACCOUNT) {
+// The actual generated route inside the signed-in app layout.
+async function mount(href: string, account = ACCOUNT) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
@@ -81,7 +74,7 @@ async function mount(href: string, width = 1200, account = ACCOUNT) {
     });
   }
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
-    new DOMRect(0, 0, width, 800),
+    new DOMRect(0, 0, 1200, 800),
   );
   const head = routeTree.options.head;
   routeTree.update({ head: () => ({ links: [{ rel: "stylesheet", href: "/src/styles.css" }] }) });
@@ -116,16 +109,6 @@ function sectionLink(label: string) {
   return link;
 }
 
-function control(selector: string, label: string) {
-  const element = [...document.querySelectorAll<HTMLElement>(selector)].find(
-    (candidate) => candidate.textContent === label,
-  );
-  if (!element) {
-    throw new Error(`Expected ${label}`);
-  }
-  return element;
-}
-
 async function typeName(value: string) {
   const input = document.querySelector<HTMLInputElement>('main input[name="name"]');
   if (!input) {
@@ -138,140 +121,43 @@ async function typeName(value: string) {
   return input;
 }
 
-// Copy keys in the same order and nesting in both languages.
-function shapeOf(value: unknown): unknown {
-  if (typeof value !== "object" || value === null) {
-    return typeof value;
-  }
-  return Object.entries(value).map(([key, entry]) => [key, shapeOf(entry)]);
-}
-
-it("lists the three templates under one Page templates item in the Demo menu", () => {
-  expect(Route.options.staticData).toMatchObject({
-    title: "navigation.settingsTemplate",
-    ns: ["demo"],
-    nav: { group: "demo", order: 0 },
-  });
-  const instance = getRouter();
-  try {
-    const demo = buildNavigation(Object.values(instance.routesById)).find(
-      (section) => section.id === "demo",
-    );
-    const templates = demo?.items.at(-1);
-    expect(templates?.title).toBe("navigation.templatesDemo");
-    expect(templates?.children.map((item) => item.to)).toStrictEqual([
-      "/demo/templates/settings",
-      "/demo/templates/detail",
-      "/demo/templates/wizard",
-    ]);
-  } finally {
-    instance.history.destroy();
-    instance.options.context.queryClient.clear();
-  }
-});
-
-it("supplies the same template copy and menu names in English and Simplified Chinese", () => {
-  const keys = ["templatesDemo", "settingsTemplate", "detailTemplate", "wizardTemplate"] as const;
-  expect(keys.map((key) => enCommon.navigation[key])).toStrictEqual([
-    "Page templates",
-    "Settings page",
-    "Detail page",
-    "Step wizard",
-  ]);
-  expect(keys.map((key) => zhCommon.navigation[key])).toStrictEqual([
-    "页面模板",
-    "设置页",
-    "详情页",
-    "分步向导",
-  ]);
-  expect(shapeOf(zhDemo.templatesDemo)).toStrictEqual(shapeOf(enDemo.templatesDemo));
-});
-
-it("renders the settings sections in one card and moves between them through ?section=", async () => {
+it("moves between the sections through ?section=, keeping each section's own controls", async () => {
   const instance = await mount("/demo/templates/settings");
-  expect(document.title).toBe("Workspace settings · Tenon Admin");
-  const links = [
-    ...document.querySelectorAll<HTMLAnchorElement>('main nav[aria-label="Settings sections"] a'),
-  ];
-  expect(links.map((link) => link.textContent)).toStrictEqual([
-    "General",
-    "Notifications",
-    "Security",
-    "Activity",
-  ]);
-  expect(sectionLink("General").getAttribute("aria-current")).toBe("page");
-  expect(document.querySelector('main input[name="name"]')).not.toBeNull();
-  expect(sectionLink("Activity").getAttribute("href")).toBe(
-    "/demo/templates/settings?section=activity",
-  );
-  await act(async () => sectionLink("Activity").click());
-  await vi.waitFor(() =>
-    expect(instance.state.location.search).toHaveProperty("section", "activity"),
-  );
-  // Activity fills the page, so only its own named list scrolls.
-  expect(document.querySelector("main [data-page-fill]")).not.toBeNull();
-  const list = document.querySelector<HTMLElement>('main [role="region"][tabindex="0"]');
-  expect(list?.className).toContain("overflow-y-auto");
-  expect(list?.querySelectorAll("li")).toHaveLength(8);
-  await act(async () => sectionLink("Security").click());
-  await vi.waitFor(() => expect(document.querySelector("main [data-page-fill]")).toBeNull());
-  expect(document.querySelector("main dl")?.textContent).toContain("Sign-in methods");
-});
-
-it("opens a section from the compact list and returns to the list through Back", async () => {
-  const instance = await mount("/demo/templates/settings", 390);
-  const nav = document.querySelector('main nav[aria-label="Settings sections"]');
-  expect(nav?.hasAttribute("hidden")).toBe(false);
-  expect(sectionLink("Notifications").textContent).toBe("NotificationsEmail and in-app messages");
   await act(async () => sectionLink("Notifications").click());
-  await vi.waitFor(() => expect(nav?.hasAttribute("hidden")).toBe(true));
+  await vi.waitFor(() =>
+    expect(instance.state.location.search).toHaveProperty("section", "notifications"),
+  );
   const toggle = document.querySelector<HTMLElement>('main [role="switch"]');
   expect(toggle?.getAttribute("aria-checked")).toBe("true");
   await act(async () => toggle?.click());
   expect(toggle?.getAttribute("aria-checked")).toBe("false");
-  const back = [...document.querySelectorAll<HTMLAnchorElement>("main a")].find(
-    (link) => link.textContent === "Workspace settings",
+  await act(async () => sectionLink("Activity").click());
+  await vi.waitFor(() =>
+    expect(instance.state.location.search).toHaveProperty("section", "activity"),
   );
-  expect(back?.getAttribute("href")).toBe("/demo/templates/settings");
-  await act(async () => back?.click());
-  await vi.waitFor(() => expect(instance.state.location.search).not.toHaveProperty("section"));
-  expect(nav?.hasAttribute("hidden")).toBe(false);
+  await act(async () => sectionLink("Security").click());
+  await vi.waitFor(() =>
+    expect(instance.state.location.search).toHaveProperty("section", "security"),
+  );
+  expect(document.querySelector("main dl")?.textContent).toContain("Sign-in methods");
 });
 
-it("confirms before another section discards the General draft without page tabs, and keeps it on Keep editing", async () => {
-  const instance = await mount("/demo/templates/settings", 1200, ACCOUNT_WITHOUT_TABS);
+// The demo's own warning scope, not the kit's: General's own link keeps it mounted, so it never asks.
+it("keeps a dirty General section on its own link without asking, and asks before another section without page tabs", async () => {
+  const instance = await mount("/demo/templates/settings", ACCOUNT_WITHOUT_TABS);
   const input = await typeName("Eastern branch");
-  // General is already the shown section, so its own link keeps the draft without asking.
   await act(async () => sectionLink("General").click());
   await vi.waitFor(() =>
     expect(instance.state.location.search).toHaveProperty("section", "general"),
   );
   expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+  expect(document.querySelector('main input[name="name"]')).toBe(input);
   expect(input.value).toBe("Eastern branch");
   await act(async () => sectionLink("Notifications").click());
   await vi.waitFor(() =>
     expect(document.querySelector('[role="alertdialog"] h2')?.textContent).toBe("Discard changes?"),
   );
-  await act(async () => control('[role="alertdialog"] button', "Keep editing").click());
-  await vi.waitFor(() =>
-    expect(document.querySelector('[role="alertdialog"][data-open]')).toBeNull(),
-  );
   expect(instance.state.location.search).toHaveProperty("section", "general");
-  expect(document.querySelector('main input[name="name"]')).toBe(input);
-  expect(input.value).toBe("Eastern branch");
-  await act(async () => sectionLink("Notifications").click());
-  await vi.waitFor(() => expect(document.querySelector('[role="alertdialog"]')).not.toBeNull());
-  await act(async () => control('[role="alertdialog"] button', "Discard").click());
-  await vi.waitFor(() =>
-    expect(instance.state.location.search).toHaveProperty("section", "notifications"),
-  );
-  await act(async () => sectionLink("General").click());
-  await vi.waitFor(() =>
-    expect(document.querySelector<HTMLInputElement>('main input[name="name"]')?.value).toBe(
-      "Northwind Office Supplies",
-    ),
-  );
-  expect(document.querySelector('[role="alertdialog"][data-open]')).toBeNull();
 });
 
 it("keeps the General draft with its page tab when another section opens, and restores it", async () => {

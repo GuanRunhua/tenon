@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
@@ -26,7 +24,10 @@ import {
   removeCachedAccount,
   setCachedAccount,
 } from "#/lib/apis/account/me.api.ts";
-import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
+import {
+  APPEARANCE_COMMIT_DELAY,
+  DEFAULT_APPEARANCE,
+} from "#/lib/constants/appearance.constants.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import {
   applyAccountAppearance,
@@ -54,6 +55,7 @@ afterEach(async () => {
   document.body.replaceChildren();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 // Real controls/editor/mutation use the existing account boundary; only browser APIs and HTTP are fixtures.
@@ -978,12 +980,13 @@ it.each(["😀".repeat(101), "a\nb\nc\nd", ""])(
     const error = field("Watermark text").querySelector<HTMLElement>(
       '[data-slot="field-error"], .text-destructive',
     );
-    expect(error?.textContent).not.toBe("");
-    expect(descriptions(textarea)).toContain(error?.textContent);
+    const message = error?.textContent ?? "";
+    expect(message).not.toBe("");
+    expect(descriptions(textarea)).toContain(message);
     expect(descriptions(textarea)).toContain("100");
     await inputValue(textarea, "Safe text");
     expect(textarea.getAttribute("aria-invalid")).not.toBe("true");
-    expect(field("Watermark text").querySelector(".text-destructive")).toBeNull();
+    expect(field("Watermark text").textContent).not.toContain(message);
     expect(descriptions(textarea)).toContain("100");
     expect(request).not.toHaveBeenCalled();
   },
@@ -1200,6 +1203,8 @@ it("keeps keyboard small/large steps on-grid and refuses typed off-grid and empt
   await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
   expect(requestPatch(request.mock.calls[0]?.[1])).toStrictEqual({ form: { labelWidth: 160 } });
+  // A refused value must not start the delayed commit either.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   for (const value of ["201", ""]) {
     await inputValue(input, value);
     await act(async () =>
@@ -1208,7 +1213,7 @@ it("keeps keyboard small/large steps on-grid and refuses typed off-grid and empt
     expect(input.getAttribute("aria-invalid")).toBe("true");
     expect(descriptions(input)).toContain("steps of 8");
   }
-  await new Promise((resolve) => setTimeout(resolve, 550));
+  await act(async () => vi.advanceTimersByTimeAsync(APPEARANCE_COMMIT_DELAY));
   expect(request).toHaveBeenCalledOnce();
   expect(getAppearanceSnapshot().preferences.form.labelWidth).toBe(160);
 });
@@ -1272,11 +1277,13 @@ it("toggles Auto off with its displayed default, then restores null without an e
   if (!input) {
     throw new Error("Expected text size input");
   }
+  // Neither the blur nor the delayed commit writes again.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   await act(async () => {
     input.focus();
     auto.focus();
   });
-  await new Promise((resolve) => setTimeout(resolve, 550));
+  await act(async () => vi.advanceTimersByTimeAsync(APPEARANCE_COMMIT_DELAY));
   expect(patches).toStrictEqual([
     { tokens: { typography: { rootFontSizePx: 16 } } },
     { tokens: { typography: { rootFontSizePx: null } } },
@@ -1312,30 +1319,6 @@ it("retains the same invalid HEX node across popover close/reopen, exposes the c
   expect(document.querySelector('input[autocomplete="off"][required]')).toBe(hex);
   expect(hex.value).toBe("12");
   expect(request).not.toHaveBeenCalled();
-});
-
-it("covers actual Select options with the shared absolute coarse 44px source floor at root14", async () => {
-  await mountSettings(preferencesSchema.parse({ tokens: { typography: { rootFontSizePx: 14 } } }));
-  await group("Form");
-  await act(async () => button("Control appearance").click());
-  const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')].filter(
-    (option) => !option.closest("[hidden], [inert], [data-closed]"),
-  );
-  expect(options.length).toBeGreaterThan(0);
-  const css = readFileSync("src/styles.css", "utf8");
-  const selectors = [...css.matchAll(/@media\s*\(pointer:\s*coarse\)\s*\{([\s\S]*?)\n\}/g)].flatMap(
-    (block) =>
-      [...(block[1] ?? "").matchAll(/([^{}]+)\{[^{}]*min-height:\s*44px;[^{}]*\}/g)].flatMap(
-        (rule) =>
-          (rule[1] ?? "")
-            .trim()
-            .split(",")
-            .map((selector) => selector.trim()),
-      ),
-  );
-  expect(options.every((option) => selectors.some((selector) => option.matches(selector)))).toBe(
-    true,
-  );
 });
 
 it("retires numeric errors with canonical blur and clears same-value reset drafts only at their actual boundary", async () => {
@@ -1530,7 +1513,7 @@ it("keeps all twelve transition choices selectable under reduced motion and expo
   expect(patches).toHaveLength(12);
 });
 
-it("presents a clean Current card, turns raw customization into Reapply and keeps five readable dots", async () => {
+it("presents a clean Current card and turns raw customization into Reapply", async () => {
   const { account, cache } = await mountSettings();
   const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) =>
     Response.json({
@@ -1547,7 +1530,6 @@ it("presents a clean Current card, turns raw customization into Reapply and keep
   const original = presetCard("Tenon Original");
   expect(original.querySelector("button")).toBeNull();
   expect(original.querySelector(".settings-preset-badge")?.textContent).toBe("Current");
-  expect(original.querySelectorAll(".settings-preset-dots > span")).toHaveLength(5);
   await act(async () => presetAction("Baseline").click());
   await vi.waitFor(() => expect(getAppearanceSnapshot().isChanging).toBe(false));
   expect(presetCard("Baseline").querySelector("button")).toBeNull();

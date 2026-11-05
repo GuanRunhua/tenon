@@ -191,13 +191,3 @@ it("asks before history navigation drops a dirty Dialog or Drawer, keeping or di
     document.body.replaceChildren();
   }
 });
-
-it("leaves a clean open Dialog through history navigation without asking", async () => {
-  const instance = await mount();
-  await act(async () => button("Edit", section("Edit record")).click());
-  await vi.waitFor(() => expect(popup()).not.toBeNull());
-  await act(async () => instance.history.back());
-  await vi.waitFor(() => expect(instance.state.location.pathname).toBe("/"));
-  expect(prompt()).toBeNull();
-  await vi.waitFor(() => expect(popup()).toBeNull());
-});

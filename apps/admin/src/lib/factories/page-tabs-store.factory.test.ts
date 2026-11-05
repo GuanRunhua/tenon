@@ -141,6 +141,21 @@ it("refuses actions and storage writes once the session ends, while its page loa
   expect(storage.has(TABS_STORAGE_KEY)).toBe(false);
 });
 
+it("stops counting a kept draft once the session ends, before its page load starts", async () => {
+  const { store, attach, queryClient } = await createStore();
+  attach();
+  const kept = store.getState().registerDraftForm("form");
+  kept?.put(draftOf("Kept draft"));
+  kept?.unregister();
+  expect(store.getState().hasDrafts()).toBe(true);
+  // The browser asks for a leave prompt as the page load starts.
+  const counted: boolean[] = [];
+  startPageLoad.mockImplementation(() => counted.push(store.getState().hasDrafts()));
+
+  leaveSession(queryClient, "/sign-in");
+  expect(counted).toStrictEqual([false]);
+});
+
 it("abandons an action whose navigation is still running when the session detaches", async () => {
   const { router, store, attach } = await createStore();
   const detach = attach();

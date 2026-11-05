@@ -67,8 +67,7 @@ it("focuses the labelled copy action and opens a selected manual copy above the 
   const container = await mount();
   const copy = document.activeElement;
   expect(copy?.textContent).toBe("Copy sign-in details");
-  // Copy is the slip's primary action; the overlay's footer owns closing, so the slip has no Done.
-  expect(copy?.className).toContain("bg-primary");
+  // The overlay's footer owns closing, so the slip has no Done.
   expect(container.querySelectorAll("dl ~ * button")).toHaveLength(1);
   await act(async () => (copy instanceof HTMLButtonElement ? copy.click() : undefined));
   expect(writeText).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(PASSWORD));

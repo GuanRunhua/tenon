@@ -107,9 +107,6 @@ it("assembles all five display paths once and finishes lettering at the same end
     { transform: "translate(12px, -10px)" },
     { transform: "translate(12px, 0px)" },
   ]);
-  expect(
-    pieces.every((piece) => piece.target.parentElement?.classList.contains("guest-hero-mark")),
-  ).toBe(true);
   expect(pieces.map((piece) => piece.options)).toStrictEqual(
     Array.from({ length: 5 }, () => ({
       duration: 1200,

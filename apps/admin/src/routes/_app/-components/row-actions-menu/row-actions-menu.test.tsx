@@ -219,7 +219,6 @@ it("shows pending state only on its own trigger and restores it after an unconfi
   const first = container.querySelector<HTMLButtonElement>('[data-row-action-id="one"]');
   const second = container.querySelector<HTMLButtonElement>('[data-row-action-id="two"]');
   expect(first?.getAttribute("aria-busy")).toBe("true");
-  expect(first?.querySelector("svg")?.classList.contains("animate-spin")).toBe(true);
   expect(second?.getAttribute("aria-busy")).toBe("false");
   expect(second?.disabled).toBe(false);
   await act(async () => {

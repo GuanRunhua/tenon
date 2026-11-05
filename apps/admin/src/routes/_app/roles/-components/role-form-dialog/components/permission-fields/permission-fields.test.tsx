@@ -183,12 +183,9 @@ it("shows partial module selection, supports selected-only empty recovery and ne
     expect(document.body.textContent).toContain("0 of 8 selected");
     await searchPermissions("not-a-permission");
     expect(document.body.textContent).toContain("No matching permissions");
-    // The dialog's small list area takes the compact empty state with a small action.
+    // The dialog's small list area takes the compact empty state.
     const empty = document.querySelector('[data-slot="empty"]');
     expect(empty?.getAttribute("data-size")).toBe("compact");
-    expect(empty?.querySelector('[data-slot="empty-content"] button')?.className).toContain(
-      "h-(--button-height,--spacing(7))",
-    );
     await act(async () => editorButton("Clear search and filters").click());
     expect(document.querySelectorAll("[data-permission-key]")).toHaveLength(6);
   } finally {

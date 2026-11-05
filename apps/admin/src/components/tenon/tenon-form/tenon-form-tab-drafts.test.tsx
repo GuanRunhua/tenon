@@ -18,6 +18,7 @@ import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { PageTabsProvider } from "#/components/layout/page-tabs-provider/page-tabs-provider.tsx";
+import { TabBar } from "#/components/layout/tab-bar/tab-bar.tsx";
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
 import { TenonOverlayInteractionContext } from "#/components/tenon/tenon-overlay-form/hooks/use-tenon-overlay-interaction.ts";
@@ -72,6 +73,11 @@ beforeEach(() => {
       disconnect() {}
     },
   );
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
   latest = INITIAL;
   submission = undefined;
 });
@@ -192,8 +198,8 @@ function SettingsSections() {
   );
 }
 
-// Page tabs and their guard as the signed-in layout mounts them. The tab bar's presence is seeded
-// through the store, as the bar itself registers it, and pages remount by path and Refresh.
+// Page tabs, their guard and the real tab bar as the signed-in layout mounts them; pages remount by
+// path and Refresh.
 function AppShell({ hasTabBar }: { hasTabBar: boolean }) {
   return (
     <PageTabsProvider>
@@ -210,14 +216,13 @@ function Session({ hasTabBar }: { hasTabBar: boolean }) {
     session.store = store;
     session.scope = scope;
   }, [store, scope]);
-  useLayoutEffect(
-    () => (hasTabBar ? store.getState().registerTabBar() : undefined),
-    [store, hasTabBar],
-  );
   return (
-    <Fragment key={`${path}:${epoch}`}>
-      <Outlet />
-    </Fragment>
+    <>
+      {hasTabBar && <TabBar />}
+      <Fragment key={`${path}:${epoch}`}>
+        <Outlet />
+      </Fragment>
+    </>
   );
 }
 
@@ -297,7 +302,7 @@ async function mount({ hasTabBar = true, browserHistory = false } = {}) {
   if (!store || !scope) {
     throw new Error("Expected the real page tabs and guard");
   }
-  return { router, store, scope };
+  return { router, store, scope, hasTabBar };
 }
 type Fixture = Awaited<ReturnType<typeof mount>>;
 
@@ -309,13 +314,23 @@ async function settle(assertion: () => void) {
     assertion();
   });
 }
-// Opens a page through the router, as a link does, and waits for its tab.
+// Opens a page through the router, as a link does, and waits for the page and, with a tab bar,
+// its tab in the strip.
 async function open(fixture: Fixture, href: string) {
   await act(async () => fixture.router.navigate({ href }));
   const { pathname } = new URL(href, "http://localhost");
-  await settle(() =>
-    expect(fixture.store.getState().tabs.some((tab) => tab.path === pathname)).toBe(true),
-  );
+  await settle(() => {
+    expect(fixture.router.state.resolvedLocation?.pathname).toBe(pathname);
+    expect(document.querySelector(`[data-page-tab="${pathname}"]`) !== null).toBe(
+      fixture.hasTabBar,
+    );
+  });
+}
+// The tabs whose strip entry carries the draft dot, in strip order.
+function draftTabs() {
+  return [...document.querySelectorAll("[data-page-tab]")]
+    .filter((tab) => tab.querySelector("[data-tab-draft]"))
+    .map((tab) => tab.getAttribute("data-page-tab"));
 }
 function input(label: string) {
   const element = document.querySelector(`input[name="${label}"]`);
@@ -359,12 +374,12 @@ it("keeps a dirty form with its tab on a tab switch, without asking, and restore
   const fixture = await mount();
   await open(fixture, "/profile");
   await type(input("name"), "Draft name");
-  expect(fixture.store.getState().draftPaths).toStrictEqual(["/profile"]);
+  expect(draftTabs()).toStrictEqual(["/profile"]);
 
   await act(async () => fixture.store.getState().activateTab("/other"));
   await settle(() => expect(document.body.textContent).toContain("Other page"));
   expect(sharedPrompt()).toBeNull();
-  expect(fixture.store.getState().draftPaths).toStrictEqual(["/profile"]);
+  expect(draftTabs()).toStrictEqual(["/profile"]);
   expect(fixture.scope.isSealed()).toBe(false);
 
   await act(async () => fixture.store.getState().activateTab("/profile"));
@@ -372,9 +387,9 @@ it("keeps a dirty form with its tab on a tab switch, without asking, and restore
   expect(sharedPrompt()).toBeNull();
   expect(nativeForm("profile").state.isDirty).toBe(true);
   // The restored form is live again, so its tab keeps the mark until the input is saved or reset.
-  expect(fixture.store.getState().draftPaths).toStrictEqual(["/profile"]);
+  expect(draftTabs()).toStrictEqual(["/profile"]);
   await act(async () => nativeForm("profile").reset());
-  await settle(() => expect(fixture.store.getState().draftPaths).toStrictEqual([]));
+  await settle(() => expect(draftTabs()).toStrictEqual([]));
 });
 
 it("keeps a dirty form through browser history Back and restores it on Forward", async () => {
@@ -396,7 +411,7 @@ it("keeps a settings section's draft when another section unmounts it, and resto
   await act(async () => fixture.router.navigate({ href: "/settings?section=security" }));
   await settle(() => expect(document.body.textContent).toContain("Security section"));
   expect(sharedPrompt()).toBeNull();
-  expect(fixture.store.getState().draftPaths).toStrictEqual(["/settings"]);
+  expect(draftTabs()).toStrictEqual(["/settings"]);
   await act(async () => fixture.router.navigate({ href: "/settings" }));
   await settle(() => expect(input("name").value).toBe("Eastern branch"));
 });
@@ -425,13 +440,13 @@ it("replays only changed fields over a newer record and replaces a changed array
   });
 });
 
-it("still asks for a control draft, an open overlay, or without a tab bar, and refuses a pending form", async () => {
+it("still asks for a control draft or an open overlay, and refuses a pending form", async () => {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   const fixture = await mount();
   await open(fixture, "/profile");
   // An unfinished control draft cannot outlive its control.
   await type(input("budget"), "-");
-  expect(fixture.store.getState().draftPaths).toStrictEqual([]);
+  expect(draftTabs()).toStrictEqual([]);
   void fixture.store.getState().activateTab("/other");
   await answer("Keep editing");
   // The prompt's focus blurs the draft away, as the NumberInput does for any outside focus.
@@ -460,17 +475,20 @@ it("still asks for a control draft, an open overlay, or without a tab bar, and r
   void fixture.store.getState().activateTab("/other");
   await answer("Discard");
   await settle(() => expect(document.body.textContent).toContain("Other page"));
-  expect([...fixture.store.getState().draftPaths].sort()).toStrictEqual(["/overlay", "/profile"]);
+  expect(draftTabs()).toStrictEqual(["/profile", "/overlay"]);
 });
 
 it("asks for every departure without a tab bar, as before retention", async () => {
-  const fixture = await mount({ hasTabBar: false });
+  const fixture = await mount({ hasTabBar: false, browserHistory: true });
   await open(fixture, "/profile");
   await type(input("name"), "Draft name");
   void fixture.store.getState().activateTab("/other");
   await answer("Discard");
   await settle(() => expect(document.body.textContent).toContain("Other page"));
-  expect(fixture.store.getState().draftPaths).toStrictEqual([]);
+  // Nothing stayed with the tab, so leaving the app raises no native leave prompt.
+  const unload = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(unload);
+  expect(unload.defaultPrevented).toBe(false);
   await act(async () => fixture.store.getState().activateTab("/profile"));
   await settle(() => expect(input("name").value).toBe("Original"));
 });
@@ -508,7 +526,7 @@ it("asks instead of retaining while an upload is still in progress", async () =>
   const fixture = await mount();
   await open(fixture, "/upload");
   await type(input("name"), "Draft name");
-  expect(fixture.store.getState().draftPaths).toStrictEqual(["/upload"]);
+  expect(draftTabs()).toStrictEqual(["/upload"]);
   const picker = document.querySelector('input[type="file"]');
   if (!(picker instanceof HTMLInputElement)) {
     throw new Error("Expected the upload picker");
@@ -522,7 +540,7 @@ it("asks instead of retaining while an upload is still in progress", async () =>
   });
   await settle(() => expect(document.querySelector("[data-upload-pending]")).not.toBeNull());
   // The attempt exists only in the mounted control, so the tab no longer shows a draft it can keep.
-  expect(fixture.store.getState().draftPaths).toStrictEqual([]);
+  expect(draftTabs()).toStrictEqual([]);
   void fixture.store.getState().activateTab("/other");
   await answer("Keep editing");
   expect(fixture.router.state.location.pathname).toBe("/upload");

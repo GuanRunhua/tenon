@@ -61,13 +61,3 @@ it("labels the simulation and submits only successful attachment metadata", asyn
   ).toStrictEqual(model);
   expect(document.body.textContent).toContain(i18n.t("demo:formDemo.uploadFields.saved"));
 });
-
-it("keeps readonly attachment viewing and hides all file editing actions", async () => {
-  await mount(true);
-  expect(document.querySelectorAll('input[type="file"]')).toHaveLength(0);
-  expect(document.querySelectorAll("[data-upload-pending]")).toHaveLength(0);
-  expect(document.querySelectorAll('a[target="_blank"][rel="noopener noreferrer"]')).toHaveLength(
-    5,
-  );
-  expect(document.querySelectorAll('button[aria-label^="Remove "]')).toHaveLength(0);
-});

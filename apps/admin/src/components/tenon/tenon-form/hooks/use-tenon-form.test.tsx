@@ -264,11 +264,19 @@ async function render(element: ReactNode) {
   }
   await act(async () => root?.render(<I18nextProvider i18n={i18n}>{element}</I18nextProvider>));
 }
-// Await native validation, the business callback and the Form's effects after an actual action.
-async function settle(action: () => unknown) {
+// Awaits an action, such as a whole submit, and lets React commit the Form's effects.
+async function run(action: () => unknown) {
   await act(async () => {
     await action();
-    await new Promise((resolve) => setTimeout(resolve, 25));
+  });
+}
+// Lets the native submit and the business callback run until the assertion holds.
+async function settle(assertion: () => void) {
+  await vi.waitFor(async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    assertion();
   });
 }
 function fieldError(name: keyof Model) {
@@ -282,19 +290,19 @@ function save() {
   if (!(button instanceof HTMLButtonElement)) {
     throw new Error("Save missing");
   }
-  return settle(() => button.click());
+  return run(() => button.click());
 }
 
 it("gives a TenonForm submit the latest committed onSubmitMeta and errorFields", async () => {
   await render(<FormPage origin="first" boundField="email" />);
   await save();
+  await settle(() => expect(fieldError("email")).toBe(i18n.t("errors.emailTaken")));
   expect(seen.map((meta) => meta.data)).toStrictEqual([{ origin: "first" }]);
-  expect(fieldError("email")).toBe(i18n.t("errors.emailTaken"));
   expect(fieldError("name")).toBeUndefined();
   await render(<FormPage origin="second" boundField="name" />);
   await save();
+  await settle(() => expect(fieldError("name")).toBe(i18n.t("errors.emailTaken")));
   expect(seen.map((meta) => meta.data)).toStrictEqual([{ origin: "first" }, { origin: "second" }]);
-  expect(fieldError("name")).toBe(i18n.t("errors.emailTaken"));
   expect(fieldError("email")).toBeUndefined();
   // Each attempt still receives its own metadata object.
   expect(seen[1]).not.toBe(seen[0]);
@@ -302,11 +310,11 @@ it("gives a TenonForm submit the latest committed onSubmitMeta and errorFields",
 
 it("gives a useTenonFormFeedback submit the latest committed onSubmitMeta and errorFields", async () => {
   await render(<InlinePage origin="first" boundField="email" />);
-  await settle(() => submitPage?.());
+  await run(() => submitPage?.());
   expect(seen.map((meta) => meta.data)).toStrictEqual([{ origin: "first" }]);
   expect(document.querySelector('[data-errors="email"]')?.textContent).toBe("EMAIL_TAKEN");
   await render(<InlinePage origin="second" boundField="name" />);
-  await settle(() => submitPage?.());
+  await run(() => submitPage?.());
   expect(seen.map((meta) => meta.data)).toStrictEqual([{ origin: "first" }, { origin: "second" }]);
   expect(document.querySelector('[data-errors="name"]')?.textContent).toBe("EMAIL_TAKEN");
   expect(document.querySelector('[data-errors="email"]')?.textContent).toBe("");
@@ -328,7 +336,7 @@ it("passes exactly undefined data to a managed attempt without business metadata
     return null;
   }
   await render(<Page />);
-  await settle(() => submitPage?.());
+  await run(() => submitPage?.());
   expect(metas).toHaveLength(1);
   expect(metas[0]).toHaveProperty("data", undefined);
 });

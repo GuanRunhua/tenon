@@ -24,7 +24,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-it("uses one enum map for translated labels, hidden icons and neutral/positive/warning/danger tones", async () => {
+it("uses one enum map for translated labels and hidden icons, showing an unknown value as is", async () => {
   const i18n = createI18n();
   const container = document.createElement("div");
   document.body.append(container);
@@ -47,15 +47,9 @@ it("uses one enum map for translated labels, hidden icons and neutral/positive/w
   const badges = container.querySelectorAll('[data-slot="badge"]');
   expect(badges).toHaveLength(5);
   expect(badges[0]?.textContent).toBe("Done");
-  expect(badges[1]?.classList.contains("text-warning")).toBe(true);
-  expect(badges[2]?.classList.contains("text-success")).toBe(true);
-  expect(badges[3]?.classList.contains("text-destructive")).toBe(true);
   expect(badges[4]?.textContent).toBe("surprise");
   expect(badges[4]?.getAttribute("data-variant")).toBe("secondary");
   expect(container.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(2);
-  expect(
-    Array.from(badges, (badge) => badge.classList.contains("rounded-[min(6px,var(--radius))]")),
-  ).toStrictEqual([true, true, true, true, true]);
 });
 
 it("renders prototype-name strings as unmapped neutral values while retaining an explicit own entry", async () => {
@@ -116,9 +110,7 @@ it("renders readable dates and exact numbers while unreadable values remain plai
   expect(times).toHaveLength(2);
   expect(times[0]?.getAttribute("datetime")).toBe("2026-10-02T13:40:54.766Z");
   expect(times[0]?.textContent).toBe("Oct 2, 2026, 01:40 PM");
-  expect(times[0]?.classList.contains("text-muted-foreground")).toBe(true);
   expect(times[1]?.getAttribute("datetime")).toBe("2026-10-02");
-  expect(container.querySelectorAll(".tabular-nums")).toHaveLength(4);
   expect(container.textContent).toContain("12,345,678,901,234,567,890.12A$1,234.50unreadable1e3");
   expect(container.querySelector('span[title="Invalid Date"]')?.textContent).toBe("Invalid Date");
   expect(container.querySelector(".sr-only")).toBeNull();
@@ -207,11 +199,8 @@ it("reads booleans as yes/no unless true/false options declare enum badges", asy
   ]);
   expect(values[0]?.querySelector('[data-slot="badge"]')).toBeNull();
   const verified = values[2]?.querySelector('[data-slot="badge"]');
-  expect(verified?.classList.contains("text-success")).toBe(true);
-  expect(verified?.classList.contains("rounded-[min(6px,var(--radius))]")).toBe(true);
   expect(verified?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   const unverified = values[3]?.querySelector('[data-slot="badge"]');
-  expect(unverified?.classList.contains("text-warning")).toBe(true);
   expect(unverified?.querySelector("svg")).toBeNull();
   await act(async () => {
     await i18n.changeLanguage("zh-CN");
@@ -219,7 +208,7 @@ it("reads booleans as yes/no unless true/false options declare enum badges", asy
   expect(values.slice(0, 2).map((value) => value.textContent)).toStrictEqual(["是", "否"]);
 });
 
-it("sets mono text without changing its truncation or hover title", async () => {
+it("keeps a truncated mono value's hover title", async () => {
   const i18n = createI18n();
   const container = document.createElement("div");
   document.body.append(container);
@@ -232,11 +221,8 @@ it("sets mono text without changing its truncation or hover title", async () => 
       </I18nextProvider>,
     ),
   );
-  const [mono, plain] = container.querySelectorAll("span");
-  expect(mono?.classList.contains("font-mono")).toBe(true);
-  expect(mono?.classList.contains("truncate")).toBe(true);
+  const [mono] = container.querySelectorAll("span");
   expect(mono?.getAttribute("title")).toBe("019a17e4-3c4b-7000-8000-000000000010");
-  expect(plain?.classList.contains("font-mono")).toBe(false);
 });
 
 it("adds a copy button beside non-empty copyable values, opening any manual copy beneath the row", async () => {
@@ -278,10 +264,8 @@ it("adds a copy button beside non-empty copyable values, opening any manual copy
   await act(async () => idButton?.click());
   const textarea = id?.querySelector("textarea");
   expect(textarea?.value).toBe("req_01JAB2");
-  // The value and its button stay on their own line, the button beside a wrapped value's first
-  // line; the manual copy opens below them.
+  // The manual copy opens below the value and its button, outside their row.
   const valueRow = idButton?.parentElement?.closest(".flex");
-  expect(valueRow?.classList.contains("items-start")).toBe(true);
   expect(valueRow?.contains(textarea ?? null)).toBe(false);
 });
 
@@ -315,7 +299,7 @@ it("shows and copies unreadable copyable dates as their raw text", async () => {
   expect(writeText).toHaveBeenLastCalledWith("not a date");
 });
 
-it("wraps default text without truncation or a hover title when truncation is off", async () => {
+it("drops the hover title when truncation is off", async () => {
   const i18n = createI18n();
   const container = document.createElement("div");
   document.body.append(container);
@@ -329,8 +313,6 @@ it("wraps default text without truncation or a hover title when truncation is of
   );
   const text = container.querySelector("span");
   expect(text?.textContent).toBe("A long recorded user agent");
-  expect(text?.classList.contains("truncate")).toBe(false);
-  expect(text?.classList.contains("font-mono")).toBe(true);
   expect(text?.hasAttribute("title")).toBe(false);
 });
 
@@ -392,7 +374,6 @@ it("words relative dates on the minute clock, pausing while hidden, with the ful
     false,
     false,
   ]);
-  expect(times.every((time) => time.classList.contains("text-muted-foreground"))).toBe(true);
   // The four relative values share one clock: one listener and one timer.
   expect(listen.mock.calls.filter(([type]) => type === "visibilitychange")).toHaveLength(1);
   expect(vi.getTimerCount()).toBe(1);

@@ -122,7 +122,8 @@ function Harness({
   max,
   maxTagCount = 3,
   readOnly = false,
-  disabled = false,
+  // Absent unless a test sets it, as on a page, so the field inherits the Form's state.
+  disabled,
   hidden = false,
   allowClear = false,
   initial = defaults,
@@ -349,10 +350,7 @@ async function query(value: string) {
   });
 }
 async function submitDOM() {
-  await act(async () => {
-    button("Submit").click();
-    await new Promise((resolve) => setTimeout(resolve, 30));
-  });
+  await act(async () => button("Submit").click());
 }
 async function render(props: Props = {}, strict = false) {
   await act(async () =>
@@ -367,9 +365,13 @@ async function render(props: Props = {}, strict = false) {
     ),
   );
 }
-async function flush() {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 10));
+// Lets Base UI's popup timers, native validation and React run until the assertion holds.
+async function settle(assertion: () => void) {
+  await vi.waitFor(async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    assertion();
   });
 }
 function node(text: string) {
@@ -434,18 +436,18 @@ it("positions a tall chip group from the main action vertically while retaining 
     .spyOn(trigger, "getBoundingClientRect")
     .mockReturnValue(new DOMRect(94, 655, 202, 82));
   await click(trigger);
-  await flush();
+  await settle(() =>
+    expect(popup()?.parentElement?.style.getPropertyValue("--anchor-height")).toBe("82px"),
+  );
   const positioner = popup()?.parentElement;
   expect(positioner?.style.getPropertyValue("--anchor-width")).toBe("326px");
-  expect(positioner?.style.getPropertyValue("--anchor-height")).toBe("82px");
   expect(triggerBounds).toHaveBeenCalled();
   expect(trigger.getAttribute("aria-controls")).toBe(popup()?.id);
   expect(popup()?.getAttribute("aria-labelledby")).toBe(trigger.getAttribute("aria-labelledby"));
   triggerBounds.mockReturnValue(new DOMRect(94, 500, 202, 100));
   await act(async () => window.dispatchEvent(new Event("scroll")));
-  await flush();
+  await settle(() => expect(positioner?.style.getPropertyValue("--anchor-height")).toBe("100px"));
   expect(positioner?.style.getPropertyValue("--anchor-width")).toBe("326px");
-  expect(positioner?.style.getPropertyValue("--anchor-height")).toBe("100px");
   expect(changes).not.toHaveBeenCalled();
 });
 it("writes mixed primitives exactly once per full operation and retains multiple query", async () => {
@@ -478,8 +480,7 @@ it("single selection stores original scalar and displays complete original React
   expect(changes).toHaveBeenCalledTimes(1);
   expect(main().querySelector("strong")?.textContent).toBe("Asia");
   expect(main().querySelector("em")?.textContent).toBe("Zero");
-  await flush();
-  expect(popup()).toBeNull();
+  await settle(() => expect(popup()).toBeNull());
 });
 it("branch expansion is separate from atomic quota-limited batch", async () => {
   await render({ max: 2 });
@@ -551,8 +552,7 @@ it("browse arrows and multiple Space keep expansion and batching independent", a
   await render();
   await focus(main());
   await keydown(main(), "ArrowDown", true);
-  await flush();
-  expect(document.activeElement?.textContent).toBe("Asia");
+  await settle(() => expect(document.activeElement?.textContent).toBe("Asia"));
   await keydown(node("Asia"), "ArrowRight");
   expect(document.activeElement?.textContent).toBe("China");
   await keydown(node("China"), " ");
@@ -565,20 +565,23 @@ it("browse arrows and multiple Space keep expansion and batching independent", a
   await keydown(node("False"), "ArrowLeft");
   expect(document.activeElement?.textContent).toBe("China");
 });
-it("no-search opens an available node and all-disabled opens focusable explanation", async () => {
+it("no-search opens an available node, and all-disabled or empty options open a focusable explanation", async () => {
   await render({ showSearch: false });
   await click(main());
-  await flush();
-  expect(document.activeElement?.hasAttribute("data-node")).toBe(true);
+  await settle(() => expect(document.activeElement?.hasAttribute("data-node")).toBe(true));
   await render({
     options: [{ value: "disabled", label: "Disabled", disabled: true }],
     showSearch: false,
     generation: 1,
   });
   await click(main());
-  await flush();
-  expect(document.activeElement).toBe(popup());
+  await settle(() => expect(document.activeElement).toBe(popup()));
   expect(popup()?.textContent).toContain("All options are disabled");
+  await render({ options: [], showSearch: false, generation: 2 });
+  await click(main());
+  await settle(() => expect(document.activeElement).toBe(popup()));
+  expect(popup()?.textContent).toContain("No options available");
+  expect(popup()?.textContent).not.toContain("All options are disabled");
 });
 it.each(["pointer", "keyboard"] as const)(
   "%s single opening skips the stored disabled choice and focuses an available node",
@@ -598,8 +601,7 @@ it.each(["pointer", "keyboard"] as const)(
     } else {
       await click(main());
     }
-    await flush();
-    expect(document.activeElement?.textContent).toBe("Available");
+    await settle(() => expect(document.activeElement?.textContent).toBe("Available"));
     expect(api.read().choice).toBe("locked");
     expect(changes).not.toHaveBeenCalled();
   },
@@ -612,8 +614,7 @@ it("a stored disabled single choice falls back to the all-disabled panel explana
     options: [{ value: "locked", label: "Disabled", disabled: true }],
   });
   await click(main());
-  await flush();
-  expect(document.activeElement).toBe(popup());
+  await settle(() => expect(document.activeElement).toBe(popup()));
   expect(popup()?.textContent).toContain("All options are disabled");
   expect(api.read().choice).toBe("locked");
 });
@@ -635,32 +636,35 @@ it("trigger/search/selection/overflow form one logical blur boundary", async () 
   await click(node("Asia"));
   await focus(node("Asia"));
   await click(button(i18n.t("form.moreSelected", { count: 2 })));
-  await flush();
+  // The overflow popup takes focus once it opens.
+  await settle(() =>
+    expect(document.querySelector('[id$="-overflow"]')?.contains(document.activeElement)).toBe(
+      true,
+    ),
+  );
   expect(blurs).not.toHaveBeenCalled();
   await focus(button("Outside"));
-  await flush();
-  expect(blurs).toHaveBeenCalledTimes(1);
+  await settle(() => expect(blurs).toHaveBeenCalledTimes(1));
 });
 it("panels exclude each other, clear discarded query and restore appropriate Escape trigger", async () => {
   await render({ initial: { ...defaults, values: [0, false, ""] }, maxTagCount: 1 });
   await click(main());
   await query("China");
   await click(button(i18n.t("form.moreSelected", { count: 2 })));
-  await flush();
-  expect(popup()).toBeNull();
+  await settle(() => expect(popup()).toBeNull());
   await keydown(element('[id$="-overflow"]'), "Escape");
-  await flush();
-  expect(document.activeElement).toBe(button(i18n.t("form.moreSelected", { count: 2 })));
+  await settle(() =>
+    expect(document.activeElement).toBe(button(i18n.t("form.moreSelected", { count: 2 }))),
+  );
   await click(main());
   expect(search().value).toBe("");
   await keydown(search(), "Escape");
-  await flush();
-  expect(document.activeElement).toBe(main());
+  await settle(() => expect(document.activeElement).toBe(main()));
 });
 it("outside focus stays external when popup closes", async () => {
   await render();
   await click(main());
-  await flush();
+  await settle(() => expect(popup()).not.toBeNull());
   await act(async () => {
     const outside = button("Outside");
     outside.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
@@ -668,8 +672,7 @@ it("outside focus stays external when popup closes", async () => {
     outside.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
     outside.click();
   });
-  await flush();
-  expect(document.activeElement).toBe(button("Outside"));
+  await settle(() => expect(document.activeElement).toBe(button("Outside")));
   expect(popup()).toBeNull();
 });
 it("repeated equal semantic reset clears actual query/navigation and preserves absent model", async () => {
@@ -678,14 +681,13 @@ it("repeated equal semantic reset clears actual query/navigation and preserves a
     await openPath();
     await query("Zero");
     await click(button("Reset"));
-    await flush();
-    expect(popup()).toBeNull();
+    await settle(() => expect(popup()).toBeNull());
     expect(Object.hasOwn(api.read(), "values")).toBe(false);
     await click(main());
     expect(search().value).toBe("");
     expect(document.querySelectorAll("[data-column]")).toHaveLength(1);
     await keydown(search(), "Escape");
-    await flush();
+    await settle(() => expect(popup()).toBeNull());
   }
   expect(changes).not.toHaveBeenCalled();
 });
@@ -695,8 +697,7 @@ it("observable direct native reset clears view and permitted silent reset may re
   await click(node("Zero"));
   await query("China");
   await act(async () => api.reset());
-  await flush();
-  expect(popup()).toBeNull();
+  await settle(() => expect(popup()).toBeNull());
   expect(Object.hasOwn(api.read(), "values")).toBe(false);
   await click(main());
   await query("Japan");
@@ -722,8 +723,7 @@ it("rebind/search flags/disabled close or clear local view without selection wri
   await openPath();
   await query("China");
   await render({ name: "secondValues" });
-  await flush();
-  expect(popup()).toBeNull();
+  await settle(() => expect(popup()).toBeNull());
   expect(Object.hasOwn(api.read(), "secondValues")).toBe(false);
   await click(main());
   expect(search().value).toBe("");
@@ -732,8 +732,7 @@ it("rebind/search flags/disabled close or clear local view without selection wri
   expect(document.querySelector('input[id$="-search"]')).toBeNull();
   expect(document.querySelectorAll("[data-column]")).toHaveLength(1);
   await render({ name: "secondValues", disabled: true });
-  await flush();
-  expect(popup()).toBeNull();
+  await settle(() => expect(popup()).toBeNull());
   expect(changes).not.toHaveBeenCalled();
 });
 it.each(["hidden", "readOnly", "disabled"] as const)(
@@ -757,20 +756,22 @@ it("latest count bounds protect direct and semantic submits while clear may go b
   expect(submits).not.toHaveBeenCalled();
   await render({ min: 0, max: 0, allowClear: true });
   await submitDOM();
-  expect(submits).toHaveBeenCalledTimes(1);
+  await settle(() => expect(submits).toHaveBeenCalledTimes(1));
   await act(async () => api.set([0, false]));
   await submitDOM();
+  await settle(() =>
+    expect(api.errors().join(" ")).toContain(i18n.t("form.cascader.maximum", { count: 0 })),
+  );
   expect(submits).toHaveBeenCalledTimes(1);
-  expect(api.errors().join(" ")).toContain(i18n.t("form.cascader.maximum", { count: 0 }));
 });
 it("actual pending native async submission rechecks changed bounds", async () => {
   await render({ initial: { ...defaults, values: [0] }, wait: true, max: 2 });
   let pending: Promise<void> | undefined;
   await act(async () => {
     pending = api.submit();
-    await new Promise((resolve) => setTimeout(resolve, 30));
   });
-  expect(waiting).toBe(true);
+  // The form's async validator starts on a native timer and then waits.
+  await settle(() => expect(waiting).toBe(true));
   await render({ wait: true, max: 0 });
   await act(async () => {
     resolveWait?.();
@@ -819,16 +820,15 @@ it("manual target touched clearing retires view without claiming reset-origin de
   await act(async () => api.meta());
   expect(search().value).toBe("China");
   await act(async () => api.clearTouched());
-  await flush();
-  expect(popup()).toBeNull();
+  await settle(() => expect(popup()).toBeNull());
   expect(Object.hasOwn(api.read(), "values")).toBe(false);
   expect(changes).not.toHaveBeenCalled();
 });
 it("real semantic invalid-submit focuses the associated main control without opening it", async () => {
   await render({ min: 1 });
   await submitDOM();
+  await settle(() => expect(document.activeElement).toBe(main()));
   expect(submits).not.toHaveBeenCalled();
-  expect(document.activeElement).toBe(main());
   expect(popup()).toBeNull();
   expect(main().getAttribute("aria-invalid")).toBe("true");
   expect(main().getAttribute("aria-required")).toBe("true");
@@ -841,10 +841,9 @@ it("single keyboard reopening follows current matched leaf and manual query clea
   await render({ mode: "single" });
   await openPath();
   await click(node("Zero"));
-  await flush();
+  await settle(() => expect(popup()).toBeNull());
   await keydown(main(), "ArrowDown", true);
-  await flush();
-  expect(document.activeElement?.textContent).toBe("Zero");
+  await settle(() => expect(document.activeElement?.textContent).toBe("Zero"));
   expect(document.querySelectorAll("[data-column]")).toHaveLength(3);
   await query("Japan");
   expect(document.querySelectorAll("[data-column]")).toHaveLength(0);
@@ -859,13 +858,11 @@ it("readonly and disabled transitions close panels and readonly can reopen only 
   await click(main());
   await query("China");
   await render({ initial, maxTagCount: 0, readOnly: true });
-  await flush();
-  expect(popup()).toBeNull();
+  await settle(() => expect(popup()).toBeNull());
   await click(button(i18n.t("form.moreSelected", { count: 2 })));
   expect(document.querySelector('[id$="-overflow"]')).not.toBeNull();
   await render({ initial, maxTagCount: 0, readOnly: true, disabled: true });
-  await flush();
-  expect(document.querySelector('[id$="-overflow"]')).toBeNull();
+  await settle(() => expect(document.querySelector('[id$="-overflow"]')).toBeNull());
   expect(button(i18n.t("form.moreSelected", { count: 2 })).disabled).toBe(true);
   expect(changes).not.toHaveBeenCalled();
 });
@@ -997,11 +994,11 @@ it("single opening follows the capture-updated native leaf path and focus", asyn
   await render({ mode: "single", initial: { ...defaults, choice: 0 }, showSearch: false });
   captureChoice = { value: 1 };
   await click(main());
-  await flush();
+  // The popup moves focus to the captured leaf once it opens.
+  await settle(() => expect(document.activeElement?.textContent).toBe("Tokyo"));
   expect(api.read().choice).toBe(1);
   expect(
     [...document.querySelectorAll("[data-column]")].map((column) => column.textContent),
   ).toStrictEqual(["AsiaDisabled region", "ChinaJapanNo enabled leaves", "TokyoOsaka"]);
-  expect(document.activeElement?.textContent).toBe("Tokyo");
   expect(changes).toHaveBeenCalledExactlyOnceWith(1, "kept");
 });

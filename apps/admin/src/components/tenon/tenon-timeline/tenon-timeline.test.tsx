@@ -59,8 +59,6 @@ it("renders items in the caller's order as an ordered list with drawn nodes and 
   const axes = steps.map((step) => step.querySelector(":scope > span"));
   expect(axes.map((axis) => axis?.getAttribute("aria-hidden"))).toStrictEqual(["true", "true"]);
   expect(axes.map((axis) => axis?.children.length)).toStrictEqual([2, 1]);
-  // A tone colours the dot through TenonValue's danger role.
-  expect(axes[0]?.className).toContain("--color-destructive");
   expect(steps[0]?.textContent).toContain("By Alex");
 });
 
@@ -72,7 +70,7 @@ it("shows a relative time with the full time on hover in the default layout", as
   expect(times[0]?.getAttribute("title")).toMatch(/2026/);
 });
 
-it("draws a dashed rail, a custom icon node, a centred body, a muted item and a spoken label", async () => {
+it("speaks an item's label", async () => {
   const container = await mount(
     <TenonTimeline
       items={[
@@ -89,17 +87,8 @@ it("draws a dashed rail, a custom icon node, a centred body, a muted item and a 
       ]}
     />,
   );
-  const [action, target] = container.querySelectorAll("ol > li");
-  const rail = action?.querySelector(":scope > span > span:last-child");
-  expect(rail?.className).toContain("repeating-linear-gradient");
-  // An icon node takes the tone as its colour rather than a dot fill.
-  expect(action?.querySelector(":scope > span > span:first-child")?.className).toContain(
-    "text-(--timeline-tone)",
-  );
-  expect(action?.querySelector(":scope > div")?.className).toContain("content-center");
+  const [action] = container.querySelectorAll("ol > li");
   expect(action?.querySelector(":scope > div > .sr-only")?.textContent).toBe("Action");
-  expect(target?.querySelector(":scope > div")?.className).toContain("text-muted-foreground");
-  expect(target?.querySelector(":scope > span > span")?.className).toContain("rounded-md");
 });
 
 it("puts an absolute time in its own column and keeps the relative time for narrow containers", async () => {
@@ -113,9 +102,6 @@ it("puts an absolute time in its own column and keeps the relative time for narr
   const column = first?.querySelector(":scope > div:first-child");
   // Month, day and 24-hour time without the year, in the browser's zone.
   expect(column?.querySelector("time")?.textContent).toMatch(/^Oct 21, \d{2}:28$/);
-  // Below 26rem the column hides and the default layout's relative time returns.
-  expect(column?.className).toContain("@max-[26rem]:hidden");
   const relative = first?.querySelector(":scope > div:last-child time");
   expect(relative?.textContent).toBe("12 minutes ago");
-  expect(relative?.parentElement?.className).toContain("hidden @max-[26rem]:inline");
 });

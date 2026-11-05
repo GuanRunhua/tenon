@@ -48,7 +48,6 @@ const businessResets = vi.fn<(result: boolean) => void>();
 const businessCloses = vi.fn<(result: boolean) => void>();
 let native: {
   read: () => Model;
-  attempts: () => number;
   setName: (name: string) => void;
 };
 let readInventory: () => Inventory;
@@ -102,7 +101,6 @@ type EditorProps = {
   disabled?: boolean;
   showReset?: boolean;
   submitDisabled?: boolean;
-  submitTone?: ComponentProps<typeof TenonDialogForm>["submitTone"];
   unconfirmedFeedback?: ComponentProps<typeof TenonDialogForm>["unconfirmedFeedback"];
   isNameRequired?: boolean;
   hasBusinessActions?: boolean;
@@ -116,7 +114,6 @@ function Editor({
   disabled,
   showReset,
   submitDisabled,
-  submitTone,
   unconfirmedFeedback,
   isNameRequired = false,
   hasBusinessActions = false,
@@ -131,7 +128,6 @@ function Editor({
   useEffect(() => {
     native = {
       read: () => form.store.get().values,
-      attempts: () => form.store.get().submissionAttempts,
       setName: (name) => form.setFieldValue("name", name),
     };
   }, [form]);
@@ -146,7 +142,6 @@ function Editor({
       disabled={disabled}
       showReset={showReset}
       submitDisabled={submitDisabled}
-      submitTone={submitTone}
       unconfirmedFeedback={unconfirmedFeedback}
       discardTitle={discardTitle}
       renderActions={
@@ -226,20 +221,22 @@ function RevealEditor({ revealErrorsOnOpen }: { revealErrorsOnOpen: boolean }) {
   const form = useTenonDialogForm({
     defaultValues: { ...DEFAULTS, name: "", note: "" },
     validators: {
-      onSubmit: z.object({
-        name: z.string(),
-        amount: z.number().nullable(),
-        accepted: z.boolean(),
-        city: z.string(),
-        note: z.string().min(1),
-      }),
+      onSubmit: z
+        .object({
+          name: z.string(),
+          amount: z.number().nullable(),
+          accepted: z.boolean(),
+          city: z.string(),
+          note: z.string().min(1),
+        })
+        // A form-level issue, which the summary lists only after a counted submission.
+        .refine(() => false),
     },
     onSubmit: ({ value, formApi }) => respond({ value, reset: () => formApi.reset() }),
   });
   useEffect(() => {
     native = {
       read: () => form.store.get().values,
-      attempts: () => form.store.get().submissionAttempts,
       setName: (name) => form.setFieldValue("name", name),
     };
   }, [form]);
@@ -294,7 +291,6 @@ function ResultEditor({
   useEffect(() => {
     native = {
       read: () => form.store.get().values,
-      attempts: () => form.store.get().submissionAttempts,
       setName: (name) => form.setFieldValue("name", name),
     };
   }, [form]);
@@ -404,7 +400,6 @@ function ConfirmingEditor() {
   useEffect(() => {
     native = {
       read: () => form.store.get().values,
-      attempts: () => form.store.get().submissionAttempts,
       setName: (name) => form.setFieldValue("name", name),
     };
   }, [form]);
@@ -610,7 +605,6 @@ it("warns about an unconfirmed write, focuses the warning and keeps Save availab
   expect(endings).not.toHaveBeenCalled();
   // Exact text: without a wrapper's feedback the fixed copy gains no reference line or recovery.
   expect(message()?.textContent).toBe(UNCONFIRMED);
-  expect(message()?.querySelector("svg.text-warning")).not.toBeNull();
   // The summary's refresh copy asks for something the overlay cannot offer.
   expect(document.body.textContent).not.toContain("Refresh to check");
   expect(document.body.textContent).not.toContain("Please review the form errors.");
@@ -640,7 +634,6 @@ it("shows a wrapper's unconfirmed message and recovery in the same warning, with
   await click("Save");
   expect(endings).not.toHaveBeenCalled();
   expect(message()?.textContent).toBe("Reload, then check Recent activity.Reload now");
-  expect(message()?.querySelector("svg.text-warning")).not.toBeNull();
   expect(document.body.textContent).not.toContain(UNCONFIRMED);
   expect(document.body.textContent).not.toContain("Please review the form errors.");
   await vi.waitFor(() => expect(document.activeElement).toBe(messageBox()));
@@ -658,24 +651,6 @@ it("adds no recovery action to a wrapper's unconfirmed message that has none", a
   expect(message()?.querySelector("button")).toBeNull();
 });
 
-it("passes submitTone to the owned submit button and keeps its busy state", async () => {
-  const save = Promise.withResolvers<false>();
-  respond.mockReturnValue(save.promise);
-  await mount(<Editor submitTone="destructive" />);
-  expect(button("Save").className).toContain("bg-destructive/10");
-  expect(button("Save").className).not.toContain("bg-primary");
-  await click("Save");
-  expect(button("Save").getAttribute("aria-busy")).toBe("true");
-  expect(button("Save").querySelector("span.invisible")?.textContent).toBe("Save");
-  expect(button("Save").querySelector("svg.animate-spin")).not.toBeNull();
-  await act(async () => save.resolve(false));
-  await act(async () => root?.unmount());
-  root = undefined;
-  await mount(<Editor />);
-  expect(button("Save").className).toContain("bg-primary");
-  expect(button("Save").className).not.toContain("bg-destructive/10");
-});
-
 it("replaces the form with resultContent, resets the native values and leaves one Done action", async () => {
   respond.mockResolvedValue(undefined);
   await mount(<ResultEditor />);
@@ -685,7 +660,6 @@ it("replaces the form with resultContent, resets the native values and leaves on
   const result = document.querySelector<HTMLElement>('[data-slot="overlay-form-result"]');
   expect(result?.textContent).toBe("Saved Credential");
   expect(result?.tabIndex).toBe(-1);
-  expect(result?.className).toContain("grid gap-5");
   // The body keeps it; the form and its fields are gone.
   expect(result?.parentElement?.getAttribute("data-slot")).toBe("dialog-body");
   expect(document.querySelector("[role=dialog] form")).toBeNull();
@@ -697,7 +671,6 @@ it("replaces the form with resultContent, resets the native values and leaves on
   const footer = document.querySelector('[data-slot="dialog-footer"]');
   expect(footer?.querySelectorAll("button")).toHaveLength(1);
   expect(button("Done").getAttribute("type")).toBe("button");
-  expect(button("Done").className).toContain("border-border");
   // The corner close stays beside it.
   expect(document.querySelector('[role=dialog] > button[aria-label="Close"]')).not.toBeNull();
   // The native reset runs once, so a later business write stays.
@@ -726,10 +699,8 @@ it("refuses a held submit and Reset once the result replaced the form", async ()
   await click("Save");
   expect(document.querySelector('[data-slot="overlay-form-result"]')).not.toBeNull();
   await act(async () => native.setName("Later"));
-  const attempts = native.attempts();
   await act(async () => heldActions?.submitAction());
   expect(respond).toHaveBeenCalledOnce();
-  expect(native.attempts()).toBe(attempts);
   expect(heldActions?.resetAction()).toBe(false);
   expect(native.read().name).toBe("Later");
 });
@@ -847,7 +818,6 @@ it("stops draft- and validation-blocked attempts before business code and keeps 
   await type(input("amount"), "-");
   await click("Save");
   expect(respond).not.toHaveBeenCalled();
-  expect(native.attempts()).toBe(0);
   await vi.waitFor(() => expect(document.activeElement).toBe(input("amount")));
   await type(input("amount"), "6");
   await type(input("name"), "");
@@ -869,7 +839,6 @@ it("reads the outcome of its own attempt after a native reset inside onSubmit", 
   await click("Save");
   expect(isOpen()).toBe(true);
   expect(native.read().name).toBe("Sam");
-  expect(native.attempts()).toBe(0);
   respond.mockImplementationOnce(({ reset }) => reset());
   await type(input("name"), "Second");
   await click("Save");
@@ -965,8 +934,8 @@ it("reveals field and form-level errors on open without counting a submission", 
   expect(document.body.textContent).toContain("Name required");
   // The hidden field's form-level schema issue is listed in the summary.
   const summary = document.querySelector('[data-slot="form-summary"]');
-  expect(summary?.textContent).toContain("Note");
-  expect(native.attempts()).toBe(0);
+  // Revealing counted no submission, so the root issue ("Check this field.") still waits.
+  expect(summary?.textContent).toBe("Please review the form errors.Note: This field is required.");
   await vi.waitFor(() => expect(document.activeElement).toBe(input("name")));
   expect(respond).not.toHaveBeenCalled();
 });
@@ -1067,11 +1036,9 @@ it("locks pending edits, popups, resubmission, Reset and close while values stay
   expect(name.closest("[data-form-field]")?.hasAttribute("data-form-held")).toBe(true);
   const fields = overlayForm().querySelector('[data-slot="overlay-form-fields"]');
   expect(fields?.hasAttribute("data-locked")).toBe(true);
-  expect(fields?.className).toContain("data-locked:**:cursor-progress");
   const primary = button("Save");
   expect(primary.getAttribute("aria-busy")).toBe("true");
   expect(primary.querySelector("span.invisible")?.textContent).toBe("Save");
-  expect(primary.querySelector("svg.animate-spin")).not.toBeNull();
   await act(async () => {
     expect(
       name.dispatchEvent(

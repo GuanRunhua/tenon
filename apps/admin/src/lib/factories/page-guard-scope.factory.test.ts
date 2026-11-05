@@ -61,7 +61,8 @@ it("supersedes an older local approval without applying its late decision or cle
   decisions[1]?.resolve(true);
   expect(await second).toBe(true);
   decisions[0]?.resolve(true);
-  await Promise.resolve();
+  // Anything the late decision could still run is a microtask; one macrotask drains them all.
+  await new Promise((resolve) => setTimeout(resolve, 0));
   expect(decisions).toHaveLength(2);
   expect(transitions).toStrictEqual(["New"]);
   expect(form.state.values.name).toBe("Original");

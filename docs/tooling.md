@@ -57,6 +57,39 @@ Route test/spec placement uses the dependency-free [route-tests lint plugin](../
 - Keep runner defaults in each root or workspace `vite.config.ts`: `test.maxWorkers: 4` and `test.watch: false`. File-based test projects do not inherit the root configuration, and direct workspace commands load their own configuration.
 - Use the project-local Vite+ Vitest entry point, `vp test run --maxWorkers=4`, as the workspace test script and for selected files through the root [commands](../AGENTS.md#commands).
 - Run root tests through `turbo run test --concurrency=1` so only one workspace test task runs at a time. Root `check` completes its parallel type checks before invoking this test stage; multiple simultaneous runners would multiply the worker limit.
+- Root lint makes `vitest/no-focused-tests` and `vitest/no-disabled-tests` errors in every workspace: a failing test is fixed, or deleted with its reason, as [behavior and regressions](coding-standards/testing.md#behavior-and-regressions) requires.
+
+### Admin test projects
+
+`apps/admin/vite.config.ts` splits Admin tests into three Vitest projects that extend the workspace defaults. Each test file's name or header decides its project, so moving a test is a rename or a one-line edit:
+
+| Project | Environment | A test file lands here when |
+| --- | --- | --- |
+| `browser` | Vitest Browser Mode in headless Chromium, through `@vitest/browser-playwright` | its name ends in `.browser.test.ts` or `.browser.test.tsx` |
+| `jsdom` | jsdom | it has a `// @vitest-environment jsdom` line |
+| `logic` | Node | neither |
+
+The configuration reads each file's header when it loads. Select one project with `--project <name>`.
+
+- Admin tests, and therefore root `pnpm check`, need Playwright's Chromium: run `pnpm --filter admin exec playwright install chromium` once per machine and after a `playwright` upgrade. It downloads about 300 MB (Chrome for Testing and its headless shell) into Playwright's per-user cache.
+- The `browser` project loads the Tailwind plugin and `src/styles.css`, so layout, visibility and animation delays are the ones users get. Playwright emulates `reducedMotion: "reduce"`, but `tw-animate-css` animations still run, so wait for the condition after opening or closing a popup. Its `actionTimeout` of 5s makes an action on a missing or hidden element fail then, instead of at the test timeout.
+- Vite reuses its dependency cache without rescanning. A browser test that first imports a dependency outside the cache makes Vite optimise it mid-run and reload the page; Vitest then fails with "Vite unexpectedly reloaded a test" and names the dependency. Add it to the `browser` project's `optimizeDeps.include`, whose changes also rebuild stale caches.
+- `@vitest/browser-playwright` and `@vitest/coverage-v8` pin the Vitest version that Vite+ bundles; upgrade them together with Vite+.
+
+### Coverage
+
+Coverage locates untested code; no script, gate or threshold uses it. Run it per workspace, with a report directory outside Git (API runs also need `DATABASE_URL`):
+
+```sh
+pnpm --filter <admin|api> exec vp test run --maxWorkers=4 \
+  --coverage.enabled --coverage.provider=v8 --coverage.include='src/**' \
+  --coverage.reporter=json-summary --coverage.reporter=text-summary \
+  --coverage.reportsDirectory=<directory>
+```
+
+- Vitest writes no report when a test fails, so a failed run leaves nothing to compare by mistake.
+- Browser Mode's CommonJS interop adds import lines and branches to some shared files' totals. Compare covered line and branch counts between runs, not percentages.
+- The API's Worker test runs a built bundle in Miniflare, outside the Node process, so that execution is not counted.
 
 ## Application builds
 

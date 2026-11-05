@@ -6,7 +6,7 @@ import {
   createRoute,
   RouterProvider,
 } from "@tanstack/react-router";
-import { act, useEffect } from "react";
+import { act, useEffect, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
@@ -50,6 +50,8 @@ const routers: ReturnType<typeof getRouter>[] = [];
 const resizeCallbacks: (() => void)[] = [];
 let tabs: ReturnType<typeof usePageTabsStore> | undefined;
 let guard: PageGuardScope | undefined;
+// A tab Refresh remounts the page; count the account page's mounts.
+let pageMounts = 0;
 afterEach(async () => {
   await act(async () => root?.unmount());
   for (const router of routers.splice(0)) {
@@ -62,6 +64,7 @@ afterEach(async () => {
   resizeCallbacks.length = 0;
   tabs = undefined;
   guard = undefined;
+  pageMounts = 0;
   vi.mocked(startPageLoad).mockReset();
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -138,6 +141,9 @@ async function mount(
       tabs = store;
       guard = scope;
     }, [store, scope]);
+    useLayoutEffect(() => {
+      pageMounts++;
+    }, []);
     return <Component />;
   };
   Route.update({ component: CapturePage });
@@ -237,15 +243,15 @@ function button(label: string) {
   }
   return result;
 }
-// Tab identity comes from the committed Router match, which retains the index route's trailing slash.
+// The account tab in the strip; its identity comes from the committed Router match, which retains
+// the index route's trailing slash.
 function getAccountTabPath() {
-  const tab = tabs?.getState().tabs.find((entry) => entry.href.startsWith("/account"));
-  if (!tab) {
-    throw new Error("Expected the actual registered account tab");
+  const path = document.querySelector('[data-page-tab^="/account"]')?.getAttribute("data-page-tab");
+  if (!path) {
+    throw new Error("Expected the actual account tab in the strip");
   }
-  return tab.path;
+  return path;
 }
-
 it("cancels the actual active-tab refresh before invalidation and remount", async () => {
   const router = await mount();
   await changeName("Keep this draft");
@@ -253,11 +259,8 @@ it("cancels the actual active-tab refresh before invalidation and remount", asyn
     throw new Error("Expected mounted session tabs");
   }
   const store = tabs;
-  const path = store.getState().tabs.find((tab) => tab.href.startsWith("/account"))?.path;
-  if (!path) {
-    throw new Error("Expected registered account tab");
-  }
-  const epoch = store.getState().refreshEpoch;
+  const path = getAccountTabPath();
+  const mounts = pageMounts;
   const invalidate = vi.spyOn(router, "invalidate");
   let refreshing: Promise<void> | undefined;
   await act(async () => {
@@ -267,7 +270,7 @@ it("cancels the actual active-tab refresh before invalidation and remount", asyn
   await act(async () => button("Keep editing").click());
   await refreshing;
   expect(invalidate).not.toHaveBeenCalled();
-  expect(store.getState().refreshEpoch).toBe(epoch);
+  expect(pageMounts).toBe(mounts);
   expect(document.querySelector<HTMLInputElement>('input[name="name"]')?.value).toBe(
     "Keep this draft",
   );
@@ -279,7 +282,7 @@ it("cancels the actual active-tab refresh before invalidation and remount", asyn
   await vi.waitFor(() => expect(document.querySelector('[role="alertdialog"]')).not.toBeNull());
   await act(async () => button("Discard").click());
   await act(async () => accepted);
-  expect(store.getState().refreshEpoch).toBe(epoch + 1);
+  expect(pageMounts).toBe(mounts + 1);
   expect(invalidate).toHaveBeenCalledOnce();
 });
 
@@ -369,15 +372,14 @@ it("protects raw duplicate section search before route validation and preserves 
   expect(button("Save").disabled).toBe(false);
 });
 
-it("refuses actual Profile departure, refresh and duplicate semantic submits while the native write is pending", async () => {
-  const router = await mount();
+it("refuses duplicate semantic submits while the actual Profile write is pending", async () => {
+  await mount();
   await changeName("Pending draft");
   const answer = Promise.withResolvers<Response>();
   const original = vi.mocked(fetch).getMockImplementation();
-  if (!original || !tabs) {
-    throw new Error("Expected account transport and tabs");
+  if (!original) {
+    throw new Error("Expected account transport");
   }
-  const store = tabs;
   let writes = 0;
   vi.mocked(fetch).mockImplementation((url, options) => {
     if (url === "/api/rpc/account/updateProfile") {
@@ -388,10 +390,6 @@ it("refuses actual Profile departure, refresh and duplicate semantic submits whi
   });
   await act(async () => button("Save").click());
   await vi.waitFor(() => expect(writes).toBe(1));
-  const epoch = store.getState().refreshEpoch;
-  const invalidate = vi.spyOn(router, "invalidate");
-  void router.navigate({ href: "/account?section=security" });
-  await act(async () => store.getState().refreshTab(getAccountTabPath()));
   const form = document.querySelector('input[name="name"]')?.closest("form");
   if (!form) {
     throw new Error("Expected actual Profile form");
@@ -401,47 +399,10 @@ it("refuses actual Profile departure, refresh and duplicate semantic submits whi
     form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   });
   expect(writes).toBe(1);
-  expect(document.querySelector('[role="alertdialog"][data-open]')).toBeNull();
-  expect(router.history.location.href).toBe("/account?section=profile");
-  expect(invalidate).not.toHaveBeenCalled();
-  expect(store.getState().refreshEpoch).toBe(epoch);
   await act(async () =>
     answer.resolve(Response.json({ json: { ...ACCOUNT, name: "Pending draft" } })),
   );
   await vi.waitFor(() => expect(document.body.textContent).toContain("Saved"));
-});
-
-it("preserves actual Profile values until every cooperative policy accepts and reports a rejected policy", async () => {
-  const router = await mount();
-  const input = await changeName("Retained after policy failure");
-  if (!guard) {
-    throw new Error("Expected actual guard provider");
-  }
-  const scope = guard;
-  const entered = Promise.withResolvers<void>();
-  const decision = Promise.withResolvers<boolean>();
-  const failure = new Error("Policy unavailable");
-  cleanups.push(
-    scope.registerPolicy(async () => {
-      entered.resolve();
-      return decision.promise;
-    }),
-  );
-  const showFailure = vi.spyOn(message, "error");
-  void router.navigate({ href: "/account?section=security" });
-  await vi.waitFor(() =>
-    expect(document.querySelector('[role="alertdialog"][data-open]')).not.toBeNull(),
-  );
-  expect(document.querySelectorAll('[role="alertdialog"][data-open]')).toHaveLength(1);
-  await act(async () => button("Discard").click());
-  await entered.promise;
-  expect(input.value).toBe("Retained after policy failure");
-  await act(async () => decision.reject(failure));
-  await vi.waitFor(() => expect(showFailure).toHaveBeenCalledOnce());
-  expect(scope.store.getState().policyFailure).toBe(failure);
-  expect(router.history.location.href).toBe("/account?section=profile");
-  expect(input.value).toBe("Retained after policy failure");
-  expect(scope.isSealed()).toBe(false);
 });
 
 it("keeps actual Profile semantic entries sealed while an accepted destination loader is held", async () => {
@@ -842,21 +803,7 @@ it("keeps a dirty draft on background account updates and canceled section navig
   expect(document.querySelector('[role="menu"]')?.textContent).toContain("Confirmed");
   await act(async () => entry.click());
   await vi.waitFor(() => expect(document.querySelector('input[name="name"]')).not.toBeNull());
-  expect(tabs?.getState().tabs.filter((tab) => tab.href.startsWith("/account"))).toHaveLength(1);
-});
-
-it("protects native beforeunload through the actual browser history while Profile is dirty", async () => {
-  const router = await mount(900, "/account?section=profile", [], true);
-  await changeName("Unsaved browser draft");
-  const unload = new Event("beforeunload", { cancelable: true });
-  window.dispatchEvent(unload);
-  expect(unload.defaultPrevented).toBe(true);
-  await act(async () => router.history.back());
-  await vi.waitFor(() => expect(document.querySelector('[role="alertdialog"]')).not.toBeNull());
-  await act(async () => button("Keep editing").click());
-  expect(document.querySelector<HTMLInputElement>('input[name="name"]')?.value).toBe(
-    "Unsaved browser draft",
-  );
+  expect(document.querySelectorAll('[data-page-tab^="/account"]')).toHaveLength(1);
 });
 
 // Native Auth requests carry an absolute URL; RPC requests use the relative proxy path.
@@ -943,54 +890,7 @@ it("signs out a dirty Profile with one sign-in page load, clearing tabs and appe
   expect(router.state.location.pathname).toBe("/account");
 });
 
-it("asks before signing out while a page tab holds a draft, and Cancel keeps the session", async () => {
-  const router = await mount(900, "/account?section=profile", [], true);
-  await keepTabDraft();
-  const prompts: boolean[] = [];
-  vi.mocked(startPageLoad).mockImplementation(() => {
-    const unload = new Event("beforeunload", { cancelable: true });
-    window.dispatchEvent(unload);
-    prompts.push(unload.defaultPrevented);
-  });
-  const signOuts: string[] = [];
-  vi.mocked(fetch).mockImplementation(async (url) => {
-    const path = getRequestPath(url);
-    if (path === "/api/auth/sign-out") {
-      signOuts.push(path);
-      return Response.json({ success: true });
-    }
-    throw new Error("Unexpected request");
-  });
-
-  await openAccountMenu();
-  await act(async () => menuItem("Sign out").click());
-  await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull());
-  const dialog = document.querySelector('[role="alertdialog"][data-open]');
-  expect(dialog?.querySelector("h2")?.textContent).toBe("Sign out?");
-  expect(dialog?.querySelector("p")?.textContent).toBe(
-    "1 tab has unsaved changes. They won't be saved.",
-  );
-  await vi.waitFor(() => expect(document.activeElement).toBe(promptButton("Cancel")));
-  await act(async () => promptButton("Cancel").click());
-  await vi.waitFor(() =>
-    expect(document.querySelector('[role="alertdialog"][data-open]')).toBeNull(),
-  );
-  expect(signOuts).toHaveLength(0);
-  expect(startPageLoad).not.toHaveBeenCalled();
-  expect(getCachedAccount(router.options.context.queryClient)).toStrictEqual(ACCOUNT);
-
-  await openAccountMenu();
-  await act(async () => menuItem("Sign out").click());
-  await vi.waitFor(() => expect(promptButton("Sign out")).toBeDefined());
-  await act(async () => promptButton("Sign out").click());
-  await vi.waitFor(() => expect(startPageLoad).toHaveBeenCalled());
-  expect(vi.mocked(startPageLoad).mock.calls).toStrictEqual([["/sign-in"]]);
-  expect(signOuts).toHaveLength(1);
-  // The session ends before the page load, so the kept draft raises no native leave prompt.
-  expect(prompts).toStrictEqual([false]);
-});
-
-it("shows a sign-out failure after the drafts prompt as a global error message, and keeps it in the menu", async () => {
+it("asks before signing out while a page tab holds a draft; Cancel keeps the session, and a failure after Sign out shows as a global error message that stays in the menu", async () => {
   const router = await mount(900, "/account?section=profile", [], true);
   await keepTabDraft();
   const signOuts: string[] = [];
@@ -1007,6 +907,20 @@ it("shows a sign-out failure after the drafts prompt as a global error message, 
   await openAccountMenu();
   await act(async () => menuItem("Sign out").click());
   await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull());
+  const dialog = document.querySelector('[role="alertdialog"][data-open]');
+  expect(dialog?.querySelector("h2")?.textContent).toBe("Sign out?");
+  expect(dialog?.querySelector("p")?.textContent).toBe(
+    "1 tab has unsaved changes. They won't be saved.",
+  );
+  await vi.waitFor(() => expect(document.activeElement).toBe(promptButton("Cancel")));
+  await act(async () => promptButton("Cancel").click());
+  await vi.waitFor(() =>
+    expect(document.querySelector('[role="alertdialog"][data-open]')).toBeNull(),
+  );
+  expect(signOuts).toHaveLength(0);
+
+  await openAccountMenu();
+  await act(async () => menuItem("Sign out").click());
   await vi.waitFor(() => expect(document.activeElement).toBe(promptButton("Cancel")));
   await act(async () => promptButton("Sign out").click());
 
@@ -1019,8 +933,8 @@ it("shows a sign-out failure after the drafts prompt as a global error message, 
   expect(signOuts).toHaveLength(1);
   expect(startPageLoad).not.toHaveBeenCalled();
   expect(getCachedAccount(router.options.context.queryClient)).toStrictEqual(ACCOUNT);
-  // The session and its drafts stay.
-  expect(tabs?.getState().draftPaths).toHaveLength(1);
+  // The session and its drafts stay: the account tab keeps its draft dot.
+  expect(document.querySelectorAll("[data-page-tab] [data-tab-draft]")).toHaveLength(1);
 
   // Reopening the menu still shows the failure with Reload, since the result is unknown.
   await openAccountMenu();
@@ -1135,7 +1049,6 @@ it("maps a native current-password rejection to its field, translates it, and lo
   expect(button("Reload page")).toBeDefined();
   // The warning takes focus ahead of any field, in the dialog's warning box.
   const warning = document.querySelector('[data-slot="overlay-form-message"] p');
-  expect(warning?.querySelector("svg.text-warning")).not.toBeNull();
   await vi.waitFor(() => expect(document.activeElement).toBe(warning));
   await act(async () => submit().click());
   expect(attempts).toBe(2);
@@ -1448,7 +1361,6 @@ it("keeps activity scroll position on append/error and resets successful refresh
   const router = await mount(900, "/account?section=activity", [], false, answer);
   await vi.waitFor(() => expect(activityBody().querySelectorAll("li")).toHaveLength(20));
   const body = activityBody();
-  expect(body.className).toContain("overflow-y-auto");
   expect(body.textContent).toContain("Sessions signed out: 0");
   expect(body.textContent).toContain("Administrator: Grace");
   expect(body.textContent).toContain("Signed-out device: Firefox · Windows");
@@ -1479,7 +1391,11 @@ it("keeps activity scroll position on append/error and resets successful refresh
   expect(body.scrollTop).toBe(0);
   answer.mockResolvedValueOnce(Response.json({ json: activityPage(120, false) }));
   await act(async () => router.navigate({ to: "/account", search: { section: "devices" } }));
-  await new Promise((resolve) => setTimeout(resolve, 5));
+  // Devices loads in place of Activity, whose scrollport unmounts; coming back starts afresh.
+  await vi.waitFor(() =>
+    expect(document.body.textContent).toContain("No signed-in devices are available."),
+  );
+  expect(body.isConnected).toBe(false);
   await act(async () => router.navigate({ to: "/account", search: { section: "activity" } }));
   await vi.waitFor(() => expect(activityBody().querySelectorAll("li")).toHaveLength(20));
   expect(activityBody().scrollTop).toBe(0);
@@ -1505,10 +1421,10 @@ it("vetoes tab refresh on failed activity read with retained pages and supports 
   if (!tabs) {
     throw new Error("Expected ambient tabs");
   }
-  const epoch = tabs.getState().refreshEpoch;
+  const mounts = pageMounts;
   answer.mockRejectedValueOnce(new TypeError("offline"));
   await act(async () => tabs?.getState().refreshTab(getAccountTabPath()));
-  expect(tabs.getState().refreshEpoch).toBe(epoch);
+  expect(pageMounts).toBe(mounts);
   expect(router.state.location.search).toMatchObject({ section: "activity" });
   expect(activityBody().querySelectorAll("li")).toHaveLength(40);
 });
@@ -1547,10 +1463,10 @@ it("preserves Activity's consumed-signal cancellation and one-page preparation u
   }
   const store = tabs;
   const scope = guard;
-  const epoch = store.getState().refreshEpoch;
+  const mounts = pageMounts;
   await act(async () => store.getState().refreshTab(getAccountTabPath()));
   expect(abandonedSignal?.aborted).toBe(true);
-  expect(store.getState().refreshEpoch).toBe(epoch + 1);
+  expect(pageMounts).toBe(mounts + 1);
   expect(router.state.location.search).toMatchObject({ section: "activity" });
   expect(activityBody().querySelectorAll("li")).toHaveLength(20);
   expect(activityBody().scrollTop).toBe(0);

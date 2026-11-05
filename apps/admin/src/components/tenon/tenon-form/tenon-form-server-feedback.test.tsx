@@ -28,7 +28,6 @@ type Respond = (submission: Submission) => unknown;
 const DEFAULTS: Model = { name: "Sam", email: "sam@example.test", code: "A1", amount: 5 };
 const i18n = createI18n();
 const writes: Model[] = [];
-const rawSubmits = new Map<string, () => Promise<void>>();
 let submitThroughForm: (() => Promise<boolean>) | undefined;
 let scopeThroughForm: TenonFormScope | undefined;
 let root: ReturnType<typeof createRoot> | undefined;
@@ -60,9 +59,6 @@ function Harness({
       await respond(submission);
     },
   });
-  useEffect(() => {
-    rawSubmits.set(id, () => form.handleSubmit());
-  }, [form, id]);
   const { TenonFormInput, TenonFormItem, TenonFormNumberInput } = useTenonFormFields(form);
   return isFormMounted ? (
     <TenonForm form={form} data-form-id={id}>
@@ -175,11 +171,19 @@ async function mount(element: ReactNode) {
 async function render(element: ReactNode) {
   await act(async () => root?.render(<I18nextProvider i18n={i18n}>{element}</I18nextProvider>));
 }
-// Await native validation, the business callback and focus effects after an actual action.
-async function settle(action: () => unknown) {
+// Runs an action and lets React commit what it caused.
+async function run(action: () => unknown) {
   await act(async () => {
     await action();
-    await new Promise((resolve) => setTimeout(resolve, 25));
+  });
+}
+// Lets native validation, the business callback and focus effects run until the assertion holds.
+async function settle(assertion: () => void) {
+  await vi.waitFor(async () => {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    assertion();
   });
 }
 function scope(id = "page") {
@@ -208,7 +212,7 @@ function button(label: "Save" | "Reset", id = "page") {
 // Press a form button with focus on it, as a pointer or keyboard user does.
 async function press(label: "Save" | "Reset", id = "page") {
   const element = button(label, id);
-  await settle(() => {
+  await run(() => {
     element.focus();
     element.click();
   });
@@ -216,7 +220,7 @@ async function press(label: "Save" | "Reset", id = "page") {
 // Type through the browser setter so React receives a real controlled input event.
 async function type(element: HTMLInputElement, value: string) {
   const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
-  await settle(() => {
+  await run(() => {
     descriptor?.set?.call(element, value);
     element.setSelectionRange(value.length, value.length);
     element.dispatchEvent(new Event("input", { bubbles: true }));
@@ -234,14 +238,13 @@ afterEach(async () => {
   await act(async () => root?.unmount());
   root = undefined;
   writes.length = 0;
-  rawSubmits.clear();
   submitThroughForm = undefined;
   scopeThroughForm = undefined;
   document.body.replaceChildren();
   vi.unstubAllGlobals();
 });
 
-it("shows mapped server issues on built-in and custom fields and focuses the first one", async () => {
+it("shows mapped server issues on built-in and custom fields, or a generic form message without an error value, and focuses the first", async () => {
   let failure: unknown = badRequest([NAME_REQUIRED]);
   await mount(
     <Harness
@@ -252,7 +255,7 @@ it("shows mapped server issues on built-in and custom fields and focuses the fir
   );
   await press("Save");
   const name = control("name");
-  expect(fieldError(name)).toBe(i18n.t("validation.required"));
+  await settle(() => expect(fieldError(name)).toBe(i18n.t("validation.required")));
   expect(name.getAttribute("aria-invalid")).toBe("true");
   const described = name.getAttribute("aria-describedby")?.split(" ") ?? [];
   expect(described.map((id) => document.getElementById(id)?.textContent)).toContain(
@@ -264,13 +267,20 @@ it("shows mapped server issues on built-in and custom fields and focuses the fir
   failure = new TenonRemoteException(TENON_ERRORS.EMAIL_TAKEN);
   await press("Save");
   const email = control("email");
+  await settle(() => expect(fieldError(email)).toBe(i18n.t("errors.emailTaken")));
   expect(fieldError(name)).toBeUndefined();
   expect(name.getAttribute("aria-invalid")).toBe("false");
   expect(fieldError(email)).toBe(i18n.t("errors.emailTaken"));
   expect(email.getAttribute("aria-invalid")).toBe("true");
   expect(scope().querySelector('[data-slot="email-errors"]')?.textContent).toBe("EMAIL_TAKEN");
   expect(document.activeElement).toBe(email);
-  expect(writes).toHaveLength(2);
+  // A captured failure without an error value becomes generic form-level feedback.
+  failure = undefined;
+  await press("Save");
+  await settle(() => expect(summary()?.textContent).toContain(i18n.t("errors.generic")));
+  expect(fieldError(email)).toBeUndefined();
+  expect(document.activeElement).toBe(summary());
+  expect(writes).toHaveLength(3);
 });
 
 it("keeps hidden-field, unregistered and root issues in the summary and focuses it", async () => {
@@ -288,6 +298,9 @@ it("keeps hidden-field, unregistered and root issues in the summary and focuses 
     />,
   );
   await press("Save");
+  await settle(() =>
+    expect(summary()?.textContent).toContain(`Code: ${i18n.t("validation.invalid")}`),
+  );
   const content = summary()?.textContent ?? "";
   expect(content).toContain(`Code: ${i18n.t("validation.invalid")}`);
   expect(content).toContain(i18n.t("errors.validation"));
@@ -295,49 +308,6 @@ it("keeps hidden-field, unregistered and root issues in the summary and focuses 
   expect(scope().querySelector('[data-slot="field-error"]')).toBeNull();
   expect(scope().querySelector('[name="code"]')).toBeNull();
   expect(document.activeElement).toBe(summary());
-});
-
-it("shows a captured failure without an error value as generic form-level feedback", async () => {
-  const failure: unknown = undefined;
-  await mount(
-    <Harness
-      respond={() => {
-        throw failure;
-      }}
-    />,
-  );
-  await press("Save");
-  expect(summary()?.textContent).toContain(i18n.t("errors.generic"));
-  expect(document.activeElement).toBe(summary());
-  expect(writes).toHaveLength(1);
-});
-
-it("retires field issues on relevant edits, keeps root feedback, then clears it before retry validation", async () => {
-  await mount(
-    <Harness
-      respond={() => {
-        throw badRequest([NAME_REQUIRED, { path: [], code: "INVALID_VALUE" }]);
-      }}
-    />,
-  );
-  await press("Save");
-  const name = control("name");
-  expect(fieldError(name)).toBe(i18n.t("validation.required"));
-  expect(summary()?.textContent).toContain(i18n.t("errors.validation"));
-  await type(control("email"), "other@example.test");
-  expect(fieldError(name)).toBe(i18n.t("validation.required"));
-  // Reverting the value does not restore the retired server result.
-  await type(name, "Alex");
-  await type(name, "Sam");
-  expect(fieldError(name)).toBeUndefined();
-  expect(summary()?.textContent).toContain(i18n.t("errors.validation"));
-  // Local validation of the retry runs after the earlier feedback cleared, and blocks the write.
-  await type(name, "local");
-  await press("Save");
-  expect(summary()?.textContent).toBe("");
-  expect(fieldError(name)).toBe("Local name error");
-  expect(document.activeElement).toBe(name);
-  expect(writes).toHaveLength(1);
 });
 
 it("clears feedback on an equal-value Reset and discards a late failure without moving focus", async () => {
@@ -354,16 +324,18 @@ it("clears feedback on an equal-value Reset and discards a late failure without 
     />,
   );
   await press("Save");
-  expect(fieldError(control("name"))).toBe(i18n.t("validation.required"));
+  await settle(() => expect(fieldError(control("name"))).toBe(i18n.t("validation.required")));
   await press("Reset");
   expect(fieldError(control("name"))).toBeUndefined();
   expect(control("name").value).toBe("Sam");
   pending.request = Promise.withResolvers<void>();
   await press("Save");
+  // Reset retires the attempt only once its write is pending.
+  await settle(() => expect(writes).toHaveLength(2));
   await press("Reset");
   const reset = button("Reset");
   expect(document.activeElement).toBe(reset);
-  await settle(() => pending.request?.reject(badRequest([NAME_REQUIRED])));
+  await run(() => pending.request?.reject(badRequest([NAME_REQUIRED])));
   expect(fieldError(control("name"))).toBeUndefined();
   expect(summary()?.textContent).toBe("");
   expect(document.activeElement).toBe(reset);
@@ -376,6 +348,7 @@ it("keeps a hidden field's feedback in the summary and returns it to the field w
   };
   await mount(<Harness respond={respond} />);
   await press("Save");
+  await settle(() => expect(fieldError(control("name"))).toBe(i18n.t("validation.required")));
   await render(<Harness respond={respond} isNameHidden />);
   expect(summary()?.textContent).toContain(`Name: ${i18n.t("validation.required")}`);
   await render(<Harness respond={respond} />);
@@ -388,39 +361,13 @@ it("retires a pending attempt when its Form unmounts, while the native form stay
   const respond: Respond = () => request.promise;
   await mount(<Harness respond={respond} />);
   await press("Save");
+  await settle(() => expect(writes).toHaveLength(1));
   await render(<Harness respond={respond} isFormMounted={false} />);
-  await settle(() => request.reject(badRequest([NAME_REQUIRED])));
+  await run(() => request.reject(badRequest([NAME_REQUIRED])));
   await render(<Harness respond={respond} />);
   expect(fieldError(control("name"))).toBeUndefined();
   expect(summary()?.textContent).toBe("");
   expect(writes).toHaveLength(1);
-});
-
-it("keeps two forms' feedback apart", async () => {
-  await mount(
-    <>
-      <Harness
-        id="first"
-        respond={() => {
-          throw badRequest([NAME_REQUIRED]);
-        }}
-      />
-      <Harness
-        id="second"
-        respond={() => {
-          throw new TenonRemoteException(TENON_ERRORS.CONFLICT);
-        }}
-      />
-    </>,
-  );
-  await press("Save", "first");
-  expect(fieldError(control("name", "first"))).toBe(i18n.t("validation.required"));
-  expect(fieldError(control("name", "second"))).toBeUndefined();
-  expect(summary("second")?.textContent).toBe("");
-  await press("Save", "second");
-  expect(summary("second")?.textContent).toContain(i18n.t("errors.conflict"));
-  expect(summary("first")?.textContent).toBe("");
-  expect(fieldError(control("name", "first"))).toBe(i18n.t("validation.required"));
 });
 
 it("observes relevant edits once under StrictMode", async () => {
@@ -435,33 +382,9 @@ it("observes relevant edits once under StrictMode", async () => {
   );
   await press("Save");
   const name = control("name");
-  expect(fieldError(name)).toBe(i18n.t("validation.required"));
+  await settle(() => expect(fieldError(name)).toBe(i18n.t("validation.required")));
   await type(name, "Alex");
-  expect(fieldError(name)).toBeUndefined();
-});
-
-it("leaves a page-code raw native submission native", async () => {
-  const failure = badRequest([NAME_REQUIRED]);
-  await mount(
-    <Harness
-      respond={() => {
-        throw failure;
-      }}
-    />,
-  );
-  const save = button("Save");
-  save.focus();
-  let rejection: unknown;
-  await settle(async () => {
-    await rawSubmits
-      .get("page")?.()
-      .catch((error: unknown) => {
-        rejection = error;
-      });
-  });
-  expect(rejection).toBe(failure);
-  expect(fieldError(control("name"))).toBeUndefined();
-  expect(document.activeElement).toBe(save);
+  await settle(() => expect(fieldError(name)).toBeUndefined());
 });
 
 it("focuses a plain form's native error before its rejected submit propagates", async () => {
@@ -470,7 +393,7 @@ it("focuses a plain form's native error before its rejected submit propagates", 
   const save = button("Save", "plain");
   save.focus();
   let rejection: unknown;
-  await settle(async () => {
+  await run(async () => {
     await submitThroughForm?.().catch((error: unknown) => {
       rejection = error;
     });
@@ -491,23 +414,23 @@ it("lets an unfinished number's draft message alone describe its field", async (
   );
   await press("Save");
   const amount = control("amount");
-  expect(fieldError(amount)).toBe(i18n.t("validation.invalid"));
+  await settle(() => expect(fieldError(amount)).toBe(i18n.t("validation.invalid")));
   // Enter submits with focus kept in the draft, which leaving the input would resolve instead.
   amount.focus();
   await type(amount, "-");
   expect(fieldError(amount)).toBe(i18n.t("validation.invalid"));
-  await settle(() => amount.form?.requestSubmit());
-  expect(fieldError(amount)).toBe(i18n.t("form.incompleteNumber"));
+  await run(() => amount.form?.requestSubmit());
+  await settle(() => expect(fieldError(amount)).toBe(i18n.t("form.incompleteNumber")));
   expect(writes).toHaveLength(1);
   // Completing a new number is a relevant edit, so the old server result does not return.
   await type(amount, "-7");
-  expect(fieldError(amount)).toBeUndefined();
+  await settle(() => expect(fieldError(amount)).toBeUndefined());
 });
 
 // Submits through the Form's scope, as a workflow that reads the business outcome itself does.
 async function submitWithStatus() {
   let status: TenonFormSubmitStatus | undefined;
-  await settle(async () => {
+  await run(async () => {
     status = await scopeThroughForm?.submitWithStatus();
   });
   return status;
@@ -540,7 +463,7 @@ it("answers whether any control holds a draft without reporting it or moving foc
   amount.focus();
   await type(amount, "-");
   let hasDraft: boolean | undefined;
-  await settle(() => {
+  await run(() => {
     hasDraft = scopeThroughForm?.hasAnyDraft();
   });
   expect(hasDraft).toBe(true);
@@ -554,16 +477,16 @@ it("answers whether any control holds a draft without reporting it or moving foc
 });
 
 it("leaves a failure its workflow presents out of the summary, while a nested Form lists its own", async () => {
-  await mount(
-    <PresentingHarness
-      respond={() => {
-        throw new TenonCommunicationException("network");
-      }}
-    />,
-  );
+  const respond = vi.fn<Respond>(() => {
+    throw new TenonCommunicationException("network");
+  });
+  await mount(<PresentingHarness respond={respond} />);
   await press("Save", "outer");
+  await settle(() => expect(respond).toHaveBeenCalledOnce());
   expect(summary("outer")?.textContent).toBe("");
   await press("Save", "inner");
-  expect(summary("inner")?.textContent).toContain("We could not confirm the result.");
+  await settle(() =>
+    expect(summary("inner")?.textContent).toContain("We could not confirm the result."),
+  );
   expect(summary("outer")?.textContent).toBe("");
 });

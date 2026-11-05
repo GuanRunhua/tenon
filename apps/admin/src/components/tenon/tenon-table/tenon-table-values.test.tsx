@@ -258,24 +258,13 @@ it.each([false, true])(
     expect(cells[2]?.querySelector("time")?.getAttribute("datetime")).toBe("2026-10-02");
     expect(cells[3]?.textContent).toBe("Oct 2, 2026, 01:40 PM");
     expect(cells[4]?.textContent).toBe("A$123,456,789,012,345,678.90");
-    expect(cells[4]?.classList.contains("text-end")).toBe(true);
     expect(cells[5]?.textContent).toBe("Module value");
-    expect(cells[5]?.classList.contains("text-end")).toBe(true);
-    expect(cells[5]?.classList.contains("whitespace-nowrap")).toBe(true);
     expect(cells[6]?.querySelector('[data-slot="badge"]')?.textContent).toBe("Done");
-    expect(cells[7]?.classList.contains("text-end")).toBe(true);
-    expect(cells[7]?.classList.contains("whitespace-nowrap")).toBe(false);
-    expect(container.querySelector('th[aria-sort="none"]')?.classList.contains("text-end")).toBe(
-      true,
-    );
     expect(cells[0]?.querySelector("mark")?.textContent).toBe("Sam");
     expect(cells[1]?.querySelector("mark")).toBeNull();
     expect(cells[9]?.querySelector("mark")?.textContent).toBe("sam");
     expect(cells[5]?.getAttribute("style")).toContain("--col-5-size");
     expect(cells[10]?.querySelector('[data-slot="badge"]')?.textContent).toBe("Done");
-    expect(
-      cells[10]?.querySelector('[data-slot="badge"]')?.classList.contains("text-success"),
-    ).toBe(true);
     expect(cells[11]?.textContent).toBe("No");
     expect(cells[11]?.querySelector('[data-slot="badge"]')).toBeNull();
     const lastSeen = cells[12]?.querySelector("time");
