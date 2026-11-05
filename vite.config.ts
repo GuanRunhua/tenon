@@ -75,6 +75,8 @@ export default defineConfig({
         plugins: ["vitest"],
         rules: {
           "vitest/no-focused-tests": "error",
+          // A failing test is fixed, or deleted with its reason (docs/coding-standards/testing.md).
+          "vitest/no-disabled-tests": "error",
           "vitest/valid-expect": "error",
           "vitest/no-identical-title": "error",
         },

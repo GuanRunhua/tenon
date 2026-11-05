@@ -2,11 +2,25 @@
 
 ## Behavior and regressions
 
-- When adding a rule, first write a test that fails without the rule, then implement it.
 - Exercise the production interface and assert observable behavior. Cover success, invalid input and applicable authorization and business-rule failures.
-- For an API operation, that means success, invalid input where input is accepted, missing authentication for non-public operations, missing permission for permission-gated operations, and every object-level rule it enforces.
+- Test new behavior once, in the layer that owns it, plus at most one integration test for its wiring in a layer above. A utility, factory or store owns its rules; a component its props and interaction; a page its data, user actions and navigation; an API router its operations.
+- Start a bug fix with a regression test that fails without the fix, written through the public interface. A bug found in a manual browser check, such as Ego, becomes such a test at the lowest layer that reproduces it.
+- Break every new test once, by changing the behavior it covers, and watch it fail before restoring the code.
+- Report every change to an existing test with its file and line, the change and its reason, including deleted tests and loosened assertions. Review checks that list against the diff.
+- Fix a failing or flaky test, or delete it with its reason recorded in the change.
 - Tests adapt to the code. Do not add a production parameter, prop, injection seam or layer whose only consumer is a test. Seed ambient state through the existing store or fixture.
-- Verify behavior in the environment that owns it: a unit test cannot establish database, browser or runtime compatibility. Test data-access code against the real database engine rather than ORM or driver mocks.
+
+### API operations
+
+- Give each API operation a success test and one test for every object-level rule it enforces.
+- Cover access with one table-driven test per router: every procedure without authentication, and every permission-gated procedure without its permission. Key the table by the router's contract, so a new procedure fails until it has a row.
+- Give each procedure that accepts input one invalid-input case.
+- Limit runtime-entry tests to what differs between runtimes, such as driver parsing, crypto interoperability and platform bindings; test the logic once, on one runtime.
+
+### Environment
+
+- Run each test in the environment that owns its behavior: Node without a DOM for logic, and a real browser, such as Vitest Browser Mode, for rendered components, focus, layout, pointer, scrolling and input-method composition. A unit test cannot establish database or runtime compatibility.
+- Test data-access code against the real database engine rather than ORM or driver mocks.
 
 ## Isolation
 
@@ -15,13 +29,20 @@
 
 ## Assertions
 
-- Assert both required fields and fields that must be absent. Choose an assertion that distinguishes an absent property from one set to `undefined`.
-- With Jest-compatible matchers, use `toStrictEqual` or an explicit property check for absence; `toEqual` ignores properties whose value is `undefined`.
+- Assert what a user or calling code observes: role, accessible name, text, value, focus, URL, the request and its payload, and `data-*` or ARIA state that other code reads. Assert a store or factory through its public API.
+- Assert the fields the behavior is about. Assert a whole object, absent properties included, for a sensitive payload whose absent fields are the behavior, such as secrets or internal columns in a public response.
+- With Jest-compatible matchers, check absence with `toStrictEqual` or an explicit property check; `toEqual` ignores properties whose value is `undefined`.
+- Leave typography, colour and spacing to visual checks against the design system. When a class or CSS variable stands for an effect, such as an element revealed after a delay, assert the effect in a real browser.
+- Give a public prop whose effect is layout or position, such as horizontal arrangement, sticky placement or truncation, one real-browser check of that effect, such as label and value sharing one line.
+- Test behavior by running the code rather than reading source or stylesheet text.
+- Wait for an observable condition, with a retrying assertion or a poll on one expectation, or advance a controlled clock. Sleeps and counted ticks depend on scheduling.
 - When parameterized tests iterate a shared list, also assert its length so removing an item cannot silently remove a test case.
 
 ## Location: TypeScript
 
-Name tests `*.test.ts` or `*.test.tsx` and place them beside the file they test.
+- Name tests `*.test.ts` or `*.test.tsx` and place them beside the file they test.
+- When a test file grows past about 500 lines, split it by aspect the next time you work in it: `<name>-<aspect>.test.tsx` beside its unit, keeping any further suffixes, such as `user-access.router.test.ts`.
+- Keep setup inline in each test file and accept repetition across files, so each test reads on its own. A large harness that split files would repeat moves to the workspace's test-support directory, outside its source tree.
 
 ## Execution
 
