@@ -414,7 +414,8 @@ export function TenonOverlayForm<Model, Kind extends TenonOverlayKind>(
       {cancelLabel ?? t(hasResult ? "actions.done" : editingCancelKey)}
     </Button>
   );
-  // The busy indicator covers the kept label, so the primary keeps its width and focus.
+  // The busy indicator covers the kept, transparent label, so the primary keeps its width, focus
+  // and accessible name.
   const submitAction = readOnly ? null : (
     <Button
       type="submit"
@@ -428,7 +429,7 @@ export function TenonOverlayForm<Model, Kind extends TenonOverlayKind>(
       focusableWhenDisabled
       aria-busy={pending}
     >
-      <span className={cn(pending && "invisible")}>{submitLabel ?? t("actions.save")}</span>
+      <span className={cn(pending && "opacity-0")}>{submitLabel ?? t("actions.save")}</span>
       {pending && (
         <span aria-hidden="true" className="absolute inset-0 grid place-items-center">
           <RiLoader4Line className="animate-spin motion-reduce:animate-none" />

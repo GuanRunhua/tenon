@@ -143,12 +143,6 @@ function ConfirmingEditor() {
 const city = page.getByRole("combobox", { name: "City" });
 const accepted = page.getByRole("checkbox", { name: "Accepted" });
 
-// While pending, the primary's label is hidden under the busy indicator, and Chromium leaves a
-// hidden label out of the accessible name, so the button element is kept from before the save.
-function primaryButton() {
-  return button("Save").element();
-}
-
 // A finger touch at an element's centre, through Chromium's touch emulation. CDP takes page
 // coordinates, so the test frame's offset and scale are added.
 async function tap(locator: Locator) {
@@ -194,7 +188,7 @@ it("locks pending edits, popups, resubmission, Reset and close while values stay
   const save = Promise.withResolvers<false>();
   respond.mockReturnValue(save.promise);
   await renderOverlay(<Editor hasBusinessActions hasPortal />);
-  const primary = primaryButton();
+  const primary = button("Save");
   const name = nameInput.element();
   if (!(name instanceof HTMLInputElement)) {
     throw new Error("Missing Name input");
@@ -205,7 +199,7 @@ it("locks pending edits, popups, resubmission, Reset and close while values stay
   await userEvent.copy();
   await userEvent.keyboard("{End}");
   const background = getComputedStyle(name).backgroundColor;
-  const saveWidth = primary.getBoundingClientRect().width;
+  const saveWidth = primary.element().getBoundingClientRect().width;
   await userEvent.keyboard("{Enter}");
   await expect.poll(() => respond).toHaveBeenCalledOnce();
   await expect.element(page.getByRole("status", { name: "Pending" })).toHaveTextContent("true");
@@ -214,7 +208,7 @@ it("locks pending edits, popups, resubmission, Reset and close while values stay
   await expect.element(nameInput).toBeEnabled();
   await expect.element(nameInput).toHaveFocus();
   await expect.element(primary).toHaveAttribute("aria-busy", "true");
-  expect(primary.getBoundingClientRect().width).toBe(saveWidth);
+  expect(primary.element().getBoundingClientRect().width).toBe(saveWidth);
   // Text controls turn natively read-only, so an IME composition cannot write either; the held
   // field keeps its colours, and the busy cursor reaches every control and label.
   await expect.element(nameInput).toHaveAttribute("readonly");
@@ -284,11 +278,33 @@ it("locks pending edits, popups, resubmission, Reset and close while values stay
   expect(endings).not.toHaveBeenCalled();
 });
 
+it("keeps the pending primary named by its label, which the indicator covers at the idle width", async () => {
+  const save = Promise.withResolvers<false>();
+  respond.mockReturnValue(save.promise);
+  await renderOverlay(<Editor />);
+  const primary = button("Save");
+  const idleWidth = primary.element().getBoundingClientRect().width;
+  await userEvent.click(primary);
+  await expect.poll(() => respond).toHaveBeenCalledOnce();
+  // Still found by its role and name while the save runs.
+  await expect.element(primary).toHaveAttribute("aria-busy", "true");
+  expect(primary.element().getBoundingClientRect().width).toBe(idleWidth);
+  // The label stays in place but paints nothing; the indicator shows over it.
+  expect(getComputedStyle(primary.getByText("Save", { exact: true }).element()).opacity).toBe("0");
+  const indicator = primary.element().querySelector("svg");
+  if (!indicator) {
+    throw new Error("Missing busy indicator");
+  }
+  await expect.element(page.elementLocator(indicator)).toBeVisible();
+  save.resolve(false);
+  await expect.element(primary).toHaveAttribute("aria-busy", "false");
+});
+
 it("holds a password input and its visibility button under the pending lock", async () => {
   const save = Promise.withResolvers<false>();
   respond.mockReturnValue(save.promise);
   await renderOverlay(<PasswordEditor />);
-  const primary = primaryButton();
+  const primary = button("Save");
   const password = page.getByLabelText("Password", { exact: true });
   await userEvent.click(password);
   await userEvent.click(button("Show password"));
@@ -324,7 +340,7 @@ it("holds a searchable Select's search input natively read-only only while pendi
   const save = Promise.withResolvers<false>();
   respond.mockReturnValue(save.promise);
   await renderOverlay(<Editor />);
-  const primary = primaryButton();
+  const primary = button("Save");
   await expect.element(city).not.toHaveAttribute("readonly");
   await userEvent.click(primary);
   await expect.element(primary).toHaveAttribute("aria-busy", "true");
@@ -335,7 +351,9 @@ it("holds a searchable Select's search input natively read-only only while pendi
 
 it("lets a confirmation rendered among the fields answer while the save is pending", async () => {
   await renderOverlay(<ConfirmingEditor />);
-  const primary = primaryButton();
+  // The modal prompt hides the overlay from the accessibility tree, so the primary is kept from
+  // before the press.
+  const primary = button("Save").element();
   await userEvent.fill(nameInput, "Changed");
   await userEvent.click(primary);
   await expect.element(primary).toHaveAttribute("aria-busy", "true");
@@ -376,7 +394,7 @@ it("keeps Cascader, Upload and CheckboxGroup enabled while the pending lock hold
   const save = Promise.withResolvers<false>();
   saveInventory.mockReturnValue(save.promise);
   await renderOverlay(<InventoryEditor />);
-  const primary = primaryButton();
+  const primary = button("Save");
   await userEvent.click(primary);
   await expect.element(primary).toHaveAttribute("aria-busy", "true");
   await expect.element(page.getByRole("combobox", { name: "Region" })).toBeEnabled();

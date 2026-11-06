@@ -210,11 +210,10 @@ it("overlay pending shields touch focus and refuses pointer/key/change/active dr
   input().focus();
   const previous = input();
   expect(document.activeElement).toBe(previous);
-  // The busy Save loses its accessible name in Chromium (pilot item 7), so keep it from before.
-  const saveButton = button("Save").element();
+  const saveButton = button("Save");
   // Submit by the form's own request, so the mouse held on the track stays where it is.
   previous.closest("form")?.requestSubmit();
-  await expect.poll(() => saveButton.getAttribute("aria-busy")).toBe("true");
+  await expect.element(saveButton).toHaveAttribute("aria-busy", "true");
   expect(input().disabled).toBe(false);
   expect(input()).toBe(previous);
   expect(document.activeElement).toBe(previous);
@@ -230,7 +229,7 @@ it("overlay pending shields touch focus and refuses pointer/key/change/active dr
   expect(actions().read().budget).toStrictEqual([40, 70]);
   expect(completed).not.toHaveBeenCalled();
   save.resolve(false);
-  await expect.poll(() => saveButton.getAttribute("aria-busy")).not.toBe("true");
+  await expect.element(saveButton).not.toHaveAttribute("aria-busy", "true");
   await stopTouch();
   await mouse("down", 50);
   await mouse("up", 50);

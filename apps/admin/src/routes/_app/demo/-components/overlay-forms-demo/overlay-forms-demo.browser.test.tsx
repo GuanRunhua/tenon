@@ -149,7 +149,7 @@ it("saves an edited record and prompts to discard only a real change", async () 
   await userEvent.click(button("Edit", block));
   await userEvent.click(field("name"));
   await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}" + "Avery Stone");
-  const save = button("Save", popup()).element();
+  const save = button("Save", popup());
   await userEvent.click(save);
   await expect.element(save).toHaveAttribute("aria-busy", "true");
   await expect.poll(hasPopup).toBe(false);

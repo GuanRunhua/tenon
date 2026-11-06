@@ -204,22 +204,17 @@ function actorPicker(scope: Locator) {
 
 // Search through the real picker input and pick one match, leaving the popup closed.
 async function pick(scope: Locator, keyword: string, optionText: string) {
-  // Held as the element: an open direct picker's search input can share its field-label name.
-  const element = actorPicker(scope).element();
-  const trigger = page.elementLocator(element);
+  const trigger = actorPicker(scope);
+  const element = trigger.element();
   if (element.getAttribute("aria-expanded") !== "true") {
     await userEvent.click(trigger);
   }
-  // The direct picker searches in its popup, whose input keeps the placeholder as its only own text.
+  // The direct picker searches in its popup, through an input named by its own search label.
   const input =
     element instanceof HTMLButtonElement
-      ? page.getByPlaceholder("Search Actor", { exact: true })
+      ? page.getByRole("combobox", { name: "Search Actor", exact: true })
       : trigger;
   await userEvent.fill(input, keyword);
-  // The popup's own search input also carries its search label in `aria-label`.
-  if (element instanceof HTMLButtonElement && input.element().ariaLabel !== "Search Actor") {
-    throw new Error("Expected the picker popup's search input");
-  }
   await userEvent.click(page.getByRole("option", { name: new RegExp(`^${optionText}`) }));
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => element.getAttribute("aria-expanded")).toBe("false");
@@ -412,6 +407,21 @@ it("keeps a retained rule for a field without a source readable but not editable
       .elements()
       .filter((element) => element.getAttribute("aria-haspopup") === "dialog"),
   ).toHaveLength(0);
+});
+
+it("names the quick filter's picker by its field label and its search by its own label", async () => {
+  await renderTable({
+    referenceSources: { actorId: createActorReferenceSource() },
+  });
+  await userEvent.click(actorHeader);
+  const popover = page.getByRole("dialog");
+  const trigger = popover.getByRole("combobox", { name: "Actor", exact: true });
+  await expect.element(trigger).toBeVisible();
+  expect(trigger.element()).toBeInstanceOf(HTMLButtonElement);
+  await userEvent.click(trigger);
+  const search = page.getByRole("combobox", { name: "Search Actor", exact: true });
+  await expect.element(search).toBeVisible();
+  expect(search.element()).toBeInstanceOf(HTMLInputElement);
 });
 
 it("confirms a quick reference filter from its column header", async () => {

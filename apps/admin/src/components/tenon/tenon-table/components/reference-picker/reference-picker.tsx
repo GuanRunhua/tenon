@@ -140,6 +140,9 @@ function ReferenceQueryPicker<FnData, QueryError, Data, Key extends QueryKey>({
         >
           <ComboboxInput
             showTrigger={false}
+            // Inside a field, Base UI labels the input by the field label, which would outrank
+            // the search's own name; only the trigger takes the field label.
+            aria-labelledby={undefined}
             aria-label={t("lists.referenceSearch", { field: label })}
             placeholder={t("lists.referenceSearch", { field: label })}
           />
