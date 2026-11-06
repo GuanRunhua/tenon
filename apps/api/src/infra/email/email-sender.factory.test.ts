@@ -3,7 +3,7 @@ import { expect, it, vi } from "vite-plus/test";
 import { loadConfig } from "#/infra/config/config.loader.ts";
 import { createLogger } from "#/infra/log/logger.factory.ts";
 
-import { createMailer } from "./mailer.factory.ts";
+import { createEmailSender } from "./email-sender.factory.ts";
 
 const SOURCE = {
   DATABASE_URL: "postgresql://localhost/test",
@@ -17,15 +17,15 @@ const SOURCE = {
 
 it("writes each message as one JSON log line with the log provider", async () => {
   const info = vi.spyOn(console, "info").mockImplementation(() => {});
-  const sendMail = createMailer(
-    loadConfig({ ...SOURCE, MAIL_PROVIDER: "log" }),
+  const sendEmail = createEmailSender(
+    loadConfig({ ...SOURCE, EMAIL_PROVIDER: "log" }),
     createLogger({ requestId: "mail-test", level: "info", service: "tenon-api", runtime: "node" }),
   );
-  if (!sendMail) {
+  if (!sendEmail) {
     throw new Error("Expected the log provider");
   }
   const message = { to: "person@example.test", subject: "Subject", text: "Line one\nLine two" };
-  await expect(sendMail(message)).resolves.toBeUndefined();
+  await expect(sendEmail(message)).resolves.toBeUndefined();
 
   expect(info).toHaveBeenCalledTimes(1);
   const line = info.mock.calls[0]?.[0];
@@ -43,9 +43,9 @@ it("writes each message as one JSON log line with the log provider", async () =>
   });
 });
 
-it("configures no provider when MAIL_PROVIDER is unset", () => {
+it("configures no provider when EMAIL_PROVIDER is unset", () => {
   expect(
-    createMailer(
+    createEmailSender(
       loadConfig(SOURCE),
       createLogger({
         requestId: "mail-test",

@@ -81,7 +81,7 @@ In the current [account contract](../../packages/contracts/src/modules/account/a
 | [config.loader.test.ts](../../apps/api/src/infra/config/config.loader.test.ts) | Validated configuration without echoing malformed secret values; production default and the log mail provider's rejection there |
 | [password.util.test.ts](../../apps/api/src/infra/auth/utils/password.util.test.ts) | Only one of two concurrent first-password completions succeeds; transactional credential creation/reset, real login and rollback |
 | [logger.factory.test.ts](../../apps/api/src/infra/log/logger.factory.test.ts) | Single-line JSON, child context, level filtering, error serialization and harmless sink failure |
-| [mailer.factory.test.ts](../../apps/api/src/infra/mail/mailer.factory.test.ts) | One JSON log line per message with the log provider; no provider when unset |
+| [email-sender.factory.test.ts](../../apps/api/src/infra/email/email-sender.factory.test.ts) | One JSON log line per message with the log provider; no provider when unset |
 | [orpc.router.test.ts](../../apps/api/src/modules/orpc.router.test.ts) | Thirty-three paths, eleven user handlers, seven role handlers, the one audit-log handler and their access values. Hidden contracts can appear without handlers: check both. Review still verifies metadata is declared once |
 | [auth-error.util.test.ts](../../apps/api/src/infra/auth/utils/auth-error.util.test.ts) | Real Auth/app response baseline, synchronous callback ownership, original error/cause identity, concurrent request isolation, preconverted responses and initialization/onRequest failures |
 | [auth.factory.test.ts](../../apps/api/src/infra/auth/auth.factory.test.ts) | Physical schema, database-generated IDs and real rate-limit timestamp comparisons, updates and resets; the sign-in outcome per account state, the sign-in rate limit, protected account-state fields and password reset with and without a provider |
@@ -590,7 +590,7 @@ Native sign-in, password change and password reset remain Better Auth endpoints.
 
 ### 2. Signatures
 
-`createAuth(db, config, sendMail, recordSecurityAudit?)` receives the infra-owned `RecordSecurityAudit = (request: SecurityAuditRequest, event: SecurityAuditEvent) => Promise<void>`. Attribution contains only normalized `requestId`, configured trusted IP and initiating User-Agent. Events are a discriminated native action/outcome plus authenticated user ID, or an ephemeral attempted email for recognized sign-in failure. The audit module implements `recordSecurityAudit(db, request, event)`; infrastructure imports no business module.
+`createAuth(db, config, sendEmail, recordSecurityAudit?)` receives the infra-owned `RecordSecurityAudit = (request: SecurityAuditRequest, event: SecurityAuditEvent) => Promise<void>`. Attribution contains only normalized `requestId`, configured trusted IP and initiating User-Agent. Events are a discriminated native action/outcome plus authenticated user ID, or an ephemeral attempted email for recognized sign-in failure. The audit module implements `recordSecurityAudit(db, request, event)`; infrastructure imports no business module.
 
 | Native endpoint | Recorded outcomes |
 | --- | --- |

@@ -14,7 +14,7 @@ The [seed entry](../../apps/api/src/seed-super-admin.ts) is a Node-only command 
 
 [The configuration schema](../../apps/api/src/infra/config/schemas/config.schema.ts) validates the PostgreSQL URL, HTTP(S) public origin, authentication secret of at least 32 characters, trusted IP header, version and commit. Log level defaults to `info`. Workers obtain the database URL from the Hyperdrive binding.
 
-`APP_ENV` names the environment, `development`, `test` or `production`, and defaults to `production`. `MAIL_PROVIDER` selects the mail provider. The only one, `log`, writes every message, reset links and second-factor codes included, to the log, so validation rejects it when `APP_ENV` is `production` or unset. With `MAIL_PROVIDER` unset there is no provider: password reset and email second-factor codes are unavailable; `account.signInOptions` reports `canResetPassword` and `canUseEmailCode`. Changing to a real provider requires no two-factor caller change.
+`APP_ENV` names the environment, `development`, `test` or `production`, and defaults to `production`. `EMAIL_PROVIDER` selects the email provider. The only one, `log`, writes every message, reset links and second-factor codes included, to the log, so validation rejects it when `APP_ENV` is `production` or unset. With `EMAIL_PROVIDER` unset there is no provider: password reset and email second-factor codes are unavailable; `account.signInOptions` reports `canResetPassword` and `canUseEmailCode`. Changing to a real provider requires no two-factor caller change.
 
 Keep the trusted IP header aligned with the deployment: `cf-connecting-ip` on Cloudflare, or the header set by Caddy on the VPS. The [deployment guide](../../deploy/README.md) covers proxy and binding setup.
 

@@ -421,6 +421,39 @@ it("says no field changed for an empty successful record and names a requested s
   ]);
 });
 
+it("names welcome and password-reset email requests in both languages", async () => {
+  const cases = [
+    {
+      action: "user.sendWelcomeEmail",
+      details: { changes: {}, welcomeEmailRequested: true },
+      labels: { en: "Welcome email requested", "zh-CN": "已请求欢迎邮件" },
+    },
+    {
+      action: "user.resetPassword",
+      details: { changes: {}, passwordResetEmailRequested: true },
+      labels: { en: "Password reset email requested", "zh-CN": "已请求密码重置邮件" },
+    },
+  ] satisfies {
+    action: AuditLog["action"];
+    details: AuditLog["details"];
+    labels: Record<string, string>;
+  }[];
+  expect(cases).toHaveLength(2);
+  for (const entry of cases) {
+    for (const locale of ["en", "zh-CN"] as const) {
+      const { container } = await render(
+        <I18nextProvider i18n={await createCatalog(locale)}>
+          <AuditChangeList log={{ ...BASE, action: entry.action, details: entry.details }} />
+        </I18nextProvider>,
+      );
+      expect(readEntries(container)).toStrictEqual([
+        { label: entry.labels[locale], value: locale === "en" ? "Yes" : "是", isRaw: false },
+      ]);
+      await cleanup();
+    }
+  }
+});
+
 it("leaves a failure's reason and attempt to the sheet and says nothing changed", async () => {
   const { container: email } = await render(
     <I18nextProvider i18n={await createCatalog("en")}>

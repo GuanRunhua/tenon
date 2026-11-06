@@ -129,7 +129,7 @@ it("saves, acknowledges the real write and hands over the credentials", async ()
   expect(JSON.parse(body).json).toStrictEqual({
     userId: USER.id,
     newPassword: password,
-    sendSetupEmail: true,
+    sendPasswordResetEmail: true,
   });
   expect(page.getByRole("textbox").query()).toBeNull();
   expect(passwordInput.query()).toBeNull();

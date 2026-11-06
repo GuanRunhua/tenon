@@ -11,13 +11,13 @@ export const configSchema = z
     // Defaults to production so that a forgotten setting fails closed.
     APP_ENV: z.enum(["development", "test", "production"]).default("production"),
     // Unset means no provider, which leaves password reset unavailable.
-    MAIL_PROVIDER: z.enum(["log"]).optional(),
+    EMAIL_PROVIDER: z.enum(["log"]).optional(),
     LOG_LEVEL: z.enum(["error", "warn", "info", "debug"]).default("info"),
     PORT: z.coerce.number().int().min(0).max(65535).default(3000),
   })
   // The log provider writes reset links and email addresses, which production logs must not hold.
-  .refine((config) => !(config.MAIL_PROVIDER === "log" && config.APP_ENV === "production"), {
-    path: ["MAIL_PROVIDER"],
+  .refine((config) => !(config.EMAIL_PROVIDER === "log" && config.APP_ENV === "production"), {
+    path: ["EMAIL_PROVIDER"],
   });
 
 export type Config = z.infer<typeof configSchema>;

@@ -9,6 +9,19 @@ import { getAllowedUserOperations, getUserOperationRejection } from "./user-oper
 const ACTOR_ID = "019a17e4-3c4b-7000-8000-000000000001";
 const OTHER_ID = "019a17e4-3c4b-7000-8000-000000000002";
 
+it("rejects a welcome email for a pending user who has signed in", () => {
+  const target = {
+    id: OTHER_ID,
+    status: USER_STATUS.PASSWORD_SETUP_REQUIRED,
+    isSuperAdmin: false,
+    lastSignInAt: "2026-11-06T00:00:00.000Z",
+  };
+  expect(getUserOperationRejection(target, ACTOR_ID, "sendWelcomeEmail")).toBe(
+    TENON_ERRORS.USER_STATE_CONFLICT,
+  );
+  expect(getAllowedUserOperations(target, ACTOR_ID)).not.toContain("sendWelcomeEmail");
+});
+
 const OPERATION_CASES = [
   {
     status: USER_STATUS.ACTIVE,
@@ -34,7 +47,7 @@ const OPERATION_CASES = [
       "delete",
       "resetPassword",
       "setRoles",
-      "sendSetupEmail",
+      "sendWelcomeEmail",
       "revokeSessions",
     ],
   },
@@ -42,7 +55,7 @@ const OPERATION_CASES = [
     status: USER_STATUS.PASSWORD_SETUP_REQUIRED,
     isSuperAdmin: false,
     isSelf: true,
-    allowed: ["update", "setRoles", "sendSetupEmail"],
+    allowed: ["update", "setRoles", "sendWelcomeEmail"],
   },
   { status: USER_STATUS.PASSWORD_SETUP_REQUIRED, isSuperAdmin: true, isSelf: false, allowed: [] },
   { status: USER_STATUS.PASSWORD_SETUP_REQUIRED, isSuperAdmin: true, isSelf: true, allowed: [] },
@@ -180,7 +193,7 @@ it.each(OPERATION_CASES)(
     expect(getAllowedUserOperations).toBeTypeOf("function");
     expect(
       getAllowedUserOperations(
-        { id: isSelf ? ACTOR_ID : OTHER_ID, status, isSuperAdmin },
+        { id: isSelf ? ACTOR_ID : OTHER_ID, status, isSuperAdmin, lastSignInAt: null },
         ACTOR_ID,
       ),
     ).toStrictEqual(allowed);
@@ -198,7 +211,7 @@ it.each(OPERATION_CASES)(
     for (const [index, operation] of USER_OPERATIONS.entries()) {
       expect(
         getUserOperationRejection(
-          { id: isSelf ? ACTOR_ID : OTHER_ID, status, isSuperAdmin },
+          { id: isSelf ? ACTOR_ID : OTHER_ID, status, isSuperAdmin, lastSignInAt: null },
           ACTOR_ID,
           operation,
         ),
@@ -229,7 +242,7 @@ it("exports one status set and only the nine operations on an existing user", ()
     "restore",
     "resetPassword",
     "setRoles",
-    "sendSetupEmail",
+    "sendWelcomeEmail",
     "revokeSessions",
   ]);
 });

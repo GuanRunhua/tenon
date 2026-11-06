@@ -8,7 +8,7 @@ import {
   resetUserPassword,
   updateUser,
   setUserRoles,
-  sendUserSetupEmail,
+  sendUserWelcomeEmail,
   revokeUserSessions,
 } from "./services/user.service.ts";
 
@@ -38,8 +38,8 @@ export const userRouter = {
   setRoles: os.user.setRoles.handler(({ context, input }) =>
     setUserRoles(context.db, createAuditRequest(context), input),
   ),
-  sendSetupEmail: os.user.sendSetupEmail.handler(({ context, input }) =>
-    sendUserSetupEmail(
+  sendWelcomeEmail: os.user.sendWelcomeEmail.handler(({ context, input }) =>
+    sendUserWelcomeEmail(
       context.db,
       context.auth,
       context.config,

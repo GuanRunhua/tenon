@@ -38,7 +38,7 @@
     "restore": "Restore",
     "forUser": "Actions for {{name}}",
     "setRoles": "Assign roles",
-    "sendSetupEmail": "Resend setup email",
+    "sendWelcomeEmail": "Resend setup email",
     "auditLog": "Operation log",
     "revokeSessions": "Sign out all devices"
   },
@@ -84,8 +84,8 @@
     "disableDescription": "{{name}} will be signed out right away and can't sign in. You can enable the account again at any time.",
     "deleteTitle": "Delete {{name}}?",
     "deleteDescription": "{{name}} will be signed out right away and the account moves to Deleted. You can restore it later.",
-    "sendSetupEmailTitle": "Resend setup email to {{name}}?",
-    "sendSetupEmailDescription": "Send a new first-password setup link to {{email}}. The link works for 1 hour.",
+    "sendWelcomeEmailTitle": "Resend setup email to {{name}}?",
+    "sendWelcomeEmailDescription": "Send a new first-password setup link to {{email}}. The link works for 1 hour.",
     "revokeSessionsTitle": "Sign out {{name}} on all devices?",
     "revokeSessionsDescription": "Every device will need to sign in again. Status, roles and password stay the same."
   },
@@ -100,7 +100,7 @@
     "stateChanged": "This user's status has changed. Refresh the list to see the current account.",
     "viewRestore": "View and restore this user",
     "setRoles": "Updated roles for {{name}}",
-    "sendSetupEmail": "Sent a setup email to {{name}}",
+    "sendWelcomeEmail": "Sent a setup email to {{name}}",
     "revokeSessions": "Signed out {{name}} on all devices"
   },
   "twoFactor": {

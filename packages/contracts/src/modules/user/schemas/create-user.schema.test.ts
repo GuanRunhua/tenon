@@ -24,7 +24,7 @@ it("normalizes names and email while keeping the initial password without an inl
   );
   expect(
     resetUserPasswordInputSchema.parse({ userId: USER_ID, newPassword: "password-1" })
-      .sendSetupEmail,
+      .sendPasswordResetEmail,
   ).toBe(false);
 });
 

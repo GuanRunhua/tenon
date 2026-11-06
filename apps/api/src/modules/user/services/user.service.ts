@@ -55,6 +55,7 @@ async function loadLockedUser(db: DbExecutor, userId: string) {
       name: users.name,
       email: users.email,
       isSuperAdmin: users.isSuperAdmin,
+      lastSignInAt: users.lastSignInAt,
       twoFactorEnabled: users.twoFactorEnabled,
       isPasswordSetupRequired: users.isPasswordSetupRequired,
       disabledAt: users.disabledAt,
@@ -73,7 +74,11 @@ async function loadLockedUser(db: DbExecutor, userId: string) {
 async function lockUser(db: DbExecutor, userId: string, actorId: string, operation: UserOperation) {
   const target = await loadLockedUser(db, userId);
   const rejection = getUserOperationRejection(
-    { ...target, status: getAccountState(target) },
+    {
+      ...target,
+      status: getAccountState(target),
+      lastSignInAt: target.lastSignInAt?.toISOString() ?? null,
+    },
     actorId,
     operation,
   );
@@ -238,8 +243,8 @@ export async function resetUserPassword(
     async (tx): Promise<UserAuditedOperationResult<UserTarget & { email: string }>> => {
       const target = await lockUser(tx, input.userId, request.actorId, "resetPassword");
       if (
-        input.sendSetupEmail &&
-        (config.MAIL_PROVIDER === undefined || target.disabledAt !== null)
+        input.sendPasswordResetEmail &&
+        (config.EMAIL_PROVIDER === undefined || target.disabledAt !== null)
       ) {
         throw new TenonConflictException(TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE);
       }
@@ -249,14 +254,18 @@ export async function resetUserPassword(
       await revokeAccountAccess(tx, target.id);
       return {
         result: { userId: target.id, email: target.email },
-        details: { twoFactorCleared: target.twoFactorEnabled, passkeysRemoved },
+        details: {
+          twoFactorCleared: target.twoFactorEnabled,
+          passkeysRemoved,
+          ...(input.sendPasswordResetEmail && { passwordResetEmailRequested: true }),
+        },
         changes: target.isPasswordSetupRequired
           ? {}
           : { passwordSetupRequired: { from: false, to: true } },
       };
     },
   );
-  if (input.sendSetupEmail) {
+  if (input.sendPasswordResetEmail) {
     await sendPasswordSetupEmail(auth, request, completed.email, "user.resetPassword");
   }
   return { userId: completed.userId };
@@ -267,12 +276,12 @@ async function sendPasswordSetupEmail(
   auth: Auth,
   request: AuditRequest,
   email: string,
-  operation: "user.resetPassword" | "user.sendSetupEmail",
+  operation: "user.resetPassword" | "user.sendWelcomeEmail",
 ) {
   try {
     await auth.api.requestPasswordReset({ body: { email, redirectTo: "/reset-password" } });
   } catch (error) {
-    if (operation === "user.sendSetupEmail") {
+    if (operation === "user.sendWelcomeEmail") {
       throw new TenonInternalException({
         message: "Failed to request password setup email",
         cause: error,
@@ -307,7 +316,7 @@ export async function setUserRoles(
   );
 }
 // Provider availability is checked under the target lock; delivery starts after the accepted request commits.
-export async function sendUserSetupEmail(
+export async function sendUserWelcomeEmail(
   db: DbExecutor,
   auth: Auth,
   config: Config,
@@ -318,23 +327,23 @@ export async function sendUserSetupEmail(
     db,
     request,
     {
-      action: "user.sendSetupEmail",
+      action: "user.sendWelcomeEmail",
       targetType: "user",
       targetId: input.userId,
     } satisfies UserAuditOperationMetadata,
     async (tx): Promise<UserAuditedOperationResult<UserTarget & { email: string }>> => {
-      const target = await lockUser(tx, input.userId, request.actorId, "sendSetupEmail");
-      if (config.MAIL_PROVIDER === undefined) {
+      const target = await lockUser(tx, input.userId, request.actorId, "sendWelcomeEmail");
+      if (config.EMAIL_PROVIDER === undefined) {
         throw new TenonConflictException(TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE);
       }
       return {
         result: { userId: target.id, email: target.email },
         changes: {},
-        details: { setupEmailRequested: true },
+        details: { welcomeEmailRequested: true },
       };
     },
   );
-  await sendPasswordSetupEmail(auth, request, completed.email, "user.sendSetupEmail");
+  await sendPasswordSetupEmail(auth, request, completed.email, "user.sendWelcomeEmail");
   return { userId: completed.userId };
 }
 

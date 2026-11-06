@@ -7,6 +7,7 @@ import { AUTHORIZATION } from "#/permissions/constants/authorization.constants.t
 import { PERMISSION } from "#/permissions/constants/permission-catalog.constants.ts";
 
 import { userSearchConfig } from "./factories/user-search.factory.ts";
+import { resetUserPasswordOutputSchema } from "./schemas/reset-user-password.schema.ts";
 import { userTargetSchema } from "./schemas/user-target.schema.ts";
 import { userContract } from "./user.contract.ts";
 
@@ -53,9 +54,14 @@ const USER_PROCEDURES = [
     errors: ["USER_PROTECTED", "USER_STATE_CONFLICT", "ROLE_STATE_CONFLICT"],
   },
   {
-    operation: "sendSetupEmail",
+    operation: "sendWelcomeEmail",
     permission: PERMISSION.USER.CREATE,
-    errors: ["USER_PROTECTED", "USER_STATE_CONFLICT", "SETUP_EMAIL_UNAVAILABLE"],
+    errors: [
+      "USER_PROTECTED",
+      "USER_STATE_CONFLICT",
+      "SETUP_EMAIL_UNAVAILABLE",
+      "EMAIL_DELIVERY_FAILED",
+    ],
   },
   {
     operation: "revokeSessions",
@@ -85,6 +91,7 @@ it.each(USER_PROCEDURES)(
       expect(declaration.data).toBe(rpcErrorDataSchema);
     }
     const output = operation === "list" ? userSearchConfig.output : userTargetSchema;
-    expect(procedure["~orpc"].outputSchemas).toStrictEqual([output]);
+    const writeOutput = operation === "resetPassword" ? resetUserPasswordOutputSchema : output;
+    expect(procedure["~orpc"].outputSchemas).toStrictEqual([writeOutput]);
   },
 );

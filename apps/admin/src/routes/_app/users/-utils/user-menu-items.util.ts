@@ -27,7 +27,7 @@ const USER_OPERATION_POLICIES = {
   delete: USER_POLICIES.delete,
   restore: USER_POLICIES.restore,
   setRoles: USER_POLICIES.setRoles,
-  sendSetupEmail: USER_POLICIES.sendSetupEmail,
+  sendWelcomeEmail: USER_POLICIES.sendWelcomeEmail,
   revokeSessions: USER_POLICIES.revokeSessions,
 } as const satisfies Record<UserOperation, AccessPolicy>;
 // Reading a user's records is navigation, not a user operation: no target rule limits it, so every
@@ -44,7 +44,7 @@ const ICONS = {
   delete: RiDeleteBinLine,
   restore: RiArrowGoBackLine,
   setRoles: RiShieldUserLine,
-  sendSetupEmail: RiMailSendLine,
+  sendWelcomeEmail: RiMailSendLine,
   auditLog: RiFileHistoryLine,
   revokeSessions: RiLogoutBoxRLine,
 };
@@ -56,7 +56,7 @@ const GROUPS = {
   delete: "remove",
   restore: "remove",
   setRoles: "edit",
-  sendSetupEmail: "edit",
+  sendWelcomeEmail: "edit",
   auditLog: "history",
   revokeSessions: "state",
 };
@@ -64,7 +64,7 @@ const MENU_ORDER = [
   "update",
   "resetPassword",
   "setRoles",
-  "sendSetupEmail",
+  "sendWelcomeEmail",
   "revokeSessions",
   "disable",
   "enable",
@@ -82,7 +82,7 @@ function isAllowedForTarget(operation: UserMenuOperation, allowed: readonly User
 
 // The shared target rules limit operations; procedure grants further limit their visibility.
 export function getUserMenuItems(
-  target: Pick<User, "id" | "status" | "isSuperAdmin">,
+  target: Pick<User, "id" | "status" | "isSuperAdmin" | "lastSignInAt">,
   actor: Pick<User, "id" | "isSuperAdmin">,
   ability: ReturnType<typeof defineAbilityFor>,
   actions: {

@@ -10,7 +10,7 @@ export const USER_OPERATIONS = [
   "restore",
   "resetPassword",
   "setRoles",
-  "sendSetupEmail",
+  "sendWelcomeEmail",
   "revokeSessions",
 ] as const;
 
@@ -31,7 +31,7 @@ export const ALLOWED_USER_OPERATIONS: Record<UserStatus, readonly UserOperation[
     "delete",
     "resetPassword",
     "setRoles",
-    "sendSetupEmail",
+    "sendWelcomeEmail",
     "revokeSessions",
   ],
   [USER_STATUS.DISABLED]: ["update", "enable", "delete", "resetPassword", "setRoles"],

@@ -32,7 +32,8 @@ it("limits user changes to the six approved fields and their scalar types", () =
 
 it("keeps success and failure details separate and excludes credentials and unknown fields", () => {
   expectTypeOf<SuccessDetails>().toEqualTypeOf<{
-    setupEmailRequested?: boolean;
+    welcomeEmailRequested?: boolean;
+    passwordResetEmailRequested?: boolean;
     twoFactorCleared?: boolean;
     passkeysRemoved?: number;
     revokedSessionCount?: number;
@@ -40,7 +41,10 @@ it("keeps success and failure details separate and excludes credentials and unkn
   expectTypeOf<FailureDetails>().toEqualTypeOf<{ email: string }>();
   expectTypeOf<Extract<keyof SuccessDetails, ForbiddenKeys | "email" | "changes">>().toBeNever();
   expectTypeOf<
-    Extract<keyof FailureDetails, ForbiddenKeys | "setupEmailRequested" | "changes">
+    Extract<
+      keyof FailureDetails,
+      ForbiddenKeys | "welcomeEmailRequested" | "passwordResetEmailRequested" | "changes"
+    >
   >().toBeNever();
   expectTypeOf<UserResult["result"]>().toEqualTypeOf<UserTarget>();
 });

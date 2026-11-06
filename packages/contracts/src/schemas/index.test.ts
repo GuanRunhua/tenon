@@ -81,6 +81,7 @@ it("exports form schemas and constants without loading @orpc/contract", async ()
       "localizedTextPatchSchema",
       "passwordSchema",
       "resetUserPasswordInputSchema",
+      "resetUserPasswordOutputSchema",
       "revokeOtherSessionsInputSchema",
       "revokeOtherSessionsOutputSchema",
       "revokeSessionInputSchema",

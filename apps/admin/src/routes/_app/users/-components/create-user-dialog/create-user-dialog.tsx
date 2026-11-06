@@ -10,7 +10,7 @@ import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dial
 import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { useCreateUser } from "#/lib/apis/user/create-user.api.ts";
-import { useSendUserSetupEmail } from "#/lib/apis/user/send-user-setup-email.api.ts";
+import { useSendUserWelcomeEmail } from "#/lib/apis/user/send-user-welcome-email.api.ts";
 import { useSetUserRoles } from "#/lib/apis/user/set-user-roles.api.ts";
 import { CredentialSlip } from "#/routes/_app/users/-components/credential-slip/credential-slip.tsx";
 import { InitialPasswordControl } from "#/routes/_app/users/-components/initial-password-control/initial-password-control.tsx";
@@ -29,7 +29,7 @@ import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 const createUserFormSchema = createUserInputSchema.extend({
   email: z.string().trim().min(1).pipe(createUserInputSchema.shape.email),
   roleIds: setUserRolesInputSchema.shape.roleIds,
-  sendSetupEmail: z.boolean(),
+  sendWelcomeEmail: z.boolean(),
 });
 type CreatedUser = {
   userId: string;
@@ -60,7 +60,7 @@ export function CreateUserDialog({
   const { t } = useTranslation(["user", "role", "common"]);
   const create = useCreateUser();
   const assign = useSetUserRoles();
-  const send = useSendUserSetupEmail();
+  const send = useSendUserWelcomeEmail();
   const mail = useUserSetupEmail();
   const isMounted = useRef(false);
   const confirmed = useRef<CreatedUser | undefined>(undefined);
@@ -79,7 +79,7 @@ export function CreateUserDialog({
       email: "",
       password: "",
       roleIds: Array<string>(),
-      sendSetupEmail: false,
+      sendWelcomeEmail: false,
     },
     validationLogic: revalidateLogic(),
     validators: { onDynamic: createUserFormSchema },
@@ -130,7 +130,7 @@ export function CreateUserDialog({
         if (!isMounted.current) {
           return false;
         }
-        if (value.sendSetupEmail && !current.emailComplete) {
+        if (value.sendWelcomeEmail && !current.emailComplete) {
           await send.mutateAsync({ userId: current.userId });
           if (!isMounted.current) {
             return false;
@@ -167,7 +167,7 @@ export function CreateUserDialog({
       }
     },
   });
-  const sendSetupEmail = useSelector(form.store, (state) => state.values.sendSetupEmail);
+  const sendWelcomeEmail = useSelector(form.store, (state) => state.values.sendWelcomeEmail);
   // The reset leaves no draft for the close to ask about, so the link closes without a prompt.
   async function viewDeleted(target: DeletedTarget, requestClose: () => Promise<boolean>) {
     form.reset();
@@ -223,7 +223,7 @@ export function CreateUserDialog({
             {canAssignRoles &&
               !progress.hasAssignedRoles &&
               t(progress.rolesComplete ? "labels.noRoles" : "dialog.rolesRemaining")}{" "}
-            {sendSetupEmail && !progress.emailComplete ? t("dialog.emailRemaining") : null}
+            {sendWelcomeEmail && !progress.emailComplete ? t("dialog.emailRemaining") : null}
           </span>
         </FormMessage>
       )}
@@ -295,20 +295,20 @@ export function CreateUserDialog({
           )}
         </form.Item>
       )}
-      {(mail.canSendEmail || (progress && sendSetupEmail)) && (
+      {(mail.canSendEmail || (progress && sendWelcomeEmail)) && (
         <form.Checkbox
-          name="sendSetupEmail"
+          name="sendWelcomeEmail"
           label={t("setupEmail.label")}
           disabled={progress?.emailComplete === true}
           helperText={
             progress &&
-            sendSetupEmail &&
+            sendWelcomeEmail &&
             !progress.emailComplete && (
               <Button
                 type="button"
                 variant="outline"
                 data-form-action=""
-                onClick={() => form.setFieldValue("sendSetupEmail", false)}
+                onClick={() => form.setFieldValue("sendWelcomeEmail", false)}
               >
                 {t("dialog.skipEmail")}
               </Button>

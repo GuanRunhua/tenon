@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { useDeleteUser } from "#/lib/apis/user/delete-user.api.ts";
 import { getUserListQueryOptions } from "#/lib/apis/user/get-user-list.api.ts";
-import { useSendUserSetupEmail } from "#/lib/apis/user/send-user-setup-email.api.ts";
+import { useSendUserWelcomeEmail } from "#/lib/apis/user/send-user-welcome-email.api.ts";
 import { useSetUserRoles } from "#/lib/apis/user/set-user-roles.api.ts";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
@@ -40,7 +40,7 @@ function mount(cache: QueryClient) {
       removeMember = useRemoveRoleMember(),
       set = useSetUserRoles(),
       deleteUser = useDeleteUser(),
-      email = useSendUserSetupEmail();
+      email = useSendUserWelcomeEmail();
     capture([
       () => create.mutateAsync({ key: "editors", name: { en: "Editors" }, permissions: [] }),
       () => update.mutateAsync({ roleId: ROLE_ID, name: { en: "Editors" }, permissions: [] }),

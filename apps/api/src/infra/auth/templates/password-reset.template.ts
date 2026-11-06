@@ -1,8 +1,8 @@
-import type { MailMessage } from "#/infra/mail/types/mail.types.ts";
+import type { EmailMessage } from "#/infra/email/types/email.types.ts";
 
 // Placeholder English copy until the i18n decision. Better Auth's reset link expires after its
 // default token lifetime of one hour.
-export function createPasswordResetMessage(to: string, url: string): MailMessage {
+export function createPasswordResetMessage(to: string, url: string): EmailMessage {
   return {
     to,
     subject: "Reset your password",

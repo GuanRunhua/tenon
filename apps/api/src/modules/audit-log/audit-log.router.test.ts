@@ -690,6 +690,36 @@ it("resolves actors, targets and detail references to current names, including d
   );
 });
 
+it("reads historical setup and current welcome and reset email audit details", async () => {
+  const actor = await seedUser();
+  await seedRecords([
+    {
+      actorId: actor.id,
+      action: "user.sendSetupEmail",
+      details: { setupEmailRequested: true },
+    },
+    {
+      actorId: actor.id,
+      action: "user.sendWelcomeEmail",
+      details: { welcomeEmailRequested: true },
+    },
+    {
+      actorId: actor.id,
+      action: "user.resetPassword",
+      details: { passwordResetEmailRequested: true },
+    },
+  ]);
+  const page = await list({ filter: byActors([actor.id]) });
+  expect(page.items).toHaveLength(3);
+  expect(page.items.map(({ action, details }) => ({ action, details }))).toEqual(
+    expect.arrayContaining([
+      { action: "user.sendSetupEmail", details: { setupEmailRequested: true } },
+      { action: "user.sendWelcomeEmail", details: { welcomeEmailRequested: true } },
+      { action: "user.resetPassword", details: { passwordResetEmailRequested: true } },
+    ]),
+  );
+});
+
 it("returns historical change keys generically, drops unknown extras and tolerates missing targets", async () => {
   const actor = await seedUser();
   const role = await seedRole({ name: { en: "Legacy role" } });

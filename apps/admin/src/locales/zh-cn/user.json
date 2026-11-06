@@ -38,7 +38,7 @@
     "restore": "恢复",
     "forUser": "{{name}} 的操作",
     "setRoles": "分配角色",
-    "sendSetupEmail": "重发设置邮件",
+    "sendWelcomeEmail": "重发设置邮件",
     "auditLog": "操作日志",
     "revokeSessions": "登出所有设备"
   },
@@ -84,8 +84,8 @@
     "disableDescription": "{{name}} 会立即退出登录，之后无法登录。可以随时重新启用。",
     "deleteTitle": "删除 {{name}}？",
     "deleteDescription": "{{name}} 会立即退出登录，账号移到「已删除」。之后可以恢复。",
-    "sendSetupEmailTitle": "向{{name}}重发设置邮件？",
-    "sendSetupEmailDescription": "向{{email}}发送新的首次密码设置链接，有效期一小时。",
+    "sendWelcomeEmailTitle": "向{{name}}重发设置邮件？",
+    "sendWelcomeEmailDescription": "向{{email}}发送新的首次密码设置链接，有效期一小时。",
     "revokeSessionsTitle": "在所有设备上登出 {{name}}？",
     "revokeSessionsDescription": "所有设备都需要重新登录。账号状态、角色和密码保持不变。"
   },
@@ -100,7 +100,7 @@
     "stateChanged": "该用户的状态已变化。请刷新列表查看当前账号。",
     "viewRestore": "查看并恢复该用户",
     "setRoles": "已更新{{name}}的角色",
-    "sendSetupEmail": "已向{{name}}发送设置邮件",
+    "sendWelcomeEmail": "已向{{name}}发送设置邮件",
     "revokeSessions": "已在所有设备上登出 {{name}}"
   },
   "twoFactor": {

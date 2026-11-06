@@ -9,7 +9,7 @@ import { TENON_ERRORS } from "@tenon/exceptions";
 
 // Target protection precedes state conflicts; disabled setup mail keeps its dedicated rejection.
 export function getUserOperationRejection(
-  target: Pick<User, "id" | "status" | "isSuperAdmin">,
+  target: Pick<User, "id" | "status" | "isSuperAdmin" | "lastSignInAt">,
   actorId: string,
   operation: UserOperation,
 ):
@@ -27,10 +27,13 @@ export function getUserOperationRejection(
   ) {
     return TENON_ERRORS.USER_PROTECTED;
   }
-  if (operation === "sendSetupEmail" && target.status === USER_STATUS.DISABLED) {
+  if (operation === "sendWelcomeEmail" && target.status === USER_STATUS.DISABLED) {
     return TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE;
   }
-  if (!ALLOWED_USER_OPERATIONS[target.status].includes(operation)) {
+  if (
+    !ALLOWED_USER_OPERATIONS[target.status].includes(operation) ||
+    (operation === "sendWelcomeEmail" && target.lastSignInAt !== null)
+  ) {
     return TENON_ERRORS.USER_STATE_CONFLICT;
   }
   return null;
@@ -38,7 +41,7 @@ export function getUserOperationRejection(
 
 // Keep the ordered, mutable allow-list facade for existing Admin and API consumers.
 export function getAllowedUserOperations(
-  target: Pick<User, "id" | "status" | "isSuperAdmin">,
+  target: Pick<User, "id" | "status" | "isSuperAdmin" | "lastSignInAt">,
   actorId: string,
 ): UserOperation[] {
   return USER_OPERATIONS.filter(

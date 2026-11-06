@@ -369,6 +369,20 @@ export function AuditChangeList({ log }: AuditChangeListProps) {
       render: () => renderScalar(setupEmailRequested, "boolean"),
     });
   }
+  if (log.details.welcomeEmailRequested !== undefined) {
+    items.push({
+      key: "welcomeEmailRequested",
+      label: t("extras.welcomeEmailRequested"),
+      render: () => renderScalar(log.details.welcomeEmailRequested, "boolean"),
+    });
+  }
+  if (log.details.passwordResetEmailRequested !== undefined) {
+    items.push({
+      key: "passwordResetEmailRequested",
+      label: t("extras.passwordResetEmailRequested"),
+      render: () => renderScalar(log.details.passwordResetEmailRequested, "boolean"),
+    });
+  }
   if (!items.length) {
     return (
       <p className="text-xs text-muted-foreground">

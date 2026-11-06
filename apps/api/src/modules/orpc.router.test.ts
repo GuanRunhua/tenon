@@ -17,7 +17,7 @@ it("declares a valid policy for every implemented procedure and only two setup e
     "resetPassword",
     "restore",
     "revokeSessions",
-    "sendSetupEmail",
+    "sendWelcomeEmail",
     "setRoles",
     "update",
   ]);
@@ -68,7 +68,7 @@ it("declares a valid policy for every implemented procedure and only two setup e
     "user.resetPassword",
     "user.restore",
     "user.revokeSessions",
-    "user.sendSetupEmail",
+    "user.sendWelcomeEmail",
     "user.setRoles",
     "user.update",
   ]);

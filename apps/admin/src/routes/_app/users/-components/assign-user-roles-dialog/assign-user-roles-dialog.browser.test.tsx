@@ -17,7 +17,7 @@ import { setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { DialogProvider } from "#/routes/_app/-components/dialog-provider/dialog-provider.tsx";
 import { createDialogOpener } from "#/routes/_app/-factories/dialog-opener.factory.tsx";
-import { SendUserSetupEmailDialog } from "#/routes/_app/users/-components/send-user-setup-email-dialog/send-user-setup-email-dialog.tsx";
+import { SendUserWelcomeEmailDialog } from "#/routes/_app/users/-components/send-user-welcome-email-dialog/send-user-welcome-email-dialog.tsx";
 import { defineAbilityFor, PERMISSIONS } from "@tenon/contracts/permissions";
 import { preferencesSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS, VALIDATION_RULES } from "@tenon/exceptions";
@@ -237,12 +237,12 @@ it("resend cancellation makes no request and unavailable delivery stays retryabl
       ),
     )
     .mockImplementation(async () => Response.json({ json: { userId: USER.id } }));
-  void NiceModal.show(SendUserSetupEmailDialog, { user: { ...USER, roles: [] } });
+  void NiceModal.show(SendUserWelcomeEmailDialog, { user: { ...USER, roles: [] } });
   await userEvent.click(button("Cancel"));
   await expect.poll(() => page.getByRole("alertdialog").query()).toBeNull();
   expect(fetch).not.toHaveBeenCalled();
   const acknowledge = vi.fn<() => void>();
-  void NiceModal.show(SendUserSetupEmailDialog, {
+  void NiceModal.show(SendUserWelcomeEmailDialog, {
     user: { ...USER, roles: [] },
     onAcknowledged: acknowledge,
   });

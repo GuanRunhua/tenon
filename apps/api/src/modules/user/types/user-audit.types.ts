@@ -19,7 +19,8 @@ export type UserAuditedOperationResult<Result> = AuditedOperationResult<
   Result,
   UserAuditChanges,
   {
-    setupEmailRequested?: boolean;
+    welcomeEmailRequested?: boolean;
+    passwordResetEmailRequested?: boolean;
     twoFactorCleared?: boolean;
     passkeysRemoved?: number;
     revokedSessionCount?: number;

@@ -1061,7 +1061,7 @@ test("the actual Worker bundle delivers hashed email codes for enrolment and sig
       compatibilityDate: "2026-10-01",
       compatibilityFlags: ["nodejs_compat"],
       hyperdrives: { HYPERDRIVE: DATABASE_URL },
-      bindings: { ...bindings, MAIL_PROVIDER: "log" },
+      bindings: { ...bindings, EMAIL_PROVIDER: "log" },
       handleStructuredLogs: (log) => logs.push(log),
     }),
   );

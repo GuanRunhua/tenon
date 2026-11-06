@@ -36,7 +36,7 @@
         "APP_VERSION",
         "APP_COMMIT",
         "APP_ENV",
-        "MAIL_PROVIDER",
+        "EMAIL_PROVIDER",
         "LOG_LEVEL",
         "PORT",
         "ADMIN_PORT",

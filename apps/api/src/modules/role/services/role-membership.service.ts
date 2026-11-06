@@ -60,6 +60,7 @@ export async function lockRoleMembers(db: DbExecutor, userIds: readonly string[]
     .select({
       id: users.id,
       isSuperAdmin: users.isSuperAdmin,
+      lastSignInAt: users.lastSignInAt,
       deletedAt: users.deletedAt,
       disabledAt: users.disabledAt,
       isPasswordSetupRequired: users.isPasswordSetupRequired,
@@ -73,7 +74,11 @@ export async function lockRoleMembers(db: DbExecutor, userIds: readonly string[]
   }
   for (const target of targets) {
     const rejection = getUserOperationRejection(
-      { ...target, status: getAccountState(target) },
+      {
+        ...target,
+        status: getAccountState(target),
+        lastSignInAt: target.lastSignInAt?.toISOString() ?? null,
+      },
       actorId,
       "setRoles",
     );

@@ -351,12 +351,17 @@ type _UserOperationAllowance = Assert<
 type _UserOperationRejectionInputs = Assert<
   Equal<
     Parameters<typeof contracts.getUserOperationRejection>,
-    [Pick<User, "id" | "status" | "isSuperAdmin">, string, UserOperation]
+    [Pick<User, "id" | "status" | "isSuperAdmin" | "lastSignInAt">, string, UserOperation]
   >
 >;
 // Consumers narrow the registry result directly into the existing semantic constructors.
 function checkPackedUserOperationTypes(operation: UserOperation) {
-  const target = { id: "target", status: schemas.USER_STATUS.ACTIVE, isSuperAdmin: false };
+  const target = {
+    id: "target",
+    status: schemas.USER_STATUS.ACTIVE,
+    isSuperAdmin: false,
+    lastSignInAt: null,
+  };
   const rejection = contracts.getUserOperationRejection(target, "actor", operation);
   if (rejection?.kind === "forbidden") {
     new exceptions.TenonForbiddenException(rejection);
@@ -410,10 +415,19 @@ type _RemovedCreateMailFlag = Assert<
 type _UserResetInput = Assert<
   Equal<
     Inputs["user"]["resetPassword"],
-    { userId: string; newPassword: string; sendSetupEmail?: boolean }
+    { userId: string; newPassword: string; sendPasswordResetEmail?: boolean }
   >
 >;
-type UserWriteOperation = Exclude<keyof Outputs["user"], "list">;
+type _UserResetOutput = Assert<
+  Equal<
+    Outputs["user"]["resetPassword"],
+    { userId: string; passwordResetEmail?: "sent" | "failed" }
+  >
+>;
+type _RemovedSetupEmailProcedure = Assert<
+  Equal<Extract<keyof Outputs["user"], "sendSetupEmail">, never>
+>;
+type UserWriteOperation = Exclude<keyof Outputs["user"], "list" | "resetPassword">;
 type _UserWriteResults = Assert<
   {
     [Operation in UserWriteOperation]: Equal<Outputs["user"][Operation], { userId: string }>;
@@ -457,14 +471,14 @@ assert.deepEqual(
 );
 assert.deepEqual(
   contracts.getAllowedUserOperations(
-    { id: userId, status: schemas.USER_STATUS.ACTIVE, isSuperAdmin: false },
+    { id: userId, status: schemas.USER_STATUS.ACTIVE, isSuperAdmin: false, lastSignInAt: null },
     userId,
   ),
   ["update", "setRoles"],
 );
 assert.equal(
   contracts.getUserOperationRejection(
-    { id: userId, status: schemas.USER_STATUS.ACTIVE, isSuperAdmin: false },
+    { id: userId, status: schemas.USER_STATUS.ACTIVE, isSuperAdmin: false, lastSignInAt: null },
     userId,
     "update",
   ),
@@ -472,7 +486,7 @@ assert.equal(
 );
 assert.equal(
   contracts.getUserOperationRejection(
-    { id: userId, status: schemas.USER_STATUS.DELETED, isSuperAdmin: false },
+    { id: userId, status: schemas.USER_STATUS.DELETED, isSuperAdmin: false, lastSignInAt: null },
     userId,
     "disable",
   ),
@@ -480,17 +494,17 @@ assert.equal(
 );
 assert.equal(
   contracts.getUserOperationRejection(
-    { id: userId, status: schemas.USER_STATUS.DELETED, isSuperAdmin: false },
+    { id: userId, status: schemas.USER_STATUS.DELETED, isSuperAdmin: false, lastSignInAt: null },
     "actor",
-    "sendSetupEmail",
+    "sendWelcomeEmail",
   ),
   exceptions.TENON_ERRORS.USER_STATE_CONFLICT,
 );
 assert.equal(
   contracts.getUserOperationRejection(
-    { id: userId, status: schemas.USER_STATUS.DISABLED, isSuperAdmin: false },
+    { id: userId, status: schemas.USER_STATUS.DISABLED, isSuperAdmin: false, lastSignInAt: null },
     "actor",
-    "sendSetupEmail",
+    "sendWelcomeEmail",
   ),
   exceptions.TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE,
 );
@@ -791,7 +805,7 @@ assert.equal(
     .success,
   true,
 );
-assert.equal(schemas.AUDIT_ACTIONS.length, 28);
+assert.equal(schemas.AUDIT_ACTIONS.length, 29);
 type _AuditListMode = Assert<Equal<Inputs["auditLog"]["list"]["pagination"], "cursor">>;
 type _AuditTargetScope = Assert<Equal<Inputs["auditLog"]["list"]["targetId"], string | undefined>>;
 type _AuditListItems = Assert<Equal<Outputs["auditLog"]["list"]["items"][number], AuditLog>>;
@@ -813,7 +827,7 @@ function checkPackedAuditLogMode() {
 }
 void checkPackedAuditLogMode;
 
-assert.equal(contracts.AUDIT_ACTIONS.at(-1), "user.removePasskey");
+assert.equal(contracts.AUDIT_ACTIONS.at(-1), "user.sendWelcomeEmail");
 assert.equal(schemas.SECURITY_ACTIVITY_ACTIONS.includes("user.addAuthenticator"), true);
 assert.equal(schemas.SECURITY_ACTIVITY_ACTIONS.includes("user.addPasskey"), true);
 assert.deepEqual(schemas.updateProfileInputSchema.parse({ name: " Member " }), { name: "Member" });

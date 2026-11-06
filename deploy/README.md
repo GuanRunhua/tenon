@@ -2,7 +2,7 @@
 
 The API and Admin are separate build targets; until the first production release they deploy and roll back together from the same commit. These files prepare both deployment targets; no environment has been deployed. Docker and Caddy are not installed on the implementation machine, so image builds, Compose startup and Caddy configuration validation remain unverified.
 
-Both targets leave `APP_ENV` unset, which means production, and leave `MAIL_PROVIDER` unset until a real mail provider exists, so password reset is unavailable in production for now ([API configuration](../docs/api/runtime.md#configuration)).
+Both targets leave `APP_ENV` unset, which means production, and leave `EMAIL_PROVIDER` unset until a real mail provider exists, so password reset is unavailable in production for now ([API configuration](../docs/api/runtime.md#configuration)).
 
 ## VPS images and configuration
 

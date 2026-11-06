@@ -8,14 +8,14 @@ import { app } from "#/app.ts";
 import { createAuth } from "#/infra/auth/auth.factory.ts";
 import { loadConfig } from "#/infra/config/config.loader.ts";
 import { createDb } from "#/infra/db/db.factory.ts";
+import { createEmailSender } from "#/infra/email/email-sender.factory.ts";
 import type { Logger } from "#/infra/log/logger.factory.ts";
-import { createMailer } from "#/infra/mail/mailer.factory.ts";
 import { recordSecurityAudit } from "#/modules/audit-log/services/security-audit.service.ts";
 import type { orpcRouter } from "#/modules/orpc.router.ts";
 
 export const TEST_ORIGIN = "http://localhost:3000";
 
-// mailLog selects the log mail provider and receives its messages; without it no provider is
+// mailLog selects the log email provider and receives its messages; without it no provider is
 // configured. databaseUrl replaces the shared test database for tests that need their own;
 // origin and appEnv model a development checkout, such as one of several on localhost.
 export function createTestRuntime({
@@ -37,13 +37,16 @@ export function createTestRuntime({
     APP_VERSION: "test",
     APP_COMMIT: "test",
     APP_ENV: appEnv,
-    ...(mailLog && { MAIL_PROVIDER: "log" }),
+    ...(mailLog && { EMAIL_PROVIDER: "log" }),
     LOG_LEVEL: "error",
   });
   const pool = new Pool({ connectionString: config.DATABASE_URL });
   const db = createDb(pool);
-  const auth = createAuth(db, config, mailLog && createMailer(config, mailLog), (request, event) =>
-    recordSecurityAudit(db, request, event),
+  const auth = createAuth(
+    db,
+    config,
+    mailLog && createEmailSender(config, mailLog),
+    (request, event) => recordSecurityAudit(db, request, event),
   );
   const bindings = { config, db, auth, runtime: "node" as const };
   return {

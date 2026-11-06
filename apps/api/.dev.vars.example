@@ -5,4 +5,4 @@ APP_VERSION=0.0.0
 APP_COMMIT=development
 # Defaults to production when unset; the log mail provider is rejected there.
 APP_ENV=development
-MAIL_PROVIDER=log
+EMAIL_PROVIDER=log

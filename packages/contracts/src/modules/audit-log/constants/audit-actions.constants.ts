@@ -30,6 +30,7 @@ export const AUDIT_ACTIONS = [
   "user.addAuthenticator",
   "user.addPasskey",
   "user.removePasskey",
+  "user.sendWelcomeEmail",
 ] as const;
 export const AUDIT_TARGET_TYPES = ["user", "role"] as const;
 export const AUDIT_OUTCOMES = ["success", "failure"] as const;

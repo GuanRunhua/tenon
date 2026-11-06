@@ -18,7 +18,7 @@ import {
 } from "@tenon/contracts/schemas";
 
 const resetUserFormSchema = resetUserPasswordInputSchema.extend({
-  sendSetupEmail: resetUserPasswordInputSchema.shape.sendSetupEmail.unwrap(),
+  sendPasswordResetEmail: resetUserPasswordInputSchema.shape.sendPasswordResetEmail.unwrap(),
 });
 // The notice's rows, which name everything a reset replaces or removes.
 const RESET_CONSEQUENCES = ["password", "twoFactor", "passkeys", "sessions"] as const;
@@ -33,26 +33,26 @@ export function ResetUserPasswordDialog({
   const { t } = useTranslation(["user", "common"]);
   const reset = useResetUserPassword();
   const mail = useUserSetupEmail(user.status);
-  const [issued, setIssued] = useState<{ password: string; sendSetupEmail: boolean }>();
+  const [issued, setIssued] = useState<{ password: string; sendPasswordResetEmail: boolean }>();
   const form = useTenonDialogForm({
-    defaultValues: { userId: user.id, newPassword: "", sendSetupEmail: false },
+    defaultValues: { userId: user.id, newPassword: "", sendPasswordResetEmail: false },
     validationLogic: revalidateLogic(),
     validators: { onDynamic: resetUserFormSchema },
     onSubmit: async ({ value, formApi }) => {
-      const sendSetupEmail = mail.canSendEmail && value.sendSetupEmail;
+      const sendPasswordResetEmail = mail.canSendEmail && value.sendPasswordResetEmail;
       try {
-        const output = await reset.mutateAsync({ ...value, sendSetupEmail });
+        const output = await reset.mutateAsync({ ...value, sendPasswordResetEmail });
         onAcknowledged?.({
           rowId: output.userId,
           message: (
             <Trans ns="user" i18nKey="feedback.resetPassword" values={{ name: user.name }} />
           ),
         });
-        setIssued({ password: value.newPassword, sendSetupEmail });
+        setIssued({ password: value.newPassword, sendPasswordResetEmail });
         return false;
       } catch (error) {
         if (await mail.handleError(error)) {
-          formApi.setFieldValue("sendSetupEmail", false);
+          formApi.setFieldValue("sendPasswordResetEmail", false);
         }
         throw error;
       }
@@ -66,7 +66,15 @@ export function ResetUserPasswordDialog({
       submitLabel={t("actions.resetPassword")}
       submitTone="destructive"
       finalFocus={returnFocus}
-      resultContent={issued && <CredentialSlip {...issued} email={user.email} />}
+      resultContent={
+        issued && (
+          <CredentialSlip
+            password={issued.password}
+            sendSetupEmail={issued.sendPasswordResetEmail}
+            email={user.email}
+          />
+        )
+      }
     >
       <FormMessage tone="warning" className="mb-0">
         <span className="grid gap-1">
@@ -94,7 +102,7 @@ export function ResetUserPasswordDialog({
         )}
       </form.Item>
       {mail.canSendEmail && (
-        <form.Checkbox name="sendSetupEmail" label={t("setupEmail.label")}>
+        <form.Checkbox name="sendPasswordResetEmail" label={t("setupEmail.label")}>
           {t("setupEmail.help")}
         </form.Checkbox>
       )}

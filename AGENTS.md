@@ -46,10 +46,10 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | `table` | Drizzle table definitions |
 | `api` | One Admin API's request, cache handling and query or mutation hooks |
 | `types`, `constants` | Types and constants |
-| `factory` | Creates a configured instance, such as `createAuth`, `createMailer` or the CASL ability from `defineAbilityFor` |
+| `factory` | Creates a configured instance, such as `createAuth`, `createEmailSender` or the CASL ability from `defineAbilityFor` |
 | `loader` | Reads and validates configuration |
 | `base` | The building blocks an area's consumers start from, such as the guarded oRPC procedure builder |
-| `provider` | One interchangeable implementation of an area's interface, such as a mail provider |
+| `provider` | One interchangeable implementation of an area's interface, such as an email provider |
 | `interceptor` | An oRPC interceptor |
 | `template` | Message copy, such as an email |
 | `seed` | Initial data |
@@ -69,7 +69,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | `apps/api/src/modules/` | `orpc.router.ts`, composing the module routers into `orpcRouter` |
 | `apps/api/src/modules/<module>/` | `<module>.router.ts`, the only router; a router large enough to split means the module should be split |
 | `apps/admin/src/routes/<group>/` | `route.tsx`, the group's layout route, beside its child route files; each route file holds its page component |
-| `apps/api/src/infra/<area>/` | Its `factory`, `loader` or `base`, such as `mail/mailer.factory.ts` |
+| `apps/api/src/infra/<area>/` | Its `factory`, `loader` or `base`, such as `email/email-sender.factory.ts` |
 | `packages/contracts/src/errors/`, `permissions/` | `common-errors.base.ts`, `ability.factory.ts` |
 | `packages/contracts/src/policies/` | None; its public `index.ts` re-exports module policies and the types/schema in kind directories |
 | `packages/contracts/src/common/`, `apps/admin/src/lib/` | None; files go straight into kind directories, such as `lib/instances/orpc.instance.ts`. Admin `lib/theme-profiles/<id>/` is the exception: each holds one appearance preset, with `<id>.constants.ts` at its root and any stylesheet in its `styles/` |
@@ -84,7 +84,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 
 | Correct | Wrong |
 | --- | --- |
-| `apps/api/src/infra/mail/types/mail.types.ts` | `apps/api/src/infra/mail/mail.ts`: no kind, and types at the area root |
+| `apps/api/src/infra/email/types/email.types.ts` | `apps/api/src/infra/email/email.ts`: no kind, and types at the area root |
 | `apps/api/src/modules/account/services/account.service.ts` | `apps/api/src/modules/account/account.service.ts`: outside `services/` |
 | `packages/contracts/src/common/schemas/password.schema.ts` | `packages/contracts/src/common/password.ts`: no kind, no kind directory |
 | `apps/admin/src/routes/_app/-utils/require-permission.util.ts` | `apps/admin/src/routes/_app/require-permission.util.ts`: generated as a route |

@@ -6,7 +6,10 @@ import { TENON_ERRORS } from "@tenon/exceptions";
 import { USER_POLICIES } from "./constants/user-policies.constants.ts";
 import { userSearchConfig } from "./factories/user-search.factory.ts";
 import { createUserInputSchema } from "./schemas/create-user.schema.ts";
-import { resetUserPasswordInputSchema } from "./schemas/reset-user-password.schema.ts";
+import {
+  resetUserPasswordInputSchema,
+  resetUserPasswordOutputSchema,
+} from "./schemas/reset-user-password.schema.ts";
 import { setUserRolesInputSchema } from "./schemas/set-user-roles.schema.ts";
 import { updateUserInputSchema } from "./schemas/update-user.schema.ts";
 import { userTargetSchema } from "./schemas/user-target.schema.ts";
@@ -76,7 +79,7 @@ export const userContract = {
       },
     })
     .input(resetUserPasswordInputSchema)
-    .output(userTargetSchema),
+    .output(resetUserPasswordOutputSchema),
   setRoles: base
     .meta(access(USER_POLICIES.setRoles))
     .errors({
@@ -88,10 +91,14 @@ export const userContract = {
     })
     .input(setUserRolesInputSchema)
     .output(userTargetSchema),
-  sendSetupEmail: base
-    .meta(access(USER_POLICIES.sendSetupEmail))
+  sendWelcomeEmail: base
+    .meta(access(USER_POLICIES.sendWelcomeEmail))
     .errors({
       ...USER_TARGET_ERRORS,
+      [TENON_ERRORS.EMAIL_DELIVERY_FAILED.code]: {
+        message: TENON_ERRORS.EMAIL_DELIVERY_FAILED.message,
+        data: rpcErrorDataSchema,
+      },
       [TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE.code]: {
         message: TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE.message,
         data: rpcErrorDataSchema,

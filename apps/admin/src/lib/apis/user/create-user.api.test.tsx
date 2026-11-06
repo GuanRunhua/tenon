@@ -174,7 +174,7 @@ it("keeps raw create/reset credentials out of pending and settled MutationCache 
         : hooks.reset.mutateAsync({
             userId: USER_ID,
             newPassword: "AbcD2345EfgH6789",
-            sendSetupEmail: false,
+            sendPasswordResetEmail: false,
           });
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
     const mutation = cache.getMutationCache().getAll()[0];
@@ -218,7 +218,7 @@ it("invalidates every list address for all seven acknowledged operations", async
       hooks.reset.mutateAsync({
         userId: USER_ID,
         newPassword: "AbcD2345EfgH6789",
-        sendSetupEmail: false,
+        sendPasswordResetEmail: false,
       }),
   ];
   expect(writes).toHaveLength(7);
@@ -258,7 +258,7 @@ it("does not invalidate after any of the seven failed writes and never retries",
       hooks.reset.mutateAsync({
         userId: USER_ID,
         newPassword: "AbcD2345EfgH6789",
-        sendSetupEmail: false,
+        sendPasswordResetEmail: false,
       }),
   ];
   expect(writes).toHaveLength(7);

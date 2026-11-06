@@ -5,8 +5,8 @@ import { createAuth } from "#/infra/auth/auth.factory.ts";
 import { loadConfig } from "#/infra/config/config.loader.ts";
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import { createDb } from "#/infra/db/db.factory.ts";
+import { createEmailSender } from "#/infra/email/email-sender.factory.ts";
 import { createLogger } from "#/infra/log/logger.factory.ts";
-import { createMailer } from "#/infra/mail/mailer.factory.ts";
 import { recordSecurityAudit } from "#/modules/audit-log/services/security-audit.service.ts";
 
 import { app } from "./app.ts";
@@ -51,12 +51,12 @@ if (config.APP_ENV === "development") {
     process.exit(1);
   }
 }
-// One mailer serves the whole process, so the development log provider's lines carry a fixed ID
+// One email sender serves the whole process, so the development log provider's lines carry a fixed ID
 // rather than the request's. They are the delivery, so they ignore LOG_LEVEL.
 const auth = createAuth(
   db,
   config,
-  createMailer(config, createLogger({ ...logOptions, requestId: "mail", level: "info" })),
+  createEmailSender(config, createLogger({ ...logOptions, requestId: "mail", level: "info" })),
   (request, event) => recordSecurityAudit(db, request, event),
 );
 

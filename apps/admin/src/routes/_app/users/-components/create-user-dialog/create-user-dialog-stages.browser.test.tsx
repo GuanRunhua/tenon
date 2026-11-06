@@ -59,7 +59,7 @@ it.each(["roles", "email"] as const)(
           },
         });
       }
-      const failing = stage === "roles" ? "user/setRoles" : "user/sendSetupEmail";
+      const failing = stage === "roles" ? "user/setRoles" : "user/sendWelcomeEmail";
       if (path.endsWith(failing) && !hasFailed) {
         hasFailed = true;
         return Response.json(
@@ -100,7 +100,7 @@ it.each(["roles", "email"] as const)(
       stage === "roles",
     );
     expect(document.body.textContent).toContain("Continue without email");
-    expect(calls.filter((path) => path.endsWith("sendSetupEmail"))).toHaveLength(
+    expect(calls.filter((path) => path.endsWith("sendWelcomeEmail"))).toHaveLength(
       stage === "roles" ? 0 : 1,
     );
     expect(
@@ -126,7 +126,7 @@ it.each(["roles", "email"] as const)(
     expect(calls.filter((path) => path.endsWith("user/setRoles"))).toHaveLength(
       stage === "roles" ? 2 : 1,
     );
-    expect(calls.filter((path) => path.endsWith("user/sendSetupEmail"))).toHaveLength(
+    expect(calls.filter((path) => path.endsWith("user/sendWelcomeEmail"))).toHaveLength(
       stage === "email" ? 2 : 1,
     );
     expect(
@@ -223,7 +223,7 @@ it("can explicitly finish without an unavailable email and cannot create twice s
     if (path.endsWith("signInOptions")) {
       return Response.json({ json: { canResetPassword: true, canUseEmailCode: true } });
     }
-    if (path.endsWith("sendSetupEmail")) {
+    if (path.endsWith("sendWelcomeEmail")) {
       sends++;
       return Response.json(
         {

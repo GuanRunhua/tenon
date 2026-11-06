@@ -20,7 +20,10 @@ export { createUserInputSchema } from "./modules/user/schemas/create-user.schema
 export type { CreateUserInput } from "./modules/user/schemas/create-user.schema.ts";
 export { updateUserInputSchema } from "./modules/user/schemas/update-user.schema.ts";
 export type { UpdateUserInput } from "./modules/user/schemas/update-user.schema.ts";
-export { resetUserPasswordInputSchema } from "./modules/user/schemas/reset-user-password.schema.ts";
+export {
+  resetUserPasswordInputSchema,
+  resetUserPasswordOutputSchema,
+} from "./modules/user/schemas/reset-user-password.schema.ts";
 export type { ResetUserPasswordInput } from "./modules/user/schemas/reset-user-password.schema.ts";
 export { USER_OPERATIONS } from "./modules/user/constants/user-operations.constants.ts";
 export type { UserOperation } from "./modules/user/constants/user-operations.constants.ts";

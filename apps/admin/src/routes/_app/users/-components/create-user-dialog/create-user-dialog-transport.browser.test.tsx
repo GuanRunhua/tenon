@@ -121,7 +121,7 @@ it.each(["roles", "email"] as const)(
           },
         });
       }
-      if (path.endsWith(stage === "roles" ? "user/setRoles" : "user/sendSetupEmail")) {
+      if (path.endsWith(stage === "roles" ? "user/setRoles" : "user/sendWelcomeEmail")) {
         return pending.promise;
       }
       return Response.json({ json: { userId: "019a17e4-3c4b-7000-8000-000000000002" } });
@@ -139,7 +139,7 @@ it.each(["roles", "email"] as const)(
     await expect
       .poll(() =>
         calls.filter((path) =>
-          path.endsWith(stage === "roles" ? "user/setRoles" : "user/sendSetupEmail"),
+          path.endsWith(stage === "roles" ? "user/setRoles" : "user/sendWelcomeEmail"),
         ),
       )
       .toHaveLength(1);
@@ -152,7 +152,7 @@ it.each(["roles", "email"] as const)(
     pending.resolve(Response.json({ json: { userId: "019a17e4-3c4b-7000-8000-000000000002" } }));
     await expect.poll(() => mutation?.state.status).toBe("success");
     expect(acknowledge).not.toHaveBeenCalled();
-    expect(calls.filter((path) => path.endsWith("user/sendSetupEmail"))).toHaveLength(
+    expect(calls.filter((path) => path.endsWith("user/sendWelcomeEmail"))).toHaveLength(
       stage === "roles" ? 0 : 1,
     );
     expect(

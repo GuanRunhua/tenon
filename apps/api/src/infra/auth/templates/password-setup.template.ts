@@ -1,7 +1,7 @@
-import type { MailMessage } from "#/infra/mail/types/mail.types.ts";
+import type { EmailMessage } from "#/infra/email/types/email.types.ts";
 
 // A pending account uses the reset token to choose its first password without emailing a secret.
-export function createPasswordSetupMessage(to: string, url: string): MailMessage {
+export function createPasswordSetupMessage(to: string, url: string): EmailMessage {
   return {
     to,
     subject: "Set your Tenon password",

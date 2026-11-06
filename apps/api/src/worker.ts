@@ -4,9 +4,9 @@ import { Client } from "pg";
 import { createAuth } from "#/infra/auth/auth.factory.ts";
 import { loadConfig } from "#/infra/config/config.loader.ts";
 import { createDb } from "#/infra/db/db.factory.ts";
+import { createEmailSender } from "#/infra/email/email-sender.factory.ts";
 import { createLogger } from "#/infra/log/logger.factory.ts";
 import { getRequestId } from "#/infra/log/utils/request-id.util.ts";
-import { createMailer } from "#/infra/mail/mailer.factory.ts";
 import { recordSecurityAudit } from "#/modules/audit-log/services/security-audit.service.ts";
 import { toTenonException, toPublicError } from "@tenon/exceptions";
 
@@ -43,13 +43,13 @@ export default {
       headers.set("x-request-id", requestId);
       phase = "application";
       // The development log provider's lines are the delivery, so they ignore LOG_LEVEL.
-      const sendMail = createMailer(config, createLogger({ ...logOptions, level: "info" }));
+      const sendEmail = createEmailSender(config, createLogger({ ...logOptions, level: "info" }));
       return await app.fetch(
         new Request(request, { headers }),
         {
           config,
           db,
-          auth: createAuth(db, config, sendMail, (request, event) =>
+          auth: createAuth(db, config, sendEmail, (request, event) =>
             recordSecurityAudit(db, request, event),
           ),
           runtime: "worker",

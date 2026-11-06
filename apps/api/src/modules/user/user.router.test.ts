@@ -35,7 +35,7 @@ const OPERATIONS = [
   "restore",
   "resetPassword",
   "setRoles",
-  "sendSetupEmail",
+  "sendWelcomeEmail",
   "revokeSessions",
 ] as const;
 const TARGET_OPERATIONS = [
@@ -58,7 +58,7 @@ const OPERATION_GRANTS = {
   restore: PERMISSION.USER.DELETE,
   resetPassword: PERMISSION.USER.RESET_PASSWORD,
   setRoles: null,
-  sendSetupEmail: PERMISSION.USER.CREATE,
+  sendWelcomeEmail: PERMISSION.USER.CREATE,
   revokeSessions: PERMISSION.USER.DISABLE,
 } satisfies Record<(typeof OPERATIONS)[number], string | null>;
 let runtime: ReturnType<typeof createTestRuntime>;
@@ -823,11 +823,15 @@ it("sends one usable setup email after resetting an existing account", async () 
     client.user.resetPassword({
       userId: target.id,
       newPassword: NEW_PASSWORD,
-      sendSetupEmail: true,
+      sendPasswordResetEmail: true,
     }),
   ).resolves.toStrictEqual({ userId: target.id });
   expect(await readAudit(requestId)).toMatchObject([
-    { action: "user.resetPassword", outcome: "success" },
+    {
+      action: "user.resetPassword",
+      outcome: "success",
+      details: { passwordResetEmailRequested: true },
+    },
   ]);
   await resetFromMessage(target.email);
 });
@@ -843,7 +847,7 @@ it("preserves a successful credential reset when its post-commit setup-mail SDK 
       operation.client.user.resetPassword({
         userId: target.id,
         newPassword: NEW_PASSWORD,
-        sendSetupEmail: true,
+        sendPasswordResetEmail: true,
       }),
     ).resolves.toStrictEqual({ userId: target.id });
     const credential = await runtime.db.query.accounts.findFirst({
@@ -883,7 +887,7 @@ it("audits unavailable setup-email requests without changing users, credentials 
       operation.client.user.resetPassword({
         userId: target.id,
         newPassword: NEW_PASSWORD,
-        sendSetupEmail: true,
+        sendPasswordResetEmail: true,
       }),
     ).rejects.toMatchObject({ code: "SETUP_EMAIL_UNAVAILABLE" });
     expect(await runtime.db.query.users.findFirst({ where: { id: target.id } })).toStrictEqual(
@@ -1749,6 +1753,12 @@ it("checks replacement and setup-mail state precedence for every target status a
       mailNumber: null,
     },
     {
+      fields: { isPasswordSetupRequired: true, lastSignInAt: new Date() },
+      setCode: null,
+      mailCode: "USER_STATE_CONFLICT",
+      mailNumber: 21002,
+    },
+    {
       fields: { disabledAt: new Date(), isPasswordSetupRequired: true },
       setCode: null,
       mailCode: "SETUP_EMAIL_UNAVAILABLE",
@@ -1761,11 +1771,11 @@ it("checks replacement and setup-mail state precedence for every target status a
       mailNumber: 21002,
     },
   ] as const;
-  expect(states).toHaveLength(4);
+  expect(states).toHaveLength(5);
   for (const isSuperAdmin of [false, true]) {
     for (const state of states) {
       const user = await createTarget({ ...state.fields, isSuperAdmin });
-      for (const operation of ["setRoles", "sendSetupEmail"] as const) {
+      for (const operation of ["setRoles", "sendWelcomeEmail"] as const) {
         const { response, requestId } = await rawUserRequest(
           operation,
           { userId: user.id, ...(operation === "setRoles" ? { roleIds: [] } : {}) },
@@ -1796,7 +1806,7 @@ it("checks replacement and setup-mail state precedence for every target status a
       }
     }
   }
-  for (const operation of ["setRoles", "sendSetupEmail"] as const) {
+  for (const operation of ["setRoles", "sendWelcomeEmail"] as const) {
     const { response, requestId } = await rawUserRequest(
       operation,
       {
@@ -1915,7 +1925,7 @@ it("keeps setup-mail target rejection ahead of provider readiness without writes
     const user = await createTarget(item.fields);
     const before = await runtime.db.query.users.findFirst({ where: { id: user.id } });
     const { response, requestId } = await rawUserRequest(
-      "sendSetupEmail",
+      "sendWelcomeEmail",
       { userId: user.id },
       actors.admin.cookie,
     );
@@ -1928,7 +1938,7 @@ it("keeps setup-mail target rejection ahead of provider readiness without writes
     expect(records).toMatchObject([
       {
         actorId: actors.admin.id,
-        action: "user.sendSetupEmail",
+        action: "user.sendWelcomeEmail",
         targetType: "user",
         targetId: user.id,
         outcome: "failure",
@@ -1950,7 +1960,7 @@ it("creates without mail, then sends one usable setup link through a user.create
   const { client, requestId } = rpc(actors.creator.cookie, mailRuntime);
   const created = await client.user.create({ name: "Mailed member", email, password: PASSWORD });
   const before = Date.now();
-  await expect(client.user.sendSetupEmail({ userId: created.userId })).resolves.toStrictEqual({
+  await expect(client.user.sendWelcomeEmail({ userId: created.userId })).resolves.toStrictEqual({
     userId: created.userId,
   });
   const after = Date.now();
@@ -1963,16 +1973,16 @@ it("creates without mail, then sends one usable setup link through a user.create
   const records = await readAudit(requestId);
   expect(records.map(({ action }) => action).sort()).toStrictEqual([
     "user.create",
-    "user.sendSetupEmail",
+    "user.sendWelcomeEmail",
   ]);
-  expect(records.find(({ action }) => action === "user.sendSetupEmail")?.details).toStrictEqual({
+  expect(records.find(({ action }) => action === "user.sendWelcomeEmail")?.details).toStrictEqual({
     changes: {},
-    setupEmailRequested: true,
+    welcomeEmailRequested: true,
   });
   await resetFromMessage(email);
   const pending = await createTarget({ isPasswordSetupRequired: true });
   const unavailable = await rawUserRequest(
-    "sendSetupEmail",
+    "sendWelcomeEmail",
     { userId: pending.id },
     actors.admin.cookie,
   );
@@ -1990,7 +2000,7 @@ it("reports a post-commit SDK failure once with its cause while preserving the a
   const diagnostics = vi.spyOn(console, "error").mockImplementation(() => {});
   try {
     const { response, requestId } = await rawUserRequest(
-      "sendSetupEmail",
+      "sendWelcomeEmail",
       { userId: user.id },
       actors.admin.cookie,
       mailRuntime,
@@ -1998,7 +2008,7 @@ it("reports a post-commit SDK failure once with its cause while preserving the a
     expect(response.status).toBe(500);
     expect((await readAudit(requestId))[0]).toMatchObject({
       outcome: "success",
-      details: { setupEmailRequested: true, changes: {} },
+      details: { welcomeEmailRequested: true, changes: {} },
     });
     expect(diagnostics).toHaveBeenCalledTimes(1);
     expect(String(diagnostics.mock.calls[0]?.[0])).toContain("Setup SDK diagnostic");

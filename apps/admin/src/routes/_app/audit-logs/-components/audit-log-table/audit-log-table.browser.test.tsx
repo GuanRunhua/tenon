@@ -400,7 +400,8 @@ it("groups every action choice by Sign-in & security, User management and Role m
   await expect.element(menu).toMatchTextContent("Sign-in & security");
   await expect.element(menu).toMatchTextContent("User management");
   await expect.element(menu).toMatchTextContent("Role management");
-  expect(menu.getByRole("menuitemcheckbox").elements()).toHaveLength(28);
+  expect(menu.getByRole("menuitemcheckbox").elements()).toHaveLength(29);
+  await expect.element(menu).toMatchTextContent("Send welcome email");
   await expect.element(menu).toMatchTextContent("Enable two-factor authentication");
   await expect.element(menu).toMatchTextContent("Disable two-factor authentication");
   await expect.element(menu).toMatchTextContent("Regenerate backup codes");

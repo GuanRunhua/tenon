@@ -8,7 +8,7 @@ import { tryGetContext } from "hono/context-storage";
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import type { Db } from "#/infra/db/db.factory.ts";
 import * as schema from "#/infra/db/schema/auth.table.ts";
-import type { SendMail } from "#/infra/mail/types/mail.types.ts";
+import type { SendEmail } from "#/infra/email/types/email.types.ts";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@tenon/contracts";
 import { USER_STATUS } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
@@ -33,11 +33,11 @@ async function readAccountState(db: Db, userId: string) {
   return user ? getAccountState(user) : USER_STATUS.DELETED;
 }
 
-// Without sendMail no reset link can be requested; one issued earlier works until it expires.
+// Without sendEmail no reset link can be requested; one issued earlier works until it expires.
 export function createAuth(
   db: Db,
   config: Config,
-  sendMail: SendMail | undefined,
+  sendEmail: SendEmail | undefined,
   recordSecurityAudit?: RecordSecurityAudit,
 ) {
   return betterAuth({
@@ -51,7 +51,7 @@ export function createAuth(
       disableSignUp: true,
       minPasswordLength: PASSWORD_MIN_LENGTH,
       maxPasswordLength: PASSWORD_MAX_LENGTH,
-      ...(sendMail && {
+      ...(sendEmail && {
         // Disabled and soft-deleted accounts get the same response as any other request, but
         // no message. Better Auth still stores a token for them that is never delivered.
         sendResetPassword: async ({ user, url }) => {
@@ -63,7 +63,7 @@ export function createAuth(
             state === USER_STATUS.PASSWORD_SETUP_REQUIRED
               ? createPasswordSetupMessage
               : createPasswordResetMessage;
-          await sendMail(createMessage(user.email, url));
+          await sendEmail(createMessage(user.email, url));
         },
       }),
       // Kept without a provider too: a link issued before the provider was removed still resets
@@ -139,11 +139,11 @@ export function createAuth(
       admin(),
       twoFactor({
         backupCodeOptions: { amount: 10 },
-        ...(sendMail && {
+        ...(sendEmail && {
           otpOptions: {
             storeOTP: "hashed",
             sendOTP: async ({ user, otp }) => {
-              await sendMail(createTwoFactorCodeMessage(user.email, otp));
+              await sendEmail(createTwoFactorCodeMessage(user.email, otp));
             },
           },
         }),

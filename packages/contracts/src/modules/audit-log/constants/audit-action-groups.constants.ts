@@ -26,6 +26,7 @@ export const AUDIT_ACTION_GROUPS = {
     "user.resetPassword",
     "user.setRoles",
     "user.sendSetupEmail",
+    "user.sendWelcomeEmail",
     "user.revokeSessions",
   ],
   role: [
