@@ -55,7 +55,7 @@ Apply when changing `useTenonForm`, the per-form feedback runtime (`utils/server
 
 - Re-render tests changing `onSubmitMeta` and `errorFields`, through both Form submit and `useTenonFormFeedback.submit`. They must fail when the options are frozen at the first render.
 - A resolver binding lands on the field it names, an edit retires it, and an `undefined` result stays at form level (`server-feedback.util.test.ts`).
-- Falsifiable type negatives in `hooks/use-tenon-form.test.tsx` (each fails without its directive), plus the emitted-declaration consumer.
+- Falsifiable type negatives in `hooks/use-tenon-form.browser.test.tsx` (each fails without its directive), plus the emitted-declaration consumer.
 - Draft notification tests assert a revision advance or subscribed workflow eligibility after each real source mutation/retirement, not only `hasAnyDraft()` (which directly reads the probe and can hide missing notifications). Cover numeric reversion then unfinished text, popup-only Time/DateTime changes, every Tag Escape/Clear/blur/pagehide/hidden/reset route, binding replacement, two Forms and StrictMode without metadata-driven revision loops.
 - Mounted lifecycle cases:
   - stale attempt after a newer attempt, reset or unmount;

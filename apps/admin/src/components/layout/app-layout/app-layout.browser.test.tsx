@@ -74,7 +74,12 @@ async function mountFrame(layout: Partial<LayoutPreferences> = {}, extraMenus = 
   const home = createRoute({
     getParentRoute: () => app,
     path: "/",
-    component: () => <h1>Frame page</h1>,
+    component: () => (
+      <>
+        <h1>Frame page</h1>
+        <div aria-hidden="true" style={{ height: 1600 }} />
+      </>
+    ),
     staticData: { title: "navigation.home", nav: { icon: RiHome5Line, group: "home", order: 0 } },
   });
   const users = createRoute({
@@ -186,8 +191,13 @@ it.each(["vertical", "vertical-mix", "top-hybrid-sidebar-first"] as const)(
     }
     expect(sidebar.getAttribute("data-state")).toBe("collapsed");
     await expect.element(last).not.toBeInViewport();
+    const owner = document.querySelector('[data-scroll-restoration-id="main-content"]');
+    const pageOffset = owner?.scrollTop;
+    expect(owner).not.toBeNull();
+    expect(owner?.scrollHeight).toBeGreaterThan(owner?.clientHeight ?? 0);
     await userEvent.wheel(menu, { delta: { y: 2000 } });
     await expect.element(last).toBeInViewport({ ratio: 1 });
     expect(menu.scrollTop).toBeGreaterThan(0);
+    expect(owner?.scrollTop).toBe(pageOffset);
   },
 );

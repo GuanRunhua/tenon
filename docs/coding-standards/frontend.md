@@ -75,7 +75,7 @@ For example, a toolbar search uses a plain Input with an accessible name; a cond
 - Repaint a state bar drawn by a pseudo-element's background in forced-colours mode, which drops that fill: set `forced-color-adjust: none` on it and use a system colour.
 - Pad a fixed-height bar through `box-sizing: content-box` rather than recomputing its height, so its contents keep their size.
 - Give a full-row `<button>` an explicit width and start-aligned text: a button shrinks to fit even with `display: flex`, so `justify-content: space-between` has no room.
-- Leave a list unlabelled when its items form an `aria-describedby` description: a labelled element contributes its `aria-label` instead of its content. jsdom does not compute this, so assert the absent label.
+- Leave a list unlabelled when its items form an `aria-describedby` description: a labelled element contributes its `aria-label` instead of its content. Assert the resulting accessible description in the browser.
 - Keep labels at their final width inside a width-animated container and let the container clip them: labels that wrap reflow through the whole transition.
 - Match each animation variant's specificity in reduced-motion overrides: a single-class `animation: none` leaves an attribute variant's animation active. Check computed animation, opacity and transform under the real media query.
 - Check a state's look in the computed style rather than the class list: unlayered rules beat utility layers, and equal-specificity variants resolve by compiled order.

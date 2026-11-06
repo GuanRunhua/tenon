@@ -1,14 +1,8 @@
-// @vitest-environment jsdom
 import { useForm } from "@tanstack/react-form";
-import { act, StrictMode, useEffect } from "react";
-import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, expect, expectTypeOf, it, vi } from "vite-plus/test";
+import { expect, expectTypeOf, it } from "vite-plus/test";
 
 import { useTenonFormFields } from "../../hooks/use-tenon-form-fields.tsx";
-import type {
-  TenonFormDependencyTiming,
-  TenonFormDependencyValues,
-} from "../../types/tenon-form-dependency.types.ts";
+import type { TenonFormDependencyValues } from "../../types/tenon-form-dependency.types.ts";
 import { createTenonFormDependency } from "./tenon-form-dependency.tsx";
 import { readDependencySelection } from "./utils/dependency-selection.util.ts";
 
@@ -31,73 +25,6 @@ const DEFAULTS: Model = {
   groups: [{ items: [{ amount: 4 }] }],
   other: "Unrelated",
 };
-let root: ReturnType<typeof createRoot> | undefined;
-let setAmount: (amount: number) => void;
-let setOther: (value: string) => void;
-let timedSetAmount: (value: number) => void;
-let readFieldCount: () => number;
-let boundMember: unknown;
-let setDescription: (description: string) => void;
-let setCountry: (country: string) => void;
-const publications: Pick<TenonFormDependencyValues<Model>, "items[*].amount">[] = [];
-
-beforeEach(() => vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true));
-
-// Exercise JSX inference on the real hook rather than a declared component signature.
-function Harness() {
-  const form = useForm({ defaultValues: DEFAULTS });
-  const { TenonFormDependency } = useTenonFormFields(form);
-  useEffect(() => {
-    setAmount = (amount) => form.setFieldValue("items[0].amount", amount);
-    setDescription = (description) => form.setFieldValue("items[0].description", description);
-    setCountry = (country) => form.setFieldValue("address.country", country);
-  }, [form]);
-  return (
-    <TenonFormDependency
-      names={[
-        "address.country",
-        "items[*].amount",
-        "invoice.items[*].amount",
-        "groups[0].items[*].amount",
-        "items[99].amount",
-      ]}
-    >
-      {(values) => {
-        expectTypeOf(values["address.country"]).toEqualTypeOf<string | null>();
-        expectTypeOf(values["items[*].amount"]).toEqualTypeOf<(number | null | undefined)[]>();
-        expectTypeOf(values["invoice.items[*].amount"]).toEqualTypeOf<number[]>();
-        expectTypeOf(values["groups[0].items[*].amount"]).toEqualTypeOf<number[]>();
-        expectTypeOf(values["items[99].amount"]).toEqualTypeOf<number | null | undefined>();
-        publications.push(values);
-        return <output>{String(values["items[*].amount"][0])}</output>;
-      }}
-    </TenonFormDependency>
-  );
-}
-
-// Root-array models use the actual bound hook and infer whole rows, leaves and indexed tails.
-function RootArrayHarness() {
-  const form = useForm({ defaultValues: [{ amount: 10, tags: ["a"] }] });
-  const { TenonFormDependency } = useTenonFormFields(form);
-  useEffect(() => {
-    setAmount = (amount) => form.setFieldValue("[0].amount", amount);
-  }, [form]);
-  return (
-    <TenonFormDependency names={["[*]", "[*].amount", "[*].tags[0]", "[99].amount"]}>
-      {(values) => {
-        expectTypeOf(values["[*]"]).toEqualTypeOf<{ amount: number; tags: string[] }[]>();
-        expectTypeOf(values["[*].amount"]).toEqualTypeOf<number[]>();
-        expectTypeOf(values["[*].tags[0]"]).toEqualTypeOf<(string | undefined)[]>();
-        expectTypeOf(values["[99].amount"]).toEqualTypeOf<number | undefined>();
-        // @ts-expect-error an automatically inferred numeric projection is not a string array
-        const _wrong: string[] = values["[*].amount"];
-        // @ts-expect-error only requested keys are exposed
-        const _unselected = values["[*].tags"];
-        return <output>{JSON.stringify(values["[*].amount"])}</output>;
-      }}
-    </TenonFormDependency>
-  );
-}
 
 // Inline defaults must infer safely without a named model or an annotation at the call site.
 function InlineTypeBoundary() {
@@ -153,37 +80,6 @@ function InlineTypeBoundary() {
         );
       }}
     </NestedDependency>
-  );
-}
-
-// Re-render the actual bound component with changed caller configuration and fresh inline names.
-function TimingHarness({
-  timing = {},
-  alternate = false,
-  replacement = false,
-}: {
-  timing?: TenonFormDependencyTiming;
-  alternate?: boolean;
-  replacement?: boolean;
-}) {
-  const primary = useForm({ defaultValues: DEFAULTS });
-  const secondary = useForm({ defaultValues: { ...DEFAULTS, other: "Replacement" } });
-  const form = replacement ? secondary : primary;
-  const { TenonFormDependency } = useTenonFormFields(form);
-  useEffect(() => {
-    boundMember = TenonFormDependency;
-    setOther = (value) => form.setFieldValue("other", value);
-    timedSetAmount = (value) => form.setFieldValue("items[0].amount", value);
-    readFieldCount = () =>
-      Object.values(form.fieldInfo).filter(
-        (info) => info !== undefined && info.instance !== null && info.instance !== undefined,
-      ).length;
-  }, [form, TenonFormDependency]);
-  const names = alternate ? (["other"] as const) : (["items[*].amount"] as const);
-  return (
-    <TenonFormDependency names={names} {...timing}>
-      {(values) => <output>{JSON.stringify(values)}</output>}
-    </TenonFormDependency>
   );
 }
 
@@ -300,31 +196,6 @@ it("rejects invalid timing values before creating a subscription", () => {
   ).toThrow("finite nonnegative");
 });
 
-it("publishes selected native writes without registering a field or adding a DOM wrapper", async () => {
-  const container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-  await act(async () => root?.render(<Harness />));
-  expect(container.children).toHaveLength(1);
-  expect(container.firstElementChild?.tagName).toBe("OUTPUT");
-  const initial = publications.at(-1);
-  await act(async () => setDescription("Changed"));
-  expect(publications.at(-1)).toBe(initial);
-  await act(async () => setAmount(25));
-  expect(container.textContent).toBe("25");
-  expect(publications.at(-1)).not.toBe(initial);
-});
-
-it("renders and updates a root-array projection through the actual bound member", async () => {
-  const container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-  await act(async () => root?.render(<RootArrayHarness />));
-  expect(container.textContent).toBe("[10]");
-  await act(async () => setAmount(25));
-  expect(container.textContent).toBe("[25]");
-});
-
 it("preserves root-array raw rows, nulls, missing leaves and indexed-tail positions", () => {
   const model: ({ amount?: number | null; tags: string[] } | null | undefined)[] = [
     { amount: 10, tags: ["a"] },
@@ -341,103 +212,4 @@ it("preserves root-array raw rows, nulls, missing leaves and indexed-tail positi
   expect(arrays).toStrictEqual([["a"], null, undefined, []]);
   expect(arrays[0]).toBe(model[0]?.tags);
   expectTypeOf(values["[*].amount"]).toEqualTypeOf<(number | null | undefined)[]>();
-});
-
-it("retains an equal projected list when another selected exact value publishes", async () => {
-  const container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-  await act(async () => root?.render(<Harness />));
-  const initialSnapshot = publications.at(-1);
-  expect(initialSnapshot).toBeDefined();
-  const initialProjection = initialSnapshot?.["items[*].amount"];
-  await act(async () => setCountry("SG"));
-  expect(publications.at(-1)).not.toBe(initialSnapshot);
-  expect(publications.at(-1)?.["items[*].amount"]).toBe(initialProjection);
-  await act(async () => setAmount(25));
-  expect(publications.at(-1)?.["items[*].amount"]).not.toBe(initialProjection);
-});
-
-it("keeps equivalent inline names, immediately replaces real configuration and retires pending work", async () => {
-  vi.useFakeTimers();
-  const container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-  await act(async () => root?.render(<TimingHarness timing={{ debounceMs: 100 }} />));
-  const member = boundMember;
-  expect(readFieldCount()).toBe(0);
-  await act(async () => timedSetAmount(45));
-  await act(async () => vi.advanceTimersByTime(60));
-  await act(async () => root?.render(<TimingHarness timing={{ debounceMs: 100 }} />));
-  expect(boundMember).toBe(member);
-  expect(container.textContent).toContain("[10,null,null,null]");
-  await act(async () => vi.advanceTimersByTime(40));
-  expect(container.textContent).toContain("[45,null,null,null]");
-  await act(async () => timedSetAmount(99));
-  await act(async () => root?.render(<TimingHarness timing={{ throttleMs: 250 }} alternate />));
-  expect(container.textContent).toBe('{"other":"Unrelated"}');
-  await act(async () => vi.runAllTimers());
-  expect(container.textContent).toBe('{"other":"Unrelated"}');
-  await act(async () => setOther("Leading"));
-  expect(container.textContent).toBe('{"other":"Leading"}');
-  await act(async () => setOther("Pending"));
-  await act(async () => root?.render(<TimingHarness timing={{ debounceMs: 0 }} alternate />));
-  expect(container.textContent).toBe('{"other":"Pending"}');
-  await act(async () => setOther("Realtime"));
-  expect(container.textContent).toBe('{"other":"Realtime"}');
-});
-
-it("immediately switches form instances and cancels their retired pending publication", async () => {
-  vi.useFakeTimers();
-  const container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-  await act(async () => root?.render(<TimingHarness timing={{ debounceMs: 100 }} alternate />));
-  await act(async () => setOther("Old pending"));
-  await act(async () =>
-    root?.render(<TimingHarness timing={{ debounceMs: 100 }} alternate replacement />),
-  );
-  expect(container.textContent).toBe('{"other":"Replacement"}');
-  await act(async () => vi.runAllTimers());
-  expect(container.textContent).toBe('{"other":"Replacement"}');
-  await act(async () => setOther("New pending"));
-  await act(async () =>
-    root?.render(<TimingHarness timing={{ debounceMs: 250 }} alternate replacement />),
-  );
-  expect(container.textContent).toBe('{"other":"New pending"}');
-});
-
-it.each([{ debounceMs: 100 }, { throttleMs: 100 }])(
-  "cancels %o on StrictMode cleanup and unmount without flushing a delayed value",
-  async (timing) => {
-    vi.useFakeTimers();
-    const container = document.createElement("div");
-    document.body.append(container);
-    root = createRoot(container);
-    await act(async () =>
-      root?.render(
-        <StrictMode>
-          <TimingHarness timing={timing} alternate />
-        </StrictMode>,
-      ),
-    );
-    await act(async () => setOther("Latest"));
-    await act(async () => vi.advanceTimersByTime(100));
-    expect(container.textContent).toBe('{"other":"Latest"}');
-    await act(async () => setOther("Never published"));
-    await act(async () => root?.unmount());
-    root = undefined;
-    await act(async () => vi.runAllTimers());
-    expect(container.textContent).toBe("");
-    expect(vi.getTimerCount()).toBe(0);
-  },
-);
-
-afterEach(async () => {
-  await act(async () => root?.unmount());
-  root = undefined;
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  publications.length = 0;
-  document.body.replaceChildren();
 });

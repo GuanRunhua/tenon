@@ -159,6 +159,8 @@ export function useColumnSizing(
       setResizing(idle);
       setLiveSizes(undefined);
       setLiveResized(undefined);
+      // A removed touch handle cannot bubble its cancel to TanStack's document listeners.
+      document.dispatchEvent(new Event("touchcancel"));
     }
     if (!resizingRef.current.isResizingColumn) {
       sizesRef.current = settings.value.sizes;

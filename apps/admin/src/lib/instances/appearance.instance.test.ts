@@ -125,6 +125,15 @@ it("uses light/default fallback under storage/media denial and keeps cache conte
   expect(cached.css).toStrictEqual(DEFAULT_BRAND_COLORS.css);
 });
 
+it("starts and stops system-mode observation without a listener under media denial", async () => {
+  const { store, listeners } = await createBrowserStore(null, true, true);
+  store.initializePreferences();
+  const stop = store.observeSystemTheme();
+  expect(listeners.size).toBe(0);
+  expect(stop).not.toThrow();
+  expect(store.getAppearanceSnapshot().isDark).toBe(false);
+});
+
 it("observes system mode at one root and cleans up without changing the raw choice", async () => {
   const { store, listeners, media } = await createBrowserStore();
   store.initializePreferences();

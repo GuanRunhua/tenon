@@ -1,0 +1,261 @@
+import { afterEach, expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+
+import {
+  cleanupUserDialogs,
+  renderDialogs,
+  userDialogs,
+  openCreateDialog,
+  button,
+  nameInput,
+  emailInput,
+  passwordInput,
+  mailChoice,
+} from "#test/user-dialogs.tsx";
+import { TENON_ERRORS } from "@tenon/exceptions";
+afterEach(cleanupUserDialogs);
+const ROLE_ID = "019a17e4-3c4b-7000-8000-000000000010";
+// Fetch supports three native input forms; inspect their addresses without coercing request objects.
+function requestPath(value: Parameters<typeof fetch>[0]) {
+  if (typeof value === "string") {
+    return value;
+  }
+  return value instanceof URL ? value.href : value.url;
+}
+it.each(["roles", "email"] as const)(
+  "retries a rejected %s stage without repeating known creation or acknowledged assignment",
+  async (stage) => {
+    await renderDialogs(true);
+    let hasFailed = false;
+    const calls: string[] = [];
+    const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, _options) => {
+      const path = requestPath(url);
+      calls.push(path);
+      if (path.endsWith("signInOptions")) {
+        return Response.json({ json: { canResetPassword: true, canUseEmailCode: true } });
+      }
+      if (path.endsWith("role/list")) {
+        return Response.json({
+          json: {
+            items: [
+              {
+                id: ROLE_ID,
+                key: "editors",
+                name: { en: "Editors" },
+                status: "active",
+                permissions: [],
+                memberCount: 0,
+                createdAt: "2026-10-01T00:00:00Z",
+              },
+            ],
+            pagination: {
+              page: 1,
+              pageSize: 20,
+              total: 1,
+              pageCount: 1,
+              hasNextPage: false,
+              hasPreviousPage: false,
+            },
+          },
+        });
+      }
+      const failing = stage === "roles" ? "user/setRoles" : "user/sendSetupEmail";
+      if (path.endsWith(failing) && !hasFailed) {
+        hasFailed = true;
+        return Response.json(
+          {
+            json: {
+              defined: true,
+              code: "USER_STATE_CONFLICT",
+              message: "Conflict",
+              data: { tenon: TENON_ERRORS.USER_STATE_CONFLICT },
+            },
+          },
+          { status: 409 },
+        );
+      }
+      return Response.json({ json: { userId: "019a17e4-3c4b-7000-8000-000000000002" } });
+    });
+    const acknowledge = vi.fn<() => void>();
+    void openCreateDialog({ onViewDeleted() {}, onAcknowledged: acknowledge });
+    await expect.element(page.getByRole("dialog")).toBeVisible();
+    await userEvent.fill(nameInput, "New Person");
+    await userEvent.fill(emailInput, "new@example.test");
+    await userEvent.fill(passwordInput, "AbcD2345EfgH6789");
+    await expect.poll(() => page.getByRole("checkbox", { name: /Editors/ }).query()).not.toBeNull();
+    await userEvent.click(page.getByRole("checkbox", { name: /Editors/ }));
+    await userEvent.click(mailChoice);
+    const submit = button("Create user").element();
+    await userEvent.click(submit);
+    await expect.poll(() => hasFailed).toBe(true);
+    await expect.element(submit).toHaveAttribute("aria-busy", "false");
+    await expect.poll(() => document.body.textContent).toContain("Retry remaining steps");
+    expect(acknowledge).not.toHaveBeenCalled();
+    // The identity locks, Generate included; only what stays unfinished keeps its skip.
+    for (const control of [nameInput, emailInput, passwordInput]) {
+      await expect.element(control).toBeDisabled();
+    }
+    await expect.element(button("Generate")).toBeDisabled();
+    expect(document.body.textContent?.includes("Continue without assigning roles")).toBe(
+      stage === "roles",
+    );
+    expect(document.body.textContent).toContain("Continue without email");
+    expect(calls.filter((path) => path.endsWith("sendSetupEmail"))).toHaveLength(
+      stage === "roles" ? 0 : 1,
+    );
+    expect(
+      page
+        .getByRole("checkbox", { name: /Editors/ })
+        .query()
+        ?.getAttribute("aria-disabled") === "true",
+    ).toBe(stage === "email");
+    const createBody = request.mock.calls.find(([url]) =>
+      requestPath(url).endsWith("user/create"),
+    )?.[1]?.body;
+    if (typeof createBody !== "string") {
+      throw new Error("Expected serialized creation input");
+    }
+    expect(JSON.parse(createBody).json).toStrictEqual({
+      name: "New Person",
+      email: "new@example.test",
+      password: "AbcD2345EfgH6789",
+    });
+    await userEvent.click(button("Retry remaining steps"));
+    await expect.poll(() => acknowledge).toHaveBeenCalledOnce();
+    expect(calls.filter((path) => path.endsWith("user/create"))).toHaveLength(1);
+    expect(calls.filter((path) => path.endsWith("user/setRoles"))).toHaveLength(
+      stage === "roles" ? 2 : 1,
+    );
+    expect(calls.filter((path) => path.endsWith("user/sendSetupEmail"))).toHaveLength(
+      stage === "email" ? 2 : 1,
+    );
+    expect(
+      JSON.stringify(
+        userDialogs.cache
+          ?.getMutationCache()
+          .getAll()
+          .map((mutation) => mutation.state),
+      ),
+    ).not.toContain("AbcD2345EfgH6789");
+    request.mockRestore();
+  },
+);
+
+it("skips an unfinished role stage on request, finishing without another write or a claim", async () => {
+  await renderDialogs(true);
+  const calls: string[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+    const path = requestPath(url);
+    calls.push(path);
+    if (path.endsWith("signInOptions")) {
+      return Response.json({ json: { canResetPassword: true, canUseEmailCode: true } });
+    }
+    if (path.endsWith("role/list")) {
+      return Response.json({
+        json: {
+          items: [
+            {
+              id: ROLE_ID,
+              key: "editors",
+              name: { en: "Editors" },
+              status: "active",
+              permissions: [],
+              memberCount: 0,
+              createdAt: "2026-10-01T00:00:00Z",
+            },
+          ],
+          pagination: {
+            page: 1,
+            pageSize: 20,
+            total: 1,
+            pageCount: 1,
+            hasNextPage: false,
+            hasPreviousPage: false,
+          },
+        },
+      });
+    }
+    if (path.endsWith("user/setRoles")) {
+      return Response.json(
+        {
+          json: {
+            defined: true,
+            code: "USER_STATE_CONFLICT",
+            message: "Conflict",
+            data: { tenon: TENON_ERRORS.USER_STATE_CONFLICT },
+          },
+        },
+        { status: 409 },
+      );
+    }
+    return Response.json({ json: { userId: "019a17e4-3c4b-7000-8000-000000000002" } });
+  });
+  const acknowledge = vi.fn<() => void>();
+  void openCreateDialog({ onViewDeleted() {}, onAcknowledged: acknowledge });
+  await expect.element(page.getByRole("dialog")).toBeVisible();
+  await userEvent.fill(nameInput, "New Person");
+  await userEvent.fill(emailInput, "new@example.test");
+  await userEvent.fill(passwordInput, "AbcD2345EfgH6789");
+  await expect.poll(() => page.getByRole("checkbox", { name: /Editors/ }).query()).not.toBeNull();
+  await userEvent.click(page.getByRole("checkbox", { name: /Editors/ }));
+  await userEvent.click(button("Create user"));
+  await expect.poll(() => document.body.textContent).toContain("Continue without assigning roles");
+  expect(document.body.textContent).toContain("Role assignment not confirmed.");
+  await userEvent.click(button("Continue without assigning roles"));
+  await expect
+    .poll(() => document.body.textContent)
+    .not.toContain("Continue without assigning roles");
+  await userEvent.click(button("Retry remaining steps"));
+  await expect.poll(() => acknowledge).toHaveBeenCalledOnce();
+  expect(calls.filter((path) => path.endsWith("user/create"))).toHaveLength(1);
+  expect(calls.filter((path) => path.endsWith("user/setRoles"))).toHaveLength(1);
+  expect(document.body.textContent).not.toContain("Role assignment confirmed.");
+  expect(document.body.textContent).toContain("AbcD 2345 EfgH 6789");
+});
+
+it("can explicitly finish without an unavailable email and cannot create twice synchronously", async () => {
+  await renderDialogs();
+  let sends = 0;
+  const calls: string[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+    const path = requestPath(url);
+    calls.push(path);
+    if (path.endsWith("signInOptions")) {
+      return Response.json({ json: { canResetPassword: true, canUseEmailCode: true } });
+    }
+    if (path.endsWith("sendSetupEmail")) {
+      sends++;
+      return Response.json(
+        {
+          json: {
+            defined: true,
+            code: "SETUP_EMAIL_UNAVAILABLE",
+            message: "Unavailable",
+            data: { tenon: TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE },
+          },
+        },
+        { status: 409 },
+      );
+    }
+    return Response.json({ json: { userId: "019a17e4-3c4b-7000-8000-000000000002" } });
+  });
+  const acknowledge = vi.fn<() => void>();
+  void openCreateDialog({ onViewDeleted() {}, onAcknowledged: acknowledge });
+  await expect.element(page.getByRole("dialog")).toBeVisible();
+  await userEvent.fill(nameInput, "New Person");
+  await userEvent.fill(emailInput, "new@example.test");
+  await userEvent.fill(passwordInput, "AbcD2345EfgH6789");
+  await userEvent.click(mailChoice);
+  await userEvent.dblClick(button("Create user"));
+  await expect.poll(() => document.body.textContent).toContain("Continue without email");
+  expect(acknowledge).not.toHaveBeenCalled();
+  expect(document.body.textContent).not.toContain("Role assignment confirmed.");
+  await userEvent.click(button("Continue without email"));
+  await userEvent.click(button("Retry remaining steps"));
+  await expect.poll(() => acknowledge).toHaveBeenCalledOnce();
+  expect(calls.filter((path) => path.endsWith("user/create"))).toHaveLength(1);
+  expect(calls.filter((path) => path.endsWith("role/list"))).toHaveLength(0);
+  expect(calls.filter((path) => path.endsWith("setRoles"))).toHaveLength(0);
+  expect(sends).toBe(1);
+  expect(document.body.textContent).not.toContain("is on its way");
+});

@@ -1201,7 +1201,8 @@ it("reveals a first or later page's loading after Loading's delay, and a Retry's
   await expect.poll(statusText).toBe(i18n.t("form.searching"));
   expect(spinner()).toBeFalsy();
   expect(isShown(await waitForElement(spinner))).toBe(true);
-  expect(roles.searches()).toStrictEqual(["", "", "edi"]);
+  // Query starts the settled search's read in an effect after the commit that shows its spinner.
+  await expect.poll(roles.searches).toStrictEqual(["", "", "edi"]);
   expect(statusText()).toBe(i18n.t("form.searching"));
   roles.answer();
   await expect.poll(optionTexts).toStrictEqual(["Editor"]);

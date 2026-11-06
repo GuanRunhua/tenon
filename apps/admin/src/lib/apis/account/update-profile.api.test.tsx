@@ -11,7 +11,7 @@ import { getCachedAccount, leaveSession, meQueryOptions, setCachedAccount } from
 import { useUpdatePreferences } from "./update-preferences.api.ts";
 import { useUpdateProfile } from "./update-profile.api.ts";
 
-// jsdom-free tests cannot navigate; observe the session end's page load at its helper.
+// Node tests cannot navigate; observe the session end's page load at its helper.
 const { startPageLoad } = vi.hoisted(() => ({ startPageLoad: vi.fn<(href: string) => void>() }));
 vi.mock("#/lib/utils/page-load.util.ts", () => ({ startPageLoad }));
 

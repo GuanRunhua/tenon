@@ -7,6 +7,7 @@ import {
   buildBarDefinition,
   buildDonutDefinition,
   buildLineDefinition,
+  getSeriesColors,
 } from "./chart-definition.util.ts";
 import type { ChartDatum } from "./chart-definition.util.ts";
 
@@ -104,4 +105,26 @@ it("shows a donut slice's localized name while its key keeps the color", () => {
     color: "var(--chart-2)",
     rows: [{ label: "y", value: "21" }],
   });
+});
+
+it("colours toned series by role and the others by declared order, whatever the data holds", () => {
+  const colors = getSeriesColors([
+    { key: "ok", label: "OK", tone: "positive" },
+    { key: "web", label: "Web" },
+    { key: "api", label: "API" },
+    { key: "mobile", label: "Mobile" },
+    { key: "pending", label: "Pending", tone: "neutral" },
+  ]);
+  expect(Object.fromEntries(colors)).toStrictEqual({
+    ok: "var(--success)",
+    web: "var(--chart-1)",
+    api: "var(--chart-2)",
+    mobile: "var(--chart-3)",
+    pending: "var(--muted-foreground)",
+  });
+  // A sixth categorical series wraps to the first slot.
+  const many = getSeriesColors(
+    ["a", "b", "c", "d", "e", "f"].map((key) => ({ key, label: key.toUpperCase() })),
+  );
+  expect(many.get("f")).toBe("var(--chart-1)");
 });

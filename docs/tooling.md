@@ -61,15 +61,14 @@ Route test/spec placement uses the dependency-free [route-tests lint plugin](../
 
 ### Admin test projects
 
-`apps/admin/vite.config.ts` splits Admin tests into three Vitest projects that extend the workspace defaults. Each test file's name or header decides its project, so moving a test is a rename or a one-line edit:
+`apps/admin/vite.config.ts` splits Admin tests into two Vitest projects that extend the workspace defaults. Each test file's name decides its project:
 
 | Project | Environment | A test file lands here when |
 | --- | --- | --- |
 | `browser` | Vitest Browser Mode in headless Chromium, through `@vitest/browser-playwright` | its name ends in `.browser.test.ts` or `.browser.test.tsx` |
-| `jsdom` | jsdom | it has a `// @vitest-environment jsdom` line |
-| `logic` | Node | neither |
+| `logic` | Node | every other `*.test.ts` or `*.test.tsx` file |
 
-The configuration reads each file's header when it loads. Select one project with `--project <name>`.
+Select one project with `--project <name>`. To debug a browser test with Chromium visible, run `pnpm --filter admin exec vp test run --maxWorkers=4 --project browser --browser.headless=false <path-inside-package>`.
 
 - Admin tests, and therefore root `pnpm check`, need Playwright's Chromium: run `pnpm --filter admin exec playwright install chromium` once per machine and after a `playwright` upgrade. It downloads about 300 MB (Chrome for Testing and its headless shell) into Playwright's per-user cache.
 - The `browser` project loads the Tailwind plugin and `src/styles.css`, so layout, visibility and animation delays are the ones users get. Playwright emulates `reducedMotion: "reduce"`, but `tw-animate-css` animations still run, so wait for the condition after opening or closing a popup. Its `actionTimeout` of 5s makes an action on a missing or hidden element fail then, instead of at the test timeout.

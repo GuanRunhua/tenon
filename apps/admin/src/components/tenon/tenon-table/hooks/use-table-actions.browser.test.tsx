@@ -1,0 +1,286 @@
+import NiceModal from "@ebay/nice-modal-react";
+import { useEffect } from "react";
+import { I18nextProvider } from "react-i18next";
+import { afterEach, expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+import { render } from "vitest-browser-react";
+
+import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover.tsx";
+import { toast } from "#/components/ui/toast.tsx";
+import { createI18n } from "#/lib/factories/i18n.factory.ts";
+import { message } from "#/lib/instances/message.instance.ts";
+import { TenonCommunicationException } from "@tenon/exceptions";
+
+import { useTableActions } from "./use-table-actions.ts";
+import type { TableDialogProps } from "./use-table-actions.ts";
+
+const i18n = createI18n();
+type Query = Parameters<typeof useTableActions>[0]["query"];
+// Which row trigger the table currently renders; a new key is a replacement element.
+type Trigger = "original" | "replacement" | "none";
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+const trigger = page.getByRole("button", { name: "Actions" });
+const other = page.getByRole("button", { name: "Another action" });
+
+// Mount the hook through its production Provider and observe only public state/actions.
+async function mountActions() {
+  let current: ReturnType<typeof useTableActions> | undefined;
+  let query: Query = {
+    data: { items: [{ id: "one" }] },
+    isSuccess: true,
+    isPlaceholderData: false,
+  };
+  let shown: Trigger = "original";
+  function Consumer(props: { query: Query; trigger: Trigger }) {
+    const actions = useTableActions({ query: props.query });
+    useEffect(() => {
+      current = actions;
+    });
+    return (
+      <>
+        <div tabIndex={-1} data-testid="table" ref={(element) => actions.registerTable(element)}>
+          {props.trigger !== "none" && (
+            <button key={props.trigger} type="button" data-row-action-id="one">
+              Actions
+            </button>
+          )}
+        </div>
+        <button type="button">Another action</button>
+      </>
+    );
+  }
+  const view = () => (
+    <I18nextProvider i18n={i18n}>
+      <NiceModal.Provider>
+        <Consumer query={query} trigger={shown} />
+      </NiceModal.Provider>
+    </I18nextProvider>
+  );
+  const screen = await render(view());
+  return {
+    screen,
+    table: () => screen.getByTestId("table").element(),
+    actions: () => {
+      if (!current) {
+        throw new Error("Expected actions");
+      }
+      return current;
+    },
+    // A Query commit replaces the table's data, its rendered row triggers, or both.
+    update: async (next: { query?: Query; trigger?: Trigger }) => {
+      query = next.query ?? query;
+      shown = next.trigger ?? shown;
+      await screen.rerender(view());
+    },
+  };
+}
+
+it("keeps actions stable and guards a pending write until success, then flashes and returns focus", async () => {
+  const fixture = await mountActions();
+  const original = fixture.actions();
+  await fixture.update({
+    query: { data: { items: [] }, isSuccess: false, isPlaceholderData: true },
+  });
+  expect(fixture.actions()).toBe(original);
+  const success = vi.spyOn(message, "success");
+  const pending = Promise.withResolvers<void>();
+  const write = vi.fn<() => Promise<void>>(() => pending.promise);
+  const running = original.run("one", write, { success: "Saved One" });
+  expect(original.store.getState().busyRowId).toBe("one");
+  await original.run("one", write, { success: "Saved One" });
+  expect(write).toHaveBeenCalledOnce();
+  pending.resolve();
+  await running;
+  expect(original.store.getState().busyRowId).toBeUndefined();
+  expect(success).toHaveBeenCalledWith("Saved One");
+  await expect.element(trigger).toHaveFocus();
+  await expect.poll(() => original.store.getState().flashRowId).toBe("one");
+});
+
+it("injects dialog acknowledgement and restores a vanished trigger to the table", async () => {
+  const fixture = await mountActions();
+  let injected: TableDialogProps<{ title: string }> | undefined;
+  const Example = NiceModal.create((props: TableDialogProps<{ title: string }>) => {
+    injected = props;
+    return <div>{props.title}</div>;
+  });
+  const opening = trigger.element();
+  // The opener's control holds focus when the dialog is requested.
+  opening.focus();
+  void fixture.actions().open(Example, { title: "Edit One" });
+  await expect.element(page.getByText("Edit One")).toBeVisible();
+  expect(injected?.title).toBe("Edit One");
+  expect(injected?.onAcknowledged).toBe(fixture.actions().onAcknowledged);
+  expect(injected?.returnFocus?.()).toBe(opening);
+  await fixture.update({ trigger: "replacement" });
+  const replacement = trigger.element();
+  expect(replacement).not.toBe(opening);
+  expect(injected?.returnFocus?.()).toBe(replacement);
+  await fixture.update({ trigger: "none" });
+  expect(injected?.returnFocus?.()).toBe(fixture.table());
+});
+
+it("gives a route-level opener the same acknowledgement and captured focus and returns its outcome", async () => {
+  const fixture = await mountActions();
+  const outcome = { reason: "closed", result: "saved" } as const;
+  const opener = vi.fn<(props: TableDialogProps<{ title: string }>) => Promise<typeof outcome>>(
+    async () => outcome,
+  );
+  const opening = trigger.element();
+  opening.focus();
+  const opened = fixture.actions().openWith(opener, { title: "Edit One" });
+  expect(opener).toHaveBeenCalledOnce();
+  const passed = opener.mock.calls[0]?.[0];
+  expect(passed?.title).toBe("Edit One");
+  expect(passed?.onAcknowledged).toBe(fixture.actions().onAcknowledged);
+  // Focus captured at the call survives a focus move into the popup.
+  other.element().focus();
+  expect(passed?.returnFocus?.()).toBe(opening);
+  expect(await opened).toBe(outcome);
+});
+
+it("restores the table when Query commits row removal after the owned focus frame", async () => {
+  const fixture = await mountActions();
+  fixture.actions().returnFocus("one");
+  await expect.element(trigger).toHaveFocus();
+  // The row leaves the DOM before Query's state reaches the hook.
+  await fixture.update({ trigger: "none" });
+  expect(document.activeElement).toBe(document.body);
+  await fixture.update({
+    query: { data: { items: [] }, isSuccess: true, isPlaceholderData: false },
+  });
+  await expect.poll(() => document.activeElement).toBe(fixture.table());
+});
+
+it("respects focus moved to another control before Query commits a focused row's removal", async () => {
+  const fixture = await mountActions();
+  fixture.actions().returnFocus("one");
+  await expect.element(trigger).toHaveFocus();
+  await userEvent.click(other);
+  await expect.element(other).toHaveFocus();
+  await fixture.update({
+    trigger: "none",
+    query: { data: { items: [] }, isSuccess: true, isPlaceholderData: false },
+  });
+  // Focus restoration runs in the next frame; two frames cover it.
+  await new Promise<void>((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+  );
+  await expect.element(other).toHaveFocus();
+});
+
+it("leaves focus in a popup that is still open when the focus frame runs", async () => {
+  const fixture = await mountActions();
+  await render(
+    <Popover open>
+      <PopoverTrigger>Popup opener</PopoverTrigger>
+      <PopoverContent>
+        <button type="button">Inside popup</button>
+      </PopoverContent>
+    </Popover>,
+  );
+  const inside = page.getByRole("button", { name: "Inside popup", exact: true });
+  await userEvent.click(inside);
+  await expect.element(inside).toHaveFocus();
+  fixture.actions().returnFocus("one");
+  // Focus restoration runs in the next frame; two frames cover it.
+  await new Promise<void>((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+  );
+  await expect.element(inside).toHaveFocus();
+  expect(document.activeElement).not.toBe(trigger.element());
+});
+
+it("unconfirmed and ordinary failures leave the row usable, use their toast lifetimes and never repeat the request", async () => {
+  const fixture = await mountActions();
+  const add = vi.spyOn(toast, "add");
+  const write = vi
+    .fn<() => Promise<void>>()
+    .mockRejectedValue(new TenonCommunicationException("network"));
+  await fixture.actions().run("one", write, { success: "Saved" });
+  expect(add).toHaveBeenLastCalledWith(expect.objectContaining({ type: "error", timeout: 0 }));
+  expect(fixture.actions().store.getState().busyRowId).toBeUndefined();
+  write.mockRejectedValueOnce(new Error("Local failure"));
+  await fixture.actions().run("one", write, { success: "Saved" });
+  expect(write).toHaveBeenCalledTimes(2);
+  expect(add).toHaveBeenLastCalledWith(expect.objectContaining({ timeout: 8000 }));
+  await expect.element(trigger).toBeEnabled();
+});
+
+it("restarts repeated flashes, waits for non-placeholder successful rows and retires timers on unmount", async () => {
+  const fixture = await mountActions();
+  // The flash starts in an animation frame and ends on a timer; the clock owns both.
+  vi.useFakeTimers({
+    toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"],
+  });
+  const actions = fixture.actions();
+  actions.onAcknowledged({ rowId: "one" });
+  await vi.advanceTimersByTimeAsync(20);
+  expect(actions.store.getState().flashRowId).toBe("one");
+  actions.onAcknowledged({ rowId: "one" });
+  expect(actions.store.getState().flashRowId).toBeUndefined();
+  await vi.advanceTimersByTimeAsync(20);
+  expect(actions.store.getState().flashRowId).toBe("one");
+  actions.onAcknowledged({ rowId: "two", flashWhenVisible: true });
+  await fixture.update({
+    query: { data: { items: [{ id: "two" }] }, isSuccess: true, isPlaceholderData: true },
+  });
+  await vi.advanceTimersByTimeAsync(20);
+  expect(actions.store.getState().flashRowId).toBe("one");
+  await fixture.update({
+    query: { data: { items: [{ id: "two" }] }, isSuccess: true, isPlaceholderData: false },
+  });
+  await vi.advanceTimersByTimeAsync(20);
+  expect(actions.store.getState().flashRowId).toBe("two");
+  await vi.advanceTimersByTimeAsync(1200);
+  expect(actions.store.getState().flashRowId).toBeUndefined();
+  actions.onAcknowledged({ rowId: "one" });
+  await fixture.screen.unmount();
+  await vi.runAllTimersAsync();
+  expect(actions.store.getState().flashRowId).toBeUndefined();
+});
+
+it("keeps cancelled writes quiet and clears their pending row", async () => {
+  const fixture = await mountActions();
+  const add = vi.spyOn(toast, "add");
+  await fixture
+    .actions()
+    .run("one", () => Promise.reject(new TenonCommunicationException("cancelled")), {
+      success: "Saved",
+    });
+  expect(add).not.toHaveBeenCalled();
+  expect(fixture.actions().store.getState().busyRowId).toBeUndefined();
+});
+
+it("flashes a deferred acknowledgement immediately when the current successful row is already visible", async () => {
+  const fixture = await mountActions();
+  fixture.actions().onAcknowledged({ rowId: "one", flashWhenVisible: true });
+  await expect.poll(() => fixture.actions().store.getState().flashRowId).toBe("one");
+});
+
+it.each(["success", "failure"] as const)(
+  "retires presentation when a pending write ends after owner unmount (%s)",
+  async (outcome) => {
+    const fixture = await mountActions();
+    const actions = fixture.actions();
+    const add = vi.spyOn(toast, "add");
+    const success = vi.spyOn(message, "success");
+    const pending = Promise.withResolvers<void>();
+    const running = actions.run("one", () => pending.promise, { success: "Saved" });
+    await fixture.screen.unmount();
+    if (outcome === "success") {
+      pending.resolve();
+    } else {
+      pending.reject(new TenonCommunicationException("network"));
+    }
+    await running;
+    expect(add).not.toHaveBeenCalled();
+    expect(success).not.toHaveBeenCalled();
+    expect(actions.store.getState()).toStrictEqual({ flashRowId: undefined, busyRowId: undefined });
+  },
+);

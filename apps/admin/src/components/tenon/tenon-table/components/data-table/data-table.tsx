@@ -206,7 +206,12 @@ export function DataTable<Data extends { id: string }>({
     settings.value.order,
     width,
   ]);
-  const visible = table.getVisibleLeafColumns();
+  // Fixed-layout tracks must follow the same start/center/end order as headers and cells.
+  const visible = [
+    ...table.getStartVisibleLeafColumns(),
+    ...table.getCenterVisibleLeafColumns(),
+    ...table.getEndVisibleLeafColumns(),
+  ];
   const hasSpacer = width > table.getTotalSize() + 0.5;
   const firstEnd = visible.findIndex((column) => column.getIsPinned() === "end");
   const spacerIndex = firstEnd < 0 ? visible.length : firstEnd;

@@ -1,6 +1,6 @@
 import { RiArrowDownSLine, RiArrowRightSLine, RiCloseLine } from "@remixicon/react";
 import { Fragment, useId, useLayoutEffect, useRef } from "react";
-import type { KeyboardEvent } from "react";
+import type { FocusEvent, KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "#/components/ui/button.tsx";
@@ -166,7 +166,11 @@ function CascaderView(props: Props) {
       !![root.current, popup.current, overflowPopup.current].some((part) => part?.contains(target))
     );
   }
-  function finishBlur() {
+  function finishBlur(event: FocusEvent) {
+    // Pointer focus is still on body during blur; relatedTarget already names its destination.
+    if (inside(event.relatedTarget)) {
+      return;
+    }
     queueMicrotask(() => {
       if (focused.current && root.current?.isConnected && !inside(document.activeElement)) {
         focused.current = false;

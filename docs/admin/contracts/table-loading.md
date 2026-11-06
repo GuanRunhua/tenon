@@ -27,7 +27,7 @@ Base: standalone table uses 300ms. Good: Provider 700 plus table `loadingDelayMs
 
 ## 6. Tests Required
 
-Config/provider and real table consumers assert precedence/validation; native table structure, single output, indicator exclusivity, settlement/fresh rounds and unchanged row/Form draft/focus. jsdom establishes wiring only; a real browser establishes native reveal timing, progress geometry and reduced motion on the real page.
+Config/provider and real table consumers assert precedence/validation; native table structure, single output, indicator exclusivity, settlement/fresh rounds and unchanged row/Form draft/focus. Browser Mode establishes native reveal timing, progress geometry and reduced motion on the real page.
 
 ## 7. Wrong vs Correct
 

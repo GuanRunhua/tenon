@@ -1,6 +1,6 @@
-import type { CSSProperties } from "react";
+import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
-import { expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
@@ -10,54 +10,226 @@ import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { PageContainer } from "./page-container.tsx";
 
 const i18n = createI18n();
+beforeEach(async () => {
+  await page.viewport(1440, 900);
+});
+afterEach(() => {
+  document.documentElement.removeAttribute("style");
+});
 
-// The app frame's classes give the sticky layers the offsets the signed-in layout gives them, and
-// make its main the page's scroll area.
-function OrderPage({ sticky }: { sticky: boolean }) {
+// Supplies the actual app scroll area and its sizing variables.
+function Frame({ children }: { children: ReactNode }) {
   return (
     <I18nextProvider i18n={i18n}>
       <div className="app-frame" data-scroll-mode="content">
-        <main id={MAIN_CONTENT_ID} className="app-content-main" style={{ height: 480 }}>
-          <PageContainer
-            header={{ title: "Orders", sticky }}
-            tabs={{
-              label: "Order sections",
-              value: "summary",
-              onValueChange: () => undefined,
-              items: [
-                { value: "summary", label: "Summary" },
-                { value: "history", label: "History" },
-              ],
-            }}
-          >
-            <p style={{ height: 2000 }}>Order lines</p>
-          </PageContainer>
-        </main>
+        <div className="app-content-column">
+          <main id={MAIN_CONTENT_ID} className="app-content-main" style={{ height: 480 }}>
+            <div className="app-page-outlet">{children}</div>
+          </main>
+        </div>
       </div>
     </I18nextProvider>
   );
 }
 
-it("keeps a sticky header's title and section tabs in view while the page scrolls", async () => {
-  // Wide and tall enough for a sticky header; narrow or short screens keep it in the page flow.
-  await page.viewport(1280, 800);
-  const screen = await render(<OrderPage sticky />);
-  const main = page.getByRole("main");
-  const title = page.getByRole("heading", { name: "Orders" });
-  const tabs = page.getByRole("tablist", { name: "Order sections" });
-  await userEvent.wheel(main, { delta: { y: 800 } });
-  await expect.poll(() => main.element().scrollTop).toBeGreaterThan(400);
-  await expect.element(title).toBeInViewport({ ratio: 1 });
-  await expect.element(tabs).toBeInViewport({ ratio: 1 });
-  // The tab row is the second layer, under the title row rather than over it.
-  expect(tabs.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
-    title.element().getBoundingClientRect().bottom,
+it("renders the title, description and actions on the page, with the body below them", async () => {
+  await render(
+    <Frame>
+      <PageContainer
+        header={{
+          title: "Users",
+          description: "Manage the accounts that can sign in.",
+          actions: <button type="button">New user</button>,
+        }}
+      >
+        <section aria-label="User list" />
+      </PageContainer>
+    </Frame>,
   );
-  // Without sticky, the same scroll takes both out of view.
-  await screen.rerender(<OrderPage sticky={false} />);
-  expect(main.element().scrollTop).toBeGreaterThan(400);
-  await expect.element(title).not.toBeInViewport();
-  await expect.element(tabs).not.toBeInViewport();
+  const heading = page.getByRole("heading", { name: "Users" });
+  await expect.element(heading).toBeVisible();
+  expect(document.title).toBe("Users · Tenon Admin");
+  const description = page.getByText("Manage the accounts that can sign in.");
+  const action = page.getByRole("button", { name: "New user" });
+  await expect.element(description).toBeVisible();
+  await expect.element(action).toBeVisible();
+  expect(description.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    heading.element().getBoundingClientRect().bottom,
+  );
+  expect(action.element().getBoundingClientRect().left).toBeGreaterThan(
+    description.element().getBoundingClientRect().right,
+  );
+  expect(
+    page.getByRole("region", { name: "User list" }).element().getBoundingClientRect().top,
+  ).toBeGreaterThan(description.element().getBoundingClientRect().bottom);
+  expect(page.getByRole("tablist").elements()).toHaveLength(0);
+  expect(document.documentElement.style.getPropertyValue("--page-sticky-header-height")).toBe("");
+});
+
+it("puts header tags after the plain title on its line, and names the document with the title alone", async () => {
+  await render(
+    <Frame>
+      <PageContainer
+        header={{
+          title: "Alex Morgan",
+          tags: <span>Active</span>,
+          description: "alex@example.test",
+          actions: <button type="button">Edit</button>,
+        }}
+      />
+    </Frame>,
+  );
+  const heading = page.getByRole("heading", { name: "Alex Morgan" });
+  await expect.element(heading).toBeVisible();
+  expect(document.title).toBe("Alex Morgan · Tenon Admin");
+  const tag = page.getByText("Active").element().getBoundingClientRect();
+  const title = heading.element().getBoundingClientRect();
+  expect(tag.left).toBeGreaterThan(title.right);
+  expect(tag.top).toBeLessThan(title.bottom);
+  expect(
+    page.getByText("alex@example.test").element().getBoundingClientRect().top,
+  ).toBeGreaterThanOrEqual(title.bottom);
+  expect(
+    page.getByRole("button", { name: "Edit" }).element().getBoundingClientRect().left,
+  ).toBeGreaterThan(tag.right);
+});
+
+it("marks a filling page, with or without section tabs, for the stylesheet to size", async () => {
+  const props: ComponentProps<typeof PageContainer> = {
+    header: { title: "Account" },
+    children: <section aria-label="Card" className="min-h-0 grow basis-0" />,
+  };
+  const screen = await render(
+    <Frame>
+      <PageContainer {...props} />
+    </Frame>,
+  );
+  const container = page.getByRole("heading", { name: "Account" }).element().parentElement
+    ?.parentElement?.parentElement?.parentElement;
+  expect(container?.hasAttribute("data-page-fill")).toBe(false);
+  await screen.rerender(
+    <Frame>
+      <PageContainer {...props} content={{ fill: true }} />
+    </Frame>,
+  );
+  expect(page.getByRole("heading", { name: "Account" }).element().closest("[data-page-fill]")).toBe(
+    container,
+  );
+  const main = page.getByRole("main").element().getBoundingClientRect();
+  expect(container?.getBoundingClientRect().height).toBeGreaterThanOrEqual(main.height - 1);
+  expect(
+    page.getByRole("region", { name: "Card" }).element().getBoundingClientRect().height,
+  ).toBeGreaterThan(300);
+  await screen.rerender(
+    <Frame>
+      <PageContainer
+        {...props}
+        content={{ fill: true }}
+        tabs={{
+          label: "Sections",
+          value: "basic",
+          onValueChange: () => {},
+          items: [{ value: "basic", label: "Basic" }],
+        }}
+      />
+    </Frame>,
+  );
+  const tabs = page.getByRole("heading", { name: "Account" }).element().closest("[data-page-fill]");
+  expect(tabs?.getBoundingClientRect().height).toBeGreaterThanOrEqual(main.height - 1);
+});
+
+it("replaces the body with a busy skeleton card while the title and tabs stay", async () => {
+  const props: ComponentProps<typeof PageContainer> = {
+    header: { title: "Form demo" },
+    tabs: {
+      label: "Sections",
+      value: "basic",
+      onValueChange: () => {},
+      items: ["foundation", "basic", "select", "number"].map((value) => ({ value, label: value })),
+    },
+    footer: { actions: <button type="button">Save changes</button> },
+    children: <p>Loaded body</p>,
+  };
+  const screen = await render(
+    <Frame>
+      <PageContainer {...props} />
+    </Frame>,
+  );
+  const status = page.getByRole("status").element();
+  expect(status.textContent).toBe("");
+  await screen.rerender(
+    <Frame>
+      <PageContainer {...props} content={{ loading: true }} />
+    </Frame>,
+  );
+  await expect.element(page.getByRole("heading", { name: "Form demo" })).toBeVisible();
+  expect(page.getByRole("tab").elements()).toHaveLength(4);
+  expect(page.getByText("Loaded body").elements()).toHaveLength(0);
+  // Skeletons have no accessible roles; the busy marker is consumed by assistive technology.
+  expect(
+    document.querySelector('[aria-busy="true"]')?.querySelectorAll('[data-slot="skeleton"]'),
+  ).toHaveLength(8);
+  expect(page.getByRole("status").element()).toBe(status);
+  await expect.element(page.getByRole("status")).toHaveTextContent("Loading…");
+  expect(status.getBoundingClientRect().width).toBe(1);
+  const save = page.getByRole("button", { name: "Save changes", includeHidden: true });
+  save.element().focus();
+  expect(document.activeElement).not.toBe(save.element());
+  expect(
+    page
+      .getByRole("button", { name: "Save changes", includeHidden: true })
+      .element()
+      .closest("[inert]"),
+  ).not.toBeNull();
+  await screen.rerender(
+    <Frame>
+      <PageContainer {...props} content={{ loading: false }} />
+    </Frame>,
+  );
+  await expect.element(page.getByText("Loaded body")).toBeVisible();
+  expect(status.textContent).toBe("");
+  await expect.element(page.getByRole("button", { name: "Save changes" })).toBeVisible();
+});
+
+it("follows a short body with a sticky footer toolbar and publishes its clearance", async () => {
+  const props = {
+    header: { title: "Form demo" },
+    footer: {
+      actions: (
+        <>
+          <button type="button">Reset</button>
+          <button type="button">Save changes</button>
+        </>
+      ),
+    },
+    children: <p>Two fields</p>,
+  };
+  const screen = await render(
+    <Frame>
+      <PageContainer {...props} />
+    </Frame>,
+  );
+  const bar = page.getByRole("button", { name: "Save changes" }).element().parentElement;
+  expect(page.getByText("Two fields").element().parentElement?.nextElementSibling).toBe(bar);
+  expect(document.documentElement.style.getPropertyValue("--page-footer-toolbar-height")).toBe(
+    `${bar?.getBoundingClientRect().height}px`,
+  );
+  await screen.rerender(
+    <Frame>
+      <PageContainer {...props} footer={{ ...props.footer, sticky: false }} />
+    </Frame>,
+  );
+  expect(document.documentElement.style.getPropertyValue("--page-footer-toolbar-height")).toBe("");
+  await screen.rerender(
+    <Frame>
+      <PageContainer {...props} />
+    </Frame>,
+  );
+  expect(document.documentElement.style.getPropertyValue("--page-footer-toolbar-height")).toBe(
+    `${bar?.getBoundingClientRect().height}px`,
+  );
+  await screen.unmount();
+  expect(document.documentElement.style.getPropertyValue("--page-footer-toolbar-height")).toBe("");
 });
 
 // The app frame without a fixed app footer, which reserves no space under the page.

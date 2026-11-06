@@ -13,18 +13,6 @@
   box-shadow: var(--float-shadow);
   overflow: hidden;
 }
-@layer components {
-  /* Read-only detail panels and drawer forms share that surface with room for longer values. */
-  .detail-sheet[data-side="right"] {
-    width: min(30rem, calc(100% - 2 * var(--float-gap)));
-  }
-  /* These rules beat width utilities, so a wider drawer form sets the property through className,
-     such as [--tenon-drawer-form-width:40rem], and still stays inside the gap. */
-  .tenon-drawer-form[data-side="right"] {
-    width: min(var(--tenon-drawer-form-width, 30rem), calc(100% - 2 * var(--float-gap)));
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .settings-sheet,
   .detail-sheet,

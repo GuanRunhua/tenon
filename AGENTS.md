@@ -74,6 +74,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | `packages/contracts/src/policies/` | None; its public `index.ts` re-exports module policies and the types/schema in kind directories |
 | `packages/contracts/src/common/`, `apps/admin/src/lib/` | None; files go straight into kind directories, such as `lib/instances/orpc.instance.ts`. Admin `lib/theme-profiles/<id>/` is the exception: each holds one appearance preset, with `<id>.constants.ts` at its root and any stylesheet in its `styles/` |
 | `apps/api/test/` | None; test fixtures keep plain names, such as `runtime.ts`, `database.ts` and the `global-setup.ts` that `vite.config.ts` names |
+| `apps/admin/test/` | None; a harness shared by split test files keeps a plain name, such as `overlay-form.tsx` for the TenonOverlayForm browser tests, imported through `#test/*` |
 
 - A directory that a `package.json` exports, such as contracts `src/`, `errors/`, `permissions/`, `policies/` and `schemas/`, keeps an `index.ts` that only re-exports. Imports inside a module point at the concrete file.
 - An `.api.ts` file exports its own API's hooks; the `use-<name>.ts` file name in [naming](docs/coding-standards/naming.md) applies to a file that holds only hooks for one concern, plus the React context that only those hooks read.

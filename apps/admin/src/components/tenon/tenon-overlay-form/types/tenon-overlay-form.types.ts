@@ -204,8 +204,6 @@ export type TenonOverlayFormProps<Model, Kind extends TenonOverlayKind> = TenonO
   initialFocus?: DialogPrimitive.Popup.Props["initialFocus"];
   // Business return focus; a retired or interrupted interaction never applies it.
   finalFocus?: DialogPrimitive.Popup.Props["finalFocus"];
-  // Wider exceptions, such as a larger editor. A drawer sets its width property instead of a width
-  // utility, such as `[--tenon-drawer-form-width:40rem]`.
   className?: string;
   children: ReactNode;
 };

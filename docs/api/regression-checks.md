@@ -500,7 +500,7 @@ Good: a primary-only nested patch preserves every semantic color/policy/layout s
 - Preserve nested unknown physical siblings on edits and eight-leaf reset while omitting them from public reads; malformed known values remain errors. Cover Form clear/false/default-equal, source races and provisional-row rollback. Locale after a later empty real name returns complete ACK without rewriting appearance.
 - Real bundled workerd retains a preference save read back by Node and cross-runtime session compatibility; source/built Node entries retain session compatibility. Packed contracts/schemas declarations and the real Admin client's inferred output remain concrete.
 - Admin resolver/source/editor tests distinguish raw mode/input from derived presentation; preserve full ACK/newer preview, rejection/unconfirmed/completion recovery and retired operations. Root/local Form updates preserve native values/errors/focus/submission. Provider is source-independent, config changes save nothing, and browser cache remains allowlisted.
-- Validate shared closure-free bootstrap in its actual optimized emitted form, mounted hydration's first controlled commit and representative native visual/font/portal flows. Source/VM/jsdom checks do not establish native first-frame pixels or deployment behavior. Final root gate/build/Admin Wrangler dry run remain required.
+- Validate shared closure-free bootstrap in its actual optimized emitted form, mounted hydration's first controlled commit and representative native visual/font/portal flows. Source/VM checks do not establish native first-frame pixels or deployment behavior. Final root gate/build/Admin Wrangler dry run remain required.
 
 ### 7. Wrong versus correct
 

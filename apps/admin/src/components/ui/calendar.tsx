@@ -167,9 +167,34 @@ function CalendarDayButton({
 
   const ref = React.useRef<HTMLButtonElement>(null);
   React.useEffect(() => {
-    if (modifiers.focused) {
-      ref.current?.focus();
+    const button = ref.current;
+    if (!modifiers.focused || !button) {
+      return;
     }
+    const active = document.activeElement;
+    if (active === document.body || !active?.contains(button)) {
+      button.focus();
+      return;
+    }
+    // An enclosing popup recovered focus after a responsive month change rebuilt this day, and
+    // takes it again in a frame it requested from a microtask. Focusing now would lose to that
+    // frame, and the day's blur would clear its focused state, so focus in a later frame instead.
+    let frame = 0;
+    let retired = false;
+    queueMicrotask(() => {
+      if (!retired) {
+        frame = requestAnimationFrame(() => {
+          const current = document.activeElement;
+          if (current !== button && current?.contains(button)) {
+            button.focus();
+          }
+        });
+      }
+    });
+    return () => {
+      retired = true;
+      cancelAnimationFrame(frame);
+    };
   }, [modifiers.focused]);
 
   return (

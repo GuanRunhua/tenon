@@ -1,6 +1,3 @@
-import { globSync, readFileSync } from "node:fs";
-import path from "node:path";
-
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
@@ -10,45 +7,33 @@ import { playwright } from "vite-plus/test/browser-playwright";
 // Test files named `*.browser.test.{ts,tsx}` run in Vitest Browser Mode, in headless Chromium.
 const BROWSER_TESTS = "src/**/*.browser.test.{ts,tsx}";
 
-// Every other test file keeps the environment its own header declares: a jsdom header puts it in
-// the jsdom project, and a file without one needs no DOM and runs in Node.
-function splitTestsByEnvironment() {
-  const logic: string[] = [];
-  const jsdom: string[] = [];
-  // Excluding browser tests also skips their screenshot folders, which take the test file's name.
-  const files = globSync("src/**/*.test.{ts,tsx}", {
-    cwd: import.meta.dirname,
-    exclude: [BROWSER_TESTS],
-  });
-  for (const file of files) {
-    const source = readFileSync(path.join(import.meta.dirname, file), "utf8");
-    if (/^\/\/ @vitest-environment jsdom$/m.test(source)) {
-      jsdom.push(file);
-    } else {
-      logic.push(file);
-    }
-  }
-  return { logic, jsdom };
-}
-
 export default defineConfig(({ mode }) => {
   // Vite loads .env files only after this config resolves, so the dev-server settings are read
   // here. An exported variable still wins over the file.
   const env = loadEnv(mode, process.cwd(), "");
-  const tests = splitTestsByEnvironment();
   return {
     test: {
       maxWorkers: 4,
       watch: false,
       restoreMocks: true,
       projects: [
-        { extends: true, test: { name: "logic", environment: "node", include: tests.logic } },
-        { extends: true, test: { name: "jsdom", environment: "jsdom", include: tests.jsdom } },
+        {
+          extends: true,
+          test: {
+            name: "logic",
+            environment: "node",
+            include: ["src/**/*.test.{ts,tsx}"],
+            exclude: [BROWSER_TESTS],
+          },
+        },
         {
           extends: true,
           // Browser tests render with the Admin stylesheet, so layout, visibility and animation
           // delays are the ones users get.
           plugins: [tailwindcss()],
+          // The browser test server would inherit the dev server's strict port, failing a second
+          // run at the same time; it takes the next free port instead.
+          server: { strictPort: false },
           // Vite reuses a dependency cache without rescanning, so a browser test file added after
           // the cache was built optimises its new dependencies mid-run and reloads the page, which
           // fails the run. Listing them keeps them in every cache, and changing the list rebuilds
@@ -68,6 +53,7 @@ export default defineConfig(({ mode }) => {
               "d3-scale",
               "qrcode.react",
               "react-day-picker/locale",
+              "react-dom/server",
             ],
           },
           test: {
