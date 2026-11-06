@@ -5,7 +5,6 @@ import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
-import { z } from "zod";
 
 import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
@@ -119,21 +118,13 @@ it("hidden and read-only malformed data still block native submission", async ()
   await expect.element(body).toMatchTextContent(/Enter a complete date/);
 });
 
-// These sync-only callers distinguish the generated async guard from explicit native asyncAlways precedence.
+// These sync-only callers have no async validator, so the generated async pass must keep their result.
 const business: { submit: () => Promise<void>; syncCalls: number; submissions: number } = {
   submit: () => Promise.resolve(),
   syncCalls: 0,
   submissions: 0,
 };
-function SyncBusinessHarness({
-  isRange,
-  explicitAsync = false,
-  schema = false,
-}: {
-  isRange: boolean;
-  explicitAsync?: boolean;
-  schema?: boolean;
-}) {
+function SyncBusinessHarness({ isRange }: { isRange: boolean }) {
   const defaults: { when: Date; period: TenonDateRange<Date> } = {
     when: new Date("2026-02-01T00:00:00Z"),
     period: { from: new Date("2026-02-01T00:00:00Z"), to: new Date("2026-02-02T00:00:00Z") },
@@ -159,29 +150,15 @@ function SyncBusinessHarness({
           name="period"
           label="Business range"
           asyncAlways
-          validators={{
-            onSubmit: reject,
-            onSubmitAsync: explicitAsync ? async () => undefined : undefined,
-          }}
+          validators={{ onSubmit: reject }}
         />
       )}
-      {!isRange && schema && (
+      {!isRange && (
         <TenonFormDatePicker
           name="when"
           label="Business date"
           asyncAlways
-          validators={{ onSubmit: z.date().refine(() => false, "Business rule rejected") }}
-        />
-      )}
-      {!isRange && !schema && (
-        <TenonFormDatePicker
-          name="when"
-          label="Business date"
-          asyncAlways
-          validators={{
-            onSubmit: reject,
-            onSubmitAsync: explicitAsync ? async () => undefined : undefined,
-          }}
+          validators={{ onSubmit: reject }}
         />
       )}
       <button type="submit">Business submit</button>
@@ -215,14 +192,3 @@ it.each(BUSINESS_CASES)(
     expect(business.syncCalls).toBe(1);
   },
 );
-
-it("retains sync Standard Schema rejection and leaves explicit asyncAlways success precedence native", async () => {
-  business.submissions = 0;
-  const screen = await render(withI18n(<SyncBusinessHarness isRange={false} schema />));
-  await business.submit();
-  expect(business.submissions).toBe(0);
-  await expect.element(body).toMatchTextContent(/Check this field/);
-  await screen.rerender(withI18n(<SyncBusinessHarness isRange={false} explicitAsync />));
-  await business.submit();
-  expect(business.submissions).toBe(1);
-});

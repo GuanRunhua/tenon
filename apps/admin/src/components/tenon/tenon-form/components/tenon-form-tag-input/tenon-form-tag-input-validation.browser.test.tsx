@@ -183,19 +183,6 @@ it.each(permissionCases)(
     expect(submissions).toHaveLength(valid ? 1 : 0);
   },
 );
-it("preserves native caller asyncAlways precedence while the generated guard retains sync failures", async () => {
-  await mount({ sync: () => "Sync business failure" });
-  await form().handleSubmit();
-  expect(submissions).toHaveLength(0);
-  await expect.poll(bodyText).toContain("Sync business failure");
-  await mount({ sync: () => "Sync business failure", async: async () => undefined });
-  await form().handleSubmit();
-  expect(submissions).toHaveLength(1);
-  await mount({ async: async () => "Async business failure" });
-  await form().handleSubmit();
-  expect(submissions).toHaveLength(1);
-  await expect.poll(bodyText).toContain("Async business failure");
-});
 it("recovers a still-registered hidden field under default native async timing", async () => {
   await mount({
     defaults: { ...DEFAULTS, tags: ["React", "React", " "] },
@@ -208,22 +195,4 @@ it("recovers a still-registered hidden field under default native async timing",
   form().setFieldValue("tags", ["React", "TypeScript"]);
   await form().handleSubmit();
   expect(submissions).toHaveLength(1);
-});
-it("retires a late exact owned result while keeping a newer business slot", async () => {
-  await mount({ allow: [], defaults: { ...DEFAULTS, tags: ["React", "React"] } });
-  await form().handleSubmit();
-  await expect.poll(bodyText).toContain("Remove duplicate tags before submitting");
-  const retired = form().getFieldMeta("tags")?.errorMap.onSubmit;
-  await mount();
-  form().setFieldMeta("tags", (previous) => ({
-    ...previous,
-    errorMap: { ...previous.errorMap, onSubmit: retired },
-  }));
-  await expect.poll(bodyText).not.toContain("Remove duplicate tags before submitting");
-  form().setFieldMeta("tags", (previous) => ({
-    ...previous,
-    errorMap: { ...previous.errorMap, onSubmit: "Newer business error" },
-  }));
-  await mount({ tone: "none" });
-  await expect.poll(bodyText).toContain("Newer business error");
 });

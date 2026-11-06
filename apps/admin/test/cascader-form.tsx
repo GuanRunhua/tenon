@@ -99,7 +99,6 @@ export const harness: {
   clearTouched: () => void;
   submit: () => Promise<void>;
   errors: () => readonly unknown[];
-  setBusiness: () => void;
   waiting: boolean;
   resolveWait: (() => void) | undefined;
   captureValue: { value: CascaderPrimitive[] | null | undefined; on?: "change" } | undefined;
@@ -113,7 +112,6 @@ export const harness: {
   clearTouched: () => {},
   submit: () => Promise.resolve(),
   errors: () => [],
-  setBusiness: () => {},
   waiting: false,
   resolveWait: undefined,
   captureValue: undefined,
@@ -147,7 +145,6 @@ export type Props = {
   wait?: boolean;
   business?: boolean;
   schema?: boolean;
-  asyncAlways?: boolean;
   generation?: number;
 };
 function Harness({
@@ -167,7 +164,6 @@ function Harness({
   wait = false,
   business = false,
   schema = false,
-  asyncAlways = false,
   generation = 0,
 }: Props) {
   const [stableInitial] = useState(initial);
@@ -204,12 +200,6 @@ function Harness({
       form.setFieldMeta(guardName, (previous) => ({ ...previous, isTouched: false }));
     harness.submit = () => form.handleSubmit();
     harness.errors = () => form.getFieldMeta(guardName)?.errors ?? [];
-    harness.setBusiness = () =>
-      form.setFieldMeta(guardName, (previous) => ({
-        ...previous,
-        isTouched: true,
-        errorMap: { ...previous.errorMap, onSubmit: "Later business" },
-      }));
   });
   const common = {
     options,
@@ -262,7 +252,6 @@ function Harness({
           minSelected={min}
           maxSelected={max}
           maxTagCount={maxTagCount}
-          asyncAlways={asyncAlways}
           validators={{ onSubmit: schemaValidator }}
           listeners={{
             onChange: ({ value, fieldApi }) => {
@@ -283,7 +272,6 @@ function Harness({
         minSelected={min}
         maxSelected={max}
         maxTagCount={maxTagCount}
-        asyncAlways={asyncAlways}
         validators={{ onSubmit: validate }}
         listeners={{
           onChange: ({ value, fieldApi }) => {
