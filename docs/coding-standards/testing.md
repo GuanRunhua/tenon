@@ -47,10 +47,12 @@
 ## Execution
 
 - Run Vitest with `run --maxWorkers=4`; never use watch mode.
-- During implementation, fixes and incremental UI refinements, run explicitly selected test files covering changed code and directly affected behavior. Include affected callers' regressions, even when their test files have not been edited; widen the scope when shared code or cross-workspace contracts affect more consumers.
+- During implementation, fixes and incremental UI refinements, run `vp test run --maxWorkers=4 --changed` in each affected workspace; it selects the tests whose imports reach uncommitted changes. Add explicitly named files for affected callers' regressions, even when their test files have not been edited, and widen the scope when shared code affects more consumers.
+- After a change in `packages/contracts` or `packages/exceptions`, run `pnpm build:packages`, then the Admin and API tests that use the changed exports. Both apps import the built `dist`, so `--changed` selects none of their tests.
+- After a change to a stylesheet or a test setup file, run the whole Admin browser project (`--project browser`). The browser project loads `src/styles.css` as a setup file, outside any test's imports, so `--changed` selects no Admin test.
 - Match other checks to the change: scoped lint/format, affected workspace type checks when types or interfaces change, and targeted Ego checks for actual UI behavior. Documentation-only edits need formatting, link and consistency checks rather than runtime tests. A progress reply or completed refinement within an ongoing task is not task closeout.
 - Keep test commands for the same task sequential so separate runner processes do not multiply the worker limit.
-- At task closeout or before committing, run root `pnpm check` once after focused checks pass; it includes the full test suite. Reuse a successful gate for the same code state. If later changes invalidate it, rerun affected checks during iteration and the full gate at the next closeout or commit boundary. If the final gate fails, diagnose and fix with selected checks before repeating it.
+- Intermediate commits run the affected checks; root `pnpm check` runs once at task closeout and again before push or merge when code changed since. It includes the full test suite, so run it after focused checks pass. Reuse a successful gate for the same code state. If the gate fails, diagnose and fix with selected checks before repeating it.
 
 ## Completion
 

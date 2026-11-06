@@ -43,7 +43,7 @@ Route test/spec placement uses the dependency-free [route-tests lint plugin](../
 
 ## Commit hook
 
-`.vite-hooks/pre-commit` runs `vp staged`, which applies the root `staged` block (`vp check --fix` on the staged files: format and type-aware lint, re-staging the fixes), then `turbo run typecheck`. Vite+ installs the dispatcher under `.vite-hooks/_` (self-ignored) and points `core.hooksPath` at it; enable it with `pnpm exec vp hooks enable` and check it with `vp hooks status`. No lifecycle script installs it, so Docker and Cloudflare installs never touch Git configuration. API tests need a database, so the full `pnpm check` runs manually at task closeout or before committing, following [test execution](coding-standards/testing.md#execution).
+`.vite-hooks/pre-commit` runs `vp staged`, which applies the root `staged` block (`vp check --fix` on the staged files: format and type-aware lint, re-staging the fixes), then `turbo run typecheck`. Vite+ installs the dispatcher under `.vite-hooks/_` (self-ignored) and points `core.hooksPath` at it; enable it with `pnpm exec vp hooks enable` and check it with `vp hooks status`. No lifecycle script installs it, so Docker and Cloudflare installs never touch Git configuration. API tests need a database, so the full `pnpm check` runs manually at task closeout and again before push or merge when code changed since, following [test execution](coding-standards/testing.md#execution).
 
 ## Format
 
@@ -55,7 +55,7 @@ Route test/spec placement uses the dependency-free [route-tests lint plugin](../
 
 - Follow [test execution](coding-standards/testing.md#execution) for focused fixes and final validation; root `pnpm check` already includes the full suite.
 - Keep runner defaults in each root or workspace `vite.config.ts`: `test.maxWorkers: 4` and `test.watch: false`. File-based test projects do not inherit the root configuration, and direct workspace commands load their own configuration.
-- Use the project-local Vite+ Vitest entry point, `vp test run --maxWorkers=4`, as the workspace test script and for selected files through the root [commands](../AGENTS.md#commands).
+- Use the project-local Vite+ Vitest entry point, `vp test run --maxWorkers=4`, as the workspace test script and for changed tests or selected files through the root [commands](../AGENTS.md#commands).
 - Run root tests through `turbo run test --concurrency=1` so only one workspace test task runs at a time. Root `check` completes its parallel type checks before invoking this test stage; multiple simultaneous runners would multiply the worker limit.
 - Root lint makes `vitest/no-focused-tests` and `vitest/no-disabled-tests` errors in every workspace: a failing test is fixed, or deleted with its reason, as [behavior and regressions](coding-standards/testing.md#behavior-and-regressions) requires.
 

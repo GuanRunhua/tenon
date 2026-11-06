@@ -25,7 +25,7 @@ Single-tenant admin foundation: a TanStack Start SPA (`apps/admin`), a Hono/oRPC
 4. Every procedure references its module-owned access policy once. Protected policies require login and explicit authorization; public access is explicit. The API makes the final authorization decision; UI visibility grants nothing.
 5. Pin dependency versions exactly. A new dependency needs a stated reason; API, contracts and exceptions dependencies must run on workerd.
 6. Regenerate `apps/admin/src/route-tree.gen.ts` through its tooling rather than editing it. Add a new migration under `apps/api/drizzle/` rather than modifying a committed one.
-7. During iteration, validate the affected scope as [test execution](docs/coding-standards/testing.md#execution) defines. Run root `pnpm check` at task closeout or before committing, rather than after every incremental fix or UI refinement. Build, deployment or Worker changes also pass `pnpm build` and the Admin Wrangler dry run in [deploy/README.md](deploy/README.md#cloudflare-build-validation). Report each check you could not run and its missing prerequisite.
+7. During iteration, validate the affected scope as [test execution](docs/coding-standards/testing.md#execution) defines. Intermediate commits run the affected checks; root `pnpm check` runs once at task closeout and again before push or merge when code changed since. Build, deployment or Worker changes also pass `pnpm build` and the Admin Wrangler dry run in [deploy/README.md](deploy/README.md#cloudflare-build-validation). Report each check you could not run and its missing prerequisite.
 8. Name and place every file as [Files and layout](#files-and-layout) says, matching the files beside it.
 9. Choose UI form composition by purpose: business data-entry flows use forms; standalone search, filter and tool inputs use direct controls. Prefer shadcn or library defaults and follow [Controls and forms](docs/coding-standards/frontend.md#controls-and-forms) before adding wrappers or styling overrides.
 
@@ -126,6 +126,7 @@ Run from the repository root, using Node from `.node-version` and pnpm from `pac
 | Build shared packages | `pnpm build:packages` |
 | Verify packed package consumers | `pnpm check:packages` |
 | Typecheck only | `pnpm exec turbo run typecheck` |
+| Changed tests | `pnpm --filter <admin\|api\|@tenon/contracts\|@tenon/exceptions> exec vp test run --maxWorkers=4 --changed` |
 | Selected test files | `pnpm --filter <admin\|api\|@tenon/contracts\|@tenon/exceptions> exec vp test run --maxWorkers=4 <path-inside-package> [more-paths]` |
 | Generate a migration | `pnpm --filter api db:generate` |
 
