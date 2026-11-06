@@ -1,0 +1,260 @@
+import type {
+  DeepKeys,
+  DeepValue,
+  FieldApi,
+  FieldAsyncValidateOrFn,
+  FieldValidateOrFn,
+  FormAsyncValidateOrFn,
+  FormValidateOrFn,
+  ReactFormExtendedApi,
+} from "@tanstack/react-form";
+import { useSelector } from "@tanstack/react-form";
+import type { ReactNode } from "react";
+
+import type { FormFieldError } from "#/lib/utils/form-error.util.ts";
+
+import type { FieldValidity } from "../../factories/field-validity.factory.ts";
+import { useTenonFormScope } from "../../hooks/use-tenon-form-scope.ts";
+import type { TenonFormFieldOptions } from "../../types/tenon-form-fields.types.ts";
+import { TenonFormField } from "../tenon-form-field/tenon-form-field.tsx";
+import type { TenonControlAssociations } from "../tenon-form-field/tenon-form-field.tsx";
+
+const NO_SERVER_ERRORS: readonly FormFieldError[] = [];
+
+// Creates one form's Item. Members receive the internal Item, whose kit-internal validity option
+// selects the errors a row shows; pages and native forms get the public view without it.
+export function createTenonFormItem<
+  Model,
+  FormOnMount extends undefined | FormValidateOrFn<Model>,
+  FormOnChange extends undefined | FormValidateOrFn<Model>,
+  FormOnChangeAsync extends undefined | FormAsyncValidateOrFn<Model>,
+  FormOnBlur extends undefined | FormValidateOrFn<Model>,
+  FormOnBlurAsync extends undefined | FormAsyncValidateOrFn<Model>,
+  FormOnSubmit extends undefined | FormValidateOrFn<Model>,
+  FormOnSubmitAsync extends undefined | FormAsyncValidateOrFn<Model>,
+  FormOnDynamic extends undefined | FormValidateOrFn<Model>,
+  FormOnDynamicAsync extends undefined | FormAsyncValidateOrFn<Model>,
+  FormOnServer extends undefined | FormAsyncValidateOrFn<Model>,
+  SubmitMeta,
+>(
+  form: ReactFormExtendedApi<
+    Model,
+    FormOnMount,
+    FormOnChange,
+    FormOnChangeAsync,
+    FormOnBlur,
+    FormOnBlurAsync,
+    FormOnSubmit,
+    FormOnSubmitAsync,
+    FormOnDynamic,
+    FormOnDynamicAsync,
+    FormOnServer,
+    SubmitMeta
+  >,
+) {
+  // The Item's options: a render callback receives the native binding. errors holds the
+  // displayable native and server errors, untranslated; the default row still renders them.
+  type TenonFormItemProps<
+    Name extends DeepKeys<Model>,
+    OnMount extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnChange extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnChangeAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnBlur extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnBlurAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnSubmit extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnSubmitAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnDynamic extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnDynamicAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+  > = TenonFormFieldOptions<
+    Model,
+    Name,
+    OnMount,
+    OnChange,
+    OnChangeAsync,
+    OnBlur,
+    OnBlurAsync,
+    OnSubmit,
+    OnSubmitAsync,
+    OnDynamic,
+    OnDynamicAsync
+  > & {
+    children: (binding: {
+      errors: readonly unknown[];
+      field: FieldApi<
+        Model,
+        Name,
+        DeepValue<Model, Name>,
+        OnMount,
+        OnChange,
+        OnChangeAsync,
+        OnBlur,
+        OnBlurAsync,
+        OnSubmit,
+        OnSubmitAsync,
+        OnDynamic,
+        OnDynamicAsync,
+        FormOnMount,
+        FormOnChange,
+        FormOnChangeAsync,
+        FormOnBlur,
+        FormOnBlurAsync,
+        FormOnSubmit,
+        FormOnSubmitAsync,
+        FormOnDynamic,
+        FormOnDynamicAsync,
+        FormOnServer,
+        SubmitMeta
+      >;
+      controlProps: TenonControlAssociations;
+    }) => ReactNode;
+  };
+  // The Item as pages and native forms see it, without the kit-internal validity option.
+  type PublicTenonFormItem = <
+    const Name extends DeepKeys<Model>,
+    OnMount extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnChange extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnChangeAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnBlur extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnBlurAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnSubmit extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnSubmitAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnDynamic extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnDynamicAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+  >(
+    props: TenonFormItemProps<
+      Name,
+      OnMount,
+      OnChange,
+      OnChangeAsync,
+      OnBlur,
+      OnBlurAsync,
+      OnSubmit,
+      OnSubmitAsync,
+      OnDynamic,
+      OnDynamicAsync
+    >,
+  ) => ReactNode;
+  // Registers one native field and hands its FieldApi and generated associations to a custom
+  // control: form.Field registers the field, TenonFormField presents its row.
+  function TenonFormItem<
+    const Name extends DeepKeys<Model>,
+    OnMount extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnChange extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnChangeAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnBlur extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnBlurAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnSubmit extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnSubmitAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnDynamic extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+    OnDynamicAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+  >(
+    props: TenonFormItemProps<
+      Name,
+      OnMount,
+      OnChange,
+      OnChangeAsync,
+      OnBlur,
+      OnBlurAsync,
+      OnSubmit,
+      OnSubmitAsync,
+      OnDynamic,
+      OnDynamicAsync
+    > & {
+      // Kit-internal: a member's field validity selects the errors its row shows.
+      validity?: Pick<FieldValidity, "selectErrors">;
+    },
+  ) {
+    const {
+      name,
+      validators,
+      listeners,
+      asyncAlways,
+      asyncDebounceMs,
+      mode,
+      children,
+      validity,
+      ...presentation
+    } = props;
+    const { serverFeedback } = useTenonFormScope(form.store);
+    const serverErrors = useSelector(
+      serverFeedback,
+      (state) => state.fields.get(name) ?? NO_SERVER_ERRORS,
+    );
+    return (
+      <form.Field<
+        Name,
+        DeepValue<Model, Name>,
+        OnMount,
+        OnChange,
+        OnChangeAsync,
+        OnBlur,
+        OnBlurAsync,
+        OnSubmit,
+        OnSubmitAsync,
+        OnDynamic,
+        OnDynamicAsync
+      >
+        name={name}
+        validators={validators}
+        listeners={listeners}
+        asyncAlways={asyncAlways}
+        asyncDebounceMs={asyncDebounceMs}
+        mode={mode}
+      >
+        {(field) => {
+          const { errorMap } = field.state.meta;
+          const shown = validity
+            ? validity.selectErrors(errorMap, serverErrors)
+            : { errorMap, serverErrors };
+          return (
+            <TenonFormField
+              {...presentation}
+              name={name}
+              store={form.store}
+              value={field.state.value}
+              errorMap={shown.errorMap}
+              serverErrors={shown.serverErrors}
+              isTouched={field.state.meta.isTouched}
+              isValid={field.state.meta.isValid}
+            >
+              {(controlProps, errors) => children({ field, controlProps, errors })}
+            </TenonFormField>
+          );
+        }}
+      </form.Field>
+    );
+  }
+  const PublicItem: PublicTenonFormItem = TenonFormItem;
+  return { Item: TenonFormItem, PublicItem };
+}
+
+// The internal Item a member factory receives.
+export type TenonFormItemComponent<
+  Model,
+  FormOnMount extends undefined | FormValidateOrFn<Model>,
+  FormOnChange extends undefined | FormValidateOrFn<Model>,
+  FormOnChangeAsync extends undefined | FormAsyncValidateOrFn<Model>,
+  FormOnBlur extends undefined | FormValidateOrFn<Model>,
+  FormOnBlurAsync extends undefined | FormAsyncValidateOrFn<Model>,
+  FormOnSubmit extends undefined | FormValidateOrFn<Model>,
+  FormOnSubmitAsync extends undefined | FormAsyncValidateOrFn<Model>,
+  FormOnDynamic extends undefined | FormValidateOrFn<Model>,
+  FormOnDynamicAsync extends undefined | FormAsyncValidateOrFn<Model>,
+  FormOnServer extends undefined | FormAsyncValidateOrFn<Model>,
+  SubmitMeta,
+> = ReturnType<
+  typeof createTenonFormItem<
+    Model,
+    FormOnMount,
+    FormOnChange,
+    FormOnChangeAsync,
+    FormOnBlur,
+    FormOnBlurAsync,
+    FormOnSubmit,
+    FormOnSubmitAsync,
+    FormOnDynamic,
+    FormOnDynamicAsync,
+    FormOnServer,
+    SubmitMeta
+  >
+>["Item"];
