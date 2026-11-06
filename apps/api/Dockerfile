@@ -21,6 +21,7 @@ RUN pnpm install --frozen-lockfile --prod
 COPY --from=build /app/apps/api/dist/node/ ./apps/api/dist/node/
 COPY --from=build /app/packages/exceptions/dist/ ./packages/exceptions/dist/
 COPY --from=build /app/packages/contracts/dist/ ./packages/contracts/dist/
+COPY --from=build /app/packages/email-templates/dist/ ./packages/email-templates/dist/
 
 FROM node:26.10.0-slim AS runtime
 ENV NODE_ENV=production

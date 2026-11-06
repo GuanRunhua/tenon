@@ -16,6 +16,7 @@ Single-tenant admin foundation: a TanStack Start SPA (`apps/admin`), a Hono/oRPC
 | `apps/api` | Hono/oRPC API: authentication, authorization, persistence | [apps/api/AGENTS.md](apps/api/AGENTS.md) |
 | `packages/contracts` | Browser-safe schemas, RPC contracts, permissions | [packages/contracts/AGENTS.md](packages/contracts/AGENTS.md) |
 | `packages/exceptions` | Transport-independent exceptions, error registry and public DTOs | [packages/exceptions/AGENTS.md](packages/exceptions/AGENTS.md) |
+| `packages/email-templates` | Localized, pre-rendered email templates; API-only consumer | [Shared package builds](docs/tooling.md#shared-package-builds) |
 
 ## Invariants
 
@@ -64,6 +65,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | --- | --- |
 | `packages/contracts/src/` | `orpc.contract.ts`, beside the `index.ts` entry |
 | `packages/exceptions/src/` | `tenon-exception.base.ts`, beside the `index.ts` entry |
+| `packages/email-templates/src/` | None; its public `index.ts` only re-exports runtime values and types |
 | `packages/contracts/src/modules/<module>/` | `<module>.contract.ts` |
 | `apps/api/src/` | `app.ts`, the shared Hono app, beside the runtime entries `node.ts`, `worker.ts`, `seed-super-admin.ts` and `db-check.ts` |
 | `apps/api/src/modules/` | `orpc.router.ts`, composing the module routers into `orpcRouter` |
@@ -76,6 +78,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | `apps/api/test/` | None; test fixtures keep plain names, such as `runtime.ts`, `database.ts` and the `global-setup.ts` that `vite.config.ts` names |
 | `apps/admin/test/` | None; a harness shared by split test files keeps a plain name, such as `overlay-form.tsx` for the TenonOverlayForm browser tests, imported through `#test/*` |
 
+- Email template paths mirror their immutable keys: `packages/email-templates/src/templates/<group>/<name>.template.tsx` defines `<group>.<name>`. The group is the sending owner; the filename is the key name.
 - A directory that a `package.json` exports, such as contracts `src/`, `errors/`, `permissions/`, `policies/` and `schemas/`, keeps an `index.ts` that only re-exports. Imports inside a module point at the concrete file.
 - An `.api.ts` file exports its own API's hooks; the `use-<name>.ts` file name in [naming](docs/coding-standards/naming.md) applies to a file that holds only hooks for one concern, plus the React context that only those hooks read.
 - An exported client, contract or schema value carries its kind in its name, such as `accountContract`, `passwordSchema` and `orpcClient` (the oRPC client, from `orpc.instance.ts`); exported functions start with a verb instead, such as `createQueryClient` ([naming](docs/coding-standards/naming.md)). The oRPC builders keep oRPC's own names, `base` in contracts and `os` and `implementer` in the API.

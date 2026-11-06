@@ -1,0 +1,67 @@
+import { readdir, readFile } from "node:fs/promises";
+
+import { createElement } from "react";
+import { render, toPlainText } from "react-email";
+import { expect, it } from "vite-plus/test";
+
+import { emailTemplateDefinitions } from "#/constants/email-template-definitions.constants.ts";
+import type { Locale } from "@tenon/contracts/schemas";
+
+import { renderEmail } from "./render-email.service.ts";
+
+const KEYS = [
+  "auth.password-reset",
+  "auth.two-factor-code",
+  "user.welcome",
+  "user.password-reset",
+] as const;
+
+for (const key of KEYS) {
+  for (const locale of ["en", "zh-CN"] as const) {
+    it(`renders ${key} in ${locale} like its React template with resolved content under 90 KB`, async () => {
+      const variables = {
+        code: "012345",
+        url: `https://example.com/reset-password?token=${"x".repeat(512)}&callbackURL=%2Fsign-in&label="Tenon's account"`,
+      };
+      const input = { ...variables, locale, assetBaseUrl: "https://example.com" };
+      const output = renderEmail(key, input);
+      const definition = emailTemplateDefinitions[key];
+      const html = await render(
+        createElement<{ locale: Locale; assetBaseUrl: string; url: string; code: string }>(
+          definition.component,
+          input,
+        ),
+      );
+      expect(output).toStrictEqual({
+        subject: definition.copy[locale].subject,
+        html,
+        text: toPlainText(html),
+      });
+      expect(Buffer.byteLength(output.html, "utf8")).toBeLessThan(90 * 1024);
+      expect(output.html).toMatch(new RegExp(`<body[^>]*lang="${locale}"`));
+      expect(output.html).not.toMatch(/\{\{\w+\}\}/);
+      expect(output.text).not.toMatch(/\{\{\w+\}\}/);
+      const textValue = key === "auth.two-factor-code" ? variables.code : variables.url;
+      const htmlValue =
+        key === "auth.two-factor-code"
+          ? variables.code
+          : variables.url
+              .replaceAll("&", "&amp;")
+              .replaceAll('"', "&quot;")
+              .replaceAll("'", "&#x27;");
+      expect(output.html).toContain(htmlValue);
+      expect(output.text).toContain(textValue);
+    });
+  }
+}
+
+it("packs no React authoring imports into JavaScript or declarations", async () => {
+  const files = await readdir("dist", { recursive: true });
+  for (const file of files.filter((name) => /\.(?:[cm]?js|d\.[cm]?ts)$/.test(name))) {
+    const source = await readFile(`dist/${file}`, "utf8");
+    expect(source).not.toMatch(
+      /(?:from\s*|import\s*\(?\s*|require\s*\(\s*)["'](?:react(?:-dom|-email)?(?:\/[^"']*)?|@react-email\/ui(?:\/[^"']*)?)["']/,
+    );
+    expect(source).not.toMatch(/Symbol\.for\(["']react\.|react\.production/);
+  }
+});

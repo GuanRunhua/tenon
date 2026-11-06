@@ -10,6 +10,7 @@ Read before adding a module or package, or a dependency between workspaces.
 | `apps/api`            | Hono, oRPC, Better Auth and Drizzle on Node and Cloudflare Workers    | Separate build target; shared release policy below                |
 | `packages/contracts`  | oRPC contracts, Zod schemas and the permission catalog                | Private ESM/declaration build consumed by both apps               |
 | `packages/exceptions` | Error registry, semantic exceptions, validation rules and public DTOs | Private ESM/declaration build consumed by contracts and both apps |
+| `packages/email-templates` | Localized email templates and typed pre-rendered output | Private ESM/declaration build consumed only by the API |
 
 Admin and API are separate build units. Until the first production release they ship and roll back together from the same commit; afterwards they ship separately and contract changes follow the [compatibility rules](coding-standards/api-design.md#compatibility).
 
@@ -18,14 +19,15 @@ Admin and API are separate build units. Until the first production release they 
 ```text
 packages/exceptions  <-  packages/contracts  <-  apps/api / apps/admin
 packages/exceptions  <-------------------------  apps/api / apps/admin
+packages/contracts   <-  packages/email-templates  <-  apps/api
 ```
 
 - Admin and API never import each other; shared protocol types come from contracts and error semantics from exceptions.
 - Exceptions depends only on Zod and no workspace or protocol SDK. Contracts depends on no app and on none of `drizzle-orm`, `better-auth`, `hono` or `pg`, so it stays browser-safe.
-- Database and authentication code stay in API; UI stays in Admin. Extract one into `packages/*` when a second consumer appears, keeping its internal layout.
+- Database and authentication code stay in API; UI stays in Admin. Extract packages for demonstrated reuse or a distinct compilation/tooling boundary with a narrow public API; document the benefit and integration cost. Otherwise keep code with its owning application.
 - Two layers enforce the direction: dependency declarations in each `package.json` (pnpm rejects undeclared imports) and each workspace's `no-restricted-imports` override in the root `vite.config.ts`. [Tooling](tooling.md#lint) covers changing those rules safely.
 
-Both shared packages use runtime-neutral `vp pack` builds (tsdown) and export only `dist` entry points. Their runtime dependencies stay external, so contracts and its consumers use one exception implementation and preserve `instanceof` identity. The contracts `schemas`, `permissions` and `policies` subpaths retain runtime graphs without oRPC; the root owns oRPC metadata adaptation. Turbo builds exceptions before contracts and then the apps; [tooling](tooling.md#shared-package-builds) owns the development and verification workflow.
+The shared packages use runtime-neutral `vp pack` builds (tsdown) and export only `dist` entry points. Email templates render React Email at build time and expose strings plus typed variable validation at runtime. Runtime source combines a React-free schema map with generated data, never the authoring TSX modules; React and the preview UI remain development dependencies. Their runtime dependencies stay external, so contracts and its consumers use one exception implementation and preserve `instanceof` identity. The contracts `schemas`, `permissions` and `policies` subpaths retain runtime graphs without oRPC; the root owns oRPC metadata adaptation. Turbo builds exceptions before contracts, then email templates before the API; [tooling](tooling.md#shared-package-builds) owns the development and verification workflow.
 
 ## Business modules
 

@@ -2,6 +2,8 @@ import { defineConfig } from "vite-plus";
 
 // Component-local parent paths retain the same Admin server/package restrictions.
 const ADMIN_RESTRICTED_IMPORTS = [
+  "@tenon/email-templates",
+  "@tenon/email-templates/**",
   "api",
   "api/**",
   "./**/api/**",
@@ -195,6 +197,32 @@ export default defineConfig({
         },
       },
       {
+        files: ["packages/email-templates/**"],
+        plugins: ["react"],
+        env: { node: true },
+        rules: {
+          "react/rules-of-hooks": "error",
+          "react/no-array-index-key": "error",
+          "no-restricted-imports": [
+            "error",
+            {
+              patterns: [
+                "api",
+                "api/**",
+                "admin",
+                "admin/**",
+                "./**/apps/**",
+                {
+                  regex: "^\\.\\./",
+                  message:
+                    "Import a parent directory through #/, or another workspace through its package name (docs/conventions.md#imports).",
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
         files: ["packages/contracts/**"],
         plugins: [],
         env: {
@@ -205,6 +233,8 @@ export default defineConfig({
             "error",
             {
               patterns: [
+                "@tenon/email-templates",
+                "@tenon/email-templates/**",
                 "drizzle-orm",
                 "drizzle-orm/**",
                 "better-auth",
@@ -250,6 +280,8 @@ export default defineConfig({
                 "@better-auth/**",
                 "@tenon/contracts",
                 "@tenon/contracts/**",
+                "@tenon/email-templates",
+                "@tenon/email-templates/**",
                 "api",
                 "api/**",
                 "admin",
@@ -438,6 +470,7 @@ export default defineConfig({
       "apps/api/vite.config.ts",
       "packages/contracts/vite.config.ts",
       "packages/exceptions/vite.config.ts",
+      "packages/email-templates/vite.config.ts",
     ],
   },
 });

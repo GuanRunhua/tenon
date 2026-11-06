@@ -42,6 +42,17 @@
         "ADMIN_PORT",
         "API_PROXY_TARGET"
       ]
+    },
+    "@tenon/email-templates#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!.staging/**"],
+      "outputs": ["dist/**", ".staging/email-data.constants.ts"]
+    },
+    "@tenon/email-templates#typecheck": {
+      "dependsOn": ["build", "^typecheck"]
+    },
+    "@tenon/email-templates#test": {
+      "dependsOn": ["build", "^test"]
     }
   }
 }

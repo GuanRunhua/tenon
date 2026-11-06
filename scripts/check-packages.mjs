@@ -39,7 +39,7 @@ function linkDependency(name, source) {
 }
 
 try {
-  for (const name of ["exceptions", "contracts"]) {
+  for (const name of ["exceptions", "contracts", "email-templates"]) {
     const directory = join(ROOT, "packages", name);
     const manifest = readManifest(join(directory, "package.json"));
     run("pnpm", ["--silent", "pack", "--pack-destination", TEMPORARY_DIRECTORY], directory);
@@ -64,7 +64,7 @@ try {
     JSON.stringify({ private: true, type: "module" }),
   );
 
-  for (const name of ["exceptions", "contracts"]) {
+  for (const name of ["exceptions", "contracts", "email-templates"]) {
     const directory = join(TEMPORARY_DIRECTORY, "node_modules/@tenon", name);
     const manifest = readManifest(join(directory, "package.json"));
     assert.equal(existsSync(join(directory, "src")), false, `${name} must work without its source`);

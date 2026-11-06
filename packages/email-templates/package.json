@@ -1,0 +1,40 @@
+{
+  "name": "@tenon/email-templates",
+  "version": "0.0.0",
+  "private": true,
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "imports": {
+    "#/*": "./src/*",
+    "#email-data": "./.staging/email-data.constants.ts"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "vp pack scripts/generate-email-templates.ts --no-config --out-dir .staging --platform node && node .staging/generate-email-templates.mjs && vp pack",
+    "typecheck": "tsc --noEmit",
+    "test": "vp test run --maxWorkers=4",
+    "preview": "email dev --dir src/templates"
+  },
+  "dependencies": {
+    "@tenon/contracts": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@react-email/ui": "6.11.7",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-email": "6.11.7",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

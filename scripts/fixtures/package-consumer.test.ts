@@ -21,6 +21,7 @@ import type {
 import type { Authorization, Permission } from "@tenon/contracts/permissions";
 import type { AccessPolicy } from "@tenon/contracts/policies";
 import type { CompletePasswordSetupInput, UpdatePreferencesInput } from "@tenon/contracts/schemas";
+import type { EmailTemplateKey } from "@tenon/email-templates";
 import type {
   TENON_ERRORS,
   TenonBusinessException,
@@ -30,10 +31,14 @@ import type {
 // Load all pure entries before the root so cached chunks cannot hide transport dependencies.
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
-    assert.doesNotMatch(specifier, /^(?:@orpc\/|hono(?:\/|$))/);
+    assert.doesNotMatch(
+      specifier,
+      /^(?:@orpc\/|hono(?:\/|$)|react(?:-dom)?(?:\/|$)|react-email(?:\/|$)|@react-email\/ui(?:\/|$))/,
+    );
     return nextResolve(specifier, context);
   },
 });
+const email = await import("@tenon/email-templates");
 const schemas = await import("@tenon/contracts/schemas");
 const permissions = await import("@tenon/contracts/permissions");
 const policies = await import("@tenon/contracts/policies");
@@ -892,3 +897,40 @@ type _RemovedPasskey = Assert<Equal<Outputs["account"]["removePasskey"], { passk
 type _EmailCodeCapability = Assert<
   Equal<Outputs["account"]["signInOptions"]["canUseEmailCode"], boolean>
 >;
+
+const packedResetEmail = email.renderEmail("auth.password-reset", {
+  locale: "en",
+  assetBaseUrl: "https://assets.example.test",
+  url: "https://admin.example.test/reset?token=packed",
+});
+assert.equal(typeof packedResetEmail.subject, "string");
+assert.match(packedResetEmail.html, /token=packed/);
+assert.match(packedResetEmail.text, /token=packed/);
+assert.deepEqual(Object.keys(email.emailTemplates).sort(), [
+  "auth.password-reset",
+  "auth.two-factor-code",
+  "user.password-reset",
+  "user.welcome",
+]);
+type _EmailTemplateKeys = Assert<
+  Equal<
+    EmailTemplateKey,
+    "auth.password-reset" | "auth.two-factor-code" | "user.password-reset" | "user.welcome"
+  >
+>;
+
+// Packed declarations keep variables specific to the selected template key.
+function checkPackedEmailVariables() {
+  email.renderEmail("auth.two-factor-code", {
+    locale: "zh-CN",
+    assetBaseUrl: "https://assets.example.test",
+    code: "001234",
+  });
+  email.renderEmail("auth.two-factor-code", {
+    locale: "en",
+    assetBaseUrl: "https://assets.example.test",
+    // @ts-expect-error A code template does not accept link variables.
+    url: "https://admin.example.test/reset",
+  });
+}
+void checkPackedEmailVariables;
