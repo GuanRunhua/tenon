@@ -1,6 +1,13 @@
 import type { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import type { RadioGroup } from "@base-ui/react/radio-group";
-import type { DeepKeys, DeepValue, Updater } from "@tanstack/react-form";
+import type {
+  DeepKeys,
+  DeepValue,
+  FieldAsyncValidateOrFn,
+  FieldValidateOrFn,
+  Updater,
+  UseFieldOptionsBound,
+} from "@tanstack/react-form";
 import type { QueryKey, UseQueryOptions } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode, Ref } from "react";
 import type { NumericFormatProps } from "react-number-format";
@@ -11,6 +18,8 @@ import type { ComboboxInput } from "#/components/ui/combobox.tsx";
 import type { Input } from "#/components/ui/input.tsx";
 import type { Switch } from "#/components/ui/switch.tsx";
 import type { Textarea } from "#/components/ui/textarea.tsx";
+
+import type { TenonFormItemPresentationProps } from "../components/tenon-form-field/tenon-form-field.tsx";
 
 // Text controls write any string, so a leaf qualifies only when it accepts every string and holds
 // nothing else besides a declared null or undefined; literal unions and branded strings use Select
@@ -152,9 +161,8 @@ export type TenonFormFieldBinding<Model, Name extends DeepKeys<Model>> = {
   handleChange: (updater: Updater<DeepValue<Model, Name>>) => void;
   handleBlur: () => void;
 };
-// NumberInput also watches the field's touched state, marks an unfinished draft as touched and
-// reports or clears the draft's own message in the field's submit slot, reading the current meta
-// when its control unmounts.
+// NumberInput also watches the field's touched state and marks an unfinished draft as touched; its
+// field validity reports and clears the draft's own message.
 export type TenonFormNumberFieldBinding<
   Model,
   Name extends DeepKeys<Model>,
@@ -166,9 +174,7 @@ export type TenonFormNumberFieldBinding<
     };
   };
   state: { meta: { isTouched: boolean; errorMap: { onSubmit?: unknown } } };
-  getMeta: () => { errorMap: { onSubmit?: unknown } };
   setMeta: (updater: <Meta extends { isTouched: boolean }>(previous: Meta) => Meta) => void;
-  setErrorMap: (errorMap: { onSubmit: string | undefined }) => void;
 };
 
 // Tenon sets these from the field binding and the field's own props, so a member's control slot
@@ -454,3 +460,76 @@ export type TenonFormCheckboxGroupProps<Model, Name extends DeepKeys<Model>> = {
   maxSelected?: number;
   orientation?: "vertical" | "horizontal";
 };
+
+// Field options shared by the Item and every member. Separate validator generics retain native
+// callback, schema and inferred error types for the selected name.
+export type TenonFormFieldOptions<
+  Model,
+  Name extends DeepKeys<Model>,
+  OnMount extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+  OnChange extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+  OnChangeAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+  OnBlur extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+  OnBlurAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+  OnSubmit extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+  OnSubmitAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+  OnDynamic extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+  OnDynamicAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+> = Pick<
+  UseFieldOptionsBound<
+    Model,
+    Name,
+    DeepValue<Model, Name>,
+    OnMount,
+    OnChange,
+    OnChangeAsync,
+    OnBlur,
+    OnBlurAsync,
+    OnSubmit,
+    OnSubmitAsync,
+    OnDynamic,
+    OnDynamicAsync
+  >,
+  "name" | "validators" | "listeners" | "asyncAlways" | "asyncDebounceMs" | "mode"
+> &
+  TenonFormItemPresentationProps<DeepValue<Model, Name>, Name> & {
+    defaultValue?: never;
+    defaultMeta?: never;
+    disableErrorFlat?: never;
+    form?: never;
+    value?: never;
+    errorMap?: never;
+    error?: never;
+    isTouched?: never;
+    isValid?: never;
+    store?: never;
+    controlProps?: never;
+  };
+// A member accepts only names of its value kind and adds its control's props.
+export type TenonFormMember<Model, Kind extends DeepKeys<Model>, MemberProps> = <
+  const Name extends Kind,
+  OnMount extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+  OnChange extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+  OnChangeAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+  OnBlur extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+  OnBlurAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+  OnSubmit extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+  OnSubmitAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+  OnDynamic extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+  OnDynamicAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
+>(
+  props: TenonFormFieldOptions<
+    Model,
+    Name,
+    OnMount,
+    OnChange,
+    OnChangeAsync,
+    OnBlur,
+    OnBlurAsync,
+    OnSubmit,
+    OnSubmitAsync,
+    OnDynamic,
+    OnDynamicAsync
+  > &
+    MemberProps,
+) => ReactNode;

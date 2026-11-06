@@ -7,20 +7,10 @@ import type {
   FormAsyncValidateOrFn,
   FormValidateOrFn,
   ReactFormExtendedApi,
-  UseFieldOptionsBound,
-  ValidationErrorMap,
 } from "@tanstack/react-form";
 import { useSelector } from "@tanstack/react-form";
 import type { QueryKey } from "@tanstack/react-query";
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -58,10 +48,7 @@ import {
 } from "../components/tenon-form-date-picker/tenon-form-date-picker.tsx";
 import { createTenonFormDependency } from "../components/tenon-form-dependency/tenon-form-dependency.tsx";
 import { TenonFormField } from "../components/tenon-form-field/tenon-form-field.tsx";
-import type {
-  TenonFormItemPresentationProps,
-  TenonControlAssociations,
-} from "../components/tenon-form-field/tenon-form-field.tsx";
+import type { TenonControlAssociations } from "../components/tenon-form-field/tenon-form-field.tsx";
 import {
   TenonFormInput as InputControl,
   formatInputReadOnly,
@@ -69,7 +56,6 @@ import {
 import { createTenonFormList } from "../components/tenon-form-list/tenon-form-list.tsx";
 import {
   TenonFormNumberInput as NumberInputControl,
-  createDraftSubmitCheck,
   formatNumberInputReadOnly,
 } from "../components/tenon-form-number-input/tenon-form-number-input.tsx";
 import {
@@ -108,6 +94,7 @@ import {
   isUploadFieldValue,
 } from "../components/tenon-form-upload/tenon-form-upload.tsx";
 import { TenonFormValueSymbol } from "../components/tenon-form-value-symbol/tenon-form-value-symbol.tsx";
+import type { FieldValidity } from "../factories/field-validity.factory.ts";
 import type { TenonFormAutoCompleteProps } from "../types/tenon-form-autocomplete.types.ts";
 import type {
   CascaderFieldName,
@@ -130,7 +117,9 @@ import type {
   SelectFieldName,
   SelectOptionValue,
   TenonFormCheckboxProps,
+  TenonFormFieldOptions,
   TenonFormInputProps,
+  TenonFormMember,
   TenonFormNumberInputProps,
   TenonFormSelectOption,
   TenonFormSelectProps,
@@ -152,39 +141,22 @@ import type {
 import type { UploadFieldName, TenonFormUploadProps } from "../types/tenon-form-upload.types.ts";
 import { formatCalendarDate } from "../utils/date-format.util.ts";
 import { getDateTimeValueIssue, resolveDateTimeBounds } from "../utils/date-time-value.util.ts";
-import { createDateValidator, createDateAsyncValidator } from "../utils/date-validation.util.ts";
 import {
   getDateValueIssue,
   getLocalDateLimit,
   resolveDateBounds,
 } from "../utils/date-value.util.ts";
 import type { DateBounds, DateIssue } from "../utils/date-value.util.ts";
-import {
-  createGuardedValidator,
-  createGuardedAsyncValidator,
-} from "../utils/guarded-validator.util.ts";
 import { hasContent } from "../utils/react-node.util.ts";
 import { getTagConditions, readTags } from "../utils/tag-value.util.ts";
 import { getTimeValueIssue, resolveTimeBounds } from "../utils/time-value.util.ts";
 import type { TimeIssue } from "../utils/time-value.util.ts";
-import { useConstraintGuard } from "./use-constraint-guard.ts";
+import { useFieldValidity } from "./use-field-validity.ts";
 import { useTenonDateConfig } from "./use-tenon-date-config.ts";
 import { useTenonFormConfig } from "./use-tenon-form-config.ts";
 import { useTenonFormScope } from "./use-tenon-form-scope.ts";
 import { useUploadField } from "./use-upload-field.ts";
 
-// Selects the errors an Item's row shows from its field's error map and server issues. Only
-// NumberInput narrows them, so its draft message is not joined with errors about the value behind
-// the draft.
-const FieldErrorsContext = createContext(
-  (
-    errorMap: ValidationErrorMap,
-    serverErrors: readonly FormFieldError[],
-  ): { errorMap: ValidationErrorMap; serverErrors: readonly FormFieldError[] } => ({
-    errorMap,
-    serverErrors,
-  }),
-);
 const NO_SERVER_ERRORS: readonly FormFieldError[] = [];
 
 // Keep component identity tied to the native instance, never to appearance or caller render state.
@@ -217,9 +189,9 @@ export function useTenonFormFields<
     SubmitMeta
   >,
 ) {
-  // Field options shared by the Item and every member. Separate validator generics retain native
-  // callback, schema and inferred error types for the selected name.
-  type TenonFormFieldOptions<
+  // The Item's options: a render callback receives the native binding. errors holds the
+  // displayable native and server errors, untranslated; the default row still renders them.
+  type TenonFormItemProps<
     Name extends DeepKeys<Model>,
     OnMount extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
     OnChange extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
@@ -230,39 +202,52 @@ export function useTenonFormFields<
     OnSubmitAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
     OnDynamic extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
     OnDynamicAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
-  > = Pick<
-    UseFieldOptionsBound<
-      Model,
-      Name,
-      DeepValue<Model, Name>,
-      OnMount,
-      OnChange,
-      OnChangeAsync,
-      OnBlur,
-      OnBlurAsync,
-      OnSubmit,
-      OnSubmitAsync,
-      OnDynamic,
-      OnDynamicAsync
-    >,
-    "name" | "validators" | "listeners" | "asyncAlways" | "asyncDebounceMs" | "mode"
-  > &
-    TenonFormItemPresentationProps<DeepValue<Model, Name>, Name> & {
-      defaultValue?: never;
-      defaultMeta?: never;
-      disableErrorFlat?: never;
-      form?: never;
-      value?: never;
-      errorMap?: never;
-      error?: never;
-      isTouched?: never;
-      isValid?: never;
-      store?: never;
-      controlProps?: never;
-    };
-  // A member accepts only names of its value kind and adds its control's props.
-  type TenonFormMember<Kind extends DeepKeys<Model>, MemberProps> = <
-    const Name extends Kind,
+  > = TenonFormFieldOptions<
+    Model,
+    Name,
+    OnMount,
+    OnChange,
+    OnChangeAsync,
+    OnBlur,
+    OnBlurAsync,
+    OnSubmit,
+    OnSubmitAsync,
+    OnDynamic,
+    OnDynamicAsync
+  > & {
+    children: (binding: {
+      errors: readonly unknown[];
+      field: FieldApi<
+        Model,
+        Name,
+        DeepValue<Model, Name>,
+        OnMount,
+        OnChange,
+        OnChangeAsync,
+        OnBlur,
+        OnBlurAsync,
+        OnSubmit,
+        OnSubmitAsync,
+        OnDynamic,
+        OnDynamicAsync,
+        FormOnMount,
+        FormOnChange,
+        FormOnChangeAsync,
+        FormOnBlur,
+        FormOnBlurAsync,
+        FormOnSubmit,
+        FormOnSubmitAsync,
+        FormOnDynamic,
+        FormOnDynamicAsync,
+        FormOnServer,
+        SubmitMeta
+      >;
+      controlProps: TenonControlAssociations;
+    }) => ReactNode;
+  };
+  // The Item as pages and native forms see it, without the kit-internal validity option.
+  type PublicTenonFormItem = <
+    const Name extends DeepKeys<Model>,
     OnMount extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
     OnChange extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
     OnChangeAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
@@ -273,7 +258,7 @@ export function useTenonFormFields<
     OnDynamic extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
     OnDynamicAsync extends undefined | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
   >(
-    props: TenonFormFieldOptions<
+    props: TenonFormItemProps<
       Name,
       OnMount,
       OnChange,
@@ -284,12 +269,12 @@ export function useTenonFormFields<
       OnSubmitAsync,
       OnDynamic,
       OnDynamicAsync
-    > &
-      MemberProps,
+    >,
   ) => ReactNode;
 
   return useMemo(() => {
-    // Registers one native field and hands its FieldApi and generated associations to a custom control.
+    // Registers one native field and hands its FieldApi and generated associations to a custom
+    // control: form.Field registers the field, TenonFormField presents its row.
     function TenonFormItem<
       const Name extends DeepKeys<Model>,
       OnMount extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
@@ -304,7 +289,7 @@ export function useTenonFormFields<
         | undefined
         | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
     >(
-      props: TenonFormFieldOptions<
+      props: TenonFormItemProps<
         Name,
         OnMount,
         OnChange,
@@ -316,37 +301,8 @@ export function useTenonFormFields<
         OnDynamic,
         OnDynamicAsync
       > & {
-        // errors holds the displayable native and server errors, untranslated; the default row
-        // still renders them.
-        children: (binding: {
-          errors: readonly unknown[];
-          field: FieldApi<
-            Model,
-            Name,
-            DeepValue<Model, Name>,
-            OnMount,
-            OnChange,
-            OnChangeAsync,
-            OnBlur,
-            OnBlurAsync,
-            OnSubmit,
-            OnSubmitAsync,
-            OnDynamic,
-            OnDynamicAsync,
-            FormOnMount,
-            FormOnChange,
-            FormOnChangeAsync,
-            FormOnBlur,
-            FormOnBlurAsync,
-            FormOnSubmit,
-            FormOnSubmitAsync,
-            FormOnDynamic,
-            FormOnDynamicAsync,
-            FormOnServer,
-            SubmitMeta
-          >;
-          controlProps: TenonControlAssociations;
-        }) => ReactNode;
+        // Kit-internal: a member's field validity selects the errors its row shows.
+        validity?: Pick<FieldValidity, "selectErrors">;
       },
     ) {
       const {
@@ -357,9 +313,9 @@ export function useTenonFormFields<
         asyncDebounceMs,
         mode,
         children,
+        validity,
         ...presentation
       } = props;
-      const selectErrors = useContext(FieldErrorsContext);
       const { serverFeedback } = useTenonFormScope(form.store);
       const serverErrors = useSelector(
         serverFeedback,
@@ -387,7 +343,10 @@ export function useTenonFormFields<
           mode={mode}
         >
           {(field) => {
-            const shown = selectErrors(field.state.meta.errorMap, serverErrors);
+            const { errorMap } = field.state.meta;
+            const shown = validity
+              ? validity.selectErrors(errorMap, serverErrors)
+              : { errorMap, serverErrors };
             return (
               <TenonFormField
                 {...presentation}
@@ -410,7 +369,7 @@ export function useTenonFormFields<
     // Each member registers through the Item, renders its control adapter with the native binding
     // and supplies the default read-only display unless the page replaces it. Top-level control
     // attributes travel to the adapter as one group, which forwards them unchanged.
-    const TenonFormInput: TenonFormMember<TextFieldName<Model>, TenonFormInputProps> = ({
+    const TenonFormInput: TenonFormMember<Model, TextFieldName<Model>, TenonFormInputProps> = ({
       type,
       placeholder,
       autoComplete,
@@ -443,6 +402,7 @@ export function useTenonFormFields<
     };
     // Autocomplete retains native free text and event details while sharing one bound Item.
     const TenonFormAutoComplete: TenonFormMember<
+      Model,
       TextFieldName<Model>,
       TenonFormAutoCompleteProps
     > = ({
@@ -478,15 +438,11 @@ export function useTenonFormFields<
         )}
       </TenonFormItem>
     );
-    const TenonFormTextarea: TenonFormMember<TextFieldName<Model>, TenonFormTextareaProps> = ({
-      placeholder,
-      rows,
-      maxLength,
-      autoFocus,
-      slotProps,
-      renderReadOnly,
-      ...options
-    }) => {
+    const TenonFormTextarea: TenonFormMember<
+      Model,
+      TextFieldName<Model>,
+      TenonFormTextareaProps
+    > = ({ placeholder, rows, maxLength, autoFocus, slotProps, renderReadOnly, ...options }) => {
       const attributes = { placeholder, rows, maxLength, autoFocus };
       return (
         <TenonFormItem
@@ -504,12 +460,11 @@ export function useTenonFormFields<
         </TenonFormItem>
       );
     };
-    const TenonFormCheckbox: TenonFormMember<BooleanFieldName<Model>, TenonFormCheckboxProps> = ({
-      children,
-      slotProps,
-      renderReadOnly,
-      ...options
-    }) => {
+    const TenonFormCheckbox: TenonFormMember<
+      Model,
+      BooleanFieldName<Model>,
+      TenonFormCheckboxProps
+    > = ({ children, slotProps, renderReadOnly, ...options }) => {
       const { t } = useTranslation(["common"]);
       return (
         <TenonFormItem
@@ -524,12 +479,11 @@ export function useTenonFormFields<
         </TenonFormItem>
       );
     };
-    const TenonFormSwitch: TenonFormMember<BooleanFieldName<Model>, TenonFormSwitchProps> = ({
-      children,
-      slotProps,
-      renderReadOnly,
-      ...options
-    }) => {
+    const TenonFormSwitch: TenonFormMember<
+      Model,
+      BooleanFieldName<Model>,
+      TenonFormSwitchProps
+    > = ({ children, slotProps, renderReadOnly, ...options }) => {
       const { t } = useTranslation(["common"]);
       return (
         <TenonFormItem
@@ -562,6 +516,7 @@ export function useTenonFormFields<
         | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
     >(
       props: TenonFormFieldOptions<
+        Model,
         Name,
         OnMount,
         OnChange,
@@ -577,7 +532,6 @@ export function useTenonFormFields<
         NumberReadOnlyMode<Model, Name>,
     ) {
       const { t } = useTranslation(["common"]);
-      const { hasDraft } = useTenonFormScope(form.store);
       const {
         decimalScale,
         fixedDecimalScale,
@@ -605,45 +559,33 @@ export function useTenonFormFields<
         thousandsGroupStyle: slotProps?.control?.thousandsGroupStyle,
       };
       const incompleteMessage = t("form.incompleteNumber");
-      // While the draft's message shows it alone describes the field; the model's other errors
-      // are about the value behind the draft and show again once the draft resolves.
-      const selectErrors = (
-        errorMap: ValidationErrorMap,
-        serverErrors: readonly FormFieldError[],
-      ) =>
-        errorMap.onSubmit === incompleteMessage
-          ? { errorMap: { onSubmit: incompleteMessage }, serverErrors: NO_SERVER_ERRORS }
-          : { errorMap, serverErrors };
+      const validity = useFieldValidity(form, options.name, {
+        kind: "numberDraft",
+        message: incompleteMessage,
+      });
       return (
-        <FieldErrorsContext.Provider value={selectErrors}>
-          <TenonFormItem
-            {...options}
-            validators={{
-              ...validators,
-              onSubmit: createDraftSubmitCheck<Model, Name>(
-                validators?.onSubmit,
-                () => hasDraft(options.name),
-                incompleteMessage,
-              ),
-            }}
-            renderReadOnly={
-              renderReadOnly ?? (({ value }) => formatNumberInputReadOnly(value, format))
-            }
-          >
-            {({ field, controlProps }) => (
-              <NumberInputControl
-                field={field}
-                controlProps={controlProps}
-                {...format}
-                placeholder={placeholder}
-                autoFocus={autoFocus}
-                preserveDraftOnBlur={preserveDraftOnBlur}
-                slotProps={slotProps}
-                incompleteMessage={incompleteMessage}
-              />
-            )}
-          </TenonFormItem>
-        </FieldErrorsContext.Provider>
+        <TenonFormItem
+          {...options}
+          validators={{ ...validators, ...validity.validators<Model, Name>(validators) }}
+          validity={validity}
+          renderReadOnly={
+            renderReadOnly ?? (({ value }) => formatNumberInputReadOnly(value, format))
+          }
+        >
+          {({ field, controlProps }) => (
+            <NumberInputControl
+              field={field}
+              controlProps={controlProps}
+              {...format}
+              placeholder={placeholder}
+              autoFocus={autoFocus}
+              preserveDraftOnBlur={preserveDraftOnBlur}
+              slotProps={slotProps}
+              incompleteMessage={incompleteMessage}
+              validity={validity}
+            />
+          )}
+        </TenonFormItem>
       );
     }
     // Clock members reuse the native temporal validation slots without a second field.
@@ -662,6 +604,7 @@ export function useTenonFormFields<
         | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
     >(
       props: TenonFormFieldOptions<
+        Model,
         Name,
         OnMount,
         OnChange,
@@ -677,7 +620,6 @@ export function useTenonFormFields<
         TenonFormTimePickerProps,
     ) {
       const { t } = useTranslation(["common"]);
-      const syncSubmit = useRef<{ business: unknown; value: unknown } | undefined>(undefined);
       const {
         precision = "minute",
         min,
@@ -694,53 +636,25 @@ export function useTenonFormFields<
         validators,
         ...options
       } = props;
-      const { getDraftError } = useTenonFormScope(form.store);
       const bounds = resolveTimeBounds(min, max, precision);
       const getMessage = useCallback(
         (issue: TimeIssue) =>
           t(`form.time.${issue}`, { example: precision === "second" ? "09:30:00" : "09:30" }),
         [t, precision],
       );
-      const check = (value: unknown) => {
-        const draft = getDraftError(options.name);
-        const issue = getTimeValueIssue(value, precision, bounds);
-        return draft ?? (issue ? getMessage(issue) : undefined);
-      };
+      const validity = useFieldValidity(form, options.name, {
+        kind: "temporal",
+        checkValue: (value) => {
+          const issue = getTimeValueIssue(value, precision, bounds);
+          return issue ? getMessage(issue) : undefined;
+        },
+        draftOnEdit: true,
+      });
       return (
         <TenonFormItem
           {...options}
-          validators={{
-            ...validators,
-            onChange: createDateValidator<Model, Name>(validators?.onChange, check),
-            onChangeAsync: validators?.onChangeAsync
-              ? createDateAsyncValidator<Model, Name>(validators.onChangeAsync, check)
-              : undefined,
-            onBlur: createDateValidator<Model, Name>(validators?.onBlur, check),
-            onBlurAsync: validators?.onBlurAsync
-              ? createDateAsyncValidator<Model, Name>(validators.onBlurAsync, check)
-              : undefined,
-            onSubmit: createDateValidator<Model, Name>(
-              validators?.onSubmit,
-              check,
-              (business, value) => {
-                syncSubmit.current = { business, value };
-              },
-            ),
-            onSubmitAsync: createDateAsyncValidator<Model, Name>(
-              validators?.onSubmitAsync,
-              check,
-              (value) =>
-                Object.is(syncSubmit.current?.value, value)
-                  ? syncSubmit.current?.business
-                  : undefined,
-            ),
-            onDynamic: validators?.onDynamic
-              ? createDateValidator<Model, Name>(validators.onDynamic, check)
-              : undefined,
-            onDynamicAsync: validators?.onDynamicAsync
-              ? createDateAsyncValidator<Model, Name>(validators.onDynamicAsync, check)
-              : undefined,
-          }}
+          validators={{ ...validators, ...validity.validators<Model, Name>(validators) }}
+          validity={validity}
           renderReadOnly={
             renderReadOnly ??
             (({ value }) => {
@@ -767,6 +681,7 @@ export function useTenonFormFields<
               open={open}
               defaultOpen={defaultOpen}
               onOpenChange={onOpenChange}
+              validity={validity}
             />
           )}
         </TenonFormItem>
@@ -794,6 +709,7 @@ export function useTenonFormFields<
           | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
       >(
         props: TenonFormFieldOptions<
+          Model,
           Name,
           OnMount,
           OnChange,
@@ -809,8 +725,6 @@ export function useTenonFormFields<
           TenonFormDateProps<IsRange>,
       ) {
         const { t } = useTranslation(["common"]);
-        // A generated async guard must retain this pass's caller sync result, not its old intrinsic slot.
-        const syncSubmit = useRef<{ business: unknown; value: unknown } | undefined>(undefined);
         const {
           valueType = "date",
           showTime = false,
@@ -852,7 +766,6 @@ export function useTenonFormFields<
           ? formatCalendarDate("2026-02-01", config.compiled)
           : "yyyy-mm-dd";
         const exampleClock = precision === "second" ? "09:30:00" : "09:30";
-        const { getDraftError } = useTenonFormScope(form.store);
         // Stable per language and format, so the control's draft registration does not churn.
         const getMessage = useCallback(
           (issue: DateIssue) =>
@@ -884,44 +797,16 @@ export function useTenonFormFields<
                 ));
           return issue ? getMessage(issue) : undefined;
         };
-        const check = (value: unknown) => getDraftError(options.name) ?? checkValue(value);
-        const checkEdit = showTime ? checkValue : check;
+        const validity = useFieldValidity(form, options.name, {
+          kind: "temporal",
+          checkValue,
+          draftOnEdit: !showTime,
+        });
         return (
           <TenonFormItem
             {...options}
-            validators={{
-              ...validators,
-              onMount: validators?.onMount,
-              onChange: createDateValidator<Model, Name>(validators?.onChange, checkEdit),
-              onChangeAsync: validators?.onChangeAsync
-                ? createDateAsyncValidator<Model, Name>(validators.onChangeAsync, checkEdit)
-                : undefined,
-              onBlur: createDateValidator<Model, Name>(validators?.onBlur, checkEdit),
-              onBlurAsync: validators?.onBlurAsync
-                ? createDateAsyncValidator<Model, Name>(validators.onBlurAsync, checkEdit)
-                : undefined,
-              onSubmit: createDateValidator<Model, Name>(
-                validators?.onSubmit,
-                check,
-                (business, value) => {
-                  syncSubmit.current = { business, value };
-                },
-              ),
-              onSubmitAsync: createDateAsyncValidator<Model, Name>(
-                validators?.onSubmitAsync,
-                check,
-                (value) =>
-                  Object.is(syncSubmit.current?.value, value)
-                    ? syncSubmit.current?.business
-                    : undefined,
-              ),
-              onDynamic: validators?.onDynamic
-                ? createDateValidator<Model, Name>(validators.onDynamic, check)
-                : undefined,
-              onDynamicAsync: validators?.onDynamicAsync
-                ? createDateAsyncValidator<Model, Name>(validators.onDynamicAsync, check)
-                : undefined,
-            }}
+            validators={{ ...validators, ...validity.validators<Model, Name>(validators) }}
+            validity={validity}
             renderReadOnly={
               renderReadOnly ??
               (({ value }) =>
@@ -957,6 +842,7 @@ export function useTenonFormFields<
                 placeholder={placeholder}
                 autoFocus={autoFocus}
                 slotProps={slotProps}
+                validity={validity}
               />
             )}
           </TenonFormItem>
@@ -990,6 +876,7 @@ export function useTenonFormFields<
         | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
     >(
       props: TenonFormFieldOptions<
+        Model,
         Name,
         OnMount,
         OnChange,
@@ -1088,6 +975,7 @@ export function useTenonFormFields<
         | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
     >(
       props: TenonFormFieldOptions<
+        Model,
         Name,
         OnMount,
         OnChange,
@@ -1118,36 +1006,24 @@ export function useTenonFormFields<
       } = props;
       validateSliderDomain(min, max, step);
       const isReadOnly = options.readOnly ?? profile.readOnly;
-      const guard = useConstraintGuard({
-        store: form.store,
-        name: options.name,
-        getAttempts: () => form.store.get().submissionAttempts,
-        getValue: () => form.getFieldValue(options.name),
-        getMeta: () => form.getFieldMeta(options.name),
-        setMeta: (update) => form.setFieldMeta(options.name, update),
-        getFailure: () => {
+      const validity = useFieldValidity(form, options.name, {
+        kind: "constraint",
+        check: (value) => {
           if (isReadOnly) {
             return undefined;
           }
-          const value = form.getFieldValue(options.name);
           return isSliderFieldValue<Model, Name>(value, range) &&
             isSliderValueInDomain(value, min, max, step)
             ? undefined
             : t("form.slider.invalid");
         },
-        activateOnTouch: true,
+        activation: "touch",
       });
       return (
         <TenonFormItem
           {...options}
-          validators={{
-            ...validators,
-            onSubmit: createGuardedValidator<Model, Name>(validators?.onSubmit, guard.mergeSync),
-            onSubmitAsync: createGuardedAsyncValidator<Model, Name>(
-              validators?.onSubmitAsync,
-              (business) => guard.mergeAsync(business, validators?.onSubmitAsync === undefined),
-            ),
-          }}
+          validators={{ ...validators, ...validity.validators<Model, Name>(validators) }}
+          validity={validity}
           renderReadOnly={
             renderReadOnly ??
             (({ value }) =>
@@ -1158,7 +1034,7 @@ export function useTenonFormFields<
         >
           {({ field, controlProps }) => (
             <SliderControl
-              key={`${options.name}/${range}/${guard.retirement}`}
+              key={`${options.name}/${range}/${validity.retirement}`}
               field={field}
               controlProps={controlProps}
               range={range}
@@ -1175,7 +1051,7 @@ export function useTenonFormFields<
       );
     }
 
-    // The guard stays mounted outside presentation so hidden/read-only values keep their restrictions.
+    // The validity stays mounted outside presentation so hidden/read-only values keep their restrictions.
     function TenonFormTagInput<
       const Name extends TagFieldName<Model>,
       OnMount extends undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
@@ -1191,6 +1067,7 @@ export function useTenonFormFields<
         | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
     >(
       props: TenonFormFieldOptions<
+        Model,
         Name,
         OnMount,
         OnChange,
@@ -1220,36 +1097,26 @@ export function useTenonFormFields<
         !options.hidden &&
         !(options.readOnly ?? profile.readOnly) &&
         !(options.disabled ?? profile.disabled);
-      const guard = useConstraintGuard({
-        store: form.store,
-        name: options.name,
-        getAttempts: () => form.state.submissionAttempts,
-        getValue: () => form.getFieldValue(options.name),
-        getMeta: () => form.getFieldMeta(options.name),
-        setMeta: (updater) => form.setFieldMeta(options.name, updater),
-        getFailure: (draft) => {
+      const validity = useFieldValidity(form, options.name, {
+        kind: "constraint",
+        check: (value, draft) => {
           if (isEditable && draft.trim()) {
             return t("form.tags.pending");
           }
-          const blocked = getTagConditions(readTags(form.getFieldValue(options.name))).filter(
+          const blocked = getTagConditions(readTags(value)).filter(
             (condition) => !allowSubmitWith.includes(condition),
           );
           return blocked.length
             ? blocked.map((condition) => t(`form.tags.blocked_${condition}`)).join(" · ")
             : undefined;
         },
+        activation: "submit",
       });
       return (
         <TenonFormItem
           {...options}
-          validators={{
-            ...validators,
-            onSubmit: createGuardedValidator<Model, Name>(validators?.onSubmit, guard.mergeSync),
-            onSubmitAsync: createGuardedAsyncValidator<Model, Name>(
-              validators?.onSubmitAsync,
-              (business) => guard.mergeAsync(business, validators?.onSubmitAsync === undefined),
-            ),
-          }}
+          validators={{ ...validators, ...validity.validators<Model, Name>(validators) }}
+          validity={validity}
           renderReadOnly={
             renderReadOnly ??
             (({ value }) => <TagInputReadOnly value={value} tone={feedbackTone} />)
@@ -1257,10 +1124,10 @@ export function useTenonFormFields<
         >
           {({ field, controlProps }) => (
             <TagInputControl
-              key={`${options.name}:${guard.retirement}:${isEditable}`}
+              key={`${options.name}:${validity.retirement}:${isEditable}`}
               field={field}
               controlProps={controlProps}
-              guard={guard}
+              validity={validity}
               allowClear={allowClear}
               feedbackTone={feedbackTone}
               placeholder={placeholder}
@@ -1288,6 +1155,7 @@ export function useTenonFormFields<
         | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
     >(
       props: TenonFormFieldOptions<
+        Model,
         Name,
         OnMount,
         OnChange,
@@ -1375,6 +1243,7 @@ export function useTenonFormFields<
         | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
     >(
       props: TenonFormFieldOptions<
+        Model,
         Name,
         OnMount,
         OnChange,
@@ -1426,6 +1295,7 @@ export function useTenonFormFields<
         | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
     >(
       props: TenonFormFieldOptions<
+        Model,
         Name,
         OnMount,
         OnChange,
@@ -1454,28 +1324,16 @@ export function useTenonFormFields<
       checkCheckboxGroupOptions(options);
       checkCheckboxGroupBounds(minSelected, maxSelected);
       const { t } = useTranslation(["common"]);
-      const guard = useConstraintGuard({
-        store: form.store,
-        name: item.name,
-        activateOnTouch: true,
-        getAttempts: () => form.state.submissionAttempts,
-        getValue: () => form.getFieldValue(item.name),
-        getMeta: () => form.getFieldMeta(item.name),
-        setMeta: (updater) => form.setFieldMeta(item.name, updater),
-        getFailure: () =>
-          getCheckboxCountFailure(form.getFieldValue(item.name), minSelected, maxSelected, t),
+      const validity = useFieldValidity(form, item.name, {
+        kind: "constraint",
+        check: (value) => getCheckboxCountFailure(value, minSelected, maxSelected, t),
+        activation: "touch",
       });
       return (
         <TenonFormItem
           {...item}
-          validators={{
-            ...validators,
-            onSubmit: createGuardedValidator<Model, Name>(validators?.onSubmit, guard.mergeSync),
-            onSubmitAsync: createGuardedAsyncValidator<Model, Name>(
-              validators?.onSubmitAsync,
-              (business) => guard.mergeAsync(business, validators?.onSubmitAsync === undefined),
-            ),
-          }}
+          validators={{ ...validators, ...validity.validators<Model, Name>(validators) }}
+          validity={validity}
           renderReadOnly={
             renderReadOnly ?? (({ value }) => formatCheckboxGroupReadOnly(value, options, t))
           }
@@ -1511,6 +1369,7 @@ export function useTenonFormFields<
         | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
     >(
       props: TenonFormFieldOptions<
+        Model,
         Name,
         OnMount,
         OnChange,
@@ -1550,7 +1409,7 @@ export function useTenonFormFields<
         concurrency: concurrency === undefined ? config.upload.concurrency : concurrency,
       };
       const controller = useUploadField({
-        store: form.store,
+        form,
         name,
         limits,
         upload,
@@ -1562,7 +1421,6 @@ export function useTenonFormFields<
             form.setFieldValue(name, value);
           }
         },
-        getAttempts: () => form.state.submissionAttempts,
         getMeta: () => form.getFieldMeta(name),
         setMeta: (updater) => form.setFieldMeta(name, updater),
       });
@@ -1581,16 +1439,9 @@ export function useTenonFormFields<
           name={name}
           validators={{
             ...validators,
-            onSubmit: createGuardedValidator<Model, Name>(
-              validators?.onSubmit,
-              controller.guard.mergeSync,
-            ),
-            onSubmitAsync: createGuardedAsyncValidator<Model, Name>(
-              validators?.onSubmitAsync,
-              (business) =>
-                controller.guard.mergeAsync(business, validators?.onSubmitAsync === undefined),
-            ),
+            ...controller.validity.validators<Model, Name>(validators),
           }}
+          validity={controller.validity}
           renderReadOnly={
             renderReadOnly ??
             (({ value }) => (
@@ -1640,6 +1491,7 @@ export function useTenonFormFields<
         | FieldAsyncValidateOrFn<Model, Name, DeepValue<Model, Name>>,
     >(
       props: TenonFormFieldOptions<
+        Model,
         Name,
         OnMount,
         OnChange,
@@ -1669,19 +1521,12 @@ export function useTenonFormFields<
       checkCascaderConfig({ minSelected, maxSelected, maxTagCount });
       const profile = useTenonFormConfig();
       const { t } = useTranslation(["common"]);
-      const guard = useConstraintGuard({
-        store: form.store,
-        name: item.name,
-        activateOnTouch: true,
-        getAttempts: () => form.state.submissionAttempts,
-        getValue: () => form.getFieldValue(item.name),
-        getMeta: () => form.getFieldMeta(item.name),
-        setMeta: (updater) => form.setFieldMeta(item.name, updater),
-        getFailure: () => {
+      const validity = useFieldValidity(form, item.name, {
+        kind: "constraint",
+        check: (value) => {
           if (!multiple) {
             return undefined;
           }
-          const value = form.getFieldValue(item.name);
           const values = Array.isArray(value) ? value : [];
           const issue = getCascaderCountIssue(values, { minSelected, maxSelected });
           if (issue === "min") {
@@ -1692,18 +1537,13 @@ export function useTenonFormFields<
           }
           return undefined;
         },
+        activation: "touch",
       });
       return (
         <TenonFormItem
           {...item}
-          validators={{
-            ...validators,
-            onSubmit: createGuardedValidator<Model, Name>(validators?.onSubmit, guard.mergeSync),
-            onSubmitAsync: createGuardedAsyncValidator<Model, Name>(
-              validators?.onSubmitAsync,
-              (business) => guard.mergeAsync(business, validators?.onSubmitAsync === undefined),
-            ),
-          }}
+          validators={{ ...validators, ...validity.validators<Model, Name>(validators) }}
+          validity={validity}
           renderReadOnly={
             renderReadOnly ??
             (({ value, name }) => (
@@ -1735,6 +1575,7 @@ export function useTenonFormFields<
         </TenonFormItem>
       );
     }
+    const PublicItem: PublicTenonFormItem = TenonFormItem;
     return {
       TenonFormCascader,
       TenonFormUpload,
@@ -1744,7 +1585,7 @@ export function useTenonFormFields<
       TenonFormTreeSelect,
       TenonFormDependency: createTenonFormDependency(form),
       TenonFormList: createTenonFormList(form),
-      TenonFormItem,
+      TenonFormItem: PublicItem,
       TenonFormInput,
       TenonFormAutoComplete,
       TenonFormTextarea,

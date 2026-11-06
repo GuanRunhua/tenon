@@ -100,6 +100,21 @@ it("preserves business failure while removing only the queue's own submit blocke
   expect(api().errors().flat()).toContain("Business failure");
 });
 
+// The Item renders no control while hidden or read-only; the member's validity still republishes.
+it.each([{ readOnly: true }, { hidden: true }])(
+  "republishes the unfinished blocker when a noneditable transition retires the queue %j",
+  async (flags) => {
+    await renderUpload();
+    await choose([file("a")]);
+    await expect.poll(() => requests).toHaveLength(1);
+    await api().submit();
+    expect(api().errors().flat()).toContain(i18n.t("form.upload.unfinished"));
+    await renderUpload(flags);
+    await expect.poll(() => api().errors().flat()).not.toContain(i18n.t("form.upload.unfinished"));
+    expect(submitted).not.toHaveBeenCalled();
+  },
+);
+
 it("retains malformed canonical objects and permits explicit corrective removal", async () => {
   await renderUpload();
   const broken = [{ id: 1 }, { id: 2 }];

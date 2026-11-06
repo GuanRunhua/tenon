@@ -1,4 +1,3 @@
-import type { DeepKeys, DeepValue, FieldValidateFn, FieldValidateOrFn } from "@tanstack/react-form";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { NumberFormatBase, NumericFormat, useNumericFormat } from "react-number-format";
@@ -6,6 +5,7 @@ import type { NumberFormatValues, NumericFormatProps } from "react-number-format
 
 import { Input } from "#/components/ui/input.tsx";
 
+import type { FieldValidity } from "../../factories/field-validity.factory.ts";
 import { useTenonFormDraft } from "../../hooks/use-tenon-form-draft.ts";
 import type {
   NumberInputControlSlot,
@@ -14,7 +14,6 @@ import type {
   TenonFormNumberFormat,
   TenonFormNumberInputProps,
 } from "../../types/tenon-form-fields.types.ts";
-import { runFieldValidator } from "../../utils/field-validator.util.ts";
 import { isNumberFieldValue } from "../../utils/field-value.util.ts";
 import type { TenonControlAssociations } from "../tenon-form-field/tenon-form-field.tsx";
 import { TenonFormValueSymbol } from "../tenon-form-value-symbol/tenon-form-value-symbol.tsx";
@@ -30,12 +29,14 @@ export function TenonFormNumberInput<Model, Name extends ReadOnlyNumberFieldName
   controlProps,
   slotProps,
   incompleteMessage,
+  validity,
   preserveDraftOnBlur = false,
   ...attributes
 }: TenonFormNumberInputProps & {
   field: TenonFormNumberFieldBinding<Model, Name>;
   controlProps: TenonControlAssociations;
   incompleteMessage: string;
+  validity: Pick<FieldValidity, "setDraftError" | "retireDraftError">;
 }) {
   const { ref, onBlur, ...control } = slotProps?.control ?? NO_CONTROL;
   // Whether the visible text is an unfinished draft from an edit, such as "-" or ".". It is view
@@ -47,7 +48,7 @@ export function TenonFormNumberInput<Model, Name extends ReadOnlyNumberFieldName
       if (!field.state.meta.isTouched) {
         field.setMeta((previous) => ({ ...previous, isTouched: true }));
       }
-      field.setErrorMap({ onSubmit: incompleteMessage });
+      validity.setDraftError(incompleteMessage);
     },
   });
   const store = field.store;
@@ -69,17 +70,10 @@ export function TenonFormNumberInput<Model, Name extends ReadOnlyNumberFieldName
     return () => subscription.unsubscribe();
   }, [store, notifyDraft]);
   // The draft's message goes with it: a message left behind by an unmounted control would describe
-  // text that no longer exists and block every submit. The field binding changes with each state
-  // change, so this cleanup keys on its stable methods; a new message wording also drops the old one.
-  const { getMeta, setErrorMap } = field;
-  useEffect(
-    () => () => {
-      if (getMeta().errorMap.onSubmit === incompleteMessage) {
-        setErrorMap({ onSubmit: undefined });
-      }
-    },
-    [getMeta, setErrorMap, incompleteMessage],
-  );
+  // text that no longer exists and block every submit. The validity object changes with each
+  // render, so this cleanup keys on its stable method; a new message wording also drops the old one.
+  const { retireDraftError } = validity;
+  useEffect(() => () => retireDraftError(incompleteMessage), [retireDraftError, incompleteMessage]);
 
   return (
     <DraftNumberFormat
@@ -120,13 +114,15 @@ export function TenonFormNumberInput<Model, Name extends ReadOnlyNumberFieldName
           }
         }
         // The draft's message belongs to the draft, as a server error belongs to its value, so it
-        // goes with the draft even while other validation of the new value still fails.
+        // goes with the draft even while other validation of the new value still fails. It compares
+        // this render's error map, so a submit error a change listener writes during this edit goes
+        // with it too.
         if (
           wasDraft &&
           !draft.current &&
           field.state.meta.errorMap.onSubmit === incompleteMessage
         ) {
-          field.setErrorMap({ onSubmit: undefined });
+          validity.setDraftError(undefined);
         }
         if (wasDraft || draft.current) {
           notifyDraft();
@@ -164,17 +160,6 @@ function DraftNumberFormat({
 // Text with no finite number yet, such as "-", "." or "-.", is unfinished; empty text is a clear.
 function isUnfinishedNumber(values: NumberFormatValues) {
   return values.value !== "" && !Number.isFinite(values.floatValue);
-}
-
-// Prepends the draft check to the field's own submit validator: while the visible text is an
-// unfinished draft, submit validation fails with the draft's message instead of judging the
-// unchanged model; otherwise the page's validator, function or Standard Schema, answers as before.
-export function createDraftSubmitCheck<Model, Name extends DeepKeys<Model>>(
-  validate: undefined | FieldValidateOrFn<Model, Name, DeepValue<Model, Name>>,
-  hasDraft: () => boolean,
-  message: string,
-): FieldValidateFn<Model, Name, DeepValue<Model, Name>> {
-  return (props) => (hasDraft() ? message : runFieldValidator(validate, props));
 }
 
 // Read-only shows the number as the input would, rounding, grouping, prefix and suffix included, and

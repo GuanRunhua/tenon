@@ -6,7 +6,7 @@ import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 
-import type { useConstraintGuard } from "../../hooks/use-constraint-guard.ts";
+import type { FieldValidity } from "../../factories/field-validity.factory.ts";
 import { useTenonFormDraft } from "../../hooks/use-tenon-form-draft.ts";
 import type { TenonFormFieldBinding } from "../../types/tenon-form-fields.types.ts";
 import type { TagFieldName, TenonFormTagInputProps } from "../../types/tenon-form-tag.types.ts";
@@ -19,14 +19,13 @@ import {
 } from "../../utils/tag-value.util.ts";
 import type { TenonControlAssociations } from "../tenon-form-field/tenon-form-field.tsx";
 
-type Guard = ReturnType<typeof useConstraintGuard>;
 type TagHit = { values: readonly string[]; indices: number[] };
 
 // One native array field backs the editor; pending spelling and duplicate feedback stay local.
 export function TenonFormTagInput<Model, Name extends TagFieldName<Model>>({
   field,
   controlProps,
-  guard,
+  validity,
   allowClear = false,
   placeholder,
   autoFocus,
@@ -34,7 +33,7 @@ export function TenonFormTagInput<Model, Name extends TagFieldName<Model>>({
 }: TenonFormTagInputProps & {
   field: TenonFormFieldBinding<Model, Name> & { store: object; form: { store: object } };
   controlProps: TenonControlAssociations;
-  guard: Guard;
+  validity: Pick<FieldValidity, "setDraft" | "getDraft" | "publish">;
 }) {
   const { t } = useTranslation(["common"]);
   const [text, setText] = useState("");
@@ -49,7 +48,7 @@ export function TenonFormTagInput<Model, Name extends TagFieldName<Model>>({
   const values = readTags(field.state.value);
   const conditions = getTagConditions(values);
   const editable = !controlProps.disabled;
-  const { setDraft, getDraft, publish } = guard;
+  const { setDraft, getDraft, publish } = validity;
   const handleBlur = field.handleBlur;
   const notifyDraft = useTenonFormDraft(field, {
     hasDraft: () => editable && getDraft().trim() !== "",

@@ -2,7 +2,7 @@
 
 ## 1. Scope / Trigger
 
-Apply when changing TimePicker, DatePicker/DateRangePicker `showTime`, AutoComplete or their shared panel/opening adapter. The public signatures and complete behavior belong to [Forms and server state](../../../docs/admin/application.md#forms-and-server-state).
+Apply when changing TimePicker, DatePicker/DateRangePicker `showTime`, AutoComplete or their shared panel/opening adapter. The public signatures and complete behavior belong to [Forms and server state](../../../docs/admin/application.md#forms-and-server-state); [field validity](field-validity.md) owns how the temporal preset joins caller validators and how the controls write their draft errors.
 
 ## 2. Signatures
 

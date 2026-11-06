@@ -105,7 +105,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | Any API behavior | [API regression checks](docs/api/regression-checks.md) |
 | UI | [frontend standard](docs/coding-standards/frontend.md), [product context](PRODUCT.md), [Admin design system](apps/admin/DESIGN.md) |
 | Admin behavior | Follow the conditional pointers in [Admin instructions](apps/admin/AGENTS.md) to [application rules](docs/admin/application.md), [list queries](docs/admin/lists.md), [table UI](docs/admin/table-ui.md) or [management actions](docs/admin/management-actions.md), as applicable |
-| Tenon kit internals: page protection, form dependencies, server feedback, form submission, overlay forms, Slider, temporal inputs, Normal filters, table loading | The matching contract in [docs/admin/contracts/](docs/admin/contracts/) |
+| Tenon kit internals: page protection, form dependencies, server feedback, form submission, field validity, overlay forms, Slider, temporal inputs, Normal filters, table loading | The matching contract in [docs/admin/contracts/](docs/admin/contracts/) |
 | Library behaviour or Admin styling traps | [Library and styling traps](docs/admin/library-traps.md) |
 | New module or package, new cross-workspace dependency | [architecture](docs/architecture.md) |
 | Dependencies; TypeScript, lint, format or Turbo configuration | [tooling](docs/tooling.md) |

@@ -16,6 +16,7 @@ import {
 } from "#/components/ui/input-group.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover.tsx";
 
+import type { FieldValidity } from "../../factories/field-validity.factory.ts";
 import { useTemporalPicker } from "../../hooks/use-temporal-picker.ts";
 import type { useTenonDateConfig } from "../../hooks/use-tenon-date-config.ts";
 import { useTenonFormDraft } from "../../hooks/use-tenon-form-draft.ts";
@@ -65,8 +66,7 @@ type DateBinding<Model, Name extends DeepKeys<Model>> = {
   handleBlur: () => void;
   validate: (cause: "change" | "blur") => unknown;
   setMeta: (updater: <Meta extends { isTouched: boolean }>(previous: Meta) => Meta) => void;
-  getMeta: () => { errorMap: { onSubmit?: unknown; onBlur?: unknown } };
-  setErrorMap: (map: { onSubmit: string | undefined }) => void;
+  getMeta: () => { errorMap: { onBlur?: unknown } };
 };
 type DateControlProps<Model, Name extends DeepKeys<Model>> = {
   field: DateBinding<Model, Name>;
@@ -78,6 +78,7 @@ type DateControlProps<Model, Name extends DeepKeys<Model>> = {
   isRange: boolean;
   valueType: "date" | "string";
   allowClear: boolean;
+  validity: Pick<FieldValidity, "setDraftError" | "retireDraftError">;
 } & TenonFormDateProps<boolean>;
 
 // One interaction owner serves both bound members; native fields remain the only model store.
@@ -100,8 +101,10 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
   open,
   defaultOpen,
   onOpenChange,
+  validity,
 }: DateControlProps<Model, Name>) {
-  const { store, getMeta, setErrorMap, validate } = field;
+  const { store, getMeta, validate } = field;
+  const { setDraftError, retireDraftError } = validity;
   const draftIssue = useRef<DateIssue | undefined>(undefined);
   const draftMessage = useRef<string | undefined>(undefined);
   const { t } = useTranslation(["common"]);
@@ -117,9 +120,9 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
   const reportDraft = useCallback(() => {
     const message = draftMessage.current;
     if (message) {
-      setErrorMap({ onSubmit: message });
+      setDraftError(message);
     }
-  }, [setErrorMap]);
+  }, [setDraftError]);
   const notifyDraft = useTenonFormDraft(field, {
     getError: () => draftMessage.current,
     hasDraft: () => draftMessage.current !== undefined,
@@ -136,9 +139,7 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
     isEditing.current = false;
     isSelectingEnd.current = false;
     setText({});
-    if (message && getMeta().errorMap.onSubmit === message) {
-      setErrorMap({ onSubmit: undefined });
-    }
+    retireDraftError(message);
     if (message !== undefined) {
       notifyDraft();
     }
@@ -231,12 +232,10 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
 
   useEffect(
     () => () => {
-      if (draftMessage.current && getMeta().errorMap.onSubmit === draftMessage.current) {
-        setErrorMap({ onSubmit: undefined });
-      }
+      retireDraftError(draftMessage.current);
       draftIssue.current = undefined;
     },
-    [store, draftIssue, getMeta, setErrorMap],
+    [store, draftIssue, retireDraftError],
   );
 
   // Full effective bounds revalidate native state; Calendar day limits alone miss clock changes.
@@ -395,8 +394,10 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
     // Open editing stays quiet unless a native submission is already waiting on validation.
     const surfaced =
       isOpen && !field.form.store.get().isSubmitting ? undefined : draftMessage.current;
-    if (surfaced || (message && getMeta().errorMap.onSubmit === message)) {
-      setErrorMap({ onSubmit: surfaced });
+    if (surfaced) {
+      setDraftError(surfaced);
+    } else {
+      retireDraftError(message);
     }
     if (previousText !== raw || message !== draftMessage.current) {
       notifyDraft();
@@ -438,7 +439,7 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
     const previous = draftMessage.current;
     draftIssue.current = issue;
     draftMessage.current = issue ? getMessage(issue) : undefined;
-    setErrorMap({ onSubmit: draftMessage.current });
+    setDraftError(draftMessage.current);
     if (previous !== undefined || draftMessage.current !== undefined) {
       notifyDraft();
     }

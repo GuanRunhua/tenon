@@ -13,15 +13,14 @@ import type {
   TenonFormUploadAttachment,
 } from "../types/tenon-form-upload.types.ts";
 import { createFieldRetirement } from "../utils/field-retirement.util.ts";
-import { useConstraintGuard } from "./use-constraint-guard.ts";
+import { useFieldValidity } from "./use-field-validity.ts";
+import type { FieldValidityForm } from "./use-field-validity.ts";
 
 type Meta = { isTouched: boolean; errorMap: { onSubmit?: unknown } };
 type Binding = {
-  store: { subscribe: (listener: () => void) => { unsubscribe: () => void } };
   name: string;
   read: () => unknown;
   write: (value: unknown) => void;
-  getAttempts: () => number;
   getMeta: () => Meta | undefined;
   setMeta: (updater: <Current extends Meta>(previous: Current) => Current) => void;
   limits: UploadLimits;
@@ -31,7 +30,12 @@ type Binding = {
 };
 
 // Native store observation and temporary queue mutation stay outside React's render lifecycle.
-function createUploadField(scope: Pick<Binding, "store" | "name"> & { multiple: boolean }) {
+function createUploadField(
+  scope: Pick<Binding, "name"> & {
+    store: FieldValidityForm<string>["store"];
+    multiple: boolean;
+  },
+) {
   let binding: Binding | undefined;
   let publish: (() => void) | undefined;
   let isMounted = false;
@@ -147,41 +151,41 @@ function createUploadField(scope: Pick<Binding, "store" | "name"> & { multiple: 
 }
 
 // React subscribes only to temporary changes; the registered Item retains canonical values/errors.
-export function useUploadField(binding: Binding) {
+export function useUploadField<Name extends string>(
+  binding: Binding & { form: FieldValidityForm<Name>; name: Name },
+) {
   const { t } = useTranslation(["common"]);
   checkUploadLimits(binding.limits);
   if (binding.isEditable && !binding.upload) {
     throw new Error("Editable Upload requires an upload adapter");
   }
   const {
-    store,
+    form,
     name,
     limits: { multiple },
   } = binding;
+  const { store } = form;
   const owner = useMemo(
     () => createUploadField({ store, name, multiple }),
     [store, name, multiple],
   );
-  const guard = useConstraintGuard({
-    store,
-    name,
-    getAttempts: binding.getAttempts,
-    getValue: binding.read,
-    getMeta: binding.getMeta,
-    setMeta: binding.setMeta,
-    getFailure() {
-      const issue = getUploadValueIssue(binding.read(), multiple);
+  // The unfinished queue is part of Upload's check, so the field keeps it while hidden or read-only.
+  const validity = useFieldValidity(form, name, {
+    kind: "constraint",
+    check: (value) => {
+      const issue = getUploadValueIssue(value, multiple);
       if (issue) {
         return t(issue === "duplicate" ? "form.upload.duplicates" : "form.upload.invalid");
       }
       return owner.queue.getItems().length ? t("form.upload.unfinished") : undefined;
     },
+    activation: "submit",
   });
   useSyncExternalStore(owner.subscribe, owner.getVersion, owner.getVersion);
   useLayoutEffect(() => owner.mount(), [owner]);
-  useLayoutEffect(() => owner.update(binding, guard.publish));
+  useLayoutEffect(() => owner.update(binding, validity.publish));
   return {
-    guard,
+    validity,
     queue: owner.queue,
     retirement: owner.getRetirement(),
     admit: owner.admit,

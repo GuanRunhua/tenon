@@ -109,6 +109,10 @@ export function ProfilePage() {
           return null;
         }}
       </form.Item>
+      {/* @ts-expect-error the field validity option is kit-internal */}
+      <form.Item name="email" label="Internal" validity={undefined}>
+        {() => null}
+      </form.Item>
       {/* native members stay reachable */}
       <form.Field name="age">
         {(field) => {
@@ -228,8 +232,16 @@ export function RenameDrawer({ current }: { current: string }) {
 // A plain native form keeps the hook.
 export function PlainForm() {
   const form = useForm({ defaultValues: { title: "" } });
-  const { TenonFormInput } = useTenonFormFields(form);
-  return <TenonFormInput name="title" label="Title" />;
+  const { TenonFormInput, TenonFormItem } = useTenonFormFields(form);
+  return (
+    <>
+      <TenonFormInput name="title" label="Title" />
+      {/* @ts-expect-error the field validity option is kit-internal */}
+      <TenonFormItem name="title" label="Internal" validity={undefined}>
+        {() => null}
+      </TenonFormItem>
+    </>
+  );
 }
 
 // The attached form still satisfies the hook, so kit internals that receive it keep working.
