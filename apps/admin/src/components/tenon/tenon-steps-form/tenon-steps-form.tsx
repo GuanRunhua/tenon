@@ -17,6 +17,7 @@ import {
 import type { ComponentProps, ReactNode, Ref, ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 
+import type { FormSubmissionToken } from "#/components/tenon/tenon-form/factories/form-submission.factory.ts";
 import { useTenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
 import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
 import {
@@ -241,7 +242,8 @@ type Attempt<Model> = {
   retired: boolean;
   issued: boolean;
   acknowledged: boolean;
-  nativeAttempt: number;
+  // The submission this attempt started; set once submit() returns, before business code runs.
+  token: FormSubmissionToken | undefined;
   notification?: Promise<void>;
 };
 
@@ -513,7 +515,7 @@ function StepsWorkflow<Model, Result>({
       retired: false,
       issued: false,
       acknowledged: false,
-      nativeAttempt: 0,
+      token: undefined,
     };
     owner.start(attempt);
     setView((previous) => ({ ...previous, checking: true }));
@@ -592,7 +594,7 @@ function StepsWorkflow<Model, Result>({
         retired: false,
         issued: false,
         acknowledged: false,
-        nativeAttempt: form.store.get().submissionAttempts + 1,
+        token: undefined,
       };
       owner.start(attempt);
       setView((previous) => ({ ...previous, submitting: true }));
@@ -602,7 +604,9 @@ function StepsWorkflow<Model, Result>({
       // receipt, so every unacknowledged plain attempt is positioned; a managed one only on failure.
       const isManaged = scope.serverFeedback.isManaged();
       try {
-        const isFailed = await scope.submit();
+        const submission = scope.submit();
+        attempt.token = submission.token;
+        const isFailed = (await submission.result) === "failed";
         // The receipt already reports a notification failure to business code; only await settling.
         await attempt.notification?.catch(() => undefined);
         // Only this live, unacknowledged attempt positions its failure: the owning step activates
@@ -630,7 +634,7 @@ function StepsWorkflow<Model, Result>({
         !owner.isPending() ||
         !isFresh(attempt) ||
         attempt.issued ||
-        form.store.get().submissionAttempts !== attempt.nativeAttempt
+        !scope.isCurrentSubmission(attempt.token)
       ) {
         return undefined;
       }

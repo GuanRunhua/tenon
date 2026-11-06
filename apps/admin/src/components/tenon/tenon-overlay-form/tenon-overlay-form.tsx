@@ -226,7 +226,6 @@ export function TenonOverlayForm<Model, Kind extends TenonOverlayKind>(
   if (!registration.hasSubmit && !readOnly) {
     throw new Error(`${presentation.container} without onSubmit requires readOnly`);
   }
-  const { outcomes } = registration;
   const { t } = useTranslation(["common"]);
   // The overlay joins the page's protection where the page has one; elsewhere its own close guard
   // is the only one.
@@ -292,19 +291,17 @@ export function TenonOverlayForm<Model, Kind extends TenonOverlayKind>(
     owner.start();
     setPending(true);
     setFailure(undefined);
-    outcomes.clear();
     let isCompleted = false;
     try {
-      const { submissionAttempt, isFailed } = await scope.submitWithStatus();
+      const result = await scope.submit().result;
       if (!owner.isMounted()) {
         return;
       }
-      // A draft stop starts no attempt; a validation stop or a retired attempt records nothing.
-      const outcome =
-        submissionAttempt === undefined ? undefined : outcomes.take(submissionAttempt);
-      if (outcome === "completed") {
+      // Only a completed submission closes; kept-open, retired and blocked (a draft stop that has
+      // already requested its own focus) leave the overlay as it is.
+      if (result === "completed") {
         isCompleted = true;
-      } else if (isFailed) {
+      } else if (result === "failed") {
         // The capture-phase submit bypassed the Form's own focus. An unconfirmed write may already
         // be saved, so its warning takes focus ahead of any field.
         if (scope.serverFeedback.get().formErrors.some(isUnconfirmedWrite)) {

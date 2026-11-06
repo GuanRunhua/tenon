@@ -2,11 +2,6 @@ import type { FormAsyncValidateOrFn, FormValidateOrFn } from "@tanstack/react-fo
 import { useState } from "react";
 
 import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
-import {
-  getFormSubmitOutcomes,
-  runFormSubmit,
-} from "#/components/tenon/tenon-form/utils/form-submit-outcome.util.ts";
-import type { FormSubmitOutcomes } from "#/components/tenon/tenon-form/utils/form-submit-outcome.util.ts";
 
 import { createEditableRowEditor } from "../factories/editable-row-editor.factory.ts";
 import type {
@@ -63,17 +58,11 @@ export function useEditableTableForm<
     Data
   >;
   editors: readonly TenonEditableTableEditor[];
-  outcomes: FormSubmitOutcomes;
 } {
   const options = configuration.getFormOptions(record);
   // A new object from the latest options factory must not move this generation's entry baseline.
   const [defaultValues] = useState(() => options.defaultValues);
-  const form = useTenonForm({
-    ...options,
-    defaultValues,
-    onSubmit: (submission) => runFormSubmit(options.onSubmit, submission),
-  });
-  const outcomes = getFormSubmitOutcomes(form);
+  const form = useTenonForm({ ...options, defaultValues });
   const session = { form, editor: createEditableRowEditor<Model>() };
-  return { session, editors: configuration.columns(session, record), outcomes };
+  return { session, editors: configuration.columns(session, record) };
 }

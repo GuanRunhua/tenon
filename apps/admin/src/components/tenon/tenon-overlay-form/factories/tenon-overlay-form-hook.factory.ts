@@ -2,7 +2,6 @@ import type { FormAsyncValidateOrFn, FormValidateOrFn } from "@tanstack/react-fo
 
 import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import type { TenonFormOptions } from "#/components/tenon/tenon-form/types/tenon-form-feedback.types.ts";
-import { runFormSubmit } from "#/components/tenon/tenon-form/utils/form-submit-outcome.util.ts";
 
 import type {
   TenonOverlayForm,
@@ -244,7 +243,7 @@ export function createTenonOverlayFormHook<Kind extends TenonOverlayKind>(kind: 
     >({
       ...options,
       onSubmitMeta: options.onSubmitMeta,
-      onSubmit: (submission) => runFormSubmit(onSubmit, submission),
+      onSubmit,
     });
     registerOverlayForm(form, kind, onSubmit !== undefined);
     return form;

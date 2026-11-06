@@ -100,13 +100,13 @@ export function EditableTableSession<
   focusFrom: Element | null;
   allowedColumnIds: ReadonlySet<string>;
 }) {
-  const { session, editors, outcomes } = useEditableTableForm(configuration, record);
+  const { session, editors } = useEditableTableForm(configuration, record);
   const page = usePageGuardScope();
   const queryClient = useQueryClient();
   const formStore = session.form.store;
   const owner = useMemo(
-    () => createEditableRowOwner({ store: formStore }, outcomes, page, queryClient, token),
-    [formStore, outcomes, page, queryClient, token],
+    () => createEditableRowOwner({ store: formStore }, page, queryClient, token),
+    [formStore, page, queryClient, token],
   );
   const allowedEditors = editors.filter((editor) => allowedColumnIds.has(editor.columnId));
   const editState = configuration.getEditState?.(currentRecord) ?? { canEdit: true };

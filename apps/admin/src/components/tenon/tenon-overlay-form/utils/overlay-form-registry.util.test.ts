@@ -28,15 +28,3 @@ it("keeps a form's kind and onSubmit presence for its whole interaction", () => 
   );
   expect(findOverlayForm({ store: {} })).toBeUndefined();
 });
-
-it("reads each native attempt's outcome once and forgets every outcome on clear", () => {
-  const form = { store: {} };
-  registerOverlayForm(form, "drawer", false);
-  const { outcomes } = registration(form);
-  outcomes.record(1, "completed");
-  outcomes.record(2, "escaped");
-  expect(outcomes.take(2)).toBe("escaped");
-  expect(outcomes.take(2)).toBeUndefined();
-  outcomes.clear();
-  expect(outcomes.take(1)).toBeUndefined();
-});

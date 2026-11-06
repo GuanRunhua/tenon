@@ -194,20 +194,15 @@ export function NativeRowHarness(props: ProbeProps) {
     }
     owner.pending = true;
     setPending(true);
-    ownerForm.outcomes.clear();
     try {
-      const status = await scope.submitWithStatus();
-      const outcome =
-        status.submissionAttempt === undefined
-          ? undefined
-          : ownerForm.outcomes.take(status.submissionAttempt);
+      const result = await scope.submit().result;
       if (!owner.active) {
         return;
       }
-      if (!status.isFailed && outcome === "completed") {
+      if (result === "completed") {
         setCompleted(true);
         props.onExit?.(props.session);
-      } else if (status.isFailed) {
+      } else if (result === "failed") {
         scope.focusErrors();
       }
     } finally {

@@ -12,12 +12,13 @@ import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { TENON_ERRORS, TenonCommunicationException, TenonRemoteException } from "@tenon/exceptions";
 
+import type { FormSubmission, FormSubmitResult } from "./factories/form-submission.factory.ts";
 import { useTenonFormFields } from "./hooks/use-tenon-form-fields.tsx";
 import {
   TenonFormPresentedFailureContext,
   useTenonFormScope,
 } from "./hooks/use-tenon-form-scope.ts";
-import type { TenonFormScope, TenonFormSubmitStatus } from "./hooks/use-tenon-form-scope.ts";
+import type { TenonFormScope } from "./hooks/use-tenon-form-scope.ts";
 import { useTenonForm } from "./hooks/use-tenon-form.ts";
 import { TenonForm } from "./tenon-form.tsx";
 import type { TenonManagedSubmitMeta } from "./types/tenon-form-feedback.types.ts";
@@ -28,7 +29,7 @@ type Respond = (submission: Submission) => unknown;
 const DEFAULTS: Model = { name: "Sam", email: "sam@example.test", code: "A1", amount: 5 };
 const i18n = createI18n();
 const writes: Model[] = [];
-let submitThroughForm: (() => Promise<boolean>) | undefined;
+let submitThroughForm: (() => FormSubmission) | undefined;
 let scopeThroughForm: TenonFormScope | undefined;
 // The page's native form state, read to know when a native attempt has finished.
 let pageState: (() => { isSubmitting: boolean; isSubmitted: boolean }) | undefined;
@@ -350,7 +351,7 @@ it("focuses a plain form's native error before its rejected submit propagates", 
   await mount(<PlainHarness failure={failure} />);
   form("plain").getByRole("button", { name: "Save" }).element().focus();
   let rejection: unknown;
-  await submitThroughForm?.().catch((error: unknown) => {
+  await submitThroughForm?.().result.catch((error: unknown) => {
     rejection = error;
   });
   expect(rejection).toBe(failure);
@@ -385,13 +386,13 @@ it("lets an unfinished number's draft message alone describe its field", async (
 });
 
 // Submits through the Form's scope, as a workflow that reads the business outcome itself does.
-function submitWithStatus(): Promise<TenonFormSubmitStatus | undefined> {
-  return scopeThroughForm?.submitWithStatus() ?? Promise.resolve(undefined);
+function submitThroughScope(): Promise<FormSubmitResult | undefined> {
+  return scopeThroughForm?.submit().result ?? Promise.resolve(undefined);
 }
 
-it("reports which native attempt a submission through the Form ran, and none after a draft stop", async () => {
+it("resolves a submission through the Form, and blocks it after a draft stop", async () => {
   const screen = await mount(<Harness respond={() => undefined} />);
-  expect(await submitWithStatus()).toStrictEqual({ submissionAttempt: 1, isFailed: false });
+  expect(await submitThroughScope()).toBe("completed");
   await screen.rerender(
     <Harness
       respond={() => {
@@ -399,18 +400,20 @@ it("reports which native attempt a submission through the Form ran, and none aft
       }}
     />,
   );
-  expect(await submitWithStatus()).toStrictEqual({ submissionAttempt: 2, isFailed: true });
+  expect(await submitThroughScope()).toBe("failed");
   // An unfinished draft stops the attempt before native submission counts it.
   await typeNumber("-");
   await expect.element(control("Amount")).toHaveValue("-");
-  expect(await submitWithStatus()).toStrictEqual({ submissionAttempt: undefined, isFailed: false });
+  const stopped = scopeThroughForm?.submit();
+  expect(stopped?.token).toBeUndefined();
+  expect(await stopped?.result).toBe("blocked");
   expect(writes).toHaveLength(2);
   await expect
     .element(control("Amount"))
     .toHaveAccessibleDescription(i18n.t("form.incompleteNumber"));
 });
 
-it("reports no current failure for an attempt that a Reset retired during its async validation", async () => {
+it("retires an attempt that a Reset overtook during its async validation", async () => {
   const validation = Promise.withResolvers<string | undefined>();
   function ValidatingHarness() {
     const form = useTenonForm({ defaultValues: DEFAULTS, onSubmit: async () => {} });
@@ -428,11 +431,11 @@ it("reports no current failure for an attempt that a Reset retired during its as
     );
   }
   await mount(<ValidatingHarness />);
-  const status = submitWithStatus();
+  const status = submitThroughScope();
   await press("Reset");
   // The retired attempt's validation still fails natively, but it is no longer the form's failure.
   validation.resolve("Late name error");
-  expect(await status).toStrictEqual({ submissionAttempt: 1, isFailed: false });
+  expect(await status).toBe("retired");
 });
 
 it("answers whether any control holds a draft without reporting it or moving focus", async () => {

@@ -9,10 +9,7 @@ import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/u
 import { useTenonDrawerForm } from "#/components/tenon/tenon-drawer-form/hooks/use-tenon-drawer-form.ts";
 import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import { useTenonFormScope } from "#/components/tenon/tenon-form/hooks/use-tenon-form-scope.ts";
-import type {
-  TenonFormScope,
-  TenonFormSubmitStatus,
-} from "#/components/tenon/tenon-form/hooks/use-tenon-form-scope.ts";
+import type { TenonFormScope } from "#/components/tenon/tenon-form/hooks/use-tenon-form-scope.ts";
 import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import type { TenonManagedSubmitMeta } from "#/components/tenon/tenon-form/types/tenon-form-feedback.types.ts";
@@ -90,16 +87,9 @@ async function mountedPort() {
   }
   return port;
 }
-async function outcomes() {
-  const registration = findOverlayForm((await mountedPort()).form);
-  if (!registration) {
-    throw new Error("Overlay registration missing");
-  }
-  return registration.outcomes;
-}
 // Submits through the Form's scope, as an owning container does.
 async function submitThroughForm() {
-  return (await mountedPort()).scope.submitWithStatus();
+  return (await mountedPort()).scope.submit().result;
 }
 const nameInput = page.getByRole("textbox", { name: "Name" });
 // A field's error has no role of its own: the error slot inside the field's row.
@@ -120,20 +110,17 @@ function emailTaken() {
   return new TenonRemoteException(TENON_ERRORS.EMAIL_TAKEN);
 }
 
-it("records a completed invocation under the native attempt its submission ran", async () => {
+it("resolves completed for a completed invocation", async () => {
   await mount(
     <StrictMode>
       <Harness respond={() => undefined} />
     </StrictMode>,
   );
-  expect(await submitThroughForm()).toStrictEqual({ submissionAttempt: 1, isFailed: false });
+  expect(await submitThroughForm()).toBe("completed");
   expect(writes).toHaveLength(1);
-  expect((await outcomes()).take(1)).toBe("completed");
-  // An outcome is read once.
-  expect((await outcomes()).take(1)).toBeUndefined();
 });
 
-it("records an explicit false as kept-open, also after a native reset inside onSubmit", async () => {
+it("resolves an explicit false as kept-open, also after a native reset inside onSubmit", async () => {
   const screen = await mount(
     <Harness
       respond={({ formApi }) => {
@@ -143,18 +130,16 @@ it("records an explicit false as kept-open, also after a native reset inside onS
     />,
   );
   await userEvent.fill(nameInput, "Alex");
-  expect(await submitThroughForm()).toStrictEqual({ submissionAttempt: 1, isFailed: false });
-  expect((await outcomes()).take(1)).toBe("kept-open");
+  expect(await submitThroughForm()).toBe("kept-open");
   expect(writes.map(({ name }) => name)).toStrictEqual(["Alex"]);
   await expect.element(nameInput).toHaveValue("Sam");
-  // The native reset restarted the attempt count; the next attempt still reads its own outcome
+  // The native reset restarted the attempt count; the next attempt still resolves its own outcome
   // through the latest business callback.
   await screen.rerender(<Harness respond={() => undefined} />);
-  expect(await submitThroughForm()).toStrictEqual({ submissionAttempt: 1, isFailed: false });
-  expect((await outcomes()).take(1)).toBe("completed");
+  expect(await submitThroughForm()).toBe("completed");
 });
 
-it("records a captured server failure, whether thrown or reported by business code", async () => {
+it("fails on a captured server failure, whether thrown or reported by business code", async () => {
   const screen = await mount(
     <Harness
       respond={() => {
@@ -162,8 +147,7 @@ it("records a captured server failure, whether thrown or reported by business co
       }}
     />,
   );
-  expect(await submitThroughForm()).toStrictEqual({ submissionAttempt: 1, isFailed: true });
-  expect((await outcomes()).take(1)).toBe("captured-failure");
+  expect(await submitThroughForm()).toBe("failed");
   await expect.poll(() => fieldError("Email")).toBe(i18n.t("errors.emailTaken"));
   // A failure business code reports itself keeps the overlay open even after normal completion.
   await screen.rerender(
@@ -173,12 +157,11 @@ it("records a captured server failure, whether thrown or reported by business co
       }}
     />,
   );
-  expect(await submitThroughForm()).toStrictEqual({ submissionAttempt: 2, isFailed: true });
-  expect((await outcomes()).take(2)).toBe("captured-failure");
+  expect(await submitThroughForm()).toBe("failed");
   await expect.poll(() => fieldError("Email")).toBe(i18n.t("errors.emailTaken"));
 });
 
-it("records an escaped failure when a raw native submission's reporter rethrows it", async () => {
+it("keeps a raw native submission native: its reporter rethrows and nothing enters feedback", async () => {
   const failure = new Error("Raw write failed");
   const screen = await mount(
     <Harness
@@ -192,22 +175,20 @@ it("records an escaped failure when a raw native submission's reporter rethrows 
     (error: unknown) => error,
   );
   expect(rejection).toBe(failure);
-  expect((await outcomes()).take(1)).toBe("escaped");
   // A raw native call stays native: nothing enters the managed feedback.
   await nextFrames();
   expect(screen.container.querySelector('[data-slot="form-summary"]')?.textContent).toBe("");
 });
 
-it("records nothing when validation stops the submission before business code", async () => {
+it("fails without business code when validation stops the submission", async () => {
   await mount(<Harness respond={() => undefined} />);
   await userEvent.clear(nameInput);
   await expect.element(nameInput).toHaveValue("");
-  expect(await submitThroughForm()).toStrictEqual({ submissionAttempt: 1, isFailed: true });
+  expect(await submitThroughForm()).toBe("failed");
   expect(writes).toHaveLength(0);
-  expect((await outcomes()).take(1)).toBeUndefined();
 });
 
-it("drops a retired attempt's late failure and reads the newer attempt's own outcome", async () => {
+it("drops a retired attempt's late failure and resolves the newer attempt's own outcome", async () => {
   let rejectFirst: (error: unknown) => void = () => {};
   const responses: Respond[] = [
     () =>
@@ -221,12 +202,9 @@ it("drops a retired attempt's late failure and reads the newer attempt's own out
   // Native submit validation runs first, so the write starts a few ticks later.
   await expect.poll(() => writes).toHaveLength(1);
   // A newer attempt retires the pending one.
-  expect(await submitThroughForm()).toStrictEqual({ submissionAttempt: 2, isFailed: false });
-  expect((await outcomes()).take(2)).toBe("completed");
+  expect(await submitThroughForm()).toBe("completed");
   rejectFirst(emailTaken());
-  const firstStatus: TenonFormSubmitStatus = await first;
-  expect(firstStatus).toStrictEqual({ submissionAttempt: 1, isFailed: false });
-  expect((await outcomes()).take(1)).toBeUndefined();
+  expect(await first).toBe("retired");
   await nextFrames();
   expect(fieldError("Email")).toBeUndefined();
 });
@@ -247,8 +225,7 @@ it("drops the completion of an attempt that a Reset retired", async () => {
   await expect.poll(() => writes).toHaveLength(1);
   (await mountedPort()).scope.reset();
   completeFirst();
-  expect(await pending).toStrictEqual({ submissionAttempt: 1, isFailed: false });
-  expect((await outcomes()).take(1)).toBeUndefined();
+  expect(await pending).toBe("retired");
 });
 
 it("registers each overlay form for its own container kind only", async () => {
@@ -272,15 +249,7 @@ it("registers each overlay form for its own container kind only", async () => {
   }
   await mount(<Forms />);
   await expect.poll(() => forms.size).toBe(3);
-  expect(registration("dialog")).toStrictEqual({
-    kind: "dialog",
-    hasSubmit: true,
-    outcomes: expect.any(Object),
-  });
-  expect(registration("drawer")).toStrictEqual({
-    kind: "drawer",
-    hasSubmit: false,
-    outcomes: expect.any(Object),
-  });
+  expect(registration("dialog")).toStrictEqual({ kind: "dialog", hasSubmit: true });
+  expect(registration("drawer")).toStrictEqual({ kind: "drawer", hasSubmit: false });
   expect(registration("page")).toBeUndefined();
 });

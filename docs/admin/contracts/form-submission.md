@@ -1,0 +1,60 @@
+# Form submission contracts
+
+## 1. Scope / Trigger
+
+Apply when changing `tenon-form/factories/form-submission.factory.ts`, the managed `onSubmit` wrapper in `createManagedFormOptions`, FormScope `submit()`/`isCurrentSubmission()`, `useTenonFormFeedback(form).submit()`, or a workflow that reads a submission's result: the overlay shell, the editable row owner and TenonStepsForm. [Server feedback](server-feedback.md) owns attempt liveness and failure reporting; [overlay forms](overlay-forms.md) owns when an overlay closes (D-685 to D-689, D-697, D-698).
+
+## 2. Signatures
+
+- `getFormSubmission(form)`, one module per `form.store`:
+  - `start(): { token, result }` starts a submission and returns its token synchronously, before business `onSubmit` can run.
+  - `isCurrent(token)` tells whether that submission is still the form's latest native submission.
+  - `record(outcome)` is called only by the managed `onSubmit` wrapper.
+- `FormSubmission = { token: symbol | undefined; result: Promise<FormSubmitResult> }`. `token` is `undefined` only for `blocked`; `result` rejects only when an exception escaped uncaptured.
+- `FormSubmitResult`:
+  - `completed`: a managed attempt's business `onSubmit` resolved and the attempt is still live.
+  - `kept-open`: business `onSubmit` returned `false`.
+  - `failed`: native validation failed, or a live managed attempt captured a failure.
+  - `retired`: a scope reset, a newer attempt or owner end overtook a managed attempt.
+  - `settled`: a plain native form's submission succeeded.
+  - `blocked`: the FormScope refused to start, because the page guard is sealed or a control holds an unfinished draft.
+- FormScope `submit(): FormSubmission` and `isCurrentSubmission(token)`; `useTenonFormFeedback(form).submit(): FormSubmission`, which never returns `blocked`.
+
+## 3. Contracts
+
+- Retirement comes before completion: a managed attempt that ServerFeedback no longer treats as live resolves `retired`, even when its business callback finished. Owners of their own acknowledgement (Profile, Steps) read completion from it, never from the result.
+- Only `completed` permits an overlay to close or a row to end; `settled` never does. A plain form's native rejection still asks for focus in the FormScope before it propagates.
+- The wrapper reports a thrown business failure once; if reporting itself throws, the submission rejects.
+- The token identifies a submission for an owner that checks it mid-callback, such as Steps' `prepareSuccess`. It never decides a managed result. A native submit the module did not start invalidates it for good; a native reset does not, so business code may call `formApi.reset()` inside `onSubmit` and still complete.
+- Limit: the module sees only the counts the store delivers. When a reset and a raw native submit reach it as one store notification, inside a `batch` or nested in another notification, and leave the count at or below the last one it saw, the submit is invisible; inside `start()`'s own dispatch the same holds only when they net to exactly one increment. Kit code never resets and submits together.
+- Accepted differences from the former outcome log (D-697, D-698): a raw `handleSubmit()` or raw `reset()` while a managed overlay or row attempt is still in native validation no longer hides its result; a throwing report rejects in overlay and row forms too; a raw reset inside Steps' `onSubmit` before `prepareSuccess` leaves the decision to Steps' freshness check.
+
+## 4. Validation & Error Matrix
+
+| Condition | Result |
+| --- | --- |
+| Managed callback resolves, attempt live | `completed`, or `kept-open` for `false` |
+| Native validation fails | `failed`; business code never runs |
+| Business code throws a failure the reporter captures | `failed` |
+| The reporter throws | `result` rejects with that error |
+| Scope reset, newer attempt or owner end before the result | `retired` |
+| Plain form submits | `settled`, `failed`, or a rejection after focus |
+| Sealed page or unfinished draft | `blocked`, `token` undefined, nothing submitted |
+| Raw native submit after `start()` | `isCurrent(token)` false; a managed result is unchanged |
+
+## 5. Good / Base / Bad Cases
+
+- Good: the overlay awaits `scope.submit().result` and closes only on `completed`.
+- Base: Steps keeps `submit().token` on its attempt and checks `scope.isCurrentSubmission(token)` in `prepareSuccess`.
+- Bad: reading `submissionAttempts` or `isSubmitSuccessful` to decide whether a workflow's own submission completed.
+
+## 6. Tests Required
+
+- `form-submission.factory.test.ts` (Node) covers every result, the token rules, reentrant submits during a dispatch and a throwing report, with real `FormApi` instances.
+- Browser Mode tests cover the FormScope's `blocked` and plain-rejection focus, the `useTenonFormFeedback` wiring, and the overlay, row, Steps and Profile workflows.
+
+## 7. Wrong vs Correct
+
+Wrong: number attempts by `submissionAttempts` and look the outcome up afterwards; a native reset reuses the numbers.
+
+Correct: take `{ token, result }` from `submit()`, act on `result`, and check `isCurrentSubmission(token)` only where an owner must confirm identity mid-callback.

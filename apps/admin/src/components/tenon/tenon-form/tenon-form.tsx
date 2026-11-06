@@ -27,6 +27,8 @@ import type { TabDraft, TabDraftForm } from "#/lib/types/tabs.types.ts";
 import { TenonFormConfigProvider } from "./components/tenon-form-config-provider/tenon-form-config-provider.tsx";
 import { TENON_FORM_CONTROL_HEIGHTS } from "./constants/tenon-form-config.constants.ts";
 import { createFormDraftOwner } from "./factories/form-draft.factory.ts";
+import { getFormSubmission } from "./factories/form-submission.factory.ts";
+import type { FormSubmission, FormSubmissionToken } from "./factories/form-submission.factory.ts";
 import { useServerFeedback } from "./hooks/use-server-feedback.ts";
 import { useTenonFormConfig } from "./hooks/use-tenon-form-config.ts";
 import type { TenonFormConfig } from "./hooks/use-tenon-form-config.ts";
@@ -37,11 +39,7 @@ import {
   TenonFormRetentionContext,
   TenonFormStepContext,
 } from "./hooks/use-tenon-form-scope.ts";
-import type {
-  FieldPresentation,
-  TenonFormDraftStep,
-  TenonFormSubmitStatus,
-} from "./hooks/use-tenon-form-scope.ts";
+import type { FieldPresentation, TenonFormDraftStep } from "./hooks/use-tenon-form-scope.ts";
 import { focusFormControl } from "./utils/form-focus.util.ts";
 import { getSummaryContent, isSameSummaryContent } from "./utils/form-summary.util.ts";
 import type { ServerFeedback } from "./utils/server-feedback.util.ts";
@@ -415,42 +413,31 @@ function FormScope<Model>({
       resetForm();
     }
   }, [guard, resetForm]);
-  // Resolves which native attempt ran and whether the current attempt failed, so its owner can
-  // position the failure before one focusErrors call. A draft stop has already requested its own
-  // focus and starts no native attempt.
-  const submitWithStatus = useCallback(async (): Promise<TenonFormSubmitStatus> => {
+  // Submits through the form. A sealed page or an unfinished draft, which has already requested its
+  // own focus, starts nothing and resolves "blocked". The caller positions a failure, such as a step
+  // activating its owner, then calls focusErrors; only a plain form's native rejection asks for
+  // focus here, before it propagates.
+  const submit = useCallback((): FormSubmission => {
     if (guard.isSealed() || checkDrafts().size > 0) {
-      return { submissionAttempt: undefined, isFailed: false };
+      return { token: undefined, result: Promise.resolve("blocked") };
     }
-    // A managed form's accepted attempt clears prior server feedback before native validation and
-    // carries its own metadata, from the latest committed options, through it; a plain native form
-    // submits unchanged.
-    const attempt = serverFeedback.begin();
-    const submission = attempt ? attempt.submission : form.handleSubmit();
-    // Native submission counts its attempt synchronously, before it validates.
-    const submissionAttempt = form.store.get().submissionAttempts;
-    try {
-      await submission;
-    } catch (error) {
-      // A plain form's native rejection skips its caller's positioning, so it asks for focus
-      // before propagating.
-      if (!attempt) {
-        focusErrors();
-      }
-      throw error;
-    }
-    // A captured failure resolves as a native success; a retired attempt is no current failure.
-    if (!attempt) {
-      return { submissionAttempt, isFailed: !form.store.get().isSubmitSuccessful };
+    const isManaged = serverFeedback.isManaged();
+    const { token, result } = getFormSubmission(form).start();
+    if (isManaged) {
+      return { token, result };
     }
     return {
-      submissionAttempt,
-      isFailed:
-        attempt.isCurrent() &&
-        (!form.store.get().isSubmitSuccessful || attempt.hasCapturedFailure()),
+      token,
+      result: result.catch((error: unknown) => {
+        focusErrors();
+        throw error;
+      }),
     };
   }, [form, guard, checkDrafts, focusErrors, serverFeedback]);
-  const submit = useCallback(async () => (await submitWithStatus()).isFailed, [submitWithStatus]);
+  const isCurrentSubmission = useCallback(
+    (token: FormSubmissionToken | undefined) => getFormSubmission(form).isCurrent(token),
+    [form],
+  );
   const scope = useMemo(
     () => ({
       store: form.store,
@@ -469,7 +456,7 @@ function FormScope<Model>({
       reset,
       markSettled: guard.markSettled,
       submit,
-      submitWithStatus,
+      isCurrentSubmission,
       focusErrors,
       revealErrors,
       registerLocalWork: localWork.register,
@@ -492,7 +479,7 @@ function FormScope<Model>({
       reset,
       guard,
       submit,
-      submitWithStatus,
+      isCurrentSubmission,
       focusErrors,
       revealErrors,
       localWork,
@@ -545,8 +532,8 @@ function FormScope<Model>({
           }
           event.preventDefault();
           event.stopPropagation();
-          void submit().then((isFailed) => {
-            if (isFailed) {
+          void submit().result.then((result) => {
+            if (result === "failed") {
               focusErrors();
             }
           });

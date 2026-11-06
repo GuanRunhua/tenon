@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
 
+import type { FormSubmission, FormSubmissionToken } from "../factories/form-submission.factory.ts";
 import type { ServerFeedback } from "../utils/server-feedback.util.ts";
 
 export type FieldPresentation = { label: ReactNode; isVisible: boolean };
@@ -21,13 +22,6 @@ export type TenonFormDraftStep = {
   read: () => string | undefined;
   restore: (stepId: string) => void;
 };
-// One submission through the form, for a workflow that reads its business outcome itself.
-export type TenonFormSubmitStatus = {
-  // The native submission attempt it started; undefined when an unfinished draft stopped it first.
-  submissionAttempt: number | undefined;
-  // Whether the live attempt failed natively or captured a failure, as submit() resolves.
-  isFailed: boolean;
-};
 export type TenonFormScope = {
   store: object;
   // The form's one structured server-feedback source, read by fields, summary and workflows.
@@ -39,12 +33,13 @@ export type TenonFormScope = {
   reset: () => void;
   // Marks a completed workflow's form settled: page protection reads it clean until its next reset.
   markSettled: () => void;
-  // Submits through the form and resolves whether the current attempt failed. The caller positions
-  // a failure, such as a step activating its owner, then calls focusErrors; only a plain form's
+  // Submits through the form: the submission's token and its result (form-submission contract).
+  // "blocked" means a sealed page or an unfinished draft started nothing. The caller positions a
+  // failure, such as a step activating its owner, then calls focusErrors; only a plain form's
   // native rejection asks for focus here, before it propagates.
-  submit: () => Promise<boolean>;
-  // submit() that also tells which native attempt ran, so its owner can read that attempt's outcome.
-  submitWithStatus: () => Promise<TenonFormSubmitStatus>;
+  submit: () => FormSubmission;
+  // Whether a token from submit() is still the latest native submission of this form.
+  isCurrentSubmission: (token: FormSubmissionToken | undefined) => boolean;
   focusErrors: (names?: ReadonlySet<string>) => void;
   // Lists the named fields' unrendered/hidden issues before any submission, then focuses errors.
   revealErrors: (names: readonly string[]) => void;

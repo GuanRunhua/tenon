@@ -2,7 +2,7 @@
 
 ## 1. Scope / Trigger
 
-Apply when changing `useTenonForm`, the per-form feedback runtime (`utils/server-feedback.util.ts`), FormScope managed submit/reset or its `submitWithStatus`/`hasAnyDraft` queries, Steps failure routing, `useTenonFormFeedback` adapters, or the overlay hooks built on them. [Forms and server state](../../../docs/admin/application.md#forms-and-server-state) owns the public behavior (D-497–D-500, D-512).
+Apply when changing `useTenonForm`, the per-form feedback runtime (`utils/server-feedback.util.ts`), FormScope managed submit/reset or its `hasAnyDraft` query, Steps failure routing, `useTenonFormFeedback` adapters, or the overlay hooks built on them. [Forms and server state](../../../docs/admin/application.md#forms-and-server-state) owns the public behavior (D-497–D-500, D-512).
 
 ## 2. Signatures
 
@@ -11,10 +11,9 @@ Apply when changing `useTenonForm`, the per-form feedback runtime (`utils/server
   - `manage(port)` runs from the hook's layout effect.
   - `begin()` returns `{ submission, isCurrent(), hasCapturedFailure() }`, or `undefined` for an unmanaged form.
   - `isManaged()`, `retire()`, `get()` and `subscribe()`.
-- FormScope `submit(): Promise<boolean>` resolves `true` when the attempt failed. A direct caller then calls `focusErrors()` itself; the Form's own submit event already does.
-- FormScope `submitWithStatus(): Promise<{ submissionAttempt, isFailed }>` is `submit()` plus the native attempt it started, read synchronously after native submission begins; `submissionAttempt` is `undefined` when a draft stopped it first. An owner such as the overlay shell reads that attempt's own business outcome with it.
+- FormScope `submit()` returns `{ token, result }`; [form submission](form-submission.md) owns its results and token. On `failed` a direct caller calls `focusErrors()` itself; the Form's own submit event already does.
 - FormScope `hasAnyDraft()` asks every registered draft probe without reporting or requesting focus, so a close decision can call it; `checkDrafts` stays the submit-time reporter.
-- Internal `getFormSubmitOutcomes(form)` opts a workflow into one store-keyed `{ clear, take }` outcome source; `runFormSubmit(callback, submission)` is the neutral business wrapper shared by overlay and row owners. Ordinary managed Forms do not allocate outcome logs.
+- The managed `onSubmit` wrapper is the one business wrapper: it enters the attempt, runs business code, reports a thrown failure once and records the live attempt's business outcome for [form submission](form-submission.md).
 - Internal `useTenonFormDraft(field, probe)` returns a source-owned notification callback; `useTenonFormDraftRevision(form.store)` subscribes to the Form's numeric revision. Native store/name/token determines registration lifetime; live probe callbacks update separately.
 - `TenonFormPresentedFailureContext` names the form-level failures the surrounding workflow presents itself, such as the overlay's unconfirmed-write warning; the Form's summary omits them, and FormScope resets it for a nested Form.
 - `useTenonFormFeedback(form)` returns `{ submit, reset(values?), getFieldErrors(field), formErrors }`, for native forms rendered without TenonForm.
@@ -31,7 +30,7 @@ Apply when changing `useTenonForm`, the per-form feedback runtime (`utils/server
   - The last owner's unmount clears the feedback, so a container keeps its Form mounted while hidden.
 - ACK stays business-owned. When work after ACK can fail, retire the attempt at the ACK point with `reset(values)` (PasswordSetup passes `form.state.values` so the inputs are not cleared). Steps' receipt retires it automatically.
 - Raw `form.handleSubmit()` stays native: the default `reportFailure` rethrows and is never registered as an attempt.
-- A workflow clears outcomes before its owned attempt and takes only the number from `submitWithStatus`; capture that number before business native reset. Only current `completed` permits exit; false, captured/reported failure, escaped rejection and retired attempts do not. Reuse the neutral runner, never a fake overlay registration or a second business completion engine.
+- A workflow acts on its own `submit().result`: only `completed` permits exit; `kept-open`, `failed`, `retired` and `blocked` do not, and a rejection is shown as a failure. Never add a fake overlay registration or a second business completion engine.
 - NumberInput, TagInput, TimePicker and shared DatePicker/ranges notify actual local/popup edits and retirement after updating their own refs/guards, including true-to-true draft edits. Workflow subscribers reread native equality/probes; no copied values/errors/text or public revision prop. Metadata changes must not re-register and loop. Old same-name registration cleanup/notifications cannot retire a replacement or affect another Form.
 
 ## 4. Validation & Error Matrix

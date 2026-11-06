@@ -1,14 +1,10 @@
-import { getFormSubmitOutcomes } from "#/components/tenon/tenon-form/utils/form-submit-outcome.util.ts";
-import type { FormSubmitOutcomes } from "#/components/tenon/tenon-form/utils/form-submit-outcome.util.ts";
-
 import type { TenonOverlayBrand, TenonOverlayKind } from "../types/tenon-overlay-form.types.ts";
 
-// What a creation hook registered for its native form: the container kind, whether the form was
-// created with onSubmit, and where its invocations record their outcomes.
+// What a creation hook registered for its native form: the container kind and whether the form was
+// created with onSubmit.
 export type OverlayFormRegistration = {
   kind: TenonOverlayKind;
   hasSubmit: boolean;
-  outcomes: FormSubmitOutcomes;
 };
 
 // Keyed by the native store, which the form and every FormApi view of it share.
@@ -27,7 +23,7 @@ export function registerOverlayForm<
 ): asserts form is Form & TenonOverlayBrand<Kind, HasSubmit> {
   const registration = registrations.get(form.store);
   if (!registration) {
-    registrations.set(form.store, { kind, hasSubmit, outcomes: getFormSubmitOutcomes(form) });
+    registrations.set(form.store, { kind, hasSubmit });
     return;
   }
   if (registration.kind !== kind || registration.hasSubmit !== hasSubmit) {

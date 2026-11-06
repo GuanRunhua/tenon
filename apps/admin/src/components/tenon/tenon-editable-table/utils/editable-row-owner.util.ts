@@ -2,7 +2,6 @@ import type { QueryClient } from "@tanstack/react-query";
 import { createStore } from "zustand/vanilla";
 
 import type { TenonFormScope } from "#/components/tenon/tenon-form/hooks/use-tenon-form-scope.ts";
-import type { FormSubmitOutcomes } from "#/components/tenon/tenon-form/utils/form-submit-outcome.util.ts";
 import { getCachedAccount } from "#/lib/apis/account/utils/cached-account.util.ts";
 import type { PageGuardScope } from "#/lib/factories/page-guard-scope.factory.ts";
 import type { PageGuardOwner, PageGuardTarget } from "#/lib/types/page-guard.types.ts";
@@ -25,7 +24,6 @@ type RowPort = {
 // One generation owns native readers, pending state and semantic actions, never another Form model.
 export function createEditableRowOwner(
   form: RowForm,
-  outcomes: FormSubmitOutcomes,
   page: PageGuardScope,
   queryClient: QueryClient,
   token: object,
@@ -77,7 +75,6 @@ export function createEditableRowOwner(
       formScope?.reset();
     }
     formScope?.serverFeedback.retire();
-    outcomes.clear();
     port?.end(reason);
   }
   const guard: PageGuardOwner = {
@@ -126,7 +123,6 @@ export function createEditableRowOwner(
         active = false;
         subscription.unsubscribe();
         formScope?.serverFeedback.retire();
-        outcomes.clear();
       };
     },
     isActive: () => active,
@@ -149,16 +145,11 @@ export function createEditableRowOwner(
       }
       const scope = formScope;
       store.setState({ pending: true, failure: undefined });
-      outcomes.clear();
       try {
-        const status = await scope.submitWithStatus();
-        const outcome =
-          status.submissionAttempt === undefined
-            ? undefined
-            : outcomes.take(status.submissionAttempt);
-        if (active && !status.isFailed && outcome === "completed") {
+        const result = await scope.submit().result;
+        if (active && result === "completed") {
           end("saved");
-        } else if (active && status.isFailed) {
+        } else if (active && result === "failed") {
           scope.focusErrors();
         }
       } catch (error) {

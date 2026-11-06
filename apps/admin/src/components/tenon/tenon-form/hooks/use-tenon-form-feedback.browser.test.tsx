@@ -8,12 +8,13 @@ import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 
+import type { FormSubmission } from "../factories/form-submission.factory.ts";
 import { useTenonFormFeedback } from "./use-tenon-form-feedback.ts";
 import { useTenonForm } from "./use-tenon-form.ts";
 
 type Model = { name: string; email: string };
 type Page = {
-  submit: () => Promise<void>;
+  submit: () => FormSubmission;
   reset: (values?: Model) => void;
   edit: (name: keyof Model, value: string) => void;
 };
@@ -119,7 +120,7 @@ it("gives a native owner managed submit/reset and the field and form errors to s
       <NativePage respond={respond} />
     </StrictMode>,
   );
-  await current().submit();
+  expect(await current().submit().result).toBe("failed");
   await expect.element(errors("name")).toHaveTextContent("MIN_LENGTH");
   await expect.element(errors("form")).toHaveTextContent("BAD_REQUEST");
   // A relevant edit retires only its field's issue; form-level feedback survives edits.
@@ -132,13 +133,13 @@ it("gives a native owner managed submit/reset and the field and form errors to s
   await expect.element(errors("name")).toHaveTextContent("");
   await expect.element(errors("form")).toHaveTextContent("BAD_REQUEST");
   // The next attempt clears earlier feedback before native validation stops it.
-  await current().submit();
+  await current().submit().result;
   await expect.element(errors("name")).toHaveTextContent("Local name error");
   await expect.element(errors("form")).toHaveTextContent("");
   expect(respond).toHaveBeenCalledOnce();
   current().edit("name", "Alex");
   current().edit("email", DEFAULTS.email);
-  await current().submit();
+  await current().submit().result;
   await expect.element(errors("email")).toHaveTextContent("EMAIL_TAKEN");
   await expect.element(errors("form")).toHaveTextContent("");
   // A real reset clears feedback even where the field's value does not change.
@@ -157,7 +158,7 @@ it("gives a captured failure without an error value the generic form message", a
       }}
     />,
   );
-  await current().submit();
+  await current().submit().result;
   await expect.element(errors("message")).toHaveTextContent(i18n.t("errors.generic"));
 });
 
@@ -169,7 +170,7 @@ it("keeps a failure after the page's acknowledgement reset out of feedback", asy
   });
   await render(<NativePage respond={respond} />);
   current().edit("name", "Saved");
-  await current().submit();
+  await current().submit().result;
   expect(respond).toHaveBeenCalledOnce();
   // An unrelated edit, which keeps form feedback, commits after anything the attempt captured.
   current().edit("email", "other@example.test");

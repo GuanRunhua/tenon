@@ -1,5 +1,6 @@
 import type { FormAsyncValidateOrFn, FormOptions, FormValidateOrFn } from "@tanstack/react-form";
 
+import { getFormSubmission } from "../factories/form-submission.factory.ts";
 import type {
   TenonFormOptions,
   TenonManagedSubmitMeta,
@@ -71,12 +72,19 @@ export function createManagedFormOptions<
       if (!invocation.enter()) {
         return undefined;
       }
+      let result: unknown;
       try {
-        return await onSubmit?.(submission);
+        result = await onSubmit?.(submission);
       } catch (error) {
+        // A report that throws escapes, so the submission rejects.
         invocation.report(error);
         return undefined;
       }
+      // Only a still-live attempt records its business outcome; a captured failure records none.
+      if (invocation.enter()) {
+        getFormSubmission(submission.formApi).record(result === false ? "kept-open" : "completed");
+      }
+      return result;
     },
   };
 }

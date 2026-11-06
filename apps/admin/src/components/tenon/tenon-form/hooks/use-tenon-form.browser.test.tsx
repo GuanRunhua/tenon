@@ -10,6 +10,7 @@ import { z } from "zod";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 
+import type { FormSubmission } from "../factories/form-submission.factory.ts";
 import { TenonForm } from "../tenon-form.tsx";
 import type { TenonManagedSubmitMeta } from "../types/tenon-form-feedback.types.ts";
 import { useTenonFormFeedback } from "./use-tenon-form-feedback.ts";
@@ -193,7 +194,7 @@ type Options = { origin: Origin; boundField: keyof Model };
 const DEFAULTS: Model = { name: "Sam", email: "sam@example.test" };
 const i18n = createI18n();
 const seen: TenonManagedSubmitMeta<{ origin: Origin }>[] = [];
-let submitPage: (() => Promise<void>) | undefined;
+let submitPage: (() => FormSubmission) | undefined;
 
 afterEach(() => {
   seen.length = 0;
@@ -284,11 +285,11 @@ it("gives a useTenonFormFeedback submit the latest committed onSubmitMeta and er
   const screen = await render(<InlinePage origin="first" boundField="email" />, {
     wrapper: Providers,
   });
-  await submitPage?.();
+  await submitPage?.().result;
   expect(seen.map((meta) => meta.data)).toStrictEqual([{ origin: "first" }]);
   await expect.element(errors("email")).toHaveTextContent("EMAIL_TAKEN");
   await screen.rerender(<InlinePage origin="second" boundField="name" />);
-  await submitPage?.();
+  await submitPage?.().result;
   expect(seen.map((meta) => meta.data)).toStrictEqual([{ origin: "first" }, { origin: "second" }]);
   await expect.element(errors("name")).toHaveTextContent("EMAIL_TAKEN");
   await expect.element(errors("email")).toHaveTextContent("");
@@ -310,7 +311,7 @@ it("passes exactly undefined data to a managed attempt without business metadata
     return null;
   }
   await render(<Page />, { wrapper: Providers });
-  await submitPage?.();
+  await submitPage?.().result;
   expect(metas).toHaveLength(1);
   expect(metas[0]).toHaveProperty("data", undefined);
 });
