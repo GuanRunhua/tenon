@@ -81,6 +81,8 @@ it("migrates UUIDv7 primary keys, real foreign keys and timezone-aware auth date
   expect(ids.rows.map((row) => row.table_name)).toStrictEqual([
     "accounts",
     "audit_logs",
+    "email_messages",
+    "email_template_versions",
     "passkeys",
     "rate_limits",
     "roles",
@@ -95,14 +97,14 @@ it("migrates UUIDv7 primary keys, real foreign keys and timezone-aware auth date
     expect(row.column_default).toBe("uuidv7()");
   }
   const dates = await runtime.pool.query<{ data_type: string }>(
-    "select data_type from information_schema.columns where table_schema='public' and (column_name like '%_at' or column_name in ('last_request','ban_expires'))",
+    "select data_type from information_schema.columns where table_schema='public' and (right(column_name, 3) = '_at' or column_name in ('last_request','ban_expires'))",
   );
   expect(dates.rows.length).toBeGreaterThan(0);
   expect(dates.rows.every((row) => row.data_type === "timestamp with time zone")).toBe(true);
   const foreignKeys = await runtime.pool.query(
     "select 1 from information_schema.table_constraints where constraint_schema='public' and constraint_type='FOREIGN KEY'",
   );
-  expect(foreignKeys.rows).toHaveLength(9);
+  expect(foreignKeys.rows).toHaveLength(11);
   const passkeyConstraints = await runtime.pool.query<{ constraint_name: string }>(
     "select constraint_name from information_schema.table_constraints where constraint_schema='public' and table_name='passkeys' and constraint_type in ('UNIQUE','FOREIGN KEY') order by constraint_name",
   );

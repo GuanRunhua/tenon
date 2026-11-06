@@ -67,7 +67,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | `packages/exceptions/src/` | `tenon-exception.base.ts`, beside the `index.ts` entry |
 | `packages/email-templates/src/` | None; its public `index.ts` only re-exports runtime values and types |
 | `packages/contracts/src/modules/<module>/` | `<module>.contract.ts` |
-| `apps/api/src/` | `app.ts`, the shared Hono app, beside the runtime entries `node.ts`, `worker.ts`, `seed-super-admin.ts` and `db-check.ts` |
+| `apps/api/src/` | `app.ts`, the shared Hono app, beside the runtime entries `node.ts`, `worker.ts`, `seed-super-admin.ts`, `db-check.ts` and `register-email-templates.ts` |
 | `apps/api/src/modules/` | `orpc.router.ts`, composing the module routers into `orpcRouter` |
 | `apps/api/src/modules/<module>/` | `<module>.router.ts`, the only router; a router large enough to split means the module should be split |
 | `apps/admin/src/routes/<group>/` | `route.tsx`, the group's layout route, beside its child route files; each route file holds its page component |

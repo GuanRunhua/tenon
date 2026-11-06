@@ -17,7 +17,15 @@ Both images use pruned workspaces and frozen dependency installation. The API bu
 
 Copy `deploy/vps/.env.example` to the ignored `deploy/vps/.env` and replace every placeholder. Until the first production release, `ADMIN_IMAGE` and `API_IMAGE` must identify builds from the same commit; independent versions then follow the [compatibility rules](../docs/coding-standards/api-design.md#compatibility). `APP_VERSION` and `APP_COMMIT` describe the selected API image. `BETTER_AUTH_URL` is the browser's public origin, such as `https://admin.example.com`, without `/api/auth`.
 
-Supply a reachable PostgreSQL 18 database through `DATABASE_URL`; Compose does not create one. Run the reviewed migrations from a checkout of the API release with its development dependencies and the release database configuration before updating the API. The production image deliberately has no migration CLI, and startup never migrates. Build the shared packages with `pnpm build:packages`, then seed the first super administrator once with `pnpm --filter api db:seed` and the [seed variables](../docs/api/runtime.md#entries).
+Supply a reachable PostgreSQL 18 database through `DATABASE_URL`; Compose does not create one. Before updating the API, run the reviewed migrations and register email templates from a Git checkout of the API release with its development dependencies and release database configuration:
+
+```sh
+pnpm build:packages
+pnpm --filter api db:migrate
+pnpm --filter api email:register
+```
+
+The migration environment must provide Git. Registration reads the checkout's real `HEAD`, inserts missing template versions without replacing existing records, and verifies every current content hash before succeeding. Deploy only after it succeeds. The production image deliberately has no migration CLI, and startup never migrates. Seed the first super administrator once with `pnpm --filter api db:seed` and the [seed variables](../docs/api/runtime.md#entries).
 
 Configuration checks, on the Docker host:
 
@@ -45,6 +53,8 @@ pnpm --filter admin exec wrangler deploy --dry-run --outdir dist/worker
 API `build:worker` uses Vite+ and the Cloudflare plugin to write `apps/api/dist/worker/index.js`, its chunks and `wrangler.json`. The output config disables rebundling; `build:worker:check` runs Wrangler against it. Node pack writes `dist/node` separately, so rebuilding either target preserves the other. Local builds can also emit an ignored `.dev.vars` for preview; it is never a source of deployment secrets and must remain outside version control.
 
 Admin is an assets-only Worker with no `main`; its SPA fallback reads the generated `dist/client/index.html`. Before a real release, configure the public hostname and routing so same-origin `/api` and `/api/*` requests reach the separate API Worker before any asset fallback. The assets-only configuration does not forward API requests by itself.
+
+Before deploying either Worker, run `pnpm build:packages`, `pnpm --filter api db:migrate` and `pnpm --filter api email:register`, in that order, from a Git checkout of the release with its development dependencies and a direct release-database connection. Git must be installed there: registration records the checkout's actual `HEAD` and verifies the current template hashes before deployment. A version first registered at runtime keeps its null commit SHA; release registration never overwrites archived versions.
 
 For the API, replace the placeholder Hyperdrive id and explicitly set `BETTER_AUTH_URL`, `APP_VERSION` and `APP_COMMIT` in the release environment's Wrangler bindings (or with deployment-time `--var` values). Provide `BETTER_AUTH_SECRET` as a Worker secret. These required release values have no defaults in the checked-in Wrangler configuration; development values live only in the local `.dev.vars` example. A dry run can build without them, but deployed requests will fail configuration validation until they are supplied.
 

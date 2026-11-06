@@ -5,6 +5,7 @@ import { render, toPlainText } from "react-email";
 import { expect, it } from "vite-plus/test";
 
 import { emailTemplateDefinitions } from "#/constants/email-template-definitions.constants.ts";
+import { emailTemplates } from "#/constants/email-templates.constants.ts";
 import type { Locale } from "@tenon/contracts/schemas";
 
 import { renderEmail } from "./render-email.service.ts";
@@ -15,6 +16,13 @@ const KEYS = [
   "user.welcome",
   "user.password-reset",
 ] as const;
+
+it("uses bounded group.name keys for every registered template", () => {
+  Object.keys(emailTemplates).forEach((key) => {
+    expect(key).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*\.[a-z0-9]+(-[a-z0-9]+)*$/);
+    expect(key.length).toBeLessThanOrEqual(64);
+  });
+});
 
 for (const key of KEYS) {
   for (const locale of ["en", "zh-CN"] as const) {

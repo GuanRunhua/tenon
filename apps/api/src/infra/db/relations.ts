@@ -11,6 +11,7 @@ import {
   twoFactors,
   passkeys,
 } from "./schema/auth.table.ts";
+import { emailMessages, emailTemplateVersions } from "./schema/email.table.ts";
 import { roles, rolePermissions, userRoles } from "./schema/role.table.ts";
 
 export const relations = defineRelations(
@@ -27,6 +28,8 @@ export const relations = defineRelations(
     roles,
     rolePermissions,
     userRoles,
+    emailMessages,
+    emailTemplateVersions,
   },
   (r) => ({
     users: {
@@ -49,6 +52,7 @@ export const relations = defineRelations(
         from: r.users.id,
         to: r.auditLogs.actorId,
       }),
+      emailMessages: r.many.emailMessages({ from: r.users.id, to: r.emailMessages.userId }),
     },
     roles: {
       permissions: r.many.rolePermissions({ from: r.roles.id, to: r.rolePermissions.roleId }),
@@ -78,6 +82,19 @@ export const relations = defineRelations(
     },
     auditLogs: {
       actor: r.one.users({ from: r.auditLogs.actorId, to: r.users.id }),
+    },
+    emailTemplateVersions: {
+      messages: r.many.emailMessages({
+        from: r.emailTemplateVersions.contentHash,
+        to: r.emailMessages.templateContentHash,
+      }),
+    },
+    emailMessages: {
+      templateVersion: r.one.emailTemplateVersions({
+        from: r.emailMessages.templateContentHash,
+        to: r.emailTemplateVersions.contentHash,
+      }),
+      user: r.one.users({ from: r.emailMessages.userId, to: r.users.id }),
     },
   }),
 );

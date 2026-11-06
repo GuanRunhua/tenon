@@ -16,6 +16,7 @@
     "db:check": "node --env-file-if-exists=.env.local src/db-check.ts",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "node --env-file-if-exists=.env.local src/seed-super-admin.ts",
+    "email:register": "node --env-file-if-exists=.env.local src/register-email-templates.ts",
     "typecheck": "tsc --noEmit",
     "test": "vp test run --maxWorkers=4",
     "build:node": "vp pack",
