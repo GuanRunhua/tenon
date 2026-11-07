@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
 
-// Query owns provider availability for sign-in and setup-mail controls.
+// Query owns provider availability for sign-in, welcome email and password reset email controls.
 export function useGetSignInOptions() {
   return useQuery(orpcQuery.account.signInOptions.queryOptions());
 }

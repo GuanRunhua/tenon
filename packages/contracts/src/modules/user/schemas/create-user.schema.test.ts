@@ -6,7 +6,7 @@ import { resetUserPasswordInputSchema } from "./reset-user-password.schema.ts";
 const USER_ID = "019a17e4-3c4b-7000-8000-000000000001";
 const CREATE_INPUT = { name: "Member", email: "member@example.test", password: "password-1" };
 
-it("normalizes names and email while keeping the initial password without an inline mail flag", () => {
+it("normalizes names and email while keeping the initial password without an inline welcome email flag", () => {
   expect(createUserInputSchema).toBeDefined();
   expect(
     createUserInputSchema.parse({

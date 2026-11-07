@@ -564,22 +564,24 @@ it("allows only one concurrent setup from the same session and keeps its winning
   }
 });
 
-it("reports password reset as available only with a mail provider, without a session", async () => {
-  const withMail = createTestRuntime({
-    mailLog: createLogger({
-      requestId: "mail-test",
+it("reports password reset as available only with an email provider, without a session", async () => {
+  const withEmail = createTestRuntime({
+    emailLog: createLogger({
+      requestId: "email-test",
       level: "error",
       service: "tenon-api",
       runtime: "node",
     }),
   });
   try {
-    await expect(createRpcClient(withMail.request).account.signInOptions()).resolves.toStrictEqual({
-      canResetPassword: true,
-      canUseEmailCode: true,
-    });
+    await expect(createRpcClient(withEmail.request).account.signInOptions()).resolves.toStrictEqual(
+      {
+        canResetPassword: true,
+        canUseEmailCode: true,
+      },
+    );
   } finally {
-    await withMail.pool.end();
+    await withEmail.pool.end();
   }
 
   await expect(createRpcClient(runtime.request).account.signInOptions()).resolves.toStrictEqual({

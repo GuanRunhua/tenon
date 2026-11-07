@@ -8,8 +8,8 @@ import {
 import type { User } from "@tenon/contracts";
 import { USER_STATUS } from "@tenon/contracts/schemas";
 import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
-// An unavailable mail provider retires only this dialog's mail choice; disabled users never receive setup mail.
-export function useUserSetupEmail(status?: User["status"]) {
+// An unavailable email provider retires only this dialog's email choice; disabled users never receive administrator emails.
+export function useUserEmailOption(status?: User["status"]) {
   const queryClient = useQueryClient();
   const options = useGetSignInOptions();
   const [isUnavailable, setIsUnavailable] = useState(false);

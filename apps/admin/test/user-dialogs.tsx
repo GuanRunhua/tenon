@@ -94,4 +94,4 @@ export const button = (name: string) => page.getByRole("button", { name, exact: 
 export const nameInput = page.getByRole("textbox", { name: "Name", exact: true });
 export const emailInput = page.getByRole("textbox", { name: "Email", exact: true });
 export const passwordInput = page.getByLabelText("Initial password", { exact: true });
-export const mailChoice = page.getByRole("checkbox", { name: /^Send a welcome email/ });
+export const emailChoice = page.getByRole("checkbox", { name: /^Send a welcome email/ });

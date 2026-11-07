@@ -58,7 +58,7 @@ const OPERATION_GRANTS = {
   revokeSessions: PERMISSION.USER.DISABLE,
 } satisfies Record<(typeof OPERATIONS)[number], string | null>;
 let runtime: ReturnType<typeof createTestRuntime>;
-let mailRuntime: ReturnType<typeof createTestRuntime>;
+let emailRuntime: ReturnType<typeof createTestRuntime>;
 let passwordHash: string;
 let actorIp = 1;
 type Actor = Awaited<ReturnType<typeof signInActor>>;
@@ -68,22 +68,22 @@ let actors: Record<
 >;
 // Ordinary actors holding every user grant except the keyed one.
 const actorsWithout = new Map<string, Actor>();
-const mailLines: { requestId?: unknown; text?: unknown }[] = [];
-const mailLog: Logger = {
+const emailLines: { requestId?: unknown; text?: unknown }[] = [];
+const emailLog: Logger = {
   child: (context) => ({
-    ...mailLog,
-    info: (_message, fields) => mailLines.push({ ...fields, ...context }),
+    ...emailLog,
+    info: (_message, fields) => emailLines.push({ ...fields, ...context }),
   }),
   error: () => {},
   warn: () => {},
-  info: (_message, fields) => mailLines.push({ ...fields }),
+  info: (_message, fields) => emailLines.push({ ...fields }),
   debug: () => {},
 };
 
 beforeAll(async () => {
   const database = await createTestDatabase(inject("databaseServerUrl"));
   runtime = createTestRuntime({ databaseUrl: database.url });
-  mailRuntime = createTestRuntime({ databaseUrl: database.url, mailLog });
+  emailRuntime = createTestRuntime({ databaseUrl: database.url, emailLog });
   passwordHash = await hashPassword(runtime.auth, PASSWORD);
   actors = {
     admin: await signInActor(true),
@@ -110,7 +110,7 @@ beforeAll(async () => {
     .where(eq(users.id, actors.deleted.id));
   return async () => {
     await runtime.pool.end();
-    await mailRuntime.pool.end();
+    await emailRuntime.pool.end();
     await database.drop();
   };
 });
@@ -775,18 +775,18 @@ it("lists exact public rows with state precedence, stable sorting and scoped pag
   expect(await readAudit(requestId)).toStrictEqual([]);
 });
 
-// Follow the delivered link so acknowledging the send alone cannot satisfy mail coverage.
+// Follow the delivered link so acknowledging the send alone cannot satisfy email coverage.
 async function resetFromMessage(
   email: string,
   requestId: string,
   templateKey: "user.welcome" | "user.password-reset",
 ) {
-  const deliveries = await mailRuntime.db.query.emailMessages.findMany({
+  const deliveries = await emailRuntime.db.query.emailMessages.findMany({
     columns: { recipient: true },
     where: { requestId, templateKey },
   });
   expect(deliveries).toStrictEqual([{ recipient: email }]);
-  const messages = mailLines.filter(
+  const messages = emailLines.filter(
     (line) => line.requestId === requestId && typeof line.text === "string",
   );
   expect(messages).toHaveLength(1);
@@ -806,18 +806,18 @@ async function resetFromMessage(
     throw new Error("Expected a password setup link");
   }
   const url = new URL(link);
-  const opened = await mailRuntime.request(createAuthRequest(url.pathname + url.search));
+  const opened = await emailRuntime.request(createAuthRequest(url.pathname + url.search));
   expect(opened.status).toBe(302);
   const redirect = new URL(opened.headers.get("location") ?? "");
   expect(redirect.pathname).toBe("/reset-password");
   const token = redirect.searchParams.get("token");
   expect(Boolean(token)).toBe(true);
   const password = crypto.randomUUID();
-  const completed = await mailRuntime.request(
+  const completed = await emailRuntime.request(
     createAuthRequest("/api/auth/reset-password", { token, newPassword: password }),
   );
   expect(completed.status).toBe(200);
-  const signedIn = await mailRuntime.request(
+  const signedIn = await emailRuntime.request(
     createAuthRequest(
       "/api/auth/sign-in/email",
       { email, password },
@@ -832,7 +832,7 @@ async function resetFromMessage(
 
 it("sends one usable password-reset email after resetting an existing account", async () => {
   const target = await createTarget();
-  const { client, requestId } = rpc(actors.admin.cookie, mailRuntime);
+  const { client, requestId } = rpc(actors.admin.cookie, emailRuntime);
   await expect(
     client.user.resetPassword({
       userId: target.id,
@@ -850,7 +850,7 @@ it("sends one usable password-reset email after resetting an existing account", 
   await resetFromMessage(target.email, requestId, "user.password-reset");
 });
 
-it("audits unavailable setup-email requests without changing users, credentials or verifications", async () => {
+it("audits unavailable password reset email requests without changing users, credentials or verifications", async () => {
   for (const isDisabled of [false, true]) {
     const target = await createTarget({ disabledAt: isDisabled ? new Date() : null });
     const before = await runtime.db.query.users.findFirst({ where: { id: target.id } });
@@ -858,7 +858,7 @@ it("audits unavailable setup-email requests without changing users, credentials 
       columns: { password: true },
       where: { userId: target.id },
     });
-    const operation = rpc(actors.admin.cookie, isDisabled ? mailRuntime : runtime);
+    const operation = rpc(actors.admin.cookie, isDisabled ? emailRuntime : runtime);
     await expect(
       operation.client.user.resetPassword({
         userId: target.id,
@@ -881,7 +881,7 @@ it("audits unavailable setup-email requests without changing users, credentials 
       }),
     ).toStrictEqual([]);
     expect(
-      mailLines.filter(
+      emailLines.filter(
         (line) => line.requestId === operation.requestId && typeof line.text === "string",
       ),
     ).toStrictEqual([]);
@@ -901,7 +901,7 @@ async function createAccess(target: Awaited<ReturnType<typeof createTarget>>) {
     ),
   );
   expect(response.status).toBe(200);
-  await mailRuntime.auth.api.requestPasswordReset({
+  await emailRuntime.auth.api.requestPasswordReset({
     body: { email: target.email, redirectTo: "/reset-password" },
   });
   const verification = await runtime.db.query.verifications.findFirst({
@@ -1268,7 +1268,7 @@ it.each(["create", "setRoles"] as const)(
           ? { name: "Rollback creation", email, password: PASSWORD }
           : { userId: member.id, roleIds: [next.id] },
         actors.admin.cookie,
-        mailRuntime,
+        emailRuntime,
       );
       expect(response.status).toBe(500);
       expect(await readAudit(requestId)).toStrictEqual([]);
@@ -1280,7 +1280,7 @@ it.each(["create", "setRoles"] as const)(
         }),
       ).toStrictEqual([{ roleId: previous.id }]);
       expect(
-        mailLines.filter((line) => line.requestId === requestId && typeof line.text === "string"),
+        emailLines.filter((line) => line.requestId === requestId && typeof line.text === "string"),
       ).toStrictEqual([]);
       expect(diagnostics).toHaveBeenCalledTimes(1);
     } finally {
@@ -1725,32 +1725,32 @@ it("audits only assignments its delete actually removes after another transactio
     }
   }
 }, 15000);
-it("checks replacement and setup-mail state precedence for every target status and protection flag", async () => {
+it("checks replacement and welcome email state precedence for every target status and protection flag", async () => {
   const states = [
-    { fields: {}, setCode: null, mailCode: "USER_STATE_CONFLICT", mailNumber: 21002 },
+    { fields: {}, setCode: null, welcomeCode: "USER_STATE_CONFLICT", welcomeNumber: 21002 },
     {
       fields: { isPasswordSetupRequired: true },
       setCode: null,
-      mailCode: null,
-      mailNumber: null,
+      welcomeCode: null,
+      welcomeNumber: null,
     },
     {
       fields: { isPasswordSetupRequired: true, lastSignInAt: new Date() },
       setCode: null,
-      mailCode: "USER_STATE_CONFLICT",
-      mailNumber: 21002,
+      welcomeCode: "USER_STATE_CONFLICT",
+      welcomeNumber: 21002,
     },
     {
       fields: { disabledAt: new Date(), isPasswordSetupRequired: true },
       setCode: null,
-      mailCode: "SETUP_EMAIL_UNAVAILABLE",
-      mailNumber: 21005,
+      welcomeCode: "SETUP_EMAIL_UNAVAILABLE",
+      welcomeNumber: 21005,
     },
     {
       fields: { deletedAt: new Date(), disabledAt: new Date(), isPasswordSetupRequired: true },
       setCode: "USER_STATE_CONFLICT",
-      mailCode: "USER_STATE_CONFLICT",
-      mailNumber: 21002,
+      welcomeCode: "USER_STATE_CONFLICT",
+      welcomeNumber: 21002,
     },
   ] as const;
   expect(states).toHaveLength(5);
@@ -1762,10 +1762,10 @@ it("checks replacement and setup-mail state precedence for every target status a
           operation,
           { userId: user.id, ...(operation === "setRoles" ? { roleIds: [] } : {}) },
           actors.admin.cookie,
-          mailRuntime,
+          emailRuntime,
         );
-        let code: string | null = operation === "setRoles" ? state.setCode : state.mailCode;
-        let codeNumber: number | null = operation === "setRoles" ? 21002 : state.mailNumber;
+        let code: string | null = operation === "setRoles" ? state.setCode : state.welcomeCode;
+        let codeNumber: number | null = operation === "setRoles" ? 21002 : state.welcomeNumber;
         if (isSuperAdmin) {
           code = "USER_PROTECTED";
           codeNumber = 21001;
@@ -1874,7 +1874,7 @@ it("rejects replacement targets before missing or deleted requested roles", asyn
     }
   }
 });
-it("keeps setup-mail target rejection ahead of provider readiness without writes", async () => {
+it("keeps welcome email target rejection ahead of provider readiness without writes", async () => {
   const cases = [
     { fields: {}, code: "USER_STATE_CONFLICT", codeNumber: 21002, status: 409 },
     {
@@ -1937,10 +1937,10 @@ it("keeps setup-mail target rejection ahead of provider readiness without writes
   }
 });
 
-it("creates without mail, then sends one usable welcome link through a user.create holder and audits it without credentials", async () => {
+it("creates without email, then sends one usable welcome link through a user.create holder and audits it without credentials", async () => {
   const email = crypto.randomUUID() + "@example.test";
-  const { client, requestId } = rpc(actors.creator.cookie, mailRuntime);
-  const created = await client.user.create({ name: "Mailed member", email, password: PASSWORD });
+  const { client, requestId } = rpc(actors.creator.cookie, emailRuntime);
+  const created = await client.user.create({ name: "Emailed member", email, password: PASSWORD });
   const before = Date.now();
   await expect(client.user.sendWelcomeEmail({ userId: created.userId })).resolves.toStrictEqual({
     userId: created.userId,

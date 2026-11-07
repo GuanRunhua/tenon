@@ -12,7 +12,7 @@ import {
   nameInput,
   emailInput,
   passwordInput,
-  mailChoice,
+  emailChoice,
 } from "#test/user-dialogs.tsx";
 
 afterEach(cleanupUserDialogs);
@@ -134,7 +134,7 @@ it.each(["roles", "email"] as const)(
     await userEvent.fill(passwordInput, "AbcD2345EfgH6789");
     await expect.poll(() => page.getByRole("checkbox", { name: /Editors/ }).query()).not.toBeNull();
     await userEvent.click(page.getByRole("checkbox", { name: /Editors/ }));
-    await userEvent.click(mailChoice);
+    await userEvent.click(emailChoice);
     await userEvent.click(button("Create user"));
     await expect
       .poll(() =>

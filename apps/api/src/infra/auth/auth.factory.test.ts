@@ -18,29 +18,29 @@ import {
 import { createAuth } from "./auth.factory.ts";
 
 let runtime: ReturnType<typeof createTestRuntime>;
-let mailRuntime: ReturnType<typeof createTestRuntime>;
+let emailRuntime: ReturnType<typeof createTestRuntime>;
 
-type MailLine = { msg: string; requestId?: unknown; text?: unknown };
-const mailLines: MailLine[] = [];
-const mailLog: Logger = {
+type EmailLine = { msg: string; requestId?: unknown; text?: unknown };
+const emailLines: EmailLine[] = [];
+const emailLog: Logger = {
   child: (context) => ({
-    ...mailLog,
-    info: (msg, fields) => mailLines.push({ ...fields, ...context, msg }),
+    ...emailLog,
+    info: (msg, fields) => emailLines.push({ ...fields, ...context, msg }),
   }),
   error: () => {},
   warn: () => {},
   info: (msg, fields) => {
-    mailLines.push({ msg, ...fields });
+    emailLines.push({ msg, ...fields });
   },
   debug: () => {},
 };
 
 beforeAll(() => {
   runtime = createTestRuntime();
-  mailRuntime = createTestRuntime({ mailLog });
+  emailRuntime = createTestRuntime({ emailLog });
   return async () => {
     await runtime.pool.end();
-    await mailRuntime.pool.end();
+    await emailRuntime.pool.end();
   };
 });
 
@@ -159,7 +159,7 @@ function signIn(email: string, password: string) {
 
 const resetRequestIds = new Map<string, string[]>();
 
-function requestPasswordReset(email: string, target = mailRuntime) {
+function requestPasswordReset(email: string, target = emailRuntime) {
   const requestId = crypto.randomUUID();
   resetRequestIds.set(email, [...(resetRequestIds.get(email) ?? []), requestId]);
   return target.request(
@@ -171,8 +171,8 @@ function requestPasswordReset(email: string, target = mailRuntime) {
   );
 }
 
-function getMailTo(email: string) {
-  return mailLines.filter(
+function getEmailTo(email: string) {
+  return emailLines.filter(
     (line) =>
       line.msg === "Email message" && resetRequestIds.get(email)?.includes(String(line.requestId)),
   );
@@ -329,7 +329,7 @@ const RESET_REQUESTED = {
   message: "If this email exists in our system, check your email for the reset link",
 };
 
-it("mails a working reset link that sets the password, revokes sessions and clears setup", async () => {
+it("emails a working reset link that sets the password, revokes sessions and clears setup", async () => {
   const account = await createAccount({ isPasswordSetupRequired: true });
   const first = await signIn(account.email, account.password);
   expect(first.status).toBe(200);
@@ -349,9 +349,9 @@ it("mails a working reset link that sets the password, revokes sessions and clea
   const expiresAt = verification?.expiresAt.getTime() ?? 0;
   expect(expiresAt).toBeGreaterThanOrEqual(requestedFrom + 3_600_000);
   expect(expiresAt).toBeLessThanOrEqual(requestedUntil + 3_600_000);
-  const sent = getMailTo(account.email);
+  const sent = getEmailTo(account.email);
   expect(sent).toHaveLength(1);
-  const records = await mailRuntime.db.query.emailMessages.findMany({
+  const records = await emailRuntime.db.query.emailMessages.findMany({
     where: { userId: account.id, templateKey: "auth.password-reset" },
   });
   expect(records).toHaveLength(1);
@@ -378,7 +378,7 @@ it("mails a working reset link that sets the password, revokes sessions and clea
   }
 
   const url = new URL(link);
-  const opened = await mailRuntime.request(createAuthRequest(`${url.pathname}${url.search}`));
+  const opened = await emailRuntime.request(createAuthRequest(`${url.pathname}${url.search}`));
   expect(opened.status).toBe(302);
   const redirect = new URL(opened.headers.get("location") ?? "");
   expect(redirect.pathname).toBe("/reset-password");
@@ -390,13 +390,13 @@ it("mails a working reset link that sets the password, revokes sessions and clea
     .set({ updatedAt: new Date(0) })
     .where(eq(users.id, account.id));
   const newPassword = crypto.randomUUID();
-  const reset = await mailRuntime.request(
+  const reset = await emailRuntime.request(
     createAuthRequest("/api/auth/reset-password", { newPassword, token }),
   );
   expect(reset.status).toBe(200);
   expect(await countSessions(account.id)).toBe(0);
   await expect(
-    createRpcClient(mailRuntime.request, { cookie: getSessionCookie(first) }).account.me(),
+    createRpcClient(emailRuntime.request, { cookie: getSessionCookie(first) }).account.me(),
   ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   const stored = await runtime.db.query.users.findFirst({
     columns: { isPasswordSetupRequired: true, updatedAt: true },
@@ -407,7 +407,7 @@ it("mails a working reset link that sets the password, revokes sessions and clea
   expect((await signIn(account.email, account.password)).status).toBe(401);
   expect((await signIn(account.email, newPassword)).status).toBe(200);
 
-  const reused = await mailRuntime.request(
+  const reused = await emailRuntime.request(
     createAuthRequest("/api/auth/reset-password", { newPassword: crypto.randomUUID(), token }),
   );
   expect(reused.status).toBe(400);
@@ -418,12 +418,12 @@ it("uses password-reset copy for accounts that have completed setup", async () =
   const account = await createAccount();
   const response = await requestPasswordReset(account.email);
   expect(response.status).toBe(200);
-  const sent = getMailTo(account.email);
+  const sent = getEmailTo(account.email);
   expect(sent).toHaveLength(1);
   expect(sent[0]?.text).toContain("RESET YOUR PASSWORD");
 });
 
-it("answers reset requests for disabled and soft-deleted accounts like any other, without mail", async () => {
+it("answers reset requests for disabled and soft-deleted accounts like any other, without email", async () => {
   const unknown = await requestPasswordReset(`${crypto.randomUUID()}@example.test`);
   expect(unknown.status).toBe(200);
   await expect(unknown.json()).resolves.toStrictEqual(RESET_REQUESTED);
@@ -439,15 +439,15 @@ it("answers reset requests for disabled and soft-deleted accounts like any other
     const response = await requestPasswordReset(account.email);
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toStrictEqual(RESET_REQUESTED);
-    expect(getMailTo(account.email)).toStrictEqual([]);
+    expect(getEmailTo(account.email)).toStrictEqual([]);
   }
 });
 
 async function issueResetToken(email: string) {
   await requestPasswordReset(email);
-  const link = /https?:\/\/\S+/.exec(String(getMailTo(email).at(-1)?.text))?.[0] ?? "";
+  const link = /https?:\/\/\S+/.exec(String(getEmailTo(email).at(-1)?.text))?.[0] ?? "";
   const url = new URL(link);
-  const opened = await mailRuntime.request(createAuthRequest(`${url.pathname}${url.search}`));
+  const opened = await emailRuntime.request(createAuthRequest(`${url.pathname}${url.search}`));
   return new URL(opened.headers.get("location") ?? "").searchParams.get("token");
 }
 
@@ -473,7 +473,7 @@ it("revokes sessions and clears setup when a link from before the provider was r
   ).resolves.toStrictEqual({ isPasswordSetupRequired: false });
 });
 
-it("keeps password reset unavailable without a mail provider", async () => {
+it("keeps password reset unavailable without an email provider", async () => {
   const account = await createAccount();
   const response = await requestPasswordReset(account.email, runtime);
   expect(response.status).toBe(400);
@@ -484,7 +484,7 @@ it("keeps password reset unavailable without a mail provider", async () => {
       where: { value: account.id },
     }),
   ).resolves.toStrictEqual([]);
-  expect(getMailTo(account.email)).toStrictEqual([]);
+  expect(getEmailTo(account.email)).toStrictEqual([]);
 });
 
 // Use actual development origins and independent databases; the common secret matches concurrent local checkouts.

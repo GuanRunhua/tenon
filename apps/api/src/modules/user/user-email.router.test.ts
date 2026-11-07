@@ -17,9 +17,9 @@ import {
 let runtime: ReturnType<typeof createTestRuntime>;
 let cookie: string;
 const lines: { requestId?: unknown; text?: unknown }[] = [];
-const mailLog: Logger = {
+const emailLog: Logger = {
   child: (context) => ({
-    ...mailLog,
+    ...emailLog,
     info: (_message, fields) => lines.push({ ...fields, ...context }),
   }),
   error: () => {},
@@ -29,7 +29,7 @@ const mailLog: Logger = {
 };
 
 beforeAll(async () => {
-  runtime = createTestRuntime({ mailLog });
+  runtime = createTestRuntime({ emailLog });
   const password = crypto.randomUUID();
   const { user } = await runtime.auth.api.createUser({
     body: {
@@ -361,7 +361,7 @@ it.each(["welcome", "reset"] as const)(
   async (kind) => {
     const trailing = createTestRuntime({
       databaseUrl: runtime.config.DATABASE_URL,
-      mailLog,
+      emailLog,
       origin: `${runtime.config.BETTER_AUTH_URL}/`,
     });
     try {

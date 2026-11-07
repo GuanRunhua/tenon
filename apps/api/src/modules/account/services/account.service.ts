@@ -259,7 +259,7 @@ export async function completePasswordSetup(
   );
 }
 
-// Password reset sends its link by email, so it is available only with a mail provider.
+// Password reset sends its link by email, so it is available only with an email provider.
 export function getSignInOptions(config: Config) {
   return {
     canResetPassword: config.EMAIL_PROVIDER !== undefined,

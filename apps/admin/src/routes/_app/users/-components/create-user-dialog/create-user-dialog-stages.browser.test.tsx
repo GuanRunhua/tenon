@@ -10,7 +10,7 @@ import {
   nameInput,
   emailInput,
   passwordInput,
-  mailChoice,
+  emailChoice,
 } from "#test/user-dialogs.tsx";
 import { TENON_ERRORS } from "@tenon/exceptions";
 afterEach(cleanupUserDialogs);
@@ -92,7 +92,7 @@ it.each(["roles", "email"] as const)(
     await userEvent.fill(passwordInput, "AbcD2345EfgH6789");
     await expect.poll(() => page.getByRole("checkbox", { name: /Editors/ }).query()).not.toBeNull();
     await userEvent.click(page.getByRole("checkbox", { name: /Editors/ }));
-    await userEvent.click(mailChoice);
+    await userEvent.click(emailChoice);
     const submit = button("Create user").element();
     await userEvent.click(submit);
     await expect.poll(() => hasFailed).toBe(true);
@@ -259,7 +259,7 @@ it("can explicitly finish without an unavailable email and cannot create twice s
   await userEvent.fill(nameInput, "New Person");
   await userEvent.fill(emailInput, "new@example.test");
   await userEvent.fill(passwordInput, "AbcD2345EfgH6789");
-  await userEvent.click(mailChoice);
+  await userEvent.click(emailChoice);
   await userEvent.dblClick(button("Create user"));
   await expect.poll(() => document.body.textContent).toContain("Continue without email");
   expect(acknowledge).not.toHaveBeenCalled();

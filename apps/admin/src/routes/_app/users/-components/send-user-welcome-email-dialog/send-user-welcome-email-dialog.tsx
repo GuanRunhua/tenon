@@ -5,7 +5,7 @@ import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-
 import { useSendUserWelcomeEmail } from "#/lib/apis/user/send-user-welcome-email.api.ts";
 import { ConfirmDialog } from "#/routes/_app/-components/confirm-dialog/confirm-dialog.tsx";
 import type { User } from "@tenon/contracts";
-// Resending is a distinct confirmed operation; only its acknowledged response announces sent mail.
+// Resending is a distinct confirmed operation; only its acknowledged response announces sent email.
 export const SendUserWelcomeEmailDialog = NiceModal.create(
   ({ user, ...dialog }: TableDialogProps<{ user: User }>) => {
     const { t } = useTranslation(["user", "common"]);

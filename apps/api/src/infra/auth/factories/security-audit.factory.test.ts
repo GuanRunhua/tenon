@@ -22,11 +22,11 @@ import {
 import { createTotpCode } from "#test/two-factor.ts";
 
 let runtime: ReturnType<typeof createTestRuntime>;
-let withoutMail: ReturnType<typeof createTestRuntime>;
+let withoutEmail: ReturnType<typeof createTestRuntime>;
 const messages: { requestId?: unknown; text?: unknown }[] = [];
-const mailLog: Logger = {
+const emailLog: Logger = {
   child: (context) => ({
-    ...mailLog,
+    ...emailLog,
     info: (_message, fields) => messages.push({ ...fields, ...context }),
   }),
   error: () => {},
@@ -38,17 +38,17 @@ const mailLog: Logger = {
 };
 beforeAll(async () => {
   const database = await createTestDatabase(inject("databaseServerUrl"));
-  runtime = createTestRuntime({ databaseUrl: database.url, mailLog });
-  withoutMail = createTestRuntime({ databaseUrl: database.url });
+  runtime = createTestRuntime({ databaseUrl: database.url, emailLog });
+  withoutEmail = createTestRuntime({ databaseUrl: database.url });
   const connectionsClosed: Promise<void>[] = [];
-  for (const pool of [runtime.pool, withoutMail.pool]) {
+  for (const pool of [runtime.pool, withoutEmail.pool]) {
     pool.on("connect", (client) => {
       connectionsClosed.push(new Promise<void>((resolve) => client.once("end", () => resolve())));
     });
   }
   return async () => {
     await runtime.pool.end();
-    await withoutMail.pool.end();
+    await withoutEmail.pool.end();
     // Pool.end removes idle clients before their socket close; FORCE must wait for that close.
     await Promise.all(connectionsClosed);
     await database.drop();
@@ -478,7 +478,7 @@ it("rejects unconfirmed email setup, stale verification, trusted devices, and ab
     (await runtime.db.query.users.findFirst({ where: { id: owner.userId } }))?.twoFactorEnabled,
   ).toBe(false);
   await enable(owner);
-  expect((await request("/two-factor/send-otp", {}, owner.cookie, withoutMail)).status).toBe(400);
+  expect((await request("/two-factor/send-otp", {}, owner.cookie, withoutEmail)).status).toBe(400);
   expect((await request("/two-factor/send-otp", {}, owner.cookie)).status).toBe(200);
   const code = await emailCode(owner.email);
   await runtime.db.delete(twoFactors).where(eq(twoFactors.userId, owner.userId));
@@ -486,9 +486,9 @@ it("rejects unconfirmed email setup, stale verification, trusted devices, and ab
   expect(
     (await runtime.db.query.users.findFirst({ where: { id: owner.userId } }))?.twoFactorEnabled,
   ).toBe(false);
-  await expect(createRpcClient(withoutMail.request).account.signInOptions()).resolves.toStrictEqual(
-    { canResetPassword: false, canUseEmailCode: false },
-  );
+  await expect(
+    createRpcClient(withoutEmail.request).account.signInOptions(),
+  ).resolves.toStrictEqual({ canResetPassword: false, canUseEmailCode: false });
 });
 
 it("retains identity after challenge exhaustion and locks the account after ten bad TOTP codes", async () => {
@@ -821,7 +821,7 @@ it.each(["session", "sign-in"] as const)(
     const eventCount = await runtime.db.$count(auditLogs, eq(auditLogs.targetId, owner.userId));
     // Without the provider, the native default is plain storage; a stored hash must never become a code.
     for (const code of [storedHash, await emailCode(owner.email)]) {
-      const rejected = await request("/two-factor/verify-otp", { code }, cookie, withoutMail);
+      const rejected = await request("/two-factor/verify-otp", { code }, cookie, withoutEmail);
       expect(rejected.status).toBe(400);
       expect(await rejected.json()).toMatchObject({ code: "OTP_NOT_CONFIGURED" });
       expect(rejected.headers.getSetCookie()).toStrictEqual([]);

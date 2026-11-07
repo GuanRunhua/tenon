@@ -9,7 +9,7 @@ import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-
 import { useResetUserPassword } from "#/lib/apis/user/reset-user-password.api.ts";
 import { CredentialSlip } from "#/routes/_app/users/-components/credential-slip/credential-slip.tsx";
 import { InitialPasswordControl } from "#/routes/_app/users/-components/initial-password-control/initial-password-control.tsx";
-import { useUserSetupEmail } from "#/routes/_app/users/-hooks/use-user-setup-email.ts";
+import { useUserEmailOption } from "#/routes/_app/users/-hooks/use-user-email-option.ts";
 import type { User } from "@tenon/contracts";
 import {
   PASSWORD_MAX_LENGTH,
@@ -32,7 +32,7 @@ export function ResetUserPasswordDialog({
 }: TableDialogProps<{ user: User }>) {
   const { t } = useTranslation(["user", "common"]);
   const reset = useResetUserPassword();
-  const mail = useUserSetupEmail(user.status);
+  const emailOption = useUserEmailOption(user.status);
   const [issued, setIssued] = useState<{
     password: string;
     passwordResetEmail?: "sent" | "failed";
@@ -42,7 +42,7 @@ export function ResetUserPasswordDialog({
     validationLogic: revalidateLogic(),
     validators: { onDynamic: resetUserFormSchema },
     onSubmit: async ({ value, formApi }) => {
-      const sendPasswordResetEmail = mail.canSendEmail && value.sendPasswordResetEmail;
+      const sendPasswordResetEmail = emailOption.canSendEmail && value.sendPasswordResetEmail;
       try {
         const output = await reset.mutateAsync({ ...value, sendPasswordResetEmail });
         onAcknowledged?.({
@@ -54,7 +54,7 @@ export function ResetUserPasswordDialog({
         setIssued({ password: value.newPassword, passwordResetEmail: output.passwordResetEmail });
         return false;
       } catch (error) {
-        if (await mail.handleError(error)) {
+        if (await emailOption.handleError(error)) {
           formApi.setFieldValue("sendPasswordResetEmail", false);
         }
         throw error;
@@ -104,7 +104,7 @@ export function ResetUserPasswordDialog({
           />
         )}
       </form.Item>
-      {mail.canSendEmail && (
+      {emailOption.canSendEmail && (
         <form.Checkbox name="sendPasswordResetEmail" label={t("passwordResetEmail.label")}>
           {t("passwordResetEmail.help")}
         </form.Checkbox>

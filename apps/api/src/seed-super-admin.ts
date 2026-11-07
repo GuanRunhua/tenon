@@ -71,7 +71,7 @@ try {
 const pool = new Pool({ connectionString: config.DATABASE_URL });
 try {
   const db = createDb(pool);
-  // Seeding sends no mail.
+  // Seeding sends no email.
   const result = await seedSuperAdmin(db, createAuth(db, config, undefined), input);
   if (result.status === "created") {
     log.info("Super administrator created; the first sign-in requires password setup", {

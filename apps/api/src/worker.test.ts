@@ -1052,7 +1052,7 @@ test("the actual Worker bundle delivers hashed email codes for enrolment and sig
   }
   const logs: WorkerdStructuredLog[] = [];
   const { DATABASE_URL, ...bindings } = runtime.config;
-  const mailWorker = new Miniflare(
+  const emailWorker = new Miniflare(
     convertV4MiniflareOptions({
       rootPath: join(bundleDirectory, "worker"),
       host: "127.0.0.1",
@@ -1065,7 +1065,7 @@ test("the actual Worker bundle delivers hashed email codes for enrolment and sig
       handleStructuredLogs: (log) => logs.push(log),
     }),
   );
-  await mailWorker.ready;
+  await emailWorker.ready;
   let ip = 1;
   let deliveryRequestId = "";
   const send = async (path: string, body: unknown, cookie = "") => {
@@ -1078,7 +1078,7 @@ test("the actual Worker bundle delivers hashed email codes for enrolment and sig
       "x-real-ip": `198.18.61.${ip++}`,
       "x-request-id": requestId,
     });
-    const response = await mailWorker.dispatchFetch(incoming.url, {
+    const response = await emailWorker.dispatchFetch(incoming.url, {
       method: "POST",
       headers: [...incoming.headers],
       body: await incoming.arrayBuffer(),
@@ -1175,7 +1175,7 @@ test("the actual Worker bundle delivers hashed email codes for enrolment and sig
       backupCodesRemaining: 10,
     });
   } finally {
-    await mailWorker.dispose();
+    await emailWorker.dispose();
   }
 });
 

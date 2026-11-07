@@ -9,9 +9,9 @@ import { createAuthRequest, createTestRuntime, getSessionCookie } from "#test/ru
 
 let runtime: ReturnType<typeof createTestRuntime>;
 const messages: { msg: string; requestId?: unknown; text?: unknown }[] = [];
-const mailLog: Logger = {
+const emailLog: Logger = {
   child: (context) => ({
-    ...mailLog,
+    ...emailLog,
     info: (msg, fields) => messages.push({ ...fields, ...context, msg }),
   }),
   error: () => {},
@@ -21,7 +21,7 @@ const mailLog: Logger = {
 };
 
 beforeAll(() => {
-  runtime = createTestRuntime({ mailLog });
+  runtime = createTestRuntime({ emailLog });
   return () => runtime.pool.end();
 });
 

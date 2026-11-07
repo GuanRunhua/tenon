@@ -14,7 +14,7 @@ const config = loadConfig({
   APP_COMMIT: "schema",
 });
 
-// Mail options add no tables, so schema generation runs without a provider.
+// Email options add no tables, so schema generation runs without a provider.
 export const auth = createAuth(
   createDb(new Pool({ connectionString: config.DATABASE_URL })),
   config,

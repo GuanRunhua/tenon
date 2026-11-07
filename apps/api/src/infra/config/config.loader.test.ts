@@ -39,13 +39,13 @@ const VALID_SOURCE = {
   APP_COMMIT: "test",
 };
 
-it("defaults to production without a mail provider", () => {
+it("defaults to production without an email provider", () => {
   const config = loadConfig(VALID_SOURCE);
   expect(config.APP_ENV).toBe("production");
   expect(Object.hasOwn(config, "EMAIL_PROVIDER")).toBe(false);
 });
 
-it("rejects the log mail provider in production, including when the environment is unset", () => {
+it("rejects the log email provider in production, including when the environment is unset", () => {
   const sources = [
     { ...VALID_SOURCE, EMAIL_PROVIDER: "log" },
     { ...VALID_SOURCE, APP_ENV: "production", EMAIL_PROVIDER: "log" },
@@ -62,7 +62,7 @@ it("rejects the log mail provider in production, including when the environment 
   }
 });
 
-it("rejects unknown environments and mail providers", () => {
+it("rejects unknown environments and email providers", () => {
   expect(() => loadConfig({ ...VALID_SOURCE, APP_ENV: "staging" })).toThrow(
     /^Invalid API configuration: APP_ENV$/,
   );

@@ -15,7 +15,7 @@ import { useSetUserRoles } from "#/lib/apis/user/set-user-roles.api.ts";
 import { CredentialSlip } from "#/routes/_app/users/-components/credential-slip/credential-slip.tsx";
 import { InitialPasswordControl } from "#/routes/_app/users/-components/initial-password-control/initial-password-control.tsx";
 import { RolePickerControl } from "#/routes/_app/users/-components/role-picker-control/role-picker-control.tsx";
-import { useUserSetupEmail } from "#/routes/_app/users/-hooks/use-user-setup-email.ts";
+import { useUserEmailOption } from "#/routes/_app/users/-hooks/use-user-email-option.ts";
 import { isAuthorized } from "@tenon/contracts/permissions";
 import { USER_POLICIES } from "@tenon/contracts/policies";
 import {
@@ -61,7 +61,7 @@ export function CreateUserDialog({
   const create = useCreateUser();
   const assign = useSetUserRoles();
   const send = useSendUserWelcomeEmail();
-  const mail = useUserSetupEmail();
+  const emailOption = useUserEmailOption();
   const isMounted = useRef(false);
   const confirmed = useRef<CreatedUser | undefined>(undefined);
   const [progress, setProgress] = useState<CreatedUser>();
@@ -162,7 +162,7 @@ export function CreateUserDialog({
             setDeletedTarget({ email: value.email.trim().toLowerCase(), userId: data.data.userId });
           }
         }
-        await mail.handleError(error);
+        await emailOption.handleError(error);
         throw error;
       }
     },
@@ -295,7 +295,7 @@ export function CreateUserDialog({
           )}
         </form.Item>
       )}
-      {(mail.canSendEmail || (progress && sendWelcomeEmail)) && (
+      {(emailOption.canSendEmail || (progress && sendWelcomeEmail)) && (
         <form.Checkbox
           name="sendWelcomeEmail"
           label={t("welcomeEmail.label")}

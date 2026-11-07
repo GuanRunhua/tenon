@@ -82,10 +82,10 @@ const OPERATION_CASES = [
 const {
   USER_PROTECTED: PROTECTED,
   USER_STATE_CONFLICT: STATE_CONFLICT,
-  SETUP_EMAIL_UNAVAILABLE: MAIL_UNAVAILABLE,
+  SETUP_EMAIL_UNAVAILABLE: EMAIL_UNAVAILABLE,
 } = TENON_ERRORS;
 // Columns follow the separately asserted public operation order; expected reasons are not derived
-// from the allow-list, so protection/state overlap and disabled mail stay independently observable.
+// from the allow-list, so protection/state overlap and disabled welcome email stay independently observable.
 const REJECTIONS_BY_STATUS = {
   [USER_STATUS.ACTIVE]: {
     other: [null, null, STATE_CONFLICT, null, STATE_CONFLICT, null, null, STATE_CONFLICT, null],
@@ -124,7 +124,7 @@ const REJECTIONS_BY_STATUS = {
       STATE_CONFLICT,
       null,
       null,
-      MAIL_UNAVAILABLE,
+      EMAIL_UNAVAILABLE,
       STATE_CONFLICT,
     ],
     self: [
@@ -135,7 +135,7 @@ const REJECTIONS_BY_STATUS = {
       STATE_CONFLICT,
       PROTECTED,
       null,
-      MAIL_UNAVAILABLE,
+      EMAIL_UNAVAILABLE,
       PROTECTED,
     ],
   },

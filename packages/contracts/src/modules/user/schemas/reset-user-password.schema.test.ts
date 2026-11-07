@@ -7,7 +7,7 @@ import {
 
 const USER_ID = "019a17e4-3c4b-7000-8000-000000000001";
 
-it("limits initial-password resets to the target, new password and mail choice", () => {
+it("limits initial-password resets to the target, new password and password reset email choice", () => {
   expect(resetUserPasswordInputSchema).toBeDefined();
   const input = { userId: USER_ID, newPassword: "replacement-password" };
   expect(resetUserPasswordInputSchema.parse(input)).toStrictEqual({

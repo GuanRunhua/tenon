@@ -7,7 +7,7 @@ import { USER_STATUS } from "#/modules/user/constants/user-status.constants.ts";
 import type { User } from "#/modules/user/schemas/user.schema.ts";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
-// Target protection precedes state conflicts; disabled setup mail keeps its dedicated rejection.
+// Target protection precedes state conflicts; welcome email for disabled targets keeps its dedicated rejection.
 export function getUserOperationRejection(
   target: Pick<User, "id" | "status" | "isSuperAdmin" | "lastSignInAt">,
   actorId: string,
