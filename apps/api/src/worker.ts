@@ -59,6 +59,7 @@ export default {
         {
           config,
           db,
+          sendEmail,
           auth: createAuth(
             db,
             config,

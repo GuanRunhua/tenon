@@ -33,7 +33,14 @@ export const userRouter = {
     changeUserState(context.db, createAuditRequest(context), input.userId, "restore"),
   ),
   resetPassword: os.user.resetPassword.handler(({ context, input }) =>
-    resetUserPassword(context.db, context.auth, context.config, createAuditRequest(context), input),
+    resetUserPassword(
+      context.db,
+      context.auth,
+      context.config,
+      context.sendEmail,
+      createAuditRequest(context),
+      input,
+    ),
   ),
   setRoles: os.user.setRoles.handler(({ context, input }) =>
     setUserRoles(context.db, createAuditRequest(context), input),
@@ -41,7 +48,7 @@ export const userRouter = {
   sendWelcomeEmail: os.user.sendWelcomeEmail.handler(({ context, input }) =>
     sendUserWelcomeEmail(
       context.db,
-      context.auth,
+      context.sendEmail,
       context.config,
       createAuditRequest(context),
       input,

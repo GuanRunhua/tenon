@@ -43,13 +43,12 @@ export function createTestRuntime({
   });
   const pool = new Pool({ connectionString: config.DATABASE_URL });
   const db = createDb(pool);
-  const auth = createAuth(
-    db,
-    config,
-    mailLog && createEmailSender(config, mailLog, createEmailSendRecorder(db, config.APP_COMMIT)),
-    (request, event) => recordSecurityAudit(db, request, event),
+  const sendEmail =
+    mailLog && createEmailSender(config, mailLog, createEmailSendRecorder(db, config.APP_COMMIT));
+  const auth = createAuth(db, config, sendEmail, (request, event) =>
+    recordSecurityAudit(db, request, event),
   );
-  const bindings = { config, db, auth, runtime: "node" as const };
+  const bindings = { config, db, auth, sendEmail, runtime: "node" as const };
   return {
     ...bindings,
     pool,

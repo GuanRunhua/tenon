@@ -55,25 +55,26 @@ if (config.APP_ENV === "development") {
   }
 }
 // The development provider's lines are the delivery, so they ignore LOG_LEVEL.
+const sendEmail = createEmailSender(
+  config,
+  createLogger({
+    ...logOptions,
+    requestId: "email",
+    level: config.EMAIL_PROVIDER === "log" ? "info" : config.LOG_LEVEL,
+  }),
+  createEmailSendRecorder(db, config.APP_COMMIT),
+);
 const auth = createAuth(
   db,
   config,
-  createEmailSender(
-    config,
-    createLogger({
-      ...logOptions,
-      requestId: "email",
-      level: config.EMAIL_PROVIDER === "log" ? "info" : config.LOG_LEVEL,
-    }),
-    createEmailSendRecorder(db, config.APP_COMMIT),
-  ),
+  sendEmail,
   (request, event) => recordSecurityAudit(db, request, event),
   tasks,
 );
 
 const server = serve(
   {
-    fetch: (request) => app.fetch(request, { config, db, auth, runtime: "node" }),
+    fetch: (request) => app.fetch(request, { config, db, auth, sendEmail, runtime: "node" }),
     port: config.PORT,
   },
   (address) => log.info("API listening", { port: address.port }),

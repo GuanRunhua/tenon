@@ -22,6 +22,7 @@ import type { RecordSecurityAudit } from "./types/security-audit.types.ts";
 import { revokePasswordResetTokens } from "./utils/account-access.util.ts";
 import { getAccountState } from "./utils/account-state.util.ts";
 import { keepAuthLibraryError, observeAuthError } from "./utils/auth-error.util.ts";
+import { readEmailLocale } from "./utils/email-locale.util.ts";
 import { consumePasskeyGrant } from "./utils/passkey-grant.util.ts";
 import { runEmailCallback } from "./utils/run-email-callback.util.ts";
 
@@ -181,14 +182,6 @@ export function createAuth(
     // The request boundary owns diagnostics; the library logger only hands raw errors to that record.
     logger: { level: "error", log: keepAuthLibraryError },
   });
-}
-
-async function readEmailLocale(db: Db, userId: string) {
-  const preference = await db.query.userPreferences.findFirst({
-    columns: { locale: true },
-    where: { userId },
-  });
-  return preference?.locale ?? "en";
 }
 
 export type Auth = ReturnType<typeof createAuth>;

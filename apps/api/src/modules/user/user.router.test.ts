@@ -1,11 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { beforeAll, expect, inject, it, vi } from "vite-plus/test";
 
-import {
-  hashPassword,
-  insertCredentialUser,
-  verifyPassword,
-} from "#/infra/auth/utils/password.util.ts";
+import { hashPassword, insertCredentialUser } from "#/infra/auth/utils/password.util.ts";
 import { passkeys, sessions, users } from "#/infra/db/schema/auth.table.ts";
 import { roles, rolePermissions, userRoles } from "#/infra/db/schema/role.table.ts";
 import type { Logger } from "#/infra/log/logger.factory.ts";
@@ -780,10 +776,14 @@ it("lists exact public rows with state precedence, stable sorting and scoped pag
 });
 
 // Follow the delivered link so acknowledging the send alone cannot satisfy mail coverage.
-async function resetFromMessage(email: string, requestId: string) {
+async function resetFromMessage(
+  email: string,
+  requestId: string,
+  templateKey: "user.welcome" | "user.password-reset",
+) {
   const deliveries = await mailRuntime.db.query.emailMessages.findMany({
     columns: { recipient: true },
-    where: { requestId, templateKey: "auth.password-reset" },
+    where: { requestId, templateKey },
   });
   expect(deliveries).toStrictEqual([{ recipient: email }]);
   const messages = mailLines.filter(
@@ -794,7 +794,11 @@ async function resetFromMessage(email: string, requestId: string) {
   if (typeof text !== "string") {
     throw new Error("Expected a password setup message");
   }
-  expect(text).toContain("RESET YOUR PASSWORD");
+  expect(text).toContain(
+    templateKey === "user.welcome"
+      ? "Your Tenon account is ready."
+      : "Your administrator reset your sign-in methods.",
+  );
   expect(text.includes(PASSWORD)).toBe(false);
   expect(text.includes(NEW_PASSWORD)).toBe(false);
   const link = /https?:\/\/\S+/.exec(text)?.[0];
@@ -826,7 +830,7 @@ async function resetFromMessage(email: string, requestId: string) {
   });
 }
 
-it("sends one usable setup email after resetting an existing account", async () => {
+it("sends one usable password-reset email after resetting an existing account", async () => {
   const target = await createTarget();
   const { client, requestId } = rpc(actors.admin.cookie, mailRuntime);
   await expect(
@@ -835,7 +839,7 @@ it("sends one usable setup email after resetting an existing account", async () 
       newPassword: NEW_PASSWORD,
       sendPasswordResetEmail: true,
     }),
-  ).resolves.toStrictEqual({ userId: target.id });
+  ).resolves.toStrictEqual({ userId: target.id, passwordResetEmail: "sent" });
   expect(await readAudit(requestId)).toMatchObject([
     {
       action: "user.resetPassword",
@@ -843,45 +847,7 @@ it("sends one usable setup email after resetting an existing account", async () 
       details: { passwordResetEmailRequested: true },
     },
   ]);
-  await resetFromMessage(target.email, requestId);
-});
-
-it("preserves a successful credential reset when its post-commit setup-mail SDK call fails", async () => {
-  const target = await createTarget();
-  const cause = new Error("Reset setup SDK diagnostic");
-  const sdk = vi.spyOn(mailRuntime.auth.api, "requestPasswordReset").mockRejectedValueOnce(cause);
-  const diagnostics = vi.spyOn(console, "error").mockImplementation(() => {});
-  try {
-    const operation = rpc(actors.admin.cookie, mailRuntime);
-    await expect(
-      operation.client.user.resetPassword({
-        userId: target.id,
-        newPassword: NEW_PASSWORD,
-        sendPasswordResetEmail: true,
-      }),
-    ).resolves.toStrictEqual({ userId: target.id });
-    const credential = await runtime.db.query.accounts.findFirst({
-      columns: { password: true },
-      where: { userId: target.id, providerId: "credential" },
-    });
-    expect(await verifyPassword(runtime.auth, credential?.password ?? "", NEW_PASSWORD)).toBe(true);
-    expect(await readAudit(operation.requestId)).toMatchObject([
-      {
-        outcome: "success",
-        errorCode: null,
-        details: {
-          changes: { passwordSetupRequired: { from: false, to: true } },
-          twoFactorCleared: false,
-          passkeysRemoved: 0,
-        },
-      },
-    ]);
-    expect(diagnostics).toHaveBeenCalledTimes(1);
-    expect(String(diagnostics.mock.calls[0]?.[0])).toContain("Reset setup SDK diagnostic");
-  } finally {
-    sdk.mockRestore();
-    diagnostics.mockRestore();
-  }
+  await resetFromMessage(target.email, requestId, "user.password-reset");
 });
 
 it("audits unavailable setup-email requests without changing users, credentials or verifications", async () => {
@@ -1971,7 +1937,7 @@ it("keeps setup-mail target rejection ahead of provider readiness without writes
   }
 });
 
-it("creates without mail, then sends one usable setup link through a user.create holder and audits it without credentials", async () => {
+it("creates without mail, then sends one usable welcome link through a user.create holder and audits it without credentials", async () => {
   const email = crypto.randomUUID() + "@example.test";
   const { client, requestId } = rpc(actors.creator.cookie, mailRuntime);
   const created = await client.user.create({ name: "Mailed member", email, password: PASSWORD });
@@ -1984,8 +1950,8 @@ it("creates without mail, then sends one usable setup link through a user.create
     columns: { expiresAt: true },
     where: { value: created.userId },
   });
-  expect(verification?.expiresAt.getTime()).toBeGreaterThanOrEqual(before + 3_600_000);
-  expect(verification?.expiresAt.getTime()).toBeLessThanOrEqual(after + 3_600_000);
+  expect(verification?.expiresAt.getTime()).toBeGreaterThanOrEqual(before + 72 * 3_600_000);
+  expect(verification?.expiresAt.getTime()).toBeLessThanOrEqual(after + 72 * 3_600_000);
   const records = await readAudit(requestId);
   expect(records.map(({ action }) => action).sort()).toStrictEqual([
     "user.create",
@@ -1995,7 +1961,7 @@ it("creates without mail, then sends one usable setup link through a user.create
     changes: {},
     welcomeEmailRequested: true,
   });
-  await resetFromMessage(email, requestId);
+  await resetFromMessage(email, requestId, "user.welcome");
   const pending = await createTarget({ isPasswordSetupRequired: true });
   const unavailable = await rawUserRequest(
     "sendWelcomeEmail",
@@ -2007,31 +1973,6 @@ it("creates without mail, then sends one usable setup link through a user.create
     errorCode: "SETUP_EMAIL_UNAVAILABLE",
     outcome: "failure",
   });
-});
-
-it("reports a post-commit SDK failure once with its cause while preserving the accepted mail audit", async () => {
-  const user = await createTarget({ isPasswordSetupRequired: true });
-  const cause = new Error("Setup SDK diagnostic");
-  const sdk = vi.spyOn(mailRuntime.auth.api, "requestPasswordReset").mockRejectedValueOnce(cause);
-  const diagnostics = vi.spyOn(console, "error").mockImplementation(() => {});
-  try {
-    const { response, requestId } = await rawUserRequest(
-      "sendWelcomeEmail",
-      { userId: user.id },
-      actors.admin.cookie,
-      mailRuntime,
-    );
-    expect(response.status).toBe(500);
-    expect((await readAudit(requestId))[0]).toMatchObject({
-      outcome: "success",
-      details: { welcomeEmailRequested: true, changes: {} },
-    });
-    expect(diagnostics).toHaveBeenCalledTimes(1);
-    expect(String(diagnostics.mock.calls[0]?.[0])).toContain("Setup SDK diagnostic");
-  } finally {
-    sdk.mockRestore();
-    diagnostics.mockRestore();
-  }
 });
 
 it("serializes both delete/assignment orders without surviving memberships or deadlock", async () => {

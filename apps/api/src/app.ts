@@ -23,7 +23,7 @@ import {
   toPublicError,
 } from "@tenon/exceptions";
 
-export type AppBindings = Pick<RequestContext, "config" | "db" | "auth"> & {
+export type AppBindings = Pick<RequestContext, "config" | "db" | "auth" | "sendEmail"> & {
   runtime: "node" | "worker";
 };
 

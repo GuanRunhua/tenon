@@ -3,7 +3,9 @@ import { eq, sql } from "drizzle-orm";
 import type { Auth } from "#/infra/auth/auth.factory.ts";
 import { revokeAccountAccess } from "#/infra/auth/utils/account-access.util.ts";
 import { getAccountState } from "#/infra/auth/utils/account-state.util.ts";
+import { readEmailLocale } from "#/infra/auth/utils/email-locale.util.ts";
 import { removeUserPasskeys } from "#/infra/auth/utils/passkey.util.ts";
+import { issuePasswordLink } from "#/infra/auth/utils/password-link.util.ts";
 import {
   hashPassword,
   insertCredentialUser,
@@ -17,6 +19,8 @@ import { clearTwoFactorCredentials } from "#/infra/auth/utils/two-factor.util.ts
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { users } from "#/infra/db/schema/auth.table.ts";
+import type { SendEmail } from "#/infra/email/types/email.types.ts";
+import { createEmailMessage } from "#/infra/email/utils/email-message.util.ts";
 import { runAuditedOperation } from "#/modules/audit-log/services/audit-log.service.ts";
 import type { AuditRequest } from "#/modules/audit-log/types/audit-log.types.ts";
 import {
@@ -38,12 +42,13 @@ import type {
   UserTarget,
 } from "@tenon/contracts";
 import { USER_STATUS } from "@tenon/contracts/schemas";
+import type { Locale } from "@tenon/contracts/schemas";
 import {
   TENON_ERRORS,
   TenonConflictException,
   TenonForbiddenException,
   TenonNotFoundException,
-  TenonInternalException,
+  TenonBusinessException,
   TenonUnauthorizedException,
 } from "@tenon/exceptions";
 
@@ -227,6 +232,7 @@ export async function resetUserPassword(
   db: DbExecutor,
   auth: Auth,
   config: Config,
+  sendEmail: SendEmail | undefined,
   request: AuditRequest,
   input: ResetUserPasswordInput,
 ) {
@@ -240,11 +246,20 @@ export async function resetUserPassword(
       targetType: "user",
       targetId: input.userId,
     } satisfies UserAuditOperationMetadata,
-    async (tx): Promise<UserAuditedOperationResult<UserTarget & { email: string }>> => {
+    async (
+      tx,
+    ): Promise<
+      UserAuditedOperationResult<
+        UserTarget & {
+          delivery: { sendEmail: SendEmail; to: string; url: string; locale: Locale } | null;
+        }
+      >
+    > => {
       const target = await lockUser(tx, input.userId, request.actorId, "resetPassword");
+      const requestedSender = input.sendPasswordResetEmail ? sendEmail : undefined;
       if (
         input.sendPasswordResetEmail &&
-        (config.EMAIL_PROVIDER === undefined || target.disabledAt !== null)
+        (requestedSender === undefined || target.disabledAt !== null)
       ) {
         throw new TenonConflictException(TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE);
       }
@@ -253,7 +268,22 @@ export async function resetUserPassword(
       const passkeysRemoved = await removeUserPasskeys(tx, target.id);
       await revokeAccountAccess(tx, target.id);
       return {
-        result: { userId: target.id, email: target.email },
+        result: {
+          userId: target.id,
+          delivery:
+            requestedSender === undefined
+              ? null
+              : {
+                  sendEmail: requestedSender,
+                  to: target.email,
+                  locale: await readEmailLocale(tx, target.id),
+                  url: await issuePasswordLink(tx, {
+                    userId: target.id,
+                    expiresInSeconds: 24 * 60 * 60,
+                    baseUrl: config.BETTER_AUTH_URL,
+                  }),
+                },
+        },
         details: {
           twoFactorCleared: target.twoFactorEnabled,
           passkeysRemoved,
@@ -265,30 +295,21 @@ export async function resetUserPassword(
       };
     },
   );
-  if (input.sendPasswordResetEmail) {
-    await sendPasswordSetupEmail(auth, request, completed.email, "user.resetPassword");
+  if (completed.delivery === null) {
+    return { userId: completed.userId };
   }
-  return { userId: completed.userId };
-}
-
-// Reset preserves their acknowledged credential change; explicit resend failures reach its boundary.
-async function sendPasswordSetupEmail(
-  auth: Auth,
-  request: AuditRequest,
-  email: string,
-  operation: "user.resetPassword" | "user.sendWelcomeEmail",
-) {
-  try {
-    await auth.api.requestPasswordReset({ body: { email, redirectTo: "/reset-password" } });
-  } catch (error) {
-    if (operation === "user.sendWelcomeEmail") {
-      throw new TenonInternalException({
-        message: "Failed to request password setup email",
-        cause: error,
-      });
-    }
-    request.log.error("Failed to request password setup email", { error, operation });
-  }
+  const outcome = await completed.delivery.sendEmail(
+    createEmailMessage("user.password-reset", {
+      locale: completed.delivery.locale,
+      assetBaseUrl: config.EMAIL_ASSET_BASE_URL,
+      to: completed.delivery.to,
+      userId: completed.userId,
+      url: completed.delivery.url,
+    }),
+    { requestId: request.requestId },
+  );
+  const passwordResetEmail: "sent" | "failed" = outcome.status === "failed" ? "failed" : "sent";
+  return { userId: completed.userId, passwordResetEmail };
 }
 
 // Authorization-only fields have their own super-admin procedure and an audited replacement set.
@@ -318,7 +339,7 @@ export async function setUserRoles(
 // Provider availability is checked under the target lock; delivery starts after the accepted request commits.
 export async function sendUserWelcomeEmail(
   db: DbExecutor,
-  auth: Auth,
+  sendEmail: SendEmail | undefined,
   config: Config,
   request: AuditRequest,
   input: UserTarget,
@@ -331,19 +352,54 @@ export async function sendUserWelcomeEmail(
       targetType: "user",
       targetId: input.userId,
     } satisfies UserAuditOperationMetadata,
-    async (tx): Promise<UserAuditedOperationResult<UserTarget & { email: string }>> => {
+    async (
+      tx,
+    ): Promise<
+      UserAuditedOperationResult<
+        UserTarget & {
+          email: string;
+          url: string;
+          sendEmail: SendEmail;
+          locale: Locale;
+        }
+      >
+    > => {
       const target = await lockUser(tx, input.userId, request.actorId, "sendWelcomeEmail");
-      if (config.EMAIL_PROVIDER === undefined) {
+      if (sendEmail === undefined) {
         throw new TenonConflictException(TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE);
       }
       return {
-        result: { userId: target.id, email: target.email },
+        result: {
+          userId: target.id,
+          email: target.email,
+          sendEmail,
+          locale: await readEmailLocale(tx, target.id),
+          url: await issuePasswordLink(tx, {
+            userId: target.id,
+            expiresInSeconds: 72 * 60 * 60,
+            baseUrl: config.BETTER_AUTH_URL,
+          }),
+        },
         changes: {},
         details: { welcomeEmailRequested: true },
       };
     },
   );
-  await sendPasswordSetupEmail(auth, request, completed.email, "user.sendWelcomeEmail");
+  const outcome = await completed.sendEmail(
+    createEmailMessage("user.welcome", {
+      locale: completed.locale,
+      assetBaseUrl: config.EMAIL_ASSET_BASE_URL,
+      to: completed.email,
+      userId: completed.userId,
+      url: completed.url,
+    }),
+    { requestId: request.requestId },
+  );
+  if (outcome.status === "failed") {
+    throw new TenonBusinessException(TENON_ERRORS.EMAIL_DELIVERY_FAILED, {
+      data: { kind: outcome.kind },
+    });
+  }
   return { userId: completed.userId };
 }
 
