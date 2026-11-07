@@ -19,6 +19,7 @@ import { createPasskeyRegistration } from "./factories/passkey-registration.fact
 import { createSecurityAudit } from "./factories/security-audit.factory.ts";
 import type { AuthObservationVariables } from "./types/auth-observation.types.ts";
 import type { RecordSecurityAudit } from "./types/security-audit.types.ts";
+import { revokePasswordResetTokens } from "./utils/account-access.util.ts";
 import { getAccountState } from "./utils/account-state.util.ts";
 import { keepAuthLibraryError, observeAuthError } from "./utils/auth-error.util.ts";
 import { consumePasskeyGrant } from "./utils/passkey-grant.util.ts";
@@ -63,7 +64,7 @@ export function createAuth(
             }
             await sendEmail(
               createEmailMessage("auth.password-reset", {
-                locale: "en",
+                locale: await readEmailLocale(db, user.id),
                 assetBaseUrl: config.EMAIL_ASSET_BASE_URL,
                 to: user.email,
                 userId: user.id,
@@ -85,6 +86,7 @@ export function createAuth(
           .update(schema.users)
           .set({ isPasswordSetupRequired: false })
           .where(eq(schema.users.id, user.id));
+        await revokePasswordResetTokens(db, user.id);
       },
       revokeSessionsOnPasswordReset: true,
     },
@@ -154,7 +156,7 @@ export function createAuth(
               runEmailCallback("auth.two-factor-code", user.id, async (requestId) => {
                 await sendEmail(
                   createEmailMessage("auth.two-factor-code", {
-                    locale: "en",
+                    locale: await readEmailLocale(db, user.id),
                     assetBaseUrl: config.EMAIL_ASSET_BASE_URL,
                     to: user.email,
                     userId: user.id,
@@ -179,6 +181,14 @@ export function createAuth(
     // The request boundary owns diagnostics; the library logger only hands raw errors to that record.
     logger: { level: "error", log: keepAuthLibraryError },
   });
+}
+
+async function readEmailLocale(db: Db, userId: string) {
+  const preference = await db.query.userPreferences.findFirst({
+    columns: { locale: true },
+    where: { userId },
+  });
+  return preference?.locale ?? "en";
 }
 
 export type Auth = ReturnType<typeof createAuth>;

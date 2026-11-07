@@ -66,6 +66,14 @@ The last native security hook uses the request-owned normalized ID, trusted IP a
 
 Known-account rejected sign-ins and wrong-current-password changes record best-effort failures. Recorder diagnostics keep the underlying driver fault instead of SQL wrappers that can bind the attempted email; session-compensation diagnostics use the same boundary for tokens. Successful native password change/reset records only after the complete endpoint, including cleanup, succeeds. Partial native faults receive technical diagnostics because credentials may already have changed; they produce no misleading business failure record. [Security-event regressions](regression-checks.md#account-security-events) own these limits and the Node/Worker evidence.
 
+## Password reset and email delivery
+
+The password-reset and email-code callbacks read the recipient's saved `user_preferences.locale`; a missing preference row uses English. Forgot-password requests keep Better Auth's fixed response for active, unknown, disabled, deleted and pending-setup accounts. Active and pending accounts receive `auth.password-reset` recovery copy with a one-hour link and no initial password. Disabled and deleted accounts receive no message.
+
+The sender limits `auth.password-reset` delivery to one email per 60 seconds and five per hour for each user, including concurrent requests. A skipped delivery keeps the same forgot-password response; there is no second callback throttle.
+
+A successful native reset clears pending setup, revokes every session and deletes the user's remaining `reset-password:%` verifications. Older reset links stop working; other users' links and other verification purposes survive. [issuePasswordLink](../../apps/api/src/infra/auth/utils/password-link.util.ts) stores a 32-byte random URL-safe token in Better Auth's `reset-password:<token>` format and builds `/api/auth/reset-password/<token>?callbackURL=%2Freset-password` from the validated public base URL, including a base URL with a trailing slash. Better Auth owns the redirect and password-reset endpoints that consume it.
+
 ## Two-factor authentication and operator recovery
 
 Better Auth's `twoFactor` plugin uses issuer Tenon, TOTP, ten single-use backup codes and provider-dependent email OTP. Register plugins in `admin → twoFactor → passkey → tenon-passkey-registration → security audit` order. The password step's temporary session is removed before the final audit hook; only completed second-factor sign-in commits its audit and last-sign-in stamp. Enrolment/disable session rotations never count as sign-ins. Native limits remain database-backed: three requests per ten seconds for each two-factor path, a bounded challenge and account lockout. Trusted-device requests are rejected.
