@@ -15,7 +15,7 @@ it("shows the password in groups of four with a local show/hide toggle in both l
   await i18n.loadNamespaces("user");
   await render(
     <I18nextProvider i18n={i18n}>
-      <CredentialSlip email="new@example.test" password={PASSWORD} sendSetupEmail={false} />
+      <CredentialSlip email="new@example.test" password={PASSWORD} />
     </I18nextProvider>,
   );
   const password = page.getByRole("definition").last();
@@ -38,7 +38,7 @@ it("focuses the labelled copy action and opens a selected manual copy above the 
   await i18n.loadNamespaces("user");
   await render(
     <I18nextProvider i18n={i18n}>
-      <CredentialSlip email="new@example.test" password={PASSWORD} sendSetupEmail={false} />
+      <CredentialSlip email="new@example.test" password={PASSWORD} />
     </I18nextProvider>,
   );
   const copy = page.getByRole("button", { name: "Copy sign-in details", exact: true });

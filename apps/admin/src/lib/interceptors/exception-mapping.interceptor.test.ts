@@ -4,7 +4,7 @@ import type { RouterContractClient } from "@orpc/contract";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { orpcContract } from "@tenon/contracts";
-import { TenonRemoteException } from "@tenon/exceptions";
+import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 
 import { fetchRpc, mapRpcException } from "./exception-mapping.interceptor.ts";
 
@@ -70,6 +70,37 @@ it("preserves errors from both native RPC envelopes and standalone HTTP DTOs", a
     code: "INTERNAL_SERVER_ERROR",
     codeNumber: 10007,
     requestId: "worker-init-id",
+  });
+});
+
+it("preserves a wrapped 502 email delivery failure and its kind through the actual RPC client", async () => {
+  const client = createORPCClient<RouterContractClient<typeof orpcContract>>(
+    new RPCLink({ url: "/api/rpc", fetch: fetchRpc, interceptors: [mapRpcException] }),
+  );
+  const dto = {
+    ...TENON_ERRORS.EMAIL_DELIVERY_FAILED,
+    data: { kind: "quota" },
+    requestId: "email-delivery-failure",
+  };
+  vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    Response.json(
+      {
+        json: {
+          defined: true,
+          code: dto.code,
+          message: dto.message,
+          data: { tenon: dto },
+        },
+      },
+      { status: 502 },
+    ),
+  );
+  const result = client.user.sendWelcomeEmail({ userId: crypto.randomUUID() });
+  await expect(result).rejects.toBeInstanceOf(TenonRemoteException);
+  await expect(result).rejects.toMatchObject({
+    code: "EMAIL_DELIVERY_FAILED",
+    data: { kind: "quota" },
+    requestId: "email-delivery-failure",
   });
 });
 

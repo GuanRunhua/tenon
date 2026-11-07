@@ -77,7 +77,7 @@ it("renders role summaries for user.read without granting assignment or role cat
   ).toStrictEqual(["Rename"]);
   expect(document.body.textContent).toContain("Reviewer");
   expect(document.body.textContent).not.toContain("Assign roles");
-  expect(document.body.textContent).not.toContain("Resend setup email");
+  expect(document.body.textContent).not.toContain("Resend welcome email");
   const roleBadge = page.getByTitle("Reviewer (reviewer)").query();
   expect(roleBadge?.textContent).toBe("Reviewer (reviewer)");
   await i18n.loadLanguages("zh-CN");

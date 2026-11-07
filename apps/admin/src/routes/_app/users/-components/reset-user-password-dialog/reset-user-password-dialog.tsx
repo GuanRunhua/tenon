@@ -23,7 +23,7 @@ const resetUserFormSchema = resetUserPasswordInputSchema.extend({
 // The notice's rows, which name everything a reset replaces or removes.
 const RESET_CONSEQUENCES = ["password", "twoFactor", "passkeys", "sessions"] as const;
 
-// Reset owns the local credential handoff and keeps disabled targets out of setup-mail selection. A
+// Reset owns the local credential handoff and keeps disabled targets out of email selection. A
 // confirmed save keeps the dialog open on the credentials, which live only in this state.
 export function ResetUserPasswordDialog({
   user,
@@ -33,7 +33,10 @@ export function ResetUserPasswordDialog({
   const { t } = useTranslation(["user", "common"]);
   const reset = useResetUserPassword();
   const mail = useUserSetupEmail(user.status);
-  const [issued, setIssued] = useState<{ password: string; sendPasswordResetEmail: boolean }>();
+  const [issued, setIssued] = useState<{
+    password: string;
+    passwordResetEmail?: "sent" | "failed";
+  }>();
   const form = useTenonDialogForm({
     defaultValues: { userId: user.id, newPassword: "", sendPasswordResetEmail: false },
     validationLogic: revalidateLogic(),
@@ -48,7 +51,7 @@ export function ResetUserPasswordDialog({
             <Trans ns="user" i18nKey="feedback.resetPassword" values={{ name: user.name }} />
           ),
         });
-        setIssued({ password: value.newPassword, sendPasswordResetEmail });
+        setIssued({ password: value.newPassword, passwordResetEmail: output.passwordResetEmail });
         return false;
       } catch (error) {
         if (await mail.handleError(error)) {
@@ -70,7 +73,7 @@ export function ResetUserPasswordDialog({
         issued && (
           <CredentialSlip
             password={issued.password}
-            sendSetupEmail={issued.sendPasswordResetEmail}
+            emailOutcome={issued.passwordResetEmail}
             email={user.email}
           />
         )
@@ -102,8 +105,8 @@ export function ResetUserPasswordDialog({
         )}
       </form.Item>
       {mail.canSendEmail && (
-        <form.Checkbox name="sendPasswordResetEmail" label={t("setupEmail.label")}>
-          {t("setupEmail.help")}
+        <form.Checkbox name="sendPasswordResetEmail" label={t("passwordResetEmail.label")}>
+          {t("passwordResetEmail.help")}
         </form.Checkbox>
       )}
     </TenonDialogForm>

@@ -246,15 +246,15 @@ it("resend cancellation makes no request and unavailable delivery stays retryabl
     user: { ...USER, roles: [] },
     onAcknowledged: acknowledge,
   });
-  await userEvent.click(button("Resend setup email"));
+  await userEvent.click(button("Resend welcome email"));
   await expect.poll(() => fetch).toHaveBeenCalledOnce();
   // The rejection must have reached the dialog before its absence of acknowledgement means anything.
   await expect
     .element(page.getByRole("alertdialog"))
-    .toMatchTextContent("Password setup email is unavailable.");
+    .toMatchTextContent("Email delivery is unavailable.");
   expect(acknowledge).not.toHaveBeenCalled();
   expect(page.getByRole("alertdialog").query()).not.toBeNull();
-  await userEvent.click(button("Resend setup email"));
+  await userEvent.click(button("Resend welcome email"));
   await expect.poll(() => acknowledge).toHaveBeenCalledOnce();
   expect(fetch).toHaveBeenCalledTimes(2);
 });

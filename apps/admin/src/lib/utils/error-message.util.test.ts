@@ -14,38 +14,36 @@ import {
 const USER_ERROR_CASES = [
   {
     definition: TENON_ERRORS.USER_PROTECTED,
+    english: TENON_ERRORS.USER_PROTECTED.message,
     chinese: "此用户受保护，无法修改。",
   },
   {
     definition: TENON_ERRORS.USER_STATE_CONFLICT,
+    english: TENON_ERRORS.USER_STATE_CONFLICT.message,
     chinese: "用户当前状态不允许此操作。",
   },
   {
     definition: TENON_ERRORS.EMAIL_TAKEN,
+    english: TENON_ERRORS.EMAIL_TAKEN.message,
     chinese: "此邮箱已被使用。",
   },
   {
     definition: TENON_ERRORS.EMAIL_BELONGS_TO_DELETED_USER,
+    english: TENON_ERRORS.EMAIL_BELONGS_TO_DELETED_USER.message,
     chinese: "此邮箱属于已删除的用户，可恢复该用户。",
   },
   {
     definition: TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE,
-    chinese: "当前无法发送设置密码邮件。",
+    english: "Email delivery is unavailable.",
+    chinese: "当前无法发送邮件。",
   },
 ];
 
-it("covers all five user error definitions", () => {
-  expect(USER_ERROR_CASES).toHaveLength(5);
+it.each(USER_ERROR_CASES)("translates $definition.code in English", ({ definition, english }) => {
+  const error = new TenonRemoteException({ ...definition, data: undefined });
+  const i18n = createI18n();
+  expect(getErrorMessage(error, i18n.t)).toBe(english);
 });
-
-it.each(USER_ERROR_CASES)(
-  "translates $definition.code in English with the registry's fixed message",
-  ({ definition }) => {
-    const error = new TenonRemoteException({ ...definition, data: undefined });
-    const i18n = createI18n();
-    expect(getErrorMessage(error, i18n.t)).toBe(definition.message);
-  },
-);
 
 it.each(USER_ERROR_CASES)(
   "translates $definition.code in Simplified Chinese",
@@ -56,6 +54,55 @@ it.each(USER_ERROR_CASES)(
     expect(getErrorMessage(error, i18n.t)).toBe(chinese);
   },
 );
+
+it.each([
+  {
+    kind: "transient",
+    english: "The email could not be sent; try again later.",
+    chinese: "邮件未能发送，请稍后重试。",
+  },
+  {
+    kind: "rate-limited",
+    english: "Too many emails are being sent; try again later.",
+    chinese: "发送过于频繁，请稍后重试。",
+  },
+  {
+    kind: "quota",
+    english:
+      "Email was not sent because the sending quota is used up; ask an operator to restore sending.",
+    chinese: "邮件未发送，发送额度已用完，请联系运维人员恢复发送。",
+  },
+  {
+    kind: "rejected",
+    english: "The email provider refused this message; ask an operator to check it.",
+    chinese: "邮件服务拒绝了这封邮件，请联系运维人员检查。",
+  },
+] as const)(
+  "translates email delivery failure $kind in both languages",
+  async ({ kind, english, chinese }) => {
+    const error = new TenonRemoteException({
+      ...TENON_ERRORS.EMAIL_DELIVERY_FAILED,
+      data: { kind },
+    });
+    const i18n = createI18n();
+    const key = getErrorMessageKey(error);
+    expect(key).toBe(`common:errors.emailDelivery.${kind}`);
+    expect(getErrorMessage(error, i18n.t, "write")).toBe(english);
+    await i18n.changeLanguage("zh-CN");
+    expect(getErrorMessage(error, i18n.t, "write")).toBe(chinese);
+  },
+);
+
+it("keeps generic copy for email failures without delivery metadata and code-only history", () => {
+  const error = new TenonRemoteException({
+    ...TENON_ERRORS.EMAIL_DELIVERY_FAILED,
+    data: undefined,
+  });
+  expect(getErrorMessageKey(error)).toBe("common:errors.generic");
+  expect(getErrorCodeMessageKey(TENON_ERRORS.EMAIL_DELIVERY_FAILED.code)).toBe(
+    "common:errors.generic",
+  );
+});
 
 it("translates registered identity in the active language and never uses remote message text", async () => {
   const error = new TenonRemoteException({

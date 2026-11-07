@@ -222,7 +222,7 @@
     "userStateConflict": "The user's current state does not allow this operation.",
     "emailTaken": "This email address is already in use.",
     "emailBelongsToDeletedUser": "This email address belongs to a deleted user.",
-    "setupEmailUnavailable": "Password setup email is unavailable.",
+    "setupEmailUnavailable": "Email delivery is unavailable.",
     "timeout": "The request timed out. Try again.",
     "invalidResponse": "The server returned an unexpected response. Try again.",
     "writeUnconfirmed": "We could not confirm the result. Refresh to check before submitting again.",
@@ -250,7 +250,13 @@
     "passkeyConfirmationRequired": "Your password confirmation has expired. Confirm your password again to continue.",
     "passkeyNotFound": "This passkey isn't registered. Sign in with your email and password.",
     "passkeyFailed": "Couldn't sign in with this passkey. Try again, or sign in with your password.",
-    "passkeyChallengeExpired": "The passkey request has expired. Try again."
+    "passkeyChallengeExpired": "The passkey request has expired. Try again.",
+    "emailDelivery": {
+      "transient": "The email could not be sent; try again later.",
+      "rate-limited": "Too many emails are being sent; try again later.",
+      "quota": "Email was not sent because the sending quota is used up; ask an operator to restore sending.",
+      "rejected": "The email provider refused this message; ask an operator to check it."
+    }
   },
   "validation": {
     "passwordMismatch": "The passwords don't match.",

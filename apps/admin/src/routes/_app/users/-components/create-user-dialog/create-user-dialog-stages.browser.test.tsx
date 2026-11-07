@@ -25,7 +25,7 @@ function requestPath(value: Parameters<typeof fetch>[0]) {
 it.each(["roles", "email"] as const)(
   "retries a rejected %s stage without repeating known creation or acknowledged assignment",
   async (stage) => {
-    await renderDialogs(true);
+    const { i18n } = await renderDialogs(true);
     let hasFailed = false;
     const calls: string[] = [];
     const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, _options) => {
@@ -66,12 +66,20 @@ it.each(["roles", "email"] as const)(
           {
             json: {
               defined: true,
-              code: "USER_STATE_CONFLICT",
-              message: "Conflict",
-              data: { tenon: TENON_ERRORS.USER_STATE_CONFLICT },
+              code: stage === "roles" ? "USER_STATE_CONFLICT" : "EMAIL_DELIVERY_FAILED",
+              message: "Refused",
+              data: {
+                tenon:
+                  stage === "roles"
+                    ? TENON_ERRORS.USER_STATE_CONFLICT
+                    : {
+                        ...TENON_ERRORS.EMAIL_DELIVERY_FAILED,
+                        data: { kind: "quota" },
+                      },
+              },
             },
           },
-          { status: 409 },
+          { status: stage === "roles" ? 409 : 502 },
         );
       }
       return Response.json({ json: { userId: "019a17e4-3c4b-7000-8000-000000000002" } });
@@ -91,6 +99,9 @@ it.each(["roles", "email"] as const)(
     await expect.element(submit).toHaveAttribute("aria-busy", "false");
     await expect.poll(() => document.body.textContent).toContain("Retry remaining steps");
     expect(acknowledge).not.toHaveBeenCalled();
+    const failureKey =
+      stage === "roles" ? "common:errors.userStateConflict" : "common:errors.emailDelivery.quota";
+    await expect.element(page.getByText(i18n.t(failureKey))).toBeVisible();
     // The identity locks, Generate included; only what stays unfinished keeps its skip.
     for (const control of [nameInput, emailInput, passwordInput]) {
       await expect.element(control).toBeDisabled();
@@ -122,6 +133,9 @@ it.each(["roles", "email"] as const)(
     });
     await userEvent.click(button("Retry remaining steps"));
     await expect.poll(() => acknowledge).toHaveBeenCalledOnce();
+    await expect
+      .element(page.getByText(i18n.t("user:welcomeEmail.sent", { email: "new@example.test" })))
+      .toBeVisible();
     expect(calls.filter((path) => path.endsWith("user/create"))).toHaveLength(1);
     expect(calls.filter((path) => path.endsWith("user/setRoles"))).toHaveLength(
       stage === "roles" ? 2 : 1,
@@ -257,5 +271,5 @@ it("can explicitly finish without an unavailable email and cannot create twice s
   expect(calls.filter((path) => path.endsWith("role/list"))).toHaveLength(0);
   expect(calls.filter((path) => path.endsWith("setRoles"))).toHaveLength(0);
   expect(sends).toBe(1);
-  expect(document.body.textContent).not.toContain("is on its way");
+  expect(document.body.textContent).not.toContain("A welcome email was sent");
 });

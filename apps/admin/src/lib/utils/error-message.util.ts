@@ -56,6 +56,13 @@ const ERROR_KEYS = {
   [TENON_ERRORS.ROLE_STATE_CONFLICT.code]: "common:errors.roleStateConflict",
 } as const satisfies Record<TenonErrorCode, string>;
 
+const EMAIL_DELIVERY_KEYS = {
+  transient: "common:errors.emailDelivery.transient",
+  "rate-limited": "common:errors.emailDelivery.rate-limited",
+  quota: "common:errors.emailDelivery.quota",
+  rejected: "common:errors.emailDelivery.rejected",
+} as const;
+
 const FIELD_KEYS = {
   [VALIDATION_RULES.MIN_LENGTH.code]: "common:validation.minLength",
   [VALIDATION_RULES.MAX_LENGTH.code]: "common:validation.maxLength",
@@ -86,6 +93,12 @@ type TranslateField = (
 // Keep structured errors in state and translate during rendering so language switches update existing feedback.
 export function getErrorMessageKey(error: unknown, intent: "read" | "write" = "read") {
   if (error instanceof TenonRemoteException) {
+    if (error.code === TENON_ERRORS.EMAIL_DELIVERY_FAILED.code) {
+      const data = TENON_ERRORS.EMAIL_DELIVERY_FAILED.data.safeParse(error.data);
+      if (data.success) {
+        return EMAIL_DELIVERY_KEYS[data.data.kind];
+      }
+    }
     return ERROR_KEYS[error.code];
   }
   if (error instanceof TenonCommunicationException) {
@@ -163,7 +176,7 @@ export function getFieldErrorMessage(errors: readonly unknown[], translate: Tran
 type ErrorKey = NonNullable<ReturnType<typeof getErrorMessageKey>> | "common:errors.retryAfter";
 type TranslateError = (key: ErrorKey, params?: { seconds?: number }) => string;
 
-// Rate-limit feedback uses validated response metadata; every other message depends only on identity and intent.
+// Rate-limit and email-delivery feedback use validated response data; every other message depends only on identity and intent.
 export function getErrorMessage(
   error: unknown,
   translate: TranslateError,

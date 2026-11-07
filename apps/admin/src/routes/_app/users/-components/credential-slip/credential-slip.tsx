@@ -10,7 +10,7 @@ import { getSignInDetails } from "#/routes/_app/users/-utils/sign-in-details.uti
 type CredentialSlipProps = {
   email: string;
   password: string;
-  sendSetupEmail: boolean;
+  emailOutcome?: "welcome-sent" | "sent" | "failed";
 };
 
 // Groups of four keep a generated password readable while it is typed elsewhere.
@@ -21,7 +21,7 @@ function groupInFours(value: string) {
 // The dialog owns credentials until close and its footer owns closing. Escape and the backdrop close
 // it too, so focus starts on Copy; a clipboard failure opens selected text above it for manual
 // handoff.
-export function CredentialSlip({ email, password, sendSetupEmail }: CredentialSlipProps) {
+export function CredentialSlip({ email, password, emailOutcome }: CredentialSlipProps) {
   const { t } = useTranslation(["common", "user"]);
   const copyButton = useRef<HTMLButtonElement>(null);
   const [fallbackSlot, setFallbackSlot] = useState<HTMLDivElement | null>(null);
@@ -54,10 +54,12 @@ export function CredentialSlip({ email, password, sendSetupEmail }: CredentialSl
           />
         </dd>
       </dl>
-      {sendSetupEmail && (
+      {emailOutcome && (
         <p className="flex gap-2 text-sm text-muted-foreground">
           <RiMailLine aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          {t("user:setupEmail.sent", { email })}
+          {emailOutcome === "welcome-sent"
+            ? t("user:welcomeEmail.sent", { email })
+            : t(`user:passwordResetEmail.${emailOutcome}`, { email })}
         </p>
       )}
       <div ref={setFallbackSlot} className="empty:hidden" />

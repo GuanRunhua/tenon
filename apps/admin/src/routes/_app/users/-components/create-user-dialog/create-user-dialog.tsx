@@ -192,7 +192,7 @@ export function CreateUserDialog({
           <CredentialSlip
             email={issued.email}
             password={issued.password}
-            sendSetupEmail={issued.emailComplete}
+            emailOutcome={issued.emailComplete ? "welcome-sent" : undefined}
           />
         )
       }
@@ -298,7 +298,7 @@ export function CreateUserDialog({
       {(mail.canSendEmail || (progress && sendWelcomeEmail)) && (
         <form.Checkbox
           name="sendWelcomeEmail"
-          label={t("setupEmail.label")}
+          label={t("welcomeEmail.label")}
           disabled={progress?.emailComplete === true}
           helperText={
             progress &&
@@ -315,7 +315,7 @@ export function CreateUserDialog({
             )
           }
         >
-          {t("setupEmail.help")}
+          {t("welcomeEmail.help")}
         </form.Checkbox>
       )}
     </TenonDialogForm>

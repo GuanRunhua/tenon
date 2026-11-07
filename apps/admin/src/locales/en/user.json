@@ -38,7 +38,7 @@
     "restore": "Restore",
     "forUser": "Actions for {{name}}",
     "setRoles": "Assign roles",
-    "sendWelcomeEmail": "Resend setup email",
+    "sendWelcomeEmail": "Resend welcome email",
     "auditLog": "Operation log",
     "revokeSessions": "Sign out all devices"
   },
@@ -66,7 +66,7 @@
     "partial": "The account was created. Only unfinished steps will run.",
     "rolesDone": "Role assignment confirmed.",
     "rolesRemaining": "Role assignment not confirmed.",
-    "emailRemaining": "Setup email delivery not confirmed.",
+    "emailRemaining": "Welcome email delivery not confirmed.",
     "skipRoles": "Continue without assigning roles",
     "skipEmail": "Continue without email"
   },
@@ -74,18 +74,24 @@
     "generate": "Generate",
     "rule": "{{min}}–{{max}} characters"
   },
-  "setupEmail": {
-    "label": "Send a setup email",
-    "help": "The link works for 1 hour. The email doesn't include the password.",
-    "sent": "A setup email is on its way to {{email}}. The link works for 1 hour."
+  "welcomeEmail": {
+    "label": "Send a welcome email",
+    "help": "The link works for 72 hours. The email doesn't include the password.",
+    "sent": "A welcome email was sent to {{email}}. The link works for 72 hours."
+  },
+  "passwordResetEmail": {
+    "label": "Send a password reset email",
+    "help": "The link works for 24 hours. The email doesn't include the password.",
+    "sent": "A password reset email was sent to {{email}}. The link works for 24 hours.",
+    "failed": "The password reset email was not sent. Share these sign-in details with {{email}}."
   },
   "confirm": {
     "disableTitle": "Disable {{name}}?",
     "disableDescription": "{{name}} will be signed out right away and can't sign in. You can enable the account again at any time.",
     "deleteTitle": "Delete {{name}}?",
     "deleteDescription": "{{name}} will be signed out right away and the account moves to Deleted. You can restore it later.",
-    "sendWelcomeEmailTitle": "Resend setup email to {{name}}?",
-    "sendWelcomeEmailDescription": "Send a new first-password setup link to {{email}}. The link works for 1 hour.",
+    "sendWelcomeEmailTitle": "Resend welcome email to {{name}}?",
+    "sendWelcomeEmailDescription": "Send a welcome email to {{email}} with a password setup link that works for 72 hours.",
     "revokeSessionsTitle": "Sign out {{name}} on all devices?",
     "revokeSessionsDescription": "Every device will need to sign in again. Status, roles and password stay the same."
   },
@@ -100,7 +106,7 @@
     "stateChanged": "This user's status has changed. Refresh the list to see the current account.",
     "viewRestore": "View and restore this user",
     "setRoles": "Updated roles for {{name}}",
-    "sendWelcomeEmail": "Sent a setup email to {{name}}",
+    "sendWelcomeEmail": "Sent a welcome email to {{name}}",
     "revokeSessions": "Signed out {{name}} on all devices"
   },
   "twoFactor": {

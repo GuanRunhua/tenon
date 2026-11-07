@@ -222,7 +222,7 @@
     "userStateConflict": "用户当前状态不允许此操作。",
     "emailTaken": "此邮箱已被使用。",
     "emailBelongsToDeletedUser": "此邮箱属于已删除的用户，可恢复该用户。",
-    "setupEmailUnavailable": "当前无法发送设置密码邮件。",
+    "setupEmailUnavailable": "当前无法发送邮件。",
     "timeout": "请求超时，请重试。",
     "invalidResponse": "服务器返回了异常响应，请重试。",
     "writeUnconfirmed": "未能确认操作结果，请先刷新核实后再提交。",
@@ -250,7 +250,13 @@
     "passkeyConfirmationRequired": "密码确认已过期，请重新确认密码后继续。",
     "passkeyNotFound": "此通行密钥未注册，请使用邮箱和密码登录。",
     "passkeyFailed": "无法使用此通行密钥登录。请重试，或使用密码登录。",
-    "passkeyChallengeExpired": "通行密钥请求已过期，请重试。"
+    "passkeyChallengeExpired": "通行密钥请求已过期，请重试。",
+    "emailDelivery": {
+      "transient": "邮件未能发送，请稍后重试。",
+      "rate-limited": "发送过于频繁，请稍后重试。",
+      "quota": "邮件未发送，发送额度已用完，请联系运维人员恢复发送。",
+      "rejected": "邮件服务拒绝了这封邮件，请联系运维人员检查。"
+    }
   },
   "validation": {
     "passwordMismatch": "两次输入的密码不一致。",

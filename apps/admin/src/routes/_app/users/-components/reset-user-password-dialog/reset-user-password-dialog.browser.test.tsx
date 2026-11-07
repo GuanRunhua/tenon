@@ -88,7 +88,9 @@ const button = (name: string) => page.getByRole("button", { name, exact: true })
 const passwordInput = page.getByLabelText("Initial password", { exact: true });
 
 it("saves, acknowledges the real write and hands over the credentials", async () => {
-  const { request } = await renderPage(() => Response.json({ json: { userId: USER.id } }));
+  const { request } = await renderPage(() =>
+    Response.json({ json: { userId: USER.id, passwordResetEmail: "sent" } }),
+  );
   const acknowledged = vi.fn<(value: TableAcknowledgement) => void>();
   const opening = openResetDialog({ user: USER, onAcknowledged: acknowledged });
   await expect.element(page.getByRole("dialog")).toBeVisible();
@@ -111,8 +113,8 @@ it("saves, acknowledges the real write and hands over the credentials", async ()
   expect(input.type).toBe("password");
 
   const save = button("Reset sign-in methods");
-  await expect.poll(() => document.body.textContent).toContain("Send a setup email");
-  await userEvent.click(page.getByRole("checkbox", { name: /^Send a setup email/ }));
+  await expect.poll(() => document.body.textContent).toContain("Send a password reset email");
+  await userEvent.click(page.getByRole("checkbox", { name: /^Send a password reset email/ }));
   await userEvent.click(save);
 
   // Title and body change together, and only the real write acknowledges.
@@ -134,7 +136,9 @@ it("saves, acknowledges the real write and hands over the credentials", async ()
   expect(page.getByRole("textbox").query()).toBeNull();
   expect(passwordInput.query()).toBeNull();
   expect(page.getByRole("checkbox").query()).toBeNull();
-  expect(document.body.textContent).toContain("A setup email is on its way to alex@example.test");
+  expect(document.body.textContent).toContain(
+    "A password reset email was sent to alex@example.test",
+  );
   // Copy is focused; the footer holds only Done.
   await expect.poll(() => document.activeElement).toBe(button("Copy sign-in details").element());
   const footer = document.querySelector('[data-slot="dialog-footer"]');
@@ -196,7 +200,7 @@ it("holds Generate while saving, then keeps the form with its field error and ac
   expect(document.querySelector('[data-slot="overlay-form-result"]')).toBeNull();
 });
 
-it("lists the consequences in both languages and never offers setup email to a disabled target", async () => {
+it("lists the consequences in both languages and never offers password reset email to a disabled target", async () => {
   const { i18n } = await renderPage(() => Response.json({ json: { userId: USER.id } }));
   void openResetDialog({ user: { ...USER, status: "disabled" } });
   await expect.element(page.getByRole("dialog")).toBeVisible();
@@ -222,7 +226,7 @@ it("lists the consequences in both languages and never offers setup email to a d
     .toStrictEqual(["success"]);
   await userEvent.hover(page.getByRole("heading", { level: 2 }));
   expect(page.getByRole("checkbox").query()).toBeNull();
-  expect(document.body.textContent).not.toContain("Send a setup email");
+  expect(document.body.textContent).not.toContain("Send a password reset email");
   await i18n.changeLanguage("zh-CN");
   await expect.element(page.getByRole("heading", { level: 2 })).toMatchTextContent("重设");
   expect(page.getByRole("checkbox").query()).toBeNull();
@@ -236,4 +240,35 @@ it("lists the consequences in both languages and never offers setup email to a d
     "通行密钥被删除",
     "所有设备立即登出",
   ]);
+});
+
+it("keeps the reset credential and reports a failed requested email in both languages", async () => {
+  const answer = Promise.withResolvers<Response>();
+  const { i18n } = await renderPage(() => answer.promise);
+  const acknowledged = vi.fn<(value: TableAcknowledgement) => void>();
+  void openResetDialog({ user: USER, onAcknowledged: acknowledged });
+  await expect.element(page.getByRole("dialog")).toBeVisible();
+  await userEvent.fill(passwordInput, "AbcD2345EfgH6789");
+  await expect.element(page.getByRole("checkbox")).toBeVisible();
+  await userEvent.click(page.getByRole("checkbox"));
+  await userEvent.click(button("Reset sign-in methods"));
+  await expect.element(button("Reset sign-in methods")).toHaveAttribute("aria-busy", "true");
+  expect(acknowledged).not.toHaveBeenCalled();
+  answer.resolve(Response.json({ json: { userId: USER.id, passwordResetEmail: "failed" } }));
+  await expect
+    .element(page.getByRole("heading", { level: 2 }))
+    .toMatchTextContent("Sign-in methods reset");
+  expect(acknowledged).toHaveBeenCalledOnce();
+  expect(document.body.textContent).toContain("AbcD 2345 EfgH 6789");
+  await expect
+    .element(page.getByText(i18n.t("user:passwordResetEmail.failed", { email: USER.email })))
+    .toBeVisible();
+  expect(document.body.textContent).not.toContain(
+    i18n.t("user:passwordResetEmail.sent", { email: USER.email }),
+  );
+  await i18n.changeLanguage("zh-CN");
+  await expect
+    .element(page.getByText(i18n.t("user:passwordResetEmail.failed", { email: USER.email })))
+    .toBeVisible();
+  expect(document.body.textContent).toContain("AbcD 2345 EfgH 6789");
 });

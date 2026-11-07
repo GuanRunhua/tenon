@@ -22,22 +22,22 @@ export const fetchRpc: NonNullable<RPCLinkOptions<object>["fetch"]> = async (url
     .clone()
     .json()
     .catch(() => undefined);
+  const isRpcEnvelope =
+    response.headers.get("content-type")?.split(";")[0]?.trim() === "application/json" &&
+    typeof body === "object" &&
+    body !== null &&
+    Object.hasOwn(body, "json");
   if (!response.ok) {
     const parsed = publicErrorSchema.safeParse(body);
     if (parsed.success) {
       throw new TenonRemoteException(parsed.data);
     }
-    if (isGatewayStatus(response.status)) {
+    if (isGatewayStatus(response.status) && !isRpcEnvelope) {
       throw new TenonCommunicationException("gateway");
     }
   }
   // Other current outputs are JSON; RPCLink also accepts streams, which would hide a proxy HTML page.
-  if (
-    response.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json" ||
-    typeof body !== "object" ||
-    body === null ||
-    !Object.hasOwn(body, "json")
-  ) {
+  if (!isRpcEnvelope) {
     throw new TenonCommunicationException("malformed");
   }
   return response;
