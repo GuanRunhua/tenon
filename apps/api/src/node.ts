@@ -2,6 +2,7 @@ import { serve } from "@hono/node-server";
 import { Pool } from "pg";
 
 import { createAuth } from "#/infra/auth/auth.factory.ts";
+import { createBackgroundTasks } from "#/infra/background/background-tasks.factory.ts";
 import { loadConfig } from "#/infra/config/config.loader.ts";
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import { createDb } from "#/infra/db/db.factory.ts";
@@ -41,6 +42,7 @@ const logOptions = {
 log = createLogger({ ...logOptions, requestId: "startup" });
 const pool = new Pool({ connectionString: config.DATABASE_URL });
 const db = createDb(pool);
+const tasks = createBackgroundTasks();
 if (config.APP_ENV === "development") {
   try {
     // Keep filesystem migration reads out of the shared app and Worker import graph.
@@ -66,6 +68,7 @@ const auth = createAuth(
     createEmailSendRecorder(db, config.APP_COMMIT),
   ),
   (request, event) => recordSecurityAudit(db, request, event),
+  tasks,
 );
 
 const server = serve(
@@ -95,7 +98,14 @@ async function drainAndClose() {
         });
       }
     } finally {
-      await pool.end();
+      const timeout = Promise.withResolvers<void>();
+      const timer = setTimeout(timeout.resolve, 30_000);
+      try {
+        await Promise.race([tasks.settled(), timeout.promise]);
+      } finally {
+        clearTimeout(timer);
+        await pool.end();
+      }
     }
   } catch (error) {
     log.error("API shutdown failed", { error, phase: "shutdown" });

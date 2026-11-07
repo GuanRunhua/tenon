@@ -23,6 +23,7 @@ services:
   api:
     image: ${API_IMAGE:?Set the versioned API image}
     restart: unless-stopped
+    stop_grace_period: 30s
     environment:
       NODE_ENV: production
       PORT: "3000"

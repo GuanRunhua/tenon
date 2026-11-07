@@ -5,6 +5,7 @@ import { admin, twoFactor } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 import { tryGetContext } from "hono/context-storage";
 
+import type { createBackgroundTasks } from "#/infra/background/background-tasks.factory.ts";
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import type { Db } from "#/infra/db/db.factory.ts";
 import * as schema from "#/infra/db/schema/auth.table.ts";
@@ -21,6 +22,7 @@ import type { RecordSecurityAudit } from "./types/security-audit.types.ts";
 import { getAccountState } from "./utils/account-state.util.ts";
 import { keepAuthLibraryError, observeAuthError } from "./utils/auth-error.util.ts";
 import { consumePasskeyGrant } from "./utils/passkey-grant.util.ts";
+import { runEmailCallback } from "./utils/run-email-callback.util.ts";
 
 // Authentication hooks read the latest account state instead of trusting session snapshots.
 async function readAccountState(db: Db, userId: string) {
@@ -37,6 +39,7 @@ export function createAuth(
   config: Config,
   sendEmail: SendEmail | undefined,
   recordSecurityAudit?: RecordSecurityAudit,
+  tasks?: ReturnType<typeof createBackgroundTasks>,
 ) {
   return betterAuth({
     appName: "Tenon",
@@ -52,25 +55,23 @@ export function createAuth(
       ...(sendEmail && {
         // Disabled and soft-deleted accounts get the same response as any other request, but
         // no message. Better Auth still stores a token for them that is never delivered.
-        sendResetPassword: async ({ user, url }) => {
-          const requestId = tryGetContext<{ Variables: AuthObservationVariables }>()?.get(
-            "requestId",
-          );
-          const state = await readAccountState(db, user.id);
-          if (state === USER_STATUS.DELETED || state === USER_STATUS.DISABLED) {
-            return;
-          }
-          await sendEmail(
-            createEmailMessage("auth.password-reset", {
-              locale: "en",
-              assetBaseUrl: config.EMAIL_ASSET_BASE_URL,
-              to: user.email,
-              userId: user.id,
-              url,
-            }),
-            { requestId },
-          );
-        },
+        sendResetPassword: ({ user, url }) =>
+          runEmailCallback("auth.password-reset", user.id, async (requestId) => {
+            const state = await readAccountState(db, user.id);
+            if (state === USER_STATUS.DELETED || state === USER_STATUS.DISABLED) {
+              return;
+            }
+            await sendEmail(
+              createEmailMessage("auth.password-reset", {
+                locale: "en",
+                assetBaseUrl: config.EMAIL_ASSET_BASE_URL,
+                to: user.email,
+                userId: user.id,
+                url,
+              }),
+              { requestId },
+            );
+          }),
       }),
       // Kept without a provider too: a link issued before the provider was removed still resets
       // the password, and that reset must still sign out every session and complete setup.
@@ -134,6 +135,7 @@ export function createAuth(
     },
     rateLimit: { enabled: true, storage: "database" },
     advanced: {
+      ...(tasks && { backgroundTasks: { handler: (promise) => tasks.run(promise) } }),
       // Local checkouts share one cookie host; isolate only development sessions by their public port.
       ...(config.APP_ENV === "development" && {
         cookiePrefix: `tenon-dev-${new URL(config.BETTER_AUTH_URL).port || "default"}`,
@@ -148,21 +150,19 @@ export function createAuth(
         ...(sendEmail && {
           otpOptions: {
             storeOTP: "hashed",
-            sendOTP: async ({ user, otp }) => {
-              const requestId = tryGetContext<{ Variables: AuthObservationVariables }>()?.get(
-                "requestId",
-              );
-              await sendEmail(
-                createEmailMessage("auth.two-factor-code", {
-                  locale: "en",
-                  assetBaseUrl: config.EMAIL_ASSET_BASE_URL,
-                  to: user.email,
-                  userId: user.id,
-                  code: otp,
-                }),
-                { requestId },
-              );
-            },
+            sendOTP: ({ user, otp }) =>
+              runEmailCallback("auth.two-factor-code", user.id, async (requestId) => {
+                await sendEmail(
+                  createEmailMessage("auth.two-factor-code", {
+                    locale: "en",
+                    assetBaseUrl: config.EMAIL_ASSET_BASE_URL,
+                    to: user.email,
+                    userId: user.id,
+                    code: otp,
+                  }),
+                  { requestId },
+                );
+              }),
           },
         }),
       }),

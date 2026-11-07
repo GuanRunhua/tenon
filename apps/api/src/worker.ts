@@ -2,6 +2,7 @@ import type { ExecutionContext } from "hono";
 import { Client } from "pg";
 
 import { createAuth } from "#/infra/auth/auth.factory.ts";
+import { createBackgroundTasks } from "#/infra/background/background-tasks.factory.ts";
 import { loadConfig } from "#/infra/config/config.loader.ts";
 import { createDb } from "#/infra/db/db.factory.ts";
 import { createEmailSender } from "#/infra/email/email-sender.factory.ts";
@@ -22,6 +23,7 @@ export default {
   async fetch(request: Request, env: WorkerBindings, context: ExecutionContext) {
     const requestId = getRequestId(request.headers);
     let log = createLogger({ requestId, level: "error", service: "tenon-api", runtime: "worker" });
+    const tasks = createBackgroundTasks();
     let client: Client | undefined;
     let phase = "configuration";
     try {
@@ -57,8 +59,12 @@ export default {
         {
           config,
           db,
-          auth: createAuth(db, config, sendEmail, (request, event) =>
-            recordSecurityAudit(db, request, event),
+          auth: createAuth(
+            db,
+            config,
+            sendEmail,
+            (request, event) => recordSecurityAudit(db, request, event),
+            tasks,
           ),
           runtime: "worker",
         },
@@ -73,13 +79,17 @@ export default {
       });
     } finally {
       if (client) {
+        const connectedClient = client;
         context.waitUntil(
-          client.end().catch((error) =>
-            log.error("Database connection cleanup failed", {
-              error,
-              phase: "cleanup",
-            }),
-          ),
+          tasks
+            .settled()
+            .then(() => connectedClient.end())
+            .catch((error) =>
+              log.error("Database connection cleanup failed", {
+                error,
+                phase: "cleanup",
+              }),
+            ),
         );
       }
     }
