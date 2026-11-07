@@ -70,3 +70,59 @@ it("rejects unknown environments and mail providers", () => {
     loadConfig({ ...VALID_SOURCE, APP_ENV: "development", EMAIL_PROVIDER: "smtp" }),
   ).toThrow(/^Invalid API configuration: EMAIL_PROVIDER$/);
 });
+
+it("requires a Resend key and sender when Resend is selected", () => {
+  const source = { ...VALID_SOURCE, EMAIL_PROVIDER: "resend" };
+  expect(() => loadConfig(source)).toThrow(
+    /^Invalid API configuration: RESEND_API_KEY, EMAIL_FROM$/,
+  );
+  expect(() => loadConfig({ ...source, RESEND_API_KEY: "re_test" })).toThrow(
+    /^Invalid API configuration: EMAIL_FROM$/,
+  );
+  expect(() => loadConfig({ ...source, EMAIL_FROM: "Tenon <no-reply@example.test>" })).toThrow(
+    /^Invalid API configuration: RESEND_API_KEY$/,
+  );
+  expect(() => loadConfig({ ...source, RESEND_API_KEY: "", EMAIL_FROM: "" })).toThrow(
+    /^Invalid API configuration: RESEND_API_KEY, EMAIL_FROM$/,
+  );
+  expect(
+    loadConfig({
+      ...source,
+      RESEND_API_KEY: "re_test",
+      EMAIL_FROM: "Tenon <no-reply@example.test>",
+    }),
+  ).toMatchObject({
+    APP_ENV: "production",
+    EMAIL_PROVIDER: "resend",
+    RESEND_API_KEY: "re_test",
+    EMAIL_FROM: "Tenon <no-reply@example.test>",
+  });
+});
+
+it("defaults email assets to the public origin and normalizes a configured HTTP base URL", () => {
+  expect(
+    loadConfig({ ...VALID_SOURCE, BETTER_AUTH_URL: "https://admin.example.test/api/auth/" })
+      .EMAIL_ASSET_BASE_URL,
+  ).toBe("https://admin.example.test");
+  expect(
+    loadConfig({ ...VALID_SOURCE, EMAIL_ASSET_BASE_URL: "https://cdn.example.test/email/" })
+      .EMAIL_ASSET_BASE_URL,
+  ).toBe("https://cdn.example.test/email");
+  expect(() =>
+    loadConfig({ ...VALID_SOURCE, EMAIL_ASSET_BASE_URL: "ftp://cdn.example.test" }),
+  ).toThrow(/^Invalid API configuration: EMAIL_ASSET_BASE_URL$/);
+});
+
+it("treats empty optional email settings as unset", () => {
+  const config = loadConfig({
+    ...VALID_SOURCE,
+    EMAIL_PROVIDER: "",
+    RESEND_API_KEY: "",
+    EMAIL_FROM: "",
+    EMAIL_ASSET_BASE_URL: "",
+  });
+  expect(config.EMAIL_PROVIDER).toBeUndefined();
+  expect(config.RESEND_API_KEY).toBeUndefined();
+  expect(config.EMAIL_FROM).toBeUndefined();
+  expect(config.EMAIL_ASSET_BASE_URL).toBe("http://localhost:3000");
+});

@@ -2,7 +2,7 @@
 
 The API and Admin are separate build targets; until the first production release they deploy and roll back together from the same commit. These files prepare both deployment targets; no environment has been deployed. Docker and Caddy are not installed on the implementation machine, so image builds, Compose startup and Caddy configuration validation remain unverified.
 
-Both targets leave `APP_ENV` unset, which means production, and leave `EMAIL_PROVIDER` unset until a real mail provider exists, so password reset is unavailable in production for now ([API configuration](../docs/api/runtime.md#configuration)).
+Both targets leave `APP_ENV` unset, which means production. Set `EMAIL_PROVIDER=resend`, `RESEND_API_KEY` and `EMAIL_FROM` to enable password reset and email second-factor delivery; leaving the provider unset keeps them unavailable. The development `log` provider is rejected in production ([API configuration](../docs/api/runtime.md#configuration)).
 
 ## VPS images and configuration
 
@@ -16,6 +16,8 @@ docker build --file apps/admin/Dockerfile --tag tenon-admin:COMMIT .
 Both images use pruned workspaces and frozen dependency installation. The API build stage installs project-local Vite+ and builds the shared packages plus the Node API ESM. A separate production-dependency stage receives only package manifests and built artifacts, preserving pnpm's workspace links without API source, test fixtures or development tools. Node 26 runs `dist/node/node.mjs` with source maps; the Worker build is not needed for this image. It runs as the image's `node` user. The Admin build uses Turbo so shared packages finish before Vite. Its final image contains only Caddy and the static client build; its Caddyfile serves existing files and falls back to `index.html`.
 
 Copy `deploy/vps/.env.example` to the ignored `deploy/vps/.env` and replace every placeholder. Until the first production release, `ADMIN_IMAGE` and `API_IMAGE` must identify builds from the same commit; independent versions then follow the [compatibility rules](../docs/coding-standards/api-design.md#compatibility). `APP_VERSION` and `APP_COMMIT` describe the selected API image. `BETTER_AUTH_URL` is the browser's public origin, such as `https://admin.example.com`, without `/api/auth`.
+
+For Resend delivery, set `EMAIL_PROVIDER=resend`, a `RESEND_API_KEY` and an `EMAIL_FROM` sender on a verified domain, such as `Tenon <no-reply@example.com>`. Optional `EMAIL_ASSET_BASE_URL` changes the base URL of email images; it defaults to the `BETTER_AUTH_URL` origin. Compose forwards all four settings explicitly; empty optional values are treated as unset by the API configuration loader.
 
 Supply a reachable PostgreSQL 18 database through `DATABASE_URL`; Compose does not create one. Before updating the API, run the reviewed migrations and register email templates from a Git checkout of the API release with its development dependencies and release database configuration:
 
@@ -56,6 +58,6 @@ Admin is an assets-only Worker with no `main`; its SPA fallback reads the genera
 
 Before deploying either Worker, run `pnpm build:packages`, `pnpm --filter api db:migrate` and `pnpm --filter api email:register`, in that order, from a Git checkout of the release with its development dependencies and a direct release-database connection. Git must be installed there: registration records the checkout's actual `HEAD` and verifies the current template hashes before deployment. A version first registered at runtime keeps its null commit SHA; release registration never overwrites archived versions.
 
-For the API, replace the placeholder Hyperdrive id and explicitly set `BETTER_AUTH_URL`, `APP_VERSION` and `APP_COMMIT` in the release environment's Wrangler bindings (or with deployment-time `--var` values). Provide `BETTER_AUTH_SECRET` as a Worker secret. These required release values have no defaults in the checked-in Wrangler configuration; development values live only in the local `.dev.vars` example. A dry run can build without them, but deployed requests will fail configuration validation until they are supplied.
+For the API, replace the placeholder Hyperdrive id and explicitly set `BETTER_AUTH_URL`, `APP_VERSION` and `APP_COMMIT` in the release environment's Wrangler bindings (or with deployment-time `--var` values). Provide `BETTER_AUTH_SECRET` as a Worker secret. For Resend delivery, also set the `EMAIL_PROVIDER=resend` and `EMAIL_FROM` bindings, provide `RESEND_API_KEY` as a Worker secret, and optionally set `EMAIL_ASSET_BASE_URL`. These required release values have no defaults in the checked-in Wrangler configuration; development values live only in the local `.dev.vars` example. A dry run can build without them, but deployed requests will fail configuration validation until they are supplied.
 
 Hyperdrive authentication-query caching must be disabled. Those environment settings, real deployment, network/TLS behavior and password-hashing CPU measurements remain outside local dry-run validation.

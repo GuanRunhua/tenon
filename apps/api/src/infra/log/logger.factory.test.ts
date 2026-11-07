@@ -70,3 +70,43 @@ it("filters levels and prevents a broken console from replacing an operation res
   expect(info).not.toHaveBeenCalled();
   expect(() => log.error("Failed", { error: new Error("original failure") })).not.toThrow();
 });
+
+it("binds independent child request IDs without allowing per-call fields to replace context", () => {
+  const info = vi.spyOn(console, "info").mockImplementation(() => {});
+  const parent = createLogger({
+    requestId: "parent",
+    level: "info",
+    service: "tenon-api",
+    runtime: "node",
+  });
+  const first = parent.child({ requestId: "first" });
+  const nested = first.child({ requestId: "nested" });
+  const second = parent.child({ requestId: "second" });
+  for (const log of [parent, first, nested, second, parent]) {
+    log.info("Delivered", {
+      requestId: "per-call",
+      service: "per-call",
+      runtime: "per-call",
+      timestamp: "per-call",
+      level: "per-call",
+      msg: "per-call",
+    });
+  }
+  const rows = info.mock.calls.map(([line]) => JSON.parse(String(line)));
+  expect(rows.map((row) => row.requestId)).toStrictEqual([
+    "parent",
+    "first",
+    "nested",
+    "second",
+    "parent",
+  ]);
+  for (const row of rows) {
+    expect(row).toMatchObject({
+      service: "tenon-api",
+      runtime: "node",
+      level: "info",
+      msg: "Delivered",
+    });
+    expect(row.timestamp).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  }
+});

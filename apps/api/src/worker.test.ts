@@ -1067,10 +1067,16 @@ test("the actual Worker bundle delivers hashed email codes for enrolment and sig
   );
   await mailWorker.ready;
   let ip = 1;
+  let deliveryRequestId = "";
   const send = async (path: string, body: unknown, cookie = "") => {
+    const requestId = crypto.randomUUID();
+    if (path === "/two-factor/send-otp") {
+      deliveryRequestId = requestId;
+    }
     const incoming = createAuthRequest(`/api/auth${path}`, body, {
       cookie,
       "x-real-ip": `198.18.61.${ip++}`,
+      "x-request-id": requestId,
     });
     const response = await mailWorker.dispatchFetch(incoming.url, {
       method: "POST",
@@ -1087,8 +1093,16 @@ test("the actual Worker bundle delivers hashed email codes for enrolment and sig
   const { user } = await runtime.auth.api.createUser({
     body: { email, password, name: "Worker email factor" },
   });
-  const deliveredCode = () => {
-    const line = logs.findLast((log) => log.message.includes(email));
+  const deliveredCode = async () => {
+    const deliveries = await runtime.db.query.emailMessages.findMany({
+      columns: { recipient: true },
+      where: { requestId: deliveryRequestId, templateKey: "auth.two-factor-code" },
+    });
+    expect(deliveries).toStrictEqual([{ recipient: email }]);
+    const line = logs.findLast(
+      (log) =>
+        log.message.includes(deliveryRequestId) && log.message.includes('"msg":"Email message"'),
+    );
     const message: unknown = line ? JSON.parse(line.message) : null;
     const code =
       message &&
@@ -1108,8 +1122,16 @@ test("the actual Worker bundle delivers hashed email codes for enrolment and sig
     const enabled = await send("/two-factor/enable", { password, method: "totp" }, cookie);
     expect(enabled.status).toBe(200);
     expect((await send("/two-factor/send-otp", {}, cookie)).status).toBe(200);
-    await expect.poll(() => logs.some((log) => log.message.includes(email))).toBe(true);
-    const code = deliveredCode();
+    await expect
+      .poll(() =>
+        logs.some(
+          (log) =>
+            log.message.includes(deliveryRequestId) &&
+            log.message.includes('"msg":"Email message"'),
+        ),
+      )
+      .toBe(true);
+    const code = await deliveredCode();
     const stored = await runtime.db.query.verifications.findMany({
       where: { RAW: (table) => sql`${table.identifier} like ${`2fa-otp-${user.id}!%`}` },
     });
@@ -1128,10 +1150,18 @@ test("the actual Worker bundle delivers hashed email codes for enrolment and sig
     const challengeCookie = getSessionCookie(challenge);
     logs.length = 0;
     expect((await send("/two-factor/send-otp", {}, challengeCookie)).status).toBe(200);
-    await expect.poll(() => logs.some((log) => log.message.includes(email))).toBe(true);
+    await expect
+      .poll(() =>
+        logs.some(
+          (log) =>
+            log.message.includes(deliveryRequestId) &&
+            log.message.includes('"msg":"Email message"'),
+        ),
+      )
+      .toBe(true);
     const completed = await send(
       "/two-factor/verify-otp",
-      { code: deliveredCode() },
+      { code: await deliveredCode() },
       challengeCookie,
     );
     expect(completed.status).toBe(200);

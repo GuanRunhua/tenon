@@ -8,6 +8,7 @@ import { createEmailSender } from "#/infra/email/email-sender.factory.ts";
 import { createLogger } from "#/infra/log/logger.factory.ts";
 import { getRequestId } from "#/infra/log/utils/request-id.util.ts";
 import { recordSecurityAudit } from "#/modules/audit-log/services/security-audit.service.ts";
+import { createEmailSendRecorder } from "#/modules/email/factories/email-send-recorder.factory.ts";
 import { toTenonException, toPublicError } from "@tenon/exceptions";
 
 import { app } from "./app.ts";
@@ -43,7 +44,14 @@ export default {
       headers.set("x-request-id", requestId);
       phase = "application";
       // The development log provider's lines are the delivery, so they ignore LOG_LEVEL.
-      const sendEmail = createEmailSender(config, createLogger({ ...logOptions, level: "info" }));
+      const sendEmail = createEmailSender(
+        config,
+        createLogger({
+          ...logOptions,
+          level: config.EMAIL_PROVIDER === "log" ? "info" : config.LOG_LEVEL,
+        }),
+        createEmailSendRecorder(db, config.APP_COMMIT),
+      );
       return await app.fetch(
         new Request(request, { headers }),
         {

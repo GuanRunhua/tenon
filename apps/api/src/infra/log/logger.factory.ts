@@ -50,6 +50,7 @@ export function createLogger(options: LoggerOptions): Logger {
             ...bound,
             ...fields,
             ...context,
+            requestId: bound.requestId ?? context.requestId,
             timestamp: new Date().toISOString(),
             level,
             msg,

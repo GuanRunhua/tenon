@@ -72,9 +72,12 @@ let actors: Record<
 >;
 // Ordinary actors holding every user grant except the keyed one.
 const actorsWithout = new Map<string, Actor>();
-const mailLines: { to?: unknown; subject?: unknown; text?: unknown }[] = [];
+const mailLines: { requestId?: unknown; text?: unknown }[] = [];
 const mailLog: Logger = {
-  child: () => mailLog,
+  child: (context) => ({
+    ...mailLog,
+    info: (_message, fields) => mailLines.push({ ...fields, ...context }),
+  }),
   error: () => {},
   warn: () => {},
   info: (_message, fields) => mailLines.push({ ...fields }),
@@ -777,14 +780,21 @@ it("lists exact public rows with state precedence, stable sorting and scoped pag
 });
 
 // Follow the delivered link so acknowledging the send alone cannot satisfy mail coverage.
-async function resetFromMessage(email: string) {
-  const messages = mailLines.filter((line) => line.to === email);
+async function resetFromMessage(email: string, requestId: string) {
+  const deliveries = await mailRuntime.db.query.emailMessages.findMany({
+    columns: { recipient: true },
+    where: { requestId, templateKey: "auth.password-reset" },
+  });
+  expect(deliveries).toStrictEqual([{ recipient: email }]);
+  const messages = mailLines.filter(
+    (line) => line.requestId === requestId && typeof line.text === "string",
+  );
   expect(messages).toHaveLength(1);
-  expect(messages[0]?.subject).toBe("Set your Tenon password");
   const text = messages[0]?.text;
   if (typeof text !== "string") {
     throw new Error("Expected a password setup message");
   }
+  expect(text).toContain("RESET YOUR PASSWORD");
   expect(text.includes(PASSWORD)).toBe(false);
   expect(text.includes(NEW_PASSWORD)).toBe(false);
   const link = /https?:\/\/\S+/.exec(text)?.[0];
@@ -833,7 +843,7 @@ it("sends one usable setup email after resetting an existing account", async () 
       details: { passwordResetEmailRequested: true },
     },
   ]);
-  await resetFromMessage(target.email);
+  await resetFromMessage(target.email, requestId);
 });
 
 it("preserves a successful credential reset when its post-commit setup-mail SDK call fails", async () => {
@@ -904,7 +914,11 @@ it("audits unavailable setup-email requests without changing users, credentials 
         where: { value: target.id },
       }),
     ).toStrictEqual([]);
-    expect(mailLines.filter((line) => line.to === target.email)).toStrictEqual([]);
+    expect(
+      mailLines.filter(
+        (line) => line.requestId === operation.requestId && typeof line.text === "string",
+      ),
+    ).toStrictEqual([]);
     expect(await readAudit(operation.requestId)).toMatchObject([
       { outcome: "failure", errorCode: "SETUP_EMAIL_UNAVAILABLE", details: {} },
     ]);
@@ -1299,7 +1313,9 @@ it.each(["create", "setRoles"] as const)(
           where: { userId: member.id },
         }),
       ).toStrictEqual([{ roleId: previous.id }]);
-      expect(mailLines.filter((line) => line.to === email)).toStrictEqual([]);
+      expect(
+        mailLines.filter((line) => line.requestId === requestId && typeof line.text === "string"),
+      ).toStrictEqual([]);
       expect(diagnostics).toHaveBeenCalledTimes(1);
     } finally {
       await runtime.pool.query(
@@ -1979,7 +1995,7 @@ it("creates without mail, then sends one usable setup link through a user.create
     changes: {},
     welcomeEmailRequested: true,
   });
-  await resetFromMessage(email);
+  await resetFromMessage(email, requestId);
   const pending = await createTarget({ isPasswordSetupRequired: true });
   const unavailable = await rawUserRequest(
     "sendWelcomeEmail",

@@ -9,15 +9,13 @@ import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import type { Db } from "#/infra/db/db.factory.ts";
 import * as schema from "#/infra/db/schema/auth.table.ts";
 import type { SendEmail } from "#/infra/email/types/email.types.ts";
+import { createEmailMessage } from "#/infra/email/utils/email-message.util.ts";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@tenon/contracts";
 import { USER_STATUS } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { createPasskeyRegistration } from "./factories/passkey-registration.factory.ts";
 import { createSecurityAudit } from "./factories/security-audit.factory.ts";
-import { createPasswordResetMessage } from "./templates/password-reset.template.ts";
-import { createPasswordSetupMessage } from "./templates/password-setup.template.ts";
-import { createTwoFactorCodeMessage } from "./templates/two-factor-code.template.ts";
 import type { AuthObservationVariables } from "./types/auth-observation.types.ts";
 import type { RecordSecurityAudit } from "./types/security-audit.types.ts";
 import { getAccountState } from "./utils/account-state.util.ts";
@@ -55,15 +53,23 @@ export function createAuth(
         // Disabled and soft-deleted accounts get the same response as any other request, but
         // no message. Better Auth still stores a token for them that is never delivered.
         sendResetPassword: async ({ user, url }) => {
+          const requestId = tryGetContext<{ Variables: AuthObservationVariables }>()?.get(
+            "requestId",
+          );
           const state = await readAccountState(db, user.id);
           if (state === USER_STATUS.DELETED || state === USER_STATUS.DISABLED) {
             return;
           }
-          const createMessage =
-            state === USER_STATUS.PASSWORD_SETUP_REQUIRED
-              ? createPasswordSetupMessage
-              : createPasswordResetMessage;
-          await sendEmail(createMessage(user.email, url));
+          await sendEmail(
+            createEmailMessage("auth.password-reset", {
+              locale: "en",
+              assetBaseUrl: config.EMAIL_ASSET_BASE_URL,
+              to: user.email,
+              userId: user.id,
+              url,
+            }),
+            { requestId },
+          );
         },
       }),
       // Kept without a provider too: a link issued before the provider was removed still resets
@@ -143,7 +149,19 @@ export function createAuth(
           otpOptions: {
             storeOTP: "hashed",
             sendOTP: async ({ user, otp }) => {
-              await sendEmail(createTwoFactorCodeMessage(user.email, otp));
+              const requestId = tryGetContext<{ Variables: AuthObservationVariables }>()?.get(
+                "requestId",
+              );
+              await sendEmail(
+                createEmailMessage("auth.two-factor-code", {
+                  locale: "en",
+                  assetBaseUrl: config.EMAIL_ASSET_BASE_URL,
+                  to: user.email,
+                  userId: user.id,
+                  code: otp,
+                }),
+                { requestId },
+              );
             },
           },
         }),

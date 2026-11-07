@@ -11,6 +11,7 @@ import { createDb } from "#/infra/db/db.factory.ts";
 import { createEmailSender } from "#/infra/email/email-sender.factory.ts";
 import type { Logger } from "#/infra/log/logger.factory.ts";
 import { recordSecurityAudit } from "#/modules/audit-log/services/security-audit.service.ts";
+import { createEmailSendRecorder } from "#/modules/email/factories/email-send-recorder.factory.ts";
 import type { orpcRouter } from "#/modules/orpc.router.ts";
 
 export const TEST_ORIGIN = "http://localhost:3000";
@@ -45,7 +46,7 @@ export function createTestRuntime({
   const auth = createAuth(
     db,
     config,
-    mailLog && createEmailSender(config, mailLog),
+    mailLog && createEmailSender(config, mailLog, createEmailSendRecorder(db, config.APP_COMMIT)),
     (request, event) => recordSecurityAudit(db, request, event),
   );
   const bindings = { config, db, auth, runtime: "node" as const };

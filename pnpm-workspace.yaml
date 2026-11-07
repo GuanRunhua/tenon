@@ -78,6 +78,7 @@ minimumReleaseAgeExclude:
 overrides:
   vite@*: "catalog:"
   vitest@*: "catalog:"
+  "resend>@react-email/render": "-"
 peerDependencyRules:
   allowAny:
     - vite
@@ -85,3 +86,6 @@ peerDependencyRules:
   allowedVersions:
     vite: "*"
     vitest: "*"
+hoistPattern:
+  - "*"
+  - "!@react-email/*"

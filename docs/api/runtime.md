@@ -14,7 +14,11 @@ The [seed entry](../../apps/api/src/seed-super-admin.ts) is a Node-only command 
 
 [The configuration schema](../../apps/api/src/infra/config/schemas/config.schema.ts) validates the PostgreSQL URL, HTTP(S) public origin, authentication secret of at least 32 characters, trusted IP header, version and commit. Log level defaults to `info`. Workers obtain the database URL from the Hyperdrive binding.
 
-`APP_ENV` names the environment, `development`, `test` or `production`, and defaults to `production`. `EMAIL_PROVIDER` selects the email provider. The only one, `log`, writes every message, reset links and second-factor codes included, to the log, so validation rejects it when `APP_ENV` is `production` or unset. With `EMAIL_PROVIDER` unset there is no provider: password reset and email second-factor codes are unavailable; `account.signInOptions` reports `canResetPassword` and `canUseEmailCode`. Changing to a real provider requires no two-factor caller change.
+`APP_ENV` names the environment, `development`, `test` or `production`, and defaults to `production`. `EMAIL_PROVIDER` selects `log` or `resend`. `log` writes message text, reset links and second-factor codes included, so validation rejects it when `APP_ENV` is `production` or unset. `resend` requires `RESEND_API_KEY` and `EMAIL_FROM`; a display-name sender such as `Tenon <no-reply@example.com>` is supported. Workers receive the API key as a secret binding. With `EMAIL_PROVIDER` unset there is no provider: password reset and email second-factor codes are unavailable; `account.signInOptions` reports `canResetPassword` and `canUseEmailCode`.
+
+Keep `RESEND_DEBUG` unset, because enabling it makes the Resend SDK print raw provider errors to the console outside Tenon logging.
+
+`EMAIL_ASSET_BASE_URL` optionally sets the HTTP(S) base URL of email images and defaults to the `BETTER_AUTH_URL` origin. Trailing slashes are removed before template image paths are appended; configured prefix paths are retained. Empty values for the optional email settings are treated as unset. The configuration result narrows Resend to a required key and sender, so providers consume validated settings without repeating those checks.
 
 Keep the trusted IP header aligned with the deployment: `cf-connecting-ip` on Cloudflare, or the header set by Caddy on the VPS. The [deployment guide](../../deploy/README.md) covers proxy and binding setup.
 

@@ -20,10 +20,13 @@ import { createAuth } from "./auth.factory.ts";
 let runtime: ReturnType<typeof createTestRuntime>;
 let mailRuntime: ReturnType<typeof createTestRuntime>;
 
-type MailLine = { msg: string; to?: unknown; subject?: unknown; text?: unknown };
+type MailLine = { msg: string; requestId?: unknown; text?: unknown };
 const mailLines: MailLine[] = [];
 const mailLog: Logger = {
-  child: () => mailLog,
+  child: (context) => ({
+    ...mailLog,
+    info: (msg, fields) => mailLines.push({ ...fields, ...context, msg }),
+  }),
   error: () => {},
   warn: () => {},
   info: (msg, fields) => {
@@ -154,18 +157,25 @@ function signIn(email: string, password: string) {
   );
 }
 
+const resetRequestIds = new Map<string, string[]>();
+
 function requestPasswordReset(email: string, target = mailRuntime) {
+  const requestId = crypto.randomUUID();
+  resetRequestIds.set(email, [...(resetRequestIds.get(email) ?? []), requestId]);
   return target.request(
     createAuthRequest(
       "/api/auth/request-password-reset",
       { email, redirectTo: "/reset-password" },
-      { "x-real-ip": nextIp() },
+      { "x-real-ip": nextIp(), "x-request-id": requestId },
     ),
   );
 }
 
 function getMailTo(email: string) {
-  return mailLines.filter((line) => line.to === email);
+  return mailLines.filter(
+    (line) =>
+      line.msg === "Email message" && resetRequestIds.get(email)?.includes(String(line.requestId)),
+  );
 }
 
 async function countSessions(userId: string) {
@@ -341,13 +351,26 @@ it("mails a working reset link that sets the password, revokes sessions and clea
   expect(expiresAt).toBeLessThanOrEqual(requestedUntil + 3_600_000);
   const sent = getMailTo(account.email);
   expect(sent).toHaveLength(1);
+  const records = await mailRuntime.db.query.emailMessages.findMany({
+    where: { userId: account.id, templateKey: "auth.password-reset" },
+  });
+  expect(records).toHaveLength(1);
+  expect(records[0]).toMatchObject({
+    recipient: account.email,
+    locale: "en",
+    status: "sent",
+    attempts: 1,
+    requestId: requested.headers.get("x-request-id"),
+    commitHash: "test",
+  });
+  expect(sent[0]?.requestId).toBe(requested.headers.get("x-request-id"));
   const text = sent[0]?.text;
   if (typeof text !== "string") {
     throw new Error("Expected a logged message body");
   }
-  expect(sent[0]?.msg).toBe("Mail message");
-  expect(sent[0]?.subject).toBe("Set your Tenon password");
-  expect(text.includes("within one hour")).toBe(true);
+  expect(sent[0]?.msg).toBe("Email message");
+  expect(text).toContain("RESET YOUR PASSWORD");
+  expect(text.includes("expires in one hour")).toBe(true);
   expect(text.includes(account.password)).toBe(false);
   const link = /https?:\/\/\S+/.exec(text)?.[0];
   if (!link) {
@@ -391,13 +414,13 @@ it("mails a working reset link that sets the password, revokes sessions and clea
   await expect(reused.json()).resolves.toMatchObject({ code: "INVALID_TOKEN" });
 });
 
-it("keeps the reset-password mail copy for accounts that have completed setup", async () => {
+it("uses password-reset copy for accounts that have completed setup", async () => {
   const account = await createAccount();
   const response = await requestPasswordReset(account.email);
   expect(response.status).toBe(200);
   const sent = getMailTo(account.email);
   expect(sent).toHaveLength(1);
-  expect(sent[0]?.subject).toBe("Reset your password");
+  expect(sent[0]?.text).toContain("RESET YOUR PASSWORD");
 });
 
 it("answers reset requests for disabled and soft-deleted accounts like any other, without mail", async () => {

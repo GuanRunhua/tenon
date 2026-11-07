@@ -5,7 +5,8 @@
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
   "vars": {
-    // Configure release origin/version/commit explicitly, and the secret as a Worker secret.
+    // Configure release origin/version/commit and email settings explicitly.
+    // BETTER_AUTH_SECRET and RESEND_API_KEY belong in Worker secrets, never vars.
     // Local development values belong in .dev.vars.
     "TRUSTED_IP_HEADER": "cf-connecting-ip",
     "LOG_LEVEL": "info",

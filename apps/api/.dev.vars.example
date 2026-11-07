@@ -3,6 +3,11 @@ BETTER_AUTH_SECRET=
 BETTER_AUTH_URL=http://localhost:16000
 APP_VERSION=0.0.0
 APP_COMMIT=development
-# Defaults to production when unset; the log mail provider is rejected there.
+# Defaults to production when unset; the log email provider is rejected there.
 APP_ENV=development
 EMAIL_PROVIDER=log
+# Use a Worker secret for RESEND_API_KEY in a real deployment.
+RESEND_API_KEY=
+EMAIL_FROM=
+# Defaults to the BETTER_AUTH_URL origin.
+EMAIL_ASSET_BASE_URL=

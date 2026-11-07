@@ -23,9 +23,12 @@ import { createTotpCode } from "#test/two-factor.ts";
 
 let runtime: ReturnType<typeof createTestRuntime>;
 let withoutMail: ReturnType<typeof createTestRuntime>;
-const messages: { to?: unknown; text?: unknown }[] = [];
+const messages: { requestId?: unknown; text?: unknown }[] = [];
 const mailLog: Logger = {
-  child: () => mailLog,
+  child: (context) => ({
+    ...mailLog,
+    info: (_message, fields) => messages.push({ ...fields, ...context }),
+  }),
   error: () => {},
   warn: () => {},
   debug: () => {},
@@ -68,8 +71,16 @@ async function account() {
   expect(response.status).toBe(200);
   return { userId: user.id, email, password, cookie: getSessionCookie(response) };
 }
-function emailCode(email: string) {
-  const message = messages.findLast((message) => message.to === email);
+async function emailCode(email: string) {
+  const deliveries = await runtime.db.query.emailMessages.findMany({
+    columns: { requestId: true },
+    where: { recipient: email, templateKey: "auth.two-factor-code" },
+  });
+  const message = messages.findLast(
+    (message) =>
+      typeof message.text === "string" &&
+      deliveries.some((delivery) => delivery.requestId === message.requestId),
+  );
   const code = typeof message?.text === "string" ? message.text.match(/\b\d{6}\b/)?.[0] : undefined;
   if (!code) {
     throw new Error("Missing emailed code");
@@ -94,7 +105,7 @@ it("rejects enabling an active email-only account without replacing credentials 
   expect((await request("/two-factor/send-otp", {}, owner.cookie)).status).toBe(200);
   const proof = await request(
     "/two-factor/verify-otp",
-    { code: emailCode(owner.email) },
+    { code: await emailCode(owner.email) },
     owner.cookie,
   );
   expect(proof.status).toBe(200);
@@ -269,7 +280,7 @@ it("enrols email alone with hashed delivery, enables an authenticator later with
   const data = await enable(owner);
   const sent = await request("/two-factor/send-otp", {}, owner.cookie);
   expect(sent.status).toBe(200);
-  const code = emailCode(owner.email);
+  const code = await emailCode(owner.email);
   const stored = await runtime.db.query.verifications.findMany({
     where: { RAW: (table) => like(table.identifier, `2fa-otp-${owner.userId}!%`) },
   });
@@ -297,7 +308,7 @@ it("enrols email alone with hashed delivery, enables an authenticator later with
   expect((await request("/two-factor/send-otp", {}, challengeCookie)).status).toBe(200);
   const completed = await request(
     "/two-factor/verify-otp",
-    { code: emailCode(owner.email) },
+    { code: await emailCode(owner.email) },
     challengeCookie,
   );
   expect(completed.status).toBe(200);
@@ -411,7 +422,7 @@ it("preserves completed authenticator addition when its best-effort audit cannot
   expect((await request("/two-factor/send-otp", {}, owner.cookie)).status).toBe(200);
   const proof = await request(
     "/two-factor/verify-otp",
-    { code: emailCode(owner.email) },
+    { code: await emailCode(owner.email) },
     owner.cookie,
   );
   const cookie = getSessionCookie(proof);
@@ -469,7 +480,7 @@ it("rejects unconfirmed email setup, stale verification, trusted devices, and ab
   await enable(owner);
   expect((await request("/two-factor/send-otp", {}, owner.cookie, withoutMail)).status).toBe(400);
   expect((await request("/two-factor/send-otp", {}, owner.cookie)).status).toBe(200);
-  const code = emailCode(owner.email);
+  const code = await emailCode(owner.email);
   await runtime.db.delete(twoFactors).where(eq(twoFactors.userId, owner.userId));
   expect((await request("/two-factor/verify-otp", { code }, owner.cookie)).status).toBe(400);
   expect(
@@ -535,7 +546,7 @@ it("clears factors, sessions and pending challenge codes atomically during admin
   });
   const challengeCookie = getSessionCookie(challenge);
   expect((await request("/two-factor/send-otp", {}, challengeCookie)).status).toBe(200);
-  const code = emailCode(owner.email);
+  const code = await emailCode(owner.email);
   const admin = await account();
   await runtime.db.update(users).set({ isSuperAdmin: true }).where(eq(users.id, admin.userId));
   const client = createRpcClient(runtime.request, { cookie: admin.cookie });
@@ -772,7 +783,7 @@ it.each(["session", "sign-in"] as const)(
       const sent = await request("/two-factor/send-otp", {}, cookie);
       const proof = await request(
         "/two-factor/verify-otp",
-        { code: emailCode(owner.email) },
+        { code: await emailCode(owner.email) },
         cookie,
       );
       if (sent.status !== 200 || proof.status !== 200) {
@@ -809,7 +820,7 @@ it.each(["session", "sign-in"] as const)(
     const sessionCount = await runtime.db.$count(sessions, eq(sessions.userId, owner.userId));
     const eventCount = await runtime.db.$count(auditLogs, eq(auditLogs.targetId, owner.userId));
     // Without the provider, the native default is plain storage; a stored hash must never become a code.
-    for (const code of [storedHash, emailCode(owner.email)]) {
+    for (const code of [storedHash, await emailCode(owner.email)]) {
       const rejected = await request("/two-factor/verify-otp", { code }, cookie, withoutMail);
       expect(rejected.status).toBe(400);
       expect(await rejected.json()).toMatchObject({ code: "OTP_NOT_CONFIGURED" });
@@ -832,7 +843,7 @@ it("rejects expired email codes, expired challenges and malformed challenge cook
   const owner = await account();
   await enable(owner);
   expect((await request("/two-factor/send-otp", {}, owner.cookie)).status).toBe(200);
-  const enrolmentCode = emailCode(owner.email);
+  const enrolmentCode = await emailCode(owner.email);
   await runtime.db
     .update(verifications)
     .set({ expiresAt: new Date(0) })
@@ -850,7 +861,7 @@ it("rejects expired email codes, expired challenges and malformed challenge cook
   expect((await request("/two-factor/send-otp", {}, owner.cookie)).status).toBe(200);
   const proof = await request(
     "/two-factor/verify-otp",
-    { code: emailCode(owner.email) },
+    { code: await emailCode(owner.email) },
     owner.cookie,
   );
   expect(proof.status).toBe(200);
@@ -869,7 +880,7 @@ it("rejects expired email codes, expired challenges and malformed challenge cook
     throw new Error("Missing factor challenge");
   }
   expect((await request("/two-factor/send-otp", {}, cookie)).status).toBe(200);
-  const expiredCode = emailCode(owner.email);
+  const expiredCode = await emailCode(owner.email);
   await runtime.db
     .update(verifications)
     .set({ expiresAt: new Date(0) })
@@ -879,7 +890,7 @@ it("rejects expired email codes, expired challenges and malformed challenge cook
   expect(await expiredOtp.json()).toMatchObject({ code: "OTP_HAS_EXPIRED" });
   expect(expiredOtp.headers.getSetCookie()).toStrictEqual([]);
   expect((await request("/two-factor/send-otp", {}, cookie)).status).toBe(200);
-  const freshCode = emailCode(owner.email);
+  const freshCode = await emailCode(owner.email);
   await runtime.db
     .update(verifications)
     .set({ expiresAt: new Date(0) })
