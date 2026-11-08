@@ -13,8 +13,9 @@ beforeEach(async () => {
   await page.viewport(900, 900);
 });
 
-function controlLabels() {
-  return [...document.querySelectorAll('[role="group"] label')].map((label) => label.textContent);
+// A setting's Select, named by its label.
+function setting(label: string) {
+  return page.getByRole("group").getByRole("combobox", { name: label, exact: true });
 }
 
 afterEach(() => {
@@ -39,15 +40,15 @@ const CONFIG = {
 it("offers each stage only its own settings beside the shared ones, showing an explicit false as Off", async () => {
   expect(STAGE_SETTINGS).toHaveLength(5);
   const offered = () =>
-    STAGE_SETTINGS.filter(({ label }) =>
-      controlLabels().includes(i18n.t(`demo:formDemo.${label}`)),
-    ).map(({ label }) => label);
+    STAGE_SETTINGS.filter(({ label }) => setting(i18n.t(`demo:formDemo.${label}`)).query()).map(
+      ({ label }) => label,
+    );
   const screen = await render(
     <I18nextProvider i18n={i18n}>
       <FormConfigPanel config={CONFIG} onChange={() => undefined} hasSelectSettings={false} />
     </I18nextProvider>,
   );
-  expect(controlLabels()).toContain(i18n.t("demo:formDemo.description"));
+  await expect.element(setting(i18n.t("demo:formDemo.description"))).toBeInTheDocument();
   expect(offered()).toStrictEqual([]);
   for (const stage of STAGE_SETTINGS) {
     await screen.rerender(
@@ -62,10 +63,7 @@ it("offers each stage only its own settings beside the shared ones, showing an e
     );
     expect(offered()).toStrictEqual([stage.label]);
   }
-  const label = [...document.querySelectorAll("label")].find(
-    (element) => element.textContent === i18n.t("demo:formDemo.cascaderSearch"),
-  );
-  expect(document.getElementById(label?.htmlFor ?? "")?.textContent).toBe(
+  expect(setting(i18n.t("demo:formDemo.cascaderSearch")).element().textContent).toBe(
     i18n.t("common:settings.off"),
   );
 });

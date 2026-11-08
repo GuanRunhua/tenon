@@ -60,6 +60,9 @@ export default defineConfig(({ mode }) => {
             name: "browser",
             include: [BROWSER_TESTS],
             setupFiles: ["src/styles.css"],
+            // `expect.poll` and `expect.element` wait up to 5s, like a user action: a first render
+            // on a loaded machine can exceed the 1s default (D-704).
+            expect: { poll: { timeout: 5000 } },
             browser: {
               enabled: true,
               // A user action on a missing or hidden element fails after 5s instead of waiting

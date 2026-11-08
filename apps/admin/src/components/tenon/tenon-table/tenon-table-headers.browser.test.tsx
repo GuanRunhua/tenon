@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
+import { centre, mouse } from "#test/pointer.ts";
 import {
-  centre,
   cleanupCard,
   COLUMN_HELPER,
   COLUMNS,
@@ -11,7 +11,6 @@ import {
   filtersPanel,
   filtersToggle,
   mountCard,
-  mouse,
   openFilters,
   PAGE,
   selectColumnOption,

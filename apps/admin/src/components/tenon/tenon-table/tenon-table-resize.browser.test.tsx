@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
+import { centre, stopTouchEmulation, touch } from "#test/pointer.ts";
 import {
-  centre,
   cleanupCard,
   COLUMN_HELPER,
   dragHandle,
@@ -10,9 +10,7 @@ import {
   mountCard,
   resizeHandle,
   setUpCard,
-  stopTouchEmulation,
   table,
-  touch,
 } from "#test/tenon-table.tsx";
 
 import type { TenonTableSettings } from "./tenon-table.tsx";

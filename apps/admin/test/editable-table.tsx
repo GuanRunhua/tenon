@@ -562,12 +562,13 @@ export function editButton(id = "a", parent?: Locator) {
   }
   return page.elementLocator(value);
 }
-// The native input a visible label names, such as "a Budget".
+// The native input a visible label names, such as "a Budget". The label text starts with the name;
+// the textbox role skips the DatePicker's input group, which carries the same label.
 export function namedInput(name: string): HTMLInputElement {
-  const label = [...document.querySelectorAll("label")].find((element) =>
-    element.textContent?.trim().startsWith(name),
-  );
-  const element = label?.htmlFor ? document.getElementById(label.htmlFor) : undefined;
+  const element = page
+    .getByLabelText(new RegExp(`^${name}`))
+    .and(page.getByRole("textbox"))
+    .element();
   if (!(element instanceof HTMLInputElement)) {
     throw new Error(`Missing input ${name}`);
   }

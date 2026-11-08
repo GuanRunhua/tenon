@@ -14,7 +14,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { expect, vi } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import type { Locator } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 import { z } from "zod";
@@ -32,6 +32,7 @@ import type { TableConfig } from "#/components/tenon/tenon-table/types/table-con
 import type { EnumOptions } from "#/components/tenon/tenon-value/types/tenon-value.types.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
+import { centre, mouse } from "#test/pointer.ts";
 import { createSearchConfig, VALUE_TYPES } from "@tenon/contracts";
 
 // The public TenonTable tests (columns, resizing, headers, settings, loading, filters and toolbar)
@@ -349,48 +350,6 @@ export async function selectColumnOption(label: string, valueLabel: string) {
   await expect.element(menu).not.toBeInTheDocument();
 }
 
-// CDP takes page coordinates, so the test frame's offset and scale are added to a frame point.
-function framePoint(x: number, y: number) {
-  const frame = window.frameElement?.getBoundingClientRect();
-  const scale = frame ? frame.width / window.innerWidth : 1;
-  return { x: (frame?.left ?? 0) + x * scale, y: (frame?.top ?? 0) + y * scale };
-}
-// The centre of a control in frame coordinates.
-export function centre(locator: Locator | Element) {
-  const element = locator instanceof Element ? locator : locator.element();
-  const box = element.getBoundingClientRect();
-  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
-}
-// A real mouse, driven step by step so a test can act between press, moves and release.
-export async function mouse(
-  type: "mousePressed" | "mouseMoved" | "mouseReleased",
-  x: number,
-  y: number,
-  clickCount = 1,
-) {
-  await cdp().send("Input.dispatchMouseEvent", {
-    type,
-    ...framePoint(x, y),
-    button: "left",
-    buttons: type === "mouseReleased" ? 0 : 1,
-    clickCount: type === "mouseMoved" ? 0 : clickCount,
-  });
-}
-// A real finger through Chromium's touch emulation; an empty point list ends or cancels it.
-export async function touch(
-  type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel",
-  point?: { x: number; y: number },
-) {
-  const session = cdp();
-  await session.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
-  await session.send("Input.dispatchTouchEvent", {
-    type,
-    touchPoints: point ? [framePoint(point.x, point.y)] : [],
-  });
-}
-export async function stopTouchEmulation() {
-  await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
-}
 // Drag a resize handle by `dx` pixels with a real mouse, releasing after `beforeRelease` runs.
 export async function dragHandle(
   handle: Locator,

@@ -72,6 +72,7 @@ Select one project with `--project <name>`. To debug a browser test with Chromiu
 
 - Admin tests, and therefore root `pnpm check`, need Playwright's Chromium: run `pnpm --filter admin exec playwright install chromium` once per machine and after a `playwright` upgrade. It downloads about 300 MB (Chrome for Testing and its headless shell) into Playwright's per-user cache.
 - The `browser` project loads the Tailwind plugin and `src/styles.css`, so layout, visibility and animation delays are the ones users get. Playwright emulates `reducedMotion: "reduce"`, but `tw-animate-css` animations still run, so wait for the condition after opening or closing a popup. Its `actionTimeout` of 5s makes an action on a missing or hidden element fail then, instead of at the test timeout.
+- The `browser` project's `expect.poll` and `expect.element` also wait up to 5s, instead of Vitest's 1s default. A first render on a loaded machine, such as a root `pnpm check` while another checkout runs tests, can take longer than 1s. A wait for a state that never comes still fails, 5s later.
 - Vite reuses its dependency cache without rescanning. A browser test that first imports a dependency outside the cache makes Vite optimise it mid-run and reload the page; Vitest then fails with "Vite unexpectedly reloaded a test" and names the dependency. Add it to the `browser` project's `optimizeDeps.include`, whose changes also rebuild stale caches.
 - `@vitest/browser-playwright` and `@vitest/coverage-v8` pin the Vitest version that Vite+ bundles; upgrade them together with Vite+.
 

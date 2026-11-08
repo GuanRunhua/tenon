@@ -2,19 +2,16 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import {
-  centre,
   column,
   current,
   MODES,
   mountPreferences,
-  mouse,
   resizeHandle,
   setEditing,
   setUpPreferences,
-  stopTouchEmulation,
   tearDownPreferences,
-  touch,
 } from "#test/data-table-preferences.tsx";
+import { centre, mouse, stopTouchEmulation, touch } from "#test/pointer.ts";
 
 beforeEach(setUpPreferences);
 afterEach(async () => {
