@@ -63,6 +63,16 @@ for (const key of KEYS) {
   }
 }
 
+it("includes the action URL only once in plain text", () => {
+  const url = "https://example.com/reset-password?token=plain-text-check";
+  for (const key of ["auth.password-reset", "user.welcome", "user.password-reset"] as const) {
+    for (const locale of ["en", "zh-CN"] as const) {
+      const { text } = renderEmail(key, { locale, assetBaseUrl: "https://example.com", url });
+      expect(text.split(url)).toHaveLength(2);
+    }
+  }
+});
+
 it("packs no React authoring imports into JavaScript or declarations", async () => {
   const files = await readdir("dist", { recursive: true });
   for (const file of files.filter((name) => /\.(?:[cm]?js|d\.[cm]?ts)$/.test(name))) {

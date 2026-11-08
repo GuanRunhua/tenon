@@ -1,7 +1,8 @@
-import { Button, Text } from "react-email";
 import type { z } from "zod";
 
+import { EmailButton } from "#/components/content/email-button/email-button.tsx";
 import { EmailLayout } from "#/components/layout/email-layout/email-layout.tsx";
+import { EMAIL_PREVIEW_ASSET_BASE_URL } from "#/constants/email-brand.constants.ts";
 import type { emailTemplateVariablesSchemas } from "#/schemas/email-template-variables.schema.ts";
 import type { Locale } from "@tenon/contracts/schemas";
 
@@ -21,6 +22,7 @@ export const authPasswordResetCopy: Record<Locale, typeof en> = {
   },
 };
 
+// Self-service forgot-password email; Better Auth issues the one-hour link.
 export default function AuthPasswordReset({
   locale,
   assetBaseUrl,
@@ -31,16 +33,22 @@ export default function AuthPasswordReset({
 }) {
   const copy = authPasswordResetCopy[locale];
   return (
-    <EmailLayout locale={locale} assetBaseUrl={assetBaseUrl} subject={copy.subject}>
-      <Text>{copy.intro}</Text>
-      <Button href={url}>{copy.action}</Button>
-      <Text>{copy.ignore}</Text>
+    <EmailLayout
+      locale={locale}
+      assetBaseUrl={assetBaseUrl}
+      subject={copy.subject}
+      intro={copy.intro}
+      notice={copy.ignore}
+    >
+      <EmailButton href={url} locale={locale}>
+        {copy.action}
+      </EmailButton>
     </EmailLayout>
   );
 }
 
 AuthPasswordReset.PreviewProps = {
   locale: "zh-CN",
-  assetBaseUrl: "https://example.com",
+  assetBaseUrl: EMAIL_PREVIEW_ASSET_BASE_URL,
   url: "https://example.com/reset-password?token=preview",
 } satisfies Parameters<typeof AuthPasswordReset>[0];
