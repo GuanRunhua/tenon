@@ -5,16 +5,16 @@ import { render as renderComponent } from "vitest-browser-react";
 import type { RenderResult } from "vitest-browser-react";
 
 import type {
-  TenonFormUploadAttachment as UploadAttachment,
-  TenonFormUploadAdapter as UploadAdapter,
+  TenonFormUploadAttachment,
+  TenonFormUploadAdapter,
 } from "../../../types/tenon-form-upload.types.ts";
 import { createUploadQueue, isAttachment } from "./upload-queue.util.ts";
-type Attachment = UploadAttachment & { kept: string };
+type Attachment = TenonFormUploadAttachment & { kept: string };
 const existing: Attachment = { id: "old", originalName: "old.pdf", url: "/old", kept: "extension" };
 const initial: { files: unknown[] } = { files: [existing] };
 let screen: RenderResult | undefined;
 let queue: ReturnType<typeof createUploadQueue<Attachment>>;
-let read: () => UploadAttachment[];
+let read: () => TenonFormUploadAttachment[];
 let writes: unknown[][];
 type Request = {
   name: string;
@@ -25,7 +25,7 @@ type Request = {
   adapter: string;
 };
 let requests: Request[];
-function adapter(name: string): UploadAdapter<Attachment> {
+function adapter(name: string): TenonFormUploadAdapter<Attachment> {
   return (file, { signal, onProgress }) =>
     new Promise((resolve, reject) => {
       requests.push({

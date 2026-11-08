@@ -13,14 +13,14 @@ import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import type { TenonFormConfig } from "../../hooks/use-tenon-form-config.ts";
 import { useTenonFormFields } from "../../hooks/use-tenon-form-fields.tsx";
 import { TenonForm } from "../../tenon-form.tsx";
-import type { TenonFormRadioGroupOption as RadioOption } from "../../types/tenon-form-fields.types.ts";
+import type { TenonFormRadioGroupOption } from "../../types/tenon-form-fields.types.ts";
 import { TenonFormConfigProvider } from "../tenon-form-config-provider/tenon-form-config-provider.tsx";
 import { checkRadioOptions } from "./tenon-form-radio-group.tsx";
 
 type Value = string | number | boolean | null | undefined;
 type Model = { choice: Value; untouched: string };
 const defaults: Model = { choice: undefined, untouched: "kept" };
-const defaultOptions: readonly RadioOption<NonNullable<Value>>[] = [
+const defaultOptions: readonly TenonFormRadioGroupOption<NonNullable<Value>>[] = [
   { value: 0, label: "Zero" },
   { value: false, label: <b>False label</b> },
   { value: "", label: "Empty string" },
@@ -54,7 +54,7 @@ function Harness({
   providerConfig = {},
   formConfig = {},
 }: {
-  options?: readonly RadioOption<NonNullable<Value>>[];
+  options?: readonly TenonFormRadioGroupOption<NonNullable<Value>>[];
   optionStyle?: "radio" | "segment";
   providerConfig?: TenonFormConfig;
   formConfig?: TenonFormConfig;

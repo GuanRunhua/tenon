@@ -2,14 +2,14 @@ import { useForm } from "@tanstack/react-form";
 import { expect, it } from "vite-plus/test";
 import { z } from "zod";
 
-import type { TenonFormUploadAttachment as UploadAttachment } from "../types/tenon-form-upload.types.ts";
+import type { TenonFormUploadAttachment } from "../types/tenon-form-upload.types.ts";
 import { useTenonFormFields } from "./use-tenon-form-fields.tsx";
-type ContractFile = UploadAttachment & {
+type ContractFile = TenonFormUploadAttachment & {
   checksum: string;
   scope: "invoice";
   nested: { kept: boolean };
 };
-type ImageFile = UploadAttachment & { scope: "image"; width: number };
+type ImageFile = TenonFormUploadAttachment & { scope: "image"; width: number };
 type Model = {
   single: ContractFile | null;
   required: ContractFile;

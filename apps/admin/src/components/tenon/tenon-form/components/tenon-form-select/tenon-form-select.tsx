@@ -5,7 +5,7 @@ import { cn } from "cn";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type {
   CSSProperties,
-  FocusEvent as ReactFocusEvent,
+  FocusEvent,
   KeyboardEvent as ReactKeyboardEvent,
   ReactNode,
 } from "react";
@@ -449,7 +449,7 @@ function SelectCombobox<
     onMouseDown: textSelection.onMouseDown,
     onFocus: textSelection.onFocus,
     onClick: textSelection.onClick,
-    onBlur: (event: ReactFocusEvent<HTMLInputElement>) => {
+    onBlur: (event: FocusEvent<HTMLInputElement>) => {
       textSelection.onBlur(event);
       field.handleBlur();
     },

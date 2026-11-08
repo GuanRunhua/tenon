@@ -1,4 +1,4 @@
-import type { Switch as SwitchPrimitive } from "@base-ui/react/switch";
+import type { Switch } from "@base-ui/react/switch";
 import { useForm } from "@tanstack/react-form";
 import { createRef, useEffect } from "react";
 import type { ReactNode } from "react";
@@ -131,7 +131,7 @@ it("honours a caller cancellation and forwards ref, class name and blur over an 
     className: "caller-class",
     ref,
     onBlur,
-    onCheckedChange: (checked: boolean, eventDetails: SwitchPrimitive.Root.ChangeEventDetails) => {
+    onCheckedChange: (checked: boolean, eventDetails: Switch.Root.ChangeEventDetails) => {
       calls.push(checked);
       eventDetails.cancel();
     },

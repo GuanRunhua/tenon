@@ -1,4 +1,4 @@
-import { Button as ButtonPrimitive } from "@base-ui/react/button";
+import { Button } from "@base-ui/react/button";
 import { RiCloseLine, RiHome4Line } from "@remixicon/react";
 import { AnimatePresence, m, PresenceContext, useIsPresent } from "motion/react";
 import type { KeyboardEvent } from "react";
@@ -239,7 +239,7 @@ export function TabItem({
           >
             <TooltipTrigger
               ref={activateRef}
-              render={<ButtonPrimitive type="button" />}
+              render={<Button type="button" />}
               className="page-tab-activate"
               data-tab-activate=""
               aria-current={isActive ? "page" : undefined}
@@ -269,7 +269,7 @@ export function TabItem({
             <TooltipContent className="motion-reduce:animate-none">{title}</TooltipContent>
           </Tooltip>
           {!isHome && (
-            <ButtonPrimitive
+            <Button
               ref={closeRef}
               type="button"
               className="page-tab-close"
@@ -281,7 +281,7 @@ export function TabItem({
               }}
             >
               <RiCloseLine aria-hidden="true" className="size-4" />
-            </ButtonPrimitive>
+            </Button>
           )}
         </div>
       </ContextMenuTrigger>

@@ -16,7 +16,7 @@ import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-s
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { roleTableConfig } from "#/routes/_app/-instances/role-table-config.instance.ts";
 import type { RoleOperation } from "#/routes/_app/roles/-utils/role-menu-items.util.ts";
-import { Route as RolesRoute } from "#/routes/_app/roles/index.tsx";
+import { Route } from "#/routes/_app/roles/index.tsx";
 import { roleSearchConfig } from "@tenon/contracts";
 import type { Role } from "@tenon/contracts";
 import { defineAbilityFor } from "@tenon/contracts/permissions";
@@ -201,7 +201,7 @@ async function renderRolesPage(permissions: readonly Permission[]) {
   await i18n.loadNamespaces(["role", "user"]);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   cache = queryClient;
-  const pageComponent = RolesRoute.options.component;
+  const pageComponent = Route.options.component;
   if (!pageComponent) {
     throw new Error("Expected the Roles page component");
   }
@@ -218,7 +218,7 @@ async function renderRolesPage(permissions: readonly Permission[]) {
   const roles = createRoute({
     getParentRoute: () => app,
     path: "roles",
-    validateSearch: RolesRoute.options.validateSearch,
+    validateSearch: Route.options.validateSearch,
     component: pageComponent,
   });
   const auditLogs = createRoute({

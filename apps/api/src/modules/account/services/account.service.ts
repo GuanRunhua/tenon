@@ -17,7 +17,7 @@ import { loadActorPermissions } from "#/infra/auth/utils/permission.util.ts";
 import {
   listOwnSessions,
   revokeOwnSession,
-  revokeOtherSessions as revokeStoredOtherSessions,
+  revokeOtherSessions,
 } from "#/infra/auth/utils/session.util.ts";
 import { loadTwoFactorStatus } from "#/infra/auth/utils/two-factor.util.ts";
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
@@ -354,7 +354,7 @@ export async function revokeOtherAccountSessions(
       return {
         result: undefined,
         changes: {},
-        details: await revokeStoredOtherSessions(tx, actor.id, caller.currentSessionId),
+        details: await revokeOtherSessions(tx, actor.id, caller.currentSessionId),
       };
     },
   );

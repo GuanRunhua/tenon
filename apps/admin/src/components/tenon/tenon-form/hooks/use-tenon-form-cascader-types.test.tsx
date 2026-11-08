@@ -2,7 +2,7 @@ import { useForm } from "@tanstack/react-form";
 import { expect, it } from "vite-plus/test";
 import { z } from "zod";
 
-import type { TenonFormCascaderOption as CascaderOption } from "../types/tenon-form-cascader.types.ts";
+import type { TenonFormCascaderOption } from "../types/tenon-form-cascader.types.ts";
 import { useTenonFormFields } from "./use-tenon-form-fields.tsx";
 type Leaf = "a" | "b";
 type Model = {
@@ -48,13 +48,13 @@ const apiChildren: { value: Leaf; label: string; children?: { value: Leaf; label
 ];
 const safeApiTree = [
   { value: "b", label: "API parent or leaf", children: apiChildren },
-] satisfies CascaderOption<Leaf>[];
+] satisfies TenonFormCascaderOption<Leaf>[];
 const unsafeApiTree = [{ value: "outside", label: "Possibly empty", children: apiChildren }];
 const provenNonemptyApiTree: readonly [
   {
     value: "parent";
     label: string;
-    children: readonly [CascaderOption<Leaf>, ...CascaderOption<Leaf>[]];
+    children: readonly [TenonFormCascaderOption<Leaf>, ...TenonFormCascaderOption<Leaf>[]];
   },
 ] = [{ value: "parent", label: "Parent", children: [{ value: "a", label: "A" }] }];
 

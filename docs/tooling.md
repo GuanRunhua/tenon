@@ -39,6 +39,8 @@ Read before changing dependencies or TypeScript, lint, format or Turbo configura
 - When changing lint policy, probe the root command with a shared-rule violation, a workspace-specific violation and a generated-file case; a clean configuration parse does not prove inheritance.
 - `no-nested-ternary` is an error everywhere except the shadcn-generated `apps/admin/src/components/ui/`, which keeps shadcn's upstream code style so upgrades diff cleanly. Write a multi-way choice as an `if`/`switch` in a small function, a lookup object, or separate JSX conditions.
 
+Renamed imports use the dependency-free [renamed-imports lint plugin](../scripts/renamed-imports.plugin.mjs) to enforce [imports](conventions.md#imports): `tenon-imports/no-renamed-import` reports `import { a as b }` unless the exported name `a` appears elsewhere in the file as a binding or reference; object, class and type member keys, member properties and JSX attribute names do not count. The shadcn-generated `apps/admin/src/components/ui/` is exempt. Root lint runs [actual CLI probes](../scripts/check-renamed-imports.mjs) first.
+
 Route test/spec placement uses the dependency-free [route-tests lint plugin](../scripts/route-tests.plugin.mjs). Under `apps/admin/src/routes/`, test/spec files require a `-`-prefixed filename or ancestor directory. Root lint runs [actual CLI probes](../scripts/check-route-tests.mjs); the configured rule also runs through the existing staged hook. This leaves route-generation configuration unchanged.
 
 ## Commit hook

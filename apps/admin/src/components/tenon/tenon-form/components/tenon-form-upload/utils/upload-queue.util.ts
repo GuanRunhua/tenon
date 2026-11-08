@@ -1,6 +1,6 @@
 import type {
-  TenonFormUploadAttachment as UploadAttachment,
-  TenonFormUploadAdapter as UploadAdapter,
+  TenonFormUploadAttachment,
+  TenonFormUploadAdapter,
 } from "../../../types/tenon-form-upload.types.ts";
 
 export type UploadLimits = {
@@ -39,7 +39,7 @@ export function isSafeFileUrl(value: unknown): value is string {
 }
 
 // Runtime base validation deliberately preserves the caller's exact attachment object and extensions.
-export function isAttachment(value: unknown): value is UploadAttachment {
+export function isAttachment(value: unknown): value is TenonFormUploadAttachment {
   if (
     !value ||
     typeof value !== "object" ||
@@ -131,14 +131,14 @@ export function getUploadValueIssue(
 }
 
 // This component-private queue owns temporary attempts; successful values always come from native Form.
-export function createUploadQueue<Attachment extends UploadAttachment>(
+export function createUploadQueue<Attachment extends TenonFormUploadAttachment>(
   binding: {
     read: () => unknown;
     write: (values: unknown[]) => void;
     notify: () => void;
   },
   initial: UploadLimits,
-  initialUpload: UploadAdapter<Attachment>,
+  initialUpload: TenonFormUploadAdapter<Attachment>,
 ) {
   checkUploadLimits(initial);
   let limits = initial;
@@ -290,7 +290,7 @@ export function createUploadQueue<Attachment extends UploadAttachment>(
     // View projection reuses admission ordering without maintaining another committed collection.
     getDisplayOrder: (value: unknown) =>
       isAttachment(value) ? committedOrder.get(value.id) : undefined,
-    configure(next: UploadLimits, adapter: UploadAdapter<Attachment>) {
+    configure(next: UploadLimits, adapter: TenonFormUploadAdapter<Attachment>) {
       checkUploadLimits(next);
       limits = next;
       upload = adapter;

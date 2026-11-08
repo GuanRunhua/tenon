@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import type { TenonFormUploadAttachment as UploadAttachment } from "../../../types/tenon-form-upload.types.ts";
+import type { TenonFormUploadAttachment } from "../../../types/tenon-form-upload.types.ts";
 import {
   createUploadQueue,
   getUploadValueIssue,
@@ -8,7 +8,7 @@ import {
   isSafeFileUrl,
 } from "./upload-queue.util.ts";
 
-const existing: UploadAttachment = { id: "old", originalName: "old.pdf", url: "/old" };
+const existing: TenonFormUploadAttachment = { id: "old", originalName: "old.pdf", url: "/old" };
 
 it("validates unknown base data without deleting malformed or duplicate canonical input", () => {
   for (const value of [
@@ -35,7 +35,7 @@ it("rejects invalid config explicitly", () => {
       createUploadQueue(
         { read: () => [], write: () => {}, notify: () => {} },
         { multiple: true, concurrency },
-        () => new Promise<UploadAttachment>(() => {}),
+        () => new Promise<TenonFormUploadAttachment>(() => {}),
       ),
     ).toThrow("Invalid upload concurrency");
   }

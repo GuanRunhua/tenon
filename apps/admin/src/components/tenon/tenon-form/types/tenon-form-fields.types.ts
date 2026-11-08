@@ -1,4 +1,4 @@
-import type { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
+import type { Combobox } from "@base-ui/react/combobox";
 import type { RadioGroup } from "@base-ui/react/radio-group";
 import type {
   DeepKeys,
@@ -314,7 +314,7 @@ type SelectOwnedControlKey =
   | "required"
   | "children";
 export type SelectControlSlot<Value, Multiple extends boolean> = Omit<
-  ComboboxPrimitive.Root.Props<Value, Multiple>,
+  Combobox.Root.Props<Value, Multiple>,
   SelectOwnedControlKey
 > & { [Key in SelectOwnedControlKey]?: never };
 // Exactly one data owner: a static option array or an API-backed source.

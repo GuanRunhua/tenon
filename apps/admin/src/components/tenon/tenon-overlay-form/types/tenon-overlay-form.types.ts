@@ -1,4 +1,4 @@
-import type { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import type { Dialog } from "@base-ui/react/dialog";
 import type {
   FormAsyncValidateOrFn,
   FormValidateOrFn,
@@ -201,9 +201,9 @@ export type TenonOverlayFormProps<Model, Kind extends TenonOverlayKind> = TenonO
   renderActions?: (actions: TenonOverlayFormActions<NoInfer<Model>>) => ReactNode;
   // Runs field and form-level validation once the fields mount and reveals existing errors.
   revealErrorsOnOpen?: boolean;
-  initialFocus?: DialogPrimitive.Popup.Props["initialFocus"];
+  initialFocus?: Dialog.Popup.Props["initialFocus"];
   // Business return focus; a retired or interrupted interaction never applies it.
-  finalFocus?: DialogPrimitive.Popup.Props["finalFocus"];
+  finalFocus?: Dialog.Popup.Props["finalFocus"];
   className?: string;
   children: ReactNode;
 };

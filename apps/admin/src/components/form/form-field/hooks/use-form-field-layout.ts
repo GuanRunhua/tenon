@@ -1,4 +1,4 @@
-import type { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
+import type { Tooltip } from "@base-ui/react/tooltip";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,7 +17,7 @@ export function useFormFieldLayout(
   const { t } = useTranslation(["common"]);
   const root = useRef<HTMLDivElement>(null);
   const labelText = useRef<HTMLSpanElement>(null);
-  const tooltipActions = useRef<TooltipPrimitive.Root.Actions>(null);
+  const tooltipActions = useRef<Tooltip.Root.Actions>(null);
   const [geometry, setGeometry] = useState({
     isStacked: false,
     isCoarse: false,

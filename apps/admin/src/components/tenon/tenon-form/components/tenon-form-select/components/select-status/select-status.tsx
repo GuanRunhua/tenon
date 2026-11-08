@@ -1,4 +1,4 @@
-import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
+import { Combobox } from "@base-ui/react/combobox";
 import { RiErrorWarningLine } from "@remixicon/react";
 import { cn } from "cn";
 import { useTranslation } from "react-i18next";
@@ -50,7 +50,7 @@ export function SelectStatus({ status, hasSearch, isRetrying, placement }: Selec
   const isImmediate = isRetrying || (isBlockStart && hasSearch);
   return (
     <>
-      <ComboboxPrimitive.Status
+      <Combobox.Status
         className={cn(
           "flex items-center gap-2 px-2.5 py-1.5 text-sm text-muted-foreground empty:hidden",
           !isBlockStart && "border-t",
@@ -64,7 +64,7 @@ export function SelectStatus({ status, hasSearch, isRetrying, placement }: Selec
             {text}
           </>
         )}
-      </ComboboxPrimitive.Status>
+      </Combobox.Status>
       {isBlockStart && (
         <ComboboxEmpty
           className={cn("justify-start px-2.5 text-start", status !== "empty" && "py-0")}

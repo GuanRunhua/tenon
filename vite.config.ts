@@ -37,6 +37,7 @@ export default defineConfig({
       "no-var": "error",
       "prefer-const": "error",
       "no-nested-ternary": "error",
+      "tenon-imports/no-renamed-import": "error",
       "no-unused-vars": [
         "error",
         {
@@ -162,6 +163,7 @@ export default defineConfig({
         files: ["apps/admin/src/components/ui/**"],
         rules: {
           "no-nested-ternary": "off",
+          "tenon-imports/no-renamed-import": "off",
         },
       },
       {
@@ -372,6 +374,10 @@ export default defineConfig({
       {
         name: "tenon-component-imports",
         specifier: "./scripts/component-imports.plugin.mjs",
+      },
+      {
+        name: "tenon-imports",
+        specifier: "./scripts/renamed-imports.plugin.mjs",
       },
       {
         name: "vite-plus",

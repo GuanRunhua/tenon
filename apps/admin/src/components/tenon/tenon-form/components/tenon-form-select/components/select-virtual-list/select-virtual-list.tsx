@@ -1,4 +1,4 @@
-import type { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
+import type { Combobox } from "@base-ui/react/combobox";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import type { Range } from "@tanstack/react-virtual";
 import { useImperativeHandle, useRef, useState } from "react";
@@ -23,10 +23,7 @@ export type SelectVirtualRowProps = {
 // How the Select steers its virtual list: Base UI reports each highlight change, and a typed search
 // starts again from the first row.
 export type SelectVirtualListHandle = {
-  highlight: (
-    index: number | undefined,
-    reason: ComboboxPrimitive.Root.HighlightEventReason,
-  ) => void;
+  highlight: (index: number | undefined, reason: Combobox.Root.HighlightEventReason) => void;
   scrollToTop: () => void;
 };
 type SelectVirtualListProps<Row> = {

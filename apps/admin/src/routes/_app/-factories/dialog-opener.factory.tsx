@@ -1,4 +1,4 @@
-import NiceModal, { unregister as unregisterModal } from "@ebay/nice-modal-react";
+import NiceModal, { unregister } from "@ebay/nice-modal-react";
 import type { ReactNode } from "react";
 
 import { DialogOpenerHost } from "#/routes/_app/-components/dialog-opener-host/dialog-opener-host.tsx";
@@ -74,7 +74,7 @@ export function createDialogOpener<Props extends object>(
         isRetired = true;
         ending ??= { isFailure: false, outcome: { reason: "interrupted", result } };
         NiceModal.remove(id);
-        unregisterModal(id);
+        unregister(id);
         removeEntry?.();
         if (ending.isFailure) {
           reject(ending.error);
@@ -127,7 +127,7 @@ export function createDialogOpener<Props extends object>(
         void NiceModal.show(id, { opening });
       } catch (error) {
         removeEntry?.();
-        unregisterModal(id);
+        unregister(id);
         isBusy = false;
         reject(error);
       }
