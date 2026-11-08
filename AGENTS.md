@@ -126,6 +126,7 @@ Run from the repository root, using Node from `.node-version` and pnpm from `pac
 | Build shared packages | `pnpm build:packages` |
 | Verify packed package consumers | `pnpm check:packages` |
 | Typecheck only | `pnpm exec turbo run typecheck` |
+| Lint or format the files changed since `main` | `pnpm lint:changed`, `pnpm format:changed` |
 | Changed tests | `pnpm --filter <admin\|api\|@tenon/contracts\|@tenon/exceptions> exec vp test run --maxWorkers=4 --changed` |
 | Selected test files | `pnpm --filter <admin\|api\|@tenon/contracts\|@tenon/exceptions> exec vp test run --maxWorkers=4 <path-inside-package> [more-paths]` |
 | Generate a migration | `pnpm --filter api db:generate` |

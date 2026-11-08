@@ -41,6 +41,8 @@ Read before changing dependencies or TypeScript, lint, format or Turbo configura
 
 Renamed imports use the dependency-free [renamed-imports lint plugin](../scripts/renamed-imports.plugin.mjs) to enforce [imports](conventions.md#imports): `tenon-imports/no-renamed-import` reports `import { a as b }` unless the exported name `a` appears elsewhere in the file as a binding or reference; object, class and type member keys, member properties and JSX attribute names do not count. The shadcn-generated `apps/admin/src/components/ui/` is exempt. Root lint runs [actual CLI probes](../scripts/check-renamed-imports.mjs) first.
 
+`pnpm lint:changed` and `pnpm format:changed` run `vp lint --deny-warnings` or `vp fmt --write` on the files changed since the branch left `main`, committed, staged, unstaged or untracked ([script](../scripts/run-on-changed.mjs)). They print the file count, so an empty list is visible, and need no shell to split the file list. Use them for the affected-scope checks between commits; root `pnpm check` stays the closeout gate.
+
 Route test/spec placement uses the dependency-free [route-tests lint plugin](../scripts/route-tests.plugin.mjs). Under `apps/admin/src/routes/`, test/spec files require a `-`-prefixed filename or ancestor directory. Root lint runs [actual CLI probes](../scripts/check-route-tests.mjs); the configured rule also runs through the existing staged hook. This leaves route-generation configuration unchanged.
 
 ## Commit hook
