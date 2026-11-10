@@ -28,8 +28,9 @@ export function useUpdateUser() {
     networkMode: "always",
     gcTime: 0,
   });
-  function mutateAsync(input: Input) {
-    return track(orpcClient.user.update(input));
+  // The action owns this key so a manual retry can replay its original result.
+  function mutateAsync(input: Input, idempotencyKey: string) {
+    return track(orpcClient.user.update(input, { context: { idempotencyKey } }));
   }
   return { ...state, mutateAsync };
 }

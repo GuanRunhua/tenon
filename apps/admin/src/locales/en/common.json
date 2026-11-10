@@ -149,9 +149,7 @@
       "deleted": "This record was confirmed deleted. Your draft is read-only; Cancel stays available."
     },
     "overlay": {
-      "reset": "Reset",
-      "dialogWriteUnconfirmed": "This change may already be saved. Close this dialog and check the list before saving again.",
-      "drawerWriteUnconfirmed": "This change may already be saved. Close this panel and check the list before saving again."
+      "reset": "Reset"
     },
     "slider": {
       "invalid": "Enter a finite value on the slider grid, with ordered endpoints.",
@@ -229,11 +227,10 @@
     "setupEmailUnavailable": "Email delivery is unavailable.",
     "timeout": "The request timed out. Try again.",
     "invalidResponse": "The server returned an unexpected response. Try again.",
-    "writeUnconfirmed": "We could not confirm the result. Refresh to check before submitting again.",
+    "writeUnconfirmed": "We could not confirm the result.",
     "completionFailed": "Your change succeeded, but the page could not finish updating. Continue without submitting again.",
     "backgroundRefresh": "This information could not be refreshed. Previously loaded information is still shown.",
     "retryAfter": "Too many attempts. Try again in {{seconds}} seconds.",
-    "listWriteUnconfirmed": "We could not confirm the change. Refresh the list to check.",
     "roleKeyTaken": "This role key is already in use.",
     "roleKeyBelongsToDeletedRole": "This role key belongs to a deleted role.",
     "roleNameTaken": "This role name is already in use.",

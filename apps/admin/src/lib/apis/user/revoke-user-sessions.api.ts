@@ -23,8 +23,9 @@ export function useRevokeUserSessions() {
     networkMode: "always",
     gcTime: 0,
   });
-  function mutateAsync(input: Input) {
-    return track(orpcClient.user.revokeSessions(input));
+  // The action owns this key so a manual retry can replay its original result.
+  function mutateAsync(input: Input, idempotencyKey: string) {
+    return track(orpcClient.user.revokeSessions(input, { context: { idempotencyKey } }));
   }
   return { ...state, mutateAsync };
 }

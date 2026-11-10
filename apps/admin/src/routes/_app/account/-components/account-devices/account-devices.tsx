@@ -20,7 +20,7 @@ import { useGetSessions } from "#/lib/apis/account/get-sessions.api.ts";
 import { useRevokeOtherSessions } from "#/lib/apis/account/revoke-other-sessions.api.ts";
 import { useRevokeSession } from "#/lib/apis/account/revoke-session.api.ts";
 import { message } from "#/lib/instances/message.instance.ts";
-import { getErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
+import { isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { describeUserAgent, getActivityDay } from "#/routes/_app/-utils/user-agent.util.ts";
 import type { AccountSession } from "@tenon/contracts/schemas";
 
@@ -33,10 +33,10 @@ export function AccountDevices() {
   const revokeOthers = useRevokeOtherSessions();
   const [target, setTarget] = useState<AccountSession | "others">();
   const [error, setError] = useState<unknown>();
-  const [isUnconfirmed, setIsUnconfirmed] = useState(false);
   const [hasAcknowledgedWrite, setHasAcknowledgedWrite] = useState(false);
   const cancel = useRef<HTMLButtonElement>(null);
   const submitting = useRef(false);
+  const idempotencyKey = useRef<string | undefined>(undefined);
   const [isPending, setIsPending] = useState(false);
   const mounted = useRef(false);
   useEffect(() => {
@@ -48,7 +48,8 @@ export function AccountDevices() {
   const isAcknowledgedReadFailure = hasAcknowledgedWrite && query.isError;
   const items = query.data?.items ?? [];
   const hasOthers = items.some((item) => !item.isCurrent);
-  const canWrite = !query.isError && !isPending && !isUnconfirmed;
+  const canWrite = !query.isError && !isPending;
+  // A selected target owns its key only across unconfirmed retries in this open confirmation.
   async function confirm() {
     if (!target || submitting.current || !canWrite) {
       return;
@@ -64,11 +65,12 @@ export function AccountDevices() {
     submitting.current = true;
     setIsPending(true);
     setError(undefined);
+    const key = (idempotencyKey.current ??= crypto.randomUUID());
     try {
       if (target === "others") {
-        await revokeOthers.mutateAsync();
+        await revokeOthers.mutateAsync(undefined, key);
       } else {
-        await revoke.mutateAsync({ sessionId: target.id });
+        await revoke.mutateAsync({ sessionId: target.id }, key);
       }
       // The shared message outlives this pane, so an acknowledged sign-out is confirmed after leaving.
       message.success(
@@ -82,9 +84,11 @@ export function AccountDevices() {
       setHasAcknowledgedWrite(true);
       setTarget(undefined);
     } catch (failure) {
+      if (!isUnconfirmedWrite(failure)) {
+        idempotencyKey.current = undefined;
+      }
       if (mounted.current) {
         setError(failure);
-        setIsUnconfirmed(isUnconfirmedWrite(failure));
       }
     } finally {
       submitting.current = false;
@@ -106,7 +110,9 @@ export function AccountDevices() {
     }
     return t("devices.activeDays", { days });
   }
+  // Opening another action retires any earlier target's unconfirmed key and feedback.
   function open(value: AccountSession | "others") {
+    idempotencyKey.current = undefined;
     setError(undefined);
     setTarget(value);
   }
@@ -124,7 +130,6 @@ export function AccountDevices() {
     <>
       <h2 className="text-lg font-semibold">{t("sections.devices")}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{t("devices.description")}</p>
-      {target === undefined && isUnconfirmed && <FormMessage tone="error" error={error} />}
       {query.isError && (!query.isPaused || isAcknowledgedReadFailure) && (
         <FormMessage
           tone="error"
@@ -140,7 +145,6 @@ export function AccountDevices() {
                 void query.refetch().then((result) => {
                   if (result.isSuccess) {
                     setHasAcknowledgedWrite(false);
-                    setIsUnconfirmed(false);
                   }
                 });
               }}
@@ -235,22 +239,7 @@ export function AccountDevices() {
               {t(isOthersShown ? "devices.othersDescription" : "devices.signOutDescription")}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {error !== undefined && (
-            <FormMessage
-              tone="error"
-              error={error}
-              message={
-                isUnconfirmed ? t("common:errors.writeUnconfirmed") : getErrorMessage(error, t)
-              }
-              recovery={
-                isUnconfirmed ? (
-                  <Button type="button" variant="link" onClick={() => window.location.reload()}>
-                    {t("common:navigation.reload")}
-                  </Button>
-                ) : undefined
-              }
-            />
-          )}
+          {error !== undefined && <FormMessage tone="error" error={error} recovery={false} />}
           <AlertDialogFooter>
             <Button
               variant="outline"

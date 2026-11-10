@@ -30,8 +30,8 @@ function AssignmentForm({ user, onAcknowledged, returnFocus }: TableDialogProps<
     defaultValues: { userId: user.id, roleIds: user.roles.map((role) => role.id) },
     validationLogic: revalidateLogic(),
     validators: { onDynamic: setUserRolesInputSchema },
-    onSubmit: async ({ value }) => {
-      await mutation.mutateAsync(value);
+    onSubmit: async ({ value, idempotencyKey }) => {
+      await mutation.mutateAsync(value, idempotencyKey);
       onAcknowledged?.({
         rowId: user.id,
         message: <Trans ns="user" i18nKey="feedback.setRoles" values={{ name: user.name }} />,

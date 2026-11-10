@@ -62,7 +62,7 @@ it("does not mistake normal settlement/native success for explicit false, thrown
       .poll(summary)
       .toBe(
         mode === "unconfirmed"
-          ? "Please review the form errors.We could not confirm the result. Refresh to check before submitting again."
+          ? "Please review the form errors.We could not confirm the result."
           : "",
       );
   }

@@ -7,7 +7,7 @@ import { toast } from "#/components/ui/toast.tsx";
 import { message } from "#/lib/instances/message.instance.ts";
 import { getErrorMessageKey, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 
-import { WriteFeedback } from "../components/write-feedback/write-feedback.tsx";
+import { RETRY_LABEL, WriteFeedback } from "../components/write-feedback/write-feedback.tsx";
 import type { TableRowFeedbackState } from "../types/table-actions.types.ts";
 
 export type TableAcknowledgement = {
@@ -164,29 +164,51 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
       ) {
         return opener(buildTableDialogProps(props));
       },
-      // The guard acts synchronously while Query owns request and cache completion.
-      async run(rowId: string, write: () => Promise<unknown>, { success }: { success: ReactNode }) {
-        if (store.getState().busyRowId !== undefined) {
-          return;
-        }
-        store.setState({ busyRowId: rowId });
-        try {
-          await write();
-          onAcknowledged({ rowId, message: success });
-        } catch (error) {
-          if (isMounted && getErrorMessageKey(error, "write") !== undefined) {
-            toast.add({
-              type: "error",
-              description: createElement(WriteFeedback, { error }),
-              timeout: isUnconfirmedWrite(error) ? 0 : 8000,
-            });
+      // A new run owns one key; only its unconfirmed toast can request a manual retry with that key.
+      async run(
+        rowId: string,
+        write: (idempotencyKey: string) => Promise<unknown>,
+        { success }: { success: ReactNode },
+      ) {
+        const idempotencyKey = crypto.randomUUID();
+        // Recovery toasts belong to this mounted owner and share its synchronous write guard.
+        async function attempt() {
+          if (!isMounted || store.getState().busyRowId !== undefined) {
+            return;
           }
-        } finally {
-          store.setState({ busyRowId: undefined });
-          if (isMounted) {
-            returnFocus(rowId);
+          store.setState({ busyRowId: rowId });
+          try {
+            await write(idempotencyKey);
+            onAcknowledged({ rowId, message: success });
+          } catch (error) {
+            if (isMounted && getErrorMessageKey(error, "write") !== undefined) {
+              const isUnconfirmed = isUnconfirmedWrite(error);
+              const id = toast.add({
+                type: "error",
+                description: createElement(WriteFeedback, { error }),
+                timeout: isUnconfirmed ? 0 : 8000,
+                actionProps: isUnconfirmed
+                  ? {
+                      children: RETRY_LABEL,
+                      onClick: () => {
+                        if (!isMounted || store.getState().busyRowId !== undefined) {
+                          return;
+                        }
+                        toast.close(id);
+                        void attempt();
+                      },
+                    }
+                  : undefined,
+              });
+            }
+          } finally {
+            store.setState({ busyRowId: undefined });
+            if (isMounted) {
+              returnFocus(rowId);
+            }
           }
         }
+        return attempt();
       },
     };
     return {

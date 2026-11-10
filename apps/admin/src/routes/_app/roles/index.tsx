@@ -45,6 +45,7 @@ function RolesPage() {
     actions.onAcknowledged({ rowId: roleId, flashWhenVisible: true });
     void table.replaceSearch({ status: "deleted", q: keyword });
   }
+  // The table owns the key and recovery for immediate role writes.
   function selectAction(operation: RoleOperation, role: Role) {
     switch (operation) {
       case "update":
@@ -57,9 +58,13 @@ function RolesPage() {
         void actions.open(RoleMembersDialog, { role });
         break;
       case "restore":
-        void actions.run(role.id, () => restore.mutateAsync({ roleId: role.id }), {
-          success: <RoleNameFeedback kind="restore" name={role.name} />,
-        });
+        void actions.run(
+          role.id,
+          (idempotencyKey) => restore.mutateAsync({ roleId: role.id }, idempotencyKey),
+          {
+            success: <RoleNameFeedback kind="restore" name={role.name} />,
+          },
+        );
         break;
       case "auditLog":
         void navigate({ to: "/audit-logs", search: { targetType: "role", targetId: role.id } });

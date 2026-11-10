@@ -21,8 +21,8 @@ export const DeleteRoleDialog = NiceModal.create(
         description={t("confirm.deleteDescription", { count: role.memberCount })}
         tone="destructive"
         confirmLabel={t("actions.delete")}
-        onConfirm={async (acknowledge) => {
-          const output = await mutation.mutateAsync({ roleId: role.id });
+        onConfirm={async (acknowledge, idempotencyKey) => {
+          const output = await mutation.mutateAsync({ roleId: role.id }, idempotencyKey);
           acknowledge({
             rowId: output.roleId,
             message: <RoleNameFeedback kind="delete" name={role.name} />,

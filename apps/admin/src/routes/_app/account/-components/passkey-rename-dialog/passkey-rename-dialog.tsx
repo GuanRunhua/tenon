@@ -19,9 +19,9 @@ export function PasskeyRenameDialog({ passkey, onAcknowledged }: PasskeyRenameDi
   const form = useTenonDialogForm({
     defaultValues: { name: passkey.name ?? "" },
     validationLogic: revalidateLogic(),
-    onSubmit: async ({ value }) => {
+    onSubmit: async ({ value, idempotencyKey }) => {
       const name = passkeyNameSchema.parse(value.name);
-      await rename.mutateAsync({ passkeyId: passkey.id, name });
+      await rename.mutateAsync({ passkeyId: passkey.id, name }, idempotencyKey);
       onAcknowledged?.({ message: t("passkeys.renamed", { name }) });
     },
   });

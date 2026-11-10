@@ -17,8 +17,8 @@ export const SendUserWelcomeEmailDialog = NiceModal.create(
         description={t("confirm.sendWelcomeEmailDescription", { email: user.email })}
         tone="neutral"
         confirmLabel={t("actions.sendWelcomeEmail")}
-        onConfirm={async (acknowledge) => {
-          await mutation.mutateAsync({ userId: user.id });
+        onConfirm={async (acknowledge, idempotencyKey) => {
+          await mutation.mutateAsync({ userId: user.id }, idempotencyKey);
           acknowledge({
             rowId: user.id,
             message: (

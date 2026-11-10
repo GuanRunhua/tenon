@@ -18,8 +18,8 @@ export const RevokeUserSessionsDialog = NiceModal.create(
         description={t("confirm.revokeSessionsDescription", { name: user.name })}
         tone="destructive"
         confirmLabel={t("actions.revokeSessions")}
-        onConfirm={async (acknowledge) => {
-          const output = await mutation.mutateAsync({ userId: user.id });
+        onConfirm={async (acknowledge, idempotencyKey) => {
+          const output = await mutation.mutateAsync({ userId: user.id }, idempotencyKey);
           acknowledge({
             rowId: output.userId,
             message: (

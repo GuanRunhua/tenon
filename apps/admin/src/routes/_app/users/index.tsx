@@ -77,14 +77,22 @@ function UsersPage() {
         void actions.open(DeleteUserDialog, { user });
         break;
       case "enable":
-        void actions.run(user.id, () => enable.mutateAsync({ userId: user.id }), {
-          success: <Trans ns="user" i18nKey="feedback.enable" values={{ name: user.name }} />,
-        });
+        void actions.run(
+          user.id,
+          (idempotencyKey) => enable.mutateAsync({ userId: user.id }, idempotencyKey),
+          {
+            success: <Trans ns="user" i18nKey="feedback.enable" values={{ name: user.name }} />,
+          },
+        );
         break;
       case "restore":
-        void actions.run(user.id, () => restore.mutateAsync({ userId: user.id }), {
-          success: <Trans ns="user" i18nKey="feedback.restore" values={{ name: user.name }} />,
-        });
+        void actions.run(
+          user.id,
+          (idempotencyKey) => restore.mutateAsync({ userId: user.id }, idempotencyKey),
+          {
+            success: <Trans ns="user" i18nKey="feedback.restore" values={{ name: user.name }} />,
+          },
+        );
         break;
       case "auditLog":
         void navigate({ to: "/audit-logs", search: { targetType: "user", targetId: user.id } });

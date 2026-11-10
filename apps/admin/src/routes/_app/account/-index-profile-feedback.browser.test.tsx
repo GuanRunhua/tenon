@@ -47,12 +47,24 @@ it("validates an empty Profile name with form feedback instead of native constra
   expect(fetch).not.toHaveBeenCalledWith("/api/rpc/account/updateProfile", expect.anything());
 });
 
-it("clears only edited Profile server feedback and keeps uncertain writes locked with reload recovery", async () => {
+it("clears edited Profile feedback and retries an unconfirmed write with the same key until edited", async () => {
   await renderAccount();
   await userEvent.fill(nameInput, "Rejected name");
+  const respond = vi.mocked(fetch).getMockImplementation();
+  if (!respond) {
+    throw new Error("Expected the mounted request handler");
+  }
+  const keys: (string | null)[] = [];
   let attempts = 0;
-  vi.mocked(fetch).mockImplementation(async () => {
+  vi.mocked(fetch).mockImplementation(async (url, options) => {
+    if (getRequestPath(url) !== "/api/rpc/account/updateProfile") {
+      return respond(url, options);
+    }
     attempts++;
+    keys.push(new Headers(options?.headers).get("idempotency-key"));
+    if (attempts === 4) {
+      return respond(url, options);
+    }
     if (attempts > 1) {
       throw new TypeError("offline");
     }
@@ -80,19 +92,19 @@ it("clears only edited Profile server feedback and keeps uncertain writes locked
   await expect.poll(() => document.body.textContent).not.toContain("Check this field.");
   await userEvent.click(button("Save"), { force: true });
   await expect.poll(() => document.body.textContent).toContain("We could not confirm the result");
-  await userEvent.fill(nameInput, "Still uncertain");
-  const input = getInput("Name");
-  expect(button("Save").disabled).toBe(true);
-  expect(button("Reload page")).toBeDefined();
-  await userEvent.click(button("Save"), { force: true });
-  // A programmatic submission also keeps the lock and its recovery feedback.
-  input.form?.requestSubmit();
-  // A write would start within the submission's validation microtasks; let a real edit commit
-  // after them before counting writes.
-  await userEvent.fill(nameInput, "After the locked submit");
-  await expect.element(nameInput).toHaveValue("After the locked submit");
-  expect(document.body.textContent).toContain("We could not confirm the result");
-  expect(attempts).toBe(2);
+  await expect.poll(() => button("Save").disabled).toBe(false);
+  expect(page.getByRole("button", { name: "Reload page", exact: true }).query()).toBeNull();
+  await userEvent.click(button("Save"));
+  await expect.poll(() => attempts).toBe(3);
+  await expect.poll(() => button("Save").disabled).toBe(false);
+  await userEvent.fill(nameInput, "Confirmed retry");
+  await userEvent.click(button("Save"));
+  await expect.poll(() => document.body.textContent).toContain("Your profile was saved.");
+  expect(keys).toHaveLength(4);
+  expect(keys[1]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(keys[0]).not.toBe(keys[1]);
+  expect(keys[2]).toBe(keys[1]);
+  expect(keys[3]).not.toBe(keys[2]);
 });
 
 // The Profile form's own feedback region, which holds form-level write failures.

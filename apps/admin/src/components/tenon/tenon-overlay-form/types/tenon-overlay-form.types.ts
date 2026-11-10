@@ -189,7 +189,7 @@ export type TenonOverlayFormProps<Model, Kind extends TenonOverlayKind> = TenonO
   submitDisabled?: boolean;
   // The owned submit button's tone, such as a pale red Save for a destructive reset.
   submitTone?: "destructive";
-  // Replaces the kind's fixed copy in the unconfirmed-write warning and adds a recovery action. A
+  // Replaces the common unconfirmed-write copy and adds a recovery action. A
   // wrapper that locks sets its own submitDisabled.
   unconfirmedFeedback?: { message: ReactNode; recovery?: ReactNode };
   // What a save returning false leaves to show, such as one-time credentials. While present it

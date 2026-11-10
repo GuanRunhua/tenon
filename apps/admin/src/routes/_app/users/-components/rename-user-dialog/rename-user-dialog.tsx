@@ -21,8 +21,8 @@ export function RenameUserDialog({
     defaultValues: { userId: user.id, name: user.name },
     validationLogic: revalidateLogic(),
     validators: { onDynamic: updateUserInputSchema },
-    onSubmit: async ({ value }) => {
-      const output = await update.mutateAsync(value);
+    onSubmit: async ({ value, idempotencyKey }) => {
+      const output = await update.mutateAsync(value, idempotencyKey);
       onAcknowledged?.({
         rowId: output.userId,
         message: <Trans ns="user" i18nKey="feedback.update" values={{ name: value.name.trim() }} />,

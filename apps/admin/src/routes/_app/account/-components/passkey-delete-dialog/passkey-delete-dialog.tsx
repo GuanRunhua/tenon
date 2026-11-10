@@ -17,8 +17,8 @@ export const PasskeyDeleteDialog = NiceModal.create(
         description={t("passkeys.deleteDescription")}
         tone="destructive"
         confirmLabel={t("passkeys.delete")}
-        onConfirm={async (acknowledge) => {
-          await remove.mutateAsync({ passkeyId: passkey.id });
+        onConfirm={async (acknowledge, idempotencyKey) => {
+          await remove.mutateAsync({ passkeyId: passkey.id }, idempotencyKey);
           acknowledge({ message: t("passkeys.deleted", { name: passkey.label }) });
         }}
       />

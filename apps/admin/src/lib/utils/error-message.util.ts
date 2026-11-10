@@ -194,7 +194,11 @@ export function getErrorMessage(
   return key ? translate(key) : undefined;
 }
 
-// A failed transport cannot confirm a write outcome; each owning flow chooses its recovery.
+// A missing transport result or nonterminal email outcome keeps the same action available to retry.
 export function isUnconfirmedWrite(error: unknown) {
-  return error instanceof TenonCommunicationException && error.reason !== "cancelled";
+  return (
+    (error instanceof TenonCommunicationException && error.reason !== "cancelled") ||
+    (error instanceof TenonRemoteException &&
+      error.code === TENON_ERRORS.EMAIL_OUTCOME_UNCONFIRMED.code)
+  );
 }

@@ -71,8 +71,8 @@ it.each(["one", "others"] as const)(
     const unsubscribe = observer.subscribe(() => {});
     const output =
       kind === "one"
-        ? await hooks.one.mutateAsync({ sessionId: SESSION_ID })
-        : await hooks.others.mutateAsync();
+        ? await hooks.one.mutateAsync({ sessionId: SESSION_ID }, crypto.randomUUID())
+        : await hooks.others.mutateAsync(undefined, crypto.randomUUID());
     expect(writes).toBe(1);
     expect(reads).toBe(1);
     expect(cache.getQueryState(options.queryKey)?.status).toBe("error");
@@ -101,8 +101,8 @@ it.each(["one", "others"] as const)(
     );
     const write =
       kind === "one"
-        ? hooks.one.mutateAsync({ sessionId: SESSION_ID })
-        : hooks.others.mutateAsync();
+        ? hooks.one.mutateAsync({ sessionId: SESSION_ID }, crypto.randomUUID())
+        : hooks.others.mutateAsync(undefined, crypto.randomUUID());
     await expect(write).rejects.toMatchObject({ code: TENON_ERRORS.UNAUTHORIZED.code });
     expect(onAuthError).toHaveBeenCalledExactlyOnceWith(TENON_ERRORS.UNAUTHORIZED.code, undefined);
     expect(invalidate).not.toHaveBeenCalled();
@@ -131,8 +131,8 @@ it.each(["one", "others"] as const)(
     );
     const write =
       kind === "one"
-        ? hooks.one.mutateAsync({ sessionId: SESSION_ID })
-        : hooks.others.mutateAsync();
+        ? hooks.one.mutateAsync({ sessionId: SESSION_ID }, crypto.randomUUID())
+        : hooks.others.mutateAsync(undefined, crypto.randomUUID());
     await expect(write).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(invalidate).not.toHaveBeenCalled();
     expect(request).toHaveBeenCalledOnce();
@@ -165,7 +165,7 @@ it("keeps an acknowledged device write successful when its active security activ
   });
   const observer = new InfiniteQueryObserver(cache, { ...options, staleTime: Infinity });
   const unsubscribe = observer.subscribe(() => {});
-  expect(await hooks.others.mutateAsync()).toBeUndefined();
+  expect(await hooks.others.mutateAsync(undefined, crypto.randomUUID())).toBeUndefined();
   await vi.waitFor(() => expect(cache.getQueryState(options.queryKey)?.status).toBe("error"));
   expect(cache.getQueryData(options.queryKey)).toStrictEqual(previous);
   expect(writes).toBe(1);

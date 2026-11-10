@@ -188,15 +188,11 @@ it("applies a confirmed edit and closes, and prompts with its own copy for a dra
   await expect.element(panel).not.toBeInTheDocument();
 });
 
-it("words an unconfirmed write for the panel", async () => {
+it("shows the common unconfirmed warning in the panel", async () => {
   respond.mockRejectedValue(new TenonCommunicationException("timeout"));
   await mount(<ItemEditor />);
   await userEvent.click(button("Apply"));
-  await expect
-    .poll(() => messageBox()?.textContent)
-    .toBe(
-      "This change may already be saved. Close this panel and check the list before saving again.",
-    );
+  await expect.poll(() => messageBox()?.textContent).toBe("We could not confirm the result.");
   await expect.poll(() => document.activeElement === messageBox()).toBe(true);
 });
 

@@ -27,9 +27,11 @@ it.each(["roles", "email"] as const)(
   async (stage) => {
     const { i18n } = await renderDialogs(true);
     let hasFailed = false;
+    let rejectedKey: string | null | undefined;
     const calls: string[] = [];
-    const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, _options) => {
+    const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, options) => {
       const path = requestPath(url);
+      const key = new Headers(options?.headers).get("idempotency-key");
       calls.push(path);
       if (path.endsWith("signInOptions")) {
         return Response.json({ json: { canResetPassword: true, canUseEmailCode: true } });
@@ -60,8 +62,9 @@ it.each(["roles", "email"] as const)(
         });
       }
       const failing = stage === "roles" ? "user/setRoles" : "user/sendWelcomeEmail";
-      if (path.endsWith(failing) && !hasFailed) {
+      if (path.endsWith(failing) && (!hasFailed || key === rejectedKey)) {
         hasFailed = true;
+        rejectedKey = key;
         return Response.json(
           {
             json: {
@@ -142,6 +145,23 @@ it.each(["roles", "email"] as const)(
     );
     expect(calls.filter((path) => path.endsWith("user/sendWelcomeEmail"))).toHaveLength(
       stage === "email" ? 2 : 1,
+    );
+    const writeKeys = request.mock.calls
+      .filter(([url]) =>
+        ["user/create", "user/setRoles", "user/sendWelcomeEmail"].some((operation) =>
+          requestPath(url).endsWith(operation),
+        ),
+      )
+      .map(([, options]) => new Headers(options?.headers).get("idempotency-key"));
+    const firstKey = writeKeys[0];
+    const retryKey = writeKeys.at(-1);
+    expect(firstKey).toMatch(/^[0-9a-f-]{36}$/);
+    expect(retryKey).toMatch(/^[0-9a-f-]{36}$/);
+    expect(retryKey).not.toBe(firstKey);
+    expect(writeKeys).toStrictEqual(
+      stage === "roles"
+        ? [firstKey, firstKey, retryKey, retryKey]
+        : [firstKey, firstKey, firstKey, retryKey],
     );
     expect(
       JSON.stringify(

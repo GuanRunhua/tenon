@@ -9,7 +9,24 @@ import {
   getErrorMessage,
   getErrorMessageKey,
   getFieldErrorMessage,
+  isUnconfirmedWrite,
 } from "./error-message.util.ts";
+
+it("keeps unconfirmed email outcomes retryable while retiring terminal and cancelled outcomes", () => {
+  expect(isUnconfirmedWrite(new TenonCommunicationException("network"))).toBe(true);
+  expect(isUnconfirmedWrite(new TenonRemoteException(TENON_ERRORS.EMAIL_OUTCOME_UNCONFIRMED))).toBe(
+    true,
+  );
+  expect(isUnconfirmedWrite(new TenonCommunicationException("cancelled"))).toBe(false);
+  expect(
+    isUnconfirmedWrite(
+      new TenonRemoteException({
+        ...TENON_ERRORS.EMAIL_DELIVERY_FAILED,
+        data: { kind: "quota" },
+      }),
+    ),
+  ).toBe(false);
+});
 
 const USER_ERROR_CASES = [
   {

@@ -83,7 +83,7 @@ export function RoleFormDialog({
         setIsBasicsOpen(true);
       }
     },
-    onSubmit: async ({ value: rawValue }) => {
+    onSubmit: async ({ value: rawValue, idempotencyKey }) => {
       setDeleted(undefined);
       // Submission passes raw values; compare normalized translations rather than dirty flags.
       const value = formSchema.parse(rawValue);
@@ -104,9 +104,11 @@ export function RoleFormDialog({
                 },
                 permissions: value.permissions,
               }),
+              idempotencyKey,
             )
           : await create.mutateAsync(
               createRoleInputSchema.parse({ key: value.key, name, permissions: value.permissions }),
+              idempotencyKey,
             );
         onAcknowledged?.({
           rowId: result.roleId,

@@ -87,16 +87,19 @@ export function CreateUserDialog({
     // Every attempt retires the email's error, so the link it explains goes with it.
     onSubmitInvalid: () => setDeletedTarget(undefined),
     // A known create acknowledgement is recorded before any later RPC; retirement stops the sequence.
-    onSubmit: async ({ value }) => {
+    onSubmit: async ({ value, idempotencyKey }) => {
       setDeletedTarget(undefined);
       try {
         let current = confirmed.current;
         if (!current) {
-          const output = await create.mutateAsync({
-            name: value.name,
-            email: value.email,
-            password: value.password,
-          });
+          const output = await create.mutateAsync(
+            {
+              name: value.name,
+              email: value.email,
+              password: value.password,
+            },
+            idempotencyKey,
+          );
           if (!isMounted.current) {
             return false;
           }
@@ -117,7 +120,10 @@ export function CreateUserDialog({
         }
         if (!current.rolesComplete) {
           if (value.roleIds.length > 0) {
-            await assign.mutateAsync({ userId: current.userId, roleIds: value.roleIds });
+            await assign.mutateAsync(
+              { userId: current.userId, roleIds: value.roleIds },
+              idempotencyKey,
+            );
             current = { ...current, hasAssignedRoles: true };
             if (!isMounted.current) {
               return false;
@@ -131,7 +137,7 @@ export function CreateUserDialog({
           return false;
         }
         if (value.sendWelcomeEmail && !current.emailComplete) {
-          await send.mutateAsync({ userId: current.userId });
+          await send.mutateAsync({ userId: current.userId }, idempotencyKey);
           if (!isMounted.current) {
             return false;
           }

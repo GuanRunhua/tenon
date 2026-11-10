@@ -18,8 +18,8 @@ export const DisableUserDialog = NiceModal.create(
         description={t("confirm.disableDescription", { name: user.name })}
         tone="destructive"
         confirmLabel={t("actions.disable")}
-        onConfirm={async (acknowledge) => {
-          const output = await mutation.mutateAsync({ userId: user.id });
+        onConfirm={async (acknowledge, idempotencyKey) => {
+          const output = await mutation.mutateAsync({ userId: user.id }, idempotencyKey);
           acknowledge({
             rowId: output.userId,
             message: <Trans ns="user" i18nKey="feedback.disable" values={{ name: user.name }} />,

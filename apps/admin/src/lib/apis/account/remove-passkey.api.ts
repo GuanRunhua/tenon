@@ -27,8 +27,9 @@ export function useRemovePasskey() {
     networkMode: "always",
     gcTime: 0,
   });
-  function mutateAsync(input: Input) {
-    return track(orpcClient.account.removePasskey(input));
+  // The action owns this key so a manual retry can replay its original result.
+  function mutateAsync(input: Input, idempotencyKey: string) {
+    return track(orpcClient.account.removePasskey(input, { context: { idempotencyKey } }));
   }
   return { ...state, mutateAsync };
 }

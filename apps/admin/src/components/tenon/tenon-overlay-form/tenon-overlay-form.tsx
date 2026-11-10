@@ -79,7 +79,6 @@ const PRESENTATION = {
     close: "absolute top-2 right-2 pointer-coarse:size-11",
     closeSize: "icon-sm",
     closeIcon: undefined,
-    unconfirmed: "form.overlay.dialogWriteUnconfirmed",
   },
   drawer: {
     container: "TenonDrawerForm",
@@ -98,7 +97,6 @@ const PRESENTATION = {
     close: "absolute top-2 right-2 size-10 pointer-coarse:size-11",
     closeSize: "icon",
     closeIcon: "size-4.5",
-    unconfirmed: "form.overlay.drawerWriteUnconfirmed",
   },
 } as const;
 // Footer actions keep the Button default, level with the fields; phones stack them full width,
@@ -516,7 +514,7 @@ export function TenonOverlayForm<Model, Kind extends TenonOverlayKind>(
                   pending={pending}
                   failure={failure}
                   messageFocus={messageFocus}
-                  unconfirmedCopy={t(presentation.unconfirmed)}
+                  unconfirmedCopy={t("errors.writeUnconfirmed")}
                   unconfirmedFeedback={unconfirmedFeedback}
                   revealErrorsOnOpen={revealErrorsOnOpen}
                   onEscaped={showFailure}

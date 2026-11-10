@@ -18,8 +18,8 @@ export const DeleteUserDialog = NiceModal.create(
         description={t("confirm.deleteDescription", { name: user.name })}
         tone="destructive"
         confirmLabel={t("actions.delete")}
-        onConfirm={async (acknowledge) => {
-          const output = await mutation.mutateAsync({ userId: user.id });
+        onConfirm={async (acknowledge, idempotencyKey) => {
+          const output = await mutation.mutateAsync({ userId: user.id }, idempotencyKey);
           acknowledge({
             rowId: output.userId,
             message: <Trans ns="user" i18nKey="feedback.delete" values={{ name: user.name }} />,

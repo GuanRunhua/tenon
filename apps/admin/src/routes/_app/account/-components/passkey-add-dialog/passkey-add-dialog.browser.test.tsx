@@ -189,6 +189,47 @@ function requestPaths(requests: { path: string; body: unknown }[], path: string)
   return requests.filter((request) => request.path === path);
 }
 
+it("shows native reload recovery after an unconfirmed password confirmation without starting the prompt", async () => {
+  await renderPage();
+  const respond = vi.mocked(window.fetch).getMockImplementation();
+  if (!respond) {
+    throw new Error("Expected the passkey request handler");
+  }
+  const create = vi.spyOn(navigator.credentials, "create");
+  let confirmations = 0;
+  vi.mocked(window.fetch).mockImplementation(async (url, options) => {
+    const path = new URL(url instanceof Request ? url.url : String(url), "http://localhost")
+      .pathname;
+    if (path === "/api/auth/tenon/passkey/confirm-password") {
+      confirmations++;
+      throw new TypeError("Confirmation response was lost");
+    }
+    return respond(url, options);
+  });
+  void openAddDialog({});
+  await expect.poll(() => dialogTitle()).toBe("Confirm it's you");
+  await userEvent.fill(
+    page.getByLabelText("Current password", { exact: true }),
+    "secret-current-password",
+  );
+  await userEvent.click(button("Continue"));
+  await expect
+    .poll(() => document.querySelector('[data-slot="overlay-form-message"]')?.textContent)
+    .toBe(
+      "We could not confirm the result. Reload the page, then check Recent activity before submitting again.Reload page",
+    );
+  await expect
+    .element(page.getByRole("button", { name: "Reload page", exact: true }))
+    .toBeVisible();
+  await expect
+    .poll(() => document.activeElement)
+    .toBe(document.querySelector('[data-slot="overlay-form-message"] p'));
+  expect(dialogTitle()).toBe("Confirm it's you");
+  expect(footerLabels()).toStrictEqual(["Cancel", "Continue"]);
+  expect(confirmations).toBe(1);
+  expect(create).not.toHaveBeenCalled();
+});
+
 it("closes an unchanged default name without a prompt, and asks once the name is edited", async () => {
   const { requests } = await renderPage();
   void openAddDialog({});

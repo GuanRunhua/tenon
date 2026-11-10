@@ -6,7 +6,7 @@ import { render } from "vitest-browser-react";
 
 import type { TableAcknowledgement } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
-import { TenonCommunicationException } from "@tenon/exceptions";
+import { TENON_ERRORS, TenonCommunicationException, TenonRemoteException } from "@tenon/exceptions";
 
 import { ConfirmDialog } from "./confirm-dialog.tsx";
 
@@ -27,8 +27,9 @@ it.each(TONES)(
         <span>One</span>
       </ConfirmDialog>
     ));
+    const i18n = createI18n();
     await render(
-      <I18nextProvider i18n={createI18n()}>
+      <I18nextProvider i18n={i18n}>
         <NiceModal.Provider />
       </I18nextProvider>,
     );
@@ -45,13 +46,63 @@ it.each(TONES)(
     pending.reject(new TenonCommunicationException("network"));
     await expect
       .element(page.getByRole("alertdialog"))
-      .toMatchTextContent("Refresh the list to check");
+      .toMatchTextContent(i18n.t("errors.writeUnconfirmed"));
     await expect.element(action).not.toHaveAttribute("aria-disabled", "true");
     await expect.element(action).toBeEnabled();
     await userEvent.click(cancel);
     await expect.poll(() => closed).toHaveBeenCalledWith(undefined);
   },
 );
+
+it("keeps the key only across unconfirmed retries in one open confirmation", async () => {
+  const onConfirm = vi
+    .fn<(acknowledge: (value: TableAcknowledgement) => void, key: string) => Promise<void>>()
+    .mockRejectedValueOnce(new TenonCommunicationException("network"))
+    .mockRejectedValueOnce(new TenonRemoteException({ ...TENON_ERRORS.FORBIDDEN }))
+    .mockResolvedValueOnce(undefined)
+    .mockRejectedValueOnce(new TenonCommunicationException("network"))
+    .mockResolvedValueOnce(undefined);
+  const Example = NiceModal.create(() => (
+    <ConfirmDialog
+      title="Retry operation"
+      tone="neutral"
+      confirmLabel="Confirm"
+      onConfirm={onConfirm}
+    />
+  ));
+  await render(
+    <I18nextProvider i18n={createI18n()}>
+      <NiceModal.Provider />
+    </I18nextProvider>,
+  );
+  void NiceModal.show(Example);
+  const action = page.getByRole("button", { name: "Confirm", exact: true });
+  await userEvent.click(action);
+  await expect.element(action).toHaveAttribute("aria-busy", "false");
+  const first = onConfirm.mock.calls[0]?.[1];
+  expect(first).toMatch(/^[0-9a-f-]{36}$/);
+
+  await userEvent.click(action);
+  await expect.element(action).toHaveAttribute("aria-busy", "false");
+  expect(onConfirm.mock.calls[1]?.[1]).toBe(first);
+
+  await userEvent.click(action);
+  await expect.element(action).toHaveAttribute("aria-busy", "false");
+  const afterRejection = onConfirm.mock.calls[2]?.[1];
+  expect(afterRejection).not.toBe(first);
+
+  await userEvent.click(action);
+  await expect.element(action).toHaveAttribute("aria-busy", "false");
+  const afterSuccess = onConfirm.mock.calls[3]?.[1];
+  expect(afterSuccess).not.toBe(afterRejection);
+  await userEvent.click(page.getByRole("button", { name: "Cancel", exact: true }));
+  await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
+
+  void NiceModal.show(Example);
+  await userEvent.click(action);
+  await expect.element(action).toHaveAttribute("aria-busy", "false");
+  expect(onConfirm.mock.calls[4]?.[1]).not.toBe(afterSuccess);
+});
 
 it("does not let a retired pending confirmation acknowledge or close a new Provider's dialog", async () => {
   const pending = Promise.withResolvers<void>();

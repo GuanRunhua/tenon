@@ -74,17 +74,21 @@ function renderGrantWrites(cache: QueryClient) {
       updateUser = useUpdateUser();
     capture([
       () =>
-        update.mutateAsync({
-          roleId: ACCOUNT.id,
-          name: { en: "Readers", "zh-CN": null },
-          permissions: [],
-        }),
-      () => remove.mutateAsync({ roleId: ACCOUNT.id }),
-      () => restore.mutateAsync({ roleId: ACCOUNT.id }),
-      () => add.mutateAsync({ roleId: ACCOUNT.id, userIds: [ACCOUNT.id] }),
-      () => removeMember.mutateAsync({ roleId: ACCOUNT.id, userId: ACCOUNT.id }),
-      () => setRoles.mutateAsync({ userId: ACCOUNT.id, roleIds: [] }),
-      () => updateUser.mutateAsync({ userId: ACCOUNT.id, name: "Renamed" }),
+        update.mutateAsync(
+          {
+            roleId: ACCOUNT.id,
+            name: { en: "Readers", "zh-CN": null },
+            permissions: [],
+          },
+          crypto.randomUUID(),
+        ),
+      () => remove.mutateAsync({ roleId: ACCOUNT.id }, crypto.randomUUID()),
+      () => restore.mutateAsync({ roleId: ACCOUNT.id }, crypto.randomUUID()),
+      () => add.mutateAsync({ roleId: ACCOUNT.id, userIds: [ACCOUNT.id] }, crypto.randomUUID()),
+      () =>
+        removeMember.mutateAsync({ roleId: ACCOUNT.id, userId: ACCOUNT.id }, crypto.randomUUID()),
+      () => setRoles.mutateAsync({ userId: ACCOUNT.id, roleIds: [] }, crypto.randomUUID()),
+      () => updateUser.mutateAsync({ userId: ACCOUNT.id, name: "Renamed" }, crypto.randomUUID()),
     ]);
     return null;
   }

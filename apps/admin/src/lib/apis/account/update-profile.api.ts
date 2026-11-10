@@ -14,10 +14,17 @@ type Output = Awaited<ReturnType<typeof orpcClient.account.updateProfile>>;
 // list invalidation failures cannot request another rename.
 export function useUpdateProfile() {
   const queryClient = useQueryClient();
-  return useMutation<Output, TenonClientError, Input>({
+  const {
+    mutate: _mutate,
+    mutateAsync: track,
+    ...state
+  } = useMutation<Output, TenonClientError, { input: Input; idempotencyKey: string }>({
     mutationKey: orpcQuery.account.updateProfile.mutationOptions().mutationKey,
     scope: ACCOUNT_MUTATION_SCOPE,
-    mutationFn: (input) => orpcClient.account.updateProfile(input),
+    mutationFn: (variables) =>
+      orpcClient.account.updateProfile(variables.input, {
+        context: { idempotencyKey: variables.idempotencyKey },
+      }),
     onSuccess: async (account) => {
       await setAcknowledgedAccount(queryClient, account);
       await invalidateUserLists(queryClient);
@@ -25,4 +32,9 @@ export function useUpdateProfile() {
     retry: false,
     networkMode: "always",
   });
+  // Queue the action's key with its input so the shared account scope still owns request start.
+  function mutateAsync(input: Input, idempotencyKey: string) {
+    return track({ input, idempotencyKey });
+  }
+  return { ...state, mutateAsync };
 }

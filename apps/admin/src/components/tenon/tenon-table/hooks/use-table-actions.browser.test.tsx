@@ -6,7 +6,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover.tsx";
-import { toast } from "#/components/ui/toast.tsx";
+import { Toaster, toast } from "#/components/ui/toast.tsx";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { message } from "#/lib/instances/message.instance.ts";
 import { TenonCommunicationException } from "@tenon/exceptions";
@@ -194,6 +194,42 @@ it("leaves focus in a popup that is still open when the focus frame runs", async
   );
   await expect.element(inside).toHaveFocus();
   expect(document.activeElement).not.toBe(trigger.element());
+});
+
+it("retries an unconfirmed toast with its action key and starts each new run with another key", async () => {
+  const fixture = await mountActions();
+  await render(
+    <I18nextProvider i18n={i18n}>
+      <Toaster />
+    </I18nextProvider>,
+  );
+  const write = vi
+    .fn<(key: string) => Promise<void>>()
+    .mockRejectedValueOnce(new TenonCommunicationException("network"))
+    .mockResolvedValue(undefined);
+  await fixture.actions().run("one", write, { success: "Saved" });
+  const key = write.mock.calls[0]?.[0];
+  expect(key).toMatch(/^[0-9a-f-]{36}$/);
+  const retry = page.getByRole("button", { name: "Try again", exact: true });
+  const toastElement = retry.element().closest('[data-slot="toast"]');
+  if (!toastElement) {
+    throw new Error("Expected a recovery toast");
+  }
+  const pending = Promise.withResolvers<void>();
+  const otherRun = fixture.actions().run("two", () => pending.promise, { success: "Saved Two" });
+  await userEvent.click(retry);
+  // One real input round trip lets a blocked click's toast-close state commit before the negative.
+  await userEvent.hover(document.body);
+  expect(write).toHaveBeenCalledOnce();
+  expect(toastElement.hasAttribute("data-ending-style")).toBe(false);
+  pending.resolve();
+  await otherRun;
+  await userEvent.click(retry);
+  await expect.poll(() => write).toHaveBeenCalledTimes(2);
+  expect(write.mock.calls[1]?.[0]).toBe(key);
+  await expect.poll(() => fixture.actions().store.getState().busyRowId).toBeUndefined();
+  await fixture.actions().run("one", write, { success: "Saved" });
+  expect(write.mock.calls[2]?.[0]).not.toBe(key);
 });
 
 it("unconfirmed and ordinary failures leave the row usable, use their toast lifetimes and never repeat the request", async () => {

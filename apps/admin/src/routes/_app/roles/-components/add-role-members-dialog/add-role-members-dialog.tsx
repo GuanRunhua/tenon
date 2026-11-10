@@ -38,9 +38,9 @@ export function AddRoleMembersDialog({
     defaultValues: { roleId: role.id, userIds: Array<string>() },
     validationLogic: revalidateLogic(),
     validators: { onDynamic: addRoleMembersInputSchema },
-    onSubmit: async ({ value }) => {
+    onSubmit: async ({ value, idempotencyKey }) => {
       try {
-        const result = await mutation.mutateAsync(value);
+        const result = await mutation.mutateAsync(value, idempotencyKey);
         onAcknowledged?.({
           rowId: result.roleId,
           message: <Trans ns="role" i18nKey="feedback.addMembers" />,

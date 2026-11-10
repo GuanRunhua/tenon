@@ -64,14 +64,15 @@ export function ManagedConsumer() {
         void [full, origin];
       },
     },
-    onSubmit: async ({ value, meta, formApi }) => {
+    onSubmit: async ({ value, meta, formApi, idempotencyKey }) => {
       const full: Assert<Equal<typeof value, Draft>> = true;
       const exact: Assert<Equal<typeof meta, TenonManagedSubmitMeta<{ origin: "wizard" }>>> = true;
+      const key: Assert<Equal<typeof idempotencyKey, string>> = true;
       formApi.getFieldValue("profile.birthday")?.toISOString();
       meta.reportFailure(new Error("special"));
       // @ts-expect-error N02 business metadata keeps its exact literal
       const other: "other" = meta.data.origin;
-      void [full, exact, other];
+      void [full, exact, key, other];
     },
   });
   // The returned native form carries the managed metadata as its SubmitMeta.

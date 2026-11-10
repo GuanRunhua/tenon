@@ -132,7 +132,7 @@ for (const mode of ["false", "throw", "report", "unknown"] as const) {
     expect(editor()).toBe(input);
     expect(input.value).toBe("Draft");
     await expect
-      .poll(() => document.body.textContent?.includes("Refresh to check before submitting again"))
+      .poll(() => document.body.textContent?.includes("We could not confirm the result."))
       .toBe(mode === "unknown");
     await userEvent.click(button("Cancel"));
     await expect.poll(() => isEditing()).toBe(false);

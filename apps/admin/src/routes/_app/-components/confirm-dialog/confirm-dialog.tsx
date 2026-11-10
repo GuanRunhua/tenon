@@ -27,7 +27,10 @@ type ConfirmDialogProps = TableDialogProps<{
   children?: ReactNode;
   tone: "neutral" | "destructive";
   confirmLabel: string;
-  onConfirm: (acknowledge: (value: TableAcknowledgement) => void) => Promise<void>;
+  onConfirm: (
+    acknowledge: (value: TableAcknowledgement) => void,
+    idempotencyKey: string,
+  ) => Promise<void>;
 }>;
 // Confirmation protects pending writes, while failures remain visible and retryable inside the popup.
 export function ConfirmDialog({
@@ -60,11 +63,12 @@ export function ConfirmDialog({
   const { t } = useTranslation(["common"]);
   const cancel = useRef<HTMLButtonElement>(null);
   const isSubmitting = useRef(false);
+  const idempotencyKey = useRef<string | undefined>(undefined);
   const hasAcknowledged = useRef(false);
   const [isAcknowledged, setIsAcknowledged] = useState(false);
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<unknown>();
-  // The synchronous guard prevents duplicate requests before pending state paints.
+  // One open action keeps its key only after an unconfirmed attempt; pending work stays guarded.
   async function confirm() {
     if (isSubmitting.current || hasAcknowledged.current) {
       return;
@@ -72,6 +76,7 @@ export function ConfirmDialog({
     isSubmitting.current = true;
     setIsPending(true);
     setError(undefined);
+    const key = (idempotencyKey.current ??= crypto.randomUUID());
     try {
       await onConfirm((value) => {
         if (!isMounted.current) {
@@ -80,12 +85,16 @@ export function ConfirmDialog({
         hasAcknowledged.current = true;
         setIsAcknowledged(true);
         onAcknowledged?.(value);
-      });
+      }, key);
+      idempotencyKey.current = undefined;
       if (isMounted.current && hasAcknowledged.current) {
         modal.resolve();
         void modal.hide();
       }
     } catch (failure) {
+      if (!isUnconfirmedWrite(failure)) {
+        idempotencyKey.current = undefined;
+      }
       if (isMounted.current) {
         setError(failure);
       }
@@ -104,6 +113,7 @@ export function ConfirmDialog({
           if (isSubmitting.current) {
             details.cancel();
           } else {
+            idempotencyKey.current = undefined;
             modal.resolve();
             void modal.hide();
           }
@@ -122,13 +132,7 @@ export function ConfirmDialog({
           {description && <AlertDialogDescription>{description}</AlertDialogDescription>}
         </AlertDialogHeader>
         {children}
-        <FormMessage
-          className="mb-0"
-          tone="error"
-          error={error}
-          message={isUnconfirmedWrite(error) ? t("errors.listWriteUnconfirmed") : undefined}
-          recovery={<></>}
-        />
+        <FormMessage className="mb-0" tone="error" error={error} recovery={<></>} />
         <AlertDialogFooter>
           <AlertDialogCancel ref={cancel} disabled={isPending} className="pointer-coarse:h-11">
             {t("actions.cancel")}

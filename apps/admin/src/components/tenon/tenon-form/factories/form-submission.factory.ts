@@ -1,3 +1,5 @@
+import { deepEqual } from "@tanstack/react-router";
+
 import { getServerFeedback } from "../utils/server-feedback.util.ts";
 import type { ManagedAttempt } from "../utils/server-feedback.util.ts";
 
@@ -22,7 +24,12 @@ type BusinessOutcome = "completed" | "kept-open";
 // The native form the module reads; structurally the ServerFeedback form, plus submit state.
 type SubmissionForm = {
   store: {
-    get: () => { values: unknown; submissionAttempts: number; isSubmitSuccessful: boolean };
+    get: () => {
+      values: unknown;
+      submissionAttempts: number;
+      isSubmitting: boolean;
+      isSubmitSuccessful: boolean;
+    };
     subscribe: (listener: () => void) => { unsubscribe: () => void };
   };
   fieldInfo: Record<string, unknown>;
@@ -32,6 +39,7 @@ type SubmissionRecord = {
   token: FormSubmissionToken;
   attempt: ManagedAttempt | undefined;
   outcome: BusinessOutcome | undefined;
+  hasBusinessInvocation: boolean;
   isTokenValid: boolean;
 };
 export type FormSubmissionModule = ReturnType<typeof createFormSubmission>;
@@ -48,20 +56,27 @@ export function getFormSubmission(form: SubmissionForm): FormSubmissionModule {
   return submission;
 }
 
-// Owns the current submission's token and business outcome. ServerFeedback decides whether a
-// managed attempt is still live; the token only answers whether the submission is still the
-// latest native one, for an owner that checks its identity mid-callback.
+// Owns submission tokens, business outcomes and the action key. ServerFeedback decides managed
+// liveness; only the latest submission can retire the action key when it settles.
 function createFormSubmission(form: SubmissionForm) {
   const serverFeedback = getServerFeedback(form);
   let current: SubmissionRecord | undefined;
   // The latest record whose managed attempt was live when it started; outcomes go only there.
   let managed: SubmissionRecord | undefined;
+  let key: string | undefined;
+  let isUnconfirmed = false;
+  let previousValues = form.store.get().values;
   let owning = 0;
   let lastCount = form.store.get().submissionAttempts;
   // Delivered counts can coalesce, so start() attributes its own window by count. Outside it, a
   // native submit the module did not start invalidates the token; a reset does not. The
   // subscription lives as long as the store.
   form.store.subscribe(() => {
+    const state = form.store.get();
+    if (!state.isSubmitting && !deepEqual(previousValues, state.values, false, true)) {
+      key = undefined;
+    }
+    previousValues = state.values;
     if (owning > 0) {
       return;
     }
@@ -96,6 +111,14 @@ function createFormSubmission(form: SubmissionForm) {
   }
 
   return {
+    // The unchanged action keeps one key only after an unconfirmed managed attempt.
+    idempotencyKey() {
+      key ??= crypto.randomUUID();
+      if (current) {
+        current.hasBusinessInvocation = true;
+      }
+      return key;
+    },
     // Starts a submission and returns its token before business onSubmit can run.
     start(): { token: FormSubmissionToken; result: Promise<FormSubmitResult> } {
       const token = Symbol("form submission");
@@ -103,9 +126,11 @@ function createFormSubmission(form: SubmissionForm) {
         token,
         attempt: undefined,
         outcome: undefined,
+        hasBusinessInvocation: false,
         isTokenValid: true,
       };
       current = record;
+      isUnconfirmed = false;
       const before = form.store.get().submissionAttempts;
       let attempt: ManagedAttempt | undefined;
       let submission: Promise<void>;
@@ -134,13 +159,25 @@ function createFormSubmission(form: SubmissionForm) {
       if (attempt?.isCurrent()) {
         managed = record;
       }
-      return { token, result: classify(record, submission) };
+      return {
+        token,
+        result: classify(record, submission).finally(() => {
+          // A retired completion cannot retire a newer action's key.
+          if (current === record && record.hasBusinessInvocation && !isUnconfirmed) {
+            key = undefined;
+          }
+        }),
+      };
     },
     isCurrent: (token: FormSubmissionToken | undefined) =>
       current !== undefined && current.token === token && current.isTokenValid,
     // Only the managed onSubmit wrapper records, after it confirmed its invocation is the live one.
-    record(outcome: BusinessOutcome) {
+    record(outcome: BusinessOutcome | "unconfirmed") {
       if (managed?.attempt?.isCurrent()) {
+        if (outcome === "unconfirmed") {
+          isUnconfirmed = true;
+          return;
+        }
         managed.outcome = outcome;
       }
     },

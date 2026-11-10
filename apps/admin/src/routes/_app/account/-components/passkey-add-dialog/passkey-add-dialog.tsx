@@ -15,6 +15,7 @@ import { useAddPasskey } from "#/lib/apis/auth/add-passkey.api.ts";
 import { useConfirmPasskeyPassword } from "#/lib/apis/auth/confirm-passkey-password.api.ts";
 import { isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { describeUserAgent } from "#/routes/_app/-utils/user-agent.util.ts";
+import { useReloadUnconfirmedFeedback } from "#/routes/_app/account/-hooks/use-reload-unconfirmed-feedback.tsx";
 import { validatePasskeyName } from "#/routes/_app/account/-utils/passkey-name.util.ts";
 import { passkeyNameSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
@@ -34,6 +35,7 @@ export function PasskeyAddDialog() {
   const confirm = useConfirmPasskeyPassword();
   const add = useAddPasskey();
   const rename = useRenamePasskey();
+  const unconfirmedFeedback = useReloadUnconfirmedFeedback();
   const [step, setStep] = useState<Step>({ kind: "confirm", isExpired: false });
   const title = useRef<HTMLSpanElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
@@ -72,7 +74,7 @@ export function PasskeyAddDialog() {
       }),
     },
     errorFields: { INVALID_PASSWORD: "password" },
-    onSubmit: async ({ value, formApi }) => {
+    onSubmit: async ({ value, formApi, idempotencyKey }) => {
       if (step.kind === "confirm") {
         await confirm.mutateAsync(value.password);
         if (isMounted.current) {
@@ -87,7 +89,7 @@ export function PasskeyAddDialog() {
       }
       const name = passkeyNameSchema.parse(value.name);
       if (name !== step.name) {
-        await rename.mutateAsync({ passkeyId: step.passkeyId, name });
+        await rename.mutateAsync({ passkeyId: step.passkeyId, name }, idempotencyKey);
       }
     },
   });
@@ -144,6 +146,7 @@ export function PasskeyAddDialog() {
   return (
     <TenonDialogForm
       form={form}
+      unconfirmedFeedback={unconfirmedFeedback}
       title={
         <span
           ref={title}

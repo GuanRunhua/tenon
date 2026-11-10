@@ -11,6 +11,7 @@ import {
   resetAccount,
   getRequestPath,
 } from "#test/account.tsx";
+import { TENON_ERRORS } from "@tenon/exceptions";
 
 vi.mock("#/lib/utils/page-load.util.ts", () => ({
   startPageLoad: vi.fn<(href: string) => void>(),
@@ -111,16 +112,30 @@ it("names the signed-out device in the shared success message", async () => {
   await expect.poll(() => document.querySelector('[data-current-device="false"]')).toBeNull();
 });
 
-it("keeps uncertain device-revoke recovery on the pane after Cancel without another write", async () => {
-  const router = await renderAccount(900, "/account?section=devices", [
-    CURRENT_DEVICE,
-    OTHER_DEVICE,
-  ]);
+it("keeps a device key for unconfirmed retries and retires it after rejection, close or another target", async () => {
+  await renderAccount(900, "/account?section=devices", [CURRENT_DEVICE, OTHER_DEVICE]);
   await expect.poll(() => document.body.textContent).toContain("This device");
-  let writes = 0;
-  vi.mocked(fetch).mockImplementation(async (url) => {
-    if (getRequestPath(url) === "/api/rpc/account/revokeSession") {
-      writes++;
+  const keys: (string | null)[] = [];
+  vi.mocked(fetch).mockImplementation(async (url, options) => {
+    const path = getRequestPath(url);
+    if (
+      path === "/api/rpc/account/revokeSession" ||
+      path === "/api/rpc/account/revokeOtherSessions"
+    ) {
+      keys.push(new Headers(options?.headers).get("idempotency-key"));
+      if (keys.length === 2) {
+        return Response.json(
+          {
+            json: {
+              defined: true,
+              code: "FORBIDDEN",
+              message: TENON_ERRORS.FORBIDDEN.message,
+              data: { tenon: TENON_ERRORS.FORBIDDEN },
+            },
+          },
+          { status: 403 },
+        );
+      }
       throw new TypeError("offline");
     }
     if (getRequestPath(url) === "/api/rpc/account/listSessions") {
@@ -135,31 +150,53 @@ it("keeps uncertain device-revoke recovery on the pane after Cancel without anot
   );
   const confirm = page
     .getByRole("alertdialog")
-    .getByRole("button", { name: "Sign out", exact: true })
-    .element();
-  if (!confirm) {
-    throw new Error("Expected actual single-device confirmation");
-  }
+    .getByRole("button", { name: "Sign out", exact: true });
   await userEvent.click(confirm, { force: true });
   await expect
     .poll(() => page.getByRole("alertdialog").query()?.textContent)
     .toContain("We could not confirm the result");
+  await expect.element(confirm).toBeEnabled();
+  const first = keys[0];
+  expect(first).toMatch(/^[0-9a-f-]{36}$/);
+  expect(page.getByRole("button", { name: "Reload page", exact: true }).query()).toBeNull();
+
+  await userEvent.click(confirm);
+  await expect
+    .poll(() => page.getByRole("alertdialog").query()?.textContent)
+    .toContain("You do not have permission to do this.");
+  expect(keys[1]).toBe(first);
+
+  await userEvent.click(confirm);
+  await expect
+    .poll(() => page.getByRole("alertdialog").query()?.textContent)
+    .toContain("We could not confirm the result");
+  await expect.element(confirm).toBeEnabled();
+  expect(keys[2]).not.toBe(first);
   await userEvent.click(button("Cancel"), { force: true });
   await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
-  await expect.poll(() => page.getByRole("alertdialog").query()).toBeNull();
-  const pane = page.getByRole("main").query();
-  expect(pane?.textContent).toContain("We could not confirm the result");
-  await expect
-    .element(page.getByRole("button", { name: "Reload page", exact: true }))
-    .toBeVisible();
-  expect(button("Sign out").disabled).toBe(true);
-  await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
-  expect(button("Sign out other devices").disabled).toBe(true);
-  await invalidateAccountSessions(router.options.context.queryClient);
-  expect(pane?.textContent).toContain("We could not confirm the result");
-  await userEvent.click(button("Sign out"), { force: true });
+  expect(keys).toHaveLength(3);
+  expect(page.getByRole("button", { name: "Reload page", exact: true }).query()).toBeNull();
+  expect(button("Sign out").disabled).toBe(false);
+  expect(button("Sign out other devices").disabled).toBe(false);
+
   await userEvent.click(button("Sign out other devices"), { force: true });
-  expect(writes).toBe(1);
+  const otherConfirm = page.getByRole("alertdialog").getByRole("button", {
+    name: "Sign out other devices",
+    exact: true,
+  });
+  await userEvent.click(otherConfirm);
+  await expect
+    .poll(() => page.getByRole("alertdialog").query()?.textContent)
+    .toContain("We could not confirm the result");
+  expect(keys[3]).not.toBe(keys[2]);
+  await userEvent.click(button("Cancel"), { force: true });
+  await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
+  await userEvent.click(button("Sign out other devices"), { force: true });
+  await userEvent.click(otherConfirm);
+  await expect
+    .poll(() => page.getByRole("alertdialog").query()?.textContent)
+    .toContain("We could not confirm the result");
+  expect(keys[4]).not.toBe(keys[3]);
 });
 
 it("blocks an open device confirmation after a failed background read and restores controls through read-only recovery", async () => {

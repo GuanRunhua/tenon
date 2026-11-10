@@ -185,35 +185,45 @@ it("shows an unbound rejection at form level, keeps it through edits and clears 
   expect(writes).toHaveLength(2);
 });
 
-it("locks an unconfirmed password write with reload recovery and never sends it again", async () => {
-  const { writes } = await renderPage(() => {
-    throw new TypeError("offline");
+it("retries an unconfirmed initial password with its key and retires the key after editing", async () => {
+  const { writes, navigate } = await renderPage((attempt) => {
+    if (attempt < 3) {
+      throw new TypeError("offline");
+    }
+    return new Response(null);
   });
   await userEvent.fill(passwordInput, PASSWORD);
   await userEvent.fill(confirmation, PASSWORD);
   await userEvent.click(button("Set password"));
   await expect.poll(() => formMessage()).toContain("We could not confirm the result");
-  expect(button("Reload page")).toBeDefined();
-  // The submit button stays focusable while disabled, so the lock is its aria-disabled state.
   await expect
     .poll(() => button("Set password").element().getAttribute("aria-disabled"))
-    .toBe("true");
-  await userEvent.fill(passwordInput, OTHER_PASSWORD);
-  expect(formMessage()).toContain("We could not confirm the result");
-  const native = vi.mocked(useTenonFormFeedback).mock.lastCall?.[0];
-  const attempts = native?.store.get().submissionAttempts;
+    .not.toBe("true");
+  expect(button("Reload page").query()).toBeNull();
   const input = passwordInput.element();
   if (!(input instanceof HTMLInputElement) || !input.form) {
     throw new Error("Expected password form");
   }
-  // Native submission bypasses the disabled button; the page guard must stop the attempt itself.
   input.form.requestSubmit();
-  expect(native?.store.get().submissionAttempts).toBe(attempts);
-  // A write the refused attempt started reaches fetch only after validation and the RPC link; one
-  // real input round trip lets it arrive before the count.
-  await userEvent.hover(button("Reload page"));
-  expect(formMessage()).toContain("We could not confirm the result");
-  expect(writes).toHaveLength(1);
+  await expect.poll(() => writes.length).toBe(2);
+  await expect
+    .poll(() => button("Set password").element().getAttribute("aria-disabled"))
+    .not.toBe("true");
+  await userEvent.fill(passwordInput, OTHER_PASSWORD);
+  await userEvent.fill(confirmation, OTHER_PASSWORD);
+  await userEvent.click(button("Set password"));
+  await expect.poll(() => navigate).toHaveBeenCalledOnce();
+  expect(writes).toStrictEqual([
+    { json: { newPassword: PASSWORD } },
+    { json: { newPassword: PASSWORD } },
+    { json: { newPassword: OTHER_PASSWORD } },
+  ]);
+  const keys = vi
+    .mocked(fetch)
+    .mock.calls.map(([, options]) => new Headers(options?.headers).get("idempotency-key"));
+  expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(keys[1]).toBe(keys[0]);
+  expect(keys[2]).not.toBe(keys[1]);
 });
 
 it("keeps an accepted password when navigation fails and retries only the navigation", async () => {

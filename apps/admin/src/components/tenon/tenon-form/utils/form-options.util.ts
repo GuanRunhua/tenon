@@ -1,5 +1,7 @@
 import type { FormAsyncValidateOrFn, FormOptions, FormValidateOrFn } from "@tanstack/react-form";
 
+import { isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
+
 import { getFormSubmission } from "../factories/form-submission.factory.ts";
 import type {
   TenonFormOptions,
@@ -66,7 +68,8 @@ export function createManagedFormOptions<
     onSubmit: async (submission) => {
       const invocation = findManagedInvocation(submission.meta);
       if (!invocation) {
-        return onSubmit?.(submission);
+        // Raw native calls start new actions; only managed attempts retain an unconfirmed key.
+        return onSubmit?.({ ...submission, idempotencyKey: crypto.randomUUID() });
       }
       // A reset, newer attempt or owner end during native validation retired this attempt.
       if (!invocation.enter()) {
@@ -74,8 +77,14 @@ export function createManagedFormOptions<
       }
       let result: unknown;
       try {
-        result = await onSubmit?.(submission);
+        result = await onSubmit?.({
+          ...submission,
+          idempotencyKey: getFormSubmission(submission.formApi).idempotencyKey(),
+        });
       } catch (error) {
+        if (isUnconfirmedWrite(error) && invocation.enter()) {
+          getFormSubmission(submission.formApi).record("unconfirmed");
+        }
         // A report that throws escapes, so the submission rejects.
         invocation.report(error);
         return undefined;

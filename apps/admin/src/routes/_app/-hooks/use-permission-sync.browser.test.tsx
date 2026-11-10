@@ -105,7 +105,12 @@ async function renderLayout(path = "/") {
         <output aria-label="Account name">{account?.name}</output>
         <button
           type="button"
-          onClick={() => void updateUser.mutateAsync({ userId: ACCOUNT.id, name: RENAMED.name })}
+          onClick={() =>
+            void updateUser.mutateAsync(
+              { userId: ACCOUNT.id, name: RENAMED.name },
+              crypto.randomUUID(),
+            )
+          }
         >
           Rename me
         </button>

@@ -16,7 +16,7 @@ import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form
 import { CardContent, CardDescription, CardHeader } from "#/components/ui/card.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { useCompletePasswordSetup } from "#/lib/apis/account/complete-password-setup.api.ts";
-import { getFieldErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
+import { getFieldErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { getSafeReturnPath } from "#/lib/utils/return-path.util.ts";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
@@ -62,13 +62,11 @@ function PasswordSetupPage() {
     ...NEW_PASSWORD_FORM_OPTIONS,
     errorFields: { [TENON_ERRORS.PASSWORD_REUSED.code]: "newPassword" },
     // A refused or unconfirmed password rejects into this attempt's feedback.
-    onSubmit: async ({ value }) => {
-      await completeSetup.mutateAsync({ newPassword: value.newPassword });
+    onSubmit: async ({ value, idempotencyKey }) => {
+      await completeSetup.mutateAsync({ newPassword: value.newPassword }, idempotencyKey);
     },
   });
   const feedback = useTenonFormFeedback(form);
-  // An accepted or unconfirmed password locks resubmission before an attempt clears its feedback.
-  const isLocked = hasCompleted || isUnconfirmedWrite(completeSetup.error);
 
   return (
     <>
@@ -86,14 +84,14 @@ function PasswordSetupPage() {
           />
         ) : (
           <>
-            <FormMessage tone="error" error={feedback.formErrors[0]} />
+            <FormMessage tone="error" error={feedback.formErrors[0]} recovery={false} />
             <FormPresentation profile={{ layout: "vertical" }} className="contents">
               <form
                 noValidate
                 className="grid gap-5"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  if (!isLocked) {
+                  if (!hasCompleted) {
                     void feedback.submit();
                   }
                 }}
@@ -133,10 +131,7 @@ function PasswordSetupPage() {
                     />
                   )}
                 </form.Field>
-                <SubmitButton
-                  isPending={completeSetup.isPending}
-                  isDisabled={isUnconfirmedWrite(completeSetup.error)}
-                >
+                <SubmitButton isPending={completeSetup.isPending}>
                   {t("passwordSetup.submit")}
                 </SubmitButton>
               </form>

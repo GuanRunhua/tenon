@@ -15,8 +15,7 @@ import {
 } from "#test/overlay-form.tsx";
 import { TENON_ERRORS, TenonCommunicationException, TenonRemoteException } from "@tenon/exceptions";
 
-const UNCONFIRMED =
-  "This change may already be saved. Close this dialog and check the list before saving again.";
+const UNCONFIRMED = "We could not confirm the result.";
 
 afterEach(resetHarness);
 
@@ -56,23 +55,32 @@ it("shows an escaped exception once inline, focuses it and clears it at the next
   await expect.poll(() => message()).toBeNull();
 });
 
-it("warns about an unconfirmed write, focuses the warning and keeps Save available", async () => {
-  respond.mockRejectedValue(new TenonCommunicationException("network"));
-  await renderOverlay(<Editor />);
-  await userEvent.click(button("Save"));
-  // Exact text: without a wrapper's feedback the fixed copy gains no reference line or recovery.
-  await expect.poll(() => message()?.textContent).toBe(UNCONFIRMED);
-  expect(endings).not.toHaveBeenCalled();
-  // The summary's refresh copy asks for something the overlay cannot offer.
-  await expect.element(page.getByText(/Refresh to check/)).not.toBeInTheDocument();
-  await expect.element(page.getByText(/Please review the form errors\./)).not.toBeInTheDocument();
-  expect(message()?.querySelector("button")).toBeNull();
-  await expect.poll(() => document.activeElement).toBe(messageBox());
-  expect(messageBox()?.textContent).toBe(UNCONFIRMED);
-  await expect.element(button("Save")).not.toHaveAttribute("aria-disabled", "true");
-  await userEvent.click(button("Save"));
-  await expect.poll(() => respond).toHaveBeenCalledTimes(2);
-});
+it.each([
+  { kind: "network", failure: new TenonCommunicationException("network") },
+  {
+    kind: "email outcome",
+    failure: new TenonRemoteException(TENON_ERRORS.EMAIL_OUTCOME_UNCONFIRMED),
+  },
+])(
+  "uses the common warning for an unconfirmed $kind, focuses it and keeps Save available",
+  async ({ failure }) => {
+    respond.mockRejectedValue(failure);
+    await renderOverlay(<Editor />);
+    await userEvent.click(button("Save"));
+    // The shared default has no reference line or recovery action without a wrapper's override.
+    await expect.poll(() => message()?.textContent).toBe(UNCONFIRMED);
+    expect(endings).not.toHaveBeenCalled();
+    // The overlay presents the failure once, without obsolete check-before-retry instructions.
+    await expect.element(page.getByText(/Refresh to check/)).not.toBeInTheDocument();
+    await expect.element(page.getByText(/Please review the form errors\./)).not.toBeInTheDocument();
+    expect(message()?.querySelector("button")).toBeNull();
+    await expect.poll(() => document.activeElement).toBe(messageBox());
+    expect(messageBox()?.textContent).toBe(UNCONFIRMED);
+    await expect.element(button("Save")).not.toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(button("Save"));
+    await expect.poll(() => respond).toHaveBeenCalledTimes(2);
+  },
+);
 
 it("shows a wrapper's unconfirmed message and recovery in the same warning, with the same focus", async () => {
   respond.mockRejectedValue(new TenonCommunicationException("network"));

@@ -41,10 +41,13 @@ export function ResetUserPasswordDialog({
     defaultValues: { userId: user.id, newPassword: "", sendPasswordResetEmail: false },
     validationLogic: revalidateLogic(),
     validators: { onDynamic: resetUserFormSchema },
-    onSubmit: async ({ value, formApi }) => {
+    onSubmit: async ({ value, formApi, idempotencyKey }) => {
       const sendPasswordResetEmail = emailOption.canSendEmail && value.sendPasswordResetEmail;
       try {
-        const output = await reset.mutateAsync({ ...value, sendPasswordResetEmail });
+        const output = await reset.mutateAsync(
+          { ...value, sendPasswordResetEmail },
+          idempotencyKey,
+        );
         onAcknowledged?.({
           rowId: output.userId,
           message: (

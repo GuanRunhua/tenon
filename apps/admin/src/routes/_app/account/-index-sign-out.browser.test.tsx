@@ -82,7 +82,7 @@ it("asks before signing out while a page tab holds a draft; Cancel keeps the ses
     signOuts.push(path);
     throw new TypeError("Failed to fetch");
   });
-  const unconfirmed = "We could not confirm the result. Refresh to check before submitting again.";
+  const unconfirmed = "We could not confirm the result.";
 
   await userEvent.click(page.getByRole("button", { name: "Account", exact: true }));
   await expect.element(page.getByRole("menu")).toBeVisible();

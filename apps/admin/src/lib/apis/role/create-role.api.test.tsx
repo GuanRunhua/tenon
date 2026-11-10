@@ -42,15 +42,23 @@ function mount(cache: QueryClient) {
       deleteUser = useDeleteUser(),
       email = useSendUserWelcomeEmail();
     capture([
-      () => create.mutateAsync({ key: "editors", name: { en: "Editors" }, permissions: [] }),
-      () => update.mutateAsync({ roleId: ROLE_ID, name: { en: "Editors" }, permissions: [] }),
-      () => remove.mutateAsync({ roleId: ROLE_ID }),
-      () => restore.mutateAsync({ roleId: ROLE_ID }),
-      () => add.mutateAsync({ roleId: ROLE_ID, userIds: [USER_ID] }),
-      () => removeMember.mutateAsync({ roleId: ROLE_ID, userId: USER_ID }),
-      () => set.mutateAsync({ userId: USER_ID, roleIds: [ROLE_ID] }),
-      () => deleteUser.mutateAsync({ userId: USER_ID }),
-      () => email.mutateAsync({ userId: USER_ID }),
+      () =>
+        create.mutateAsync(
+          { key: "editors", name: { en: "Editors" }, permissions: [] },
+          crypto.randomUUID(),
+        ),
+      () =>
+        update.mutateAsync(
+          { roleId: ROLE_ID, name: { en: "Editors" }, permissions: [] },
+          crypto.randomUUID(),
+        ),
+      () => remove.mutateAsync({ roleId: ROLE_ID }, crypto.randomUUID()),
+      () => restore.mutateAsync({ roleId: ROLE_ID }, crypto.randomUUID()),
+      () => add.mutateAsync({ roleId: ROLE_ID, userIds: [USER_ID] }, crypto.randomUUID()),
+      () => removeMember.mutateAsync({ roleId: ROLE_ID, userId: USER_ID }, crypto.randomUUID()),
+      () => set.mutateAsync({ userId: USER_ID, roleIds: [ROLE_ID] }, crypto.randomUUID()),
+      () => deleteUser.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
+      () => email.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
     ]);
     return null;
   }

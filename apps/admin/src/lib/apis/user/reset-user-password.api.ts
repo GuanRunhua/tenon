@@ -23,8 +23,9 @@ export function useResetUserPassword() {
     networkMode: "always",
     gcTime: 0,
   });
-  function mutateAsync(input: Input) {
-    return track(orpcClient.user.resetPassword(input));
+  // The action owns this key so a manual retry can replay its original result.
+  function mutateAsync(input: Input, idempotencyKey: string) {
+    return track(orpcClient.user.resetPassword(input, { context: { idempotencyKey } }));
   }
   return { ...state, mutateAsync };
 }

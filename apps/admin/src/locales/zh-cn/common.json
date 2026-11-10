@@ -149,9 +149,7 @@
       "deleted": "此记录已确认删除。草稿已保留为只读，仍可取消。"
     },
     "overlay": {
-      "reset": "重置",
-      "dialogWriteUnconfirmed": "此修改可能已经保存。请关闭此对话框并在列表中核实后再保存。",
-      "drawerWriteUnconfirmed": "此修改可能已经保存。请关闭此面板并在列表中核实后再保存。"
+      "reset": "重置"
     },
     "slider": {
       "invalid": "请输入滑块范围和步长内的有限数值，并保持端点顺序。",
@@ -229,11 +227,10 @@
     "setupEmailUnavailable": "当前无法发送邮件。",
     "timeout": "请求超时，请重试。",
     "invalidResponse": "服务器返回了异常响应，请重试。",
-    "writeUnconfirmed": "未能确认操作结果，请先刷新核实后再提交。",
+    "writeUnconfirmed": "未能确认操作结果。",
     "completionFailed": "操作已成功，但页面未能完成更新。请直接继续，无需再次提交。",
     "backgroundRefresh": "信息未能刷新，目前仍显示之前加载的内容。",
     "retryAfter": "尝试次数过多，请 {{seconds}} 秒后再试。",
-    "listWriteUnconfirmed": "无法确认更改结果。请刷新列表检查。",
     "roleKeyTaken": "此角色标识已被使用。",
     "roleKeyBelongsToDeletedRole": "此角色标识属于已删除的角色，可恢复该角色。",
     "roleNameTaken": "此角色名称已被使用。",

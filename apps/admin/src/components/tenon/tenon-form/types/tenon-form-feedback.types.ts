@@ -1,5 +1,6 @@
 import type {
   DeepKeys,
+  FormApi,
   FormAsyncValidateOrFn,
   FormOptions,
   FormValidateOrFn,
@@ -25,8 +26,8 @@ export type TenonFormErrorFields<Model> = Partial<
   >
 >;
 
-// useTenonForm's input apart from the business onSubmitMeta: native useForm options whose onSubmit
-// receives managed metadata, plus the optional semantic error bindings.
+// useTenonForm keeps native options while business onSubmit receives managed metadata and its
+// action key, alongside the optional semantic error bindings.
 export type TenonFormOptions<
   Model,
   OnMount extends undefined | FormValidateOrFn<Model>,
@@ -55,8 +56,29 @@ export type TenonFormOptions<
     OnServer,
     TenonManagedSubmitMeta<Data>
   >,
-  "onSubmitMeta"
-> & { errorFields?: TenonFormErrorFields<NoInfer<Model>> };
+  "onSubmitMeta" | "onSubmit"
+> & {
+  errorFields?: TenonFormErrorFields<NoInfer<Model>>;
+  onSubmit?: (submission: {
+    value: Model;
+    formApi: FormApi<
+      Model,
+      OnMount,
+      OnChange,
+      OnChangeAsync,
+      OnBlur,
+      OnBlurAsync,
+      OnSubmit,
+      OnSubmitAsync,
+      OnDynamic,
+      OnDynamicAsync,
+      OnServer,
+      TenonManagedSubmitMeta<Data>
+    >;
+    meta: TenonManagedSubmitMeta<Data>;
+    idempotencyKey: string;
+  }) => unknown;
+};
 
 // One native form's structured server feedback, translated only while rendering.
 export type TenonServerFeedbackState = {

@@ -176,9 +176,7 @@ it("shows the next save result the tool chooses in the record dialog", async () 
   await userEvent.click(button("Save", popup()));
   await expect
     .poll(() => popup().querySelector('[data-slot="overlay-form-message"]')?.textContent)
-    .toBe(
-      "This change may already be saved. Close this dialog and check the list before saving again.",
-    );
+    .toBe("We could not confirm the result.");
   await userEvent.click(button("Cancel", popup()));
   await expect.poll(hasPopup).toBe(false);
   expect(block.textContent).toContain("Avery Chen");

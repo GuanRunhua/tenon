@@ -25,8 +25,9 @@ export function useDeleteUser() {
     networkMode: "always",
     gcTime: 0,
   });
-  function mutateAsync(input: Input) {
-    return track(orpcClient.user.delete(input));
+  // The action owns this key so a manual retry can replay its original result.
+  function mutateAsync(input: Input, idempotencyKey: string) {
+    return track(orpcClient.user.delete(input, { context: { idempotencyKey } }));
   }
   return { ...state, mutateAsync };
 }

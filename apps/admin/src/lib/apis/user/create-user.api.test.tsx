@@ -64,10 +64,14 @@ it("invalidates both User-list modes only after confirmed administrative sign-ou
   const request = vi
     .spyOn(globalThis, "fetch")
     .mockResolvedValue(Response.json({ json: { userId: USER_ID } }));
-  await expect(revoke.mutateAsync({ userId: USER_ID })).resolves.toStrictEqual({
+  const idempotencyKey = crypto.randomUUID();
+  await expect(revoke.mutateAsync({ userId: USER_ID }, idempotencyKey)).resolves.toStrictEqual({
     userId: USER_ID,
   });
   expect(request).toHaveBeenCalledOnce();
+  expect(new Headers(request.mock.calls[0]?.[1]?.headers).get("idempotency-key")).toBe(
+    idempotencyKey,
+  );
   for (const entry of cases) {
     expect(cache.getQueryState(entry.options.queryKey)?.isInvalidated).toBe(true);
   }
@@ -166,16 +170,22 @@ it("keeps raw create/reset credentials out of pending and settled MutationCache 
     const fetch = vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
     const writing =
       kind === "create"
-        ? hooks.create.mutateAsync({
-            name: "User",
-            email: "user@example.test",
-            password: "AbcD2345EfgH6789",
-          })
-        : hooks.reset.mutateAsync({
-            userId: USER_ID,
-            newPassword: "AbcD2345EfgH6789",
-            sendPasswordResetEmail: false,
-          });
+        ? hooks.create.mutateAsync(
+            {
+              name: "User",
+              email: "user@example.test",
+              password: "AbcD2345EfgH6789",
+            },
+            crypto.randomUUID(),
+          )
+        : hooks.reset.mutateAsync(
+            {
+              userId: USER_ID,
+              newPassword: "AbcD2345EfgH6789",
+              sendPasswordResetEmail: false,
+            },
+            crypto.randomUUID(),
+          );
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
     const mutation = cache.getMutationCache().getAll()[0];
     expect(mutation?.state.status).toBe("pending");
@@ -204,22 +214,28 @@ it("invalidates every list address for all seven acknowledged operations", async
   );
   const writes = [
     () =>
-      hooks.create.mutateAsync({
-        name: "User",
-        email: "user@example.test",
-        password: "AbcD2345EfgH6789",
-      }),
-    () => hooks.update.mutateAsync({ userId: USER_ID, name: "Renamed" }),
-    () => hooks.disable.mutateAsync({ userId: USER_ID }),
-    () => hooks.enable.mutateAsync({ userId: USER_ID }),
-    () => hooks.delete.mutateAsync({ userId: USER_ID }),
-    () => hooks.restore.mutateAsync({ userId: USER_ID }),
+      hooks.create.mutateAsync(
+        {
+          name: "User",
+          email: "user@example.test",
+          password: "AbcD2345EfgH6789",
+        },
+        crypto.randomUUID(),
+      ),
+    () => hooks.update.mutateAsync({ userId: USER_ID, name: "Renamed" }, crypto.randomUUID()),
+    () => hooks.disable.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
+    () => hooks.enable.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
+    () => hooks.delete.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
+    () => hooks.restore.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
     () =>
-      hooks.reset.mutateAsync({
-        userId: USER_ID,
-        newPassword: "AbcD2345EfgH6789",
-        sendPasswordResetEmail: false,
-      }),
+      hooks.reset.mutateAsync(
+        {
+          userId: USER_ID,
+          newPassword: "AbcD2345EfgH6789",
+          sendPasswordResetEmail: false,
+        },
+        crypto.randomUUID(),
+      ),
   ];
   expect(writes).toHaveLength(7);
   for (const write of writes) {
@@ -244,22 +260,28 @@ it("does not invalidate after any of the seven failed writes and never retries",
   const hooks = renderMutations(cache);
   const writes = [
     () =>
-      hooks.create.mutateAsync({
-        name: "User",
-        email: "user@example.test",
-        password: "AbcD2345EfgH6789",
-      }),
-    () => hooks.update.mutateAsync({ userId: USER_ID, name: "Renamed" }),
-    () => hooks.disable.mutateAsync({ userId: USER_ID }),
-    () => hooks.enable.mutateAsync({ userId: USER_ID }),
-    () => hooks.delete.mutateAsync({ userId: USER_ID }),
-    () => hooks.restore.mutateAsync({ userId: USER_ID }),
+      hooks.create.mutateAsync(
+        {
+          name: "User",
+          email: "user@example.test",
+          password: "AbcD2345EfgH6789",
+        },
+        crypto.randomUUID(),
+      ),
+    () => hooks.update.mutateAsync({ userId: USER_ID, name: "Renamed" }, crypto.randomUUID()),
+    () => hooks.disable.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
+    () => hooks.enable.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
+    () => hooks.delete.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
+    () => hooks.restore.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
     () =>
-      hooks.reset.mutateAsync({
-        userId: USER_ID,
-        newPassword: "AbcD2345EfgH6789",
-        sendPasswordResetEmail: false,
-      }),
+      hooks.reset.mutateAsync(
+        {
+          userId: USER_ID,
+          newPassword: "AbcD2345EfgH6789",
+          sendPasswordResetEmail: false,
+        },
+        crypto.randomUUID(),
+      ),
   ];
   expect(writes).toHaveLength(7);
   const request = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
@@ -307,11 +329,14 @@ it("keeps a successful write confirmed even when its list refresh fails", async 
         : Promise.reject(new TypeError("offline")),
     );
   expect(
-    await create.mutateAsync({
-      name: "User",
-      email: "user@example.test",
-      password: "AbcD2345EfgH6789",
-    }),
+    await create.mutateAsync(
+      {
+        name: "User",
+        email: "user@example.test",
+        password: "AbcD2345EfgH6789",
+      },
+      crypto.randomUUID(),
+    ),
   ).toStrictEqual({ userId: USER_ID });
   expect(observer.getCurrentResult().isError).toBe(true);
   expect(request.mock.calls.filter(([url]) => url === "/api/rpc/user/create")).toHaveLength(1);

@@ -1,7 +1,7 @@
 import { FieldApi, FormApi } from "@tanstack/react-form";
 import { afterEach, expect, it } from "vite-plus/test";
 
-import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
+import { TENON_ERRORS, TenonCommunicationException, TenonRemoteException } from "@tenon/exceptions";
 
 import type { TenonManagedSubmitMeta } from "../types/tenon-form-feedback.types.ts";
 import { createManagedFormOptions } from "../utils/form-options.util.ts";
@@ -11,7 +11,7 @@ import { getFormSubmission } from "./form-submission.factory.ts";
 import type { FormSubmission } from "./form-submission.factory.ts";
 
 type Model = { name: string };
-type Submission = { value: Model; meta: TenonManagedSubmitMeta<undefined> };
+type Submission = { value: Model; meta: TenonManagedSubmitMeta<undefined>; idempotencyKey: string };
 const nameFailure = new TenonRemoteException({
   ...TENON_ERRORS.BAD_REQUEST,
   data: { issues: [{ path: ["name"], code: "MIN_LENGTH", params: { min: 1 } }] },
@@ -80,6 +80,101 @@ it("resolves a managed attempt's business outcome", async () => {
   await expect(submission.start().result).resolves.toBe("completed");
   isKeepingOpen = true;
   await expect(submission.start().result).resolves.toBe("kept-open");
+});
+
+it("retains an unconfirmed action's key until an observed edit, including edit then revert", async () => {
+  const keys: string[] = [];
+  let isValid = true;
+  const managed = createManagedForm({
+    check: () => (isValid ? undefined : "Blocked before sending"),
+    write: ({ idempotencyKey }) => {
+      keys.push(idempotencyKey);
+      throw new TenonCommunicationException("network");
+    },
+  });
+  await expect(managed.submission.start().result).resolves.toBe("failed");
+  await expect(managed.submission.start().result).resolves.toBe("failed");
+  expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(keys[1]).toBe(keys[0]);
+  isValid = false;
+  await expect(managed.submission.start().result).resolves.toBe("failed");
+  isValid = true;
+  await expect(managed.submission.start().result).resolves.toBe("failed");
+  expect(keys[2]).toBe(keys[0]);
+  managed.form.setFieldValue("name", "Changed");
+  managed.form.setFieldValue("name", "Sam");
+  await expect(managed.submission.start().result).resolves.toBe("failed");
+  expect(keys[3]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(keys[3]).not.toBe(keys[0]);
+});
+
+it.each(["completed", "kept-open", "rejected"] as const)(
+  "retires the action key after a %s business outcome",
+  async (outcome) => {
+    const keys: string[] = [];
+    const managed = createManagedForm({
+      write: ({ idempotencyKey }) => {
+        keys.push(idempotencyKey);
+        if (outcome === "rejected") {
+          throw conflict;
+        }
+        return outcome === "kept-open" ? false : undefined;
+      },
+    });
+    const expected = outcome === "rejected" ? "failed" : outcome;
+    await expect(managed.submission.start().result).resolves.toBe(expected);
+    await expect(managed.submission.start().result).resolves.toBe(expected);
+    expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(keys[1]).not.toBe(keys[0]);
+  },
+);
+
+it("retires the action key after a normal return that performed its own semantic reset", async () => {
+  const keys: string[] = [];
+  const managed = createManagedForm({
+    write: ({ idempotencyKey }) => {
+      keys.push(idempotencyKey);
+      managed.feedback.retire();
+      managed.form.reset();
+    },
+  });
+  await expect(managed.submission.start().result).resolves.toBe("retired");
+  await expect(managed.submission.start().result).resolves.toBe("retired");
+  expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(keys[1]).not.toBe(keys[0]);
+});
+
+it("keeps a newer pending action's key when a retired completion arrives", async () => {
+  const first = Promise.withResolvers<void>();
+  const second = Promise.withResolvers<void>();
+  const keys: string[] = [];
+  const managed = createManagedForm({
+    write: async ({ idempotencyKey }) => {
+      keys.push(idempotencyKey);
+      if (keys.length === 1) {
+        await first.promise;
+        return;
+      }
+      if (keys.length === 2) {
+        await second.promise;
+      }
+      throw new TenonCommunicationException("network");
+    },
+  });
+  const retired = managed.submission.start();
+  await expect.poll(() => keys.length).toBe(1);
+  managed.feedback.retire();
+  managed.form.reset({ name: "New action" });
+  const current = managed.submission.start();
+  await expect.poll(() => keys.length).toBe(2);
+  first.resolve();
+  await expect(retired.result).resolves.toBe("retired");
+  second.resolve();
+  await expect(current.result).resolves.toBe("failed");
+  await expect(managed.submission.start().result).resolves.toBe("failed");
+  expect(keys[1]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(keys[1]).not.toBe(keys[0]);
+  expect(keys[2]).toBe(keys[1]);
 });
 
 it("fails a managed attempt on native validation or a captured failure", async () => {

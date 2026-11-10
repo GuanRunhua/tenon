@@ -76,7 +76,7 @@ it("queues a profile write behind a preference write and keeps both ACKs over an
   await vi.waitFor(() => expect(urls()).toStrictEqual(["/api/rpc/account/me"]));
   const changingPreference = hooks.preferences.mutateAsync({ themeMode: "dark" });
   await vi.waitFor(() => expect(urls()).toContain("/api/rpc/account/updatePreferences"));
-  const renaming = hooks.profile.mutateAsync({ name: "Confirmed name" });
+  const renaming = hooks.profile.mutateAsync({ name: "Confirmed name" }, crypto.randomUUID());
   await vi.waitFor(() =>
     expect(
       cache
@@ -132,7 +132,9 @@ it("sends a profile write's authentication failure to global session recovery", 
       { status: 401 },
     ),
   );
-  await expect(profile.mutateAsync({ name: "Rejected" })).rejects.toMatchObject({
+  await expect(
+    profile.mutateAsync({ name: "Rejected" }, crypto.randomUUID()),
+  ).rejects.toMatchObject({
     code: TENON_ERRORS.UNAUTHORIZED.code,
   });
   expect(onAuthError).toHaveBeenCalledExactlyOnceWith(TENON_ERRORS.UNAUTHORIZED.code, undefined);
@@ -166,7 +168,7 @@ it("keeps the account removed when a self-write ACK arrives after the session en
     // The page is unloading; a list refresh after the ACK has nothing to show.
     return Response.json({ json: { items: [], total: 0 } });
   });
-  const renaming = profile.mutateAsync({ name: "Late name" });
+  const renaming = profile.mutateAsync({ name: "Late name" }, crypto.randomUUID());
   await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
   leaveSession(cache, "/sign-in");
   expect(startPageLoad).toHaveBeenCalledExactlyOnceWith("/sign-in");

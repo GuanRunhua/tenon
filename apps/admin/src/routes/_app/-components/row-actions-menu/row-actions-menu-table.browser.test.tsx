@@ -292,11 +292,11 @@ it.each(OPERATIONS)(
     expect(feedback).toHaveBeenCalledWith(expect.objectContaining({ type: "error", timeout: 0 }));
     await expect
       .element(
-        page.getByText("We could not confirm the change. Refresh the list to check.", {
+        page.getByText("We could not confirm the result.", {
           exact: true,
         }),
       )
-      .toHaveTextContent("We could not confirm the change. Refresh the list to check.");
+      .toHaveTextContent("We could not confirm the result.");
     await userEvent.click(trigger);
     await expect.element(page.getByRole("menu")).toBeVisible();
     expect(write).toHaveBeenCalledOnce();

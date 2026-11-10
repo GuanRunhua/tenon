@@ -20,7 +20,7 @@ import {
 import { getCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { useUpdateProfile } from "#/lib/apis/account/update-profile.api.ts";
 import type { PageGuardOwner } from "#/lib/types/page-guard.types.ts";
-import { getFieldErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
+import { getFieldErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { updateProfileInputSchema } from "@tenon/contracts/schemas";
 
 // The mounted form owns its draft; presentation and preference replies never reinitialize it.
@@ -31,7 +31,6 @@ export function AccountProfile({ isCompact }: { isCompact: boolean }) {
   const scope = usePageGuardScope();
   const isSealed = usePageGuardIsSealed();
   const update = useUpdateProfile();
-  const [isUnconfirmed, setIsUnconfirmed] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const revision = useRef(0);
   const interactionRevision = useRef(0);
@@ -45,14 +44,9 @@ export function AccountProfile({ isCompact }: { isCompact: boolean }) {
         setIsSaved(false);
       },
     },
-    onSubmit: async ({ value }) => {
-      // The account hook's cache update and list refresh never reject an acknowledged write, so
-      // a rejection is the write's own failure: shared feedback shows it, and an unconfirmed
-      // result also locks resubmission.
-      const acknowledged = await update.mutateAsync(value).catch((failure: unknown) => {
-        setIsUnconfirmed(isUnconfirmedWrite(failure));
-        throw failure;
-      });
+    onSubmit: async ({ value, idempotencyKey }) => {
+      // Shared feedback owns failures and retains this action's key for an unconfirmed retry.
+      const acknowledged = await update.mutateAsync(value, idempotencyKey);
       // The acknowledged account is already cached. The saved state comes first, and the draft
       // reset retires this attempt, so nothing after the acknowledgement reaches write feedback
       // or writes again.
@@ -138,15 +132,14 @@ export function AccountProfile({ isCompact }: { isCompact: boolean }) {
             interactionRevision.current++;
           }}
           onSubmitCapture={(event) => {
-            if (scope.isSealed() || form.state.isSubmitting || isUnconfirmed) {
+            if (scope.isSealed() || form.state.isSubmitting) {
               event.preventDefault();
               event.stopPropagation();
             }
           }}
           onSubmit={(event) => {
             event.preventDefault();
-            // An unconfirmed write stays locked, keeping its feedback and reload recovery.
-            if (!scope.isSealed() && !form.state.isSubmitting && !isUnconfirmed) {
+            if (!scope.isSealed() && !form.state.isSubmitting) {
               void feedback.submit();
             }
           }}
@@ -194,7 +187,7 @@ export function AccountProfile({ isCompact }: { isCompact: boolean }) {
               </p>
             </FormField>
           </fieldset>
-          <FormMessage tone="error" error={feedback.formErrors[0]} />
+          <FormMessage tone="error" error={feedback.formErrors[0]} recovery={false} />
           <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t pt-5">
             <p className="text-sm text-muted-foreground">
               {t("profile.lastSignIn")}:{" "}
@@ -210,10 +203,7 @@ export function AccountProfile({ isCompact }: { isCompact: boolean }) {
                   {t("profile.saved")}
                 </span>
               )}
-              <Button
-                type="submit"
-                disabled={isSubmitting || isSealed || isUnconfirmed || !isDirty}
-              >
+              <Button type="submit" disabled={isSubmitting || isSealed || !isDirty}>
                 {t("common:actions.save")}
               </Button>
             </div>
