@@ -695,7 +695,8 @@
     "stages": {
       "descriptions": "描述列表",
       "value-text": "值文本",
-      "empty-result": "结果与空状态"
+      "empty-result": "结果与空状态",
+      "alert": "提示"
     },
     "fields": {
       "name": "姓名",
@@ -830,6 +831,42 @@
           "action": "检查角色"
         }
       }
+    },
+    "alert": {
+      "statusesTitle": "状态提示",
+      "statusesDescription": "四种状态跟随当前主题和已配置的颜色。",
+      "presets": {
+        "success": {
+          "title": "示例修改已保存",
+          "description": "示例记录已准备好，可以继续下一步。"
+        },
+        "info": {
+          "title": "继续前的小提示",
+          "description": "你可以随时查看示例详情。"
+        },
+        "warning": {
+          "title": "继续前请检查示例",
+          "description": "部分示例信息仍需你留意。"
+        },
+        "error": {
+          "title": "示例操作未能完成",
+          "description": "示例输入已保留，请检查后再试。"
+        }
+      },
+      "compositionTitle": "内容与图标",
+      "compositionDescription": "主文案、说明和调用方提供的操作可独立组合。",
+      "mainOnly": "简单提示可以只使用一行普通的消息文案。",
+      "hiddenIcon": "此提示无需图标，也能通过文字传达含义。",
+      "customTitle": "自定义邮件图标",
+      "customDescription": "全局图标样式变化时，自定义图标保持不变。操作仅更新此示例。",
+      "action": "试用示例操作",
+      "actionCount": "示例操作次数：{{count}}",
+      "narrowTitle": "换行与关闭",
+      "narrowDescription": "使用 Tab 和 Enter 或空格关闭提示，焦点会回到「重新显示」。",
+      "restore": "重新显示",
+      "dismissTitle": "此示例提示可以关闭",
+      "dismissDescription": "关闭后焦点回到「重新显示」，其他示例保持不变。",
+      "longAction": "查看较长的示例说明并保持此提示显示"
     }
   },
   "treeDemo": {

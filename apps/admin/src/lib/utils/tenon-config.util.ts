@@ -22,6 +22,7 @@ const defaults = {
     typography: { ...personalDefaults.tokens.typography, fontFamily: '"Geist Variable"' },
   },
   components: {
+    alert: { isIconFilled: true, isSurfaceEmphasized: true, isTitleColored: true },
     chrome: { rounding: "floating", border: "transparent" },
     heading: { size: "2xl", weight: 600, letterSpacingEm: -0.025 },
     table: {
@@ -98,7 +99,7 @@ export function deriveConfigColors(config: TenonConfig, derive = deriveColorCore
     info: colorPolicy.isInfoFollowingPrimary ? primary : derive(colors.info, semantic),
     success: derive(colors.success, semantic),
     warning: derive(colors.warning, semantic),
-    error: derive(colors.error, semantic),
+    error: derive(colors.error, { ...semantic, statusRole: "error" }),
   };
 }
 

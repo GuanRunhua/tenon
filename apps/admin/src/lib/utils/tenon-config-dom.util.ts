@@ -40,6 +40,20 @@ export function getTenonConfigCss(
     css[`--${name}-dark`] = role.css.dark;
     css[`--${name}-dark-foreground`] = role.css.darkForeground;
   }
+  for (const [name, role] of Object.entries({
+    info: roles.info,
+    success: roles.success,
+    warning: roles.warning,
+    error: roles.error,
+  })) {
+    for (const mode of ["light", "dark"] as const) {
+      for (const [strength, tiers] of Object.entries(role.statusTiers[mode])) {
+        for (const [tier, value] of Object.entries(tiers)) {
+          css[`--status-${name}-${strength}-${tier}-${mode}`] = value;
+        }
+      }
+    }
+  }
   return css;
 }
 

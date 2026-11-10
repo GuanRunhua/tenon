@@ -11,6 +11,7 @@ type ColorOptions = {
   isNeutralInverted?: boolean;
   isRecommendationEnabled?: boolean;
   tintAlpha?: { light: number; dark: number };
+  statusRole?: "error";
 };
 
 // Self-contained colour math is serialized into the first-paint script and reused by runtime.
@@ -240,6 +241,130 @@ export function deriveColorCore(hex: string, options: ColorOptions = {}) {
   }
   const actual = { light: toHex(light), dark: toHex(dark) };
   const recommended = toHex(fitGamut(sourceLight, sourceChroma, hue));
+
+  // Shared feedback tiers opt in without changing the legacy strong/soft palette.
+  function deriveStatusTier(isDark: boolean, isEmphasized: boolean) {
+    const baseLevel = isEmphasized
+      ? {
+          light: 0.945,
+          chroma: 0.5,
+          cap: 0.1,
+          border: 0.8,
+          borderChroma: 0.75,
+          mix: 0.2,
+          borderMix: 0.5,
+        }
+      : {
+          light: 0.968,
+          chroma: 0.34,
+          cap: 0.07,
+          border: 0.86,
+          borderChroma: 0.6,
+          mix: 0.13,
+          borderMix: 0.36,
+        };
+    const level =
+      isEmphasized && options.statusRole === "error"
+        ? {
+            light: 0.9,
+            chroma: 0.7,
+            cap: 0.15,
+            border: 0.7,
+            borderChroma: 0.95,
+            mix: 0.34,
+            borderMix: 0.7,
+          }
+        : baseLevel;
+    const descriptionLightness =
+      options.statusRole === "error" ? { light: 0.4, dark: 0.8 } : { light: 0.52, dark: 0.708 };
+    const description: Color = [
+      isDark ? descriptionLightness.dark : descriptionLightness.light,
+      0,
+      0,
+    ];
+    const foreground: Color = [isDark ? 0.985 : 0.145, 0, 0];
+    const tone = fitGamut(0.8, sourceChroma, hue);
+    const panel = options.surfaces?.darkPanel ?? [0.185, 0.003, 262];
+    const mix = (amount: number) => {
+      const angle = (color: Color) => (color[2] * Math.PI) / 180;
+      const a =
+        panel[1] * Math.cos(angle(panel)) * (1 - amount) + tone[1] * Math.cos(angle(tone)) * amount;
+      const b =
+        panel[1] * Math.sin(angle(panel)) * (1 - amount) + tone[1] * Math.sin(angle(tone)) * amount;
+      return fitGamut(
+        panel[0] * (1 - amount) + tone[0] * amount,
+        Math.hypot(a, b),
+        ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360,
+      );
+    };
+    const surfaceChroma = Math.min(sourceChroma * level.chroma, level.cap);
+    let surface = isDark ? mix(level.mix) : fitGamut(level.light, surfaceChroma, hue);
+    const border = isDark
+      ? mix(level.borderMix)
+      : fitGamut(level.border, sourceChroma * level.borderChroma, hue);
+
+    // Check the actual filter's gamma-encoded grayscale as well as CSS and raster colours.
+    const contrast = (left: Color, right: Color) => {
+      const rgb = toLinearRgb(left);
+      const background = toLinearRgb(right);
+      const raster = quantizeLinearRgb(rgb, isDark ? "floor" : "ceil");
+      const rasterBackground = quantizeLinearRgb(background, isDark ? "ceil" : "floor");
+      const measured = Math.min(
+        getContrast(rgb, background),
+        getContrast(raster, rasterBackground),
+      );
+      if (!options.isGrayscaleEnabled) {
+        return measured;
+      }
+      const gray = (color: Color, rounding: "floor" | "ceil"): Color => {
+        const gamma =
+          0.2126 * toGamma(color[0]) + 0.7152 * toGamma(color[1]) + 0.0722 * toGamma(color[2]);
+        const channel = toLinear(Math[rounding](gamma * 255) / 255);
+        return [channel, channel, channel];
+      };
+      return Math.min(
+        measured,
+        getContrast(
+          gray(raster, isDark ? "floor" : "ceil"),
+          gray(rasterBackground, isDark ? "ceil" : "floor"),
+        ),
+      );
+    };
+    for (
+      let index = 0;
+      index < 200 && (contrast(description, surface) < 4.6 || contrast(foreground, surface) < 4.6);
+      index++
+    ) {
+      surface = fitGamut(
+        isDark ? Math.max(0.1, surface[0] - 0.005) : Math.min(0.999, surface[0] + 0.002),
+        surface[1],
+        surface[2],
+      );
+    }
+    let icon = isDark ? tone : fitGamut(Math.min(sourceLight, 0.68), sourceChroma, hue);
+    let text = fitGamut(isDark ? 0.86 : 0.5, sourceChroma, hue);
+    for (let index = 0; index < 200 && contrast(icon, surface) < 3.1; index++) {
+      icon = fitGamut(
+        isDark ? Math.min(0.99, icon[0] + 0.005) : Math.max(0.1, icon[0] - 0.005),
+        sourceChroma,
+        hue,
+      );
+    }
+    for (let index = 0; index < 200 && contrast(text, surface) < 4.6; index++) {
+      text = fitGamut(
+        isDark ? Math.min(0.99, text[0] + 0.005) : Math.max(0.1, text[0] - 0.005),
+        sourceChroma,
+        hue,
+      );
+    }
+    return {
+      surface: toCss(surface),
+      border: toCss(border),
+      icon: toCss(icon),
+      text: toCss(text),
+      description: toCss(description),
+    };
+  }
   return {
     css: {
       light: toCss(light),
@@ -251,5 +376,12 @@ export function deriveColorCore(hex: string, options: ColorOptions = {}) {
     original: hex,
     recommended,
     isAdjusted: { light: actual.light !== hex, dark: actual.dark !== hex },
+    statusTiers: {
+      light: {
+        standard: deriveStatusTier(false, false),
+        emphasized: deriveStatusTier(false, true),
+      },
+      dark: { standard: deriveStatusTier(true, false), emphasized: deriveStatusTier(true, true) },
+    },
   };
 }

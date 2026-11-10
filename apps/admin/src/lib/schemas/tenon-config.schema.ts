@@ -48,6 +48,11 @@ export const tenonConfigSchema = z.strictObject({
     }),
   }),
   components: z.strictObject({
+    alert: z.strictObject({
+      isIconFilled: z.boolean(),
+      isSurfaceEmphasized: z.boolean(),
+      isTitleColored: z.boolean(),
+    }),
     chrome: z.strictObject({
       rounding: z.enum(["floating", "square"]),
       border: z.enum(["transparent", "solid"]),

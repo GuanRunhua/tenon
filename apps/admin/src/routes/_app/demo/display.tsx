@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { PageContainer } from "#/components/layout/page-container/page-container.tsx";
 
+import { AlertDemo } from "./-components/alert-demo/alert-demo.tsx";
 import { DescriptionsDemo } from "./-components/descriptions-demo/descriptions-demo.tsx";
 import { EmptyResultDemo } from "./-components/empty-result-demo/empty-result-demo.tsx";
 import { ValueTextDemo } from "./-components/value-text-demo/value-text-demo.tsx";
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/_app/demo/display")({
 });
 
 // Stages open from the URL hash, such as #value-text; TenonDescriptions is the default.
-const DISPLAY_STAGES = ["descriptions", "value-text", "empty-result"] as const;
+const DISPLAY_STAGES = ["descriptions", "value-text", "empty-result", "alert"] as const;
 
 // Read-only display components on synthetic records; nothing here reads or writes business data.
 function DisplayDemoPage() {
@@ -49,6 +50,7 @@ function DisplayDemoPage() {
         {stage === "descriptions" && <DescriptionsDemo />}
         {stage === "value-text" && <ValueTextDemo />}
         {stage === "empty-result" && <EmptyResultDemo />}
+        {stage === "alert" && <AlertDemo />}
       </PageContainer>
     </div>
   );

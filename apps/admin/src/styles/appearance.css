@@ -214,3 +214,91 @@
 :root[data-tenon-config]:lang(zh-CN) .page-heading {
   letter-spacing: 0;
 }
+
+/* Rebind paired feedback tiers where a root or local region selects its mode. */
+:root,
+[data-appearance-region="light"] {
+  --status-info-standard-surface: var(--status-info-standard-surface-light);
+  --status-info-standard-border: var(--status-info-standard-border-light);
+  --status-info-standard-icon: var(--status-info-standard-icon-light);
+  --status-info-standard-text: var(--status-info-standard-text-light);
+  --status-info-standard-description: var(--status-info-standard-description-light);
+  --status-info-emphasized-surface: var(--status-info-emphasized-surface-light);
+  --status-info-emphasized-border: var(--status-info-emphasized-border-light);
+  --status-info-emphasized-icon: var(--status-info-emphasized-icon-light);
+  --status-info-emphasized-text: var(--status-info-emphasized-text-light);
+  --status-info-emphasized-description: var(--status-info-emphasized-description-light);
+  --status-success-standard-surface: var(--status-success-standard-surface-light);
+  --status-success-standard-border: var(--status-success-standard-border-light);
+  --status-success-standard-icon: var(--status-success-standard-icon-light);
+  --status-success-standard-text: var(--status-success-standard-text-light);
+  --status-success-standard-description: var(--status-success-standard-description-light);
+  --status-success-emphasized-surface: var(--status-success-emphasized-surface-light);
+  --status-success-emphasized-border: var(--status-success-emphasized-border-light);
+  --status-success-emphasized-icon: var(--status-success-emphasized-icon-light);
+  --status-success-emphasized-text: var(--status-success-emphasized-text-light);
+  --status-success-emphasized-description: var(--status-success-emphasized-description-light);
+  --status-warning-standard-surface: var(--status-warning-standard-surface-light);
+  --status-warning-standard-border: var(--status-warning-standard-border-light);
+  --status-warning-standard-icon: var(--status-warning-standard-icon-light);
+  --status-warning-standard-text: var(--status-warning-standard-text-light);
+  --status-warning-standard-description: var(--status-warning-standard-description-light);
+  --status-warning-emphasized-surface: var(--status-warning-emphasized-surface-light);
+  --status-warning-emphasized-border: var(--status-warning-emphasized-border-light);
+  --status-warning-emphasized-icon: var(--status-warning-emphasized-icon-light);
+  --status-warning-emphasized-text: var(--status-warning-emphasized-text-light);
+  --status-warning-emphasized-description: var(--status-warning-emphasized-description-light);
+  --status-error-standard-surface: var(--status-error-standard-surface-light);
+  --status-error-standard-border: var(--status-error-standard-border-light);
+  --status-error-standard-icon: var(--status-error-standard-icon-light);
+  --status-error-standard-text: var(--status-error-standard-text-light);
+  --status-error-standard-description: var(--status-error-standard-description-light);
+  --status-error-emphasized-surface: var(--status-error-emphasized-surface-light);
+  --status-error-emphasized-border: var(--status-error-emphasized-border-light);
+  --status-error-emphasized-icon: var(--status-error-emphasized-icon-light);
+  --status-error-emphasized-text: var(--status-error-emphasized-text-light);
+  --status-error-emphasized-description: var(--status-error-emphasized-description-light);
+}
+:root.dark,
+[data-appearance-region="dark"] {
+  --status-info-standard-surface: var(--status-info-standard-surface-dark);
+  --status-info-standard-border: var(--status-info-standard-border-dark);
+  --status-info-standard-icon: var(--status-info-standard-icon-dark);
+  --status-info-standard-text: var(--status-info-standard-text-dark);
+  --status-info-standard-description: var(--status-info-standard-description-dark);
+  --status-info-emphasized-surface: var(--status-info-emphasized-surface-dark);
+  --status-info-emphasized-border: var(--status-info-emphasized-border-dark);
+  --status-info-emphasized-icon: var(--status-info-emphasized-icon-dark);
+  --status-info-emphasized-text: var(--status-info-emphasized-text-dark);
+  --status-info-emphasized-description: var(--status-info-emphasized-description-dark);
+  --status-success-standard-surface: var(--status-success-standard-surface-dark);
+  --status-success-standard-border: var(--status-success-standard-border-dark);
+  --status-success-standard-icon: var(--status-success-standard-icon-dark);
+  --status-success-standard-text: var(--status-success-standard-text-dark);
+  --status-success-standard-description: var(--status-success-standard-description-dark);
+  --status-success-emphasized-surface: var(--status-success-emphasized-surface-dark);
+  --status-success-emphasized-border: var(--status-success-emphasized-border-dark);
+  --status-success-emphasized-icon: var(--status-success-emphasized-icon-dark);
+  --status-success-emphasized-text: var(--status-success-emphasized-text-dark);
+  --status-success-emphasized-description: var(--status-success-emphasized-description-dark);
+  --status-warning-standard-surface: var(--status-warning-standard-surface-dark);
+  --status-warning-standard-border: var(--status-warning-standard-border-dark);
+  --status-warning-standard-icon: var(--status-warning-standard-icon-dark);
+  --status-warning-standard-text: var(--status-warning-standard-text-dark);
+  --status-warning-standard-description: var(--status-warning-standard-description-dark);
+  --status-warning-emphasized-surface: var(--status-warning-emphasized-surface-dark);
+  --status-warning-emphasized-border: var(--status-warning-emphasized-border-dark);
+  --status-warning-emphasized-icon: var(--status-warning-emphasized-icon-dark);
+  --status-warning-emphasized-text: var(--status-warning-emphasized-text-dark);
+  --status-warning-emphasized-description: var(--status-warning-emphasized-description-dark);
+  --status-error-standard-surface: var(--status-error-standard-surface-dark);
+  --status-error-standard-border: var(--status-error-standard-border-dark);
+  --status-error-standard-icon: var(--status-error-standard-icon-dark);
+  --status-error-standard-text: var(--status-error-standard-text-dark);
+  --status-error-standard-description: var(--status-error-standard-description-dark);
+  --status-error-emphasized-surface: var(--status-error-emphasized-surface-dark);
+  --status-error-emphasized-border: var(--status-error-emphasized-border-dark);
+  --status-error-emphasized-icon: var(--status-error-emphasized-icon-dark);
+  --status-error-emphasized-text: var(--status-error-emphasized-text-dark);
+  --status-error-emphasized-description: var(--status-error-emphasized-description-dark);
+}

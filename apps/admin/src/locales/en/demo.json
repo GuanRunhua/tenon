@@ -695,7 +695,8 @@
     "stages": {
       "descriptions": "Descriptions",
       "value-text": "Value text",
-      "empty-result": "Result & empty"
+      "empty-result": "Result & empty",
+      "alert": "Alerts"
     },
     "fields": {
       "name": "Name",
@@ -830,6 +831,42 @@
           "action": "Review role"
         }
       }
+    },
+    "alert": {
+      "statusesTitle": "Status notices",
+      "statusesDescription": "The four statuses follow the current theme and configured colours.",
+      "presets": {
+        "success": {
+          "title": "Example changes saved",
+          "description": "The sample record is ready for the next step."
+        },
+        "info": {
+          "title": "A note before you continue",
+          "description": "You can review the sample details at any time."
+        },
+        "warning": {
+          "title": "Review the sample before continuing",
+          "description": "Some example details still need your attention."
+        },
+        "error": {
+          "title": "The example could not be completed",
+          "description": "Your sample input is preserved. Review it before trying again."
+        }
+      },
+      "compositionTitle": "Content and icons",
+      "compositionDescription": "Main text, details and caller-supplied actions can be composed independently.",
+      "mainOnly": "A simple notice can use one line of ordinary message text.",
+      "hiddenIcon": "This notice communicates its meaning without an icon.",
+      "customTitle": "A custom mail icon",
+      "customDescription": "The supplied icon stays in place when the global icon style changes. The action updates only this example.",
+      "action": "Try sample action",
+      "actionCount": "Sample actions: {{count}}",
+      "narrowTitle": "Wrapping and dismissal",
+      "narrowDescription": "Use Tab and Enter or Space to close the notice. Focus returns to Show again.",
+      "restore": "Show again",
+      "dismissTitle": "This sample notice can be closed",
+      "dismissDescription": "Closing returns focus to Show again and preserves the other examples.",
+      "longAction": "View the longer example explanation and keep this notice open"
     }
   },
   "treeDemo": {

@@ -1,0 +1,216 @@
+import {
+  RiAlertFill,
+  RiAlertLine,
+  RiCheckboxCircleFill,
+  RiCheckboxCircleLine,
+  RiCloseLine,
+  RiErrorWarningFill,
+  RiErrorWarningLine,
+  RiInformationFill,
+  RiInformationLine,
+} from "@remixicon/react";
+import type { RemixiconComponentType } from "@remixicon/react";
+import { useComposedRefs } from "motion/react";
+import { useLayoutEffect, useRef } from "react";
+import type { ComponentProps, ReactNode } from "react";
+import { flushSync } from "react-dom";
+import { useTranslation } from "react-i18next";
+
+import { useTenonConfig } from "#/components/tenon/tenon-config-provider/hooks/use-tenon-config.ts";
+import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
+import { Button } from "#/components/ui/button.tsx";
+import { REDUCED_MOTION_QUERY } from "#/lib/constants/appearance.constants.ts";
+import { cn } from "#/lib/utils/class-names.util.ts";
+
+const ALERT_ICONS = {
+  success: { filled: RiCheckboxCircleFill, line: RiCheckboxCircleLine },
+  info: { filled: RiInformationFill, line: RiInformationLine },
+  warning: { filled: RiAlertFill, line: RiAlertLine },
+  error: { filled: RiErrorWarningFill, line: RiErrorWarningLine },
+};
+
+type TenonAlertProps = Omit<ComponentProps<"div">, "title" | "children" | "onClose"> & {
+  status?: "success" | "info" | "warning" | "error";
+  title: ReactNode;
+  description?: ReactNode;
+  actions?: ReactNode;
+  icon?: RemixiconComponentType | false;
+  onClose?: () => void;
+};
+
+// Inline feedback stays ordinary content; its owner controls announcements, actions and removal.
+export function TenonAlert({
+  status = "info",
+  title,
+  description,
+  actions,
+  icon,
+  onClose,
+  className,
+  role,
+  style,
+  ref,
+  ...props
+}: TenonAlertProps) {
+  const { t } = useTranslation(["common"]);
+  const config = useTenonConfig().components.alert;
+  const root = useRef<HTMLDivElement>(null);
+  const mergedRef = useComposedRefs(root, ref);
+  const entry = useRef<Animation | null>(null);
+  const exit = useRef<Animation | null>(null);
+  // Only a real mount appears; locale, theme, config and content rerenders never replay it.
+  useLayoutEffect(() => {
+    const element = root.current;
+    if (element && !matchMedia(REDUCED_MOTION_QUERY).matches) {
+      // A lone offset-0 keyframe animates towards the caller's own opacity and transform.
+      entry.current = element.animate([{ offset: 0, opacity: 0, transform: "translateY(-4px)" }], {
+        duration: 200,
+        easing: "cubic-bezier(0.2, 0.65, 0.3, 1)",
+      });
+    }
+    return () => {
+      const animations = [entry.current, exit.current];
+      entry.current = null;
+      exit.current = null;
+      animations.forEach((animation) => animation?.cancel());
+    };
+  }, []);
+  const preset = ALERT_ICONS[status];
+  const PresetIcon = config.isIconFilled ? preset.filled : preset.line;
+  const Icon = icon === undefined ? PresetIcon : icon;
+  const strength = config.isSurfaceEmphasized ? "emphasized" : "standard";
+  const token = `--status-${status}-${strength}`;
+  // Surface emphasis must not retint the selected title tier on custom seeds.
+  const titleColor = config.isTitleColored
+    ? `var(--status-${status}-emphasized-text)`
+    : "var(--foreground)";
+
+  // Only a built-in Close animates; the owner still decides removal and surviving focus.
+  function close() {
+    const element = root.current;
+    if (!onClose || !element || exit.current) {
+      return;
+    }
+    if (matchMedia(REDUCED_MOTION_QUERY).matches) {
+      entry.current?.cancel();
+      onClose();
+      return;
+    }
+    // Read the live paint before retiring an unfinished entry, so the exit continues from it.
+    const computedStyle = getComputedStyle(element);
+    const from = { opacity: computedStyle.opacity, transform: computedStyle.transform };
+    const box = {
+      height: computedStyle.height,
+      paddingTop: computedStyle.paddingTop,
+      paddingBottom: computedStyle.paddingBottom,
+      borderTopWidth: computedStyle.borderTopWidth,
+      borderBottomWidth: computedStyle.borderBottomWidth,
+      marginTop: computedStyle.marginTop,
+      marginBottom: computedStyle.marginBottom,
+    };
+    // A direct vertical flex stack keeps one row gap for a notice with a neighbour. Fold it and the
+    // notice's own margins by reading layout only, so scroll offsets stay put and removal leaves
+    // following content where the fold ended. A grid row gap cannot shrink from the item side, so
+    // grid, row and block-collapse layouts keep their reflow at removal.
+    const parentStyle = element.parentElement && getComputedStyle(element.parentElement);
+    const neighbour = element.previousElementSibling ?? element.nextElementSibling;
+    const gap =
+      parentStyle?.display.endsWith("flex") && parentStyle.flexDirection === "column" && neighbour
+        ? Number.parseFloat(parentStyle.rowGap) || 0
+        : 0;
+    entry.current?.cancel();
+    // The content fades while the box holds, then the box folds so following content settles.
+    const animation = element.animate(
+      [
+        { ...from, ...box, overflow: "hidden" },
+        { offset: 0.35, opacity: 0, ...box, easing: "cubic-bezier(0.4, 0, 0.2, 1)" },
+        {
+          opacity: 0,
+          height: "0px",
+          paddingTop: 0,
+          paddingBottom: 0,
+          borderTopWidth: 0,
+          borderBottomWidth: 0,
+          marginTop: `${-gap}px`,
+          marginBottom: 0,
+          overflow: "hidden",
+        },
+      ],
+      { duration: 240, fill: "forwards" },
+    );
+    exit.current = animation;
+    const finish = () => {
+      if (exit.current !== animation) {
+        return;
+      }
+      exit.current = null;
+      // Commit owner removal before restoring the fill so a closed notice cannot flash back.
+      flushSync(onClose);
+      animation.cancel();
+    };
+    void animation.finished.then(finish, finish);
+  }
+  return (
+    <Alert
+      {...props}
+      ref={mergedRef}
+      role={role}
+      data-status={status}
+      className={className}
+      style={{
+        backgroundColor: `var(${token}-surface)`,
+        borderColor: `var(${token}-border)`,
+        ...style,
+      }}
+    >
+      <div
+        className={cn("grid gap-x-2", description === undefined && "items-center")}
+        style={{
+          gridTemplateColumns: `${Icon ? "auto " : ""}minmax(0, 1fr)${onClose ? " auto" : ""}`,
+        }}
+      >
+        {Icon && (
+          <Icon
+            aria-hidden="true"
+            className={cn(
+              "col-start-1 size-4",
+              description !== undefined && "translate-y-0.5 self-start",
+            )}
+            style={{ color: `var(${token}-icon)` }}
+          />
+        )}
+        <div className={cn("col-start-1 min-w-0 wrap-anywhere", Icon && "col-start-2")}>
+          <AlertTitle
+            className={cn("font-normal", description !== undefined && "font-medium")}
+            style={{ color: titleColor }}
+          >
+            {title}
+          </AlertTitle>
+          {description !== undefined && (
+            <AlertDescription
+              className="mt-1 text-wrap"
+              style={{ color: `var(${token}-description)` }}
+            >
+              {description}
+            </AlertDescription>
+          )}
+          {actions !== undefined && (
+            <div className="mt-3 flex min-w-0 flex-wrap gap-2">{actions}</div>
+          )}
+        </div>
+        {onClose && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            className={cn("col-start-2 self-start text-muted-foreground", Icon && "col-start-3")}
+            aria-label={t("actions.close")}
+            onClick={close}
+          >
+            <RiCloseLine aria-hidden="true" />
+          </Button>
+        )}
+      </div>
+    </Alert>
+  );
+}

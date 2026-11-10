@@ -182,11 +182,15 @@ A paired neutral/material scale with five original colour roles. Frontmatter rec
 - **Alert Red** (`destructive`): field errors and the error message tint. It is a status colour, not an accent.
 - **Warning** (`warning`): the readable paired warning role derived from the original `#d97706` or the user's saved colour on each profile's surfaces; semantic warning badges consume it independently of the accent.
 
+### Inline status strengths
+
+TenonAlert uses a shared seed-derived ladder for each status and mode: standard/emphasized surface, border, icon, title and neutral-description values. The code config defaults to emphasized surfaces, filled decorative Remix icons and status-colored titles; existing strong text roles and legacy soft consumers keep their current formulas. Info retains Follow primary. Warning keeps its original paired seed hue, including its brown-orange title; the neutral and red-orange candidates were not adopted. Error uses the selected B surface with stronger neutral details (`L0.40` in light, `L0.80` in dark). This role-specific detail treatment does not change FormMessage, badges or other descriptions.
+
 ### Named Rules
 
 **The Role Meaning Rule.** Primary appears on actions, links, focus, selection and the guest brand panel; information, success, warning and error use their own roles and conventional defaults. Users may override raw colours while text/icons/shapes retain meaning. The daytime switch track/sun retain primary decoration; moon/clouds/stars/craters remain neutral. Component grammar and structural materials come from the finite profile, not arbitrary accent painting.
 
-**The Tinted Ground Rule.** Large brand-coloured areas other than the brand panel use the brand at low alpha only: the guest frame and form stay neutral, and info messages sit on their effective info role at 8%. Mix neutral colours in sRGB to avoid hue drift.
+**The Tinted Ground Rule.** Large brand-coloured areas other than the brand panel use the brand at low alpha only: the guest frame and form stay neutral, and info messages sit on their effective info role at 8%. Mix neutral colours in sRGB to avoid hue drift. TenonAlert uses the separate inline status ladder above; existing message and FormMessage tints are unchanged.
 
 **The Tinted Badge Text Rule.** Enum badges set their derived role colour as text on that role's tint: positive uses `success` on `success-soft`; warning and danger use 10% tone in light and 20% in dark, danger being shadcn's destructive badge recipe. The derived role pairs keep this small text at 4.5:1 on its final tint over card and hovered/flash rows in both modes. Status labels and icons retain their meaning in forced colours, where the transparent badge edge becomes visible.
 
@@ -525,6 +529,14 @@ A shared Base UI switch sits immediately before the language selector in both la
 ### Messages and Notifications
 
 Two feedback surfaces, chosen by content as in antd. A message is one icon and one short sentence, centred 12px from the top over the header, closing after 4 seconds; it has no title, action or close button. Successful writes use it. A notification is the bottom-right base-nova toast: title, description, action and close, with a timeout or none. Failures, recovery such as Reload, appearance failures and anything a user must act on use it. Both pause on hover and focus. The toast is shadcn, plus a 44px action and close on coarse pointers and no motion under reduced motion; a focused message shows the toast's 3px ring at 50%. Behaviour: [Components](../../docs/admin/application.md#components).
+
+### Inline Status Alerts
+
+TenonAlert is a base-nova Alert composition with a semantic border/soft surface and ordinary content semantics. The icon remains decorative and the wording carries status meaning. Filled presets use the existing inline icon families, with matching Line forms when configured; custom/hidden icons remain caller choices. A title-only notice uses regular body weight; a notice with details uses a medium-weight title above neutral details. Titles remain ordinary content rather than page headings.
+
+Present icon, content and optional Close occupy separate grid columns; absent controls leave no empty track. Close keeps the existing Button treatment and44px coarse target. Actions sit below the body and their group wraps; long individual labels are wrapped by the owner. The owner controls removal and post-close focus. Configuration changes preserve mounted content, values and focus. There is no automatic live announcement, timeout or reconnect action. The [application contract](../../docs/admin/application.md#components) owns its API/announcement/focus behavior; the Display stage at `/demo/display#alert` uses synthetic notices.
+
+A notice appears on mount over 200ms from transparent and 4px above, with `cubic-bezier(0.2, 0.65, 0.3, 1)` and no height growth; rerenders never replay it. Built-in Close runs one 240ms native exit: the content fades linearly over the first 35% while the box holds, then height, vertical padding and border fold with `cubic-bezier(0.4, 0, 0.2, 1)`. A Close during the entry continues from its current paint. It invokes `onClose` after exit; reduced motion skips entry and exit. In a vertical Flex column stack, the fold absorbs its own margins and the row gap so the final frame matches removal; Grid and other layout reflow remain the container's responsibility. The Display example uses a Flex column with start-aligned controls and a full-width notice. Only mount and this explicit close animate, with no public motion settings or timer. Repeated activation is ignored during exit, unmount cancels pending completion, and a notice retained by its owner restores its original presentation. The owner still chooses removal and the surviving focus target.
 
 ### Interface Settings
 
