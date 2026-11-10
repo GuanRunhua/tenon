@@ -1,19 +1,11 @@
 import { expect, it } from "vite-plus/test";
 
-import type { EmailMessage } from "#/infra/email/types/email.types.ts";
-
 import { createEmailIdempotencyKey } from "./email-idempotency.util.ts";
 
-const MESSAGE: EmailMessage = {
+const MESSAGE = {
   templateKey: "user.welcome",
-  templateContentHash: "a".repeat(64),
-  locale: "en",
-  to: "person@example.test",
-  userId: "user-1",
-  subject: "Subject",
-  html: "<p>Body</p>",
-  text: "Body",
-};
+  recipient: "user-1",
+} as const;
 
 it("generates a different default key for each logical email", async () => {
   const first = await createEmailIdempotencyKey(MESSAGE);
@@ -52,20 +44,14 @@ it("hashes caller keys with unambiguous actor, operation and message boundaries"
       actor: { id: "a", procedure: "other" },
     }),
   ).not.toBe(first);
-  expect(
-    await createEmailIdempotencyKey(
-      { ...MESSAGE, to: "renamed@example.test" },
-      { idempotencyKey: "action-1", actor: { id: "a", procedure: "bc" } },
-    ),
-  ).toBe(first);
   const anonymous = await createEmailIdempotencyKey(
-    { ...MESSAGE, userId: null },
+    { ...MESSAGE, recipient: "person@example.test" },
     { idempotencyKey: "action-1", actor: { id: "a", procedure: "bc" } },
   );
   expect(anonymous).not.toBe(first);
   expect(
     await createEmailIdempotencyKey(
-      { ...MESSAGE, userId: null, to: "other@example.test" },
+      { ...MESSAGE, recipient: "other@example.test" },
       { idempotencyKey: "action-1", actor: { id: "a", procedure: "bc" } },
     ),
   ).not.toBe(anonymous);

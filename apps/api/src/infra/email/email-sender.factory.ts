@@ -21,7 +21,10 @@ export function createEmailSender(
   return async (message, options) => {
     const requestLog =
       options?.requestId === undefined ? log : log.child({ requestId: options.requestId });
-    const idempotencyKey = await createEmailIdempotencyKey(message, options);
+    const idempotencyKey = await createEmailIdempotencyKey(
+      { templateKey: message.templateKey, recipient: message.userId ?? message.to },
+      options,
+    );
     const provider = resend ?? createLogEmailProvider(requestLog);
     try {
       if (await recorder.ensureTemplateVersion(message)) {

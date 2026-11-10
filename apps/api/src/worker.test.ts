@@ -328,7 +328,13 @@ test("user and role management in the real workerd bundle share credentials, ses
   const nodeAdmin = createRpcClient(runtime.request, { cookie });
   const email = crypto.randomUUID() + "@example.test";
   const password = crypto.randomUUID();
-  const created = await workerAdmin.user.create({ name: "Worker-created member", email, password });
+  const creation = createRpcClient(requestWorker, {
+    cookie,
+    "idempotency-key": crypto.randomUUID(),
+  });
+  const createInput = { name: "Worker-created member", email, password };
+  const created = await creation.user.create(createInput);
+  await expect(creation.user.create(createInput)).resolves.toStrictEqual(created);
   const nodeSignIn = await runtime.request(
     createAuthRequest(
       "/api/auth/sign-in/email",

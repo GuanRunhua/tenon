@@ -26,6 +26,7 @@ import { userPreferences } from "#/infra/db/schema/account.table.ts";
 import type { IdempotencyRequest } from "#/infra/idempotency/types/idempotency.types.ts";
 import {
   claimIdempotencyRecord,
+  IdempotentReplay,
   saveIdempotencyResponse,
 } from "#/infra/idempotency/utils/idempotency-record.util.ts";
 import type { Actor } from "#/infra/orpc/types/request-context.types.ts";
@@ -162,12 +163,27 @@ function mergePreferenceSql(current: SQL, patch: object, isForm = false): SQL {
   return result;
 }
 
-// Ensure/lock/merge/validate/full ACK share one transaction, including first-row failure rollback.
-async function savePreferences(db: DbExecutor, actor: Actor | null, patch: PreferencePatch) {
+// New patches claim before ensure/lock/merge/validate; replays only read the current account.
+async function savePreferences(
+  db: DbExecutor,
+  actor: Actor | null,
+  patch: PreferencePatch,
+  idempotency?: IdempotencyRequest,
+) {
   if (!actor) {
     throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
   }
   return db.transaction(async (tx) => {
+    try {
+      if (idempotency) {
+        await claimIdempotencyRecord(tx, idempotency);
+      }
+    } catch (error) {
+      if (error instanceof IdempotentReplay) {
+        return getCurrentAccount(tx, actor);
+      }
+      throw error;
+    }
     await tx
       .insert(userPreferences)
       .values({ userId: actor.id })
@@ -214,8 +230,13 @@ async function savePreferences(db: DbExecutor, actor: Actor | null, patch: Prefe
 }
 
 // Locale changes cannot write appearance fields or authentication records.
-export function updateLocale(db: DbExecutor, actor: Actor | null, input: UpdateLocaleInput) {
-  return savePreferences(db, actor, { locale: input.locale });
+export function updateLocale(
+  db: DbExecutor,
+  actor: Actor | null,
+  input: UpdateLocaleInput,
+  idempotency?: IdempotencyRequest,
+) {
+  return savePreferences(db, actor, { locale: input.locale }, idempotency);
 }
 
 // The shared writer validates and merges sparse intent against the locked current row.
@@ -223,8 +244,9 @@ export function updatePreferences(
   db: DbExecutor,
   actor: Actor | null,
   input: UpdatePreferencesInput,
+  idempotency?: IdempotencyRequest,
 ) {
-  return savePreferences(db, actor, input);
+  return savePreferences(db, actor, input, idempotency);
 }
 
 // The caller already holds a session, so the initial password is not asked for again. Better
@@ -272,7 +294,7 @@ export function getSignInOptions(config: Config) {
   };
 }
 
-// Complete projection and audit stay inside the name-write transaction, so either failure rolls back.
+// A new name and its audit commit together; a replay returns the current account instead of a stored snapshot.
 export async function updateProfile(
   db: DbExecutor,
   actor: Actor | null,
@@ -283,21 +305,28 @@ export async function updateProfile(
   if (!actor) {
     throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
   }
-  return runAuditedOperation(
-    db,
-    request,
-    {
-      action: "user.update",
-      targetType: "user",
-      targetId: actor.id,
-    } satisfies UserAuditOperationMetadata,
-    async (
-      tx,
-    ): Promise<UserAuditedOperationResult<Awaited<ReturnType<typeof getCurrentAccount>>>> => {
-      const changes = await updateOwnUser(tx, actor.id, sessionId, input.name);
-      return { result: await getCurrentAccount(tx, actor), ack: null, changes };
-    },
-  );
+  try {
+    return await runAuditedOperation(
+      db,
+      request,
+      {
+        action: "user.update",
+        targetType: "user",
+        targetId: actor.id,
+      } satisfies UserAuditOperationMetadata,
+      async (
+        tx,
+      ): Promise<UserAuditedOperationResult<Awaited<ReturnType<typeof getCurrentAccount>>>> => {
+        const changes = await updateOwnUser(tx, actor.id, sessionId, input.name);
+        return { result: await getCurrentAccount(tx, actor), ack: null, changes };
+      },
+    );
+  } catch (error) {
+    if (error instanceof IdempotentReplay) {
+      return getCurrentAccount(db, actor);
+    }
+    throw error;
+  }
 }
 
 // Middleware supplies identity, while auth infrastructure projects only safe device fields.

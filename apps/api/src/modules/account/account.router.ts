@@ -21,10 +21,10 @@ import {
 export const accountRouter = {
   me: os.account.me.handler(({ context }) => getCurrentAccount(context.db, context.actor)),
   updateLocale: os.account.updateLocale.handler(({ context, input }) =>
-    updateLocale(context.db, context.actor, input),
+    updateLocale(context.db, context.actor, input, context.idempotency),
   ),
   updatePreferences: os.account.updatePreferences.handler(({ context, input }) =>
-    updatePreferences(context.db, context.actor, input),
+    updatePreferences(context.db, context.actor, input, context.idempotency),
   ),
   completePasswordSetup: os.account.completePasswordSetup.handler(({ context, input }) =>
     completePasswordSetup(

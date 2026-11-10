@@ -70,6 +70,15 @@ export async function finishEmailMessage(
     .where(eq(emailMessages.id, id));
 }
 
+// Replays need only the original delivery outcome, never the message content or a new send.
+export async function getEmailMessageOutcome(db: DbExecutor, idempotencyKey: string) {
+  const [outcome] = await db
+    .select({ status: emailMessages.status, failureKind: emailMessages.failureKind })
+    .from(emailMessages)
+    .where(eq(emailMessages.idempotencyKey, idempotencyKey));
+  return outcome;
+}
+
 async function insertEmailMessage(db: DbExecutor, input: NewEmailMessage) {
   const [message] = await db
     .insert(emailMessages)
