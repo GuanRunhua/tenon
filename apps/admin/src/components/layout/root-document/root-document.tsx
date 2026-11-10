@@ -21,6 +21,12 @@ export function RootDocument({ children }: RootDocumentProps) {
             navigation and language changes, and the first <title> in the document is the one
             browsers use. */}
         <title>{t("brand.name")}</title>
+        {/* React Scan outlines every re-render while developing. It hooks React before React
+            loads, so it is a plain script ahead of the app; `VITE_REACT_SCAN=true` in
+            apps/admin/.env.local turns it on, and production builds never include it. */}
+        {import.meta.env.DEV && import.meta.env.VITE_REACT_SCAN === "true" && (
+          <script src="/node_modules/react-scan/dist/auto.global.js" />
+        )}
         <ScriptOnce>{createAppearanceBootstrapScript()}</ScriptOnce>
         <HeadContent />
       </head>
