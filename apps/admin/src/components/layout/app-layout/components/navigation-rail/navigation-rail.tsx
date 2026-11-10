@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "#/components/ui/button.tsx";
+import { useSidebar } from "#/components/ui/sidebar.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
 import { isNavigationEntryCurrent } from "#/lib/utils/navigation-projection.util.ts";
 
@@ -10,8 +11,9 @@ import { useAppFrame } from "../../hooks/use-app-frame.ts";
 export function NavigationRail() {
   const { t } = useTranslation(["common"]);
   const frame = useAppFrame();
+  const { open } = useSidebar();
   return (
-    <div className="app-navigation-rail flex min-w-0 flex-col gap-1" data-expanded={frame.open}>
+    <div className="app-navigation-rail flex min-w-0 flex-col gap-1" data-expanded={open}>
       {frame.projection.railEntries.map((entry) => {
         const selected =
           entry.id ===

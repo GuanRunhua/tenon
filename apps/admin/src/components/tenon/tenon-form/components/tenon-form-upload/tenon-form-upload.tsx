@@ -166,8 +166,8 @@ export function TenonFormUpload({
   // Queued work and rejections stay in view through a workflow lock; only the field's declared
   // read-only or disabled state hides them.
   const isQueueShown = !readOnly && !declaredDisabled;
-  const pending = isQueueShown ? controller.queue.getItems() : [];
-  const rejections = isQueueShown ? controller.queue.getRejections() : [];
+  const pending = isQueueShown ? controller.items : [];
+  const rejections = isQueueShown ? controller.rejections : [];
   const rows = getUploadRows(records, pending, controller.queue);
   const primaryPending = pending.find((item) => item.state === "failed") ?? pending[0];
   const rejectionCounts = new Map<string, number>();

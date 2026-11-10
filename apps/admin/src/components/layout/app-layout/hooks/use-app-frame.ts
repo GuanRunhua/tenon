@@ -8,6 +8,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { useStore } from "zustand";
+import { createStore } from "zustand/vanilla";
 
 import { useTenonConfig } from "#/components/tenon/tenon-config-provider/hooks/use-tenon-config.ts";
 import { useMediaQuery } from "#/hooks/use-media-query.ts";
@@ -47,7 +49,38 @@ export type FrameGeometry = {
   floatGap: number;
   contentLeft: number;
   contentWidth: number;
+  // The sidebar state the width was measured in, so Settings knows which size is the actual one.
+  isSidebarOpen: boolean;
 };
+
+// The measured sizes CSS reads; the frame's observer writes them on its element, outside React.
+export function toFrameVariables(geometry: FrameGeometry, isFooterReserved: boolean) {
+  return {
+    "--app-header-height": `${geometry.headerHeight}px`,
+    "--app-header-bottom": `${geometry.headerBottom}px`,
+    "--app-tabs-height": `${geometry.tabsHeight}px`,
+    "--app-side-actual-width": `${geometry.sidebarWidth}px`,
+    "--app-content-left": `${geometry.contentLeft}px`,
+    "--app-content-width": `${geometry.contentWidth}px`,
+    "--app-footer-reserve": isFooterReserved
+      ? `${geometry.footerHeight + geometry.floatGap}px`
+      : "0px",
+  };
+}
+
+const OUTSIDE_FRAME_GEOMETRY = createStore<FrameGeometry>(() => ({
+  headerHeight: 0,
+  headerBottom: 0,
+  sidebarWidth: 0,
+  subpanelWidth: 0,
+  tabsHeight: 0,
+  tabHeight: 0,
+  footerHeight: 0,
+  floatGap: 0,
+  contentLeft: 0,
+  contentWidth: 0,
+  isSidebarOpen: false,
+}));
 
 function isAnchorVisible(anchor: HTMLElement, gap: number) {
   if (!anchor.isConnected) {
@@ -165,19 +198,24 @@ export function useCreateAppFrame() {
   const scrollPosition = useRef<{ owner: HTMLElement; offset: number } | undefined>(undefined);
   const previousScrollMode = useRef(layout.scrollMode);
   const utilitiesSize = useRef({ width: 0, naturalWidth: 0 });
-  const [geometry, setGeometry] = useState<FrameGeometry>({
-    headerHeight: layout.headerHeight,
-    headerBottom: layout.headerHeight + 12,
-    sidebarWidth: layout.sidebarExpandedWidth,
-    subpanelWidth: layout.subpanelWidth,
-    tabsHeight: 0,
-    tabHeight: 0,
-    footerHeight: 0,
-    floatGap: 12,
-    contentLeft: 0,
-    contentWidth: 0,
-  });
   const open = isWide ? wideOpen : compactOpen;
+  // Measured sizes change on every frame of a sidebar move, so they live outside React state:
+  // readers select one field each and re-render only when it changes.
+  const [geometryStore] = useState(() =>
+    createStore<FrameGeometry>(() => ({
+      headerHeight: layout.headerHeight,
+      headerBottom: layout.headerHeight + 12,
+      sidebarWidth: layout.sidebarExpandedWidth,
+      subpanelWidth: layout.subpanelWidth,
+      tabsHeight: 0,
+      tabHeight: 0,
+      footerHeight: 0,
+      floatGap: 12,
+      contentLeft: 0,
+      contentWidth: 0,
+      isSidebarOpen: open,
+    })),
+  );
   const changeOpen = useCallback(
     (next: boolean) => {
       if (isWide) {
@@ -214,10 +252,10 @@ export function useCreateAppFrame() {
     setFloating((before) => (before ? { ...before, open: false } : before));
   }
   const getPanelFocusTarget = useCallback(() => {
-    return panelAnchor && isAnchorVisible(panelAnchor, geometry.floatGap)
+    return panelAnchor && isAnchorVisible(panelAnchor, geometryStore.getState().floatGap)
       ? panelAnchor
       : document.querySelector<HTMLElement>("[data-nav-toggle]");
-  }, [panelAnchor, geometry.floatGap]);
+  }, [panelAnchor, geometryStore]);
   function openFloating() {
     const id = projection.isSecondaryRail
       ? projection.selectedSecondaryId
@@ -323,12 +361,18 @@ export function useCreateAppFrame() {
         floatGap: gap,
         contentLeft: content?.left ?? 0,
         contentWidth: content?.width ?? 0,
+        isSidebarOpen: open,
       };
-      setGeometry((before) =>
-        Object.keys(next).every((key) => Reflect.get(before, key) === Reflect.get(next, key))
-          ? before
-          : next,
-      );
+      const variables = toFrameVariables(next, layout.isFooterVisible && layout.isFooterFixed);
+      for (const [property, value] of Object.entries(variables)) {
+        if (frame.style.getPropertyValue(property) !== value) {
+          frame.style.setProperty(property, value);
+        }
+      }
+      const before = geometryStore.getState();
+      if (Object.keys(next).some((key) => Reflect.get(before, key) !== Reflect.get(next, key))) {
+        geometryStore.setState(next, true);
+      }
       if (isPanelFloating && panelAnchor) {
         if (!isAnchorVisible(panelAnchor, gap)) {
           const active = document.activeElement;
@@ -387,55 +431,63 @@ export function useCreateAppFrame() {
     isPanelFloating,
     panelAnchor,
     getPanelFocusTarget,
+    geometryStore,
   ]);
   const sideRegion: "dark" | "light" = isDark || layout.isDarkSidebarEnabled ? "dark" : "light";
   return {
-    config,
-    layout,
-    sections,
-    matchedIds,
-    projection,
-    isWide,
-    isMobile,
+    // The sidebar's open states feed SidebarProvider, whose context is where components read them;
+    // kept out of the frame value, a toggle leaves every frame reader alone.
     open,
-    changeOpen,
     mobileOpen,
-    setMobileOpen,
-    isChanging,
-    isRecoveryRequired: failure !== undefined && failure.kind !== "rejected",
-    applicability: {
-      mobileDrawer: isMobile,
-      side: !isMobile && projection.hasSide,
-      subpanel: !isMobile && (isPanelPinned || isPanelFloating),
-      subpanelFloatOnly: !isMobile && !isWide && projection.panelItems.length > 0,
-      sidebarDimensions: !isMobile && projection.hasSide,
-      subpanelDimensions: !isMobile && projection.panelItems.length > 0,
-      subpanelPin: isWide && projection.panelItems.length > 0,
-      fixedTop: layout.scrollMode === "layout",
-      tabHeight: !isMobile && layout.tabs,
-      footerDimensions: layout.isFooterVisible,
-      darkSidebar: !isDark && (isMobile || projection.hasSide || isPanelPinned || isPanelFloating),
+    frame: {
+      config,
+      layout,
+      sections,
+      matchedIds,
+      projection,
+      isWide,
+      isMobile,
+      changeOpen,
+      setMobileOpen,
+      isChanging,
+      isRecoveryRequired: failure !== undefined && failure.kind !== "rejected",
+      applicability: {
+        mobileDrawer: isMobile,
+        side: !isMobile && projection.hasSide,
+        subpanel: !isMobile && (isPanelPinned || isPanelFloating),
+        subpanelFloatOnly: !isMobile && !isWide && projection.panelItems.length > 0,
+        sidebarDimensions: !isMobile && projection.hasSide,
+        subpanelDimensions: !isMobile && projection.panelItems.length > 0,
+        subpanelPin: isWide && projection.panelItems.length > 0,
+        fixedTop: layout.scrollMode === "layout",
+        tabHeight: !isMobile && layout.tabs,
+        footerDimensions: layout.isFooterVisible,
+        darkSidebar:
+          !isDark && (isMobile || projection.hasSide || isPanelPinned || isPanelFloating),
+      },
+      resetWideCollapse,
+      browseEntry,
+      closeFloating,
+      openFloating,
+      panelAnchor,
+      getPanelFocusTarget,
+      isPanelPinned,
+      isPanelFloating,
+      sideRegion,
+      geometryStore,
+      frameRef,
+      headerRef,
+      mainRef,
+      contentRef,
+      isTopFixed: layout.scrollMode === "content" || layout.isHeaderAndTabsFixed,
+      hasNavigationToggle: isMobile || projection.hasSide,
     },
-    resetWideCollapse,
-    browseEntry,
-    closeFloating,
-    openFloating,
-    panelAnchor,
-    getPanelFocusTarget,
-    isPanelPinned,
-    isPanelFloating,
-    sideRegion,
-    geometry,
-    frameRef,
-    headerRef,
-    mainRef,
-    contentRef,
-    isTopFixed: layout.scrollMode === "content" || layout.isHeaderAndTabsFixed,
-    hasNavigationToggle: isMobile || projection.hasSide,
   };
 }
 
-export const AppFrameContext = createContext<ReturnType<typeof useCreateAppFrame> | null>(null);
+export const AppFrameContext = createContext<ReturnType<typeof useCreateAppFrame>["frame"] | null>(
+  null,
+);
 export function useOptionalAppFrame() {
   return useContext(AppFrameContext);
 }
@@ -445,4 +497,8 @@ export function useAppFrame() {
     throw new Error("App frame context is required");
   }
   return frame;
+}
+// One measured size; outside a frame every size reads 0.
+export function useFrameGeometry<Value>(select: (geometry: FrameGeometry) => Value): Value {
+  return useStore(useOptionalAppFrame()?.geometryStore ?? OUTSIDE_FRAME_GEOMETRY, select);
 }

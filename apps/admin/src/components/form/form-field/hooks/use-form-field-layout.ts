@@ -108,7 +108,15 @@ export function useFormFieldLayout(
       if (isStacked || isCoarse || profile.labelWrap !== "ellipsis" || !isTruncated) {
         setIsPopupOpen(false);
       }
-      setGeometry({ isStacked, isCoarse, isTruncated, naturalLabelWidth });
+      // A resize that leaves every fact equal, such as a sidebar move, keeps the field as it is.
+      setGeometry((before) =>
+        before.isStacked === isStacked &&
+        before.isCoarse === isCoarse &&
+        before.isTruncated === isTruncated &&
+        before.naturalLabelWidth === naturalLabelWidth
+          ? before
+          : { isStacked, isCoarse, isTruncated, naturalLabelWidth },
+      );
     }
     measure();
     const observer =

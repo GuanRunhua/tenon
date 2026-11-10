@@ -1,6 +1,6 @@
 import { FlexRender, functionalUpdate, useTable } from "@tanstack/react-table";
 import type { Column, ColumnDef, Row } from "@tanstack/react-table";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -16,6 +16,7 @@ import {
   TABLE_COLUMN_WIDTHS,
   TABLE_COLUMN_MIN_SIZE,
   TABLE_COLUMN_MAX_SIZE,
+  TABLE_WIDTH_SETTLE_MS,
 } from "../../constants/tenon-table.constants.ts";
 import { useTableRowState } from "../../hooks/use-table-actions-context.ts";
 import type { useTableSettings } from "../../hooks/use-table-settings.ts";
@@ -25,6 +26,7 @@ import { TableCellContent } from "../table-cell-content/table-cell-content.tsx";
 import { ValueCell } from "../value-cell/value-cell.tsx";
 import { DataTableHeader } from "./components/data-table-header/data-table-header.tsx";
 import { useColumnSizing } from "./hooks/use-column-sizing.ts";
+import { getBoundedColumnSizes } from "./utils/column-layout.util.ts";
 import {
   getColumnPresentation,
   getColumnStyle,
@@ -94,13 +96,15 @@ export function DataTable<Data extends { id: string }>({
   };
   const effectiveSort = sort ?? defaultSort;
   const element = useRef<HTMLTableElement>(null);
+  // The width the table last rendered with; the observed width can run ahead of it.
   const [width, setWidth] = useState(0);
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // A row can reveal configured editor columns without ever changing saved preferences.
   const renderedHidden = useMemo(
     () => settings.value.hidden.filter((id) => !temporarilyVisibleColumnIds?.includes(id)),
     [settings.value.hidden, temporarilyVisibleColumnIds],
   );
-  const { sizes, resizing, applied, changeSizes, changeResizing } = useColumnSizing(
+  const { sizes, resizing, applied, changeSizes, changeResizing, getLayout } = useColumnSizing(
     settings,
     width,
     renderedHidden,
@@ -159,6 +163,37 @@ export function DataTable<Data extends { id: string }>({
       }
     },
   });
+  // The column sizes at a width, keyed by what that width changes in the markup: the pins that fit
+  // and whether a spacer fills the rest.
+  function getWidthLayout(at: number) {
+    const { applied: pinned, sizes: atSizes } = getLayout(at);
+    const { bounded, total } = getBoundedColumnSizes(settings.defaults, renderedHidden, atSizes);
+    const key = [
+      pinned.pinning.start.join(),
+      pinned.pinning.end.join(),
+      pinned.isCapped,
+      at > total + 0.5,
+    ].join("|");
+    return { key, bounded, total };
+  }
+  // A moving width only resizes columns: their CSS variables follow every observation and the
+  // table re-renders once the width settles, so a sidebar move does not re-render it per frame.
+  // A width that changes the pins or the spacer renders at once.
+  const followWidth = useEffectEvent((next: number) => {
+    clearTimeout(settleTimer.current);
+    const node = element.current;
+    const { key, bounded, total } = getWidthLayout(next);
+    if (!node || key !== getWidthLayout(width).key) {
+      setWidth(next);
+      return;
+    }
+    node.style.setProperty("--table-size", `${total}px`);
+    node.style.setProperty("--table-viewport-width", `${next}px`);
+    for (const [index, column] of bounded.entries()) {
+      node.style.setProperty(`--col-${index}-size`, `${column.size}px`);
+    }
+    settleTimer.current = setTimeout(() => setWidth(next), TABLE_WIDTH_SETTLE_MS);
+  });
   useLayoutEffect(() => {
     const scroll = element.current?.parentElement;
     if (!scroll) {
@@ -170,11 +205,14 @@ export function DataTable<Data extends { id: string }>({
     }
     const observer = new ResizeObserver(([entry]) => {
       if (entry) {
-        setWidth(entry.contentRect.width);
+        followWidth(entry.contentRect.width);
       }
     });
     observer.observe(scroll);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      clearTimeout(settleTimer.current);
+    };
   }, []);
   useLayoutEffect(() => {
     onPinCapChange?.(applied.isCapped);
@@ -415,6 +453,9 @@ function TableRows<Data extends { id: string }>({
   hasSpacer: boolean;
   trailingDisplayColumnId?: string;
 }) {
+  // TanStack Table's row and cell instances read the live column order and pinning, which
+  // `layoutKey` only signals; React Compiler would keep the first cells.
+  "use no memo";
   return (
     <TableBody>
       {rows.map((row) => {

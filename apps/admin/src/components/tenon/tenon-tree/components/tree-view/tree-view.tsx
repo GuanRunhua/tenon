@@ -66,6 +66,9 @@ const TREE_FEATURES = [syncDataLoaderFeature, hotkeysCoreFeature, immediateFocus
 // TenonTree's view over a store its owner keeps: rows, row clicks, keys and the search's empty
 // state. TenonTree owns its store; TenonTreeSelect shares one between its field and popup tree.
 export function TreeView<TNode extends object>(props: TreeViewProps<TNode>) {
+  // headless-tree mutates its tree and item instances in place, so React Compiler's memoization
+  // would keep stale rows; its guide offers this opt-out or an entry with a different hook API.
+  "use no memo";
   const { t } = useTranslation(["common"]);
   const {
     treeStore,

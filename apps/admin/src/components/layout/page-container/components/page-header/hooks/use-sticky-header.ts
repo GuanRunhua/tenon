@@ -3,6 +3,7 @@ import type { RefObject } from "react";
 
 import {
   getPageScrollElement,
+  useFrameGeometry,
   useOptionalAppFrame,
 } from "#/components/layout/app-layout/hooks/use-app-frame.ts";
 
@@ -25,8 +26,8 @@ export function useStickyHeader(
   const frame = useOptionalAppFrame();
   const scrollMode = frame?.layout.scrollMode;
   const isTopFixed = frame?.isTopFixed;
-  const headerHeight = frame?.geometry.headerHeight;
-  const tabsHeight = frame?.geometry.tabsHeight;
+  const headerHeight = useFrameGeometry((geometry) => geometry.headerHeight);
+  const tabsHeight = useFrameGeometry((geometry) => geometry.tabsHeight);
   const [isStuck, setIsStuck] = useState(false);
   useLayoutEffect(() => {
     const element = header.current;

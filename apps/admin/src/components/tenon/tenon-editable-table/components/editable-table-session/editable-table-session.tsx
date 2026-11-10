@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next";
 import { useStore } from "zustand";
 
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
-import { useTenonFormDraftRevision } from "#/components/tenon/tenon-form/hooks/use-tenon-form-draft.ts";
+import { useTenonFormHasDraft } from "#/components/tenon/tenon-form/hooks/use-tenon-form-draft.ts";
 import {
   TenonFormPresentedFailureContext,
   TenonFormStepContext,
@@ -220,7 +220,7 @@ function SessionBody({
   const getSnapshot = useCallback(() => form.store.get(), [form.store]);
   const native = useSyncExternalStore(subscribe, getSnapshot);
   const sealed = usePageGuardIsSealed();
-  useTenonFormDraftRevision(form.store);
+  const hasDraft = useTenonFormHasDraft(form.store);
   const pending = state.pending || native.isSubmitting;
   const locked = pending || sealed || !editState.canEdit || editState.isDeleted === true;
   const feedback = useSelector(scope.serverFeedback, (current) =>
@@ -357,8 +357,7 @@ function SessionBody({
         value={{
           id,
           pending,
-          canSave:
-            !locked && !editState.submitDisabled && (!native.isDefaultValue || scope.hasAnyDraft()),
+          canSave: !locked && !editState.submitDisabled && (!native.isDefaultValue || hasDraft),
           canCancel: !pending && !sealed,
           cancel: owner.cancel,
         }}

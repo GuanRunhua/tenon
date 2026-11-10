@@ -47,13 +47,21 @@ export function useColumnSizing(
   );
   const baseSizes = disabled ? settings.value.sizes : (liveSizes ?? settings.value.sizes);
   const presentation = { ...settings.value, hidden: [...renderedHidden] };
-  const applied = getAppliedTablePinning({ ...presentation, sizes: baseSizes }, width);
-  const sizes = getTableColumnSizes(
-    settings.defaults,
-    { ...presentation, sizes: baseSizes, pinning: applied.pinning },
-    width,
-    resized,
-  );
+  // The pins and sizes at any width from the current settings, so the table can follow a moving
+  // width outside React.
+  function getLayout(at: number) {
+    const pinned = getAppliedTablePinning({ ...presentation, sizes: baseSizes }, at);
+    return {
+      applied: pinned,
+      sizes: getTableColumnSizes(
+        settings.defaults,
+        { ...presentation, sizes: baseSizes, pinning: pinned.pinning },
+        at,
+        resized,
+      ),
+    };
+  }
+  const { applied, sizes } = getLayout(width);
   const renderedSizesRef = useRef(sizes);
   // Native sizing calls every move; browser persistence waits until its resizing state ends.
   function changeSizes(updater: Updater<ColumnSizingState>) {
@@ -168,5 +176,5 @@ export function useColumnSizing(
     }
     renderedSizesRef.current = sizes;
   }, [disabled, settings.value.sizes, resized, sizes]);
-  return { sizes, resizing, applied, changeSizes, changeResizing };
+  return { sizes, resizing, applied, changeSizes, changeResizing, getLayout };
 }

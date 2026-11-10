@@ -49,7 +49,17 @@ export function useTenonFormDraft(field: DraftField, probe: FieldDraftProbe): ()
   return useCallback(() => binding.notify(), [binding]);
 }
 
-// Workflows subscribe to revisions, then reread native equality and current probes themselves.
+// Whether any mounted control holds a draft. A revision re-renders the caller and the probes are
+// asked at render, once their sources hold the current draft (a notification can precede that);
+// React Compiler would cache the answer, so this hook stays uncompiled and returns a plain value.
+export function useTenonFormHasDraft(store: object): boolean {
+  "use no memo";
+  useTenonFormDraftRevision(store);
+  return useTenonFormScope(store).hasAnyDraft();
+}
+
+// Workflows that act in effects subscribe to revisions, then reread native equality and current
+// probes themselves.
 export function useTenonFormDraftRevision(store: object): number {
   const scope = useTenonFormScope(store);
   return useSyncExternalStore(

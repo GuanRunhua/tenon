@@ -154,6 +154,10 @@ function createUploadField(
 export function useUploadField<Name extends string>(
   binding: Binding & { form: FieldValidityForm<Name>; name: Name },
 ) {
+  // The queue and retirement change outside React: a version re-renders the field and they are
+  // read at render. React Compiler would cache those reads, so this hook stays uncompiled and
+  // returns plain values.
+  "use no memo";
   const { t } = useTranslation(["common"]);
   checkUploadLimits(binding.limits);
   if (binding.isEditable && !binding.upload) {
@@ -187,6 +191,8 @@ export function useUploadField<Name extends string>(
   return {
     validity,
     queue: owner.queue,
+    items: owner.queue.getItems(),
+    rejections: owner.queue.getRejections(),
     retirement: owner.getRetirement(),
     admit: owner.admit,
     remove: owner.remove,

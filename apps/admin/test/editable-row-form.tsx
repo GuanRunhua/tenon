@@ -8,7 +8,7 @@ import { render } from "vitest-browser-react";
 import type { RenderResult } from "vitest-browser-react";
 
 import { useEditableTableForm } from "#/components/tenon/tenon-editable-table/hooks/use-editable-table-form.ts";
-import { useTenonFormDraftRevision } from "#/components/tenon/tenon-form/hooks/use-tenon-form-draft.ts";
+import { useTenonFormHasDraft } from "#/components/tenon/tenon-form/hooks/use-tenon-form-draft.ts";
 import {
   TENON_FORM_IDLE_STEP,
   TenonFormStepContext,
@@ -140,14 +140,13 @@ function SaveAction({
   locked: boolean;
   pending: boolean;
 }) {
-  useTenonFormDraftRevision(form.store);
-  const scope = useTenonFormScope(form.store);
+  const hasDraft = useTenonFormHasDraft(form.store);
   const state = useSelector(form.store, (value) => value);
   return (
     <button
       type="submit"
       data-action="save"
-      disabled={locked || (state.isDefaultValue && !scope.hasAnyDraft())}
+      disabled={locked || (state.isDefaultValue && !hasDraft)}
       aria-busy={pending}
     >
       Save

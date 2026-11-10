@@ -28,9 +28,9 @@ export default defineConfig(({ mode }) => {
         },
         {
           extends: true,
-          // Browser tests render with the Admin stylesheet, so layout, visibility and animation
-          // delays are the ones users get.
-          plugins: [tailwindcss()],
+          // Browser tests render with the Admin stylesheet and React Compiler output, so layout,
+          // visibility, animation delays and re-renders are the ones users get.
+          plugins: [tailwindcss(), viteReact({ compiler: true })],
           // The browser test server would inherit the dev server's strict port, failing a second
           // run at the same time; it takes the next free port instead.
           server: { strictPort: false },
@@ -87,7 +87,8 @@ export default defineConfig(({ mode }) => {
             router: { generatedRouteTree: "route-tree.gen.ts", addExtensions: true },
             spa: { enabled: true, prerender: { outputPath: "/index.html" } },
           }),
-          viteReact(),
+          // React Compiler through Oxc's native port (oxc-transform-react, docs/tooling.md).
+          viteReact({ compiler: true }),
         ]),
     server: {
       // Matches the API's BETTER_AUTH_URL, so the printed link passes Better Auth's origin check.

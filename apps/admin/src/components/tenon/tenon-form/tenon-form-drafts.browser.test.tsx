@@ -9,7 +9,7 @@ import type { RenderResult } from "vitest-browser-react";
 
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 
-import { useTenonFormDraftRevision } from "./hooks/use-tenon-form-draft.ts";
+import { useTenonFormHasDraft } from "./hooks/use-tenon-form-draft.ts";
 import { useTenonFormFields } from "./hooks/use-tenon-form-fields.tsx";
 import { useTenonFormScope } from "./hooks/use-tenon-form-scope.ts";
 import type { TenonFormScope } from "./hooks/use-tenon-form-scope.ts";
@@ -43,7 +43,7 @@ function useDraftForm() {
 }
 function Save({ form, id }: { form: Form; id: string }) {
   const scope = useTenonFormScope(form.store);
-  useTenonFormDraftRevision(form.store);
+  const hasDraft = useTenonFormHasDraft(form.store);
   const isDefaultValue = useSelector(form.store, (state) => state.isDefaultValue);
   useLayoutEffect(() => {
     const port = { form, scope };
@@ -55,11 +55,7 @@ function Save({ form, id }: { form: Form; id: string }) {
     };
   }, [form, scope, id]);
   return (
-    <button
-      type="submit"
-      aria-label={`Save ${id}`}
-      disabled={isDefaultValue && !scope.hasAnyDraft()}
-    >
+    <button type="submit" aria-label={`Save ${id}`} disabled={isDefaultValue && !hasDraft}>
       Save
     </button>
   );

@@ -3,7 +3,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import { getCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { getAppearanceSnapshot } from "#/lib/instances/appearance.instance.ts";
-import { mountFrame, resetFrame, resizeTo } from "#test/app-frame.tsx";
+import { isSidebarExpanded, mountFrame, resetFrame, resizeTo } from "#test/app-frame.tsx";
 
 afterEach(resetFrame);
 
@@ -335,7 +335,7 @@ function tooltipText() {
 // Outside the icon rail a row names itself in a tooltip only while its label is cut off.
 it("shows a sidebar row's full name in a tooltip only while its expanded label is cut off", async () => {
   const fixture = await mountFrame({}, { hasLongMenu: true });
-  expect(fixture.frame().open).toBe(true);
+  expect(isSidebarExpanded()).toBe(true);
   const fullName = fixture.i18n.t("navigation.notFoundDescription");
   const long = page.getByRole("link", { name: fullName });
   const label = long.getByText(fullName, { exact: true }).element();

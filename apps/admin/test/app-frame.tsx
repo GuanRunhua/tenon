@@ -11,7 +11,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { createColumnHelper } from "@tanstack/react-table";
-import { useEffect } from "react";
+import { Profiler, useEffect } from "react";
 import { I18nextProvider } from "react-i18next";
 import { expect, vi } from "vite-plus/test";
 import { cdp, page } from "vite-plus/test/browser";
@@ -91,6 +91,8 @@ type Account = Awaited<ReturnType<typeof orpcClient.account.me>>;
 export type FrameOptions = {
   // Renders a Tenon Table with its full-screen tool below the form.
   hasTable?: boolean;
+  // Preloads a route when its link is hovered or focused, as the Admin router does.
+  preload?: boolean;
   // Adds this many Home-group menu items, for long menus.
   extraMenus?: number;
   // Renders each route through PageContainer instead of the plain fixture page.
@@ -149,6 +151,14 @@ export async function setReducedMotion(value: "reduce" | "no-preference") {
 }
 
 // Resizes the page and waits until the media queries that pick the frame band follow.
+// The desktop sidebar's open state, as SidebarProvider renders it.
+export function isSidebarExpanded() {
+  return (
+    document.querySelector<HTMLElement>('[data-slot="sidebar"][data-state]')?.dataset.state ===
+    "expanded"
+  );
+}
+
 export async function resizeTo(width: number, height = innerHeight) {
   await page.viewport(width, height);
   await expect.poll(() => innerWidth).toBe(width);
@@ -179,9 +189,19 @@ export async function mountFrame(
   applyAccountAppearance(account);
   const mounted = vi.fn<() => void>();
   const submitted = vi.fn<(value: { name: string }) => void>();
+  // Runs on a preload as well as a navigation, so a test can see that hovering preloaded Roles.
+  const loadedRoles = vi.fn<() => void>();
   let currentFrame: ReturnType<typeof useAppFrame> | undefined;
   let currentConfig: ReturnType<typeof useTenonConfig> | undefined;
   let tabs: ReturnType<typeof usePageTabsStore> | undefined;
+  // React Profiler commits under the fixture page and its table: anything that re-rendered there.
+  const renders = { page: 0, table: 0 };
+  const countPageRender = () => {
+    renders.page += 1;
+  };
+  const countTableRender = () => {
+    renders.table += 1;
+  };
   function ExamplePage() {
     const appFrame = useAppFrame();
     const config = useTenonConfig();
@@ -213,35 +233,41 @@ export async function mountFrame(
     }
     return (
       <>
-        <h1 id="row" tabIndex={-1}>
-          Frame page
-        </h1>
-        <FormPresentation>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void form.handleSubmit();
-            }}
-          >
-            <form.Field name="name">
-              {(field) => (
-                <FormField label="Name" required invalid={field.state.meta.errors.length > 0}>
-                  <Field.Control
-                    render={<Input />}
-                    value={field.state.value}
-                    onValueChange={field.handleChange}
-                    onBlur={field.handleBlur}
-                  />
-                  <Field.Error match>
-                    {field.state.meta.errors.map((error) => error?.message).join(", ")}
-                  </Field.Error>
-                </FormField>
-              )}
-            </form.Field>
-            <button type="submit">Submit fixture</button>
-          </form>
-        </FormPresentation>
-        {hasTable && <TableFixture />}
+        <Profiler id="page" onRender={countPageRender}>
+          <h1 id="row" tabIndex={-1}>
+            Frame page
+          </h1>
+          <FormPresentation>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void form.handleSubmit();
+              }}
+            >
+              <form.Field name="name">
+                {(field) => (
+                  <FormField label="Name" required invalid={field.state.meta.errors.length > 0}>
+                    <Field.Control
+                      render={<Input />}
+                      value={field.state.value}
+                      onValueChange={field.handleChange}
+                      onBlur={field.handleBlur}
+                    />
+                    <Field.Error match>
+                      {field.state.meta.errors.map((error) => error?.message).join(", ")}
+                    </Field.Error>
+                  </FormField>
+                )}
+              </form.Field>
+              <button type="submit">Submit fixture</button>
+            </form>
+          </FormPresentation>
+        </Profiler>
+        {hasTable && (
+          <Profiler id="table" onRender={countTableRender}>
+            <TableFixture />
+          </Profiler>
+        )}
         {/* Room for the page scroll owner to scroll. */}
         <div aria-hidden="true" style={{ height: 1600 }} />
       </>
@@ -279,6 +305,9 @@ export async function mountFrame(
   const roles = createRoute({
     getParentRoute: () => app,
     path: "roles",
+    loader: () => {
+      loadedRoles();
+    },
     component: ExamplePage,
     staticData: {
       title: "navigation.systemGroup",
@@ -349,6 +378,8 @@ export async function mountFrame(
     // each href keeps its own entry, as in the app.
     getScrollRestorationKey: (location) => `${mountId}:${location.href}`,
     scrollToTopSelectors: ['[data-scroll-restoration-id="main-content"]'],
+    defaultPreload: options.preload ? "intent" : false,
+    defaultPreloadStaleTime: 0,
   });
   routers.push(router);
   await router.load();
@@ -377,6 +408,8 @@ export async function mountFrame(
     await publish({ ...account, preferences: preferencesSchema.parse(patch) });
   }
   return {
+    renders: () => ({ ...renders }),
+    loadedRoles,
     container: screen.container,
     screen,
     router,

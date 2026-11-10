@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { getAppearanceSnapshot } from "#/lib/instances/appearance.instance.ts";
-import { mountFrame, resetFrame, resizeTo } from "#test/app-frame.tsx";
+import { isSidebarExpanded, mountFrame, resetFrame, resizeTo } from "#test/app-frame.tsx";
 import type { LayoutPreferences } from "@tenon/contracts/schemas";
 
 import { getPageScrollElement } from "./hooks/use-app-frame.ts";
@@ -84,19 +84,20 @@ it("shares wide collapse while compact/mobile transitions never write browser or
   await expect.poll(() => localStorage.getItem("tenon.sidebar")).toBe("collapsed");
   const initialWrites = write.mock.calls.filter(([key]) => key === "tenon.sidebar").length;
   await resizeTo(1023);
-  await expect.poll(() => fixture.frame().open).toBe(false);
-  expect(fixture.frame().isPanelPinned).toBe(false);
+  // The wide collapse already reads closed; the compact band arrives with the media query.
+  await expect.poll(() => fixture.frame().isPanelPinned).toBe(false);
+  expect(isSidebarExpanded()).toBe(false);
   await userEvent.click(toggle());
-  await expect.poll(() => fixture.frame().open).toBe(true);
+  await expect.poll(isSidebarExpanded).toBe(true);
   await resizeTo(767);
   await expect.poll(() => fixture.frame().isMobile).toBe(true);
   expect(fixture.container.querySelectorAll('[data-slot="sidebar-gap"]')).toHaveLength(0);
   await resizeTo(768);
   await expect.poll(() => fixture.frame().isMobile).toBe(false);
-  expect(fixture.frame().open).toBe(false);
+  expect(isSidebarExpanded()).toBe(false);
   await resizeTo(1024);
   await expect.poll(() => fixture.frame().isPanelPinned).toBe(true);
-  expect(fixture.frame().open).toBe(false);
+  expect(isSidebarExpanded()).toBe(false);
   expect(write.mock.calls.filter(([key]) => key === "tenon.sidebar")).toHaveLength(initialWrites);
   await fixture.setLayout({ navigationMode: "horizontal" });
   await expect.poll(() => document.querySelector("[data-nav-toggle]")).toBeNull();
@@ -124,12 +125,14 @@ it("publishes measured geometry, bridges current offset and keeps a single resto
   const header = required(frame.querySelector<HTMLElement>("[data-app-header]"), "the Header");
   const footer = required(frame.querySelector<HTMLElement>("[data-app-footer]"), "the Footer");
   await expect
-    .poll(() => fixture.frame().geometry.headerHeight)
+    .poll(() => fixture.frame().geometryStore.getState().headerHeight)
     .toBe(header.getBoundingClientRect().height);
-  expect(fixture.frame().geometry.footerHeight).toBe(footer.getBoundingClientRect().height);
+  expect(fixture.frame().geometryStore.getState().footerHeight).toBe(
+    footer.getBoundingClientRect().height,
+  );
   // The fixed Footer reserves its actual height plus the gap below it.
   expect(frame.style.getPropertyValue("--app-footer-reserve")).toBe(
-    `${footer.getBoundingClientRect().height + fixture.frame().geometry.floatGap}px`,
+    `${footer.getBoundingClientRect().height + fixture.frame().geometryStore.getState().floatGap}px`,
   );
   await scrollOwner(main, 180);
   const row = required(fixture.container.querySelector<HTMLElement>("#row"), "the page heading");
@@ -147,11 +150,13 @@ it("publishes measured geometry, bridges current offset and keeps a single resto
   await expect.poll(() => main.scrollTop).toBe(180);
   expect(frame.scrollTop).toBe(0);
   await fixture.setLayout({ headerHeight: 80, footerMinHeight: 96 });
-  await expect.poll(() => fixture.frame().geometry.headerHeight).toBe(80);
+  await expect.poll(() => fixture.frame().geometryStore.getState().headerHeight).toBe(80);
   expect(header.getBoundingClientRect().height).toBe(80);
   await expect
     .poll(() => frame.style.getPropertyValue("--app-footer-reserve"))
-    .toBe(`${footer.getBoundingClientRect().height + fixture.frame().geometry.floatGap}px`);
+    .toBe(
+      `${footer.getBoundingClientRect().height + fixture.frame().geometryStore.getState().floatGap}px`,
+    );
   expect(footer.getBoundingClientRect().height).toBeGreaterThanOrEqual(96);
   expect(footer.textContent).toBe("Tenon Built with love");
 });
@@ -359,16 +364,18 @@ it("publishes actual tab body separately from strip controls while retaining sav
   });
   await expect.poll(() => body.getBoundingClientRect().height).toBeGreaterThan(28);
   await expect
-    .poll(() => fixture.frame().geometry.tabHeight)
+    .poll(() => fixture.frame().geometryStore.getState().tabHeight)
     .toBe(body.getBoundingClientRect().height);
-  expect(fixture.frame().geometry.tabsHeight).toBe(
+  expect(fixture.frame().geometryStore.getState().tabsHeight).toBe(
     strip.getBoundingClientRect().height +
       (Number.parseFloat(getComputedStyle(strip).marginBottom) || 0),
   );
-  expect(fixture.frame().geometry.tabsHeight).toBeGreaterThan(fixture.frame().geometry.tabHeight);
+  expect(fixture.frame().geometryStore.getState().tabsHeight).toBeGreaterThan(
+    fixture.frame().geometryStore.getState().tabHeight,
+  );
   expect(fixture.frame().layout.tabHeight).toBe(28);
   await fixture.setLayout({ tabs: false });
-  await expect.poll(() => fixture.frame().geometry.tabHeight).toBe(0);
+  await expect.poll(() => fixture.frame().geometryStore.getState().tabHeight).toBe(0);
   expect(fixture.frame().layout.tabHeight).toBe(28);
   await fixture.setLayout({ tabs: true, tabHeight: null });
   expect(fixture.frame().layout.tabHeight).toBeNull();
@@ -397,7 +404,7 @@ it("stretches the outlet for a filling page and publishes the chrome its height 
   expect(gap).toBeGreaterThanOrEqual(0);
   expect(gap).toBeLessThanOrEqual(48);
   // Layout scrolling fills the viewport below these, read by the stylesheet rather than measured.
-  const geometry = fixture.frame().geometry;
+  const geometry = fixture.frame().geometryStore.getState();
   expect(frame.style.getPropertyValue("--app-header-height")).toBe(`${geometry.headerHeight}px`);
   expect(frame.style.getPropertyValue("--app-tabs-height")).toBe(`${geometry.tabsHeight}px`);
   expect(frame.style.getPropertyValue("--app-footer-reserve")).toBe(

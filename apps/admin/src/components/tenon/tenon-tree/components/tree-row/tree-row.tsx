@@ -93,6 +93,8 @@ export function TreeRow({
   onCheck,
   onRetry,
 }: TreeRowProps) {
+  // `item` is a headless-tree instance mutated in place: memoizing on it would keep stale state.
+  "use no memo";
   const { t } = useTranslation(["common"]);
   // The engine's own click toggles any folder; the tree handles row clicks instead.
   const { onClick: _engineClick, ...rowProps } = item.getProps();

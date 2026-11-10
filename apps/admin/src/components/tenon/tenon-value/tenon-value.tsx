@@ -84,6 +84,8 @@ function RelativeDate({
   timeZone?: string;
   cutoffDays?: number;
 }) {
+  // Each render measures from the browser clock, which React Compiler would cache.
+  "use no memo";
   const { t, i18n } = useTranslation<FlatNamespace[]>(["common"]);
   // The shared minute clock, which pauses while the page is hidden, only triggers re-renders; the
   // difference is measured from the browser clock at render, not from the minute's start.

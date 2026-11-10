@@ -1,10 +1,15 @@
 import { useTranslation } from "react-i18next";
+import { useShallow } from "zustand/react/shallow";
 
-import { useOptionalAppFrame } from "#/components/layout/app-layout/hooks/use-app-frame.ts";
+import {
+  useFrameGeometry,
+  useOptionalAppFrame,
+} from "#/components/layout/app-layout/hooks/use-app-frame.ts";
 import type { usePreferenceEditor } from "#/hooks/use-preference-editor.ts";
 import { usePreferences } from "#/hooks/use-preferences.ts";
 import { layoutPreferencesFieldsSchema } from "@tenon/contracts/schemas";
 
+import { useSettingsPanel } from "../../hooks/use-settings-panel.ts";
 import { useSharedReasons } from "../../hooks/use-shared-reasons.ts";
 import { NavigationLayoutPicker } from "../navigation-layout-picker/navigation-layout-picker.tsx";
 import { SettingsChoice } from "../settings-choice/settings-choice.tsx";
@@ -21,6 +26,23 @@ export function LayoutSettings({ change, isReloadRequired }: LayoutSettingsProps
   const preferences = usePreferences((state) => state.preferences);
   const isChanging = usePreferences((state) => state.isChanging);
   const frame = useOptionalAppFrame();
+  // The sheet stays mounted while closed; only the visible panel follows the measured sizes, so a
+  // sidebar move does not re-render it on every frame.
+  const { isActive } = useSettingsPanel();
+  const measured = useFrameGeometry(
+    useShallow((geometry) =>
+      isActive
+        ? {
+            sidebarWidth: geometry.sidebarWidth,
+            isSidebarOpen: geometry.isSidebarOpen,
+            subpanelWidth: geometry.subpanelWidth,
+            headerHeight: geometry.headerHeight,
+            tabHeight: geometry.tabHeight,
+            footerHeight: geometry.footerHeight,
+          }
+        : undefined,
+    ),
+  );
   const layout = preferences.layout;
   const availability = { disabled: isReloadRequired, readOnly: isChanging };
   const continuous = { disabled: isReloadRequired, readOnly: isChanging && !change.isPreviewing };
@@ -43,7 +65,7 @@ export function LayoutSettings({ change, isReloadRequired }: LayoutSettingsProps
       max: 320,
       step: 8,
       eligible: frame?.applicability.sidebarDimensions,
-      actual: frame?.open ? frame.geometry.sidebarWidth : undefined,
+      actual: frame && measured?.isSidebarOpen ? measured.sidebarWidth : undefined,
     },
     {
       key: "sidebarCollapsedWidth",
@@ -51,7 +73,7 @@ export function LayoutSettings({ change, isReloadRequired }: LayoutSettingsProps
       max: 96,
       step: 8,
       eligible: frame?.applicability.sidebarDimensions,
-      actual: frame && !frame.open ? frame.geometry.sidebarWidth : undefined,
+      actual: frame && measured && !measured.isSidebarOpen ? measured.sidebarWidth : undefined,
     },
     {
       key: "subpanelWidth",
@@ -59,7 +81,7 @@ export function LayoutSettings({ change, isReloadRequired }: LayoutSettingsProps
       max: 320,
       step: 8,
       eligible: frame?.applicability.subpanelDimensions,
-      actual: frame?.applicability.subpanel ? frame.geometry.subpanelWidth : undefined,
+      actual: frame?.applicability.subpanel ? measured?.subpanelWidth : undefined,
     },
     {
       key: "headerHeight",
@@ -67,7 +89,7 @@ export function LayoutSettings({ change, isReloadRequired }: LayoutSettingsProps
       max: 80,
       step: 4,
       eligible: true,
-      actual: frame?.geometry.headerHeight,
+      actual: frame ? measured?.headerHeight : undefined,
     },
     { key: "tabMaxWidth", min: 120, max: 320, step: 8, eligible: layout.tabs },
     {
@@ -76,7 +98,7 @@ export function LayoutSettings({ change, isReloadRequired }: LayoutSettingsProps
       max: 56,
       step: 2,
       eligible: frame?.applicability.tabHeight,
-      actual: frame?.applicability.tabHeight ? frame.geometry.tabHeight : undefined,
+      actual: frame?.applicability.tabHeight ? measured?.tabHeight : undefined,
     },
     {
       key: "footerMinHeight",
@@ -84,7 +106,7 @@ export function LayoutSettings({ change, isReloadRequired }: LayoutSettingsProps
       max: 96,
       step: 4,
       eligible: layout.isFooterVisible,
-      actual: frame?.applicability.footerDimensions ? frame.geometry.footerHeight : undefined,
+      actual: frame?.applicability.footerDimensions ? measured?.footerHeight : undefined,
     },
   ] as const;
   function isToggleEligible(key: (typeof toggles)[number]) {

@@ -46,3 +46,19 @@ export function getTableColumnSizes(
   }
   return sizes;
 }
+
+// Each column's width within its bounds, as TanStack reports it, and the visible columns' total.
+export function getBoundedColumnSizes(
+  defaults: TableSettingsDefaults,
+  hidden: readonly string[],
+  sizes: ColumnSizingState,
+) {
+  const bounded = defaults.columns.map((column) => ({
+    id: column.id,
+    size: Math.min(Math.max(sizes[column.id] ?? column.size, column.minSize), column.maxSize),
+  }));
+  const total = bounded
+    .filter((column) => !hidden.includes(column.id))
+    .reduce((sum, column) => sum + column.size, 0);
+  return { bounded, total };
+}

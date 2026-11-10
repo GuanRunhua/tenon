@@ -811,7 +811,7 @@ export function TenonFormCascader<Model, Name extends CascaderFieldName<Model>>(
     disabled: controlProps.disabled,
     onBlur: field.handleBlur,
   };
-  const values = readViewValues(field.store.get().value, multiple);
+  const values = readViewValues(field.state.value, multiple);
   return multiple ? (
     <CascaderView {...common} multiple value={values} onChange={write} />
   ) : (

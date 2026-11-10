@@ -137,7 +137,7 @@ export function createTenonFormUpload<
     // cannot keep them: while any remain, leaving the page asks.
     const { registerLocalWork } = useTenonFormScope(form.store);
     const { queue } = controller;
-    const hasQueuedWork = queue.getItems().length > 0;
+    const hasQueuedWork = controller.items.length > 0;
     useLayoutEffect(
       () => (hasQueuedWork ? registerLocalWork(() => queue.getItems().length > 0) : undefined),
       [registerLocalWork, queue, hasQueuedWork],

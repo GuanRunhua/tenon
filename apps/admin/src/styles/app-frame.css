@@ -234,6 +234,9 @@
     position: fixed;
     z-index: 12;
     bottom: var(--float-gap);
+    /* The content column's measured box; the frame's observer keeps both current. */
+    left: var(--app-content-left);
+    width: var(--app-content-width);
     border-radius: 0 0 var(--float-radius) var(--float-radius);
     background: var(--panel);
   }

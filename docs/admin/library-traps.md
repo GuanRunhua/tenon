@@ -163,3 +163,12 @@ await act(async () => {
 ```
 
 Navigate Back and wait for the read to settle; assert a second page-3 request, the original full URL and owned search state. Keep the production freshness window and correction behavior unchanged. Corrected-page tests instead return a deliberately different effective page and assert the owned URL replacement and cache reuse described in the public contract.
+
+## React Compiler caches reads React cannot see
+
+Admin compiles components with React Compiler (`oxc-transform-react` 0.156.0, [tooling](../tooling.md#application-builds)). A compiled render caches a value until one of its inputs changes, so a render that subscribes to a source only to re-render, and then asks a mutable object directly, keeps its first answer: the call depends on the object's stable identity, not on the subscribed value. Enabling the compiler failed 23 browser tests this way (`.trellis` research of the render-isolation task).
+
+- Use the subscribed value itself (`useSyncExternalStore` snapshot, `useSelector`, `field.state.value`), or pass the value as a prop.
+- When the source must be asked at render, after the re-render, because its notification can precede its new state, read it in a hook marked `"use no memo"` that returns a plain value, as `useTenonFormHasDraft` and `useUploadField` do. Subscribing to the answer as a snapshot instead reads it at notification time and misses the update.
+- A component that renders from instances mutated in place opts out with `"use no memo"`: headless-tree's tree and items (`TreeView`, `TreeRow`; its `/react-compiler` entry changes the hook to return a getter instead), TanStack Table's rows and cells (`TableRows`), and a render that measures from the clock on purpose (`RelativeDate`).
+- Lint does not find these: `react/purity`, `react/refs` and `react/immutability` report nothing for them. The whole browser project is the check, and `"use no memo"` restores a stale component at once.

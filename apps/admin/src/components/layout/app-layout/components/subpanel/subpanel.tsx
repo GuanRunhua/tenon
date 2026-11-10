@@ -8,12 +8,13 @@ import { Button } from "#/components/ui/button.tsx";
 import { usePreferenceEditor } from "#/hooks/use-preference-editor.ts";
 
 import { SideTree } from "../../app-sidebar.tsx";
-import { useAppFrame } from "../../hooks/use-app-frame.ts";
+import { useAppFrame, useFrameGeometry } from "../../hooks/use-app-frame.ts";
 import { NavHoverSurface } from "../nav-hover-surface/nav-hover-surface.tsx";
 
 export function Subpanel() {
   const { t } = useTranslation(["common"]);
   const frame = useAppFrame();
+  const floatGap = useFrameGeometry((geometry) => geometry.floatGap);
   const popupRef = useRef<HTMLDivElement>(null);
   const dismissalReason = useRef<string | undefined>(undefined);
   const needsPinnedFocus = useRef(false);
@@ -131,9 +132,9 @@ export function Subpanel() {
           anchor={frame.panelAnchor}
           side="right"
           align="start"
-          sideOffset={frame.geometry.floatGap}
+          sideOffset={floatGap}
           className="z-30"
-          collisionPadding={frame.geometry.floatGap}
+          collisionPadding={floatGap}
         >
           <Popover.Popup
             ref={popupRef}
