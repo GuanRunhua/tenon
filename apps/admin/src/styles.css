@@ -9,6 +9,7 @@
 @import "./styles/theme-toggle.css";
 @import "./components/layout/page-transition/styles/page-transition.css" layer(components);
 @import "./styles/overlay-motion.css";
+@import "./components/layout/app-layout/styles/app-sidebar.css";
 @import "./components/tenon/tenon-table/styles/tenon-table.css" layer(components);
 @import "./components/tenon/tenon-steps-form/styles/tenon-steps-form.css" layer(components);
 @import "./styles/appearance.css";

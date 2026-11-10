@@ -9,6 +9,7 @@ import { usePreferenceEditor } from "#/hooks/use-preference-editor.ts";
 
 import { SideTree } from "../../app-sidebar.tsx";
 import { useAppFrame } from "../../hooks/use-app-frame.ts";
+import { NavHoverSurface } from "../nav-hover-surface/nav-hover-surface.tsx";
 
 export function Subpanel() {
   const { t } = useTranslation(["common"]);
@@ -76,7 +77,7 @@ export function Subpanel() {
       </div>
       <nav
         aria-label={t("navigation.submenu")}
-        className="min-h-0 overflow-auto overscroll-contain px-3 pt-1 pb-3"
+        className="relative isolate min-h-0 overflow-auto overscroll-contain px-3 pt-1 pb-3"
       >
         <SideTree
           isFullTree
@@ -85,6 +86,7 @@ export function Subpanel() {
           ]}
           matchedIds={frame.matchedIds}
         />
+        <NavHoverSurface />
       </nav>
     </>
   );

@@ -3,6 +3,11 @@
 @custom-variant icon-rail (&:is(:where(.group)[data-collapsible="icon"] *));
 @custom-variant current (&[aria-current="page"]);
 
+/* The curve shared by drawers, disclosures and the sidebar collapse. */
+@theme {
+  --ease-panel: cubic-bezier(0.2, 0.65, 0.3, 1);
+}
+
 @theme inline {
   --color-status-info-standard-surface: var(--status-info-standard-surface);
   --color-status-info-standard-border: var(--status-info-standard-border);
@@ -65,6 +70,8 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
+  /* The sidebar's gliding hover, one step lighter than the current item's accent fill (D-734). */
+  --color-sidebar-hover: color-mix(in oklch, var(--sidebar-accent) 50%, var(--sidebar));
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -251,6 +258,8 @@
   --canvas: oklch(0.972 0.004 262);
   --panel: oklch(1 0 0);
   --float-gap: 12px;
+  /* The sidebar's collapse and expand (D-734): its CSS transitions and its row trigger switch. */
+  --sidebar-move-duration: 240ms;
   --float-radius: 16px;
   --guest-panel: var(--brand);
   --guest-panel-foreground: var(--brand-foreground);

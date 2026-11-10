@@ -35,7 +35,7 @@ export function AppHeader() {
       <div className="app-header-row flex items-center gap-1.5 pr-4 pl-3 max-md:px-2">
         <div
           className={cn(
-            "flex shrink-0 items-center gap-1.5 transition-[min-width] duration-200 ease-linear motion-reduce:transition-none",
+            "flex shrink-0 items-center gap-1.5 transition-[min-width] duration-(--sidebar-move-duration) ease-panel motion-reduce:transition-none",
             // Sidebar width less the header's gap, border, left padding and the flex gap after it.
             // A length in both states lets the width animate with the sidebar instead of jumping.
             isAligned
@@ -79,7 +79,7 @@ export function AppHeader() {
             <span
               aria-hidden="true"
               className={cn(
-                "h-4.5 w-px shrink-0 bg-border transition-[margin] duration-200 ease-linear motion-reduce:transition-none",
+                "h-4.5 w-px shrink-0 bg-border transition-[margin] duration-(--sidebar-move-duration) ease-panel motion-reduce:transition-none",
                 isAligned ? "mr-5.75" : "mr-2.5",
               )}
             />
