@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -40,6 +40,7 @@ let screen: Awaited<ReturnType<typeof render>> | undefined;
 afterEach(async () => {
   await screen?.unmount();
   screen = undefined;
+  onlineManager.setOnline(true);
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -243,4 +244,35 @@ it("sends the email code on Continue, cools down Resend and re-reads eligibility
   expect(button("Resend code").element().matches(":disabled")).toBe(true);
   await userEvent.click(button("Verify and turn on"), { force: true });
   expect(writes).toStrictEqual(["enable", "send-otp", "send-otp"]);
+});
+
+// Presentation must not alter the password or native cached-status eligibility.
+it("shows paused status without a false status-changed conclusion or losing password eligibility", async () => {
+  const { queryClient, writes } = await renderPage(() => Response.json({ status: true }));
+  onlineManager.setOnline(false);
+  void openSetupDialog({ mode: "enable" });
+  const waiting = page.getByText("You're offline. Loading will continue when you're back online.", {
+    exact: true,
+  });
+  await expect.element(waiting).toBeVisible();
+  await expect
+    .element(
+      page.getByText(
+        "Your security settings changed. Close this dialog and reopen it to continue.",
+        { exact: true },
+      ),
+    )
+    .not.toBeInTheDocument();
+  const submit = page.getByRole("button", { name: "Continue", exact: true });
+  await expect.element(submit).toHaveAttribute("aria-disabled", "true");
+  await userEvent.fill(password, "retained-password");
+  queryClient.setQueryData(getTwoFactorStatusQueryOptions().queryKey, {
+    twoFactorEnabled: false,
+    hasAuthenticator: false,
+    backupCodesRemaining: 10,
+  });
+  await expect.element(submit).toHaveAttribute("aria-disabled", "false");
+  await expect.element(waiting).toBeVisible();
+  await expect.element(password).toHaveValue("retained-password");
+  expect(writes).toHaveLength(0);
 });

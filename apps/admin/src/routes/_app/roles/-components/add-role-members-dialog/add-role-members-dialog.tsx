@@ -12,6 +12,7 @@ import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
+import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
 import { useAddRoleMembers } from "#/lib/apis/role/add-role-members.api.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { userTableConfig } from "#/routes/_app/-instances/user-table-config.instance.ts";
@@ -58,6 +59,10 @@ export function AddRoleMembersDialog({
       !user.roles.some((summary) => summary.id === role.id),
   );
   const pagination = query.data?.pagination;
+  const pausedMessage = usePausedReadMessage(
+    query.isPaused,
+    query.isPlaceholderData && candidates.length > 0,
+  );
   return (
     <TenonDialogForm
       form={form}
@@ -78,10 +83,12 @@ export function AddRoleMembersDialog({
       </FormPresentation>
       <FormMessage
         tone="error"
-        error={query.error}
-        message={query.error ? getErrorMessage(query.error, t, "read") : undefined}
+        error={query.isPaused ? undefined : query.error}
+        message={
+          !query.isPaused && query.error ? getErrorMessage(query.error, t, "read") : undefined
+        }
       />
-      {query.isError && (
+      {query.isError && !query.isPaused && (
         <Button
           data-form-action=""
           type="button"
@@ -125,6 +132,7 @@ export function AddRoleMembersDialog({
                 </Button>
               ))}
             </div>
+            {pausedMessage && <p className="p-3 text-sm text-muted-foreground">{pausedMessage}</p>}
             <div
               className="max-h-56 overflow-y-auto rounded-lg border"
               aria-busy={query.isFetching}
@@ -161,10 +169,15 @@ export function AddRoleMembersDialog({
                   </span>
                 </label>
               ))}
-              {!query.isFetching && candidates.length === 0 && !query.isError && (
-                <p className="p-3 text-muted-foreground">{t("labels.noCandidates")}</p>
+              {!query.isPaused &&
+                !query.isFetching &&
+                candidates.length === 0 &&
+                !query.isError && (
+                  <p className="p-3 text-muted-foreground">{t("labels.noCandidates")}</p>
+                )}
+              {query.isPending && !query.isPaused && (
+                <p className="p-3 text-sm text-muted-foreground">{t("labels.loading")}</p>
               )}
-              {query.isPending && <p className="p-3">{t("labels.loading")}</p>}
             </div>
           </div>
         )}

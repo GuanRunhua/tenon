@@ -9,7 +9,9 @@ import { formatDateValue } from "#/components/tenon/tenon-value/utils/value-form
 import { Button } from "#/components/ui/button.tsx";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty.tsx";
 import { usePageTabsStore } from "#/hooks/use-page-tabs.ts";
+import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
 import {
+  getSecurityActivityQueryOptions,
   refreshSecurityActivity,
   useGetSecurityActivity,
 } from "#/lib/apis/account/get-security-activity.api.ts";
@@ -24,7 +26,13 @@ import {
 export function AccountActivity() {
   const { t, i18n } = useTranslation(["account", "audit-log", "common"]);
   const query = useGetSecurityActivity();
+  const pausedMessage = usePausedReadMessage(query.isPaused);
   const queryClient = useQueryClient();
+  // Query clears isFetchingNextPage while paused; its fetch metadata still identifies append work.
+  const isPausedAppend =
+    query.isPaused &&
+    queryClient.getQueryState(getSecurityActivityQueryOptions().queryKey)?.fetchMeta?.fetchMore
+      ?.direction === "forward";
   const tabs = usePageTabsStore();
   const headingId = useId();
   const body = useRef<HTMLDivElement>(null);
@@ -56,7 +64,7 @@ export function AccountActivity() {
   } else if (query.isRefetchError) {
     readErrorKey = "activity.refreshError";
   }
-  const readError = query.isError && (
+  const readError = query.isError && !query.isPaused && (
     <FormMessage
       tone="error"
       error={query.error}
@@ -111,12 +119,12 @@ export function AccountActivity() {
         aria-busy={query.isFetching}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       >
-        {query.isPending && (
+        {((pausedMessage && !isPausedAppend) || query.isPending) && (
           <p role="status" className="py-6 text-sm text-muted-foreground">
-            {t("common:navigation.loading")}
+            {pausedMessage ?? t("common:navigation.loading")}
           </p>
         )}
-        {query.isSuccess && items.length === 0 && (
+        {query.isSuccess && !query.isPaused && items.length === 0 && (
           <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon">
@@ -200,9 +208,9 @@ export function AccountActivity() {
           })}
         </ul>
         {query.isFetchNextPageError && readError}
-        {query.isFetching && !query.isPending && (
+        {((pausedMessage && isPausedAppend) || (query.isFetching && !query.isPending)) && (
           <p role="status" className="py-3 text-center text-sm text-muted-foreground">
-            {t("common:navigation.loading")}
+            {pausedMessage ?? t("common:navigation.loading")}
           </p>
         )}
         {!query.isError && query.hasNextPage && (
@@ -217,7 +225,7 @@ export function AccountActivity() {
             </Button>
           </div>
         )}
-        {!query.hasNextPage && items.length > 0 && (
+        {!query.isPaused && !query.hasNextPage && items.length > 0 && (
           <p className="py-4 text-center text-xs text-muted-foreground">{t("activity.end")}</p>
         )}
       </div>

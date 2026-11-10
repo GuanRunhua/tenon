@@ -1,4 +1,8 @@
 {
+  "read": {
+    "paused": "You're offline. Loading will continue when you're back online.",
+    "pausedPrevious": "You're offline. Showing previous results; loading will continue when you're back online."
+  },
   "form": {
     "required": "Required",
     "optional": "Optional",

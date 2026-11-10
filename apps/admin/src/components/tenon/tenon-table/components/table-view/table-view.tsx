@@ -1,5 +1,5 @@
 import { Collapsible } from "@base-ui/react/collapsible";
-import { RiListCheck } from "@remixicon/react";
+import { RiListCheck, RiWifiOffLine } from "@remixicon/react";
 import type { FlatNamespace } from "i18next";
 import {
   isValidElement,
@@ -16,9 +16,11 @@ import { useTranslation } from "react-i18next";
 import type { z } from "zod";
 
 import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
+import { TenonAlert } from "#/components/tenon/tenon-alert/tenon-alert.tsx";
 import { SearchHighlightContext } from "#/components/tenon/tenon-search-highlight/hooks/use-search-highlight.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { PageGuardContext } from "#/hooks/use-page-guard.ts";
+import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { DEFAULT_PAGE_SIZE, VALUE_TYPES } from "@tenon/contracts";
@@ -327,37 +329,43 @@ export function TableView<
       empty
     );
   }
-  const readError = query.isError ? (
-    <div
-      role="alert"
-      className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm"
-    >
-      <p>
-        {query.data ? t("common:errors.backgroundRefresh") : getErrorMessage(query.error, t)}
-        <ErrorReference error={query.error} />
-      </p>
-      <Button
-        type="button"
-        variant="link"
-        className="h-10 px-0 pointer-coarse:h-11"
-        onClick={() => {
-          if (!pageGuard?.isSealed()) {
-            void query.refetch();
-          }
-        }}
+  const items = renderedItems ?? query.data?.items ?? [];
+  const pausedMessage = usePausedReadMessage(
+    query.isPaused,
+    query.isPlaceholderData && items.length > 0,
+  );
+  const readError =
+    query.isError && !query.isPaused ? (
+      <div
+        role="alert"
+        className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm"
       >
-        {t("common:navigation.retry")}
-      </Button>
-    </div>
-  ) : null;
+        <p>
+          {query.data ? t("common:errors.backgroundRefresh") : getErrorMessage(query.error, t)}
+          <ErrorReference error={query.error} />
+        </p>
+        <Button
+          type="button"
+          variant="link"
+          className="h-10 px-0 pointer-coarse:h-11"
+          onClick={() => {
+            if (!pageGuard?.isSealed()) {
+              void query.refetch();
+            }
+          }}
+        >
+          {t("common:navigation.retry")}
+        </Button>
+      </div>
+    ) : null;
   let emptyContent: ReactNode = null;
-  if (query.data && !query.isFetching && !query.isPlaceholderData) {
+  if (query.data && !query.isPaused && !query.isFetching && !query.isPlaceholderData) {
     emptyContent = renderEmpty();
   }
   // Retained editors stay under the same parent across pending/error/empty Query transitions.
   const dataRegion = (
     <DataTable
-      items={renderedItems ?? query.data?.items ?? []}
+      items={items}
       columns={columns}
       sortFields={[...sortFields.keys()]}
       sort={columnSort(search.sort)}
@@ -375,6 +383,7 @@ export function TableView<
       }
       isFetching={query.isFetching}
       isPending={query.isPending}
+      isPaused={query.isPaused}
       loadingDelayMs={loadingDelayMs}
       empty={emptyContent}
       focusRef={actions?.registerTable}
@@ -498,6 +507,11 @@ export function TableView<
                       />
                     }
                   />
+                )}
+                {pausedMessage && (
+                  <div className="mx-4 mb-4 shrink-0">
+                    <TenonAlert status="warning" icon={RiWifiOffLine} title={pausedMessage} />
+                  </div>
                 )}
                 {readError && <div className="mx-4 mb-4 shrink-0">{readError}</div>}
                 {renderDataRegion ? renderDataRegion(dataRegion) : dataRegion}

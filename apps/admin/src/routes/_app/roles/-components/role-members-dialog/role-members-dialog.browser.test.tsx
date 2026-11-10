@@ -1,5 +1,5 @@
 import NiceModal from "@ebay/nice-modal-react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -50,6 +50,7 @@ afterEach(async () => {
   await screen?.unmount();
   screen = undefined;
   cache?.clear();
+  onlineManager.setOnline(true);
   vi.restoreAllMocks();
 });
 // The real member hooks cross HTTP while the ambient account context controls mounting; dialogs
@@ -221,3 +222,75 @@ it.each(["members", "add", "remove", "delete"] as const)(
     ).toBe(kind === "members");
   },
 );
+
+it("shows paused member reads without loading or empty conclusions", async () => {
+  actor.hasUserRead = true;
+  actor.isSuperAdmin = true;
+  onlineManager.setOnline(false);
+  await renderDialog();
+  const transport = vi.spyOn(window, "fetch");
+  void NiceModal.show(RoleMembersDialog, { role: { ...ROLE, permissions: [] } });
+  await expect
+    .element(
+      page.getByText("You're offline. Loading will continue when you're back online.", {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  expect(transport).not.toHaveBeenCalled();
+  await expect
+    .element(page.getByText(/^Loading(?:…|\.{3})?$/, { exact: true }))
+    .not.toBeInTheDocument();
+  expect(document.body.textContent).not.toContain("No members");
+  expect(document.body.textContent).not.toContain("No eligible users");
+});
+
+it("keeps the paused previous-member qualifier above an overflowing list", async () => {
+  actor.hasUserRead = true;
+  actor.isSuperAdmin = true;
+  await renderDialog();
+  const users = Array.from({ length: 20 }, (_, index) => ({
+    ...USER,
+    id: `019a17e4-3c4b-7000-8000-${String(index + 30).padStart(12, "0")}`,
+    name: `Member ${index}`,
+  }));
+  vi.spyOn(window, "fetch").mockResolvedValue(
+    Response.json({
+      json: {
+        items: users,
+        pagination: {
+          page: 1,
+          pageSize: 20,
+          total: 20,
+          pageCount: 1,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      },
+    }),
+  );
+  void NiceModal.show(RoleMembersDialog, { role: { ...ROLE, permissions: [] } });
+  await expect.poll(() => page.getByRole("row").elements().length).toBe(21);
+  onlineManager.setOnline(false);
+  await userEvent.fill(
+    page.getByRole("textbox", { name: "Search name or email…", exact: true }),
+    "Other",
+  );
+  const waiting = page.getByText(
+    "You're offline. Showing previous results; loading will continue when you're back online.",
+    { exact: true },
+  );
+  await expect.element(waiting).toBeVisible();
+  const scrollbox = page.getByRole("table").element().parentElement;
+  if (!scrollbox) {
+    throw new Error("Expected member list scrollbox");
+  }
+  expect(scrollbox.scrollHeight).toBeGreaterThan(scrollbox.clientHeight);
+  expect(scrollbox.scrollTop).toBe(0);
+  expect(waiting.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    scrollbox.getBoundingClientRect().top,
+  );
+  expect(waiting.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+  expect(waiting.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+  expect(scrollbox.contains(waiting.element())).toBe(false);
+});

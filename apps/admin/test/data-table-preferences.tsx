@@ -167,6 +167,7 @@ export async function mountPreferences(mode: Mode, seed = true) {
             total={ROWS.length}
             isFetching={false}
             isPending={false}
+            isPaused={false}
             empty={null}
             settings={owner}
             label="Preference ownership"

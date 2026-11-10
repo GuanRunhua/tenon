@@ -9,6 +9,7 @@ import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/u
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
 import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { Button } from "#/components/ui/button.tsx";
+import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
 import {
   getTwoFactorStatusState,
   useGetTwoFactorStatus,
@@ -28,6 +29,7 @@ export function TwoFactorPasswordDialog({ mode, onAcknowledged }: TwoFactorPassw
   const { t } = useTranslation(["account", "common"]);
   const queryClient = useQueryClient();
   const status = useGetTwoFactorStatus();
+  const pausedMessage = usePausedReadMessage(status.isPaused);
   const disable = useDisableTwoFactor();
   const regenerate = useRegenerateBackupCodes();
   const unconfirmedFeedback = useReloadUnconfirmedFeedback();
@@ -83,7 +85,7 @@ export function TwoFactorPasswordDialog({ mode, onAcknowledged }: TwoFactorPassw
       unconfirmedFeedback={unconfirmedFeedback}
       resultContent={codes && <BackupCodes codes={codes} />}
     >
-      {status.isError && (
+      {status.isError && !status.isPaused && (
         <div role="alert" className="text-sm text-destructive">
           <p>
             {getErrorMessage(status.error, t)}
@@ -99,9 +101,9 @@ export function TwoFactorPasswordDialog({ mode, onAcknowledged }: TwoFactorPassw
           </Button>
         </div>
       )}
-      {!canAct && !status.isError && !status.isFetching && (
+      {(pausedMessage || (!canAct && !status.isError && !status.isFetching)) && (
         <p role="status" className="text-sm text-muted-foreground">
-          {t("twoFactor.statusChanged")}
+          {pausedMessage ?? t("twoFactor.statusChanged")}
         </p>
       )}
       <form.Input

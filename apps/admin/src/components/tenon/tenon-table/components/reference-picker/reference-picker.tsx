@@ -17,6 +17,7 @@ import {
   ComboboxTrigger,
 } from "#/components/ui/combobox.tsx";
 import { FORM_CONTROL_CLASS } from "#/components/ui/input.tsx";
+import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { getShortReferenceLabel } from "#/lib/utils/reference-label.util.ts";
@@ -63,6 +64,9 @@ function ReferenceQueryPicker<FnData, QueryError, Data, Key extends QueryKey>({
   const pages = [definition.getQueryOptions({ search: settledKeyword, pageParam: null })];
   const results = useQueries({ queries: pages.map((page) => ({ ...page })) });
   const result = results[0];
+  // A disabled observer does not own another consumer's shared paused read.
+  const isPaused = result?.isEnabled === true && result.isPaused;
+  const pausedMessage = usePausedReadMessage(isPaused);
   const data = result?.isPlaceholderData ? undefined : result?.data;
   const page = data === undefined ? undefined : definition.transform(data);
   const options = (page?.options ?? []).map(({ value: _value, ...option }) => option);
@@ -76,7 +80,9 @@ function ReferenceQueryPicker<FnData, QueryError, Data, Key extends QueryKey>({
   const isSearching =
     result?.isLoading || result?.isPlaceholderData || keyword.trim() !== settledKeyword;
   let status: string | undefined;
-  if (isSearching) {
+  if (pausedMessage) {
+    status = pausedMessage;
+  } else if (isSearching) {
     status = t("lists.loading");
   } else if (result?.isError) {
     status = getErrorMessage(result.error, t);
@@ -150,7 +156,7 @@ function ReferenceQueryPicker<FnData, QueryError, Data, Key extends QueryKey>({
         <ComboboxPrimitive.Status className="px-3 pt-2 text-xs text-muted-foreground empty:p-0">
           {status}
         </ComboboxPrimitive.Status>
-        {result?.isError && !isSearching && (
+        {result?.isError && !isPaused && !isSearching && (
           <Button
             type="button"
             variant="link"
@@ -161,7 +167,7 @@ function ReferenceQueryPicker<FnData, QueryError, Data, Key extends QueryKey>({
           </Button>
         )}
         <ComboboxEmpty>
-          {isSearching || result?.isError ? null : t("lists.referenceNoMatches")}
+          {isPaused || isSearching || result?.isError ? null : t("lists.referenceNoMatches")}
         </ComboboxEmpty>
         <ComboboxList>
           {(id: string) => {

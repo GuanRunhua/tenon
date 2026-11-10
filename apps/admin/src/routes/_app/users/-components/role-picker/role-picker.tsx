@@ -7,6 +7,7 @@ import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
+import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { roleTableConfig } from "#/routes/_app/-instances/role-table-config.instance.ts";
 import { KEYWORD_MAX_LENGTH } from "@tenon/contracts";
@@ -32,6 +33,10 @@ export function RolePicker({
   const { query } = table;
   const rows = query.data?.items ?? [];
   const pagination = query.data?.pagination;
+  const pausedMessage = usePausedReadMessage(
+    query.isPaused,
+    query.isPlaceholderData && rows.length > 0,
+  );
   return (
     <div className="grid gap-3">
       {/* The field keeps the typed text; list state holds the trimmed keyword and resets the page. */}
@@ -78,10 +83,12 @@ export function RolePicker({
       </div>
       <FormMessage
         tone="error"
-        error={query.error}
-        message={query.error ? getErrorMessage(query.error, t, "read") : undefined}
+        error={query.isPaused ? undefined : query.error}
+        message={
+          !query.isPaused && query.error ? getErrorMessage(query.error, t, "read") : undefined
+        }
       />
-      {query.isError && (
+      {query.isError && !query.isPaused && (
         <Button
           data-form-action=""
           type="button"
@@ -91,6 +98,7 @@ export function RolePicker({
           {t("labels.retry")}
         </Button>
       )}
+      {pausedMessage && <p className="p-3 text-sm text-muted-foreground">{pausedMessage}</p>}
       <div className="max-h-56 overflow-y-auto rounded-lg border" aria-busy={query.isFetching}>
         {rows.map((role) => (
           <label
@@ -116,10 +124,12 @@ export function RolePicker({
             </span>
           </label>
         ))}
-        {!query.isFetching && rows.length === 0 && !query.isError && (
+        {!query.isPaused && !query.isFetching && rows.length === 0 && !query.isError && (
           <p className="p-3 text-muted-foreground">{t("labels.noRoles")}</p>
         )}
-        {query.isPending && <p className="p-3 text-muted-foreground">{t("labels.loading")}</p>}
+        {query.isPending && !query.isPaused && (
+          <p className="p-3 text-sm text-muted-foreground">{t("labels.loading")}</p>
+        )}
       </div>
       {pagination && (
         <div className="flex flex-wrap items-center justify-between gap-2">

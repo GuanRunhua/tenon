@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -13,6 +13,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import type { TableAcknowledgement } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import { getTwoFactorStatusQueryOptions } from "#/lib/apis/account/get-two-factor-status.api.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { DialogProvider } from "#/routes/_app/-components/dialog-provider/dialog-provider.tsx";
 import { createDialogOpener } from "#/routes/_app/-factories/dialog-opener.factory.tsx";
@@ -29,6 +30,7 @@ afterEach(async () => {
   vi.useRealTimers();
   await screen?.unmount();
   screen = undefined;
+  onlineManager.setOnline(true);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -227,4 +229,35 @@ it("refuses a submit that lands after a status read starts but before Save shows
   expect(writes).toStrictEqual([
     { path: "/api/auth/two-factor/disable", body: { password: "secret-current-password" } },
   ]);
+});
+
+// Presentation must not alter the password or native cached-status eligibility.
+it("shows paused status without a false status-changed conclusion or losing password eligibility", async () => {
+  const { queryClient, writes } = await renderPage(() => Response.json({ status: true }));
+  onlineManager.setOnline(false);
+  void openPasswordDialog({ mode: "disable" });
+  const waiting = page.getByText("You're offline. Loading will continue when you're back online.", {
+    exact: true,
+  });
+  await expect.element(waiting).toBeVisible();
+  await expect
+    .element(
+      page.getByText(
+        "Your security settings changed. Close this dialog and reopen it to continue.",
+        { exact: true },
+      ),
+    )
+    .not.toBeInTheDocument();
+  const submit = page.getByRole("button", { name: "Turn off", exact: true });
+  await expect.element(submit).toHaveAttribute("aria-disabled", "true");
+  await userEvent.fill(passwordInput, "retained-password");
+  queryClient.setQueryData(getTwoFactorStatusQueryOptions().queryKey, {
+    twoFactorEnabled: true,
+    hasAuthenticator: true,
+    backupCodesRemaining: 10,
+  });
+  await expect.element(submit).toHaveAttribute("aria-disabled", "false");
+  await expect.element(waiting).toBeVisible();
+  await expect.element(passwordInput).toHaveValue("retained-password");
+  expect(writes).toHaveLength(0);
 });

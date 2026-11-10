@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -14,7 +15,10 @@ import {
 vi.mock("#/lib/utils/page-load.util.ts", () => ({
   startPageLoad: vi.fn<(href: string) => void>(),
 }));
-afterEach(resetAccount);
+afterEach(async () => {
+  await resetAccount();
+  onlineManager.setOnline(true);
+});
 function button(name: string) {
   const element = page.getByRole("button", { name, exact: true }).element();
   if (!(element instanceof HTMLButtonElement)) {
@@ -61,8 +65,21 @@ it("protects the current device and acknowledges sign-out once even if the ensui
   expect(writes).toBe(1);
   await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
   expect(button("Sign out other devices").disabled).toBe(true);
-  canRead = true;
+  onlineManager.setOnline(false);
   await userEvent.click(button("Try again"), { force: true });
+  await expect
+    .element(
+      page.getByText("You're offline. Loading will continue when you're back online.", {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  await expect
+    .poll(() => document.body.textContent)
+    .toContain("Sign-out completed. Refresh the devices");
+  expect(writes).toBe(1);
+  canRead = true;
+  onlineManager.setOnline(true);
   await expect
     .poll(() => document.body.textContent)
     .not.toContain("Sign-out completed. Refresh the devices");

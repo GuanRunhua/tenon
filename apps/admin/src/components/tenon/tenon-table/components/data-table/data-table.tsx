@@ -43,6 +43,7 @@ type DataTableProps<Data extends { id: string }> = {
   total: number | undefined;
   isFetching: boolean;
   isPending: boolean;
+  isPaused: boolean;
   loadingDelayMs?: number;
   empty: ReactNode;
   settings: ReturnType<typeof useTableSettings>;
@@ -68,6 +69,7 @@ export function DataTable<Data extends { id: string }>({
   total,
   isFetching,
   isPending,
+  isPaused,
   loadingDelayMs,
   empty,
   settings,
@@ -233,7 +235,8 @@ export function DataTable<Data extends { id: string }>({
     hasSpacer,
   ]);
   const rows = table.getRowModel().rows;
-  const isLoading = (isPending || isFetching) && rows.length === 0;
+  const isBusy = !isPaused && (isPending || isFetching);
+  const isLoading = isBusy && rows.length === 0;
   const body = useMemo(
     () => (
       <TableRows
@@ -241,7 +244,7 @@ export function DataTable<Data extends { id: string }>({
         visibleColumnCount={visible.length}
         defaults={settings.defaults}
         layoutKey={layoutKey}
-        empty={empty}
+        empty={isPaused ? null : empty}
         density={settings.density}
         hasSpacer={hasSpacer}
         trailingDisplayColumnId={trailingDisplayColumnId}
@@ -253,6 +256,7 @@ export function DataTable<Data extends { id: string }>({
       settings.defaults,
       layoutKey,
       empty,
+      isPaused,
       settings.density,
       hasSpacer,
       trailingDisplayColumnId,
@@ -264,7 +268,7 @@ export function DataTable<Data extends { id: string }>({
       role="group"
       tabIndex={-1}
       aria-label={label}
-      aria-busy={isPending || isFetching}
+      aria-busy={isBusy}
       style={loadingStyle}
       className={cn(
         "relative outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
@@ -273,7 +277,7 @@ export function DataTable<Data extends { id: string }>({
           "flex min-h-0 flex-1 flex-col [&>[data-slot=table-container]]:min-h-0 [&>[data-slot=table-container]]:flex-1 [&>[data-slot=table-container]]:overflow-auto",
       )}
     >
-      {isFetching && rows.length > 0 && (
+      {!isPaused && isFetching && rows.length > 0 && (
         <div
           data-slot="table-progress"
           className="pointer-events-none absolute inset-x-0 top-0 z-40 h-0.5 overflow-hidden"
@@ -329,7 +333,7 @@ export function DataTable<Data extends { id: string }>({
           body
         )}
       </Table>
-      <output className="sr-only">{isPending || isFetching ? t("lists.loading") : null}</output>
+      <output className="sr-only">{isBusy ? t("lists.loading") : null}</output>
     </div>
   );
 }

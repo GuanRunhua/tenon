@@ -8,6 +8,7 @@ import type { TableAcknowledgement } from "#/components/tenon/tenon-table/hooks/
 import { formatDateValue } from "#/components/tenon/tenon-value/utils/value-format.util.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty.tsx";
+import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
 import { useGetPasskeys } from "#/lib/apis/account/get-passkeys.api.ts";
 import { useGetTwoFactorStatus } from "#/lib/apis/account/get-two-factor-status.api.ts";
 import { message } from "#/lib/instances/message.instance.ts";
@@ -24,6 +25,7 @@ const openPasskeyRenameDialog = createDialogOpener(PasskeyRenameDialog);
 export function AccountPasskeys() {
   const { t, i18n } = useTranslation(["account", "common"]);
   const query = useGetPasskeys();
+  const pausedMessage = usePausedReadMessage(query.isPaused);
   const twoFactor = useGetTwoFactorStatus();
   const [isSupported] = useState(isPasskeySupported);
   const items = query.data?.items ?? [];
@@ -60,12 +62,12 @@ export function AccountPasskeys() {
           </Button>
         )}
       </div>
-      {query.isPending && (
+      {(pausedMessage || query.isPending) && (
         <p role="status" className="mt-6 text-sm text-muted-foreground">
-          {t("common:navigation.loading")}
+          {pausedMessage ?? t("common:navigation.loading")}
         </p>
       )}
-      {query.isError && (
+      {query.isError && !query.isPaused && (
         <div className="mt-6">
           <FormMessage
             tone="error"
@@ -86,7 +88,7 @@ export function AccountPasskeys() {
           />
         </div>
       )}
-      {isEmpty && isSupported && (
+      {isEmpty && isSupported && !query.isPaused && (
         <Empty className="mt-6">
           <EmptyHeader>
             <EmptyMedia variant="icon">

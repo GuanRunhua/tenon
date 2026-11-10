@@ -19,6 +19,7 @@ import {
 } from "#/components/ui/dialog.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
+import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { createDialogOpener } from "#/routes/_app/-factories/dialog-opener.factory.tsx";
 import { userTableConfig } from "#/routes/_app/-instances/user-table-config.instance.ts";
@@ -55,6 +56,10 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
   const { query } = table;
   const actions = useTableActions({ query });
   const pagination = query.data?.pagination;
+  const pausedMessage = usePausedReadMessage(
+    query.isPaused,
+    query.isPlaceholderData && (query.data?.items?.length ?? 0) > 0,
+  );
   useEffect(() => {
     isMounted.current = true;
     return () => {
@@ -112,10 +117,12 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
         )}
         <FormMessage
           tone="error"
-          error={query.error}
-          message={query.error ? getErrorMessage(query.error, t, "read") : undefined}
+          error={query.isPaused ? undefined : query.error}
+          message={
+            !query.isPaused && query.error ? getErrorMessage(query.error, t, "read") : undefined
+          }
         />
-        {query.isError && (
+        {query.isError && !query.isPaused && (
           <Button
             className="h-10 pointer-coarse:h-11"
             type="button"
@@ -125,6 +132,7 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
             {t("role:labels.retry")}
           </Button>
         )}
+        {pausedMessage && <p className="p-3 text-sm text-muted-foreground">{pausedMessage}</p>}
         <div
           ref={(element) => actions.registerTable(element)}
           tabIndex={-1}
@@ -168,8 +176,10 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
               ))}
             </tbody>
           </table>
-          {query.isPending && <p className="p-3">{t("role:labels.loading")}</p>}
-          {query.isSuccess && query.data.items.length === 0 && (
+          {query.isPending && !query.isPaused && (
+            <p className="p-3 text-sm text-muted-foreground">{t("role:labels.loading")}</p>
+          )}
+          {!query.isPaused && query.isSuccess && query.data.items.length === 0 && (
             <p className="p-3 text-muted-foreground">{t("role:labels.noMembers")}</p>
           )}
         </div>

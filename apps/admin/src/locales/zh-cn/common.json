@@ -1,4 +1,8 @@
 {
+  "read": {
+    "paused": "网络已断开，恢复连接后将继续加载。",
+    "pausedPrevious": "网络已断开，暂时显示上次的结果，恢复连接后将继续加载。"
+  },
   "form": {
     "required": "必填",
     "optional": "选填",

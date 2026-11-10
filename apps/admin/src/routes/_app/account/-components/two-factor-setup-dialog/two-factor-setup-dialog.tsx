@@ -12,6 +12,7 @@ import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dial
 import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { useCurrentAccount } from "#/hooks/use-current-account.ts";
+import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
 import { useGetSignInOptions } from "#/lib/apis/account/get-sign-in-options.api.ts";
 import {
   getTwoFactorStatusState,
@@ -35,6 +36,7 @@ export function TwoFactorSetupDialog({ mode, onAcknowledged }: TwoFactorSetupDia
   const { t } = useTranslation(["account", "common"]);
   const queryClient = useQueryClient();
   const status = useGetTwoFactorStatus();
+  const pausedMessage = usePausedReadMessage(status.isPaused);
   const { account } = useCurrentAccount();
   const capability = useGetSignInOptions();
   const enable = useEnableTwoFactor();
@@ -192,7 +194,7 @@ export function TwoFactorSetupDialog({ mode, onAcknowledged }: TwoFactorSetupDia
       unconfirmedFeedback={unconfirmedFeedback}
       resultContent={codes && <BackupCodes codes={codes} />}
     >
-      {status.isError && (
+      {status.isError && !status.isPaused && (
         <div role="alert" className="text-sm text-destructive">
           <p>
             {getErrorMessage(status.error, t)}
@@ -208,9 +210,9 @@ export function TwoFactorSetupDialog({ mode, onAcknowledged }: TwoFactorSetupDia
           </Button>
         </div>
       )}
-      {!canAct && !status.isError && !status.isFetching && (
+      {(pausedMessage || (!canAct && !status.isError && !status.isFetching)) && (
         <p role="status" className="text-sm text-muted-foreground">
-          {t("twoFactor.statusChanged")}
+          {pausedMessage ?? t("twoFactor.statusChanged")}
         </p>
       )}
       {!isVerifying ? (

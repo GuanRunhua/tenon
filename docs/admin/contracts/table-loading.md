@@ -10,12 +10,13 @@ TenonTable, TenonEditableTable or shared DataTable loading changes follow [Table
 
 ## 3. Contracts
 
-DataTable reads `useTenonConfig()` and resolves local > global > shared `LOADING_DELAY_MS` (300). Skeletons without usable rows and progress with retained rows are exclusive. Native skeleton `tbody` inherits `--loading-delay` and `animate-loading-reveal`; silent Loading remains outside the table in an `aria-hidden` wrapper. Query/results, busy/output/Refresh and mounted drafts retain their owners. No timer or minimum duration.
+DataTable reads `useTenonConfig()` and resolves local > global > shared `LOADING_DELAY_MS` (300). Skeletons without usable rows and progress with retained rows are exclusive. Native skeleton `tbody` inherits `--loading-delay` and `animate-loading-reveal`; silent Loading remains outside the table in an `aria-hidden` wrapper. The private native `isPaused` flag suppresses skeleton/progress, busy and Loading output; TableView supplies the local non-dismissible warning TenonAlert with a decorative offline icon and suppresses empty/read-error feedback. Cached rows and mounted drafts retain their owners. Refresh keeps its native fetching policy. No timer or minimum duration.
 
 ## 4. Validation & Error Matrix
 
 | Input | Result |
 | --- | --- |
+| Native paused read | Immediate warning Alert rendering with ordinary semantics; retained rows, no skeleton/progress/busy/Loading or empty conclusion |
 | Undefined | Inherit |
 | Zero / finite positive fraction | Immediate / configured delay |
 | Negative / NaN / infinity | ZodError; no clamping or fallback |

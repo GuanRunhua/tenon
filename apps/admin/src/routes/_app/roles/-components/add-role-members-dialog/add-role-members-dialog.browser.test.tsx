@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -59,6 +59,7 @@ afterEach(async () => {
   await screen?.unmount();
   screen = undefined;
   cache?.clear();
+  onlineManager.setOnline(true);
   vi.restoreAllMocks();
 });
 // Real API hooks cross the mocked HTTP boundary; the dialog opens through the route-level opener
@@ -245,3 +246,69 @@ function requestPath(value: Parameters<typeof fetch>[0]) {
   }
   return value instanceof URL ? value.href : value.url;
 }
+
+it("shows paused member reads without loading or empty conclusions", async () => {
+  onlineManager.setOnline(false);
+  await renderDialog();
+  const transport = vi.spyOn(window, "fetch");
+  void openAddDialog({ role: ROLE });
+  await expect
+    .element(
+      page.getByText("You're offline. Loading will continue when you're back online.", {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  expect(transport).not.toHaveBeenCalled();
+  await expect
+    .element(page.getByText(/^Loading(?:…|\.{3})?$/, { exact: true }))
+    .not.toBeInTheDocument();
+  expect(document.body.textContent).not.toContain("No members");
+  expect(document.body.textContent).not.toContain("No eligible users");
+});
+
+it("keeps the paused previous-candidate qualifier above an overflowing list", async () => {
+  await renderDialog();
+  const users = Array.from({ length: 20 }, (_, index) =>
+    user(String(index + 30), `Candidate ${index}`),
+  );
+  vi.spyOn(window, "fetch").mockResolvedValue(
+    Response.json({
+      json: {
+        items: users,
+        pagination: {
+          page: 1,
+          pageSize: 20,
+          total: 20,
+          pageCount: 1,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      },
+    }),
+  );
+  void openAddDialog({ role: ROLE });
+  await expect.poll(() => page.getByRole("checkbox").elements().length).toBe(20);
+  onlineManager.setOnline(false);
+  await userEvent.fill(
+    page.getByRole("textbox", { name: "Search name or email…", exact: true }),
+    "Other",
+  );
+  const waiting = page.getByText(
+    "You're offline. Showing previous results; loading will continue when you're back online.",
+    { exact: true },
+  );
+  await expect.element(waiting).toBeVisible();
+  const scrollbox = candidate("Candidate 0").element().closest("label")?.parentElement;
+  if (!scrollbox) {
+    throw new Error("Expected candidate list scrollbox");
+  }
+  expect(scrollbox.scrollHeight).toBeGreaterThan(scrollbox.clientHeight);
+  expect(scrollbox.scrollTop).toBe(0);
+  expect(waiting.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    scrollbox.getBoundingClientRect().top,
+  );
+  expect(waiting.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+  expect(waiting.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+  expect(scrollbox.contains(waiting.element())).toBe(false);
+});

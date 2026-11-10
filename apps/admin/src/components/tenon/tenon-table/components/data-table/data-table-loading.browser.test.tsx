@@ -89,6 +89,7 @@ async function mount(initial: LoadingState) {
         total={undefined}
         isFetching={state.isFetching}
         isPending={state.isPending}
+        isPaused={false}
         loadingDelayMs={state.loadingDelayMs}
         empty={state.isFetching || state.isPending ? null : <p>Confirmed empty</p>}
         settings={settings}

@@ -96,6 +96,8 @@ export function useSelectSource<
   }
   const options = isWaiting ? [] : getUniqueOptions(loadedPages.flatMap((page) => page.options));
   const lastPage = loadedPages.at(-1);
+  // A disabled observer does not present another consumer's shared paused work as its own read.
+  const pausedIndex = results.findIndex((result) => result.isEnabled && result.isPaused);
   let status: SelectListStatus | null = null;
   let retry: (() => void) | undefined;
   let isRetrying = false;
@@ -108,6 +110,9 @@ export function useSelectSource<
     !unloadedResult.isError
   ) {
     status = "idle";
+  } else if (pausedIndex !== -1) {
+    status =
+      pausedIndex === loadedPages.length && loadedPages.length > 0 ? "paused-more" : "paused";
   } else if (isWaiting) {
     status = "waiting";
   } else if (unloadedResult) {

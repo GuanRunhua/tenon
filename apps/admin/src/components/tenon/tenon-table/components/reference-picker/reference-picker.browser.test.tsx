@@ -1,7 +1,12 @@
-import { QueryClient, QueryClientProvider, queryOptions } from "@tanstack/react-query";
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+  queryOptions,
+} from "@tanstack/react-query";
 import { useState } from "react";
 import { I18nextProvider } from "react-i18next";
-import { beforeEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
@@ -90,7 +95,7 @@ async function mountPicker({
       </QueryClientProvider>
     </I18nextProvider>,
   );
-  return { i18n, onChange, onPick };
+  return { i18n, onChange, onPick, client };
 }
 
 const trigger = page.getByRole("combobox", { name: "Actor", exact: true });
@@ -239,4 +244,56 @@ it("keeps a disabled definition without initial data idle instead of announcing 
   await expect.element(page.getByText("No matches")).toBeVisible();
   expect(read).not.toHaveBeenCalled();
   expect(statusText()).not.toBe("Loading…");
+});
+
+afterEach(() => onlineManager.setOnline(true));
+it("shows paused initial/cache reads without no-matches and retains focus", async () => {
+  onlineManager.setOnline(false);
+  const fixture = await mountPicker();
+  await open();
+  const waiting = page.getByText("You're offline. Loading will continue when you're back online.", {
+    exact: true,
+  });
+  await expect.element(waiting).toBeVisible();
+  expect(requested).toHaveLength(0);
+  expect(document.querySelector('[data-slot="combobox-empty"]')?.textContent).toBe("");
+  onlineManager.setOnline(true);
+  await expect.element(page.getByRole("option", { name: /Ada Lovelace/ })).toBeVisible();
+  onlineManager.setOnline(false);
+  void fixture.client.refetchQueries();
+  await expect.element(waiting).toBeVisible();
+  await expect.element(page.getByRole("option", { name: /Ada Lovelace/ })).toBeVisible();
+  await expect.element(search).toHaveFocus();
+});
+
+it("keeps a disabled reference observer from presenting another consumer's paused read", async () => {
+  onlineManager.setOnline(false);
+  const source = createReferenceSource({
+    getQueryOptions: () =>
+      queryOptions({
+        queryKey: ["disabled-reference"],
+        queryFn: async () => ({ options: [] }),
+        enabled: false,
+      }),
+    transform: (result) => result,
+  });
+  const fixture = await mountPicker({ source });
+  const sharedRead = fixture.client.fetchQuery({
+    queryKey: ["disabled-reference"],
+    queryFn: async () => ({ options: [] }),
+  });
+  await expect
+    .poll(() => fixture.client.getQueryState(["disabled-reference"])?.fetchStatus)
+    .toBe("paused");
+  await open();
+  await expect
+    .element(
+      page.getByText("You're offline. Loading will continue when you're back online.", {
+        exact: true,
+      }),
+    )
+    .not.toBeInTheDocument();
+  await expect.element(page.getByText("No matches", { exact: true })).toBeVisible();
+  onlineManager.setOnline(true);
+  await sharedRead;
 });

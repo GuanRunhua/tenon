@@ -15,6 +15,7 @@ import {
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty.tsx";
+import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
 import { useGetSessions } from "#/lib/apis/account/get-sessions.api.ts";
 import { useRevokeOtherSessions } from "#/lib/apis/account/revoke-other-sessions.api.ts";
 import { useRevokeSession } from "#/lib/apis/account/revoke-session.api.ts";
@@ -27,6 +28,7 @@ import type { AccountSession } from "@tenon/contracts/schemas";
 export function AccountDevices() {
   const { t, i18n } = useTranslation(["account", "common"]);
   const query = useGetSessions();
+  const pausedMessage = usePausedReadMessage(query.isPaused);
   const revoke = useRevokeSession();
   const revokeOthers = useRevokeOtherSessions();
   const [target, setTarget] = useState<AccountSession | "others">();
@@ -123,7 +125,7 @@ export function AccountDevices() {
       <h2 className="text-lg font-semibold">{t("sections.devices")}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{t("devices.description")}</p>
       {target === undefined && isUnconfirmed && <FormMessage tone="error" error={error} />}
-      {query.isError && (
+      {query.isError && (!query.isPaused || isAcknowledgedReadFailure) && (
         <FormMessage
           tone="error"
           error={query.error}
@@ -148,12 +150,12 @@ export function AccountDevices() {
           }
         />
       )}
-      {query.isPending && (
+      {(pausedMessage || query.isPending) && (
         <p role="status" className="mt-6 text-sm text-muted-foreground">
-          {t("common:navigation.loading")}
+          {pausedMessage ?? t("common:navigation.loading")}
         </p>
       )}
-      {query.isSuccess && items.length === 0 && (
+      {query.isSuccess && !query.isPaused && items.length === 0 && (
         <Empty className="mt-6">
           <EmptyHeader>
             <EmptyMedia variant="icon">

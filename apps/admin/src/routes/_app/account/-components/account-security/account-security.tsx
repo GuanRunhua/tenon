@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
 import type { TableAcknowledgement } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
 import { Button } from "#/components/ui/button.tsx";
+import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
 import { useGetSignInOptions } from "#/lib/apis/account/get-sign-in-options.api.ts";
 import { useGetTwoFactorStatus } from "#/lib/apis/account/get-two-factor-status.api.ts";
 import { message } from "#/lib/instances/message.instance.ts";
@@ -21,6 +22,7 @@ const openTwoFactorSetupDialog = createDialogOpener(TwoFactorSetupDialog);
 export function AccountSecurity() {
   const { t } = useTranslation(["account", "common"]);
   const status = useGetTwoFactorStatus();
+  const pausedMessage = usePausedReadMessage(status.isPaused);
   const capability = useGetSignInOptions();
   const canAct = Boolean(status.data) && !status.isError && !status.isFetching;
   const unavailableEmailKey = status.data?.hasAuthenticator
@@ -79,12 +81,12 @@ export function AccountSecurity() {
             </Button>
           )}
         </div>
-        {status.isPending && (
+        {(pausedMessage || status.isPending) && (
           <p role="status" className="mt-3 text-sm text-muted-foreground">
-            {t("twoFactor.loading")}
+            {pausedMessage ?? t("twoFactor.loading")}
           </p>
         )}
-        {status.isError && (
+        {status.isError && !status.isPaused && (
           <div role="alert" className="mt-3 text-sm text-destructive">
             <p>
               {getErrorMessage(status.error, t)}

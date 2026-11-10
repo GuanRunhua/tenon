@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { Loading } from "#/components/feedback/loading/loading.tsx";
 import { ComboboxEmpty } from "#/components/ui/combobox.tsx";
+import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
 
 import type { SelectList, SelectListStatus } from "../../types/tenon-form-select.types.ts";
 
@@ -23,18 +24,21 @@ const ERROR_STATUSES = new Set<SelectListStatus>(["error", "page-error", "source
 // the end differ without colour; the spinner stops turning under reduced motion. Every status
 // starts where option text starts (10px in). Status rows are not options, and the menu's Retry
 // row sits in the list; each live region announces changes, and the always-mounted Empty part
-// keeps Escape inside the menu while no rows show.
+// keeps Escape inside the menu while no rows show. Paused reads use immediate text alone.
 export function SelectStatus({ status, hasSearch, isRetrying, placement }: SelectStatusProps) {
   const { t } = useTranslation(["common"]);
+  const pausedMessage = usePausedReadMessage(status === "paused" || status === "paused-more");
   const isBlockStart = placement === "list-block-start";
   const texts: Partial<Record<SelectListStatus, string>> = isBlockStart
     ? {
+        paused: pausedMessage,
         idle: t("form.optionsNotLoaded"),
         waiting: t("form.searching"),
         loading: t(hasSearch ? "form.searching" : "form.loadingOptions"),
         error: t("form.optionsFailed"),
       }
     : {
+        "paused-more": pausedMessage,
         "loading-more": t("form.loadingOptions"),
         "page-error": t("form.optionsFailed"),
         "source-error": t("form.optionsFailed"),

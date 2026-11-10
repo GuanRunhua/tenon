@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -31,6 +31,7 @@ afterEach(async () => {
   await screen?.unmount();
   screen = undefined;
   cache?.clear();
+  onlineManager.setOnline(true);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -241,4 +242,45 @@ it("identifies fallback homonyms by key and keeps selected maps reactive across 
   await expect
     .poll(() => page.getByRole("status").query()?.getAttribute("data-selected"))
     .toBe(JSON.stringify([first.id]));
+});
+
+it("marks paused previous-search roles while retaining selections and search focus", async () => {
+  await renderPage(1);
+  onlineManager.setOnline(false);
+  await userEvent.fill(searchInput, "Other");
+  await expect
+    .element(
+      page.getByText(
+        "You're offline. Showing previous results; loading will continue when you're back online.",
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  await expect.element(searchInput).toHaveFocus();
+  const scrollbox = page
+    .getByRole("checkbox", { name: /role-1\)/ })
+    .element()
+    .closest("label")?.parentElement;
+  if (!scrollbox) {
+    throw new Error("Expected role list scrollbox");
+  }
+  const qualifier = page
+    .getByText(
+      "You're offline. Showing previous results; loading will continue when you're back online.",
+      { exact: true },
+    )
+    .element();
+  expect(scrollbox.scrollHeight).toBeGreaterThan(scrollbox.clientHeight);
+  expect(scrollbox.scrollTop).toBe(0);
+  expect(qualifier.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    scrollbox.getBoundingClientRect().top,
+  );
+  expect(qualifier.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+  expect(qualifier.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+  expect(scrollbox.contains(qualifier)).toBe(false);
+  await expect.element(page.getByRole("checkbox", { name: /role-1\)/ })).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Remove Role 121 (role-121)", exact: true }))
+    .toBeVisible();
+  expect(document.body.textContent).not.toContain("Loading");
 });

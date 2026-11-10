@@ -7,10 +7,12 @@ import type { SELECT_RETRY_ROW } from "../constants/tenon-form-select.constants.
 // Menu feedback. Above the rows: typing has not paused yet, the first page is in flight, a
 // successful read or the static search matched nothing, or the first page failed. Below loaded
 // rows: the next page is in flight or failed, the source repeated a page it already gave, or the
-// list ended.
+// list ended. Paused first/current-cache reads use the start; a missing later page uses the end.
 export type SelectListStatus =
   | "idle"
   | "waiting"
+  | "paused"
+  | "paused-more"
   | "loading"
   | "empty"
   | "error"

@@ -1,6 +1,8 @@
+import { RiWifiOffLine } from "@remixicon/react";
 import { onlineManager } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { render } from "vitest-browser-react";
 
 import {
   cleanupCard,
@@ -105,7 +107,7 @@ it("forwards an explicit zero delay through the public table for skeletons and r
   }
 });
 
-it("retains first-load skeleton and status while the native Query request is paused", async () => {
+it("replaces first-load feedback while the native Query request is paused", async () => {
   onlineManager.setOnline(false);
   const pending = Promise.withResolvers<Page>();
   const fixture = await mountCard({ response: pending.promise });
@@ -113,17 +115,80 @@ it("retains first-load skeleton and status while the native Query request is pau
   expect(fixture.result().query.isFetching).toBe(false);
   expect(fixture.result().query.fetchStatus).toBe("paused");
   expect(fixture.request).not.toHaveBeenCalled();
-  expect(skeletons()).toHaveLength(10);
-  await expect.element(group).toHaveAttribute("aria-busy", "true");
-  expect(status()).toMatch(/Loading/);
+  await expect
+    .element(
+      page.getByText("You're offline. Loading will continue when you're back online.", {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  expect(skeletons()).toHaveLength(0);
+  await expect.element(group).toHaveAttribute("aria-busy", "false");
+  expect(status()).toBe("");
   expect(progress()).toBeNull();
   onlineManager.setOnline(true);
   await expect.poll(() => fixture.request.mock.calls.length).toBe(1);
+  await expect.poll(() => skeletons().length).toBe(10);
+  expect(status()).toMatch(/Loading/);
   pending.reject(new TenonCommunicationException("network"));
   await expect.poll(() => fixture.result().query.isError).toBe(true);
   await expect.element(page.getByRole("alert")).toBeVisible();
   expect(skeletons()).toHaveLength(0);
   await expect.element(page.getByText("No records yet")).not.toBeInTheDocument();
+});
+
+it("labels cached and previous-condition rows once during paused reads and restores native fetching", async () => {
+  const reference = await render(<RiWifiOffLine />);
+  const offlineGlyph = reference.container.querySelector("path")?.getAttribute("d");
+  expect(offlineGlyph).toBeTruthy();
+  await reference.unmount();
+  const fixture = await mountCard();
+  await expect.element(firstRecord).toBeVisible();
+  const row = table().querySelector("tbody tr");
+  onlineManager.setOnline(false);
+  const refreshing = fixture.result().query.refetch();
+  const waiting = page.getByText("You're offline. Loading will continue when you're back online.", {
+    exact: true,
+  });
+  await expect.element(waiting).toBeVisible();
+  const notice = waiting.element().closest('[data-slot="alert"]');
+  expect(notice).not.toBeNull();
+  expect(notice).toHaveAttribute("data-status", "warning");
+  expect(notice).not.toHaveAttribute("role");
+  expect(notice).not.toHaveAttribute("aria-live");
+  expect(notice?.querySelectorAll("svg")).toHaveLength(1);
+  expect(notice?.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  expect(notice?.querySelector("svg path")?.getAttribute("d")).toBe(offlineGlyph);
+  expect(notice?.querySelectorAll("button")).toHaveLength(0);
+  expect(table().querySelector("tbody tr")).toBe(row);
+  expect(progress()).toBeNull();
+  expect(status()).toBe("");
+  await userEvent.click(page.getByRole("button", { name: "Show search", exact: true }));
+  const input = page.getByRole("searchbox", { name: "Search", exact: true });
+  await userEvent.fill(input, "Second");
+  await expect.poll(() => fixture.result().query.isPlaceholderData).toBe(true);
+  await expect
+    .element(
+      page.getByText(
+        "You're offline. Showing previous results; loading will continue when you're back online.",
+        { exact: true },
+      ),
+    )
+    .toBeVisible();
+  await expect.element(waiting).not.toBeInTheDocument();
+  await expect.element(input).toHaveFocus();
+  expect(table().querySelector("tbody tr")).toBe(row);
+  const pending = Promise.withResolvers<Page>();
+  fixture.request.mockReturnValue(pending.promise);
+  onlineManager.setOnline(true);
+  await expect.poll(() => fixture.result().query.isFetching).toBe(true);
+  await expect.element(page.getByText(/You're offline\./)).not.toBeInTheDocument();
+  expect(fixture.container.querySelector('[data-slot="alert"]')).toBeNull();
+  expect(status()).toMatch(/Loading/);
+  await expect.poll(() => progress()).not.toBeNull();
+  pending.resolve(PAGE);
+  await refreshing;
+  await expect.poll(() => fixture.result().query.isFetching).toBe(false);
 });
 
 it.each([true, false])(
@@ -357,4 +422,28 @@ it("rerenders only the affected row for flash and busy changes and registers the
   await running;
   await expect.poll(() => document.activeElement?.getAttribute("aria-label")).toBe("Records");
   expect(renders.get("two")).toBe(baseline.get("two"));
+});
+
+it("suppresses an obsolete same-address read error during paused Retry without clearing it", async () => {
+  const fixture = await mountCard();
+  await expect.element(firstRecord).toBeVisible();
+  const failure = new TenonCommunicationException("network");
+  fixture.request.mockRejectedValueOnce(failure);
+  await fixture.result().query.refetch();
+  await expect.element(page.getByRole("alert")).toBeVisible();
+  onlineManager.setOnline(false);
+  const retry = fixture.result().query.refetch();
+  await expect
+    .element(
+      page.getByText("You're offline. Loading will continue when you're back online.", {
+        exact: true,
+      }),
+    )
+    .toBeVisible();
+  expect(fixture.result().query.error).toBe(failure);
+  await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+  await expect.element(firstRecord).toBeVisible();
+  onlineManager.setOnline(true);
+  await retry;
+  await expect.poll(() => fixture.result().query.isSuccess).toBe(true);
 });
