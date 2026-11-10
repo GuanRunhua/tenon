@@ -94,6 +94,7 @@ async function raw(
       method: "POST",
       headers: {
         "content-type": "application/json",
+        ...(operation === "create" && { "idempotency-key": crypto.randomUUID() }),
         "x-request-id": requestId,
         ...(cookie ? { cookie } : {}),
       },

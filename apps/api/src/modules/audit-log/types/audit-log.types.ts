@@ -1,3 +1,4 @@
+import type { IdempotencyRequest } from "#/infra/idempotency/types/idempotency.types.ts";
 import type { Logger } from "#/infra/log/logger.factory.ts";
 import type { AuditAction, AuditTargetType } from "@tenon/contracts";
 
@@ -9,6 +10,7 @@ export type AuditRequest = {
   ipAddress: string | null;
   userAgent: string | null;
   log: Logger;
+  idempotency?: IdempotencyRequest;
 };
 
 // Contracts list every action and target type, so readers can filter and label each recorded value.
@@ -27,6 +29,7 @@ export type AuditedOperationResult<
   Details extends Record<string, unknown> = Record<string, unknown>,
 > = {
   result: Result;
+  ack?: unknown;
   targetId?: string;
   changes: Changes;
   details?: Details;

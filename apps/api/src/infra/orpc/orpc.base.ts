@@ -3,7 +3,8 @@ import { implement } from "@orpc/server";
 import { ACCESS_ALLOWED, checkAccess } from "#/infra/auth/utils/access.util.ts";
 import { getAccountState } from "#/infra/auth/utils/account-state.util.ts";
 import { loadActorPermissions } from "#/infra/auth/utils/permission.util.ts";
-import { getAccess, orpcContract } from "@tenon/contracts";
+import { readIdempotencyKey } from "#/infra/idempotency/utils/idempotency-request.util.ts";
+import { getAccess, getIdempotency, orpcContract } from "@tenon/contracts";
 import { USER_STATUS } from "@tenon/contracts/schemas";
 import {
   TENON_ERRORS,
@@ -50,4 +51,14 @@ export const os = implementer
       throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
     }
     throw new TenonForbiddenException(TENON_ERRORS[decision]);
-  });
+  })
+  .use(({ context, procedure, next }) =>
+    next({
+      context: {
+        idempotencyKey: readIdempotencyKey(
+          context.headers,
+          getIdempotency(procedure) === "required",
+        ),
+      },
+    }),
+  );

@@ -1,5 +1,9 @@
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { auditLogs } from "#/infra/db/schema/audit-log.table.ts";
+import {
+  claimIdempotencyRecord,
+  saveIdempotencyResponse,
+} from "#/infra/idempotency/utils/idempotency-record.util.ts";
 import type {
   AuditChange,
   AuditOperationMetadata,
@@ -8,7 +12,7 @@ import type {
 } from "#/modules/audit-log/types/audit-log.types.ts";
 import { toTenonException } from "@tenon/exceptions";
 
-// Success is inseparable from its audit insert; a business rejection is recorded after rollback.
+// Claim, business write, audit and replay ACK commit together; business rejections are recorded after rollback.
 export async function runAuditedOperation<
   Result,
   Changes extends Record<string, AuditChange<unknown>> = Record<string, AuditChange<unknown>>,
@@ -30,6 +34,9 @@ export async function runAuditedOperation<
   };
   try {
     return await db.transaction(async (tx) => {
+      if (request.idempotency) {
+        await claimIdempotencyRecord(tx, request.idempotency);
+      }
       const completed = await operation(tx);
       await tx.insert(auditLogs).values({
         ...identity,
@@ -37,6 +44,13 @@ export async function runAuditedOperation<
         outcome: "success",
         details: { ...completed.details, changes: completed.changes },
       });
+      if (request.idempotency) {
+        await saveIdempotencyResponse(
+          tx,
+          request.idempotency,
+          "ack" in completed ? completed.ack : completed.result,
+        );
+      }
       return completed.result;
     });
   } catch (error) {

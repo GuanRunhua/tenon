@@ -72,7 +72,7 @@ export const accountRouter = {
     getAccountPasskeys(context.db, context.actor),
   ),
   renamePasskey: os.account.renamePasskey.handler(({ context, input }) =>
-    renameAccountPasskey(context.db, context.actor, context.sessionId, input),
+    renameAccountPasskey(context.db, context.actor, context.sessionId, input, context.idempotency),
   ),
   removePasskey: os.account.removePasskey.handler(({ context, input }) =>
     removeAccountPasskey(

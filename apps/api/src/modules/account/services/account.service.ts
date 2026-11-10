@@ -23,6 +23,11 @@ import { loadTwoFactorStatus } from "#/infra/auth/utils/two-factor.util.ts";
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { userPreferences } from "#/infra/db/schema/account.table.ts";
+import type { IdempotencyRequest } from "#/infra/idempotency/types/idempotency.types.ts";
+import {
+  claimIdempotencyRecord,
+  saveIdempotencyResponse,
+} from "#/infra/idempotency/utils/idempotency-record.util.ts";
 import type { Actor } from "#/infra/orpc/types/request-context.types.ts";
 import type { AccountAuditedOperationResult } from "#/modules/account/types/account-audit.types.ts";
 import { runAuditedOperation } from "#/modules/audit-log/services/audit-log.service.ts";
@@ -290,7 +295,7 @@ export async function updateProfile(
       tx,
     ): Promise<UserAuditedOperationResult<Awaited<ReturnType<typeof getCurrentAccount>>>> => {
       const changes = await updateOwnUser(tx, actor.id, sessionId, input.name);
-      return { result: await getCurrentAccount(tx, actor), changes };
+      return { result: await getCurrentAccount(tx, actor), ack: null, changes };
     },
   );
 }
@@ -374,13 +379,21 @@ export async function renameAccountPasskey(
   actor: Actor | null,
   sessionId: string | null,
   input: RenamePasskeyInput,
+  idempotency?: IdempotencyRequest,
 ) {
   if (!actor) {
     throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
   }
   return db.transaction(async (tx) => {
+    if (idempotency) {
+      await claimIdempotencyRecord(tx, idempotency);
+    }
     await lockCurrentUser(tx, actor.id, sessionId);
-    return renameOwnPasskey(tx, actor.id, input.passkeyId, input.name);
+    const ack = await renameOwnPasskey(tx, actor.id, input.passkeyId, input.name);
+    if (idempotency) {
+      await saveIdempotencyResponse(tx, idempotency, ack);
+    }
+    return ack;
   });
 }
 

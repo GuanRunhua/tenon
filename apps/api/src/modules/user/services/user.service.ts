@@ -268,6 +268,7 @@ export async function resetUserPassword(
       const passkeysRemoved = await removeUserPasskeys(tx, target.id);
       await revokeAccountAccess(tx, target.id);
       return {
+        ack: null,
         result: {
           userId: target.id,
           delivery:
@@ -369,6 +370,7 @@ export async function sendUserWelcomeEmail(
         throw new TenonConflictException(TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE);
       }
       return {
+        ack: null,
         result: {
           userId: target.id,
           email: target.email,

@@ -225,6 +225,9 @@ async function rawUserRequest(
       method: "POST",
       headers: {
         "content-type": "application/json",
+        ...(["create", "resetPassword", "sendWelcomeEmail"].includes(operation) && {
+          "idempotency-key": crypto.randomUUID(),
+        }),
         ...(cookie && { cookie }),
         "x-request-id": requestId,
         "x-real-ip": AUDIT_IP,

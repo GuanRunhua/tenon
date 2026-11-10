@@ -56,6 +56,7 @@ export function createTestRuntime({
   };
 }
 
+// Required writes get a fresh key per call; explicit keys let tests exercise optional writes and replays.
 export function createRpcClient(
   send: (request: Request) => Promise<Response>,
   headers: HeadersInit = {},
@@ -64,7 +65,14 @@ export function createRpcClient(
     new RPCLink({
       url: "/api/rpc",
       origin: TEST_ORIGIN,
-      headers: new Headers(headers),
+      headers: (_options, path) => ({
+        ...(["user.create", "user.resetPassword", "user.sendWelcomeEmail", "role.create"].includes(
+          path.join("."),
+        ) && {
+          "idempotency-key": crypto.randomUUID(),
+        }),
+        ...Object.fromEntries(new Headers(headers)),
+      }),
       fetch: (request, init) => send(new Request(request, init)),
     }),
   );
