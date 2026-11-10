@@ -6,7 +6,7 @@ Applies to relational schemas, queries and migrations. Examples use PostgreSQL.
 
 - Put defaults and constraints in the database (`DEFAULT`, `NOT NULL`, `UNIQUE`, `CHECK`, foreign keys) so every writer obeys them. Defaults that exist only in ORM code never reach migration SQL.
 - Back every relation with a real foreign key. Model many-to-many relations as an explicit join table with two foreign keys.
-- Let the database generate primary keys; prefer time-ordered UUIDs such as UUIDv7.
+- Let the database generate surrogate primary keys; prefer time-ordered UUIDs such as UUIDv7. A natural composite primary key needs no surrogate, as with `user_roles` and the [request idempotency records](../adr/0004-request-idempotency.md#records-and-transactions).
 - Store every point in time as `timestamp with time zone`.
 - Stamp `updated_at` with database time through one update hook in the ORM schema, not a setter in each update statement; a statement that sets it explicitly overrides the hook.
 

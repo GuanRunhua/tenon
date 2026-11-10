@@ -8,6 +8,24 @@ Export `DATABASE_URL` in the calling shell before running `pnpm check` at the ro
 
 [Global setup](../../apps/api/test/global-setup.ts) owns the shared temporary database's lifecycle; the role must be able to create and drop databases. [test/database.ts](../../apps/api/test/database.ts) creates, migrates and drops each temporary database, including after a failed creation. Each test creates unique fixtures and asserts only its own rows; a test file that depends on table-wide state, such as the seed tests, creates its own database on the same server instead. Use the [real test runtime](../../apps/api/test/runtime.ts) to call `app.fetch` and a typed oRPC client through the real HTTP/auth path. The successful session flow creates a user through Better Auth's server API, signs in over HTTP, then calls `account.me` with the returned session.
 
+## Request idempotency
+
+[ADR 0004](../adr/0004-request-idempotency.md) owns the decision and accepted limits; [API rules](../../apps/api/AGENTS.md#request-idempotency) own implementation. Preserve these checks through the real RPC/PostgreSQL path, plus the focused claim utility tests:
+
+| Case | Required evidence |
+| --- | --- |
+| Keyed `user.create`, sequential and parallel duplicates | Equal ACKs, one user, one committed record and one success audit. Reuse across `user.create` and `user.setRoles` succeeds with separate procedure-scoped records. |
+| Same key, different validated input | `IDEMPOTENCY_KEY_REUSED` / 422, no mutation or rejection audit. Inputs that decode to the same value share the fingerprint. |
+| Missing required / malformed key | `BAD_REQUEST` / 400 with `Idempotency-Key` issue path. An optional unkeyed `user.update` still works. Contract tests assert exactly the four required procedures. |
+| Business rejection or transaction failure | No retained claim; the next attempt executes again. Rejection audits retain their ordinary semantics. |
+| Keyed `user.disable` replay | Original ACK without a second mutation, state-conflict rejection or audit. |
+| Account snapshot replay after an intervening change | Current complete account returned for locale/preferences/Profile; no stale patch or rename reapplied. |
+| Welcome and reset email replay | Cover `sent`, `failed`, `sending` and absent rows; no resend and no stored link/internal result. Reset preserves `userId` with and without requested email. Uppercase target UUID still finds the outcome. |
+| Router composition | Every implemented leaf has the middleware after its schemas; invalid replay output fails output validation; session and access execute once per request. |
+| Worker runtime | A keyed write and replay through the real Miniflare bundle exercise Web Crypto HMAC and the same database result. |
+
+Shared fixtures supply keys only for the four required procedures; optional-key cases pass them explicitly. Existing business-concurrency checks below describe independent operations (distinct keys, or optional unkeyed calls), not duplicate delivery with one key. Keep concurrent first-password fixtures unkeyed: keyed calls can encounter the accepted actor-row deadlock, whose lock-mode trade-off is documented in the ADR. Admin checks live with [management actions](../admin/management-actions.md#6-required-tests) and [form submission](../admin/contracts/form-submission.md#6-tests-required).
+
 ## Required behavior
 
 Every new or changed procedure requires integration tests through oRPC against real PostgreSQL, without ORM mocks, covering the API-operation cases in the testing standard.

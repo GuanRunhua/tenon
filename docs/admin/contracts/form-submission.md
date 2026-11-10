@@ -9,7 +9,8 @@ Apply when changing `tenon-form/factories/form-submission.factory.ts`, the manag
 - `getFormSubmission(form)`, one module per `form.store`:
   - `start(): { token, result }` starts a submission and returns its token synchronously, before business `onSubmit` can run.
   - `isCurrent(token)` tells whether that submission is still the form's latest native submission.
-  - `record(outcome)` is called only by the managed `onSubmit` wrapper.
+  - `idempotencyKey(): string` lazily issues the action UUID. The managed wrapper passes it to business code as `submission.idempotencyKey`, separate from submission identity.
+  - `record(outcome)` is called only by the managed `onSubmit` wrapper; it also accepts `"unconfirmed"` for key retention.
 - `FormSubmission = { token: symbol | undefined; result: Promise<FormSubmitResult> }`. `token` is `undefined` only for `blocked`; `result` rejects only when an exception escaped uncaptured.
 - `FormSubmitResult`:
   - `completed`: a managed attempt's business `onSubmit` resolved and the attempt is still live.
@@ -28,6 +29,12 @@ Apply when changing `tenon-form/factories/form-submission.factory.ts`, the manag
 - The token identifies a submission for an owner that checks it mid-callback, such as Steps' `prepareSuccess`. It never decides a managed result. A native submit the module did not start invalidates it for good; a native reset does not, so business code may call `formApi.reset()` inside `onSubmit` and still complete.
 - Limit: the module sees only the counts the store delivers. When a reset and a raw native submit reach it as one store notification, inside a `batch` or nested in another notification, and leave the count at or below the last one it saw, the submit is invisible; inside `start()`'s own dispatch the same holds only when they net to exactly one increment. Kit code never resets and submits together.
 - Accepted differences from the former outcome log (D-697, D-698): a raw `handleSubmit()` or raw `reset()` while a managed overlay or row attempt is still in native validation no longer hides its result; a throwing report rejects in overlay and row forms too; a raw reset inside Steps' `onSubmit` before `prepareSuccess` leaves the decision to Steps' freshness check.
+
+### RPC action key
+
+The per-store module retains a key only after an unconfirmed managed business attempt, following [manual retry](../management-actions.md#write-keys-and-manual-retry). Its values subscription retires the key on an observed structural value change outside native `isSubmitting`; edit then revert still retires it. Closing the form drops its store/module. Native setters during submission do not create a new action.
+
+Only the latest submission that actually entered business code can retire the key when it settles. Normal returns (`completed` or `kept-open`) and ordinary failures retire it; a superseded completion cannot clear a newer action's key. Validation or draft blocking sends no request and does not retire a retained key. A raw `handleSubmit()` on a `useTenonForm`-family form still passes through `createManagedFormOptions`, which supplies a fresh UUID per business invocation without managed retention. A plain native FormApi gains no key; native rejection behavior stays unchanged. [Server feedback](server-feedback.md) owns the single classification boundary; business callbacks pass the key and rethrow failures without reporting outcomes themselves.
 
 ## 4. Validation & Error Matrix
 
@@ -51,6 +58,7 @@ Apply when changing `tenon-form/factories/form-submission.factory.ts`, the manag
 ## 6. Tests Required
 
 - `form-submission.factory.test.ts` (Node) covers every result, the token rules, reentrant submits during a dispatch and a throwing report, with real `FormApi` instances.
+- Key tests cover unchanged unconfirmed retry, observed edit/revert, ordinary rejection/success, validation without business invocation and stale completion against a newer key.
 - Browser Mode tests cover the FormScope's `blocked` and plain-rejection focus, the `useTenonFormFeedback` wiring, and the overlay, row, Steps and Profile workflows.
 
 ## 7. Wrong vs Correct

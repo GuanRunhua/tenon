@@ -45,6 +45,13 @@ For wire/model conversion and API-backed forms, follow [form data flow](form-dat
 - Declare common errors once on the contracts `base`; each operation selects its own additional definitions. Every oRPC declaration validates `data.tenon` with the shared public error schema. The API owns HTTP status mappings.
 - Clients translate codes and validated field-rule parameters in their current language. The public `message` is fixed English fallback text; internal messages, stack and cause stay in backend diagnostics. Public DTOs carry the normalized request ID, and validation issues expose only path, rule code and constrained params.
 
+## Request idempotency
+
+- RPC writes accept a UUID `Idempotency-Key` header. It is optional by default; contract metadata `idempotency("required")` requires it for operations that must deduplicate retries. Native Better Auth endpoints retain their own protocol.
+- Missing required or malformed keys return `BAD_REQUEST` (400) with issue path `["Idempotency-Key"]`. A committed key reused with a different validated input returns `IDEMPOTENCY_KEY_REUSED` (422), not a business rejection.
+- Replays return the committed public ACK, or the service's declared current-account/email replay. `EMAIL_OUTCOME_UNCONFIRMED` (409) means an email's outcome cannot yet be established; it does not promise that a send is running or failed. A replay never resends email.
+- Preserve input and output validation on replay. [ADR 0004](../adr/0004-request-idempotency.md) records the transaction, fingerprint and middleware decisions; [API implementation rules](../../apps/api/AGENTS.md#request-idempotency) own their application.
+
 ## Compatibility
 
 Until the first production release, API and Admin are released and rolled back together from the same commit, and a contract change needs no compatibility with other versions.

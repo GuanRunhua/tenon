@@ -10,7 +10,7 @@ How this repository applies the [coding standards](coding-standards/index.md) wh
 
 ## Imports
 
-- Relative imports include the `.ts` or `.tsx` extension.
+- Relative and `#/` imports include the `.ts` or `.tsx` extension. `#/*` is a `package.json` subpath import, which never appends one, and the API runs its source under Node, which requires it.
 - Within an Admin component module, use relative imports, including parent paths, when the resolved target remains inside that module. The module is the outer `src/components/<group>/<component>/` or a route's `-components/<component>/` directory, including its private descendants; for example, a TenonTable child imports shared types through `../../types/tenon-table.types.ts`. Cross-module files use `#/`, such as `#/lib/instances/orpc.instance.ts`; lint rejects relative paths that leave the owning component, including normalized `./../` escapes.
 - Outside those component modules, import your own directory and descendants relatively and reach other package files through `#/`; parent imports remain restricted. Import-map handling is shared by both cases:
   - Every workspace declares `"#/*": "./src/*"` in the `imports` field of its own `package.json`; the API also maps `#test/*` to its `test/` fixtures. `#/` always means that package's source. `vp pack` resolves these imports inside Node and shared-package artifacts; no source alias may remain in emitted JavaScript or declarations.

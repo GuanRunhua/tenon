@@ -6,14 +6,14 @@ Apply when changing `useTenonForm`, the per-form feedback runtime (`utils/server
 
 ## 2. Signatures
 
-- `useTenonForm(options)`: the input is native options plus `errorFields` and `onSubmitMeta`; the result is the same native `ReactFormExtendedApi<…, TenonManagedSubmitMeta<Data>>` object with the `TenonFormMembers` attached under short names, such as `form.Input`. An `errorFields` value is a field name or a resolver `(error: TenonRemoteException) => name | undefined`. The managed `onSubmit` receives `meta: { data, reportFailure }`, and `data` is exactly `undefined` when absent. `createManagedFormOptions` is kit-internal.
+- `useTenonForm(options)`: the input is native options plus `errorFields` and `onSubmitMeta`; the result is the same native `ReactFormExtendedApi<…, TenonManagedSubmitMeta<Data>>` object with the `TenonFormMembers` attached under short names, such as `form.Input`. An `errorFields` value is a field name or a resolver `(error: TenonRemoteException) => name | undefined`. The managed `onSubmit` receives `idempotencyKey: string` and `meta: { data, reportFailure }`, and `data` is exactly `undefined` when absent. `createManagedFormOptions` is kit-internal.
 - `getServerFeedback(form)`, keyed by `form.store`:
   - `manage(port)` runs from the hook's layout effect.
   - `begin()` returns `{ submission, isCurrent(), hasCapturedFailure() }`, or `undefined` for an unmanaged form.
   - `isManaged()`, `retire()`, `get()` and `subscribe()`.
 - FormScope `submit()` returns `{ token, result }`; [form submission](form-submission.md) owns its results and token. On `failed` a direct caller calls `focusErrors()` itself; the Form's own submit event already does.
 - FormScope `hasAnyDraft()` asks every registered draft probe without reporting or requesting focus, so a close decision can call it; `checkDrafts` stays the submit-time reporter.
-- The managed `onSubmit` wrapper is the one business wrapper: it enters the attempt, runs business code, reports a thrown failure once and records the live attempt's business outcome for [form submission](form-submission.md).
+- The managed `onSubmit` wrapper is the one business wrapper: it enters the attempt, runs business code, reports a thrown failure once and records the live attempt's business outcome for [form submission](form-submission.md). Its existing catch classifies `isUnconfirmedWrite` once for action-key retention before reporting; business callbacks rethrow RPC failures and do not report action-key outcomes. Native workflow guards may still classify failures for their own recovery. Swallowing the failure is a normal return and retires the key.
 - Internal `useTenonFormDraft(field, probe)` returns a source-owned notification callback; `useTenonFormDraftRevision(form.store)` subscribes to the Form's numeric revision. Native store/name/token determines registration lifetime; live probe callbacks update separately.
 - `TenonFormPresentedFailureContext` names the form-level failures the surrounding workflow presents itself, such as the overlay's unconfirmed-write warning; the Form's summary omits them, and FormScope resets it for a nested Form.
 - `useTenonFormFeedback(form)` returns `{ submit, reset(values?), getFieldErrors(field), formErrors }`, for native forms rendered without TenonForm.
@@ -47,7 +47,7 @@ Apply when changing `useTenonForm`, the per-form feedback runtime (`utils/server
 ## 5. Good / Base / Bad Cases
 
 - Good: Steps `onSubmit` passed to `useTenonForm` reads `reference.current?.prepareSuccess()` and lints clean, the same as with `useForm`.
-- Base: Profile uses `useTenonFormFeedback`, checks its unconfirmed lock before `submit()` and retires at ACK.
+- Base: Profile uses `useTenonFormFeedback`, passes `submission.idempotencyKey` to its write and retires feedback at ACK; an unconfirmed result remains manually retryable.
 - Bad: a render-time options helper that freezes metadata, or closures passed to a non-hook call. The `react/refs` lint rejects ref reads in those closures.
 
 ## 6. Tests Required
