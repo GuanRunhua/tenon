@@ -1,4 +1,5 @@
 import { access } from "#/common/utils/access.util.ts";
+import { idempotency } from "#/common/utils/idempotency.util.ts";
 import { base } from "#/errors/common-errors.base.ts";
 import { rpcErrorDataSchema } from "#/errors/schemas/rpc-error.schema.ts";
 import { TENON_ERRORS } from "@tenon/exceptions";
@@ -31,7 +32,7 @@ export const userContract = {
     .input(userSearchConfig.input)
     .output(userSearchConfig.output),
   create: base
-    .meta(access(USER_POLICIES.create))
+    .meta(access(USER_POLICIES.create), idempotency("required"))
     .errors({
       [TENON_ERRORS.EMAIL_TAKEN.code]: {
         message: TENON_ERRORS.EMAIL_TAKEN.message,
@@ -70,9 +71,13 @@ export const userContract = {
     .input(userTargetSchema)
     .output(userTargetSchema),
   resetPassword: base
-    .meta(access(USER_POLICIES.resetPassword))
+    .meta(access(USER_POLICIES.resetPassword), idempotency("required"))
     .errors({
       ...USER_TARGET_ERRORS,
+      [TENON_ERRORS.EMAIL_OUTCOME_UNCONFIRMED.code]: {
+        message: TENON_ERRORS.EMAIL_OUTCOME_UNCONFIRMED.message,
+        data: rpcErrorDataSchema,
+      },
       [TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE.code]: {
         message: TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE.message,
         data: rpcErrorDataSchema,
@@ -92,9 +97,13 @@ export const userContract = {
     .input(setUserRolesInputSchema)
     .output(userTargetSchema),
   sendWelcomeEmail: base
-    .meta(access(USER_POLICIES.sendWelcomeEmail))
+    .meta(access(USER_POLICIES.sendWelcomeEmail), idempotency("required"))
     .errors({
       ...USER_TARGET_ERRORS,
+      [TENON_ERRORS.EMAIL_OUTCOME_UNCONFIRMED.code]: {
+        message: TENON_ERRORS.EMAIL_OUTCOME_UNCONFIRMED.message,
+        data: rpcErrorDataSchema,
+      },
       [TENON_ERRORS.EMAIL_DELIVERY_FAILED.code]: {
         message: TENON_ERRORS.EMAIL_DELIVERY_FAILED.message,
         data: rpcErrorDataSchema,

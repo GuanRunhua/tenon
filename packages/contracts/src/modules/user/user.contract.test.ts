@@ -46,7 +46,12 @@ const USER_PROCEDURES = [
   {
     operation: "resetPassword",
     permission: PERMISSION.USER.RESET_PASSWORD,
-    errors: ["USER_PROTECTED", "USER_STATE_CONFLICT", "SETUP_EMAIL_UNAVAILABLE"],
+    errors: [
+      "USER_PROTECTED",
+      "USER_STATE_CONFLICT",
+      "SETUP_EMAIL_UNAVAILABLE",
+      "EMAIL_OUTCOME_UNCONFIRMED",
+    ],
   },
   {
     operation: "setRoles",
@@ -61,6 +66,7 @@ const USER_PROCEDURES = [
       "USER_STATE_CONFLICT",
       "SETUP_EMAIL_UNAVAILABLE",
       "EMAIL_DELIVERY_FAILED",
+      "EMAIL_OUTCOME_UNCONFIRMED",
     ],
   },
   {

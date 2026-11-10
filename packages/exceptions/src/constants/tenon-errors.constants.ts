@@ -42,6 +42,12 @@ export const TENON_ERRORS = {
     kind: "internal",
     message: "Internal server error.",
   },
+  IDEMPOTENCY_KEY_REUSED: {
+    code: "IDEMPOTENCY_KEY_REUSED",
+    codeNumber: 10008,
+    kind: "validation",
+    message: "This idempotency key was already used with a different request.",
+  },
   ACCOUNT_DISABLED: {
     code: "ACCOUNT_DISABLED",
     codeNumber: 11001,
@@ -60,6 +66,12 @@ export const TENON_ERRORS = {
     kind: "business",
     message: "Email delivery failed.",
     data: z.strictObject({ kind: z.enum(["transient", "rate-limited", "quota", "rejected"]) }),
+  },
+  EMAIL_OUTCOME_UNCONFIRMED: {
+    code: "EMAIL_OUTCOME_UNCONFIRMED",
+    codeNumber: 11004,
+    kind: "conflict",
+    message: "The email outcome is not confirmed yet.",
   },
   INVALID_EMAIL_OR_PASSWORD: {
     code: "INVALID_EMAIL_OR_PASSWORD",

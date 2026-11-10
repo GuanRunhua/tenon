@@ -1,4 +1,5 @@
 import { access } from "#/common/utils/access.util.ts";
+import { idempotency } from "#/common/utils/idempotency.util.ts";
 import { base } from "#/errors/common-errors.base.ts";
 import { rpcErrorDataSchema } from "#/errors/schemas/rpc-error.schema.ts";
 import { TENON_ERRORS } from "@tenon/exceptions";
@@ -53,7 +54,7 @@ export const roleContract = {
     .input(roleSearchConfig.offsetInput)
     .output(roleSearchConfig.offsetOutput),
   create: base
-    .meta(access(ROLE_POLICIES.create))
+    .meta(access(ROLE_POLICIES.create), idempotency("required"))
     .errors({ ...ROLE_KEY_ERRORS, ...ROLE_NAME_ERRORS })
     .input(createRoleInputSchema)
     .output(roleTargetSchema),

@@ -26,6 +26,10 @@ export const base = oc.errors({
     message: TENON_ERRORS.BAD_REQUEST.message,
     data: rpcErrorDataSchema,
   },
+  [TENON_ERRORS.IDEMPOTENCY_KEY_REUSED.code]: {
+    message: TENON_ERRORS.IDEMPOTENCY_KEY_REUSED.message,
+    data: rpcErrorDataSchema,
+  },
   [TENON_ERRORS.INTERNAL_SERVER_ERROR.code]: {
     message: TENON_ERRORS.INTERNAL_SERVER_ERROR.message,
     data: rpcErrorDataSchema,

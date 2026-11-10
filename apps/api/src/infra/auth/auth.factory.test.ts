@@ -107,7 +107,7 @@ it("migrates UUIDv7 primary keys, real foreign keys and timezone-aware auth date
   const foreignKeys = await runtime.pool.query(
     "select 1 from information_schema.table_constraints where constraint_schema='public' and constraint_type='FOREIGN KEY'",
   );
-  expect(foreignKeys.rows).toHaveLength(11);
+  expect(foreignKeys.rows).toHaveLength(12);
   const passkeyConstraints = await runtime.pool.query<{ constraint_name: string }>(
     "select constraint_name from information_schema.table_constraints where constraint_schema='public' and table_name='passkeys' and constraint_type in ('UNIQUE','FOREIGN KEY') order by constraint_name",
   );

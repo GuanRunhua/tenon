@@ -1,6 +1,7 @@
 import { expect, it } from "vite-plus/test";
 
 import { getAccess } from "#/common/utils/access.util.ts";
+import { getIdempotency } from "#/common/utils/idempotency.util.ts";
 import { ACCOUNT_POLICIES } from "#/modules/account/constants/account-policies.constants.ts";
 import { AUDIT_LOG_POLICIES } from "#/modules/audit-log/constants/audit-log-policies.constants.ts";
 import { ROLE_POLICIES } from "#/modules/role/constants/role-policies.constants.ts";
@@ -21,6 +22,21 @@ it("composes the account, user, role and audit-log modules", () => {
     role: roleContract,
     auditLog: auditLogContract,
   });
+});
+
+it("requires idempotency keys only for the four designated writes", () => {
+  const requiredOperations = Object.entries(orpcContract).flatMap(([module, procedures]) =>
+    Object.entries(procedures)
+      .filter(([, procedure]) => getIdempotency(procedure) === "required")
+      .map(([operation]) => `${module}.${operation}`),
+  );
+
+  expect(requiredOperations.sort()).toStrictEqual([
+    "role.create",
+    "user.create",
+    "user.resetPassword",
+    "user.sendWelcomeEmail",
+  ]);
 });
 
 it("covers all thirty-three operations with valid module policies and only two setup exceptions", () => {
