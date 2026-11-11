@@ -384,8 +384,10 @@ export function useTableSearch<
     setFilterValues,
     filterValues: getOrdinaryFilterValues(search, definition),
   };
+  // TableView keys intents by `setSearch`, which outlives the controller object between renders.
   useLayoutEffect(() => {
     bindTableIntentController(controller, intents);
+    bindTableIntentController(setSearch, intents);
   });
   return controller;
 }

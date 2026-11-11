@@ -181,9 +181,17 @@ The compiler leaves a function it cannot analyse uncompiled, and the build repor
 - `getRouteApi("/_app").useRouteContext()` called inline: declare the route API at module level (`const APP_ROUTE = getRouteApi("/_app")`).
 - A parameter default that reads a member, such as `hidden = settings.value.hidden`: apply the default in the body.
 
+## React Compiler caches a method call on its whole owner
+
+A compiled closure or element depends on the paths it reads: `query.isFetching` depends on that field, but `table.setSearch(x)` and `query.refetch()` depend on the whole `table` or `query`. When the owner is a new object on every render, such as the table controller or a `useQuery` result, everything built from such a call is rebuilt on every render, and so is each element that receives it.
+
+- Take the members out first (`const { setSearch } = table`, `const { refetch } = query`) and call them directly; the closure then depends on the function. TableView does this so an unrelated page render reaches neither DataTable nor the toolbar.
+- A value returned by an unknown function, such as the `Map` from `getColumnLabels`, counts as mutable while later code calls its methods. When that stretch spans a hook call, the compiler caches nothing built from it, with no diagnostic. Build it in `useMemo`, whose result counts as frozen, listing every input it reads (TableView's `columnLabels` and `sortFields`).
+- Check the compiled output (the `transform` call above) for the element's `$[n] !== …` condition. The [DataTable render tests](../../apps/admin/src/components/tenon/tenon-table/components/data-table/data-table-render.browser.test.tsx) count DataTable renders through a column header renderer.
+
 ## Router and Query values that change on every navigation or render
 
 - `useRouteContext` and `useMatch` without `select` return the whole context or match, which is a new object on every navigation, match status steps included. Select each field used. A non-strict `useMatch` types its selection's `routeId` as `undefined`; type the selector's parameter from `MakeRouteMatchUnion` with `routeId` optional, as `use-table-search.ts` does.
 - A layout's `beforeLoad` runs on every navigation, so an object it builds is new each time. `/_app` keeps one CASL ability per grants array (`getAccountAbility`).
 - A handler that closes over a rendered router value changes whenever that value does. Read `router.state` when the handler runs, as the frame's `browseEntry` does, when only the call needs the current location.
-- `useQuery` returns a new result object on every render, so a value memoized on it is new on every render of its owner. TableView therefore still renders once per page render.
+- `useQuery` returns a new result object on every render, so a value memoized on it is new on every render of its owner. TableView therefore still renders once per page render, and keeps its children cached through the [member rule above](#react-compiler-caches-a-method-call-on-its-whole-owner).

@@ -4,10 +4,13 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  defaultStringifySearch,
   RouterProvider,
+  useRouterState,
 } from "@tanstack/react-router";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -81,12 +84,47 @@ function readRows() {
   return [...document.querySelectorAll("tbody tr")].map((row) => row.textContent);
 }
 
-// The name cell's renderer counts every time a body row renders it.
+// Renders one page at `entry` under the app's router, Query and i18n providers.
+async function mountPage(
+  options: { path: string; validateSearch: z.ZodType; component: () => ReactNode },
+  entry: string,
+) {
+  const base = createRootRoute();
+  const route = createRoute({ getParentRoute: () => base, ...options });
+  const router = createRouter({
+    routeTree: base.addChildren([route]),
+    history: createMemoryHistory({ initialEntries: [entry] }),
+  });
+  await router.load();
+  const queryClient = createQueryClient({
+    onAuthError: vi.fn<Parameters<typeof createQueryClient>[0]["onAuthError"]>(),
+  });
+  cache = queryClient;
+  const i18n = createI18n();
+  await render(
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </I18nextProvider>,
+  );
+  return i18n;
+}
+
+// The name cell's renderer counts every time a body row renders it; the position header's
+// renderer counts every time DataTable renders its header.
 async function mountRows(binding: typeof BINDING = BINDING) {
-  const renders = { name: 0 };
+  const renders = { name: 0, header: 0 };
   let actions: ReturnType<typeof useTableActions> | undefined;
   const columns = HELPER.columns([
-    HELPER.display({ id: "position", header: "#", cell: ({ row }) => row.index + 1 }),
+    HELPER.display({
+      id: "position",
+      header: () => {
+        renders.header += 1;
+        return "#";
+      },
+      cell: ({ row }) => row.index + 1,
+    }),
     HELPER.accessor("name", {
       header: "Name",
       cell: (info) => {
@@ -95,9 +133,12 @@ async function mountRows(binding: typeof BINDING = BINDING) {
       },
     }),
   ]);
-  // A list page whose button re-renders it without changing the table's data.
+  // A list page whose button re-renders it without changing the table's data. It also follows
+  // the router's status, which a sort changes without changing the table, as the app's page
+  // guard seal does.
   function PageView() {
     const [count, setCount] = useState(0);
+    const status = useRouterState({ select: (state) => state.status });
     const table = useTableSearch(binding);
     const tableActions = useTableActions({ query: table.query });
     useEffect(() => {
@@ -105,35 +146,16 @@ async function mountRows(binding: typeof BINDING = BINDING) {
     }, [tableActions]);
     return (
       <>
-        <button type="button" onClick={() => setCount(count + 1)}>
+        <button type="button" data-status={status} onClick={() => setCount(count + 1)}>
           Re-render page {count}
         </button>
         <TenonTable table={table} actions={tableActions} columns={columns} label="Render rows" />
       </>
     );
   }
-  const base = createRootRoute();
-  const route = createRoute({
-    getParentRoute: () => base,
-    path: "rows",
-    validateSearch: binding.searchSchema,
-    component: PageView,
-  });
-  const router = createRouter({
-    routeTree: base.addChildren([route]),
-    history: createMemoryHistory({ initialEntries: ["/rows"] }),
-  });
-  await router.load();
-  const queryClient = createQueryClient({
-    onAuthError: vi.fn<Parameters<typeof createQueryClient>[0]["onAuthError"]>(),
-  });
-  cache = queryClient;
-  await render(
-    <I18nextProvider i18n={createI18n()}>
-      <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>
-    </I18nextProvider>,
+  await mountPage(
+    { path: "rows", validateSearch: binding.searchSchema, component: PageView },
+    "/rows",
   );
   await expect.poll(readRows).toStrictEqual(["1Ada", "2Bea", "3Cy"]);
   return {
@@ -147,13 +169,32 @@ async function mountRows(binding: typeof BINDING = BINDING) {
   };
 }
 
-it("re-renders no body row when the page re-renders with the same records", async () => {
+it("re-renders neither DataTable nor a body row when the page re-renders with the same table", async () => {
   const fixture = await mountRows();
-  const before = fixture.renders.name;
+  const before = { ...fixture.renders };
   await userEvent.click(rerender);
   // The table renders in the same commit as the button's new label.
   await expect.element(rerender).toHaveTextContent("Re-render page 1");
-  expect(fixture.renders.name).toBe(before);
+  expect(fixture.renders).toStrictEqual(before);
+});
+
+// A sort changes what DataTable shows three times at most: the sort, the fetch it starts, and the
+// records with the fetch's end.
+it("renders DataTable at most three times for one sort", async () => {
+  const fixture = await mountRows();
+  await userEvent.click(page.getByRole("button", { name: "Sort Name ascending" }));
+  const descending = page.getByRole("button", { name: "Sort Name descending" });
+  await expect.element(descending).toBeVisible();
+  await expect
+    .element(page.getByRole("group", { name: "Render rows" }))
+    .toHaveAttribute("aria-busy", "false");
+  const before = fixture.renders.header;
+  await userEvent.click(descending);
+  await expect.poll(readRows).toStrictEqual(["1Cy", "2Bea", "3Ada"]);
+  await expect
+    .element(page.getByRole("group", { name: "Render rows" }))
+    .toHaveAttribute("aria-busy", "false");
+  expect(fixture.renders.header - before).toBeLessThanOrEqual(3);
 });
 
 it("renders each row at most once when a sort returns its records", async () => {
@@ -188,4 +229,82 @@ it("renders a moved row again when a sort keeps its record", async () => {
   await userEvent.click(page.getByRole("button", { name: "Sort Name ascending" }));
   await userEvent.click(page.getByRole("button", { name: "Sort Name descending" }));
   await expect.poll(readRows).toStrictEqual(["1Cy", "2Bea", "3Ada"]);
+});
+
+// A State quick filter whose selection reads a translated column choice and a page-labelled one.
+const LABELLED = createSearchConfig({
+  item: z.object({ id: z.string(), name: z.string(), state: z.enum(["open", "closed"]) }),
+  fields: {
+    name: { valueType: VALUE_TYPES.TEXT, sort: true },
+    state: { valueType: VALUE_TYPES.ENUM, search: true },
+  },
+  defaultSort: "name",
+});
+type LabelledPage = z.output<typeof LABELLED.offsetOutput>;
+const LABELLED_BINDING = defineTableConfig(LABELLED, {
+  queryOptions: (input) => ({
+    queryKey: ["render-labels", input],
+    queryFn: async (): Promise<LabelledPage> => ({
+      items: [{ id: "a", name: "Ada", state: "open" }],
+      pagination: { ...PAGINATION, total: 1 },
+    }),
+  }),
+});
+const LABELLED_HELPER = createColumnHelper<
+  typeof TENON_TABLE_FEATURES,
+  LabelledPage["items"][number]
+>();
+function labelledColumns(header: string) {
+  return LABELLED_HELPER.columns([
+    LABELLED_HELPER.accessor("name", { header: "Name" }),
+    LABELLED_HELPER.accessor((row): string => row.state, {
+      id: "state",
+      header,
+      meta: { valueType: { type: "enum", options: { open: { label: "common:actions.done" } } } },
+    }),
+  ]);
+}
+const COLUMNS = { before: labelledColumns("State"), after: labelledColumns("Status") };
+const FILTER_LABELS = {
+  before: { state: { options: [{ value: "closed", label: "Shut" }] } },
+  after: { state: { options: [{ value: "closed", label: "Closed" }] } },
+};
+
+// A list page whose Rename button passes new columns and filter labels.
+async function mountLabels() {
+  function PageView() {
+    const [version, setVersion] = useState<"before" | "after">("before");
+    const table = useTableSearch(LABELLED_BINDING);
+    return (
+      <>
+        <button type="button" onClick={() => setVersion("after")}>
+          Rename
+        </button>
+        <TenonTable
+          table={table}
+          columns={COLUMNS[version]}
+          filterLabels={FILTER_LABELS[version]}
+          label="Labelled rows"
+        />
+      </>
+    );
+  }
+  const i18n = await mountPage(
+    { path: "labels", validateSearch: LABELLED_BINDING.searchSchema, component: PageView },
+    `/labels${defaultStringifySearch({ state: ["open", "closed"] })}`,
+  );
+  await expect.poll(readRows).toStrictEqual(["AdaDone"]);
+  return { i18n };
+}
+
+it("shows new columns, filter labels and language in the header and its quick filter", async () => {
+  const fixture = await mountLabels();
+  const filter = (name: string) => page.getByRole("button", { name, exact: true });
+  await expect.element(filter("Filter State: Done, Shut")).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Rename", exact: true }));
+  await expect.element(filter("Filter Status: Done, Closed")).toBeVisible();
+  await expect.element(page.getByRole("table").getByText("Status", { exact: true })).toBeVisible();
+  await fixture.i18n.changeLanguage("zh-CN");
+  await expect.element(filter("筛选Status: 完成, Closed")).toBeVisible();
+  await expect.poll(readRows).toStrictEqual(["Ada完成"]);
 });

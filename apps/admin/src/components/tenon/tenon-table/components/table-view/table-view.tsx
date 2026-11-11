@@ -124,12 +124,26 @@ export function TableView<
   }
   const panelId = useId();
   const panelRef = useRef<HTMLElement>(null);
-  const { definition, search, query } = table;
+  // The controller and its query are new objects on every page render. React Compiler caches a
+  // closure that calls a method through its owner on the whole owner, so take members out first.
+  const {
+    definition,
+    search,
+    query,
+    pagination,
+    syncToUrl,
+    searchSchema: schema,
+    filterValues,
+    setSearch,
+    setFilter,
+    setFilterValues,
+    clearFilters,
+  } = table;
+  const { refetch } = query;
   const highlightContext = useMemo(
     () => ({ keyword: search.q ?? "", searchKeys: definition.search }),
     [search.q, definition.search],
   );
-  const schema = table.searchSchema;
   // Generated controls cross from runtime declaration keys to the controller's inferred search type.
   function commit(patch: Record<string, unknown>) {
     const parsed = schema.parse(patch);
@@ -138,17 +152,20 @@ export function TableView<
         Reflect.set(parsed, key, undefined);
       }
     }
-    return table.setSearch(parsed, { replace: Object.hasOwn(patch, "q") });
+    return setSearch(parsed, { replace: Object.hasOwn(patch, "q") });
   }
-  const columnLabels = getColumnLabels(columns);
+  // React Compiler counts a returned Map as mutable while its methods are called and caches nothing
+  // built from it across the hooks below; a memoized value counts as frozen.
+  const columnLabels = useMemo(() => getColumnLabels(columns), [columns]);
   let page: number | undefined;
   if (query.data && "page" in query.data.pagination) {
     page = query.data.pagination.page;
-  } else if (table.pagination === "offset") {
+  } else if (pagination === "offset") {
     page = search.page ?? 1;
   }
-  const sortFields = new Map(
-    definition.sort.map((name) => [columnLabels.get(name)?.id ?? name, name]),
+  const sortFields = useMemo(
+    () => new Map(definition.sort.map((name) => [columnLabels.get(name)?.id ?? name, name])),
+    [definition.sort, columnLabels],
   );
   function columnSort(sort: string | undefined) {
     if (sort === undefined) {
@@ -240,10 +257,10 @@ export function TableView<
   const fields = createQueryBuilderFields(definition.filters, fieldLabels, (operator) =>
     t(FILTER_OPERATOR_KEYS[operator]),
   );
-  const hasFilters = Boolean(search.q || search.filter || Object.keys(table.filterValues).length);
+  const hasFilters = Boolean(search.q || search.filter || Object.keys(filterValues).length);
   const conditionCount = search.filter
     ? countFilterRules(search.filter)
-    : Object.keys(table.filterValues).length;
+    : Object.keys(filterValues).length;
   const showAdvanced =
     toolbar !== false &&
     toolbar?.advancedFilter !== false &&
@@ -270,13 +287,13 @@ export function TableView<
           field={field}
           label={labelField(name)}
           allLabel={typeof descriptor === "object" ? descriptor.allLabel : undefined}
-          value={readOrdinaryFilterValue(table.filterValues, name)}
+          value={readOrdinaryFilterValue(filterValues, name)}
           onChange={(value) => {
-            const next = changeOrdinaryFilterValue(table.filterValues, name, value, definition);
+            const next = changeOrdinaryFilterValue(filterValues, name, value, definition);
             if (!toOrdinaryFilterTree(next, definition).success) {
               return false;
             }
-            return captureTableIntent(table, () => table.setFilterValues(next)).then((accepted) =>
+            return captureTableIntent(setSearch, () => setFilterValues(next)).then((accepted) =>
               accepted ? true : "cancelled",
             );
           }}
@@ -314,7 +331,7 @@ export function TableView<
           hasFilters={hasFilters}
           emptyTitle={empty.title}
           icon={empty.icon}
-          onClear={() => void table.clearFilters()}
+          onClear={() => void clearFilters()}
         />
       );
     }
@@ -323,7 +340,7 @@ export function TableView<
         hasFilters={hasFilters}
         emptyTitle={t("common:lists.noData")}
         icon={RiListCheck}
-        onClear={() => void table.clearFilters()}
+        onClear={() => void clearFilters()}
       />
     ) : (
       empty
@@ -350,7 +367,7 @@ export function TableView<
           className="h-10 px-0 pointer-coarse:h-11"
           onClick={() => {
             if (!pageGuard?.isSealed()) {
-              void query.refetch();
+              void refetch();
             }
           }}
         >
@@ -424,25 +441,25 @@ export function TableView<
               >
                 <div className="px-1 pt-1 pb-4">
                   <AdvancedFilter
-                    key={`${advancedDraftKey}:${JSON.stringify({ filter: search.filter, values: table.filterValues })}`}
+                    key={`${advancedDraftKey}:${JSON.stringify({ filter: search.filter, values: filterValues })}`}
                     ref={panelRef}
                     id={panelId}
                     config={definition}
                     filter={search.filter}
-                    values={table.filterValues}
+                    values={filterValues}
                     definition={advancedDefinition}
                     fields={fields}
                     labelField={labelField}
                     labelValue={labelValue}
                     valueGroups={valueGroups}
                     onDirtyChange={setIsDraftDirty}
-                    onApply={(filter) => void table.setFilter(filter)}
-                    onApplyOrdinary={(values) => void table.setFilterValues(values)}
+                    onApply={(filter) => void setFilter(filter)}
+                    onApplyOrdinary={(values) => void setFilterValues(values)}
                     onClear={(mode) => {
                       if (mode === "builder") {
-                        void table.setFilter(undefined);
+                        void setFilter(undefined);
                       } else if (search.filter === undefined) {
-                        void table.setFilterValues({});
+                        void setFilterValues({});
                       }
                     }}
                   />
@@ -466,14 +483,14 @@ export function TableView<
                   <ListToolbar
                     keyword={search.q ?? ""}
                     onKeywordChange={(q) => {
-                      void captureTableIntent(table, () => commit({ q }), true);
+                      void captureTableIntent(setSearch, () => commit({ q }), true);
                     }}
-                    onKeywordDraftChange={() => invalidateTableKeyword(table)}
+                    onKeywordDraftChange={() => invalidateTableKeyword(setSearch)}
                     placeholder={
                       typeof toolbar?.search === "object" ? toolbar.search.placeholder : undefined
                     }
                     showSearch={toolbar?.search !== false && definition.search.length > 0}
-                    searchState={table}
+                    searchState={{ syncToUrl, search }}
                     isExpanded={isExpanded}
                     conditionCount={conditionCount}
                     onToggle={toggleAdvanced}
@@ -486,7 +503,7 @@ export function TableView<
                         isFetching={query.isFetching}
                         onRefresh={() => {
                           if (!pageGuard?.isSealed()) {
-                            void query.refetch();
+                            void refetch();
                           }
                         }}
                         fullscreen={fullscreen}
@@ -517,7 +534,7 @@ export function TableView<
                 {renderDataRegion ? renderDataRegion(dataRegion) : dataRegion}
                 {query.data && (
                   <PaginationBar
-                    mode={table.pagination}
+                    mode={pagination}
                     pagination={query.data.pagination}
                     hasPosition={Boolean(search.after || search.before)}
                     onFirstPage={() =>
