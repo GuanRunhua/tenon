@@ -26,6 +26,7 @@
 
 - Use isolated test resources and leave development and production data untouched.
 - Each test creates the data it needs, uses unique values to avoid collisions, and asserts only on its own records. Clean up resources after the run.
+- A browser session keeps the real pointer where the previous test left it, across test files. A fixture that mounts hover-sensitive UI moves the pointer out of the page before it renders.
 
 ## Assertions
 

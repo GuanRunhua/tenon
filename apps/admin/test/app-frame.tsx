@@ -171,6 +171,9 @@ export async function mountFrame(
 ) {
   const { hasTable = false, extraMenus = 0, hasLongMenu = false } = options;
   await resizeTo(options.width ?? 1440, options.height ?? 800);
+  // The real pointer stays where the previous test left it, another file's included, and would
+  // hover whatever mounts under it.
+  await cdp().send("Input.dispatchMouseEvent", { type: "mouseMoved", x: -1, y: -1 });
   const i18n = createI18n();
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   caches.push(queryClient);
