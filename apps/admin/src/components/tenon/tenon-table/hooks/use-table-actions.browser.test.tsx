@@ -11,8 +11,8 @@ import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { message } from "#/lib/instances/message.instance.ts";
 import { TenonCommunicationException } from "@tenon/exceptions";
 
-import { useTableActions } from "./use-table-actions.ts";
-import type { TableDialogProps } from "./use-table-actions.ts";
+import { useTableActions } from "./use-table-actions.tsx";
+import type { TableDialogProps } from "./use-table-actions.tsx";
 
 const i18n = createI18n();
 type Query = Parameters<typeof useTableActions>[0]["query"];

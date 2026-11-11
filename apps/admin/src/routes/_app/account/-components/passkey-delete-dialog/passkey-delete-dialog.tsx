@@ -1,7 +1,7 @@
 import NiceModal from "@ebay/nice-modal-react";
 import { useTranslation } from "react-i18next";
 
-import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { useRemovePasskey } from "#/lib/apis/account/remove-passkey.api.ts";
 import { ConfirmDialog } from "#/routes/_app/-components/confirm-dialog/confirm-dialog.tsx";
 

@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 
 import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
-import type { TableAcknowledgement } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import type { TableAcknowledgement } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
 import { useGetSignInOptions } from "#/lib/apis/account/get-sign-in-options.api.ts";

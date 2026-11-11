@@ -9,7 +9,7 @@ import {
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { TableAcknowledgement } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import type { TableAcknowledgement } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { message } from "#/lib/instances/message.instance.ts";
 import { ActionsMenu } from "#/routes/_app/-components/actions-menu/actions-menu.tsx";

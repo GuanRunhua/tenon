@@ -5,8 +5,8 @@ import { useTranslation } from "react-i18next";
 
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
-import { useTableActions } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
-import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import { useTableActions } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
+import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
 import { Button } from "#/components/ui/button.tsx";
 import {

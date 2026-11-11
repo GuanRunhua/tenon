@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
-import type { TableAcknowledgement } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import type { TableAcknowledgement } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import {
   cleanupUserDialogs,
   renderDialogs,

@@ -9,7 +9,7 @@ import { ErrorReference } from "#/components/errors/error-reference/error-refere
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
-import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { useCurrentAccount } from "#/hooks/use-current-account.ts";
 import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";

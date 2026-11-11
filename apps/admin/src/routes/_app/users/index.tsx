@@ -4,7 +4,7 @@ import { Trans, useTranslation } from "react-i18next";
 
 import { Can } from "#/components/layout/can/can.tsx";
 import { PageContainer } from "#/components/layout/page-container/page-container.tsx";
-import { useTableActions } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import { useTableActions } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { useEnableUser } from "#/lib/apis/user/enable-user.api.ts";

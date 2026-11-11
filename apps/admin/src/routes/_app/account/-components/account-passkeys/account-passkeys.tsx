@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
-import type { TableAcknowledgement } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import type { TableAcknowledgement } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { formatDateValue } from "#/components/tenon/tenon-value/utils/value-format.util.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty.tsx";

@@ -1,7 +1,7 @@
 import NiceModal from "@ebay/nice-modal-react";
 import { Trans, useTranslation } from "react-i18next";
 
-import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { useSendUserWelcomeEmail } from "#/lib/apis/user/send-user-welcome-email.api.ts";
 import { ConfirmDialog } from "#/routes/_app/-components/confirm-dialog/confirm-dialog.tsx";
 import type { User } from "@tenon/contracts";

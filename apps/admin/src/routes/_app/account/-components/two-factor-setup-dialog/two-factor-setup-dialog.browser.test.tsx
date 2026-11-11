@@ -12,7 +12,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
-import type { TableAcknowledgement } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import type { TableAcknowledgement } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { getTwoFactorStatusQueryOptions } from "#/lib/apis/account/get-two-factor-status.api.ts";
 import { setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";

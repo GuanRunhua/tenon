@@ -4,7 +4,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { Can } from "#/components/layout/can/can.tsx";
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
-import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { useSetUserRoles } from "#/lib/apis/user/set-user-roles.api.ts";
 import { RolePickerControl } from "#/routes/_app/users/-components/role-picker-control/role-picker-control.tsx";
 import type { User } from "@tenon/contracts";

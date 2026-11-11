@@ -7,7 +7,7 @@ import { z } from "zod";
 import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
-import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
 import {

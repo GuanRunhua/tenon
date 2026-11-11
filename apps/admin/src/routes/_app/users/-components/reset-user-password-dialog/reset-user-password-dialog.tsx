@@ -5,7 +5,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
-import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { useResetUserPassword } from "#/lib/apis/user/reset-user-password.api.ts";
 import { CredentialSlip } from "#/routes/_app/users/-components/credential-slip/credential-slip.tsx";
 import { InitialPasswordControl } from "#/routes/_app/users/-components/initial-password-control/initial-password-control.tsx";

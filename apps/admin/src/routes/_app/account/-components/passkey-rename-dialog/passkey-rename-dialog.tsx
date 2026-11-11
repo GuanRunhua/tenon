@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
-import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { useRenamePasskey } from "#/lib/apis/account/rename-passkey.api.ts";
 import { validatePasskeyName } from "#/routes/_app/account/-utils/passkey-name.util.ts";
 import { passkeyNameSchema } from "@tenon/contracts/schemas";

@@ -6,8 +6,8 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { TableActionsContext } from "#/components/tenon/tenon-table/hooks/use-table-actions-context.ts";
-import { useTableActions } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
-import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import { useTableActions } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
+import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import {
   DropdownMenuItem,
   DropdownMenuSub,

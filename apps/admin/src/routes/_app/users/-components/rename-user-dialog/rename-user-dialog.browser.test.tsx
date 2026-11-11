@@ -12,7 +12,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
-import type { TableAcknowledgement } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import type { TableAcknowledgement } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { DialogProvider } from "#/routes/_app/-components/dialog-provider/dialog-provider.tsx";
 import { createDialogOpener } from "#/routes/_app/-factories/dialog-opener.factory.tsx";

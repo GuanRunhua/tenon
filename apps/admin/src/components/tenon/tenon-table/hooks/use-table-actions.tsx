@@ -1,6 +1,7 @@
 import NiceModal from "@ebay/nice-modal-react";
-import { createElement, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import { Translation } from "react-i18next";
 import { createStore } from "zustand/vanilla";
 
 import { toast } from "#/components/ui/toast.tsx";
@@ -8,7 +9,7 @@ import { message } from "#/lib/instances/message.instance.ts";
 import { runWithCleanupAsync } from "#/lib/utils/cleanup.util.ts";
 import { getErrorMessageKey, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 
-import { RETRY_LABEL, WriteFeedback } from "../components/write-feedback/write-feedback.tsx";
+import { WriteFeedback } from "../components/write-feedback/write-feedback.tsx";
 import type { TableRowFeedbackState } from "../types/table-actions.types.ts";
 
 export type TableAcknowledgement = {
@@ -188,11 +189,13 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
                   const isUnconfirmed = isUnconfirmedWrite(error);
                   const id = toast.add({
                     type: "error",
-                    description: createElement(WriteFeedback, { error }),
+                    description: <WriteFeedback error={error} />,
                     timeout: isUnconfirmed ? 0 : 8000,
                     actionProps: isUnconfirmed
                       ? {
-                          children: RETRY_LABEL,
+                          children: (
+                            <Translation ns="common">{(t) => t("navigation.retry")}</Translation>
+                          ),
                           onClick: () => {
                             if (!isMounted || store.getState().busyRowId !== undefined) {
                               return;

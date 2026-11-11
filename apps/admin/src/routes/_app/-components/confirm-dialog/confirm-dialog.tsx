@@ -8,7 +8,7 @@ import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import type {
   TableAcknowledgement,
   TableDialogProps,
-} from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+} from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import {
   AlertDialog,
   AlertDialogContent,

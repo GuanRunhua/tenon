@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { PasswordRequirements } from "#/components/form/password-requirements/password-requirements.tsx";
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
-import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { useChangePassword } from "#/lib/apis/auth/change-password.api.ts";
 import { isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { useReloadUnconfirmedFeedback } from "#/routes/_app/account/-hooks/use-reload-unconfirmed-feedback.tsx";

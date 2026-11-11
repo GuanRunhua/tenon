@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { PageContainer } from "#/components/layout/page-container/page-container.tsx";
-import { useTableActions } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import { useTableActions } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
 import { auditLogTableConfig } from "#/routes/_app/-instances/audit-log-table-config.instance.ts";
 import { requirePermission } from "#/routes/_app/-utils/require-permission.util.ts";

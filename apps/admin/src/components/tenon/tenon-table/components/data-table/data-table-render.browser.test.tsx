@@ -22,7 +22,7 @@ import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
 import { createSearchConfig, VALUE_TYPES } from "@tenon/contracts";
 
 import { defineTableConfig } from "../../factories/table-config.factory.ts";
-import { useTableActions } from "../../hooks/use-table-actions.ts";
+import { useTableActions } from "../../hooks/use-table-actions.tsx";
 import { useTableSearch } from "../../hooks/use-table-search.ts";
 import { TenonTable } from "../../tenon-table.tsx";
 import type { TENON_TABLE_FEATURES } from "../../tenon-table.tsx";

@@ -20,7 +20,7 @@ import { render } from "vitest-browser-react";
 import { z } from "zod";
 
 import { defineTableConfig } from "#/components/tenon/tenon-table/factories/table-config.factory.ts";
-import { useTableActions } from "#/components/tenon/tenon-table/hooks/use-table-actions.ts";
+import { useTableActions } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import type { TableSearchController } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
 import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
 import { TenonTable } from "#/components/tenon/tenon-table/tenon-table.tsx";
