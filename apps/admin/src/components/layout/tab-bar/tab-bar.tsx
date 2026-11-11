@@ -34,6 +34,21 @@ function getRevealDistance(viewport: DOMRect, bounds: DOMRect) {
   return 0;
 }
 
+// Scrolls the row until the tab shows with its margin.
+function revealTab(scroller: HTMLElement | null, path: string, isReducedMotion: boolean) {
+  const item = scroller?.querySelector<HTMLElement>(getTabSelector(path));
+  if (!scroller || !item) {
+    return;
+  }
+  const distance = getRevealDistance(
+    scroller.getBoundingClientRect(),
+    item.getBoundingClientRect(),
+  );
+  if (distance) {
+    scroller.scrollBy({ left: distance, behavior: isReducedMotion ? "instant" : "smooth" });
+  }
+}
+
 // The visible navigation has no route or persistence state; the provider also tracks hidden layouts.
 export function TabBar() {
   const { t } = useTranslation(["common"]);
@@ -100,20 +115,8 @@ export function TabBar() {
   useEffect(() => {
     const timer = setTimeout(
       () => {
-        const scroller = scrollerRef.current;
-        if (!scroller || overlayRef.current) {
-          return;
-        }
-        const item = scroller.querySelector<HTMLElement>(getTabSelector(activePath));
-        if (!item) {
-          return;
-        }
-        const distance = getRevealDistance(
-          scroller.getBoundingClientRect(),
-          item.getBoundingClientRect(),
-        );
-        if (distance) {
-          scroller.scrollBy({ left: distance, behavior: isReducedMotion ? "instant" : "smooth" });
+        if (!overlayRef.current) {
+          revealTab(scrollerRef.current, activePath, isReducedMotion);
         }
       },
       isReducedMotion ? 0 : TAB_WIDTH_DURATION_S * 1000,
@@ -137,6 +140,13 @@ export function TabBar() {
       ?.querySelector<HTMLElement>(getTabActivateSelector(neighbor?.path ?? activePath))
       ?.focus({ preventScroll: true });
   }, [activePath, tabs]);
+
+  // The timer above measures the tab once, and a slow frame leaves the tab still growing then.
+  function revealSettledTab() {
+    if (!overlayRef.current) {
+      revealTab(scrollerRef.current, activePath, isReducedMotion);
+    }
+  }
 
   // Explicit scrolling cannot compete with an active drag's single edge-scroll loop.
   function scrollPage(direction: -1 | 1) {
@@ -180,6 +190,7 @@ export function TabBar() {
                   drag.overlay?.tab.path === tab.path ? drag.overlay.width : undefined
                 }
                 drag={drag.actions}
+                onSettle={tab.path === activePath ? revealSettledTab : undefined}
               />
             ))}
           </AnimatePresence>

@@ -32,6 +32,8 @@ type TabItemProps = {
   // The dragged tab keeps its slot at the width it had when the drag began.
   placeholderWidth: number | undefined;
   drag: TabDragActions;
+  // Runs when the tab's width and opacity animation completes.
+  onSettle: (() => void) | undefined;
 };
 
 // Actual font and independent control measurements define width; a title never scales during layout
@@ -46,6 +48,7 @@ export function TabItem({
   isDragActive,
   placeholderWidth,
   drag,
+  onSettle,
 }: TabItemProps) {
   const { t } = useTranslation(["common"]);
   const config = useTenonConfig();
@@ -174,7 +177,10 @@ export function TabItem({
               opacity: { duration: isReducedMotion ? 0 : TAB_OPEN_DURATION_S },
               layout: { duration: isReducedMotion ? 0 : TAB_WIDTH_DURATION_S },
             }}
-            onAnimationComplete={() => setHasEntered(true)}
+            onAnimationComplete={() => {
+              setHasEntered(true);
+              onSettle?.();
+            }}
           />
         }
         className="page-tab"
