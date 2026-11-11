@@ -22,9 +22,9 @@ type PageTabsProviderProps = { children: ReactNode };
 export function PageTabsProvider({ children }: PageTabsProviderProps) {
   const router = useRouter();
   const config = useTenonConfig();
-  const { me } = useRouteContext({ from: "/_app" });
+  const accountId = useRouteContext({ from: "/_app", select: (context) => context.me.id });
   const [{ store, attach }] = useState(() =>
-    createPageTabsStore(router, me.id, config.layout.isTabRestorationEnabled),
+    createPageTabsStore(router, accountId, config.layout.isTabRestorationEnabled),
   );
   const committed = useRouterState({ select: getCommittedPage, structuralSharing: true });
   const committedPath = committed?.tab.path;

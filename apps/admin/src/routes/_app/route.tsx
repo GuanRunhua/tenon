@@ -10,10 +10,10 @@ import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
 import { applyLocale } from "#/lib/utils/locale.util.ts";
 import { listDescendantRoutes } from "#/lib/utils/navigation.util.ts";
 import { loadRouteNamespaces } from "#/lib/utils/route-namespaces.util.ts";
-import { defineAbilityFor } from "@tenon/contracts/permissions";
 
 import { DialogProvider } from "./-components/dialog-provider/dialog-provider.tsx";
 import { usePermissionSync } from "./-hooks/use-permission-sync.ts";
+import { getAccountAbility } from "./-utils/account-ability.util.ts";
 import { redirectFromMenuParent } from "./-utils/menu-parent-redirect.util.ts";
 
 let hasSweptTableSettings = false;
@@ -31,7 +31,7 @@ export const Route = createFileRoute("/_app")({
     applyAccountAppearance(me);
     await loadRouteNamespaces(context.i18n, matches);
     await applyLocale(context.i18n, me.locale);
-    const ability = defineAbilityFor(me.permissions);
+    const ability = getAccountAbility(me.permissions);
     // The router is out of reach here, so the menu comes from this layout's own route objects.
     const routes = listDescendantRoutes(Route);
     const emptyMenuParentId = redirectFromMenuParent({ matches, routes, ability });

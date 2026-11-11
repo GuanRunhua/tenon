@@ -60,3 +60,20 @@ it("re-renders no page part when the sidebar toggles, the window resizes within 
   await settle();
   expect(fixture.renders()).toStrictEqual(before);
 });
+
+it("keeps the frame value when a navigation changes only the search", async () => {
+  // A table's sort, search or page is such a navigation; every frame reader would re-render.
+  const fixture = await mountFrame();
+  const before = fixture.frame();
+  await fixture.router.navigate({ to: ".", search: { q: "frame" } });
+  // The layout records the page's new address once it has rendered it, frame readers included.
+  const store = fixture.tabs();
+  const usersHref = () => store.getState().tabs.find((tab) => tab.path === "/users")?.href;
+  await expect.poll(usersHref).toBe("/users?q=frame");
+  const after = fixture.frame();
+  const changed = Object.keys(after).filter(
+    (key) => Reflect.get(after, key) !== Reflect.get(before, key),
+  );
+  expect(changed).toStrictEqual([]);
+  expect(after).toBe(before);
+});

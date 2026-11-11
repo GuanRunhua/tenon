@@ -16,6 +16,7 @@ import { getTableIntentChannel } from "#/components/tenon/tenon-table/utils/tabl
 import { usePageGuardIsSealed, usePageGuardScope } from "#/hooks/use-page-guard.ts";
 import { message } from "#/lib/instances/message.instance.ts";
 import type { PageGuardTarget } from "#/lib/types/page-guard.types.ts";
+import { runWithCleanup } from "#/lib/utils/cleanup.util.ts";
 import { isPageGuardReadNavigation } from "#/lib/utils/page-guard-navigation.util.ts";
 import type { ListPagination } from "@tenon/contracts";
 
@@ -177,6 +178,7 @@ export function TenonEditableTable<
     const state = latest.current.editable.getEditState?.(record) ?? { canEdit: true };
     return state.canEdit && !state.isDeleted;
   }
+  // Opens a row for editing; leaving a row with unsaved input asks the page guard first.
   async function edit(id: string) {
     if (page.isSealed() || ownerRef.current?.isPending() || entryRef.current?.record.id === id) {
       return;
@@ -190,32 +192,35 @@ export function TenonEditableTable<
     if (previous && !approval) {
       return;
     }
-    try {
-      const currentRecord = findRecord(id);
-      if (
-        !currentRecord ||
-        !canEdit(currentRecord) ||
-        (previous && (ownerRef.current !== previous || !previous.isActive())) ||
-        (approval && !page.isCurrent(approval))
-      ) {
-        return;
-      }
-      if (approval && !page.commit(approval)) {
-        return;
-      }
-      const next = {
-        record: currentRecord,
-        token: {},
-        generation: ++generation.current,
-        focusFrom: document.activeElement,
-      };
-      entryRef.current = next;
-      setEntry(next);
-    } finally {
-      if (approval) {
-        page.finish(approval);
-      }
-    }
+    runWithCleanup(
+      () => {
+        const currentRecord = findRecord(id);
+        if (
+          !currentRecord ||
+          !canEdit(currentRecord) ||
+          (previous && (ownerRef.current !== previous || !previous.isActive())) ||
+          (approval && !page.isCurrent(approval))
+        ) {
+          return;
+        }
+        if (approval && !page.commit(approval)) {
+          return;
+        }
+        const next = {
+          record: currentRecord,
+          token: {},
+          generation: ++generation.current,
+          focusFrom: document.activeElement,
+        };
+        entryRef.current = next;
+        setEntry(next);
+      },
+      () => {
+        if (approval) {
+          page.finish(approval);
+        }
+      },
+    );
   }
   function affects(target: PageGuardTarget) {
     if (target.kind !== "navigation") {

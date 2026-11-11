@@ -5,6 +5,7 @@ import { createStore } from "zustand/vanilla";
 
 import { toast } from "#/components/ui/toast.tsx";
 import { message } from "#/lib/instances/message.instance.ts";
+import { runWithCleanupAsync } from "#/lib/utils/cleanup.util.ts";
 import { getErrorMessageKey, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 
 import { RETRY_LABEL, WriteFeedback } from "../components/write-feedback/write-feedback.tsx";
@@ -177,36 +178,41 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
             return;
           }
           store.setState({ busyRowId: rowId });
-          try {
-            await write(idempotencyKey);
-            onAcknowledged({ rowId, message: success });
-          } catch (error) {
-            if (isMounted && getErrorMessageKey(error, "write") !== undefined) {
-              const isUnconfirmed = isUnconfirmedWrite(error);
-              const id = toast.add({
-                type: "error",
-                description: createElement(WriteFeedback, { error }),
-                timeout: isUnconfirmed ? 0 : 8000,
-                actionProps: isUnconfirmed
-                  ? {
-                      children: RETRY_LABEL,
-                      onClick: () => {
-                        if (!isMounted || store.getState().busyRowId !== undefined) {
-                          return;
+          await runWithCleanupAsync(
+            async () => {
+              try {
+                await write(idempotencyKey);
+                onAcknowledged({ rowId, message: success });
+              } catch (error) {
+                if (isMounted && getErrorMessageKey(error, "write") !== undefined) {
+                  const isUnconfirmed = isUnconfirmedWrite(error);
+                  const id = toast.add({
+                    type: "error",
+                    description: createElement(WriteFeedback, { error }),
+                    timeout: isUnconfirmed ? 0 : 8000,
+                    actionProps: isUnconfirmed
+                      ? {
+                          children: RETRY_LABEL,
+                          onClick: () => {
+                            if (!isMounted || store.getState().busyRowId !== undefined) {
+                              return;
+                            }
+                            toast.close(id);
+                            void attempt();
+                          },
                         }
-                        toast.close(id);
-                        void attempt();
-                      },
-                    }
-                  : undefined,
-              });
-            }
-          } finally {
-            store.setState({ busyRowId: undefined });
-            if (isMounted) {
-              returnFocus(rowId);
-            }
-          }
+                      : undefined,
+                  });
+                }
+              }
+            },
+            () => {
+              store.setState({ busyRowId: undefined });
+              if (isMounted) {
+                returnFocus(rowId);
+              }
+            },
+          );
         }
         return attempt();
       },

@@ -3,6 +3,7 @@ import { createContext, useContext, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useUpdateLocale } from "#/lib/apis/account/update-locale.api.ts";
+import { runWithCleanupAsync } from "#/lib/utils/cleanup.util.ts";
 import { getErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { applyLocale, loadLocale } from "#/lib/utils/locale.util.ts";
 import { localeSchema } from "@tenon/contracts";
@@ -12,7 +13,7 @@ import { TenonCommunicationException } from "@tenon/exceptions";
 export function useCreateLocaleChange() {
   const { t, i18n } = useTranslation(["common"]);
   // The application and guest layouts both put the current account in route context.
-  const { me } = useRouteContext({ strict: false });
+  const me = useRouteContext({ strict: false, select: (context) => context.me });
   const router = useRouter();
   const isChanging = useRef(false);
   const mutation = useUpdateLocale();
@@ -36,43 +37,49 @@ export function useCreateLocaleChange() {
     // A new choice clears the previous failure, whether a failed save or a failed file load.
     setIsLoadFailed(false);
     mutation.reset();
-    let hasSaved = false;
-    try {
-      // A language whose files fail to load is neither saved nor applied; report it like a failed
-      // save. The API saves a language only after first-password setup; until then it stays in the
-      // browser.
-      if (me && !me.isPasswordSetupRequired) {
+    return runWithCleanupAsync(
+      async () => {
+        let hasSaved = false;
         try {
-          await loadLocale(i18n, parsed.data);
-        } catch {
-          setIsLoadFailed(true);
-          return "failed";
+          // A language whose files fail to load is neither saved nor applied; report it like a
+          // failed save. The API saves a language only after first-password setup; until then it
+          // stays in the browser.
+          if (me && !me.isPasswordSetupRequired) {
+            try {
+              await loadLocale(i18n, parsed.data);
+            } catch {
+              setIsLoadFailed(true);
+              return "failed";
+            }
+            await mutation.mutateAsync({ locale: parsed.data });
+            hasSaved = true;
+            // The saved account replaced the cached one; rerun the layout to apply its language.
+            await router.invalidate();
+          } else {
+            try {
+              await applyLocale(i18n, parsed.data);
+            } catch {
+              setIsLoadFailed(true);
+              return "failed";
+            }
+          }
+          return "completed";
+        } catch (error) {
+          // Mutation failures retain their own error; a later refresh failure must not imply the
+          // save failed.
+          if (hasSaved) {
+            setHasCompletionFailed(true);
+          }
+          const isCancelled =
+            error instanceof TenonCommunicationException && error.reason === "cancelled";
+          return isCancelled ? "cancelled" : "failed";
         }
-        await mutation.mutateAsync({ locale: parsed.data });
-        hasSaved = true;
-        // The saved account replaced the cached one; rerun the layout to apply its language.
-        await router.invalidate();
-      } else {
-        try {
-          await applyLocale(i18n, parsed.data);
-        } catch {
-          setIsLoadFailed(true);
-          return "failed";
-        }
-      }
-      return "completed";
-    } catch (error) {
-      // Mutation failures retain their own error; a later refresh failure must not imply the save failed.
-      if (hasSaved) {
-        setHasCompletionFailed(true);
-      }
-      const isCancelled =
-        error instanceof TenonCommunicationException && error.reason === "cancelled";
-      return isCancelled ? "cancelled" : "failed";
-    } finally {
-      isChanging.current = false;
-      setIsBusy(false);
-    }
+      },
+      () => {
+        isChanging.current = false;
+        setIsBusy(false);
+      },
+    );
   }
 
   let errorMessage: string | undefined;

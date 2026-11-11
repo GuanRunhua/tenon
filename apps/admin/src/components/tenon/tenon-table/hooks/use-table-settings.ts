@@ -20,8 +20,10 @@ export function useTableSettings<Row extends RowData, Value extends CellData>(
   columns: readonly ColumnDef<typeof TENON_TABLE_FEATURES, Row, Value>[],
   settings?: TenonTableSettingsProp,
 ) {
-  const context = useRouteContext({ strict: false });
-  const accountId = "me" in context ? context.me?.id : undefined;
+  const accountId = useRouteContext({
+    strict: false,
+    select: (context) => ("me" in context ? context.me?.id : undefined),
+  });
   const persistenceKey = settings?.persistenceKey;
   const isControlled = settings !== undefined && "value" in settings;
   const desktop = useMediaQuery("(min-width: 768px)");

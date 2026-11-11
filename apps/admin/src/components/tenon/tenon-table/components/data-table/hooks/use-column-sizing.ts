@@ -30,9 +30,11 @@ function hasSameSizing(
 export function useColumnSizing(
   settings: ReturnType<typeof useTableSettings>,
   width: number,
-  renderedHidden: readonly string[] = settings.value.hidden,
+  renderedHidden?: readonly string[],
   disabled = false,
 ) {
+  // Not a parameter default: React Compiler cannot reorder a member expression there.
+  const hidden = renderedHidden ?? settings.value.hidden;
   const [liveSizes, setLiveSizes] = useState<ColumnSizingState | undefined>();
   const [liveResized, setLiveResized] = useState<readonly string[] | undefined>();
   const [resizing, setResizing] = useState(getDefaultColumnResizingState);
@@ -46,7 +48,7 @@ export function useColumnSizing(
     undefined,
   );
   const baseSizes = disabled ? settings.value.sizes : (liveSizes ?? settings.value.sizes);
-  const presentation = { ...settings.value, hidden: [...renderedHidden] };
+  const presentation = { ...settings.value, hidden: [...hidden] };
   // The pins and sizes at any width from the current settings, so the table can follow a moving
   // width outside React.
   function getLayout(at: number) {
@@ -130,7 +132,7 @@ export function useColumnSizing(
       // Group gestures resize only visible, enabled leaves, using their rendered starting widths.
       const leaves = next.columnSizingStart.filter(([id]) =>
         settings.defaults.columns.some(
-          (column) => column.id === id && column.canResize && !renderedHidden.includes(id),
+          (column) => column.id === id && column.canResize && !hidden.includes(id),
         ),
       );
       next = {

@@ -33,6 +33,9 @@ import { auditLogSearchConfig, AUDIT_ACTION_GROUPS } from "@tenon/contracts";
 import type { AuditLog } from "@tenon/contracts";
 import { hasPermission, PERMISSION } from "@tenon/contracts/permissions";
 
+// A module-level route API is the same hook on every render, which React Compiler requires.
+const APP_ROUTE = getRouteApi("/_app");
+
 type AuditLogTableProps = {
   table: TableSearchController<typeof auditLogTableConfig>;
   actions: TenonTableProps<typeof auditLogSearchConfig>["actions"];
@@ -44,7 +47,7 @@ type AuditLogTableProps = {
 // Read-only records: the action cell is the only way into a record, so the table has no row menu.
 export function AuditLogTable({ table, actions, scope, onOpen }: AuditLogTableProps) {
   const { t } = useTranslation(["audit-log", "common"]);
-  const { ability } = getRouteApi("/_app").useRouteContext();
+  const ability = APP_ROUTE.useRouteContext({ select: (context) => context.ability });
   const handleOpen = useStableRowActionCallback(onOpen);
   // Actor choices come from the user list, so the Actor filter needs its read permission.
   const canPickActors = hasPermission(ability, PERMISSION.USER.READ);

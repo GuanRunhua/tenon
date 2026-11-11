@@ -23,6 +23,9 @@ import type { User } from "@tenon/contracts";
 
 import { UserRowActions } from "./user-row-actions.tsx";
 
+// A module-level route API is the same hook on every render, which React Compiler requires.
+const APP_ROUTE = getRouteApi("/_app");
+
 const COLUMN_HELPER = createColumnHelper<typeof TENON_TABLE_FEATURES, User>();
 type UserTableProps = {
   table: TableSearchController<typeof userTableConfig>;
@@ -32,7 +35,8 @@ type UserTableProps = {
 // Only public user fields reach the read-only table, with dates formatted in the active language.
 export function UserTable({ table, onAction, actions }: UserTableProps) {
   const handleAction = useStableRowActionCallback(onAction);
-  const { me, ability } = getRouteApi("/_app").useRouteContext();
+  const me = APP_ROUTE.useRouteContext({ select: (context) => context.me });
+  const ability = APP_ROUTE.useRouteContext({ select: (context) => context.ability });
   const hasActions = hasAnyUserOperation({ ability, isSuperAdmin: me.isSuperAdmin });
   const localize = useLocalizedText();
   const { t } = useTranslation(["user", "common"]);

@@ -36,8 +36,8 @@ import { setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
+import { getAccountAbility } from "#/routes/_app/-utils/account-ability.util.ts";
 import { createSearchConfig, VALUE_TYPES } from "@tenon/contracts";
-import { defineAbilityFor } from "@tenon/contracts/permissions";
 import { preferencesSchema } from "@tenon/contracts/schemas";
 import type { LayoutPreferences } from "@tenon/contracts/schemas";
 
@@ -280,7 +280,7 @@ export async function mountFrame(
   const app = createRoute({
     getParentRoute: () => base,
     id: "_app",
-    beforeLoad: () => ({ me: account, ability: defineAbilityFor(account.permissions) }),
+    beforeLoad: () => ({ me: account, ability: getAccountAbility(account.permissions) }),
     component: () => (
       <PageTabsProvider>
         <AppLayout />

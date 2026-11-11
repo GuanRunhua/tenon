@@ -1,5 +1,6 @@
 import type { QueryKey } from "@tanstack/react-query";
 import { deepEqual, useMatch, useRouter, useRouterState } from "@tanstack/react-router";
+import type { MakeRouteMatchUnion } from "@tanstack/react-router";
 import {
   useCallback,
   useContext,
@@ -15,6 +16,7 @@ import type { z } from "zod";
 
 import { PageGuardContext } from "#/hooks/use-page-guard.ts";
 import { getEffectivePagination, usePaginatedQuery } from "#/lib/apis/hooks/use-paginated-query.ts";
+import { runWithCleanup, runWithCleanupAsync } from "#/lib/utils/cleanup.util.ts";
 import {
   issuePageGuardNavigation,
   notifyPageGuardAcceptance,
@@ -43,6 +45,11 @@ import {
 } from "../utils/ordinary-filter.util.ts";
 import { bindTableIntentController, createTableIntentChannel } from "../utils/table-intent.util.ts";
 
+// The match fields the owning page is identified by. Router types a non-strict selection's
+// `routeId` from the absent `from`, as `undefined`, so it stays optional here.
+type OwnerMatch = Pick<MakeRouteMatchUnion, "pathname" | "search"> &
+  Partial<Pick<MakeRouteMatchUnion, "routeId">>;
+
 // The controller's shape depends only on the binding's search config and pagination mode.
 export type TableSearchController<
   Binding extends Pick<TableConfig, "searchConfig" | "pagination">,
@@ -62,7 +69,10 @@ export function useTableSearch<
   }: { syncToUrl?: boolean; scope?: ListScope<Definition, Pagination> } = {},
 ) {
   const { searchConfig: definition, pagination, searchSchema: schema } = binding;
-  const owner = useMatch({ strict: false });
+  // The owning match's identity and search only: its loading status changes on every navigation.
+  const ownerRouteId = useMatch({ strict: false, select: (match: OwnerMatch) => match.routeId });
+  const ownerPathname = useMatch({ strict: false, select: (match: OwnerMatch) => match.pathname });
+  const ownerSearch = useMatch({ strict: false, select: (match: OwnerMatch) => match.search });
   const router = useRouter();
   const pageGuard = useContext(PageGuardContext);
   const subscribeToSeal = useCallback(
@@ -89,8 +99,8 @@ export function useTableSearch<
     };
   }, []);
   const search = useMemo(
-    () => (syncToUrl ? schema.parse(owner.search) : localSearch),
-    [syncToUrl, schema, owner.search, localSearch],
+    () => (syncToUrl ? schema.parse(ownerSearch) : localSearch),
+    [syncToUrl, schema, ownerSearch, localSearch],
   );
   const input = useMemo(
     () => toListInput(search, definition, { pagination }),
@@ -110,9 +120,9 @@ export function useTableSearch<
     const location = router.parseLocation(router.history.location);
     const ownsLocation = router
       .matchRoutes(location.pathname, location.search)
-      .some((match) => match.routeId === owner.routeId && match.pathname === owner.pathname);
+      .some((match) => match.routeId === ownerRouteId && match.pathname === ownerPathname);
     return ownsLocation ? location : undefined;
-  }, [router, owner.routeId, owner.pathname]);
+  }, [router, ownerRouteId, ownerPathname]);
 
   // Resolve against the concrete current path so a parent's controls never leave its active child.
   const navigate = useCallback(
@@ -145,23 +155,24 @@ export function useTableSearch<
         readOnly,
         isCurrent: () => isMounted.current && current(),
       });
-      try {
-        const navigation = router.navigate(options);
-        // A denied history operation can leave Router's commit Promise pending. The bridge owns
-        // denial; an accepted operation still owns this queue until real native completion.
-        const completedWithoutReceipt = navigation.then(() => {
-          marker.dispose();
-          return false;
-        });
-        const accepted = await Promise.race([marker.result, completedWithoutReceipt]);
-        if (!accepted) {
-          return false;
-        }
-        await navigation;
-        return true;
-      } finally {
-        marker.dispose();
-      }
+      return runWithCleanupAsync(
+        async () => {
+          const navigation = router.navigate(options);
+          // A denied history operation can leave Router's commit Promise pending. The bridge owns
+          // denial; an accepted operation still owns this queue until real native completion.
+          const completedWithoutReceipt = navigation.then(() => {
+            marker.dispose();
+            return false;
+          });
+          const accepted = await Promise.race([marker.result, completedWithoutReceipt]);
+          if (!accepted) {
+            return false;
+          }
+          await navigation;
+          return true;
+        },
+        () => marker.dispose(),
+      );
     },
     [router, getCurrentLocation, pageGuard],
   );
@@ -252,33 +263,34 @@ export function useTableSearch<
         capture?.acknowledge(false);
         return;
       }
-      try {
-        if (!current() || intents.owner() !== rowOwner || !pageGuard.isCurrent(approval)) {
-          capture?.acknowledge(false);
-          return;
-        }
-        const latestNext = update(committedLocal.current);
-        if (
-          latestNext === undefined ||
-          deepEqual(committedLocal.current, latestNext, false, true)
-        ) {
+      runWithCleanup(
+        () => {
+          if (!current() || intents.owner() !== rowOwner || !pageGuard.isCurrent(approval)) {
+            capture?.acknowledge(false);
+            return;
+          }
+          const latestNext = update(committedLocal.current);
+          if (
+            latestNext === undefined ||
+            deepEqual(committedLocal.current, latestNext, false, true)
+          ) {
+            capture?.acknowledge(true);
+            return;
+          }
+          if (!pageGuard.commit(approval)) {
+            capture?.acknowledge(false);
+            return;
+          }
+          intents.accepted(rowOwner);
+          notifyPageGuardAcceptance([rowOwner]);
+          setLocalSearch((before) => {
+            const value = update(before);
+            return value === undefined || deepEqual(before, value, false, true) ? before : value;
+          });
           capture?.acknowledge(true);
-          return;
-        }
-        if (!pageGuard.commit(approval)) {
-          capture?.acknowledge(false);
-          return;
-        }
-        intents.accepted(rowOwner);
-        notifyPageGuardAcceptance([rowOwner]);
-        setLocalSearch((before) => {
-          const value = update(before);
-          return value === undefined || deepEqual(before, value, false, true) ? before : value;
-        });
-        capture?.acknowledge(true);
-      } finally {
-        pageGuard.finish(approval);
-      }
+        },
+        () => pageGuard.finish(approval),
+      );
     };
     // Each binding serializes its own accepted functional/current-raw updates, never another table.
     return intents.enqueue(run);

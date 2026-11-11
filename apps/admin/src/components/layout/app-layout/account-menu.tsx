@@ -26,7 +26,7 @@ import { getErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.u
 // it, so a failure also shows as a global error message; reopening the menu still shows it there.
 export function AccountMenu() {
   const { t } = useTranslation(["common"]);
-  const { me: initialAccount } = useRouteContext({ from: "/_app" });
+  const initialAccount = useRouteContext({ from: "/_app", select: (context) => context.me });
   const { account } = useCurrentAccount();
   const me = account ?? initialAccount;
   const signOut = useSignOut();

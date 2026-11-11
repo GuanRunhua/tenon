@@ -19,6 +19,9 @@ import { roleSearchConfig } from "@tenon/contracts";
 import type { Role } from "@tenon/contracts";
 
 import { RoleRowActions } from "./role-row-actions.tsx";
+
+// A module-level route API is the same hook on every render, which React Compiler requires.
+const APP_ROUTE = getRouteApi("/_app");
 const COLUMN_HELPER = createColumnHelper<typeof TENON_TABLE_FEATURES, Role>();
 type RoleTableProps = {
   table: TableSearchController<typeof roleTableConfig>;
@@ -29,7 +32,8 @@ type RoleTableProps = {
 export function RoleTable({ table, actions, onAction }: RoleTableProps) {
   const localize = useLocalizedText();
   const { t } = useTranslation(["role", "common"]);
-  const { me, ability } = getRouteApi("/_app").useRouteContext();
+  const me = APP_ROUTE.useRouteContext({ select: (context) => context.me });
+  const ability = APP_ROUTE.useRouteContext({ select: (context) => context.ability });
   const handleAction = useStableRowActionCallback(onAction);
   const hasActions = hasAnyRoleOperation({ ability, isSuperAdmin: me.isSuperAdmin });
   const columns = useMemo(

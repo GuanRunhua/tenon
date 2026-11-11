@@ -10,7 +10,7 @@ const PERMISSION_REFRESH_INTERVAL_MS = 60_000;
 export function usePermissionSync() {
   const queryClient = useQueryClient();
   const router = useRouter();
-  const { me } = useRouteContext({ from: "/_app" });
+  const me = useRouteContext({ from: "/_app", select: (context) => context.me });
   // The layout has just read the account, so mounting reads nothing. Query rereads on return to a
   // visible page and every minute while visible, and owns failures and authentication recovery.
   // A session end removes the account before its page load; reading it again would only fail.

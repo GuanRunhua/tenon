@@ -1,4 +1,5 @@
-import { useMatches, useRouterState } from "@tanstack/react-router";
+import { useMatches, useRouter, useRouterState } from "@tanstack/react-router";
+import type { RouterState } from "@tanstack/react-router";
 import {
   createContext,
   useCallback,
@@ -82,6 +83,11 @@ const OUTSIDE_FRAME_GEOMETRY = createStore<FrameGeometry>(() => ({
   isSidebarOpen: false,
 }));
 
+// The location the frame shows: the resolved one, or the pending one before the first resolves.
+function readFrameHref(state: Pick<RouterState, "location" | "resolvedLocation">) {
+  return state.resolvedLocation?.href ?? state.location.href;
+}
+
 function isAnchorVisible(anchor: HTMLElement, gap: number) {
   if (!anchor.isConnected) {
     return false;
@@ -120,9 +126,8 @@ export function useCreateAppFrame() {
     select: (matches) => matches.map((match) => match.routeId),
     structuralSharing: true,
   });
-  const href = useRouterState({
-    select: (state) => state.resolvedLocation?.href ?? state.location.href,
-  });
+  const router = useRouter();
+  const href = useRouterState({ select: readFrameHref });
   const navigationIdentity = useRouterState({
     select: (state) => {
       const location = state.resolvedLocation ?? state.location;
@@ -232,7 +237,10 @@ export function useCreateAppFrame() {
     setWideOpen(true);
     writeWideOpen(true);
   }, []);
+  // Handlers stamp the href they run at rather than close over the rendered one, so a URL change
+  // that keeps the page (a table's search or sort) leaves the frame value as it was.
   function browseEntry(entry: NavigationEntry, anchor: HTMLElement, isSecondary = false) {
+    const href = readFrameHref(router.state);
     setBrowse({
       href,
       mode: layout.navigationMode,
@@ -266,7 +274,12 @@ export function useCreateAppFrame() {
           (element) => element.dataset.navEntry === id,
         );
     if (anchor) {
-      setFloating({ href, mode: layout.navigationMode, anchor, open: true });
+      setFloating({
+        href: readFrameHref(router.state),
+        mode: layout.navigationMode,
+        anchor,
+        open: true,
+      });
     }
   }
 

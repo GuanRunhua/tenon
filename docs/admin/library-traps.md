@@ -172,3 +172,18 @@ Admin compiles components with React Compiler (`oxc-transform-react` 0.156.0, [t
 - When the source must be asked at render, after the re-render, because its notification can precede its new state, read it in a hook marked `"use no memo"` that returns a plain value, as `useTenonFormHasDraft` and `useUploadField` do. Subscribing to the answer as a snapshot instead reads it at notification time and misses the update.
 - A component that renders from instances mutated in place opts out with `"use no memo"`: headless-tree's tree and items (`TreeView`, `TreeRow`; its `/react-compiler` entry changes the hook to return a getter instead), TanStack Table's rows and cells (`TableRows`), and a render that measures from the clock on purpose (`RelativeDate`).
 - Lint does not find these: `react/purity`, `react/refs` and `react/immutability` report nothing for them. The whole browser project is the check, and `"use no memo"` restores a stale component at once.
+
+## React Compiler skips some functions without a warning
+
+The compiler leaves a function it cannot analyse uncompiled, and the build reports nothing. A skipped hook or component hands out new objects and callbacks on every render, so everything that receives them renders again. `oxc-transform-react`'s `transform(file, code, { reactCompiler: { reportDiagnostics: true } })` lists the skipped functions in `errors`. Shapes found in Admin:
+
+- `try`/`finally`, with or without `catch`: run the guarded body through `runWithCleanup` or `runWithCleanupAsync` ([cleanup util](../../apps/admin/src/lib/utils/cleanup.util.ts)). `try`/`catch` alone compiles.
+- `getRouteApi("/_app").useRouteContext()` called inline: declare the route API at module level (`const APP_ROUTE = getRouteApi("/_app")`).
+- A parameter default that reads a member, such as `hidden = settings.value.hidden`: apply the default in the body.
+
+## Router and Query values that change on every navigation or render
+
+- `useRouteContext` and `useMatch` without `select` return the whole context or match, which is a new object on every navigation, match status steps included. Select each field used. A non-strict `useMatch` types its selection's `routeId` as `undefined`; type the selector's parameter from `MakeRouteMatchUnion` with `routeId` optional, as `use-table-search.ts` does.
+- A layout's `beforeLoad` runs on every navigation, so an object it builds is new each time. `/_app` keeps one CASL ability per grants array (`getAccountAbility`).
+- A handler that closes over a rendered router value changes whenever that value does. Read `router.state` when the handler runs, as the frame's `browseEntry` does, when only the call needs the current location.
+- `useQuery` returns a new result object on every render, so a value memoized on it is new on every render of its owner. TableView therefore still renders once per page render.

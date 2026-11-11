@@ -6,10 +6,14 @@ import { RowActionsMenu } from "#/routes/_app/-components/row-actions-menu/row-a
 import { getRoleMenuItems } from "#/routes/_app/roles/-utils/role-menu-items.util.ts";
 import type { RoleOperation } from "#/routes/_app/roles/-utils/role-menu-items.util.ts";
 import type { Role } from "@tenon/contracts";
+
+// A module-level route API is the same hook on every render, which React Compiler requires.
+const APP_ROUTE = getRouteApi("/_app");
 type RoleRowActionsProps = { role: Role; onAction: (operation: RoleOperation, role: Role) => void };
 // The actual account flag, grants and target state determine each visible entry.
 export function RoleRowActions({ role, onAction }: RoleRowActionsProps) {
-  const { me, ability } = getRouteApi("/_app").useRouteContext();
+  const me = APP_ROUTE.useRouteContext({ select: (context) => context.me });
+  const ability = APP_ROUTE.useRouteContext({ select: (context) => context.ability });
   const localize = useLocalizedText();
   const { t } = useTranslation(["role", "common"]);
   return (

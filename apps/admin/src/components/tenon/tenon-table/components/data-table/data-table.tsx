@@ -1,6 +1,6 @@
 import { FlexRender, functionalUpdate, useTable } from "@tanstack/react-table";
 import type { Column, ColumnDef, Row } from "@tanstack/react-table";
-import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -279,6 +279,7 @@ export function DataTable<Data extends { id: string }>({
     () => (
       <TableRows
         rows={rows}
+        columns={columns}
         visibleColumnCount={visible.length}
         defaults={settings.defaults}
         layoutKey={layoutKey}
@@ -290,6 +291,7 @@ export function DataTable<Data extends { id: string }>({
     ),
     [
       rows,
+      columns,
       visible.length,
       settings.defaults,
       layoutKey,
@@ -434,78 +436,52 @@ function SkeletonRows<Data extends { id: string }>({
     </TableBody>
   );
 }
-// Sizing never re-renders body rows; widths/offsets flow through inherited CSS variables.
-function TableRows<Data extends { id: string }>({
-  rows,
-  visibleColumnCount,
-  defaults,
-  empty,
-  density,
-  hasSpacer,
-  trailingDisplayColumnId,
-}: {
-  rows: Row<typeof TENON_TABLE_FEATURES, Data>[];
-  visibleColumnCount: number;
+type RowLayout = {
   defaults: TableSettingsDefaults;
-  layoutKey: string;
-  empty: ReactNode;
   density: NonNullable<TenonTableSettings["density"]>;
   hasSpacer: boolean;
   trailingDisplayColumnId?: string;
+};
+// Sizing never re-renders body rows; widths/offsets flow through inherited CSS variables.
+function TableRows<Data extends { id: string }>({
+  rows,
+  columns,
+  visibleColumnCount,
+  layoutKey,
+  empty,
+  ...layout
+}: RowLayout & {
+  rows: Row<typeof TENON_TABLE_FEATURES, Data>[];
+  columns: readonly ColumnDef<typeof TENON_TABLE_FEATURES, Data>[];
+  visibleColumnCount: number;
+  layoutKey: string;
+  empty: ReactNode;
 }) {
   // TanStack Table's row and cell instances read the live column order and pinning, which
   // `layoutKey` only signals; React Compiler would keep the first cells.
   "use no memo";
   return (
     <TableBody>
-      {rows.map((row) => {
-        const cells = row.getVisibleCells();
-        const endIndex = cells.findIndex((cell) => cell.column.getIsPinned() === "end");
-        const beforeEnd = endIndex < 0 ? cells.length : endIndex;
-        return (
-          <ActionRow key={row.id} rowId={row.id}>
-            {cells.flatMap((cell, index) => [
-              hasSpacer && index === beforeEnd ? (
-                <TableCell
-                  key="spacer"
-                  data-spacer=""
-                  aria-hidden="true"
-                  className="bg-card p-0 group-hover:bg-muted"
-                />
-              ) : null,
-              <TableCell
-                key={cell.id}
-                colSpan={cell.column.id === trailingDisplayColumnId ? 2 : undefined}
-                className={cn(
-                  "overflow-hidden bg-card px-4 group-hover:bg-muted",
-                  DENSITY_PADDING[density],
-                  getPinClass(cell.column),
-                  getColumnPresentation(cell.column).className,
-                )}
-                style={
-                  cell.column.id === trailingDisplayColumnId
-                    ? undefined
-                    : getColumnStyle(cell.column, defaults)
-                }
-              >
-                <TableCellContent rowId={row.id} columnId={cell.column.id}>
-                  <FlexRender cell={cell} />
-                </TableCellContent>
-              </TableCell>,
-            ])}
-            {hasSpacer && !trailingDisplayColumnId && beforeEnd === cells.length && (
-              <TableCell
-                data-spacer=""
-                aria-hidden="true"
-                className="bg-card p-0 group-hover:bg-muted"
-              />
-            )}
-          </ActionRow>
-        );
-      })}
+      {rows.map((row) => (
+        <DataTableRow
+          key={row.id}
+          rowId={row.id}
+          dependencies={[
+            row.original,
+            row.index,
+            columns,
+            layoutKey,
+            layout.defaults,
+            layout.density,
+            layout.hasSpacer,
+            layout.trailingDisplayColumnId,
+          ]}
+          renderCells={() => renderRowCells(row, layout)}
+        />
+      ))}
       {rows.length === 0 && empty !== null && empty !== undefined && (
         <TableRow>
-          <TableCell colSpan={visibleColumnCount + (hasSpacer ? 1 : 0)} className="p-0">
+          <TableCell colSpan={visibleColumnCount + (layout.hasSpacer ? 1 : 0)} className="p-0">
             {/* Empty recovery follows the scrollport, including horizontal scrolling. */}
             <div className="sticky left-0 w-(--table-viewport-width) whitespace-normal">
               {empty}
@@ -515,6 +491,76 @@ function TableRows<Data extends { id: string }>({
       )}
     </TableBody>
   );
+}
+// One body row. It renders again only when a value in `dependencies` changes: its record, its
+// position, the column definitions (every cell renderer and its closures) or the layout. A
+// refetch keeps unchanged records through Query's structural sharing, and flash, busy and
+// highlight state reach the row through its own subscriptions.
+const DataTableRow = memo(
+  function DataTableRow({
+    rowId,
+    renderCells,
+  }: {
+    rowId: string;
+    dependencies: readonly unknown[];
+    renderCells: () => ReactNode;
+  }) {
+    // `renderCells` reads TanStack's live row and cell instances, as `TableRows` does.
+    "use no memo";
+    return <ActionRow rowId={rowId}>{renderCells()}</ActionRow>;
+  },
+  (before, after) =>
+    before.rowId === after.rowId &&
+    before.dependencies.length === after.dependencies.length &&
+    before.dependencies.every((value, index) => Object.is(value, after.dependencies[index])),
+);
+// A row's cells in visible order, with the spacer before the end-pinned columns or after the last.
+function renderRowCells<Data extends { id: string }>(
+  row: Row<typeof TENON_TABLE_FEATURES, Data>,
+  { defaults, density, hasSpacer, trailingDisplayColumnId }: RowLayout,
+) {
+  const cells = row.getVisibleCells();
+  const endIndex = cells.findIndex((cell) => cell.column.getIsPinned() === "end");
+  const beforeEnd = endIndex < 0 ? cells.length : endIndex;
+  return [
+    ...cells.flatMap((cell, index) => [
+      hasSpacer && index === beforeEnd ? (
+        <TableCell
+          key="spacer"
+          data-spacer=""
+          aria-hidden="true"
+          className="bg-card p-0 group-hover:bg-muted"
+        />
+      ) : null,
+      <TableCell
+        key={cell.id}
+        colSpan={cell.column.id === trailingDisplayColumnId ? 2 : undefined}
+        className={cn(
+          "overflow-hidden bg-card px-4 group-hover:bg-muted",
+          DENSITY_PADDING[density],
+          getPinClass(cell.column),
+          getColumnPresentation(cell.column).className,
+        )}
+        style={
+          cell.column.id === trailingDisplayColumnId
+            ? undefined
+            : getColumnStyle(cell.column, defaults)
+        }
+      >
+        <TableCellContent rowId={row.id} columnId={cell.column.id}>
+          <FlexRender cell={cell} />
+        </TableCellContent>
+      </TableCell>,
+    ]),
+    hasSpacer && !trailingDisplayColumnId && beforeEnd === cells.length ? (
+      <TableCell
+        key="trailing-spacer"
+        data-spacer=""
+        aria-hidden="true"
+        className="bg-card p-0 group-hover:bg-muted"
+      />
+    ) : null,
+  ];
 }
 // Flash subscriptions remain at the row boundary, including every sticky and spacer cell.
 function ActionRow({ rowId, children }: { rowId: string; children: ReactNode }) {
