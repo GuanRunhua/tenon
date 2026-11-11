@@ -433,6 +433,7 @@ it("keeps the named table focused when a real menu popup finishes its exit after
     throw new Error("Expected row trigger");
   }
   await userEvent.click(trigger);
+  await expect.element(page.getByRole("menu")).toBeVisible();
   const popup = page.getByRole("menu").element();
   if (!popup) {
     throw new Error("Expected real menu popup");
