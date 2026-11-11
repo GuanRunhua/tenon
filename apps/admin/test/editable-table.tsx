@@ -8,7 +8,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { createColumnHelper } from "@tanstack/react-table";
-import { domMax, LazyMotion, MotionConfig } from "motion/react";
+import { MotionConfig } from "motion/react";
 import { StrictMode, useEffect, useState } from "react";
 import { I18nextProvider } from "react-i18next";
 import { expect, vi } from "vite-plus/test";
@@ -446,9 +446,7 @@ export async function mount({
     <QueryClientProvider client={queryClient}>
       <I18nextProvider i18n={i18n}>
         <MotionConfig reducedMotion="always">
-          <LazyMotion features={domMax}>
-            <RouterProvider router={router} />
-          </LazyMotion>
+          <RouterProvider router={router} />
         </MotionConfig>
       </I18nextProvider>
     </QueryClientProvider>

@@ -1,5 +1,5 @@
 import { RiDraggable } from "@remixicon/react";
-import { m } from "motion/react";
+import { motion } from "motion/react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
@@ -199,14 +199,14 @@ export function SettingsColumnList({
       </p>
       {drag.overlay &&
         createPortal(
-          <m.div
+          <motion.div
             aria-hidden="true"
             className="pointer-events-none fixed top-0 left-0 z-[60] flex items-center gap-2 rounded-lg bg-popover px-3 text-sm shadow-lg"
             style={{ x: drag.x, y: drag.y, width: drag.overlay.width, height: drag.overlay.height }}
           >
             <RiDraggable aria-hidden="true" className="size-4" />
             {label(drag.overlay.id)}
-          </m.div>,
+          </motion.div>,
           document.body,
         )}
     </div>

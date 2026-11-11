@@ -1,4 +1,3 @@
-import { domMax, LazyMotion } from "motion/react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -34,9 +33,7 @@ afterEach(() => {
 it("validates the whole model before recording a payload and never shows the password", async () => {
   await render(
     <I18nextProvider i18n={i18n}>
-      <LazyMotion features={domMax} strict>
-        <BasicInputsDemo config={{}} />
-      </LazyMotion>
+      <BasicInputsDemo config={{}} />
     </I18nextProvider>,
   );
   const model = readPanel("[data-demo-model]");
@@ -76,9 +73,7 @@ it("validates the whole model before recording a payload and never shows the pas
 it("fills the methods from the demo's external button and restores them through Reset", async () => {
   await render(
     <I18nextProvider i18n={i18n}>
-      <LazyMotion features={domMax} strict>
-        <BasicInputsDemo config={{}} />
-      </LazyMotion>
+      <BasicInputsDemo config={{}} />
     </I18nextProvider>,
   );
   await userEvent.click(

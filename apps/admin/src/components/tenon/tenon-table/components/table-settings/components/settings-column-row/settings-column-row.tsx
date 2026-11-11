@@ -1,5 +1,5 @@
 import { RiDraggable, RiMoreLine, RiSideBarLine, RiSidebarUnfoldLine } from "@remixicon/react";
-import { m, useReducedMotion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import type { KeyboardEvent, PointerEvent, RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -78,7 +78,7 @@ export function SettingsColumnRow({
     { column: label },
   );
   return (
-    <m.li
+    <motion.li
       layout={isDragging ? false : "position"}
       transition={{
         layout: { duration: isReducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] },
@@ -244,6 +244,6 @@ export function SettingsColumnRow({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-    </m.li>
+    </motion.li>
   );
 }

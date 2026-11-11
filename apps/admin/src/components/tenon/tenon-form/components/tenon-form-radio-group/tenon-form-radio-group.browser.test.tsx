@@ -1,5 +1,4 @@
 import { useForm } from "@tanstack/react-form";
-import { domMax, LazyMotion } from "motion/react";
 import { createRef, useEffect } from "react";
 import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
@@ -77,44 +76,42 @@ function Harness({
   const { TenonFormRadioGroup } = useTenonFormFields(form);
   return (
     <I18nextProvider i18n={i18n}>
-      <LazyMotion features={domMax} strict>
-        <TenonFormConfigProvider {...providerConfig}>
-          <TenonForm form={form} layout="vertical" {...formConfig}>
-            <TenonFormRadioGroup
-              name="choice"
-              label="Choice"
-              options={options}
-              optionStyle={optionStyle}
-              readOnly={readOnly}
-              disabled={disabled}
-              hidden={hidden}
-              required={required}
-              allowClear
-              description="Choose a method"
-              renderReadOnly={renderReadOnly}
-              validators={{
-                onSubmit: ({ value }) =>
-                  value === "blocked" ? "Business rejects blocked" : undefined,
-              }}
-              listeners={{ onChange: ({ value }) => changed(value), onBlur: () => blurred() }}
-              slotProps={{
-                control: {
-                  ref: controlRef,
-                  inputRef,
-                  onValueChange: (value, details) => {
-                    slotChanged(value);
-                    if (cancelChange) {
-                      details.cancel();
-                    }
-                  },
+      <TenonFormConfigProvider {...providerConfig}>
+        <TenonForm form={form} layout="vertical" {...formConfig}>
+          <TenonFormRadioGroup
+            name="choice"
+            label="Choice"
+            options={options}
+            optionStyle={optionStyle}
+            readOnly={readOnly}
+            disabled={disabled}
+            hidden={hidden}
+            required={required}
+            allowClear
+            description="Choose a method"
+            renderReadOnly={renderReadOnly}
+            validators={{
+              onSubmit: ({ value }) =>
+                value === "blocked" ? "Business rejects blocked" : undefined,
+            }}
+            listeners={{ onChange: ({ value }) => changed(value), onBlur: () => blurred() }}
+            slotProps={{
+              control: {
+                ref: controlRef,
+                inputRef,
+                onValueChange: (value, details) => {
+                  slotChanged(value);
+                  if (cancelChange) {
+                    details.cancel();
+                  }
                 },
-              }}
-            />
-            <button type="submit">Submit</button>
-            <button type="reset">Reset</button>
-          </TenonForm>
-        </TenonFormConfigProvider>
-      </LazyMotion>
+              },
+            }}
+          />
+          <button type="submit">Submit</button>
+          <button type="reset">Reset</button>
+        </TenonForm>
+      </TenonFormConfigProvider>
     </I18nextProvider>
   );
 }

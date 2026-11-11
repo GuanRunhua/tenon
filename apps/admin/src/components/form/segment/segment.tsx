@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { LayoutGroup, m, MotionConfig } from "motion/react";
+import { LayoutGroup, motion, MotionConfig } from "motion/react";
 import type { HTMLMotionProps } from "motion/react";
 import { useId } from "react";
 
@@ -17,7 +17,7 @@ export function Segment({ className, children, ...props }: SegmentProps) {
         reducedMotion={isReducedMotion ? "always" : "never"}
         transition={{ duration: isReducedMotion ? 0 : 0.18, ease: [0.25, 0.1, 0.25, 1] }}
       >
-        <m.div
+        <motion.div
           {...props}
           layoutScroll
           className={cn(
@@ -26,7 +26,7 @@ export function Segment({ className, children, ...props }: SegmentProps) {
           )}
         >
           {children}
-        </m.div>
+        </motion.div>
       </MotionConfig>
     </LayoutGroup>
   );

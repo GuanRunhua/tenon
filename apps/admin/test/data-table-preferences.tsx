@@ -6,7 +6,7 @@ import {
 } from "@tanstack/react-router";
 import { createColumnHelper } from "@tanstack/react-table";
 import type { CellContext } from "@tanstack/react-table";
-import { domMax, LazyMotion, MotionConfig } from "motion/react";
+import { MotionConfig } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { I18nextProvider } from "react-i18next";
 import { expect, vi } from "vite-plus/test";
@@ -188,11 +188,9 @@ export async function mountPreferences(mode: Mode, seed = true) {
   await router.load();
   const screen = await render(
     <I18nextProvider i18n={i18n}>
-      <LazyMotion features={domMax} strict>
-        <MotionConfig reducedMotion="always">
-          <RouterProvider router={router} />
-        </MotionConfig>
-      </LazyMotion>
+      <MotionConfig reducedMotion="always">
+        <RouterProvider router={router} />
+      </MotionConfig>
     </I18nextProvider>,
   );
   await expect.poll(() => controls !== undefined && nativeTable !== undefined).toBe(true);

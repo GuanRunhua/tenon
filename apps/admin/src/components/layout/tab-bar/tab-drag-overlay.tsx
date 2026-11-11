@@ -1,5 +1,5 @@
 import { RiCloseLine } from "@remixicon/react";
-import { m } from "motion/react";
+import { motion } from "motion/react";
 import { createPortal } from "react-dom";
 
 import { useTenonConfig } from "#/components/tenon/tenon-config-provider/hooks/use-tenon-config.ts";
@@ -53,7 +53,7 @@ export function TabDragOverlay({ drag }: TabDragOverlayProps) {
         {content}
       </div>
     ) : (
-      <m.div
+      <motion.div
         key={`settle-${overlay.token}`}
         ref={setOverlayElement}
         aria-hidden="true"
@@ -68,7 +68,7 @@ export function TabDragOverlay({ drag }: TabDragOverlayProps) {
         onAnimationComplete={() => finishDrop(overlay.token)}
       >
         {content}
-      </m.div>
+      </motion.div>
     ),
     document.body,
   );

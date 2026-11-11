@@ -6,7 +6,7 @@ import {
 } from "@tanstack/react-router";
 import { createColumnHelper } from "@tanstack/react-table";
 import type { ColumnDef } from "@tanstack/react-table";
-import { domMax, LazyMotion, MotionConfig } from "motion/react";
+import { MotionConfig } from "motion/react";
 import { useEffect, useState } from "react";
 import { I18nextProvider } from "react-i18next";
 import { expect, vi } from "vite-plus/test";
@@ -50,7 +50,7 @@ export async function setUpSettings(width = 1280) {
   await page.viewport(width, 800);
 }
 
-// Real ambient account, settings owner, primitives and strict Motion boundary exercise the saved editor.
+// Real ambient account, settings owner, primitives and Motion config exercise the saved editor.
 export async function mountSettings({
   controlled = false,
   initial = null,
@@ -103,11 +103,9 @@ export async function mountSettings({
   await router.load();
   await render(
     <I18nextProvider i18n={createI18n()}>
-      <LazyMotion features={domMax} strict>
-        <MotionConfig reducedMotion="user">
-          <RouterProvider router={router} />
-        </MotionConfig>
-      </LazyMotion>
+      <MotionConfig reducedMotion="user">
+        <RouterProvider router={router} />
+      </MotionConfig>
     </I18nextProvider>,
   );
   await userEvent.click(settingsButton);

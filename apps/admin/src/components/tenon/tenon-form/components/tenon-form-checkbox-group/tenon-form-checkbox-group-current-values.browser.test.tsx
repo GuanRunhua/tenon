@@ -1,5 +1,4 @@
 import { useForm } from "@tanstack/react-form";
-import { LazyMotion, domMax } from "motion/react";
 import { useLayoutEffect, useRef } from "react";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
@@ -48,27 +47,25 @@ function Harness({ scenario }: { scenario: Scenario }) {
   });
   return (
     <I18nextProvider i18n={i18n}>
-      <LazyMotion features={domMax} strict>
-        <TenonForm
-          form={form}
-          onClickCapture={isCheckbox ? undefined : capture}
-          onChangeCapture={isCheckbox ? capture : undefined}
-        >
-          <TenonFormCheckboxGroup
-            name="values"
-            label="Values"
-            options={[
-              { value: "a", label: "Alpha" },
-              { value: "locked", label: "Locked", disabled: true },
-            ]}
-            maxSelected={scenario.max}
-            showSelectAll
-            allowClear
-            listeners={{ onChange: ({ value }) => changes.push(value) }}
-          />
-          <button type="submit">Submit</button>
-        </TenonForm>
-      </LazyMotion>
+      <TenonForm
+        form={form}
+        onClickCapture={isCheckbox ? undefined : capture}
+        onChangeCapture={isCheckbox ? capture : undefined}
+      >
+        <TenonFormCheckboxGroup
+          name="values"
+          label="Values"
+          options={[
+            { value: "a", label: "Alpha" },
+            { value: "locked", label: "Locked", disabled: true },
+          ]}
+          maxSelected={scenario.max}
+          showSelectAll
+          allowClear
+          listeners={{ onChange: ({ value }) => changes.push(value) }}
+        />
+        <button type="submit">Submit</button>
+      </TenonForm>
     </I18nextProvider>
   );
 }

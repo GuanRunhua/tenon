@@ -1,6 +1,6 @@
 import { Button } from "@base-ui/react/button";
 import { RiCloseLine, RiHome4Line } from "@remixicon/react";
-import { AnimatePresence, m, PresenceContext, useIsPresent } from "motion/react";
+import { AnimatePresence, motion, PresenceContext, useIsPresent } from "motion/react";
 import type { KeyboardEvent } from "react";
 import { useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -161,7 +161,7 @@ export function TabItem({
     <ContextMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
       <ContextMenuTrigger
         render={
-          <m.li
+          <motion.li
             layout={isPlaceholder ? false : "position"}
             initial={isHome ? false : { width: 0, opacity: 0 }}
             animate={{
@@ -252,7 +252,7 @@ export function TabItem({
               {hasDraft && <span aria-hidden="true" className="page-tab-draft" data-tab-draft="" />}
               <span className="grid min-w-0 flex-1" aria-hidden="true">
                 <AnimatePresence initial={false}>
-                  <m.span
+                  <motion.span
                     key={title}
                     className="col-start-1 row-start-1 truncate"
                     layout="position"
@@ -262,7 +262,7 @@ export function TabItem({
                     transition={{ duration: isReducedMotion ? 0 : TAB_TITLE_DURATION_S }}
                   >
                     {title}
-                  </m.span>
+                  </motion.span>
                 </AnimatePresence>
               </span>
             </TooltipTrigger>

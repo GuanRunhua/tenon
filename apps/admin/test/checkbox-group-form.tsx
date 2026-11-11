@@ -1,5 +1,4 @@
 import { useForm } from "@tanstack/react-form";
-import { LazyMotion, domMax } from "motion/react";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
@@ -125,74 +124,72 @@ function Harness() {
   const config = state.config;
   return (
     <I18nextProvider i18n={i18n}>
-      <LazyMotion features={domMax} strict>
-        <TenonFormConfigProvider checkboxGroup={{ orientation: config.providerOrientation }}>
-          <TenonForm form={form} checkboxGroup={{ orientation: config.formOrientation }}>
-            {config.business === "schema" ? (
-              <TenonFormCheckboxGroup
-                name="values"
-                label="Methods"
-                description="Choose delivery methods"
-                options={config.options}
-                minSelected={config.min}
-                maxSelected={config.max}
-                showSelectAll={config.showSelectAll}
-                allowClear={config.allowClear}
-                hidden={config.hidden}
-                readOnly={config.readOnly}
-                disabled={config.disabled}
-                orientation={config.orientation}
-                renderReadOnly={
-                  config.customReadonly ? ({ value }) => <p>{JSON.stringify(value)}</p> : undefined
-                }
-                validators={{
-                  onSubmit: z
-                    .array(z.union([z.string(), z.number(), z.boolean()]))
-                    .refine(() => false, "schema-business"),
-                }}
-                listeners={{
-                  onChange: ({ value }) => changed(value),
-                  onBlur: blurred,
-                }}
-              />
-            ) : (
-              <TenonFormCheckboxGroup
-                name="values"
-                label="Methods"
-                description="Choose delivery methods"
-                options={config.options}
-                minSelected={config.min}
-                maxSelected={config.max}
-                showSelectAll={config.showSelectAll}
-                allowClear={config.allowClear}
-                hidden={config.hidden}
-                readOnly={config.readOnly}
-                disabled={config.disabled}
-                orientation={config.orientation}
-                renderReadOnly={
-                  config.customReadonly ? ({ value }) => <p>{JSON.stringify(value)}</p> : undefined
-                }
-                validators={{
-                  onSubmitAsync:
-                    config.business === "fieldAsync"
-                      ? async () => {
-                          await new Promise((resolve) => setTimeout(resolve, 2));
-                          return "async-business";
-                        }
-                      : undefined,
-                  onSubmit: () => (config.business === "sync" ? "sync-business" : undefined),
-                }}
-                listeners={{
-                  onChange: ({ value }) => changed(value),
-                  onBlur: blurred,
-                }}
-              />
-            )}
-            <button type="submit">Submit</button>
-            <button type="button">Outside</button>
-          </TenonForm>
-        </TenonFormConfigProvider>
-      </LazyMotion>
+      <TenonFormConfigProvider checkboxGroup={{ orientation: config.providerOrientation }}>
+        <TenonForm form={form} checkboxGroup={{ orientation: config.formOrientation }}>
+          {config.business === "schema" ? (
+            <TenonFormCheckboxGroup
+              name="values"
+              label="Methods"
+              description="Choose delivery methods"
+              options={config.options}
+              minSelected={config.min}
+              maxSelected={config.max}
+              showSelectAll={config.showSelectAll}
+              allowClear={config.allowClear}
+              hidden={config.hidden}
+              readOnly={config.readOnly}
+              disabled={config.disabled}
+              orientation={config.orientation}
+              renderReadOnly={
+                config.customReadonly ? ({ value }) => <p>{JSON.stringify(value)}</p> : undefined
+              }
+              validators={{
+                onSubmit: z
+                  .array(z.union([z.string(), z.number(), z.boolean()]))
+                  .refine(() => false, "schema-business"),
+              }}
+              listeners={{
+                onChange: ({ value }) => changed(value),
+                onBlur: blurred,
+              }}
+            />
+          ) : (
+            <TenonFormCheckboxGroup
+              name="values"
+              label="Methods"
+              description="Choose delivery methods"
+              options={config.options}
+              minSelected={config.min}
+              maxSelected={config.max}
+              showSelectAll={config.showSelectAll}
+              allowClear={config.allowClear}
+              hidden={config.hidden}
+              readOnly={config.readOnly}
+              disabled={config.disabled}
+              orientation={config.orientation}
+              renderReadOnly={
+                config.customReadonly ? ({ value }) => <p>{JSON.stringify(value)}</p> : undefined
+              }
+              validators={{
+                onSubmitAsync:
+                  config.business === "fieldAsync"
+                    ? async () => {
+                        await new Promise((resolve) => setTimeout(resolve, 2));
+                        return "async-business";
+                      }
+                    : undefined,
+                onSubmit: () => (config.business === "sync" ? "sync-business" : undefined),
+              }}
+              listeners={{
+                onChange: ({ value }) => changed(value),
+                onBlur: blurred,
+              }}
+            />
+          )}
+          <button type="submit">Submit</button>
+          <button type="button">Outside</button>
+        </TenonForm>
+      </TenonFormConfigProvider>
     </I18nextProvider>
   );
 }

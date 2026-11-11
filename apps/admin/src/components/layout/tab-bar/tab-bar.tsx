@@ -1,4 +1,4 @@
-import { AnimatePresence, m } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -164,7 +164,7 @@ export function TabBar() {
           onPress={() => scrollPage(-1)}
         />
       )}
-      <m.div ref={scrollerRef} className="page-tab-scroller" layoutScroll>
+      <motion.div ref={scrollerRef} className="page-tab-scroller" layoutScroll>
         <ul ref={listRef} className="page-tab-list">
           <AnimatePresence initial={false}>
             {tabs.map((tab) => (
@@ -184,7 +184,7 @@ export function TabBar() {
             ))}
           </AnimatePresence>
         </ul>
-      </m.div>
+      </motion.div>
       {edges.hasOverflow && (
         <TabScrollButton
           direction={1}

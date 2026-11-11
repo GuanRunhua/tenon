@@ -1,7 +1,7 @@
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { Tabs } from "@base-ui/react/tabs";
-import { domMax, LazyMotion, MotionConfigContext } from "motion/react";
+import { MotionConfigContext } from "motion/react";
 import { createRef, useContext, useState } from "react";
 import type { ContextType } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
@@ -46,7 +46,7 @@ function Harness({ readOnly = false }: { readOnly?: boolean }) {
   const [radio, setRadio] = useState("a");
   const [tab, setTab] = useState("a");
   return (
-    <LazyMotion features={domMax} strict>
+    <>
       <RadioGroup
         ref={groupRef}
         render={<Segment />}
@@ -103,7 +103,7 @@ function Harness({ readOnly = false }: { readOnly?: boolean }) {
           Second panel
         </Tabs.Panel>
       </Tabs.Root>
-    </LazyMotion>
+    </>
   );
 }
 

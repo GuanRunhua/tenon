@@ -1,5 +1,5 @@
 import { RiDraggable } from "@remixicon/react";
-import { m } from "motion/react";
+import { motion } from "motion/react";
 import type { MotionValue } from "motion/react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -32,7 +32,7 @@ export function OrderLinePreview({
     price: row.getFieldName("price"),
   };
   return (
-    <m.div
+    <motion.div
       aria-hidden="true"
       inert
       style={{ y, height }}
@@ -68,7 +68,7 @@ export function OrderLinePreview({
           </>
         )}
       </form.Dependency>
-    </m.div>
+    </motion.div>
   );
 }
 

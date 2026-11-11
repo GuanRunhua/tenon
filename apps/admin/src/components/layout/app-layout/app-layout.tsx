@@ -1,4 +1,4 @@
-import { domMax, LazyMotion, MotionConfig } from "motion/react";
+import { MotionConfig } from "motion/react";
 import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -23,15 +23,13 @@ import { PageOutlet } from "./page-outlet.tsx";
 // readers (every motion element, tooltip and locale control) a new context.
 export function AppLayout() {
   return (
-    <LazyMotion features={domMax} strict>
-      <MotionConfig reducedMotion="user">
-        <TooltipProvider>
-          <LocaleChangeProvider>
-            <AppFrame />
-          </LocaleChangeProvider>
-        </TooltipProvider>
-      </MotionConfig>
-    </LazyMotion>
+    <MotionConfig reducedMotion="user">
+      <TooltipProvider>
+        <LocaleChangeProvider>
+          <AppFrame />
+        </LocaleChangeProvider>
+      </TooltipProvider>
+    </MotionConfig>
   );
 }
 

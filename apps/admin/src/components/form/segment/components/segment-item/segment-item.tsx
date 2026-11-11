@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { m } from "motion/react";
+import { motion } from "motion/react";
 import type { ComponentProps } from "react";
 
 type SegmentItemProps = ComponentProps<"button"> & { selected: boolean };
@@ -26,7 +26,7 @@ export function SegmentItem({ selected, className, children, ...props }: Segment
       )}
     >
       {selected && (
-        <m.span
+        <motion.span
           layoutId="selected"
           aria-hidden="true"
           className="segment-indicator pointer-events-none absolute inset-0 rounded-[inherit] bg-panel shadow-[inset_0_0_0_1px_var(--brand),0_1px_2px_oklch(0_0_0/0.12)]"

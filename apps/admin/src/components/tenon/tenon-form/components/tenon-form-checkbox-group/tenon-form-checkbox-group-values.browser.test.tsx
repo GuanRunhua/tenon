@@ -1,5 +1,4 @@
 import { useForm } from "@tanstack/react-form";
-import { LazyMotion, domMax } from "motion/react";
 import { useEffect } from "react";
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
@@ -44,17 +43,15 @@ function Harness() {
   const { TenonFormCheckboxGroup } = useTenonFormFields(form);
   return (
     <I18nextProvider i18n={i18n}>
-      <LazyMotion features={domMax} strict>
-        <TenonForm form={form}>
-          <TenonFormCheckboxGroup
-            name="values"
-            label="Values"
-            options={options}
-            allowClear
-            listeners={{ onChange: ({ value }) => changed(value) }}
-          />
-        </TenonForm>
-      </LazyMotion>
+      <TenonForm form={form}>
+        <TenonFormCheckboxGroup
+          name="values"
+          label="Values"
+          options={options}
+          allowClear
+          listeners={{ onChange: ({ value }) => changed(value) }}
+        />
+      </TenonForm>
     </I18nextProvider>
   );
 }

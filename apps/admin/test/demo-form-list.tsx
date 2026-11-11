@@ -1,4 +1,4 @@
-import { domMax, LazyMotion, MotionConfig } from "motion/react";
+import { MotionConfig } from "motion/react";
 import { I18nextProvider } from "react-i18next";
 import { cdp, page } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
@@ -19,11 +19,9 @@ export async function renderFormListDemo({
   const demo = (config: TenonFormConfig) => (
     <div style={{ paddingBlock }}>
       <I18nextProvider i18n={i18n}>
-        <LazyMotion features={domMax} strict>
-          <MotionConfig reducedMotion="user">
-            <FormListDemo config={config} />
-          </MotionConfig>
-        </LazyMotion>
+        <MotionConfig reducedMotion="user">
+          <FormListDemo config={config} />
+        </MotionConfig>
       </I18nextProvider>
     </div>
   );

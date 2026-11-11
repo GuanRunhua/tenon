@@ -1,5 +1,5 @@
 import { RiArrowDownSLine, RiArrowUpSLine, RiDeleteBinLine, RiDraggable } from "@remixicon/react";
-import { m } from "motion/react";
+import { motion } from "motion/react";
 import type { PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -58,7 +58,7 @@ export function OrderLine({
     price: row.getFieldName("price"),
   };
   return (
-    <m.div
+    <motion.div
       ref={lineRef}
       data-line-key={row.key}
       data-drag-slot={isSlot || undefined}
@@ -177,6 +177,6 @@ export function OrderLine({
           </>
         )}
       </div>
-    </m.div>
+    </motion.div>
   );
 }
