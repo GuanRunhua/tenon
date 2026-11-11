@@ -29,7 +29,10 @@ afterEach(async () => {
   for (const { name, value } of rootAttributes) {
     document.documentElement.setAttribute(name, value);
   }
-  await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+  // An empty list would drop the project's reduced motion along with this file's override.
+  await cdp().send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+  });
   vi.restoreAllMocks();
 });
 
