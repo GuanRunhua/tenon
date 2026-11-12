@@ -138,7 +138,7 @@ components:
 
 The frontmatter tokens describe Tenon Original in light mode. `TENON_THEME_PRESETS` (`src/lib/constants/theme-profile.constants.ts`) and each preset's data in `src/lib/theme-profiles/<id>/` supply finite values; shared `src/styles/appearance.css` consumes them. `src/styles/foundation.css` owns shared light/dark defaults, and `src/styles/appearance-fonts.css` registers static Latin faces.
 
-This file states what the Admin looks like. Behaviour (state, persistence, data flow, focus ownership, URLs, queries and gestures) lives in the [Admin application rules](../../docs/admin/application.md), [Lists](../../docs/admin/lists.md), [Table UI](../../docs/admin/table-ui.md) and [Management actions](../../docs/admin/management-actions.md); each section below links to its owner.
+This file states what the Admin looks like. Behaviour (state, persistence, data flow, focus ownership, URLs, queries and gestures) lives in the [Admin application rules](AGENTS.md), [Lists](../../docs/admin/lists.md), [Table UI](../../docs/admin/table-ui.md) and [Management actions](../../docs/admin/management-actions.md); each section below links to its owner.
 
 ## Overview
 
@@ -161,7 +161,7 @@ The approved identity uses five geometric SVG paths, a separate pixel-aligned op
 
 ## Colors
 
-A paired neutral/material scale with five original colour roles. Frontmatter records Original baseline materials and raw default role inputs; actual primary/role pairs are derived on the selected finite surfaces. Readability always covers final tints, hover, focus and grayscale. Valid neutral black/near-black is never pushed towards grey by an unconditional recommendation lightness floor. [Appearance](../../docs/admin/application.md#appearance) owns how originals, recommendations and links are stored.
+A paired neutral/material scale with five original colour roles. Frontmatter records Original baseline materials and raw default role inputs; actual primary/role pairs are derived on the selected finite surfaces. Readability always covers final tints, hover, focus and grayscale. Valid neutral black/near-black is never pushed towards grey by an unconditional recommendation lightness floor. [Appearance](../../docs/admin/appearance.md) owns how originals, recommendations and links are stored.
 
 ### Primary
 
@@ -211,11 +211,11 @@ The finite catalogue is [TENON_THEME_PRESETS](src/lib/constants/theme-profile.co
 | Baseline (black/white)        | Continuous neutral planes, ruled regions, reduced resting elevation and Geist            | 6px; standalone Float/Card 1×                        |
 | Enterprise Grid (green)       | Joined command/data/action bands, contextual groups and IBM Plex Sans                    | 2px; attached Card/menu edges 0, floating overlay 2× |
 
-The top-right Interface settings sheet lists the four themes as vertical cards under Presets → Preset theme. Each card has a hairline edge, the base radius and 12px by 14px padding; the current card takes a brand edge on the brand-soft fill. The name is 600 weight in the readable primary for the current mode, above a 12px Quiet Grey description and a 12px Quiet Grey footer row with five 12px role dots and the radius. The footer's action is a 28px capsule button (44px on coarse pointers) with 12px text on the popover surface, taking the outline button's hover fill. The Current badge is a brand capsule with 12px/500 brand-foreground text; Current · Customized is a transparent capsule with a control-stroke edge and Quiet Grey text. Card focus is a 2px ring-colour outline 2px outside the card. [Appearance](../../docs/admin/application.md#appearance) owns which card shows which action and badge.
+The top-right Interface settings sheet lists the four themes as vertical cards under Presets → Preset theme. Each card has a hairline edge, the base radius and 12px by 14px padding; the current card takes a brand edge on the brand-soft fill. The name is 600 weight in the readable primary for the current mode, above a 12px Quiet Grey description and a 12px Quiet Grey footer row with five 12px role dots and the radius. The footer's action is a 28px capsule button (44px on coarse pointers) with 12px text on the popover surface, taking the outline button's hover fill. The Current badge is a brand capsule with 12px/500 brand-foreground text; Current · Customized is a transparent capsule with a control-stroke edge and Quiet Grey text. Card focus is a 2px ring-colour outline 2px outside the card. [Appearance](../../docs/admin/appearance.md) owns which card shows which action and badge.
 
 ## Typography
 
-**Families:** Original and Baseline use Geist Variable; Native Desk uses Mona Sans and Enterprise Grid IBM Plex Sans 400/500/600, both for Latin text; these four additional Latin binaries total 334,072 bytes. Every theme falls back to PingFang SC, Microsoft YaHei, Noto Sans SC and sans-serif for Chinese. **Headings:** the same stack (`--font-heading` aliases `--font-sans`). [Appearance](../../docs/admin/application.md#appearance) owns font loading and the root size.
+**Families:** Original and Baseline use Geist Variable; Native Desk uses Mona Sans and Enterprise Grid IBM Plex Sans 400/500/600, both for Latin text; these four additional Latin binaries total 334,072 bytes. Every theme falls back to PingFang SC, Microsoft YaHei, Noto Sans SC and sans-serif for Chinese. **Headings:** the same stack (`--font-heading` aliases `--font-sans`). [Appearance](../../docs/admin/appearance.md) owns font loading and the root size.
 
 **Character:** each finite theme has one English family and heading recipe over the platform's CJK fallback. Sizes are rem-based and are given here at the default 16px root. Profile heading sizes, line heights and Latin tracking are code-owned; Chinese-locale headings and any Han or mixed business title use neutral tracking, also under an English interface.
 
@@ -251,7 +251,7 @@ Exceptions, each kept on purpose: input text below 768px has an absolute 16px fl
 - **Guest layout:** a centred frame capped at 1280px on the neutral canvas, with 40px outer padding and a 16px panel inset. It has a minimum height of `min(760px, 100dvh - 80px)` and grows with tall setup, recovery or factor content. Its columns use a 1:1.85 ratio. The brand panel has 32px padding, a static 24px header mark and 61×16px outlined wordmark, then a centred 256px display mark and 172px wordmark separated by 24px.
 - **Responsive guest frame:** below 1024px, outer padding becomes 24px and columns use 1:1.6. Below 768px, the Admin's mobile boundary, the panel is hidden, the neutral frame fills the viewport without a shadow, and the header shows the static identity beside the existing theme/language controls. The form starts 64px below the header (40px at 360px and below) to keep mobile entry near the top.
 - **Open guest form:** max 360px wide on desktop and 400px on mobile, without a card border, fill or shadow. Heading-to-content spacing is 32px; fields retain 20px gaps and an 8px label-to-input gap. Existing controls remain 40px tall. The recovery link sits beside the password label as its sibling, with the loading/touch height reserved; unavailable recovery retains the administrator instruction below the field.
-- **Passkey sign-in:** below the submit button, a lowercase "or" divider (hairlines at either side, 12px Quiet Grey text) and a full-width 40px outline "Sign in with passkey" button with a fingerprint icon. While its browser prompt waits, the passkey button shows a spinner with "Waiting for passkey…". [Passkeys](../../docs/admin/application.md#passkeys) owns when it shows and what it disables.
+- **Passkey sign-in:** below the submit button, a lowercase "or" divider (hairlines at either side, 12px Quiet Grey text) and a full-width 40px outline "Sign in with passkey" button with a fingerprint icon. While its browser prompt waits, the passkey button shows a spinner with "Waiting for passkey…". [Passkeys](../../docs/admin/my-account.md#passkeys) owns when it shows and what it disables.
 - **Touch:** on coarse pointers every control and link reaches 44px height, including the forgot-password link and menu items.
 - **Future sign-in methods:** third-party sign-in buttons may join the passkey button below the "or" divider; remember-me is not implemented.
 
@@ -264,7 +264,7 @@ Exceptions, each kept on purpose: input text below 768px has an absolute 16px fl
 - **Footer:** project copy is literally `Tenon Built with love`, with an empty project-link list and no version. Hidden and fixed-off by default; saved minimum 32–96px/4px defaults to 48px. Natural wrapping can grow beyond 96px. Its text is 12px Quiet Grey on a 16px line (`caption`), centred, with brand links at least 32px tall (44px on coarse pointers). A fixed Footer is a panel strip with the Float radius on its lower corners.
 - **Content:** 24px padding on desktop, 16px on phones, on the canvas or in the content panel; content blocks such as tables use card surfaces with their own edge, so they stay distinct on either surface. [Page Container](#page-container) gives the page padding and bottom gap.
 
-[Navigation and frame ownership](../../docs/admin/application.md#navigation-and-frame-ownership) owns scrolling, measurement, breakpoint memory, the drawer and the Header overflow.
+[Navigation and frame ownership](../../docs/admin/structure.md#navigation-and-frame-ownership) owns scrolling, measurement, breakpoint memory, the drawer and the Header overflow.
 
 ### Spacing and breakpoints
 
@@ -324,11 +324,11 @@ Toasts stack by index inside the popup layer. A table isolates its own stack: fi
 
 ### Cascader field
 
-The Cascader uses the existing selector surface and Form variant/size, original full-path chips, and one bounded shadcn Popover. Browse columns remain horizontal on phones; each column is at most its actual scroll viewport width, long labels wrap fully, and entering a new level reveals it. A branch checkbox has its own reserved physical hit cell beside the independent browse button: the installed checkbox target remains at least 44px on coarse pointers and scales with enlarged text without crossing into browsing. Search replaces columns with full leaf-path rows; selection and overflow panels are mutually exclusive. Read-only uses the family's value typography (including the mobile 16px/24px floor), with full paths available through overflow. Missing/former-leaf hints and count errors retain the existing helper/error hierarchy. The [Cascader contract](../../docs/admin/application.md#cascader) owns values, validation, keyboard and reset boundaries.
+The Cascader uses the existing selector surface and Form variant/size, original full-path chips, and one bounded shadcn Popover. Browse columns remain horizontal on phones; each column is at most its actual scroll viewport width, long labels wrap fully, and entering a new level reveals it. A branch checkbox has its own reserved physical hit cell beside the independent browse button: the installed checkbox target remains at least 44px on coarse pointers and scales with enlarged text without crossing into browsing. Search replaces columns with full leaf-path rows; selection and overflow panels are mutually exclusive. Read-only uses the family's value typography (including the mobile 16px/24px floor), with full paths available through overflow. Missing/former-leaf hints and count errors retain the existing helper/error hierarchy. The [Cascader contract](../../docs/admin/contracts/tenon-form-cascader.md) owns values, validation, keyboard and reset boundaries.
 
 ### Kept values
 
-Some values stay literal because no library default exists: forced-colours system colours (`Highlight`, `CanvasText`, `ButtonText`), which Windows high contrast needs; grid templates, `calc()`/`min()` widths and heights, container-query breakpoints such as `@min-[20rem]` and transition property lists, which are layout calculations; theme-aware radius caps such as `rounded-[min(6px,var(--radius))]`, which belong to the radius system; the touch floors (`44px`, `max(44px, 2.75rem)`) and the 16px mobile input floor, which must not scale with the root; scroll-edge inset shadows, the theme toggle's em-based drawing and its `cubic-bezier(0.65,0,0.35,1)` motion; the layer scale above; and the `oklch()` literals that define tokens. Values inside `components/ui/` are listed in the [edit register](../../docs/admin/application.md#components).
+Some values stay literal because no library default exists: forced-colours system colours (`Highlight`, `CanvasText`, `ButtonText`), which Windows high contrast needs; grid templates, `calc()`/`min()` widths and heights, container-query breakpoints such as `@min-[20rem]` and transition property lists, which are layout calculations; theme-aware radius caps such as `rounded-[min(6px,var(--radius))]`, which belong to the radius system; the touch floors (`44px`, `max(44px, 2.75rem)`) and the 16px mobile input floor, which must not scale with the root; scroll-edge inset shadows, the theme toggle's em-based drawing and its `cubic-bezier(0.65,0,0.35,1)` motion; the layer scale above; and the `oklch()` literals that define tokens. Values inside `components/ui/` are listed in the [edit register](../../docs/admin/ui-primitives.md).
 
 ## Elevation & Depth
 
@@ -346,13 +346,13 @@ Mostly flat with a hairline ring. The lifted surfaces are the guest frame and, s
 
 ## Shapes
 
-The font-independent base radius is 0–24 CSS px in 2px steps, Original 10px; each theme's preset base and role factors are in [Complete appearance systems](#complete-appearance-systems). Original radius scale derives from `--radius` (10px). Buttons, inputs, message boxes and menus use `lg` (10px); menu items use `md` (8px); dialogs use `xl` (14px); the app layout's floating panels use `float` (16px, `--float-radius`); the guest frame uses `2xl` (18px). Badges and tags cap their corners at 6px and the checkbox at 4px. At 0 ordinary rectangles/tab joining arcs are square and strip spacing cannot become negative. Connected internal edges stay straight; intentionally circular avatars/swatches, capsules and brand geometry retain their shape. The small day/night switch is the deliberate pill-shaped exception; other controls retain the shared radius scale. [Appearance](../../docs/admin/application.md#appearance) owns how manual radius changes and theme reapply set the base.
+The font-independent base radius is 0–24 CSS px in 2px steps, Original 10px; each theme's preset base and role factors are in [Complete appearance systems](#complete-appearance-systems). Original radius scale derives from `--radius` (10px). Buttons, inputs, message boxes and menus use `lg` (10px); menu items use `md` (8px); dialogs use `xl` (14px); the app layout's floating panels use `float` (16px, `--float-radius`); the guest frame uses `2xl` (18px). Badges and tags cap their corners at 6px and the checkbox at 4px. At 0 ordinary rectangles/tab joining arcs are square and strip spacing cannot become negative. Connected internal edges stay straight; intentionally circular avatars/swatches, capsules and brand geometry retain their shape. The small day/night switch is the deliberate pill-shaped exception; other controls retain the shared radius scale. [Appearance](../../docs/admin/appearance.md) owns how manual radius changes and theme reapply set the base.
 
 The Tenon mark has five joined geometric paths in a 108×100 display drawing and a separate 24×24 optical drawing with one-pixel seams. TenonMark owns both drawings; the brand panel renders its display variant alongside the outlined TenonWordmark, without duplicated geometry or font-dependent lettering.
 
 ## Components
 
-Generated primitives keep the shadcn base-nova look. Where a recipe below says "shadcn, plus", the additions are the local edits that the [edit register](../../docs/admin/application.md#components) lists with their reasons. Admin-wide [component rules](../../docs/admin/application.md#components) own primitive behaviour.
+Generated primitives keep the shadcn base-nova look. Where a recipe below says "shadcn, plus", the additions are the local edits that the [edit register](../../docs/admin/ui-primitives.md) lists with their reasons. Admin-wide [component rules](../../docs/admin/components.md) own primitive behaviour.
 
 **Focus treatments.** Generated primitives and their call sites keep shadcn's focus: a ring-colour border with a 3px ring at 50% (`ring-3 ring-ring/50`). Admin elements that draw their own ring use the same 3px ring at 50%: the Tenon Select box, the Settings numeric group, the reference picker, messages, the table, filter and member-list regions and the Tenon form info trigger. A focused invalid control's ring strengthens to destructive at 50% in both modes, so it differs from the faint invalid ring at rest (local edit). One exception keeps an opaque 2px ring-colour outline (`outline-2 outline-ring`): Admin-drawn composites whose ring an overflow container would clip or that would overlap their neighbours (page tabs and their menu rows, Segment, Settings swatches, colour input, tiles, preset cards and group tabs, header and rail navigation entries and the header home link, the table header, view tools, column settings, date range filter and advanced-filter tabs, Tenon Select tags, the skip link) and the Theme Toggle, whose indicator keeps 3:1. Sidebar menu rows keep the generated Sidebar's 2px ring, and breadcrumb links draw the same 2px ring. Forced colours replace rings with a solid system Highlight outline inside clipping bounds, and selected states keep text and icons as well as colour.
 
@@ -366,7 +366,7 @@ Generated primitives keep the shadcn base-nova look. Where a recipe below says "
 - **Focus:** shadcn's ring-colour border and 3px ring at 50%; the destructive variant uses its destructive ring (20%, 40% in dark).
 - **Link:** brand text, 500 weight, underline on hover with a 4px offset.
 
-Behaviour: [Components](../../docs/admin/application.md#components).
+Behaviour: [Components](../../docs/admin/components.md).
 
 ### Inputs / Fields
 
@@ -381,11 +381,11 @@ Legacy FormPresentation forms (see [Control heights](#control-heights) for their
 - **Disabled:** 50% opacity on a faint input-tinted fill; read-only and disabled fields in a Form take the muted surface.
 - **Password:** a ghost toggle follows the resolved control size and sits flush inside the right edge; the generator aligns beside the control, while descriptions and errors stay below. The password requirement list turns a grey hollow circle into a success-role filled check as each rule is met.
 
-Behaviour: [Forms and server state](../../docs/admin/application.md#forms-and-server-state).
+Behaviour: [Forms and server state](../../docs/admin/forms.md).
 
 ### Tenon Forms
 
-Forms built with `TenonForm` and its members follow these rules; legacy FormPresentation forms keep the Inputs / Fields rules above until they migrate. Behaviour and configuration live in [the Admin application rules](../../docs/admin/application.md#forms-and-server-state).
+Forms built with `TenonForm` and its members follow these rules; legacy FormPresentation forms keep the Inputs / Fields rules above until they migrate. Behaviour and configuration live in [the Admin application rules](../../docs/admin/contracts/tenon-form-item.md).
 
 - **Size:** controls follow the shadcn scale: small/medium/large are 28/32/36px, default 32px, matching Button `sm`/default/`lg`. Tenon small uses 3px (`0.1875rem`) block padding on single-line controls so 28px holds. Coarse pointers keep the absolute 44px floor and mobile text the 16px floor.
 - **Labels:** the label column is automatic by default: horizontal rows in the same `labelGroup` share the widest visible natural label, capped by `labelWidthMax` (240px by default), and a longer label truncates with an ellipsis. After the text come the required mark, the description info icon and the colon, kept together on the label's last line. Read-only display shows no required or optional mark.
@@ -411,7 +411,7 @@ Forms built with `TenonForm` and its members follow these rules; legacy FormPres
 
 ### Step forms
 
-[TenonStepsForm](../../docs/admin/application.md#tenonstepsform) uses the existing Tenon Form controls, tokens and focus treatments. Wide horizontal navigation sits above content; vertical uses a left rail and right content/actions. A constrained component container uses equal-width segments with completed/current/upcoming states and native guarded buttons.
+[TenonStepsForm](../../docs/admin/contracts/tenon-steps-form.md) uses the existing Tenon Form controls, tokens and focus treatments. Wide horizontal navigation sits above content; vertical uses a left rail and right content/actions. A constrained component container uses equal-width segments with completed/current/upcoming states and native guarded buttons.
 
 Center the current title above the segments and right-align the step count on the same vertical center. The title-to-bar gap is 12px; count separation is 8px. Preserve intrinsic title width and balanced centering where it fits; wrap only when the full row cannot hold title/count/separation. Keep the body step heading beneath compact navigation, as in the approved composition. The thin segment drawing has a token-aware 3px radius cap, separate from its 32px fine/44px coarse hit target. Use typography tokens with their paired line heights.
 
@@ -462,7 +462,7 @@ TenonTree, since shadcn has no tree:
 - **Loading and errors:** while a lazy row's children load, its chevron becomes a 16px spinner, and a row waiting for its branch before a check shows a Quiet Grey spinner after the title; both stand still under reduced motion. A failed load shows a destructive warning icon in the chevron's place and, after the title, "Couldn't load" in 12px destructive text with a link-style Retry.
 - **Search:** titles mark the search with the Select menu's yellow TenonMatchHighlight ([Tenon Forms](#tenon-forms)); table keyword marks keep their separate brand-soft presentation. With no match the tree gives way to the compact [Empty](#empty-states-and-tenonresult): a search icon, "No matching items", "Try another keyword." and, when the owner offers it, a small outline "Clear search".
 
-Behaviour: [Components](../../docs/admin/application.md#components).
+Behaviour: [Components](../../docs/admin/contracts/tenon-tree.md).
 
 ### TreeSelect
 
@@ -475,7 +475,7 @@ TenonTreeSelect, and the TenonForm member `TenonFormTreeSelect`, pick from a [Tr
 - **Popup:** the popover surface, as wide as the field and at least 256px, with 4px padding: a search input group (44px on coarse pointers) with a search icon and Clear search, the tree below it scrolling after 288px, and during a search 12px Quiet Grey notes under the tree with the match count and, while some branches are unloaded, that they are searched once loaded.
 - **Read-only:** the path or the name, as `display` asks, wrapping instead of truncating; multiple values show their tags with an inspect-only "+n", and no value the muted `—`.
 
-Behaviour: [Components](../../docs/admin/application.md#components).
+Behaviour: [Components](../../docs/admin/contracts/tenon-tree-select.md).
 
 ### Tabs
 
@@ -516,25 +516,25 @@ shadcn Dialog and AlertDialog, plus:
 
 ### Form Message
 
-A box above the form with 10px corners and 12px by 10px padding: an error has a destructive 8% tint and a red warning icon, a warning has a warning 8% tint and a warning-coloured alert triangle, and an info message has an effective-info 8% tint and an info-coloured information icon. Body text stays Ink. Behaviour: [Components](../../docs/admin/application.md#components).
+A box above the form with 10px corners and 12px by 10px padding: an error has a destructive 8% tint and a red warning icon, a warning has a warning 8% tint and a warning-coloured alert triangle, and an info message has an effective-info 8% tint and an info-coloured information icon. Body text stays Ink. Behaviour: [Components](../../docs/admin/components.md).
 
 ### Language Selector
 
-A fixed-size ghost button shows only a globe icon at every viewport width: 40px in guest pages, 36px in the app top bar, and 44px on coarse pointers. The menu lists the language names, with no flags, and the current item is checked and brand-coloured. Popover: 10px radius, 4px padding, a 36px item height (44px on coarse pointers). Save feedback and a required reload appear inside the menu, so the top bar keeps its width. Behaviour: [Internationalization](../../docs/admin/application.md#internationalization).
+A fixed-size ghost button shows only a globe icon at every viewport width: 40px in guest pages, 36px in the app top bar, and 44px on coarse pointers. The menu lists the language names, with no flags, and the current item is checked and brand-coloured. Popover: 10px radius, 4px padding, a 36px item height (44px on coarse pointers). Save feedback and a required reload appear inside the menu, so the top bar keeps its width. Behaviour: [Internationalization](../../docs/admin/internationalization.md).
 
 ### Theme Toggle
 
-A shared Base UI switch sits immediately before the language selector in both layouts, in a 36px box with a 2px ring-colour focus outline 2px outside it. The daytime brand-tinted track and brand sun slide into a neutral night track, moon, craters and stars. The 1px inset boundary and visible focus indicator keep at least 3:1 against their adjoining surfaces; coarse-pointer hit targets are at least 44px. While a save or transition runs it shows the wait cursor, and while it is read-only the not-allowed cursor; a required reload adds a Reload button beside it. Behaviour: [Appearance](../../docs/admin/application.md#appearance).
+A shared Base UI switch sits immediately before the language selector in both layouts, in a 36px box with a 2px ring-colour focus outline 2px outside it. The daytime brand-tinted track and brand sun slide into a neutral night track, moon, craters and stars. The 1px inset boundary and visible focus indicator keep at least 3:1 against their adjoining surfaces; coarse-pointer hit targets are at least 44px. While a save or transition runs it shows the wait cursor, and while it is read-only the not-allowed cursor; a required reload adds a Reload button beside it. Behaviour: [Appearance](../../docs/admin/appearance.md).
 
 ### Messages and Notifications
 
-Two feedback surfaces, chosen by content as in antd. A message is one icon and one short sentence, centred 12px from the top over the header, closing after 4 seconds; it has no title, action or close button. Successful writes use it. A notification is the bottom-right base-nova toast: title, description, action and close, with a timeout or none. Failures, recovery such as Reload, appearance failures and anything a user must act on use it. Both pause on hover and focus. The toast is shadcn, plus a 44px action and close on coarse pointers and no motion under reduced motion; a focused message shows the toast's 3px ring at 50%. Behaviour: [Components](../../docs/admin/application.md#components).
+Two feedback surfaces, chosen by content as in antd. A message is one icon and one short sentence, centred 12px from the top over the header, closing after 4 seconds; it has no title, action or close button. Successful writes use it. A notification is the bottom-right base-nova toast: title, description, action and close, with a timeout or none. Failures, recovery such as Reload, appearance failures and anything a user must act on use it. Both pause on hover and focus. The toast is shadcn, plus a 44px action and close on coarse pointers and no motion under reduced motion; a focused message shows the toast's 3px ring at 50%. Behaviour: [Components](../../docs/admin/components.md).
 
 ### Inline Status Alerts
 
 TenonAlert is a base-nova Alert composition with a semantic border/soft surface and ordinary content semantics. The icon remains decorative and the wording carries status meaning. Filled presets use the existing inline icon families, with matching Line forms when configured; custom/hidden icons remain caller choices. A title-only notice uses regular body weight; a notice with details uses a medium-weight title above neutral details. Titles remain ordinary content rather than page headings.
 
-Present icon, content and optional Close occupy separate grid columns; absent controls leave no empty track. Close keeps the existing Button treatment and44px coarse target. Actions sit below the body and their group wraps; long individual labels are wrapped by the owner. The owner controls removal and post-close focus. Configuration changes preserve mounted content, values and focus. There is no automatic live announcement, timeout or reconnect action. The [application contract](../../docs/admin/application.md#components) owns its API/announcement/focus behavior; the Display stage at `/demo/display#alert` uses synthetic notices.
+Present icon, content and optional Close occupy separate grid columns; absent controls leave no empty track. Close keeps the existing Button treatment and44px coarse target. Actions sit below the body and their group wraps; long individual labels are wrapped by the owner. The owner controls removal and post-close focus. Configuration changes preserve mounted content, values and focus. There is no automatic live announcement, timeout or reconnect action. The [application contract](../../docs/admin/contracts/tenon-alert.md) owns its API/announcement/focus behavior; the Display stage at `/demo/display#alert` uses synthetic notices.
 
 A notice appears on mount over 200ms from transparent and 4px above, with `cubic-bezier(0.2, 0.65, 0.3, 1)` and no height growth; rerenders never replay it. Built-in Close runs one 240ms native exit: the content fades linearly over the first 35% while the box holds, then height, vertical padding and border fold with `cubic-bezier(0.4, 0, 0.2, 1)`. A Close during the entry continues from its current paint. It invokes `onClose` after exit; reduced motion skips entry and exit. In a vertical Flex column stack, the fold absorbs its own margins and the row gap so the final frame matches removal; Grid and other layout reflow remain the container's responsibility. The Display example uses a Flex column with start-aligned controls and a full-width notice. Only mount and this explicit close animate, with no public motion settings or timer. Repeated activation is ignored during exit, unmount cancels pending completion, and a notice retained by its owner restores its original presentation. The owner still chooses removal and the surviving focus target.
 
@@ -555,7 +555,7 @@ Appearance, Layout, Form, General and Presets form a stationary tab list of five
 - **Touch:** every coarse-pointer target reaches 44px. Editable Settings input text reaches 16px on phones regardless of root size; noneditable choice-button text follows the row-label rem scale without changing its touch target.
 - **Watermark:** a neutral 12px tile at −20°, repeated over the frame and its overlays; difference blending follows each actual backdrop, including dark navigation and grayscale.
 
-Behaviour: [Settings, language and tools ownership](../../docs/admin/application.md#settings-language-and-tools-ownership) and [Appearance](../../docs/admin/application.md#appearance).
+Behaviour: [Settings, language and tools ownership](../../docs/admin/appearance.md#settings-language-and-tools-ownership) and [Appearance](../../docs/admin/appearance.md).
 
 ### TenonDescriptions
 
@@ -567,7 +567,7 @@ Read-only label/value pairs for detail pages and panels, configured as `data` an
 - **Stacking:** in a cell narrower than 20rem each label sits above its value, 2px apart. `layout="vertical"` stacks at every width, for a whole block of long values or summary cards, or for one item, such as a full-width note.
 - **Values:** an empty value shows the muted em dash, announced as empty, or the item's own `empty` text; zero and false stay values. `mono` values use 12px monospace and break anywhere; `copyable` adds the icon-only [copy button](#value-text) on the value's line; `render` draws a special row.
 
-Behaviour: [Components](../../docs/admin/application.md#components).
+Behaviour: [Components](../../docs/admin/contracts/tenon-descriptions.md).
 
 ### Detail Sheet
 
@@ -579,7 +579,7 @@ Section headings are 12px/500 Quiet Grey. Event information, "Changes" and "Tech
 
 "Technical details" is a borderless section row under a hairline: a full-width ghost trigger, 40px (44px coarse) with its text aligned to the body, shows the heading, the muted hint "Request ID, IP, device" and a chevron that turns 180°. Its panel opens over 240ms and closes over 180ms in height and opacity, reverses from its current height, and switches instantly under reduced motion. It lists actor, target and request IDs, the IP address ("Not recorded" when missing) and the device as "Browser · OS" with the raw User-Agent beneath in 12px Quiet Grey, wrapping long values rather than truncating. IDs use 12px monospace text with the icon-only [copy button](#value-text). Soft-deleted actors, targets and references keep their names beside the neutral Deleted badge (6px corners).
 
-Behaviour: [Forms and server state](../../docs/admin/application.md#forms-and-server-state).
+Behaviour: [Forms and server state](../../docs/admin/system-routes.md).
 
 ### Navigation
 
@@ -592,11 +592,11 @@ Menu groups carry explicit icons; System uses the settings gear.
 - **Long names:** in the sidebar on fine pointers a name stays on one line with an ellipsis. On coarse pointers, including the drawer and touch tablets, names wrap in full and are never cut off; the icon rail never wraps.
 - **Breadcrumb:** the current page is Ink at 500 weight, the rest Quiet Grey links. The group name is plain text, and an item with sub-items shows its name with a small down arrow for its menu.
 
-Behaviour: [Navigation and frame ownership](../../docs/admin/application.md#navigation-and-frame-ownership) and [Structure](../../docs/admin/application.md#structure).
+Behaviour: [Navigation and frame ownership](../../docs/admin/structure.md#navigation-and-frame-ownership) and [Structure](../../docs/admin/structure.md).
 
 ### Account Menu
 
-A 32px circle with the name's first character in 14px/600 Ink on Mist, inside a 40px ghost trigger (44px on coarse pointers); there is no profile image source. The menu shows the name and email, then "My account" and "Sign out", in 36px items (44px on coarse pointers). Behaviour: [My account](../../docs/admin/application.md#my-account).
+A 32px circle with the name's first character in 14px/600 Ink on Mist, inside a 40px ghost trigger (44px on coarse pointers); there is no profile image source. The menu shows the name and email, then "My account" and "Sign out", in 36px items (44px on coarse pointers). Behaviour: [My account](../../docs/admin/my-account.md).
 
 ### My account
 
@@ -608,7 +608,7 @@ One account workspace fills the available route content width, without its own c
 - **Signed-in devices:** divided rows with browser/OS, IP, sign-in time and day-level activity. The other-device confirmation names that device and states that this device stays signed in.
 - **Recent activity:** divided event rows with a decorative action/failure icon, adjacent action/outcome and time to the second, at the right in a wide pane and below on narrow panes. IP and initiating device have separate labelled lines, followed by any failure reason, administrative initiator or revoked-device information. Zero revoked sessions remains visible.
 
-Behaviour: [My account](../../docs/admin/application.md#my-account), [Two-factor account and sign-in state](../../docs/admin/application.md#two-factor-account-and-sign-in-state) and [Passkeys](../../docs/admin/application.md#passkeys).
+Behaviour: [My account](../../docs/admin/my-account.md), [Two-factor account and sign-in state](../../docs/admin/my-account.md#two-factor-account-and-sign-in-state) and [Passkeys](../../docs/admin/my-account.md#passkeys).
 
 ### Page Tabs
 
@@ -619,7 +619,7 @@ Behaviour: [My account](../../docs/admin/application.md#my-account), [Two-factor
 - **Unsaved input:** a tab whose page keeps unsaved input shows a 6px round dot 7px before its title, filled with `--primary` in every style, selected or inactive, light or dark, so it reads as a state mark rather than a bullet beside a bold title; forced colours paint it in the system text colour. The dot is decorative: the tab's name, targets and close control stay as they are, its measured width grows by the dot and gap, and the drag overlay shows it too. Closing such tabs asks once in the shared AlertDialog layout: "Close “{title}”?" with "This tab has unsaved changes. They won't be saved.", or "Close {n} tabs?" naming the tabs with unsaved input, with Cancel, which takes focus, and a destructive "Close and discard". Sign-out with unsaved tabs asks "Sign out?" with Cancel and Sign out.
 - **Widths and motion:** widths follow measured text, the current font and real control sizes, from 48px to the account's `tabMaxWidth` (120–320px); coarse-pointer controls increase the minimum. Opening/closing uses 180ms width and opacity, subsequent width changes use 200ms, and title text crossfades over 150ms without glyph scaling. Neighbor positions follow the layout. A dragged tab lands smoothly in its final slot. Reduced motion makes these changes and scroll-into-view immediate.
 
-Behaviour: [Page tabs](../../docs/admin/application.md#page-tabs).
+Behaviour: [Page tabs](../../docs/admin/page-tabs.md).
 
 ### Page Container
 
@@ -634,7 +634,7 @@ The titles of all signed-in pages share one left edge. The header sits directly 
 
 The container pads the page: `--page-gutter` (16px, or 24px from 768px) on the left, right and top, and `--page-bottom-gap` at the bottom: the 12px Float gap for a filling page on the canvas from 768px, so filled content ends level with the sidebar, and the gutter otherwise. The frame sets `--page-gutter` and the content column `--page-surface` and `--page-bottom-gap`, which a filling container overrides. The sticky layers sit below the navigation progress bar, a full-screen table and popups ([Layers](#layers)).
 
-Behaviour: [Structure](../../docs/admin/application.md#structure).
+Behaviour: [Structure](../../docs/admin/structure.md).
 
 ### Page templates
 
@@ -644,7 +644,7 @@ Settings, detail and step-wizard pages share these bodies under [Page Container]
 - **Detail:** the record name as the title with its status badge in the header tags, a Quiet Grey line of key facts, and the actions: the primary action, such as Edit, as an outline button with its icon, then an outline icon-only More menu holding the secondary and destructive actions, grouped and toned as in [Row Actions Menu](#row-actions-menu-and-user-badges). Optional views are section tabs. The overview places field cards in a two-thirds column beside a one-third history card, 16px apart, stacking into one column below a 768px body; each card has 20px padding (24px from `sm`), a 16px/600 heading 12px above a [TenonDescriptions](#tenondescriptions) or [Timeline](#timeline), and a ghost "View all" beside the history heading. Loading shows the generic record title over the [Page Container](#page-container) loading card, with no tags, actions or tabs; a missing or forbidden record shows the route error page's [TenonResult](#empty-states-and-tenonresult) 404 or 403 in place of the page, its description ending in the error reference; the 404's outline action goes back to the parent page the breadcrumb links, or Home without one, and the 403's to Home.
 - **Step wizard:** the title, a description and an outline header Cancel, then one card with 20px padding (24px from `sm`) holding the [step form](#step-forms). Success replaces the steps with TenonResult success, its title at heading level 2, and a primary next action beside an outline "Create another".
 
-Behaviour: [Page templates](../../docs/admin/application.md#page-templates).
+Behaviour: [Page templates](../../docs/admin/page-templates.md).
 
 ### List Card
 
@@ -709,7 +709,7 @@ TenonDialogForm and TenonDrawerForm frame a business form in a header and a foot
 - **Messages:** an unconfirmed write shows a warning [Form Message](#form-message) 16px above the fields, and an escaped failure an error one; no space is reserved while none shows. A wrapper's own unconfirmed copy keeps that warning and may add a link-style recovery action on its own line below the text. The message box itself takes focus, with the 3px ring at 50% around it.
 - **Discard prompt:** the 420px AlertDialog over its own backdrop, which dims the overlay beneath it, focused on Keep editing, with a destructive Discard; both are 32px (44px coarse).
 
-Behaviour: [TenonDialogForm and TenonDrawerForm](../../docs/admin/application.md#tenondialogform-and-tenondrawerform).
+Behaviour: [TenonDialogForm and TenonDrawerForm](../../docs/admin/contracts/overlay-forms.md#public-behavior).
 
 ### Row Actions Menu and User Badges
 
@@ -729,11 +729,11 @@ Behaviour: [Contracts](../../docs/admin/management-actions.md#3-contracts).
 
 ### Progress Bar
 
-A 2px brand bar at the top of the content area, sliding indeterminately; with reduced motion it is a still bar. Behaviour: [Navigation and frame ownership](../../docs/admin/application.md#navigation-and-frame-ownership).
+A 2px brand bar at the top of the content area, sliding indeterminately; with reduced motion it is a still bar. Behaviour: [Navigation and frame ownership](../../docs/admin/structure.md#navigation-and-frame-ownership).
 
 ### Loading
 
-The shared Loading shows a 16px spinner beside Quiet Grey text, or the caller's own indicator such as skeleton rows. Under reduced motion the spinner stands still. [Components](../../docs/admin/application.md#components) owns which loads use it and its delay.
+The shared Loading shows a 16px spinner beside Quiet Grey text, or the caller's own indicator such as skeleton rows. Under reduced motion the spinner stands still. [Components](../../docs/admin/components.md) owns which loads use it and its delay.
 
 ### Value Text
 
@@ -741,7 +741,7 @@ The shared Loading shows a 16px spinner beside Quiet Grey text, or the caller's 
 - **Masked text:** the masked form, 16 bullets by default, a server's form such as `138****5678`, or the value's visible first and last characters, followed by a 28px ghost eye toggle whose name alone, such as "Show password" or "Hide password", states its action, with no pressed state. A value loaded on reveal shows the spinner and "Loading full value…" beside the toggle; a failure follows on its own line in 14px destructive text with a link-style "Try again" and any error reference. Focus stays on the toggle.
 - **Relative time:** keeps the date style, Quiet Grey with tabular figures: "just now", whole minutes or hours, then calendar days such as "yesterday" and "3 days ago", and only the date from the cutoff (7 days by default). The native tooltip shows the full date and time to the second. The text follows one minute clock that stops while the page is hidden.
 
-Behaviour: [Components](../../docs/admin/application.md#components) and [Headers and value presentation](../../docs/admin/table-ui.md#headers-and-value-presentation).
+Behaviour: [Components](../../docs/admin/components.md) and [Headers and value presentation](../../docs/admin/table-ui.md#headers-and-value-presentation).
 
 ### Timeline
 
@@ -766,11 +766,11 @@ A metric on the shadcn Card, 16px padding with 8px between header and body: a 14
 - **Compact:** small popups, such as navigation search, the column settings groups and permission fields, use `size="compact"` (a registered edit): no media box, a 20px Quiet Grey icon, 24px vertical and 16px side padding, 12px gaps, a 12px description and small 28px actions.
 - **TenonResult:** an operation or page outcome on Empty: a 48px Panel square with the Float shadow holding a 20px icon in its role colour (success, destructive, info or warning; Quiet Grey for 403 and 404), a 20px/600 title, a 14px Quiet Grey description and centred actions 8px apart, with 48px above and 24px below. Each preset (success, error, info, warning, 403, 404) gives its icon and default title, and every part is overridable. On a page the title is the h1. The 403 page adds the error reference, 12px Quiet Grey and selectable, whose labels stay on one line with the start of their value so that only a long request ID breaks; it and the 404 page offer an outline "Go to Home". A missing item, the API's not-found error, uses the 404 preset with the title "This item can't be found", the error reference and one outline action, "Back to {page}" for the page the breadcrumb links above it, or "Go to Home" without one.
 
-Behaviour: [Components](../../docs/admin/application.md#components).
+Behaviour: [Components](../../docs/admin/contracts/tenon-result.md).
 
 ### Icons
 
-Remix Icon (`@remixicon/react`), 16px inside controls. [Components](../../docs/admin/application.md#components) owns its use and licence.
+Remix Icon (`@remixicon/react`), 16px inside controls. [Components](../../docs/admin/components.md) owns its use and licence.
 
 ## Motion
 
@@ -793,7 +793,7 @@ Remix Icon (`@remixicon/react`), 16px inside controls. [Components](../../docs/a
 
 - **Do** route every brand use through `--brand` / `primary` / `ring`, so changing the brand colour has one owner.
 - **Do** choose each style value in this order: a shadcn component with its own props (`size`, `variant`); then a Tailwind scale class, including v4 numeric spacing such as `h-8.5`; then a theme token such as `--radius` or `--float-gap`; and only then an arbitrary value, with its reason stated beside it.
-- **Do** edit `components/ui/` only for a Tenon requirement that applies to every use, and list the edit in the [edit register](../../docs/admin/application.md#components); a need of one page uses props or `className` at the call site.
+- **Do** edit `components/ui/` only for a Tenon requirement that applies to every use, and list the edit in the [edit register](../../docs/admin/ui-primitives.md); a need of one page uses props or `className` at the call site.
 - **Do** follow the [control-height rule](#control-heights), retain 44px coarse-pointer targets, and keep input text at 16px on phones.
 - **Do** use `dvh` for full-height layouts and keep the primary card near the top on narrow screens.
 - **Do** derive any brand graphic from the Tenon mark constants so it follows the mark when it changes.

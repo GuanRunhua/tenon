@@ -6,7 +6,7 @@ import { Button } from "#/components/ui/button.tsx";
 import { FORM_CONTROL_CLASS, Input } from "#/components/ui/input.tsx";
 import { Textarea } from "#/components/ui/textarea.tsx";
 
-// Local edits (see docs/admin/application.md#components): the group and its addons drop the
+// Local edits (see docs/admin/ui-primitives.md): the group and its addons drop the
 // generated `role="group"` and the addon's pointer-only focus shortcut, which fail the local
 // accessibility lint; the group reads the Form's control tokens as Input does (its `0px` padding
 // and `1em` text fallbacks are the generated none and inherited size), and its controls keep their

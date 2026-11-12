@@ -10,7 +10,7 @@ function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
   return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
 }
 
-// Local edit (see docs/admin/application.md#components): a popup can position against a control
+// Local edit (see docs/admin/ui-primitives.md): a popup can position against a control
 // group wider than its trigger through Base UI's public positioner API.
 function PopoverContent({
   className,

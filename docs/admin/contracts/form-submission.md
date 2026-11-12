@@ -1,5 +1,10 @@
 # Form submission contracts
 
+## Public behavior
+
+- TenonForm's semantic submit (Enter or a submit button) and Reset run managed attempts for a managed form. Raw `form.handleSubmit()`/`form.reset()` stay native and run outside the managed lifecycle: a raw submit's failure rejects (its default `reportFailure` rethrows), and neither call clears form-level feedback or retires late continuations. Resolving a managed submit means the attempt ended, not that the write persisted; ACK, success and post-ACK recovery stay with business code; the [form submission module](form-submission.md) owns the managed RPC action key.
+- Workflow business outcomes come from the form submission module: every managed attempt records its own outcome, and a workflow acts on its `submit().result` ([form submission](form-submission.md)). Only `completed` permits success exit; `kept-open`, `failed`, `retired` and `blocked` do not. This is internal ownership, not a second business ACK API.
+
 ## 1. Scope / Trigger
 
 Apply when changing `tenon-form/factories/form-submission.factory.ts`, the managed `onSubmit` wrapper in `createManagedFormOptions`, FormScope `submit()`/`isCurrentSubmission()`, `useTenonFormFeedback(form).submit()`, or a workflow that reads a submission's result: the overlay shell, the editable row owner and TenonStepsForm. [Server feedback](server-feedback.md) owns attempt liveness and failure reporting; [overlay forms](overlay-forms.md) owns when an overlay closes (D-685 to D-689, D-697, D-698).

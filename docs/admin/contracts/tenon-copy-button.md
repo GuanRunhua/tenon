@@ -1,0 +1,3 @@
+# TenonCopyButton
+
+- [TenonCopyButton](../../../apps/admin/src/components/tenon/tenon-copy-button/tenon-copy-button.tsx) is every copy action: icon-only without children, labelled with them. It writes with `navigator.clipboard.writeText`, keeps the copied state for 2 seconds with an unmount-safe timer and announces through a polite region mounted from the start. A refused write shows a selected read-only textarea with a manual-copy hint, after the button or in the caller's `fallbackContainer`; there is no global message. TenonValue and TenonDescriptions `copyable` use the icon-only form; the credential slip and backup codes use the labelled form as the primary action in their bodies.

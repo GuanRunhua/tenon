@@ -1,5 +1,9 @@
 # Field validity contracts
 
+## Public behavior
+
+- Native draft/validation subscriptions depend on stable field stores and native methods, rather than React Form's extended FieldApi wrapper, whose identity changes with metadata. A wrapper change must not retire active editing; native reset (equal values included) and the member's documented retirement events do. A synthesized async submit guard preserves the corresponding sync caller result under `asyncAlways` without invoking that caller again; an explicit caller async callback keeps native precedence. Guard cleanup replaces only its owned failure, preserving later business/native errors.
+
 ## 1. Scope / Trigger
 
 Apply when changing `tenon-form/factories/field-validity.factory.ts`, `hooks/use-field-validity.ts`, the Item's kit-internal `validity` option, or how NumberInput, TimePicker, DatePicker/DateRangePicker, Slider, CheckboxGroup, Cascader, TagInput or Upload join an intrinsic check with the caller's `validators` or write a draft error. Domain rules stay in [temporal inputs](temporal-inputs.md) and [Slider](slider.md); [server feedback](server-feedback.md) owns server issues and the draft probes the scope registry holds (D-693 to D-696, D-703).

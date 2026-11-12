@@ -27,7 +27,7 @@ function SelectValue({ className, ...props }: SelectPrimitive.Value.Props) {
   );
 }
 
-// Local edit (see docs/admin/application.md#components): the trigger reads the Form's control
+// Local edit (see docs/admin/ui-primitives.md): the trigger reads the Form's control
 // tokens as Input does; its `text-sm` becomes the text size token with `text-sm`'s line height.
 function SelectTrigger({
   className,

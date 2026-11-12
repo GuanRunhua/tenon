@@ -2,7 +2,7 @@ import { Input as InputPrimitive } from "@base-ui/react/input";
 import { cn } from "cn";
 import * as React from "react";
 
-// Local edit (see docs/admin/application.md#components): recipe controls read the Form's
+// Local edit (see docs/admin/ui-primitives.md): recipe controls read the Form's
 // `--form-control-*` tokens, which are unset outside a form, so each falls back to its generated
 // value there and a caller's class still replaces it; a `color-mix()` fallback spells out a
 // generated opacity utility, such as `bg-input/30`. This part is shared by every recipe control:

@@ -3,7 +3,7 @@ import * as React from "react";
 
 import { FORM_CONTROL_CLASS } from "#/components/ui/input.tsx";
 
-// Local edit (see docs/admin/application.md#components): reads the Form's control tokens as Input does.
+// Local edit (see docs/admin/ui-primitives.md): reads the Form's control tokens as Input does.
 function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
   return (
     <textarea

@@ -1,8 +1,27 @@
 # Slider ownership and lifecycle contracts
 
+## Public behavior
+
+[TenonSlider](../../../apps/admin/src/components/tenon/tenon-slider/tenon-slider.tsx) is a controlled standalone numeric control, usable without Form. Required `value` and `onValueChange` take a number, or an exact two-number tuple with `range`. It accepts readonly range values and writes a complete mutable tuple. Give a scalar an accessible name and a range distinct `thumbLabels`. Shared options are finite linear `min`/`max`/positive uniform `step` (defaults 0/100/1), sparse display-only `marks` and `formatValue(number): string`. The span must align with the step, including ordinary decimals. Bounds fail explicitly; external values stay unchanged, and the persistent readout shows their raw/formatted value even when native geometry projects them into the track. No uncontrolled/defaultValue, nullable editing, nonlinear scale, extra thumbs or size variant is provided.
+
+`form.Slider` (`TenonFormSlider`) binds a writable ordinary number or exact numeric tuple name; `range` is required for tuples, including readonly tuples. Literal/branded numbers, nullable/optional values, variable arrays and unsafe dynamic-name unions are rejected. Field validators/listeners and `onValueCommitted` retain the complete model's native inference. The field owns value, name, modes and associations; callers do not override its value or native Root props.
+
+```tsx
+type Model = { amount: number; budget: [number, number] };
+const defaults: Model = { amount: 40, budget: [30, 70] };
+const form = useTenonForm({ defaultValues: defaults });
+<form.Slider name="amount" label="Amount" step={5} />;
+<form.Slider name="budget" label="Budget" range
+  thumbLabels={["Minimum budget", "Maximum budget"]} />;
+```
+
+The Form composite retains its association/measurement marker but clears the generic text-input border, background and block padding, so its first band starts at the label alignment origin. Native `center` alignment places endpoint centres on the track ends and keeps valid thumbs positioned while an inactive Steps panel has zero width; it does not wait for measured inset geometry. Both endpoints remain one blur boundary and share field descriptions/errors on their actual native range inputs. Label clicks and error routing focus a thumb. Endpoints cannot cross or push each other; equality is valid. At equality native direct selection targets the upper endpoint: use the keyboard, or move the upper endpoint first, to separate the lower one. Current values stay visible and the active thumb shows a bubble; one formatter serves both and the Form read-only view. Read-only retains historical anomalies while waiving only Slider-owned domain rejection; business validators still run. Hidden and disabled fields retain registration/validation.
+
+`onValueCommitted` reports actual applied values once for a normal changed drag release or each effective key change. Refused/no-op, cancelled, externally replaced and retired operations do not complete or roll back. Standalone external replacement starts when `value` props commit (D-539); queued parent requests follow React ordering, and a later equal prop cannot retroactively accept a refused proposal. Acceptance is observed during the caller's synchronous change callback, so defer expensive unrelated work outside it. The Form adapter reads native ownership and workflow eligibility live; overlay pending keeps enabled presentation and thumb focus while rejecting all edits, and Steps pending disables its controls. Every owned semantic Reset retires a gesture even at equal values. A completely indistinguishable direct native `form.reset()` retains the family's existing observability limit. Server endpoint paths such as `budget.1` stay at form level unless `errorFields` maps the semantic code to `budget`; editing either endpoint retires that mapped issue. `/demo/forms#slider` shows ordinary controlled use outside Form beside bound values, presentation states and validation/Reset.
+
 ## 1. Scope / Trigger
 
-Apply when changing standalone TenonSlider, the bound TenonFormSlider, numeric-domain helpers or their completion/reset/lock integration. [Slider](../../../docs/admin/application.md#slider) owns the public API and behavior; [Tenon Forms](../../../apps/admin/DESIGN.md#tenon-forms) owns presentation.
+Apply when changing standalone TenonSlider, the bound TenonFormSlider, numeric-domain helpers or their completion/reset/lock integration. [Slider](#public-behavior) owns the public API and behavior; [Tenon Forms](../../../apps/admin/DESIGN.md#tenon-forms) owns presentation.
 
 ## 2. Signatures
 

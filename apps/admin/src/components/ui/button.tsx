@@ -2,7 +2,7 @@ import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
-// Local edit (see docs/admin/application.md#components): a button's height, minimum height and
+// Local edit (see docs/admin/ui-primitives.md): a button's height, minimum height and
 // minimum width read its own `--button-*` tokens, which also raise the shared coarse-pointer floor in
 // `styles.css`. A `data-form-action` button inside a form sets them from the field height, as Input
 // does, and a form accessory sets them itself; elsewhere they are unset and each size falls back

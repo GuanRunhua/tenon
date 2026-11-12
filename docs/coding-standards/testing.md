@@ -54,7 +54,7 @@
 - After a change to a stylesheet or a test setup file, run the whole Admin browser project (`--project browser`). The browser project loads `src/styles.css` as a setup file, outside any test's imports, so `--changed` selects no Admin test.
 - Match other checks to the change: scoped lint/format, affected workspace type checks when types or interfaces change, and targeted Ego checks for actual UI behavior. Documentation-only edits need formatting, link and consistency checks rather than runtime tests. A progress reply or completed refinement within an ongoing task is not task closeout.
 - Keep test commands for the same task sequential so separate runner processes do not multiply the worker limit.
-- Intermediate commits run the affected checks; root `pnpm check` runs once at task closeout and again before push or merge when code changed since. It includes the full test suite, so run it after focused checks pass. Reuse a successful gate for the same code state. If the gate fails, diagnose and fix with selected checks before repeating it.
+- Intermediate commits run the affected checks; root `pnpm check` runs once at task closeout and again before push or merge when code changed since. A change limited to documentation and code comments closes out with root `pnpm lint`, which includes the document link check, and `pnpm format:check` instead. The root check includes the full test suite, so run it after focused checks pass. Reuse a successful gate for the same code state. If the gate fails, diagnose and fix with selected checks before repeating it.
 
 ## Completion
 
