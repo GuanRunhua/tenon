@@ -9,6 +9,7 @@ import { z } from "zod";
 import type {
   AuditAction,
   AuditLog,
+  EmailMessage,
   FilterField,
   ValueType,
   SearchConfig,
@@ -82,8 +83,9 @@ assert.deepEqual(permissions.PERMISSIONS, [
   "user.resetPassword",
   "role.read",
   "auditLog.read",
+  "email.read",
 ]);
-assert.equal(new Set(permissions.PERMISSIONS).size, 8);
+assert.equal(new Set(permissions.PERMISSIONS).size, 9);
 assert.deepEqual(schemas.USER_STATUSES, Object.values(schemas.USER_STATUS));
 assert.equal(
   permissions.hasPermission(
@@ -136,6 +138,7 @@ type _Authorization = Assert<
     | "user.resetPassword"
     | "role.read"
     | "auditLog.read"
+    | "email.read"
     | "none"
     | "super-admin"
   >
@@ -831,6 +834,20 @@ function checkPackedAuditLogMode() {
   void offsetRequest;
 }
 void checkPackedAuditLogMode;
+
+// The email delivery log pages by cursor only, behind its own permission.
+assert.deepEqual(policies.EMAIL_POLICIES.listMessages, {
+  authorization: permissions.PERMISSION.EMAIL.READ,
+});
+assert.equal(contracts.emailMessageSearchConfig.cursorInput.safeParse({}).success, false);
+assert.deepEqual(contracts.emailMessageSearchConfig.search, ["recipient"]);
+type _EmailListMode = Assert<Equal<Inputs["email"]["listMessages"]["pagination"], "cursor">>;
+type _EmailListItems = Assert<
+  Equal<Outputs["email"]["listMessages"]["items"][number], EmailMessage>
+>;
+type _EmailPolicyKey = Assert<
+  Equal<typeof policies.EMAIL_POLICIES.listMessages.authorization, "email.read">
+>;
 
 assert.equal(contracts.AUDIT_ACTIONS.at(-1), "user.sendWelcomeEmail");
 assert.equal(schemas.SECURITY_ACTIVITY_ACTIONS.includes("user.addAuthenticator"), true);

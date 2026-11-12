@@ -115,14 +115,14 @@ it("does not take a dirty Form or actual modal/owned popup focus, and filters pe
 
 it("closes selecting the current page and gives a useful current h1 focus even when Router navigation is a noop", async () => {
   const fixture = await mountFrame();
-  await fixture.router.navigate({ href: "/users" });
+  await fixture.router.navigate({ href: "/system/users" });
   const locationKey = fixture.router.state.resolvedLocation?.state.__TSR_key;
   await userEvent.keyboard("{Control>}k{/Control}");
   await userEvent.fill(search, "Users");
   await expect.poll(() => options()).toHaveLength(2);
   await userEvent.keyboard("{Enter}");
   await expect.poll(searchIsOpen).toBe(false);
-  expect(fixture.router.state.resolvedLocation?.pathname).toBe("/users");
+  expect(fixture.router.state.resolvedLocation?.pathname).toBe("/system/users");
   expect(fixture.router.state.resolvedLocation?.state.__TSR_key).toBe(locationKey);
   await expect
     .poll(() => document.activeElement)
@@ -274,14 +274,14 @@ it("marks stored and live drafts with a decorative dot before the title in every
   const live = required(store.getState().registerDraftForm("form"), "the live draft");
   live.setLive(true);
   // A stored draft, kept with the Roles tab after its page was left.
-  await fixture.router.navigate({ href: "/roles" });
+  await fixture.router.navigate({ href: "/system/roles" });
   await expect
-    .poll(() => fixture.container.querySelector('[data-page-tab="/roles"]'))
+    .poll(() => fixture.container.querySelector('[data-page-tab="/system/roles"]'))
     .not.toBeNull();
   const stored = required(store.getState().registerDraftForm("form"), "the stored draft");
   stored.put({ fields: new Map([["name", "Roles draft"]]) });
   stored.unregister();
-  expect(stored.path).toBe("/roles");
+  expect(stored.path).toBe("/system/roles");
   function dot(path: string) {
     return fixture.container.querySelector(`[data-page-tab="${path}"] [data-tab-draft]`);
   }
@@ -290,8 +290,8 @@ it("marks stored and live drafts with a decorative dot before the title in every
   for (const tabStyle of styles) {
     await fixture.setLayout({ tabStyle });
     for (const [path, title] of [
-      ["/users", "Users"],
-      ["/roles", "System"],
+      ["/system/users", "Users"],
+      ["/system/roles", "System"],
     ] as const) {
       await expect.poll(() => dot(path) !== null).toBe(true);
       const mark = dot(path);
@@ -303,6 +303,6 @@ it("marks stored and live drafts with a decorative dot before the title in every
     expect(dot("/")).toBeNull();
   }
   live.setLive(false);
-  await expect.poll(() => dot("/users")).toBeNull();
-  expect(dot("/roles")).not.toBeNull();
+  await expect.poll(() => dot("/system/users")).toBeNull();
+  expect(dot("/system/roles")).not.toBeNull();
 });

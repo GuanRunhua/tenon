@@ -10,6 +10,7 @@ it("exports module policies and permissions without loading a transport runtime"
   expect(Object.keys(policies).sort()).toStrictEqual([
     "ACCOUNT_POLICIES",
     "AUDIT_LOG_POLICIES",
+    "EMAIL_POLICIES",
     "ROLE_POLICIES",
     "USER_POLICIES",
     "accessPolicySchema",
@@ -27,5 +28,8 @@ it("exports module policies and permissions without loading a transport runtime"
   });
   expect(policies.AUDIT_LOG_POLICIES).toStrictEqual({
     list: { authorization: permissions.PERMISSION.AUDIT_LOG.READ },
+  });
+  expect(policies.EMAIL_POLICIES).toStrictEqual({
+    listMessages: { authorization: permissions.PERMISSION.EMAIL.READ },
   });
 });

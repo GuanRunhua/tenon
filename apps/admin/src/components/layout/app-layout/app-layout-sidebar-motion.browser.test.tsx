@@ -99,8 +99,8 @@ it("moves the sidebar's parts on one timing and keeps icons in place", async () 
   await mountFrame();
   await setReducedMotion("no-preference");
   const iconOffset = () =>
-    required(link("/users").querySelector("svg"), "the Users icon").getBoundingClientRect().left -
-    sidebar().getBoundingClientRect().left;
+    required(link("/system/users").querySelector("svg"), "the Users icon").getBoundingClientRect()
+      .left - sidebar().getBoundingClientRect().left;
   const expanded = iconOffset();
   // The expanded menu draws no separators, in forced colours too: there is no border to force.
   expect(separators()).toStrictEqual([
@@ -213,16 +213,16 @@ it("glides one hover surface between rows for a mouse and hides it while the sid
       .getAnimations()
       .filter((animation) => !(animation instanceof CSSTransition));
 
-  await userEvent.hover(link("/users"));
+  await userEvent.hover(link("/system/users"));
   await expect.element(surface()).toHaveAttribute("data-shown");
   expect(glides()).toHaveLength(0);
-  await userEvent.hover(link("/roles"));
+  await userEvent.hover(link("/system/roles"));
   await expect.poll(() => glides().length).toBeGreaterThan(0);
 
   // Leaving mid-glide stops the surface where it is while it fades.
   await expect.poll(() => glides().length).toBe(0);
-  pointer("pointerover", link("/users"));
-  const target = link("/users").getBoundingClientRect().top;
+  pointer("pointerover", link("/system/users"));
+  const target = link("/system/users").getBoundingClientRect().top;
   await expect.poll(() => glides().length).toBeGreaterThan(0);
   pointer("pointerleave", nav());
   expect(glides()).toHaveLength(0);
@@ -230,11 +230,11 @@ it("glides one hover surface between rows for a mouse and hides it while the sid
   expect(Math.abs(surface().getBoundingClientRect().top - target)).toBeGreaterThan(1);
 
   // Touch never shows it.
-  pointer("pointerover", link("/users"), "touch");
+  pointer("pointerover", link("/system/users"), "touch");
   expect(surface().hasAttribute("data-shown")).toBe(false);
 
   // A collapse moves the rows under it, so it hides.
-  await userEvent.hover(link("/users"));
+  await userEvent.hover(link("/system/users"));
   await expect.element(surface()).toHaveAttribute("data-shown");
   await toggleSidebar();
   await expect.element(surface()).not.toHaveAttribute("data-shown");
@@ -242,8 +242,8 @@ it("glides one hover surface between rows for a mouse and hides it while the sid
   // Reduced motion places it without gliding.
   await toggleSidebar();
   await setReducedMotion("reduce");
-  await userEvent.hover(link("/users"));
-  await userEvent.hover(link("/roles"));
+  await userEvent.hover(link("/system/users"));
+  await userEvent.hover(link("/system/roles"));
   await expect.element(surface()).toHaveAttribute("data-shown");
   expect(glides()).toHaveLength(0);
 });

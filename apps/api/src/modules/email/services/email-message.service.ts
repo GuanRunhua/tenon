@@ -1,8 +1,8 @@
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, eq, exists, or, sql } from "drizzle-orm";
 
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { users } from "#/infra/db/schema/auth.table.ts";
-import { emailMessages } from "#/infra/db/schema/email.table.ts";
+import { emailEvents, emailMessages } from "#/infra/db/schema/email.table.ts";
 
 type NewEmailMessage = Omit<
   typeof emailMessages.$inferInsert,
@@ -70,10 +70,23 @@ export async function finishEmailMessage(
     .where(eq(emailMessages.id, id));
 }
 
-// Replays need only the original delivery outcome, never the message content or a new send.
+// Replays need only the original delivery outcome, never the message content or a new send. Any
+// delivery event proves the provider accepted the message, whatever the sender managed to record.
 export async function getEmailMessageOutcome(db: DbExecutor, idempotencyKey: string) {
+  // Built as a query: columns written straight into a selected `sql` lose their table names.
+  const hasEvent = exists(
+    db
+      .select({ one: sql`1` })
+      .from(emailEvents)
+      .where(eq(emailEvents.emailMessageId, emailMessages.id)),
+  );
   const [outcome] = await db
-    .select({ status: emailMessages.status, failureKind: emailMessages.failureKind })
+    .select({
+      status: sql<
+        typeof emailMessages.$inferSelect.status
+      >`case when ${hasEvent} then 'sent' else ${emailMessages.status} end`,
+      failureKind: emailMessages.failureKind,
+    })
     .from(emailMessages)
     .where(eq(emailMessages.idempotencyKey, idempotencyKey));
   return outcome;

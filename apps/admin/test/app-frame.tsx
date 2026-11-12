@@ -298,7 +298,7 @@ export async function mountFrame(
   });
   const users = createRoute({
     getParentRoute: () => app,
-    path: "users",
+    path: "system/users",
     component: ExamplePage,
     staticData: {
       title: "navigation.users",
@@ -307,7 +307,7 @@ export async function mountFrame(
   });
   const roles = createRoute({
     getParentRoute: () => app,
-    path: "roles",
+    path: "system/roles",
     loader: () => {
       loadedRoles();
     },
@@ -374,7 +374,7 @@ export async function mountFrame(
         settings.addChildren([overview, detail]),
       ]),
     ]),
-    history: createMemoryHistory({ initialEntries: ["/users?q=retained"] }),
+    history: createMemoryHistory({ initialEntries: ["/system/users?q=retained"] }),
     context: { queryClient, i18n },
     scrollRestoration: true,
     // Router keeps one module-wide offset cache; the mount prefix keeps tests from sharing it while

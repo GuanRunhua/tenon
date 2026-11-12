@@ -51,9 +51,11 @@ For the first send after commit, the request key and actor/procedure reach the e
 
 | Stored email outcome | Welcome replay | Reset replay when email was requested |
 | --- | --- | --- |
-| `sent` | Success ACK | `{ userId, passwordResetEmail: "sent" }` |
-| `failed` | `EMAIL_DELIVERY_FAILED` with stored failure kind | `{ userId, passwordResetEmail: "failed" }` |
-| `sending` or absent | `EMAIL_OUTCOME_UNCONFIRMED` (409) | `EMAIL_OUTCOME_UNCONFIRMED` (409) |
+| `sent`, or any record with a delivery event | Success ACK | `{ userId, passwordResetEmail: "sent" }` |
+| `failed` without a delivery event | `EMAIL_DELIVERY_FAILED` with stored failure kind | `{ userId, passwordResetEmail: "failed" }` |
+| `sending` without a delivery event, or absent | `EMAIL_OUTCOME_UNCONFIRMED` (409) | `EMAIL_OUTCOME_UNCONFIRMED` (409) |
+
+A [delivery event](../../CONTEXT.md) stored from the provider's webhook proves the provider accepted the message, so a `sending` or `failed` record that has one replays as `sent` (D-742, D-750). `getEmailMessageOutcome` reads the events in the same query; webhooks never change the stored status.
 
 A reset without email requested replays `{ userId }` without reading email records. A missing row or `sending` is unconfirmed, not proof of active work: sending can succeed while outcome recording fails. The nullable `email_messages.failure_kind` is checked once when welcome replay constructs error data with `TENON_ERRORS.EMAIL_DELIVERY_FAILED.data.parse({ kind })`. Its writer supplies a kind for `failed`; an invalid stored pairing raises an internal error rather than being cast or reported as unconfirmed. This accepted implementation ruling changes no table schema.
 
@@ -75,7 +77,7 @@ The accepted hook implementation keeps locale/preferences' one-argument API and 
 - The immediate actor FK takes `FOR KEY SHARE` on `users`. Two distinct keyed writes by one actor that then take `FOR UPDATE` on that same actor row can deadlock if both claims precede either stronger lock. Own profile writes, self-targeted management operations and keyed concurrent first-password completion can reach it; preference writes lock `user_preferences` instead. PostgreSQL aborts one transaction after about one second; its claim rolls back and it can be retried. The owner accepted this narrow interleaving without a deferrable FK or lock-mode change. `FOR NO KEY UPDATE` could avoid that upgrade conflict but would also let concurrent session inserts pass during revocation; the step-3 ruling retained the existing lock for that reason. Any change must preserve revocation ordering.
 - An optional write sent without a key runs unprotected. Request idempotency does not prevent a different action from overwriting a newer value.
 - Records replay while present, with no expiry check on reads. Retention guarantees at least 24 hours; deletion belongs to future background-job work. Email outcome rows must outlive all request records that depend on them. After cleanup a reused key runs again; a reset can invalidate an old link while a retained email key skips delivery, so that is not a reliable recovery path.
-- A process dying after commit and before sending can leave no email row or a `sending` row. Replay returns 409 until the outcome becomes known or the administrator starts a new action. Crash recovery belongs to the background-job work; replay never resumes the send.
+- A process dying after commit and before sending can leave no email row or a `sending` row. Replay returns 409 until a delivery event arrives or the administrator starts a new action. Such a row is not recovered and replay never resumes the send (D-740).
 
 ## Required checks
 

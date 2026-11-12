@@ -18,8 +18,8 @@ import { defineTableConfig } from "#/components/tenon/tenon-table/factories/tabl
 import type { TableSearchController } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
 import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
-import { UserTable } from "#/routes/_app/users/-components/user-table/user-table.tsx";
-import { Route } from "#/routes/_app/users/index.tsx";
+import { UserTable } from "#/routes/_app/system/users/-components/user-table/user-table.tsx";
+import { Route } from "#/routes/_app/system/users/index.tsx";
 import { userSearchConfig } from "@tenon/contracts";
 import { defineAbilityFor } from "@tenon/contracts/permissions";
 import type { Permission } from "@tenon/contracts/permissions";
@@ -99,13 +99,13 @@ export async function renderUserTable(
   });
   const users = createRoute({
     getParentRoute: () => app,
-    path: "users",
+    path: "system/users",
     validateSearch: Route.options.validateSearch,
     component: PageView,
   });
   const router = createRouter({
     routeTree: rootRoute.addChildren([app.addChildren([users])]),
-    history: createMemoryHistory({ initialEntries: ["/users"] }),
+    history: createMemoryHistory({ initialEntries: ["/system/users"] }),
   });
   await router.load();
   screen = await render(
@@ -191,18 +191,18 @@ export async function renderUsersPage(permissions: readonly Permission[]) {
   });
   const users = createRoute({
     getParentRoute: () => app,
-    path: "users",
+    path: "system/users",
     validateSearch: Route.options.validateSearch,
     component: UsersPage,
   });
   const auditLogs = createRoute({
     getParentRoute: () => app,
-    path: "audit-logs",
+    path: "system/logs/audit",
     component: () => <p>Operation log page</p>,
   });
   const router = createRouter({
     routeTree: rootRoute.addChildren([app.addChildren([users, auditLogs])]),
-    history: createMemoryHistory({ initialEntries: ["/users"] }),
+    history: createMemoryHistory({ initialEntries: ["/system/users"] }),
   });
   await router.load();
   screen = await render(

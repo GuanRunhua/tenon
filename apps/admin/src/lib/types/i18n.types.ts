@@ -5,6 +5,7 @@ import type enAuditLog from "#/locales/en/audit-log.json";
 import type enAuth from "#/locales/en/auth.json";
 import type enCommon from "#/locales/en/common.json";
 import type enDemo from "#/locales/en/demo.json";
+import type enEmail from "#/locales/en/email.json";
 import type enRole from "#/locales/en/role.json";
 import type enUser from "#/locales/en/user.json";
 
@@ -18,6 +19,7 @@ declare module "i18next" {
       user: typeof enUser;
       role: typeof enRole;
       "audit-log": typeof enAuditLog;
+      email: typeof enEmail;
       demo: typeof enDemo;
     };
     strictKeyChecks: true;

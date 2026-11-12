@@ -107,7 +107,8 @@
     "viewRestore": "查看并恢复该用户",
     "setRoles": "已更新{{name}}的角色",
     "sendWelcomeEmail": "已向{{name}}发送欢迎邮件",
-    "revokeSessions": "已在所有设备上登出 {{name}}"
+    "revokeSessions": "已在所有设备上登出 {{name}}",
+    "emailSlow": "邮件服务响应较慢，正在重试…"
   },
   "twoFactor": {
     "enabled": "已启用",

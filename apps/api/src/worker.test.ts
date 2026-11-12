@@ -13,7 +13,13 @@ import { afterAll, beforeAll, expect, test, vi } from "vite-plus/test";
 import { rateLimits, users } from "#/infra/db/schema/auth.table.ts";
 import { AUTH_RESPONSE_CASES, readAuthResponse } from "#test/auth-observation.ts";
 import { buildArtifact, readWorkerModules } from "#test/build.ts";
+import { createEmailMessage } from "#test/email-message.ts";
 import { registerPasskey, requestPasskeyAuth, signInWithPasskey } from "#test/passkey.ts";
+import {
+  createResendEvent,
+  RESEND_WEBHOOK_SECRET,
+  signResendWebhook,
+} from "#test/resend-webhook.ts";
 import {
   createAuthRequest,
   createRpcClient,
@@ -1220,4 +1226,66 @@ test("the real Worker bundle loads the passkey stack, registers a passkey and si
     { action: "user.addPasskey", outcome: "success", details: { passkeyName: "Worker passkey" } },
     { action: "user.signIn", outcome: "success", details: {} },
   ]);
+});
+
+test("the real Worker bundle verifies a Resend webhook signature and stores the delivery event", async () => {
+  if (!bundleDirectory) {
+    throw new Error("Worker bundle is unavailable");
+  }
+  const logs: WorkerdStructuredLog[] = [];
+  const { DATABASE_URL, ...bindings } = runtime.config;
+  const webhookWorker = new Miniflare(
+    convertV4MiniflareOptions({
+      rootPath: join(bundleDirectory, "worker"),
+      host: "127.0.0.1",
+      port: 0,
+      modules: await readWorkerModules(join(bundleDirectory, "worker")),
+      compatibilityDate: "2026-10-01",
+      compatibilityFlags: ["nodejs_compat"],
+      hyperdrives: { HYPERDRIVE: DATABASE_URL },
+      bindings: {
+        ...bindings,
+        EMAIL_PROVIDER: "resend",
+        RESEND_API_KEY: "re_test",
+        EMAIL_FROM: "test@example.test",
+        RESEND_WEBHOOK_SECRET,
+      },
+      handleStructuredLogs: (log) => logs.push(log),
+    }),
+  );
+  try {
+    await webhookWorker.ready;
+    const message = await createEmailMessage(runtime.db);
+    const body = createResendEvent("email.bounced", {
+      tags: { email_message_id: message.id },
+      bounce: { type: "Permanent", subType: "General", message: "Mailbox does not exist" },
+    });
+    const send = async (headers: Headers) => {
+      const response = await webhookWorker.dispatchFetch(`${TEST_ORIGIN}/api/webhooks/resend`, {
+        method: "POST",
+        headers: [...headers],
+        body,
+      });
+      await response.arrayBuffer();
+      return response.status;
+    };
+    expect(await send(signResendWebhook(`${body} `))).toBe(400);
+    expect(await send(signResendWebhook(body))).toBe(200);
+    expect(
+      await runtime.db.query.emailEvents.findMany({
+        columns: { type: true, reasonType: true, reasonSubType: true, reason: true },
+        where: { emailMessageId: message.id },
+      }),
+    ).toStrictEqual([
+      {
+        type: "bounced",
+        reasonType: "Permanent",
+        reasonSubType: "General",
+        reason: "Mailbox does not exist",
+      },
+    ]);
+    expect(logs.filter((log) => log.level === "error")).toStrictEqual([]);
+  } finally {
+    await webhookWorker.dispose();
+  }
 });

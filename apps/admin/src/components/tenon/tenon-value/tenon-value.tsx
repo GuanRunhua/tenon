@@ -39,6 +39,7 @@ type TenonValueProps<TData> = {
 
 const TONE_CLASSES = {
   neutral: undefined,
+  info: "bg-info-soft text-info",
   positive: "bg-success-soft text-success",
   warning: "bg-warning/10 text-warning dark:bg-warning/20",
   danger: "bg-destructive/10 text-destructive dark:bg-destructive/20",

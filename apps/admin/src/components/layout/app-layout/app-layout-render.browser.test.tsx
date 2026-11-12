@@ -52,7 +52,7 @@ it("re-renders no page part when the sidebar toggles, the window resizes within 
 
   const before = fixture.renders();
   const roles = required(
-    document.querySelector<HTMLElement>('[data-slot="sidebar"] a[href="/roles"]'),
+    document.querySelector<HTMLElement>('[data-slot="sidebar"] a[href="/system/roles"]'),
     "Roles link",
   );
   await userEvent.hover(roles);
@@ -68,8 +68,8 @@ it("keeps the frame value when a navigation changes only the search", async () =
   await fixture.router.navigate({ to: ".", search: { q: "frame" } });
   // The layout records the page's new address once it has rendered it, frame readers included.
   const store = fixture.tabs();
-  const usersHref = () => store.getState().tabs.find((tab) => tab.path === "/users")?.href;
-  await expect.poll(usersHref).toBe("/users?q=frame");
+  const usersHref = () => store.getState().tabs.find((tab) => tab.path === "/system/users")?.href;
+  await expect.poll(usersHref).toBe("/system/users?q=frame");
   const after = fixture.frame();
   const changed = Object.keys(after).filter(
     (key) => Reflect.get(after, key) !== Reflect.get(before, key),

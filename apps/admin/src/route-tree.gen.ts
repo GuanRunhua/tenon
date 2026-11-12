@@ -18,18 +18,20 @@ import { Route as GuestPasswordSetupRouteImport } from './routes/_guest/password
 import { Route as GuestResetPasswordRouteImport } from './routes/_guest/reset-password.tsx'
 import { Route as GuestSignInRouteImport } from './routes/_guest/sign-in.tsx'
 import { Route as AppAccountIndexRouteImport } from './routes/_app/account/index.tsx'
-import { Route as AppAuditLogsIndexRouteImport } from './routes/_app/audit-logs/index.tsx'
 import { Route as AppDemoDisplayRouteImport } from './routes/_app/demo/display.tsx'
 import { Route as AppDemoFormsRouteImport } from './routes/_app/demo/forms.tsx'
 import { Route as AppDemoInsightsRouteImport } from './routes/_app/demo/insights.tsx'
 import { Route as AppDemoTableRouteImport } from './routes/_app/demo/table.tsx'
 import { Route as AppDemoTemplatesRouteRouteImport } from './routes/_app/demo/templates/route.tsx'
 import { Route as AppDemoTreeRouteImport } from './routes/_app/demo/tree.tsx'
-import { Route as AppRolesIndexRouteImport } from './routes/_app/roles/index.tsx'
-import { Route as AppUsersIndexRouteImport } from './routes/_app/users/index.tsx'
+import { Route as AppSystemLogsRouteRouteImport } from './routes/_app/system/logs/route.tsx'
 import { Route as AppDemoTemplatesDetailRouteImport } from './routes/_app/demo/templates/detail.tsx'
 import { Route as AppDemoTemplatesSettingsRouteImport } from './routes/_app/demo/templates/settings.tsx'
 import { Route as AppDemoTemplatesWizardRouteImport } from './routes/_app/demo/templates/wizard.tsx'
+import { Route as AppSystemRolesIndexRouteImport } from './routes/_app/system/roles/index.tsx'
+import { Route as AppSystemUsersIndexRouteImport } from './routes/_app/system/users/index.tsx'
+import { Route as AppSystemLogsAuditIndexRouteImport } from './routes/_app/system/logs/audit/index.tsx'
+import { Route as AppSystemLogsEmailDeliveryIndexRouteImport } from './routes/_app/system/logs/email-delivery/index.tsx'
 
 const AppRouteRoute = AppRouteRouteImport.update({
   id: '/_app',
@@ -74,11 +76,6 @@ const AppAccountIndexRoute = AppAccountIndexRouteImport.update({
   path: '/account/',
   getParentRoute: () => AppRouteRoute,
 } as any)
-const AppAuditLogsIndexRoute = AppAuditLogsIndexRouteImport.update({
-  id: '/audit-logs/',
-  path: '/audit-logs/',
-  getParentRoute: () => AppRouteRoute,
-} as any)
 const AppDemoDisplayRoute = AppDemoDisplayRouteImport.update({
   id: '/demo/display',
   path: '/demo/display',
@@ -109,14 +106,9 @@ const AppDemoTreeRoute = AppDemoTreeRouteImport.update({
   path: '/demo/tree',
   getParentRoute: () => AppRouteRoute,
 } as any)
-const AppRolesIndexRoute = AppRolesIndexRouteImport.update({
-  id: '/roles/',
-  path: '/roles/',
-  getParentRoute: () => AppRouteRoute,
-} as any)
-const AppUsersIndexRoute = AppUsersIndexRouteImport.update({
-  id: '/users/',
-  path: '/users/',
+const AppSystemLogsRouteRoute = AppSystemLogsRouteRouteImport.update({
+  id: '/system/logs',
+  path: '/system/logs',
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AppDemoTemplatesDetailRoute = AppDemoTemplatesDetailRouteImport.update({
@@ -135,6 +127,27 @@ const AppDemoTemplatesWizardRoute = AppDemoTemplatesWizardRouteImport.update({
   path: '/wizard',
   getParentRoute: () => AppDemoTemplatesRouteRoute,
 } as any)
+const AppSystemRolesIndexRoute = AppSystemRolesIndexRouteImport.update({
+  id: '/system/roles/',
+  path: '/system/roles/',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppSystemUsersIndexRoute = AppSystemUsersIndexRouteImport.update({
+  id: '/system/users/',
+  path: '/system/users/',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppSystemLogsAuditIndexRoute = AppSystemLogsAuditIndexRouteImport.update({
+  id: '/audit/',
+  path: '/audit/',
+  getParentRoute: () => AppSystemLogsRouteRoute,
+} as any)
+const AppSystemLogsEmailDeliveryIndexRoute =
+  AppSystemLogsEmailDeliveryIndexRouteImport.update({
+    id: '/email-delivery/',
+    path: '/email-delivery/',
+    getParentRoute: () => AppSystemLogsRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -144,18 +157,20 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof GuestResetPasswordRoute
   '/sign-in': typeof GuestSignInRoute
   '/demo/templates': typeof AppDemoTemplatesRouteRouteWithChildren
+  '/system/logs': typeof AppSystemLogsRouteRouteWithChildren
   '/demo/display': typeof AppDemoDisplayRoute
   '/demo/forms': typeof AppDemoFormsRoute
   '/demo/insights': typeof AppDemoInsightsRoute
   '/demo/table': typeof AppDemoTableRoute
   '/demo/tree': typeof AppDemoTreeRoute
   '/account/': typeof AppAccountIndexRoute
-  '/audit-logs/': typeof AppAuditLogsIndexRoute
-  '/roles/': typeof AppRolesIndexRoute
-  '/users/': typeof AppUsersIndexRoute
   '/demo/templates/detail': typeof AppDemoTemplatesDetailRoute
   '/demo/templates/settings': typeof AppDemoTemplatesSettingsRoute
   '/demo/templates/wizard': typeof AppDemoTemplatesWizardRoute
+  '/system/roles/': typeof AppSystemRolesIndexRoute
+  '/system/users/': typeof AppSystemUsersIndexRoute
+  '/system/logs/audit/': typeof AppSystemLogsAuditIndexRoute
+  '/system/logs/email-delivery/': typeof AppSystemLogsEmailDeliveryIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
@@ -165,18 +180,20 @@ export interface FileRoutesByTo {
   '/reset-password': typeof GuestResetPasswordRoute
   '/sign-in': typeof GuestSignInRoute
   '/demo/templates': typeof AppDemoTemplatesRouteRouteWithChildren
+  '/system/logs': typeof AppSystemLogsRouteRouteWithChildren
   '/demo/display': typeof AppDemoDisplayRoute
   '/demo/forms': typeof AppDemoFormsRoute
   '/demo/insights': typeof AppDemoInsightsRoute
   '/demo/table': typeof AppDemoTableRoute
   '/demo/tree': typeof AppDemoTreeRoute
   '/account': typeof AppAccountIndexRoute
-  '/audit-logs': typeof AppAuditLogsIndexRoute
-  '/roles': typeof AppRolesIndexRoute
-  '/users': typeof AppUsersIndexRoute
   '/demo/templates/detail': typeof AppDemoTemplatesDetailRoute
   '/demo/templates/settings': typeof AppDemoTemplatesSettingsRoute
   '/demo/templates/wizard': typeof AppDemoTemplatesWizardRoute
+  '/system/roles': typeof AppSystemRolesIndexRoute
+  '/system/users': typeof AppSystemUsersIndexRoute
+  '/system/logs/audit': typeof AppSystemLogsAuditIndexRoute
+  '/system/logs/email-delivery': typeof AppSystemLogsEmailDeliveryIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -189,18 +206,20 @@ export interface FileRoutesById {
   '/_guest/sign-in': typeof GuestSignInRoute
   '/_app/': typeof AppIndexRoute
   '/_app/demo/templates': typeof AppDemoTemplatesRouteRouteWithChildren
+  '/_app/system/logs': typeof AppSystemLogsRouteRouteWithChildren
   '/_app/demo/display': typeof AppDemoDisplayRoute
   '/_app/demo/forms': typeof AppDemoFormsRoute
   '/_app/demo/insights': typeof AppDemoInsightsRoute
   '/_app/demo/table': typeof AppDemoTableRoute
   '/_app/demo/tree': typeof AppDemoTreeRoute
   '/_app/account/': typeof AppAccountIndexRoute
-  '/_app/audit-logs/': typeof AppAuditLogsIndexRoute
-  '/_app/roles/': typeof AppRolesIndexRoute
-  '/_app/users/': typeof AppUsersIndexRoute
   '/_app/demo/templates/detail': typeof AppDemoTemplatesDetailRoute
   '/_app/demo/templates/settings': typeof AppDemoTemplatesSettingsRoute
   '/_app/demo/templates/wizard': typeof AppDemoTemplatesWizardRoute
+  '/_app/system/roles/': typeof AppSystemRolesIndexRoute
+  '/_app/system/users/': typeof AppSystemUsersIndexRoute
+  '/_app/system/logs/audit/': typeof AppSystemLogsAuditIndexRoute
+  '/_app/system/logs/email-delivery/': typeof AppSystemLogsEmailDeliveryIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -212,18 +231,20 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/sign-in'
     | '/demo/templates'
+    | '/system/logs'
     | '/demo/display'
     | '/demo/forms'
     | '/demo/insights'
     | '/demo/table'
     | '/demo/tree'
     | '/account/'
-    | '/audit-logs/'
-    | '/roles/'
-    | '/users/'
     | '/demo/templates/detail'
     | '/demo/templates/settings'
     | '/demo/templates/wizard'
+    | '/system/roles/'
+    | '/system/users/'
+    | '/system/logs/audit/'
+    | '/system/logs/email-delivery/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -233,18 +254,20 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/sign-in'
     | '/demo/templates'
+    | '/system/logs'
     | '/demo/display'
     | '/demo/forms'
     | '/demo/insights'
     | '/demo/table'
     | '/demo/tree'
     | '/account'
-    | '/audit-logs'
-    | '/roles'
-    | '/users'
     | '/demo/templates/detail'
     | '/demo/templates/settings'
     | '/demo/templates/wizard'
+    | '/system/roles'
+    | '/system/users'
+    | '/system/logs/audit'
+    | '/system/logs/email-delivery'
   id:
     | '__root__'
     | '/_app'
@@ -256,18 +279,20 @@ export interface FileRouteTypes {
     | '/_guest/sign-in'
     | '/_app/'
     | '/_app/demo/templates'
+    | '/_app/system/logs'
     | '/_app/demo/display'
     | '/_app/demo/forms'
     | '/_app/demo/insights'
     | '/_app/demo/table'
     | '/_app/demo/tree'
     | '/_app/account/'
-    | '/_app/audit-logs/'
-    | '/_app/roles/'
-    | '/_app/users/'
     | '/_app/demo/templates/detail'
     | '/_app/demo/templates/settings'
     | '/_app/demo/templates/wizard'
+    | '/_app/system/roles/'
+    | '/_app/system/users/'
+    | '/_app/system/logs/audit/'
+    | '/_app/system/logs/email-delivery/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -340,13 +365,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
-    '/_app/audit-logs/': {
-      id: '/_app/audit-logs/'
-      path: '/audit-logs'
-      fullPath: '/audit-logs/'
-      preLoaderRoute: typeof AppAuditLogsIndexRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
     '/_app/demo/display': {
       id: '/_app/demo/display'
       path: '/demo/display'
@@ -389,18 +407,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDemoTreeRouteImport
       parentRoute: typeof AppRouteRoute
     }
-    '/_app/roles/': {
-      id: '/_app/roles/'
-      path: '/roles'
-      fullPath: '/roles/'
-      preLoaderRoute: typeof AppRolesIndexRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
-    '/_app/users/': {
-      id: '/_app/users/'
-      path: '/users'
-      fullPath: '/users/'
-      preLoaderRoute: typeof AppUsersIndexRouteImport
+    '/_app/system/logs': {
+      id: '/_app/system/logs'
+      path: '/system/logs'
+      fullPath: '/system/logs'
+      preLoaderRoute: typeof AppSystemLogsRouteRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/_app/demo/templates/detail': {
@@ -424,6 +435,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDemoTemplatesWizardRouteImport
       parentRoute: typeof AppDemoTemplatesRouteRoute
     }
+    '/_app/system/roles/': {
+      id: '/_app/system/roles/'
+      path: '/system/roles'
+      fullPath: '/system/roles/'
+      preLoaderRoute: typeof AppSystemRolesIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/system/users/': {
+      id: '/_app/system/users/'
+      path: '/system/users'
+      fullPath: '/system/users/'
+      preLoaderRoute: typeof AppSystemUsersIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/system/logs/audit/': {
+      id: '/_app/system/logs/audit/'
+      path: '/audit'
+      fullPath: '/system/logs/audit/'
+      preLoaderRoute: typeof AppSystemLogsAuditIndexRouteImport
+      parentRoute: typeof AppSystemLogsRouteRoute
+    }
+    '/_app/system/logs/email-delivery/': {
+      id: '/_app/system/logs/email-delivery/'
+      path: '/email-delivery'
+      fullPath: '/system/logs/email-delivery/'
+      preLoaderRoute: typeof AppSystemLogsEmailDeliveryIndexRouteImport
+      parentRoute: typeof AppSystemLogsRouteRoute
+    }
   }
 }
 
@@ -444,34 +483,47 @@ const AppDemoTemplatesRouteRouteWithChildren =
     AppDemoTemplatesRouteRouteChildren,
   )
 
+interface AppSystemLogsRouteRouteChildren {
+  AppSystemLogsAuditIndexRoute: typeof AppSystemLogsAuditIndexRoute
+  AppSystemLogsEmailDeliveryIndexRoute: typeof AppSystemLogsEmailDeliveryIndexRoute
+}
+
+const AppSystemLogsRouteRouteChildren: AppSystemLogsRouteRouteChildren = {
+  AppSystemLogsAuditIndexRoute: AppSystemLogsAuditIndexRoute,
+  AppSystemLogsEmailDeliveryIndexRoute: AppSystemLogsEmailDeliveryIndexRoute,
+}
+
+const AppSystemLogsRouteRouteWithChildren =
+  AppSystemLogsRouteRoute._addFileChildren(AppSystemLogsRouteRouteChildren)
+
 interface AppRouteRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
   AppIndexRoute: typeof AppIndexRoute
   AppDemoTemplatesRouteRoute: typeof AppDemoTemplatesRouteRouteWithChildren
+  AppSystemLogsRouteRoute: typeof AppSystemLogsRouteRouteWithChildren
   AppDemoDisplayRoute: typeof AppDemoDisplayRoute
   AppDemoFormsRoute: typeof AppDemoFormsRoute
   AppDemoInsightsRoute: typeof AppDemoInsightsRoute
   AppDemoTableRoute: typeof AppDemoTableRoute
   AppDemoTreeRoute: typeof AppDemoTreeRoute
   AppAccountIndexRoute: typeof AppAccountIndexRoute
-  AppAuditLogsIndexRoute: typeof AppAuditLogsIndexRoute
-  AppRolesIndexRoute: typeof AppRolesIndexRoute
-  AppUsersIndexRoute: typeof AppUsersIndexRoute
+  AppSystemRolesIndexRoute: typeof AppSystemRolesIndexRoute
+  AppSystemUsersIndexRoute: typeof AppSystemUsersIndexRoute
 }
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppSplatRoute: AppSplatRoute,
   AppIndexRoute: AppIndexRoute,
   AppDemoTemplatesRouteRoute: AppDemoTemplatesRouteRouteWithChildren,
+  AppSystemLogsRouteRoute: AppSystemLogsRouteRouteWithChildren,
   AppDemoDisplayRoute: AppDemoDisplayRoute,
   AppDemoFormsRoute: AppDemoFormsRoute,
   AppDemoInsightsRoute: AppDemoInsightsRoute,
   AppDemoTableRoute: AppDemoTableRoute,
   AppDemoTreeRoute: AppDemoTreeRoute,
   AppAccountIndexRoute: AppAccountIndexRoute,
-  AppAuditLogsIndexRoute: AppAuditLogsIndexRoute,
-  AppRolesIndexRoute: AppRolesIndexRoute,
-  AppUsersIndexRoute: AppUsersIndexRoute,
+  AppSystemRolesIndexRoute: AppSystemRolesIndexRoute,
+  AppSystemUsersIndexRoute: AppSystemUsersIndexRoute,
 }
 
 const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(

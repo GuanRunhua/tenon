@@ -84,7 +84,7 @@ async function mountFrame(layout: Partial<LayoutPreferences> = {}, extraMenus = 
   });
   const users = createRoute({
     getParentRoute: () => app,
-    path: "users",
+    path: "system/users",
     component: () => <h1>Users page</h1>,
     staticData: {
       title: "navigation.users",

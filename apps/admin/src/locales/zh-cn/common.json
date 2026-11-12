@@ -310,7 +310,9 @@
     "loading": "正在加载页面",
     "users": "用户",
     "roles": "角色",
+    "logs": "日志",
     "auditLogs": "操作日志",
+    "emailDeliveryLog": "邮件投递日志",
     "more": "更多",
     "submenu": "子菜单",
     "pinSubmenu": "钉住子菜单",
@@ -329,6 +331,9 @@
     "settingsTemplate": "设置页",
     "detailTemplate": "详情页",
     "wizardTemplate": "分步向导"
+  },
+  "labels": {
+    "deleted": "已删除"
   },
   "account": {
     "signOut": "退出登录",
@@ -872,7 +877,8 @@
   "permissionGroups": {
     "user": "用户",
     "role": "角色",
-    "auditLog": "操作日志"
+    "auditLog": "操作日志",
+    "email": "邮件"
   },
   "permissions": {
     "user": {
@@ -888,6 +894,9 @@
     },
     "auditLog": {
       "read": "查看操作日志"
+    },
+    "email": {
+      "read": "查看邮件投递日志"
     }
   }
 }

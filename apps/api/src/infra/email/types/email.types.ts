@@ -1,5 +1,6 @@
 import type { z } from "zod";
 
+import type { EmailEventType } from "@tenon/contracts";
 import type { Locale } from "@tenon/contracts/schemas";
 import type { EmailTemplateKey } from "@tenon/email-templates";
 import type { TENON_ERRORS } from "@tenon/exceptions";
@@ -71,3 +72,26 @@ export type EmailSendRecorder = {
     },
   ) => Promise<void>;
 };
+
+// One delivery event as a provider reported it. `emailMessageId` is the send record the provider
+// was told about; `providerMessageId` is the provider's own ID for the same message.
+export type EmailEventInput = {
+  providerEventId: string;
+  type: EmailEventType;
+  occurredAt: Date;
+  emailMessageId: string | undefined;
+  providerMessageId: string;
+  reasonType: string | null;
+  reasonSubType: string | null;
+  reason: string | null;
+};
+
+// Reads one webhook request: rejected when its signature fails, ignored when it is not a delivery
+// event Tenon stores.
+export type ReadEmailWebhook = (
+  rawBody: string,
+  headers: Headers,
+) =>
+  | { outcome: "rejected" }
+  | { outcome: "ignored"; type: string }
+  | { outcome: "event"; event: EmailEventInput };

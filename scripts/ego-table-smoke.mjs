@@ -274,7 +274,7 @@ async function runSmoke() {
       key,
       value: JSON.stringify(createFixture()),
     });
-    await page.goto(`${origin}/users?status=deleted`, NAVIGATION);
+    await page.goto(`${origin}/system/users?status=deleted`, NAVIGATION);
     await page.waitForFunction(
       ({ widths, logical }) => {
         const table = document.querySelector("table");

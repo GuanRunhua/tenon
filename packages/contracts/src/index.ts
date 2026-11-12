@@ -147,6 +147,29 @@ export type {
   ListAuditLogsInput,
   ListAuditLogsOutput,
 } from "./modules/audit-log/factories/audit-log-search.factory.ts";
+export {
+  EMAIL_TEMPLATE_KEYS,
+  EMAIL_EVENT_TYPES,
+  EMAIL_SEND_STATUSES,
+  EMAIL_MESSAGE_STATUSES,
+} from "./modules/email/constants/email-message.constants.ts";
+export type {
+  EmailTemplateKey,
+  EmailEventType,
+  EmailSendStatus,
+  EmailMessageStatus,
+} from "./modules/email/constants/email-message.constants.ts";
+export {
+  emailEventSchema,
+  emailMessageSchema,
+} from "./modules/email/schemas/email-message.schema.ts";
+export type { EmailEvent, EmailMessage } from "./modules/email/schemas/email-message.schema.ts";
+export { emailContract } from "./modules/email/email.contract.ts";
+export { emailMessageSearchConfig } from "./modules/email/factories/email-message-search.factory.ts";
+export type {
+  ListEmailMessagesInput,
+  ListEmailMessagesOutput,
+} from "./modules/email/factories/email-message-search.factory.ts";
 export { setUserRolesInputSchema } from "#/modules/user/schemas/set-user-roles.schema.ts";
 export type { SetUserRolesInput } from "#/modules/user/schemas/set-user-roles.schema.ts";
 export {

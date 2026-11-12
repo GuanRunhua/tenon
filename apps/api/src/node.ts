@@ -7,6 +7,7 @@ import { loadConfig } from "#/infra/config/config.loader.ts";
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import { createDb } from "#/infra/db/db.factory.ts";
 import { createEmailSender } from "#/infra/email/email-sender.factory.ts";
+import { createResendWebhookReader } from "#/infra/email/factories/resend-webhook-reader.factory.ts";
 import { createLogger } from "#/infra/log/logger.factory.ts";
 import { recordSecurityAudit } from "#/modules/audit-log/services/security-audit.service.ts";
 import { createEmailSendRecorder } from "#/modules/email/factories/email-send-recorder.factory.ts";
@@ -64,6 +65,7 @@ const sendEmail = createEmailSender(
   }),
   createEmailSendRecorder(db, config.APP_COMMIT),
 );
+const readResendWebhook = createResendWebhookReader(config);
 const auth = createAuth(
   db,
   config,
@@ -74,7 +76,8 @@ const auth = createAuth(
 
 const server = serve(
   {
-    fetch: (request) => app.fetch(request, { config, db, auth, sendEmail, runtime: "node" }),
+    fetch: (request) =>
+      app.fetch(request, { config, db, auth, sendEmail, readResendWebhook, runtime: "node" }),
     port: config.PORT,
   },
   (address) => log.info("API listening", { port: address.port }),

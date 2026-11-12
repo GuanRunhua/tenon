@@ -23,12 +23,12 @@ it("allows the declared grant and denies missing grants with a local forbidden e
   expect(denied).toThrowError(expect.objectContaining({ code: TENON_ERRORS.FORBIDDEN.code }));
 });
 
-it("keeps a denied real /users route at its address before its page can issue a list request", async () => {
+it("keeps a denied real /system/users route at its address before its page can issue a list request", async () => {
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
   const router = getRouter();
   router.update({
     context: router.options.context,
-    history: createMemoryHistory({ initialEntries: ["/users"] }),
+    history: createMemoryHistory({ initialEntries: ["/system/users"] }),
     origin: "http://localhost",
     isServer: false,
     scrollRestoration: false,
@@ -46,7 +46,7 @@ it("keeps a denied real /users route at its address before its page can issue a 
   });
   const fetch = vi.spyOn(globalThis, "fetch");
   await router.load();
-  expect(router.state.location.pathname).toBe("/users");
+  expect(router.state.location.pathname).toBe("/system/users");
   expect(router.state.matches.at(-1)).toMatchObject({
     status: "error",
     error: { code: TENON_ERRORS.FORBIDDEN.code },
@@ -63,7 +63,7 @@ it("denies the real Users route to a literal user.create-only actor before any l
   const router = getRouter();
   router.update({
     context: router.options.context,
-    history: createMemoryHistory({ initialEntries: ["/users"] }),
+    history: createMemoryHistory({ initialEntries: ["/system/users"] }),
     origin: "http://localhost",
     isServer: false,
     scrollRestoration: false,
@@ -82,7 +82,7 @@ it("denies the real Users route to a literal user.create-only actor before any l
   const fetch = vi.spyOn(globalThis, "fetch");
   try {
     await router.load();
-    expect(router.state.location.pathname).toBe("/users");
+    expect(router.state.location.pathname).toBe("/system/users");
     expect(router.state.matches.at(-1)).toMatchObject({
       status: "error",
       error: { code: TENON_ERRORS.FORBIDDEN.code },

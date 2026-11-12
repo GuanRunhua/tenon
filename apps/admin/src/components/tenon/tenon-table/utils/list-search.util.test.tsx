@@ -179,7 +179,7 @@ it("keeps the real Users route in validation failure for a corrupt filter withou
   router.update({
     context: router.options.context,
     history: createMemoryHistory({
-      initialEntries: ["/users?pageSize=50&q=Fixture&status=active&filter=%7Bbroken"],
+      initialEntries: ["/system/users?pageSize=50&q=Fixture&status=active&filter=%7Bbroken"],
     }),
     origin: "http://localhost",
     isServer: false,

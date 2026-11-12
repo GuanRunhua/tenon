@@ -131,5 +131,71 @@ export const emailMessages = pgTable(
       table.templateContentHash,
       table.status,
     ),
+    index("email_messages_created_at_id_idx").on(
+      table.createdAt.desc().nullsFirst(),
+      table.id.desc().nullsFirst(),
+    ),
+    index("email_messages_provider_message_id_idx").on(table.providerMessageId),
+  ],
+);
+
+// One row per delivery event a provider reports. Events never change their message's status and
+// leave with it; the reason columns hold the provider's own words, never message content.
+export const emailEvents = pgTable(
+  "email_events",
+  {
+    id: uuid()
+      .primaryKey()
+      .default(sql`uuidv7()`),
+    emailMessageId: uuid().notNull(),
+    providerEventId: text().notNull().unique("email_events_provider_event_id_key"),
+    type: text({
+      enum: [
+        "sent",
+        "delivered",
+        "delivery-delayed",
+        "bounced",
+        "complained",
+        "delivery-failed",
+        "suppressed",
+      ],
+    }).notNull(),
+    occurredAt: timestamp({ withTimezone: true }).notNull(),
+    reasonType: text(),
+    reasonSubType: text(),
+    reason: text(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: "email_events_email_message_id_fkey",
+      columns: [table.emailMessageId],
+      foreignColumns: [emailMessages.id],
+    }).onDelete("cascade"),
+    check(
+      "email_events_provider_event_id_check",
+      sql`coalesce(length(${table.providerEventId}) <= 256, false)`,
+    ),
+    check(
+      "email_events_type_check",
+      sql`coalesce(${table.type} in ('sent', 'delivered', 'delivery-delayed', 'bounced', 'complained', 'delivery-failed', 'suppressed'), false)`,
+    ),
+    check(
+      "email_events_reason_type_check",
+      sql`coalesce(${table.reasonType} is null or length(${table.reasonType}) <= 64, false)`,
+    ),
+    check(
+      "email_events_reason_sub_type_check",
+      sql`coalesce(${table.reasonSubType} is null or length(${table.reasonSubType}) <= 64, false)`,
+    ),
+    check(
+      "email_events_reason_check",
+      sql`coalesce(${table.reason} is null or length(${table.reason}) <= 1000, false)`,
+    ),
+    index("email_events_email_message_id_occurred_at_id_idx").on(
+      table.emailMessageId,
+      table.occurredAt.desc().nullsFirst(),
+      table.id.desc().nullsFirst(),
+    ),
   ],
 );

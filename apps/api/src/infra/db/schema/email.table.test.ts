@@ -319,6 +319,67 @@ it("requires an archived version, retains referenced history and clears a delete
   expect(retained.rows).toStrictEqual([{ user_id: null }]);
 });
 
+it("constrains delivery events, deduplicates a provider event and removes events with their message", async () => {
+  const hash = await createVersion();
+  const message = await runtime.pool.query<{ id: string }>(
+    "insert into email_messages (idempotency_key, template_key, template_content_hash, locale, recipient, status, commit_hash) values ($1, 'user.welcome', $2, 'en', 'person@example.test', 'sent', 'development') returning id",
+    [crypto.randomUUID(), hash],
+  );
+  const messageId = message.rows[0]?.id;
+  if (!messageId) {
+    throw new Error("Expected an email message");
+  }
+  const write = (
+    event: Partial<Record<"id" | "type" | "reasonType" | "reasonSubType" | "reason", string>>,
+    target = messageId,
+  ) =>
+    runtime.pool.query(
+      "insert into email_events (email_message_id, provider_event_id, type, occurred_at, reason_type, reason_sub_type, reason) values ($1, $2, $3, now(), $4, $5, $6) returning id",
+      [
+        target,
+        event.id ?? crypto.randomUUID(),
+        event.type ?? "delivered",
+        event.reasonType ?? null,
+        event.reasonSubType ?? null,
+        event.reason ?? null,
+      ],
+    );
+  const invalid = [
+    { type: "opened", constraint: "email_events_type_check" },
+    { id: "x".repeat(257), constraint: "email_events_provider_event_id_check" },
+    { reasonType: "x".repeat(65), constraint: "email_events_reason_type_check" },
+    { reasonSubType: "x".repeat(65), constraint: "email_events_reason_sub_type_check" },
+    { reason: "x".repeat(1001), constraint: "email_events_reason_check" },
+  ];
+  expect(invalid).toHaveLength(5);
+  for (const { constraint, ...event } of invalid) {
+    await expect(write(event)).rejects.toMatchObject({ code: "23514", constraint });
+  }
+  await expect(write({}, crypto.randomUUID())).rejects.toMatchObject({
+    code: "23503",
+    constraint: "email_events_email_message_id_fkey",
+  });
+  const providerEventId = crypto.randomUUID();
+  const stored = await write({
+    id: providerEventId,
+    type: "bounced",
+    reasonType: "x".repeat(64),
+    reasonSubType: "x".repeat(64),
+    reason: "x".repeat(1000),
+  });
+  expect(stored.rows[0]?.id[14]).toBe("7");
+  await expect(write({ id: providerEventId })).rejects.toMatchObject({
+    code: "23505",
+    constraint: "email_events_provider_event_id_key",
+  });
+  await runtime.pool.query("delete from email_messages where id = $1", [messageId]);
+  const remaining = await runtime.pool.query(
+    "select 1 from email_events where provider_event_id = $1",
+    [providerEventId],
+  );
+  expect(remaining.rowCount).toBe(0);
+});
+
 function randomHash() {
   return crypto.randomUUID().replaceAll("-", "").repeat(2);
 }

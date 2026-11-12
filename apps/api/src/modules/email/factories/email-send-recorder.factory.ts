@@ -5,6 +5,7 @@ import {
   finishEmailMessage,
 } from "#/modules/email/services/email-message.service.ts";
 import { ensureEmailTemplateVersion } from "#/modules/email/services/email-template-version.service.ts";
+import type { EmailTemplateKey } from "@tenon/contracts";
 import { emailTemplates } from "@tenon/email-templates";
 
 export function createEmailSendRecorder(db: DbExecutor, commitHash: string): EmailSendRecorder {
@@ -22,7 +23,8 @@ export function createEmailSendRecorder(db: DbExecutor, commitHash: string): Ema
     begin: (message, options) => {
       const input = {
         idempotencyKey: options.idempotencyKey,
-        templateKey: message.templateKey,
+        // Contracts list the keys the delivery log may show; a template missing there fails here.
+        templateKey: message.templateKey satisfies EmailTemplateKey,
         templateContentHash: message.templateContentHash,
         locale: message.locale,
         userId: message.userId,

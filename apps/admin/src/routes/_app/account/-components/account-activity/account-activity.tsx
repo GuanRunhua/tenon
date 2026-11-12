@@ -20,7 +20,7 @@ import { describeUserAgent } from "#/routes/_app/-utils/user-agent.util.ts";
 import {
   AUDIT_ACTION_OPTIONS,
   AUDIT_OUTCOME_OPTIONS,
-} from "#/routes/_app/audit-logs/-constants/audit-log-options.constants.ts";
+} from "#/routes/_app/system/logs/audit/-constants/audit-log-options.constants.ts";
 
 // Only this body scrolls; accumulated pages and failed reads leave its offset intact.
 export function AccountActivity() {

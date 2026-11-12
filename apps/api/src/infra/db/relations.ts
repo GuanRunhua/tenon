@@ -11,7 +11,7 @@ import {
   twoFactors,
   passkeys,
 } from "./schema/auth.table.ts";
-import { emailMessages, emailTemplateVersions } from "./schema/email.table.ts";
+import { emailEvents, emailMessages, emailTemplateVersions } from "./schema/email.table.ts";
 import { roles, rolePermissions, userRoles } from "./schema/role.table.ts";
 
 export const relations = defineRelations(
@@ -30,6 +30,7 @@ export const relations = defineRelations(
     userRoles,
     emailMessages,
     emailTemplateVersions,
+    emailEvents,
   },
   (r) => ({
     users: {
@@ -95,6 +96,13 @@ export const relations = defineRelations(
         to: r.emailTemplateVersions.contentHash,
       }),
       user: r.one.users({ from: r.emailMessages.userId, to: r.users.id }),
+      events: r.many.emailEvents({ from: r.emailMessages.id, to: r.emailEvents.emailMessageId }),
+    },
+    emailEvents: {
+      message: r.one.emailMessages({
+        from: r.emailEvents.emailMessageId,
+        to: r.emailMessages.id,
+      }),
     },
   }),
 );

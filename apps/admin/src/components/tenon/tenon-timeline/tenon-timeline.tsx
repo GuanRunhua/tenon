@@ -12,7 +12,7 @@ export type TenonTimelineItem = {
   // Custom node content, such as an initial or an icon; without it the node is a dot.
   node?: ReactNode;
   nodeShape?: "dot" | "circle" | "square" | "icon";
-  tone?: "neutral" | "positive" | "warning" | "danger";
+  tone?: "neutral" | "info" | "positive" | "warning" | "danger";
   // The rail down to the next node; the last item draws none.
   rail?: "solid" | "dashed";
   muted?: boolean;
@@ -38,6 +38,7 @@ const NODE_SHAPES = {
 // TenonValue's tones; a dot takes the tone as its fill, any other node as its colour.
 const TONE_COLORS = {
   neutral: "[--timeline-tone:var(--color-muted-foreground)]",
+  info: "[--timeline-tone:var(--color-info)]",
   positive: "[--timeline-tone:var(--color-success)]",
   warning: "[--timeline-tone:var(--color-warning)]",
   danger: "[--timeline-tone:var(--color-destructive)]",

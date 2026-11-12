@@ -4,6 +4,7 @@ import { getAccess } from "#/common/utils/access.util.ts";
 import { getIdempotency } from "#/common/utils/idempotency.util.ts";
 import { ACCOUNT_POLICIES } from "#/modules/account/constants/account-policies.constants.ts";
 import { AUDIT_LOG_POLICIES } from "#/modules/audit-log/constants/audit-log-policies.constants.ts";
+import { EMAIL_POLICIES } from "#/modules/email/constants/email-policies.constants.ts";
 import { ROLE_POLICIES } from "#/modules/role/constants/role-policies.constants.ts";
 import { USER_POLICIES } from "#/modules/user/constants/user-policies.constants.ts";
 import { accessPolicySchema } from "#/policies/schemas/access-policy.schema.ts";
@@ -11,16 +12,18 @@ import type { AccessPolicy } from "#/policies/types/access-policy.types.ts";
 
 import { accountContract } from "./modules/account/account.contract.ts";
 import { auditLogContract } from "./modules/audit-log/audit-log.contract.ts";
+import { emailContract } from "./modules/email/email.contract.ts";
 import { roleContract } from "./modules/role/role.contract.ts";
 import { userContract } from "./modules/user/user.contract.ts";
 import { orpcContract } from "./orpc.contract.ts";
 
-it("composes the account, user, role and audit-log modules", () => {
+it("composes the account, user, role, audit-log and email modules", () => {
   expect(orpcContract).toStrictEqual({
     account: accountContract,
     user: userContract,
     role: roleContract,
     auditLog: auditLogContract,
+    email: emailContract,
   });
 });
 
@@ -39,12 +42,13 @@ it("requires idempotency keys only for the four designated writes", () => {
   ]);
 });
 
-it("covers all thirty-three operations with valid module policies and only two setup exceptions", () => {
+it("covers all thirty-four operations with valid module policies and only two setup exceptions", () => {
   const policyModules: Record<string, Record<string, AccessPolicy>> = {
     account: ACCOUNT_POLICIES,
     user: USER_POLICIES,
     role: ROLE_POLICIES,
     auditLog: AUDIT_LOG_POLICIES,
+    email: EMAIL_POLICIES,
   };
   const setupOperations: string[] = [];
   const publicOperations: string[] = [];
@@ -66,7 +70,7 @@ it("covers all thirty-three operations with valid module policies and only two s
       }
     }
   }
-  expect(operationCount).toBe(33);
+  expect(operationCount).toBe(34);
   expect(publicOperations).toStrictEqual(["account.signInOptions"]);
   expect(setupOperations).toStrictEqual(["account.me", "account.completePasswordSetup"]);
 });

@@ -103,7 +103,8 @@
     "modules": {
       "user": "Manage accounts and their access.",
       "role": "View permission sets. Role changes remain restricted to super administrators.",
-      "auditLog": "Trace management changes. Records cannot be edited or deleted."
+      "auditLog": "Trace management changes. Records cannot be edited or deleted.",
+      "email": "See what happened to the emails the system sent."
     },
     "select": "Select all",
     "read": "Read only",
@@ -123,6 +124,9 @@
     },
     "auditLog": {
       "read": "View every operation-log record, including IP addresses, user agents and change details. Filtering by actor also requires Read users."
+    },
+    "email": {
+      "read": "View every sent email with its recipient address, template, status and delivery events. Message content is never recorded."
     }
   }
 }

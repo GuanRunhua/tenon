@@ -6,6 +6,7 @@ import { routePath } from "hono/route";
 
 import type { AuthObservationVariables } from "#/infra/auth/types/auth-observation.types.ts";
 import { takeAuthLibraryError } from "#/infra/auth/utils/auth-error.util.ts";
+import type { ReadEmailWebhook } from "#/infra/email/types/email.types.ts";
 import { createLogger } from "#/infra/log/logger.factory.ts";
 import { getRequestId } from "#/infra/log/utils/request-id.util.ts";
 import { ERROR_STATUS_MAP } from "#/infra/orpc/constants/error-status.constants.ts";
@@ -14,6 +15,7 @@ import {
   mapRpcHandlerErrors,
 } from "#/infra/orpc/interceptors/error-mapping.interceptor.ts";
 import type { RequestContext } from "#/infra/orpc/types/request-context.types.ts";
+import { recordEmailEvent } from "#/modules/email/services/email-event.service.ts";
 import { orpcRouter } from "#/modules/orpc.router.ts";
 import {
   TENON_ERRORS,
@@ -24,6 +26,8 @@ import {
 } from "@tenon/exceptions";
 
 export type AppBindings = Pick<RequestContext, "config" | "db" | "auth" | "sendEmail"> & {
+  // Present only when Resend delivers the email and its webhook secret is configured.
+  readResendWebhook?: ReadEmailWebhook;
   runtime: "node" | "worker";
 };
 
@@ -171,6 +175,32 @@ app.all("/api/rpc/*", async (context) => {
         toPublicError(new TenonNotFoundException(TENON_ERRORS.NOT_FOUND), context.get("requestId")),
         ERROR_STATUS_MAP.NOT_FOUND,
       );
+});
+
+// Resend reports each delivery event here; its signature is the request's only credential. Any
+// stored, repeated, ignored or unmatched event answers 200, because an error makes Resend retry.
+app.post("/api/webhooks/resend", async (context) => {
+  const readResendWebhook = context.env.readResendWebhook;
+  if (!readResendWebhook) {
+    return context.notFound();
+  }
+  const webhook = readResendWebhook(await context.req.text(), context.req.raw.headers);
+  if (webhook.outcome === "rejected") {
+    context.get("log").warn("Email webhook rejected");
+    throw new TenonValidationException(TENON_ERRORS.BAD_REQUEST);
+  }
+  if (webhook.outcome === "ignored") {
+    context.get("log").warn("Email webhook event ignored", { type: webhook.type });
+    return context.body(null, 200);
+  }
+  if ((await recordEmailEvent(context.env.db, webhook.event)) === "unmatched") {
+    context.get("log").warn("Email webhook event unmatched", {
+      type: webhook.event.type,
+      providerEventId: webhook.event.providerEventId,
+      providerMessageId: webhook.event.providerMessageId,
+    });
+  }
+  return context.body(null, 200);
 });
 
 app.get("/api/health", (context) =>

@@ -12,7 +12,7 @@ it("denies access when the actor has no permission grants", () => {
   expect(ability.can("manage", "all")).toBe(false);
 });
 
-it("exposes exactly the eight catalog permissions", () => {
+it("exposes exactly the nine catalog permissions", () => {
   expect(PERMISSIONS).toStrictEqual([
     "user.read",
     "user.create",
@@ -22,11 +22,13 @@ it("exposes exactly the eight catalog permissions", () => {
     "user.resetPassword",
     "role.read",
     "auditLog.read",
+    "email.read",
   ]);
-  expect(new Set(PERMISSIONS).size).toBe(8);
+  expect(new Set(PERMISSIONS).size).toBe(9);
   expect(Object.values(PERMISSION.USER)).toStrictEqual(PERMISSIONS.slice(0, 6));
   expect(Object.values(PERMISSION.ROLE)).toStrictEqual(PERMISSIONS.slice(6, 7));
-  expect(Object.values(PERMISSION.AUDIT_LOG)).toStrictEqual(PERMISSIONS.slice(7));
+  expect(Object.values(PERMISSION.AUDIT_LOG)).toStrictEqual(PERMISSIONS.slice(7, 8));
+  expect(Object.values(PERMISSION.EMAIL)).toStrictEqual(PERMISSIONS.slice(8));
   expectTypeOf<Permission>().toEqualTypeOf<
     | "user.read"
     | "user.create"
@@ -36,6 +38,7 @@ it("exposes exactly the eight catalog permissions", () => {
     | "user.resetPassword"
     | "role.read"
     | "auditLog.read"
+    | "email.read"
   >();
   expectTypeOf<"user.unknown">().not.toExtend<Permission>();
 });

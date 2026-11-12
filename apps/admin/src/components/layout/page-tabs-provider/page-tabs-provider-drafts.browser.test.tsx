@@ -112,19 +112,19 @@ async function mount() {
   const routes = [
     createRoute({
       getParentRoute: () => app,
-      path: "users",
+      path: "system/users",
       component: () => <PageForm page="users" />,
       staticData: { title: "navigation.users" },
     }),
     createRoute({
       getParentRoute: () => app,
-      path: "roles",
+      path: "system/roles",
       component: () => <PageForm page="roles" />,
       staticData: { title: "navigation.roles" },
     }),
     createRoute({
       getParentRoute: () => app,
-      path: "logs",
+      path: "system/logs",
       component: () => <p>Logs page</p>,
       staticData: { title: "navigation.auditLogs" },
     }),
@@ -135,7 +135,7 @@ async function mount() {
       staticData: { title: "navigation.systemGroup" },
     }),
   ];
-  window.history.replaceState({}, "", "/logs");
+  window.history.replaceState({}, "", "/system/logs");
   const history = createBrowserHistory({ window });
   cleanups.push(() => history.destroy());
   const router = createRouter({
@@ -166,7 +166,7 @@ async function mount() {
   const draft = async (href: string, value: string) => {
     await open(href);
     await userEvent.fill(nameField(), value);
-    await open("/logs");
+    await open("/system/logs");
   };
   return { router, store, open, draft };
 }
@@ -198,63 +198,63 @@ function tabPaths(store: PageTabsStore) {
 
 it("names the drafted tabs a close or background Refresh would drop; Cancel keeps them and Close and discard drops them", async () => {
   const { router, store, draft } = await mount();
-  await draft("/users", "Users draft");
-  expect(store.getState().draftPaths).toStrictEqual(["/users"]);
+  await draft("/system/users", "Users draft");
+  expect(store.getState().draftPaths).toStrictEqual(["/system/users"]);
 
-  void store.getState().closeTabs("/users", "one");
+  void store.getState().closeTabs("/system/users", "one");
   await expectPrompt("Close “Users”?", "This tab has unsaved changes. They won't be saved.", [
     "Cancel",
     "Close and discard",
   ]);
   await answer("Cancel");
-  expect(tabPaths(store)).toStrictEqual(["/", "/logs", "/users"]);
-  expect(store.getState().draftPaths).toStrictEqual(["/users"]);
+  expect(tabPaths(store)).toStrictEqual(["/", "/system/logs", "/system/users"]);
+  expect(store.getState().draftPaths).toStrictEqual(["/system/users"]);
 
   // Closing several tabs counts them and names the drafted ones.
-  void store.getState().closeTabs("/logs", "all");
+  void store.getState().closeTabs("/system/logs", "all");
   await expectPrompt("Close 2 tabs?", "“Users” has unsaved changes. They won't be saved.", [
     "Cancel",
     "Close and discard",
   ]);
   await answer("Cancel");
   // A background tab's Refresh asks with the shared discard copy before its draft could replay.
-  void store.getState().refreshTab("/users");
+  void store.getState().refreshTab("/system/users");
   await expectPrompt("Discard changes?", "What you've entered won't be saved.", [
     "Keep editing",
     "Discard",
   ]);
   await answer("Keep editing");
   // The prompt came before any navigation: Logs is still shown.
-  expect(router.state.location.pathname).toBe("/logs");
+  expect(router.state.location.pathname).toBe("/system/logs");
   await expect.element(page.getByText("Logs page")).toBeVisible();
-  expect(tabPaths(store)).toStrictEqual(["/", "/logs", "/users"]);
-  expect(store.getState().draftPaths).toStrictEqual(["/users"]);
+  expect(tabPaths(store)).toStrictEqual(["/", "/system/logs", "/system/users"]);
+  expect(store.getState().draftPaths).toStrictEqual(["/system/users"]);
 
-  void store.getState().closeTabs("/users", "one");
+  void store.getState().closeTabs("/system/users", "one");
   await expect.element(prompt.getByRole("button").first()).toHaveFocus();
   await answer("Close and discard");
-  await expect.poll(() => tabPaths(store)).toStrictEqual(["/", "/logs"]);
+  await expect.poll(() => tabPaths(store)).toStrictEqual(["/", "/system/logs"]);
   expect(store.getState().draftPaths).toStrictEqual([]);
 
   // Two drafted tabs are named in one list.
-  await draft("/users", "Users draft");
-  await draft("/roles", "Roles draft");
-  void store.getState().closeTabs("/logs", "all");
+  await draft("/system/users", "Users draft");
+  await draft("/system/roles", "Roles draft");
+  void store.getState().closeTabs("/system/logs", "all");
   await expectPrompt(
     "Close 3 tabs?",
     "“Users” and “Roles” have unsaved changes. They won't be saved.",
     ["Cancel", "Close and discard"],
   );
   await answer("Cancel");
-  expect(store.getState().draftPaths).toStrictEqual(["/users", "/roles"]);
+  expect(store.getState().draftPaths).toStrictEqual(["/system/users", "/system/roles"]);
 });
 
 it("asks once before refreshing the shown tab with a live or section-stored draft, and drops it", async () => {
   const { store, open } = await mount();
   // The shown tab with a live draft asks through the page guard, once.
-  await open("/users");
+  await open("/system/users");
   await userEvent.fill(nameField(), "Live draft");
-  void store.getState().refreshTab("/users");
+  void store.getState().refreshTab("/system/users");
   await expect.element(prompt).toHaveAccessibleName("Discard changes?");
   expect(prompt.elements()).toHaveLength(1);
   await answer("Discard");
@@ -276,8 +276,8 @@ it("asks once before refreshing the shown tab with a live or section-stored draf
 
 it("moves focus to Cancel before the close prompt hides its focused outside opener", async () => {
   const { store, draft, open } = await mount();
-  await draft("/users", "Users draft");
-  await open("/roles");
+  await draft("/system/users", "Users draft");
+  await open("/system/roles");
   // The shown page's field keeps focus while a background drafted tab's close asks.
   await userEvent.click(nameField());
   const opener = nameField().element();
@@ -302,7 +302,7 @@ it("moves focus to Cancel before the close prompt hides its focused outside open
     Reflect.apply(nativeSetAttribute, this, [name, value]);
   });
   try {
-    void store.getState().closeTabs("/users", "one");
+    void store.getState().closeTabs("/system/users", "one");
     await expect.element(prompt).toHaveAccessibleName("Close “Users”?");
     const cancel = prompt.getByRole("button", { name: "Cancel", exact: true }).element();
     expect(focusedAtHide.length).toBeGreaterThan(0);
@@ -311,7 +311,7 @@ it("moves focus to Cancel before the close prompt hides its focused outside open
     attributes.mockRestore();
   }
   await answer("Cancel");
-  expect(store.getState().draftPaths).toStrictEqual(["/users"]);
+  expect(store.getState().draftPaths).toStrictEqual(["/system/users"]);
 });
 
 it("raises the native leave prompt while any stored or live draft exists", async () => {
@@ -324,14 +324,14 @@ it("raises the native leave prompt while any stored or live draft exists", async
     return event.defaultPrevented;
   }
   expect(isUnloadPrevented()).toBe(false);
-  await draft("/users", "Users draft");
+  await draft("/system/users", "Users draft");
   expect(isUnloadPrevented()).toBe(true);
-  void store.getState().closeTabs("/users", "one");
+  void store.getState().closeTabs("/system/users", "one");
   await expect.element(prompt.getByRole("button").first()).toHaveFocus();
   await answer("Close and discard");
   await expect.poll(() => store.getState().draftPaths).toStrictEqual([]);
   expect(isUnloadPrevented()).toBe(false);
-  await open("/roles");
+  await open("/system/roles");
   await userEvent.fill(nameField(), "Live draft");
   await expect.poll(isUnloadPrevented).toBe(true);
 });

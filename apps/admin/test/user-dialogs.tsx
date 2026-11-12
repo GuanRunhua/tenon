@@ -16,8 +16,8 @@ import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
 import { DialogProvider } from "#/routes/_app/-components/dialog-provider/dialog-provider.tsx";
 import { createDialogOpener } from "#/routes/_app/-factories/dialog-opener.factory.tsx";
-import { CreateUserDialog } from "#/routes/_app/users/-components/create-user-dialog/create-user-dialog.tsx";
-import { ResetUserPasswordDialog } from "#/routes/_app/users/-components/reset-user-password-dialog/reset-user-password-dialog.tsx";
+import { CreateUserDialog } from "#/routes/_app/system/users/-components/create-user-dialog/create-user-dialog.tsx";
+import { ResetUserPasswordDialog } from "#/routes/_app/system/users/-components/reset-user-password-dialog/reset-user-password-dialog.tsx";
 
 export const openCreateDialog = createDialogOpener(CreateUserDialog);
 export const openResetDialog = createDialogOpener(ResetUserPasswordDialog);
@@ -65,10 +65,10 @@ export async function renderDialogs(isSuperAdmin = false) {
     beforeLoad: () => ({ me: actor }),
     component: () => <DialogProvider>{null}</DialogProvider>,
   });
-  const users = createRoute({ getParentRoute: () => app, path: "users" });
+  const users = createRoute({ getParentRoute: () => app, path: "system/users" });
   const router = createRouter({
     routeTree: rootRoute.addChildren([app.addChildren([users])]),
-    history: createMemoryHistory({ initialEntries: ["/users"] }),
+    history: createMemoryHistory({ initialEntries: ["/system/users"] }),
   });
   await router.load();
   userDialogs.screen = await render(

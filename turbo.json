@@ -38,6 +38,7 @@
         "APP_ENV",
         "EMAIL_PROVIDER",
         "RESEND_API_KEY",
+        "RESEND_WEBHOOK_SECRET",
         "EMAIL_FROM",
         "EMAIL_ASSET_BASE_URL",
         "LOG_LEVEL",

@@ -99,6 +99,22 @@ it("requires a Resend key and sender when Resend is selected", () => {
   });
 });
 
+it("keeps the Resend webhook secret optional and treats an empty one as unset", () => {
+  const source = {
+    ...VALID_SOURCE,
+    EMAIL_PROVIDER: "resend",
+    RESEND_API_KEY: "re_test",
+    EMAIL_FROM: "Tenon <no-reply@example.test>",
+  };
+  expect(loadConfig(source)).not.toHaveProperty("RESEND_WEBHOOK_SECRET");
+  expect(loadConfig({ ...source, RESEND_WEBHOOK_SECRET: "" })).toMatchObject({
+    RESEND_WEBHOOK_SECRET: undefined,
+  });
+  expect(loadConfig({ ...source, RESEND_WEBHOOK_SECRET: "whsec_test" })).toMatchObject({
+    RESEND_WEBHOOK_SECRET: "whsec_test",
+  });
+});
+
 it("defaults email assets to the public origin and normalizes a configured HTTP base URL", () => {
   expect(
     loadConfig({ ...VALID_SOURCE, BETTER_AUTH_URL: "https://admin.example.test/api/auth/" })

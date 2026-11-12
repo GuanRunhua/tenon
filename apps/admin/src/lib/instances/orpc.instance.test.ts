@@ -3,6 +3,7 @@ import { expectTypeOf, it } from "vite-plus/test";
 
 import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
 import type {
+  EmailMessage,
   Preferences,
   UpdatePreferencesInput,
   Locale,
@@ -86,4 +87,15 @@ it("preserves the user list public contract output and query cache types", async
     cache.getQueryData(orpcQuery.user.list.queryKey({ input: { page: 2 } })),
   ).toEqualTypeOf<List | undefined>();
   cache.clear();
+});
+
+it("infers the email delivery log's cursor-only input and page from the public contract", () => {
+  type List = InferRouterContractOutputs<typeof orpcContract>["email"]["listMessages"];
+  expectTypeOf(orpcClient.email.listMessages).returns.resolves.toEqualTypeOf<List>();
+  expectTypeOf(orpcClient.email.listMessages).returns.resolves.not.toBeAny();
+  expectTypeOf<List["items"][number]>().toEqualTypeOf<EmailMessage>();
+  expectTypeOf<
+    Parameters<typeof orpcClient.email.listMessages>[0]["pagination"]
+  >().toEqualTypeOf<"cursor">();
+  expectTypeOf<List["pagination"]>().not.toHaveProperty("total");
 });

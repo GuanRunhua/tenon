@@ -85,11 +85,11 @@ async function renderAt(href: string, routes: (parent: AnyRoute) => AnyRoute[], 
 
 it("shows a missing item as the 404 outcome with a way back to the page the breadcrumb links", async () => {
   const markup = await renderAt(
-    "/users/42",
+    "/system/users/42",
     (app) => {
       const users = createRoute({
         getParentRoute: () => app,
-        path: "users",
+        path: "system/users",
         staticData: { title: "navigation.users" },
       });
       return [
@@ -109,7 +109,7 @@ it("shows a missing item as the 404 outcome with a way back to the page the brea
   expect(markup).toContain("It may have been deleted, or the link is wrong.");
   expect(markup).toContain("Error 10003");
   expect(markup).toContain("req_missing_item");
-  expect(markup).toMatch(/<a [^>]*href="\/users"[^>]*>Back to Users<\/a>/);
+  expect(markup).toMatch(/<a [^>]*href="\/system\/users"[^>]*>Back to Users<\/a>/);
   expect(markup).not.toContain("Go to Home");
   expect(markup).not.toContain('role="alert"');
 });
@@ -164,11 +164,11 @@ it("sends a missing item Home when every crumb above it is a menu parent or ther
 
 it("keeps the generic message and Retry for other server errors", async () => {
   const markup = await renderAt(
-    "/users",
+    "/system/users",
     (app) => [
       createRoute({
         getParentRoute: () => app,
-        path: "users",
+        path: "system/users",
         staticData: { title: "navigation.users" },
       }),
     ],

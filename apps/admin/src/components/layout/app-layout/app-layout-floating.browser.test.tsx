@@ -167,7 +167,7 @@ it("saves pin/unpin through the actual preference mutation and keeps URL, store 
   await expect.poll(() => fixture.frame().isPanelPinned).toBe(true);
   expect(fixture.tabs()).toBe(store);
   await expect.poll(() => document.activeElement).toBe(systemTrigger());
-  expect(fixture.router.state.location.href).toBe("/users?q=retained");
+  expect(fixture.router.state.location.href).toBe("/system/users?q=retained");
   const unpinned = {
     ...saved,
     preferences: {
@@ -200,7 +200,7 @@ it.each(["top-hybrid-header-first", "vertical-mix", "vertical-hybrid-header-firs
       await userEvent.click(railTrigger(entry?.id));
     }
     await expect.poll(() => fixture.frame().projection.selectedPrimaryId).toBe("section:system");
-    await fixture.router.navigate({ href: "/users?review-back=true" });
+    await fixture.router.navigate({ href: "/system/users?review-back=true" });
     fixture.router.history.back();
     await expect.poll(() => fixture.router.state.resolvedLocation?.href).toBe("/");
     await expect
@@ -227,7 +227,7 @@ it("retires actual same-href navigation and mode round trips while profile edits
   expect(fixture.frame().isPanelFloating).toBe(true);
   expect(nameInput.query()).toBe(input);
   const before = fixture.router.state.resolvedLocation?.state.__TSR_key;
-  fixture.router.history.push("/users?q=retained");
+  fixture.router.history.push("/system/users?q=retained");
   await expect.poll(() => fixture.router.state.resolvedLocation?.state.__TSR_key).not.toBe(before);
   await expect.poll(() => fixture.frame().isPanelFloating).toBe(false);
   expect(fixture.tabs()).toBe(store);
@@ -302,7 +302,7 @@ it("keeps an outside input and a new route h1 focused when floating navigation c
   expect(document.activeElement).toBe(input);
   await userEvent.click(trigger);
   await expect.poll(() => fixture.frame().isPanelFloating).toBe(true);
-  await fixture.router.navigate({ href: "/roles?focus-owner=true" });
+  await fixture.router.navigate({ href: "/system/roles?focus-owner=true" });
   await expect
     .poll(() => document.activeElement)
     .toBe(page.getByRole("heading", { level: 1 }).query());

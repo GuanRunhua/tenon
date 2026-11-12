@@ -19,3 +19,11 @@ it("exports the cursor-only audit-log list for API and Admin consumers", () => {
   ]);
   expect(contracts.AUDIT_TARGET_TYPES).toStrictEqual(["user", "role"]);
 });
+
+it("exports the cursor-only email delivery log for API and Admin consumers", () => {
+  expect(contracts.emailMessageSearchConfig.item).toBe(contracts.emailMessageSchema);
+  expect(contracts.orpcContract.email.listMessages["~orpc"].inputSchemas).toStrictEqual([
+    contracts.emailMessageSearchConfig.cursorInput,
+  ]);
+  expect(contracts.EMAIL_MESSAGE_STATUSES).toHaveLength(11);
+});

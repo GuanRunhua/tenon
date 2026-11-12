@@ -6,7 +6,7 @@
   "compatibility_flags": ["nodejs_compat"],
   "vars": {
     // Configure release origin/version/commit and email settings explicitly.
-    // BETTER_AUTH_SECRET and RESEND_API_KEY belong in Worker secrets, never vars.
+    // BETTER_AUTH_SECRET, RESEND_API_KEY and RESEND_WEBHOOK_SECRET belong in Worker secrets, never vars.
     // Local development values belong in .dev.vars.
     "TRUSTED_IP_HEADER": "cf-connecting-ip",
     "LOG_LEVEL": "info",

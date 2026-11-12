@@ -1,0 +1,74 @@
+{
+  "page": {
+    "title": "邮件投递日志",
+    "description": "查看 Tenon 发出的每封邮件及其投递结果。系统不保存邮件正文。"
+  },
+  "fields": {
+    "createdAt": "时间",
+    "recipient": "收件人",
+    "user": "用户",
+    "template": "模板",
+    "locale": "语言",
+    "status": "状态",
+    "details": "详情"
+  },
+  "statuses": {
+    "sent": "已发送",
+    "delivered": "已送达",
+    "delivery-delayed": "延迟投递",
+    "bounced": "退信",
+    "complained": "被标为垃圾邮件",
+    "delivery-failed": "投递失败",
+    "suppressed": "已被抑制",
+    "submitted": "已提交",
+    "send-failed": "发送失败",
+    "sending": "发送中",
+    "unknown": "结果未知（发送中断）"
+  },
+  "templates": {
+    "auth": {
+      "password-reset": "密码重置（自助）",
+      "two-factor-code": "登录验证码"
+    },
+    "user": {
+      "welcome": "欢迎邮件",
+      "password-reset": "密码重置（管理员发起）"
+    }
+  },
+  "sendStatuses": {
+    "sending": "发送中",
+    "sent": "已提交",
+    "failed": "发送失败"
+  },
+  "failureKinds": {
+    "transient": "临时故障",
+    "rate-limited": "发送过于频繁",
+    "quota": "额度已用完",
+    "rejected": "被邮件服务拒绝"
+  },
+  "labels": {
+    "search": "搜索收件人…",
+    "viewDetails": "查看",
+    "noMessages": "暂无已发送的邮件"
+  },
+  "sheet": {
+    "basicInformation": "基本信息",
+    "version": "模板版本",
+    "submittedAt": "提交时间",
+    "finishedAt": "完成时间",
+    "sendResult": "发送结果",
+    "sendStatus": "发送状态",
+    "failureKind": "失败类型",
+    "failureCode": "失败代码",
+    "attempts": "尝试次数",
+    "events": "投递事件",
+    "noEvents": "暂无投递事件",
+    "technicalDetails": "技术详情",
+    "technicalDetailsHint": "邮件 ID、请求 ID、提交、幂等键",
+    "providerMessageId": "Resend 邮件 ID",
+    "requestId": "请求 ID",
+    "commitHash": "代码提交",
+    "idempotencyKey": "幂等键",
+    "close": "关闭详情"
+  }
+}

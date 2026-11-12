@@ -162,7 +162,7 @@ async function renderLayout(path = "/") {
   const home = createRoute({ getParentRoute: () => app, path: "/", component: Page });
   const users = createRoute({
     getParentRoute: () => app,
-    path: "users",
+    path: "system/users",
     beforeLoad: ({ context }) => requirePermission(context, PERMISSION.USER.READ),
     staticData: {
       title: "navigation.users",
@@ -189,7 +189,7 @@ async function renderLayout(path = "/") {
 it("updates a target's menus and buttons after another administrator grants or revokes access, without reloading", async () => {
   const fixture = await renderLayout();
   const draftElement = draft.element();
-  await expect.element(navigation).toMatchTextContent("/users");
+  await expect.element(navigation).toMatchTextContent("/system/users");
   await expect.element(createUser).not.toBeInTheDocument();
   const granted = { ...ACCOUNT, permissions: [PERMISSION.USER.READ, PERMISSION.USER.CREATE] };
   const fetch = vi
@@ -203,7 +203,7 @@ it("updates a target's menus and buttons after another administrator grants or r
   fetch.mockResolvedValueOnce(Response.json({ json: { ...ACCOUNT, permissions: [] } }));
   returnToPage();
   await expect.element(createUser).not.toBeInTheDocument();
-  await expect.element(navigation).not.toMatchTextContent("/users");
+  await expect.element(navigation).not.toMatchTextContent("/system/users");
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(fixture.router.state.location.href).toBe("/");
   expect(startPageLoad).not.toHaveBeenCalled();
@@ -236,7 +236,7 @@ it("reads every 60 seconds while visible, not on first mount, and on return afte
 
 it("reapplies the current route guard when a foreground poll observes a revoked read grant", async () => {
   vi.useFakeTimers();
-  const fixture = await renderLayout("/users");
+  const fixture = await renderLayout("/system/users");
   const fetch = vi
     .spyOn(globalThis, "fetch")
     .mockResolvedValue(Response.json({ json: { ...ACCOUNT, permissions: [] } }));
@@ -248,7 +248,7 @@ it("reapplies the current route guard when a foreground poll observes a revoked 
   // The Router reruns its guards on its own timers.
   await vi.advanceTimersByTimeAsync(20);
   await expect.element(page.getByText("Denied")).toBeVisible();
-  expect(fixture.router.state.location.pathname).toBe("/users");
+  expect(fixture.router.state.location.pathname).toBe("/system/users");
   await expect.element(draft).not.toBeInTheDocument();
 });
 
@@ -285,7 +285,7 @@ it("unchanged polls retain drafts and skip route invalidation", async () => {
 });
 
 it("loads the current address afresh when a read returns another account signed in on the shared cookie", async () => {
-  const fixture = await renderLayout("/users");
+  const fixture = await renderLayout("/system/users");
   const invalidate = vi.spyOn(fixture.router, "invalidate");
   sessionStorage.setItem(TABS_STORAGE_KEY, "[]");
   const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
@@ -295,7 +295,7 @@ it("loads the current address afresh when a read returns another account signed 
   );
   returnToPage();
   await expect.poll(() => startPageLoad).toHaveBeenCalled();
-  expect(startPageLoad.mock.calls).toStrictEqual([["/users"]]);
+  expect(startPageLoad.mock.calls).toStrictEqual([["/system/users"]]);
   expect(getCachedAccount(fixture.cache)).toBeUndefined();
   expect(sessionStorage.getItem(TABS_STORAGE_KEY)).toBeNull();
   expect(invalidate).not.toHaveBeenCalled();

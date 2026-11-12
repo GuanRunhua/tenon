@@ -310,7 +310,9 @@
     "loading": "Loading page",
     "users": "Users",
     "roles": "Roles",
+    "logs": "Logs",
     "auditLogs": "Operation log",
+    "emailDeliveryLog": "Email delivery log",
     "more": "More",
     "submenu": "Submenu",
     "pinSubmenu": "Pin submenu",
@@ -329,6 +331,9 @@
     "settingsTemplate": "Settings page",
     "detailTemplate": "Detail page",
     "wizardTemplate": "Step wizard"
+  },
+  "labels": {
+    "deleted": "Deleted"
   },
   "account": {
     "signOut": "Sign out",
@@ -872,7 +877,8 @@
   "permissionGroups": {
     "user": "Users",
     "role": "Roles",
-    "auditLog": "Operation log"
+    "auditLog": "Operation log",
+    "email": "Email"
   },
   "permissions": {
     "user": {
@@ -888,6 +894,9 @@
     },
     "auditLog": {
       "read": "Read operation log"
+    },
+    "email": {
+      "read": "Read email delivery log"
     }
   }
 }

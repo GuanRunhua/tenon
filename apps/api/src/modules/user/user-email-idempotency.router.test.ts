@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, expect, it, vi } from "vite-plus/test";
 
-import { emailMessages } from "#/infra/db/schema/email.table.ts";
+import { emailEvents, emailMessages } from "#/infra/db/schema/email.table.ts";
 import { idempotencyRecords } from "#/infra/db/schema/idempotency.table.ts";
 import { createEmailIdempotencyKey } from "#/infra/email/utils/email-idempotency.util.ts";
 import type { Logger } from "#/infra/log/logger.factory.ts";
@@ -284,5 +284,52 @@ it.each([
         .from(idempotencyRecords)
         .where(eq(idempotencyRecords.key, key)),
     ).toStrictEqual([{ response: null }]);
+  },
+);
+
+// A delivery event proves the provider accepted the message, so the sender's own record no longer
+// decides the replay.
+it.each(["sending", "failed"] as const)(
+  "replays a %s reset and welcome record as sent once it has a delivery event",
+  async (status) => {
+    for (const procedure of ["resetPassword", "sendWelcomeEmail"] as const) {
+      const target = await createTarget();
+      const requestId = crypto.randomUUID();
+      const client = createRpcClient(runtime.request, {
+        cookie,
+        "idempotency-key": crypto.randomUUID(),
+        "x-request-id": requestId,
+      });
+      const resetInput = {
+        userId: target.id,
+        newPassword: crypto.randomUUID(),
+        sendPasswordResetEmail: true,
+      };
+      const send = async () =>
+        procedure === "resetPassword"
+          ? await client.user.resetPassword(resetInput)
+          : await client.user.sendWelcomeEmail({ userId: target.id });
+      const first = await send();
+      const message = await runtime.db.query.emailMessages.findFirst({
+        columns: { id: true },
+        where: { requestId },
+      });
+      if (!message) {
+        throw new Error("Expected the first delivery record");
+      }
+      await runtime.db
+        .update(emailMessages)
+        .set(status === "sending" ? { status, finishedAt: null } : { status, failureKind: "quota" })
+        .where(eq(emailMessages.id, message.id));
+      await runtime.db.insert(emailEvents).values({
+        emailMessageId: message.id,
+        providerEventId: `msg_${crypto.randomUUID()}`,
+        type: "delivered",
+        occurredAt: new Date(),
+      });
+
+      await expect(send()).resolves.toStrictEqual(first);
+      expect(deliveries.filter((id) => id === requestId)).toStrictEqual([requestId]);
+    }
   },
 );

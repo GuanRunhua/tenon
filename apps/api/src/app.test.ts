@@ -2,9 +2,16 @@ import { DrizzleQueryError } from "drizzle-orm/errors";
 import { DatabaseError } from "pg";
 import { beforeAll, expect, it, vi } from "vite-plus/test";
 
+import { createEmailMessage } from "#test/email-message.ts";
+import {
+  createResendEvent,
+  RESEND_WEBHOOK_SECRET,
+  signResendWebhook,
+} from "#test/resend-webhook.ts";
 import { createTestRuntime, TEST_ORIGIN } from "#test/runtime.ts";
 
 import { app } from "./app.ts";
+import { createResendWebhookReader } from "./infra/email/factories/resend-webhook-reader.factory.ts";
 
 let runtime: ReturnType<typeof createTestRuntime>;
 let httpFailure: unknown = new Error("HTTP fixture not initialized");
@@ -186,4 +193,37 @@ it("returns a correlated public error for malformed RPC bodies and HTTP boundari
     });
   }
   expect(log).not.toHaveBeenCalled();
+});
+
+it("serves the Resend webhook only with a reader, rejects a changed body and stores a signed event", async () => {
+  const message = await createEmailMessage(runtime.db);
+  const body = createResendEvent("email.delivered", { tags: { email_message_id: message.id } });
+  const createRequest = (headers: Headers) =>
+    new Request(`${TEST_ORIGIN}/api/webhooks/resend`, { method: "POST", headers, body });
+  expect((await runtime.request(createRequest(signResendWebhook(body)))).status).toBe(404);
+
+  const readResendWebhook = createResendWebhookReader({
+    ...runtime.config,
+    EMAIL_PROVIDER: "resend",
+    RESEND_API_KEY: "re_test",
+    EMAIL_FROM: "test@example.test",
+    RESEND_WEBHOOK_SECRET,
+  });
+  const send = async (headers: Headers) =>
+    await app.fetch(createRequest(headers), { ...runtime, readResendWebhook });
+  const rejected = await send(signResendWebhook(`${body} `));
+  expect(rejected.status).toBe(400);
+  await expect(rejected.json()).resolves.toMatchObject({
+    code: "BAD_REQUEST",
+    requestId: rejected.headers.get("x-request-id"),
+  });
+  const accepted = await send(signResendWebhook(body));
+  expect(accepted.status).toBe(200);
+  expect(await accepted.text()).toBe("");
+  expect(
+    await runtime.db.query.emailEvents.findMany({
+      columns: { type: true },
+      where: { emailMessageId: message.id },
+    }),
+  ).toStrictEqual([{ type: "delivered" }]);
 });

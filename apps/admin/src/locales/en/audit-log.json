@@ -9,6 +9,7 @@
     "action": "Action",
     "target": "Target",
     "outcome": "Outcome",
+    "details": "Details",
     "user": {
       "name": "Name",
       "email": "Email",
@@ -97,10 +98,10 @@
   },
   "labels": {
     "search": "Search actor name or email…",
+    "viewDetails": "View",
     "noLogs": "No operation records yet",
     "notCreated": "Not created",
     "targetMissing": "{{type}} no longer exists",
-    "deleted": "Deleted",
     "allActions": "All actions",
     "allTargetTypes": "All targets",
     "allOutcomes": "All outcomes",

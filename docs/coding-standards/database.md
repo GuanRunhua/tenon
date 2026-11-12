@@ -29,6 +29,7 @@ Table names are plural because `user` is a reserved word in PostgreSQL.
 - Use `NOT EXISTS` for exclusion subqueries: a NULL in a `NOT IN` list makes the whole predicate NULL.
 - Join a related table when the result needs its columns through a to-one relation. Filter by related rows with `EXISTS`: it only tests for a match, so a one-to-many relation never multiplies result rows.
 - Write filters such as soft-delete conditions explicitly in each query rather than injecting them through a global hook.
+- Build a correlated subquery with the query builder, such as `exists(db.select()…where(eq(inner.parentId, outer.id)))`, and place that in the `sql` template. In the selected fields of a single-table query Drizzle writes columns interpolated directly into a `sql` template without their table names, so `where "email_message_id" = "id"` compares the inner table with itself and matches nothing.
 
 ## Migrations
 

@@ -101,11 +101,11 @@ async function allowMotion(router: { options: { defaultViewTransition?: unknown 
 it("slides the current marker natively from the item it replaces, unless motion is reduced", async () => {
   const fixture = await mountFrame();
   await setReducedMotion("no-preference");
-  const from = link("/users").getBoundingClientRect();
-  const to = link("/roles").getBoundingClientRect();
-  await fixture.router.navigate({ href: "/roles" });
-  await expect.poll(() => markerAnimations("/roles")).toHaveLength(1);
-  const [slide] = markerAnimations("/roles");
+  const from = link("/system/users").getBoundingClientRect();
+  const to = link("/system/roles").getBoundingClientRect();
+  await fixture.router.navigate({ href: "/system/roles" });
+  await expect.poll(() => markerAnimations("/system/roles")).toHaveLength(1);
+  const [slide] = markerAnimations("/system/roles");
   if (!(slide?.effect instanceof KeyframeEffect)) {
     throw new Error("Expected a native keyframe animation");
   }
@@ -116,23 +116,23 @@ it("slides the current marker natively from the item it replaces, unless motion 
   slide.finish();
 
   await setReducedMotion("reduce");
-  await fixture.router.navigate({ href: "/users" });
-  await expect.element(link("/users")).toHaveAttribute("aria-current", "page");
-  expect(markerAnimations("/users")).toHaveLength(0);
+  await fixture.router.navigate({ href: "/system/users" });
+  await expect.element(link("/system/users")).toHaveAttribute("aria-current", "page");
+  expect(markerAnimations("/system/users")).toHaveLength(0);
 });
 
 it("keeps the visual outlet stable across navigation, preference edits and refresh", async () => {
   const fixture = await mountFrame({ pageTransition: "fade" });
   const outlet = fixture.container.querySelector("main > .app-page-outlet");
   expect(outlet).not.toBeNull();
-  await fixture.router.navigate({ href: "/roles" });
+  await fixture.router.navigate({ href: "/system/roles" });
   await expect.poll(() => fixture.mounted.mock.calls.length).toBe(2);
   expect(fixture.container.querySelector("main > .app-page-outlet")).toBe(outlet);
   await fixture.setLayout({ pageTransition: "zoom" });
   expect(fixture.container.querySelector("main > .app-page-outlet")).toBe(outlet);
   await fixture.router.invalidate();
   expect(fixture.container.querySelector("main > .app-page-outlet")).toBe(outlet);
-  void fixture.tabs().getState().refreshTab("/roles");
+  void fixture.tabs().getState().refreshTab("/system/roles");
   await expect.poll(() => fixture.mounted.mock.calls.length).toBe(3);
   expect(fixture.container.querySelector("main > .app-page-outlet")).toBe(outlet);
 });
@@ -143,7 +143,7 @@ it("animates real Router pathname commits once while query, hash and current/bac
   expect(native.start).not.toHaveBeenCalled();
   await allowMotion(fixture.router);
   expect(native.start).not.toHaveBeenCalled();
-  await fixture.router.navigate({ href: "/roles" });
+  await fixture.router.navigate({ href: "/system/roles" });
   expect(native.start).toHaveBeenCalledTimes(1);
   expect(native.transition(0).types.has("tenon-page")).toBe(true);
   await expect.poll(() => native.held).toHaveLength(2);
@@ -156,23 +156,23 @@ it("animates real Router pathname commits once while query, hash and current/bac
     .poll(() => document.documentElement.hasAttribute("data-page-transition"))
     .toBe(false);
   expect(native.held.map(({ animation }) => animation.playState)).toStrictEqual(["idle", "idle"]);
-  await fixture.router.navigate({ href: "/roles?q=updated#row" });
+  await fixture.router.navigate({ href: "/system/roles?q=updated#row" });
   // Each refresh remounts its page: the current one at once, the background one after its visit.
   const mounts = fixture.mounted.mock.calls.length;
-  void fixture.tabs().getState().refreshTab("/roles");
+  void fixture.tabs().getState().refreshTab("/system/roles");
   await expect.poll(() => fixture.mounted.mock.calls.length).toBe(mounts + 1);
   expect(native.start).toHaveBeenCalledTimes(1);
-  void fixture.tabs().getState().refreshTab("/users");
-  await expect.poll(() => fixture.router.state.resolvedLocation?.pathname).toBe("/users");
+  void fixture.tabs().getState().refreshTab("/system/users");
+  await expect.poll(() => fixture.router.state.resolvedLocation?.pathname).toBe("/system/users");
   await expect.poll(() => fixture.mounted.mock.calls.length).toBe(mounts + 3);
   expect(native.start).toHaveBeenCalledTimes(2);
   await native.finish(1);
   fixture.router.history.back();
-  await expect.poll(() => fixture.router.state.resolvedLocation?.pathname).toBe("/roles");
+  await expect.poll(() => fixture.router.state.resolvedLocation?.pathname).toBe("/system/roles");
   expect(native.start).toHaveBeenCalledTimes(3);
   await native.finish(2);
   fixture.router.history.forward();
-  await expect.poll(() => fixture.router.state.resolvedLocation?.pathname).toBe("/users");
+  await expect.poll(() => fixture.router.state.resolvedLocation?.pathname).toBe("/system/users");
   expect(native.start).toHaveBeenCalledTimes(4);
   await native.finish(3);
 });
@@ -194,9 +194,9 @@ it.each([
   const fixture = await mountFrame({ pageTransition: "fade" });
   await setReducedMotion("no-preference");
   await expect.poll(() => fixture.router.options.defaultViewTransition).toBe(false);
-  await fixture.router.navigate({ href: "/roles" });
+  await fixture.router.navigate({ href: "/system/roles" });
   expect(native.start).not.toHaveBeenCalled();
-  expect(fixture.router.state.resolvedLocation?.pathname).toBe("/roles");
+  expect(fixture.router.state.resolvedLocation?.pathname).toBe("/system/roles");
 });
 
 function insetTop(value: string) {
@@ -224,7 +224,7 @@ it.each(["content", "layout"] as const)(
     owner.scrollTop = 120;
     await scrolled;
     const leaving = outlet.getBoundingClientRect();
-    await fixture.router.navigate({ href: "/roles" });
+    await fixture.router.navigate({ href: "/system/roles" });
     expect(owner.scrollTop).toBe(0);
     const style = document.documentElement.style;
     await expect.poll(() => style.getPropertyValue("--page-old-inset")).not.toBe("");
@@ -266,7 +266,7 @@ it.each(["content", "layout"] as const)(
     await expect.poll(() => style.getPropertyValue("--page-transition-inset")).toBe("");
     expect(style.getPropertyValue("--page-old-inset")).toBe("");
     fixture.router.history.back();
-    await expect.poll(() => fixture.router.state.resolvedLocation?.pathname).toBe("/users");
+    await expect.poll(() => fixture.router.state.resolvedLocation?.pathname).toBe("/system/users");
     expect(getPageScrollElement()).toBe(owner);
     await expect.poll(() => owner.scrollTop).toBe(120);
     expect(fixture.container.querySelector("main > .app-page-outlet")).toBe(outlet);
@@ -278,16 +278,16 @@ it("honors off and live reduction, cancels owned snapshots, and leaves theme tra
   const native = recordPageTransitions();
   const fixture = await mountFrame({ pageTransition: "none" });
   await setReducedMotion("no-preference");
-  await fixture.router.navigate({ href: "/roles" });
+  await fixture.router.navigate({ href: "/system/roles" });
   expect(native.start).not.toHaveBeenCalled();
   await fixture.setLayout({ pageTransition: "zoom" });
   expect(native.start).not.toHaveBeenCalled();
   document.documentElement.dataset.vt = "expand";
-  await fixture.router.navigate({ href: "/users" });
+  await fixture.router.navigate({ href: "/system/users" });
   expect(native.start).not.toHaveBeenCalled();
   expect(document.documentElement.dataset.vt).toBe("expand");
   delete document.documentElement.dataset.vt;
-  await fixture.router.navigate({ href: "/roles" });
+  await fixture.router.navigate({ href: "/system/roles" });
   expect(native.start).toHaveBeenCalledTimes(1);
   await expect.poll(() => native.held).toHaveLength(2);
   await setReducedMotion("reduce");
@@ -296,9 +296,9 @@ it("honors off and live reduction, cancels owned snapshots, and leaves theme tra
     .poll(() => native.held.map(({ animation }) => animation.playState))
     .toStrictEqual(["idle", "idle"]);
   expect(document.documentElement.hasAttribute("data-page-transition")).toBe(false);
-  await fixture.router.navigate({ href: "/users" });
+  await fixture.router.navigate({ href: "/system/users" });
   expect(native.start).toHaveBeenCalledTimes(1);
-  expect(fixture.router.state.resolvedLocation?.pathname).toBe("/users");
+  expect(fixture.router.state.resolvedLocation?.pathname).toBe("/system/users");
 });
 
 it("does not create snapshots or alter history when the real native navigation blocker cancels", async () => {
@@ -312,13 +312,13 @@ it("does not create snapshots or alter history when the real native navigation b
     enableBeforeUnload: false,
   });
   // A canceled native history operation has no Router commit promise to await.
-  void fixture.router.navigate({ href: "/roles" });
+  void fixture.router.navigate({ href: "/system/roles" });
   await expect.poll(() => blocker.mock.calls.length).toBe(1);
   expect(native.start).not.toHaveBeenCalled();
   expect(fixture.router.history.location.href).toBe(before);
   expect(fixture.router.state.resolvedLocation?.href).toBe(before);
   unblock();
-  await fixture.router.navigate({ href: "/roles" });
+  await fixture.router.navigate({ href: "/system/roles" });
   expect(native.start).toHaveBeenCalledTimes(1);
   await expect.poll(() => native.held).toHaveLength(2);
   await native.finish(0);
@@ -330,7 +330,7 @@ it("keeps one random choice for each snapshot pair and prevents retired completi
   await allowMotion(fixture.router);
   vi.spyOn(Math, "random").mockReturnValue(0);
   const before = getAppearanceSnapshot().preferences;
-  await fixture.router.navigate({ href: "/roles" });
+  await fixture.router.navigate({ href: "/system/roles" });
   expect(document.documentElement.dataset.pageTransition).toBe("slide");
   await expect.poll(() => native.held).toHaveLength(2);
   expect(native.held.map(({ keyframes }) => keyframes)).toMatchObject([
@@ -338,7 +338,7 @@ it("keeps one random choice for each snapshot pair and prevents retired completi
     { transform: ["translateX(60px)", "none"] },
   ]);
   const retired = native.transition(0);
-  await fixture.router.navigate({ href: "/users" });
+  await fixture.router.navigate({ href: "/system/users" });
   expect(document.documentElement.dataset.pageTransition).toBe("fade");
   // Starting the replacement skips the retired transition; its completion settles first.
   await retired.finished;

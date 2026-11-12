@@ -110,7 +110,7 @@ it("preserves tablet sidebar state across pages while retiring dialogs without S
   });
   const second = createRoute({
     getParentRoute: () => app,
-    path: "users",
+    path: "system/users",
     staticData: { title: "navigation.users" },
     component: () => <h1 tabIndex={-1}>Users</h1>,
   });
@@ -160,7 +160,7 @@ it("preserves tablet sidebar state across pages while retiring dialogs without S
   await router.navigate({ to: "/", search: { marker: "kept" } });
   await expect.element(page.getByRole("alertdialog", { name: "Example dialog" })).toBeVisible();
   expect(retired).not.toHaveBeenCalled();
-  await router.navigate({ to: "/users" });
+  await router.navigate({ to: "/system/users" });
   await expect
     .element(page.getByRole("alertdialog", { name: "Example dialog" }))
     .not.toBeInTheDocument();

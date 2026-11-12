@@ -60,9 +60,9 @@ it.each(MOTIONS)(
     await expect.element(scrollLeft).toBeEnabled();
 
     // The first page's tab now lies to the left of the visible strip.
-    expect(isShown("/users")).toBe(false);
-    await frame.router.navigate({ to: "/users", search: { q: "retained" } });
-    await expect.poll(() => isShown("/users")).toBe(true);
+    expect(isShown("/system/users")).toBe(false);
+    await frame.router.navigate({ to: "/system/users", search: { q: "retained" } });
+    await expect.poll(() => isShown("/system/users")).toBe(true);
     await expect.element(scrollRight).toBeEnabled();
   },
 );

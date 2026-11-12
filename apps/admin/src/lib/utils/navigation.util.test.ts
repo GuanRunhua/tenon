@@ -55,12 +55,12 @@ describe("buildNavigation", () => {
     const app = createRoute({ getParentRoute: () => root, id: "_app" });
     const users = createRoute({
       getParentRoute: () => app,
-      path: "users",
+      path: "system/users",
       staticData: { title: "account.menu", nav: { icon: RiTeamLine, group: "system", order: 2 } },
     });
     const roles = createRoute({
       getParentRoute: () => app,
-      path: "roles",
+      path: "system/roles",
       staticData: {
         title: "navigation.systemGroup",
         nav: { icon: RiShieldUserLine, group: "system", order: 1 },
@@ -94,15 +94,15 @@ describe("buildNavigation", () => {
         icon: RiSettings3Line,
         items: [
           {
-            id: "/_app/roles",
-            to: "/roles",
+            id: "/_app/system/roles",
+            to: "/system/roles",
             title: "navigation.systemGroup",
             icon: RiShieldUserLine,
             children: [],
           },
           {
-            id: "/_app/users",
-            to: "/users",
+            id: "/_app/system/users",
+            to: "/system/users",
             title: "account.menu",
             icon: RiTeamLine,
             children: [],
@@ -394,11 +394,11 @@ describe("buildNavigation", () => {
     const root = createRootRoute();
     const users = createRoute({
       getParentRoute: () => root,
-      path: "users",
+      path: "system/users",
       staticData: { nav: { icon: RiTeamLine, group: "system", order: 0 } },
     });
 
-    expect(() => buildNavigation(listRoutes(root.addChildren([users])))).toThrow("/users");
+    expect(() => buildNavigation(listRoutes(root.addChildren([users])))).toThrow("/system/users");
   });
 });
 
@@ -414,7 +414,7 @@ it("filters protected routes and hides their now-empty group", () => {
   });
   const users = createRoute({
     getParentRoute: () => root,
-    path: "users",
+    path: "system/users",
     staticData: {
       title: "navigation.users",
       nav: { icon: RiTeamLine, group: "system", order: 0, permission: "user.read" },

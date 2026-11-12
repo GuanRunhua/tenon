@@ -107,7 +107,8 @@
     "viewRestore": "View and restore this user",
     "setRoles": "Updated roles for {{name}}",
     "sendWelcomeEmail": "Sent a welcome email to {{name}}",
-    "revokeSessions": "Signed out {{name}} on all devices"
+    "revokeSessions": "Signed out {{name}} on all devices",
+    "emailSlow": "The email service is responding slowly. Retrying…"
   },
   "twoFactor": {
     "enabled": "Enabled",

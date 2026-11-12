@@ -212,7 +212,7 @@ it("leaves a new route's main scroll untouched when the fullscreen owner unmount
   await expect.element(fullscreen).toHaveAttribute("aria-pressed", "true");
   main.scrollTop = 0;
   // The new route scrolls main before the old page unmounts.
-  const navigation = fixture.router.navigate({ to: "/users" });
+  const navigation = fixture.router.navigate({ to: "/system/users" });
   main.scrollTop = 240;
   await navigation;
   await expect.element(page.getByText("Other page", { exact: true })).toBeVisible();

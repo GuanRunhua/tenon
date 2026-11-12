@@ -207,7 +207,7 @@ export async function renderTools({
   });
   const other = createRoute({
     getParentRoute: () => app,
-    path: "users",
+    path: "system/users",
     component: () => <p>Other page</p>,
   });
   const router = createRouter({

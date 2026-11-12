@@ -1,0 +1,74 @@
+{
+  "page": {
+    "title": "Email delivery log",
+    "description": "See every email Tenon sent and what happened to it. Message content is never stored."
+  },
+  "fields": {
+    "createdAt": "Time",
+    "recipient": "Recipient",
+    "user": "User",
+    "template": "Template",
+    "locale": "Language",
+    "status": "Status",
+    "details": "Details"
+  },
+  "statuses": {
+    "sent": "Sent",
+    "delivered": "Delivered",
+    "delivery-delayed": "Delivery delayed",
+    "bounced": "Bounced",
+    "complained": "Marked as spam",
+    "delivery-failed": "Delivery failed",
+    "suppressed": "Suppressed",
+    "submitted": "Submitted",
+    "send-failed": "Send failed",
+    "sending": "Sending",
+    "unknown": "Outcome unknown (send interrupted)"
+  },
+  "templates": {
+    "auth": {
+      "password-reset": "Password reset (self-service)",
+      "two-factor-code": "Sign-in code"
+    },
+    "user": {
+      "welcome": "Welcome",
+      "password-reset": "Password reset (by administrator)"
+    }
+  },
+  "sendStatuses": {
+    "sending": "Sending",
+    "sent": "Submitted",
+    "failed": "Send failed"
+  },
+  "failureKinds": {
+    "transient": "Temporary failure",
+    "rate-limited": "Rate limited",
+    "quota": "Quota used up",
+    "rejected": "Rejected by the provider"
+  },
+  "labels": {
+    "search": "Search recipient…",
+    "viewDetails": "View",
+    "noMessages": "No emails sent yet"
+  },
+  "sheet": {
+    "basicInformation": "Basic information",
+    "version": "Template version",
+    "submittedAt": "Submitted",
+    "finishedAt": "Finished",
+    "sendResult": "Send result",
+    "sendStatus": "Send status",
+    "failureKind": "Failure kind",
+    "failureCode": "Failure code",
+    "attempts": "Attempts",
+    "events": "Delivery events",
+    "noEvents": "No delivery events",
+    "technicalDetails": "Technical details",
+    "technicalDetailsHint": "Email ID, request ID, commit, key",
+    "providerMessageId": "Resend email ID",
+    "requestId": "Request ID",
+    "commitHash": "Commit",
+    "idempotencyKey": "Idempotency key",
+    "close": "Close details"
+  }
+}

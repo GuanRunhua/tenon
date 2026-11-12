@@ -2,6 +2,7 @@ import { Resend } from "resend";
 import { z } from "zod";
 
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
+import { EMAIL_MESSAGE_ID_TAG } from "#/infra/email/constants/email-delivery.constants.ts";
 import type { EmailProvider } from "#/infra/email/types/email.types.ts";
 
 const resendSuccessSchema = z.object({ id: z.string().min(1) });
@@ -28,7 +29,7 @@ export function createResendEmailProvider(
             ...(options.recordId === null
               ? {}
               : {
-                  tags: [{ name: "email_message_id", value: options.recordId }],
+                  tags: [{ name: EMAIL_MESSAGE_ID_TAG, value: options.recordId }],
                 }),
           },
           { signal: options.signal, idempotencyKey: options.idempotencyKey },

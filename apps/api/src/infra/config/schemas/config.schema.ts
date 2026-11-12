@@ -19,6 +19,8 @@ const emailProviderConfigSchema = z.discriminatedUnion("EMAIL_PROVIDER", [
     EMAIL_PROVIDER: z.literal("resend"),
     RESEND_API_KEY: z.preprocess(emptyToUndefined, z.string().min(1)),
     EMAIL_FROM: z.preprocess(emptyToUndefined, z.string().min(1)),
+    // Without it the delivery webhook route stays closed and the delivery log shows send status only.
+    RESEND_WEBHOOK_SECRET: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
   }),
   z.object({
     EMAIL_PROVIDER: z.literal("log").optional(),

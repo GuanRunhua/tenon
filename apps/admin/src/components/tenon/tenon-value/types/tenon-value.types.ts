@@ -10,7 +10,7 @@ export type EnumOptions<Value extends string> = Readonly<
     {
       label: EnumLabel;
       icon?: RemixiconComponentType;
-      tone?: "neutral" | "positive" | "warning" | "danger";
+      tone?: "neutral" | "info" | "positive" | "warning" | "danger";
     }
   >
 >;

@@ -6,6 +6,7 @@ import { createBackgroundTasks } from "#/infra/background/background-tasks.facto
 import { loadConfig } from "#/infra/config/config.loader.ts";
 import { createDb } from "#/infra/db/db.factory.ts";
 import { createEmailSender } from "#/infra/email/email-sender.factory.ts";
+import { createResendWebhookReader } from "#/infra/email/factories/resend-webhook-reader.factory.ts";
 import { createLogger } from "#/infra/log/logger.factory.ts";
 import { getRequestId } from "#/infra/log/utils/request-id.util.ts";
 import { recordSecurityAudit } from "#/modules/audit-log/services/security-audit.service.ts";
@@ -60,6 +61,7 @@ export default {
           config,
           db,
           sendEmail,
+          readResendWebhook: createResendWebhookReader(config),
           auth: createAuth(
             db,
             config,

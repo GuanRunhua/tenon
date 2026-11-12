@@ -36,7 +36,7 @@ it("keeps a dirty validated form, focus, real tabs and full URL through every mo
   await expect.element(page.getByText(/Too short/)).toBeVisible();
   expect(document.activeElement).toBe(input);
   const tabs = fixture.stripTabs();
-  expect(tabs).toStrictEqual(["/", "/users"]);
+  expect(tabs).toStrictEqual(["/", "/system/users"]);
   const modes: LayoutPreferences["navigationMode"][] = [
     "horizontal",
     "top-hybrid-header-first",
@@ -54,7 +54,7 @@ it("keeps a dirty validated form, focus, real tabs and full URL through every mo
     expect(document.activeElement).toBe(input);
     expect(form).toMatchTextContent("Too short");
     expect(fixture.stripTabs()).toStrictEqual(tabs);
-    expect(fixture.router.state.location.href).toBe("/users?q=retained");
+    expect(fixture.router.state.location.href).toBe("/system/users?q=retained");
     expect(fixture.mounted).toHaveBeenCalledOnce();
   }
   await fixture.setAppearance({
@@ -188,7 +188,7 @@ it("moves breadcrumbs once and preserves the actual current cue while browsing a
   fixture.frame().browseEntry(home, trigger);
   await expect.poll(() => fixture.frame().projection.hasSide).toBe(false);
   expect(fixture.frame().projection.currentPrimaryId).toBe("section:system");
-  expect(fixture.router.state.location.href).toBe("/users?q=retained");
+  expect(fixture.router.state.location.href).toBe("/system/users?q=retained");
   await fixture.setLayout({ navigationMode: "vertical" });
   await expect
     .poll(() => fixture.container.querySelector("header [data-slot=breadcrumb]"))
@@ -260,7 +260,7 @@ it.each(["content", "layout"] as const)(
   "restores the same full href through real Router history in %s scrolling",
   async (scrollMode) => {
     const fixture = await mountFrame({ scrollMode });
-    const otherHref = `/roles?other=${scrollMode}`;
+    const otherHref = `/system/roles?other=${scrollMode}`;
     const owner = required(getPageScrollElement(), "the actual page scroll owner");
     await scrollOwner(owner, 200);
     await fixture.router.navigate({ href: otherHref });
@@ -268,7 +268,9 @@ it.each(["content", "layout"] as const)(
     await expect.poll(() => owner.scrollTop).toBe(0);
     await scrollOwner(owner, 48);
     fixture.router.history.back();
-    await expect.poll(() => fixture.router.state.resolvedLocation?.href).toBe("/users?q=retained");
+    await expect
+      .poll(() => fixture.router.state.resolvedLocation?.href)
+      .toBe("/system/users?q=retained");
     await expect.poll(() => owner.scrollTop).toBe(200);
     fixture.router.history.forward();
     await expect.poll(() => fixture.router.state.resolvedLocation?.href).toBe(otherHref);
@@ -279,7 +281,7 @@ it.each(["content", "layout"] as const)(
 it("keeps the existing full-href cache valid after both owners have been tracked across modes", async () => {
   const fixture = await mountFrame();
   const main = required(getPageScrollElement(), "the main scroll owner");
-  const otherHref = "/roles?cross-mode-cache=true";
+  const otherHref = "/system/roles?cross-mode-cache=true";
   await scrollOwner(main, 200);
   await fixture.router.navigate({ href: otherHref });
   await expect.poll(() => main.scrollTop).toBe(0);
@@ -294,7 +296,9 @@ it("keeps the existing full-href cache valid after both owners have been tracked
     frameReported = frame.scrollTop;
   });
   fixture.router.history.back();
-  await expect.poll(() => fixture.router.state.resolvedLocation?.href).toBe("/users?q=retained");
+  await expect
+    .poll(() => fixture.router.state.resolvedLocation?.href)
+    .toBe("/system/users?q=retained");
   expect(getPageScrollElement()).toBe(frame);
   expect(frame).not.toBe(main);
   await expect.poll(() => frame.scrollTop).toBe(200);
@@ -311,7 +315,9 @@ it("keeps the existing full-href cache valid after both owners have been tracked
   await fixture.setLayout({ scrollMode: "layout" });
   await expect.poll(() => getPageScrollElement()).toBe(frame);
   fixture.router.history.back();
-  await expect.poll(() => fixture.router.state.resolvedLocation?.href).toBe("/users?q=retained");
+  await expect
+    .poll(() => fixture.router.state.resolvedLocation?.href)
+    .toBe("/system/users?q=retained");
   expect(getPageScrollElement()).toBe(frame);
   await expect.poll(() => frame.scrollTop).toBe(200);
   fixture.router.history.forward();
@@ -327,15 +333,17 @@ it("gates the existing auxiliary close while retaining Home and the mounted sess
       fixture.container.querySelector<HTMLElement>(`[data-page-tab="${path}"]`),
       `the ${path} page tab`,
     );
-  await userEvent.click(tab("/users"), { button: "middle" });
-  expect(fixture.stripTabs()).toStrictEqual(["/", "/users"]);
+  await userEvent.click(tab("/system/users"), { button: "middle" });
+  expect(fixture.stripTabs()).toStrictEqual(["/", "/system/users"]);
   await fixture.setLayout({ isMiddleClickCloseEnabled: true });
-  store.getState().openTab({ path: "/roles", href: "/roles?q=last" });
-  await expect.poll(() => fixture.stripTabs()).toStrictEqual(["/", "/users", "/roles"]);
+  store.getState().openTab({ path: "/system/roles", href: "/system/roles?q=last" });
+  await expect
+    .poll(() => fixture.stripTabs())
+    .toStrictEqual(["/", "/system/users", "/system/roles"]);
   await userEvent.click(tab("/"), { button: "middle" });
-  await userEvent.click(tab("/roles"), { button: "middle" });
-  await expect.poll(() => fixture.stripTabs()).toStrictEqual(["/", "/users"]);
-  expect(fixture.router.state.location.href).toBe("/users?q=retained");
+  await userEvent.click(tab("/system/roles"), { button: "middle" });
+  await expect.poll(() => fixture.stripTabs()).toStrictEqual(["/", "/system/users"]);
+  expect(fixture.router.state.location.href).toBe("/system/users?q=retained");
   // The session and its page stay mounted.
   expect(fixture.mounted).toHaveBeenCalledOnce();
 });
@@ -379,7 +387,7 @@ it("publishes actual tab body separately from strip controls while retaining sav
   expect(fixture.frame().layout.tabHeight).toBe(28);
   await fixture.setLayout({ tabs: true, tabHeight: null });
   expect(fixture.frame().layout.tabHeight).toBeNull();
-  await expect.poll(() => fixture.stripTabs()).toStrictEqual(["/", "/users"]);
+  await expect.poll(() => fixture.stripTabs()).toStrictEqual(["/", "/system/users"]);
 });
 
 it("stretches the outlet for a filling page and publishes the chrome its height excludes", async () => {
@@ -448,7 +456,7 @@ it("hands the same actual fullscreen composite between both page owners and rest
   await expect.poll(() => frame.scrollTop).toBe(60);
   expect(page.getByRole("cell", { name: "Frame row", exact: true }).query()).toBe(cell);
   expect(fixture.tabs()).toBe(store);
-  expect(fixture.router.state.location.href).toBe("/users?q=retained");
+  expect(fixture.router.state.location.href).toBe("/system/users?q=retained");
   await scrollOwner(frame, 90);
   await expect.element(toggle).toBeInViewport({ ratio: 1 });
   await userEvent.click(toggle);
