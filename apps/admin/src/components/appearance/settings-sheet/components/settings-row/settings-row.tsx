@@ -44,7 +44,7 @@ export function SettingsRow({
       .join(" ") || undefined;
   return (
     <div className="settings-row" data-settings-row="" data-layout={layout}>
-      <div className="settings-row-line flex min-h-10 items-center justify-between gap-3 pointer-coarse:min-h-[44px]">
+      <div className="settings-row-line flex min-h-10 items-center justify-between gap-3 pointer-coarse:min-h-touch">
         <div className="flex min-w-0 flex-1 items-center gap-1 text-sm wrap-anywhere">
           <span id={labelId} data-settings-label="">
             {label}

@@ -42,7 +42,7 @@ type ColorFieldProps = Pick<
 
 // A swatch paints with currentColor, which carries its preset colour from the inline style.
 const SWATCH_CLASS = cn(
-  "group/swatch grid size-10 flex-none place-items-center rounded-full p-1 pointer-coarse:size-[max(44px,2.75rem)] data-disabled:opacity-45",
+  "group/swatch grid size-10 flex-none place-items-center rounded-full p-1 pointer-coarse:size-touch-fluid data-disabled:opacity-45",
   "data-checked:outline-2 data-checked:-outline-offset-1 data-checked:outline-current",
   // Keyboard focus takes over the checked ring, which forced colours draw in Highlight.
   "focus-visible:outline-2 focus-visible:outline-offset-2! focus-visible:outline-ring! forced-colors:data-checked:outline-[Highlight]!",
@@ -144,7 +144,7 @@ export function ColorField({
       error={isInvalid && !isOpen ? error : undefined}
       extra={
         colorKey === "info" ? (
-          <label className="ml-1.5 inline-flex items-center gap-1.5 text-xs text-muted-foreground pointer-coarse:min-h-[44px]">
+          <label className="ml-1.5 inline-flex items-center gap-1.5 text-xs text-muted-foreground pointer-coarse:min-h-touch">
             <Checkbox
               nativeButton
               render={<button type="button" aria-label={t("settings.isInfoFollowingPrimary")} />}
@@ -245,7 +245,7 @@ export function ColorField({
                 value={raw}
                 disabled={isDisabled}
                 aria-disabled={isContinuousReadOnly || isDisabled}
-                className="settings-color-input size-10 rounded-(--radius) border border-input p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:size-[max(44px,2.75rem)]"
+                className="settings-color-input size-10 rounded-(--radius) border border-input p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:size-touch-fluid"
                 onInput={(event) => previewColor(event.currentTarget.value)}
                 onBlur={() => void commit()}
               />

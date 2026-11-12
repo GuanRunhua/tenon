@@ -201,8 +201,8 @@
   }
   @media (pointer: coarse) {
     .theme-toggle {
-      min-width: max(44px, 2.75rem);
-      height: max(44px, 2.75rem);
+      min-width: var(--spacing-touch-fluid);
+      height: var(--spacing-touch-fluid);
     }
   }
 }

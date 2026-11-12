@@ -36,7 +36,7 @@
 @media (pointer: coarse) {
   .tenon-form-presentation,
   .tenon-form-field {
-    --form-control-min-height: max(var(--form-control-height), 44px);
+    --form-control-min-height: max(var(--form-control-height), var(--spacing-touch));
   }
 }
 /* A field held by a workflow lock is read-only only to stop edits, so it keeps its colours. */
@@ -211,7 +211,7 @@
 /* A coarse row is the 44px touch box in every layout, which the checkbox's own target fills. */
 @media (pointer: coarse) {
   .tenon-form-choice {
-    min-height: max(var(--form-control-height), 44px);
+    min-height: max(var(--form-control-height), var(--spacing-touch));
   }
 }
 /* Tenon small is 28px: the shared 0.25rem padding plus a 20px line and borders would floor it at 30px. */
@@ -230,7 +230,7 @@
 }
 @media (pointer: coarse) {
   .tenon-form-radio .tenon-form-choice [data-slot="radio-group-item"]::after {
-    inset: calc((100% - max(44px, 2.75rem)) / 2);
+    inset: calc((100% - var(--spacing-touch-fluid)) / 2);
   }
 }
 

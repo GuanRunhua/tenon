@@ -89,17 +89,17 @@
 @media (pointer: coarse) {
   .tenon-form-tag-input [data-slot="tag-input"] {
     gap: 0.5rem;
-    min-height: max(44px, 2.75rem);
+    min-height: var(--spacing-touch-fluid);
   }
   .tenon-form-tag-input [data-slot="tag-chip"] {
-    min-height: max(44px, 2.75rem);
+    min-height: var(--spacing-touch-fluid);
   }
   .tenon-form-tag-input [data-slot="tag-input-control"] {
-    min-height: max(44px, 2.75rem);
+    min-height: var(--spacing-touch-fluid);
   }
   .tenon-form-tag-input [data-slot="tag-chip"] > button {
-    min-width: max(44px, 2.75rem);
-    min-height: max(44px, 2.75rem);
+    min-width: var(--spacing-touch-fluid);
+    min-height: var(--spacing-touch-fluid);
   }
 }
 @media (width < 768px) {

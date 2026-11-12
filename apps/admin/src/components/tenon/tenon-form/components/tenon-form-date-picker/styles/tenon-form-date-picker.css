@@ -57,10 +57,10 @@
     min-width: min(calc(20ch + 3.5rem + max(88px, 5.5rem) + 2px), 100%);
   }
   .tenon-date-popup [data-slot="calendar"] {
-    --cell-size: max(44px, 2.75rem);
+    --cell-size: var(--spacing-touch-fluid);
   }
   .tenon-date-input [data-slot="input-group-control"] {
-    min-height: max(44px, 2.75rem);
+    min-height: var(--spacing-touch-fluid);
   }
 }
 /* Seven 44px targets need 308px; narrow touch popups spend their width on the grid. */

@@ -274,21 +274,21 @@
 @media (pointer: coarse) {
   .page-tabs,
   .page-tab-arrow {
-    height: max(44px, 2.75rem);
+    height: var(--spacing-touch-fluid);
   }
   .page-tab-arrow,
   .page-tab-close,
   .page-tab-overlay-close {
-    width: max(44px, 2.75rem);
+    width: var(--spacing-touch-fluid);
   }
   .page-tab-activate {
-    min-width: max(44px, 2.75rem);
+    min-width: var(--spacing-touch-fluid);
   }
   .page-tab-close {
-    height: max(44px, 2.75rem);
+    height: var(--spacing-touch-fluid);
   }
   .page-tab-menu-item {
-    min-height: max(44px, 2.75rem);
+    min-height: var(--spacing-touch-fluid);
   }
 }
 @layer components {
@@ -391,7 +391,7 @@
       padding-bottom: 0;
     }
     [data-content-surface] .page-tabs:not([data-tab-style="browser"]) {
-      height: max(44px, 2.75rem);
+      height: var(--spacing-touch-fluid);
     }
   }
 }

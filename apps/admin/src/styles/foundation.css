@@ -6,6 +6,10 @@
 /* The curve shared by drawers, disclosures and the sidebar collapse. */
 @theme {
   --ease-panel: cubic-bezier(0.2, 0.65, 0.3, 1);
+  /* The coarse-pointer target floor: absolute pixels, since rem steps follow the 14-20px root setting. */
+  --spacing-touch: 44px;
+  /* The floor that also grows with larger roots: 44px up to root 16, then the 2.75rem step. */
+  --spacing-touch-fluid: max(var(--spacing-touch), 2.75rem);
 }
 
 @theme inline {

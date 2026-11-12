@@ -190,7 +190,7 @@
   flex: 1;
   margin: 0;
   border-radius: 0;
-  min-height: max(3rem, 44px);
+  min-height: max(3rem, var(--spacing-touch));
 }
 :root[data-menu-custom="true"]
   :is([data-slot="dropdown-menu-content"], [data-slot="context-menu-content"]) {

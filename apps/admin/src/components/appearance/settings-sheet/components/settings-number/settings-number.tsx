@@ -28,7 +28,7 @@ type SettingsNumberProps = SettingsControlAvailability & {
 // Pixel sizes are deliberate: the 14-20px root setting must not resize the 28px steps or 44px targets.
 const GROUP_CLASS = cn(
   // settings-number-group marks a whole disabled field for the row's muted label in settings-sheet.css.
-  "settings-number-group group/number flex h-(--form-control-height) flex-none items-center overflow-hidden rounded-md border border-input pointer-coarse:min-h-[44px]",
+  "settings-number-group group/number flex h-(--form-control-height) flex-none items-center overflow-hidden rounded-md border border-input pointer-coarse:min-h-touch",
   "focus-within:border-brand focus-within:ring-3 focus-within:ring-ring/50",
   "data-disabled:border-input data-disabled:bg-muted data-disabled:text-muted-foreground data-disabled:ring-0",
   // Forced colours remove the ring, so the group draws a system outline instead.
@@ -36,9 +36,9 @@ const GROUP_CLASS = cn(
 );
 // Focus belongs to the group, so the input also overrides the entry's unlayered forced-colours outline.
 const INPUT_CLASS =
-  "h-full w-[3.2em] flex-none text-right text-sm tabular-nums outline-none read-only:text-muted-foreground pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px] forced-colors:focus-visible:outline-none!";
+  "h-full w-[3.2em] flex-none text-right text-sm tabular-nums outline-none read-only:text-muted-foreground pointer-coarse:min-h-touch pointer-coarse:min-w-touch forced-colors:focus-visible:outline-none!";
 const STEP_BUTTON_CLASS = cn(
-  "inline-flex h-full w-[28px] flex-none items-center justify-center text-muted-foreground pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px]",
+  "inline-flex h-full w-[28px] flex-none items-center justify-center text-muted-foreground pointer-coarse:min-h-touch pointer-coarse:min-w-touch",
   "enabled:hover:bg-muted enabled:hover:text-foreground",
   // A step disabled at its bound fades alone; a disabled field fades once on its wrapper.
   "disabled:opacity-40 group-data-disabled/number:disabled:opacity-100",

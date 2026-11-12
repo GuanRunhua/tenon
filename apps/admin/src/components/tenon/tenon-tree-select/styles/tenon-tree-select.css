@@ -36,12 +36,12 @@
     )::after {
     content: "";
     position: absolute;
-    inset: calc((100% - max(44px, 2.75rem)) / 2);
+    inset: calc((100% - var(--spacing-touch-fluid)) / 2);
   }
   .tenon-tree-select,
   .tenon-tree-select > span {
-    column-gap: calc(max(44px, 2.75rem) - 1.5rem);
-    row-gap: calc(max(44px, 2.75rem) - 1.3125rem);
+    column-gap: calc(var(--spacing-touch-fluid) - 1.5rem);
+    row-gap: calc(var(--spacing-touch-fluid) - 1.3125rem);
   }
 }
 @layer components {

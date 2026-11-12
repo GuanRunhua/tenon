@@ -263,23 +263,23 @@
   .app-top-entry,
   .app-rail-entry,
   .app-footer a {
-    min-height: 44px;
+    min-height: var(--spacing-touch);
   }
   .app-footer a {
-    min-width: 44px;
+    min-width: var(--spacing-touch);
   }
   .app-navigation-rail[data-expanded="false"] .app-rail-entry {
-    width: 44px;
+    width: var(--spacing-touch);
   }
   .app-navigation-rail[data-expanded="true"] .app-rail-label {
     white-space: normal;
     overflow-wrap: anywhere;
   }
   .app-frame .page-tabs {
-    min-height: 44px;
+    min-height: var(--spacing-touch);
   }
   .app-frame .page-tabs[data-custom-height="true"] {
-    --tab-body-height: max(var(--app-tab-height), calc(1.25em + 8px), 44px);
+    --tab-body-height: max(var(--app-tab-height), calc(1.25em + 8px), var(--spacing-touch));
   }
 }
 @media (forced-colors: active) {

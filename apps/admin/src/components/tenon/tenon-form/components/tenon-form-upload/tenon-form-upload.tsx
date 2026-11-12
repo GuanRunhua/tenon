@@ -270,7 +270,7 @@ export function TenonFormUpload({
               type="button"
               variant="outline"
               // Text-scale growth wraps the action within its field instead of spilling past the card.
-              className="h-auto min-h-(--form-control-height) max-w-full min-w-0 wrap-anywhere whitespace-normal pointer-coarse:min-h-[max(44px,var(--form-control-height))]!"
+              className="h-auto min-h-(--form-control-height) max-w-full min-w-0 wrap-anywhere whitespace-normal pointer-coarse:min-h-[max(var(--spacing-touch),var(--form-control-height))]!"
               disabled={disabled}
               data-action={pending.length ? undefined : ""}
               aria-invalid={controlProps?.["aria-invalid"] && !pending.length}

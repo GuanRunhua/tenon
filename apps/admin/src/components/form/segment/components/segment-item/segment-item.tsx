@@ -5,7 +5,7 @@ import type { ComponentProps } from "react";
 type SegmentItemProps = ComponentProps<"button"> & { selected: boolean };
 
 const ITEM_CLASS = cn(
-  "relative inline-flex h-8.5 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-[min(8px,var(--radius))] font-medium whitespace-nowrap text-secondary-foreground pointer-coarse:min-h-[max(44px,2.75rem)]",
+  "relative inline-flex h-8.5 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-[min(8px,var(--radius))] font-medium whitespace-nowrap text-secondary-foreground pointer-coarse:min-h-touch-fluid",
   "group-aria-disabled/segment:cursor-wait group-aria-readonly/segment:cursor-wait",
   "disabled:cursor-not-allowed disabled:opacity-45 data-disabled:cursor-not-allowed data-disabled:opacity-45",
   "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",

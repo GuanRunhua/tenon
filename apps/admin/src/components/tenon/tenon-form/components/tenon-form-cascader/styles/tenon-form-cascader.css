@@ -100,8 +100,8 @@
 }
 @media (pointer: coarse) {
   .tenon-cascader-check-cell {
-    --cascader-check-inline: max(44px, 2.5rem);
-    --cascader-check-block: max(44px, 2.75rem);
+    --cascader-check-inline: max(var(--spacing-touch), 2.5rem);
+    --cascader-check-block: var(--spacing-touch-fluid);
   }
   .tenon-cascader-main,
   .tenon-cascader-clear,
@@ -109,8 +109,8 @@
   .tenon-cascader-node,
   .tenon-cascader-result,
   .tenon-cascader-overflow button {
-    min-height: 44px;
-    min-width: 44px;
+    min-height: var(--spacing-touch);
+    min-width: var(--spacing-touch);
   }
 }
 @media (forced-colors: active) {
