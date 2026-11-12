@@ -108,7 +108,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 | Exception hierarchy, public error payload or transport error adapters | [Exceptions rules](packages/exceptions/AGENTS.md), [Error architecture decision](docs/adr/0001-transport-independent-errors.md) |
 | Tables, queries, migrations, auth schema regeneration | [database standard](docs/coding-standards/database.md), [database workflow](docs/api/database-workflow.md) |
 | API runtime entries, configuration, auth setup, logging | [API runtime](docs/api/runtime.md) |
-| Any API behavior | [API regression checks](docs/api/regression-checks.md) |
+| Any API behavior | [API regression checks](docs/api/regression-checks.md) and the module and cross-module checks that [API validation](apps/api/AGENTS.md#validation) lists |
 | UI | [frontend standard](docs/coding-standards/frontend.md), [product context](PRODUCT.md), [Admin design system](apps/admin/DESIGN.md) |
 | Admin behavior | Follow the conditional pointers in [Admin instructions](apps/admin/AGENTS.md) to the topic documents in [docs/admin/](docs/admin/), such as [structure](docs/admin/structure.md), [server state](docs/admin/server-state.md), [list queries](docs/admin/lists.md), [table UI](docs/admin/contracts/tenon-table.md) or [management actions](docs/admin/management-actions.md), as applicable |
 | Tenon kit components and their shared mechanisms: page protection, native form gotchas, server feedback, form submission, field validity, overlay forms, Slider, temporal inputs, Normal filters, table loading | The component's document in [docs/admin/contracts/](docs/admin/contracts/), named after its code folder, plus the mechanism documents it uses, as [Tenon kit](apps/admin/AGENTS.md#tenon-kit) lists |
