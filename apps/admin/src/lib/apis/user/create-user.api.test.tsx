@@ -222,7 +222,11 @@ it("invalidates every list address for all seven acknowledged operations", async
         },
         crypto.randomUUID(),
       ),
-    () => hooks.update.mutateAsync({ userId: USER_ID, name: "Renamed" }, crypto.randomUUID()),
+    () =>
+      hooks.update.mutateAsync(
+        { userId: USER_ID, name: "Renamed", version: 0 },
+        crypto.randomUUID(),
+      ),
     () => hooks.disable.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
     () => hooks.enable.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
     () => hooks.delete.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
@@ -268,7 +272,11 @@ it("does not invalidate after any of the seven failed writes and never retries",
         },
         crypto.randomUUID(),
       ),
-    () => hooks.update.mutateAsync({ userId: USER_ID, name: "Renamed" }, crypto.randomUUID()),
+    () =>
+      hooks.update.mutateAsync(
+        { userId: USER_ID, name: "Renamed", version: 0 },
+        crypto.randomUUID(),
+      ),
     () => hooks.disable.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
     () => hooks.enable.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
     () => hooks.delete.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
@@ -311,6 +319,53 @@ it("does not invalidate after any of the seven failed writes and never retries",
     }
   }
   expect(request).toHaveBeenCalledTimes(7);
+  cache.clear();
+});
+
+it("refreshes every list address after an edit conflict on a rename, and after no other write", async () => {
+  const cache = new QueryClient();
+  setCachedAccount(cache, ACCOUNT);
+  const hooks = renderMutations(cache);
+  const writes = [
+    {
+      isEditor: true,
+      write: () =>
+        hooks.update.mutateAsync(
+          { userId: USER_ID, name: "Renamed", version: 0 },
+          crypto.randomUUID(),
+        ),
+    },
+    {
+      isEditor: false,
+      write: () => hooks.disable.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
+    },
+  ];
+  expect(writes).toHaveLength(2);
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+    Response.json(
+      {
+        json: {
+          defined: true,
+          code: TENON_ERRORS.EDIT_CONFLICT.code,
+          message: TENON_ERRORS.EDIT_CONFLICT.message,
+          data: { tenon: TENON_ERRORS.EDIT_CONFLICT },
+        },
+      },
+      { status: 409 },
+    ),
+  );
+  for (const { isEditor, write } of writes) {
+    const listCases = getListCases();
+    for (const { options, data } of listCases) {
+      cache.setQueryData(options.queryKey, data);
+    }
+    await expect(write()).rejects.toMatchObject({ code: "EDIT_CONFLICT" });
+    for (const { options } of listCases) {
+      expect(cache.getQueryCache().find({ queryKey: options.queryKey })?.state.isInvalidated).toBe(
+        isEditor,
+      );
+    }
+  }
   cache.clear();
 });
 

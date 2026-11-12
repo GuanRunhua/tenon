@@ -17,6 +17,7 @@ import { InitialPasswordControl } from "#/routes/_app/system/users/-components/i
 import { RolePickerControl } from "#/routes/_app/system/users/-components/role-picker-control/role-picker-control.tsx";
 import { useSlowSend } from "#/routes/_app/system/users/-hooks/use-slow-send.ts";
 import { useUserEmailOption } from "#/routes/_app/system/users/-hooks/use-user-email-option.ts";
+import { INITIAL_EDIT_VERSION } from "@tenon/contracts";
 import { isAuthorized } from "@tenon/contracts/permissions";
 import { USER_POLICIES } from "@tenon/contracts/policies";
 import {
@@ -122,8 +123,9 @@ export function CreateUserDialog({
         }
         if (!current.rolesComplete) {
           if (value.roleIds.length > 0) {
+            // A change to the new user before this stage answers with an edit conflict.
             await assign.mutateAsync(
-              { userId: current.userId, roleIds: value.roleIds },
+              { userId: current.userId, roleIds: value.roleIds, version: INITIAL_EDIT_VERSION },
               idempotencyKey,
             );
             current = { ...current, hasAssignedRoles: true };

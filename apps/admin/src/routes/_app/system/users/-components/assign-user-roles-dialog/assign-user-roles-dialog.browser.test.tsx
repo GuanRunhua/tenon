@@ -42,6 +42,7 @@ const USER = {
   lastSignInAt: null,
   twoFactorEnabled: false,
   createdAt: "2026-10-01T00:00:00Z",
+  version: 4,
 } as const;
 let screen: Awaited<ReturnType<typeof render>> | undefined;
 let cache: QueryClient | undefined;
@@ -158,7 +159,7 @@ it("seeds off-page roles and submits clear-to-empty replacement exactly once", a
   await userEvent.click(button("Assign roles"));
   await expect.poll(() => acknowledge).toHaveBeenCalledOnce();
   expect(acknowledge.mock.calls[0]?.[0].rowId).toBe(USER.id);
-  expect(input).toStrictEqual({ userId: USER.id, roleIds: [] });
+  expect(input).toStrictEqual({ userId: USER.id, roleIds: [], version: 4 });
   expect(
     fetch.mock.calls.filter(([url]) => requestPath(url).endsWith("user/setRoles")),
   ).toHaveLength(1);

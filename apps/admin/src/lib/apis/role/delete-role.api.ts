@@ -4,6 +4,7 @@ import { invalidateCurrentAccount } from "#/lib/apis/account/me.api.ts";
 import { invalidateUserLists } from "#/lib/apis/user/get-user-list.api.ts";
 import { orpcClient, orpcQuery } from "#/lib/instances/orpc.instance.ts";
 import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
+import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 
 import { invalidateRoleLists } from "./get-role-list.api.ts";
 
@@ -25,6 +26,11 @@ export function useDeleteRole() {
       invalidateCurrentAccount(queryClient);
       return Promise.all([invalidateRoleLists(queryClient), invalidateUserLists(queryClient)]);
     },
+    // A member was added during the deletion; the lists show them and a reopened confirmation reads the current row.
+    onError: (error) =>
+      error instanceof TenonRemoteException && error.code === TENON_ERRORS.EDIT_CONFLICT.code
+        ? Promise.all([invalidateRoleLists(queryClient), invalidateUserLists(queryClient)])
+        : undefined,
     retry: false,
     networkMode: "always",
     gcTime: 0,

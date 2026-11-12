@@ -3,6 +3,7 @@ import {
   check,
   foreignKey,
   index,
+  integer,
   jsonb,
   pgTableCreator,
   primaryKey,
@@ -30,6 +31,7 @@ export const roles = pgTable(
       .defaultNow()
       .$onUpdateFn(() => sql`now()`),
     deletedAt: timestamp({ withTimezone: true }),
+    version: integer().notNull().default(0),
   },
   (table) => [
     check(

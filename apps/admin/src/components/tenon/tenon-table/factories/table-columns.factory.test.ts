@@ -150,6 +150,7 @@ it("keeps localized map inference and the raw accessor on the Role name column",
     permissions: [],
     memberCount: 0,
     createdAt: "2026-10-01T00:00:00Z",
+    version: 0,
   });
   expect(column.accessorFn?.(row, 0)).toStrictEqual(row.name);
   const saved = {

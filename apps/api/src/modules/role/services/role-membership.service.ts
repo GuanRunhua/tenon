@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { getAccountState } from "#/infra/auth/utils/account-state.util.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
@@ -68,7 +68,7 @@ export async function lockRoleMembers(db: DbExecutor, userIds: readonly string[]
     .from(users)
     .where(inArray(users.id, userIds))
     .orderBy(asc(users.id))
-    .for("share");
+    .for("update");
   if (targets.length !== userIds.length) {
     throw new TenonNotFoundException(TENON_ERRORS.NOT_FOUND);
   }
@@ -89,6 +89,13 @@ export async function lockRoleMembers(db: DbExecutor, userIds: readonly string[]
       throw new TenonConflictException(rejection);
     }
   }
+}
+// Membership changes move each affected user's edit version; the caller holds their user locks.
+export async function incrementUserVersions(db: DbExecutor, userIds: readonly string[]) {
+  await db
+    .update(users)
+    .set({ version: sql`${users.version} + 1` })
+    .where(inArray(users.id, userIds));
 }
 // The caller owns the user lock; role locks protect inserts and canonical UUID lookups preserve audit history.
 export async function replaceUserRoles(db: DbExecutor, userId: string, roleIds: readonly string[]) {

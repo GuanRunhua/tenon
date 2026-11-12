@@ -15,4 +15,5 @@ it("maps every error code the contract declares to an HTTP error status", () => 
   expect([...codes].filter((code) => !Object.hasOwn(ERROR_STATUS_MAP, code))).toStrictEqual([]);
   expect(Object.values(ERROR_STATUS_MAP).every((status) => status >= 400)).toBe(true);
   expect(ERROR_STATUS_MAP.EMAIL_DELIVERY_FAILED).toBe(502);
+  expect(ERROR_STATUS_MAP.EDIT_CONFLICT).toBe(409);
 });

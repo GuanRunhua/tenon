@@ -32,6 +32,7 @@ const ROLE = {
   permissions: [],
   memberCount: 11,
   createdAt: "2026-10-01T00:00:00Z",
+  version: 0,
 } as const;
 const USER = {
   id: "019a17e4-3c4b-7000-8000-000000000020",
@@ -43,6 +44,7 @@ const USER = {
   roles: [],
   lastSignInAt: null,
   createdAt: "2026-10-01T00:00:00Z",
+  version: 0,
 } as const;
 let screen: Awaited<ReturnType<typeof render>> | undefined;
 let cache: QueryClient | undefined;

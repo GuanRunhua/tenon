@@ -103,6 +103,7 @@ export function RoleFormDialog({
                     : {}),
                 },
                 permissions: value.permissions,
+                version: role.version,
               }),
               idempotencyKey,
             )

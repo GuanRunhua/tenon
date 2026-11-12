@@ -36,6 +36,7 @@ const ROLE = {
   permissions: [],
   memberCount: 2,
   createdAt: "2026-10-01T00:00:00Z",
+  version: 0,
 } satisfies Role;
 const DELETED_ROLE: Role = {
   ...ROLE,

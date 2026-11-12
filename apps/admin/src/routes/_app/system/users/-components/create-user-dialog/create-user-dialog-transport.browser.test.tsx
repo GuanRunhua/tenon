@@ -55,6 +55,7 @@ it.each(["create", "reset"] as const)(
           lastSignInAt: null,
           twoFactorEnabled: false,
           createdAt: "2026-10-07T00:00:00Z",
+          version: 0,
         },
       });
     }
@@ -108,6 +109,7 @@ it.each(["roles", "email"] as const)(
                 permissions: [],
                 memberCount: 0,
                 createdAt: "2026-10-01T00:00:00Z",
+                version: 0,
               },
             ],
             pagination: {

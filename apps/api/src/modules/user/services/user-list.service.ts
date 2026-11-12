@@ -35,6 +35,7 @@ const USER_COLUMNS = {
   isPasswordSetupRequired: true,
   disabledAt: true,
   deletedAt: true,
+  version: true,
 } as const;
 
 // Positive deleted selection expands the base scope; the compiler still applies the entire expression.
@@ -61,6 +62,7 @@ function projectUser(row: Pick<typeof users.$inferSelect, keyof typeof USER_COLU
     twoFactorEnabled: row.twoFactorEnabled,
     createdAt: row.createdAt.toISOString(),
     lastSignInAt: row.lastSignInAt?.toISOString() ?? null,
+    version: row.version,
   };
 }
 

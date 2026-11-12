@@ -48,6 +48,12 @@ export const TENON_ERRORS = {
     kind: "validation",
     message: "This idempotency key was already used with a different request.",
   },
+  EDIT_CONFLICT: {
+    code: "EDIT_CONFLICT",
+    codeNumber: 10009,
+    kind: "conflict",
+    message: "The record was changed after it was opened. Reopen it and try again.",
+  },
   ACCOUNT_DISABLED: {
     code: "ACCOUNT_DISABLED",
     codeNumber: 11001,

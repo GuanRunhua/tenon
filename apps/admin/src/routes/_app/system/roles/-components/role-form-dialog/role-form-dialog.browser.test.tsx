@@ -94,10 +94,11 @@ function editedRole(name: Role["name"], memberCount = 0): Role {
     permissions: ["user.read"],
     memberCount,
     createdAt: "2026-10-01T00:00:00Z",
+    version: 3,
   };
 }
 
-it("shows an edit key read-only and omits it from the update wire", async () => {
+it("shows an edit key read-only, omits it from the update wire and sends the row's version", async () => {
   await renderDialog();
   let wire: unknown;
   vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
@@ -124,6 +125,7 @@ it("shows an edit key read-only and omits it from the update wire", async () => 
     roleId: ROLE_ID,
     name: { en: "Reviewers" },
     permissions: ["user.read"],
+    version: 3,
   });
   expect(page.getByRole("alertdialog").query()).toBeNull();
   await expect.poll(() => page.getByRole("dialog").query()).toBeNull();
@@ -325,7 +327,12 @@ it.each([
   await userEvent.fill(chineseInput, chinese);
   await userEvent.click(button("Save role"));
   await expect.poll(() => acknowledge).toHaveBeenCalledOnce();
-  expect(wire).toStrictEqual({ roleId: ROLE_ID, name: patch, permissions: ["user.read"] });
+  expect(wire).toStrictEqual({
+    roleId: ROLE_ID,
+    name: patch,
+    permissions: ["user.read"],
+    version: 3,
+  });
 });
 
 it("normalizes bilingual creation and rejects clearing English", async () => {

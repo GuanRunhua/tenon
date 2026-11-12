@@ -30,6 +30,7 @@ const ROLE: Role = {
   permissions: [],
   memberCount: 1,
   createdAt: "2026-10-01T00:00:00Z",
+  version: 0,
 };
 // Eligible users and the ones this page's candidates leave out: a super administrator and an
 // existing member.
@@ -44,6 +45,7 @@ function user(id: string, name: string, extra: object = {}) {
     roles: [],
     lastSignInAt: null,
     createdAt: "2026-10-01T00:00:00Z",
+    version: 0,
     ...extra,
   };
 }

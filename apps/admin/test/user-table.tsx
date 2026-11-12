@@ -37,6 +37,7 @@ export const PAGE: z.output<typeof userSearchConfig.offsetOutput> = {
       roles: [],
       lastSignInAt: null,
       createdAt: "2026-10-07T00:00:00Z",
+      version: 0,
     },
   ],
   pagination: {
@@ -151,6 +152,7 @@ export const LOG_ROWS: z.output<typeof userSearchConfig.offsetOutput> = {
       roles: [],
       lastSignInAt: null,
       createdAt: "2026-10-06T00:00:00Z",
+      version: 0,
     },
     {
       id: "019a17e4-3c4b-7000-8000-000000000004",
@@ -162,6 +164,7 @@ export const LOG_ROWS: z.output<typeof userSearchConfig.offsetOutput> = {
       roles: [],
       lastSignInAt: null,
       createdAt: "2026-10-05T00:00:00Z",
+      version: 0,
     },
   ],
   pagination: { ...PAGE.pagination, total: 3 },

@@ -28,6 +28,7 @@ const PAGE: z.output<typeof userSearchConfig.offsetOutput> = {
     roles: [],
     lastSignInAt: null,
     createdAt: "2026-10-04T00:00:00Z",
+    version: 0,
   })),
   pagination: {
     page: 1,

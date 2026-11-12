@@ -32,6 +32,7 @@ const USER: User = {
   roles: [],
   lastSignInAt: null,
   createdAt: "2026-10-07T00:00:00Z",
+  version: 5,
 };
 const UPDATE_PATH = "/api/rpc/user/update";
 let screen: Awaited<ReturnType<typeof render>> | undefined;
@@ -109,7 +110,7 @@ it("saves the new name, acknowledges its row and returns focus to the row's menu
   if (typeof body !== "string") {
     throw new Error("Expected a serialized update input");
   }
-  expect(JSON.parse(body).json).toStrictEqual({ userId: USER.id, name: "Alexandra" });
+  expect(JSON.parse(body).json).toStrictEqual({ userId: USER.id, name: "Alexandra", version: 5 });
   await expect.poll(() => document.activeElement).toBe(trigger);
   await triggerScreen.unmount();
 });
@@ -146,6 +147,34 @@ it("lands a rejected name on its field, keeps the draft and retires the issue on
   await userEvent.fill(nameInput, "Alexandra M");
   await expect.poll(() => document.body.textContent).not.toContain("Check this field.");
   expect(nameInput.element().getAttribute("aria-invalid")).toBe("false");
+});
+
+it("explains an edit conflict in the dialog and keeps the draft", async () => {
+  await renderPage(() =>
+    Response.json(
+      {
+        json: {
+          defined: true,
+          code: TENON_ERRORS.EDIT_CONFLICT.code,
+          message: TENON_ERRORS.EDIT_CONFLICT.message,
+          data: { tenon: TENON_ERRORS.EDIT_CONFLICT },
+        },
+      },
+      { status: 409 },
+    ),
+  );
+  const acknowledged = vi.fn<(value: TableAcknowledgement) => void>();
+  void openRenameDialog({ user: USER, onAcknowledged: acknowledged });
+  await expect.element(page.getByRole("dialog")).toBeVisible();
+  await userEvent.fill(nameInput, "Alexandra");
+  await userEvent.click(button("Save"));
+  await expect
+    .poll(() => page.getByRole("dialog").query()?.textContent)
+    .toContain(
+      "This record was changed by someone else, so nothing was saved. Close this dialog, open it again and try on the latest version.",
+    );
+  await expect.element(nameInput).toHaveValue("Alexandra");
+  expect(acknowledged).not.toHaveBeenCalled();
 });
 
 it("keeps an unchanged name unavailable and validates a blank one without writing", async () => {

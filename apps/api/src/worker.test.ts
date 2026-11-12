@@ -28,7 +28,7 @@ import {
   TEST_ORIGIN,
 } from "#test/runtime.ts";
 import { createTotpCode } from "#test/two-factor.ts";
-import { userSearchConfig } from "@tenon/contracts";
+import { INITIAL_EDIT_VERSION, userSearchConfig } from "@tenon/contracts";
 import { PERMISSION } from "@tenon/contracts/permissions";
 
 import workerEntry from "./worker.ts";
@@ -375,7 +375,11 @@ test("user and role management in the real workerd bundle share credentials, ses
     name: { en: key },
     permissions: [PERMISSION.ROLE.READ],
   });
-  await workerAdmin.user.setRoles({ userId: created.userId, roleIds: [role.roleId] });
+  await workerAdmin.user.setRoles({
+    userId: created.userId,
+    roleIds: [role.roleId],
+    version: INITIAL_EDIT_VERSION,
+  });
   expect((await nodeMember.account.me()).permissions).toStrictEqual(["role.read"]);
   expect(
     (await createRpcClient(requestWorker, { cookie: memberCookie }).account.me()).permissions,

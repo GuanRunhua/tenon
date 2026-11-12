@@ -16,6 +16,7 @@ it("exposes exactly the public user row and all four known statuses", () => {
     roles: [],
     lastSignInAt: null,
     createdAt: "2026-10-05T00:00:00.000Z",
+    version: 0,
   };
   expect(userSchema.parse({ ...row, password: "private", disabledAt: null })).toStrictEqual(row);
   const statuses = ["active", "password-setup-required", "disabled", "deleted"];

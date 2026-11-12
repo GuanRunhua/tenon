@@ -10,6 +10,7 @@ import {
   createTestRuntime,
   getSessionCookie,
 } from "#test/runtime.ts";
+import { INITIAL_EDIT_VERSION } from "@tenon/contracts";
 
 const PASSWORD = crypto.randomUUID();
 let runtime: ReturnType<typeof createTestRuntime>;
@@ -109,7 +110,7 @@ it("rejects missing required and malformed keys but accepts an unkeyed optional 
     password: PASSWORD,
   });
   await expect(
-    unkeyed.user.update({ userId: target.userId, name: "Unkeyed update" }),
+    unkeyed.user.update({ userId: target.userId, name: "Unkeyed update", version: 0 }),
   ).resolves.toStrictEqual(target);
   await expect(
     createRpcClient(
@@ -122,6 +123,7 @@ it("rejects missing required and malformed keys but accepts an unkeyed optional 
     ).user.update({
       userId: target.userId,
       name: "Invalid key",
+      version: 1,
     }),
   ).rejects.toMatchObject({
     code: "BAD_REQUEST",
@@ -254,7 +256,11 @@ it("scopes one action's key separately for create and setRoles", async () => {
     password: PASSWORD,
   });
   await expect(
-    client.user.setRoles({ userId: created.userId, roleIds: [role.id] }),
+    client.user.setRoles({
+      userId: created.userId,
+      roleIds: [role.id],
+      version: INITIAL_EDIT_VERSION,
+    }),
   ).resolves.toStrictEqual(created);
 
   expect(

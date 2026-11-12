@@ -105,6 +105,7 @@ export function createAuth(
         disabledAt: { type: "date", required: false, input: false },
         deletedAt: { type: "date", required: false, input: false },
         lastSignInAt: { type: "date", required: false, input: false },
+        version: { type: "number", required: true, defaultValue: 0, input: false },
       },
     },
     // freshAge 0: the passkey password grant replaces Better Auth's 24-hour session-age check.

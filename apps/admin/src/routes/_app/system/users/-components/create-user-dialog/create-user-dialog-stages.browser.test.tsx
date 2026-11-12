@@ -12,6 +12,7 @@ import {
   passwordInput,
   emailChoice,
 } from "#test/user-dialogs.tsx";
+import { INITIAL_EDIT_VERSION } from "@tenon/contracts";
 import { TENON_ERRORS } from "@tenon/exceptions";
 afterEach(cleanupUserDialogs);
 const ROLE_ID = "019a17e4-3c4b-7000-8000-000000000010";
@@ -48,6 +49,7 @@ it.each(["roles", "email"] as const)(
                 permissions: [],
                 memberCount: 0,
                 createdAt: "2026-10-01T00:00:00Z",
+                version: 0,
               },
             ],
             pagination: {
@@ -134,6 +136,17 @@ it.each(["roles", "email"] as const)(
       email: "new@example.test",
       password: "AbcD2345EfgH6789",
     });
+    const assignBody = request.mock.calls.find(([url]) =>
+      requestPath(url).endsWith("user/setRoles"),
+    )?.[1]?.body;
+    if (typeof assignBody !== "string") {
+      throw new Error("Expected serialized assignment input");
+    }
+    expect(JSON.parse(assignBody).json).toStrictEqual({
+      userId: "019a17e4-3c4b-7000-8000-000000000002",
+      roleIds: [ROLE_ID],
+      version: INITIAL_EDIT_VERSION,
+    });
     await userEvent.click(button("Retry remaining steps"));
     await expect.poll(() => acknowledge).toHaveBeenCalledOnce();
     await expect
@@ -196,6 +209,7 @@ it("skips an unfinished role stage on request, finishing without another write o
               permissions: [],
               memberCount: 0,
               createdAt: "2026-10-01T00:00:00Z",
+              version: 0,
             },
           ],
           pagination: {

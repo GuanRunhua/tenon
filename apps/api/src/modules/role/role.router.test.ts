@@ -165,7 +165,7 @@ function inputFor(
     return { key, name: { en: key }, permissions: [] };
   }
   if (operation === "update") {
-    return { roleId, name: {}, permissions: [] };
+    return { roleId, name: {}, permissions: [], version: 0 };
   }
   if (operation === "addMembers") {
     return { roleId, userIds: [userId] };
@@ -273,6 +273,7 @@ it("creates, updates, manages members, deletes and restores with precise audited
       roleId,
       name: { en: `${key}-edited`, "zh-CN": "中文" + key },
       permissions: ["role.read"],
+      version: 0,
     }),
   ).resolves.toStrictEqual({ roleId });
   expect(await readRoleUpdatedAt(roleId)).toBeGreaterThan(0);
@@ -288,6 +289,7 @@ it("creates, updates, manages members, deletes and restores with precise audited
     roleId,
     name: { en: `${key}-edited`, "zh-CN": "中文" + key },
     permissions: ["role.read"],
+    version: 1,
   });
   expect((await audit(repeated.requestId))[0]?.details).toStrictEqual({ changes: {} });
   const member = await seedUser({ disabledAt: new Date() });
@@ -315,6 +317,7 @@ it("creates, updates, manages members, deletes and restores with precise audited
     permissions: ["role.read"],
     memberCount: 1,
     createdAt: expect.any(String),
+    version: 2,
   });
   const remove = rpc();
   await remove.client.role.removeMember({ roleId, userId: member.id });
@@ -354,6 +357,7 @@ it("creates, updates, manages members, deletes and restores with precise audited
     status: "deleted",
     memberCount: 0,
     permissions: ["role.read"],
+    version: 3,
   });
   await backdateRole(roleId);
   const restored = rpc();
@@ -367,6 +371,7 @@ it("creates, updates, manages members, deletes and restores with precise audited
     status: "active",
     memberCount: 0,
     permissions: ["role.read"],
+    version: 4,
   });
 });
 it("records unknown and wrong-state target failures without mutation", async () => {
@@ -599,6 +604,7 @@ it("reports key, English and explicit-Chinese uniqueness including deleted reser
       roleId: edit.id,
       name: { en: base.name.en },
       permissions: [],
+      version: 0,
     });
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({
@@ -776,6 +782,7 @@ it("retains omitted languages, clears optional keys and audits only actual retur
     roleId: role.roleId,
     name: { en: "Renamed-" + key },
     permissions: [],
+    version: 0,
   });
   expect((await rpc().client.role.list({ q: key })).items[0]?.name).toStrictEqual({
     en: "Renamed-" + key,
@@ -789,6 +796,7 @@ it("retains omitted languages, clears optional keys and audits only actual retur
     roleId: role.roleId,
     name: { "zh-CN": null },
     permissions: [],
+    version: 1,
   });
   expect((await rpc().client.role.list({ q: key })).items[0]?.name).toStrictEqual({
     en: "Renamed-" + key,
@@ -797,7 +805,12 @@ it("retains omitted languages, clears optional keys and audits only actual retur
     changes: { "name.zh-CN": { from: initial["zh-CN"], to: null } },
   });
   const noChange = rpc();
-  await noChange.client.role.update({ roleId: role.roleId, name: {}, permissions: [] });
+  await noChange.client.role.update({
+    roleId: role.roleId,
+    name: {},
+    permissions: [],
+    version: 2,
+  });
   expect((await audit(noChange.requestId))[0]?.details).toStrictEqual({ changes: {} });
   // Deleting a translation releases only that explicitly stored language's reservation.
   await rpc().client.role.create({
@@ -816,7 +829,12 @@ it("retains omitted languages, clears optional keys and audits only actual retur
     permissions: [],
   });
   expect(base).toStrictEqual({ roleId: expect.any(String) });
-  const invalid = await raw("update", { roleId: role.roleId, name: { en: null }, permissions: [] });
+  const invalid = await raw("update", {
+    roleId: role.roleId,
+    name: { en: null },
+    permissions: [],
+    version: 3,
+  });
   expect(invalid.response.status).toBe(400);
   expect(await invalid.response.json()).toMatchObject({
     json: {
@@ -843,22 +861,31 @@ it("reads SQL-valid historical Unicode names in Role and both User summary modes
   }
 });
 
-it("serializes concurrent per-language patches and retains both languages", async () => {
+it("commits exactly one of two administrators' keyed updates based on the same version", async () => {
   const role = await seedRole();
+  const other = await signIn(true);
   const held = await runtime.pool.connect();
   await held.query("begin");
   const pid = (await held.query("select pg_backend_pid() as pid")).rows[0].pid;
   await held.query("select id from roles where id=$1 for update", [role.id]);
   try {
-    const english = rpc().client.role.update({
-      roleId: role.id,
-      name: { en: "New-" + role.key },
-      permissions: [],
-    });
-    const chinese = rpc().client.role.update({
-      roleId: role.id,
-      name: { "zh-CN": "新-" + role.key },
-      permissions: [],
+    // Each administrator sends its own idempotency key, so neither request replays the other.
+    const writers = [
+      { cookie: actors.admin.cookie, name: { en: "New-" + role.key } },
+      { cookie: other.cookie, name: { "zh-CN": "新-" + role.key } },
+    ].map(({ cookie, name }) => {
+      const requestId = crypto.randomUUID();
+      const outcome = createRpcClient(runtime.request, {
+        cookie,
+        "x-request-id": requestId,
+        "idempotency-key": crypto.randomUUID(),
+      })
+        .role.update({ roleId: role.id, name, permissions: [], version: 0 })
+        .then(
+          () => "success",
+          (error: unknown) => (error instanceof Error && "code" in error ? error.code : error),
+        );
+      return { requestId, name, outcome };
     });
     await vi.waitFor(
       async () => {
@@ -874,18 +901,25 @@ it("serializes concurrent per-language patches and retains both languages", asyn
       { timeout: 5000 },
     );
     await held.query("commit");
-    await Promise.all([english, chinese]);
-    expect((await rpc().client.role.list({ q: role.key })).items[0]?.name).toStrictEqual({
-      en: "New-" + role.key,
-      "zh-CN": "新-" + role.key,
+    const outcomes = await Promise.all(writers.map((writer) => writer.outcome));
+    expect(outcomes).toHaveLength(2);
+    expect(new Set(outcomes)).toStrictEqual(new Set(["EDIT_CONFLICT", "success"]));
+    const winner = writers[outcomes.indexOf("success")];
+    const loser = writers[outcomes.indexOf("EDIT_CONFLICT")];
+    expect((await rpc().client.role.list({ q: role.key })).items[0]).toMatchObject({
+      name: { ...role.name, ...winner?.name },
+      version: 1,
     });
+    expect(await audit(loser?.requestId ?? "")).toMatchObject([
+      { action: "role.update", outcome: "failure", errorCode: "EDIT_CONFLICT", details: {} },
+    ]);
   } finally {
     await held.query("rollback");
     held.release();
   }
 });
 
-it("applies same-language updates in the existing lock order with last save winning", async () => {
+it("compares each version after its lock wait, applying sequential updates in lock order", async () => {
   const role = await seedRole();
   const held = await runtime.pool.connect();
   await held.query("begin");
@@ -897,6 +931,7 @@ it("applies same-language updates in the existing lock order with last save winn
       roleId: role.id,
       name: { en: "First-" + role.key },
       permissions: [],
+      version: 0,
     });
     await vi.waitFor(
       async () => {
@@ -912,10 +947,12 @@ it("applies same-language updates in the existing lock order with last save winn
       { timeout: 5000 },
     );
     const second = rpc();
+    // Sent before the first commits, with the version that commit produces.
     const secondWrite = second.client.role.update({
       roleId: role.id,
       name: { en: "Second-" + role.key },
       permissions: [],
+      version: 1,
     });
     await vi.waitFor(
       async () => {
@@ -950,7 +987,7 @@ it("rolls back a new role, or a name and permission patch, when permissions or t
   });
   await runtime.db.insert(rolePermissions).values({ roleId: role.id, permission: "role.read" });
   const key = crypto.randomUUID();
-  const patch = { roleId: role.id, name: { en: crypto.randomUUID(), "zh-CN": null } };
+  const patch = { roleId: role.id, name: { en: crypto.randomUUID(), "zh-CN": null }, version: 0 };
   const failures = [
     {
       table: "audit_logs",

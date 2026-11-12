@@ -66,6 +66,8 @@ Stored layout reads project only the current contract's fields, dropping unknown
 
 Passkeys add the `passkeys` table through the generated `20261015085721_tranquil_joseph` migration, which only creates the table, its index and foreign key; no existing row changes. Apply it before the matched API/Admin release. Rolling back the code leaves an unused table; dropping it is a separate destructive step that needs approval.
 
+Edit versions add `users.version` and `roles.version`, `integer NOT NULL DEFAULT 0`, through the generated `20261112093705_tranquil_mulholland_black` migration; existing rows take 0 without a data migration. Apply it before the matched API/Admin release. Rolling back the code leaves both columns; dropping them is a separate destructive step that needs approval.
+
 Audit security events make `audit_logs.actor_id` nullable through the generated `20261014105342_cloudy_adam_warlock` migration. Apply it before the matched API/Admin release. Existing records, indexes and the foreign key remain intact; failed known-account sign-ins use a null actor and a user target. Application rollback retains nullability and records; old readers need the matching nullable-actor contract.
 
 ## Regenerating the auth schema
@@ -80,3 +82,4 @@ Audit security events make `audit_logs.actor_id` nullable through the generated 
 6. Retain the declared `lastSignInAt` additional field with `input: false` and a nullable timezone-aware column; the last native security hook owns subsequent stamps in the successful sign-in audit transaction.
 7. Retain required default-false `users.two_factor_enabled` and normalize `two_factors`: UUIDv7 ID, UUID cascading user foreign key, encrypted secret/backup-code text, database defaults for verification/failure count, timezone-aware nullable lock time and normalized indexes. TOTP verification and the enabled flag are separate: email-only accounts deliberately retain an unverified TOTP row for backup codes and lockout. Keep relations in `relations.ts` and review an additive migration before application.
 8. Normalize `passkeys`: UUIDv7 `id`, UUID `user_id` with the named cascading foreign key `passkeys_user_id_fkey` and the index `passkeys_user_id_idx`, the unique `credential_id` constraint `passkeys_credential_id_key`, `counter integer not null`, `backed_up boolean not null`, a nullable `name` and `created_at timestamp with time zone not null default now()`. Keep its relation in `relations.ts` and review the additive migration before application.
+9. Retain the declared `version` additional field with `input: false` and an `integer NOT NULL DEFAULT 0` column; [edit versions](../adr/0005-edit-versions.md) own its writers.

@@ -107,7 +107,7 @@ async function renderLayout(path = "/") {
           type="button"
           onClick={() =>
             void updateUser.mutateAsync(
-              { userId: ACCOUNT.id, name: RENAMED.name },
+              { userId: ACCOUNT.id, name: RENAMED.name, version: 0 },
               crypto.randomUUID(),
             )
           }

@@ -3,9 +3,10 @@
 // foreign keys; use timestamptz for all dates and the epoch-millisecond column
 // mapping below for lastRequest; replace JS insert defaults with database defaults and
 // rewrite the updatedAt update hook as $onUpdateFn(() => sql`now()`);
-// retain NOT NULL/default false on twoFactorEnabled; give passkeys a NOT NULL created_at
-// default, NOT NULL counter/backed_up and a unique credential_id; use the snake_case table
-// factory and index names; move generated relations into ../relations.ts.
+// retain NOT NULL/default false on twoFactorEnabled and NOT NULL/default 0 on version;
+// give passkeys a NOT NULL created_at default, NOT NULL counter/backed_up and a unique
+// credential_id; use the snake_case table factory and index names; move generated
+// relations into ../relations.ts.
 import { sql } from "drizzle-orm";
 import {
   pgTableCreator,
@@ -51,6 +52,7 @@ export const users = pgTable("users", {
   disabledAt: timestamp("disabled_at", { withTimezone: true }),
   deletedAt: timestamp("deleted_at", { withTimezone: true }),
   lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true }),
+  version: integer("version").default(0).notNull(),
 });
 
 export const sessions = pgTable(

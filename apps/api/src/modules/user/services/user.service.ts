@@ -27,6 +27,7 @@ import { runAuditedOperation } from "#/modules/audit-log/services/audit-log.serv
 import type { AuditRequest } from "#/modules/audit-log/types/audit-log.types.ts";
 import { getEmailMessageOutcome } from "#/modules/email/services/email-message.service.ts";
 import {
+  incrementUserVersions,
   removeUserRoles,
   replaceUserRoles,
 } from "#/modules/role/services/role-membership.service.ts";
@@ -68,6 +69,7 @@ async function loadLockedUser(db: DbExecutor, userId: string) {
       isPasswordSetupRequired: users.isPasswordSetupRequired,
       disabledAt: users.disabledAt,
       deletedAt: users.deletedAt,
+      version: users.version,
     })
     .from(users)
     .where(eq(users.id, userId))
@@ -78,8 +80,15 @@ async function loadLockedUser(db: DbExecutor, userId: string) {
   return target;
 }
 
-// Translate shared target decisions under the lock, inside the original audited transaction.
-async function lockUser(db: DbExecutor, userId: string, actorId: string, operation: UserOperation) {
+// Translate shared target decisions under the lock, inside the original audited transaction; an
+// edit form's version is compared last, so a more specific state rejection keeps precedence.
+async function lockUser(
+  db: DbExecutor,
+  userId: string,
+  actorId: string,
+  operation: UserOperation,
+  expectedVersion?: number,
+) {
   const target = await loadLockedUser(db, userId);
   const rejection = getUserOperationRejection(
     {
@@ -95,6 +104,9 @@ async function lockUser(db: DbExecutor, userId: string, actorId: string, operati
   }
   if (rejection) {
     throw new TenonConflictException(rejection);
+  }
+  if (expectedVersion !== undefined && target.version !== expectedVersion) {
+    throw new TenonConflictException(TENON_ERRORS.EDIT_CONFLICT);
   }
   return target;
 }
@@ -180,8 +192,11 @@ export async function updateUser(db: DbExecutor, request: AuditRequest, input: U
       targetId: input.userId,
     } satisfies UserAuditOperationMetadata,
     async (tx): Promise<UserAuditedOperationResult<UserTarget>> => {
-      const target = await lockUser(tx, input.userId, request.actorId, "update");
-      await tx.update(users).set({ name: input.name }).where(eq(users.id, target.id));
+      const target = await lockUser(tx, input.userId, request.actorId, "update", input.version);
+      await tx
+        .update(users)
+        .set({ name: input.name, version: sql`${users.version} + 1` })
+        .where(eq(users.id, target.id));
       return {
         result: { userId: target.id },
         changes: target.name === input.name ? {} : { name: { from: target.name, to: input.name } },
@@ -211,7 +226,10 @@ export async function changeUserState(
       const isMarked = operation === "disable" || operation === "delete";
       const timestamp = isMarked ? sql`now()` : null;
       const state = isDisablement ? { disabledAt: timestamp } : { deletedAt: timestamp };
-      await tx.update(users).set(state).where(eq(users.id, userId));
+      await tx
+        .update(users)
+        .set({ ...state, version: sql`${users.version} + 1` })
+        .where(eq(users.id, userId));
       if (operation === "disable" || operation === "delete") {
         await revokeAccountAccess(tx, userId);
       }
@@ -357,8 +375,9 @@ export async function setUserRoles(
       targetId: input.userId,
     } satisfies UserAuditOperationMetadata,
     async (tx): Promise<UserAuditedOperationResult<UserTarget>> => {
-      await lockUser(tx, input.userId, request.actorId, "setRoles");
+      await lockUser(tx, input.userId, request.actorId, "setRoles", input.version);
       const roles = await replaceUserRoles(tx, input.userId, input.roleIds);
+      await incrementUserVersions(tx, [input.userId]);
       return {
         result: { userId: input.userId },
         changes: JSON.stringify(roles.from) === JSON.stringify(roles.to) ? {} : { roles },
@@ -488,7 +507,10 @@ export async function updateOwnUser(
   name: string,
 ): Promise<UserAuditChanges> {
   const target = await lockCurrentUser(db, userId, sessionId);
-  await db.update(users).set({ name }).where(eq(users.id, target.id));
+  await db
+    .update(users)
+    .set({ name, version: sql`${users.version} + 1` })
+    .where(eq(users.id, target.id));
   return target.name === name ? {} : { name: { from: target.name, to: name } };
 }
 

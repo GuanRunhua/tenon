@@ -466,7 +466,7 @@ it("resolves actors, targets and detail references to current names, including d
     password,
   });
   const rename = rpc(actor.cookie);
-  await rename.client.user.update({ userId: member.userId, name: `${token} Renamed` });
+  await rename.client.user.update({ userId: member.userId, name: `${token} Renamed`, version: 0 });
   const other = await write().user.create({ name: `${token} Other`, email: otherEmail, password });
   const role = await write().role.create({
     key: token,
@@ -479,12 +479,13 @@ it("resolves actors, targets and detail references to current names, including d
   await expect(
     write().role.create({ key: token, name: { en: `${token} Duplicate` }, permissions: [] }),
   ).rejects.toMatchObject({ code: "ROLE_KEY_TAKEN" });
-  await write().user.setRoles({ userId: member.userId, roleIds: [role.roleId] });
+  await write().user.setRoles({ userId: member.userId, roleIds: [role.roleId], version: 1 });
   await write().role.addMembers({ roleId: role.roleId, userIds: [other.userId] });
   await write().role.update({
     roleId: role.roleId,
     name: { en: `${token} Renamed role` },
     permissions: [],
+    version: 0,
   });
   await write().role.delete({ roleId: role.roleId });
   await write().user.delete({ userId: other.userId });

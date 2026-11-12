@@ -27,7 +27,11 @@ function AssignmentForm({ user, onAcknowledged, returnFocus }: TableDialogProps<
   const { t } = useTranslation(["user", "role", "common"]);
   const mutation = useSetUserRoles();
   const form = useTenonDialogForm({
-    defaultValues: { userId: user.id, roleIds: user.roles.map((role) => role.id) },
+    defaultValues: {
+      userId: user.id,
+      roleIds: user.roles.map((role) => role.id),
+      version: user.version,
+    },
     validationLogic: revalidateLogic(),
     validators: { onDynamic: setUserRolesInputSchema },
     onSubmit: async ({ value, idempotencyKey }) => {

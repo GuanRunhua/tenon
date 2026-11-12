@@ -8,31 +8,38 @@ const userId = "019a17e4-3c4b-7000-8000-000000000001";
 it("accepts a scalar UUID member scope and distinct replacement sets up to 100 roles", () => {
   expect(userSearchConfig.input.parse({ roles: userId }).roles).toBe(userId);
   expect(userSearchConfig.input.safeParse({ roles: [userId] }).success).toBe(false);
-  expect(setUserRolesInputSchema.parse({ userId, roleIds: [] })).toStrictEqual({
+  expect(setUserRolesInputSchema.parse({ userId, roleIds: [], version: 0 })).toStrictEqual({
     userId,
     roleIds: [],
+    version: 0,
   });
-  expect(setUserRolesInputSchema.safeParse({ userId, roleIds: [userId, userId] }).success).toBe(
-    false,
-  );
   expect(
-    setUserRolesInputSchema.safeParse({ userId, roleIds: [userId, userId.toUpperCase()] }).success,
+    setUserRolesInputSchema.safeParse({ userId, roleIds: [userId, userId], version: 0 }).success,
   ).toBe(false);
   expect(
-    setUserRolesInputSchema.safeParse({ userId, roleIds: [userId.toUpperCase()] }).success,
+    setUserRolesInputSchema.safeParse({
+      userId,
+      roleIds: [userId, userId.toUpperCase()],
+      version: 0,
+    }).success,
+  ).toBe(false);
+  expect(
+    setUserRolesInputSchema.safeParse({ userId, roleIds: [userId.toUpperCase()], version: 0 })
+      .success,
   ).toBe(true);
-  expect(setUserRolesInputSchema.safeParse({ userId, roleIds: [], extra: true }).success).toBe(
-    false,
-  );
+  expect(
+    setUserRolesInputSchema.safeParse({ userId, roleIds: [], version: 0, extra: true }).success,
+  ).toBe(false);
   const roleIds = Array.from(
     { length: 100 },
     (_, i) => `019a17e4-3c4b-7000-8000-${String(i).padStart(12, "0")}`,
   );
-  expect(setUserRolesInputSchema.safeParse({ userId, roleIds }).success).toBe(true);
+  expect(setUserRolesInputSchema.safeParse({ userId, roleIds, version: 0 }).success).toBe(true);
   expect(
     setUserRolesInputSchema.safeParse({
       userId,
       roleIds: [...roleIds, "019a17e4-3c4b-7000-8000-000000000100"],
+      version: 0,
     }).success,
   ).toBe(false);
 });

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { editVersionSchema } from "#/common/schemas/edit-version.schema.ts";
 import { listDateTimeSchema } from "#/common/schemas/list-date.schema.ts";
 import { roleSummarySchema } from "#/modules/role/schemas/role.schema.ts";
 import { USER_STATUSES } from "#/modules/user/constants/user-status.constants.ts";
@@ -20,6 +21,7 @@ export const userSchema = z.object({
   roles: z.array(roleSummarySchema),
   createdAt: listDateTimeSchema,
   lastSignInAt: listDateTimeSchema.nullable(),
+  version: editVersionSchema,
 });
 
 export type UserStatus = z.infer<typeof userStatusSchema>;

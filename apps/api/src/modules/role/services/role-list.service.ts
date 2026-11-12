@@ -41,6 +41,7 @@ export async function listRoles(db: DbExecutor, input: ListRolesInput) {
           name: true,
           deletedAt: true,
           createdAt: true,
+          version: true,
         },
         with: { permissions: { columns: { permission: true } } },
         extras: {
@@ -62,6 +63,7 @@ export async function listRoles(db: DbExecutor, input: ListRolesInput) {
         ),
         memberCount: row.memberCount,
         createdAt: row.createdAt.toISOString(),
+        version: row.version,
       }));
     },
   });

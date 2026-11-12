@@ -395,6 +395,7 @@ type _UserRow = Assert<
       roles: { id: string; key: string; name: { en: string; "zh-CN"?: string } }[];
       createdAt: string;
       lastSignInAt: string | null;
+      version: number;
     }
   >
 >;
@@ -682,14 +683,18 @@ assert.equal(
   schemas.rolePermissionsSchema.safeParse([permissions.PERMISSION.USER.CREATE]).success,
   false,
 );
-assert.deepEqual(schemas.setUserRolesInputSchema.parse({ userId, roleIds: [] }), {
-  userId,
-  roleIds: [],
-});
+assert.deepEqual(
+  schemas.setUserRolesInputSchema.parse({
+    userId,
+    roleIds: [],
+    version: contracts.INITIAL_EDIT_VERSION,
+  }),
+  { userId, roleIds: [], version: 0 },
+);
 type _RoleMemberScope = Assert<Equal<Inputs["user"]["list"]["roles"], string | undefined>>;
 type _RoleOutput = Assert<Equal<Outputs["role"]["create"], { roleId: string }>>;
 type _SetRolesInput = Assert<
-  Equal<Inputs["user"]["setRoles"], { userId: string; roleIds: string[] }>
+  Equal<Inputs["user"]["setRoles"], { userId: string; roleIds: string[]; version: number }>
 >;
 
 assert.equal(contracts.userSearchConfig.input.parse({ roles: userId }).roles, userId);

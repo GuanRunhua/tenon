@@ -251,13 +251,13 @@ function operationInput(
     return { name: "Created", email: `${crypto.randomUUID()}@example.test`, password: PASSWORD };
   }
   if (operation === "update") {
-    return { userId, name: "Renamed" };
+    return { userId, name: "Renamed", version: 0 };
   }
   if (operation === "resetPassword") {
     return { userId, newPassword: NEW_PASSWORD };
   }
   if (operation === "setRoles") {
-    return { userId, roleIds: [] };
+    return { userId, roleIds: [], version: 0 };
   }
   return { userId };
 }
@@ -339,7 +339,7 @@ it("rejects one invalid input per procedure, including mass-assigned account sta
     })),
     {
       operation: "setRoles",
-      input: { userId: target.id, roleIds: [duplicate, duplicate.toUpperCase()] },
+      input: { userId: target.id, roleIds: [duplicate, duplicate.toUpperCase()], version: 0 },
     },
   ];
   expect(cases).toHaveLength(12);
@@ -586,6 +586,7 @@ it.each(ALLOWED_CASES)(
       disabledAt: getExpectedStamp(operation, "disable", "enable", state.disabledAt, timestamp),
       deletedAt: getExpectedStamp(operation, "delete", "restore", state.deletedAt, timestamp),
       updatedAt: expect.any(Date),
+      version: operation === "resetPassword" ? 0 : 1,
     });
     expect(after?.updatedAt.getTime()).toBeGreaterThan(0);
     const entries = await readAudit(requestId);
@@ -741,6 +742,7 @@ it("lists exact public rows with state precedence, stable sorting and scoped pag
       roles: [],
       createdAt: sameTime.toISOString(),
       lastSignInAt: null,
+      version: 0,
     },
   ]);
   expect(corrected.pagination).toMatchObject({
@@ -1269,7 +1271,7 @@ it.each(["create", "setRoles"] as const)(
         operation,
         operation === "create"
           ? { name: "Rollback creation", email, password: PASSWORD }
-          : { userId: member.id, roleIds: [next.id] },
+          : { userId: member.id, roleIds: [next.id], version: 0 },
         actors.admin.cookie,
         emailRuntime,
       );
@@ -1367,7 +1369,7 @@ it("maps a concurrent email uniqueness collision to one creation and one audited
 it("keeps unchanged rename and pending reset fields out of audit changes", async () => {
   const target = await createTarget({ isPasswordSetupRequired: true });
   const rename = rpc();
-  await rename.client.user.update({ userId: target.id, name: target.name });
+  await rename.client.user.update({ userId: target.id, name: target.name, version: 0 });
   expect((await readAudit(rename.requestId))[0]?.details).toStrictEqual({ changes: {} });
   const reset = rpc();
   await reset.client.user.resetPassword({ userId: target.id, newPassword: NEW_PASSWORD });
@@ -1611,6 +1613,7 @@ it("replaces sorted role sets, refreshes grants and list members, and preserves 
     assigned.client.user.setRoles({
       userId: member.id,
       roleIds: [second.id.toUpperCase(), first.id],
+      version: 0,
     }),
   ).resolves.toStrictEqual({ userId: member.id });
   const keys = [first.key, second.key].sort();
@@ -1640,7 +1643,11 @@ it("replaces sorted role sets, refreshes grants and list members, and preserves 
   expect(rolePage.pagination.page).toBe(1);
   expect(rolePage.items.map((item) => item.id)).toStrictEqual([member.id]);
   const noChange = rpc();
-  await noChange.client.user.setRoles({ userId: member.id, roleIds: [first.id, second.id] });
+  await noChange.client.user.setRoles({
+    userId: member.id,
+    roleIds: [first.id, second.id],
+    version: 1,
+  });
   expect((await readAudit(noChange.requestId))[0]?.details).toStrictEqual({ changes: {} });
   await rpc().client.user.disable({ userId: member.id });
   expect(await runtime.db.query.userRoles.findMany({ where: { userId: member.id } })).toHaveLength(
@@ -1668,6 +1675,7 @@ it("records previous role keys when membership writes receive uppercase user UUI
   await replacement.client.user.setRoles({
     userId: user.id.toUpperCase(),
     roleIds: [next.id.toUpperCase()],
+    version: 0,
   });
   expect((await readAudit(replacement.requestId))[0]?.details).toStrictEqual({
     changes: { roles: { from: [previous.key], to: [next.key] } },
@@ -1699,7 +1707,7 @@ it("audits only assignments its delete actually removes after another transactio
     try {
       const pending =
         operation === "setRoles"
-          ? request.client.user.setRoles({ userId: user.id, roleIds: [next.id] })
+          ? request.client.user.setRoles({ userId: user.id, roleIds: [next.id], version: 0 })
           : request.client.user.delete({ userId: user.id });
       await vi.waitFor(
         async () => {
@@ -1763,7 +1771,7 @@ it("checks replacement and welcome email state precedence for every target statu
       for (const operation of ["setRoles", "sendWelcomeEmail"] as const) {
         const { response, requestId } = await rawUserRequest(
           operation,
-          { userId: user.id, ...(operation === "setRoles" ? { roleIds: [] } : {}) },
+          { userId: user.id, ...(operation === "setRoles" ? { roleIds: [], version: 0 } : {}) },
           actors.admin.cookie,
           emailRuntime,
         );
@@ -1796,7 +1804,7 @@ it("checks replacement and welcome email state precedence for every target statu
       operation,
       {
         userId: crypto.randomUUID(),
-        ...(operation === "setRoles" ? { roleIds: [] } : {}),
+        ...(operation === "setRoles" ? { roleIds: [], version: 0 } : {}),
       },
       actors.admin.cookie,
     );
@@ -1815,7 +1823,7 @@ it("checks replacement and welcome email state precedence for every target statu
   ] as const) {
     const { response } = await rawUserRequest(
       "setRoles",
-      { userId: user.id, roleIds: [roleId] },
+      { userId: user.id, roleIds: [roleId], version: 0 },
       actors.admin.cookie,
     );
     expect(response.status).toBe(code === "NOT_FOUND" ? 404 : 409);
@@ -1848,6 +1856,7 @@ it("rejects replacement targets before missing or deleted requested roles", asyn
         {
           userId: user.id,
           roleIds: [roleId],
+          version: 0,
         },
         actors.admin.cookie,
       );
@@ -1978,7 +1987,7 @@ it("creates without email, then sends one usable welcome link through a user.cre
   });
 });
 
-it("serializes both delete/assignment orders without surviving memberships or deadlock", async () => {
+it("serializes both delete/assignment orders without a deleted role's membership or deadlock", async () => {
   const kinds = ["setRoles-roleDelete", "addMembers-roleDelete", "addMembers-userDelete"] as const;
   const orders = ["assignment", "deletion"] as const;
   expect(kinds).toHaveLength(3);
@@ -2013,7 +2022,7 @@ it("serializes both delete/assignment orders without surviving memberships or de
       function assign() {
         const operation =
           kind === "setRoles-roleDelete"
-            ? rpc().client.user.setRoles({ userId: user.id, roleIds: [role.id] })
+            ? rpc().client.user.setRoles({ userId: user.id, roleIds: [role.id], version: 0 })
             : rpc().client.role.addMembers({ roleId: role.id, userIds: [user.id] });
         return operation.then(
           () => "success",
@@ -2028,7 +2037,7 @@ it("serializes both delete/assignment orders without surviving memberships or de
             : rpc().client.role.delete({ roleId: role.id });
         return operation.then(
           () => "success",
-          (error: unknown) => error,
+          (error: unknown) => (error instanceof Error && "code" in error ? error.code : error),
         );
       }
       try {
@@ -2038,14 +2047,21 @@ it("serializes both delete/assignment orders without surviving memberships or de
         await waitForBlockedRequests(2);
         await held.query("commit");
         const outcomes = await Promise.all([firstPending, secondPending]);
+        // A member assigned while a role deletion waits for its locks rejects that deletion;
+        // repeating it removes the new member.
+        const isRejectedDeletion = first === "assignment" && kind !== "addMembers-userDelete";
         expect(outcomes).toStrictEqual(
           first === "assignment"
-            ? ["success", "success"]
+            ? ["success", isRejectedDeletion ? "EDIT_CONFLICT" : "success"]
             : [
                 "success",
                 kind === "addMembers-userDelete" ? "USER_STATE_CONFLICT" : "ROLE_STATE_CONFLICT",
               ],
         );
+        // A failed repeat throws and fails the test.
+        if (isRejectedDeletion) {
+          await rpc().client.role.delete({ roleId: role.id });
+        }
         expect(
           await runtime.db.query.userRoles.findMany({
             where: { userId: user.id, roleId: role.id },

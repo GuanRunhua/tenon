@@ -78,6 +78,7 @@ it("returns public user rows with full pagination metadata", () => {
     roles: [],
     lastSignInAt: null,
     createdAt: "2026-10-05T00:00:00Z",
+    version: 0,
   };
   const pagination = {
     page: 1,

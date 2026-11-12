@@ -25,6 +25,7 @@ const USER: User = {
   createdAt: "2026-10-14T00:00:00Z",
   lastSignInAt: null,
   twoFactorEnabled: false,
+  version: 0,
 };
 let screen: Awaited<ReturnType<typeof render>> | undefined;
 const caches: ReturnType<typeof createQueryClient>[] = [];

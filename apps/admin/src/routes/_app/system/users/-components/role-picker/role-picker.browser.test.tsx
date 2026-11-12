@@ -24,6 +24,7 @@ const CATALOG: Role[] = Array.from({ length: 121 }, (_value, index) => ({
   permissions: [],
   memberCount: 0,
   createdAt: "2026-10-01T00:00:00Z",
+  version: 0,
 }));
 let screen: Awaited<ReturnType<typeof render>> | undefined;
 let cache: QueryClient | undefined;
@@ -153,12 +154,14 @@ it("blocks selection101, permits deselection, and accepts a later catalog identi
   );
   expect(selected).toHaveLength(100);
   expect(
-    setUserRolesInputSchema.safeParse({ userId: CATALOG[0]?.id, roleIds: selected }).success,
+    setUserRolesInputSchema.safeParse({ userId: CATALOG[0]?.id, roleIds: selected, version: 0 })
+      .success,
   ).toBe(true);
   expect(
     setUserRolesInputSchema.safeParse({
       userId: CATALOG[0]?.id,
       roleIds: [...selected, CATALOG[0]?.id],
+      version: 0,
     }).success,
   ).toBe(false);
 });

@@ -1,5 +1,7 @@
 import { expect, it } from "vite-plus/test";
+import { z } from "zod";
 
+import { editVersionSchema } from "#/common/schemas/edit-version.schema.ts";
 import { getAccess } from "#/common/utils/access.util.ts";
 import { getIdempotency } from "#/common/utils/idempotency.util.ts";
 import { ACCOUNT_POLICIES } from "#/modules/account/constants/account-policies.constants.ts";
@@ -40,6 +42,23 @@ it("requires idempotency keys only for the four designated writes", () => {
     "user.resetPassword",
     "user.sendWelcomeEmail",
   ]);
+});
+
+it("requires an edit version only for the three edit forms", () => {
+  const versionedOperations = Object.entries(orpcContract).flatMap(([module, procedures]) =>
+    Object.entries(procedures)
+      .filter(([, procedure]) => {
+        const [input] = procedure["~orpc"].inputSchemas;
+        return input instanceof z.ZodObject && input.shape.version === editVersionSchema;
+      })
+      .map(([operation]) => `${module}.${operation}`),
+  );
+
+  expect(versionedOperations.sort()).toStrictEqual(["role.update", "user.setRoles", "user.update"]);
+  expect(editVersionSchema.safeParse(0).success).toBe(true);
+  for (const version of [-1, 1.5, "1", null]) {
+    expect(editVersionSchema.safeParse(version).success).toBe(false);
+  }
 });
 
 it("covers all thirty-four operations with valid module policies and only two setup exceptions", () => {

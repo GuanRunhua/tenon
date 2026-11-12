@@ -21,7 +21,7 @@ const USER_PROCEDURES = [
   {
     operation: "update",
     permission: PERMISSION.USER.UPDATE,
-    errors: ["USER_PROTECTED", "USER_STATE_CONFLICT"],
+    errors: ["USER_PROTECTED", "USER_STATE_CONFLICT", "EDIT_CONFLICT"],
   },
   {
     operation: "disable",
@@ -56,7 +56,7 @@ const USER_PROCEDURES = [
   {
     operation: "setRoles",
     permission: AUTHORIZATION.SUPER_ADMIN,
-    errors: ["USER_PROTECTED", "USER_STATE_CONFLICT", "ROLE_STATE_CONFLICT"],
+    errors: ["USER_PROTECTED", "USER_STATE_CONFLICT", "ROLE_STATE_CONFLICT", "EDIT_CONFLICT"],
   },
   {
     operation: "sendWelcomeEmail",

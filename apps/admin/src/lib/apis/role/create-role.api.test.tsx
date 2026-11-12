@@ -49,14 +49,15 @@ function mount(cache: QueryClient) {
         ),
       () =>
         update.mutateAsync(
-          { roleId: ROLE_ID, name: { en: "Editors" }, permissions: [] },
+          { roleId: ROLE_ID, name: { en: "Editors" }, permissions: [], version: 0 },
           crypto.randomUUID(),
         ),
       () => remove.mutateAsync({ roleId: ROLE_ID }, crypto.randomUUID()),
       () => restore.mutateAsync({ roleId: ROLE_ID }, crypto.randomUUID()),
       () => add.mutateAsync({ roleId: ROLE_ID, userIds: [USER_ID] }, crypto.randomUUID()),
       () => removeMember.mutateAsync({ roleId: ROLE_ID, userId: USER_ID }, crypto.randomUUID()),
-      () => set.mutateAsync({ userId: USER_ID, roleIds: [ROLE_ID] }, crypto.randomUUID()),
+      () =>
+        set.mutateAsync({ userId: USER_ID, roleIds: [ROLE_ID], version: 0 }, crypto.randomUUID()),
       () => deleteUser.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
       () => email.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
     ]);
@@ -127,6 +128,40 @@ it("every rejected write leaves both families fresh and performs exactly one req
     );
   }
   expect(fetch).toHaveBeenCalledTimes(9);
+  cache.clear();
+});
+it("an edit conflict refreshes both families after role.update, role.delete and user.setRoles only", async () => {
+  const cache = new QueryClient();
+  const writes = mount(cache);
+  expect(writes).toHaveLength(9);
+  const role = getRoleListQueryOptions({});
+  const user = getUserListQueryOptions({});
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+    Response.json(
+      {
+        json: {
+          defined: true,
+          code: TENON_ERRORS.EDIT_CONFLICT.code,
+          message: TENON_ERRORS.EDIT_CONFLICT.message,
+          data: { tenon: TENON_ERRORS.EDIT_CONFLICT },
+        },
+      },
+      { status: 409 },
+    ),
+  );
+  for (const [index, write] of writes.entries()) {
+    cache.setQueryData(role.queryKey, PAGE);
+    cache.setQueryData(user.queryKey, PAGE);
+    await expect(write()).rejects.toMatchObject({ code: "EDIT_CONFLICT" });
+    // Index 1 is role.update, index 2 role.delete and index 6 user.setRoles.
+    const refreshes = index === 1 || index === 2 || index === 6;
+    expect(cache.getQueryCache().find({ queryKey: role.queryKey })?.state.isInvalidated).toBe(
+      refreshes,
+    );
+    expect(cache.getQueryCache().find({ queryKey: user.queryKey })?.state.isInvalidated).toBe(
+      refreshes,
+    );
+  }
   cache.clear();
 });
 it("a failed background role read cannot reject or repeat acknowledged creation", async () => {

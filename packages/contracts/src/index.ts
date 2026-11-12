@@ -1,5 +1,6 @@
 export { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "./common/constants/password.constants.ts";
 export { passwordSchema } from "./common/schemas/password.schema.ts";
+export { INITIAL_EDIT_VERSION } from "./common/constants/edit-version.constants.ts";
 export { localeSchema } from "./common/schemas/locale.schema.ts";
 export type { Locale } from "./common/schemas/locale.schema.ts";
 export type { UpdateLocaleInput } from "./modules/account/schemas/update-locale.schema.ts";

@@ -79,6 +79,7 @@ function renderGrantWrites(cache: QueryClient) {
             roleId: ACCOUNT.id,
             name: { en: "Readers", "zh-CN": null },
             permissions: [],
+            version: 0,
           },
           crypto.randomUUID(),
         ),
@@ -87,8 +88,13 @@ function renderGrantWrites(cache: QueryClient) {
       () => add.mutateAsync({ roleId: ACCOUNT.id, userIds: [ACCOUNT.id] }, crypto.randomUUID()),
       () =>
         removeMember.mutateAsync({ roleId: ACCOUNT.id, userId: ACCOUNT.id }, crypto.randomUUID()),
-      () => setRoles.mutateAsync({ userId: ACCOUNT.id, roleIds: [] }, crypto.randomUUID()),
-      () => updateUser.mutateAsync({ userId: ACCOUNT.id, name: "Renamed" }, crypto.randomUUID()),
+      () =>
+        setRoles.mutateAsync({ userId: ACCOUNT.id, roleIds: [], version: 0 }, crypto.randomUUID()),
+      () =>
+        updateUser.mutateAsync(
+          { userId: ACCOUNT.id, name: "Renamed", version: 0 },
+          crypto.randomUUID(),
+        ),
     ]);
     return null;
   }

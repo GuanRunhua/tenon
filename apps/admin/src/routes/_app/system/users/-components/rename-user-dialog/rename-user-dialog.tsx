@@ -18,7 +18,7 @@ export function RenameUserDialog({
   const { t } = useTranslation(["user", "common"]);
   const update = useUpdateUser();
   const form = useTenonDialogForm({
-    defaultValues: { userId: user.id, name: user.name },
+    defaultValues: { userId: user.id, name: user.name, version: user.version },
     validationLogic: revalidateLogic(),
     validators: { onDynamic: updateUserInputSchema },
     onSubmit: async ({ value, idempotencyKey }) => {

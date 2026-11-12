@@ -26,6 +26,13 @@ const USER_TARGET_ERRORS = {
   },
 };
 
+const EDIT_CONFLICT_ERRORS = {
+  [TENON_ERRORS.EDIT_CONFLICT.code]: {
+    message: TENON_ERRORS.EDIT_CONFLICT.message,
+    data: rpcErrorDataSchema,
+  },
+};
+
 export const userContract = {
   list: base
     .meta(access(USER_POLICIES.list))
@@ -47,7 +54,7 @@ export const userContract = {
     .output(userTargetSchema),
   update: base
     .meta(access(USER_POLICIES.update))
-    .errors(USER_TARGET_ERRORS)
+    .errors({ ...USER_TARGET_ERRORS, ...EDIT_CONFLICT_ERRORS })
     .input(updateUserInputSchema)
     .output(userTargetSchema),
   disable: base
@@ -89,6 +96,7 @@ export const userContract = {
     .meta(access(USER_POLICIES.setRoles))
     .errors({
       ...USER_TARGET_ERRORS,
+      ...EDIT_CONFLICT_ERRORS,
       [TENON_ERRORS.ROLE_STATE_CONFLICT.code]: {
         message: TENON_ERRORS.ROLE_STATE_CONFLICT.message,
         data: rpcErrorDataSchema,

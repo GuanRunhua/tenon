@@ -17,6 +17,12 @@ const ROLE_STATE_ERRORS = {
     data: rpcErrorDataSchema,
   },
 };
+const EDIT_CONFLICT_ERRORS = {
+  [TENON_ERRORS.EDIT_CONFLICT.code]: {
+    message: TENON_ERRORS.EDIT_CONFLICT.message,
+    data: rpcErrorDataSchema,
+  },
+};
 const ROLE_NAME_ERRORS = {
   [TENON_ERRORS.ROLE_NAME_TAKEN.code]: {
     message: TENON_ERRORS.ROLE_NAME_TAKEN.message,
@@ -60,12 +66,12 @@ export const roleContract = {
     .output(roleTargetSchema),
   update: base
     .meta(access(ROLE_POLICIES.update))
-    .errors({ ...ROLE_STATE_ERRORS, ...ROLE_NAME_ERRORS })
+    .errors({ ...ROLE_STATE_ERRORS, ...ROLE_NAME_ERRORS, ...EDIT_CONFLICT_ERRORS })
     .input(updateRoleInputSchema)
     .output(roleTargetSchema),
   delete: base
     .meta(access(ROLE_POLICIES.delete))
-    .errors(ROLE_STATE_ERRORS)
+    .errors({ ...ROLE_STATE_ERRORS, ...EDIT_CONFLICT_ERRORS })
     .input(roleTargetSchema)
     .output(roleTargetSchema),
   restore: base

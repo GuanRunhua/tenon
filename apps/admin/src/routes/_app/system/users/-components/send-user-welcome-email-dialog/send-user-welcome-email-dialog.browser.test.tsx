@@ -19,6 +19,7 @@ const USER: User = {
   roles: [],
   lastSignInAt: null,
   createdAt: "2026-10-07T00:00:00Z",
+  version: 0,
 };
 
 afterEach(cleanupUserDialogs);

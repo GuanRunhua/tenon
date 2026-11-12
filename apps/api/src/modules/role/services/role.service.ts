@@ -1,6 +1,7 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
+import { users } from "#/infra/db/schema/auth.table.ts";
 import { roles, rolePermissions, userRoles } from "#/infra/db/schema/role.table.ts";
 import { runAuditedOperation } from "#/modules/audit-log/services/audit-log.service.ts";
 import type { AuditRequest } from "#/modules/audit-log/types/audit-log.types.ts";
@@ -27,15 +28,22 @@ import {
 } from "@tenon/exceptions";
 
 import { assertRoleUnique } from "./role-conflict.service.ts";
-import { lockRoleMembers } from "./role-membership.service.ts";
-// A role lock makes state and old audit values authoritative for all changes to that role.
-async function lockRole(db: DbExecutor, roleId: string, isDeleted = false) {
+import { incrementUserVersions, lockRoleMembers } from "./role-membership.service.ts";
+// A role lock makes state and old audit values authoritative for all changes to that role; an edit
+// form's version is compared after the state check.
+async function lockRole(
+  db: DbExecutor,
+  roleId: string,
+  isDeleted = false,
+  expectedVersion?: number,
+) {
   const [role] = await db
     .select({
       id: roles.id,
       key: roles.key,
       name: roles.name,
       deletedAt: roles.deletedAt,
+      version: roles.version,
     })
     .from(roles)
     .where(eq(roles.id, roleId))
@@ -46,7 +54,30 @@ async function lockRole(db: DbExecutor, roleId: string, isDeleted = false) {
   if ((role.deletedAt !== null) !== isDeleted) {
     throw new TenonConflictException(TENON_ERRORS.ROLE_STATE_CONFLICT);
   }
+  if (expectedVersion !== undefined && role.version !== expectedVersion) {
+    throw new TenonConflictException(TENON_ERRORS.EDIT_CONFLICT);
+  }
   return role;
+}
+// Members lock before the role, as in every membership write. A plain lock without eligibility
+// checks: a member's own state must not block the role's deletion.
+async function lockCurrentMembers(db: DbExecutor, roleId: string) {
+  const members = await db
+    .select({ userId: userRoles.userId })
+    .from(userRoles)
+    .where(eq(userRoles.roleId, roleId));
+  const locked = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(
+      inArray(
+        users.id,
+        members.map((row) => row.userId),
+      ),
+    )
+    .orderBy(asc(users.id))
+    .for("update");
+  return new Set(locked.map((user) => user.id));
 }
 // Permission replacement stays inside the role mutation's transaction; callers supply validated keys.
 async function replaceRolePermissions(
@@ -124,7 +155,7 @@ export async function updateRole(db: DbExecutor, request: AuditRequest, input: U
       targetId: input.roleId,
     } satisfies RoleAuditOperationMetadata,
     async (tx): Promise<RoleAuditedOperationResult<RoleTarget>> => {
-      const previous = await lockRole(tx, input.roleId);
+      const previous = await lockRole(tx, input.roleId, false, input.version);
       const stored = await tx
         .select({ permission: rolePermissions.permission })
         .from(rolePermissions)
@@ -162,6 +193,7 @@ export async function updateRole(db: DbExecutor, request: AuditRequest, input: U
             .update(roles)
             .set({
               name: sql`(${roles.name} || ${JSON.stringify(texts)}::jsonb) - ${deleted}`,
+              version: sql`${roles.version} + 1`,
             })
             .where(eq(roles.id, input.roleId))
             .returning({ name: roles.name });
@@ -194,7 +226,8 @@ export async function updateRole(db: DbExecutor, request: AuditRequest, input: U
     },
   );
 }
-// Deleting records every removed member; restoration preserves metadata but never restores grants.
+// Deleting records every removed member and moves their edit versions; restoration preserves
+// metadata but never restores grants.
 export async function changeRoleState(
   db: DbExecutor,
   request: AuditRequest,
@@ -210,6 +243,8 @@ export async function changeRoleState(
       targetId: roleId,
     } satisfies RoleAuditOperationMetadata,
     async (tx): Promise<RoleAuditedOperationResult<RoleTarget>> => {
+      const lockedIds =
+        operation === "delete" ? await lockCurrentMembers(tx, roleId) : new Set<string>();
       const role = await lockRole(tx, roleId, operation === "restore");
       if (operation === "restore") {
         await assertRoleUnique(tx, { key: role.key, name: role.name }, roleId);
@@ -221,9 +256,21 @@ export async function changeRoleState(
               .where(eq(userRoles.roleId, roleId))
               .returning({ userId: userRoles.userId })
           : [];
+      // A member added before the role lock was not locked, and locking it now would take a user
+      // after the role; repeating the deletion reads the new member.
+      if (removed.some((row) => !lockedIds.has(row.userId))) {
+        throw new TenonConflictException(TENON_ERRORS.EDIT_CONFLICT);
+      }
+      await incrementUserVersions(
+        tx,
+        removed.map((row) => row.userId),
+      );
       await tx
         .update(roles)
-        .set({ deletedAt: operation === "delete" ? sql`now()` : null })
+        .set({
+          deletedAt: operation === "delete" ? sql`now()` : null,
+          version: sql`${roles.version} + 1`,
+        })
         .where(eq(roles.id, roleId));
       return {
         result: { roleId },
@@ -257,6 +304,10 @@ export async function addRoleMembers(
         .values(input.userIds.map((userId) => ({ userId, roleId: input.roleId })))
         .onConflictDoNothing()
         .returning({ userId: userRoles.userId });
+      await incrementUserVersions(
+        tx,
+        added.map((row) => row.userId),
+      );
       return {
         result: { roleId: input.roleId },
         changes: {},
@@ -286,6 +337,10 @@ export async function removeRoleMember(
         .delete(userRoles)
         .where(and(eq(userRoles.roleId, input.roleId), eq(userRoles.userId, input.userId)))
         .returning({ userId: userRoles.userId });
+      await incrementUserVersions(
+        tx,
+        removed.map((row) => row.userId),
+      );
       return {
         result: { roleId: input.roleId },
         changes: {},
