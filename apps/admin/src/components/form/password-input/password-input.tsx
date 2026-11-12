@@ -36,7 +36,7 @@ export function PasswordInput({
         // The text clears the visibility button, which is as wide as the control is tall in a form;
         // outside one the fallbacks give `pr-11`, or `pr-12` on coarse pointers.
         className={cn(
-          "pr-[calc(var(--form-control-min-height,--spacing(9))+--spacing(2))] pointer-coarse:pr-[calc(var(--form-control-min-height,--spacing(10))+--spacing(2))]",
+          "pr-[calc(var(--form-control-min-height,--spacing(9))+(--spacing(2)))] pointer-coarse:pr-[calc(var(--form-control-min-height,--spacing(10))+(--spacing(2)))]",
           className,
         )}
       />

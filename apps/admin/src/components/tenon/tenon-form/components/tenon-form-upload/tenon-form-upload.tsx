@@ -69,7 +69,7 @@ const DESCRIPTION_CLASS = "wrap-anywhere whitespace-normal";
 const ACTIONS_CLASS = "flex-wrap justify-end max-md:col-2";
 // Progress exposes no indicator prop, so these reach its one part.
 const PROGRESS_CLASS =
-  "mt-2 data-indeterminate:animate-pulse motion-reduce:animate-none motion-reduce:[&_[data-indeterminate]]:animate-none [&_[data-slot=progress-indicator]]:transition-none [&_[data-slot=progress-indicator][data-indeterminate]]:w-full forced-colors:[&_[data-slot=progress-indicator]]:bg-[Highlight]";
+  "mt-2 data-indeterminate:animate-pulse motion-reduce:animate-none motion-reduce:**:data-indeterminate:animate-none **:data-[slot=progress-indicator]:transition-none [&_[data-slot=progress-indicator][data-indeterminate]]:w-full forced-colors:**:data-[slot=progress-indicator]:bg-[Highlight]";
 const REJECTION_MESSAGES = {
   type: "form.upload.rejectType",
   size: "form.upload.rejectSize",
@@ -202,7 +202,7 @@ export function TenonFormUpload({
   }
   return (
     <div
-      className="[&_[aria-disabled=true]]:cursor-not-allowed"
+      className="**:aria-disabled:cursor-not-allowed"
       role="presentation"
       onFocusCapture={(event) => {
         if (event.target instanceof HTMLElement) {

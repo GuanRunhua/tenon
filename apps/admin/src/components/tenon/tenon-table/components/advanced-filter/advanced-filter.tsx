@@ -120,7 +120,7 @@ export function AdvancedFilter<Config extends SearchConfig>({
   };
   const footerActionClassName =
     mode === "normal"
-      ? "h-[var(--form-control-height)] pointer-coarse:min-h-11"
+      ? "h-(--form-control-height) pointer-coarse:min-h-11"
       : "h-10 pointer-coarse:h-11";
   return (
     <section

@@ -211,7 +211,7 @@ export function CreateUserDialog({
             <Button
               type="button"
               variant="link"
-              className="order-last w-full sm:order-none sm:mr-auto sm:w-auto pointer-coarse:h-11"
+              className="order-last w-full sm:order-0 sm:mr-auto sm:w-auto pointer-coarse:h-11"
               disabled={pending}
               onClick={() => void viewDeleted(deletedTarget, requestClose)}
             >

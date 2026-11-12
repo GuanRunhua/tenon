@@ -245,7 +245,7 @@ export function ColorField({
                 value={raw}
                 disabled={isDisabled}
                 aria-disabled={isContinuousReadOnly || isDisabled}
-                className="settings-color-input size-10 rounded-(--radius) border border-input p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:size-touch-fluid"
+                className="settings-color-input size-10 rounded-lg border border-input p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:size-touch-fluid"
                 onInput={(event) => previewColor(event.currentTarget.value)}
                 onBlur={() => void commit()}
               />

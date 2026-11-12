@@ -25,7 +25,7 @@ export function ErrorReference({ error }: ErrorReferenceProps) {
               t={t}
               i18nKey="errorReference.request"
               values={{ requestId: error.requestId }}
-              components={{ id: <span className="[overflow-wrap:anywhere] whitespace-normal" /> }}
+              components={{ id: <span className="wrap-anywhere whitespace-normal" /> }}
             />
           </span>
         </>

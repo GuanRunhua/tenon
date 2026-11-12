@@ -50,7 +50,7 @@ export function CredentialSlip({ email, password, emailOutcome }: CredentialSlip
             value={password}
             defaultRevealed
             format={groupInFours}
-            className="w-full flex-nowrap font-mono tracking-wide break-words"
+            className="w-full flex-nowrap font-mono tracking-wide wrap-break-word"
           />
         </dd>
       </dl>

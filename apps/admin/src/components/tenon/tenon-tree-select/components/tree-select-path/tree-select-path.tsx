@@ -22,7 +22,7 @@ export function TreeSelectPath({ id, path, display }: TreeSelectPathProps) {
       {ancestors.length > 0 && (
         <>
           {/* A huge shrink factor gives every lack of space to the ancestors before the name. */}
-          <span className="min-w-0 shrink-[100000] truncate">
+          <span className="min-w-0 shrink-100000 truncate">
             {ancestors.map(({ key, title }, index) => (
               <Fragment key={key}>
                 {index > 0 && <span className="text-muted-foreground"> / </span>}

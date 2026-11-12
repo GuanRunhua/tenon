@@ -78,7 +78,7 @@ export function SelectReadOnly<Value>({
   const retry = names.hasFailedNames && (
     <SelectNameRetry
       onRetry={retryNames}
-      className="my-[calc((var(--form-read-only-line)_-_var(--form-control-height))/2)]"
+      className="my-[calc((var(--form-read-only-line)-var(--form-control-height))/2)]"
     />
   );
   const status = <SelectNameStatus values={names.announcedValues} getName={names.getName} />;

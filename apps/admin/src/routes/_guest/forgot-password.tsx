@@ -61,9 +61,7 @@ function ForgotPasswordPage() {
               i18nKey="forgotPassword.sent"
               values={{ email: requestReset.variables.email }}
               components={{
-                email: (
-                  <span className="inline-block max-w-full font-medium [overflow-wrap:anywhere]" />
-                ),
+                email: <span className="inline-block max-w-full font-medium wrap-anywhere" />,
               }}
             />
           )}

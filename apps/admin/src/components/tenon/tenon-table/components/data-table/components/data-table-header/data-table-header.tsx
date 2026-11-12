@@ -216,7 +216,7 @@ export function DataTableHeader<Data extends { id: string }>({
                         // would add scroll width.
                         index === group.headers.length - 1
                           ? "after:right-0 after:-left-2 pointer-coarse:after:left-auto pointer-coarse:after:w-touch-fluid"
-                          : "after:-inset-x-2 pointer-coarse:after:inset-x-[calc((100%_-_var(--spacing-touch-fluid))/2)]",
+                          : "after:-inset-x-2 pointer-coarse:after:inset-x-[calc((100%-var(--spacing-touch-fluid))/2)]",
                         // Opaque visible focus survives forced colours.
                         "hover:bg-ring focus-visible:bg-ring focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring forced-colors:hover:bg-[Highlight]",
                       )}

@@ -41,7 +41,7 @@ export function AuditFlow({ log }: AuditFlowProps) {
     const name = target.type === "role" ? localize(target.name) : target.name;
     targetTitle = (
       <div className={cn(NAME_LINE, isFailure && "font-normal")}>
-        <span className="min-w-0 break-words">{name}</span>
+        <span className="min-w-0 wrap-break-word">{name}</span>
         {target.deleted && <DeletedMarker />}
       </div>
     );
@@ -93,7 +93,7 @@ export function AuditFlow({ log }: AuditFlowProps) {
           node: initial ? initial.toLocaleUpperCase() : <RiUserLine />,
           title: (
             <div className={NAME_LINE}>
-              <span className="min-w-0 break-words">
+              <span className="min-w-0 wrap-break-word">
                 {log.actorName ?? t("labels.notSignedIn")}
               </span>
               {log.actorDeleted && <DeletedMarker />}

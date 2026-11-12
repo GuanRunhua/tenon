@@ -48,7 +48,7 @@ export function TagDialog({ formConfig, onCreate }: TagDialogProps) {
       // The choice sits at the footer's start; phones stack it above the actions.
       renderActions={({ cancel, submit, pending }) => (
         <>
-          <label className="order-last flex items-center gap-2 text-sm sm:order-none sm:mr-auto">
+          <label className="order-last flex items-center gap-2 text-sm sm:order-0 sm:mr-auto">
             <Checkbox
               checked={isCreatingAnother}
               disabled={pending}

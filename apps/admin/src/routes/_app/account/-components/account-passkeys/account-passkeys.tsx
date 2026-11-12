@@ -109,7 +109,7 @@ export function AccountPasskeys() {
                     aria-hidden="true"
                     className="size-5 shrink-0 text-muted-foreground"
                   />
-                  <div className="min-w-0 break-words">
+                  <div className="min-w-0 wrap-break-word">
                     <span className="font-medium">{label}</span>
                     <p className="mt-1 text-sm text-muted-foreground">
                       <span className="whitespace-nowrap">

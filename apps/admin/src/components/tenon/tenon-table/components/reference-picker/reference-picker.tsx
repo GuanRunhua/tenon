@@ -142,7 +142,7 @@ function ReferenceQueryPicker<FnData, QueryError, Data, Key extends QueryKey>({
       >
         <FormPresentation
           profile={{ layout: "inline" }}
-          className="contents [&>[data-slot=input-group]]:m-1 [&>[data-slot=input-group]]:mb-0"
+          className="contents *:data-[slot=input-group]:m-1 *:data-[slot=input-group]:mb-0"
         >
           <ComboboxInput
             showTrigger={false}

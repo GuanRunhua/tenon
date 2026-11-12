@@ -150,7 +150,7 @@ export function RoleFormDialog({
     <TenonDialogForm
       form={form}
       // Phones keep the editor's actions side by side, under the link when it shows.
-      className="h-[min(780px,calc(100dvh-2rem))] md:max-w-5xl [&_[data-slot=dialog-footer]]:flex-row [&_[data-slot=dialog-footer]]:flex-wrap [&_[data-slot=dialog-footer]>button]:flex-1 sm:[&_[data-slot=dialog-footer]>button]:flex-none [&_button]:motion-reduce:transition-none"
+      className="h-[min(780px,calc(100dvh-2rem))] **:data-[slot=dialog-footer]:flex-row **:data-[slot=dialog-footer]:flex-wrap md:max-w-5xl [&_[data-slot=dialog-footer]>button]:flex-1 sm:[&_[data-slot=dialog-footer]>button]:flex-none [&_button]:motion-reduce:transition-none"
       formConfig={{ layout: "vertical" }}
       title={role ? t("dialog.editTitle", { name: localize(role.name) }) : t("dialog.createTitle")}
       description={

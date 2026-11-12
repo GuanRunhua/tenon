@@ -170,7 +170,7 @@ export function OrderLines({ form, binding, cancelDragRef, onKeysChange }: Order
         </Empty>
       )}
       {drag.isActive && (
-        <p className="border-t bg-(--brand-soft) px-3 py-1.5 text-sm">
+        <p className="border-t bg-brand-soft px-3 py-1.5 text-sm">
           {t("formDemo.listFields.dragTip")}
         </p>
       )}

@@ -30,10 +30,10 @@ export function TechnicalDetails({ log }: TechnicalDetailsProps) {
         return device ? (
           <>
             <div>{device}</div>
-            <div className="mt-0.5 text-xs break-words text-muted-foreground">{userAgent}</div>
+            <div className="mt-0.5 text-xs wrap-break-word text-muted-foreground">{userAgent}</div>
           </>
         ) : (
-          <span className="break-words">{userAgent}</span>
+          <span className="wrap-break-word">{userAgent}</span>
         );
       },
     },

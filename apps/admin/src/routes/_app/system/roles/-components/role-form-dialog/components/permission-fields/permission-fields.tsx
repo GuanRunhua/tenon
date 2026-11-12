@@ -219,7 +219,7 @@ export function PermissionFields({
               type="search"
               autoComplete="off"
               // The text clears the Clear button, which is as wide as the control is tall.
-              className="pr-[calc(var(--form-control-min-height)+--spacing(2))] pl-9 [&::-webkit-search-cancel-button]:appearance-none"
+              className="pr-[calc(var(--form-control-min-height)+(--spacing(2)))] pl-9 [&::-webkit-search-cancel-button]:appearance-none"
               aria-label={t("permissionEditor.search")}
               placeholder={t("permissionEditor.search")}
               value={keyword}
@@ -288,12 +288,12 @@ export function PermissionFields({
         )}
       </FormPresentation>
       {/* Clipping without scrolling keeps the rounded corners and leaves the rail free to stick. */}
-      <div className="flex min-h-90 flex-col overflow-clip rounded-lg border **:scroll-mt-[calc(var(--permission-search-height,0px)+--spacing(2))] md:flex-row">
+      <div className="flex min-h-90 flex-col overflow-clip rounded-lg border **:scroll-mt-[calc(var(--permission-search-height,0px)+(--spacing(2)))] md:flex-row">
         <nav
           className="hidden w-52 shrink-0 border-r bg-muted/30 p-2 md:block"
           aria-label={t("permissionEditor.moduleNavigation")}
         >
-          <div className="sticky top-[calc(var(--permission-search-height,0px)-var(--dialog-body-padding-top,0px)+--spacing(3))] grid gap-0.5">
+          <div className="sticky top-[calc(var(--permission-search-height,0px)-var(--dialog-body-padding-top,0px)+(--spacing(3)))] grid gap-0.5">
             {visibleModules.map((module) => {
               const selectedVisible = module.visible.filter((permission) =>
                 value.includes(permission),

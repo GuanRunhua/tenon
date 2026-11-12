@@ -52,9 +52,7 @@ export function ValueTextDemo() {
               {USERS.map((user) => (
                 <TableRow key={user.email}>
                   <TableCell className="font-medium whitespace-normal">{user.name}</TableCell>
-                  <TableCell className="[overflow-wrap:anywhere] whitespace-normal">
-                    {user.email}
-                  </TableCell>
+                  <TableCell className="wrap-anywhere whitespace-normal">{user.email}</TableCell>
                   <TableCell className="whitespace-normal">
                     <TenonValue
                       value={user.lastSignIn === null ? null : new Date(openedAt + user.lastSignIn)}

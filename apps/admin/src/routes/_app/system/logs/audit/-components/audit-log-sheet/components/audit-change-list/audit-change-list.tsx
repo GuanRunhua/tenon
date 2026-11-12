@@ -104,7 +104,7 @@ export function AuditChangeList({ log }: AuditChangeListProps) {
       return <TenonValue value={null} />;
     }
     if (kind === "text" && typeof value === "string") {
-      return <span className="break-words">{value}</span>;
+      return <span className="wrap-break-word">{value}</span>;
     }
     if (kind === "boolean" && typeof value === "boolean") {
       return <span>{t(value ? "values.yes" : "values.no")}</span>;
@@ -292,7 +292,7 @@ export function AuditChangeList({ log }: AuditChangeListProps) {
             <li key={id} className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
               {user ? (
                 <>
-                  <span className="min-w-0 break-words">{user.name}</span>
+                  <span className="min-w-0 wrap-break-word">{user.name}</span>
                   <span className="min-w-0 break-all text-muted-foreground">{user.email}</span>
                   {user.deleted && <DeletedMarker />}
                 </>

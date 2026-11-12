@@ -174,7 +174,7 @@ export function PageHeader({
             <TabsList
               variant="line"
               aria-label={tabs.label}
-              className="-ml-[7px] gap-1.5 px-0 pointer-coarse:group-data-horizontal/tabs:h-auto"
+              className="ml-[-7px] gap-1.5 px-0 pointer-coarse:group-data-horizontal/tabs:h-auto"
             >
               {tabs.items.map((item) => (
                 <TabsTrigger

@@ -138,7 +138,7 @@ export function TableSettingsEditor({
                   type="button"
                   variant="ghost"
                   aria-pressed={draft.density === density}
-                  className="h-8 px-3 focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-(--brand-soft) aria-pressed:text-primary aria-pressed:hover:bg-(--brand-soft) aria-pressed:hover:text-primary dark:aria-pressed:hover:bg-(--brand-soft) dark:aria-pressed:hover:text-primary forced-colors:aria-pressed:outline-2 forced-colors:aria-pressed:-outline-offset-2 forced-colors:aria-pressed:outline-[Highlight] forced-colors:aria-pressed:outline-solid pointer-coarse:h-11"
+                  className="h-8 px-3 focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-brand-soft aria-pressed:text-primary aria-pressed:hover:bg-brand-soft aria-pressed:hover:text-primary dark:aria-pressed:hover:bg-brand-soft dark:aria-pressed:hover:text-primary forced-colors:aria-pressed:outline-2 forced-colors:aria-pressed:-outline-offset-2 forced-colors:aria-pressed:outline-[Highlight] forced-colors:aria-pressed:outline-solid pointer-coarse:h-11"
                   onClick={() => setDraft((value) => ({ ...value, density }))}
                 >
                   {t(DENSITY_KEYS[density])}

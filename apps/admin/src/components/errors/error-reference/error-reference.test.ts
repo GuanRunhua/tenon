@@ -26,7 +26,7 @@ it("renders selectable server references and translates existing identity after 
   // Labels stay on one line with the start of their value; only the request ID may break.
   expect(render()).toContain('<span class="whitespace-nowrap">Error 10007</span>');
   expect(render()).toContain(
-    '<span class="whitespace-nowrap">Request <span class="[overflow-wrap:anywhere] whitespace-normal">server-id</span></span>',
+    '<span class="whitespace-nowrap">Request <span class="wrap-anywhere whitespace-normal">server-id</span></span>',
   );
   await i18n.changeLanguage("zh-CN");
   expect(text(render())).toBe("错误编号 10007 · 请求编号 server-id");
