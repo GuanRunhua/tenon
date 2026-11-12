@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
 import { centre, stopTouchEmulation, touch } from "#test/pointer.ts";
@@ -9,6 +9,7 @@ import {
   ENUM_OPTIONS,
   mountCard,
   resizeHandle,
+  scrollport,
   setUpCard,
   table,
 } from "#test/tenon-table.tsx";
@@ -57,6 +58,35 @@ it("renders native widths, persists resize only on release and supports keyboard
   expect(onChange).toHaveBeenCalledOnce();
   await userEvent.dblClick(titleHandle);
   await expect.element(titleHandle).toHaveAttribute("aria-valuenow", "200");
+});
+
+it("keeps the last resize handle's hit area inside the table, so fitting columns need no scrolling", async () => {
+  // Wider than the columns: they grow to fill the card and nothing is left to scroll to.
+  await mountCard({ width: 900 });
+  await expect.element(firstRecord).toBeVisible();
+  await expect.element(resizeHandle("Status")).toBeVisible();
+  expect(table().getBoundingClientRect().width).toBe(scrollport().clientWidth);
+  expect(scrollport().scrollWidth).toBe(scrollport().clientWidth);
+});
+
+it("gives every resize handle a 44px touch target at a 14px root, the last one inside the table", async () => {
+  document.documentElement.style.fontSize = "14px";
+  onTestFinished(() => {
+    document.documentElement.style.fontSize = "";
+  });
+  await mountCard({ width: 900 });
+  await expect.element(firstRecord).toBeVisible();
+  // Touch emulation makes `(pointer: coarse)` match, as on a phone or tablet.
+  await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+  const title = titleHandle.element();
+  const status = resizeHandle("Status").element();
+  const { x, y } = centre(title);
+  expect(document.elementFromPoint(x - 21, y)).toBe(title);
+  expect(document.elementFromPoint(x + 21, y)).toBe(title);
+  // The last handle's target starts at the table's edge and reaches 44px into the table.
+  const edge = status.getBoundingClientRect().right;
+  expect(document.elementFromPoint(edge - 43, y)).toBe(status);
+  expect(scrollport().scrollWidth).toBe(scrollport().clientWidth);
 });
 
 it("uses rendered grown widths for native drag and keyboard without saving unrelated surplus", async () => {

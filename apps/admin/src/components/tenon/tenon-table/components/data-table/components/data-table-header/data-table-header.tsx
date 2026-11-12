@@ -210,8 +210,13 @@ export function DataTableHeader<Data extends { id: string }>({
                         0,
                       )}
                       className={cn(
-                        // Header-edge target; coarse pointers get a 44px hit area.
-                        "absolute inset-y-0 right-0 z-20 m-0 w-1 cursor-col-resize touch-none border-0 bg-border forced-color-adjust-none after:absolute after:-inset-x-2 after:inset-y-0 forced-colors:bg-[ButtonText] pointer-coarse:after:-inset-x-5 data-vertical:w-1",
+                        "absolute inset-y-0 right-0 z-20 m-0 w-1 cursor-col-resize touch-none border-0 bg-border forced-color-adjust-none after:absolute after:inset-y-0 forced-colors:bg-[ButtonText] data-vertical:w-1",
+                        // Header-edge target; coarse pointers get a hit area of at least 44px at any
+                        // root size. The row's last handle keeps its target inside the table, or it
+                        // would add scroll width.
+                        index === group.headers.length - 1
+                          ? "after:right-0 after:-left-2 pointer-coarse:after:left-auto pointer-coarse:after:w-[max(44px,2.75rem)]"
+                          : "after:-inset-x-2 pointer-coarse:after:inset-x-[calc((100%_-_max(44px,2.75rem))/2)]",
                         // Opaque visible focus survives forced colours.
                         "hover:bg-ring focus-visible:bg-ring focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring forced-colors:hover:bg-[Highlight]",
                       )}
