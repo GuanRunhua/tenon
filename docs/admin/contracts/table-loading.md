@@ -2,11 +2,11 @@
 
 ## Public behavior
 
-- `components.table.loadingDelayMs` is a code-authored table setting, defaulting to the shared 300ms delay; it is neither an account preference nor an Interface settings field. A local `TenonTable` or `TenonEditableTable` prop overrides it; [table loading](../table-ui.md#column-settings-and-grid) owns precedence, validation and indicator lifetimes.
+- `components.table.loadingDelayMs` is a code-authored table setting, defaulting to the shared 300ms delay; it is neither an account preference nor an Interface settings field. A local `TenonTable` or `TenonEditableTable` prop overrides it; [table loading](data-table.md#column-settings-and-grid) owns precedence, validation and indicator lifetimes.
 
 ## 1. Scope / Trigger
 
-TenonTable, TenonEditableTable or shared DataTable loading changes follow [Table UI](../../../docs/admin/table-ui.md#column-settings-and-grid); that public document owns policy.
+TenonTable, TenonEditableTable or shared DataTable loading changes follow [Table UI](data-table.md#column-settings-and-grid); that public document owns policy.
 
 ## 2. Signatures
 

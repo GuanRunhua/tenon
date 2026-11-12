@@ -72,3 +72,7 @@ Apply when changing standalone TenonSlider, the bound TenonFormSlider, numeric-d
 Wrong: `if (next === latestValue) onValueCommitted(next)` after any future render, or `key={interaction.isLocked}` on the held field.
 
 Correct: attribute acceptance to the current callback boundary, retire on committed external ownership, and use `isInteractionBlocked` plus the adapter's live guard to preserve enabled focus under a held lock.
+
+## Library traps
+
+- Base UI `Slider` defaults `largeStep` to 10 and does not round PageUp/PageDown/Shift+arrow to `step`. When a schema enforces a grid (`multipleOf(8)`), set `largeStep` to a multiple of `step`, or keyboard big steps produce values the schema rejects.

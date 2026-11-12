@@ -37,7 +37,7 @@ Apply when changing `tenon-form/factories/form-submission.factory.ts`, the manag
 
 ### RPC action key
 
-The per-store module retains a key only after an unconfirmed managed business attempt, following [manual retry](../management-actions.md#write-keys-and-manual-retry). Its values subscription retires the key on an observed structural value change outside native `isSubmitting`; edit then revert still retires it. Closing the form drops its store/module. Native setters during submission do not create a new action.
+The per-store module retains a key only after an unconfirmed managed business attempt, following [manual retry](../write-keys.md). Its values subscription retires the key on an observed structural value change outside native `isSubmitting`; edit then revert still retires it. Closing the form drops its store/module. Native setters during submission do not create a new action.
 
 Only the latest submission that actually entered business code can retire the key when it settles. Normal returns (`completed` or `kept-open`) and ordinary failures retire it; a superseded completion cannot clear a newer action's key. Validation or draft blocking sends no request and does not retire a retained key. A raw `handleSubmit()` on a `useTenonForm`-family form still passes through `createManagedFormOptions`, which supplies a fresh UUID per business invocation without managed retention. A plain native FormApi gains no key; native rejection behavior stays unchanged. [Server feedback](server-feedback.md) owns the single classification boundary; business callbacks pass the key and rethrow failures without reporting outcomes themselves.
 

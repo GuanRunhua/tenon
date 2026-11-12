@@ -26,7 +26,7 @@ Router startup, layout redirects, account cache, session recovery or sign-out, l
 
 ## My account
 
-Account sections, Profile/password forms or signed-in devices: read [My account](../../docs/admin/my-account.md) and the [write contracts](../../docs/admin/management-actions.md#3-contracts).
+Account sections, Profile/password forms or signed-in devices: read [My account](../../docs/admin/my-account.md) and the [write contracts](../../docs/admin/write-keys.md).
 
 ## Internationalization
 
@@ -54,11 +54,13 @@ Business form composition, legacy Form, FormField or FormPresentation, or form c
 
 List search, filtering, sorting, pagination, URLs or cache behavior: read the [list contract](../../docs/admin/lists.md) and [list query decision](../../docs/adr/0002-list-query-contract.md).
 
-Table headers, toolbar, column settings, sizing, values or view tools: read [Table UI](../../docs/admin/table-ui.md) and [List Card](DESIGN.md#list-card). Presentation-only changes use these references; query behavior changes also use the list contract.
+Table toolbar, filters, headers or values: read [TenonTable](../../docs/admin/contracts/tenon-table.md); column settings, sizing, grid or view tools: [DataTable](../../docs/admin/contracts/data-table.md); editable rows: [TenonEditableTable](../../docs/admin/contracts/tenon-editable-table.md). Each also uses [List Card](DESIGN.md#list-card). Presentation-only changes use these references; query behavior changes also use the list contract.
 
 ### Management actions
 
 Permissions, writes, row/bulk actions, form/confirmation dialogs or completion handling: read [management actions](../../docs/admin/management-actions.md).
+
+Write keys, manual retry or unconfirmed write outcomes: read [write keys and manual retry](../../docs/admin/write-keys.md).
 
 ## Errors and recovery
 
@@ -78,7 +80,7 @@ Changing a kit component in `src/components/tenon/`: read its document, `docs/ad
 - [Temporal inputs](../../docs/admin/contracts/temporal-inputs.md): TenonFormTimePicker and TenonFormDatePicker.
 - [Slider](../../docs/admin/contracts/slider.md): TenonSlider and TenonFormSlider.
 - [Overlay forms](../../docs/admin/contracts/overlay-forms.md): TenonDialogForm, TenonDrawerForm and the route-level opener.
-- [Normal filters](../../docs/admin/contracts/normal-filters.md) and [table loading](../../docs/admin/contracts/table-loading.md): TenonTable and TenonEditableTable.
+- [DataTable](../../docs/admin/contracts/data-table.md), [Normal filters](../../docs/admin/contracts/normal-filters.md) and [table loading](../../docs/admin/contracts/table-loading.md): TenonTable and TenonEditableTable.
 
 ## Configuration
 

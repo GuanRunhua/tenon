@@ -17,7 +17,7 @@ Native Better Auth operations, including sign-in, password change/recovery, two-
 - Transport: UUID `Idempotency-Key`, normalized to lowercase. Contracts export `idempotency` / `getIdempotency`; `.meta(access(policy), idempotency("required"))` requires a key. The current required set is `user.create`, `role.create`, `user.resetPassword` and `user.sendWelcomeEmail`; omission elsewhere preserves the unkeyed behavior. [API design](../coding-standards/api-design.md#request-idempotency) owns header and 400/422/409 semantics.
 - Infra: `IdempotencyRequest = { actorId, procedure, key, fingerprint }`; `procedure` is the dot-joined oRPC path. `claimIdempotencyRecord(tx, request)` claims or throws `IdempotentReplay(response)` / `IDEMPOTENCY_KEY_REUSED`; `saveIdempotencyResponse(tx, request, response)` stores the public ACK.
 - Audited services: `AuditedOperationResult.ack` defaults to `result`; explicit `ack: null` leaves only the committed marker when replay must read or compose, or the internal result contains data that must not be stored.
-- Admin: `TenonClientContext = { idempotencyKey?: string }`; the RPC link turns context into the header. [Management actions](../admin/management-actions.md#write-keys-and-manual-retry) owns write-hook signatures and the action-holder contract.
+- Admin: `TenonClientContext = { idempotencyKey?: string }`; the RPC link turns context into the header. [Management actions](../admin/write-keys.md) owns write-hook signatures and the action-holder contract.
 
 ## Records and transactions
 
@@ -61,7 +61,7 @@ A reset without email requested replays `{ userId }` without reading email recor
 
 ## Admin action holders
 
-Forms, ConfirmDialog, device confirmations and immediate table actions own keys for their user actions. They preserve a key only after an unconfirmed outcome; edits, target changes, closing and terminal responses retire it. The detailed [holder rules](../admin/management-actions.md#write-keys-and-manual-retry) and [form lifecycle](../admin/contracts/form-submission.md#rpc-action-key) distinguish the action from a submission attempt. One key can cover create, role assignment and welcome email because records are procedure-scoped. Retrying a terminal email failure starts a new action, while retrying an unconfirmed send retains its key and reads its outcome. RPC retries are manual only.
+Forms, ConfirmDialog, device confirmations and immediate table actions own keys for their user actions. They preserve a key only after an unconfirmed outcome; edits, target changes, closing and terminal responses retire it. The detailed [holder rules](../admin/write-keys.md) and [form lifecycle](../admin/contracts/form-submission.md#rpc-action-key) distinguish the action from a submission attempt. One key can cover create, role assignment and welcome email because records are procedure-scoped. Retrying a terminal email failure starts a new action, while retrying an unconfirmed send retains its key and reads its outcome. RPC retries are manual only.
 
 The accepted hook implementation keeps locale/preferences' one-argument API and generates a fresh key when each queued request starts; the other 22 hooks require the caller's key. Profile queues input and key together. The shared overlay uses the common retry warning, with native password, two-factor and passkey-add reload feedback supplied by their wrappers. These native flows and appearance controls retain their existing recovery rather than gaining an automatic write retry.
 
@@ -81,4 +81,4 @@ The accepted hook implementation keeps locale/preferences' one-argument API and 
 
 ## Required checks
 
-[API regression checks](../api/regression-checks.md#request-idempotency) own real PostgreSQL concurrency, rollback, replay/audit, email outcomes, validation ordering and Worker coverage. [Management-action tests](../admin/management-actions.md#6-required-tests) and the form contracts own header propagation, key retirement, manual retry and native recovery boundaries.
+[API regression checks](../api/regression-checks.md#request-idempotency) own real PostgreSQL concurrency, rollback, replay/audit, email outcomes, validation ordering and Worker coverage. [Management-action tests](../admin/write-keys.md#required-tests) and the form contracts own header propagation, key retirement, manual retry and native recovery boundaries.

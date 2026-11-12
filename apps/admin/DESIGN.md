@@ -138,7 +138,7 @@ components:
 
 The frontmatter tokens describe Tenon Original in light mode. `TENON_THEME_PRESETS` (`src/lib/constants/theme-profile.constants.ts`) and each preset's data in `src/lib/theme-profiles/<id>/` supply finite values; shared `src/styles/appearance.css` consumes them. `src/styles/foundation.css` owns shared light/dark defaults, and `src/styles/appearance-fonts.css` registers static Latin faces.
 
-This file states what the Admin looks like. Behaviour (state, persistence, data flow, focus ownership, URLs, queries and gestures) lives in the [Admin application rules](AGENTS.md), [Lists](../../docs/admin/lists.md), [Table UI](../../docs/admin/table-ui.md) and [Management actions](../../docs/admin/management-actions.md); each section below links to its owner.
+This file states what the Admin looks like. Behaviour (state, persistence, data flow, focus ownership, URLs, queries and gestures) lives in the [Admin application rules](AGENTS.md), [Lists](../../docs/admin/lists.md), [Table UI](../../docs/admin/contracts/tenon-table.md) and [Management actions](../../docs/admin/management-actions.md); each section below links to its owner.
 
 ## Overview
 
@@ -658,9 +658,9 @@ Behaviour: [Page templates](../../docs/admin/page-templates.md).
 - **Normal references:** native Tenon Select shows removable tags (three then +n), inline search and Clear, with the common Form size/variant and source feedback. Options retain descriptions, selectable Deleted markers and anonymous identity.
 - **Direct reference picker:** in quick filters and Condition builder, a reference field, such as the operation log's Actor, uses a picker whose trigger follows the neighbouring Select triggers' resolved Form variant/size (outlined 40px by default, with an absolute 44px coarse floor), current theme radius, the shared invalid treatment and the Select trigger's focus ring, with an outline that forced colours keep visible. It shows the "Field: All" placeholder or the selected names joined by commas, truncated. Search lives inside the popup (44px on coarse pointers), above a status line for loading, errors with Retry and "more matches"; options show the name, a muted email-style description and a neutral Deleted badge, at least 36px tall (44px coarse).
 - **Paused reads:** Tables render a non-dismissible warning TenonAlert below the toolbar and before the grid, with decorative RiWifiOffLine, the existing whole sentence as its title and ordinary content semantics. It uses the approved Alert mount entrance; leaving paused removes it immediately. Other owners retain immediate muted text only, without a new icon, spinner, animation, illustration or live region. Retained previous-condition rows use one combined sentence. Current cached content stays operable. Menus use their existing status above options for first/current-cache reads and below them for requested later pages; account append feedback stays at the bottom.
-- **Loading:** pending reads without usable rows show only decorative skeleton cells aligned with the visible columns and current density under the real headers. Requests that keep rows show only a 2px Primary indeterminate bar. Both wait for the effective `loadingDelayMs` (300ms by default, zero immediate), keeping their layout space during the delay; reduced motion preserves that delay while the bar and skeletons stand still. Settled results replace feedback immediately, with no minimum visible duration. Refresh control feedback remains immediate. Configuration and native animation lifetimes belong to [Table UI](../../docs/admin/table-ui.md#column-settings-and-grid).
+- **Loading:** pending reads without usable rows show only decorative skeleton cells aligned with the visible columns and current density under the real headers. Requests that keep rows show only a 2px Primary indeterminate bar. Both wait for the effective `loadingDelayMs` (300ms by default, zero immediate), keeping their layout space during the delay; reduced motion preserves that delay while the bar and skeletons stand still. Settled results replace feedback immediately, with no minimum visible duration. Refresh control feedback remains immediate. Configuration and native animation lifetimes belong to [Table UI](../../docs/admin/contracts/data-table.md#column-settings-and-grid).
 
-Behaviour: [Toolbar and filter presentation](../../docs/admin/table-ui.md#toolbar-and-filter-presentation) and [Lists](../../docs/admin/lists.md).
+Behaviour: [Toolbar and filter presentation](../../docs/admin/contracts/tenon-table.md#toolbar-and-filter-presentation) and [Lists](../../docs/admin/lists.md).
 
 ### Table View Tools and Height
 
@@ -670,24 +670,24 @@ After supplementary content, Search and Filters, the toolbar shows Refresh and a
 - **Height:** the default viewport height mode bounds the card from 768px to the rest of a filling page container, above a sticky page footer toolbar and the page's bottom padding, with a 320px minimum. The card shrinks from its natural height, so a few rows keep a short card; smaller available space leaves page scrolling. Toolbar, read feedback and pagination stay in the card's full-width flow. The sticky header group is above pinned body cells and its pinned corners are above other headings, preserving grouped headers, column widths and spacer. Phones scroll the page naturally.
 - **Full screen:** the table and its filter section are fixed at the 12px Float gap with 16px corners, Panel surface, Float shadow and z-index 40. The card fills the remaining area and scrolls its grid internally at every width; an expanded filter section can use up to 45% of that space and scrolls its own editing content. There is no entry or exit motion, and forced colours show a visible system-colour edge. View-tool keyboard focus uses a solid 2px outline even when forced colours suppress the ring.
 
-Behaviour: [Column settings and grid](../../docs/admin/table-ui.md#column-settings-and-grid).
+Behaviour: [Column settings and grid](../../docs/admin/contracts/data-table.md#column-settings-and-grid).
 
 ### Table Column Settings and Resizing
 
 The compact gear Settings entry opens a centred Base UI dialog, up to 896px (`max-w-4xl`) wide, using the established surface, typography and focus treatment. A global row holds density and header-resizing controls; density shows its current choice's relative-spacing description below the choices in Quiet Grey. On desktop, a compact grouped column list sits beside details for the selected column: bounded base width, auto-fill toggle and positive growth weight. Narrow screens stack the sections within a viewport-bounded scrollable dialog. The list groups columns as Pinned left, Not pinned and Pinned right; each row has a drag handle, a labelled visibility checkbox, the column selector and pin controls.
 
 - **Widths:** the table has fixed widths, min 80/max 640 by default. Untyped/text defaults use 200px, enum 144px, date 144px, dateTime 192px, number 120px and money 160px. Users uses name 280, email 280, status 208, created 192 and nonresizable actions 96 with matching 96px bounds and a visible localized header.
-- **Growth:** unpinned data leaves distribute surplus card width up to their bounds, using equal growth by default; [`meta.grow`](../../docs/admin/table-ui.md#column-settings-and-grid) opts columns in or out. Pinned leaves stay fixed. A spacer absorbs only genuine residual width after eligible leaves reach their bounds or when growth is disabled. If the last visible leaf is an unpinned, nonresizable display column, that trailing residual track merges into its header/body display area, so Actions can cover the remaining right edge while keeping its declared 96px base bounds. End-pinned columns keep the spacer before them, and reordered/interior columns never absorb unrelated cells. Overflow scrolls horizontally; custom text cells truncate. Pinned cells inherit row hover/flash surfaces, exact CSS-variable offsets and a boundary shadow.
+- **Growth:** unpinned data leaves distribute surplus card width up to their bounds, using equal growth by default; [`meta.grow`](../../docs/admin/contracts/data-table.md#column-settings-and-grid) opts columns in or out. Pinned leaves stay fixed. A spacer absorbs only genuine residual width after eligible leaves reach their bounds or when growth is disabled. If the last visible leaf is an unpinned, nonresizable display column, that trailing residual track merges into its header/body display area, so Actions can cover the remaining right edge while keeping its declared 96px base bounds. End-pinned columns keep the spacer before them, and reordered/interior columns never absorb unrelated cells. Overflow scrolls horizontally; custom text cells truncate. Pinned cells inherit row hover/flash surfaces, exact CSS-variable offsets and a boundary shadow.
 - **Headers:** whole header cells share neutral hover/focus paint. The effective sort, including the implicit default, colours only its direction glyph with Primary; titles and header surfaces have no persistent active tint. Moving sort clears the former active glyph. Applied quick filters and active pin controls also colour only their glyphs with Primary, while selected Settings rows/density keep their textual selection treatment. Primary follows the configured theme colour. Direction/filled glyphs and system-coloured focus outlines keep state legible without colour alone. The same 150ms icon-only hover/focus feedback applies to sort, quick-filter and Settings icon controls.
 - **Dividers and resizing:** header dividers remain visible: stronger draggable boundaries when table/per-column resizing permits it, thin inactive boundaries otherwise. Resizing uses a column-resize pointer, sorting a pointer, and inactive areas the default pointer. Coarse-pointer handles have a hit area at least 44px wide at any root size; the row's last handle keeps the whole of its hit area inside the table, so columns that fit add no scroll width. Focus is an opaque brand outline, kept in forced colours; sizing does not animate.
 
-Behaviour: [Column settings and grid](../../docs/admin/table-ui.md#column-settings-and-grid).
+Behaviour: [Column settings and grid](../../docs/admin/contracts/data-table.md#column-settings-and-grid).
 
 ### Table Values and Keyword Marks
 
 Columns present text, date, dateTime, number, money, boolean or enum values; the value type sets header/cell alignment and no-wrap, also for a custom cell. Number and money align to the end and use tabular figures; dates, relative ones included ([Value Text](#value-text)), remain Quiet Grey with tabular figures. Booleans read Yes/No, or show an enum badge when their type declares true/false options. Dates, numbers, money and enum badges stay on one line, and default text truncates. A mono column uses monospace text, and a copyable one keeps its icon-only copy button on the value's line. Empty values show a muted em dash; zero and false stay visible. Keyword marks have 2px corners and the brand-soft fill and keep the text colour; forced colours draw them with system Highlight/HighlightText and explicit colour adjustment.
 
-Behaviour, including date, number and money formatting: [Headers and value presentation](../../docs/admin/table-ui.md#headers-and-value-presentation).
+Behaviour, including date, number and money formatting: [Headers and value presentation](../../docs/admin/contracts/tenon-table.md#headers-and-value-presentation).
 
 ### Management Dialogs and Confirmation
 
@@ -725,7 +725,7 @@ The credentials view puts an info Form Message reminder above a hairline credent
 
 TenonTable's generic `table-row-flash` makes a changed visible row's cells fade from Mist to the card surface over 1.2 seconds, including its pinned cell. Reduced motion omits the flash.
 
-Behaviour: [Contracts](../../docs/admin/management-actions.md#3-contracts).
+Behaviour: [Contracts](../../docs/admin/system-routes.md#contracts).
 
 ### Progress Bar
 
@@ -741,7 +741,7 @@ The shared Loading shows a 16px spinner beside Quiet Grey text, or the caller's 
 - **Masked text:** the masked form, 16 bullets by default, a server's form such as `138****5678`, or the value's visible first and last characters, followed by a 28px ghost eye toggle whose name alone, such as "Show password" or "Hide password", states its action, with no pressed state. A value loaded on reveal shows the spinner and "Loading full value…" beside the toggle; a failure follows on its own line in 14px destructive text with a link-style "Try again" and any error reference. Focus stays on the toggle.
 - **Relative time:** keeps the date style, Quiet Grey with tabular figures: "just now", whole minutes or hours, then calendar days such as "yesterday" and "3 days ago", and only the date from the cutoff (7 days by default). The native tooltip shows the full date and time to the second. The text follows one minute clock that stops while the page is hidden.
 
-Behaviour: [Components](../../docs/admin/components.md) and [Headers and value presentation](../../docs/admin/table-ui.md#headers-and-value-presentation).
+Behaviour: [Components](../../docs/admin/components.md) and [Headers and value presentation](../../docs/admin/contracts/tenon-table.md#headers-and-value-presentation).
 
 ### Timeline
 

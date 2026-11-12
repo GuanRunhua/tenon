@@ -6,7 +6,7 @@
 
 ## 2. Signatures
 
-For toolbar, filter-panel presentation, column settings, sizing, values and view tools, read [Table UI](table-ui.md).
+For toolbar, filter-panel presentation, column settings, sizing, values and view tools, read [Table UI](contracts/tenon-table.md) and [DataTable](contracts/data-table.md).
 
 - Routes take validateSearch from `binding.searchSchema`, which defineTableConfig builds once with [createListSearchSchema](../../apps/admin/src/components/tenon/tenon-table/utils/list-search.util.ts) from the concrete contracts config and the binding's mode; the operation log merges its `targetId` scope schema beside it. useTableSearch accepts only a binding. It owns normalized search/input, partial setSearch, complete replaceSearch, clearFilters, the list query through [usePaginatedQuery](../../apps/admin/src/lib/apis/hooks/use-paginated-query.ts) and offset correction; correction runs inside the controller, so callers receive `table.query` and wire no correction step. A binding without a mode uses offset and `pagination: "cursor"` selects cursor; `{ syncToUrl: false }` retains independent mounted state without URL writes. `scope` carries fixed request scopes outside list-owned search, such as `roles` and `targetId`: they merge into the request after toListInput, stay out of search state and leave the position unchanged when they change. Scope keys are the members of the config's per-mode input outside list-owned search, so a config without such members accepts no scope. Keep inferred concrete config/caller types, with TableSearchController parameterized by the binding, rather than widening to the structural SearchConfig boundary.
 - Import the card, createTableColumns, props/metadata types and TENON_TABLE_FEATURES from tenon-table.tsx. Private components keep their existing components/<name>/<name>.tsx layout and colocated tests; shared hooks/types/constants/utils/factories remain at the table owner. Generate native data columns from item-keyed page options; use native helper composition for actions/group/function-accessor columns. Page options supply headers, enum presentation, widths, formats and typed cell/currency callbacks without repeating field kinds. Keep native row/cell identity, permissions, settings and query result handling. Existing toolbar/empty/tools/height/actions options retain their behavior; no pagination or test-only draft props are added.
@@ -50,7 +50,7 @@ For toolbar, filter-panel presentation, column settings, sizing, values and view
 
 ## 6. Required tests
 
-Column settings, sizing and presentation checks live in [Table UI](table-ui.md#required-tests).
+Column settings, sizing and presentation checks live in [Table UI](contracts/data-table.md#required-tests).
 
 - Preserve the [URL/date/navigation/field tests](../../apps/admin/src/routes/_app/-utils), pagination/empty tests and [Query cache regressions](../../apps/admin/src/lib/apis/user/get-user-list.api.test.ts). Assert ordinary field correction versus invalid-filter failure/no fallback, all five ambient-TZ date operations (DST/month-end/profile bounds), id-free wire expressions, declared choices, sort resets and fresh/current response ownership. Source/packed tests retain authoritative config/column and mode-specific client inference.
 - [Users values](../../apps/admin/src/routes/_app/system/users/-components/user-table/user-table-values.browser.test.tsx), [filters](../../apps/admin/src/routes/_app/system/users/-components/user-table/user-table-filters.browser.test.tsx), [actions](../../apps/admin/src/routes/_app/system/users/-components/user-table/user-table-actions.browser.test.tsx) retain nullable last-sign-in/Never presentation, generated header sorting, viewer-zone inclusive calendar ranges converted to ISO bounds, null/notNull conditions and settings/action-column behavior.
@@ -63,3 +63,26 @@ Column settings, sizing and presentation checks live in [Table UI](table-ui.md#r
 Wrong: compare a new raw URL with an old rendered match, hide a stored draft without retiring it, or correct pagination from placeholder rows. These can overwrite a legitimate navigation.
 
 Correct: normalize the incoming raw URL itself, reparse matches for rendering, retire drafts on ownership changes and correct pagination only from fresh responses still matching the current raw search.
+
+## Library traps
+
+### Query-backed history fixtures
+
+A Back navigation may refetch after cached data expires. Returning page 1 for every request fabricates a valid pagination correction when Back requested page 3; the resulting failure depends on machine speed. Serve the requested address faithfully unless correction is the scenario under test. In the [failed-address/history regression](../../apps/admin/src/components/tenon/tenon-table/tenon-table-headers.browser.test.tsx):
+
+```ts
+// Wrong for history preservation: page 3 will legitimately correct to page 1.
+fixture.request.mockResolvedValue(PAGE);
+
+// Correct: match the requested page, then deliberately exercise the stale read.
+fixture.request.mockImplementation(async (input) => (input.page === 3 ? thirdPage : PAGE));
+await act(async () => {
+  await fixture.queryClient.invalidateQueries({
+    queryKey: fixture.options(firstInput).queryKey,
+    exact: true,
+    refetchType: "none",
+  });
+});
+```
+
+Navigate Back and wait for the read to settle; assert a second page-3 request, the original full URL and owned search state. Keep the production freshness window and correction behavior unchanged. Corrected-page tests instead return a deliberately different effective page and assert the owned URL replacement and cache reuse described in the public contract.

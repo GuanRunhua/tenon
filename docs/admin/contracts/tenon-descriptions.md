@@ -1,3 +1,7 @@
 # TenonDescriptions
 
 - [TenonDescriptions](../../../apps/admin/src/components/tenon/tenon-descriptions/tenon-descriptions.tsx) renders read-only label/value pairs from `data` and `items`. An item's `key` is a data member formatted by [TenonValue](../../../apps/admin/src/components/tenon/tenon-value/tenon-value.tsx) with the table's value types (`valueType`, `empty`, `copyable`), wrapping rather than truncating, and `mono` sets its monospace text; an item with `render` draws a special row and may use any key, while an empty member still shows the empty value. `columns` (a maximum or a per-container-width map), `labelWidth`, `layout` (block or item) and `labelWrap` set the layout. It measures its own width with a ResizeObserver, and again when web fonts load, because span clamping, first-row hairlines and stacking depend on the active column count; the same measurement reads the widest horizontal label's unwrapped width and gives every column's automatic label track that one width, so each cell is as wide as the column count assumes, and each item's subgrid aligns its label and value with those tracks. The audit-log sheet's Event information, Changes and Technical details use it. [TenonDescriptions](../../../apps/admin/DESIGN.md#tenondescriptions) owns its look.
+
+## Library traps
+
+- 44px coarse-pointer copy or reveal buttons overflow 38px detail rows and overlap neighbours. Pad only those rows on coarse pointers (`pointer-coarse:has-[button]:py-3` in `tenon-descriptions.tsx`) and measure the hit boxes with touch emulation.
