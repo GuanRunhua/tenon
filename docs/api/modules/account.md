@@ -56,7 +56,7 @@ The preference rows in [Required behavior](#required-behavior) define input, acc
 
 ### Tests
 
-Keep the account RPC, physical-table, Worker and Admin router tests linked [above](#existing-regression-sources) and in the [general sources](../regression-checks.md#existing-regression-sources). Browser checks cover keyboard selection, a delayed or failed save, refresh, a new session, sign-out memory and blocked storage; observe `html.lang` and hydration errors as well as visible text.
+Keep the account RPC and physical-table tests in [Existing regression sources](#existing-regression-sources), the Worker tests in the [general sources](../regression-checks.md#existing-regression-sources) and the Admin router tests. Browser checks cover keyboard selection, a delayed or failed save, refresh, a new session, sign-out memory and blocked storage; observe `html.lang` and hydration errors as well as visible text.
 
 ### Wrong versus correct
 

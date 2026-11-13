@@ -37,7 +37,7 @@ The top-right Interface settings sheet lists the four themes as vertical cards u
 
 ### Theme Toggle
 
-A shared Base UI switch sits immediately before the language selector in both layouts, in a 36px box with a 2px ring-colour focus outline 2px outside it. The daytime brand-tinted track and brand sun slide into a neutral night track, moon, craters and stars. The 1px inset boundary and visible focus indicator keep at least 3:1 against their adjoining surfaces; coarse-pointer hit targets are at least 44px. While a save or transition runs it shows the wait cursor, and while it is read-only the not-allowed cursor; a required reload adds a Reload button beside it. Behaviour: [Appearance](appearance.md).
+A shared Base UI switch sits immediately before the language selector in both layouts, in a 36px box with a 2px ring-colour focus outline 2px outside it. The daytime brand-tinted track and brand sun slide into a neutral night track, moon, craters and stars. The 1px inset boundary and visible focus indicator keep at least 3:1 against their adjoining surfaces; coarse-pointer hit targets are at least 44px. While a save or transition runs it shows the wait cursor, and while it is read-only the not-allowed cursor; a required reload adds a Reload button beside it.
 
 ### Interface Settings
 
@@ -56,7 +56,7 @@ Appearance, Layout, Form, General and Presets form a stationary tab list of five
 - **Touch:** every coarse-pointer target reaches 44px. Editable Settings input text reaches 16px on phones regardless of root size; noneditable choice-button text follows the row-label rem scale without changing its touch target.
 - **Watermark:** a neutral 12px tile at −20°, repeated over the frame and its overlays; difference blending follows each actual backdrop, including dark navigation and grayscale.
 
-Behaviour: [Settings, language and tools ownership](#settings-language-and-tools-ownership) and [Appearance](appearance.md).
+Behaviour: [Settings, language and tools ownership](#settings-language-and-tools-ownership).
 
 ### Motion
 

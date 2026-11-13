@@ -26,7 +26,7 @@ Export `DATABASE_URL` in the calling shell before running `pnpm check` at the ro
 | Router composition | Every implemented leaf has the middleware after its schemas; invalid replay output fails output validation; session and access execute once per request. |
 | Worker runtime | A keyed write and replay through the real Miniflare bundle exercise Web Crypto HMAC and the same database result. |
 
-Shared fixtures supply keys only for the four required procedures; optional-key cases pass them explicitly. Existing business-concurrency checks in the [module documents](modules/) describe independent operations (distinct keys, or optional unkeyed calls), not duplicate delivery with one key. Keep concurrent first-password fixtures unkeyed: keyed calls can encounter the accepted actor-row deadlock, whose lock-mode trade-off is documented in the ADR. Admin checks live with [management actions](../admin/write-keys.md#required-tests) and [form submission](../admin/contracts/form-submission.md#6-tests-required).
+Shared fixtures supply keys only for the four required procedures; optional-key cases pass them explicitly. Existing business-concurrency checks in the [module documents](modules/) describe independent operations (distinct keys, or optional unkeyed calls), not duplicate delivery with one key. Keep concurrent first-password fixtures unkeyed: keyed calls can encounter the accepted actor-row deadlock, whose lock-mode trade-off is documented in the ADR. Admin checks live with [write keys](../admin/write-keys.md#required-tests) and [form submission](../admin/contracts/form-submission.md#6-tests-required).
 
 ## Edit versions
 

@@ -51,4 +51,4 @@ One account workspace fills the available route content width, without its own c
 - **Signed-in devices:** divided rows with browser/OS, IP, sign-in time and day-level activity. The other-device confirmation names that device and states that this device stays signed in.
 - **Recent activity:** divided event rows with a decorative action/failure icon, adjacent action/outcome and time to the second, at the right in a wide pane and below on narrow panes. IP and initiating device have separate labelled lines, followed by any failure reason, administrative initiator or revoked-device information. Zero revoked sessions remains visible.
 
-Behaviour: [My account](my-account.md), [Two-factor account and sign-in state](#two-factor-account-and-sign-in-state) and [Passkeys](#passkeys).
+Behaviour: [Two-factor account and sign-in state](#two-factor-account-and-sign-in-state) and [Passkeys](#passkeys).

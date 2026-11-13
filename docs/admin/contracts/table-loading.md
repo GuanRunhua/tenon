@@ -6,7 +6,7 @@
 
 ## 1. Scope / Trigger
 
-TenonTable, TenonEditableTable or shared DataTable loading changes follow [Table UI](data-table.md#column-settings-and-grid); that public document owns policy.
+TenonTable, TenonEditableTable or shared DataTable loading changes follow [DataTable](data-table.md#column-settings-and-grid); that public document owns policy.
 
 ## 2. Signatures
 

@@ -138,7 +138,7 @@ components:
 
 The frontmatter tokens describe Tenon Original in light mode. `TENON_THEME_PRESETS` (`src/lib/constants/theme-profile.constants.ts`) and each preset's data in `src/lib/theme-profiles/<id>/` supply finite values; shared `src/styles/appearance.css` consumes them. `src/styles/foundation.css` owns shared light/dark defaults, and `src/styles/appearance-fonts.css` registers static Latin faces.
 
-This file states what the Admin looks like. Behaviour (state, persistence, data flow, focus ownership, URLs, queries and gestures) lives in the [Admin application rules](AGENTS.md), [Lists](../../docs/admin/lists.md), [Table UI](../../docs/admin/contracts/tenon-table.md) and [Management actions](../../docs/admin/management-actions.md); each section below links to its owner.
+This file states what the Admin looks like. Behaviour (state, persistence, data flow, focus ownership, URLs, queries and gestures) lives in the [Admin application rules](AGENTS.md), [Lists](../../docs/admin/lists.md), [TenonTable](../../docs/admin/contracts/tenon-table.md) and [Management actions](../../docs/admin/management-actions.md); each component's document holds its visual rules.
 
 ## Overview
 

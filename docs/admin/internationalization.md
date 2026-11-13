@@ -16,4 +16,4 @@
 
 ### Language Selector
 
-A fixed-size ghost button shows only a globe icon at every viewport width: 40px in guest pages, 36px in the app top bar, and 44px on coarse pointers. The menu lists the language names, with no flags, and the current item is checked and brand-coloured. Popover: 10px radius, 4px padding, a 36px item height (44px on coarse pointers). Save feedback and a required reload appear inside the menu, so the top bar keeps its width. Behaviour: [Internationalization](internationalization.md).
+A fixed-size ghost button shows only a globe icon at every viewport width: 40px in guest pages, 36px in the app top bar, and 44px on coarse pointers. The menu lists the language names, with no flags, and the current item is checked and brand-coloured. Popover: 10px radius, 4px padding, a 36px item height (44px on coarse pointers). Save feedback and a required reload appear inside the menu, so the top bar keeps its width.

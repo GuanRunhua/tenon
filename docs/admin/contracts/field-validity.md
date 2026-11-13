@@ -6,7 +6,7 @@
 
 ## 1. Scope / Trigger
 
-Apply when changing `tenon-form/factories/field-validity.factory.ts`, `hooks/use-field-validity.ts`, the Item's kit-internal `validity` option, or how NumberInput, TimePicker, DatePicker/DateRangePicker, Slider, CheckboxGroup, Cascader, TagInput or Upload join an intrinsic check with the caller's `validators` or write a draft error. Domain rules stay in [temporal inputs](temporal-inputs.md) and [Slider](slider.md); [server feedback](server-feedback.md) owns server issues and the draft probes the scope registry holds (D-693 to D-696, D-703).
+Apply when changing `tenon-form/factories/field-validity.factory.ts`, `hooks/use-field-validity.ts`, the Item's kit-internal `validity` option, or how NumberInput, TimePicker, DatePicker/DateRangePicker, Slider, CheckboxGroup, Cascader, TagInput or Upload join an intrinsic check with the caller's `validators` or write a draft error. Domain rules stay in [temporal inputs](temporal-inputs.md), [TenonFormTimePicker](tenon-form-time-picker.md), [TenonFormDatePicker](tenon-form-date-picker.md) and [Slider](slider.md); [server feedback](server-feedback.md) owns server issues and the draft probes the scope registry holds (D-693 to D-696, D-703).
 
 ## 2. Signatures
 

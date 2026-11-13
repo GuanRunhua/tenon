@@ -63,7 +63,7 @@ Correct: derive ability from the current account, guard before mounting, let Que
 
 Forms use the 480px (30rem) [Dialog](ui-primitives.md#dialog) and confirmations the 420px (26.25rem) AlertDialog, both scaling with the root size; phones keep the centred form at the viewport width minus 32px, and no mobile drawer replaces it. Field groups are 20px apart and descriptions use Quiet Grey. Actions align right on desktop; phones stack full-width actions with primary first. Controls follow [Control heights](../../apps/admin/DESIGN.md#control-heights) and the shared focus ring. Destructive confirmations and password reset use the pale red base-nova destructive variant.
 
-Behaviour: [Management actions](management-actions.md).
+Behaviour: [Signatures](#2-signatures).
 
 ### Row Actions Menu and User Badges
 
@@ -71,4 +71,4 @@ The shared RowActionsMenu holds a 32px ghost ellipsis trigger, 44px with coarse 
 
 Enum badges use 6px corners and 12px text. Neutral uses the secondary surface; positive, warning and danger follow the [Tinted Badge Text rule](../../apps/admin/DESIGN.md#named-rules). An unmapped runtime value stays raw and neutral. Users' active, pending setup and deleted statuses are neutral, with a clock for pending setup. Disabled uses the destructive badge recipe, destructive text on its tint, and its existing icon. Super admin stays a neutral outline badge. The current person's name has a quiet `(you)` suffix outside the badge.
 
-Behaviour: [Management actions](management-actions.md).
+Behaviour: [Signatures](#2-signatures).

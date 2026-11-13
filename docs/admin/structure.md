@@ -69,7 +69,7 @@ Menu groups carry explicit icons; System uses the settings gear.
 - **Long names:** in the sidebar on fine pointers a name stays on one line with an ellipsis. On coarse pointers, including the drawer and touch tablets, names wrap in full and are never cut off; the icon rail never wraps.
 - **Breadcrumb:** the current page is Ink at 500 weight, the rest Quiet Grey links. The group name is plain text, and an item with sub-items shows its name with a small down arrow for its menu.
 
-Behaviour: [Navigation and frame ownership](#navigation-and-frame-ownership) and [Structure](structure.md).
+Behaviour: [Navigation and frame ownership](#navigation-and-frame-ownership).
 
 ### Account Menu
 
@@ -88,7 +88,7 @@ The titles of all signed-in pages share one left edge. The header sits directly 
 
 The container pads the page: `--page-gutter` (16px, or 24px from 768px) on the left, right and top, and `--page-bottom-gap` at the bottom: the 12px Float gap for a filling page on the canvas from 768px, so filled content ends level with the sidebar, and the gutter otherwise. The frame sets `--page-gutter` and the content column `--page-surface` and `--page-bottom-gap`, which a filling container overrides. The sticky layers sit below the navigation progress bar, a full-screen table and popups ([Layers](../../apps/admin/DESIGN.md#layers)).
 
-Behaviour: [Structure](structure.md).
+Behaviour: [Navigation and frame ownership](#navigation-and-frame-ownership).
 
 ### Progress Bar
 

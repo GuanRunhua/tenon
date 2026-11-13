@@ -22,5 +22,3 @@ TenonTree, since shadcn has no tree:
 - **Disabled:** a Quiet Grey title, the not-allowed cursor and no hover fill; the row stays focusable and its checkbox fades to 50%.
 - **Loading and errors:** while a lazy row's children load, its chevron becomes a 16px spinner, and a row waiting for its branch before a check shows a Quiet Grey spinner after the title; both stand still under reduced motion. A failed load shows a destructive warning icon in the chevron's place and, after the title, "Couldn't load" in 12px destructive text with a link-style Retry.
 - **Search:** titles mark the search with the Select menu's yellow TenonMatchHighlight ([Tenon Forms](tenon-form-select.md#tenon-forms)); table keyword marks keep their separate brand-soft presentation. With no match the tree gives way to the compact [Empty](../ui-primitives.md#empty-states-and-tenonresult): a search icon, "No matching items", "Try another keyword." and, when the owner offers it, a small outline "Clear search".
-
-Behaviour: [Components](tenon-tree.md).

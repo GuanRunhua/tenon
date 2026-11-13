@@ -14,5 +14,3 @@ TenonTreeSelect, and the TenonForm member `TenonFormTreeSelect`, pick from a [Tr
 - **Unloaded values:** a selected key whose node has not loaded, such as one in an unexpanded lazy branch, shows the caller's `valueLabels` text, or else the key, as given in the name's place, without Quiet Grey separators; once the node loads, its own path or name takes over.
 - **Popup:** the popover surface, as wide as the field and at least 256px, with 4px padding: a search input group (44px on coarse pointers) with a search icon and Clear search, the tree below it scrolling after 288px, and during a search 12px Quiet Grey notes under the tree with the match count and, while some branches are unloaded, that they are searched once loaded.
 - **Read-only:** the path or the name, as `display` asks, wrapping instead of truncating; multiple values show their tags with an inspect-only "+n", and no value the muted `—`.
-
-Behaviour: [Components](tenon-tree-select.md).

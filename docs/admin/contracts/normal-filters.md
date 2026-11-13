@@ -2,7 +2,7 @@
 
 ## 1. Scope / Trigger
 
-Apply to TenonTable Normal fields, their shared member policies and the Actor/reference definition boundary. Public behavior lives in [Table UI](tenon-table.md#toolbar-and-filter-presentation) and [Forms](../forms.md).
+Apply to TenonTable Normal fields, their shared member policies and the Actor/reference definition boundary. Public behavior lives in [TenonTable](tenon-table.md#toolbar-and-filter-presentation) and [Forms](../forms.md).
 
 ## 2. Signatures
 

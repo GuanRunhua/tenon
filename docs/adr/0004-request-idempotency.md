@@ -17,7 +17,7 @@ Native Better Auth operations, including sign-in, password change/recovery, two-
 - Transport: UUID `Idempotency-Key`, normalized to lowercase. Contracts export `idempotency` / `getIdempotency`; `.meta(access(policy), idempotency("required"))` requires a key. The current required set is `user.create`, `role.create`, `user.resetPassword` and `user.sendWelcomeEmail`; omission elsewhere preserves the unkeyed behavior. [API design](../coding-standards/api-design.md#request-idempotency) owns header and 400/422/409 semantics.
 - Infra: `IdempotencyRequest = { actorId, procedure, key, fingerprint }`; `procedure` is the dot-joined oRPC path. `claimIdempotencyRecord(tx, request)` claims or throws `IdempotentReplay(response)` / `IDEMPOTENCY_KEY_REUSED`; `saveIdempotencyResponse(tx, request, response)` stores the public ACK.
 - Audited services: `AuditedOperationResult.ack` defaults to `result`; explicit `ack: null` leaves only the committed marker when replay must read or compose, or the internal result contains data that must not be stored.
-- Admin: `TenonClientContext = { idempotencyKey?: string }`; the RPC link turns context into the header. [Management actions](../admin/write-keys.md) owns write-hook signatures and the action-holder contract.
+- Admin: `TenonClientContext = { idempotencyKey?: string }`; the RPC link turns context into the header. [Write keys](../admin/write-keys.md) own write-hook signatures and the action-holder contract.
 
 ## Records and transactions
 
@@ -81,4 +81,4 @@ The accepted hook implementation keeps locale/preferences' one-argument API and 
 
 ## Required checks
 
-[API regression checks](../api/regression-checks.md#request-idempotency) own real PostgreSQL concurrency, rollback, replay/audit, email outcomes, validation ordering and Worker coverage. [Management-action tests](../admin/write-keys.md#required-tests) and the form contracts own header propagation, key retirement, manual retry and native recovery boundaries.
+[API regression checks](../api/regression-checks.md#request-idempotency) own real PostgreSQL concurrency, rollback, replay/audit, email outcomes, validation ordering and Worker coverage. [Write-key tests](../admin/write-keys.md#required-tests) and the form contracts own header propagation, key retirement, manual retry and native recovery boundaries.

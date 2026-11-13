@@ -17,5 +17,3 @@ Read-only label/value pairs for detail pages and panels, configured as `data` an
 - **Columns:** one by default. A number is a maximum that drops a column whenever each would be narrower than 20rem; a map such as `{ base: 1, "2xl": 2, "5xl": 3 }` sets exact counts, from one to four, per container width on Tailwind's container scale. The block's own width decides, not the viewport's. `span` covers columns up to the active count, and `"full"` takes the row.
 - **Stacking:** in a cell narrower than 20rem each label sits above its value, 2px apart. `layout="vertical"` stacks at every width, for a whole block of long values or summary cards, or for one item, such as a full-width note.
 - **Values:** an empty value shows the muted em dash, announced as empty, or the item's own `empty` text; zero and false stay values. `mono` values use 12px monospace and break anywhere; `copyable` adds the icon-only [copy button](tenon-copy-button.md#value-text) on the value's line; `render` draws a special row.
-
-Behaviour: [Components](tenon-descriptions.md).
