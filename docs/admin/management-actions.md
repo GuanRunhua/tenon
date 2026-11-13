@@ -61,7 +61,7 @@ Correct: derive ability from the current account, guard before mounting, let Que
 
 ### Management Dialogs and Confirmation
 
-Forms use the 480px (30rem) [Dialog](ui-primitives.md#dialog) and confirmations the 420px (26.25rem) AlertDialog, both scaling with the root size; phones keep the centred form at the viewport width minus 32px, and no mobile drawer replaces it. Field groups are 20px apart and descriptions use Quiet Grey. Actions align right on desktop; phones stack full-width actions with primary first. Controls follow [Control heights](../../apps/admin/DESIGN.md#control-heights) and the shared focus ring. Destructive confirmations and password reset use the pale red base-nova destructive variant.
+Forms use the 480px (30rem) [Dialog](ui-primitives.md#dialog) and confirmations the 420px (26.25rem) AlertDialog, both scaling with the root size; phones keep the centred form at the viewport width minus 32px, and no mobile drawer replaces it. Field groups are 20px apart and descriptions use Quiet Grey. Actions align right on desktop; phones stack full-width actions with primary first. Controls follow [Control heights](../../apps/admin/DESIGN.md#control-heights) and the shared focus ring. Destructive confirmations and password reset use the [destructive Button variant](ui-primitives.md#buttons).
 
 Behaviour: [Signatures](#2-signatures).
 

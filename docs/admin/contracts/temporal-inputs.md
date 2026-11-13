@@ -18,7 +18,7 @@ Apply when changing TimePicker, DatePicker/DateRangePicker `showTime`, AutoCompl
 
 | Condition | Result |
 | --- | --- |
-| Finer Time/local string / untouched finer Date | String stays visible and invalid / Date stays unchanged without precision error |
+| Finer Time/local string / untouched finer Date | String stays fully visible, unchanged and invalid / Date stays unchanged without precision error |
 
 ## 5. Good / Base / Bad Cases
 
