@@ -7,3 +7,9 @@ The signed-in `/demo/table` page uses the actual TenonEditableTable with local s
 ## Library traps
 
 - Demo readouts are TenonJsonViewer, fully expanded. Array items show no index, so the scroller's text (`[data-demo-model] [role="group"]`) parses as the model's JSON in tests; an unsubmitted payload is TenonValue's em dash (`"—Empty"`).
+
+## Visual design
+
+### Tenon Forms
+
+- **Dependencies Demo:** the configuration panel, wrapping scene choices, form card and state inspector share the existing Demo layout. The array total presents published values beside the immediate model, with a separate raw missing/null display.

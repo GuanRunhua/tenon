@@ -61,3 +61,13 @@ Wrong: run whole-form draft preflight on Confirm and return without moving to it
 
 - Final Steps draft preflight must activate the first exact draft-owning step before focus. Returning false on Confirm leaves a retained Date draft hidden. Reproduce through public navigation: reach Confirm, edit incomplete Contact Date, Previous Basic, direct reached Confirm, Submit; assert Contact, retained text and Day focus, with no business write.
 - Steps Next never increments native `submissionAttempts`, so the pre-submit summary lists only names the failed check reveals through FormScope `revealErrors`; root and future-step errors wait for a submission, and owned Reset clears the revealed names. Assert a failing business-hidden field is listed and focused while a future field error is not.
+
+## Visual design
+
+### Step forms
+
+[TenonStepsForm](tenon-steps-form.md) uses the existing Tenon Form controls, tokens and focus treatments. Wide horizontal navigation sits above content; vertical uses a left rail and right content/actions. A constrained component container uses equal-width segments with completed/current/upcoming states and native guarded buttons.
+
+Center the current title above the segments and right-align the step count on the same vertical center. The title-to-bar gap is 12px; count separation is 8px. Preserve intrinsic title width and balanced centering where it fits; wrap only when the full row cannot hold title/count/separation. Keep the body step heading beneath compact navigation, as in the approved composition. The thin segment drawing has a token-aware 3px radius cap, separate from its 32px fine/44px coarse hit target. Use typography tokens with their paired line heights.
+
+Keep Previous and an optional Reset together on the left, in that order, with Next/Submit at the right. The primary action owns end alignment; do not position whichever custom child happens to be last. DOM and focus order follow that visual sequence, and narrow content may wrap while the primary remains at the row end. Default Previous and Next/Submit retain stable action width during real Checking/Submitting work. A 150ms fade marks step/success entry; reduced motion changes directly and keeps static busy feedback. Motion never delays navigation or callbacks. Demo tool labels/selectors also keep the absolute 44px coarse floor. Orientation, theme and responsive changes retain progress; success/reset/mode behaviour belongs to the linked application contract.

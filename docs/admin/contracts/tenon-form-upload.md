@@ -21,3 +21,9 @@
   | Thumbnail/Dialog load failure | Retain model and validity; use icon fallback or retry/close/original-file access. MIME alone controls original-image preview eligibility. |
 
   The existing `/demo/forms#upload` stage uses real providers/model/reset/submit with an explicitly simulated adapter and fixed sample files. It proves frontend interaction only, with no backend storage, access authorization, cleanup or real-file persistence claim. Official shadcn Attachment/Progress are installed with existing dependencies; only Attachment's type-only React import and project Button alias differ from registry source, while vertical list/full-name/adaptive row/progress styles stay Upload-scoped. Default shared primitives remain available unchanged for other consumers.
+
+## Visual design
+
+### Tenon Forms
+
+- **Upload:** official Attachment horizontal rows sit in a semantic vertical list. Media stays compact, names/descriptions wrap completely and actions keep native icon Buttons; narrow layouts wrap actions under the content. A dashed field-local picker/drop region, with Clear-all for a multiple field that allows clearing, precedes the list. Queued/uploading/failed rows keep distinct text/icons, actual byte progress is determinate only when total is known, and reduced motion removes shimmer/pulsing. The existing Dialog previews original images with retry/close/original-file access; media failure never mutates the attachment. Read-only titles retain the mobile16px floor, and actions keep44px coarse targets.

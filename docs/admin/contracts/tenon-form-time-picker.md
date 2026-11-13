@@ -6,3 +6,9 @@
 ## Implementation contracts
 
 - Time Clear is an explicit null write even after a partial absent clock. An empty no-op on untouched absence preserves it. Invalid clock units fall back to a valid keyboard entry only; opening never normalizes the model.
+
+## Visual design
+
+### Tenon Forms
+
+- **Time:** the same InputGroup shell contains editable 24-hour text and trailing Clear/clock actions. A compact themed Popover shows labelled hour/minute/optional-second columns, with independent bounded scrolling, tabular digits and a selected primary Button. Stable buttons retain keyboard focus across selection; input focus remains in place for focus/click opening. Column targets retain the absolute 44px coarse floor, the popup scrolls within available viewport height, reduced motion removes its transitions and native Button focus remains visible in forced colours. Read-only clocks retain the full original string, including finer invalid external units.

@@ -11,3 +11,9 @@
 - An interactive language choice carries no session guard, and `applyLocale` takes no operation guard: a session end loads a new page, which discards a pending choice with its resource load and save, and sign-in mounts fresh owners. Layout calls keep their existing behaviour.
 - A page sets its translated document title by rendering [DocumentTitle](../../apps/admin/src/components/layout/document-title/document-title.tsx), which React places in `<head>` and updates on language change; a route `head` reruns only on navigation. [RootDocument](../../apps/admin/src/components/layout/root-document/root-document.tsx) renders the catalog title as the fallback, and no route `head` sets a title: HeadContent remounts its title on navigation and language changes, which would put it ahead of the page's, and browsers use the first `<title>`. Signed-in pages get it through `PageContainer`; guest pages render it directly.
 - Format actual dates and numbers in the active language. Lists use the shared [table value presentation](contracts/tenon-table.md#headers-and-value-presentation); native `Intl` handles locale formatting and date-fns handles explicit Unicode patterns. Business columns supply their currency and optional time zone.
+
+## Visual design
+
+### Language Selector
+
+A fixed-size ghost button shows only a globe icon at every viewport width: 40px in guest pages, 36px in the app top bar, and 44px on coarse pointers. The menu lists the language names, with no flags, and the current item is checked and brand-coloured. Popover: 10px radius, 4px padding, a 36px item height (44px on coarse pointers). Save feedback and a required reload appear inside the menu, so the top bar keeps its width. Behaviour: [Internationalization](internationalization.md).

@@ -10,3 +10,9 @@
 | Condition | Result |
 | --- | --- |
 | Loading suggestions / late workflow lock | No selectable old items / cancel native open or value request |
+
+## Visual design
+
+### Tenon Forms
+
+- **AutoComplete:** the existing InputGroup shell keeps typed text and optional native Clear without a selection chevron or identity tag. Its native list popup aligns to the whole group, reusing the shadcn Combobox surface/list, 36px text rows and 44px coarse floor. Highlighted rows retain the common accent/focus treatment and forced-colours outline; long suggestions wrap. Loading/empty text uses Quiet Grey at the row inset, inside stable native status regions. Reduced motion removes popup transitions. Read-only shows the original free text and the shared empty symbol.

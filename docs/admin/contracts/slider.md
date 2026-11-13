@@ -21,7 +21,7 @@ The Form composite retains its association/measurement marker but clears the gen
 
 ## 1. Scope / Trigger
 
-Apply when changing standalone TenonSlider, the bound TenonFormSlider, numeric-domain helpers or their completion/reset/lock integration. [Slider](#public-behavior) owns the public API and behavior; [Tenon Forms](../../../apps/admin/DESIGN.md#tenon-forms) owns presentation.
+Apply when changing standalone TenonSlider, the bound TenonFormSlider, numeric-domain helpers or their completion/reset/lock integration. [Slider](#public-behavior) owns the public API and behavior; [Tenon Forms](#tenon-forms) owns presentation.
 
 ## 2. Signatures
 
@@ -76,3 +76,9 @@ Correct: attribute acceptance to the current callback boundary, retire on commit
 ## Library traps
 
 - Base UI `Slider` defaults `largeStep` to 10 and does not round PageUp/PageDown/Shift+arrow to `step`. When a schema enforces a grid (`multipleOf(8)`), set `largeStep` to a multiple of `step`, or keyboard big steps produce values the schema rejects.
+
+## Visual design
+
+### Tenon Forms
+
+- **Slider:** the track and thumbs occupy the first control-height band, with the persistent readout at the track end and sparse marks below, in horizontal, vertical and narrow stacked rows alike (D-524/D-529). Small/medium/large change the 28/32/36px row band, keeping one 4px track and 12px thumb drawing at root16. Native thumb centres align with the track ends, with the coarse hit box extending around that centre. Readouts use tabular figures; the active value bubble is compact and follows the focused/dragged thumb. Primary, ring, destructive and muted tokens carry presets, dark mode and invalid/focus states. A centred coarse hit box measured from the thumb's inner box is `max(44px, 2.75rem)`, retaining 44px at root14 and growing with enlarged roots. The control declares a 15rem minimum for ordinary narrow-row stacking while fitting a constrained stacked column; helper/error text follows the family spacing.
