@@ -10,7 +10,7 @@
 
 ### Scope
 
-Apply these checks when adding a list procedure, changing its declaration or column mapping, or changing query compilation and pagination. The [API design standard](../coding-standards/api-design.md#list-queries) owns the wire policy; [contracts declarations](../../packages/contracts/AGENTS.md#list-declarations) and [API integration](../../apps/api/AGENTS.md#list-queries) own their respective boundaries.
+Apply these checks when adding a list procedure, changing its declaration or column mapping, or changing query compilation and pagination. The [API design standard](../coding-standards/api-design.md#list-queries) owns the wire policy; [contracts declarations](../../packages/contracts/AGENTS.md#list-declarations) and [API integration](reads.md#list-queries) own their respective boundaries.
 
 ### Signatures
 

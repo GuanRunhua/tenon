@@ -27,7 +27,7 @@ Claim is the first statement inside the business transaction, using `INSERT … 
 
 Claiming at the end would be too late: a duplicate disable could wait on the user lock, observe the already-disabled state and produce a state-conflict rejection audit instead of replaying success. The claim, mutation, success audit and ACK therefore commit atomically. Pre-commit failures leave no record; retried business rejections may each produce their ordinary rejection audit. A committed replay produces none.
 
-Store only the public JSON ACK, never raw inputs, passwords, tokens, setup/reset links or an internal callback result. `void` is stored as null and replayed as undefined. A future ACK carrying runtime values such as Dates needs faithful serialization; the current stored ACKs use JSON values. [API rules](../../apps/api/AGENTS.md#request-idempotency) own the transaction call sites and `ack` requirement.
+Store only the public JSON ACK, never raw inputs, passwords, tokens, setup/reset links or an internal callback result. `void` is stored as null and replayed as undefined. A future ACK carrying runtime values such as Dates needs faithful serialization; the current stored ACKs use JSON values. [API rules](../api/writes.md#request-idempotency) own the transaction call sites and `ack` requirement.
 
 ## Fingerprint and middleware
 

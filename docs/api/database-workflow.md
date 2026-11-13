@@ -1,8 +1,20 @@
 # API Database Workflow
 
-Reference for changing tables, queries or migrations, or regenerating the auth schema. The rules are in the [database standard](../coding-standards/database.md) and the [API database bindings](../../apps/api/AGENTS.md#database).
+Reference for changing tables, queries or migrations, or regenerating the auth schema. The rules are in the [database standard](../coding-standards/database.md) and the [API database bindings](#database).
 
 [package.json](../../apps/api/package.json), [drizzle.config.ts](../../apps/api/drizzle.config.ts), the [auth schema](../../apps/api/src/infra/db/schema/auth.table.ts) and [relations](../../apps/api/src/infra/db/relations.ts) are the executable sources for commands, schema and Relations v2 wiring.
+
+## Database
+
+Bindings of the [database standard](../coding-standards/database.md). [Commands](#commands), the [table template](#application-tables) and the [auth-regeneration checklist](#regenerating-the-auth-schema) are in their own sections.
+
+- PostgreSQL 18, Drizzle Relations v2 and the `pg` driver. Tables live in `src/infra/db/schema/<group>.table.ts`; every `defineRelations` call lives in [relations.ts](../../apps/api/src/infra/db/relations.ts).
+- Define tables through `pgTableCreator((name) => name, "snake_case")`, so runtime and migration column names match.
+- Surrogate primary keys default to ``sql`uuidv7()` ``; time columns use `timestamp({ withTimezone: true })`. Better Auth's `rateLimits.lastRequest` keeps its epoch-millisecond `customType` mapping.
+- Inserts use database defaults instead of Drizzle's `$defaultFn`, which never reaches migration SQL. Every `updatedAt` column declares ``$onUpdateFn(() => sql`now()`)``, so Drizzle updates and upserts stamp database time without a setter; an explicit `updatedAt` in `.set()` wins, as in Better Auth's own adapter updates. Sparse layout preferences have the explicit [contract-default exception](#application-tables); SQL still enforces an object and the column default.
+- Read entities, such as list rows and details, with `db.query.*`, loading related rows through `with`. Use the core `select` builder for counts, existence checks, aggregates, row locks (`for update`/`for share`) and batched loads. Write with Drizzle `insert`, `update` and `delete`. Raw SQL goes through Drizzle's parameterized `sql` template.
+- Declare a descending index column as `.desc().nullsFirst()`: Drizzle Kit renders a bare `.desc()` as `DESC NULLS LAST`, which a default `ORDER BY ... DESC` (nulls first) cannot scan in order. The [audit-log indexes](../../apps/api/src/infra/db/schema/audit-log.table.ts) are the example.
+- Migrations connect to PostgreSQL directly, not through Hyperdrive.
 
 ## Commands
 

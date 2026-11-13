@@ -12,7 +12,7 @@ Export `DATABASE_URL` in the calling shell before running `pnpm check` at the ro
 
 ## Request idempotency
 
-[ADR 0004](../adr/0004-request-idempotency.md) owns the decision and accepted limits; [API rules](../../apps/api/AGENTS.md#request-idempotency) own implementation. Preserve these checks through the real RPC/PostgreSQL path, plus the focused claim utility tests:
+[ADR 0004](../adr/0004-request-idempotency.md) owns the decision and accepted limits; [API rules](writes.md#request-idempotency) own implementation. Preserve these checks through the real RPC/PostgreSQL path, plus the focused claim utility tests:
 
 | Case | Required evidence |
 | --- | --- |
@@ -30,7 +30,7 @@ Shared fixtures supply keys only for the four required procedures; optional-key 
 
 ## Edit versions
 
-[ADR 0005](../adr/0005-edit-versions.md) owns the decision; [API rules](../../apps/api/AGENTS.md#edit-versions) own implementation. The [user](../../apps/api/src/modules/user/user-version.router.test.ts) and [role](../../apps/api/src/modules/role/role-version.router.test.ts) version tests and the router tests in the [module documents](modules/) preserve these checks through the real RPC/PostgreSQL path:
+[ADR 0005](../adr/0005-edit-versions.md) owns the decision; [API rules](writes.md#edit-versions) own implementation. The [user](../../apps/api/src/modules/user/user-version.router.test.ts) and [role](../../apps/api/src/modules/role/role-version.router.test.ts) version tests and the router tests in the [module documents](modules/) preserve these checks through the real RPC/PostgreSQL path:
 
 | Case | Required evidence |
 | --- | --- |
