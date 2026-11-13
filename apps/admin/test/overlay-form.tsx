@@ -258,5 +258,5 @@ export function slot(name: string) {
 }
 // The shown message's own box, which takes focus.
 export function messageBox() {
-  return slot("overlay-form-message")?.querySelector("p") ?? null;
+  return slot("overlay-form-message")?.querySelector<HTMLElement>('[data-slot="alert"]') ?? null;
 }

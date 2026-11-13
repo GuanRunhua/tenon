@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { CompletedAction } from "#/components/errors/completed-action/completed-action.tsx";
-import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
+import { ReadErrorAlert } from "#/components/errors/read-error-alert/read-error-alert.tsx";
 import { EmailField } from "#/components/form/email-field/email-field.tsx";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
@@ -264,22 +264,15 @@ function SignInPage() {
                   </p>
                 )}
                 {signInOptions.isError && getErrorMessage(signInOptions.error, t) && (
-                  <div role="alert" className="text-sm text-destructive">
-                    <p>
-                      {signInOptions.data
+                  <ReadErrorAlert
+                    error={signInOptions.error}
+                    message={
+                      signInOptions.data
                         ? t("common:errors.backgroundRefresh")
-                        : getErrorMessage(signInOptions.error, t)}
-                      <ErrorReference error={signInOptions.error} />
-                    </p>
-                    <Button
-                      type="button"
-                      variant="link"
-                      className="h-auto p-0"
-                      onClick={() => void signInOptions.refetch()}
-                    >
-                      {t("common:navigation.retry")}
-                    </Button>
-                  </div>
+                        : getErrorMessage(signInOptions.error, t)
+                    }
+                    onRetry={() => void signInOptions.refetch()}
+                  />
                 )}
                 <SubmitButton isPending={signIn.isPending} isDisabled={isLocked || isPending}>
                   {t("signIn.submit")}

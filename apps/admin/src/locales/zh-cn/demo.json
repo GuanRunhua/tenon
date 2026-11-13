@@ -857,6 +857,7 @@
       "compositionDescription": "主文案、说明和调用方提供的操作可独立组合。",
       "mainOnly": "简单提示可以只使用一行普通的消息文案。",
       "hiddenIcon": "此提示无需图标，也能通过文字传达含义。",
+      "borderless": "无边框的提示保留底色和尺寸。",
       "customTitle": "自定义邮件图标",
       "customDescription": "全局图标样式变化时，自定义图标保持不变。操作仅更新此示例。",
       "action": "试用示例操作",

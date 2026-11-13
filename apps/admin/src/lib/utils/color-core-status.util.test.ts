@@ -103,6 +103,116 @@ it("keeps seed authority, Info-follow-primary and the selected Error and Warning
   expect(() => deriveColorCore("#ABCDEF")).toThrow("Invalid canonical colour");
 });
 
+it("starts dark titles and icons from the role's strong dark colour and leaves every other tier value", () => {
+  const kept = CONFIGS.map((config) =>
+    Object.fromEntries(
+      Object.entries(deriveConfigColors(config)).map(([name, { statusTiers }]) => [
+        name,
+        {
+          light: statusTiers.light,
+          dark: Object.fromEntries(
+            Object.entries(statusTiers.dark).map(
+              ([strength, { text: _text, icon: _icon, ...tier }]) => [strength, tier],
+            ),
+          ),
+        },
+      ]),
+    ),
+  );
+  // Re-recorded when D-803 changed the standard surfaces and borders; D-797 itself changed only
+  // the dark titles and icons excluded here.
+  expect(createHash("sha256").update(JSON.stringify(kept)).digest("hex")).toBe(
+    "d8d1dc2946a69a267956589e85d042582d1706032379c38f401f53960f945917",
+  );
+  for (const config of CONFIGS) {
+    for (const role of Object.values(deriveConfigColors(config))) {
+      const [strongLightness = 0, , strongHue] = readOklch(role.css.dark);
+      for (const tier of Object.values(role.statusTiers.dark)) {
+        for (const color of [tier.text, tier.icon]) {
+          const [lightness = 0, , hue] = readOklch(color);
+          // A contrast floor may only lighten it.
+          expect(hue).toBe(strongHue);
+          expect(lightness).toBeGreaterThanOrEqual(strongLightness);
+        }
+        // The solver's own floors on both strengths, above checkTiers' WCAG 4.5:1 and 3:1.
+        const surface = readColor(tier.surface);
+        expect(contrast(readColor(tier.text), surface)).toBeGreaterThanOrEqual(4.6);
+        expect(contrast(readColor(tier.icon), surface)).toBeGreaterThanOrEqual(3.1);
+      }
+    }
+  }
+  const roles = deriveConfigColors(DEFAULT_TENON_CONFIG);
+  const names = ["info", "success", "warning", "error"] as const;
+  expect(names).toHaveLength(4);
+  for (const name of names) {
+    const { standard } = roles[name].statusTiers.dark;
+    expect(standard.text).toBe(roles[name].css.dark);
+    expect(standard.icon).toBe(roles[name].css.dark);
+  }
+  for (const strength of ["standard", "emphasized"] as const) {
+    const error = roles.error.statusTiers.dark[strength];
+    const warning = roles.warning.statusTiers.dark[strength];
+    expect(getOklabDistance(error.text, warning.text)).toBeGreaterThanOrEqual(0.1);
+    expect(getOklabDistance(error.icon, warning.icon)).toBeGreaterThanOrEqual(0.1);
+  }
+});
+
+it("caps standard surfaces, turns warm hues toward yellow and keeps a brighter success (D-803)", () => {
+  const roles = deriveConfigColors(DEFAULT_TENON_CONFIG);
+  for (const name of ["info", "warning", "error"] as const) {
+    const [lightness, chroma = 1] = readOklch(roles[name].statusTiers.light.standard.surface);
+    expect(lightness).toBe(0.968);
+    expect(chroma).toBeLessThanOrEqual(0.016);
+  }
+  const [successLightness, successChroma] = readOklch(
+    roles.success.statusTiers.light.standard.surface,
+  );
+  expect([successLightness, successChroma]).toStrictEqual([0.972, 0.034]);
+
+  // The documented warm-hue rule: continuous, zero at red (27°) and at yellow (85°).
+  const surfaceHue = (hue: number) =>
+    hue + Math.min(1, Math.max(0, (hue - 27) / 31)) * Math.max(0, 85 - hue) * 0.45;
+  const seeds = ["#dc2626", "#ea580c", "#d97706", "#f59e0b", "#eab308", "#108846"];
+  expect(seeds).toHaveLength(6);
+  for (const seed of seeds) {
+    const { warning } = deriveConfigColors(
+      resolveTenonConfig({}, { tokens: { colors: { warning: seed } } }),
+    );
+    const [, , seedHue = 0] = readOklch(warning.css.light);
+    const { surface, border } = warning.statusTiers.light.standard;
+    expect(readOklch(surface)[2]).toBeCloseTo(surfaceHue(seedHue), 4);
+    expect(readOklch(border)[2]).toBeCloseTo(surfaceHue(seedHue), 4);
+  }
+  // The default warning (amber-600, 58°) reads cream; red keeps its hue.
+  expect(readOklch(roles.warning.statusTiers.light.standard.surface)[2]).toBeCloseTo(70.33, 1);
+  const [, , errorHue = 0] = readOklch(roles.error.css.light);
+  expect(readOklch(roles.error.statusTiers.light.standard.surface)[2]).toBeCloseTo(errorHue, 0);
+
+  const error = roles.error.statusTiers.dark.standard;
+  const warning = roles.warning.statusTiers.dark.standard;
+  expect(getOklabDistance(error.surface, warning.surface)).toBeGreaterThanOrEqual(0.015);
+  expect(getOklabDistance(error.border, warning.border)).toBeGreaterThanOrEqual(0.04);
+
+  // A near-black seed still lifts its dark surface and border above the card.
+  const [cardLightness = 1] = readToken(FOUNDATION, ".dark {", "card").map(readOklch)[0] ?? [];
+  const nearBlack = deriveConfigColors(
+    resolveTenonConfig({}, { tokens: { colors: { warning: "#171717" } } }),
+  ).warning.statusTiers.dark.standard;
+  const [surfaceLightness = 0] = readOklch(nearBlack.surface);
+  expect(surfaceLightness).toBeGreaterThan(cardLightness);
+  expect(readOklch(nearBlack.border)[0]).toBeGreaterThan(surfaceLightness);
+});
+
+function getOklabDistance(left: string, right: string) {
+  const toOklab = (css: string) => {
+    const [lightness = 0, chroma = 0, hue = 0] = readOklch(css);
+    const angle = (hue * Math.PI) / 180;
+    return [lightness, chroma * Math.cos(angle), chroma * Math.sin(angle)];
+  };
+  const target = toOklab(right);
+  return Math.hypot(...toOklab(left).map((value, index) => value - (target[index] ?? 0)));
+}
+
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const FOUNDATION = read("../../styles/foundation.css");
 const APPEARANCE = read("../../styles/appearance.css");

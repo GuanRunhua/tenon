@@ -86,7 +86,7 @@ it("maps a native current-password rejection to its field, translates it, and lo
   expect(attempts).toBe(2);
   expect(button("Reload page")).toBeDefined();
   // The warning takes focus ahead of any field, in the dialog's warning box.
-  const warning = document.querySelector('[data-slot="overlay-form-message"] p');
+  const warning = document.querySelector('[data-slot="overlay-form-message"] [data-slot="alert"]');
   await expect.poll(() => document.activeElement).toBe(warning);
   await userEvent.click(submit, { force: true });
   expect(attempts).toBe(2);

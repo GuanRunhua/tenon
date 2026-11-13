@@ -130,7 +130,9 @@ function button(name: string) {
 }
 // The overlay's message box takes focus and has no role.
 function messageBox() {
-  return document.querySelector<HTMLElement>('[data-slot="overlay-form-message"] p');
+  return document.querySelector<HTMLElement>(
+    '[data-slot="overlay-form-message"] [data-slot="alert"]',
+  );
 }
 
 it("opens as the right-side panel with its header, body and footer", async () => {

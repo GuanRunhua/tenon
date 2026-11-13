@@ -654,7 +654,7 @@ function OverlayFormBody<Model>({
   useEffect(() => {
     // Only a shown message takes focus, on its own box; a failure without copy, such as a
     // cancellation, has none.
-    const shown = message.current?.querySelector("p");
+    const shown = message.current?.querySelector<HTMLElement>('[data-slot="alert"]');
     if (messageFocus > 0 && shown) {
       shown.focus({ preventScroll: true, focusVisible: true });
       shown.scrollIntoView?.({ block: "nearest" });
@@ -750,7 +750,7 @@ function OverlayFormBody<Model>({
               className={MESSAGE}
               error={failure?.error}
               message={fallback}
-              recovery={<></>}
+              recovery={false}
             />
           ) : null}
         </div>

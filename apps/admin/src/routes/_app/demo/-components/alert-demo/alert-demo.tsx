@@ -36,6 +36,7 @@ export function AlertDemo() {
         <div className="grid gap-4">
           <TenonAlert title={t("displayDemo.alert.mainOnly")} />
           <TenonAlert icon={false} status="success" title={t("displayDemo.alert.hiddenIcon")} />
+          <TenonAlert bordered={false} title={t("displayDemo.alert.borderless")} />
           <TenonAlert
             icon={RiMailSendLine}
             title={t("displayDemo.alert.customTitle")}

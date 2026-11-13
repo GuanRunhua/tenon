@@ -15,10 +15,9 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { z } from "zod";
 
-import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
+import { ReadErrorAlert } from "#/components/errors/read-error-alert/read-error-alert.tsx";
 import { TenonAlert } from "#/components/tenon/tenon-alert/tenon-alert.tsx";
 import { SearchHighlightContext } from "#/components/tenon/tenon-search-highlight/hooks/use-search-highlight.ts";
-import { Button } from "#/components/ui/button.tsx";
 import { PageGuardContext } from "#/hooks/use-page-guard.ts";
 import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
@@ -353,27 +352,17 @@ export function TableView<
   );
   const readError =
     query.isError && !query.isPaused ? (
-      <div
-        role="alert"
-        className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm"
-      >
-        <p>
-          {query.data ? t("common:errors.backgroundRefresh") : getErrorMessage(query.error, t)}
-          <ErrorReference error={query.error} />
-        </p>
-        <Button
-          type="button"
-          variant="link"
-          className="h-10 px-0 pointer-coarse:h-11"
-          onClick={() => {
-            if (!pageGuard?.isSealed()) {
-              void refetch();
-            }
-          }}
-        >
-          {t("common:navigation.retry")}
-        </Button>
-      </div>
+      <ReadErrorAlert
+        error={query.error}
+        message={
+          query.data ? t("common:errors.backgroundRefresh") : getErrorMessage(query.error, t)
+        }
+        onRetry={() => {
+          if (!pageGuard?.isSealed()) {
+            void refetch();
+          }
+        }}
+      />
     ) : null;
   let emptyContent: ReactNode = null;
   if (query.data && !query.isPaused && !query.isFetching && !query.isPlaceholderData) {

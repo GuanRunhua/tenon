@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 
-import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
+import { ReadErrorAlert } from "#/components/errors/read-error-alert/read-error-alert.tsx";
 import type { TableAcknowledgement } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
@@ -87,15 +87,12 @@ export function AccountSecurity() {
           </p>
         )}
         {status.isError && !status.isPaused && (
-          <div role="alert" className="mt-3 text-sm text-destructive">
-            <p>
-              {getErrorMessage(status.error, t)}
-              <ErrorReference error={status.error} />
-            </p>
-            <Button type="button" variant="link" onClick={() => void status.refetch()}>
-              {t("common:navigation.retry")}
-            </Button>
-          </div>
+          <ReadErrorAlert
+            className="mt-3"
+            error={status.error}
+            message={getErrorMessage(status.error, t)}
+            onRetry={() => void status.refetch()}
+          />
         )}
         {status.data?.twoFactorEnabled && (
           <div className="mt-6 grid gap-6">
@@ -125,15 +122,11 @@ export function AccountSecurity() {
               )}
             </div>
             {capability.isError ? (
-              <div role="alert" className="text-sm text-destructive">
-                <p>
-                  {getErrorMessage(capability.error, t)}
-                  <ErrorReference error={capability.error} />
-                </p>
-                <Button type="button" variant="link" onClick={() => void capability.refetch()}>
-                  {t("common:navigation.retry")}
-                </Button>
-              </div>
+              <ReadErrorAlert
+                error={capability.error}
+                message={getErrorMessage(capability.error, t)}
+                onRetry={() => void capability.refetch()}
+              />
             ) : (
               capability.data && (
                 <p className="text-sm text-muted-foreground">{t(emailStatusKey)}</p>

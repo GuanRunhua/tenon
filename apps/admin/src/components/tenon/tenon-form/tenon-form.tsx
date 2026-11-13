@@ -14,6 +14,7 @@ import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
+import { TenonAlert } from "#/components/tenon/tenon-alert/tenon-alert.tsx";
 import {
   usePageGuardIsSealed,
   usePageGuardOwner,
@@ -750,6 +751,11 @@ function FormSummary<Model>({
     { compare: isSameSummaryContent },
   );
   const hasSummary = rows.length > 0 || rootMessages.length > 0;
+  const isLoneRootMessage = rows.length === 0 && rootMessages.length === 1;
+  const referenceLines =
+    references.length > 0
+      ? references.map(([key, error]) => <ErrorReference key={key} error={error} />)
+      : undefined;
   return (
     // While it has content, the summary can take focus after a failed submit.
     <div
@@ -757,24 +763,35 @@ function FormSummary<Model>({
       aria-atomic="true"
       data-slot="form-summary"
       tabIndex={hasSummary ? -1 : undefined}
+      // The alert's margin collapses through this wrapper, so the ring hugs the alert.
+      className="rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       {hasSummary && (
-        <div className="mb-5 rounded-lg bg-destructive/8 px-3 py-2.5 text-sm">
-          <p className="font-medium">{t("form.summary")}</p>
-          <ul className="mt-1 grid gap-1">
-            {rootMessages.map((message) => (
-              <li key={message}>{message}</li>
-            ))}
-            {rows.map((entry) => (
-              <li key={entry.name}>
-                {entry.label}: {entry.feedback}
-              </li>
-            ))}
-          </ul>
-          {references.map(([key, error]) => (
-            <ErrorReference key={key} error={error} />
-          ))}
-        </div>
+        <TenonAlert
+          status="error"
+          className="mb-5"
+          // A lone form-level failure is its own title rather than a row under a generic one.
+          title={isLoneRootMessage ? rootMessages[0] : t("form.summary")}
+          description={
+            isLoneRootMessage ? (
+              referenceLines
+            ) : (
+              <>
+                <ul className="grid gap-1">
+                  {rootMessages.map((message) => (
+                    <li key={message}>{message}</li>
+                  ))}
+                  {rows.map((entry) => (
+                    <li key={entry.name}>
+                      {entry.label}: {entry.feedback}
+                    </li>
+                  ))}
+                </ul>
+                {referenceLines}
+              </>
+            )
+          }
+        />
       )}
     </div>
   );

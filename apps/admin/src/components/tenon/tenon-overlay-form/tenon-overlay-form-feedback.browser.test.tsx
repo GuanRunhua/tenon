@@ -42,7 +42,7 @@ it("shows an escaped exception once inline, focuses it and clears it at the next
   expect(respond).not.toHaveBeenCalled();
   expect(endings).not.toHaveBeenCalled();
   // The message's live region has no role or name.
-  expect(document.querySelectorAll('[aria-live="polite"] p')).toHaveLength(1);
+  expect(document.querySelectorAll('[aria-live="polite"] > [data-slot="alert"]')).toHaveLength(1);
   // The message box itself takes focus, so its ring hugs the message.
   await expect.poll(() => document.activeElement).toBe(messageBox());
   expect(messageBox()?.tabIndex).toBe(-1);

@@ -29,7 +29,7 @@ it("demonstrates the four statuses and caller-owned actions, dismissal and trans
   await expect.element(screen.getByRole("button", { name: "Close", exact: true })).toHaveFocus();
   await userEvent.keyboard("{Enter}");
   await expect.element(restore).toHaveFocus();
-  expect(screen.container.querySelectorAll('[data-slot="alert"]')).toHaveLength(7);
+  expect(screen.container.querySelectorAll('[data-slot="alert"]')).toHaveLength(8);
   await userEvent.keyboard("{Enter}");
   await expect.element(screen.getByText("This sample notice can be closed")).toBeVisible();
   await i18n.changeLanguage("zh-CN");

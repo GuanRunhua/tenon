@@ -73,7 +73,7 @@ export function AccountActivity() {
       recovery={
         <Button
           type="button"
-          variant="link"
+          variant="outline"
           disabled={query.isFetching}
           onClick={() => {
             if (query.isFetchNextPageError) {

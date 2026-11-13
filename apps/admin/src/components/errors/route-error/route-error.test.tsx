@@ -162,7 +162,7 @@ it("sends a missing item Home when every crumb above it is a menu parent or ther
   expect(outsideLayout).toMatch(/<a [^>]*href="\/"[^>]*>Go to Home<\/a>/);
 });
 
-it("keeps the generic message and Retry for other server errors", async () => {
+it("shows other server errors as an error result announcing the message and reference, with Retry", async () => {
   const markup = await renderAt(
     "/system/users",
     (app) => [
@@ -172,9 +172,13 @@ it("keeps the generic message and Retry for other server errors", async () => {
         staticData: { title: "navigation.users" },
       }),
     ],
-    new TenonRemoteException({ ...TENON_ERRORS.CONFLICT }),
+    new TenonRemoteException({ ...TENON_ERRORS.CONFLICT, requestId: "conflict-request" }),
   );
-  expect(markup).toContain('role="alert"');
-  expect(markup).toContain("Try again");
-  expect(markup).not.toContain("data-status");
+  expect(markup).toContain('data-status="error"');
+  // Its own title, since the preset would repeat the generic message.
+  expect(markup).toMatch(/<h1 tabindex="-1"[^>]*>This page could not be loaded<\/h1>/);
+  expect(markup).toMatch(
+    /<span role="alert">[^<]+<span [^>]*>.*Request.*conflict-request.*<\/span><\/span>/,
+  );
+  expect(markup).toMatch(/<button[^>]*>Try again<\/button>/);
 });

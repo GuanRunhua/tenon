@@ -35,6 +35,8 @@ type TenonAlertProps = Omit<ComponentProps<"div">, "title" | "children" | "onClo
   description?: ReactNode;
   actions?: ReactNode;
   icon?: RemixiconComponentType | false;
+  // Off keeps the 1px border box, so the notice keeps its size.
+  bordered?: boolean;
   onClose?: () => void;
 };
 
@@ -45,6 +47,7 @@ export function TenonAlert({
   description,
   actions,
   icon,
+  bordered = true,
   onClose,
   className,
   role,
@@ -84,6 +87,8 @@ export function TenonAlert({
   const titleColor = config.isTitleColored
     ? `var(--status-${status}-emphasized-text)`
     : "var(--foreground)";
+  // Only a notice without details or actions keeps a regular-weight title.
+  const isTitleOnly = description === undefined && actions === undefined;
 
   // Only a built-in Close animates; the owner still decides removal and surviving focus.
   function close() {
@@ -159,12 +164,12 @@ export function TenonAlert({
       className={className}
       style={{
         backgroundColor: `var(${token}-surface)`,
-        borderColor: `var(${token}-border)`,
+        borderColor: bordered ? `var(${token}-border)` : "transparent",
         ...style,
       }}
     >
       <div
-        className={cn("grid gap-x-2", description === undefined && "items-center")}
+        className="grid gap-x-2"
         style={{
           gridTemplateColumns: `${Icon ? "auto " : ""}minmax(0, 1fr)${onClose ? " auto" : ""}`,
         }}
@@ -172,16 +177,14 @@ export function TenonAlert({
         {Icon && (
           <Icon
             aria-hidden="true"
-            className={cn(
-              "col-start-1 size-4",
-              description !== undefined && "translate-y-0.5 self-start",
-            )}
+            // Centred on the title's 20px first line, which stays put when the title wraps.
+            className="col-start-1 size-4 translate-y-0.5 self-start"
             style={{ color: `var(${token}-icon)` }}
           />
         )}
         <div className={cn("col-start-1 min-w-0 wrap-anywhere", Icon && "col-start-2")}>
           <AlertTitle
-            className={cn("font-normal", description !== undefined && "font-medium")}
+            className={cn("font-normal", !isTitleOnly && "font-medium")}
             style={{ color: titleColor }}
           >
             {title}
@@ -199,16 +202,22 @@ export function TenonAlert({
           )}
         </div>
         {onClose && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className={cn("col-start-2 self-start text-muted-foreground", Icon && "col-start-3")}
-            aria-label={t("actions.close")}
-            onClick={close}
+          // A box one title line high centres the 24px target, or the absolute 44px coarse one,
+          // on the first line at every root size; the button overflows it instead of growing the row.
+          <div
+            className={cn("col-start-2 flex h-5 items-center self-start", Icon && "col-start-3")}
           >
-            <RiCloseLine aria-hidden="true" />
-          </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              className="text-muted-foreground"
+              aria-label={t("actions.close")}
+              onClick={close}
+            >
+              <RiCloseLine aria-hidden="true" />
+            </Button>
+          </div>
         )}
       </div>
     </Alert>

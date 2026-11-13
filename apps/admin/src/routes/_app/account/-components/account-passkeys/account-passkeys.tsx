@@ -77,8 +77,7 @@ export function AccountPasskeys() {
             recovery={
               <Button
                 type="button"
-                variant="link"
-                className="mt-2 h-auto p-0"
+                variant="outline"
                 disabled={query.isFetching}
                 onClick={() => void query.refetch()}
               >

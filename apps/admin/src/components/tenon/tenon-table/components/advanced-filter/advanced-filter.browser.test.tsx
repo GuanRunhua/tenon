@@ -233,9 +233,11 @@ it("localizes the native summary when ordinary filter validation rejects the mod
   submitNormalForm(fixture);
   await expect
     .poll(() =>
-      [...fixture.screen.container.querySelectorAll('[data-slot="form-summary"] li')].map(
-        (item) => item.textContent,
-      ),
+      [
+        ...fixture.screen.container.querySelectorAll(
+          '[data-slot="form-summary"] [data-slot="alert-title"]',
+        ),
+      ].map((item) => item.textContent),
     )
     .toContain(fixture.i18n.t("common:lists.incompleteFilters"));
   expect(fixture.onApply).not.toHaveBeenCalled();

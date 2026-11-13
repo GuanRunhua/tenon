@@ -64,6 +64,7 @@
       a[href],
       [role="checkbox"],
       [data-slot="radio-group-item"],
+      [data-slot="form-summary"],
       [role="combobox"],
       [role="menuitem"],
       [role="menuitemcheckbox"],

@@ -857,6 +857,7 @@
       "compositionDescription": "Main text, details and caller-supplied actions can be composed independently.",
       "mainOnly": "A simple notice can use one line of ordinary message text.",
       "hiddenIcon": "This notice communicates its meaning without an icon.",
+      "borderless": "Without a border, the notice keeps its surface and its size.",
       "customTitle": "A custom mail icon",
       "customDescription": "The supplied icon stays in place when the global icon style changes. The action updates only this example.",
       "action": "Try sample action",

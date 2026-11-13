@@ -264,6 +264,31 @@ it("keeps hidden-field, unregistered and root issues in the summary and focuses 
   await expect.poll(() => document.activeElement).toBe(summary());
 });
 
+it("titles a lone form-level failure with its own message and any other summary with the review prompt", async () => {
+  let failure: unknown = new TenonRemoteException({
+    ...TENON_ERRORS.INTERNAL_SERVER_ERROR,
+    requestId: "root-reference",
+  });
+  await mount(
+    <Harness
+      respond={() => {
+        throw failure;
+      }}
+    />,
+  );
+  const part = (slot: "alert-title" | "alert-description") =>
+    summary().querySelector(`[data-slot="${slot}"]`)?.textContent;
+  await press("Save");
+  await expect.poll(() => part("alert-title")).toBe(i18n.t("errors.generic"));
+  expect(part("alert-description")).toBe("Error 10007 · Request root-reference");
+  await expect.poll(() => document.activeElement).toBe(summary());
+  failure = badRequest([{ path: ["code"], code: "INVALID_VALUE" }]);
+  await press("Save");
+  await expect.poll(() => part("alert-title")).toBe(i18n.t("form.summary"));
+  expect(part("alert-description")).toContain(`Code: ${i18n.t("validation.invalid")}`);
+  expect(summary().querySelectorAll('[data-slot="alert"]')).toHaveLength(1);
+});
+
 it("clears feedback on an equal-value Reset and discards a late failure without moving focus", async () => {
   // The first attempt fails at once; the second waits for a request the test settles later.
   const pending: { request?: PromiseWithResolvers<void> } = {};

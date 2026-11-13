@@ -105,8 +105,11 @@ it("preserves true pathless schema errors as one root message without an empty-n
   handle("setSummaryName")("root-error");
   await handle("submit")();
   expect(handle("readSummaryErrorMap")()).toMatchObject({ onDynamic: { "": [{ path: [] }] } });
-  await expect.poll(() => summaryRows()).toHaveLength(1);
-  expect(summaryRows()[0]).toHaveTextContent(i18n.t("validation.invalid"));
+  // A lone root message is the summary's title (D-796), so there are no rows.
+  await expect
+    .poll(() => summary().querySelector('[data-slot="alert-title"]')?.textContent)
+    .toBe(i18n.t("validation.invalid"));
+  expect(summaryRows()).toHaveLength(0);
   expect(summary()).not.toMatchTextContent("Root schema diagnostic");
 });
 

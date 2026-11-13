@@ -132,7 +132,7 @@ export function ConfirmDialog({
           {description && <AlertDialogDescription>{description}</AlertDialogDescription>}
         </AlertDialogHeader>
         {children}
-        <FormMessage className="mb-0" tone="error" error={error} recovery={<></>} />
+        <FormMessage className="mb-0" tone="error" error={error} recovery={false} />
         <AlertDialogFooter>
           <AlertDialogCancel ref={cancel} disabled={isPending} className="pointer-coarse:h-11">
             {t("actions.cancel")}

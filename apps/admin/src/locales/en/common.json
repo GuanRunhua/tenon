@@ -560,6 +560,7 @@
   "result": {
     "success": "Success",
     "error": "Something went wrong",
+    "pageLoadFailed": "This page could not be loaded",
     "info": "Notice",
     "warning": "Warning"
   },

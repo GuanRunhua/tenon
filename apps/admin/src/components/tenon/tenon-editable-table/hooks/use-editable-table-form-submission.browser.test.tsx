@@ -58,13 +58,10 @@ it("does not mistake normal settlement/native success for explicit false, thrown
       .element(field("name"))
       .toHaveAttribute("aria-invalid", fieldFailed ? "true" : "false");
     expect(feedback("name").includes("This email address is already in use.")).toBe(fieldFailed);
+    // A lone root failure is the summary's own title (D-796).
     await expect
       .poll(summary)
-      .toBe(
-        mode === "unconfirmed"
-          ? "Please review the form errors.We could not confirm the result."
-          : "",
-      );
+      .toBe(mode === "unconfirmed" ? "We could not confirm the result." : "");
   }
 });
 

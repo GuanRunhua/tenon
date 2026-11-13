@@ -94,8 +94,8 @@ export function TimelineDemo() {
                 className={cn(
                   "justify-self-start",
                   isFailure
-                    ? "bg-destructive/10 text-destructive dark:bg-destructive/20"
-                    : "bg-success-soft text-success",
+                    ? "bg-status-error-standard-surface text-destructive"
+                    : "bg-status-success-standard-surface text-success",
                 )}
               >
                 {t(isFailure ? "insightsDemo.timeline.failure" : "insightsDemo.timeline.success")}

@@ -68,21 +68,33 @@ function RouteErrorContent({ error }: ErrorComponentProps) {
   const message = getErrorMessage(error, t);
   const canRetry =
     error instanceof TenonRemoteException || error instanceof TenonCommunicationException;
+  const action = (
+    <Button
+      type="button"
+      onClick={() => (canRetry ? void router.invalidate() : window.location.reload())}
+    >
+      {t(canRetry ? "navigation.retry" : "navigation.reload")}
+    </Button>
+  );
+  if (!message) {
+    return <div className="space-y-4">{action}</div>;
+  }
+  // The preset "Something went wrong" title would repeat the generic message.
   return (
-    <div className="space-y-4">
-      {message && (
-        <p role="alert">
-          {message}
-          <ErrorReference error={error} />
-        </p>
-      )}
-      <Button
-        type="button"
-        onClick={() => (canRetry ? void router.invalidate() : window.location.reload())}
-      >
-        {t(canRetry ? "navigation.retry" : "navigation.reload")}
-      </Button>
-    </div>
+    <>
+      <DocumentTitle page={t("result.pageLoadFailed")} />
+      <TenonResult
+        status="error"
+        title={t("result.pageLoadFailed")}
+        description={
+          <span role="alert">
+            {message}
+            <ErrorReference error={error} />
+          </span>
+        }
+        actions={action}
+      />
+    </>
   );
 }
 

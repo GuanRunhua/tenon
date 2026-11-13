@@ -560,6 +560,7 @@
   "result": {
     "success": "操作成功",
     "error": "出错了",
+    "pageLoadFailed": "页面加载失败",
     "info": "提示",
     "warning": "警告"
   },

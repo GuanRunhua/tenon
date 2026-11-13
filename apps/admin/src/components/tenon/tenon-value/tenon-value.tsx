@@ -37,12 +37,14 @@ type TenonValueProps<TData> = {
   | { copyable: true; label: string }
 );
 
+// Status badges sit on the opaque standard status surface, which resolves per mode, in their strong
+// role colour.
 const TONE_CLASSES = {
   neutral: undefined,
-  info: "bg-info-soft text-info",
-  positive: "bg-success-soft text-success",
-  warning: "bg-warning/10 text-warning dark:bg-warning/20",
-  danger: "bg-destructive/10 text-destructive dark:bg-destructive/20",
+  info: "bg-status-info-standard-surface text-info",
+  positive: "bg-status-success-standard-surface text-success",
+  warning: "bg-status-warning-standard-surface text-warning",
+  danger: "bg-status-error-standard-surface text-destructive",
 } as const;
 
 // Structured unreadable values remain readable raw JSON rather than Object's lossy default label.

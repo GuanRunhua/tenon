@@ -140,7 +140,7 @@ export function AccountDevices() {
           recovery={
             <Button
               type="button"
-              variant="link"
+              variant="outline"
               onClick={() => {
                 void query.refetch().then((result) => {
                   if (result.isSuccess) {

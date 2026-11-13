@@ -223,7 +223,7 @@ it("shows native reload recovery after an unconfirmed password confirmation with
     .toBeVisible();
   await expect
     .poll(() => document.activeElement)
-    .toBe(document.querySelector('[data-slot="overlay-form-message"] p'));
+    .toBe(document.querySelector('[data-slot="overlay-form-message"] [data-slot="alert"]'));
   expect(dialogTitle()).toBe("Confirm it's you");
   expect(footerLabels()).toStrictEqual(["Cancel", "Continue"]);
   expect(confirmations).toBe(1);

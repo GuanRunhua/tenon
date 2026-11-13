@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
-import { ErrorReference } from "#/components/errors/error-reference/error-reference.tsx";
+import { ReadErrorAlert } from "#/components/errors/read-error-alert/read-error-alert.tsx";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
@@ -195,20 +195,12 @@ export function TwoFactorSetupDialog({ mode, onAcknowledged }: TwoFactorSetupDia
       resultContent={codes && <BackupCodes codes={codes} />}
     >
       {status.isError && !status.isPaused && (
-        <div role="alert" className="text-sm text-destructive">
-          <p>
-            {getErrorMessage(status.error, t)}
-            <ErrorReference error={status.error} />
-          </p>
-          <Button
-            type="button"
-            variant="link"
-            disabled={status.isFetching}
-            onClick={() => void status.refetch()}
-          >
-            {t("common:navigation.retry")}
-          </Button>
-        </div>
+        <ReadErrorAlert
+          error={status.error}
+          message={getErrorMessage(status.error, t)}
+          disabled={status.isFetching}
+          onRetry={() => void status.refetch()}
+        />
       )}
       {(pausedMessage || (!canAct && !status.isError && !status.isFetching)) && (
         <p role="status" className="text-sm text-muted-foreground">

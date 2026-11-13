@@ -86,9 +86,22 @@ it("changes only the configured visual feature while retaining mounted draft, fo
       </>
     );
   }
-  const tree = (config: TenonConfigInput) => (
+  // Every flag starts on, so turning each one off proves its own change.
+  const tree = (alert: NonNullable<TenonConfigInput["components"]>["alert"]) => (
     <I18nextProvider i18n={i18n}>
-      <TenonConfigProvider config={{ tokens: { colors: { error: "#000000" } }, ...config }}>
+      <TenonConfigProvider
+        config={{
+          tokens: { colors: { error: "#000000" } },
+          components: {
+            alert: {
+              isIconFilled: true,
+              isSurfaceEmphasized: true,
+              isTitleColored: true,
+              ...alert,
+            },
+          },
+        }}
+      >
         <Business />
       </TenonConfigProvider>
     </I18nextProvider>
@@ -113,7 +126,7 @@ it("changes only the configured visual feature while retaining mounted draft, fo
   } as const;
   expect(keys).toHaveLength(3);
   for (const key of keys) {
-    await screen.rerender(tree({ components: { alert: { [key]: false } } }));
+    await screen.rerender(tree({ [key]: false }));
     await expect.element(draft).toHaveValue("Unsaved draft");
     await expect.element(draft).toHaveFocus();
     const current = read();
@@ -128,6 +141,117 @@ it("changes only the configured visual feature while retaining mounted draft, fo
     expect(current[4]?.icon).toBe(initial[4]?.icon);
     expect(current[5]?.icon).toBeUndefined();
     expect(screen.container.querySelector('[role="alert"], [aria-live]')).toBeNull();
+  }
+});
+
+it("shows the standard tier border by default, keeps the box without it and titles in the foreground colour", async () => {
+  const screen = await mount(
+    <TenonConfigProvider config={{}}>
+      <div className="grid w-80 gap-4">
+        <TenonAlert status="error" title="Bordered" description="Details" />
+        <TenonAlert status="error" title="Borderless" description="Details" bordered={false} />
+        <span data-probe="surface" style={{ color: "var(--status-error-standard-surface)" }} />
+        <span data-probe="border" style={{ color: "var(--status-error-standard-border)" }} />
+        <span data-probe="foreground" style={{ color: "var(--foreground)" }} />
+      </div>
+    </TenonConfigProvider>,
+  );
+  const probe = (name: string) =>
+    getComputedStyle(screen.container.querySelector(`[data-probe="${name}"]`) ?? document.body)
+      .color;
+  const [bordered, borderless] = Array.from(
+    screen.container.querySelectorAll<HTMLElement>('[data-slot="alert"]'),
+  );
+  if (!bordered || !borderless) {
+    throw new Error("Both alerts must render");
+  }
+  expect(getComputedStyle(bordered).backgroundColor).toBe(probe("surface"));
+  expect(getComputedStyle(bordered).borderTopColor).toBe(probe("border"));
+  expect(getComputedStyle(borderless).backgroundColor).toBe(probe("surface"));
+  expect(getComputedStyle(borderless).borderTopColor).toBe("rgba(0, 0, 0, 0)");
+  expect(getComputedStyle(borderless).borderTopWidth).toBe("1px");
+  expect(borderless.getBoundingClientRect().height).toBe(bordered.getBoundingClientRect().height);
+  const title = bordered.querySelector('[data-slot="alert-title"]') ?? bordered;
+  expect(getComputedStyle(title).color).toBe(probe("foreground"));
+});
+
+it("puts the icon and Close on the title's first line and weights the title by its details", async () => {
+  const screen = await mount(
+    <div className="grid w-60 gap-4">
+      <TenonAlert title="Title only" />
+      <TenonAlert
+        title="A title-only notice long enough to wrap onto a second line"
+        onClose={() => {}}
+      />
+      <TenonAlert
+        title="With actions"
+        actions={
+          <Button type="button" variant="outline">
+            Act
+          </Button>
+        }
+      />
+      <TenonAlert title="With details" description="Details" onClose={() => {}} />
+    </div>,
+  );
+  const alerts = Array.from(screen.container.querySelectorAll<HTMLElement>('[data-slot="alert"]'));
+  expect(alerts).toHaveLength(4);
+  const firstLineOf = (alert: Element | null) => {
+    const title = alert?.querySelector('[data-slot="alert-title"]');
+    if (!(title instanceof HTMLElement)) {
+      throw new Error("The alert must render a title");
+    }
+    return (
+      title.getBoundingClientRect().top + Number.parseFloat(getComputedStyle(title).lineHeight) / 2
+    );
+  };
+  const centreOf = (element: Element) => {
+    const box = element.getBoundingClientRect();
+    return box.top + box.height / 2;
+  };
+  for (const alert of alerts) {
+    const icon = alert.querySelector("svg");
+    if (!icon) {
+      throw new Error("The alert must render an icon");
+    }
+    expect(Math.abs(centreOf(icon) - firstLineOf(alert))).toBeLessThanOrEqual(1);
+  }
+  const closes = Array.from(screen.container.querySelectorAll('button[aria-label="Close"]'));
+  expect(closes).toHaveLength(2);
+  for (const close of closes) {
+    expect(
+      Math.abs(centreOf(close) - firstLineOf(close.closest('[data-slot="alert"]'))),
+    ).toBeLessThanOrEqual(1);
+  }
+  const wrapped = alerts[1]?.querySelector('[data-slot="alert-title"]');
+  expect(wrapped?.getBoundingClientRect().height).toBeGreaterThan(30);
+  const weight = (alert: HTMLElement | undefined) =>
+    getComputedStyle(alert?.querySelector('[data-slot="alert-title"]') ?? document.body).fontWeight;
+  expect(weight(alerts[0])).toBe("400");
+  expect(weight(alerts[2])).toBe("500");
+  expect(weight(alerts[3])).toBe("500");
+});
+
+it("centres the 44px coarse Close on the title's first line at every root size", async () => {
+  await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+  const rootSizes = [14, 16, 20];
+  expect(rootSizes).toHaveLength(3);
+  for (const rootFontSizePx of rootSizes) {
+    const screen = await mount(
+      <TenonConfigProvider config={{ tokens: { typography: { rootFontSizePx } } }}>
+        <TenonAlert title="Coarse close" description="Details" onClose={() => {}} />
+      </TenonConfigProvider>,
+    );
+    const title = screen.getByText("Coarse close", { exact: true }).element();
+    const line =
+      title.getBoundingClientRect().top + Number.parseFloat(getComputedStyle(title).lineHeight) / 2;
+    const close = screen
+      .getByRole("button", { name: "Close", exact: true })
+      .element()
+      .getBoundingClientRect();
+    expect(close.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(close.top + close.height / 2 - line)).toBeLessThanOrEqual(1);
+    await screen.unmount();
   }
 });
 

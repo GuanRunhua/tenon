@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
+import { TenonAlert } from "#/components/tenon/tenon-alert/tenon-alert.tsx";
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
 import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
@@ -88,16 +89,17 @@ export function ResetUserPasswordDialog({
         )
       }
     >
-      <FormMessage tone="warning" className="mb-0">
-        <span className="grid gap-1">
-          <span className="font-medium">{t("dialog.resetNotice.intro", { name: user.name })}</span>
-          {RESET_CONSEQUENCES.map((consequence) => (
-            <span key={consequence} className="ms-4 list-item list-disc">
-              {t(`dialog.resetNotice.${consequence}`)}
-            </span>
-          ))}
-        </span>
-      </FormMessage>
+      <TenonAlert
+        status="warning"
+        title={t("dialog.resetNotice.intro", { name: user.name })}
+        description={
+          <ul className="grid list-disc gap-1 ps-4">
+            {RESET_CONSEQUENCES.map((consequence) => (
+              <li key={consequence}>{t(`dialog.resetNotice.${consequence}`)}</li>
+            ))}
+          </ul>
+        }
+      />
       <form.Item
         name="newPassword"
         label={t("common:credentials.password")}

@@ -210,10 +210,8 @@ it("lists the consequences in both languages and never offers password reset ema
   void openResetDialog({ user: { ...USER, status: "disabled" } });
   await expect.element(page.getByRole("dialog")).toBeVisible();
   // The notice's list keeps one row per consequence.
-  const notice = document.querySelector("[role=dialog] [aria-live] p");
-  expect(
-    [...(notice?.querySelectorAll(".list-item") ?? [])].map((item) => item.textContent),
-  ).toEqual([
+  const notice = document.querySelector('[role=dialog] [data-slot="alert"]');
+  expect([...(notice?.querySelectorAll("li") ?? [])].map((item) => item.textContent)).toEqual([
     "Their password is replaced with an initial password, which they must change at next sign-in",
     "Two-factor authentication and backup codes are cleared",
     "Their passkeys are removed",
@@ -235,11 +233,9 @@ it("lists the consequences in both languages and never offers password reset ema
   await i18n.changeLanguage("zh-CN");
   await expect.element(page.getByRole("heading", { level: 2 })).toMatchTextContent("重设");
   expect(page.getByRole("checkbox").query()).toBeNull();
-  const chinese = document.querySelector("[role=dialog] [aria-live] p");
+  const chinese = document.querySelector('[role=dialog] [data-slot="alert"]');
   expect(chinese?.textContent).toContain("重设 Alex 的登录方式后：");
-  expect(
-    [...(chinese?.querySelectorAll(".list-item") ?? [])].map((item) => item.textContent),
-  ).toEqual([
+  expect([...(chinese?.querySelectorAll("li") ?? [])].map((item) => item.textContent)).toEqual([
     "密码替换为初始密码，下次登录时必须设置新密码",
     "两步验证和备用码被清除",
     "通行密钥被删除",

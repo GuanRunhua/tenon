@@ -256,7 +256,7 @@ function SessionBody({
   useEffect(() => {
     if ((feedback || state.failure) && owner.isActive()) {
       messageElement.current
-        ?.querySelector("p")
+        ?.querySelector<HTMLElement>('[data-slot="alert"]')
         ?.focus({ preventScroll: true, focusVisible: true });
     }
   }, [feedback, state.failure, owner]);
@@ -342,14 +342,14 @@ function SessionBody({
           tone="warning"
           error={feedback}
           message={feedback ? t("errors.writeUnconfirmed") : undefined}
-          recovery={<></>}
+          recovery={false}
           tabIndex={-1}
         />
         <FormMessage
           tone="error"
           error={state.failure?.error}
           message={state.failure ? getErrorMessage(state.failure.error, t) : undefined}
-          recovery={<></>}
+          recovery={false}
           tabIndex={-1}
         />
       </div>

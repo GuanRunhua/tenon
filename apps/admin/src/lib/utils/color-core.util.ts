@@ -11,7 +11,7 @@ type ColorOptions = {
   isNeutralInverted?: boolean;
   isRecommendationEnabled?: boolean;
   tintAlpha?: { light: number; dark: number };
-  statusRole?: "error";
+  statusRole?: "error" | "success";
 };
 
 // Self-contained colour math is serialized into the first-paint script and reused by runtime.
@@ -244,37 +244,50 @@ export function deriveColorCore(hex: string, options: ColorOptions = {}) {
 
   // Shared feedback tiers opt in without changing the legacy strong/soft palette.
   function deriveStatusTier(isDark: boolean, isEmphasized: boolean) {
-    const baseLevel = isEmphasized
-      ? {
-          light: 0.945,
-          chroma: 0.5,
-          cap: 0.1,
-          border: 0.8,
-          borderChroma: 0.75,
-          mix: 0.2,
-          borderMix: 0.5,
-        }
-      : {
-          light: 0.968,
-          chroma: 0.34,
-          cap: 0.07,
-          border: 0.86,
-          borderChroma: 0.6,
-          mix: 0.13,
-          borderMix: 0.36,
-        };
-    const level =
-      isEmphasized && options.statusRole === "error"
+    const standardLevel = {
+      light: 0.968,
+      chroma: 0.16,
+      cap: 0.016,
+      border: 0.86,
+      borderChroma: 0.45,
+      borderCap: 0.065,
+      mix: 0.15,
+      borderMix: 0.36,
+    };
+    const emphasizedLevel =
+      options.statusRole === "error"
         ? {
             light: 0.9,
             chroma: 0.7,
             cap: 0.15,
             border: 0.7,
             borderChroma: 0.95,
+            borderCap: Infinity,
             mix: 0.34,
             borderMix: 0.7,
           }
-        : baseLevel;
+        : {
+            light: 0.945,
+            chroma: 0.5,
+            cap: 0.1,
+            border: 0.8,
+            borderChroma: 0.75,
+            borderCap: Infinity,
+            mix: 0.2,
+            borderMix: 0.5,
+          };
+    // Success keeps a brighter, more saturated standard step than the shared cap (D-803).
+    const standard =
+      options.statusRole === "success"
+        ? { ...standardLevel, light: 0.972, chroma: 0.34, cap: 0.034, mix: 0.19 }
+        : standardLevel;
+    const level = isEmphasized ? emphasizedLevel : standard;
+    // Pale warm standard tiers turn toward yellow, as published scales do (Tailwind amber 58° to
+    // 95°), so warning reads cream and stays apart from error; the turn fades in from red (27°)
+    // and out at yellow (85°), continuous at every hue.
+    const surfaceHue = isEmphasized
+      ? hue
+      : hue + Math.min(1, Math.max(0, (hue - 27) / 31)) * Math.max(0, 85 - hue) * 0.45;
     const descriptionLightness =
       options.statusRole === "error" ? { light: 0.4, dark: 0.8 } : { light: 0.52, dark: 0.708 };
     const description: Color = [
@@ -283,7 +296,8 @@ export function deriveColorCore(hex: string, options: ColorOptions = {}) {
       0,
     ];
     const foreground: Color = [isDark ? 0.985 : 0.145, 0, 0];
-    const tone = fitGamut(0.8, sourceChroma, hue);
+    // A standard tone below the red and orange gamut cusp keeps their chroma apart in dark mode.
+    const tone = fitGamut(isEmphasized ? 0.8 : 0.72, sourceChroma, surfaceHue);
     const panel = options.surfaces?.darkPanel ?? [0.185, 0.003, 262];
     const mix = (amount: number) => {
       const angle = (color: Color) => (color[2] * Math.PI) / 180;
@@ -298,10 +312,14 @@ export function deriveColorCore(hex: string, options: ColorOptions = {}) {
       );
     };
     const surfaceChroma = Math.min(sourceChroma * level.chroma, level.cap);
-    let surface = isDark ? mix(level.mix) : fitGamut(level.light, surfaceChroma, hue);
+    let surface = isDark ? mix(level.mix) : fitGamut(level.light, surfaceChroma, surfaceHue);
     const border = isDark
       ? mix(level.borderMix)
-      : fitGamut(level.border, sourceChroma * level.borderChroma, hue);
+      : fitGamut(
+          level.border,
+          Math.min(sourceChroma * level.borderChroma, level.borderCap),
+          surfaceHue,
+        );
 
     // Check the actual filter's gamma-encoded grayscale as well as CSS and raster colours.
     const contrast = (left: Color, right: Color) => {
@@ -341,19 +359,22 @@ export function deriveColorCore(hex: string, options: ColorOptions = {}) {
         surface[2],
       );
     }
-    let icon = isDark ? tone : fitGamut(Math.min(sourceLight, 0.68), sourceChroma, hue);
-    let text = fitGamut(isDark ? 0.86 : 0.5, sourceChroma, hue);
+    // Dark titles and icons start from the strong dark colour, so close hues such as error and
+    // warning stay apart; the floors below only change lightness.
+    let icon = isDark ? dark : fitGamut(Math.min(sourceLight, 0.68), sourceChroma, hue);
+    let text = isDark ? dark : fitGamut(0.5, sourceChroma, hue);
+    const accentChroma = isDark ? darkChroma : sourceChroma;
     for (let index = 0; index < 200 && contrast(icon, surface) < 3.1; index++) {
       icon = fitGamut(
         isDark ? Math.min(0.99, icon[0] + 0.005) : Math.max(0.1, icon[0] - 0.005),
-        sourceChroma,
+        accentChroma,
         hue,
       );
     }
     for (let index = 0; index < 200 && contrast(text, surface) < 4.6; index++) {
       text = fitGamut(
         isDark ? Math.min(0.99, text[0] + 0.005) : Math.max(0.1, text[0] - 0.005),
-        sourceChroma,
+        accentChroma,
         hue,
       );
     }
