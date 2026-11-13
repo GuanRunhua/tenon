@@ -294,10 +294,6 @@ z-index values form one ordering, from the page up:
 
 Toasts stack by index inside the popup layer. A table isolates its own stack: filter hit areas and quick-filter buttons (10), the sticky header group and resize handles (20), pinned header corners (30) and the loading bar (40) stay under a sticky page header or footer.
 
-### Kept values
-
-Some values stay literal because no library default exists: forced-colours system colours (`Highlight`, `CanvasText`, `ButtonText`), which Windows high contrast needs; grid templates, `calc()`/`min()` widths and heights, container-query breakpoints such as `@min-[20rem]` and transition property lists, which are layout calculations; theme-aware radius caps such as `rounded-[min(6px,var(--radius))]`, which belong to the radius system; the 16px mobile input floor, which must not scale with the root; scroll-edge inset shadows, the theme toggle's em-based drawing and its `cubic-bezier(0.65,0,0.35,1)` motion; the layer scale above; and the `oklch()` literals that define tokens. The touch floors have their own tokens, `--spacing-touch` and `--spacing-touch-fluid`, in the stylesheet foundation. Values inside `components/ui/` are listed in the [edit register](../../docs/admin/ui-primitives.md).
-
 ## Elevation & Depth
 
 Mostly flat with a hairline ring. The lifted surfaces are the guest frame and, signed in, the app layout's floating panels.
