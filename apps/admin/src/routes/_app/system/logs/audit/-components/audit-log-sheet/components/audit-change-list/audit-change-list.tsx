@@ -200,7 +200,7 @@ export function AuditChangeList({ log }: AuditChangeListProps) {
           >
             <RiArrowDownSLine
               aria-hidden="true"
-              className="transition-transform duration-180 group-data-panel-open/button:rotate-180 motion-reduce:transition-none"
+              className="transition-transform duration-(--tn-duration-disclosure) group-data-panel-open/button:rotate-180 motion-reduce:transition-none"
             />
             <span className="group-data-panel-open/button:hidden">
               {t("changes.showFullValues")}

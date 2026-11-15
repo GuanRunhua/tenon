@@ -1149,7 +1149,7 @@
       "targetName": "Sam Lee",
       "targetDetail": "User · sam@example.test",
       "eventsTitle": "Default layout",
-      "eventsDescription": "Items render in the caller's order, newest first here. The time follows the title as a relative time with the full time on hover; tones are TenonValue's neutral, positive, warning and danger.",
+      "eventsDescription": "Items render in the caller's order, newest first here. The time follows the title as a relative time with the full time on hover; tones are TenonValue's neutral, success, warning and error.",
       "columnTitle": "Time column",
       "columnDescription": "The time-column mode puts an absolute date and time in its own column. Below a 26rem container it folds back to the default layout.",
       "containerWidth": "Container width",

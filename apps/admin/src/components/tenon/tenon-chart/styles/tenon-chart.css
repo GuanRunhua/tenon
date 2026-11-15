@@ -6,7 +6,7 @@
   --ts-chart-tooltip-color: var(--popover-foreground);
   --ts-chart-tooltip-border: 1px solid var(--border);
   --ts-chart-tooltip-border-radius: var(--radius-md);
-  --ts-chart-tooltip-shadow: var(--shadow-float);
+  --ts-chart-tooltip-shadow: var(--shadow-tn-float);
   --ts-chart-tooltip-padding: 8px 10px;
   --ts-chart-tooltip-font: 500 var(--text-xs) / 1.5 var(--font-sans);
 }

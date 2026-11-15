@@ -196,7 +196,7 @@ export function SettingsSheet() {
               <Tabs.Tab
                 key={value}
                 value={value}
-                className="min-h-8 flex-[1_0_auto] px-1.5 text-xs forced-colors:focus-visible:outline-[Highlight] pointer-coarse:min-h-touch data-active:font-semibold forced-colors:data-active:-outline-offset-2"
+                className="min-h-8 flex-[1_0_auto] px-1.5 text-xs forced-colors:focus-visible:outline-[Highlight] pointer-coarse:min-h-tn-touch data-active:font-semibold forced-colors:data-active:-outline-offset-2"
                 render={(props, state) => <SegmentItem {...props} selected={state.active} />}
               >
                 {t(`settings.${value}`)}

@@ -2,7 +2,7 @@ import type { z } from "zod";
 
 import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
 import type { tenonConfigSchema } from "#/lib/schemas/tenon-config.schema.ts";
-import type { Materials } from "#/lib/types/theme-profile.types.ts";
+import type { Materials } from "#/lib/theme/types/theme-profile.types.ts";
 import type { LayoutPreferences } from "@tenon/contracts/schemas";
 
 export type TenonConfig = z.infer<typeof tenonConfigSchema>;

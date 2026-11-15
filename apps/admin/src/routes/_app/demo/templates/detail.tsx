@@ -25,11 +25,11 @@ const detailTemplateSearchSchema = z.object({
 // A sample request ID, so the denial shows its reference as a real API failure does.
 const SAMPLE_REQUEST_ID = "req_01JAB2E5H8K1M4P7R0T3V6XYZB";
 const STATUS_OPTIONS = {
-  active: { label: "demo:templatesDemo.detail.statuses.active", tone: "positive" },
+  active: { label: "demo:templatesDemo.detail.statuses.active", tone: "success" },
   disabled: {
     label: "demo:templatesDemo.detail.statuses.disabled",
     icon: RiUserForbidLine,
-    tone: "danger",
+    tone: "error",
   },
 } as const satisfies EnumOptions<"active" | "disabled">;
 

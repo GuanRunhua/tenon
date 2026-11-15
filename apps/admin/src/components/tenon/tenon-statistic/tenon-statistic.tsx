@@ -45,7 +45,7 @@ function getDeltaState(delta: number, positive: "up" | "down") {
   const direction = delta > 0 ? "up" : "down";
   return {
     direction,
-    tone: direction === positive ? "text-success" : "text-destructive",
+    tone: direction === positive ? "text-tn-success-fg" : "text-tn-error-fg",
     Icon: direction === "up" ? RiArrowUpLine : RiArrowDownLine,
   } as const;
 }

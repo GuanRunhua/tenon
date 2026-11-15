@@ -107,7 +107,7 @@ export function AuditFlow({ log }: AuditFlowProps) {
           center: true,
           rail: isFailure ? "dashed" : "solid",
           node: isFailure ? <FailedIcon /> : undefined,
-          tone: isFailure ? "danger" : undefined,
+          tone: isFailure ? "error" : undefined,
           title: (
             <>
               {t(AUDIT_ACTION_OPTIONS[log.action].label)}

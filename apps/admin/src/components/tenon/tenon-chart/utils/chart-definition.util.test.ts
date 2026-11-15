@@ -109,14 +109,14 @@ it("shows a donut slice's localized name while its key keeps the color", () => {
 
 it("colours toned series by role and the others by declared order, whatever the data holds", () => {
   const colors = getSeriesColors([
-    { key: "ok", label: "OK", tone: "positive" },
+    { key: "ok", label: "OK", tone: "success" },
     { key: "web", label: "Web" },
     { key: "api", label: "API" },
     { key: "mobile", label: "Mobile" },
     { key: "pending", label: "Pending", tone: "neutral" },
   ]);
   expect(Object.fromEntries(colors)).toStrictEqual({
-    ok: "var(--success)",
+    ok: "var(--tn-success-solid)",
     web: "var(--chart-1)",
     api: "var(--chart-2)",
     mobile: "var(--chart-3)",

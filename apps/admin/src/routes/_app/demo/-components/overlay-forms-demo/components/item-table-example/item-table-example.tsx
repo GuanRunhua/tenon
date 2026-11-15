@@ -138,7 +138,7 @@ export function ItemTableExample({ config, formConfig }: ItemTableExampleProps) 
                       <TableCell className="whitespace-normal">
                         <span className="font-medium">{item.name}</span>
                         {issue && (
-                          <span className="block text-sm text-destructive">
+                          <span className="block text-sm text-tn-error-fg">
                             {t("formDemo.overlayFields.items.rowIssue", {
                               field: labels[issue.field],
                               message: issue.message,
@@ -177,7 +177,7 @@ export function ItemTableExample({ config, formConfig }: ItemTableExampleProps) 
             {t("formDemo.overlayFields.items.submit")}
           </Button>
           {submittedTotal !== null && (
-            <span role="status" className="text-sm text-success">
+            <span role="status" className="text-sm text-tn-success-fg">
               {t("formDemo.overlayFields.items.submitted", { total: submittedTotal })}
             </span>
           )}

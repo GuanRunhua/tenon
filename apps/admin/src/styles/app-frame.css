@@ -2,15 +2,15 @@
 .settings-sheet[data-side="right"],
 .detail-sheet[data-side="right"],
 .tenon-drawer-form[data-side="right"] {
-  inset: var(--float-gap) var(--float-gap) var(--float-gap) auto;
-  width: min(24rem, calc(100% - 2 * var(--float-gap)));
+  inset: var(--tn-float-gap) var(--tn-float-gap) var(--tn-float-gap) auto;
+  width: min(24rem, calc(100% - 2 * var(--tn-float-gap)));
   max-width: none;
   height: auto;
   gap: 0;
   border: 1px solid transparent;
-  border-radius: var(--float-radius);
-  background: var(--panel);
-  box-shadow: var(--float-shadow);
+  border-radius: var(--tn-float-radius);
+  background: var(--tn-panel);
+  box-shadow: var(--tn-float-shadow);
   overflow: hidden;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -40,7 +40,7 @@
     --page-sticky-gap: var(--page-gutter);
     /* The Header and page tabs above main, with the float gap above each, before any scrolling. */
     --page-top-chrome: calc(
-      var(--app-header-height) + var(--app-tabs-height) + 2 * var(--float-gap)
+      var(--app-header-height) + var(--app-tabs-height) + 2 * var(--tn-float-gap)
     );
   }
   @media (width >= 48rem) {
@@ -68,15 +68,15 @@
      above it, level with the sidebar; other pages keep the gutter, as themes with no float gap would
      otherwise leave their last content flush with the bottom. */
   .app-content-column {
-    --page-surface: var(--canvas);
+    --page-surface: var(--tn-canvas);
     --page-bottom-gap: var(--page-gutter);
   }
   .app-content-column[data-content-surface="panel"] {
-    --page-surface: var(--panel);
+    --page-surface: var(--tn-panel);
   }
   @media (width >= 48rem) {
     .app-content-column[data-content-surface="canvas"] [data-page-fill] {
-      --page-bottom-gap: var(--float-gap);
+      --page-bottom-gap: var(--tn-float-gap);
     }
   }
   /* A filling page container takes at least the visible page area, so its body can bound a child to
@@ -97,7 +97,7 @@
   }
   .app-frame[data-scroll-mode="layout"] [data-content-surface="panel"] [data-page-fill] {
     min-height: calc(
-      100dvh - var(--page-top-chrome) - var(--float-gap) - var(--app-footer-reserve)
+      100dvh - var(--page-top-chrome) - var(--tn-float-gap) - var(--app-footer-reserve)
     );
   }
   .app-content-main {
@@ -106,7 +106,7 @@
     scroll-padding-bottom: max(var(--app-footer-reserve), var(--page-footer-toolbar-height, 0px));
   }
   .app-header {
-    z-index: 20;
+    z-index: var(--tn-z-header);
     min-height: max(var(--app-header-stored-height), calc(2.25rem + 14px));
   }
   .app-header-row {
@@ -114,13 +114,13 @@
   }
   .app-frame[data-scroll-mode="layout"][data-top-fixed="true"] .app-header {
     position: sticky;
-    top: var(--float-gap);
+    top: var(--tn-float-gap);
   }
   .app-frame[data-scroll-mode="layout"][data-top-fixed="true"] .page-tabs {
     position: sticky;
-    top: calc(var(--app-header-height) + 2 * var(--float-gap));
-    z-index: 15;
-    background: var(--canvas);
+    top: calc(var(--app-header-height) + 2 * var(--tn-float-gap));
+    z-index: var(--tn-z-page-tabs);
+    background: var(--tn-canvas);
   }
 }
 
@@ -192,7 +192,7 @@
   }
   .app-subpanel-reservation {
     flex: none;
-    width: calc(var(--subpanel-width) + var(--float-gap));
+    width: calc(var(--subpanel-width) + var(--tn-float-gap));
   }
 }
 
@@ -202,43 +202,43 @@
   width: var(--subpanel-width);
   min-height: 0;
   border: 1px solid transparent;
-  border-radius: var(--float-radius);
+  border-radius: var(--tn-float-radius);
   background: var(--sidebar);
   color: var(--sidebar-foreground);
-  box-shadow: var(--float-shadow);
+  box-shadow: var(--tn-float-shadow);
   outline: none;
 }
 @layer components {
   .app-subpanel-pinned {
     position: fixed;
-    z-index: 10;
-    top: calc(var(--app-header-bottom) + var(--float-gap));
-    bottom: var(--float-gap);
-    left: calc(var(--app-side-actual-width) + 2 * var(--float-gap));
+    z-index: var(--tn-z-sidebar);
+    top: calc(var(--app-header-bottom) + var(--tn-float-gap));
+    bottom: var(--tn-float-gap);
+    left: calc(var(--app-side-actual-width) + 2 * var(--tn-float-gap));
   }
 }
 
 .app-subpanel-floating {
   max-height: var(--available-height);
-  max-width: min(var(--available-width), calc(100vw - 2 * var(--float-gap)));
+  max-width: min(var(--available-width), calc(100vw - 2 * var(--tn-float-gap)));
 }
 @layer components {
   .app-footer a {
     display: inline-flex;
     align-items: center;
     min-height: 32px;
-    color: var(--brand);
+    color: var(--tn-brand-solid);
     text-underline-offset: 3px;
   }
   .app-footer[data-fixed="true"] {
     position: fixed;
-    z-index: 12;
-    bottom: var(--float-gap);
+    z-index: var(--tn-z-footer);
+    bottom: var(--tn-float-gap);
     /* The content column's measured box; the frame's observer keeps both current. */
     left: var(--app-content-left);
     width: var(--app-content-width);
-    border-radius: 0 0 var(--float-radius) var(--float-radius);
-    background: var(--panel);
+    border-radius: 0 0 var(--tn-float-radius) var(--tn-float-radius);
+    background: var(--tn-panel);
   }
   .app-frame .page-tabs[data-custom-height="true"] {
     --tab-body-height: max(var(--app-tab-height), calc(1.25em + 8px), 24px);
@@ -263,23 +263,23 @@
   .app-top-entry,
   .app-rail-entry,
   .app-footer a {
-    min-height: var(--spacing-touch);
+    min-height: var(--spacing-tn-touch);
   }
   .app-footer a {
-    min-width: var(--spacing-touch);
+    min-width: var(--spacing-tn-touch);
   }
   .app-navigation-rail[data-expanded="false"] .app-rail-entry {
-    width: var(--spacing-touch);
+    width: var(--spacing-tn-touch);
   }
   .app-navigation-rail[data-expanded="true"] .app-rail-label {
     white-space: normal;
     overflow-wrap: anywhere;
   }
   .app-frame .page-tabs {
-    min-height: var(--spacing-touch);
+    min-height: var(--spacing-tn-touch);
   }
   .app-frame .page-tabs[data-custom-height="true"] {
-    --tab-body-height: max(var(--app-tab-height), calc(1.25em + 8px), var(--spacing-touch));
+    --tab-body-height: max(var(--app-tab-height), calc(1.25em + 8px), var(--spacing-tn-touch));
   }
 }
 @media (forced-colors: active) {

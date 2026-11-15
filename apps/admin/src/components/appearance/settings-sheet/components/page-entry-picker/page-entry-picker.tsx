@@ -80,7 +80,7 @@ export function PageEntryPicker({ change, isReloadRequired }: PageEntryPickerPro
                     className="grid min-h-0 grid-rows-[30%_1fr] gap-0.75 *:rounded-[3px]"
                     data-entry={value}
                   >
-                    <span className="bg-brand/30" />
+                    <span className="bg-tn-brand-solid/30" />
                     <span className="bg-muted-foreground/14" />
                   </span>
                 </span>

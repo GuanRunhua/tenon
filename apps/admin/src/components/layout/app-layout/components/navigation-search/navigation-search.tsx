@@ -228,7 +228,7 @@ export function NavigationSearch() {
             </Autocomplete.List>
           </Autocomplete.Root>
           {error !== undefined && (
-            <div role="alert" className="text-sm text-destructive">
+            <div role="alert" className="text-sm text-tn-error-fg">
               <p>{getErrorMessage(error, t, "read")}</p>
               <ErrorReference error={error} />
             </div>

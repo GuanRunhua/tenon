@@ -1,6 +1,5 @@
-import { RiCloseCircleLine } from "@remixicon/react";
-
 import type { EnumOptions } from "#/components/tenon/tenon-value/types/tenon-value.types.ts";
+import { STATUS_ICONS } from "#/lib/constants/status-icon.constants.ts";
 import type { AuditAction, AuditOutcome, AuditTargetType } from "@tenon/contracts";
 
 // One presentation map per recorded enum serves cells, the Sheet and generated filter labels.
@@ -44,5 +43,5 @@ export const AUDIT_TARGET_TYPE_OPTIONS = {
 // Failures carry the status red and an icon, so the outcome never relies on colour alone.
 export const AUDIT_OUTCOME_OPTIONS = {
   success: { label: "audit-log:outcomes.success" },
-  failure: { label: "audit-log:outcomes.failure", icon: RiCloseCircleLine, tone: "danger" },
+  failure: { label: "audit-log:outcomes.failure", icon: STATUS_ICONS.error.line, tone: "error" },
 } as const satisfies EnumOptions<AuditOutcome>;

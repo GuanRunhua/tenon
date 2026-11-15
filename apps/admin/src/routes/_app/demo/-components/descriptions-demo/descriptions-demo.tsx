@@ -34,10 +34,10 @@ type DemoUser = {
 const STATUS_OPTIONS = {
   active: { label: "demo:displayDemo.statuses.active" },
   "password-setup-required": { label: "demo:displayDemo.statuses.setupRequired", icon: RiTimeLine },
-  disabled: { label: "demo:displayDemo.statuses.disabled", icon: RiUserForbidLine, tone: "danger" },
+  disabled: { label: "demo:displayDemo.statuses.disabled", icon: RiUserForbidLine, tone: "error" },
 } as const satisfies EnumOptions<DemoUser["status"]>;
 const VERIFIED_OPTIONS = {
-  true: { label: "demo:displayDemo.verified.true", icon: RiShieldCheckLine, tone: "positive" },
+  true: { label: "demo:displayDemo.verified.true", icon: RiShieldCheckLine, tone: "success" },
   false: { label: "demo:displayDemo.verified.false", tone: "warning" },
 } as const satisfies BooleanOptions;
 // Page-sized steps on the Tailwind container scale (2xl = 42rem, 5xl = 64rem).

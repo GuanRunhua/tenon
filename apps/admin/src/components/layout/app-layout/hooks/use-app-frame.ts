@@ -348,7 +348,9 @@ export function useCreateAppFrame() {
           utilities.scrollLeft = Math.max(0, utilities.scrollWidth - utilities.clientWidth);
         }
       }
-      const savedGap = Number.parseFloat(getComputedStyle(frame).getPropertyValue("--float-gap"));
+      const savedGap = Number.parseFloat(
+        getComputedStyle(frame).getPropertyValue("--tn-float-gap"),
+      );
       const gap = Number.isFinite(savedGap) ? savedGap : 12;
       let sidebarWidth = 0;
       if (isMobile) {

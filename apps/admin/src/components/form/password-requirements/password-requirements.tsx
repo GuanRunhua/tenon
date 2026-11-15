@@ -1,10 +1,7 @@
-import {
-  RiCheckboxBlankCircleLine,
-  RiCheckboxCircleFill,
-  RiInformationLine,
-} from "@remixicon/react";
+import { RiCheckboxBlankCircleLine } from "@remixicon/react";
 import { useTranslation } from "react-i18next";
 
+import { STATUS_ICONS } from "#/lib/constants/status-icon.constants.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@tenon/contracts/schemas";
 
@@ -35,7 +32,10 @@ export function PasswordRequirements({ password, isPasswordSetup }: PasswordRequ
           )}
         >
           {isMet ? (
-            <RiCheckboxCircleFill aria-hidden="true" className="size-4 shrink-0 text-success" />
+            <STATUS_ICONS.success.filled
+              aria-hidden="true"
+              className="size-4 shrink-0 text-tn-success-fg"
+            />
           ) : (
             <RiCheckboxBlankCircleLine aria-hidden="true" className="size-4 shrink-0" />
           )}
@@ -46,7 +46,7 @@ export function PasswordRequirements({ password, isPasswordSetup }: PasswordRequ
       {isPasswordSetup && (
         // Only the server knows the initial password, so this rule has no live check.
         <li className="flex items-center gap-2 text-muted-foreground">
-          <RiInformationLine aria-hidden="true" className="size-4 shrink-0" />
+          <STATUS_ICONS.info.line aria-hidden="true" className="size-4 shrink-0" />
           {t("passwordRules.notInitialPassword")}
         </li>
       )}

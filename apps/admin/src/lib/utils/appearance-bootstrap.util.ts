@@ -5,9 +5,9 @@ import {
   SYSTEM_THEME_QUERY,
 } from "#/lib/constants/appearance.constants.ts";
 import { readAppearanceCache } from "#/lib/schemas/appearance-cache.schema.ts";
+import { deriveColorCore } from "#/lib/theme/utils/color-core.util.ts";
 import type { TenonConfig } from "#/lib/types/tenon-config.types.ts";
 
-import { deriveColorCore } from "./color-core.util.ts";
 import { getTenonConfigCss } from "./tenon-config-dom.util.ts";
 import { DEFAULT_TENON_CONFIG, deriveConfigColors } from "./tenon-config.util.ts";
 

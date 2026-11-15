@@ -5,7 +5,6 @@ import {
   RiCloseLine,
   RiRefreshLine,
   RiUpload2Line,
-  RiErrorWarningLine,
   RiTimeLine,
 } from "@remixicon/react";
 import type { DeepValue } from "@tanstack/react-form";
@@ -31,6 +30,7 @@ import {
   DialogFooter,
 } from "#/components/ui/dialog.tsx";
 import { Progress } from "#/components/ui/progress.tsx";
+import { STATUS_ICONS } from "#/lib/constants/status-icon.constants.ts";
 
 import { useTenonFormInteraction } from "../../hooks/use-tenon-form-scope.ts";
 import type { useUploadField } from "../../hooks/use-upload-field.ts";
@@ -270,7 +270,7 @@ export function TenonFormUpload({
               type="button"
               variant="outline"
               // Text-scale growth wraps the action within its field instead of spilling past the card.
-              className="h-auto min-h-(--form-control-height) max-w-full min-w-0 wrap-anywhere whitespace-normal pointer-coarse:min-h-[max(var(--spacing-touch),var(--form-control-height))]!"
+              className="h-auto min-h-(--form-control-height) max-w-full min-w-0 wrap-anywhere whitespace-normal pointer-coarse:min-h-[max(var(--spacing-tn-touch),var(--form-control-height))]!"
               disabled={disabled}
               data-action={pending.length ? undefined : ""}
               aria-invalid={controlProps?.["aria-invalid"] && !pending.length}
@@ -364,12 +364,12 @@ export function TenonFormUpload({
           </ul>
         )}
         {valueIssue && (
-          <p className="text-sm text-destructive">
+          <p className="text-sm text-tn-error-fg">
             {t(valueIssue === "duplicate" ? "form.upload.duplicates" : "form.upload.invalid")}
           </p>
         )}
         {rejections.length > 0 && (
-          <ul className="grid list-none gap-1 p-0 text-sm text-destructive">
+          <ul className="grid list-none gap-1 p-0 text-sm text-tn-error-fg">
             {rejections.map(({ file, reason }) => {
               const message = REJECTION_MESSAGES[reason];
               return (
@@ -419,7 +419,7 @@ export function TenonFormUpload({
               </div>
               {hasPreviewError ? (
                 <div className="grid justify-items-center gap-3 rounded-lg bg-muted p-5 text-center">
-                  <RiErrorWarningLine aria-hidden="true" />
+                  <STATUS_ICONS.error.line aria-hidden="true" />
                   <p>{t("form.upload.previewFailed")}</p>
                   <Button
                     type="button"
@@ -496,7 +496,7 @@ function PendingRow({
   }
   if (item.state === "failed") {
     state = "error";
-    Icon = RiErrorWarningLine;
+    Icon = STATUS_ICONS.error.line;
     description = t("form.upload.requestFailed");
     if (item.failure === "result") {
       description = t("form.upload.resultFailed");

@@ -989,7 +989,7 @@ export function TenonFormDatePicker<Model, Name extends DeepKeys<Model> & DateNa
           </div>
         )}
         {(config.issue || bounds.issue) && (
-          <p role="alert" className="px-2 text-sm text-destructive">
+          <p role="alert" className="px-2 text-sm text-tn-error-fg">
             {getMessage(config.issue ?? bounds.issue ?? "configuration")}
           </p>
         )}

@@ -66,7 +66,7 @@ it("types presentation options at the real accessor's row and value boundary", (
           type: "enum",
           options: {
             queued: { label: "common:lists.loading" },
-            ready: { label: "common:actions.done", tone: "positive" },
+            ready: { label: "common:actions.done", tone: "success" },
           },
         },
       },
@@ -83,7 +83,7 @@ it("types presentation options at the real accessor's row and value boundary", (
         valueType: {
           type: "boolean",
           options: {
-            true: { label: "common:actions.done", tone: "positive" },
+            true: { label: "common:actions.done", tone: "success" },
             false: { label: "common:actions.cancel" },
           },
         },

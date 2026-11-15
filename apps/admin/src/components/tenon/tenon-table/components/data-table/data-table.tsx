@@ -328,7 +328,7 @@ export function DataTable<Data extends { id: string }>({
             silent
             className="block h-full"
             indicator={
-              <span className="block h-full w-1/3 animate-navigation-progress bg-primary motion-reduce:w-full motion-reduce:animate-none" />
+              <span className="block h-full w-1/3 animate-tn-navigation-progress bg-primary motion-reduce:w-full motion-reduce:animate-none" />
             }
           />
         </div>
@@ -394,7 +394,7 @@ function SkeletonRows<Data extends { id: string }>({
   trailingDisplayColumnId,
 }: SkeletonRowsProps<Data>) {
   return (
-    <TableBody aria-hidden="true" className="animate-loading-reveal">
+    <TableBody aria-hidden="true" className="animate-tn-loading-reveal">
       {[0, 1, 2, 3, 4].map((row) => {
         const endIndex = columns.findIndex((column) => column.getIsPinned() === "end");
         const beforeEnd = endIndex < 0 ? columns.length : endIndex;

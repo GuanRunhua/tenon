@@ -87,7 +87,7 @@ export function NavHoverSurface() {
     <span
       ref={surfaceRef}
       aria-hidden="true"
-      className="pointer-events-none absolute top-0 left-0 -z-1 rounded-lg bg-sidebar-hover opacity-0 transition-opacity duration-200 ease-out data-shown:opacity-100 motion-reduce:transition-none forced-colors:hidden"
+      className="pointer-events-none absolute top-0 left-0 -z-1 rounded-lg bg-tn-sidebar-hover opacity-0 transition-opacity duration-200 ease-out data-shown:opacity-100 motion-reduce:transition-none forced-colors:hidden"
     />
   );
 }

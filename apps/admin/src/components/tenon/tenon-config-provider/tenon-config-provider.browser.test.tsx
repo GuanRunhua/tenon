@@ -162,8 +162,8 @@ it("commits configured font and gap before descendant layout measurements on mou
     useLayoutEffect(() => {
       const style = getComputedStyle(document.documentElement);
       measurements.push({
-        gap: style.getPropertyValue("--float-gap"),
-        font: style.getPropertyValue("--appearance-font"),
+        gap: style.getPropertyValue("--tn-float-gap"),
+        font: style.getPropertyValue("--tn-font-family"),
       });
     }, [config.tokens.floating.gapPx, config.tokens.typography.fontFamily]);
     return null;

@@ -241,7 +241,7 @@ function SignInPage() {
                           {signInOptions.data?.canResetPassword && (
                             <Link
                               to="/forgot-password"
-                              className="inline-flex items-center font-medium text-brand underline-offset-4 hover:underline pointer-coarse:min-h-11"
+                              className="inline-flex items-center font-medium text-tn-brand-solid underline-offset-4 hover:underline pointer-coarse:min-h-11"
                             >
                               {t("signIn.forgotPassword")}
                             </Link>

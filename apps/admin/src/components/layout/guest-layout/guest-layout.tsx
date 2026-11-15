@@ -14,7 +14,7 @@ import { BrandPanel } from "./components/brand-panel/brand-panel.tsx";
 // The form's phone offset includes 360px wide, so it uses 361px, as max-* excludes its value. It is
 // written in rem because Tailwind orders a px breakpoint before max-md, which would override it.
 const WORKSPACE_CLASS = cn(
-  "grid min-h-[min(760px,calc(100dvh-5rem))] w-full max-w-7xl grid-cols-[minmax(0,1fr)_minmax(0,1.85fr)] rounded-2xl bg-panel p-4 shadow-guest",
+  "grid min-h-[min(760px,calc(100dvh-5rem))] w-full max-w-7xl grid-cols-[minmax(0,1fr)_minmax(0,1.85fr)] rounded-2xl bg-tn-panel p-4 shadow-tn-guest",
   "max-lg:min-h-[calc(100dvh-3rem)] max-lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]",
   "max-md:block max-md:min-h-dvh max-md:rounded-none max-md:p-0 max-md:shadow-none",
 );
@@ -23,13 +23,13 @@ const WORKSPACE_CLASS = cn(
 export function GuestLayout() {
   const { t } = useTranslation();
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-canvas p-10 max-lg:p-6 max-md:items-start max-md:bg-panel max-md:p-0">
+    <div className="flex min-h-dvh items-center justify-center bg-tn-canvas p-10 max-lg:p-6 max-md:items-start max-md:bg-tn-panel max-md:p-0">
       <div className={WORKSPACE_CLASS}>
         <BrandPanel />
         <div className="flex min-w-0 flex-col">
           <header className="flex min-h-16 items-center justify-end px-4 py-2 max-md:justify-between max-md:gap-2 max-md:py-3">
             <div
-              className="hidden items-center gap-2 text-brand max-md:flex"
+              className="hidden items-center gap-2 text-tn-brand-solid max-md:flex"
               role="img"
               aria-label={t("brand.name")}
             >

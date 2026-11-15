@@ -1,14 +1,4 @@
-import {
-  RiAlertFill,
-  RiAlertLine,
-  RiCheckboxCircleFill,
-  RiCheckboxCircleLine,
-  RiCloseLine,
-  RiErrorWarningFill,
-  RiErrorWarningLine,
-  RiInformationFill,
-  RiInformationLine,
-} from "@remixicon/react";
+import { RiCloseLine } from "@remixicon/react";
 import type { RemixiconComponentType } from "@remixicon/react";
 import { useComposedRefs } from "motion/react";
 import { useLayoutEffect, useRef } from "react";
@@ -20,17 +10,12 @@ import { useTenonConfig } from "#/components/tenon/tenon-config-provider/hooks/u
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { REDUCED_MOTION_QUERY } from "#/lib/constants/appearance.constants.ts";
+import { STATUS_ICONS } from "#/lib/constants/status-icon.constants.ts";
+import type { StatusRole } from "#/lib/theme/theme.constants.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
 
-const ALERT_ICONS = {
-  success: { filled: RiCheckboxCircleFill, line: RiCheckboxCircleLine },
-  info: { filled: RiInformationFill, line: RiInformationLine },
-  warning: { filled: RiAlertFill, line: RiAlertLine },
-  error: { filled: RiErrorWarningFill, line: RiErrorWarningLine },
-};
-
 type TenonAlertProps = Omit<ComponentProps<"div">, "title" | "children" | "onClose"> & {
-  status?: "success" | "info" | "warning" | "error";
+  status?: StatusRole;
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
@@ -51,7 +36,6 @@ export function TenonAlert({
   onClose,
   className,
   role,
-  style,
   ref,
   ...props
 }: TenonAlertProps) {
@@ -78,15 +62,9 @@ export function TenonAlert({
       animations.forEach((animation) => animation?.cancel());
     };
   }, []);
-  const preset = ALERT_ICONS[status];
+  const preset = STATUS_ICONS[status];
   const PresetIcon = config.isIconFilled ? preset.filled : preset.line;
   const Icon = icon === undefined ? PresetIcon : icon;
-  const strength = config.isSurfaceEmphasized ? "emphasized" : "standard";
-  const token = `--status-${status}-${strength}`;
-  // Surface emphasis must not retint the selected title tier on custom seeds.
-  const titleColor = config.isTitleColored
-    ? `var(--status-${status}-emphasized-text)`
-    : "var(--foreground)";
   // Only a notice without details or actions keeps a regular-weight title.
   const isTitleOnly = description === undefined && actions === undefined;
 
@@ -161,12 +139,14 @@ export function TenonAlert({
       ref={mergedRef}
       role={role}
       data-status={status}
-      className={className}
-      style={{
-        backgroundColor: `var(${token}-surface)`,
-        borderColor: bordered ? `var(${token}-border)` : "transparent",
-        ...style,
-      }}
+      data-tone={status}
+      // The strong level changes the surface, border, icon and description, never the title's `fg`.
+      data-tone-level={config.isSurfaceEmphasized ? "strong" : undefined}
+      className={cn(
+        "bg-tn-tone-surface",
+        bordered ? "border-tn-tone-border" : "border-transparent",
+        className,
+      )}
     >
       <div
         className="grid gap-x-2"
@@ -178,22 +158,21 @@ export function TenonAlert({
           <Icon
             aria-hidden="true"
             // Centred on the title's 20px first line, which stays put when the title wraps.
-            className="col-start-1 size-4 translate-y-0.5 self-start"
-            style={{ color: `var(${token}-icon)` }}
+            className="col-start-1 size-4 translate-y-0.5 self-start text-tn-tone-icon"
           />
         )}
         <div className={cn("col-start-1 min-w-0 wrap-anywhere", Icon && "col-start-2")}>
           <AlertTitle
-            className={cn("font-normal", !isTitleOnly && "font-medium")}
-            style={{ color: titleColor }}
+            className={cn(
+              "font-normal",
+              !isTitleOnly && "font-medium",
+              config.isTitleColored ? "text-tn-tone-fg" : "text-foreground",
+            )}
           >
             {title}
           </AlertTitle>
           {description !== undefined && (
-            <AlertDescription
-              className="mt-1 text-wrap"
-              style={{ color: `var(${token}-description)` }}
-            >
+            <AlertDescription className="mt-1 text-wrap text-tn-tone-fg-muted">
               {description}
             </AlertDescription>
           )}

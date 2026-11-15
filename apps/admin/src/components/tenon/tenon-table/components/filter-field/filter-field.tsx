@@ -209,7 +209,7 @@ export function FilterField({
       <FormField label={label} required={false} invalid={isInvalid}>
         {control}
         {isInvalid && (
-          <span id={errorId} className="text-xs text-destructive">
+          <span id={errorId} className="text-xs text-tn-error-fg">
             {t("lists.invalidFilterValue")}
           </span>
         )}

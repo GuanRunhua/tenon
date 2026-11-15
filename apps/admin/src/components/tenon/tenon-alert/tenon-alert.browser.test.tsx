@@ -150,8 +150,8 @@ it("shows the standard tier border by default, keeps the box without it and titl
       <div className="grid w-80 gap-4">
         <TenonAlert status="error" title="Bordered" description="Details" />
         <TenonAlert status="error" title="Borderless" description="Details" bordered={false} />
-        <span data-probe="surface" style={{ color: "var(--status-error-standard-surface)" }} />
-        <span data-probe="border" style={{ color: "var(--status-error-standard-border)" }} />
+        <span data-probe="surface" style={{ color: "var(--tn-error-surface)" }} />
+        <span data-probe="border" style={{ color: "var(--tn-error-border)" }} />
         <span data-probe="foreground" style={{ color: "var(--foreground)" }} />
       </div>
     </TenonConfigProvider>,

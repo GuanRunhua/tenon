@@ -76,7 +76,7 @@ export function EditRecordExample({ formConfig }: { formConfig: OverlayDemoFormC
         </Button>
       </div>
       {savedName !== null && (
-        <p role="status" className="mt-3 text-sm text-success">
+        <p role="status" className="mt-3 text-sm text-tn-success-fg">
           {t("formDemo.overlayFields.edit.saved", { name: savedName })}
         </p>
       )}

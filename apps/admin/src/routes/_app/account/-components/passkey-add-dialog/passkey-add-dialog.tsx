@@ -1,4 +1,4 @@
-import { RiCheckboxCircleLine, RiLoader4Line } from "@remixicon/react";
+import { RiLoader4Line } from "@remixicon/react";
 import { revalidateLogic } from "@tanstack/react-form";
 import { cn } from "cn";
 import { useEffect, useRef, useState } from "react";
@@ -13,6 +13,7 @@ import { useGetPasskeys } from "#/lib/apis/account/get-passkeys.api.ts";
 import { useRenamePasskey } from "#/lib/apis/account/rename-passkey.api.ts";
 import { useAddPasskey } from "#/lib/apis/auth/add-passkey.api.ts";
 import { useConfirmPasskeyPassword } from "#/lib/apis/auth/confirm-passkey-password.api.ts";
+import { STATUS_ICONS } from "#/lib/constants/status-icon.constants.ts";
 import { isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { describeUserAgent } from "#/routes/_app/-utils/user-agent.util.ts";
 import { useReloadUnconfirmedFeedback } from "#/routes/_app/account/-hooks/use-reload-unconfirmed-feedback.tsx";
@@ -154,7 +155,10 @@ export function PasskeyAddDialog() {
           className={cn("outline-none", step.kind === "saved" && "inline-flex items-center gap-2")}
         >
           {step.kind === "saved" && (
-            <RiCheckboxCircleLine aria-hidden="true" className="size-5 shrink-0 text-success" />
+            <STATUS_ICONS.success.line
+              aria-hidden="true"
+              className="size-5 shrink-0 text-tn-success-fg"
+            />
           )}
           {t(titleKey)}
         </span>

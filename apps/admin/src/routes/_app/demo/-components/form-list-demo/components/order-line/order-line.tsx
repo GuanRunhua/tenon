@@ -169,7 +169,7 @@ export function OrderLine({
               data-line-action="remove"
               aria-label={t("formDemo.listFields.remove", { index: number })}
               disabled={isLocked}
-              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/20"
+              className="text-muted-foreground hover:bg-tn-error-surface hover:text-tn-error-fg"
               onClick={onRemove}
             >
               <RiDeleteBinLine aria-hidden="true" />

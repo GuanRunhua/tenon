@@ -3,8 +3,8 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import { getCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { getAppearanceSnapshot } from "#/lib/instances/appearance.instance.ts";
+import { deriveColorCore } from "#/lib/theme/utils/color-core.util.ts";
 import { applyAppearancePatch } from "#/lib/utils/appearance-patch.util.ts";
-import { deriveColorCore } from "#/lib/utils/color-core.util.ts";
 import {
   cleanupSettings,
   group,

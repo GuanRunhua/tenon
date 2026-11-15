@@ -50,11 +50,11 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 50%, transparent);
 }
 .tenon-slider[data-invalid] .tenon-slider-thumb {
-  border-color: var(--destructive);
+  border-color: var(--tn-error-solid);
 }
 .tenon-slider[data-invalid] .tenon-slider-thumb:has(input:focus-visible),
 .tenon-slider[data-invalid] .tenon-slider-thumb.is-dragging {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--destructive) 50%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tn-error-solid) 50%, transparent);
 }
 .tenon-slider-bubble {
   position: absolute;
@@ -65,7 +65,7 @@
   padding: 0.25rem 0.5rem;
   background: var(--foreground);
   color: var(--background);
-  box-shadow: 0 3px 8px var(--float-shadow-color);
+  box-shadow: 0 3px 8px var(--tn-float-shadow-color);
   font-size: 0.75rem;
   white-space: nowrap;
   pointer-events: none;
@@ -128,10 +128,10 @@
 }
 @media (pointer: coarse) {
   .tenon-slider-control {
-    min-height: var(--spacing-touch-fluid);
+    min-height: var(--spacing-tn-touch-fluid);
   }
   .tenon-slider-thumb::after {
-    inset: calc((100% - var(--spacing-touch-fluid)) / 2);
+    inset: calc((100% - var(--spacing-tn-touch-fluid)) / 2);
   }
 }
 @media (prefers-reduced-motion: reduce) {

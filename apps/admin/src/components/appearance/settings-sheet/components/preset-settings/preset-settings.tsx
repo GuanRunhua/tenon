@@ -6,10 +6,10 @@ import { Button } from "#/components/ui/button.tsx";
 import type { usePreferenceEditor } from "#/hooks/use-preference-editor.ts";
 import { usePreferences } from "#/hooks/use-preferences.ts";
 import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
-import { TENON_THEME_PRESETS } from "#/lib/constants/theme-profile.constants.ts";
 import { getAppearanceSnapshot } from "#/lib/instances/appearance.instance.ts";
+import { TENON_THEME_PRESETS } from "#/lib/theme/constants/theme-profile.constants.ts";
+import { deriveColorCore } from "#/lib/theme/utils/color-core.util.ts";
 import { getThemePresetPatch } from "#/lib/utils/appearance-patch.util.ts";
-import { deriveColorCore } from "#/lib/utils/color-core.util.ts";
 import { themePresetSchema } from "@tenon/contracts/schemas";
 import type { ThemePresetId } from "@tenon/contracts/schemas";
 
@@ -44,13 +44,7 @@ export function PresetSettings({ isReloadRequired, applyPreset }: PresetSettings
   const id = useId();
   const [pending, setPending] = useState<{ profile: ThemePresetId; action: "apply" | "reapply" }>();
   const config = useTenonConfig();
-  const { materials } = config.tokens;
-  const surfaces = {
-    light: Object.values(materials.light),
-    dark: Object.values(materials.dark),
-    lightPanel: materials.light.panel,
-    darkPanel: materials.dark.panel,
-  };
+  const surfaces = config.tokens.materials;
   const mode = config.themeMode;
   const roleColours = [
     DEFAULT_APPEARANCE.tokens.colors.info,
@@ -102,7 +96,7 @@ export function PresetSettings({ isReloadRequired, applyPreset }: PresetSettings
           return (
             <article
               key={profile}
-              className="settings-preset-card rounded-lg border px-3.5 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[current=true]:border-brand data-[current=true]:bg-brand-soft"
+              className="settings-preset-card rounded-lg border px-3.5 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[current=true]:border-tn-brand-solid data-[current=true]:bg-tn-brand-selected"
               data-current={isCurrent}
               aria-labelledby={nameId}
               tabIndex={-1}
@@ -130,7 +124,7 @@ export function PresetSettings({ isReloadRequired, applyPreset }: PresetSettings
                     {t(`settings.${action}`)}
                   </Button>
                 ) : (
-                  <span className="settings-preset-badge rounded-full bg-brand px-2 py-px text-xs font-medium whitespace-nowrap text-brand-foreground">
+                  <span className="settings-preset-badge rounded-full bg-tn-brand-solid px-2 py-px text-xs font-medium whitespace-nowrap text-tn-brand-on-solid">
                     {t("settings.current")}
                   </span>
                 )}

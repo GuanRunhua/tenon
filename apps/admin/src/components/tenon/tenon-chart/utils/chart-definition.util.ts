@@ -6,8 +6,11 @@ import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { tooltip } from "@tanstack/charts/tooltip";
 import { scaleUtc } from "d3-scale";
 
+import type { StatusRole } from "#/lib/theme/theme.constants.ts";
+
 export type TenonChartType = "line" | "area" | "bar" | "donut";
-export type TenonChartTone = "neutral" | "positive" | "warning" | "danger";
+// The tones a series can take: TenonValue's, except Info.
+export type TenonChartTone = Exclude<StatusRole, "info"> | "neutral";
 export type TenonChartSeries = { key: string; label: string; tone?: TenonChartTone };
 // One plotted value: a date (line, area) or a category key (bar), its number and its series label.
 // A null value is a missing observation, which breaks a line or an area.
@@ -22,9 +25,9 @@ export type ChartDatum = {
 // TenonValue's tones take their role colours; neutral reads as Quiet Grey.
 const TONE_COLORS = {
   neutral: "var(--muted-foreground)",
-  positive: "var(--success)",
-  warning: "var(--warning)",
-  danger: "var(--destructive)",
+  success: "var(--tn-success-solid)",
+  warning: "var(--tn-warning-solid)",
+  error: "var(--tn-error-solid)",
 } as const satisfies Record<TenonChartTone, string>;
 const CATEGORICAL_SLOTS = 5;
 

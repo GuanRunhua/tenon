@@ -44,7 +44,7 @@ export function SettingsRow({
       .join(" ") || undefined;
   return (
     <div className="settings-row" data-settings-row="" data-layout={layout}>
-      <div className="settings-row-line flex min-h-10 items-center justify-between gap-3 pointer-coarse:min-h-touch">
+      <div className="settings-row-line flex min-h-10 items-center justify-between gap-3 pointer-coarse:min-h-tn-touch">
         <div className="flex min-w-0 flex-1 items-center gap-1 text-sm wrap-anywhere">
           <span id={labelId} data-settings-label="">
             {label}
@@ -78,7 +78,7 @@ export function SettingsRow({
         <p
           id={errorId}
           role="alert"
-          className="settings-row-reason mt-0.5 mb-1.5 text-xs text-destructive"
+          className="settings-row-reason mt-0.5 mb-1.5 text-xs text-tn-error-fg"
         >
           {error}
         </p>

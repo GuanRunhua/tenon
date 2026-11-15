@@ -13,7 +13,7 @@ export function TenonSearchHighlight({ text }: TenonSearchHighlightProps) {
     segment.highlight ? (
       <mark
         key={segment.start}
-        className="rounded-[min(2px,var(--radius))] bg-brand-soft text-inherit forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none"
+        className="rounded-[min(2px,var(--radius))] bg-tn-brand-selected text-inherit forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none"
       >
         {segment.text}
       </mark>

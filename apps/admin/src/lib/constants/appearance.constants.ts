@@ -1,4 +1,4 @@
-import { deriveBrandColors } from "#/lib/utils/brand-color.util.ts";
+import { deriveBrandColors } from "#/lib/theme/utils/brand-color.util.ts";
 import { preferencesSchema, DEFAULT_BRAND_COLOR } from "@tenon/contracts/schemas";
 
 export const APPEARANCE_CACHE_KEY = "tenon.appearance";

@@ -120,9 +120,9 @@ export function AppSidebar() {
             // surface positions against the nav and sits beneath the menu in its stacking context.
             "relative isolate flex flex-col gap-5 px-2.75 pt-3 pb-4",
             // Spacing moves with the panel.
-            "transition-[padding,gap] duration-(--sidebar-move-duration) ease-panel motion-reduce:transition-none",
+            "transition-[padding,gap] duration-(--tn-duration-panel) ease-tn-panel motion-reduce:transition-none",
             // Desktop labels keep their final width throughout the expansion animation.
-            "md:min-w-[calc(var(--sidebar-width)-2*var(--float-gap)-2px)]",
+            "md:min-w-[calc(var(--sidebar-width)-2*var(--tn-float-gap)-2px)]",
             // The collapsed rail releases that width, tightens section spacing and centres its rows:
             // half of the rail's width less its 1px borders and a row.
             "icon-rail:min-w-0 icon-rail:gap-2.5 icon-rail:px-[calc((var(--sidebar-width-icon)-2px-2.5rem)/2)]",
@@ -160,10 +160,10 @@ export function SideTree({ sections, matchedIds, isFullTree = false }: SideTreeP
             // Rail groups use separators after the first section, fading with the panel's move. A
             // pseudo-element line takes no layout, so the rows below never jump by its width, and
             // the expanded sidebar draws none, in forced colours too.
-            "transition-[padding] duration-(--sidebar-move-duration) ease-panel motion-reduce:transition-none",
+            "transition-[padding] duration-(--tn-duration-panel) ease-tn-panel motion-reduce:transition-none",
             "not-first:before:absolute not-first:before:inset-x-0 not-first:before:top-0 not-first:before:h-px",
             "not-first:before:bg-border not-first:before:opacity-0 not-first:before:transition-opacity",
-            "not-first:before:duration-(--sidebar-move-duration) not-first:before:ease-panel motion-reduce:not-first:before:transition-none",
+            "not-first:before:duration-(--tn-duration-panel) not-first:before:ease-tn-panel motion-reduce:not-first:before:transition-none",
             "not-first:before:forced-color-adjust-none forced-colors:not-first:before:bg-[CanvasText]",
             "icon-rail:not-first:pt-2.5 icon-rail:not-first:before:opacity-100",
           )}
@@ -211,7 +211,7 @@ function DrawerHeader() {
   return (
     <div className="flex h-14 shrink-0 items-center justify-between gap-2 pr-2 pl-4.75">
       <span className="flex min-w-0 items-center gap-2.5">
-        <TenonMark className="size-6 shrink-0 text-brand" />
+        <TenonMark className="size-6 shrink-0 text-tn-brand-solid" />
         <span className="truncate text-base font-semibold tracking-tight">{t("brand.name")}</span>
       </span>
       <SheetClose
@@ -548,9 +548,7 @@ function useSettledRail(isRail: boolean) {
     if (isSettledRail === isRail) {
       return;
     }
-    const move = getComputedStyle(document.documentElement).getPropertyValue(
-      "--sidebar-move-duration",
-    );
+    const move = getComputedStyle(document.documentElement).getPropertyValue("--tn-duration-panel");
     const delay = matchMedia(REDUCED_MOTION_QUERY).matches ? 0 : Number.parseFloat(move);
     const timer = setTimeout(() => setIsSettledRail(isRail), delay);
     return () => clearTimeout(timer);
@@ -671,7 +669,7 @@ function CurrentMarker() {
         // A short leading bar supplies the selection's visible edge.
         "before:absolute before:top-1/2 before:left-1.25 before:h-4 before:w-0.75 before:-translate-y-1/2 before:rounded-full",
         // Preserve the bar when forced colours remove ordinary background fills.
-        "before:bg-brand before:forced-color-adjust-none forced-colors:before:bg-[Highlight]",
+        "before:bg-tn-brand-solid before:forced-color-adjust-none forced-colors:before:bg-[Highlight]",
         // Centre the bar against the rail's compact row padding.
         "icon-rail:before:left-0.5",
       )}

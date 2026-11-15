@@ -1,17 +1,11 @@
 import { Toast as ToastPrimitive } from "@base-ui/react/toast";
-import {
-  RiCloseLine,
-  RiCheckboxCircleLine,
-  RiInformationLine,
-  RiErrorWarningLine,
-  RiCloseCircleLine,
-  RiLoaderLine,
-} from "@remixicon/react";
+import { RiCloseLine, RiLoaderLine } from "@remixicon/react";
 import { cn } from "cn";
 import type * as React from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "#/components/ui/button.tsx";
+import { STATUS_ICONS } from "#/lib/constants/status-icon.constants.ts";
 
 const toast = ToastPrimitive.createToastManager();
 
@@ -139,20 +133,9 @@ function ToastClose({
 function ToastIcon({ type }: { type: string | undefined }) {
   let icon: React.ReactNode = null;
 
-  if (type === "success") {
-    icon = <RiCheckboxCircleLine aria-hidden="true" />;
-  }
-
-  if (type === "info") {
-    icon = <RiInformationLine aria-hidden="true" />;
-  }
-
-  if (type === "warning") {
-    icon = <RiErrorWarningLine aria-hidden="true" />;
-  }
-
-  if (type === "error") {
-    icon = <RiCloseCircleLine className="text-destructive" aria-hidden="true" />;
+  if (type === "success" || type === "info" || type === "warning" || type === "error") {
+    const StatusIcon = STATUS_ICONS[type].filled;
+    icon = <StatusIcon className="text-tn-tone-icon" aria-hidden="true" />;
   }
 
   if (type === "loading") {
@@ -177,7 +160,12 @@ function ToastList() {
   const { toasts } = ToastPrimitive.useToastManager();
 
   return toasts.map((toastItem) => (
-    <Toast key={toastItem.id} toast={toastItem}>
+    // A typed toast colours its icon through its own tone; a tone does not cross the portal.
+    <Toast
+      key={toastItem.id}
+      toast={toastItem}
+      data-tone={toastItem.type === "loading" ? undefined : toastItem.type}
+    >
       <ToastContent>
         <ToastIcon type={toastItem.type} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">

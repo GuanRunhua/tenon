@@ -1149,7 +1149,7 @@
       "targetName": "李四",
       "targetDetail": "用户 · lisi@example.test",
       "eventsTitle": "默认布局",
-      "eventsDescription": "按调用方给的顺序渲染，这里最新在前。时间跟在标题后，显示相对时间，悬停看完整时间；语气只有 TenonValue 的 neutral、positive、warning、danger。",
+      "eventsDescription": "按调用方给的顺序渲染，这里最新在前。时间跟在标题后，显示相对时间，悬停看完整时间；语气只有 TenonValue 的 neutral、success、warning、error。",
       "columnTitle": "时间列",
       "columnDescription": "time-column 模式把绝对日期时间放在单独一列。容器窄于 26rem 时收起，回到默认布局。",
       "containerWidth": "容器宽度",

@@ -51,7 +51,7 @@ export function EmailField({
         onBlur={onBlur}
       />
       {error && (
-        <Field.Error match className="text-sm text-destructive">
+        <Field.Error match className="text-sm text-tn-error-fg">
           {error}
         </Field.Error>
       )}

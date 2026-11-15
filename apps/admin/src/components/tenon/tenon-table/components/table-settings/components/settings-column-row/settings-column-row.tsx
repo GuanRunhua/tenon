@@ -87,7 +87,8 @@ export function SettingsColumnRow({
       className={cn(
         "group relative flex min-h-11 items-center gap-1 rounded-lg px-1",
         selected === id
-          ? "bg-brand-soft hover:bg-brand-soft forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight] forced-colors:outline-solid"
+          ? // The edge shows only for an achromatic brand, whose fill differs from hover by lightness.
+            "bg-tn-brand-selected inset-ring inset-ring-tn-brand-selected-edge hover:bg-tn-brand-selected forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight] forced-colors:outline-solid"
           : "hover:bg-muted/60",
         isDragging && "opacity-0",
         isKeyboardDragging && "outline-2 outline-ring",

@@ -282,7 +282,7 @@ export function TenonFormTimePicker<Model, Name extends DeepKeys<Model>>({
           onChange={changePart}
         />
         {bounds.issue && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-sm text-tn-error-fg">
             {getMessage(bounds.issue)}
           </p>
         )}

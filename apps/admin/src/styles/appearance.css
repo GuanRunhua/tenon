@@ -1,84 +1,9 @@
-/* Paired variables reach body portals; a local dark region selects the same profile's dark pair. */
-:root[data-tenon-config],
-[data-appearance-region="light"] {
-  --background: var(--theme-background-light);
-  --card: var(--theme-card-light);
-  --popover: var(--theme-popover-light);
-  --panel: var(--theme-panel-light);
-  --canvas: var(--theme-canvas-light);
-  --muted: var(--theme-muted-light);
-  --accent: var(--theme-accent-light);
-  --secondary: var(--theme-secondary-light);
-  --info: var(--info-light);
-  --success: var(--success-light);
-  --warning: var(--warning-light);
-  --destructive: var(--destructive-light);
-  --info-soft: color-mix(in srgb, var(--info) 8%, var(--panel));
-  --success-soft: color-mix(in srgb, var(--success) 10%, var(--panel));
-}
-:root[data-tenon-config].dark,
-[data-appearance-region="dark"] {
-  --background: var(--theme-background-dark);
-  --card: var(--theme-card-dark);
-  --popover: var(--theme-popover-dark);
-  --panel: var(--theme-panel-dark);
-  --canvas: var(--theme-canvas-dark);
-  --muted: var(--theme-muted-dark);
-  --accent: var(--theme-accent-dark);
-  --secondary: var(--theme-secondary-dark);
-  --brand: var(--brand-dark);
-  --brand-foreground: var(--brand-dark-foreground);
-  --info: var(--info-dark);
-  --success: var(--success-dark);
-  --warning: var(--warning-dark);
-  --destructive: var(--destructive-dark);
-  --info-soft: color-mix(in srgb, var(--info) 8%, var(--panel));
-  --success-soft: color-mix(in srgb, var(--success) 18%, var(--panel));
-}
+/* A local region's native controls follow its mode; theme.gen.css rebinds its tokens there. */
 [data-appearance-region="dark"] {
   color-scheme: dark;
-  --primary-hover: color-mix(in srgb, var(--brand) 90%, white);
-  --foreground: oklch(0.985 0 0);
-  --card-foreground: var(--foreground);
-  --popover-foreground: var(--foreground);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent-foreground: var(--foreground);
-  --secondary-foreground: var(--foreground);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --brand-soft: color-mix(in srgb, var(--brand) 18%, var(--panel));
-  --float-shadow-color: oklch(0 0 0 / 0.32);
 }
 [data-appearance-region="light"] {
   color-scheme: light;
-  --brand: var(--brand-light);
-  --brand-foreground: var(--brand-light-foreground);
-  --primary-hover: color-mix(in srgb, var(--brand) 90%, black);
-  --foreground: oklch(0.145 0 0);
-  --card-foreground: var(--foreground);
-  --popover-foreground: var(--foreground);
-  --muted-foreground: oklch(0.52 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --brand-soft: color-mix(in srgb, var(--brand) 10%, var(--panel));
-  --float-shadow-color: oklch(0.3 0.06 262 / 0.08);
-}
-/* Inherited aliases have already resolved on their owner; rebind them at the local region. */
-[data-appearance-region] {
-  --primary: var(--brand);
-  --primary-foreground: var(--brand-foreground);
-  --ring: var(--brand);
-  --sidebar: var(--panel);
-  --sidebar-foreground: var(--foreground);
-  --sidebar-primary: var(--brand);
-  --sidebar-primary-foreground: var(--brand-foreground);
-  --sidebar-accent: var(--accent);
-  --sidebar-accent-foreground: var(--accent-foreground);
-  --sidebar-border: var(--border);
-  --sidebar-ring: var(--ring);
-  --float-shadow: 0 8px 28px var(--float-shadow-color);
 }
 :root[data-grayscale="true"] {
   filter: grayscale(1);
@@ -99,7 +24,7 @@
 /* Finite resolved recipes preserve primitive/caller defaults when no override is selected. */
 :root[data-floating-elevation="outline"],
 :root[data-floating-elevation="outline"] [data-appearance-region] {
-  --float-shadow: inset 0 0 0 1px var(--border);
+  --tn-float-shadow: inset 0 0 0 1px var(--border);
 }
 :root[data-chrome-rounding="square"]
   :is([data-slot="sidebar-wrapper"] > header, [data-slot="sidebar-inner"], .page-tabs) {
@@ -123,10 +48,10 @@
 :root[data-table-elevation="outlined-raised"] [data-slot="table-card"] {
   box-shadow:
     inset 0 0 0 1px var(--border),
-    0 2px 10px var(--float-shadow-color);
+    0 2px 10px var(--tn-float-shadow-color);
 }
 :root[data-toolbar-surface="panel"] [data-slot="table-toolbar"] {
-  background: var(--panel);
+  background: var(--tn-panel);
 }
 :root[data-toolbar-divider="true"] [data-slot="table-toolbar"] {
   border-bottom: 1px solid var(--border);
@@ -142,11 +67,11 @@
   gap: 0;
 }
 :root[data-dialog-radius="true"] [data-slot="dialog-content"] {
-  border-radius: var(--config-dialog-radius);
+  border-radius: var(--tn-dialog-radius);
 }
 :root[data-dialog-elevation="bordered-raised"] [data-slot="dialog-content"] {
   border: 1px solid var(--border);
-  box-shadow: 0 12px 32px var(--float-shadow-color);
+  box-shadow: 0 12px 32px var(--tn-float-shadow-color);
 }
 :root[data-dialog-density="compact"] [data-slot="dialog-header"] {
   padding: 0.75rem 1.5rem;
@@ -157,7 +82,7 @@
   border-bottom: 1px solid var(--border);
 }
 :root[data-dialog-header-surface="panel"] [data-slot="dialog-header"] {
-  background: var(--panel);
+  background: var(--tn-panel);
 }
 /* The business body is the explicit dialog-body slot; a Tenon form inside it keeps its own parts. */
 :root[data-dialog-body-padding="section"] [data-slot="dialog-content"] [data-slot="dialog-body"] {
@@ -176,7 +101,7 @@
 :root[data-dialog-variant="sectioned"] [data-slot="dialog-footer"] {
   margin: 0;
   padding: 0.75rem 1.5rem;
-  border-radius: 0 0 var(--config-dialog-radius) var(--config-dialog-radius);
+  border-radius: 0 0 var(--tn-dialog-radius) var(--tn-dialog-radius);
 }
 :root[data-dialog-footer-surface="card"] [data-slot="dialog-footer"] {
   background: var(--card);
@@ -190,16 +115,16 @@
   flex: 1;
   margin: 0;
   border-radius: 0;
-  min-height: max(3rem, var(--spacing-touch));
+  min-height: max(3rem, var(--spacing-tn-touch));
 }
 :root[data-menu-custom="true"]
   :is([data-slot="dropdown-menu-content"], [data-slot="context-menu-content"]) {
-  padding: var(--config-menu-padding);
-  border-radius: var(--config-menu-radius);
+  padding: var(--tn-menu-padding);
+  border-radius: var(--tn-menu-radius);
 }
 :root[data-tenon-config] .page-heading {
-  font-weight: var(--config-heading-weight);
-  letter-spacing: var(--config-heading-spacing);
+  font-weight: var(--tn-heading-weight);
+  letter-spacing: var(--tn-heading-spacing);
 }
 /* Static references keep Tailwind emitting each finite size's theme variables. */
 :root[data-heading-size="2xl"] .page-heading {
@@ -213,92 +138,4 @@
 :root[data-tenon-config] .page-heading[data-heading-han],
 :root[data-tenon-config]:lang(zh-CN) .page-heading {
   letter-spacing: 0;
-}
-
-/* Rebind paired feedback tiers where a root or local region selects its mode. */
-:root,
-[data-appearance-region="light"] {
-  --status-info-standard-surface: var(--status-info-standard-surface-light);
-  --status-info-standard-border: var(--status-info-standard-border-light);
-  --status-info-standard-icon: var(--status-info-standard-icon-light);
-  --status-info-standard-text: var(--status-info-standard-text-light);
-  --status-info-standard-description: var(--status-info-standard-description-light);
-  --status-info-emphasized-surface: var(--status-info-emphasized-surface-light);
-  --status-info-emphasized-border: var(--status-info-emphasized-border-light);
-  --status-info-emphasized-icon: var(--status-info-emphasized-icon-light);
-  --status-info-emphasized-text: var(--status-info-emphasized-text-light);
-  --status-info-emphasized-description: var(--status-info-emphasized-description-light);
-  --status-success-standard-surface: var(--status-success-standard-surface-light);
-  --status-success-standard-border: var(--status-success-standard-border-light);
-  --status-success-standard-icon: var(--status-success-standard-icon-light);
-  --status-success-standard-text: var(--status-success-standard-text-light);
-  --status-success-standard-description: var(--status-success-standard-description-light);
-  --status-success-emphasized-surface: var(--status-success-emphasized-surface-light);
-  --status-success-emphasized-border: var(--status-success-emphasized-border-light);
-  --status-success-emphasized-icon: var(--status-success-emphasized-icon-light);
-  --status-success-emphasized-text: var(--status-success-emphasized-text-light);
-  --status-success-emphasized-description: var(--status-success-emphasized-description-light);
-  --status-warning-standard-surface: var(--status-warning-standard-surface-light);
-  --status-warning-standard-border: var(--status-warning-standard-border-light);
-  --status-warning-standard-icon: var(--status-warning-standard-icon-light);
-  --status-warning-standard-text: var(--status-warning-standard-text-light);
-  --status-warning-standard-description: var(--status-warning-standard-description-light);
-  --status-warning-emphasized-surface: var(--status-warning-emphasized-surface-light);
-  --status-warning-emphasized-border: var(--status-warning-emphasized-border-light);
-  --status-warning-emphasized-icon: var(--status-warning-emphasized-icon-light);
-  --status-warning-emphasized-text: var(--status-warning-emphasized-text-light);
-  --status-warning-emphasized-description: var(--status-warning-emphasized-description-light);
-  --status-error-standard-surface: var(--status-error-standard-surface-light);
-  --status-error-standard-border: var(--status-error-standard-border-light);
-  --status-error-standard-icon: var(--status-error-standard-icon-light);
-  --status-error-standard-text: var(--status-error-standard-text-light);
-  --status-error-standard-description: var(--status-error-standard-description-light);
-  --status-error-emphasized-surface: var(--status-error-emphasized-surface-light);
-  --status-error-emphasized-border: var(--status-error-emphasized-border-light);
-  --status-error-emphasized-icon: var(--status-error-emphasized-icon-light);
-  --status-error-emphasized-text: var(--status-error-emphasized-text-light);
-  --status-error-emphasized-description: var(--status-error-emphasized-description-light);
-}
-:root.dark,
-[data-appearance-region="dark"] {
-  --status-info-standard-surface: var(--status-info-standard-surface-dark);
-  --status-info-standard-border: var(--status-info-standard-border-dark);
-  --status-info-standard-icon: var(--status-info-standard-icon-dark);
-  --status-info-standard-text: var(--status-info-standard-text-dark);
-  --status-info-standard-description: var(--status-info-standard-description-dark);
-  --status-info-emphasized-surface: var(--status-info-emphasized-surface-dark);
-  --status-info-emphasized-border: var(--status-info-emphasized-border-dark);
-  --status-info-emphasized-icon: var(--status-info-emphasized-icon-dark);
-  --status-info-emphasized-text: var(--status-info-emphasized-text-dark);
-  --status-info-emphasized-description: var(--status-info-emphasized-description-dark);
-  --status-success-standard-surface: var(--status-success-standard-surface-dark);
-  --status-success-standard-border: var(--status-success-standard-border-dark);
-  --status-success-standard-icon: var(--status-success-standard-icon-dark);
-  --status-success-standard-text: var(--status-success-standard-text-dark);
-  --status-success-standard-description: var(--status-success-standard-description-dark);
-  --status-success-emphasized-surface: var(--status-success-emphasized-surface-dark);
-  --status-success-emphasized-border: var(--status-success-emphasized-border-dark);
-  --status-success-emphasized-icon: var(--status-success-emphasized-icon-dark);
-  --status-success-emphasized-text: var(--status-success-emphasized-text-dark);
-  --status-success-emphasized-description: var(--status-success-emphasized-description-dark);
-  --status-warning-standard-surface: var(--status-warning-standard-surface-dark);
-  --status-warning-standard-border: var(--status-warning-standard-border-dark);
-  --status-warning-standard-icon: var(--status-warning-standard-icon-dark);
-  --status-warning-standard-text: var(--status-warning-standard-text-dark);
-  --status-warning-standard-description: var(--status-warning-standard-description-dark);
-  --status-warning-emphasized-surface: var(--status-warning-emphasized-surface-dark);
-  --status-warning-emphasized-border: var(--status-warning-emphasized-border-dark);
-  --status-warning-emphasized-icon: var(--status-warning-emphasized-icon-dark);
-  --status-warning-emphasized-text: var(--status-warning-emphasized-text-dark);
-  --status-warning-emphasized-description: var(--status-warning-emphasized-description-dark);
-  --status-error-standard-surface: var(--status-error-standard-surface-dark);
-  --status-error-standard-border: var(--status-error-standard-border-dark);
-  --status-error-standard-icon: var(--status-error-standard-icon-dark);
-  --status-error-standard-text: var(--status-error-standard-text-dark);
-  --status-error-standard-description: var(--status-error-standard-description-dark);
-  --status-error-emphasized-surface: var(--status-error-emphasized-surface-dark);
-  --status-error-emphasized-border: var(--status-error-emphasized-border-dark);
-  --status-error-emphasized-icon: var(--status-error-emphasized-icon-dark);
-  --status-error-emphasized-text: var(--status-error-emphasized-text-dark);
-  --status-error-emphasized-description: var(--status-error-emphasized-description-dark);
 }

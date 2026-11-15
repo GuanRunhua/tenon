@@ -1,4 +1,4 @@
-import { RiBarChartBoxLine, RiErrorWarningLine } from "@remixicon/react";
+import { RiBarChartBoxLine } from "@remixicon/react";
 import { Chart } from "@tanstack/charts/react";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
@@ -21,6 +21,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "#/components/ui/empty.tsx";
+import { STATUS_ICONS } from "#/lib/constants/status-icon.constants.ts";
 import { tenonConfigSchema } from "#/lib/schemas/tenon-config.schema.ts";
 
 import { ChartSkeleton } from "./components/chart-skeleton/chart-skeleton.tsx";
@@ -210,7 +211,7 @@ export function TenonChart<Row extends { series: string }>({
           <EmptyHeader>
             <EmptyMedia>
               {hasError ? (
-                <RiErrorWarningLine aria-hidden="true" />
+                <STATUS_ICONS.error.line aria-hidden="true" />
               ) : (
                 <RiBarChartBoxLine aria-hidden="true" />
               )}

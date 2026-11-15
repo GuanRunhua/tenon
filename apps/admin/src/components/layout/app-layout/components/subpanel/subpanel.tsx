@@ -133,7 +133,7 @@ export function Subpanel() {
           side="right"
           align="start"
           sideOffset={floatGap}
-          className="z-30"
+          className="z-(--tn-z-subpanel)"
           collisionPadding={floatGap}
         >
           <Popover.Popup

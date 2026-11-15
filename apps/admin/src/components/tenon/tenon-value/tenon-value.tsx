@@ -8,6 +8,7 @@ import { TenonCopyButton } from "#/components/tenon/tenon-copy-button/tenon-copy
 import { TenonSearchHighlight } from "#/components/tenon/tenon-search-highlight/tenon-search-highlight.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { useMinuteTime } from "#/hooks/use-minute-time.ts";
+import { STATUS_ICONS } from "#/lib/constants/status-icon.constants.ts";
 
 import type { EnumOptions, TenonValueType } from "./types/tenon-value.types.ts";
 import { formatRelativeTime } from "./utils/relative-time.util.ts";
@@ -37,14 +38,14 @@ type TenonValueProps<TData> = {
   | { copyable: true; label: string }
 );
 
-// Status badges sit on the opaque standard status surface, which resolves per mode, in their strong
-// role colour.
-const TONE_CLASSES = {
-  neutral: undefined,
-  info: "bg-status-info-standard-surface text-info",
-  positive: "bg-status-success-standard-surface text-success",
-  warning: "bg-status-warning-standard-surface text-warning",
-  danger: "bg-status-error-standard-surface text-destructive",
+// Each tone's Badge variant and the icon a coloured option shows without its own, so colour never
+// carries the meaning alone; neutral stays the plain secondary badge.
+const TONE_BADGES = {
+  neutral: { variant: "secondary", icon: undefined },
+  info: { variant: "info", icon: STATUS_ICONS.info.line },
+  success: { variant: "success", icon: STATUS_ICONS.success.line },
+  warning: { variant: "warning", icon: STATUS_ICONS.warning.line },
+  error: { variant: "destructive", icon: STATUS_ICONS.error.line },
 } as const;
 
 // Structured unreadable values remain readable raw JSON rather than Object's lossy default label.
@@ -65,12 +66,10 @@ function OptionBadge({
   option: EnumOptions<string>[string] | undefined;
   children: ReactNode;
 }) {
-  const Icon = option?.icon;
+  const tone = TONE_BADGES[option?.tone ?? "neutral"];
+  const Icon = option?.icon ?? tone.icon;
   return (
-    <Badge
-      variant="secondary"
-      className={cn("rounded-[min(6px,var(--radius))]", TONE_CLASSES[option?.tone ?? "neutral"])}
-    >
+    <Badge variant={tone.variant} className="rounded-[min(6px,var(--radius))]">
       {Icon && <Icon className="size-3" aria-hidden="true" />}
       {children}
     </Badge>

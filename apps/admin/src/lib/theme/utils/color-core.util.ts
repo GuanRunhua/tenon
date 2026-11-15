@@ -1,17 +1,16 @@
-type Color = readonly [number, number, number];
-export type ColorSurfaces = {
-  light: readonly Color[];
-  dark: readonly Color[];
-  lightPanel: Color;
-  darkPanel: Color;
-};
+import type { Materials } from "#/lib/theme/types/theme-profile.types.ts";
+
+type SeparatedSlots = Record<"solid" | "fg" | "icon" | "icon-strong", string>;
 type ColorOptions = {
-  surfaces?: ColorSurfaces;
+  surfaces?: { light: Materials; dark: Materials };
   isGrayscaleEnabled?: boolean;
   isNeutralInverted?: boolean;
   isRecommendationEnabled?: boolean;
   tintAlpha?: { light: number; dark: number };
   statusRole?: "error" | "success";
+  // The other role's slots this role's text and icons keep apart from: warning for error, then
+  // that error for warning (Q38, Q43).
+  separateFrom?: { light: SeparatedSlots; dark: SeparatedSlots };
 };
 
 // Self-contained colour math is serialized into the first-paint script and reused by runtime.
@@ -102,20 +101,30 @@ export function deriveColorCore(hex: string, options: ColorOptions = {}) {
     return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
   }
 
-  // These surfaces mirror styles/foundation.css; a regression test reads that stylesheet to
-  // detect drift.
-  const LIGHT_SURFACES: readonly Color[] = [
-    [1, 0, 0],
-    [0.972, 0.004, 262],
-    [0.97, 0, 0],
-  ];
-  const DARK_SURFACES: readonly Color[] = [
-    [0.145, 0, 0],
-    [0.205, 0, 0],
-    [0.185, 0.003, 262],
-    [0.115, 0.004, 262],
-    [0.269, 0, 0],
-  ];
+  // These materials mirror the defaults in theme-defaults.gen.css; a regression test reads that
+  // stylesheet to detect drift.
+  const surfaces: { light: Materials; dark: Materials } = options.surfaces ?? {
+    light: {
+      background: [1, 0, 0],
+      card: [1, 0, 0],
+      popover: [1, 0, 0],
+      panel: [1, 0, 0],
+      canvas: [0.972, 0.004, 262],
+      muted: [0.97, 0, 0],
+      accent: [0.97, 0, 0],
+      secondary: [0.97, 0, 0],
+    },
+    dark: {
+      background: [0.145, 0, 0],
+      card: [0.205, 0, 0],
+      popover: [0.205, 0, 0],
+      panel: [0.185, 0.003, 262],
+      canvas: [0.115, 0.004, 262],
+      muted: [0.269, 0, 0],
+      accent: [0.269, 0, 0],
+      secondary: [0.269, 0, 0],
+    },
+  };
 
   // Alpha blending happens in gamma-encoded sRGB before WCAG linearization.
   function mixSurface(brand: Color, panel: Color, alpha: number): Color {
@@ -135,20 +144,13 @@ export function deriveColorCore(hex: string, options: ColorOptions = {}) {
   function passesContrast(brand: Color, foreground: Color, isDark: boolean) {
     const rgb = toLinearRgb(brand);
     const rasterBrand = quantizeLinearRgb(rgb);
-    const surfaces = (
-      isDark
-        ? (options.surfaces?.dark ?? DARK_SURFACES)
-        : (options.surfaces?.light ?? LIGHT_SURFACES)
-    ).map(toLinearRgb);
-    const panel = toLinearRgb(
-      isDark
-        ? (options.surfaces?.darkPanel ?? [0.185, 0.003, 262])
-        : (options.surfaces?.lightPanel ?? [1, 0, 0]),
-    );
+    const materials = isDark ? surfaces.dark : surfaces.light;
+    const linearSurfaces = Object.values(materials).map(toLinearRgb);
+    const panel = toLinearRgb(materials.panel);
     const alpha = isDark ? (options.tintAlpha?.dark ?? 0.18) : (options.tintAlpha?.light ?? 0.1);
     const backgrounds = [
-      ...surfaces,
-      ...surfaces.map((surface) => mixSurface(rgb, surface, alpha)),
+      ...linearSurfaces,
+      ...linearSurfaces.map((surface) => mixSurface(rgb, surface, alpha)),
       toLinearRgb(foreground),
       // CSS mixes high-precision colours before rasterization; the public hex pair can also be mixed.
       mixSurface(rgb, panel, alpha),
@@ -242,6 +244,53 @@ export function deriveColorCore(hex: string, options: ColorOptions = {}) {
   const actual = { light: toHex(light), dark: toHex(dark) };
   const recommended = toHex(fitGamut(sourceLight, sourceChroma, hue));
 
+  // The page text colour; a regression test keeps this mirror on the generated --foreground token.
+  function getForeground(isDark: boolean): Color {
+    return [isDark ? 0.985 : 0.145, 0, 0];
+  }
+
+  // Check the actual filter's gamma-encoded grayscale as well as CSS and raster colours. The left
+  // colour is the ink: darker in light mode, lighter in dark mode.
+  function getReadableContrast(left: Color, right: Color, isDark: boolean) {
+    const rgb = toLinearRgb(left);
+    const background = toLinearRgb(right);
+    const raster = quantizeLinearRgb(rgb, isDark ? "floor" : "ceil");
+    const rasterBackground = quantizeLinearRgb(background, isDark ? "ceil" : "floor");
+    const measured = Math.min(getContrast(rgb, background), getContrast(raster, rasterBackground));
+    if (!options.isGrayscaleEnabled) {
+      return measured;
+    }
+    const gray = (color: Color, rounding: "floor" | "ceil"): Color => {
+      const gamma =
+        0.2126 * toGamma(color[0]) + 0.7152 * toGamma(color[1]) + 0.0722 * toGamma(color[2]);
+      const channel = toLinear(Math[rounding](gamma * 255) / 255);
+      return [channel, channel, channel];
+    };
+    return Math.min(
+      measured,
+      getContrast(
+        gray(raster, isDark ? "floor" : "ceil"),
+        gray(rasterBackground, isDark ? "ceil" : "floor"),
+      ),
+    );
+  }
+
+  // OKLab distance, the measure of the selected fill's and the error/warning separation floors.
+  function getDistance([leftL, leftC, leftH]: Color, [rightL, rightC, rightH]: Color) {
+    const radians = Math.PI / 180;
+    return Math.hypot(
+      leftL - rightL,
+      leftC * Math.cos(leftH * radians) - rightC * Math.cos(rightH * radians),
+      leftC * Math.sin(leftH * radians) - rightC * Math.sin(rightH * radians),
+    );
+  }
+
+  // Read back a colour this solver serialized with toCss.
+  function readCss(css: string): Color {
+    const [lightness = 0, chroma = 0, angle = 0] = css.slice(6, -1).split(" ").map(Number);
+    return [lightness, chroma, angle];
+  }
+
   // Shared feedback tiers opt in without changing the legacy strong/soft palette.
   function deriveStatusTier(isDark: boolean, isEmphasized: boolean) {
     const standardLevel = {
@@ -295,10 +344,11 @@ export function deriveColorCore(hex: string, options: ColorOptions = {}) {
       0,
       0,
     ];
-    const foreground: Color = [isDark ? 0.985 : 0.145, 0, 0];
+    const foreground = getForeground(isDark);
+    const materials = isDark ? surfaces.dark : surfaces.light;
     // A standard tone below the red and orange gamut cusp keeps their chroma apart in dark mode.
     const tone = fitGamut(isEmphasized ? 0.8 : 0.72, sourceChroma, surfaceHue);
-    const panel = options.surfaces?.darkPanel ?? [0.185, 0.003, 262];
+    const panel = surfaces.dark.panel;
     const mix = (amount: number) => {
       const angle = (color: Color) => (color[2] * Math.PI) / 180;
       const a =
@@ -320,34 +370,7 @@ export function deriveColorCore(hex: string, options: ColorOptions = {}) {
           Math.min(sourceChroma * level.borderChroma, level.borderCap),
           surfaceHue,
         );
-
-    // Check the actual filter's gamma-encoded grayscale as well as CSS and raster colours.
-    const contrast = (left: Color, right: Color) => {
-      const rgb = toLinearRgb(left);
-      const background = toLinearRgb(right);
-      const raster = quantizeLinearRgb(rgb, isDark ? "floor" : "ceil");
-      const rasterBackground = quantizeLinearRgb(background, isDark ? "ceil" : "floor");
-      const measured = Math.min(
-        getContrast(rgb, background),
-        getContrast(raster, rasterBackground),
-      );
-      if (!options.isGrayscaleEnabled) {
-        return measured;
-      }
-      const gray = (color: Color, rounding: "floor" | "ceil"): Color => {
-        const gamma =
-          0.2126 * toGamma(color[0]) + 0.7152 * toGamma(color[1]) + 0.0722 * toGamma(color[2]);
-        const channel = toLinear(Math[rounding](gamma * 255) / 255);
-        return [channel, channel, channel];
-      };
-      return Math.min(
-        measured,
-        getContrast(
-          gray(raster, isDark ? "floor" : "ceil"),
-          gray(rasterBackground, isDark ? "ceil" : "floor"),
-        ),
-      );
-    };
+    const contrast = (left: Color, right: Color) => getReadableContrast(left, right, isDark);
     for (
       let index = 0;
       index < 200 && (contrast(description, surface) < 4.6 || contrast(foreground, surface) < 4.6);
@@ -371,21 +394,162 @@ export function deriveColorCore(hex: string, options: ColorOptions = {}) {
         hue,
       );
     }
-    for (let index = 0; index < 200 && contrast(text, surface) < 4.6; index++) {
+    // Text also reads as coloured text on the page and on cards.
+    for (
+      let index = 0;
+      index < 200 &&
+      (contrast(text, surface) < 4.6 ||
+        contrast(text, materials.background) < 4.5 ||
+        contrast(text, materials.card) < 4.5);
+      index++
+    ) {
       text = fitGamut(
         isDark ? Math.min(0.99, text[0] + 0.005) : Math.max(0.1, text[0] - 0.005),
         accentChroma,
         hue,
       );
     }
+    return { surface, border, icon, text, description };
+  }
+
+  // Hover and press shift lightness away from the page, or toward it for a solid near the far end
+  // (Q41); chroma yields at the gamut edge (Q39), and on-solid keeps 4.5:1 or the solid stays.
+  function deriveSolidState(solid: Color, onSolid: Color, isDark: boolean, level: 1 | 2) {
+    const step = (isDark ? 0.03 : 0.05) * level;
+    const away = isDark ? 1 : -1;
+    const isNearEnd = isDark ? solid[0] > 0.9 : solid[0] < 0.3;
+    for (const direction of isNearEnd ? [-away, away] : [away, -away]) {
+      const lightness = solid[0] + direction * step;
+      if (lightness >= 0.02 && lightness <= 0.98) {
+        const state = fitGamut(lightness, solid[1], solid[2]);
+        if (getReadableContrast(state, onSolid, isDark) >= 4.5) {
+          return state;
+        }
+      }
+    }
+    return solid;
+  }
+
+  // The selection fill (Q37, Q44): the solid's hue at a chroma floor, at the lightness nearest the
+  // standard surface that stays ΔE 0.04 from the hover fill and the panel and keeps page text, the
+  // solid and fg at 4.5:1; the chroma rises to 0.06 when no lightness passes.
+  function deriveSelected(isDark: boolean, solid: Color, surface: Color, fg: Color) {
+    const { muted, panel } = isDark ? surfaces.dark : surfaces.light;
+    const inks = [getForeground(isDark), solid, fg];
+    const cap = solid[1] < 0.02 ? 0 : 0.06;
+    const floor = Math.min(Math.max(surface[1], solid[1] * 0.25), cap);
+    // A 0.002 lightness grid, nearest the surface first; ties keep the lower lightness.
+    const lightnesses = Array.from({ length: 448 }, (_, index) => 0.1 + index * 0.002).sort(
+      (left, right) => Math.abs(left - surface[0]) - Math.abs(right - surface[0]),
+    );
+    for (let step = 0; floor + step * 0.004 <= cap + 1e-9; step++) {
+      for (const lightness of lightnesses) {
+        const fill = fitGamut(lightness, floor + step * 0.004, solid[2]);
+        if (
+          getDistance(fill, muted) >= 0.04 &&
+          getDistance(fill, panel) >= 0.04 &&
+          inks.every((ink) => getReadableContrast(ink, fill, isDark) >= 4.5)
+        ) {
+          return fill;
+        }
+      }
+    }
+    return fitGamut(surface[0], floor, solid[2]);
+  }
+
+  // Error/warning separation (Q38, Q43): widen the OKLab gap to the other role's colour by chroma,
+  // then hue (error toward red, warning toward yellow, at most 8°), then lightness away from it,
+  // each step only while it widens the gap and the colour stays readable.
+  function separateSlot(
+    color: Color,
+    other: Color,
+    target: number,
+    isReadable: (candidate: Color) => boolean,
+  ) {
+    let current = color;
+    const apply = (move: (from: Color, index: number) => Color | undefined) => {
+      for (let index = 0; index < 40 && getDistance(current, other) < target; index++) {
+        const next = move(current, index);
+        if (!next || getDistance(next, other) <= getDistance(current, other) || !isReadable(next)) {
+          return;
+        }
+        current = next;
+      }
+    };
+    apply((from) => fitGamut(from[0], from[1] + 0.004, from[2]));
+    const turn = options.statusRole === "error" ? -1 : 1;
+    const chroma = current[1];
+    apply((from, index) =>
+      index < 8 ? fitGamut(from[0], chroma, (from[2] + turn + 360) % 360) : undefined,
+    );
+    const lift = color[0] <= other[0] ? -0.004 : 0.004;
+    apply((from) => fitGamut(from[0] + lift, from[1], from[2]));
+    return current;
+  }
+
+  // One mode's public slots: the solid and its states, two surface levels with their text and
+  // icons, and the selection fill.
+  function deriveRoleSlots(isDark: boolean) {
+    const standard = deriveStatusTier(isDark, false);
+    const strong = deriveStatusTier(isDark, true);
+    const solid = isDark ? dark : light;
+    const onSolid = isDark ? darkForeground : lightForeground;
+    const materials = isDark ? surfaces.dark : surfaces.light;
+    const readsAt = (floor: number, backgrounds: readonly Color[]) => (candidate: Color) =>
+      backgrounds.every(
+        (background) => getReadableContrast(candidate, background, isDark) >= floor,
+      );
+    let fg = strong.text;
+    let icon = standard.icon;
+    let iconStrong = strong.icon;
+    const other = options.separateFrom?.[isDark ? "dark" : "light"];
+    if (other) {
+      const target = Math.max(0.1, getDistance(solid, readCss(other.solid)));
+      const isPageReadable = readsAt(4.5, [materials.background, materials.card]);
+      const isFgReadable = readsAt(4.6, [standard.surface, strong.surface]);
+      fg = separateSlot(
+        fg,
+        readCss(other.fg),
+        target,
+        (candidate) => isFgReadable(candidate) && isPageReadable(candidate),
+      );
+      icon = separateSlot(
+        icon,
+        readCss(other.icon),
+        target,
+        readsAt(3.1, [standard.surface, materials.popover]),
+      );
+      iconStrong = separateSlot(
+        iconStrong,
+        readCss(other["icon-strong"]),
+        target,
+        readsAt(3.1, [strong.surface, materials.popover]),
+      );
+    }
     return {
-      surface: toCss(surface),
-      border: toCss(border),
-      icon: toCss(icon),
-      text: toCss(text),
-      description: toCss(description),
+      slots: {
+        solid: toCss(solid),
+        "solid-hover": toCss(deriveSolidState(solid, onSolid, isDark, 1)),
+        "solid-active": toCss(deriveSolidState(solid, onSolid, isDark, 2)),
+        "on-solid": toCss(onSolid),
+        surface: toCss(standard.surface),
+        "surface-strong": toCss(strong.surface),
+        border: toCss(standard.border),
+        "border-strong": toCss(strong.border),
+        fg: toCss(fg),
+        icon: toCss(icon),
+        "icon-strong": toCss(iconStrong),
+        "fg-muted": toCss(standard.description),
+        "fg-muted-strong": toCss(strong.description),
+      },
+      selected: toCss(deriveSelected(isDark, solid, standard.surface, strong.text)),
+      // An achromatic brand's selected fill differs from hover by lightness alone, so selected rows
+      // add a brand edge (Q44, D-817); a tinted fill needs none.
+      selectedEdge: solid[1] < 0.02 ? toCss(solid) : "transparent",
     };
   }
+  const lightSlots = deriveRoleSlots(false);
+  const darkSlots = deriveRoleSlots(true);
   return {
     css: {
       light: toCss(light),
@@ -397,12 +561,9 @@ export function deriveColorCore(hex: string, options: ColorOptions = {}) {
     original: hex,
     recommended,
     isAdjusted: { light: actual.light !== hex, dark: actual.dark !== hex },
-    statusTiers: {
-      light: {
-        standard: deriveStatusTier(false, false),
-        emphasized: deriveStatusTier(false, true),
-      },
-      dark: { standard: deriveStatusTier(true, false), emphasized: deriveStatusTier(true, true) },
-    },
+    roleSlots: { light: lightSlots.slots, dark: darkSlots.slots },
+    // Published for the brand only.
+    selected: { light: lightSlots.selected, dark: darkSlots.selected },
+    selectedEdge: { light: lightSlots.selectedEdge, dark: darkSlots.selectedEdge },
   };
 }

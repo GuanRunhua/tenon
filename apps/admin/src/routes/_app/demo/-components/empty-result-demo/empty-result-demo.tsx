@@ -213,7 +213,7 @@ export function EmptyResultDemo() {
         description={t("displayDemo.emptyResult.resultDescription")}
       >
         <div className="grid gap-4 lg:grid-cols-2">
-          <div className="min-w-0 rounded-lg bg-canvas p-4">
+          <div className="min-w-0 rounded-lg bg-tn-canvas p-4">
             <p className="mb-2 text-xs font-medium text-muted-foreground">
               {t("displayDemo.emptyResult.accessCase")}
             </p>
@@ -229,7 +229,7 @@ export function EmptyResultDemo() {
               actions={home}
             />
           </div>
-          <div className="min-w-0 rounded-lg bg-canvas p-4">
+          <div className="min-w-0 rounded-lg bg-tn-canvas p-4">
             <p className="mb-2 text-xs font-medium text-muted-foreground">
               {t("displayDemo.emptyResult.notFoundCase")}
             </p>

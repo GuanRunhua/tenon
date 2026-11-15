@@ -121,7 +121,7 @@ export function FormListDemo({ config }: { config: TenonFormConfig }) {
                 {t("formDemo.reset")}
               </Button>
               {isSubmitSuccessful && (
-                <span role="status" className="text-sm text-success">
+                <span role="status" className="text-sm text-tn-success-fg">
                   {t("formDemo.submitted")}
                 </span>
               )}

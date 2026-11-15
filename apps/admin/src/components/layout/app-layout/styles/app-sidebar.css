@@ -5,18 +5,17 @@
 /* Names fade out over the first half of a collapse and back in over the second half of an expand,
    while their rows move with the panel. */
 .tenon-sidebar-fade {
-  transition: opacity calc(var(--sidebar-move-duration) / 2) ease-out
-    calc(var(--sidebar-move-duration) / 2);
+  transition: opacity calc(var(--tn-duration-panel) / 2) ease-out calc(var(--tn-duration-panel) / 2);
 }
 [data-sidebar="group-label"].tenon-sidebar-fade {
   transition:
-    margin var(--sidebar-move-duration) var(--ease-panel),
-    opacity calc(var(--sidebar-move-duration) / 2) ease-out calc(var(--sidebar-move-duration) / 2);
+    margin var(--tn-duration-panel) var(--ease-tn-panel),
+    opacity calc(var(--tn-duration-panel) / 2) ease-out calc(var(--tn-duration-panel) / 2);
 }
 .tenon-sidebar-fade.tenon-sidebar-chevron {
   transition:
-    opacity calc(var(--sidebar-move-duration) / 2) ease-out calc(var(--sidebar-move-duration) / 2),
-    transform 200ms var(--default-transition-timing-function);
+    opacity calc(var(--tn-duration-panel) / 2) ease-out calc(var(--tn-duration-panel) / 2),
+    transform var(--tn-duration-disclosure) var(--default-transition-timing-function);
 }
 :where(.group)[data-collapsible="icon"] .tenon-sidebar-fade {
   transition-delay: 0s;
@@ -25,7 +24,7 @@
 /* An open submenu folds with the rail: its height on the panel's timing, its rows fading with the
    names. */
 :where(.group)[data-collapsible="icon"] .tenon-disclosure-motion {
-  transition-duration: var(--sidebar-move-duration), calc(var(--sidebar-move-duration) / 2);
+  transition-duration: var(--tn-duration-panel), calc(var(--tn-duration-panel) / 2);
 }
 
 /* A submenu the user opens brings its rows in one after another, the one exception to the

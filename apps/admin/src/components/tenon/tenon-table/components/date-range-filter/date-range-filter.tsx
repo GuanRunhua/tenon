@@ -137,7 +137,7 @@ export function DateRangeFilter({
             ]);
           }}
           className={cn(
-            "mx-auto w-fit p-2 [--cell-size:40px] pointer-coarse:p-0 pointer-coarse:[--cell-size:var(--spacing-touch)]",
+            "mx-auto w-fit p-2 [--cell-size:40px] pointer-coarse:p-0 pointer-coarse:[--cell-size:var(--spacing-tn-touch)]",
             "[&_button]:focus-visible:outline-2 [&_button]:focus-visible:-outline-offset-2 [&_button]:focus-visible:outline-ring [&_button]:focus-visible:outline-solid [&_button]:forced-colors:focus-visible:outline-[Highlight]",
           )}
           classNames={{

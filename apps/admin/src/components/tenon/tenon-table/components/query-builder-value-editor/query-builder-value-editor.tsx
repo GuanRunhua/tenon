@@ -36,7 +36,7 @@ export function QueryBuilderValueEditor(props: ValueEditorProps) {
   const feedback = isInvalid ? t("lists.incompleteRule") : undefined;
   const describedBy = feedback ? errorId : undefined;
   const error = feedback && (
-    <p id={errorId} className="text-sm text-destructive">
+    <p id={errorId} className="text-sm text-tn-error-fg">
       {feedback}
     </p>
   );

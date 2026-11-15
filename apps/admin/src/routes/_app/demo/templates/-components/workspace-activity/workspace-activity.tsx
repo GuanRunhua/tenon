@@ -9,13 +9,13 @@ const DAY = 1440 * MINUTE;
 // Newest first; each event's age, actor and tone.
 const EVENTS = [
   { key: "timeZone", age: 10 * MINUTE, actor: "byAdmin" },
-  { key: "stock", age: DAY, actor: "byAdmin", tone: "positive" },
+  { key: "stock", age: DAY, actor: "byAdmin", tone: "success" },
   { key: "weekly", age: 3 * DAY, actor: "byPurchasing" },
   { key: "rename", age: 7 * DAY, actor: "byAdmin" },
   { key: "session", age: 12 * DAY, actor: "byAdmin" },
   { key: "twoFactor", age: 20 * DAY, actor: "byAdmin" },
   { key: "ip", age: 31 * DAY, actor: "byPurchasing" },
-  { key: "created", age: 60 * DAY, actor: "byAdmin", tone: "positive" },
+  { key: "created", age: 60 * DAY, actor: "byAdmin", tone: "success" },
 ] as const satisfies readonly {
   key: string;
   age: number;

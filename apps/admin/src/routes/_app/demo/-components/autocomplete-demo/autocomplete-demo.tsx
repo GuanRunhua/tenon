@@ -85,7 +85,7 @@ export function AutoCompleteDemo({ config }: { config: TenonFormConfig }) {
               {t("formDemo.reset")}
             </Button>
             {successful && (
-              <span role="status" className="text-sm text-success">
+              <span role="status" className="text-sm text-tn-success-fg">
                 {t("formDemo.submitted")}
               </span>
             )}

@@ -102,7 +102,7 @@ export function AccountMenu() {
             {t("account.signOut")}
           </DropdownMenuItem>
           {errorMessage && (
-            <p role="alert" className="max-w-64 px-2 py-1.5 text-sm text-destructive">
+            <p role="alert" className="max-w-64 px-2 py-1.5 text-sm text-tn-error-fg">
               {errorMessage}
               <ErrorReference error={signOut.error} />
             </p>

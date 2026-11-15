@@ -41,8 +41,10 @@ it("publishes the same old and additive paired values before React and through t
   const mode = document.documentElement.classList.contains("dark") ? "dark" : "light";
   const config = resolveTenonConfig({}, { themeMode: mode });
   const expected = getTenonConfigCss(config, deriveConfigColors(config));
-  const statusNames = Object.keys(expected).filter((name) => name.startsWith("--status-"));
-  expect(statusNames).toHaveLength(80);
+  const tierNames = Object.keys(expected).filter((name) =>
+    /^--tn-(?:info|success|warning|error)-(?:surface|border|fg|icon)/.test(name),
+  );
+  expect(tierNames).toHaveLength(72);
   for (const [name, value] of Object.entries(expected)) {
     expect(document.documentElement.style.getPropertyValue(name)).toBe(value);
   }
@@ -70,24 +72,15 @@ it("publishes the same old and additive paired values before React and through t
 it("resolves shared Tailwind aliases on the root and nested opposite appearance regions", async () => {
   const screen = await render(
     <TenonConfigProvider config={{ themeMode: "dark", tokens: { colors: { warning: "#ea580c" } } }}>
-      <div
-        data-testid="root"
-        className="bg-status-warning-emphasized-surface text-status-warning-emphasized-text"
-      >
+      <div data-testid="root" className="bg-tn-warning-surface-strong text-tn-warning-fg">
         Root dark
       </div>
       <div data-appearance-region="light">
-        <div
-          data-testid="light"
-          className="bg-status-warning-emphasized-surface text-status-warning-emphasized-text"
-        >
+        <div data-testid="light" className="bg-tn-warning-surface-strong text-tn-warning-fg">
           Local light
         </div>
         <div data-appearance-region="dark">
-          <div
-            data-testid="dark"
-            className="bg-status-warning-emphasized-surface text-status-warning-emphasized-text"
-          >
+          <div data-testid="dark" className="bg-tn-warning-surface-strong text-tn-warning-fg">
             Nested dark
           </div>
         </div>

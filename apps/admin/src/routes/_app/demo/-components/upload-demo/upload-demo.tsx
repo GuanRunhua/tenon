@@ -170,7 +170,7 @@ export function UploadDemo({ config }: { config: TenonFormConfig }) {
                 {t("formDemo.reset")}
               </Button>
               {isSuccessful && (
-                <span role="status" className="text-sm text-success">
+                <span role="status" className="text-sm text-tn-success-fg">
                   {t("formDemo.uploadFields.saved")}
                 </span>
               )}

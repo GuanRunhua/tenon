@@ -3,11 +3,11 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vite-plus/test";
 
 import { BRAND_PRESETS } from "#/lib/constants/appearance.constants.ts";
-import { TENON_THEME_PRESETS } from "#/lib/constants/theme-profile.constants.ts";
+import { TENON_THEME_PRESETS } from "#/lib/theme/constants/theme-profile.constants.ts";
+import { deriveConfigColors, resolveTenonConfig } from "#/lib/utils/tenon-config.util.ts";
 import { preferencesSchema } from "@tenon/contracts/schemas";
 
 import { deriveBrandColors } from "./brand-color.util.ts";
-import { deriveConfigColors, resolveTenonConfig } from "./tenon-config.util.ts";
 
 // Independent matrix evaluation tests the serialized CSS, not internal solver state.
 function readColor(css: string) {
@@ -120,19 +120,18 @@ it("keeps every serialized brand pair in gamut and passes all four contrast grou
 });
 
 it("keeps the solver surfaces and default fallback in step with the actual stylesheet", () => {
-  const sheet = readFileSync(new URL("../../styles/foundation.css", import.meta.url), "utf8");
+  const sheet = readFileSync(new URL("../styles/theme-defaults.gen.css", import.meta.url), "utf8");
   for (const mode of ["light", "dark"] as const) {
-    const block = sheet.split(mode === "light" ? ":root {" : ".dark {")[1]?.split("}")[0];
     for (const [name, css] of Object.entries(SURFACES[mode])) {
-      expect(block).toContain(`--${name}: ${css};`);
+      expect(sheet).toContain(`--tn-${name}-${mode}: ${css};`);
     }
   }
   const colors = deriveBrandColors("#245fd4");
   const expected = {
-    "brand-light": colors.css.light,
-    "brand-light-foreground": colors.css.lightForeground,
-    "brand-dark": colors.css.dark,
-    "brand-dark-foreground": colors.css.darkForeground,
+    "tn-brand-solid-light": colors.css.light,
+    "tn-brand-on-solid-light": colors.css.lightForeground,
+    "tn-brand-solid-dark": colors.css.dark,
+    "tn-brand-on-solid-dark": colors.css.darkForeground,
   };
   for (const [name, value] of Object.entries(expected)) {
     const actual = new RegExp(`--${name}:\\s*([^;]+);`).exec(sheet)?.[1];
@@ -201,13 +200,12 @@ it("keeps all four contrast groups above 4.5 after final 8-bit rasterization", (
           `${hex} ${mode} ${name}`,
         ).toBeGreaterThanOrEqual(4.5);
       }
-      const hover = quantizeColor(
-        brand.map((channel) => channel * 0.9 + (mode === "dark" ? 0.1 : 0)),
-      );
-      expect(
-        measureContrast(hover, foreground),
-        `${hex} ${mode} primary hover`,
-      ).toBeGreaterThanOrEqual(4.5);
+      for (const state of ["solid-hover", "solid-active"] as const) {
+        expect(
+          measureContrast(quantizeColor(readColor(derived.roleSlots[mode][state])), foreground),
+          `${hex} ${mode} primary ${state}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
       const actualHex = `#${rasterBrand
         .map((value) =>
           Math.round(value * 255)
@@ -290,7 +288,7 @@ it("keeps semantic recipes readable on every selected material with recommendati
   }
 });
 
-it("preserves valid achromatic emphasis and restores independent information when unlinked", () => {
+it("preserves valid achromatic emphasis and gives Info its own seed beside it", () => {
   const baseline = preferencesSchema.parse({
     themePreset: "baseline",
     tokens: { colors: { primary: "#171717", info: "#0284c7" } },
@@ -300,7 +298,8 @@ it("preserves valid achromatic emphasis and restores independent information whe
   );
   expect(linked.primary.actual.light).toBe("#171717");
   expect(linked.primary.recommended).toBe("#171717");
-  expect(linked.info.actual).toStrictEqual(linked.primary.actual);
+  // An achromatic primary cannot lead Info, so Info takes its own seed even when linked (Q40).
+  expect(linked.info.original).toBe("#0284c7");
   const separate = deriveConfigColors(
     resolveTenonConfig(TENON_THEME_PRESETS[baseline.themePreset], {
       tokens: {
@@ -310,6 +309,6 @@ it("preserves valid achromatic emphasis and restores independent information whe
     }),
   );
   expect(separate.info.original).toBe("#0284c7");
-  expect(separate.info.actual.light).not.toBe(linked.info.actual.light);
+  expect(separate.info.actual).toStrictEqual(linked.info.actual);
   expect(baseline.tokens.colors.info).toBe("#0284c7");
 });

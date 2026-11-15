@@ -159,7 +159,7 @@ export function ConditionalFieldsDemo({ config }: { config: TenonFormConfig }) {
                 {t("formDemo.reset")}
               </Button>
               {isSuccessful && (
-                <span role="status" className="text-sm text-success">
+                <span role="status" className="text-sm text-tn-success-fg">
                   {t("formDemo.submitted")}
                 </span>
               )}
@@ -172,7 +172,7 @@ export function ConditionalFieldsDemo({ config }: { config: TenonFormConfig }) {
                     {(meta) => (
                       <div className="mt-3">
                         {meta?.isTouched && !meta.isValid && (
-                          <p role="alert" className="mb-2 text-sm text-destructive">
+                          <p role="alert" className="mb-2 text-sm text-tn-error-fg">
                             {t("formDemo.dependencyFields.hiddenTaxError")}
                           </p>
                         )}

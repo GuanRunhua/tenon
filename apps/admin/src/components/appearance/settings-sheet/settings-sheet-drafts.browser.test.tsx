@@ -281,7 +281,7 @@ it.each(["😀".repeat(101), "a\nb\nc\nd", ""])(
     await userEvent.fill(textarea, value);
     expect(textarea.getAttribute("aria-invalid")).toBe("true");
     const error = field("Watermark text").querySelector<HTMLElement>(
-      '[data-slot="field-error"], .text-destructive',
+      '[data-slot="field-error"], .text-tn-error-fg',
     );
     const message = error?.textContent ?? "";
     expect(message).not.toBe("");

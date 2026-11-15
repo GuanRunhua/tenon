@@ -7,9 +7,9 @@ import {
   DEFAULT_BRAND_COLORS,
 } from "#/lib/constants/appearance.constants.ts";
 import { appearanceCacheSchema } from "#/lib/schemas/appearance-cache.schema.ts";
+import { deriveBrandColors } from "#/lib/theme/utils/brand-color.util.ts";
 
 import { createAppearanceBootstrapScript } from "./appearance-bootstrap.util.ts";
-import { deriveBrandColors } from "./brand-color.util.ts";
 
 // Execute the emitted script before React against browser globals, including blocked storage.
 function runBootstrap(cache: unknown, isSystemDark: boolean, isStorageBlocked = false) {
@@ -56,13 +56,13 @@ it("applies validated nondefault colours and the chosen mode before hydration", 
   expect(result.classes.has("dark")).toBe(true);
   expect(result.style.colorScheme).toBe("dark");
   expect(Object.fromEntries(result.properties)).toMatchObject({
-    "--brand-light": colors.css.light,
-    "--brand-light-foreground": colors.css.lightForeground,
-    "--brand-dark": colors.css.dark,
-    "--brand-dark-foreground": colors.css.darkForeground,
+    "--tn-brand-solid-light": colors.css.light,
+    "--tn-brand-on-solid-light": colors.css.lightForeground,
+    "--tn-brand-solid-dark": colors.css.dark,
+    "--tn-brand-on-solid-dark": colors.css.darkForeground,
   });
-  expect(result.properties.get("--appearance-font")).toBe('"Geist Variable"');
-  expect(result.properties.get("--float-gap")).toBe("12px");
+  expect(result.properties.get("--tn-font-family")).toBe('"Geist Variable"');
+  expect(result.properties.get("--tn-float-gap")).toBe("12px");
   expect(result.properties.get("--radius")).toBe("10px");
   expect(runBootstrap({ ...cache, themeMode: "light" }, true).classes.has("dark")).toBe(false);
   expect(runBootstrap({ ...cache, themeMode: "system" }, true).classes.has("dark")).toBe(true);
@@ -93,7 +93,7 @@ it("rejects invalid caches consistently and still applies default system dark wh
     expect(appearanceCacheSchema.safeParse(cache).success).toBe(false);
     const result = runBootstrap(cache, true);
     expect(result.classes.has("dark")).toBe(true);
-    expect(result.properties.get("--brand-light")).toBe(DEFAULT_BRAND_COLORS.css.light);
+    expect(result.properties.get("--tn-brand-solid-light")).toBe(DEFAULT_BRAND_COLORS.css.light);
   }
   expect(runBootstrap(valid, true, true).classes.has("dark")).toBe(true);
   expect(runBootstrap(null, false).style.colorScheme).toBe("light");
@@ -108,7 +108,9 @@ it("migrates validv2 originals while ignoring obsolete CSS and rejects forgedv3 
   };
   const result = runBootstrap(legacy, true);
   expect(result.classes.has("dark")).toBe(false);
-  expect(result.properties.get("--brand-light")).toBe(deriveBrandColors("#171717").css.light);
+  expect(result.properties.get("--tn-brand-solid-light")).toBe(
+    deriveBrandColors("#171717").css.light,
+  );
   const forged = {
     version: APPEARANCE_CACHE_VERSION,
     themeMode: "light",
@@ -117,4 +119,23 @@ it("migrates validv2 originals while ignoring obsolete CSS and rejects forgedv3 
   };
   expect(appearanceCacheSchema.safeParse(forged).success).toBe(false);
   expect(runBootstrap(forged, true).classes.has("dark")).toBe(true);
+});
+
+it("accepts a v3 cache entry written before the solver derived role slots", () => {
+  // Written by main at 6be9735; a changed canonical css value would reject every stored entry.
+  const cached = {
+    version: 3,
+    themeMode: "dark",
+    brandColor: "#245fd4",
+    css: {
+      light: "oklch(0.51923595 0.19068165 262.045273)",
+      lightForeground: "oklch(0.98500000 0.00000000 0.000000)",
+      dark: "oklch(0.73502758 0.13662633 262.045273)",
+      darkForeground: "oklch(0.20000000 0.04000000 262.045273)",
+    },
+  };
+  expect(appearanceCacheSchema.safeParse(cached).success).toBe(true);
+  const result = runBootstrap(cached, false);
+  expect(result.classes.has("dark")).toBe(true);
+  expect(result.properties.get("--tn-brand-solid-dark")).toBe(cached.css.dark);
 });

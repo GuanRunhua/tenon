@@ -69,7 +69,7 @@ function AppFrame() {
     "--side-expanded-stored": `${layout.sidebarExpandedWidth}px`,
     "--side-collapsed-stored": `${layout.sidebarCollapsedWidth}px`,
     "--subpanel-stored-width": `${layout.subpanelWidth}px`,
-    "--sidebar-width": "calc(var(--side-expanded-width) + 2 * var(--float-gap))",
+    "--sidebar-width": "calc(var(--side-expanded-width) + 2 * var(--tn-float-gap))",
     "--sidebar-width-icon": "var(--side-collapsed-width)",
     "--app-tab-height": layout.tabHeight === null ? "2.5rem" : `${layout.tabHeight}px`,
     "--app-footer-min-height": `${layout.footerMinHeight}px`,
@@ -93,11 +93,11 @@ function AppFrame() {
         data-scroll-restoration-id={
           layout.scrollMode === "layout" ? MAIN_CONTENT_ID : INACTIVE_PAGE_SCROLL_ID
         }
-        className="app-frame h-dvh min-h-0 flex-col bg-canvas"
+        className="app-frame h-dvh min-h-0 flex-col bg-tn-canvas"
       >
         <a
           href={`#${MAIN_CONTENT_ID}`}
-          className="fixed top-3 left-3 z-50 inline-flex h-10 -translate-y-[calc(100%+1rem)] items-center rounded-lg bg-brand px-3 font-medium text-brand-foreground outline-offset-2 outline-ring focus:translate-y-0 focus-visible:outline-2 motion-safe:transition-transform pointer-coarse:h-11"
+          className="fixed top-3 left-3 z-(--tn-z-popup) inline-flex h-10 -translate-y-[calc(100%+1rem)] items-center rounded-lg bg-tn-brand-solid px-3 font-medium text-tn-brand-on-solid outline-offset-2 outline-ring focus:translate-y-0 focus-visible:outline-2 motion-safe:transition-transform pointer-coarse:h-11"
           onClick={(event) => {
             event.preventDefault();
             mainRef.current?.focus();
@@ -107,7 +107,7 @@ function AppFrame() {
         </a>
         <Watermark />
         <AppHeader />
-        <div className="app-frame-body flex min-h-0 flex-1 in-data-[scroll-mode=layout]:min-h-[calc(100dvh-var(--app-header-height)-var(--float-gap))] in-data-[scroll-mode=layout]:flex-[1_0_auto]">
+        <div className="app-frame-body flex min-h-0 flex-1 in-data-[scroll-mode=layout]:min-h-[calc(100dvh-var(--app-header-height)-var(--tn-float-gap))] in-data-[scroll-mode=layout]:flex-[1_0_auto]">
           <AppSidebar />
           <Subpanel />
           <ContentColumn mainRef={mainRef}>

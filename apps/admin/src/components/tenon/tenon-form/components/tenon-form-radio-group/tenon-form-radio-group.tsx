@@ -195,7 +195,7 @@ export function TenonFormRadioGroup<Model, Name extends RadioFieldName<Model>>({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-(--form-control-height) pointer-coarse:min-h-touch-fluid!"
+            className="h-(--form-control-height) pointer-coarse:min-h-tn-touch-fluid!"
             disabled={controlProps.disabled}
             aria-label={t("form.clearSelection")}
             onClick={(event) => {

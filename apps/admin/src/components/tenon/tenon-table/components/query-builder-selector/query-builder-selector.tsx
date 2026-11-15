@@ -83,7 +83,7 @@ export function QueryBuilderSelector(props: VersatileSelectorProps & { error?: s
         </Select>
       )}
       {props.error && (
-        <p id={errorId} className="text-sm text-destructive">
+        <p id={errorId} className="text-sm text-tn-error-fg">
           {props.error}
         </p>
       )}

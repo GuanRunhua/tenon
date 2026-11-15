@@ -214,7 +214,7 @@ function Sidebar({
             "w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden",
             appearanceRegion === "dark" && "dark",
             variant === "floating" &&
-              "rounded-(--float-radius) border border-transparent shadow-float data-[side=left]:inset-y-(--float-gap) data-[side=left]:left-(--float-gap) data-[side=left]:h-auto data-[side=left]:w-[min(17.5rem,calc(100%-3*var(--float-gap)-1.5rem))] motion-reduce:transition-none",
+              "rounded-(--tn-float-radius) border border-transparent shadow-tn-float data-[side=left]:inset-y-(--tn-float-gap) data-[side=left]:left-(--tn-float-gap) data-[side=left]:h-auto data-[side=left]:w-[min(17.5rem,calc(100%-3*var(--tn-float-gap)-1.5rem))] motion-reduce:transition-none",
           )}
           style={
             {
@@ -246,11 +246,11 @@ function Sidebar({
       <div
         data-slot="sidebar-gap"
         className={cn(
-          "relative w-(--sidebar-width) bg-transparent transition-[width] duration-(--sidebar-move-duration) ease-panel motion-reduce:transition-none",
+          "relative w-(--sidebar-width) bg-transparent transition-[width] duration-(--tn-duration-panel) ease-tn-panel motion-reduce:transition-none",
           "group-data-[collapsible=offcanvas]:w-0",
           "group-data-[side=right]:rotate-180",
           variant === "floating" || variant === "inset"
-            ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+2*var(--float-gap))]"
+            ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+2*var(--tn-float-gap))]"
             : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)",
         )}
       />
@@ -259,10 +259,10 @@ function Sidebar({
         data-side={side}
         data-appearance-region={appearanceRegion}
         className={cn(
-          "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) text-sidebar-foreground transition-[left,right,width] duration-(--sidebar-move-duration) ease-panel data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] motion-reduce:transition-none md:flex",
+          "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) text-sidebar-foreground transition-[left,right,width] duration-(--tn-duration-panel) ease-tn-panel data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] motion-reduce:transition-none md:flex",
           // Adjust the padding for floating and inset variants.
           variant === "floating" || variant === "inset"
-            ? "p-(--float-gap) group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+2*var(--float-gap))]"
+            ? "p-(--tn-float-gap) group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+2*var(--tn-float-gap))]"
             : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
           className,
           appearanceRegion === "dark" && "dark",
@@ -272,7 +272,7 @@ function Sidebar({
         <div
           data-sidebar="sidebar"
           data-slot="sidebar-inner"
-          className="flex size-full flex-col bg-sidebar group-data-[variant=floating]:rounded-(--float-radius) group-data-[variant=floating]:border group-data-[variant=floating]:border-transparent group-data-[variant=floating]:shadow-float"
+          className="flex size-full flex-col bg-sidebar group-data-[variant=floating]:rounded-(--tn-float-radius) group-data-[variant=floating]:border group-data-[variant=floating]:border-transparent group-data-[variant=floating]:shadow-tn-float"
         >
           {children}
         </div>
@@ -421,7 +421,7 @@ function SidebarGroupLabel({
     props: mergeProps<"div">(
       {
         className: cn(
-          "flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-medium text-sidebar-foreground/70 ring-sidebar-ring outline-hidden transition-[margin,opacity] duration-(--sidebar-move-duration) ease-panel group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0 focus-visible:ring-2 motion-reduce:transition-none [&>svg]:size-4 [&>svg]:shrink-0",
+          "flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-medium text-sidebar-foreground/70 ring-sidebar-ring outline-hidden transition-[margin,opacity] duration-(--tn-duration-panel) ease-tn-panel group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0 focus-visible:ring-2 motion-reduce:transition-none [&>svg]:size-4 [&>svg]:shrink-0",
           className,
         ),
       },
@@ -493,7 +493,7 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<"li">) {
 }
 
 const sidebarMenuButtonVariants = cva(
-  "peer/menu-button group/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm ring-sidebar-ring outline-hidden transition-[width,height,padding] duration-(--sidebar-move-duration) ease-panel group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 motion-reduce:transition-none data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&>span:last-child]:truncate",
+  "peer/menu-button group/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm ring-sidebar-ring outline-hidden transition-[width,height,padding] duration-(--tn-duration-panel) ease-tn-panel group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 motion-reduce:transition-none data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground data-active:bg-sidebar-accent data-active:font-medium data-active:text-sidebar-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&>span:last-child]:truncate",
   {
     variants: {
       variant: {

@@ -10,6 +10,6 @@ export const USER_STATUS_OPTIONS = {
     label: "user:status.password-setup-required",
     icon: RiTimeLine,
   },
-  [USER_STATUS.DISABLED]: { label: "user:status.disabled", icon: RiUserForbidLine, tone: "danger" },
+  [USER_STATUS.DISABLED]: { label: "user:status.disabled", icon: RiUserForbidLine, tone: "error" },
   [USER_STATUS.DELETED]: { label: "user:status.deleted", icon: undefined },
 } as const satisfies EnumOptions<UserStatus>;

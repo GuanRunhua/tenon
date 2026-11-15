@@ -46,16 +46,16 @@ export function ChartDemo() {
   }, [load, duration]);
 
   const signInSeries = [
-    { key: "success", label: t("insightsDemo.charts.successful"), tone: "positive" },
-    { key: "failure", label: t("insightsDemo.charts.failed"), tone: "danger" },
+    { key: "success", label: t("insightsDemo.charts.successful"), tone: "success" },
+    { key: "failure", label: t("insightsDemo.charts.failed"), tone: "error" },
   ] as const;
   const sessionSeries = (["web", "api", "mobile"] as const).map((key) => ({
     key,
     label: t(`insightsDemo.charts.${key}`),
   }));
   const statusSeries = [
-    { key: "active", label: t("insightsDemo.charts.active"), tone: "positive" },
-    { key: "disabled", label: t("insightsDemo.charts.disabled"), tone: "danger" },
+    { key: "active", label: t("insightsDemo.charts.active"), tone: "success" },
+    { key: "disabled", label: t("insightsDemo.charts.disabled"), tone: "error" },
     { key: "pending", label: t("insightsDemo.charts.pending"), tone: "neutral" },
   ] as const;
   const latestSessions = Object.fromEntries(

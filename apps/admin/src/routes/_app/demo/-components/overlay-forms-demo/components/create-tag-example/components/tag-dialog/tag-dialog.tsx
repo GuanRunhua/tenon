@@ -62,7 +62,7 @@ export function TagDialog({ formConfig, onCreate }: TagDialogProps) {
       )}
     >
       {lastCreated !== null && (
-        <p role="status" className="text-sm text-success">
+        <p role="status" className="text-sm text-tn-success-fg">
           {t("formDemo.overlayFields.tags.created", { name: lastCreated })}
         </p>
       )}

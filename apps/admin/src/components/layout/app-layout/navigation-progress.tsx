@@ -26,11 +26,11 @@ export function NavigationProgress() {
   }
   // An indeterminate native progress element announces the wait; the bar beside it is its visual.
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden">
+    <div className="pointer-events-none absolute inset-x-0 top-0 z-(--tn-z-sidebar) h-0.5 overflow-hidden">
       <progress aria-label={t("navigation.loading")} className="sr-only" />
       <div
         aria-hidden="true"
-        className="h-full w-1/3 animate-navigation-progress rounded-r-full bg-brand motion-reduce:w-full motion-reduce:animate-none"
+        className="h-full w-1/3 animate-tn-navigation-progress rounded-r-full bg-tn-brand-solid motion-reduce:w-full motion-reduce:animate-none"
       />
     </div>
   );

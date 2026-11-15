@@ -176,7 +176,7 @@ function JsonNode({ name, value, path, depth, isLast, isOpen, onToggle }: JsonNo
             <RiArrowDownSLine
               aria-hidden="true"
               className={cn(
-                "size-3.5 transition-[rotate] duration-100 motion-reduce:transition-none",
+                "size-3.5 transition-[rotate] duration-(--tn-duration-disclosure) motion-reduce:transition-none",
                 !expanded && "-rotate-90",
               )}
             />

@@ -201,7 +201,7 @@ export function SettingsColumnList({
         createPortal(
           <motion.div
             aria-hidden="true"
-            className="pointer-events-none fixed top-0 left-0 z-60 flex items-center gap-2 rounded-lg bg-popover px-3 text-sm shadow-lg"
+            className="pointer-events-none fixed top-0 left-0 z-(--tn-z-drag) flex items-center gap-2 rounded-lg bg-popover px-3 text-sm shadow-lg"
             style={{ x: drag.x, y: drag.y, width: drag.overlay.width, height: drag.overlay.height }}
           >
             <RiDraggable aria-hidden="true" className="size-4" />

@@ -43,7 +43,7 @@
 .tenon-form-field[data-slot="field"]
   .tenon-form-select
   :is([data-slot="input-group"], [data-slot="combobox-chips"]):has([aria-invalid="true"]) {
-  border-color: var(--destructive);
+  border-color: var(--tn-error-solid);
   box-shadow: revert-layer;
 }
 .tenon-form-field[data-slot="field"]
@@ -51,7 +51,7 @@
   :is([data-slot="input-group"], [data-slot="combobox-chips"]):has(
     [aria-invalid="true"]
   ):focus-within {
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 50%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--tn-error-solid) 50%, transparent);
 }
 .tenon-form-field[data-slot="field"]
   .tenon-form-select
@@ -82,12 +82,12 @@
   .tenon-form-field[data-slot="field"]
     .tenon-form-select
     :is([data-slot="combobox-chips"], [data-slot="combobox-chips"] > [data-select-actions]) {
-    column-gap: calc(var(--spacing-touch-fluid) - 1.5rem);
+    column-gap: calc(var(--spacing-tn-touch-fluid) - 1.5rem);
   }
   .tenon-form-field[data-slot="field"] .tenon-form-select [data-slot="combobox-chips"] {
-    min-height: max(var(--form-control-height), var(--spacing-touch));
-    padding-block: calc((var(--spacing-touch-fluid) - 2px - 1.3125rem) / 2);
-    row-gap: calc(var(--spacing-touch-fluid) - 1.3125rem);
+    min-height: max(var(--form-control-height), var(--spacing-tn-touch));
+    padding-block: calc((var(--spacing-tn-touch-fluid) - 2px - 1.3125rem) / 2);
+    row-gap: calc(var(--spacing-tn-touch-fluid) - 1.3125rem);
   }
   .tenon-form-field[data-slot="field"]
     :is(
@@ -107,6 +107,6 @@
     )::after {
     content: "";
     position: absolute;
-    inset: calc((100% - var(--spacing-touch-fluid)) / 2);
+    inset: calc((100% - var(--spacing-tn-touch-fluid)) / 2);
   }
 }

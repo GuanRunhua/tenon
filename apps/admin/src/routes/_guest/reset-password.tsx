@@ -150,7 +150,7 @@ function ResetPasswordPage() {
         <p className="mt-6 text-center text-sm">
           <Link
             to="/sign-in"
-            className="inline-flex items-center font-medium text-brand underline-offset-4 hover:underline pointer-coarse:min-h-11"
+            className="inline-flex items-center font-medium text-tn-brand-solid underline-offset-4 hover:underline pointer-coarse:min-h-11"
           >
             {t("navigation.backToSignIn")}
           </Link>

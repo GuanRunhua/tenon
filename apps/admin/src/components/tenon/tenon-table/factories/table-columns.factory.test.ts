@@ -104,7 +104,7 @@ it("generates schema-owned presentation and composes native display, group and f
 
 it("passes relative dates and boolean options into the value type, keeping plain booleans short", () => {
   const verified = {
-    true: { label: "common:actions.done", tone: "positive" },
+    true: { label: "common:actions.done", tone: "success" },
     false: { label: "common:actions.cancel" },
   } as const;
   const columns = createTableColumns(CONFIG, {

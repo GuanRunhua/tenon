@@ -208,11 +208,11 @@ export function FormField({
         {children}
         {error &&
           (isGroup ? (
-            <p id={errorId} className="text-sm text-destructive">
+            <p id={errorId} className="text-sm text-tn-error-fg">
               {error}
             </p>
           ) : (
-            <Field.Error id={errorId} match className="text-sm text-destructive">
+            <Field.Error id={errorId} match className="text-sm text-tn-error-fg">
               {error}
             </Field.Error>
           ))}

@@ -9,23 +9,23 @@ export function getTenonConfigCss(
 ) {
   const { tokens, components } = config;
   const css: Record<string, string> = {
-    "--appearance-font": tokens.typography.fontFamily,
+    "--tn-font-family": tokens.typography.fontFamily,
     "--radius": `${tokens.radius.basePx}px`,
-    "--float-radius": `${tokens.radius.basePx * tokens.radius.factors.float}px`,
-    "--float-gap": `${tokens.floating.gapPx}px`,
-    "--tab-corner": `${Math.min(10, tokens.radius.basePx)}px`,
-    "--config-menu-padding": `${components.menu.paddingRem}rem`,
-    "--config-menu-radius": `${tokens.radius.basePx * components.menu.radiusFactor}px`,
-    "--config-heading-weight": String(components.heading.weight),
-    "--config-heading-spacing": `${components.heading.letterSpacingEm}em`,
-    "--config-dialog-radius": `${tokens.radius.basePx * (components.dialog.content.radiusFactor === "default" ? tokens.radius.factors.card : components.dialog.content.radiusFactor)}px`,
+    "--tn-float-radius": `${tokens.radius.basePx * tokens.radius.factors.float}px`,
+    "--tn-float-gap": `${tokens.floating.gapPx}px`,
+    "--tn-tab-corner": `${Math.min(10, tokens.radius.basePx)}px`,
+    "--tn-menu-padding": `${components.menu.paddingRem}rem`,
+    "--tn-menu-radius": `${tokens.radius.basePx * components.menu.radiusFactor}px`,
+    "--tn-heading-weight": String(components.heading.weight),
+    "--tn-heading-spacing": `${components.heading.letterSpacingEm}em`,
+    "--tn-dialog-radius": `${tokens.radius.basePx * (components.dialog.content.radiusFactor === "default" ? tokens.radius.factors.card : components.dialog.content.radiusFactor)}px`,
   };
   for (const key of ["small", "item", "card", "guest"] as const) {
-    css[`--radius-${key}-factor`] = String(tokens.radius.factors[key]);
+    css[`--tn-radius-${key}-factor`] = String(tokens.radius.factors[key]);
   }
   for (const mode of ["light", "dark"] as const) {
     for (const [name, value] of Object.entries(tokens.materials[mode])) {
-      css[`--theme-${name}-${mode}`] = `oklch(${value.join(" ")})`;
+      css[`--tn-${name}-${mode}`] = `oklch(${value.join(" ")})`;
     }
   }
   for (const [name, role] of Object.entries({
@@ -33,27 +33,19 @@ export function getTenonConfigCss(
     info: roles.info,
     success: roles.success,
     warning: roles.warning,
-    destructive: roles.error,
-  })) {
-    css[`--${name}-light`] = role.css.light;
-    css[`--${name}-light-foreground`] = role.css.lightForeground;
-    css[`--${name}-dark`] = role.css.dark;
-    css[`--${name}-dark-foreground`] = role.css.darkForeground;
-  }
-  for (const [name, role] of Object.entries({
-    info: roles.info,
-    success: roles.success,
-    warning: roles.warning,
     error: roles.error,
   })) {
     for (const mode of ["light", "dark"] as const) {
-      for (const [strength, tiers] of Object.entries(role.statusTiers[mode])) {
-        for (const [tier, value] of Object.entries(tiers)) {
-          css[`--status-${name}-${strength}-${tier}-${mode}`] = value;
-        }
+      for (const [slot, value] of Object.entries(role.roleSlots[mode])) {
+        css[`--tn-${name}-${slot}-${mode}`] = value;
       }
     }
   }
+  // Only the brand has a selection fill and its edge.
+  css["--tn-brand-selected-light"] = roles.primary.selected.light;
+  css["--tn-brand-selected-dark"] = roles.primary.selected.dark;
+  css["--tn-brand-selected-edge-light"] = roles.primary.selectedEdge.light;
+  css["--tn-brand-selected-edge-dark"] = roles.primary.selectedEdge.dark;
   return css;
 }
 

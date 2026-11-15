@@ -1,11 +1,4 @@
-import {
-  RiAlertLine,
-  RiCheckboxCircleLine,
-  RiCloseCircleLine,
-  RiInformationLine,
-  RiShieldLine,
-  RiSignpostLine,
-} from "@remixicon/react";
+import { RiShieldLine, RiSignpostLine } from "@remixicon/react";
 import type { RemixiconComponentType } from "@remixicon/react";
 import { cn } from "cn";
 import type { ReactNode } from "react";
@@ -19,25 +12,22 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "#/components/ui/empty.tsx";
+import { STATUS_ICONS } from "#/lib/constants/status-icon.constants.ts";
 
-// Each outcome's icon, its semantic role colour and its default title; access and not-found reuse
-// the titles their pages already show.
+// Each outcome's icon, its tone and its default title; access and not-found reuse the titles their
+// pages already show.
 const RESULT_PRESETS = {
-  success: { icon: RiCheckboxCircleLine, tone: "text-success", title: "common:result.success" },
-  error: { icon: RiCloseCircleLine, tone: "text-destructive", title: "common:result.error" },
-  info: { icon: RiInformationLine, tone: "text-info", title: "common:result.info" },
-  warning: { icon: RiAlertLine, tone: "text-warning", title: "common:result.warning" },
-  "403": { icon: RiShieldLine, tone: "text-muted-foreground", title: "common:access.title" },
-  "404": {
-    icon: RiSignpostLine,
-    tone: "text-muted-foreground",
-    title: "common:navigation.notFound",
-  },
+  success: { icon: STATUS_ICONS.success.line, tone: "success", title: "common:result.success" },
+  error: { icon: STATUS_ICONS.error.line, tone: "error", title: "common:result.error" },
+  info: { icon: STATUS_ICONS.info.line, tone: "info", title: "common:result.info" },
+  warning: { icon: STATUS_ICONS.warning.line, tone: "warning", title: "common:result.warning" },
+  "403": { icon: RiShieldLine, tone: "neutral", title: "common:access.title" },
+  "404": { icon: RiSignpostLine, tone: "neutral", title: "common:navigation.notFound" },
 } as const;
 
 type TenonResultProps = {
   status: keyof typeof RESULT_PRESETS;
-  // Replaces the preset's icon; the status keeps its role colour.
+  // Replaces the preset's icon; the status keeps its tone.
   icon?: RemixiconComponentType;
   title?: ReactNode;
   description?: ReactNode;
@@ -47,7 +37,7 @@ type TenonResultProps = {
   className?: string;
 };
 
-// An operation or page outcome on shadcn Empty: a raised icon square in the status's role colour,
+// An operation or page outcome on shadcn Empty: a raised icon square in the status's tone,
 // a title, an optional description (such as an error reference) and centred actions.
 export function TenonResult({
   status,
@@ -64,11 +54,19 @@ export function TenonResult({
   const Heading = `h${headingLevel}` as const;
   const heading = title ?? t(preset.title);
   return (
-    <Empty data-status={status} className={cn("px-4 pt-12 pb-6", className)}>
+    <Empty
+      data-status={status}
+      data-tone={preset.tone}
+      className={cn("px-4 pt-12 pb-6", className)}
+    >
       <EmptyHeader>
         <EmptyMedia
           variant="icon"
-          className={cn("size-12 rounded-xl bg-panel shadow-float", preset.tone)}
+          className={cn(
+            "size-12 rounded-xl bg-tn-panel shadow-tn-float",
+            // A role's icon takes its contrast-checked text colour; 403 and 404 stay Quiet Grey.
+            preset.tone === "neutral" ? "text-tn-tone-icon" : "text-tn-tone-fg",
+          )}
         >
           <Icon aria-hidden="true" className="size-5" />
         </EmptyMedia>

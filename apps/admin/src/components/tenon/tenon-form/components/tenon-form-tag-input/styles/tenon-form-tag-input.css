@@ -17,11 +17,11 @@
   box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent);
 }
 .tenon-form-tag-input [data-slot="tag-input"][data-invalid="true"] {
-  border-color: var(--destructive);
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--destructive) 20%, transparent);
+  border-color: var(--tn-error-solid);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--tn-error-solid) 20%, transparent);
 }
 .tenon-form-tag-input [data-slot="tag-input"][data-invalid="true"]:focus-within {
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--destructive) 50%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--tn-error-solid) 50%, transparent);
 }
 .tenon-form-tag-input [data-slot="tag-input"][aria-disabled="true"] {
   opacity: 0.5;
@@ -67,21 +67,14 @@
   outline: 2px solid currentColor;
   outline-offset: 1px;
 }
-.tenon-form-tag-input[data-tone="info"] {
-  --tag-tone: var(--info);
-}
-.tenon-form-tag-input[data-tone="warning"] {
-  --tag-tone: var(--warning);
-}
-.tenon-form-tag-input[data-tone="error"] {
-  --tag-tone: var(--destructive);
-}
+/* The root's data-tone selects the tone slots, which resolve per mode. */
 .tenon-form-tag-input:not([data-tone="none"]) :is([data-anomaly="true"], [data-rejected="true"]) {
-  color: var(--tag-tone);
-  background: color-mix(in srgb, var(--tag-tone) 10%, var(--card));
+  border-color: var(--tn-tone-border);
+  color: var(--tn-tone-fg);
+  background: var(--tn-tone-surface);
 }
 .tenon-form-tag-input:not([data-tone="none"]) [data-tag-feedback] {
-  color: var(--tag-tone);
+  color: var(--tn-tone-fg);
 }
 .tenon-form-tag-input[data-tone="none"] [data-tag-feedback] {
   color: var(--muted-foreground);
@@ -89,17 +82,17 @@
 @media (pointer: coarse) {
   .tenon-form-tag-input [data-slot="tag-input"] {
     gap: 0.5rem;
-    min-height: var(--spacing-touch-fluid);
+    min-height: var(--spacing-tn-touch-fluid);
   }
   .tenon-form-tag-input [data-slot="tag-chip"] {
-    min-height: var(--spacing-touch-fluid);
+    min-height: var(--spacing-tn-touch-fluid);
   }
   .tenon-form-tag-input [data-slot="tag-input-control"] {
-    min-height: var(--spacing-touch-fluid);
+    min-height: var(--spacing-tn-touch-fluid);
   }
   .tenon-form-tag-input [data-slot="tag-chip"] > button {
-    min-width: var(--spacing-touch-fluid);
-    min-height: var(--spacing-touch-fluid);
+    min-width: var(--spacing-tn-touch-fluid);
+    min-height: var(--spacing-tn-touch-fluid);
   }
 }
 @media (width < 768px) {
@@ -117,10 +110,4 @@
   .tenon-form-tag-input [data-anomaly="true"] {
     border-color: CanvasText;
   }
-}
-
-.dark
-  .tenon-form-tag-input:not([data-tone="none"])
-  :is([data-anomaly="true"], [data-rejected="true"]) {
-  background: color-mix(in srgb, var(--tag-tone) 20%, var(--card));
 }

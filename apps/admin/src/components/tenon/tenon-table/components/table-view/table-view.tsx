@@ -412,11 +412,11 @@ export function TableView<
             open={showAdvanced && isExpanded}
             className={cn(
               // Isolation keeps the sticky header, pins and progress bar under a sticky page
-              // header or footer; in full screen this same root is the fixed z-40 layer.
+              // header or footer; in full screen this same root is the fixed full-screen layer.
               "isolate flex min-w-0 flex-col",
               fillsPage && "grow",
               fullscreen &&
-                "fixed inset-(--float-gap) z-40 min-h-0 overflow-hidden rounded-(--float-radius) border border-transparent bg-panel shadow-float forced-colors:border-[CanvasText]",
+                "fixed inset-(--tn-float-gap) z-(--tn-z-fullscreen) min-h-0 overflow-hidden rounded-(--tn-float-radius) border border-transparent bg-tn-panel shadow-tn-float forced-colors:border-[CanvasText]",
             )}
           >
             {showAdvanced && (
@@ -465,7 +465,7 @@ export function TableView<
                 className={cn(
                   "overflow-hidden rounded-xl border bg-card",
                   bounded && "flex min-h-0 flex-col",
-                  fullscreen && "flex-1 rounded-none border-0 bg-panel",
+                  fullscreen && "flex-1 rounded-none border-0 bg-tn-panel",
                 )}
               >
                 {toolbar !== false && (

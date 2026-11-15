@@ -8,7 +8,7 @@ export function BrandPanel() {
   const identity = useBrandIntro();
   return (
     <aside
-      className="flex min-w-0 flex-col items-start rounded-lg bg-guest-panel p-8 text-guest-panel-foreground max-lg:p-6 max-md:hidden"
+      className="flex min-w-0 flex-col items-start rounded-lg bg-tn-guest-panel p-8 text-tn-guest-panel-foreground max-lg:p-6 max-md:hidden"
       aria-hidden="true"
     >
       <div className="flex items-center gap-3">

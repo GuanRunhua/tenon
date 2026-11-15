@@ -86,10 +86,10 @@ const PAGE: Page = {
 };
 const ENUM_OPTIONS = {
   queued: { label: "common:lists.loading" },
-  ready: { label: "common:actions.done", tone: "positive" },
+  ready: { label: "common:actions.done", tone: "success" },
 } satisfies EnumOptions<"queued" | "ready">;
 const BOOLEAN_OPTIONS = {
-  true: { label: "common:actions.done", tone: "positive" },
+  true: { label: "common:actions.done", tone: "success" },
   false: { label: "common:actions.cancel", tone: "warning" },
 } satisfies EnumOptions<"true" | "false">;
 const HELPER = createColumnHelper<typeof TENON_TABLE_FEATURES, Page["items"][number]>();

@@ -112,7 +112,7 @@ export function PageHeader({
           isSticky &&
             // Below the navigation progress bar. While stuck, a cap of the page surface covers the
             // gap above the row.
-            "sticky top-[calc(var(--page-sticky-top)+var(--page-sticky-gap))] z-5 -mx-(--page-gutter) bg-(--page-surface) px-(--page-gutter) data-stuck:before:absolute data-stuck:before:inset-x-0 data-stuck:before:bottom-full data-stuck:before:h-(--page-sticky-gap) data-stuck:before:bg-(--page-surface)",
+            "sticky top-[calc(var(--page-sticky-top)+var(--page-sticky-gap))] z-(--tn-z-sticky) -mx-(--page-gutter) bg-(--page-surface) px-(--page-gutter) data-stuck:before:absolute data-stuck:before:inset-x-0 data-stuck:before:bottom-full data-stuck:before:h-(--page-sticky-gap) data-stuck:before:bg-(--page-surface)",
         )}
       >
         <div className="min-w-0 flex-1">
@@ -151,7 +151,7 @@ export function PageHeader({
             // scroller, so both stay solid at its edges.
             "-mx-(--page-gutter) mt-4 border-b",
             isSticky &&
-              "sticky top-[calc(var(--page-sticky-top)+var(--page-sticky-gap)+var(--page-title-row-height))] z-5 bg-(--page-surface)",
+              "sticky top-[calc(var(--page-sticky-top)+var(--page-sticky-gap)+var(--page-title-row-height))] z-(--tn-z-sticky) bg-(--page-surface)",
           )}
         >
           <div

@@ -115,7 +115,12 @@ export function PageEntryPreview() {
               <span className="text-xs font-medium">
                 {t(value === "previous" ? "settings.previewFirstPage" : "settings.previewNextPage")}
               </span>
-              <span className={cn("h-2 rounded-xs bg-brand/25", value === "previous" && "w-4/5")} />
+              <span
+                className={cn(
+                  "h-2 rounded-xs bg-tn-brand-solid/25",
+                  value === "previous" && "w-4/5",
+                )}
+              />
               <span
                 className={cn(
                   "h-2 rounded-xs bg-muted-foreground/14",

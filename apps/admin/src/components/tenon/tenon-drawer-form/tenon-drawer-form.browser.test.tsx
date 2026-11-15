@@ -144,7 +144,7 @@ it("opens as the right-side panel with its header, body and footer", async () =>
   expect(popup.getAttribute("data-slot")).toBe("sheet-content");
   expect(popup.getAttribute("data-side")).toBe("right");
   // On the right, inside the floating gap.
-  const gap = Number.parseFloat(getComputedStyle(popup).getPropertyValue("--float-gap"));
+  const gap = Number.parseFloat(getComputedStyle(popup).getPropertyValue("--tn-float-gap"));
   expect(gap).toBeGreaterThan(0);
   await expect.poll(() => Math.round(popup.getBoundingClientRect().right)).toBe(1280 - gap);
   expect(popup.getBoundingClientRect().left).toBeGreaterThan(640);

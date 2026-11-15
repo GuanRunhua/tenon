@@ -674,7 +674,7 @@ function SelectCombobox<
               placeholder={placeholder}
               className={cn(
                 inputProps.className,
-                isNameTextDelayed && "animate-loading-text-reveal",
+                isNameTextDelayed && "animate-tn-loading-text-reveal",
               )}
               style={isNameTextDelayed ? LOADING_DELAY_STYLE : undefined}
             />

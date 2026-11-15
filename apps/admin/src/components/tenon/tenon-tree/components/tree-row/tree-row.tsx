@@ -1,17 +1,12 @@
 import { Checkbox } from "@base-ui/react/checkbox";
 import type { ItemInstance } from "@headless-tree/core";
-import {
-  RiArrowRightSLine,
-  RiCheckLine,
-  RiErrorWarningLine,
-  RiLoader4Line,
-  RiSubtractLine,
-} from "@remixicon/react";
+import { RiArrowRightSLine, RiCheckLine, RiLoader4Line, RiSubtractLine } from "@remixicon/react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { TenonMatchHighlight } from "#/components/tenon/tenon-match-highlight/tenon-match-highlight.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { STATUS_ICONS } from "#/lib/constants/status-icon.constants.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
 
 import type { TreeCheckedState, TreeLoadState } from "../../types/tenon-tree.types.ts";
@@ -44,7 +39,7 @@ const ROW_CLASS = cn(
   // brand bar at the left edge, which keeps the system highlight in forced colours.
   "aria-selected:bg-muted aria-selected:font-semibold",
   "aria-selected:before:absolute aria-selected:before:top-1/2 aria-selected:before:left-0.5 aria-selected:before:h-4 aria-selected:before:w-0.75 aria-selected:before:-translate-y-1/2 aria-selected:before:rounded-full",
-  "aria-selected:before:bg-brand aria-selected:before:forced-color-adjust-none forced-colors:aria-selected:before:bg-[Highlight]",
+  "aria-selected:before:bg-tn-brand-solid aria-selected:before:forced-color-adjust-none forced-colors:aria-selected:before:bg-[Highlight]",
   // An Admin-drawn composite's opaque 2px outline: on Tab focus, and on the engine's focused row
   // while keys drive the tree, so the outline never waits for a browser focus-visible heuristic.
   "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring forced-colors:focus-visible:outline-[Highlight]",
@@ -109,13 +104,13 @@ export function TreeRow({
       />
     );
   } else if (loadState === "error") {
-    toggleIcon = <RiErrorWarningLine aria-hidden="true" className="size-4 text-destructive" />;
+    toggleIcon = <STATUS_ICONS.error.line aria-hidden="true" className="size-4 text-tn-error-fg" />;
   } else if (isFolder) {
     toggleIcon = (
       <RiArrowRightSLine
         aria-hidden="true"
         className={cn(
-          "size-4 transition-transform duration-150 motion-reduce:transition-none",
+          "size-4 transition-transform duration-(--tn-duration-disclosure) motion-reduce:transition-none",
           isExpanded && "rotate-90",
         )}
       />
@@ -188,7 +183,7 @@ export function TreeRow({
         />
       )}
       {loadState === "error" && (
-        <span className="flex flex-wrap items-center gap-x-2 text-xs font-normal text-destructive">
+        <span className="flex flex-wrap items-center gap-x-2 text-xs font-normal text-tn-error-fg">
           {t("tree.loadFailed")}
           <Button
             type="button"

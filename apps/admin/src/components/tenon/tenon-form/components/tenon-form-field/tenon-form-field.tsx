@@ -29,8 +29,8 @@ import { TenonFormValueSymbol } from "../tenon-form-value-symbol/tenon-form-valu
 // add a status colour. The alert role belongs to native validation errors.
 const HELPER_TONES = {
   info: "text-muted-foreground",
-  warning: "text-warning",
-  error: "text-destructive",
+  warning: "text-tn-warning-fg",
+  error: "text-tn-error-fg",
 } satisfies Record<"info" | "warning" | "error", string>;
 
 // Read-only text uses the control's type and padding, so a row keeps its height in either mode. A

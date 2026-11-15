@@ -144,7 +144,7 @@ export function AccountActivity() {
               <li key={item.id} className="flex gap-4 py-5 text-sm">
                 <Icon
                   aria-hidden="true"
-                  className={`mt-0.5 size-4 shrink-0 ${item.outcome === "failure" ? "text-destructive" : "text-muted-foreground"}`}
+                  className={`mt-0.5 size-4 shrink-0 ${item.outcome === "failure" ? "text-tn-error-fg" : "text-muted-foreground"}`}
                 />
                 <div className="grid min-w-0 flex-1 gap-2">
                   <div className="flex flex-col gap-2 @min-[32rem]/activity:flex-row @min-[32rem]/activity:items-start @min-[32rem]/activity:justify-between">
@@ -183,7 +183,7 @@ export function AccountActivity() {
                     })}
                   </p>
                   {item.errorCode !== null && (
-                    <p className="text-destructive">{t(getErrorCodeMessageKey(item.errorCode))}</p>
+                    <p className="text-tn-error-fg">{t(getErrorCodeMessageKey(item.errorCode))}</p>
                   )}
                   {item.passkeyName !== null && (
                     <p>{t("activity.passkey", { name: item.passkeyName })}</p>

@@ -222,7 +222,7 @@ export function AdvancedFilter<Config extends SearchConfig>({
         <div className="text-sm text-muted-foreground">
           {mode === "builder" && <p>{t("lists.limit", { count: MAX_FILTER_RULES })}</p>}
           {(!valid || hasTransitionError) && (
-            <output className="mt-1 text-destructive">
+            <output className="mt-1 text-tn-error-fg">
               {t(mode === "builder" ? "lists.incomplete" : "lists.incompleteFilters")}
             </output>
           )}

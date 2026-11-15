@@ -24,8 +24,8 @@
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
 }
 .tenon-form-field[data-slot="field"] .tenon-date-input[aria-invalid="true"]:focus-within {
-  border-color: var(--destructive);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 50%, transparent);
+  border-color: var(--tn-error-solid);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--tn-error-solid) 50%, transparent);
 }
 .tenon-form-field[data-slot="field"] .tenon-date-input:has(input:disabled) {
   background-color: var(--muted);
@@ -57,10 +57,10 @@
     min-width: min(calc(20ch + 3.5rem + max(88px, 5.5rem) + 2px), 100%);
   }
   .tenon-date-popup [data-slot="calendar"] {
-    --cell-size: var(--spacing-touch-fluid);
+    --cell-size: var(--spacing-tn-touch-fluid);
   }
   .tenon-date-input [data-slot="input-group-control"] {
-    min-height: var(--spacing-touch-fluid);
+    min-height: var(--spacing-tn-touch-fluid);
   }
 }
 /* Seven 44px targets need 308px; narrow touch popups spend their width on the grid. */

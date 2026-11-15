@@ -2,6 +2,7 @@ import { cn } from "cn";
 import type { CSSProperties, ReactNode } from "react";
 
 import { TenonValue } from "#/components/tenon/tenon-value/tenon-value.tsx";
+import type { StatusRole } from "#/lib/theme/theme.constants.ts";
 
 export type TenonTimelineItem = {
   key: string;
@@ -12,7 +13,7 @@ export type TenonTimelineItem = {
   // Custom node content, such as an initial or an icon; without it the node is a dot.
   node?: ReactNode;
   nodeShape?: "dot" | "circle" | "square" | "icon";
-  tone?: "neutral" | "info" | "positive" | "warning" | "danger";
+  tone?: StatusRole | "neutral";
   // The rail down to the next node; the last item draws none.
   rail?: "solid" | "dashed";
   muted?: boolean;
@@ -38,10 +39,10 @@ const NODE_SHAPES = {
 // TenonValue's tones; a dot takes the tone as its fill, any other node as its colour.
 const TONE_COLORS = {
   neutral: "[--timeline-tone:var(--color-muted-foreground)]",
-  info: "[--timeline-tone:var(--color-info)]",
-  positive: "[--timeline-tone:var(--color-success)]",
-  warning: "[--timeline-tone:var(--color-warning)]",
-  danger: "[--timeline-tone:var(--color-destructive)]",
+  info: "[--timeline-tone:var(--tn-info-solid)]",
+  success: "[--timeline-tone:var(--tn-success-solid)]",
+  warning: "[--timeline-tone:var(--tn-warning-solid)]",
+  error: "[--timeline-tone:var(--tn-error-solid)]",
 } as const;
 // Absolute month, day and 24-hour time; the undefined year removes TenonValue's default year.
 const COLUMN_TIME = {

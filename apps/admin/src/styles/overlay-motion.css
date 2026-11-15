@@ -16,8 +16,8 @@
   opacity: 1;
   transform: none;
   transition-property: opacity, transform;
-  transition-duration: 240ms;
-  transition-timing-function: var(--ease-panel);
+  transition-duration: var(--tn-duration-panel);
+  transition-timing-function: var(--ease-tn-panel);
 }
 .tenon-popup-motion[data-starting-style] {
   opacity: 0;
@@ -74,7 +74,7 @@
   transform: none;
   transition:
     opacity 180ms linear,
-    transform 180ms var(--ease-panel);
+    transform 180ms var(--ease-tn-panel);
 }
 :is(.tenon-menu-motion, .tenon-popover-motion, .tenon-tooltip-motion)[data-side="bottom"] {
   --popup-enter-y: -6px;
@@ -119,8 +119,8 @@
   height: var(--collapsible-panel-height);
   opacity: 1;
   transition:
-    height 240ms var(--ease-panel),
-    opacity 240ms linear;
+    height var(--tn-duration-panel) var(--ease-tn-panel),
+    opacity var(--tn-duration-panel) linear;
 }
 .tenon-disclosure-motion[data-starting-style],
 .tenon-disclosure-motion[data-ending-style] {
@@ -128,15 +128,15 @@
   opacity: 0;
 }
 .tenon-disclosure-motion[data-ending-style] {
-  transition-duration: 180ms;
+  transition-duration: var(--tn-duration-disclosure);
 }
 .tenon-search-motion {
   transition:
-    width 240ms var(--ease-panel),
-    opacity 240ms linear;
+    width var(--tn-duration-panel) var(--ease-tn-panel),
+    opacity var(--tn-duration-panel) linear;
 }
 .tenon-search-motion[inert] {
-  transition-duration: 180ms;
+  transition-duration: var(--tn-duration-disclosure);
 }
 @media (prefers-reduced-motion: reduce) {
   :is(

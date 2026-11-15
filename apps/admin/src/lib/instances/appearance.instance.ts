@@ -8,8 +8,8 @@ import {
 } from "#/lib/constants/appearance.constants.ts";
 import { runThemeTransition } from "#/lib/instances/theme-transition.instance.ts";
 import { readAppearanceCache } from "#/lib/schemas/appearance-cache.schema.ts";
+import { deriveColorCore } from "#/lib/theme/utils/color-core.util.ts";
 import { applyAppearancePatch } from "#/lib/utils/appearance-patch.util.ts";
-import { deriveColorCore } from "#/lib/utils/color-core.util.ts";
 import { preferencesSchema } from "@tenon/contracts/schemas";
 import type { Preferences, ThemeMode, UpdatePreferencesInput } from "@tenon/contracts/schemas";
 

@@ -208,8 +208,8 @@ export function RoleFormDialog({
             aria-hidden="true"
             className={
               isBasicsOpen
-                ? "rotate-180 transition-transform duration-150 motion-reduce:transition-none"
-                : "transition-transform duration-150 motion-reduce:transition-none"
+                ? "rotate-180 transition-transform duration-(--tn-duration-disclosure) motion-reduce:transition-none"
+                : "transition-transform duration-(--tn-duration-disclosure) motion-reduce:transition-none"
             }
           />
         </Collapsible.Trigger>

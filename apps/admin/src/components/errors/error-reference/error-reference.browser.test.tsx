@@ -29,10 +29,7 @@ it("takes the description colour inside a TenonAlert description and stays muted
         <span data-testid="outside">
           <ErrorReference error={error} />
         </span>
-        <span
-          data-probe="description"
-          style={{ color: "var(--status-error-standard-description)" }}
-        />
+        <span data-probe="description" style={{ color: "var(--tn-error-fg-muted)" }} />
         <span data-probe="muted" style={{ color: "var(--muted-foreground)" }} />
       </TenonConfigProvider>
     </I18nextProvider>,

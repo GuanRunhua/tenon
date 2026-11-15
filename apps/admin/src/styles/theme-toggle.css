@@ -1,3 +1,18 @@
+/* The theme toggle's drawing colours. */
+:root {
+  --theme-track: color-mix(in srgb, var(--tn-brand-solid) 26%, white);
+  /* Dark enough to retain 3:1 even against a black user's 26% track tint. */
+  --theme-border: oklch(0.49 0 0);
+  --theme-moon: oklch(0.9 0 0);
+  --theme-crater: oklch(0.76 0 0);
+  --theme-star: oklch(0.97 0 0);
+  --theme-cloud: oklch(0.995 0 0);
+  --theme-cloud-back: color-mix(in srgb, var(--tn-brand-solid) 24%, white);
+}
+.dark {
+  --theme-track: oklch(0.27 0.004 262);
+  --theme-border: oklch(0.708 0 0);
+}
 @layer components {
   /* Snapshot layers reveal the real destination page from the control, never an opaque overlay. */
   html[data-vt="expand"]::view-transition-old(root),
@@ -105,7 +120,7 @@
     height: 2.125em;
     border-radius: 50%;
     overflow: hidden;
-    background: var(--brand);
+    background: var(--tn-brand-solid);
     transform: translateX(0.1875em);
     box-shadow:
       0.05em 0.125em 0.125em oklch(0 0 0 / 0.25),
@@ -201,8 +216,8 @@
   }
   @media (pointer: coarse) {
     .theme-toggle {
-      min-width: var(--spacing-touch-fluid);
-      height: var(--spacing-touch-fluid);
+      min-width: var(--spacing-tn-touch-fluid);
+      height: var(--spacing-tn-touch-fluid);
     }
   }
 }

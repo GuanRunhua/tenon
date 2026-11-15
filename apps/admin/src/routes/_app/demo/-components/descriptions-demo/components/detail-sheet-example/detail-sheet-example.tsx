@@ -104,10 +104,10 @@ export function DetailSheetExample() {
         />
       }
     >
-      <div className="rounded-lg bg-canvas p-3">
+      <div className="rounded-lg bg-tn-canvas p-3">
         <section
           aria-labelledby={`${id}-title`}
-          className="w-full max-w-120 overflow-hidden rounded-(--float-radius) border border-transparent bg-panel shadow-float"
+          className="w-full max-w-120 overflow-hidden rounded-(--tn-float-radius) border border-transparent bg-tn-panel shadow-tn-float"
         >
           <div className="flex h-14 items-center border-b px-5">
             <h3 id={`${id}-title`} className="truncate font-semibold">

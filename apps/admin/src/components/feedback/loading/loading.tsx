@@ -41,7 +41,7 @@ export function Loading({
       role={silent ? undefined : "status"}
       style={style}
       className={cn(
-        "inline-flex animate-loading-reveal items-center gap-2 text-muted-foreground",
+        "inline-flex animate-tn-loading-reveal items-center gap-2 text-muted-foreground",
         className,
       )}
     >

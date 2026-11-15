@@ -1,6 +1,7 @@
 import type { RemixiconComponentType } from "@remixicon/react";
 import type { FlatNamespace, ParseKeys } from "i18next";
 
+import type { StatusRole } from "#/lib/theme/theme.constants.ts";
 import type { VALUE_TYPES } from "@tenon/contracts";
 
 export type EnumLabel = Extract<ParseKeys<FlatNamespace[]>, `${FlatNamespace}:${string}`>;
@@ -10,7 +11,7 @@ export type EnumOptions<Value extends string> = Readonly<
     {
       label: EnumLabel;
       icon?: RemixiconComponentType;
-      tone?: "neutral" | "info" | "positive" | "warning" | "danger";
+      tone?: StatusRole | "neutral";
     }
   >
 >;

@@ -54,14 +54,14 @@ export function MemberHistory({ hasViewAll }: { hasViewAll: boolean }) {
             title: t("templatesDemo.detail.events.failed"),
             content: t("templatesDemo.detail.events.failedDetail"),
             time: new Date(openedAt - 27 * HOUR),
-            tone: "danger",
+            tone: "error",
           },
           {
             key: "created",
             title: t("templatesDemo.detail.events.created"),
             content: t("templatesDemo.detail.events.byAdmin"),
             time: new Date(openedAt - 32 * 24 * HOUR),
-            tone: "positive",
+            tone: "success",
           },
         ]}
       />

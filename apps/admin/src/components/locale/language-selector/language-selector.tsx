@@ -98,7 +98,7 @@ function LanguageControl({ isCompact = false, isLabelVisible = false }: Language
                 value={item.value}
                 closeOnClick={false}
                 disabled={owner.isBusy || owner.isReadOnly}
-                className="min-h-9 pointer-coarse:min-h-11 data-checked:font-medium data-checked:text-brand"
+                className="min-h-9 pointer-coarse:min-h-11 data-checked:font-medium data-checked:text-tn-brand-solid"
               >
                 {item.label}
               </DropdownMenuRadioItem>
@@ -107,7 +107,7 @@ function LanguageControl({ isCompact = false, isLabelVisible = false }: Language
           {!isLabelVisible && errorMessage && (
             <>
               <DropdownMenuSeparator />
-              <div role="alert" className="px-2 py-2 text-sm whitespace-normal text-destructive">
+              <div role="alert" className="px-2 py-2 text-sm whitespace-normal text-tn-error-fg">
                 <p>{errorMessage}</p>
                 {owner.hasErrorReference && <ErrorReference error={owner.error} />}
               </div>
@@ -124,7 +124,7 @@ function LanguageControl({ isCompact = false, isLabelVisible = false }: Language
         </DropdownMenuContent>
       </DropdownMenu>
       {isLabelVisible && errorMessage && (
-        <div className="w-full text-sm text-destructive" role="alert">
+        <div className="w-full text-sm text-tn-error-fg" role="alert">
           <p>{errorMessage}</p>
           {owner.hasErrorReference && <ErrorReference error={owner.error} />}
           {owner.isReloadRequired && (

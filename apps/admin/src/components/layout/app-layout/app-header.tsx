@@ -24,18 +24,18 @@ export function AppHeader() {
     <header
       ref={headerRef}
       data-app-header=""
-      className="app-header mx-(--float-gap) mt-(--float-gap) shrink-0 rounded-(--float-radius) border border-transparent bg-panel shadow-float"
+      className="app-header mx-(--tn-float-gap) mt-(--tn-float-gap) shrink-0 rounded-(--tn-float-radius) border border-transparent bg-tn-panel shadow-tn-float"
     >
       <div className="app-header-row flex items-center gap-1.5 pr-4 pl-3 max-md:px-2">
         <div
           className={cn(
-            "flex shrink-0 items-center gap-1.5 transition-[min-width] duration-(--sidebar-move-duration) ease-panel motion-reduce:transition-none",
+            "flex shrink-0 items-center gap-1.5 transition-[min-width] duration-(--tn-duration-panel) ease-tn-panel motion-reduce:transition-none",
             // With a side sidebar open, the brand area ends at the content column, so the divider
             // sits on the column's edge and the breadcrumb starts where the page heading does. The
             // frame's data attributes decide it, so a toggle does not re-render the header. Sidebar
             // width less the header's gap, border, left padding and the flex gap after it; a length
             // in both states lets the width animate with the sidebar instead of jumping.
-            "min-w-0 in-data-[has-side=true]:in-data-[sidebar-state=expanded]:min-w-[calc(var(--sidebar-width)-var(--float-gap)-1px-1.125rem)]",
+            "min-w-0 in-data-[has-side=true]:in-data-[sidebar-state=expanded]:min-w-[calc(var(--sidebar-width)-var(--tn-float-gap)-1px-1.125rem)]",
           )}
         >
           {hasNavigationToggle && <NavigationToggle />}
@@ -44,7 +44,7 @@ export function AppHeader() {
             aria-label={t("brand.name")}
             className="flex h-9 min-w-0 items-center justify-center gap-2.5 rounded-lg px-1.5 outline-ring focus-visible:outline-2 focus-visible:-outline-offset-2 pointer-coarse:h-11 pointer-coarse:min-w-11"
           >
-            <TenonMark className="size-6 shrink-0 text-brand" />
+            <TenonMark className="size-6 shrink-0 text-tn-brand-solid" />
             <span className="truncate text-base font-semibold tracking-tight max-sm:hidden">
               {t("brand.name")}
             </span>
@@ -55,7 +55,7 @@ export function AppHeader() {
           <div className="flex min-w-0 items-center max-md:hidden">
             <span
               aria-hidden="true"
-              className="mr-2.5 h-4.5 w-px shrink-0 bg-border transition-[margin] duration-(--sidebar-move-duration) ease-panel in-data-[has-side=true]:in-data-[sidebar-state=expanded]:mr-5.75 motion-reduce:transition-none"
+              className="mr-2.5 h-4.5 w-px shrink-0 bg-border transition-[margin] duration-(--tn-duration-panel) ease-tn-panel in-data-[has-side=true]:in-data-[sidebar-state=expanded]:mr-5.75 motion-reduce:transition-none"
             />
             <AppBreadcrumb />
           </div>

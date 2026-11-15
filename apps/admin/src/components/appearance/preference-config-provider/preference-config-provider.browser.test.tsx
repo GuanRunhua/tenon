@@ -8,8 +8,8 @@ import {
   APPEARANCE_CACHE_VERSION,
 } from "#/lib/constants/appearance.constants.ts";
 import { initializePreferences } from "#/lib/instances/appearance.instance.ts";
+import { deriveColorCore } from "#/lib/theme/utils/color-core.util.ts";
 import { createAppearanceBootstrapScript } from "#/lib/utils/appearance-bootstrap.util.ts";
-import { deriveColorCore } from "#/lib/utils/color-core.util.ts";
 
 import { PreferenceConfigProvider } from "./preference-config-provider.tsx";
 
@@ -81,7 +81,7 @@ it("keeps valid prepaint dark/primary through the first controlled hydration com
   const previousClasses = classRecords.map((record) => record.oldValue ?? "");
   expect(previousClasses.filter((value) => !value.split(" ").includes("dark"))).toStrictEqual([]);
   expect(document.documentElement.classList.contains("dark")).toBe(true);
-  expect(document.documentElement.style.getPropertyValue("--brand-dark")).toBe(
+  expect(document.documentElement.style.getPropertyValue("--tn-brand-solid-dark")).toBe(
     deriveColorCore(primary).css.dark,
   );
   root.unmount();

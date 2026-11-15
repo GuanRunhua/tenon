@@ -33,7 +33,7 @@ function card(title: string) {
 // The painted colour of a theme token inside the given card.
 function tokenColor(host: Element, token: string) {
   const probe = document.createElement("span");
-  probe.style.color = `var(--color-${token})`;
+  probe.style.color = `var(--${token})`;
   host.append(probe);
   const color = getComputedStyle(probe).color;
   probe.remove();
@@ -50,7 +50,7 @@ function readDelta(title: string) {
     return { text: line?.textContent, tone: null };
   }
   const color = getComputedStyle(figure).color;
-  const tone = ["success", "destructive", "muted-foreground"].find(
+  const tone = ["tn-success-fg", "tn-error-fg", "muted-foreground"].find(
     (token) => tokenColor(host, token) === color,
   );
   return { text: line?.textContent, tone: tone ?? color };
@@ -82,13 +82,14 @@ it("reads a delta's direction from its sign and its tone from the good direction
   // The three tones paint differently, so each match below is unambiguous.
   const host = card("Users");
   expect(
-    new Set(["success", "destructive", "muted-foreground"].map((token) => tokenColor(host, token)))
-      .size,
+    new Set(
+      ["tn-success-fg", "tn-error-fg", "muted-foreground"].map((token) => tokenColor(host, token)),
+    ).size,
   ).toBe(3);
   expect(["Users", "Failed", "Errors", "Coverage", "Sessions"].map(readDelta)).toStrictEqual([
-    { text: "+12vs last week", tone: "success" },
-    { text: "−5vs last week", tone: "success" },
-    { text: "+2", tone: "destructive" },
+    { text: "+12vs last week", tone: "tn-success-fg" },
+    { text: "−5vs last week", tone: "tn-success-fg" },
+    { text: "+2", tone: "tn-error-fg" },
     { text: "No changevs last week", tone: "muted-foreground" },
     { text: "No comparison", tone: null },
   ]);
@@ -123,7 +124,7 @@ it("formats the value and the delta through TenonValue, including money and perc
       card(title).querySelector('[data-slot="card-content"] > div:first-child')?.textContent,
   );
   expect(values).toStrictEqual(["CN¥12,480.50", "62.5%"]);
-  expect(readDelta("Cost")).toStrictEqual({ text: "+3.2%", tone: "destructive" });
+  expect(readDelta("Cost")).toStrictEqual({ text: "+3.2%", tone: "tn-error-fg" });
 });
 
 it("draws a decorative sparkline and names its period in text", async () => {

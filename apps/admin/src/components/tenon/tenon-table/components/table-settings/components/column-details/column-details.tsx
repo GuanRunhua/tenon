@@ -82,7 +82,7 @@ export function ColumnDetails({ column, label, draft, onChange }: ColumnDetailsP
         </div>
         <p
           id={`${fieldId}-width-note`}
-          className={`text-sm ${hasInvalidWidth ? "text-destructive" : "text-muted-foreground"}`}
+          className={`text-sm ${hasInvalidWidth ? "text-tn-error-fg" : "text-muted-foreground"}`}
         >
           {t(
             !column.canResize || isFixed
@@ -145,7 +145,7 @@ export function ColumnDetails({ column, label, draft, onChange }: ColumnDetailsP
             }
           />
           <p
-            className={`text-sm ${hasInvalidGrowth ? "text-destructive" : "text-muted-foreground"}`}
+            className={`text-sm ${hasInvalidGrowth ? "text-tn-error-fg" : "text-muted-foreground"}`}
           >
             {t(
               hasInvalidGrowth

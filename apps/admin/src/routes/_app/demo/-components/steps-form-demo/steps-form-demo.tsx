@@ -117,10 +117,10 @@ export function StepsFormDemo({ config }: { config: TenonFormConfig }) {
     <section className="rounded-xl border bg-card p-5 sm:p-6">
       <p className="mb-5 text-sm text-muted-foreground">{t("formDemo.stepsFields.description")}</p>
       <div className="mb-6 flex flex-wrap items-center gap-4 text-sm">
-        <label className="flex items-center gap-2 pointer-coarse:min-h-touch">
+        <label className="flex items-center gap-2 pointer-coarse:min-h-tn-touch">
           {t("formDemo.stepsFields.orientation")}
           <select
-            className="rounded-md border bg-background px-2 py-1 pointer-coarse:min-h-touch"
+            className="rounded-md border bg-background px-2 py-1 pointer-coarse:min-h-tn-touch"
             value={orientation}
             onChange={(event) =>
               setOrientation(event.target.value === "vertical" ? "vertical" : "horizontal")
@@ -130,10 +130,10 @@ export function StepsFormDemo({ config }: { config: TenonFormConfig }) {
             <option value="vertical">{t("formDemo.stepsFields.vertical")}</option>
           </select>
         </label>
-        <label className="flex items-center gap-2 pointer-coarse:min-h-touch">
+        <label className="flex items-center gap-2 pointer-coarse:min-h-tn-touch">
           {t("formDemo.stepsFields.saveResult")}
           <select
-            className="rounded-md border bg-background px-2 py-1 pointer-coarse:min-h-touch"
+            className="rounded-md border bg-background px-2 py-1 pointer-coarse:min-h-tn-touch"
             value={saveResult}
             onChange={(event) =>
               setSaveResult(
@@ -146,7 +146,7 @@ export function StepsFormDemo({ config }: { config: TenonFormConfig }) {
             <option value="formError">{t("formDemo.stepsFields.saveFormError")}</option>
           </select>
         </label>
-        <label className="flex items-center gap-2 pointer-coarse:min-h-touch">
+        <label className="flex items-center gap-2 pointer-coarse:min-h-tn-touch">
           <input
             type="checkbox"
             checked={customActions}
@@ -154,7 +154,7 @@ export function StepsFormDemo({ config }: { config: TenonFormConfig }) {
           />
           {t("formDemo.stepsFields.customActions")}
         </label>
-        <label className="flex items-center gap-2 pointer-coarse:min-h-touch">
+        <label className="flex items-center gap-2 pointer-coarse:min-h-tn-touch">
           <input
             type="checkbox"
             checked={customSuccess}

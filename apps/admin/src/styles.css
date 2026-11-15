@@ -5,6 +5,8 @@
 
 /* Cascade order: each import and each remaining rule keeps its original relative position. */
 @import "./styles/foundation.css";
+@import "./lib/theme/styles/theme-defaults.gen.css";
+@import "./lib/theme/styles/theme.gen.css";
 @import "./styles/page-tabs.css";
 @import "./styles/theme-toggle.css";
 @import "./components/layout/page-transition/styles/page-transition.css" layer(components);
@@ -27,22 +29,22 @@
   [role="menuitemradio"],
   [role="option"],
   [data-slot="sidebar-wrapper"] > header a[href="/"] {
-    min-height: var(--spacing-touch);
+    min-height: var(--spacing-tn-touch);
   }
   [data-slot="button"],
   [data-slot="dialog-close"],
   [data-slot="sidebar-wrapper"] > header a[href="/"] {
-    min-width: var(--spacing-touch);
+    min-width: var(--spacing-tn-touch);
   }
   /* A form's controls, and the buttons that set their size tokens from it, keep a form height
      above 44px; the tokens are unset elsewhere. */
   [data-slot="input"],
   [data-slot="select-trigger"] {
-    min-height: max(var(--spacing-touch), var(--form-control-min-height, 0px));
+    min-height: max(var(--spacing-tn-touch), var(--form-control-min-height, 0px));
   }
   .group\/button {
-    min-height: max(var(--spacing-touch), var(--button-min-height, 0px));
-    min-width: max(var(--spacing-touch), var(--button-min-width, 0px));
+    min-height: max(var(--spacing-tn-touch), var(--button-min-height, 0px));
+    min-width: max(var(--spacing-tn-touch), var(--button-min-width, 0px));
   }
 }
 @media (max-width: 767px) {

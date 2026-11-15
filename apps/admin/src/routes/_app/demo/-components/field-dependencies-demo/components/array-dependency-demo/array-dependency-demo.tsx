@@ -143,7 +143,7 @@ export function ArrayDependencyDemo({ config }: { config: TenonFormConfig }) {
                 <p
                   id="dependency-interval-hint"
                   role="alert"
-                  className="mb-3 text-sm text-destructive"
+                  className="mb-3 text-sm text-tn-error-fg"
                 >
                   {t("formDemo.dependencyFields.validInterval")}
                 </p>

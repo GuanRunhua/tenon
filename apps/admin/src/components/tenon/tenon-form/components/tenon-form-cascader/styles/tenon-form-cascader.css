@@ -15,7 +15,7 @@
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
 }
 .tenon-cascader-control[data-invalid="true"] {
-  border-color: var(--destructive);
+  border-color: var(--tn-error-solid);
 }
 .tenon-cascader-main,
 .tenon-cascader-clear,
@@ -100,8 +100,8 @@
 }
 @media (pointer: coarse) {
   .tenon-cascader-check-cell {
-    --cascader-check-inline: max(var(--spacing-touch), 2.5rem);
-    --cascader-check-block: var(--spacing-touch-fluid);
+    --cascader-check-inline: max(var(--spacing-tn-touch), 2.5rem);
+    --cascader-check-block: var(--spacing-tn-touch-fluid);
   }
   .tenon-cascader-main,
   .tenon-cascader-clear,
@@ -109,8 +109,8 @@
   .tenon-cascader-node,
   .tenon-cascader-result,
   .tenon-cascader-overflow button {
-    min-height: var(--spacing-touch);
-    min-width: var(--spacing-touch);
+    min-height: var(--spacing-tn-touch);
+    min-width: var(--spacing-tn-touch);
   }
 }
 @media (forced-colors: active) {

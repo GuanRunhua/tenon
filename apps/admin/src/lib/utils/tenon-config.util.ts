@@ -1,6 +1,7 @@
 import { LOADING_DELAY_MS } from "#/components/feedback/loading/constants/loading.constants.ts";
 import { tenonConfigSchema } from "#/lib/schemas/tenon-config.schema.ts";
-import { TENON_ORIGINAL_THEME_PRESET } from "#/lib/theme-profiles/tenon-original/tenon-original.constants.ts";
+import { TENON_ORIGINAL_THEME_PRESET } from "#/lib/theme/theme-profiles/tenon-original/tenon-original.constants.ts";
+import { deriveColorCore } from "#/lib/theme/utils/color-core.util.ts";
 import type {
   TenonConfig,
   TenonConfigInput,
@@ -8,8 +9,6 @@ import type {
   TenonConfigSnapshot,
 } from "#/lib/types/tenon-config.types.ts";
 import { preferencesSchema } from "@tenon/contracts/schemas";
-
-import { deriveColorCore } from "./color-core.util.ts";
 
 const personalDefaults = preferencesSchema.parse({});
 const defaults = {
@@ -85,21 +84,41 @@ export function deriveConfigColors(config: TenonConfig, derive = deriveColorCore
     isNeutralInverted: colorPolicy.isNeutralInverted,
     isRecommendationEnabled: colorPolicy.isColorRecommendationEnabled,
     isGrayscaleEnabled: colorPolicy.isGrayscaleEnabled,
-    surfaces: {
-      light: Object.values(materials.light),
-      dark: Object.values(materials.dark),
-      lightPanel: materials.light.panel,
-      darkPanel: materials.dark.panel,
-    },
+    surfaces: materials,
   };
   const semantic = { ...options, tintAlpha: { light: 0.1, dark: 0.2 } };
   const primary = derive(colors.primary, options);
+  const success = derive(colors.success, { ...semantic, statusRole: "success" });
+  // Error keeps its text and icons apart from warning first; warning then moves from that error.
+  const error = derive(colors.error, {
+    ...semantic,
+    statusRole: "error",
+    separateFrom: derive(colors.warning, semantic).roleSlots,
+  });
+  // Info follows primary unless the primary is achromatic or within OKLab ΔE 0.10 of success (Q40).
+  const [primaryL = 0, primaryC = 0, primaryH = 0] = primary.css.light
+    .slice(6, -1)
+    .split(" ")
+    .map(Number);
+  const [successL = 0, successC = 0, successH = 0] = success.css.light
+    .slice(6, -1)
+    .split(" ")
+    .map(Number);
+  const radians = Math.PI / 180;
+  const isInfoFollowingPrimary =
+    colorPolicy.isInfoFollowingPrimary &&
+    primaryC >= 0.02 &&
+    Math.hypot(
+      primaryL - successL,
+      primaryC * Math.cos(primaryH * radians) - successC * Math.cos(successH * radians),
+      primaryC * Math.sin(primaryH * radians) - successC * Math.sin(successH * radians),
+    ) >= 0.1;
   return {
     primary,
-    info: colorPolicy.isInfoFollowingPrimary ? primary : derive(colors.info, semantic),
-    success: derive(colors.success, { ...semantic, statusRole: "success" }),
-    warning: derive(colors.warning, semantic),
-    error: derive(colors.error, { ...semantic, statusRole: "error" }),
+    info: isInfoFollowingPrimary ? primary : derive(colors.info, semantic),
+    success,
+    warning: derive(colors.warning, { ...semantic, separateFrom: error.roleSlots }),
+    error,
   };
 }
 

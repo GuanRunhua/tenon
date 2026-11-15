@@ -34,7 +34,7 @@ export function TechnicalDetails({ message }: TechnicalDetailsProps) {
           </span>
           <RiArrowDownSLine
             aria-hidden="true"
-            className="text-muted-foreground transition-transform duration-180 group-data-panel-open/button:rotate-180 motion-reduce:transition-none"
+            className="text-muted-foreground transition-transform duration-(--tn-duration-disclosure) group-data-panel-open/button:rotate-180 motion-reduce:transition-none"
           />
         </Collapsible.Trigger>
       </h3>

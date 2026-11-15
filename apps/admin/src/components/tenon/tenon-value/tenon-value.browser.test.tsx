@@ -76,8 +76,8 @@ it("uses one enum map for translated labels and hidden icons, showing an unknown
   const options = {
     ready: { label: "common:actions.done" },
     queued: { label: "common:lists.loading", icon: RiTimeLine, tone: "warning" },
-    good: { label: "common:actions.done", tone: "positive" },
-    bad: { label: "common:actions.cancel", icon: RiTimeLine, tone: "danger" },
+    good: { label: "common:actions.done", tone: "success" },
+    bad: { label: "common:actions.cancel", icon: RiTimeLine, tone: "error" },
   } satisfies EnumOptions<"ready" | "queued" | "good" | "bad">;
   const screen = await mount(
     ["ready", "queued", "good", "bad", "surprise"].map((value) => (
@@ -88,10 +88,20 @@ it("uses one enum map for translated labels and hidden icons, showing an unknown
   expect(all).toHaveLength(5);
   expect(all[0]?.textContent).toBe("Done");
   expect(all[4]?.textContent).toBe("surprise");
-  expect(all[4]?.getAttribute("data-variant")).toBe("secondary");
-  // Icons stay out of the accessibility tree, which no locator reaches.
-  expect(screen.container.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(2);
-  expect(screen.container.querySelectorAll("svg")).toHaveLength(2);
+  // Each tone takes Badge's status variant; neutral and unknown values stay secondary.
+  expect(all.map((badge) => badge.getAttribute("data-variant"))).toStrictEqual([
+    "secondary",
+    "warning",
+    "success",
+    "destructive",
+    "secondary",
+  ]);
+  // A coloured option without its own icon shows its tone's (D-810); icons stay out of the
+  // accessibility tree, which no locator reaches.
+  expect(
+    all.map((badge) => badge.querySelectorAll('svg[aria-hidden="true"]').length),
+  ).toStrictEqual([0, 1, 1, 1, 0]);
+  expect(screen.container.querySelectorAll("svg")).toHaveLength(3);
 });
 
 it("renders prototype-name strings as unmapped neutral values while retaining an explicit own entry", async () => {
@@ -198,7 +208,7 @@ it("announces empty values unless an override speaks for itself, while retaining
 it("reads booleans as yes/no unless true/false options declare enum badges", async () => {
   const i18n = createI18n();
   const options = {
-    true: { label: "common:actions.done", icon: RiTimeLine, tone: "positive" },
+    true: { label: "common:actions.done", icon: RiTimeLine, tone: "success" },
     false: { label: "common:actions.cancel", tone: "warning" },
   } satisfies EnumOptions<"true" | "false">;
   const screen = await mount(
@@ -234,7 +244,8 @@ it("reads booleans as yes/no unless true/false options declare enum badges", asy
   await expect.element(text("Done")).toHaveAttribute("data-slot", "badge");
   await expect.element(text("Cancel")).toHaveAttribute("data-slot", "badge");
   expect(text("Done").element().querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-  expect(text("Cancel").element().querySelector("svg")).toBeNull();
+  // A coloured option without its own icon shows its tone's (D-810).
+  expect(text("Cancel").element().querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   await i18n.changeLanguage("zh-CN");
   await expect
     .poll(() => values.slice(0, 2).map((value) => value.textContent))

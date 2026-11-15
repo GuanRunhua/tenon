@@ -4,22 +4,22 @@
     box-sizing: content-box;
     padding-top: 6px;
     border: 1px solid transparent;
-    border-radius: var(--float-radius);
-    background: var(--panel);
-    box-shadow: var(--float-shadow);
+    border-radius: var(--tn-float-radius);
+    background: var(--tn-panel);
+    box-shadow: var(--tn-float-shadow);
   }
   /* The active browser-style tab opens through the strip's bottom edge directly onto the canvas. */
   [data-content-surface="canvas"] .page-tabs[data-tab-style="browser"] {
     border-bottom-width: 0;
-    box-shadow: 0 -6px 24px -6px var(--float-shadow-color);
+    box-shadow: 0 -6px 24px -6px var(--tn-float-shadow-color);
   }
   /* Panel surface: the tabs sit on the canvas and the selected tab joins the content panel below. */
   [data-content-surface="panel"] {
-    --chrome-tab: var(--panel);
+    --tn-chrome-tab: var(--tn-panel);
   }
   /* Keeps the first tab's concave foot off the panel's rounded corner. */
   [data-content-surface="panel"] .page-tabs[data-tab-style="browser"] .page-tab-scroller {
-    padding-left: calc(2 * var(--tab-corner));
+    padding-left: calc(2 * var(--tn-tab-corner));
   }
   .page-tabs {
     display: flex;
@@ -27,7 +27,7 @@
     align-items: flex-end;
     height: 2.5rem;
     min-width: 0;
-    padding-inline: max(0px, calc(var(--float-radius) - var(--tab-corner))) 6px;
+    padding-inline: max(0px, calc(var(--tn-float-radius) - var(--tn-tab-corner))) 6px;
     font-size: var(--text-sm);
     font-weight: 500;
   }
@@ -62,8 +62,8 @@
     flex: none;
     height: 100%;
     min-width: 0;
-    border-radius: var(--tab-corner) var(--tab-corner) 0 0;
-    color: var(--chrome-tab-label);
+    border-radius: var(--tn-tab-corner) var(--tn-tab-corner) 0 0;
+    color: var(--tn-chrome-tab-label);
     background: transparent;
     user-select: none;
     -webkit-user-select: none;
@@ -72,41 +72,41 @@
   .page-tab[data-active="true"] {
     z-index: 1;
     color: var(--foreground);
-    background: var(--chrome-tab);
+    background: var(--tn-chrome-tab);
   }
   .page-tab[data-active="false"]:hover,
   .page-tab[data-active="false"][data-armed="true"] {
     color: var(--foreground);
-    background: color-mix(in srgb, var(--chrome-tab) 70%, transparent);
+    background: color-mix(in srgb, var(--tn-chrome-tab) 70%, transparent);
     border-radius: min(8px, var(--radius));
   }
   /* A held finger arms the tab: it lifts before it can move, or opens its menu on release. */
   .page-tab[data-armed="true"] {
-    box-shadow: var(--chrome-tab-lift);
+    box-shadow: var(--tn-chrome-tab-lift);
   }
   .page-tabs[data-tab-style="browser"] .page-tab[data-active="true"]::before,
   .page-tabs[data-tab-style="browser"] .page-tab[data-active="true"]::after {
     position: absolute;
     bottom: 0;
-    width: var(--tab-corner);
-    height: var(--tab-corner);
+    width: var(--tn-tab-corner);
+    height: var(--tn-tab-corner);
     content: "";
     pointer-events: none;
   }
   .page-tabs[data-tab-style="browser"] .page-tab[data-active="true"]::before {
-    left: calc(-1 * var(--tab-corner));
+    left: calc(-1 * var(--tn-tab-corner));
     background: radial-gradient(
       circle at 0 0,
-      transparent calc(var(--tab-corner) - 0.5px),
-      var(--chrome-tab) var(--tab-corner)
+      transparent calc(var(--tn-tab-corner) - 0.5px),
+      var(--tn-chrome-tab) var(--tn-tab-corner)
     );
   }
   .page-tabs[data-tab-style="browser"] .page-tab[data-active="true"]::after {
-    right: calc(-1 * var(--tab-corner));
+    right: calc(-1 * var(--tn-tab-corner));
     background: radial-gradient(
       circle at 100% 0,
-      transparent calc(var(--tab-corner) - 0.5px),
-      var(--chrome-tab) var(--tab-corner)
+      transparent calc(var(--tn-tab-corner) - 0.5px),
+      var(--tn-chrome-tab) var(--tn-tab-corner)
     );
   }
   .page-tabs[data-tab-style="browser"] .page-tab[data-active="false"]::after {
@@ -235,13 +235,13 @@
     position: fixed;
     top: 0;
     left: 0;
-    z-index: 80;
+    z-index: var(--tn-z-tab-drag);
     display: flex;
     border: 1px solid transparent;
-    border-radius: var(--tab-corner);
+    border-radius: var(--tn-tab-corner);
     background: var(--popover);
     color: var(--foreground);
-    box-shadow: 0 4px 16px var(--float-shadow-color);
+    box-shadow: 0 4px 16px var(--tn-float-shadow-color);
     font-size: var(--text-sm);
     font-weight: 500;
     pointer-events: none;
@@ -274,21 +274,21 @@
 @media (pointer: coarse) {
   .page-tabs,
   .page-tab-arrow {
-    height: var(--spacing-touch-fluid);
+    height: var(--spacing-tn-touch-fluid);
   }
   .page-tab-arrow,
   .page-tab-close,
   .page-tab-overlay-close {
-    width: var(--spacing-touch-fluid);
+    width: var(--spacing-tn-touch-fluid);
   }
   .page-tab-activate {
-    min-width: var(--spacing-touch-fluid);
+    min-width: var(--spacing-tn-touch-fluid);
   }
   .page-tab-close {
-    height: var(--spacing-touch-fluid);
+    height: var(--spacing-tn-touch-fluid);
   }
   .page-tab-menu-item {
-    min-height: var(--spacing-touch-fluid);
+    min-height: var(--spacing-tn-touch-fluid);
   }
 }
 @layer components {
@@ -329,7 +329,7 @@
   [data-content-surface="panel"]
     .page-tabs:not([data-tab-style="browser"])
     .page-tab[data-armed="true"] {
-    background: color-mix(in srgb, var(--panel) 70%, transparent);
+    background: color-mix(in srgb, var(--tn-panel) 70%, transparent);
   }
   .page-tabs:not([data-tab-style="browser"]) .page-tab-list {
     gap: 4px;
@@ -338,7 +338,7 @@
     border-radius: min(8px, var(--radius));
   }
   .page-tabs:not([data-tab-style="browser"]) .page-tab[data-active="true"] {
-    color: var(--brand);
+    color: var(--tn-brand-solid);
     background: transparent;
   }
   .page-tabs:not([data-tab-style="browser"]) .page-tab[data-active="false"]:hover,
@@ -356,42 +356,42 @@
   }
   .page-tabs[data-tab-style="solid"] .page-tab[data-active="true"],
   .page-tab-overlay[data-tab-style="solid"][data-active="true"] {
-    background: var(--brand-soft);
-    color: var(--brand);
+    background: var(--tn-brand-selected);
+    color: var(--tn-brand-solid);
     font-weight: 600;
   }
   /* The tint alone is too faint to mark the selection; a brand edge keeps 3:1 against the panel. */
   .page-tabs[data-tab-style="solid"] .page-tab[data-active="true"] {
-    box-shadow: inset 0 0 0 1px var(--brand);
+    box-shadow: inset 0 0 0 1px var(--tn-brand-solid);
   }
   .page-tabs[data-tab-style="solid"] .page-tab[data-active="true"][data-armed="true"] {
     box-shadow:
-      inset 0 0 0 1px var(--brand),
-      var(--chrome-tab-lift);
+      inset 0 0 0 1px var(--tn-brand-solid),
+      var(--tn-chrome-tab-lift);
   }
   .page-tab-overlay[data-tab-style="solid"][data-active="true"] {
     box-shadow:
-      inset 0 0 0 1px var(--brand),
-      0 4px 16px var(--float-shadow-color);
+      inset 0 0 0 1px var(--tn-brand-solid),
+      0 4px 16px var(--tn-float-shadow-color);
   }
   .page-tabs[data-tab-style="underline"] .page-tab[data-active="true"]::after,
   .page-tab-overlay[data-tab-style="underline"][data-active="true"]::after {
     position: absolute;
     inset: auto 10px 0;
     height: 2px;
-    background: var(--brand);
+    background: var(--tn-brand-solid);
     content: "";
     pointer-events: none;
   }
   .page-tab-overlay[data-tab-style="underline"][data-active="true"] {
-    color: var(--brand);
+    color: var(--tn-brand-solid);
   }
   @media (pointer: coarse) {
     .page-tabs:not([data-tab-style="browser"]) {
       padding-bottom: 0;
     }
     [data-content-surface] .page-tabs:not([data-tab-style="browser"]) {
-      height: var(--spacing-touch-fluid);
+      height: var(--spacing-tn-touch-fluid);
     }
   }
 }

@@ -1,4 +1,4 @@
-import { RiCloseCircleLine, RiUserLine } from "@remixicon/react";
+import { RiUserLine } from "@remixicon/react";
 import { cn } from "cn";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { TenonTimeline } from "#/components/tenon/tenon-timeline/tenon-timeline.tsx";
 import type { TenonTimelineItem } from "#/components/tenon/tenon-timeline/tenon-timeline.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
+import { STATUS_ICONS } from "#/lib/constants/status-icon.constants.ts";
 import { DemoBlock } from "#/routes/_app/demo/-components/demo-block/demo-block.tsx";
 import { DemoSelect } from "#/routes/_app/demo/-components/demo-select/demo-select.tsx";
 import { WidthFrame } from "#/routes/_app/demo/-components/width-frame/width-frame.tsx";
@@ -17,9 +18,9 @@ const DAY = 24 * HOUR;
 const WIDTHS = ["360", "416", "480", "800"] as const;
 // Newest first, like the operation log; offsets from the moment the page opened.
 const EVENTS = [
-  ["disabled", "danger", -12 * MINUTE],
+  ["disabled", "error", -12 * MINUTE],
   ["failedSignIns", "warning", -3 * HOUR],
-  ["twoFactor", "positive", -9 * DAY],
+  ["twoFactor", "success", -9 * DAY],
   ["firstSignIn", "neutral", -25 * DAY + HOUR],
   ["created", "neutral", -26 * DAY],
 ] as const;
@@ -53,8 +54,8 @@ export function TimelineDemo() {
         label: t("insightsDemo.timeline.action"),
         center: true,
         rail: isFailure ? "dashed" : "solid",
-        node: isFailure ? <RiCloseCircleLine /> : undefined,
-        tone: isFailure ? "danger" : undefined,
+        node: isFailure ? <STATUS_ICONS.error.line /> : undefined,
+        tone: isFailure ? "error" : undefined,
         title: (
           <>
             {t("insightsDemo.timeline.actionLabel")}
@@ -94,8 +95,8 @@ export function TimelineDemo() {
                 className={cn(
                   "justify-self-start",
                   isFailure
-                    ? "bg-status-error-standard-surface text-destructive"
-                    : "bg-status-success-standard-surface text-success",
+                    ? "bg-tn-error-surface text-tn-error-fg"
+                    : "bg-tn-success-surface text-tn-success-fg",
                 )}
               >
                 {t(isFailure ? "insightsDemo.timeline.failure" : "insightsDemo.timeline.success")}

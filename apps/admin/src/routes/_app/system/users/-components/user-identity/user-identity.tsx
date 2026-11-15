@@ -5,7 +5,7 @@ export function UserIdentity({ user }: UserIdentityProps) {
   return (
     <div className="flex min-w-0 items-center gap-2.5 rounded-lg bg-muted/60 px-3 py-2.5">
       <span
-        className="grid size-7 shrink-0 place-items-center rounded-full bg-panel text-xs"
+        className="grid size-7 shrink-0 place-items-center rounded-full bg-tn-panel text-xs"
         aria-hidden="true"
       >
         {user.name.charAt(0)}

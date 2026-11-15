@@ -124,7 +124,7 @@ export function TenonMaskedText({
       </Button>
       {isLoading && <Loading delay={0} label={t("masked.loading")} className="text-sm" />}
       {request.status === "error" && (
-        <span role="alert" className="basis-full text-sm text-destructive">
+        <span role="alert" className="basis-full text-sm text-tn-error-fg">
           {t("masked.error")}{" "}
           <Button
             type="button"

@@ -25,8 +25,8 @@ export function ContentColumn({ mainRef, children }: ContentColumnProps) {
       ref={contentRef}
       data-content-surface={contentSurface}
       className={cn(
-        "app-content-column flex min-w-0 flex-1 flex-col pt-(--float-gap) pr-(--float-gap) in-data-[has-side=false]:pl-(--float-gap) max-md:pl-(--float-gap)",
-        isPanel && "pb-(--float-gap)",
+        "app-content-column flex min-w-0 flex-1 flex-col pt-(--tn-float-gap) pr-(--tn-float-gap) in-data-[has-side=false]:pl-(--tn-float-gap) max-md:pl-(--tn-float-gap)",
+        isPanel && "pb-(--tn-float-gap)",
       )}
     >
       {hasTabs && <TabBar />}
@@ -36,7 +36,7 @@ export function ContentColumn({ mainRef, children }: ContentColumnProps) {
         className={cn(
           "app-content-body relative flex min-h-0 flex-1 flex-col in-data-[scroll-mode=layout]:min-h-auto in-data-[scroll-mode=layout]:overflow-clip",
           isPanel &&
-            "overflow-hidden rounded-(--float-radius) bg-panel shadow-float outline-1 -outline-offset-1 outline-transparent",
+            "overflow-hidden rounded-(--tn-float-radius) bg-tn-panel shadow-tn-float outline-1 -outline-offset-1 outline-transparent",
         )}
       >
         <NavigationProgress />

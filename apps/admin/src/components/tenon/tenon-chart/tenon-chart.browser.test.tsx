@@ -37,8 +37,8 @@ function mount(element: ReactNode) {
 }
 
 const SIGN_IN_SERIES = [
-  { key: "success", label: "Successful", tone: "positive" },
-  { key: "failure", label: "Failed", tone: "danger" },
+  { key: "success", label: "Successful", tone: "success" },
+  { key: "failure", label: "Failed", tone: "error" },
 ] as const;
 const SIGN_INS = [
   { date: "2026-10-19", series: "success", value: 92 },
@@ -97,10 +97,10 @@ it("names the chart image and lists two or more series in a legend with optional
       return swatch ? getComputedStyle(swatch).backgroundColor : undefined;
     }),
   ).toStrictEqual([
-    tokenColor("--success", "backgroundColor"),
-    tokenColor("--destructive", "backgroundColor"),
+    tokenColor("--tn-success-solid", "backgroundColor"),
+    tokenColor("--tn-error-solid", "backgroundColor"),
   ]);
-  expect(tokenColor("--success")).not.toBe(tokenColor("--destructive"));
+  expect(tokenColor("--tn-success-solid")).not.toBe(tokenColor("--tn-error-solid"));
   await screen.unmount();
   const single = await mount(
     <TenonChart
@@ -173,8 +173,8 @@ it("keeps distinct series with equal localized labels on separate lines", async 
   // The library's line paths have no role; each paints its series' role colour.
   const lines = Array.from(chart.element().querySelectorAll(".ts-chart__line > path"));
   expect(lines.map((line) => getComputedStyle(line).stroke)).toStrictEqual([
-    tokenColor("--success"),
-    tokenColor("--destructive"),
+    tokenColor("--tn-success-solid"),
+    tokenColor("--tn-error-solid"),
   ]);
   expect(
     screen

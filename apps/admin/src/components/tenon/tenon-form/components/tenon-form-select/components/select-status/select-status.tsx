@@ -1,11 +1,11 @@
 import { Combobox } from "@base-ui/react/combobox";
-import { RiErrorWarningLine } from "@remixicon/react";
 import { cn } from "cn";
 import { useTranslation } from "react-i18next";
 
 import { Loading } from "#/components/feedback/loading/loading.tsx";
 import { ComboboxEmpty } from "#/components/ui/combobox.tsx";
 import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
+import { STATUS_ICONS } from "#/lib/constants/status-icon.constants.ts";
 
 import type { SelectList, SelectListStatus } from "../../types/tenon-form-select.types.ts";
 
@@ -64,7 +64,7 @@ export function SelectStatus({ status, hasSearch, isRetrying, placement }: Selec
           <Loading silent label={text} delay={isImmediate ? 0 : undefined} />
         ) : (
           <>
-            {isError && <RiErrorWarningLine aria-hidden="true" className="size-4 shrink-0" />}
+            {isError && <STATUS_ICONS.error.line aria-hidden="true" className="size-4 shrink-0" />}
             {text}
           </>
         )}

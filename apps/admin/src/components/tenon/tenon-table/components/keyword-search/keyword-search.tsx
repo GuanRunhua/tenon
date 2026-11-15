@@ -109,7 +109,7 @@ export function KeywordSearch({
             maxLength={KEYWORD_MAX_LENGTH}
             aria-label={t("lists.search")}
             placeholder={placeholder ?? t("lists.searchPlaceholder")}
-            className="pr-8 pointer-coarse:pr-[max(var(--spacing-touch),2rem)] [&::-webkit-search-cancel-button]:appearance-none"
+            className="pr-8 pointer-coarse:pr-[max(var(--spacing-tn-touch),2rem)] [&::-webkit-search-cancel-button]:appearance-none"
             onCompositionStart={() => {
               setComposing(true);
               onDraftChange?.();

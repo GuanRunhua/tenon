@@ -25,15 +25,15 @@ export const SETTINGS_TILE_CLASS = cn(
 // Thumbnails are drawings, so their corners stay fixed under the radius setting.
 export const SETTINGS_THUMBNAIL_CLASS = cn(
   "grid w-full gap-0.75 rounded-[8px] border bg-popover p-1.25 shadow-xs *:rounded-[3px]",
-  "group-hover/tile:border-input group-aria-checked/tile:border-brand group-aria-checked/tile:ring-1 group-aria-checked/tile:ring-brand",
-  "group-focus-visible/tile:outline-2 group-focus-visible/tile:outline-offset-2 group-focus-visible/tile:outline-brand",
+  "group-hover/tile:border-input group-aria-checked/tile:border-tn-brand-solid group-aria-checked/tile:ring-1 group-aria-checked/tile:ring-tn-brand-solid",
+  "group-focus-visible/tile:outline-2 group-focus-visible/tile:outline-offset-2 group-focus-visible/tile:outline-tn-brand-solid",
 );
 
 // Translucent tones read through the thumbnail's popover surface.
 export const NAVIGATION_TONES = {
-  primary: "bg-brand",
-  secondary: "bg-brand/55",
-  tertiary: "bg-brand/28",
+  primary: "bg-tn-brand-solid",
+  secondary: "bg-tn-brand-solid/55",
+  tertiary: "bg-tn-brand-solid/28",
   neutral: "bg-muted-foreground/22",
 } as const;
 

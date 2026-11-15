@@ -174,7 +174,7 @@ export function QuickFilter({
               </DropdownMenuGroup>
             ))}
             {hasError && (
-              <output role="alert" className="block p-2 text-sm text-destructive">
+              <output role="alert" className="block p-2 text-sm text-tn-error-fg">
                 {t("lists.limit", { count: MAX_FILTER_RULES })}
               </output>
             )}
@@ -248,7 +248,7 @@ export function QuickFilter({
               {t("lists.apply")}
             </Button>
             {hasError && (
-              <output role="alert" className="text-sm text-destructive">
+              <output role="alert" className="text-sm text-tn-error-fg">
                 {t("lists.limit", { count: MAX_FILTER_RULES })}
               </output>
             )}

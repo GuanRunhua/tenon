@@ -136,7 +136,7 @@ components:
 
 # Design System: Tenon Admin
 
-The frontmatter tokens describe Tenon Original in light mode. `TENON_THEME_PRESETS` (`src/lib/constants/theme-profile.constants.ts`) and each preset's data in `src/lib/theme-profiles/<id>/` supply finite values; shared `src/styles/appearance.css` consumes them. `src/styles/foundation.css` owns shared light/dark defaults, and `src/styles/appearance-fonts.css` registers static Latin faces.
+The frontmatter tokens describe Tenon Original in light mode. `TENON_THEME_PRESETS` (`src/lib/theme/constants/theme-profile.constants.ts`) and each preset's data in `src/lib/theme/theme-profiles/<id>/` supply finite values; shared `src/styles/appearance.css` consumes them. `src/lib/theme/theme.constants.ts` owns the shared light/dark defaults, generated into `src/lib/theme/styles/theme.gen.css` ([design tokens](../../docs/admin/design-tokens.md)), and `src/styles/appearance-fonts.css` registers static Latin faces.
 
 This file states what the Admin looks like. Behaviour (state, persistence, data flow, focus ownership, URLs, queries and gestures) lives in the [Admin application rules](AGENTS.md), [Lists](../../docs/admin/lists.md), [TenonTable](../../docs/admin/contracts/tenon-table.md) and [Management actions](../../docs/admin/management-actions.md); each component's document holds its visual rules.
 
@@ -161,12 +161,12 @@ The approved identity uses five geometric SVG paths, a separate pixel-aligned op
 
 ## Colors
 
-A paired neutral/material scale with five original colour roles. Frontmatter records Original baseline materials and raw default role inputs; actual primary/role pairs are derived on the selected finite surfaces. Readability always covers final tints, hover, focus and grayscale. Valid neutral black/near-black is never pushed towards grey by an unconditional recommendation lightness floor. [Appearance](../../docs/admin/appearance.md) owns how originals, recommendations and links are stored.
+A paired neutral/material scale with five original colour roles. Frontmatter records Original baseline materials and raw default role inputs; actual primary/role pairs are derived on the selected finite surfaces. Readability always covers final tints, hover, focus and grayscale. Valid neutral black/near-black is never pushed towards grey by an unconditional recommendation lightness floor. [Appearance](../../docs/admin/appearance.md) owns how originals, recommendations and links are stored; [design tokens](../../docs/admin/design-tokens.md) lists every token, its layer and its owner.
 
 ### Primary
 
 - **Default Blue** (`#245fd4`): the initial brand choice. Derived light/dark pairs adjust OKLCH lightness and fit the sRGB gamut; dark mode also softens chroma. `primary`, `ring` and sidebar brand aliases follow `brand`.
-- **Readable pairs:** both modes keep at least 4.5:1 for foreground on brand, brand text on every base surface including the canvas, brand on muted/accent surfaces, and brand on a panel with 10% brand tint in light or 18% in dark. Keep browser rounding boundaries inside the contrast limit.
+- **Readable pairs:** both modes keep at least 4.5:1 for foreground on brand, brand text on every base surface including the canvas, brand on muted/accent surfaces, and page text, the brand solid and brand `fg` on the brand `selected` fill. Keep browser rounding boundaries inside the contrast limit.
 - **Guest panel:** light mode uses brand with brand-foreground; dark mode mixes brand at 26% with a dark neutral and uses a separate light foreground. A dark button's foreground must not be reused on that dark panel.
 
 ### Neutral
@@ -179,8 +179,8 @@ A paired neutral/material scale with five original colour roles. Frontmatter rec
 - **Mist** (`muted`): ghost-button hover and open-trigger fill.
 - **Hairline** (`border`): dividers and surface outlines such as the table card.
 - **Control stroke** (`input`): input, select, textarea, combobox, checkbox and radio borders and the generated switch's off track; `oklch(0.922 0 0)` in light and white 15% in dark, the shadcn values.
-- **Alert Red** (`destructive`): field errors and danger badge text. It is a status colour, not an accent.
-- **Warning** (`warning`): the readable paired warning role derived from the original `#d97706` or the user's saved colour on each profile's surfaces; semantic warning badges consume it independently of the accent.
+- **Alert Red** (`error`; shadcn `destructive`): field errors and error badges. Text reads its contrast-checked `fg`, which stays at least OKLab ΔE 0.10 from warning's. It is a status colour, not an accent.
+- **Warning** (`warning`): the readable paired warning role derived from the original `#d97706` or the user's saved colour on each profile's surfaces; warning badges and text read its `fg`, independently of the accent.
 
 ### Named Rules
 
@@ -188,16 +188,16 @@ A paired neutral/material scale with five original colour roles. Frontmatter rec
 
 **The Tinted Ground Rule.** Large brand-coloured areas other than the brand panel use the brand at low alpha only: the guest frame and form stay neutral. Mix neutral colours in sRGB to avoid hue drift. Inline status feedback, TenonAlert and the FormMessage, form summary and read errors built on it, sits on the [inline status ladder](../../docs/admin/contracts/tenon-alert.md#inline-status-strengths) at its standard strength.
 
-**The Tinted Badge Text Rule.** Enum badges set their strong role colour as text on that status's standard [inline status](../../docs/admin/contracts/tenon-alert.md#inline-status-strengths) surface: `info`, `success`, `warning` and `destructive` on the info, success, warning and error surfaces, which resolve per mode. The surface is opaque, so hovered and flash rows do not change the text contrast; it measures 5.17–9.97:1 in both modes, and dark danger and warning badges stay distinct. Status labels and icons retain their meaning in forced colours, where the transparent badge edge becomes visible.
+**The Tinted Badge Text Rule.** Status badges, Badge's `info`, `success`, `warning` and `destructive` variants, set their role's `fg` as text on that role's standard [inline status](../../docs/admin/contracts/tenon-alert.md#inline-status-strengths) surface, which resolve per mode, after a leading icon: the option's own, or its tone's line icon, so colour never carries the meaning alone. The surface is opaque, so hovered and flash rows do not change the text contrast; `fg` keeps 4.6:1 on it in both modes, and error and warning text stay at least OKLab ΔE 0.10 apart. Status labels and icons retain their meaning in forced colours, where the transparent badge edge becomes visible.
 
 ### Data colours
 
 - **Categorical chart slots** (`--chart-1…5`): blue `#2a78d6`, magenta `#e87ba4`, violet `#6250d6`, aqua `#1baf7a` and orange `#eb6834` in light; `#3987e5`, `#d55181`, `#9085e9`, `#199e70` and `#d95926` in dark. The order passes colour-vision-deficiency separation in both modes. The slots are brand-independent, and no appearance system overrides them. Magenta and aqua sit below 3:1 on white, so a chart that uses them shows its values directly, in the legend or as labels.
-- **Status series:** a series with a meaning takes its TenonValue tone instead, following the Role Meaning Rule: neutral Quiet Grey, positive `success`, warning `warning` and danger `destructive`.
+- **Status series:** a series with a meaning takes its TenonValue tone instead, following the Role Meaning Rule: neutral Quiet Grey, and success, warning and error their role's `solid`.
 
 ### Complete appearance systems
 
-The finite catalogue is [TENON_THEME_PRESETS](src/lib/constants/theme-profile.constants.ts); `TenonConfigProvider` applies its source-independent token and component values. IDs are tenon-original, native-desk, baseline and enterprise-grid. Keep functional sticky-column/drag/selection/focus cues even in flat themes.
+The finite catalogue is [TENON_THEME_PRESETS](src/lib/theme/constants/theme-profile.constants.ts); `TenonConfigProvider` applies its source-independent token and component values. IDs are tenon-original, native-desk, baseline and enterprise-grid. Keep functional sticky-column/drag/selection/focus cues even in flat themes.
 
 | Theme                         | Presentation and English type                                                            | Preset base radius                                   |
 | ----------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------- |
@@ -262,7 +262,7 @@ Current deviations from this scale are in [forms](../../docs/admin/forms.md#cont
 
 ### Touch targets and indicators
 
-- **Touch floor:** on coarse pointers every control and link reaches 44px (`pointer-coarse:` variants with the `touch` and `touch-fluid` spacing tokens: `--spacing-touch` is `44px` and `--spacing-touch-fluid` is `max(44px, 2.75rem)`). The floor is absolute: it holds at a custom 14px root and under every profile, and it also follows the stable `group/button` class where Base UI composition replaces `data-slot`. Home links, menu and Sidebar rows, role=option search and Select items keep it, and the Footer's links keep it under each profile's Footer sizing. Adjacent targets meet without overlapping.
+- **Touch floor:** on coarse pointers every control and link reaches 44px (`pointer-coarse:` variants with the `tn-touch` and `tn-touch-fluid` spacing tokens: `--spacing-tn-touch` is `44px` and `--spacing-tn-touch-fluid` is `max(44px, 2.75rem)`). The floor is absolute: it holds at a custom 14px root and under every profile, and it also follows the stable `group/button` class where Base UI composition replaces `data-slot`. Home links, menu and Sidebar rows, role=option search and Select items keep it, and the Footer's links keep it under each profile's Footer sizing. Adjacent targets meet without overlapping.
 
 Indicator, Tabs and Badge sizes are in [generated UI primitives](../../docs/admin/ui-primitives.md#touch-targets-and-indicators).
 
@@ -277,7 +277,7 @@ A row of tabs or chips wider than its space scrolls sideways with no scrollbar (
 
 ### Layers
 
-z-index values form one ordering, from the page up:
+z-index values form one ordering, from the page up. Each page layer is a token, `z-(--tn-z-{layer})` ([design tokens](../../docs/admin/design-tokens.md)); a component's own stack stays literal:
 
 | z-index    | Layer                                                                                           |
 | ---------- | ----------------------------------------------------------------------------------------------- |
@@ -300,9 +300,9 @@ Mostly flat with a hairline ring. The lifted surfaces are the guest frame and, s
 
 ### Shadow Vocabulary
 
-- **Card lift** (`--guest-shadow`, exposed as `shadow-guest`): the guest frame. Light mode mixes the current brand at 6% for the `0 1px 2px` contact shadow and 28% for the `0 16px 40px -16px` drop. Dark mode uses `0 18px 44px -18px oklch(0 0 0 / 0.7)`.
+- **Card lift** (`--tn-guest-shadow`, exposed as `shadow-tn-guest`): the guest frame. Light mode mixes the current brand at 6% for the `0 1px 2px` contact shadow and 28% for the `0 16px 40px -16px` drop. Dark mode uses `0 18px 44px -18px oklch(0 0 0 / 0.7)`.
 - **Popover** (Tailwind `shadow-md` plus a 1px ring of foreground at 10%): dropdown menus and Select lists. Dialogs use `shadow-xl` with the same ring.
-- **Float** (`--float-shadow`, exposed as `shadow-float`): `0 8px 28px` with `--float-shadow-color`, `oklch(0.3 0.06 262 / 0.08)` in light mode and `oklch(0 0 0 / 0.32)` in dark. On the canvas surface, a tab strip with browser-style tabs uses `0 -6px 24px -6px` with the same colour, lifting its top and sides while the active tab joins the canvas below; a strip with solid/underline tabs uses the downward Float shadow. The header, sidebar and content panel use the downward Float shadow. Each panel retains a transparent 1px border for forced-colors mode; the content panel uses an inset transparent outline instead, so its content aligns with the canvas surface. The Tailwind `--shadow-float` alias points at `--float-shadow`; it is not the value token.
+- **Float** (`--tn-float-shadow`, exposed as `shadow-tn-float`): `0 8px 28px` with `--tn-float-shadow-color`, `oklch(0.3 0.06 262 / 0.08)` in light mode and `oklch(0 0 0 / 0.32)` in dark. On the canvas surface, a tab strip with browser-style tabs uses `0 -6px 24px -6px` with the same colour, lifting its top and sides while the active tab joins the canvas below; a strip with solid/underline tabs uses the downward Float shadow. The header, sidebar and content panel use the downward Float shadow. Each panel retains a transparent 1px border for forced-colors mode; the content panel uses an inset transparent outline instead, so its content aligns with the canvas surface. The Tailwind `--shadow-tn-float` registration points at `--tn-float-shadow`; it is not the value token.
 
 ### Named Rules
 
@@ -310,7 +310,7 @@ Mostly flat with a hairline ring. The lifted surfaces are the guest frame and, s
 
 ## Shapes
 
-The font-independent base radius is 0–24 CSS px in 2px steps, Original 10px; each theme's preset base and role factors are in [Complete appearance systems](#complete-appearance-systems). Original radius scale derives from `--radius` (10px). Buttons, inputs, message boxes and menus use `lg` (10px); menu items use `md` (8px); dialogs use `xl` (14px); the app layout's floating panels use `float` (16px, `--float-radius`); the guest frame uses `2xl` (18px). Badges and tags cap their corners at 6px and the checkbox at 4px. At 0 ordinary rectangles/tab joining arcs are square and strip spacing cannot become negative. Connected internal edges stay straight; intentionally circular avatars/swatches, capsules and brand geometry retain their shape. The small day/night switch is the deliberate pill-shaped exception; other controls retain the shared radius scale. [Appearance](../../docs/admin/appearance.md) owns how manual radius changes and theme reapply set the base.
+The font-independent base radius is 0–24 CSS px in 2px steps, Original 10px; each theme's preset base and role factors are in [Complete appearance systems](#complete-appearance-systems). Original radius scale derives from `--radius` (10px). Buttons, inputs, message boxes and menus use `lg` (10px); menu items use `md` (8px); dialogs use `xl` (14px); the app layout's floating panels use `float` (16px, `--tn-float-radius`); the guest frame uses `2xl` (18px). Badges and tags cap their corners at 6px and the checkbox at 4px. At 0 ordinary rectangles/tab joining arcs are square and strip spacing cannot become negative. Connected internal edges stay straight; intentionally circular avatars/swatches, capsules and brand geometry retain their shape. The small day/night switch is the deliberate pill-shaped exception; other controls retain the shared radius scale. [Appearance](../../docs/admin/appearance.md) owns how manual radius changes and theme reapply set the base.
 
 The Tenon mark has five joined geometric paths in a 108×100 display drawing and a separate 24×24 optical drawing with one-pixel seams. TenonMark owns both drawings; the brand panel renders its display variant alongside the outlined TenonWordmark, without duplicated geometry or font-dependent lettering.
 
@@ -336,8 +336,8 @@ Each component's motion is in its document: [generated primitives](../../docs/ad
 
 ### Do:
 
-- **Do** route every brand use through `--brand` / `primary` / `ring`, so changing the brand colour has one owner.
-- **Do** choose each style value in this order: a shadcn component with its own props (`size`, `variant`); then a Tailwind scale class, including v4 numeric spacing such as `h-8.5`; then a theme token such as `--radius` or `--float-gap`; and only then an arbitrary value, with its reason stated beside it.
+- **Do** route every brand use through `--tn-brand-solid` / `primary` / `ring`, so changing the brand colour has one owner.
+- **Do** choose each style value in this order: a shadcn component with its own props (`size`, `variant`); then a Tailwind scale class, including v4 numeric spacing such as `h-8.5`; then a theme token such as `--radius` or `--tn-float-gap`; and only then an arbitrary value, with its reason stated beside it.
 - **Do** edit `components/ui/` only for a Tenon requirement that applies to every use, and list the edit in the [edit register](../../docs/admin/ui-primitives.md); a need of one page uses props or `className` at the call site.
 - **Do** follow the [control-height rule](#control-heights), retain 44px coarse-pointer targets, and keep input text at 16px on phones.
 - **Do** use `dvh` for full-height layouts and keep the primary card near the top on narrow screens.
