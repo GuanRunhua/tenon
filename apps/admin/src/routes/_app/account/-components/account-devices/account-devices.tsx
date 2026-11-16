@@ -2,6 +2,7 @@ import { RiComputerLine } from "@remixicon/react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ReadErrorAlert } from "#/components/errors/read-error-alert/read-error-alert.tsx";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { formatDateValue } from "#/components/tenon/tenon-value/utils/value-format.util.ts";
 import {
@@ -131,28 +132,19 @@ export function AccountDevices() {
       <h2 className="text-lg font-semibold">{t("sections.devices")}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{t("devices.description")}</p>
       {query.isError && (!query.isPaused || isAcknowledgedReadFailure) && (
-        <FormMessage
+        <ReadErrorAlert
           className="mt-6"
-          tone="error"
           error={query.error}
           message={t(
             isAcknowledgedReadFailure ? "devices.acknowledgedReadError" : "devices.readError",
           )}
-          recovery={
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                void query.refetch().then((result) => {
-                  if (result.isSuccess) {
-                    setHasAcknowledgedWrite(false);
-                  }
-                });
-              }}
-            >
-              {t("common:navigation.retry")}
-            </Button>
-          }
+          onRetry={() => {
+            void query.refetch().then((result) => {
+              if (result.isSuccess) {
+                setHasAcknowledgedWrite(false);
+              }
+            });
+          }}
         />
       )}
       {(pausedMessage || query.isPending) && (

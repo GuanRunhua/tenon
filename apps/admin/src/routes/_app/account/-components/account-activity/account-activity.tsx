@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { FormMessage } from "#/components/form/form-message/form-message.tsx";
+import { ReadErrorAlert } from "#/components/errors/read-error-alert/read-error-alert.tsx";
 import { TenonValue } from "#/components/tenon/tenon-value/tenon-value.tsx";
 import { formatDateValue } from "#/components/tenon/tenon-value/utils/value-format.util.ts";
 import { Button } from "#/components/ui/button.tsx";
@@ -65,27 +65,18 @@ export function AccountActivity() {
     readErrorKey = "activity.refreshError";
   }
   const readError = query.isError && !query.isPaused && (
-    <FormMessage
-      tone="error"
+    <ReadErrorAlert
       error={query.error}
-      className="shrink-0"
+      className="mb-5 shrink-0"
       message={t(readErrorKey)}
-      recovery={
-        <Button
-          type="button"
-          variant="outline"
-          disabled={query.isFetching}
-          onClick={() => {
-            if (query.isFetchNextPageError) {
-              void query.fetchNextPage();
-            } else {
-              void refresh();
-            }
-          }}
-        >
-          {t("common:navigation.retry")}
-        </Button>
-      }
+      disabled={query.isFetching}
+      onRetry={() => {
+        if (query.isFetchNextPageError) {
+          void query.fetchNextPage();
+        } else {
+          void refresh();
+        }
+      }}
     />
   );
   return (

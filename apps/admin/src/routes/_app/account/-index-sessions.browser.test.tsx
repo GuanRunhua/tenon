@@ -242,3 +242,35 @@ it("blocks an open device confirmation after a failed background read and restor
   expect(writes).toBe(0);
   expect(document.querySelector('[data-current-device="true"] button')).toBeNull();
 });
+
+it("offers Try again for a remote device read error and loads the list with it", async () => {
+  const router = await renderAccount(900, "/account?section=profile", [CURRENT_DEVICE]);
+  let readsFail = true;
+  vi.mocked(fetch).mockImplementation(async (url) => {
+    if (getRequestPath(url) !== "/api/rpc/account/listSessions") {
+      throw new Error("Unexpected device request");
+    }
+    if (readsFail) {
+      return Response.json(
+        {
+          json: {
+            defined: true,
+            code: "NOT_FOUND",
+            message: TENON_ERRORS.NOT_FOUND.message,
+            data: { tenon: { ...TENON_ERRORS.NOT_FOUND, requestId: "req-devices" } },
+          },
+        },
+        { status: 404 },
+      );
+    }
+    return Response.json({ json: { items: [CURRENT_DEVICE, OTHER_DEVICE] } });
+  });
+  await router.navigate({ to: "/account", search: { section: "devices" } });
+  const reference = page.getByText("Error 10003 · Request req-devices", { exact: true });
+  await expect.element(reference).toBeVisible();
+  readsFail = false;
+  await userEvent.click(page.getByRole("button", { name: "Try again", exact: true }));
+  await expect.element(page.getByText("This device", { exact: true })).toBeVisible();
+  expect(document.querySelector('[data-current-device="false"]')).not.toBeNull();
+  await expect.element(reference).not.toBeInTheDocument();
+});

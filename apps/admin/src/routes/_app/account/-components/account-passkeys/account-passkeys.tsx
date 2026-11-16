@@ -3,7 +3,7 @@ import { RiFingerprintLine } from "@remixicon/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { FormMessage } from "#/components/form/form-message/form-message.tsx";
+import { ReadErrorAlert } from "#/components/errors/read-error-alert/read-error-alert.tsx";
 import type { TableAcknowledgement } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { formatDateValue } from "#/components/tenon/tenon-value/utils/value-format.util.ts";
 import { Button } from "#/components/ui/button.tsx";
@@ -68,24 +68,13 @@ export function AccountPasskeys() {
         </p>
       )}
       {query.isError && !query.isPaused && (
-        <div className="mt-6">
-          <FormMessage
-            tone="error"
-            className="mb-0"
-            error={query.error}
-            message={t("passkeys.readError")}
-            recovery={
-              <Button
-                type="button"
-                variant="outline"
-                disabled={query.isFetching}
-                onClick={() => void query.refetch()}
-              >
-                {t("common:navigation.retry")}
-              </Button>
-            }
-          />
-        </div>
+        <ReadErrorAlert
+          className="mt-6"
+          error={query.error}
+          message={t("passkeys.readError")}
+          disabled={query.isFetching}
+          onRetry={() => void query.refetch()}
+        />
       )}
       {isEmpty && isSupported && !query.isPaused && (
         <Empty className="mt-6">
