@@ -55,8 +55,9 @@ it("offers an outline Reload page for an unconfirmed write, a caller's recovery 
   );
   const reload = screen.getByTestId("default").getByRole("button", { name: "Reload page" });
   await expect.element(reload).toHaveAttribute("data-slot", "button");
-  // Outline, not link: the button draws its border.
+  // Outline, not link: the button draws its border; small, as every notice action is.
   expect(getComputedStyle(reload.element()).borderTopColor).not.toBe("rgba(0, 0, 0, 0)");
+  expect(reload.element().getBoundingClientRect().height).toBe(28);
   // A communication failure has no reference, so the notice has no description.
   expect(
     screen.getByTestId("default").element().querySelector('[data-slot="alert-description"]'),

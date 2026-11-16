@@ -28,7 +28,7 @@ Some values stay literal because no library default exists: forced-colours syste
 
 ### Form Message
 
-A [TenonAlert](contracts/tenon-alert.md#inline-status-alerts) 20px above the form in its tone's status, error, warning or info, on the standard surface with its border and filled icon. The message is the title in the foreground colour; a remote error's reference is the description; an unconfirmed write adds Reload page, or the caller's own recovery, as an outline action below. The TenonForm summary uses the same error alert, titled by a lone form-level failure or "Please review the form errors." above the listed issues.
+A [TenonAlert](contracts/tenon-alert.md#inline-status-alerts) 20px above the form in its tone's status, error, warning or info, on the standard surface with its border and filled icon. The message is the title in the foreground colour; a remote error's reference is the description; an unconfirmed write adds Reload page, or the caller's own recovery, as an outline action, placed by [TenonAlert](contracts/tenon-alert.md)'s width. The TenonForm summary uses the same error alert, titled by a lone form-level failure or "Please review the form errors." above the listed issues.
 
 ### Read Error Alert
 

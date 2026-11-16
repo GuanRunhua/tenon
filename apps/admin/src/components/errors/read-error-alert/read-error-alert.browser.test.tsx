@@ -35,8 +35,9 @@ it("announces a failed read with its message, its reference and an outline Try a
   expect(part(remote, "alert-title")).toBe("Could not load the list.");
   expect(part(remote, "alert-description")).toBe("Error 10007 · Request r-1");
   const tryAgain = remote.getByRole("button", { name: "Try again" });
-  // Outline, not link: the button draws its border.
+  // Outline, not link: the button draws its border; small, as every notice action is.
   expect(getComputedStyle(tryAgain.element()).borderTopColor).not.toBe("rgba(0, 0, 0, 0)");
+  expect(tryAgain.element().getBoundingClientRect().height).toBe(28);
   await userEvent.click(tryAgain);
   expect(retry).toHaveBeenCalledOnce();
   // A communication failure has no reference; a running read holds Retry.

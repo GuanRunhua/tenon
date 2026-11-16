@@ -49,7 +49,7 @@ export function FormMessage({
                   <Button
                     type="button"
                     variant="outline"
-                    data-form-action=""
+                    size="sm"
                     onClick={() => window.location.reload()}
                   >
                     {t("navigation.reload")}

@@ -34,14 +34,7 @@ export function ReadErrorAlert({
         error instanceof TenonRemoteException ? <ErrorReference error={error} /> : undefined
       }
       actions={
-        // Inside a form it takes the form's control height, as SubmitButton does.
-        <Button
-          type="button"
-          variant="outline"
-          data-form-action=""
-          disabled={disabled}
-          onClick={onRetry}
-        >
+        <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={onRetry}>
           {t("navigation.retry")}
         </Button>
       }

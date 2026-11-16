@@ -45,6 +45,7 @@ export function AlertDemo() {
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
                 onClick={() => setActionCount((count) => count + 1)}
               >
                 {t("displayDemo.alert.action")}
@@ -84,7 +85,8 @@ export function AlertDemo() {
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-auto min-h-8 max-w-full whitespace-normal"
+                  size="sm"
+                  className="h-auto min-h-7 max-w-full whitespace-normal"
                   onClick={() => setActionCount((count) => count + 1)}
                 >
                   {t("displayDemo.alert.longAction")}

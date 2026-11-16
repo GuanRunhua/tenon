@@ -145,11 +145,18 @@ export function TenonAlert({
       className={cn(
         "bg-tn-tone-surface",
         bordered ? "border-tn-tone-border" : "border-transparent",
+        // The notice's own width decides where its actions sit.
+        actions !== undefined && "@container/alert",
         className,
       )}
     >
       <div
-        className="grid gap-x-2"
+        className={cn(
+          "grid gap-x-2",
+          // A title-row action overhangs the 20px first line: by 4px at 28px, by 12px at the 44px
+          // coarse floor, which goes once Buttons keep their size on touch (D-833).
+          actions !== undefined && "@min-[30rem]/alert:pt-1 pointer-coarse:@min-[30rem]/alert:pt-3",
+        )}
         style={{
           gridTemplateColumns: `${Icon ? "auto " : ""}minmax(0, 1fr)${onClose ? " auto" : ""}`,
         }}
@@ -161,23 +168,42 @@ export function TenonAlert({
             className="col-start-1 size-4 translate-y-0.5 self-start text-tn-tone-icon"
           />
         )}
-        <div className={cn("col-start-1 min-w-0 wrap-anywhere", Icon && "col-start-2")}>
-          <AlertTitle
-            className={cn(
-              "font-normal",
-              !isTitleOnly && "font-medium",
-              config.isTitleColored ? "text-tn-tone-fg" : "text-foreground",
-            )}
-          >
-            {title}
-          </AlertTitle>
-          {description !== undefined && (
-            <AlertDescription className="mt-1 text-wrap text-tn-tone-fg-muted">
-              {description}
-            </AlertDescription>
+        <div
+          className={cn(
+            "col-start-1 min-w-0 wrap-anywhere",
+            Icon && "col-start-2",
+            actions !== undefined &&
+              "@min-[30rem]/alert:flex @min-[30rem]/alert:items-start @min-[30rem]/alert:gap-2",
           )}
+        >
+          <div className="min-w-0 flex-1">
+            <AlertTitle
+              className={cn(
+                "font-normal",
+                !isTitleOnly && "font-medium",
+                config.isTitleColored ? "text-tn-tone-fg" : "text-foreground",
+              )}
+            >
+              {title}
+            </AlertTitle>
+            {description !== undefined && (
+              <AlertDescription className="mt-1 text-wrap text-tn-tone-fg-muted">
+                {description}
+              </AlertDescription>
+            )}
+          </div>
           {actions !== undefined && (
-            <div className="mt-3 flex min-w-0 flex-wrap gap-2">{actions}</div>
+            // Below the text while narrow; from 30rem wide, in the title row centred on its first
+            // line, so the description stays under the title.
+            <div
+              className={cn(
+                "mt-3 flex min-w-0 flex-wrap gap-2",
+                "@min-[30rem]/alert:-mt-1 @min-[30rem]/alert:max-w-2/5 @min-[30rem]/alert:shrink-0",
+                "pointer-coarse:@min-[30rem]/alert:-mt-3",
+              )}
+            >
+              {actions}
+            </div>
           )}
         </div>
         {onClose && (

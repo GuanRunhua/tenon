@@ -362,3 +362,114 @@ it("reserves a separate close column for 44px coarse targets and wraps long cont
   expect(alert).not.toBeNull();
   expect(alert?.scrollWidth).toBeLessThanOrEqual(alert?.clientWidth ?? 0);
 });
+
+// Reads the boxes the placement tests compare, and the centre of the title's first line.
+function measureActionLayout(alert: HTMLElement) {
+  const box = (selector: string) => {
+    const element = alert.querySelector(selector);
+    if (!element) {
+      throw new Error(`The alert must render ${selector}`);
+    }
+    return element.getBoundingClientRect();
+  };
+  const title = box('[data-slot="alert-title"]');
+  const action = box('button:not([aria-label="Close"])');
+  return {
+    alert: alert.getBoundingClientRect(),
+    title,
+    description: box('[data-slot="alert-description"]'),
+    action,
+    close: box('button[aria-label="Close"]'),
+    firstLine: title.top + Number.parseFloat(getComputedStyle(alert).lineHeight) / 2,
+  };
+}
+
+it("puts actions in the title row from a 30rem content width and below the text when narrower", async () => {
+  await page.viewport(1024, 800);
+  const screen = await mount(
+    // Border and padding add 22px to the alert's 480px content box.
+    <div style={{ width: 502 }}>
+      <TenonAlert
+        title="Devices could not be refreshed."
+        description="Error 10003"
+        onClose={() => {}}
+        actions={
+          <Button type="button" variant="outline" size="sm">
+            Try again
+          </Button>
+        }
+      />
+    </div>,
+  );
+  const alert = screen.container.querySelector<HTMLElement>('[data-slot="alert"]');
+  const frame = alert?.parentElement;
+  if (!alert || !frame) {
+    throw new Error("The alert must render");
+  }
+  const row = measureActionLayout(alert);
+  expect(row.action.height).toBe(28);
+  expect(Math.abs(row.action.top + row.action.height / 2 - row.firstLine)).toBeLessThanOrEqual(1);
+  expect(Math.abs(row.action.top - row.alert.top - 9)).toBeLessThanOrEqual(1);
+  expect(row.action.left).toBeGreaterThanOrEqual(row.title.right);
+  expect(row.action.right).toBeLessThanOrEqual(row.close.left);
+  // The description stays under the title instead of below the taller action.
+  expect(row.description.top - row.title.bottom).toBeLessThanOrEqual(5);
+
+  frame.style.width = "501px";
+  const below = measureActionLayout(alert);
+  expect(below.action.top).toBeGreaterThan(below.description.bottom);
+  expect(Math.abs(below.title.top - below.alert.top - 9)).toBeLessThanOrEqual(1);
+});
+
+it("centres a 44px coarse title-row action on the first line and wraps a long label inside 40%", async () => {
+  await page.viewport(1024, 800);
+  await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+  const screen = await mount(
+    <div className="grid gap-4" style={{ width: 640 }}>
+      <TenonAlert
+        title="Devices could not be refreshed."
+        description="Error 10003"
+        onClose={() => {}}
+        actions={
+          <Button type="button" variant="outline" size="sm">
+            Try again
+          </Button>
+        }
+      />
+      <TenonAlert
+        title="This sample notice can be closed"
+        description="Details"
+        onClose={() => {}}
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-auto min-h-7 max-w-full whitespace-normal"
+          >
+            View the longer example explanation and keep this notice open
+          </Button>
+        }
+      />
+    </div>,
+  );
+  const [short, long] = Array.from(
+    screen.container.querySelectorAll<HTMLElement>('[data-slot="alert"]'),
+  );
+  if (!short || !long) {
+    throw new Error("Both alerts must render");
+  }
+  const { alert, action, firstLine } = measureActionLayout(short);
+  expect(action.height).toBe(44);
+  expect(Math.abs(action.top + action.height / 2 - firstLine)).toBeLessThanOrEqual(1);
+  expect(Math.abs(action.top - alert.top - 9)).toBeLessThanOrEqual(1);
+
+  const wrapped = measureActionLayout(long);
+  // The column holding the text and the action group.
+  const content = long
+    .querySelector('[data-slot="alert-title"]')
+    ?.parentElement?.parentElement?.getBoundingClientRect();
+  expect(wrapped.action.left).toBeGreaterThanOrEqual(wrapped.title.right);
+  expect(wrapped.action.width).toBeLessThanOrEqual((content?.width ?? 0) * 0.4 + 1);
+  expect(wrapped.action.height).toBeGreaterThan(44);
+});

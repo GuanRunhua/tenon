@@ -9,12 +9,7 @@ export function useReloadUnconfirmedFeedback() {
   return {
     message: t("security.writeUnconfirmed"),
     recovery: (
-      <Button
-        type="button"
-        variant="outline"
-        data-form-action=""
-        onClick={() => window.location.reload()}
-      >
+      <Button type="button" variant="outline" size="sm" onClick={() => window.location.reload()}>
         {t("common:navigation.reload")}
       </Button>
     ),
