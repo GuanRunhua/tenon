@@ -6,10 +6,6 @@
   --ease-tn-emphasized: cubic-bezier(0.65, 0, 0.35, 1);
   --spacing-tn-touch: 44px;
   --spacing-tn-touch-fluid: max(var(--spacing-tn-touch), 2.75rem);
-  /* One-release aliases. */
-  --ease-panel: var(--ease-tn-panel);
-  --spacing-touch: var(--spacing-tn-touch);
-  --spacing-touch-fluid: var(--spacing-tn-touch-fluid);
 }
 
 @theme inline {
@@ -174,59 +170,6 @@
       color: transparent;
     }
   }
-  /* One-release aliases. */
-  --color-status-info-standard-surface: var(--tn-info-surface);
-  --color-status-info-standard-border: var(--tn-info-border);
-  --color-status-info-standard-icon: var(--tn-info-icon);
-  --color-status-info-standard-description: var(--tn-info-fg-muted);
-  --color-status-info-emphasized-surface: var(--tn-info-surface-strong);
-  --color-status-info-emphasized-border: var(--tn-info-border-strong);
-  --color-status-info-emphasized-icon: var(--tn-info-icon-strong);
-  --color-status-info-emphasized-text: var(--tn-info-fg);
-  --color-status-info-emphasized-description: var(--tn-info-fg-muted-strong);
-  --color-status-success-standard-surface: var(--tn-success-surface);
-  --color-status-success-standard-border: var(--tn-success-border);
-  --color-status-success-standard-icon: var(--tn-success-icon);
-  --color-status-success-standard-description: var(--tn-success-fg-muted);
-  --color-status-success-emphasized-surface: var(--tn-success-surface-strong);
-  --color-status-success-emphasized-border: var(--tn-success-border-strong);
-  --color-status-success-emphasized-icon: var(--tn-success-icon-strong);
-  --color-status-success-emphasized-text: var(--tn-success-fg);
-  --color-status-success-emphasized-description: var(--tn-success-fg-muted-strong);
-  --color-status-warning-standard-surface: var(--tn-warning-surface);
-  --color-status-warning-standard-border: var(--tn-warning-border);
-  --color-status-warning-standard-icon: var(--tn-warning-icon);
-  --color-status-warning-standard-description: var(--tn-warning-fg-muted);
-  --color-status-warning-emphasized-surface: var(--tn-warning-surface-strong);
-  --color-status-warning-emphasized-border: var(--tn-warning-border-strong);
-  --color-status-warning-emphasized-icon: var(--tn-warning-icon-strong);
-  --color-status-warning-emphasized-text: var(--tn-warning-fg);
-  --color-status-warning-emphasized-description: var(--tn-warning-fg-muted-strong);
-  --color-status-error-standard-surface: var(--tn-error-surface);
-  --color-status-error-standard-border: var(--tn-error-border);
-  --color-status-error-standard-icon: var(--tn-error-icon);
-  --color-status-error-standard-description: var(--tn-error-fg-muted);
-  --color-status-error-emphasized-surface: var(--tn-error-surface-strong);
-  --color-status-error-emphasized-border: var(--tn-error-border-strong);
-  --color-status-error-emphasized-icon: var(--tn-error-icon-strong);
-  --color-status-error-emphasized-text: var(--tn-error-fg);
-  --color-status-error-emphasized-description: var(--tn-error-fg-muted-strong);
-  --color-brand: var(--tn-brand-solid);
-  --color-brand-foreground: var(--tn-brand-on-solid);
-  --color-info: var(--tn-info-solid);
-  --color-success: var(--tn-success-solid);
-  --color-warning: var(--tn-warning-solid);
-  --color-canvas: var(--tn-canvas);
-  --color-panel: var(--tn-panel);
-  --color-guest-panel: var(--tn-guest-panel);
-  --color-guest-panel-foreground: var(--tn-guest-panel-foreground);
-  --color-sidebar-hover: color-mix(in oklch, var(--sidebar-accent) 50%, var(--sidebar));
-  --color-primary-hover: var(--tn-brand-solid-hover);
-  --shadow-float: var(--tn-float-shadow);
-  --shadow-guest: var(--tn-guest-shadow);
-  --animate-navigation-progress: navigation-progress 1.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
-  --animate-loading-reveal: loading-reveal 0s var(--loading-delay) both;
-  --animate-loading-text-reveal: loading-text-reveal 0s var(--loading-delay) both;
 }
 
 /* Tailwind has no z-index or duration namespace: use `z-(--tn-z-popup)`, `duration-(--tn-duration-panel)`. */
@@ -481,73 +424,6 @@
   --sidebar-primary-foreground: var(--tn-brand-on-solid);
   --sidebar-ring: var(--ring);
   --sidebar: var(--tn-panel);
-  /* One-release aliases. */
-  --status-info-standard-surface: var(--tn-info-surface);
-  --status-info-standard-border: var(--tn-info-border);
-  --status-info-standard-icon: var(--tn-info-icon);
-  --status-info-standard-description: var(--tn-info-fg-muted);
-  --status-info-emphasized-surface: var(--tn-info-surface-strong);
-  --status-info-emphasized-border: var(--tn-info-border-strong);
-  --status-info-emphasized-icon: var(--tn-info-icon-strong);
-  --status-info-emphasized-text: var(--tn-info-fg);
-  --status-info-emphasized-description: var(--tn-info-fg-muted-strong);
-  --status-success-standard-surface: var(--tn-success-surface);
-  --status-success-standard-border: var(--tn-success-border);
-  --status-success-standard-icon: var(--tn-success-icon);
-  --status-success-standard-description: var(--tn-success-fg-muted);
-  --status-success-emphasized-surface: var(--tn-success-surface-strong);
-  --status-success-emphasized-border: var(--tn-success-border-strong);
-  --status-success-emphasized-icon: var(--tn-success-icon-strong);
-  --status-success-emphasized-text: var(--tn-success-fg);
-  --status-success-emphasized-description: var(--tn-success-fg-muted-strong);
-  --status-warning-standard-surface: var(--tn-warning-surface);
-  --status-warning-standard-border: var(--tn-warning-border);
-  --status-warning-standard-icon: var(--tn-warning-icon);
-  --status-warning-standard-description: var(--tn-warning-fg-muted);
-  --status-warning-emphasized-surface: var(--tn-warning-surface-strong);
-  --status-warning-emphasized-border: var(--tn-warning-border-strong);
-  --status-warning-emphasized-icon: var(--tn-warning-icon-strong);
-  --status-warning-emphasized-text: var(--tn-warning-fg);
-  --status-warning-emphasized-description: var(--tn-warning-fg-muted-strong);
-  --status-error-standard-surface: var(--tn-error-surface);
-  --status-error-standard-border: var(--tn-error-border);
-  --status-error-standard-icon: var(--tn-error-icon);
-  --status-error-standard-description: var(--tn-error-fg-muted);
-  --status-error-emphasized-surface: var(--tn-error-surface-strong);
-  --status-error-emphasized-border: var(--tn-error-border-strong);
-  --status-error-emphasized-icon: var(--tn-error-icon-strong);
-  --status-error-emphasized-text: var(--tn-error-fg);
-  --status-error-emphasized-description: var(--tn-error-fg-muted-strong);
-  --brand: var(--tn-brand-solid);
-  --brand-foreground: var(--tn-brand-on-solid);
-  --info: var(--tn-info-solid);
-  --success: var(--tn-success-solid);
-  --warning: var(--tn-warning-solid);
-  --canvas: var(--tn-canvas);
-  --panel: var(--tn-panel);
-  --guest-panel: var(--tn-guest-panel);
-  --guest-panel-foreground: var(--tn-guest-panel-foreground);
-  --guest-shadow: var(--tn-guest-shadow);
-  --float-radius: var(--tn-float-radius);
-  --float-gap: var(--tn-float-gap);
-  --float-shadow: var(--tn-float-shadow);
-  --float-shadow-color: var(--tn-float-shadow-color);
-  --tab-corner: var(--tn-tab-corner);
-  --chrome-tab: var(--tn-chrome-tab);
-  --chrome-tab-label: var(--tn-chrome-tab-label);
-  --chrome-tab-lift: var(--tn-chrome-tab-lift);
-  --radius-small-factor: var(--tn-radius-small-factor);
-  --radius-item-factor: var(--tn-radius-item-factor);
-  --radius-card-factor: var(--tn-radius-card-factor);
-  --radius-guest-factor: var(--tn-radius-guest-factor);
-  --config-menu-padding: var(--tn-menu-padding);
-  --config-menu-radius: var(--tn-menu-radius);
-  --config-heading-weight: var(--tn-heading-weight);
-  --config-heading-spacing: var(--tn-heading-spacing);
-  --config-dialog-radius: var(--tn-dialog-radius);
-  --appearance-font: var(--tn-font-family);
-  --sidebar-move-duration: var(--tn-duration-panel);
-  --primary-hover: var(--tn-brand-solid-hover);
 }
 
 /* Declared after the mode rebinding, so a local region overrides the root's fixed value. */

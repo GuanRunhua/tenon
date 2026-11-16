@@ -289,7 +289,7 @@ function listSourceFiles(directory) {
 function runSelfTests() {
   const tokens = getPixelTokens(
     "@theme static {\n  --spacing-tn-touch: 44px;\n  --spacing-tn-touch-fluid: max(var(--spacing-tn-touch), 2.75rem);\n" +
-      "  --spacing-touch: var(--spacing-tn-touch);\n}\n" +
+      "  --spacing-tn-target: var(--spacing-tn-touch);\n}\n" +
       "@theme inline {\n  --color-x: var(--x);\n}\n:root {\n  --sheet-enter-x: 40px;\n}",
   );
   assert.deepEqual([...tokens], [["44px", "--spacing-tn-touch"]]);
@@ -306,7 +306,7 @@ function runSelfTests() {
   const tsx = [
     'const a = "pointer-coarse:min-h-[44px]";',
     "// keeps 44px on touch screens",
-    'const b = "pointer-coarse:min-h-touch"; // 44px',
+    'const b = "pointer-coarse:min-h-tn-touch"; // 44px',
     'const c = "https://example.test/44px";',
   ].join("\n");
   assert.deepEqual(

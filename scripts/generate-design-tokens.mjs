@@ -16,15 +16,12 @@ import {
   MODE_TOKENS,
   NEUTRAL_ALIASES,
   RADIUS_SCALE,
-  RENAMED_ALIASES,
-  RENAMED_REGISTRATIONS,
   ROLE_SLOTS,
   SHADCN_ALIASES,
   SHADCN_MODE_VALUES,
   SHADCN_REGION_ALIASES,
   SHADOWS,
   SPACING,
-  STATUS_TIER_ALIASES,
   STRONG_LEVEL_SLOTS,
   TOKEN_DOCS,
   WRITER_TOKENS,
@@ -54,15 +51,12 @@ const TOKENS = {
   MODE_TOKENS,
   NEUTRAL_ALIASES,
   RADIUS_SCALE,
-  RENAMED_ALIASES,
-  RENAMED_REGISTRATIONS,
   ROLE_SLOTS,
   SHADCN_ALIASES,
   SHADCN_MODE_VALUES,
   SHADCN_REGION_ALIASES,
   SHADOWS,
   SPACING,
-  STATUS_TIER_ALIASES,
   STRONG_LEVEL_SLOTS,
   TOKEN_DOCS,
   WRITER_TOKENS,
@@ -72,11 +66,6 @@ const TOKENS = {
 // The slots a role publishes: every role's slots, plus the brand's own.
 function getRoleSlots(tokens, role) {
   return role === "brand" ? [...tokens.ROLE_SLOTS, ...tokens.BRAND_ONLY_SLOTS] : tokens.ROLE_SLOTS;
-}
-
-// The status roles, which carry the solver's surface, border, text and icon tiers.
-function getStatusRoles(tokens) {
-  return tokens.COLOR_ROLES.filter((role) => role !== "brand");
 }
 
 // The unprefixed colour names that keep a shadcn-style `--color-*` registration: shadcn's materials,
@@ -148,17 +137,14 @@ function formatKeyframes(name, keyframes) {
   return [`  @keyframes ${name} {`, ...stops, "  }"].join("\n");
 }
 
-// Writes one rule: a string entry becomes a comment line, a [name, value] pair a declaration and a
-// { name, keyframes } entry a nested @keyframes rule.
+// Writes one rule: a [name, value] pair becomes a declaration and a { name, keyframes } entry a
+// nested @keyframes rule.
 function formatBlock(selectors, declarations) {
-  const body = declarations.map((entry) => {
-    if (typeof entry === "string") {
-      return `  /* ${entry} */`;
-    }
-    return Array.isArray(entry)
+  const body = declarations.map((entry) =>
+    Array.isArray(entry)
       ? formatDeclaration(entry[0], entry[1])
-      : formatKeyframes(entry.name, entry.keyframes);
-  });
+      : formatKeyframes(entry.name, entry.keyframes),
+  );
   return `${selectors.join(",\n")} {\n${body.join("\n")}\n}\n`;
 }
 
@@ -182,12 +168,6 @@ export function generateCss(tokens) {
     ...Object.entries(tokens.MODE_TOKENS).map(([name, values]) => [`--tn-${name}`, values[mode]]),
     ...Object.entries(tokens.SHADCN_MODE_VALUES).map(([name, values]) => [name, values[mode]]),
   ];
-  const statusAliases = getStatusRoles(tokens).flatMap((role) =>
-    Object.entries(tokens.STATUS_TIER_ALIASES).map(([old, slot]) => [
-      `--status-${role}-${old}`,
-      `var(--tn-${role}-${slot})`,
-    ]),
-  );
   // shadcn and Tailwind registrations keep their names; each colour reads the variable of its name.
   const shadcnRegistrations = [
     ...Object.entries(tokens.FONTS).map(([name, value]) => [`--font-${name}`, value]),
@@ -217,18 +197,6 @@ export function generateCss(tokens) {
     ...Object.entries(tokens.EASINGS).map(([name, value]) => [`--ease-tn-${name}`, value]),
     ...Object.entries(tokens.SPACING).map(([name, value]) => [`--spacing-tn-${name}`, value]),
   ];
-  const registered = new Map([
-    ...inlineRegistrations,
-    ...animationEntries.filter((entry) => Array.isArray(entry)),
-    ...staticRegistrations,
-  ]);
-  // Whether a registration lives in `@theme static`, which resolves once on the root.
-  const isStatic = (name) => staticRegistrations.some(([staticName]) => staticName === name);
-  const oldRegistrations = Object.entries(tokens.RENAMED_REGISTRATIONS).map(([old, name]) => {
-    assert.ok(registered.has(name), `${old} renames the unregistered ${name}`);
-    // An inline value resolves on each element; a static one resolves once on the root.
-    return [old, isStatic(name) ? `var(${name})` : registered.get(name)];
-  });
   // Every tone, neutral included, redeclares each role slot, so an inner tone never inherits an
   // outer one's values.
   const toneRules = [...tokens.COLOR_ROLES, "neutral"].flatMap((tone) => [
@@ -246,24 +214,10 @@ export function generateCss(tokens) {
   ]);
   return [
     HEADER,
-    formatBlock(
-      ["@theme static"],
-      [
-        ...staticRegistrations,
-        "One-release aliases.",
-        ...oldRegistrations.filter(([old]) => isStatic(tokens.RENAMED_REGISTRATIONS[old])),
-      ],
-    ),
+    formatBlock(["@theme static"], staticRegistrations),
     formatBlock(
       ["@theme inline"],
-      [
-        ...shadcnRegistrations,
-        ...inlineRegistrations,
-        ...animationEntries,
-        "One-release aliases.",
-        ...statusAliases.map(([old, value]) => [`--color${old.slice(1)}`, value]),
-        ...oldRegistrations.filter(([old]) => !isStatic(tokens.RENAMED_REGISTRATIONS[old])),
-      ],
+      [...shadcnRegistrations, ...inlineRegistrations, ...animationEntries],
     ),
     "/* Tailwind has no z-index or duration namespace: use `z-(--tn-z-popup)`, `duration-(--tn-duration-panel)`. */\n",
     formatBlock(
@@ -292,9 +246,6 @@ export function generateCss(tokens) {
           `var(${name})`,
         ]),
         ...Object.entries(tokens.SHADCN_ALIASES),
-        "One-release aliases.",
-        ...statusAliases,
-        ...Object.entries(tokens.RENAMED_ALIASES).map(([old, name]) => [old, `var(${name})`]),
       ],
     ),
     "/* Declared after the mode rebinding, so a local region overrides the root's fixed value. */\n",
@@ -319,7 +270,7 @@ function formatRow(cells) {
   return `| ${cells.map((cell) => String(cell).replaceAll("|", "\\|")).join(" | ")} |`;
 }
 
-// Builds the catalogue table and the alias list from the token data and TOKEN_DOCS.
+// Builds the catalogue table from the token data and TOKEN_DOCS.
 export function generateTable(tokens) {
   const roleNames = tokens.COLOR_ROLES.map(
     (role) =>
@@ -369,28 +320,7 @@ export function generateTable(tokens) {
     assert.ok(group in groups, `No token list for catalogue group ${group}`);
     return formatRow([groups[group], layer, setBy, use]);
   });
-  const aliases = [
-    ...getStatusRoles(tokens).flatMap((role) =>
-      Object.entries(tokens.STATUS_TIER_ALIASES).map(([old, slot]) => [
-        `--status-${role}-${old}`,
-        `--tn-${role}-${slot}`,
-      ]),
-    ),
-    ["--color-status-{role}-{tier}", "--color-tn-{role}-{slot}, as above"],
-    ...Object.entries(tokens.RENAMED_ALIASES),
-    ...Object.entries(tokens.RENAMED_REGISTRATIONS),
-  ];
-  return [
-    "| Tokens | Layer | Set by | Use |",
-    "| --- | --- | --- | --- |",
-    ...rows,
-    "",
-    "### Aliases (removed by `11-13-design-token-alias-removal`)",
-    "",
-    "| Old | New |",
-    "| --- | --- |",
-    ...aliases.map(([old, name]) => formatRow([formatCode(old), formatCode(name)])),
-  ].join("\n");
+  return ["| Tokens | Layer | Set by | Use |", "| --- | --- | --- | --- |", ...rows].join("\n");
 }
 
 // Replaces the text between the catalogue markers, keeping the handwritten prose around it.
@@ -418,10 +348,6 @@ function runSelfTests() {
     ...TOKENS,
     COLOR_ROLES: ["brand", "info"],
     MATERIALS: { panel: "--tn-panel" },
-    RENAMED_REGISTRATIONS: {
-      "--ease-panel": "--ease-tn-panel",
-      "--color-panel": "--color-tn-panel",
-    },
   });
   const light = css.split(':root,\n[data-appearance-region="light"] {')[1]?.split("}")[0] ?? "";
   assert.match(light, /--tn-info-fg-muted-strong: var\(--tn-info-fg-muted-strong-light\);/);
@@ -434,26 +360,17 @@ function runSelfTests() {
     /\[data-tone="neutral"\] \{\n(?:.*\n)*? {2}--tn-tone-solid-hover: var\(--tn-neutral-solid-hover\);/,
   );
   assert.match(css, /--tn-neutral-solid-hover: var\(--tn-neutral-solid\);/);
-  assert.match(css, /--ease-panel: var\(--ease-tn-panel\);/);
-  assert.match(css, /--color-panel: var\(--tn-panel\);/);
   assert.match(
     css,
     /\[data-tone="info"\]\[data-tone-level="strong"\] \{\n {2}--tn-tone-surface: var\(--tn-info-surface-strong\);/,
   );
   assert.match(css, /\[data-tone="brand"\]\[data-tone-level="strong"\]/);
-  assert.throws(
-    () => generateCss({ ...TOKENS, RENAMED_REGISTRATIONS: { "--color-x": "--color-tn-x" } }),
-    /unregistered/,
-  );
   assert.equal(findFirstDifference("a\nb", "a\nc"), 'line 2: expected "b", found "c"');
-  const [table, aliasTable] = generateTable(TOKENS).split("### Aliases");
+  const table = generateTable(TOKENS);
   // Counts a row's cells the way GFM does, splitting on unescaped pipes.
   const countCells = (row) => row.split(/(?<!\\)\|/).length - 2;
-  for (const row of table?.split("\n").filter((line) => line.startsWith("|")) ?? []) {
+  for (const row of table.split("\n").filter((line) => line.startsWith("|"))) {
     assert.equal(countCells(row), 4, `Catalogue row without four cells: ${row}`);
-  }
-  for (const row of aliasTable?.split("\n").filter((line) => line.startsWith("|")) ?? []) {
-    assert.equal(countCells(row), 2, `Alias row without two cells: ${row}`);
   }
   assert.equal(formatRow(["`a|b`", "c"]), "| `a\\|b` | c |");
   assert.equal(
