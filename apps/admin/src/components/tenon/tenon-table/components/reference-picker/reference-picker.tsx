@@ -118,7 +118,7 @@ function ReferenceQueryPicker<FnData, QueryError, Data, Key extends QueryKey>({
         aria-describedby={describedBy}
         title={selection || undefined}
         className={cn(
-          // Matches the Select triggers beside it in ordinary filters and the condition builder.
+          // Matches the Select triggers beside it in normal filters and the condition builder.
           "flex h-(--form-control-box-height,--spacing(10)) min-h-(--form-control-min-height,auto) w-full min-w-0 items-center justify-between gap-1.5 border-(--form-control-border,var(--input)) bg-(--form-control-background,transparent) py-(--form-control-padding-block,--spacing(2)) pr-2 pl-2.5 text-(length:--form-control-font-size,var(--text-sm))/(--text-sm--line-height) whitespace-nowrap transition-colors outline-none select-none dark:bg-(--form-control-background,color-mix(in_oklab,var(--input)_30%,transparent)) dark:hover:bg-(--form-control-background,color-mix(in_oklab,var(--input)_50%,transparent)) pointer-coarse:h-(--form-control-box-height,--spacing(11))",
           FORM_CONTROL_CLASS,
           // The Select trigger's focus, kept visible in forced colours.

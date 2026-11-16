@@ -59,6 +59,10 @@
 :root[data-table-header-surface="muted"] [data-slot="table-header"] {
   background: var(--muted);
 }
+/* TenonTable's header cells paint their own surface, so the recipe sets the token they read. */
+:root[data-table-header-surface="muted"] [data-slot="table-card"] {
+  --tn-table-header: var(--muted);
+}
 :root[data-table-cell-divider="true"] [data-slot="table-cell"] {
   border-inline-end: 1px solid var(--border);
 }

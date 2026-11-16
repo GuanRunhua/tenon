@@ -9,7 +9,7 @@ import type {
 } from "@tenon/contracts";
 
 export type CalendarRange = { from?: string; to?: string };
-export type OrdinaryFilterValue = string | number | boolean | readonly string[] | CalendarRange;
+export type NormalFilterValue = string | number | boolean | readonly string[] | CalendarRange;
 type FieldValue<
   Config extends SearchConfig,
   Key extends Extract<keyof Config["fields"], string>,
@@ -27,7 +27,7 @@ type FieldValue<
         : Config["filters"][Key]["type"] extends typeof VALUE_TYPES.REFERENCE
           ? readonly string[]
           : string;
-export type OrdinaryFilterValues<Config extends SearchConfig> = {
+export type NormalFilterValues<Config extends SearchConfig> = {
   [Key in SearchCapabilityKey<Config["fields"], "search">]?: FieldValue<Config, Key>;
 };
 type FlatFields<Config extends SearchConfig> = {

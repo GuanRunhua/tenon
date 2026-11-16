@@ -91,7 +91,7 @@ async function mount(mode: "controlled" | "stored" = "controlled") {
   if (mode === "stored" && !localStorage.getItem(STORAGE_KEY)) {
     localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ ...BASELINE, version: 1, savedAt: Date.now() }),
+      JSON.stringify({ ...BASELINE, version: 2, savedAt: Date.now() }),
     );
   }
   const request = vi

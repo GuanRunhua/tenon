@@ -24,12 +24,22 @@ export function getColumnPresentation<Data extends { id: string }, Value extends
     ),
   };
 }
+// Each defaults object is built once per column definitions, so its index map is too.
+const columnIndexes = new WeakMap<TableSettingsDefaults, ReadonlyMap<string, number>>();
+function getColumnIndex(defaults: TableSettingsDefaults, id: string) {
+  let indexes = columnIndexes.get(defaults);
+  if (!indexes) {
+    indexes = new Map(defaults.columns.map((column, index) => [column.id, index]));
+    columnIndexes.set(defaults, indexes);
+  }
+  return indexes.get(id) ?? -1;
+}
 // Stable numeric CSS names also support column ids containing punctuation or spaces.
 export function getColumnStyle<Data extends { id: string }>(
   column: Column<typeof TENON_TABLE_FEATURES, Data>,
   defaults: TableSettingsDefaults,
 ): CSSProperties {
-  const index = defaults.columns.findIndex((entry) => entry.id === column.id);
+  const index = getColumnIndex(defaults, column.id);
   const side = column.getIsPinned();
   return {
     width: `var(--col-${index}-size)`,
@@ -47,9 +57,9 @@ export function getPinClass<Data extends { id: string }>(
     side && "z-10",
     side === "start" &&
       column.getIsLastColumn("start") &&
-      "shadow-[inset_-8px_0_8px_-8px_rgb(0_0_0/0.18)]",
+      "shadow-[inset_-8px_0_8px_-8px_var(--tn-table-pin-shadow-color)]",
     side === "end" &&
       column.getIsFirstColumn("end") &&
-      "shadow-[inset_8px_0_8px_-8px_rgb(0_0_0/0.18)]",
+      "shadow-[inset_8px_0_8px_-8px_var(--tn-table-pin-shadow-color)]",
   );
 }

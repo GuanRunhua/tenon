@@ -66,7 +66,7 @@ it("keeps permanent inactive dividers when resizing is disabled and isolates hea
   const held = getComputedStyle(sort);
   expect([held.translate, held.transform]).toStrictEqual(["none", "none"]);
   await mouse("mouseReleased", point.x, point.y);
-  await expect.poll(() => fixture.result().table.search.sort).toBe("title");
+  await expect.poll(() => fixture.result().table.search.sort).toBe("-title");
 });
 
 it("names each header's next sort step, restores the default sort and opens the advanced panel from an advanced-filtered header", async () => {
@@ -165,7 +165,7 @@ it("restores working quick filters after manually reverting a normal draft", asy
   expect(fixture.router.state.location.href).not.toBe(appliedHref);
 });
 
-it("shares schema-owned multi-enum selections with ordinary fields and keeps clear distinct from empty values", async () => {
+it("shares schema-owned multi-enum selections with normal fields and keeps clear distinct from empty values", async () => {
   const fixture = await mountCard({ memory: true });
   await expect.poll(() => fixture.result().query.isSuccess).toBe(true);
   await selectColumnOption("Status", "Done");
@@ -306,9 +306,9 @@ it("inherits declared capabilities under native ids and retains criteria hidden 
   const sortable = sortButton("Record title");
   expect(sortable.element().closest("th")?.getAttribute("aria-sort")).toBe("ascending");
   await userEvent.click(sortable);
-  await expect.poll(() => fixture.result().table.search.sort).toBe("title");
-  await userEvent.click(sortable);
   await expect.poll(() => fixture.result().table.search.sort).toBe("-title");
+  await userEvent.click(sortable);
+  await expect.poll(() => fixture.result().table.search.sort).toBeUndefined();
   expect(header("Priority").hasAttribute("aria-sort")).toBe(false);
   await openFilters();
   const names = Array.from(filtersPanel.element().querySelectorAll("label"), (label) =>

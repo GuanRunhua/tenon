@@ -11,11 +11,17 @@ import {
   replaceListSearch,
 } from "./list-navigation.util.ts";
 import { createListSearchSchema } from "./list-search.util.ts";
-it("cycles explicit sorting ascending, descending, then removes the override", () => {
-  expect(getNextSort(undefined, "name")).toBe("name");
-  expect(getNextSort("name", "name")).toBe("-name");
-  expect(getNextSort("-name", "name")).toBeUndefined();
-  expect(getNextSort("-createdAt", "name")).toBe("name");
+it("cycles from the effective sort and skips a step that would keep the shown order", () => {
+  // Default descending column: ascending, then back to the default.
+  expect(getNextSort(undefined, "time", "-time")).toBe("time");
+  expect(getNextSort("time", "time", "-time")).toBeUndefined();
+  // Default ascending column: descending, then back to the default.
+  expect(getNextSort(undefined, "name", "name")).toBe("-name");
+  expect(getNextSort("-name", "name", "name")).toBeUndefined();
+  // Another column: ascending, descending, then the default.
+  expect(getNextSort(undefined, "actor", "-time")).toBe("actor");
+  expect(getNextSort("actor", "actor", "-time")).toBe("-actor");
+  expect(getNextSort("-actor", "actor", "-time")).toBeUndefined();
 });
 it("replaces only the owned search slice and removes cleared or defaulted owned keys", () => {
   expect(
@@ -81,19 +87,24 @@ it("keeps a new valid raw URL while an old match is still rendered and normalize
     q: "New",
   });
 });
-it("keeps three sorting stages through URL validation even when descending matches the declaration default", () => {
+it("keeps the sort cycle through URL validation, skipping the declaration default's own order", () => {
   const schema = createListSearchSchema(userSearchConfig);
-  const fields = ["name", "createdAt"] as const;
-  expect(fields).toHaveLength(2);
-  for (const field of fields) {
+  const cases = [
+    ["name", ["name", "-name", undefined]],
+    ["createdAt", ["createdAt", undefined, "createdAt"]],
+  ] as const;
+  expect(cases).toHaveLength(2);
+  for (const [field, expected] of cases) {
     let search = schema.parse({});
     const stages: (string | undefined)[] = [];
     for (let step = 0; step < 3; step++) {
-      search = schema.parse({ ...search, sort: getNextSort(search.sort, field) });
+      search = schema.parse({
+        ...search,
+        sort: getNextSort(search.sort, field, userSearchConfig.defaultSort),
+      });
       stages.push(search.sort);
     }
-    expect(stages).toStrictEqual([field, `-${field}`, undefined]);
-    expect(search).not.toHaveProperty("sort");
+    expect(stages).toStrictEqual(expected);
   }
 });
 

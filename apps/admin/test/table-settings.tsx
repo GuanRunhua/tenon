@@ -26,7 +26,7 @@ type SettingsRow = { id: string; name: string; email: string; status: string };
 export type SettingsColumns = readonly ColumnDef<typeof TENON_TABLE_FEATURES, SettingsRow>[];
 export const HELPER = createColumnHelper<typeof TENON_TABLE_FEATURES, SettingsRow>();
 export const COLUMNS = HELPER.columns([
-  HELPER.accessor("name", { header: "Name", enableHiding: false, size: 280, meta: { grow: 0.5 } }),
+  HELPER.accessor("name", { header: "Name", enableHiding: false, size: 280 }),
   HELPER.accessor("email", { header: "Email", size: 280 }),
   HELPER.accessor("status", {
     header: "Status",

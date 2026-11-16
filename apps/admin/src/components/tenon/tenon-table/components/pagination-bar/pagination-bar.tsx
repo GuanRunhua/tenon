@@ -20,88 +20,88 @@ import type {
   cursorPaginationSchema,
   offsetPaginationSchema,
   ListPageSize,
-  ListPagination,
 } from "@tenon/contracts";
 
-type PaginationBarProps = {
-  mode: ListPagination;
-  pagination: z.output<typeof offsetPaginationSchema> | z.output<typeof cursorPaginationSchema>;
-  onPageChange: (page: number) => void;
-  onCursorChange: (anchor: { after?: string; before?: string }) => void;
-  onFirstPage: () => void;
-  hasPosition: boolean;
+type PaginationBarProps = (
+  | {
+      mode: "offset";
+      pagination: z.output<typeof offsetPaginationSchema>;
+      onPageChange: (page: number) => void;
+    }
+  | {
+      mode: "cursor";
+      pagination: z.output<typeof cursorPaginationSchema>;
+      onCursorChange: (anchor: { after?: string; before?: string }) => void;
+      onFirstPage: () => void;
+      hasPosition: boolean;
+    }
+) & {
   onPageSizeChange: (size: ListPageSize) => void;
   disabled?: boolean;
 };
 
-// The selected controller mode determines controls; empty cursor pages recover without invented tokens.
-export function PaginationBar({
-  mode,
-  pagination,
-  onPageChange,
-  onCursorChange,
-  onFirstPage,
-  hasPosition,
-  onPageSizeChange,
-  disabled = false,
-}: PaginationBarProps) {
+// The list's pagination mode determines controls; empty cursor pages recover without invented tokens.
+export function PaginationBar(props: PaginationBarProps) {
+  const { pagination, onPageSizeChange, disabled = false } = props;
   const { t, i18n } = useTranslation(["common"]);
   const items = PAGE_SIZE_OPTIONS.map((value) => ({ value: String(value), label: String(value) }));
-  const offset = mode === "offset" && "page" in pagination ? pagination : undefined;
-  const cursor = mode === "cursor" && "startCursor" in pagination ? pagination : undefined;
-  if (!offset && !cursor) {
-    throw new Error("Pagination response does not match the selected controller mode");
-  }
-  const actions = offset
-    ? ([
-        {
-          key: "first",
-          icon: RiSkipBackLine,
-          canMove: offset.hasPreviousPage,
-          move: () => onPageChange(1),
-        },
-        {
-          key: "previous",
-          icon: RiArrowLeftSLine,
-          canMove: offset.hasPreviousPage,
-          move: () => onPageChange(offset.page - 1),
-        },
-        {
-          key: "next",
-          icon: RiArrowRightSLine,
-          canMove: offset.hasNextPage,
-          move: () => onPageChange(offset.page + 1),
-        },
-        {
-          key: "last",
-          icon: RiSkipForwardLine,
-          canMove: offset.hasNextPage,
-          move: () => onPageChange(offset.pageCount),
-        },
-      ] as const)
-    : ([
-        { key: "first", icon: RiSkipBackLine, canMove: hasPosition, move: onFirstPage },
-        {
-          key: "previous",
-          icon: RiArrowLeftSLine,
-          canMove: Boolean(cursor?.hasPreviousPage && cursor.startCursor),
-          move: () => {
-            if (cursor?.startCursor) {
-              onCursorChange({ before: cursor.startCursor });
-            }
+  const offset = props.mode === "offset" ? props.pagination : undefined;
+  const actions =
+    props.mode === "offset"
+      ? ([
+          {
+            key: "first",
+            icon: RiSkipBackLine,
+            canMove: props.pagination.hasPreviousPage,
+            move: () => props.onPageChange(1),
           },
-        },
-        {
-          key: "next",
-          icon: RiArrowRightSLine,
-          canMove: Boolean(cursor?.hasNextPage && cursor.endCursor),
-          move: () => {
-            if (cursor?.endCursor) {
-              onCursorChange({ after: cursor.endCursor });
-            }
+          {
+            key: "previous",
+            icon: RiArrowLeftSLine,
+            canMove: props.pagination.hasPreviousPage,
+            move: () => props.onPageChange(props.pagination.page - 1),
           },
-        },
-      ] as const);
+          {
+            key: "next",
+            icon: RiArrowRightSLine,
+            canMove: props.pagination.hasNextPage,
+            move: () => props.onPageChange(props.pagination.page + 1),
+          },
+          {
+            key: "last",
+            icon: RiSkipForwardLine,
+            canMove: props.pagination.hasNextPage,
+            move: () => props.onPageChange(props.pagination.pageCount),
+          },
+        ] as const)
+      : ([
+          {
+            key: "first",
+            icon: RiSkipBackLine,
+            canMove: props.hasPosition,
+            move: props.onFirstPage,
+          },
+          {
+            key: "previous",
+            icon: RiArrowLeftSLine,
+            canMove: Boolean(props.pagination.hasPreviousPage && props.pagination.startCursor),
+            move: () => {
+              if (props.pagination.startCursor) {
+                props.onCursorChange({ before: props.pagination.startCursor });
+              }
+            },
+          },
+          {
+            key: "next",
+            icon: RiArrowRightSLine,
+            canMove: Boolean(props.pagination.hasNextPage && props.pagination.endCursor),
+            move: () => {
+              if (props.pagination.endCursor) {
+                props.onCursorChange({ after: props.pagination.endCursor });
+              }
+            },
+          },
+        ] as const);
   return (
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-t px-4 py-3 text-sm">
       {offset ? (

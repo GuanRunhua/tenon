@@ -40,10 +40,9 @@ const firstRecord = page.getByText("First record", { exact: true });
 
 it("renders native widths, persists resize only on release and supports keyboard/reset", async () => {
   const onChange = vi.fn<(next: TenonTableSettings | null) => void>();
-  // Narrower than the columns, so no surplus width grows them.
+  // Narrower than the columns, so the fill column sits at its own size and the table scrolls.
   await mountCard({ width: 300, settings: { persistenceKey: "records", onChange } });
   await expect.element(firstRecord).toBeVisible();
-  expect(table().querySelectorAll("th[data-spacer]")).toHaveLength(0);
   await press("Record title", "{ArrowRight}");
   await expect.element(titleHandle).toHaveAttribute("aria-valuenow", "208");
   await press("Record title", "{Shift>}{ArrowLeft}{/Shift}");
@@ -61,7 +60,7 @@ it("renders native widths, persists resize only on release and supports keyboard
 });
 
 it("keeps the last resize handle's hit area inside the table, so fitting columns need no scrolling", async () => {
-  // Wider than the columns: they grow to fill the card and nothing is left to scroll to.
+  // Wider than the columns: the fill column takes the rest and nothing is left to scroll to.
   await mountCard({ width: 900 });
   await expect.element(firstRecord).toBeVisible();
   await expect.element(resizeHandle("Status")).toBeVisible();
@@ -89,41 +88,71 @@ it("gives every resize handle a 44px touch target at a 14px root, the last one i
   expect(scrollport().scrollWidth).toBe(scrollport().clientWidth);
 });
 
-it("uses rendered grown widths for native drag and keyboard without saving unrelated surplus", async () => {
+it("resizes the fill column from its rendered width and other columns without saving the leftover width", async () => {
   const onChange = vi.fn<(next: TenonTableSettings | null) => void>();
-  await mountCard({ width: 800, settings: { persistenceKey: "grown-records", onChange } });
+  await mountCard({ width: 800, settings: { persistenceKey: "filled-records", onChange } });
   await expect.element(firstRecord).toBeVisible();
-  await expect.element(titleHandle).toHaveAttribute("aria-valuenow", "428");
-  expect(colWidths()).toStrictEqual([428, 372]);
+  // Record title, the wider declared data column, takes the leftover width and announces it;
+  // Status keeps its own.
+  await expect.element(titleHandle).toHaveAttribute("aria-valuenow", "656");
+  expect(colWidths()).toStrictEqual([656, 144]);
   expect(onChange).not.toHaveBeenCalled();
-  await dragHandle(titleHandle, 32, {
+  // Widening Status takes its width from the fill column and saves Status alone.
+  await dragHandle(resizeHandle("Status"), 32, {
     beforeRelease: async () => {
-      await expect.element(titleHandle).toHaveAttribute("aria-valuenow", "460");
+      await expect.poll(colWidths).toStrictEqual([624, 176]);
       expect(onChange).not.toHaveBeenCalled();
     },
   });
-  await expect.element(titleHandle).toHaveAttribute("aria-valuenow", "460");
   expect(onChange).toHaveBeenCalledOnce();
-  expect(onChange.mock.calls[0]?.[0]?.sizes).toStrictEqual({ title: 460, status: 144 });
-  expect(onChange.mock.calls[0]?.[0]?.resized).toStrictEqual(["title"]);
-  await press("Record title", "{ArrowLeft}");
-  await expect.element(titleHandle).toHaveAttribute("aria-valuenow", "452");
+  expect(onChange.mock.calls[0]?.[0]?.sizes).toStrictEqual({ title: 200, status: 176 });
+  await expect.element(titleHandle).toHaveAttribute("aria-valuenow", "624");
+  // The keyboard starts from the fill column's rendered 624px, not its 200px size.
+  await press("Record title", "{ArrowRight}");
+  await expect.element(titleHandle).toHaveAttribute("aria-valuenow", "632");
+  expect(colWidths()).toStrictEqual([632, 176]);
+  expect(onChange.mock.lastCall?.[0]?.sizes).toStrictEqual({ title: 632, status: 176 });
   onChange.mockClear();
   // A drag that returns to its start before release changes nothing.
   await dragHandle(titleHandle, 16, { release: 0 });
-  await expect.element(titleHandle).toHaveAttribute("aria-valuenow", "452");
+  await expect.element(titleHandle).toHaveAttribute("aria-valuenow", "632");
   expect(onChange).not.toHaveBeenCalled();
-  // A release far left of the press clamps to the minimum width.
-  await dragHandle(titleHandle, 0, { release: -252 });
-  await expect.element(titleHandle).toHaveAttribute("aria-valuenow", "200");
-  expect(onChange.mock.lastCall?.[0]?.resized).toStrictEqual(["title"]);
+  // A release far left of the press clamps to the minimum width; the column still shows the rest.
+  await dragHandle(titleHandle, 0, { release: -600 });
+  expect(onChange.mock.lastCall?.[0]?.sizes).toStrictEqual({ title: 80, status: 176 });
+  await expect.element(titleHandle).toHaveAttribute("aria-valuenow", "624");
   await userEvent.dblClick(titleHandle);
-  await expect.element(titleHandle).toHaveAttribute("aria-valuenow", "428");
-  expect(onChange.mock.lastCall?.[0]?.sizes).toStrictEqual({ title: 200, status: 144 });
-  expect(onChange.mock.lastCall?.[0]?.resized).toStrictEqual([]);
+  expect(onChange.mock.lastCall?.[0]?.sizes).toStrictEqual({ title: 200, status: 176 });
+  await expect.element(titleHandle).toHaveAttribute("aria-valuenow", "624");
 });
 
-it("resizes a grown group once while honoring per-column flags and bounds", async () => {
+it("starts fill column keyboard resizing from its rendered width", async () => {
+  const onChange = vi.fn<(next: TenonTableSettings | null) => void>();
+  await mountCard({ width: 600, settings: { persistenceKey: "fill-keys", onChange } });
+  await expect.element(firstRecord).toBeVisible();
+  expect(colWidths()).toStrictEqual([456, 144]);
+  await press("Record title", "{ArrowRight}");
+  await expect.poll(colWidths).toStrictEqual([464, 144]);
+  expect(onChange.mock.lastCall?.[0]?.sizes).toStrictEqual({ title: 464, status: 144 });
+});
+
+it("starts a fill column drag from its rendered width, so the first move widens it and scrolls", async () => {
+  const onChange = vi.fn<(next: TenonTableSettings | null) => void>();
+  await mountCard({ width: 600, settings: { persistenceKey: "fill-drag", onChange } });
+  await expect.element(firstRecord).toBeVisible();
+  expect(colWidths()).toStrictEqual([456, 144]);
+  await dragHandle(titleHandle, 40, {
+    beforeRelease: async () => {
+      await expect.poll(colWidths).toStrictEqual([496, 144]);
+      expect(scrollport().scrollWidth).toBe(640);
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  });
+  expect(onChange).toHaveBeenCalledOnce();
+  expect(onChange.mock.calls[0]?.[0]?.sizes).toStrictEqual({ title: 496, status: 144 });
+});
+
+it("resizes a group once while honoring per-column flags and bounds", async () => {
   const onChange = vi.fn<(next: TenonTableSettings | null) => void>();
   await mountCard({
     width: 600,
@@ -137,7 +166,7 @@ it("resizes a grown group once while honoring per-column flags and bounds", asyn
           COLUMN_HELPER.accessor("status", {
             header: "Status",
             enableResizing: false,
-            meta: { grow: false, valueType: { type: "enum", options: ENUM_OPTIONS } },
+            meta: { valueType: { type: "enum", options: ENUM_OPTIONS } },
           }),
         ]),
       }),
@@ -145,19 +174,23 @@ it("resizes a grown group once while honoring per-column flags and bounds", asyn
   });
   await expect.element(firstRecord).toBeVisible();
   const handle = resizeHandle("Identity");
-  await expect.element(handle).toHaveAttribute("aria-valuenow", "600");
+  // The group spans the fill column, so it announces the width it shows.
+  await expect.poll(() => valueNow("Identity")).toBeCloseTo(600, 0);
+  // The group header spans the fill column, so it sets no width that would fix it.
+  expect(colWidths()).toStrictEqual([456, 144]);
   await expect.element(resizeHandle("Status")).not.toBeInTheDocument();
   // The permanent divider marker is presentation other code styles; no locator reaches it.
   expect(table().querySelector('th:last-child [data-column-divider="fixed"]')).not.toBeNull();
+  // The gesture starts from the fill column's rendered width, about 456px under the group header.
   await dragHandle(handle, 32, {
     beforeRelease: async () => {
-      await expect.element(handle).toHaveAttribute("aria-valuenow", "632");
+      await expect.poll(() => valueNow("Identity")).toBeCloseTo(632, 0);
       expect(onChange).not.toHaveBeenCalled();
     },
   });
   expect(onChange).toHaveBeenCalledOnce();
-  expect(onChange.mock.lastCall?.[0]?.sizes).toStrictEqual({ title: 488, status: 144 });
-  expect(onChange.mock.lastCall?.[0]?.resized).toStrictEqual(["title"]);
+  expect(onChange.mock.lastCall?.[0]?.sizes?.title).toBeCloseTo(488, 0);
+  expect(onChange.mock.lastCall?.[0]?.sizes?.status).toBe(144);
   await press("Identity", "{Shift>}{ArrowRight}{/Shift}");
   await expect.element(handle).toHaveAttribute("aria-valuenow", "644");
   onChange.mockClear();
@@ -165,75 +198,87 @@ it("resizes a grown group once while honoring per-column flags and bounds", asyn
   expect(onChange).not.toHaveBeenCalled();
   await expect.element(handle).toHaveAttribute("aria-valuenow", "644");
   await userEvent.dblClick(handle);
-  await expect.element(handle).toHaveAttribute("aria-valuenow", "600");
+  await expect.poll(() => valueNow("Identity")).toBeCloseTo(600, 0);
   expect(onChange).toHaveBeenCalledOnce();
 });
 
-it("does not save native rounding from a stationary press on fractional grown widths", async () => {
+it("does not save native rounding from a stationary press on a fractional width", async () => {
   const onChange = vi.fn<(next: TenonTableSettings | null) => void>();
   await mountCard({
     width: 801,
-    settings: { persistenceKey: "fractional-records", onChange },
-    columns: COLUMN_HELPER.columns([
-      COLUMN_HELPER.accessor("title", { header: "Record title", meta: { grow: 2 } }),
-      COLUMN_HELPER.accessor("status", {
-        header: "Status",
-        meta: { valueType: { type: "enum", options: ENUM_OPTIONS } },
-      }),
-    ]),
+    settings: { value: { sizes: { title: 504.6666667 } }, onChange },
   });
   await expect.element(firstRecord).toBeVisible();
-  expect(valueNow("Record title")).toBeCloseTo(504.6666667);
+  // The fill column shows 657px over its fractional size.
+  expect(valueNow("Record title")).toBeCloseTo(657, 0);
   await dragHandle(titleHandle, 0);
   expect(onChange).not.toHaveBeenCalled();
-  expect(valueNow("Record title")).toBeCloseTo(504.6666667);
-  await dragHandle(titleHandle, 16, { release: 0 });
-  expect(onChange).toHaveBeenCalledOnce();
-  expect(onChange.mock.lastCall?.[0]?.sizes?.title).toBeCloseTo(504.6666667);
-  expect(onChange.mock.lastCall?.[0]?.resized).toStrictEqual(["title"]);
-  onChange.mockClear();
+  expect(valueNow("Record title")).toBeCloseTo(657, 0);
   await dragHandle(titleHandle, 16, { release: 0 });
   expect(onChange).not.toHaveBeenCalled();
-  expect(valueNow("Record title")).toBeCloseTo(504.6666667);
+  expect(valueNow("Record title")).toBeCloseTo(657, 0);
 });
 
 it("uses native touch move/cancel and keeps sort separate from the resize gesture", async () => {
   const onChange = vi.fn<(next: TenonTableSettings | null) => void>();
   const fixture = await mountCard({
-    width: 800,
+    width: 600,
     settings: { persistenceKey: "touch-records", onChange },
   });
   await expect.element(firstRecord).toBeVisible();
   const start = centre(titleHandle);
   await touch("touchStart", start);
   await touch("touchMove", { x: start.x + 16, y: start.y });
-  await expect.element(titleHandle).toHaveAttribute("aria-valuenow", "444");
+  // The fill column's touch gesture starts from its rendered 456px.
+  await expect.element(titleHandle).toHaveAttribute("aria-valuenow", "472");
   expect(onChange).not.toHaveBeenCalled();
   await touch("touchCancel");
   await expect.poll(() => onChange.mock.calls.length).toBe(1);
-  expect(onChange.mock.lastCall?.[0]?.sizes).toStrictEqual({ title: 444, status: 144 });
+  expect(onChange.mock.lastCall?.[0]?.sizes).toStrictEqual({ title: 472, status: 144 });
   expect(fixture.result().table.search.sort).toBeUndefined();
 });
 
 it("keeps retained real cells memoized during a live native resize", async () => {
   const cell = vi.fn<() => string>(() => "Rendered record");
-  // `grow: false` keeps the column at its own width instead of growing into the surplus.
   await mountCard({
-    columns: COLUMN_HELPER.columns([
-      COLUMN_HELPER.accessor("title", { header: "Title", cell, meta: { grow: false } }),
-    ]),
+    width: 400,
+    columns: COLUMN_HELPER.columns([COLUMN_HELPER.accessor("title", { header: "Title", cell })]),
     toolbar: false,
   });
   await expect.element(page.getByText("Rendered record", { exact: true })).toBeVisible();
   const renders = cell.mock.calls.length;
   const handle = resizeHandle("Title");
-  const before = valueNow("Title");
+  // The only column fills the 400px scrollport, and its gesture starts from that width.
+  const before = colWidths()[0] ?? 0;
   await dragHandle(handle, 32, {
     beforeRelease: async () => {
       await expect.poll(() => valueNow("Title")).toBe(before + 32);
       expect(cell).toHaveBeenCalledTimes(renders);
     },
   });
+});
+
+it("releases a pin that a later resize stops fitting into a width observed without a render", async () => {
+  const fixture = await mountCard({
+    width: 900,
+    columns: COLUMN_HELPER.columns([
+      COLUMN_HELPER.accessor("title", {
+        header: "Record title",
+        size: 240,
+        meta: { defaultPin: "start" },
+      }),
+      COLUMN_HELPER.accessor("status", { header: "Status" }),
+    ]),
+  });
+  await expect.element(firstRecord).toBeVisible();
+  const title = () => table().querySelector("tbody td") ?? document.body;
+  expect(getComputedStyle(title()).position).toBe("sticky");
+  // 240px still fits two thirds of 400px, so this width changes no pins.
+  await fixture.setWidth(400);
+  expect(getComputedStyle(title()).position).toBe("sticky");
+  // 272px no longer fits, so the pin releases at the width observed above.
+  await press("Record title", "{Shift>}{ArrowRight}{/Shift}");
+  await expect.poll(() => getComputedStyle(title()).position).toBe("static");
 });
 
 it("caps phone pins from the actual scrollport observer, restores wide pins and persists only the completed native width gesture", async () => {
@@ -253,9 +298,9 @@ it("caps phone pins from the actual scrollport observer, restores wide pins and 
     const fixture = await mountCard({ width: 900, settings: { value: saved, onChange } });
     await expect.element(firstRecord).toBeVisible();
     function positions() {
-      return [...table().querySelectorAll<HTMLElement>("tbody tr:first-child td")]
-        .filter((cell) => !cell.hasAttribute("data-spacer"))
-        .map((cell) => getComputedStyle(cell).position);
+      return [...table().querySelectorAll<HTMLElement>("tbody tr:first-child td")].map(
+        (cell) => getComputedStyle(cell).position,
+      );
     }
     expect(positions()).toStrictEqual(["sticky", "sticky"]);
     await fixture.setWidth(300);

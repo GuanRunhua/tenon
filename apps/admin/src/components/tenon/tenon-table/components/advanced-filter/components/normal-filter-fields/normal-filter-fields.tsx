@@ -51,11 +51,7 @@ export function NormalFilterFields({
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
-    window.addEventListener("resize", measure);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", measure);
-    };
+    return () => observer.disconnect();
   }, [rootFontSize]);
   return (
     <TenonFormConfigProvider
@@ -134,10 +130,7 @@ function NormalFilterMember({
           {...presentation}
           allowClear
           placeholder={t("lists.all", { field: label })}
-          options={[true, false].map((value) => ({
-            value,
-            label: t(value ? "form.yes" : "form.no"),
-          }))}
+          options={[true, false].map((value) => ({ value, label: labelValue(value) }))}
         />
       );
     case VALUE_TYPES.ENUM:

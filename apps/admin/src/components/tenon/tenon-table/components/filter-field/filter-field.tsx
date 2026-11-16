@@ -17,7 +17,7 @@ import { FILTER_TEXT_MAX_LENGTH, VALUE_TYPES } from "@tenon/contracts";
 import type { FilterField as FieldDefinition } from "@tenon/contracts";
 
 import { useReferenceField } from "../../hooks/use-reference-fields.ts";
-import type { OrdinaryFilterValue } from "../../types/list-search.types.ts";
+import type { NormalFilterValue } from "../../types/list-search.types.ts";
 import { DateRangeFilter } from "../date-range-filter/date-range-filter.tsx";
 import { ReferencePicker } from "../reference-picker/reference-picker.tsx";
 
@@ -25,15 +25,15 @@ type FilterFieldProps = {
   name: string;
   field: FieldDefinition;
   label: string;
-  value: OrdinaryFilterValue | undefined;
+  value: NormalFilterValue | undefined;
   invalid?: boolean;
-  onChange: (value: OrdinaryFilterValue | undefined) => void;
+  onChange: (value: NormalFilterValue | undefined) => void;
   onValidityChange?: (valid: boolean) => void;
   labelValue: (value: string | boolean) => string;
   groups?: readonly { label: string; values: readonly (string | boolean)[] }[];
 };
 
-// The same typed field controls serve ordinary forms and confirmed quick popovers.
+// The same typed field controls serve normal forms and confirmed quick popovers.
 export function FilterField({
   name,
   field,

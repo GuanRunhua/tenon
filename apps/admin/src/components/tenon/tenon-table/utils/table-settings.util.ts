@@ -18,7 +18,8 @@ type ColumnDefaults = {
   canHide: boolean;
   canPin: boolean;
   canResize: boolean;
-  grow: number;
+  fill: boolean;
+  isData: boolean;
   defaultHidden: boolean;
   defaultPin?: "start" | "end";
 };
@@ -51,14 +52,6 @@ export function getTableSettingsDefaults<Row extends RowData, Value extends Cell
     const widths: Readonly<Record<string, number>> = TABLE_COLUMN_WIDTHS;
     const minSize = column.minSize ?? TABLE_COLUMN_MIN_SIZE;
     const maxSize = column.maxSize ?? TABLE_COLUMN_MAX_SIZE;
-    const isData = "accessorKey" in column || "accessorFn" in column;
-    const grow = column.meta?.grow ?? isData;
-    let growthWeight = 0;
-    if (grow === true) {
-      growthWeight = 1;
-    } else if (typeof grow === "number" && Number.isFinite(grow) && grow > 0) {
-      growthWeight = grow;
-    }
     leaves.push({
       id,
       minSize,
@@ -73,7 +66,8 @@ export function getTableSettingsDefaults<Row extends RowData, Value extends Cell
       canHide: column.enableHiding !== false,
       canPin: column.enablePinning !== false,
       canResize: column.enableResizing !== false,
-      grow: growthWeight,
+      fill: column.meta?.fill === true,
+      isData: "accessorKey" in column || "accessorFn" in column,
       defaultHidden: column.meta?.defaultHidden ?? false,
       defaultPin: column.meta?.defaultPin,
     });
@@ -113,7 +107,6 @@ export function reconcileTableSettings(
   const start: string[] = [];
   const end: string[] = [];
   const sizes: Record<string, number> = {};
-  const grow: Record<string, number> = {};
   for (const column of defaults.columns) {
     const isNew = value.order !== undefined && !value.order.includes(column.id);
     if (
@@ -136,7 +129,6 @@ export function reconcileTableSettings(
       column.maxSize,
       Math.max(column.minSize, value.sizes?.[column.id] ?? column.size),
     );
-    grow[column.id] = value.grow?.[column.id] ?? column.grow;
   }
   if (value.pinning) {
     const canPin = (id: string) =>
@@ -144,25 +136,11 @@ export function reconcileTableSettings(
     start.unshift(...new Set(value.pinning.start.filter(canPin)));
     end.push(...new Set(value.pinning.end.filter((id) => canPin(id) && !start.includes(id))));
   }
-  // Canonical saves mark known ids with grow; missing ids still retain their legacy width intent.
-  const resized = [
-    ...(value.resized ?? []),
-    ...defaults.columns
-      .filter(
-        (column) =>
-          sizes[column.id] !== column.size &&
-          (value.resized === undefined ||
-            (value.grow !== undefined && !Object.hasOwn(value.grow, column.id))),
-      )
-      .map((column) => column.id),
-  ];
   return {
     order,
     hidden,
     pinning: { start: [...new Set(start)], end: [...new Set(end)] },
     sizes,
-    grow,
-    resized: [...new Set(resized.filter((id) => declared.includes(id)))],
     density: value.density ?? "standard",
     enableColumnResizing: value.enableColumnResizing ?? true,
   };
@@ -188,16 +166,6 @@ export function mergeTableSettings(
       ...Object.fromEntries(Object.entries(raw?.sizes ?? {}).filter(([id]) => !known.has(id))),
       ...next.sizes,
     },
-    grow: {
-      ...Object.fromEntries(Object.entries(raw?.grow ?? {}).filter(([id]) => !known.has(id))),
-      ...next.grow,
-    },
-    resized: [
-      ...new Set([
-        ...(raw?.resized ?? []).filter((id) => !known.has(id) || next.resized.includes(id)),
-        ...next.resized,
-      ]),
-    ],
     density: next.density,
     enableColumnResizing: next.enableColumnResizing,
   };

@@ -16,13 +16,10 @@ import { cn } from "#/lib/utils/class-names.util.ts";
 import { MAX_FILTER_RULES } from "@tenon/contracts";
 import type { FilterFields, FilterTree, SearchConfig } from "@tenon/contracts";
 
-import type { OrdinaryFilterValues } from "../../types/list-search.types.ts";
+import type { NormalFilterValues } from "../../types/list-search.types.ts";
 import { toQueryBuilder, toFilterTree } from "../../utils/filter-tree.util.ts";
 import type { FilterQuery } from "../../utils/filter-tree.util.ts";
-import {
-  createOrdinaryFilterSchema,
-  toOrdinaryFilterTree,
-} from "../../utils/ordinary-filter.util.ts";
+import { createNormalFilterSchema, toNormalFilterTree } from "../../utils/normal-filter.util.ts";
 import { NormalFilterFields } from "./components/normal-filter-fields/normal-filter-fields.tsx";
 import { useNormalFilterForm } from "./hooks/use-normal-filter-form.ts";
 import { createNormalFilterModel, projectNormalFilters } from "./utils/normal-filter-model.util.ts";
@@ -34,7 +31,7 @@ type AdvancedFilterProps<Config extends SearchConfig> = {
   id: string;
   config: Config;
   filter: FilterTree<Config["filters"]> | undefined;
-  values: OrdinaryFilterValues<Config>;
+  values: NormalFilterValues<Config>;
   definition: FilterFields;
   fields: Field[];
   labelField: (name: string) => string;
@@ -43,7 +40,7 @@ type AdvancedFilterProps<Config extends SearchConfig> = {
     name: string,
   ) => readonly { label: string; values: readonly (string | boolean)[] }[] | undefined;
   onApply: (filter: FilterTree<Config["filters"]>) => void;
-  onApplyOrdinary: (values: OrdinaryFilterValues<Config>) => void;
+  onApplyNormal: (values: NormalFilterValues<Config>) => void;
   onClear: (mode: FilterMode) => void;
   onDirtyChange: (dirty: boolean) => void;
 };
@@ -61,7 +58,7 @@ export function AdvancedFilter<Config extends SearchConfig>({
   labelValue,
   valueGroups,
   onApply,
-  onApplyOrdinary,
+  onApplyNormal,
   onClear,
   onDirtyChange,
 }: AdvancedFilterProps<Config>) {
@@ -76,19 +73,19 @@ export function AdvancedFilter<Config extends SearchConfig>({
   const lifecycle = useRef<TenonFormScope>(null);
   const [initialValues] = useState(() => values);
   const form = useNormalFilterForm(config, initialValues, (model) => {
-    const ordinary = projectNormalFilters(config.filters, model);
-    if (toOrdinaryFilterTree(ordinary, config).success) {
-      onApplyOrdinary(createOrdinaryFilterSchema(config).parse(ordinary));
+    const normalValues = projectNormalFilters(config.filters, model);
+    if (toNormalFilterTree(normalValues, config).success) {
+      onApplyNormal(createNormalFilterSchema(config).parse(normalValues));
     }
   });
   const model = useSelector(form.store, (state) => state.values);
-  const ordinary = projectNormalFilters(config.filters, model);
+  const normalValues = projectNormalFilters(config.filters, model);
   const normalDirty = useSelector(form.store, (state) => !state.isDefaultValue);
-  const normalResult = toOrdinaryFilterTree(ordinary, config);
+  const normalResult = toNormalFilterTree(normalValues, config);
   const builderResult = builder
     ? toFilterTree<Config["filters"]>(builder, config.filters)
     : undefined;
-  const initialResult = toOrdinaryFilterTree(initialValues, config);
+  const initialResult = toNormalFilterTree(initialValues, config);
   const initialTree = filter ?? (initialResult.success ? initialResult.data : undefined);
   const builderDirty = builderResult?.success
     ? JSON.stringify(builderResult.data) !== JSON.stringify(initialTree)
@@ -137,7 +134,7 @@ export function AdvancedFilter<Config extends SearchConfig>({
         value={mode}
         onValueChange={(next: unknown, details) => {
           if (next === "builder" && mode === "normal") {
-            const result = toOrdinaryFilterTree(
+            const result = toNormalFilterTree(
               projectNormalFilters(config.filters, form.store.get().values),
               config,
             );
@@ -275,7 +272,7 @@ type FilterDraftLifecycleProps = {
   onDraftChange: (hasDraft: boolean) => void;
 };
 
-// The workflow observes native control drafts; it never copies their ordinary values or errors.
+// The workflow observes native control drafts; it never copies their normal values or errors.
 function FilterDraftLifecycle({ store, ref, onDraftChange }: FilterDraftLifecycleProps) {
   const scope = useTenonFormScope(store);
   const revision = useTenonFormDraftRevision(store);

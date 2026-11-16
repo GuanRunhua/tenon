@@ -10,9 +10,6 @@ it("renders empty pagination with every page navigation disabled", () => {
     <I18nextProvider i18n={createI18n()}>
       <PaginationBar
         mode="offset"
-        hasPosition={false}
-        onCursorChange={() => {}}
-        onFirstPage={() => {}}
         pagination={{
           page: 1,
           pageSize: 20,
@@ -35,9 +32,6 @@ it("shows the server-corrected page and enables preceding page navigation", () =
     <I18nextProvider i18n={createI18n()}>
       <PaginationBar
         mode="offset"
-        hasPosition={false}
-        onCursorChange={() => {}}
-        onFirstPage={() => {}}
         pagination={{
           page: 3,
           pageSize: 20,
@@ -69,7 +63,6 @@ it("shows first-position recovery for an empty anchored cursor page without inve
           startCursor: null,
           endCursor: null,
         }}
-        onPageChange={() => {}}
         onCursorChange={() => {}}
         onFirstPage={() => {}}
         onPageSizeChange={() => {}}

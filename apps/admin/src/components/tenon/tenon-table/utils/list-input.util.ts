@@ -5,7 +5,7 @@ import type { ListPagination, SearchConfig } from "@tenon/contracts";
 import type { ListInput, ListSearchOptions } from "../types/list-search.types.ts";
 import { toInstantFilterTree } from "./filter-tree.util.ts";
 import { createListSearchSchema } from "./list-search.util.ts";
-import { getOrdinaryFilterValues, toOrdinaryFilterTree } from "./ordinary-filter.util.ts";
+import { getNormalFilterValues, toNormalFilterTree } from "./normal-filter.util.ts";
 
 export function toListInput<Config extends SearchConfig>(
   search: unknown,
@@ -23,11 +23,11 @@ export function toListInput(
   { pagination = "offset" }: ListSearchOptions<ListPagination> = {},
 ) {
   const parsed = createListSearchSchema(config, { pagination }).parse(search);
-  const ordinary = toOrdinaryFilterTree(getOrdinaryFilterValues(parsed, config), config);
-  if (!ordinary.success) {
-    throw ordinary.error;
+  const normalTree = toNormalFilterTree(getNormalFilterValues(parsed, config), config);
+  if (!normalTree.success) {
+    throw normalTree.error;
   }
-  const tree = parsed.filter ?? ordinary.data;
+  const tree = parsed.filter ?? normalTree.data;
   const input = {
     ...parsed,
     pagination,

@@ -14,7 +14,7 @@ TenonTable, TenonEditableTable or shared DataTable loading changes follow [DataT
 
 ## 3. Contracts
 
-DataTable reads `useTenonConfig()` and resolves local > global > shared `LOADING_DELAY_MS` (300). Skeletons without usable rows and progress with retained rows are exclusive. Native skeleton `tbody` inherits `--loading-delay` and `animate-tn-loading-reveal`; silent Loading remains outside the table in an `aria-hidden` wrapper. The private native `isPaused` flag suppresses skeleton/progress, busy and Loading output; TableView supplies the local non-dismissible warning TenonAlert with a decorative offline icon and suppresses empty/read-error feedback. A read failure renders ReadErrorAlert, an error TenonAlert with `role="alert"`, its reference and an outline Try again that refetches unless the page seal holds. Cached rows and mounted drafts retain their owners. Refresh keeps its native fetching policy. No timer or minimum duration.
+TableView validates the local prop once where it receives it; DataTable reads `useTenonConfig()` and resolves local > global > shared `LOADING_DELAY_MS` (300). Skeletons without usable rows and progress with retained rows are exclusive. Native skeleton `tbody` inherits `--loading-delay` and `animate-tn-loading-reveal`; silent Loading remains outside the table in an `aria-hidden` wrapper. The private native `isPaused` flag suppresses skeleton/progress, busy and Loading output; TableView supplies the local non-dismissible warning TenonAlert with a decorative offline icon and suppresses empty/read-error feedback. A read failure renders ReadErrorAlert, an error TenonAlert with `role="alert"`, its reference and an outline Try again that refetches unless the page seal holds. Cached rows and mounted drafts retain their owners. Refresh keeps its native fetching policy. No timer or minimum duration.
 
 ## 4. Validation & Error Matrix
 
@@ -36,4 +36,4 @@ Config/provider and real table consumers assert precedence/validation; native ta
 
 ## 7. Wrong vs Correct
 
-Wrong: `local || global`, putting Loading's span inside table children, or threading ambient config solely for tests. Correct: validated nullish precedence inside DataTable, native delayed skeleton body and Provider-seeded tests. `silent` alone retains Loading's sr-only label, so keep the decorative progress ancestor `aria-hidden` to preserve one announcement.
+Wrong: `local || global`, putting Loading's span inside table children, or threading ambient config solely for tests. Correct: the local value validated where TableView receives it, nullish precedence inside DataTable, native delayed skeleton body and Provider-seeded tests. `silent` alone retains Loading's sr-only label, so keep the decorative progress ancestor `aria-hidden` to preserve one announcement.

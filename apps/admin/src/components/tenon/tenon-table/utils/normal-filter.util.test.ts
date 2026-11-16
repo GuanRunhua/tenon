@@ -5,11 +5,11 @@ import { createSearchConfig, VALUE_TYPES } from "@tenon/contracts";
 
 import { createListSearchSchema } from "./list-search.util.ts";
 import {
-  createOrdinaryFilterSchema,
-  getOrdinaryFilterValues,
+  createNormalFilterSchema,
+  getNormalFilterValues,
   toFlatFilterValues,
-  toOrdinaryFilterTree,
-} from "./ordinary-filter.util.ts";
+  toNormalFilterTree,
+} from "./normal-filter.util.ts";
 
 const CONFIG = createSearchConfig({
   item: z.object({
@@ -31,8 +31,8 @@ const CONFIG = createSearchConfig({
   defaultSort: "name",
 });
 
-it("round-trips typed ordinary values without rule identities and retains zero, false and empty enum members", () => {
-  const values = createOrdinaryFilterSchema(CONFIG).parse({
+it("round-trips typed normal values without rule identities and retains zero, false and empty enum members", () => {
+  const values = createNormalFilterSchema(CONFIG).parse({
     name: "Alice",
     status: ["", "ready"],
     count: 0,
@@ -50,8 +50,8 @@ it("round-trips typed ordinary values without rule identities and retains zero, 
     "createdAt.from": "2026-10-01",
     "createdAt.to": "2026-10-01",
   });
-  expect(getOrdinaryFilterValues(flat, CONFIG)).toStrictEqual(values);
-  expect(toOrdinaryFilterTree(values, CONFIG)).toMatchObject({
+  expect(getNormalFilterValues(flat, CONFIG)).toStrictEqual(values);
+  expect(toNormalFilterTree(values, CONFIG)).toMatchObject({
     success: true,
     data: {
       combinator: "and",
@@ -64,10 +64,10 @@ it("round-trips typed ordinary values without rule identities and retains zero, 
       ],
     },
   });
-  expect(toOrdinaryFilterTree({}, CONFIG)).toStrictEqual({ success: true, data: undefined });
+  expect(toNormalFilterTree({}, CONFIG)).toStrictEqual({ success: true, data: undefined });
 });
 
-it("keeps filter priority and fails invalid trees instead of reviving discarded ordinary values", () => {
+it("keeps filter priority and fails invalid trees instead of reviving discarded normal values", () => {
   const schema = createListSearchSchema(CONFIG);
   const filter = { combinator: "and", rules: [{ field: "status", operator: "=", value: "all" }] };
   expect(
@@ -98,11 +98,11 @@ it("keeps filter priority and fails invalid trees instead of reviving discarded 
 });
 
 it("rejects partial dates and reversed ranges while allowing either calendar bound", () => {
-  expect(toOrdinaryFilterTree({ createdAt: { from: "" } }, CONFIG).success).toBe(false);
+  expect(toNormalFilterTree({ createdAt: { from: "" } }, CONFIG).success).toBe(false);
   expect(
-    toOrdinaryFilterTree({ createdAt: { from: "2026-10-02", to: "2026-10-01" } }, CONFIG).success,
+    toNormalFilterTree({ createdAt: { from: "2026-10-02", to: "2026-10-01" } }, CONFIG).success,
   ).toBe(false);
-  expect(toOrdinaryFilterTree({ createdAt: { to: "2026-10-01" } }, CONFIG).success).toBe(true);
+  expect(toNormalFilterTree({ createdAt: { to: "2026-10-01" } }, CONFIG).success).toBe(true);
 });
 
 const REFERENCE_CONFIG = createSearchConfig({
@@ -117,14 +117,14 @@ const ACTOR_ID = "019a17e4-3c4b-7000-8000-000000000001";
 const OTHER_ACTOR_ID = "019a17e4-3c4b-7000-8000-000000000002";
 
 it("treats reference values as UUID sets meaning membership, with a scalar flat form for one", () => {
-  const values = getOrdinaryFilterValues({ actorId: ACTOR_ID }, REFERENCE_CONFIG);
+  const values = getNormalFilterValues({ actorId: ACTOR_ID }, REFERENCE_CONFIG);
   expect(values).toStrictEqual({ actorId: [ACTOR_ID] });
   expectTypeOf(values.actorId).toEqualTypeOf<readonly string[] | undefined>();
   expect(toFlatFilterValues(values, REFERENCE_CONFIG)).toStrictEqual({ actorId: ACTOR_ID });
   const both = { actorId: [ACTOR_ID, OTHER_ACTOR_ID] };
   expect(toFlatFilterValues(both, REFERENCE_CONFIG)).toStrictEqual(both);
-  expect(getOrdinaryFilterValues(both, REFERENCE_CONFIG)).toStrictEqual(both);
-  expect(toOrdinaryFilterTree(both, REFERENCE_CONFIG)).toStrictEqual({
+  expect(getNormalFilterValues(both, REFERENCE_CONFIG)).toStrictEqual(both);
+  expect(toNormalFilterTree(both, REFERENCE_CONFIG)).toStrictEqual({
     success: true,
     data: {
       combinator: "and",
@@ -149,7 +149,7 @@ it("retains four rejected reference value sets", () => {
   expect(invalidReferenceValues).toHaveLength(4);
 });
 it.each(invalidReferenceValues)("rejects a reference value set with $name", ({ actorId }) => {
-  expect(createOrdinaryFilterSchema(REFERENCE_CONFIG).safeParse({ actorId }).success).toBe(false);
+  expect(createNormalFilterSchema(REFERENCE_CONFIG).safeParse({ actorId }).success).toBe(false);
   expect(createListSearchSchema(REFERENCE_CONFIG).parse({ actorId })).toStrictEqual({});
 });
 
@@ -188,7 +188,7 @@ it("round-trips anonymous plus named reference choices as an OR subgroup inside 
     action: "user.signIn",
     "occurredAt.from": "2026-10-14",
   });
-  expect(getOrdinaryFilterValues(search, auditLogSearchConfig).actorId).toStrictEqual([
+  expect(getNormalFilterValues(search, auditLogSearchConfig).actorId).toStrictEqual([
     NULL_REFERENCE_VALUE,
     id,
   ]);

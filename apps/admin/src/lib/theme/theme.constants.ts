@@ -81,6 +81,11 @@ export const ELEMENT_TOKENS = {
   "chrome-tab": "var(--tn-canvas)",
   // A held tab lifts off the row in either mode: a shadow plus a faint edge for dark surfaces.
   "chrome-tab-lift": "0 4px 14px oklch(0 0 0 / 0.22), inset 0 0 0 1px var(--border)",
+  // Table surfaces that preset recipes override on the table card; cells paint them.
+  "table-header": "var(--card)",
+  "table-cell": "var(--card)",
+  // The pinned-column edge shadow, the same in either mode.
+  "table-pin-shadow-color": "oklch(0 0 0 / 0.18)",
 } as const;
 // shadcn's names read Tenon's roles; they stay unprefixed.
 export const SHADCN_ALIASES = {
@@ -270,7 +275,7 @@ export const TOKEN_DOCS = [
     group: "element",
     layer: "Semantic",
     setBy: "`theme.gen.css`, resolved per root and local region",
-    use: "Floating panels and the page tabs; elevation recipes override `--tn-float-shadow`",
+    use: "Floating panels, the page tabs and table cells; elevation recipes override `--tn-float-shadow`, the header recipe `--tn-table-header`",
   },
   {
     group: "writer",

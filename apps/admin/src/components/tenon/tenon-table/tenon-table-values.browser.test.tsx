@@ -150,9 +150,9 @@ afterEach(() => {
 });
 
 const moduleValue = page.getByText("Module value", { exact: true });
-// Body cells without the trailing filler cell, which carries `data-spacer` and no role of its own.
+// Body cells, whose plain `td`s carry no role of their own.
 function bodyCells() {
-  return [...document.querySelectorAll<HTMLTableCellElement>("tbody td:not([data-spacer])")];
+  return [...document.querySelectorAll<HTMLTableCellElement>("tbody td")];
 }
 // The options of the one open listbox, in order.
 function openOptions() {

@@ -2,17 +2,17 @@ import type { TenonDateRange } from "#/components/tenon/tenon-form/types/tenon-f
 import { VALUE_TYPES } from "@tenon/contracts";
 import type { FilterFields } from "@tenon/contracts";
 
-import type { OrdinaryFilterValue } from "../../../types/list-search.types.ts";
+import type { NormalFilterValue } from "../../../types/list-search.types.ts";
 
 export type NormalFilterModel = {
-  retained: Record<string, OrdinaryFilterValue | undefined>;
+  retained: Record<string, NormalFilterValue | undefined>;
   text: Record<string, string>;
   number: Record<string, number | null>;
   boolean: Record<string, boolean | null>;
   multiple: Record<string, string[]>;
   date: Record<string, TenonDateRange<string>>;
 };
-type Ordinary = Readonly<Record<string, OrdinaryFilterValue | undefined>>;
+type NormalValues = Readonly<Record<string, NormalFilterValue | undefined>>;
 
 // Fixed-width UTF-16 encoding prevents raw dots/brackets from becoming native form path syntax.
 export function encodeFilterName(name: string) {
@@ -32,7 +32,10 @@ export function getFilterMemberName<Group extends keyof NormalFilterModel>(
 }
 
 // Separate draft domains make each installed member's write channel honest.
-export function createNormalFilterModel(fields: FilterFields, values: Ordinary): NormalFilterModel {
+export function createNormalFilterModel(
+  fields: FilterFields,
+  values: NormalValues,
+): NormalFilterModel {
   const draft: NormalFilterModel = {
     retained: { ...values },
     text: {},
@@ -101,9 +104,9 @@ export function createNormalFilterModel(fields: FilterFields, values: Ordinary):
   return draft;
 }
 
-// Project only configured fields back to existing ordinary values; never drop zero or false.
-export function projectNormalFilters(fields: FilterFields, draft: NormalFilterModel): Ordinary {
-  const values = new Map<string, OrdinaryFilterValue | undefined>(Object.entries(draft.retained));
+// Project only configured fields back to existing normal values; never drop zero or false.
+export function projectNormalFilters(fields: FilterFields, draft: NormalFilterModel): NormalValues {
+  const values = new Map<string, NormalFilterValue | undefined>(Object.entries(draft.retained));
   for (const [name, field] of Object.entries(fields)) {
     const key = encodeFilterName(name);
     switch (field.type) {

@@ -297,7 +297,7 @@ it("offers a reference field nowhere without its page source", async () => {
   expect(await readOptionLabels("Field")).toStrictEqual(["Title"]);
 });
 
-it("submits ordinary membership as repeated URL values and keeps picked labels after reopening", async () => {
+it("submits normal membership as repeated URL values and keeps picked labels after reopening", async () => {
   const fixture = await renderTable({
     referenceSources: { actorId: createActorReferenceSource() },
   });

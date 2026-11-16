@@ -81,6 +81,8 @@ Changing a kit component in `src/components/tenon/`: read its document, `docs/ad
 - [Slider](../../docs/admin/contracts/slider.md): TenonSlider and TenonFormSlider.
 - [Overlay forms](../../docs/admin/contracts/overlay-forms.md): TenonDialogForm, TenonDrawerForm and the route-level opener.
 - [DataTable](../../docs/admin/contracts/data-table.md), [Normal filters](../../docs/admin/contracts/normal-filters.md) and [table loading](../../docs/admin/contracts/table-loading.md): TenonTable and TenonEditableTable.
+- [TenonTable value presentation](../../docs/admin/contracts/tenon-table.md#headers-and-value-presentation), with its Table Values and Keyword Marks and Value Text sections, and [Badge](../../docs/admin/ui-primitives.md#badge): TenonValue and TenonSearchHighlight.
+- [TenonFormSelect's Tenon Forms section](../../docs/admin/contracts/tenon-form-select.md#tenon-forms): TenonMatchHighlight and TenonSelectOverflow, which TenonTree and TenonTreeSelect also use.
 
 ## Configuration
 

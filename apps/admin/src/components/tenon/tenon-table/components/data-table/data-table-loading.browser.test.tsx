@@ -7,7 +7,7 @@ import {
 import { createColumnHelper } from "@tanstack/react-table";
 import { useEffect, useState } from "react";
 import { I18nextProvider } from "react-i18next";
-import { beforeEach, expect, it, vi } from "vite-plus/test";
+import { beforeEach, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
@@ -29,7 +29,6 @@ type LoadingState = {
   withProvider?: boolean;
 };
 const ROWS: readonly RecordRow[] = [{ id: "a", name: "Retained record" }];
-const INVALID_DELAYS = [-1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
 // Long enough that the first read after mounting is still inside the wait on a loaded machine.
 const GLOBAL_DELAY_MS = 1000;
 const HELPER = createColumnHelper<typeof TENON_TABLE_FEATURES, RecordRow>();
@@ -107,12 +106,7 @@ async function mount(initial: LoadingState) {
     );
   }
   const router = createRouter({
-    routeTree: createRootRoute({
-      component: View,
-      errorComponent: ({ error }) => (
-        <p role="alert">{error instanceof Error ? error.name : "Unknown error"}</p>
-      ),
-    }),
+    routeTree: createRootRoute({ component: View }),
     history: createMemoryHistory({ initialEntries: ["/"] }),
   });
   await router.load();
@@ -244,22 +238,3 @@ it("reactively resolves global/local/undefined/zero for both exclusive indicator
   expect(progress()).not.toBe(bar);
   expect(recordName.element()).toBe(input);
 });
-
-it.each(INVALID_DELAYS)(
-  "rejects an invalid local delay (%s) instead of inheriting",
-  async (loadingDelayMs) => {
-    expect(INVALID_DELAYS).toHaveLength(4);
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    await mount({
-      items: [],
-      isFetching: true,
-      isPending: true,
-      withProvider: true,
-      globalLoadingDelayMs: 700,
-      loadingDelayMs,
-    });
-    await expect.element(page.getByRole("alert")).toHaveTextContent("ZodError");
-    expect(document.querySelector("table")).toBeNull();
-  },
-);

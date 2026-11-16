@@ -119,14 +119,12 @@ it.each([false, true])(
   async (hidden) => {
     const storageKey = `tenon.table:${OWNER}:roles`;
     const saved = JSON.stringify({
-      version: 1,
+      version: 2,
       savedAt: Date.now(),
       order: ["name", "key", "status", "createdAt", "permissions", "memberCount", "actions"],
       hidden: ["status", ...(hidden ? ["name"] : [])],
       pinning: { start: ["name"], end: ["actions"] },
       sizes: { name: 333 },
-      grow: { name: 0 },
-      resized: ["name"],
       density: "compact",
       enableColumnResizing: true,
     });

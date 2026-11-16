@@ -10,9 +10,9 @@ import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { createSearchConfig, FILTER_TEXT_MAX_LENGTH, VALUE_TYPES } from "@tenon/contracts";
 import type { FilterTree } from "@tenon/contracts";
 
-import type { OrdinaryFilterValues } from "../../types/list-search.types.ts";
+import type { NormalFilterValues } from "../../types/list-search.types.ts";
 import { toInstantFilterTree } from "../../utils/filter-tree.util.ts";
-import { toOrdinaryFilterTree } from "../../utils/ordinary-filter.util.ts";
+import { toNormalFilterTree } from "../../utils/normal-filter.util.ts";
 import { createQueryBuilderFields } from "../../utils/query-builder-fields.util.ts";
 import { AdvancedFilter } from "./advanced-filter.tsx";
 
@@ -54,11 +54,11 @@ afterEach(async () => {
 
 // Mount the shipped private panel with its existing declaration and commit callbacks.
 async function mountFilter(
-  values: OrdinaryFilterValues<typeof CONFIG> = {},
+  values: NormalFilterValues<typeof CONFIG> = {},
   filter?: FilterTree<typeof FIELDS>,
 ) {
   const i18n = createI18n();
-  const onApply = vi.fn<(values: OrdinaryFilterValues<typeof CONFIG>) => void>();
+  const onApply = vi.fn<(values: NormalFilterValues<typeof CONFIG>) => void>();
   const onApplyBuilder = vi.fn<(tree: FilterTree<typeof FIELDS>) => void>();
   const onClear = vi.fn<() => void>();
   const onDirty = vi.fn<(dirty: boolean) => void>();
@@ -86,7 +86,7 @@ async function mountFilter(
           definition={FIELDS}
           fields={createQueryBuilderFields(FIELDS, LABELS, (operator) => operator)}
           onApply={onApplyBuilder}
-          onApplyOrdinary={onApply}
+          onApplyNormal={onApply}
           onClear={onClear}
         />
       </TenonFormConfigProvider>
@@ -203,8 +203,8 @@ it("uses independently optional date bounds and keeps calendar-to-instant conver
   expect(fixture.onApply).toHaveBeenLastCalledWith({ createdAt: { to: "2026-10-04" } });
   await userEvent.fill(page.elementLocator(date("from")), "2026-10-03");
   await applySearch(fixture);
-  const ordinary = fixture.onApply.mock.calls.at(-1)?.[0];
-  const tree = toOrdinaryFilterTree(ordinary, CONFIG);
+  const normalValues = fixture.onApply.mock.calls.at(-1)?.[0];
+  const tree = toNormalFilterTree(normalValues, CONFIG);
   if (!tree.success || !tree.data) {
     throw new Error("Expected complete range");
   }
@@ -226,7 +226,7 @@ it("uses independently optional date bounds and keeps calendar-to-instant conver
   expect(fixture.onApply).toHaveBeenCalledTimes(3);
 });
 
-it("localizes the native summary when ordinary filter validation rejects the model", async () => {
+it("localizes the native summary when normal filter validation rejects the model", async () => {
   const fixture = await mountFilter({ name: "x".repeat(FILTER_TEXT_MAX_LENGTH + 1) });
   await fixture.i18n.changeLanguage("zh-CN");
   await expect.element(page.getByRole("button", { name: "搜索", exact: true })).toBeDisabled();
@@ -377,7 +377,7 @@ it("names AND and OR by match mode while locale changes retain the builder draft
   expect(fixture.onApply).not.toHaveBeenCalled();
 });
 
-it("selects an empty ordinary draft from an applied OR without changing committed conditions", async () => {
+it("selects an empty normal draft from an applied OR without changing committed conditions", async () => {
   const fixture = await mountFilter(
     {},
     { combinator: "or", rules: [{ field: "name", operator: "contains", value: "Ada" }] },

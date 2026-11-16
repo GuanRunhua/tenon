@@ -36,9 +36,6 @@ export const TABLE_COLUMN_WIDTHS = {
 } as const;
 export const TABLE_COLUMN_MIN_SIZE = 80;
 export const TABLE_COLUMN_MAX_SIZE = 640;
-// A moving table width (a sidebar move, a window resize) re-renders the table once it has been still
-// this long; CSS variables follow every frame meanwhile.
-export const TABLE_WIDTH_SETTLE_MS = 100;
 export const FILTER_OPERATOR_KEYS = {
   contains: "common:filterOperators.contains",
   doesNotContain: "common:filterOperators.doesNotContain",

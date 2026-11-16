@@ -28,7 +28,7 @@ import type {
   offsetPaginationSchema,
 } from "@tenon/contracts";
 
-import type { OrdinaryFilterValues } from "../types/list-search.types.ts";
+import type { NormalFilterValues } from "../types/list-search.types.ts";
 import type { ListScope, TableConfig } from "../types/table-config.types.ts";
 import { toListInput } from "../utils/list-input.util.ts";
 import {
@@ -39,10 +39,10 @@ import {
   replaceListSearch,
 } from "../utils/list-navigation.util.ts";
 import {
-  getOrdinaryFilterValues,
+  getNormalFilterValues,
   toFlatFilterValues,
-  toOrdinaryFilterTree,
-} from "../utils/ordinary-filter.util.ts";
+  toNormalFilterTree,
+} from "../utils/normal-filter.util.ts";
 import { bindTableIntentController, createTableIntentChannel } from "../utils/table-intent.util.ts";
 
 // The match fields the owning page is identified by. Router types a non-strict selection's
@@ -316,8 +316,8 @@ export function useTableSearch<
   }
 
   // Source replacement retains independent keyword/sort/size and always resets the position.
-  function setFilterValues(values: OrdinaryFilterValues<Definition>) {
-    const result = toOrdinaryFilterTree(values, definition);
+  function setFilterValues(values: NormalFilterValues<Definition>) {
+    const result = toNormalFilterTree(values, definition);
     if (!result.success) {
       throw result.error;
     }
@@ -382,7 +382,7 @@ export function useTableSearch<
     clearFilters,
     setFilter,
     setFilterValues,
-    filterValues: getOrdinaryFilterValues(search, definition),
+    filterValues: getNormalFilterValues(search, definition),
   };
   // TableView keys intents by `setSearch`, which outlives the controller object between renders.
   useLayoutEffect(() => {

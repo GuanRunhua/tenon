@@ -158,8 +158,6 @@ it("keeps localized map inference and the raw accessor on the Role name column",
     hidden: ["name"],
     pinning: { start: ["name"], end: [] },
     sizes: { name: 333 },
-    grow: { name: 0 },
-    resized: ["name"],
     density: "compact",
     enableColumnResizing: false,
   };

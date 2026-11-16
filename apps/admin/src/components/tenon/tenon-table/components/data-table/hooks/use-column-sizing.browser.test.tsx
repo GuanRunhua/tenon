@@ -67,31 +67,20 @@ async function mount(value: TenonTableSettings, width: number) {
   };
 }
 
-it("uses saved growth and manual intent without persisting viewport surplus", async () => {
+it("renders saved sizes at any width and persists only explicit size changes", async () => {
   const { result, onChange } = await mount({ sizes: { name: 300 } }, 800);
-  expect(result().sizing.sizes).toStrictEqual({ name: 300, email: 500 });
+  expect(result().sizing.sizes).toStrictEqual({ name: 300, email: 200 });
   expect(onChange).not.toHaveBeenCalled();
-  result().settings.save({
-    ...result().settings.value,
-    resized: [],
-    grow: { name: 1, email: 3 },
-  });
-  await expect.poll(() => result().sizing.sizes).toStrictEqual({ name: 375, email: 425 });
-  expect(result().settings.raw?.sizes).toStrictEqual({ name: 300, email: 200 });
   result().sizing.changeSizes((previous) => ({ ...previous, name: 400 }));
-  await expect.poll(() => result().sizing.sizes).toStrictEqual({ name: 400, email: 400 });
-  expect(result().settings.raw?.resized).toStrictEqual(["name"]);
-  expect(result().settings.raw?.grow).toStrictEqual({ name: 1, email: 3 });
+  await expect.poll(() => result().sizing.sizes).toStrictEqual({ name: 400, email: 200 });
+  expect(result().settings.raw?.sizes).toStrictEqual({ name: 400, email: 200 });
   result().sizing.changeSizes(({ name: _name, ...previous }) => previous);
-  await expect.poll(() => result().settings.raw?.resized).toStrictEqual([]);
-  await expect.poll(() => result().sizing.sizes).toStrictEqual({ name: 300, email: 500 });
+  await expect.poll(() => result().sizing.sizes).toStrictEqual({ name: 200, email: 200 });
+  expect(onChange).toHaveBeenCalledTimes(2);
 });
 
 it("keeps fractional zero-movement native gestures from committing a manual width", async () => {
-  const { result, onChange } = await mount(
-    { sizes: { name: 300 }, resized: [], grow: { name: 1, email: 3 } },
-    801,
-  );
+  const { result, onChange } = await mount({ sizes: { name: 375.25 } }, 801);
   const start = result().sizing.sizes.name;
   if (start === undefined) {
     throw new Error("Expected rendered name width");
@@ -110,6 +99,5 @@ it("keeps fractional zero-movement native gestures from committing a manual widt
   await expect.poll(() => result().sizing.resizing.isResizingColumn).toBe(false);
   // Ending a gesture commits its width synchronously, so the owner has seen any write by now.
   expect(onChange).not.toHaveBeenCalled();
-  expect(result().settings.value.resized).toStrictEqual([]);
   expect(result().sizing.sizes.name).toBe(start);
 });

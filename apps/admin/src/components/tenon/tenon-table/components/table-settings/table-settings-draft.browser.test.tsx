@@ -39,7 +39,6 @@ it("starts unchanged, edits a local draft and saves all preferences in one owner
     hidden: ["email", "status"],
     density: "compact",
     sizes: { name: 330.5 },
-    resized: ["name"],
   });
   await waitForClosed();
   await expect.element(settingsButton).toHaveFocus();
@@ -103,8 +102,6 @@ it("resets every draft preference and preserves controlled absent ids through on
       density: "comfortable",
       enableColumnResizing: false,
       sizes: { name: 350, absent: 111 },
-      grow: { name: 3, absent: 7 },
-      resized: ["name", "absent"],
     },
   });
   await userEvent.click(button("Reset to default"));
@@ -116,18 +113,14 @@ it("resets every draft preference and preserves controlled absent ids through on
     density: "standard",
     enableColumnResizing: true,
     sizes: { name: 280 },
-    grow: { name: 0.5 },
-    resized: [],
   });
   expect(fixture.changed.mock.calls[0]?.[0]).toMatchObject({
     sizes: { absent: 111 },
-    grow: { absent: 7 },
-    resized: ["absent"],
   });
   expect(localStorage.length).toBe(0);
 });
 
-it("honors resize bounds/flags and validates fractional positive growth without imposing an arbitrary cap", async () => {
+it("honors resize bounds and flags and saves a fractional base width", async () => {
   const fixture = await mountSettings({ enableColumnResizing: false });
   await expect
     .element(dialog.getByRole("checkbox", { name: "Allow header resizing", exact: true }))
@@ -139,17 +132,9 @@ it("honors resize bounds/flags and validates fractional positive growth without 
   await enter("Name base width", "900");
   await expect.element(button("Save")).toBeDisabled();
   await enter("Name base width", "280.5");
-  await userEvent.click(
-    dialog.getByRole("checkbox", { name: "Name Auto-fill remaining space", exact: true }),
-  );
-  await enter("Name growth weight", "0.25");
   await expect.element(button("Save")).toBeEnabled();
-  await enter("Name growth weight", "0");
-  await expect.element(button("Save")).toBeDisabled();
-  await enter("Name growth weight", "12.5");
   await userEvent.click(button("Save"));
-  expect(fixture.result().value.grow.name).toBe(12.5);
-  expect(fixture.result().value.resized).not.toContain("name");
+  expect(fixture.result().value.sizes.name).toBe(280.5);
 });
 
 it("rechecks changed native capabilities before saving a draft", async () => {

@@ -86,14 +86,12 @@ it("saves the complete draft atomically and preserves temporarily absent prefere
     hidden: ["absent"],
     pinning: { start: ["absent"], end: ["actions"] },
     sizes: { absent: 123, id: 300 },
-    resized: ["absent", "id"],
-    grow: { absent: 3, id: 0 },
   };
   localStorage.setItem(
     "tenon.table:account:draft",
     JSON.stringify({
       ...baseline,
-      version: 1,
+      version: 2,
       savedAt: Date.now(),
     }),
   );
@@ -105,8 +103,6 @@ it("saves the complete draft atomically and preserves temporarily absent prefere
     order: ["actions", "id"],
     hidden: ["id"],
     sizes: { id: 280, actions: 200 },
-    resized: [],
-    grow: { id: 2, actions: 0 },
     density: "comfortable" as const,
     enableColumnResizing: false,
   };
@@ -122,13 +118,10 @@ it("saves the complete draft atomically and preserves temporarily absent prefere
     hidden: ["absent", "id"],
     pinning: { start: ["absent"], end: ["actions"] },
     sizes: { absent: 123, ...draft.sizes },
-    resized: ["absent"],
-    grow: { absent: 3, ...draft.grow },
   });
-  expect(result().value.resized).toStrictEqual([]);
-  result().update({ ...result().value, hidden: [] }, ["id"]);
-  await expect.poll(() => result().raw?.resized).toStrictEqual(["absent", "id"]);
-  expect(result().raw?.grow).toStrictEqual({ absent: 3, id: 2, actions: 0 });
+  result().update({ ...result().value, hidden: [] });
+  await expect.poll(() => result().raw?.hidden).toStrictEqual(["absent"]);
+  expect(result().raw?.sizes).toStrictEqual({ absent: 123, ...draft.sizes });
   expect(result().value.enableColumnResizing).toBe(false);
 });
 
@@ -136,22 +129,24 @@ it("validates Save before any controlled commit and never touches storage", asyn
   const read = vi.spyOn(Storage.prototype, "getItem");
   const write = vi.spyOn(Storage.prototype, "setItem");
   const onChange = vi.fn<(next: TenonTableSettings | null) => void>();
-  const { result } = await renderSettings({ value: { grow: { id: 0 } }, onChange });
-  expect(() => result().save({ ...result().value, grow: { id: -1 } })).toThrow(/Too small/);
+  const { result } = await renderSettings({ value: { sizes: { id: 300 } }, onChange });
+  expect(() => result().save({ ...result().value, sizes: { id: Number.NaN } })).toThrow(
+    /expected number/,
+  );
   expect(onChange).not.toHaveBeenCalled();
   result().save({ ...result().value, density: "compact" });
   await expect.poll(() => result().density).toBe("compact");
   expect(onChange).toHaveBeenCalledOnce();
-  expect(result().value.grow.id).toBe(0);
+  expect(result().value.sizes.id).toBe(300);
   expect(read).not.toHaveBeenCalled();
   expect(write).not.toHaveBeenCalled();
 });
 
-it("recovers a returning legacy column's manual width after saving while it was absent", async () => {
+it("recovers a returning column's manual width after saving while it was absent", async () => {
   localStorage.setItem(
     "tenon.table:account:legacy",
     JSON.stringify({
-      version: 1,
+      version: 2,
       savedAt: Date.now(),
       sizes: { id: 300, actions: 200 },
     }),
@@ -164,35 +159,34 @@ it("recovers a returning legacy column's manual width after saving while it was 
   absent.result().save({ ...absent.result().value, density: "compact" });
   await expect.poll(() => absent.result().density).toBe("compact");
   expect(absent.result().raw?.sizes?.id).toBe(300);
-  expect(absent.result().raw?.resized).toStrictEqual([]);
   await absent.unmount();
   const { result: returned } = await renderSettings({ persistenceKey: "legacy" });
   expect(returned().value.sizes.id).toBe(300);
-  expect(returned().value.resized).toStrictEqual(["id"]);
   expect(returned().density).toBe("compact");
 });
 
-it("retains absent resize intent through edits, storage and a complete draft Reset", async () => {
+it("retains absent widths through edits, storage and a complete draft Reset", async () => {
+  localStorage.setItem(
+    "tenon.table:account:sizes",
+    JSON.stringify({ version: 2, savedAt: Date.now(), sizes: { "temporarily-absent": 150 } }),
+  );
   const first = await renderSettings({ persistenceKey: "sizes" });
   const { result } = first;
-  result().update({ ...result().value, sizes: { id: 200, actions: 200 } }, [
-    "id",
-    "temporarily-absent",
-  ]);
+  result().update({ ...result().value, sizes: { id: 240, actions: 200 } });
   // Each edit merges with the committed settings, so the next one waits for this commit.
-  await expect.poll(() => result().raw?.resized).toStrictEqual(["id", "temporarily-absent"]);
+  await expect
+    .poll(() => result().raw?.sizes)
+    .toStrictEqual({ "temporarily-absent": 150, id: 240, actions: 200 });
   result().update({ ...result().value, hidden: ["id"] });
   await expect.poll(() => result().value.hidden).toStrictEqual(["id"]);
   result().save({ ...result().value, density: "compact" });
   await expect.poll(() => result().density).toBe("compact");
-  expect(result().raw?.resized).toStrictEqual(["id", "temporarily-absent"]);
   await first.unmount();
   const { result: reopened } = await renderSettings({ persistenceKey: "sizes" });
-  expect(reopened().raw?.resized).toStrictEqual(["id", "temporarily-absent"]);
+  expect(reopened().value.sizes.id).toBe(240);
   reopened().save(reconcileTableSettings(reopened().defaults, null));
   await expect.poll(() => reopened().density).toBe("standard");
-  expect(reopened().value.resized).toStrictEqual([]);
-  expect(reopened().raw?.resized).toStrictEqual(["temporarily-absent"]);
+  expect(reopened().raw?.sizes).toStrictEqual({ "temporarily-absent": 150, id: 200, actions: 200 });
 });
 
 it("saves density and complete draft defaults through each existing preference owner", async () => {

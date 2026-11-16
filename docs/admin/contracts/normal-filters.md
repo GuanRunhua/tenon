@@ -8,11 +8,11 @@ Apply to TenonTable Normal fields, their shared member policies and the Actor/re
 
 - `createReferenceSource({ getQueryOptions, transform, knownOptions?, nullOption? })` returns one heterogeneous Table source. `withDefinition(consumer)` keeps native query-function data, error, observer data and tagged key correlated through a generic consumer; its stable module-level renderer observes the definition.
 - Shared member opt-ins are `labelGroup` / `labelWidthMax`, date-only range `allowOpenRange`, Select page `isTruncated`, and Number `preserveDraftOnBlur`. Defaults retain whole-form labels/cap 240px, closed ranges, complete-list end feedback and native numeric blur normalization.
-- Normal's private per-kind native model binds text, nullable numbers/booleans, string arrays and string date ranges. The Table owns committed Router/Query state; the form owns the ordinary draft.
+- Normal's private per-kind native model binds text, nullable numbers/booleans, string arrays and string date ranges. The Table owns committed Router/Query state; the form owns the Normal draft.
 
 ## 3. Contracts
 
-- Encode raw field names before binding native paths; dotted/bracket keys must round-trip as original business keys. Initialize/project all configured fields, render only visible definitions, retain only genuinely unbound criteria, and preserve 0/false. Never maintain a second ordinary draft mirror or one form per field.
+- Encode raw field names before binding native paths; dotted/bracket keys must round-trip as original business keys. Initialize/project all configured fields, render only visible definitions, retain only genuinely unbound criteria, and preserve 0/false. Never maintain a second Normal draft mirror or one form per field.
 - CSS owns responsive tracks. Read the computed grid for label-group assignment, using stable keyed members and root-scaled 10rem caps. Reflow/hide/reorder/locale changes must not remount controls, lose focus or reset values. Actual date-range minimums trigger the existing row stacker before either full endpoint clips.
 - Normal alone owns a keep-mounted TenonForm; Builder is a sibling plain form. External footer submit uses native `form=` association. Hidden Normal validation/presentation cannot change Builder controls or block its Apply path.
 - Normal unsaved-value detection uses native `!state.isDefaultValue`; `state.isDirty` is sticky after a user edit and stays true when the value is manually restored. Compose current/default equivalence with the independent unfinished-text `hasDraft` guard. Restoring the initial values clears Discard and re-enables quick filters without Search, Discard or reopening; unfinished numeric/date text still blocks.

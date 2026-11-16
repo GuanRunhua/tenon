@@ -87,12 +87,6 @@ const ALLOW_LIST = [
   ],
   [
     2,
-    "components/tenon/tenon-table/components/data-table/utils/column-presentation.util.ts",
-    ["rgb(0_0_0/0.18)"],
-    "The pinned-column edge shadow; a one-owner value stays literal (Q25).",
-  ],
-  [
-    2,
     "routes/_app/account/-components/two-factor-setup-dialog/two-factor-setup-dialog.tsx",
     ["#ffffff", "#000000"],
     "QR code: scanners need black on white in every theme.",

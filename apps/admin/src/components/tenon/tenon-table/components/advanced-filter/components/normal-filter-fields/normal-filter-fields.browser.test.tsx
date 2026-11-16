@@ -18,7 +18,7 @@ import {
 } from "../../../../hooks/use-reference-fields.ts";
 import { createReferenceSource } from "../../../../tenon-table.tsx";
 import type { ReferenceSource } from "../../../../tenon-table.tsx";
-import type { OrdinaryFilterValues } from "../../../../types/list-search.types.ts";
+import type { NormalFilterValues } from "../../../../types/list-search.types.ts";
 import { useNormalFilterForm } from "../../hooks/use-normal-filter-form.ts";
 import { projectNormalFilters } from "../../utils/normal-filter-model.util.ts";
 import { NormalFilterFields } from "./normal-filter-fields.tsx";
@@ -39,7 +39,7 @@ const CONFIG = createSearchConfig({
   },
   defaultSort: "customer.name",
 });
-const INITIAL = { "count[0]": 0, flag: false, state: ["ready"] } satisfies OrdinaryFilterValues<
+const INITIAL = { "count[0]": 0, flag: false, state: ["ready"] } satisfies NormalFilterValues<
   typeof CONFIG
 >;
 // The state label is wider than the label cap at both root sizes; the others are narrower.
@@ -48,6 +48,11 @@ const LABELS = new Map([
   ["customer.name", "Customer name"],
   ["flag", "Flag"],
   ["state", "Extremely long state name for filtering"],
+]);
+// Custom boolean labels, as Users' 2FA column supplies through filterLabels.
+const VALUE_LABELS = new Map<string | boolean, string>([
+  [true, "Enabled"],
+  [false, "Off"],
 ]);
 const submit = vi.fn<(value: ReturnType<typeof projectNormalFilters>) => void>();
 const i18n = createI18n();
@@ -88,7 +93,7 @@ function Harness({ hidden = false, reverse = false } = {}) {
         form={form}
         fields={fields}
         labelField={(name) => LABELS.get(name) ?? name}
-        labelValue={(_name, value) => String(value)}
+        labelValue={(_name, value) => VALUE_LABELS.get(value) ?? String(value)}
       />
       <button type="submit">Search</button>
     </TenonForm>
@@ -204,6 +209,17 @@ it("retains all configured values through hide, reorder and show while raw keys 
   expect(text.element()).toBe(original);
   await expect.element(text).toHaveValue("Draft");
   await expect.element(page.getByText("ready", { exact: true })).toBeVisible();
+});
+
+it("labels boolean options with the column's value labels", async () => {
+  await render(
+    <Frame>
+      <Harness />
+    </Frame>,
+  );
+  await userEvent.click(page.getByRole("combobox", { name: "Flag", exact: true }));
+  await expect.element(page.getByRole("option", { name: "Enabled", exact: true })).toBeVisible();
+  await expect.element(page.getByRole("option", { name: "Off", exact: true })).toBeVisible();
 });
 
 const REFERENCE_CONFIG = createSearchConfig({

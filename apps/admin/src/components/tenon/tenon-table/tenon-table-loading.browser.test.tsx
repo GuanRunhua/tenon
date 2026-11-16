@@ -1,12 +1,24 @@
 import { RiWifiOffLine } from "@remixicon/react";
-import { onlineManager } from "@tanstack/react-query";
+import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
+import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
+import { TenonConfigProvider } from "#/components/tenon/tenon-config-provider/tenon-config-provider.tsx";
+import { createI18n } from "#/lib/factories/i18n.factory.ts";
+import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
 import {
   cleanupCard,
   COLUMN_HELPER,
+  COLUMNS,
+  DEFINITION,
   EMPTY_PAGE,
   mountCard,
   PAGE,
@@ -16,7 +28,10 @@ import {
 import type { Page, Query } from "#test/tenon-table.tsx";
 import { TenonCommunicationException } from "@tenon/exceptions";
 
+import { defineTableConfig } from "./factories/table-config.factory.ts";
 import { useTableRowState } from "./hooks/use-table-actions-context.ts";
+import { useTableSearch } from "./hooks/use-table-search.ts";
+import { TenonTable } from "./tenon-table.tsx";
 
 beforeEach(setUpCard);
 afterEach(cleanupCard);
@@ -106,6 +121,58 @@ it("forwards an explicit zero delay through the public table for skeletons and r
     await emulateMotion("reduce");
   }
 });
+
+const INVALID_DELAYS = [-1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+it.each(INVALID_DELAYS)(
+  "rejects an invalid local delay (%s) instead of inheriting",
+  async (loadingDelayMs) => {
+    expect(INVALID_DELAYS).toHaveLength(4);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const binding = defineTableConfig(DEFINITION, {
+      queryOptions: (input) => ({
+        queryKey: ["invalid-delay", input],
+        queryFn: () => Promise.resolve(PAGE),
+      }),
+    });
+    function View() {
+      const records = useTableSearch(binding, { syncToUrl: false });
+      return (
+        <TenonConfigProvider config={{ components: { table: { loadingDelayMs: 700 } } }}>
+          <TenonTable
+            table={records}
+            columns={COLUMNS}
+            label="Records"
+            loadingDelayMs={loadingDelayMs}
+          />
+        </TenonConfigProvider>
+      );
+    }
+    const router = createRouter({
+      routeTree: createRootRoute({
+        component: View,
+        errorComponent: ({ error }) => (
+          <p role="alert">{error instanceof Error ? error.name : "Unknown error"}</p>
+        ),
+      }),
+      history: createMemoryHistory({ initialEntries: ["/"] }),
+    });
+    await router.load();
+    const queryClient = createQueryClient({
+      onAuthError: vi.fn<Parameters<typeof createQueryClient>[0]["onAuthError"]>(),
+    });
+    await render(
+      <I18nextProvider i18n={createI18n()}>
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </I18nextProvider>,
+    );
+    await expect.element(page.getByRole("alert")).toHaveTextContent("ZodError");
+    expect(document.querySelector("table")).toBeNull();
+    queryClient.clear();
+  },
+);
 
 it("replaces first-load feedback while the native Query request is paused", async () => {
   onlineManager.setOnline(false);
@@ -265,10 +332,7 @@ it("keeps skeleton cells within native visible columns, pins and density without
       onChange: () => {},
     },
   });
-  // The trailing spacer cell takes the real viewport's surplus and holds no skeleton.
-  const cells = [
-    ...table().querySelectorAll<HTMLTableCellElement>("tbody tr:first-child td:not([data-spacer])"),
-  ];
+  const cells = [...table().querySelectorAll<HTMLTableCellElement>("tbody tr:first-child td")];
   expect(cells).toHaveLength(2);
   // The pinned Title skeleton sticks and takes the Title column's width.
   expect(getComputedStyle(cells[1] ?? document.body).position).toBe("sticky");

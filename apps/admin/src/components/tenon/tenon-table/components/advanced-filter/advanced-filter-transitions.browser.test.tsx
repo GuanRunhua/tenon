@@ -8,7 +8,7 @@ import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { createSearchConfig, VALUE_TYPES } from "@tenon/contracts";
 import type { FilterTree } from "@tenon/contracts";
 
-import type { OrdinaryFilterValues } from "../../types/list-search.types.ts";
+import type { NormalFilterValues } from "../../types/list-search.types.ts";
 import { createQueryBuilderFields } from "../../utils/query-builder-fields.util.ts";
 import { AdvancedFilter } from "./advanced-filter.tsx";
 import type { FilterMode } from "./advanced-filter.tsx";
@@ -26,7 +26,7 @@ beforeEach(async () => {
 
 it("opens an applied expression in the builder and allows an empty Normal Search without a pre-clear confirmation", async () => {
   const onApply = vi.fn<(filter: FilterTree<typeof CONFIG.filters>) => void>();
-  const onApplyOrdinary = vi.fn<(values: OrdinaryFilterValues<typeof CONFIG>) => void>();
+  const onApplyNormal = vi.fn<(values: NormalFilterValues<typeof CONFIG>) => void>();
   const onClear = vi.fn<(mode: FilterMode) => void>();
   await render(
     <I18nextProvider i18n={createI18n()}>
@@ -47,7 +47,7 @@ it("opens an applied expression in the builder and allows an empty Normal Search
         labelField={(name) => (name === "name" ? "Name" : name)}
         labelValue={(_name, value) => String(value)}
         onApply={onApply}
-        onApplyOrdinary={onApplyOrdinary}
+        onApplyNormal={onApplyNormal}
         onClear={onClear}
         onDirtyChange={() => {}}
       />
@@ -61,14 +61,14 @@ it("opens an applied expression in the builder and allows an empty Normal Search
   await userEvent.click(normal);
   await expect.element(normal).toHaveAttribute("aria-selected", "true");
   expect(onApply).not.toHaveBeenCalled();
-  expect(onApplyOrdinary).not.toHaveBeenCalled();
+  expect(onApplyNormal).not.toHaveBeenCalled();
   expect(onClear).not.toHaveBeenCalled();
   // No confirmation stands between the empty Normal draft and Search.
   expect(page.getByRole("alertdialog").elements()).toHaveLength(0);
   const submit = page.getByRole("button", { name: "Search", exact: true });
   await expect.element(submit).toBeEnabled();
   await userEvent.click(submit);
-  await expect.poll(() => onApplyOrdinary.mock.calls).toStrictEqual([[{}]]);
+  await expect.poll(() => onApplyNormal.mock.calls).toStrictEqual([[{}]]);
   expect(onApply).not.toHaveBeenCalled();
 });
 
@@ -106,7 +106,7 @@ it("keeps retained hidden enum conditions readable without offering them to new 
         labelField={(name) => (name === "status" ? "Status" : "Name")}
         labelValue={(_name, value) => (value === "active" ? "Active" : String(value))}
         onApply={onApply}
-        onApplyOrdinary={() => {}}
+        onApplyNormal={() => {}}
         onClear={() => {}}
         onDirtyChange={() => {}}
       />

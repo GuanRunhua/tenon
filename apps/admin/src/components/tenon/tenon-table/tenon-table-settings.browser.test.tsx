@@ -51,14 +51,14 @@ it("owns the settings tool and applies visibility only after Save", async () => 
   expect(fixture.result().table.search.sort).toBeUndefined();
 });
 
-it("reorders visible cells through panel moves and places the spacer before an end pin", async () => {
+it("reorders visible cells through panel moves and fills before an end pin", async () => {
   await mountCard({
     width: 800,
     columns: COLUMN_HELPER.columns([
-      COLUMN_HELPER.accessor("title", { header: "Record title", meta: { grow: false } }),
+      COLUMN_HELPER.accessor("title", { header: "Record title" }),
       COLUMN_HELPER.accessor("status", {
         header: "Status",
-        meta: { grow: false, valueType: { type: "enum", options: ENUM_OPTIONS } },
+        meta: { valueType: { type: "enum", options: ENUM_OPTIONS } },
       }),
     ]),
   });
@@ -66,16 +66,17 @@ it("reorders visible cells through panel moves and places the spacer before an e
   await userEvent.click(settingsButton);
   await selectMenu("Status", "Move up");
   await save();
-  expect(bodyCells().map((cell) => cell.textContent)).toStrictEqual(["Done", "First record", ""]);
+  expect(bodyCells().map((cell) => cell.textContent)).toStrictEqual(["Done", "First record"]);
   await userEvent.click(settingsButton);
   await selectMenu("Record title", "Pin right");
   await save();
   const cells = bodyCells();
-  expect(cells.map((cell) => cell.textContent)).toStrictEqual(["Done", "", "First record"]);
-  expect(cells[1]?.hasAttribute("data-spacer")).toBe(true);
-  expect(getComputedStyle(cells[2] ?? document.body).position).toBe("sticky");
-  // The end pin sits flush with the scrollport's end, after the spacer.
-  expect(Math.round(cells[2]?.getBoundingClientRect().right ?? 0)).toBe(
+  expect(cells.map((cell) => cell.textContent)).toStrictEqual(["Done", "First record"]);
+  // Status, now the only unpinned column, takes the leftover width beyond its 144px.
+  expect(cells[0]?.getBoundingClientRect().width).toBeGreaterThan(400);
+  expect(getComputedStyle(cells[1] ?? document.body).position).toBe("sticky");
+  // The end pin sits flush with the scrollport's end.
+  expect(Math.round(cells[1]?.getBoundingClientRect().right ?? 0)).toBe(
     Math.round(table().parentElement?.getBoundingClientRect().right ?? -1),
   );
 });

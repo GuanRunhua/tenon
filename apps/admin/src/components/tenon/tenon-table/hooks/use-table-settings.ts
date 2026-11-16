@@ -2,8 +2,6 @@ import { useRouteContext } from "@tanstack/react-router";
 import type { CellData, ColumnDef, RowData } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
 
-import { useMediaQuery } from "#/hooks/use-media-query.ts";
-
 import type { TENON_TABLE_FEATURES } from "../constants/tenon-table.constants.ts";
 import { tableSettingsSchema } from "../schemas/table-settings.schema.ts";
 import type { TenonTableSettings, TenonTableSettingsProp } from "../types/tenon-table.types.ts";
@@ -26,7 +24,6 @@ export function useTableSettings<Row extends RowData, Value extends CellData>(
   });
   const persistenceKey = settings?.persistenceKey;
   const isControlled = settings !== undefined && "value" in settings;
-  const desktop = useMediaQuery("(min-width: 768px)");
   const defaults = useMemo(() => getTableSettingsDefaults(columns), [columns]);
   const [memory, setMemory] = useState<TenonTableSettings | null>(() =>
     !isControlled && persistenceKey && accountId
@@ -51,14 +48,8 @@ export function useTableSettings<Row extends RowData, Value extends CellData>(
     settings?.onChange?.(next);
   }
   // Merge before writing so permission-gated columns retain their last preferences.
-  function update(next: ReconciledTableSettings, resized?: readonly string[]) {
-    commit(
-      mergeTableSettings(
-        defaults,
-        raw,
-        resized === undefined ? next : { ...next, resized: [...resized] },
-      ),
-    );
+  function update(next: ReconciledTableSettings) {
+    commit(mergeTableSettings(defaults, raw, next));
   }
   // Save validates the complete draft before one publication to its existing preference owner.
   function save(next: TenonTableSettings) {
@@ -69,7 +60,6 @@ export function useTableSettings<Row extends RowData, Value extends CellData>(
     defaults,
     value,
     raw,
-    desktop,
     update,
     save,
     density: raw?.density ?? "standard",

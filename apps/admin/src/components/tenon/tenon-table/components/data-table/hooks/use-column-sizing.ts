@@ -2,68 +2,50 @@ import { functionalUpdate } from "@tanstack/react-table";
 import type { ColumnSizingState, columnResizingState, Updater } from "@tanstack/react-table";
 import { getDefaultColumnResizingState } from "@tanstack/react-table/static-functions";
 import { useLayoutEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 
 import type { useTableSettings } from "../../../hooks/use-table-settings.ts";
 import {
   getAppliedTablePinning,
   reconcileTableSettings,
 } from "../../../utils/table-settings.util.ts";
-import { getTableColumnSizes } from "../utils/column-layout.util.ts";
 
-// Pixel and intent equality both matter: choosing an exact default can still lock a grown column.
-function hasSameSizing(
-  previousSizes: ColumnSizingState,
-  nextSizes: ColumnSizingState,
-  previousResized: readonly string[],
-  nextResized: readonly string[],
-) {
-  return (
-    Object.keys({ ...previousSizes, ...nextSizes }).every(
-      (id) => previousSizes[id] === nextSizes[id],
-    ) &&
-    previousResized.length === nextResized.length &&
-    previousResized.every((id) => nextResized.includes(id))
+function hasSameSizing(previousSizes: ColumnSizingState, nextSizes: ColumnSizingState) {
+  return Object.keys({ ...previousSizes, ...nextSizes }).every(
+    (id) => previousSizes[id] === nextSizes[id],
   );
 }
 
 // Preview native resize updates live while persisting only the completed gesture.
 export function useColumnSizing(
-  settings: ReturnType<typeof useTableSettings>,
+  settings: Pick<ReturnType<typeof useTableSettings>, "value" | "defaults" | "update">,
   width: number,
   renderedHidden?: readonly string[],
   disabled = false,
+  table?: RefObject<HTMLTableElement | null>,
 ) {
   // Not a parameter default: React Compiler cannot reorder a member expression there.
   const hidden = renderedHidden ?? settings.value.hidden;
   const [liveSizes, setLiveSizes] = useState<ColumnSizingState | undefined>();
-  const [liveResized, setLiveResized] = useState<readonly string[] | undefined>();
   const [resizing, setResizing] = useState(getDefaultColumnResizingState);
   const resizingRef = useRef(resizing);
   const interruptedGestureRef = useRef<columnResizingState | undefined>(undefined);
   const sizesRef = useRef(settings.value.sizes);
-  const resized = disabled ? settings.value.resized : (liveResized ?? settings.value.resized);
-  const resizedRef = useRef(resized);
   const didResizeRef = useRef(false);
-  const gestureRef = useRef<{ sizes: ColumnSizingState; resized: readonly string[] } | undefined>(
-    undefined,
-  );
-  const baseSizes = disabled ? settings.value.sizes : (liveSizes ?? settings.value.sizes);
-  const presentation = { ...settings.value, hidden: [...hidden] };
-  // The pins and sizes at any width from the current settings, so the table can follow a moving
-  // width outside React.
-  function getLayout(at: number) {
-    const pinned = getAppliedTablePinning({ ...presentation, sizes: baseSizes }, at);
-    return {
-      applied: pinned,
-      sizes: getTableColumnSizes(
-        settings.defaults,
-        { ...presentation, sizes: baseSizes, pinning: pinned.pinning },
-        at,
-        resized,
-      ),
-    };
+  const gestureRef = useRef<ColumnSizingState | undefined>(undefined);
+  const sizes = disabled ? settings.value.sizes : (liveSizes ?? settings.value.sizes);
+  const presentation = { ...settings.value, hidden: [...hidden], sizes };
+  // The pins that fit a width, so the table can test an observed width without rendering it.
+  function getPinning(at: number) {
+    return getAppliedTablePinning(presentation, at);
   }
-  const { applied, sizes } = getLayout(width);
+  const applied = getPinning(width);
+  // The fill column shows more than its size, so a resize starts from the width it shows, never
+  // below its size, which layout rounding can shave.
+  function getStartSize(id: string, size: number) {
+    const fill = table?.current?.querySelector<HTMLTableColElement>("col[data-fill]");
+    return id === fill?.dataset.fill ? Math.max(size, fill.getBoundingClientRect().width) : size;
+  }
   const renderedSizesRef = useRef(sizes);
   // Native sizing calls every move; browser persistence waits until its resizing state ends.
   function changeSizes(updater: Updater<ColumnSizingState>) {
@@ -72,14 +54,14 @@ export function useColumnSizing(
     }
     const rendered = renderedSizesRef.current;
     const updated = { ...functionalUpdate(updater, rendered) };
-    // Native rounding must not turn zero movement or a return to origin into a fractional edit.
+    // Zero movement or a return to origin restores the saved sizes, never native rounding or the
+    // fill column's shown width.
     if (resizingRef.current.isResizingColumn && resizingRef.current.deltaOffset === 0) {
       for (const [id, size] of resizingRef.current.columnSizingStart) {
-        updated[id] = size;
+        updated[id] = gestureRef.current?.[id] ?? size;
       }
     }
     const nextSizes = { ...sizesRef.current };
-    const nextResized = new Set(resizedRef.current);
     let hasChanges = false;
     for (const column of settings.defaults.columns) {
       const size = updated[column.id];
@@ -89,10 +71,8 @@ export function useColumnSizing(
       hasChanges = true;
       if (size === undefined) {
         delete nextSizes[column.id];
-        nextResized.delete(column.id);
       } else {
         nextSizes[column.id] = size;
-        nextResized.add(column.id);
       }
     }
     if (!hasChanges) {
@@ -102,17 +82,15 @@ export function useColumnSizing(
       ...settings.value,
       sizes: nextSizes,
     }).sizes;
-    if (hasSameSizing(sizesRef.current, next, resizedRef.current, [...nextResized])) {
+    if (hasSameSizing(sizesRef.current, next)) {
       return;
     }
     sizesRef.current = next;
-    resizedRef.current = [...nextResized];
     if (resizingRef.current.isResizingColumn) {
       didResizeRef.current = true;
       setLiveSizes(next);
-      setLiveResized(resizedRef.current);
     } else {
-      settings.update({ ...settings.value, sizes: next }, resizedRef.current);
+      settings.update({ ...settings.value, sizes: next });
     }
   }
   // TanStack owns mouse/touch listeners and release; commit their final clamped size once.
@@ -128,13 +106,15 @@ export function useColumnSizing(
     }
     let next = functionalUpdate(updater, resizingRef.current);
     if (!resizingRef.current.isResizingColumn && next.isResizingColumn) {
-      gestureRef.current = { sizes: sizesRef.current, resized: resizedRef.current };
+      gestureRef.current = sizesRef.current;
       // Group gestures resize only visible, enabled leaves, using their rendered starting widths.
-      const leaves = next.columnSizingStart.filter(([id]) =>
-        settings.defaults.columns.some(
-          (column) => column.id === id && column.canResize && !hidden.includes(id),
-        ),
-      );
+      const leaves = next.columnSizingStart
+        .filter(([id]) =>
+          settings.defaults.columns.some(
+            (column) => column.id === id && column.canResize && !hidden.includes(id),
+          ),
+        )
+        .map(([id, size]): [string, number] => [id, getStartSize(id, size)]);
       next = {
         ...next,
         columnSizingStart: leaves,
@@ -147,15 +127,10 @@ export function useColumnSizing(
     setResizing(next);
     if (ended) {
       const started = gestureRef.current;
-      if (
-        didResizeRef.current &&
-        started &&
-        !hasSameSizing(started.sizes, sizesRef.current, started.resized, resizedRef.current)
-      ) {
-        settings.update({ ...settings.value, sizes: sizesRef.current }, resizedRef.current);
+      if (didResizeRef.current && started && !hasSameSizing(started, sizesRef.current)) {
+        settings.update({ ...settings.value, sizes: sizesRef.current });
       }
       setLiveSizes(undefined);
-      setLiveResized(undefined);
       gestureRef.current = undefined;
     }
   }
@@ -168,15 +143,13 @@ export function useColumnSizing(
       gestureRef.current = undefined;
       setResizing(idle);
       setLiveSizes(undefined);
-      setLiveResized(undefined);
       // A removed touch handle cannot bubble its cancel to TanStack's document listeners.
       document.dispatchEvent(new Event("touchcancel"));
     }
     if (!resizingRef.current.isResizingColumn) {
       sizesRef.current = settings.value.sizes;
-      resizedRef.current = resized;
     }
     renderedSizesRef.current = sizes;
-  }, [disabled, settings.value.sizes, resized, sizes]);
-  return { sizes, resizing, applied, changeSizes, changeResizing, getLayout };
+  }, [disabled, settings.value.sizes, sizes]);
+  return { sizes, resizing, applied, changeSizes, changeResizing, getPinning, getStartSize };
 }

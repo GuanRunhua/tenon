@@ -48,9 +48,10 @@ it.each([
   "{",
   "[]",
   JSON.stringify({ version: 0, savedAt: 1 }),
-  JSON.stringify({ version: 1, savedAt: 1, hidden: "title" }),
-  JSON.stringify({ version: 1, savedAt: 1, sizes: { title: "200" } }),
-  JSON.stringify({ version: 1, savedAt: 1, accountId: "foreign" }),
+  JSON.stringify({ version: 1, savedAt: 1, sizes: { title: 200 }, grow: { title: 1 } }),
+  JSON.stringify({ version: 2, savedAt: 1, hidden: "title" }),
+  JSON.stringify({ version: 2, savedAt: 1, sizes: { title: "200" } }),
+  JSON.stringify({ version: 2, savedAt: 1, accountId: "foreign" }),
 ])("removes malformed or incompatible entries: %s", (entry) => {
   const key = getTableSettingsKey("account", "records");
   ENTRIES.set(key, entry);
@@ -60,8 +61,8 @@ it.each([
 
 it("sweeps expired and unparseable entries while retaining fresh and other prefixes", () => {
   const now = TABLE_SETTINGS_TTL + 100;
-  ENTRIES.set("tenon.table:old:records", JSON.stringify({ version: 1, savedAt: 99 }));
-  ENTRIES.set("tenon.table:edge:records", JSON.stringify({ version: 1, savedAt: 100 }));
+  ENTRIES.set("tenon.table:old:records", JSON.stringify({ version: 2, savedAt: 99 }));
+  ENTRIES.set("tenon.table:edge:records", JSON.stringify({ version: 2, savedAt: 100 }));
   ENTRIES.set("tenon.table:bad:records", "bad");
   ENTRIES.set("tenon.tabs", "bad");
   sweepTableSettings(now);

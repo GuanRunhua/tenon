@@ -20,8 +20,8 @@ import { VALUE_TYPES, MAX_FILTER_RULES } from "@tenon/contracts";
 import type { FilterField as FieldDefinition, SearchConfig } from "@tenon/contracts";
 
 import { TABLE_ICON_FEEDBACK_CLASSES } from "../../constants/tenon-table.constants.ts";
-import type { OrdinaryFilterValue } from "../../types/list-search.types.ts";
-import { toOrdinaryFilterTree } from "../../utils/ordinary-filter.util.ts";
+import type { NormalFilterValue } from "../../types/list-search.types.ts";
+import { toNormalFilterTree } from "../../utils/normal-filter.util.ts";
 import { FilterField } from "../filter-field/filter-field.tsx";
 
 type QuickFilterProps = {
@@ -29,8 +29,8 @@ type QuickFilterProps = {
   name: string;
   field: FieldDefinition;
   label: string;
-  value: OrdinaryFilterValue | undefined;
-  onChange: (value: OrdinaryFilterValue | undefined) => boolean | Promise<boolean | "cancelled">;
+  value: NormalFilterValue | undefined;
+  onChange: (value: NormalFilterValue | undefined) => boolean | Promise<boolean | "cancelled">;
   labelValue: (value: string | boolean) => string;
   groups?: readonly { label: string; values: readonly (string | boolean)[] }[];
   allLabel?: string;
@@ -58,8 +58,8 @@ export function QuickFilter({
   const [open, setOpen] = useState(false);
   const accepting = useRef(false);
   const [hasError, setHasError] = useState(false);
-  // The owner validates the entire ordinary query before any immediate or confirmed commit.
-  async function commit(next: OrdinaryFilterValue | undefined) {
+  // The owner validates the entire normal query before any immediate or confirmed commit.
+  async function commit(next: NormalFilterValue | undefined) {
     const accepted = await onChange(next);
     setHasError(accepted === false);
     return accepted === true;
@@ -184,7 +184,7 @@ export function QuickFilter({
       </Tooltip>
     );
   }
-  const result = toOrdinaryFilterTree(draft === undefined ? {} : { [name]: draft }, config);
+  const result = toNormalFilterTree(draft === undefined ? {} : { [name]: draft }, config);
   return (
     <Tooltip>
       <Popover

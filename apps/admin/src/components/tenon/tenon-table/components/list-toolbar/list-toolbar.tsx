@@ -1,5 +1,4 @@
 import { RiFilter3Line } from "@remixicon/react";
-import { Children } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -17,10 +16,9 @@ type ListToolbarProps = {
   onKeywordChange: (value: string) => void;
   onKeywordDraftChange?: () => void;
   placeholder?: string;
-  quickFilters?: ReactNode;
-  isExpanded: boolean;
+  isAdvancedFilterOpen: boolean;
   conditionCount: number;
-  onToggle: () => void;
+  onAdvancedFilterToggle: () => void;
   filterPanelId: string;
   showSearch?: boolean;
   showAdvanced?: boolean;
@@ -28,16 +26,15 @@ type ListToolbarProps = {
   extra?: ReactNode;
   tools?: ReactNode;
 };
-// Unmatched quick filters stay at the start; search discloses beside the right-hand actions.
+// Search discloses beside the right-hand actions.
 export function ListToolbar({
   keyword,
   onKeywordChange,
   onKeywordDraftChange,
   placeholder,
-  quickFilters,
-  isExpanded,
+  isAdvancedFilterOpen,
   conditionCount,
-  onToggle,
+  onAdvancedFilterToggle,
   filterPanelId,
   showSearch = true,
   showAdvanced = true,
@@ -51,9 +48,6 @@ export function ListToolbar({
     : t("lists.advanced");
   return (
     <div data-slot="table-toolbar" className="flex shrink-0 flex-wrap items-center gap-3 px-4 py-2">
-      {Children.count(quickFilters) > 0 && (
-        <div className="flex min-w-0 flex-wrap items-center gap-3">{quickFilters}</div>
-      )}
       <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2">
         {extra}
         <div className="flex max-w-full min-w-0 flex-wrap items-center justify-end empty:hidden">
@@ -76,19 +70,22 @@ export function ListToolbar({
                     className={cn(
                       TABLE_TOOLBAR_ICON_CLASSES,
                       "relative aria-expanded:bg-transparent aria-expanded:hover:bg-muted dark:aria-expanded:hover:bg-muted/50",
-                      isExpanded &&
+                      isAdvancedFilterOpen &&
                         "forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight] forced-colors:outline-solid",
                     )}
                     aria-label={advancedLabel}
-                    aria-expanded={isExpanded}
+                    aria-expanded={isAdvancedFilterOpen}
                     aria-controls={filterPanelId}
-                    onClick={onToggle}
+                    onClick={onAdvancedFilterToggle}
                   />
                 }
               >
                 <RiFilter3Line
                   aria-hidden="true"
-                  className={cn(TABLE_ICON_FEEDBACK_CLASSES, isExpanded && "text-primary")}
+                  className={cn(
+                    TABLE_ICON_FEEDBACK_CLASSES,
+                    isAdvancedFilterOpen && "text-primary",
+                  )}
                 />
                 {conditionCount > 0 && (
                   <span

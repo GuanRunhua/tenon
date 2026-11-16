@@ -34,44 +34,29 @@ const COLUMNS = HELPER.columns([
 ]);
 const DEFAULTS = getTableSettingsDefaults(COLUMNS);
 
-it("validates optional growth and header resizing without invalidating legacy settings", () => {
+it("validates header resizing and rejects the removed growth and resize-intent fields", () => {
   expect(tableSettingsSchema.parse({ sizes: { title: 320 } })).toStrictEqual({
     sizes: { title: 320 },
   });
-  expect(
-    tableSettingsSchema.parse({ grow: { title: 0, added: 2 }, enableColumnResizing: false }),
-  ).toStrictEqual({ grow: { title: 0, added: 2 }, enableColumnResizing: false });
-  const invalid = [-1, Infinity, NaN];
-  expect(invalid).toHaveLength(3);
-  for (const weight of invalid) {
-    expect(tableSettingsSchema.safeParse({ grow: { title: weight } }).success).toBe(false);
-  }
+  expect(tableSettingsSchema.parse({ enableColumnResizing: false })).toStrictEqual({
+    enableColumnResizing: false,
+  });
+  expect(tableSettingsSchema.safeParse({ grow: { title: 1 } }).success).toBe(false);
+  expect(tableSettingsSchema.safeParse({ resized: ["title"] }).success).toBe(false);
 });
-it("resolves growth and legacy resize intent while preserving an explicit automatic choice", () => {
+it("resolves saved density and header resizing, with defaults when absent", () => {
   const legacy = reconcileTableSettings(DEFAULTS, { sizes: { title: 320 } });
-  expect(legacy.grow).toStrictEqual({ title: 1, added: 1, status: 1, actions: 0 });
-  expect(legacy.resized).toStrictEqual(["title"]);
   expect(legacy.density).toBe("standard");
   expect(legacy.enableColumnResizing).toBe(true);
-  expect(
-    reconcileTableSettings(DEFAULTS, { sizes: { title: 320 }, resized: [] }).resized,
-  ).toStrictEqual([]);
   const saved = reconcileTableSettings(DEFAULTS, {
     sizes: { title: 320 },
-    resized: [],
-    grow: { title: 0, status: 2, absent: 3 },
     enableColumnResizing: false,
     density: "compact",
   });
-  expect(saved.grow).toStrictEqual({ title: 0, added: 1, status: 2, actions: 0 });
-  expect(saved.resized).toStrictEqual([]);
   expect(saved.density).toBe("compact");
   expect(saved.enableColumnResizing).toBe(false);
-  expect(
-    reconcileTableSettings(DEFAULTS, { resized: ["title", "title", "absent"] }).resized,
-  ).toStrictEqual(["title"]);
 });
-it("retains legacy manual widths for columns absent during a canonical settings save", () => {
+it("retains manual widths for columns absent during a settings save", () => {
   const withoutTitle = getTableSettingsDefaults(
     COLUMNS.filter((column) => column.id === "actions"),
   );
@@ -82,10 +67,7 @@ it("retains legacy manual widths for columns absent during a canonical settings 
     reconcileTableSettings(withoutTitle, legacy),
   );
   expect(saved.sizes?.title).toBe(320);
-  expect(saved.grow).toStrictEqual({ actions: 0 });
-  const returned = reconcileTableSettings(DEFAULTS, saved);
-  expect(returned.resized).toStrictEqual(["title"]);
-  expect(returned.sizes.title).toBe(320);
+  expect(reconcileTableSettings(DEFAULTS, saved).sizes.title).toBe(320);
 });
 
 it("uses native normalized deep-accessor ids while preserving an explicit id", () => {
@@ -111,8 +93,6 @@ it("derives declaration defaults, enum sizing and bounds from native options", (
     hidden: ["added"],
     pinning: { start: ["title"], end: ["actions"] },
     sizes: { title: 280, added: 640, status: 144, actions: 64 },
-    grow: { title: 1, added: 1, status: 1, actions: 0 },
-    resized: [],
     density: "standard",
     enableColumnResizing: true,
   });
@@ -130,8 +110,6 @@ it("drops removed/renamed ids, inserts new ids after their preceding declaration
     hidden: ["added", "status"],
     pinning: { start: [], end: ["actions"] },
     sizes: { title: 80, added: 640, status: 640, actions: 64 },
-    grow: { title: 1, added: 1, status: 1, actions: 0 },
-    resized: ["title", "status"],
     density: "standard",
     enableColumnResizing: true,
   });

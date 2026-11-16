@@ -403,6 +403,9 @@
   --tn-float-shadow: 0 8px 28px var(--tn-float-shadow-color);
   --tn-chrome-tab: var(--tn-canvas);
   --tn-chrome-tab-lift: 0 4px 14px oklch(0 0 0 / 0.22), inset 0 0 0 1px var(--border);
+  --tn-table-header: var(--card);
+  --tn-table-cell: var(--card);
+  --tn-table-pin-shadow-color: oklch(0 0 0 / 0.18);
   --tn-neutral-solid: var(--foreground);
   --tn-neutral-solid-hover: var(--tn-neutral-solid);
   --tn-neutral-solid-active: var(--tn-neutral-solid);

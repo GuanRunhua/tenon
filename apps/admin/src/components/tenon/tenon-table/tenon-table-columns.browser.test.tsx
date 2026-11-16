@@ -11,6 +11,7 @@ import {
   PAGE,
   EMPTY_PAGE,
   resizeHandle,
+  scrollport,
   setUpCard,
   table,
 } from "#test/tenon-table.tsx";
@@ -27,10 +28,10 @@ function colWidths() {
     Math.round(col.getBoundingClientRect().width),
   );
 }
-// Rendered width of each leaf header other than the spacer, by its text.
+// Rendered width of each leaf header, by its text.
 function headerWidths() {
   return Object.fromEntries(
-    Array.from(table().querySelectorAll<HTMLElement>("thead th:not([data-spacer])"), (header) => [
+    Array.from(table().querySelectorAll<HTMLElement>("thead th"), (header) => [
       header.textContent,
       Math.round(header.getBoundingClientRect().width),
     ]),
@@ -77,9 +78,9 @@ it("applies visibility/order/pins while declared filters and sorted hidden colum
     .toHaveTextContent("Record title");
 });
 
-it("merges trailing residual tracks into a fixed unpinned display area without saving widths", async () => {
+it("gives the leftover width to one fill column and scrolls with it at its own size when narrow", async () => {
   const onChange = vi.fn<(next: TenonTableSettings | null) => void>();
-  await mountCard({
+  const fixture = await mountCard({
     width: 1000,
     columns: COLUMN_HELPER.columns([
       COLUMN_HELPER.accessor("title", { header: "Record title" }),
@@ -87,27 +88,29 @@ it("merges trailing residual tracks into a fixed unpinned display area without s
       toolsColumn(),
     ]),
     settings: {
-      value: {
-        sizes: { title: 300, status: 200 },
-        resized: ["title", "status"],
-        pinning: { start: [], end: [] },
-      },
+      value: { sizes: { title: 300, status: 200 }, pinning: { start: [], end: [] } },
       onChange,
     },
   });
   await expect.element(firstRecord).toBeVisible();
-  expect(table().querySelectorAll("thead th")).toHaveLength(3);
-  expect(bodyCells()).toHaveLength(3);
-  expect(table().querySelector("thead th:last-child")?.getAttribute("colspan")).toBe("2");
-  expect(table().querySelector("tbody td:last-child")?.getAttribute("colspan")).toBe("2");
-  expect(table().querySelector("[data-spacer]")).toBeNull();
-  // Three fixed tracks plus the residual track, merged into the last header and cell.
-  expect(colWidths()).toStrictEqual([300, 200, 96, 404]);
-  expect(bodyCells().map((cell) => Math.round(cell.getBoundingClientRect().width))).toStrictEqual([
-    300, 200, 500,
-  ]);
+  expect(bodyCells().map((cell) => cell.colSpan)).toStrictEqual([1, 1, 1]);
+  // Both data columns declare 200px, so the first, Record title, fills; the others keep their sizes.
+  expect(colWidths()).toStrictEqual([704, 200, 96]);
   expect(table().style.getPropertyValue("--table-size")).toBe("596px");
+  expect(scrollport().scrollWidth).toBe(scrollport().clientWidth);
+  await fixture.setWidth(400);
+  await expect.poll(colWidths).toStrictEqual([300, 200, 96]);
+  expect(scrollport().scrollWidth).toBe(596);
   expect(onChange).not.toHaveBeenCalled();
+});
+
+it("keeps empty feedback within the visible scrollport of a scrolling table", async () => {
+  await mountCard({ width: 300, response: Promise.resolve(EMPTY_PAGE) });
+  await expect.element(page.getByText("No records yet", { exact: true })).toBeVisible();
+  expect(scrollport().scrollWidth).toBe(344);
+  // The empty row's sticky wrapper is layout structure no locator reaches.
+  const feedback = table().querySelector("tbody td > div");
+  expect(feedback?.getBoundingClientRect().width).toBe(300);
 });
 
 const RESIDUAL_VARIANTS = [
@@ -125,60 +128,61 @@ const RESIDUAL_VARIANTS = [
 it("lists every residual layout variant", () => {
   expect(RESIDUAL_VARIANTS).toHaveLength(10);
 });
-it.each(RESIDUAL_VARIANTS)("keeps the existing residual layout for %s columns", async (variant) => {
-  let width = 1000;
-  if (variant === "narrow") {
-    width = 300;
-  } else if (variant === "exact") {
-    width = 596;
-  }
-  const hasDisplay = !["data-only", "disabled-data", "fixed-data"].includes(variant);
-  const onChange = vi.fn<(next: TenonTableSettings | null) => void>();
-  await mountCard({
-    width,
-    columns: COLUMN_HELPER.columns([
-      COLUMN_HELPER.accessor("title", { header: "Record title" }),
-      COLUMN_HELPER.accessor("status", {
-        header: "Status",
-        enableResizing: variant !== "fixed-data",
-      }),
-      ...(hasDisplay ? [toolsColumn(variant === "resizable-display")] : []),
-    ]),
-    enableColumnResizing: variant !== "disabled-data",
-    settings: {
-      value: {
-        sizes: { title: 300, status: 200 },
-        resized: ["title", "status"],
-        order: variant === "middle" ? ["title", "row-tools", "status"] : undefined,
-        hidden: variant === "hidden" ? ["row-tools"] : [],
-        pinning: {
-          start: variant === "start-pinned" ? ["row-tools"] : [],
-          end: variant === "end-pinned" ? ["row-tools"] : [],
+it.each(RESIDUAL_VARIANTS)(
+  "places the residual width in the fill column for %s columns",
+  async (variant) => {
+    let width = 1000;
+    if (variant === "narrow") {
+      width = 300;
+    } else if (variant === "exact") {
+      width = 596;
+    }
+    const hasDisplay = !["data-only", "disabled-data", "fixed-data"].includes(variant);
+    const onChange = vi.fn<(next: TenonTableSettings | null) => void>();
+    await mountCard({
+      width,
+      columns: COLUMN_HELPER.columns([
+        COLUMN_HELPER.accessor("title", { header: "Record title" }),
+        COLUMN_HELPER.accessor("status", {
+          header: "Status",
+          enableResizing: variant !== "fixed-data",
+        }),
+        ...(hasDisplay ? [toolsColumn(variant === "resizable-display")] : []),
+      ]),
+      enableColumnResizing: variant !== "disabled-data",
+      settings: {
+        value: {
+          sizes: { title: 300, status: 200 },
+          order: variant === "middle" ? ["title", "row-tools", "status"] : undefined,
+          hidden: variant === "hidden" ? ["row-tools"] : [],
+          pinning: {
+            start: variant === "start-pinned" ? ["row-tools"] : [],
+            end: variant === "end-pinned" ? ["row-tools"] : [],
+          },
         },
+        onChange,
       },
-      onChange,
-    },
-  });
-  await expect.element(firstRecord).toBeVisible();
-  const leaves = hasDisplay && variant !== "hidden" ? 3 : 2;
-  const hasSpacer = variant !== "narrow" && variant !== "exact";
-  expect(colWidths()).toHaveLength(leaves + (hasSpacer ? 1 : 0));
-  expect(bodyCells()).toHaveLength(leaves + (hasSpacer ? 1 : 0));
-  expect(table().querySelectorAll("tbody [data-spacer]")).toHaveLength(hasSpacer ? 1 : 0);
-  expect(bodyCells().map((cell) => cell.colSpan)).toStrictEqual(
-    Array.from({ length: leaves + (hasSpacer ? 1 : 0) }, () => 1),
-  );
-  // Every leaf keeps its own saved width, including pins reordered ahead of the definition.
-  expect(headerWidths()).toStrictEqual({
-    "Record title": 300,
-    Status: 200,
-    ...(leaves === 3 ? { Tools: 96 } : {}),
-  });
-  expect(onChange).not.toHaveBeenCalled();
-});
+    });
+    await expect.element(firstRecord).toBeVisible();
+    const leaves = hasDisplay && variant !== "hidden" ? 3 : 2;
+    const others = 200 + (leaves === 3 ? 96 : 0);
+    expect(colWidths()).toHaveLength(leaves);
+    expect(bodyCells().map((cell) => cell.colSpan)).toStrictEqual(
+      Array.from({ length: leaves }, () => 1),
+    );
+    // Record title fills the residual width, never below its saved size; every other leaf keeps its
+    // own, including pins reordered ahead of the definition.
+    expect(headerWidths()).toStrictEqual({
+      "Record title": Math.max(300, width - others),
+      Status: 200,
+      ...(leaves === 3 ? { Tools: 96 } : {}),
+    });
+    expect(onChange).not.toHaveBeenCalled();
+  },
+);
 
 it.each([false, true])(
-  "keeps grouped header/body residual spans consistent with empty=%s",
+  "keeps grouped header/body spans consistent with empty=%s",
   async (empty) => {
     const onChange = vi.fn<(next: TenonTableSettings | null) => void>();
     const fixture = await mountCard({
@@ -198,7 +202,6 @@ it.each([false, true])(
       settings: {
         value: {
           sizes: { title: 300, status: 200 },
-          resized: ["title", "status"],
           pinning: { start: [], end: [] },
         },
         onChange,
@@ -208,7 +211,8 @@ it.each([false, true])(
     await expect
       .element(page.getByText(empty ? "No records yet" : "First record", { exact: true }))
       .toBeVisible();
-    expect(colWidths()).toHaveLength(4);
+    // The group header spans the fill column, so it sets no width that would fix it.
+    expect(colWidths()).toStrictEqual([704, 200, 96]);
     const headerRows = [...table().querySelectorAll("thead tr")];
     expect(headerRows).toHaveLength(2);
     expect(
@@ -218,10 +222,9 @@ it.each([false, true])(
           0,
         ),
       ),
-    ).toStrictEqual([4, 4]);
-    expect(table().querySelector("[data-spacer]")).toBeNull();
-    expect(table().querySelector("tbody td:last-child")?.getAttribute("colspan")).toBe(
-      empty ? "4" : "2",
+    ).toStrictEqual([3, 3]);
+    expect(table().querySelector<HTMLTableCellElement>("tbody td:last-child")?.colSpan).toBe(
+      empty ? 3 : 1,
     );
     expect(onChange).not.toHaveBeenCalled();
     const handle = resizeHandle("Identity");
@@ -229,24 +232,30 @@ it.each([false, true])(
     handle.element().focus();
     await userEvent.keyboard("{ArrowRight}");
     expect(onChange).toHaveBeenCalledOnce();
+    // Record title starts from its rendered 704px and clamps to its 640px maximum.
     expect(onChange.mock.lastCall?.[0]?.sizes).toStrictEqual({
-      title: 304,
+      title: 640,
       status: 204,
       "row-tools": 96,
     });
-    expect(onChange.mock.lastCall?.[0]?.resized).toStrictEqual(["title", "status"]);
   },
 );
 
-it("updates viewport-only growth without persisting preferences or rendering body cells", async () => {
+it("follows a viewport change in the fill column and its announced width without rendering the table", async () => {
   let cellRenders = 0;
+  let headerRenders = 0;
   const onChange = vi.fn<(next: TenonTableSettings | null) => void>();
   const fixture = await mountCard({
     width: 800,
     settings: { persistenceKey: "viewport-records", onChange },
     columns: COLUMN_HELPER.columns([
       COLUMN_HELPER.accessor("title", {
-        header: "Record title",
+        // A header renderer runs on every DataTable render; body cells are memoised below it.
+        header: () => {
+          headerRenders += 1;
+          return "Record title";
+        },
+        meta: { label: "Record title" },
         cell: (context) => {
           cellRenders += 1;
           return context.getValue();
@@ -260,24 +269,19 @@ it("updates viewport-only growth without persisting preferences or rendering bod
   });
   await expect.element(firstRecord).toBeVisible();
   const baselineRenders = cellRenders;
-  expect(colWidths()[0]).toBe(428);
-  await fixture.setWidth(1000);
-  await expect.poll(() => colWidths()[0]).toBe(528);
-  expect(cellRenders).toBe(baselineRenders);
+  const baselineHeaders = headerRenders;
   const handle = resizeHandle("Record title");
+  expect(colWidths()[0]).toBe(656);
+  await expect.element(handle).toHaveAttribute("aria-valuenow", "656");
+  await fixture.setWidth(1000);
+  await expect.poll(() => colWidths()[0]).toBe(856);
+  await expect.element(handle).toHaveAttribute("aria-valuenow", "856");
+  expect(cellRenders).toBe(baselineRenders);
+  expect(headerRenders).toBe(baselineHeaders);
   // A stationary press and release changes nothing.
   await userEvent.click(handle);
   expect(onChange).not.toHaveBeenCalled();
   expect(cellRenders).toBe(baselineRenders);
-});
-
-it("preserves legacy changed widths while complete default size maps still grow", async () => {
-  await mountCard({
-    width: 800,
-    settings: { value: { sizes: { title: 300, status: 144 } }, onChange: () => {} },
-  });
-  await expect.element(firstRecord).toBeVisible();
-  expect(colWidths()).toStrictEqual([300, 500]);
 });
 
 it("anchors split group headers to rendered leaf pins and leaves their widths fixed", async () => {
@@ -316,7 +320,6 @@ it("anchors split group headers to rendered leaf pins and leaves their widths fi
     200, 392, 144, 64,
   ]);
   expect(table().style.getPropertyValue("--col-1-end")).toBe("64px");
-  expect(table().querySelector("th[data-spacer]")).toBeNull();
   const identityHeaders = [
     ...table().querySelectorAll<HTMLElement>("thead tr:first-child th"),
   ].filter((header) => header.textContent === "Identity");

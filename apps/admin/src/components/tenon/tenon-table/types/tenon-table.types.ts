@@ -35,7 +35,8 @@ declare module "@tanstack/react-table" {
     defaultHidden?: boolean;
     label?: string;
     search?: false | { quickFilter?: boolean; advancedFilter?: boolean };
-    grow?: boolean | number;
+    // This column takes the leftover table width instead of the widest data column.
+    fill?: boolean;
   }
 }
 

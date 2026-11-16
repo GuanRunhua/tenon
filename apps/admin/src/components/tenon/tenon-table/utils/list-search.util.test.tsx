@@ -13,10 +13,10 @@ import { toListInput } from "./list-input.util.ts";
 import { getListSearchCorrection, replaceListSearch } from "./list-navigation.util.ts";
 import { createListSearchSchema } from "./list-search.util.ts";
 import {
-  createOrdinaryFilterSchema,
-  getOrdinaryFilterValues,
+  createNormalFilterSchema,
+  getNormalFilterValues,
   toFlatFilterValues,
-} from "./ordinary-filter.util.ts";
+} from "./normal-filter.util.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -75,7 +75,7 @@ it("gives filter priority over all flat criteria while preserving independent an
   };
   expect(getListSearchCorrection(raw, userSearchConfig)).toStrictEqual(normalized);
   expect(replaceListSearch(raw, raw, userSearchConfig)).toStrictEqual(normalized);
-  expect(getOrdinaryFilterValues(raw, userSearchConfig)).toStrictEqual({});
+  expect(getNormalFilterValues(raw, userSearchConfig)).toStrictEqual({});
   expect(toListInput(raw, userSearchConfig)).toStrictEqual({
     pagination: "offset",
     page: 3,
@@ -120,7 +120,7 @@ const scalarConfig = createSearchConfig({
   },
   defaultSort: "name",
 });
-it("round trips scalar/multi enum, zero/false, empty enum and typed ordinary drafts without RQB identities", () => {
+it("round trips scalar/multi enum, zero/false, empty enum and typed normal drafts without RQB identities", () => {
   const schema = createListSearchSchema(scalarConfig);
   const search = schema.parse({
     name: "Ada",
@@ -130,18 +130,23 @@ it("round trips scalar/multi enum, zero/false, empty enum and typed ordinary dra
     hidden: "ignored",
   });
   expect(search).toStrictEqual({ name: "Ada", count: 0, enabled: false, status: ["", "all"] });
-  const ordinary = getOrdinaryFilterValues(search, scalarConfig);
-  expect(ordinary).toStrictEqual({ name: "Ada", count: 0, enabled: false, status: ["", "all"] });
-  expectTypeOf(ordinary.count).toEqualTypeOf<number | undefined>();
-  expectTypeOf(ordinary.enabled).toEqualTypeOf<boolean | undefined>();
-  expectTypeOf(ordinary.status).toEqualTypeOf<
+  const normalValues = getNormalFilterValues(search, scalarConfig);
+  expect(normalValues).toStrictEqual({
+    name: "Ada",
+    count: 0,
+    enabled: false,
+    status: ["", "all"],
+  });
+  expectTypeOf(normalValues.count).toEqualTypeOf<number | undefined>();
+  expectTypeOf(normalValues.enabled).toEqualTypeOf<boolean | undefined>();
+  expectTypeOf(normalValues.status).toEqualTypeOf<
     readonly ("" | "all" | "active" | "disabled")[] | undefined
   >();
-  expect(toFlatFilterValues(ordinary, scalarConfig)).toStrictEqual(search);
+  expect(toFlatFilterValues(normalValues, scalarConfig)).toStrictEqual(search);
   expect(schema.parse({ status: ["active"] })).toStrictEqual({ status: "active" });
   expect(schema.parse({ status: "" })).toStrictEqual({ status: "" });
   expect(schema.parse({ status: [] })).toStrictEqual({});
-  expect(createOrdinaryFilterSchema(scalarConfig).parse({})).toStrictEqual({});
+  expect(createNormalFilterSchema(scalarConfig).parse({})).toStrictEqual({});
   const input = toListInput(search, scalarConfig);
   expect(input.filter?.rules).toStrictEqual([
     { field: "name", operator: "contains", value: "Ada" },
@@ -233,7 +238,7 @@ it("keeps the real Users route in validation failure for a corrupt filter withou
   router.options.context.queryClient.clear();
 });
 
-it("rejects the whole ordinary query when ten valid scalars plus a valid date exceed the rule limit", () => {
+it("rejects the whole normal query when ten valid scalars plus a valid date exceed the rule limit", () => {
   vi.stubEnv("TZ", "UTC");
   const config = createSearchConfig({
     item: z.object({

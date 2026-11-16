@@ -164,7 +164,7 @@ it("scrolls a phone's full-screen rows under a header that stays in view", async
   await page.viewport(390, 640);
   await mountTools();
   await userEvent.click(page.getByRole("button", { name: "Full screen" }));
-  const header = page.getByRole("button", { name: "Sort Name ascending" });
+  const header = page.getByRole("button", { name: "Sort Name descending" });
   const last = page.getByText("Tool record 20", { exact: true });
   await expect.element(last).not.toBeInViewport();
   await userEvent.wheel(page.getByRole("table"), { delta: { y: 2000 } });

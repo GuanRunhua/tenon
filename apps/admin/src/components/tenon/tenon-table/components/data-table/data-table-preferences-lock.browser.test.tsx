@@ -112,7 +112,6 @@ it.each(MODES)(
     expect(current().owner.value.pinning).toStrictEqual({ start: ["note"], end: ["budget"] });
     expect(current().owner.raw?.hidden).toContain("absent");
     expect(current().owner.raw?.sizes?.absent).toBe(123);
-    expect(current().owner.raw?.grow?.absent).toBe(2);
     expect(write).toHaveBeenCalledTimes(mode === "stored" ? 4 : 0);
     const acknowledged = structuredClone(current().owner.raw);
     await setEditing(true);

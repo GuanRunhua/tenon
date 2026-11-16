@@ -7,18 +7,21 @@ import type { ListPagination, SearchConfig, offsetPaginationSchema } from "@teno
 import type { ListSearchOptions } from "../types/list-search.types.ts";
 import { createListSearchSchema, getListOwnedKeys } from "./list-search.util.ts";
 
-// Cycle an explicit override independently of the configured effective default.
+// Cycle the shown order ascending, descending, then back to the default, skipping a step that would
+// keep the shown order; the default itself has no URL parameter.
 export function getNextSort<const Field extends string>(
   sort: string | undefined,
   field: Field,
+  defaultSort: string,
 ): Field | `-${Field}` | undefined {
-  if (sort === field) {
-    return `-${field}`;
+  const effectiveSort = sort ?? defaultSort;
+  if (effectiveSort === field) {
+    return defaultSort === `-${field}` ? undefined : `-${field}`;
   }
-  if (sort === `-${field}`) {
+  if (effectiveSort === `-${field}` && defaultSort !== `-${field}`) {
     return undefined;
   }
-  return field;
+  return defaultSort === field ? undefined : field;
 }
 
 // Query edits reset all positions; cursor travel replaces the opposite anchor.

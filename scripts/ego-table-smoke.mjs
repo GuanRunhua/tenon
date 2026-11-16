@@ -24,8 +24,12 @@ const NAVIGATION = { waitUntil: "domcontentloaded", timeout: 10_000 };
 const SORT = "thead th:first-child button:not([aria-haspopup])";
 const TIP = '[data-slot="tooltip-content"][data-open]';
 const COLUMN_IDS = ["name", "email", "status", "createdAt", "actions"];
+const HIDDEN_IDS = ["twoFactorEnabled", "lastSignInAt", "roles"];
 const WIDTHS = [372.5, 311.5, 202.5, 196.5, 96];
 const LOGICAL_WIDTH = WIDTHS.reduce((total, width) => total + width, 0);
+// Users' fill column: Name, the first of its two widest declared data columns.
+const FILL_ID = "name";
+const FILL_INDEX = COLUMN_IDS.indexOf(FILL_ID);
 const { tableSettingsCacheSchema } = await import(
   pathToFileURL(
     resolve(ROOT, "apps/admin/src/components/tenon/tenon-table/schemas/table-settings.schema.ts"),
@@ -64,15 +68,18 @@ function createFixture() {
   return tableSettingsCacheSchema.parse({
     version: TABLE_SETTINGS_VERSION,
     savedAt: Date.now(),
-    order: COLUMN_IDS,
-    hidden: ["roles"],
+    order: [...COLUMN_IDS, ...HIDDEN_IDS],
+    hidden: HIDDEN_IDS,
     pinning: { start: [], end: [] },
     sizes: Object.fromEntries(COLUMN_IDS.map((id, index) => [id, WIDTHS[index]])),
-    resized: COLUMN_IDS.slice(0, 4),
-    grow: Object.fromEntries(COLUMN_IDS.map((id) => [id, id === "actions" ? 0 : 1])),
     density: "standard",
     enableColumnResizing: true,
   });
+}
+
+// The fill column takes what the other sizes leave of the scrollport, never less than its own size.
+function getFillWidth(scrollportWidth) {
+  return Math.max(WIDTHS[FILL_INDEX], scrollportWidth - LOGICAL_WIDTH + WIDTHS[FILL_INDEX]);
 }
 
 // Browser geometry may round fractional CSS pixels; invalid measurements still fail.
@@ -80,6 +87,19 @@ function near(actual, expected, label) {
   assert(
     Number.isFinite(actual) && Math.abs(actual - expected) <= 1,
     `${label}: expected ${expected}, received ${actual}`,
+  );
+}
+
+// One track per column and exactly one fill `<col>`, the column the code chooses for Users.
+function checkColumns(layout) {
+  assert(
+    layout.colCount === 5 && layout.spans.every((span) => span === 1),
+    "Every header and body cell must span exactly one of five columns",
+  );
+  assert.deepEqual(
+    layout.fillIds,
+    [{ id: FILL_ID, index: FILL_INDEX }],
+    "Exactly one fill column, Name, must take the leftover width",
   );
 }
 
@@ -109,6 +129,7 @@ async function inspect(page) {
     const scroll = table?.closest('[data-slot="table-container"]');
     const headers = [...(table?.querySelectorAll("thead tr:first-child th") ?? [])];
     const cells = [...(table?.querySelectorAll("tbody tr:first-child td") ?? [])];
+    const cols = [...(table?.querySelectorAll("colgroup > col") ?? [])];
     const sort = headers[0]?.querySelector("button:not([aria-haspopup])");
     const icon = sort?.querySelector("svg");
     if (!table || !scroll || headers.length !== 5 || cells.length !== 5 || !sort || !icon) {
@@ -136,12 +157,15 @@ async function inspect(page) {
       table: box(table),
       scrollWidth: scroll.clientWidth,
       columnWidths: headers.map((element) => box(element).width),
+      cellWidths: cells.map((element) => box(element).width),
       actionsHeader: box(headers[4]),
       actionsCell: box(cells[4]),
-      headerSpan: headers[4].colSpan,
-      cellSpan: cells[4].colSpan,
+      spans: [...headers, ...cells].map((element) => element.colSpan),
+      colCount: cols.length,
+      fillIds: cols.flatMap((col, index) =>
+        col.dataset.fill === undefined ? [] : [{ id: col.dataset.fill, index }],
+      ),
       actionsPosition: getComputedStyle(cells[4]).position,
-      standaloneSpacer: Boolean(table.querySelector("th[data-spacer],td[data-spacer]")),
       documentWidth: document.documentElement.scrollWidth,
       viewportWidth: innerWidth,
       sort: new URL(location.href).searchParams.get("sort"),
@@ -276,7 +300,7 @@ async function runSmoke() {
     });
     await page.goto(`${origin}/system/users?status=deleted`, NAVIGATION);
     await page.waitForFunction(
-      ({ widths, logical }) => {
+      ({ widths, fill, logical }) => {
         const table = document.querySelector("table");
         const scroll = table?.closest('[data-slot="table-container"]');
         const headers = [...(table?.querySelectorAll("thead tr:first-child th") ?? [])];
@@ -285,33 +309,42 @@ async function runSmoke() {
           headers.length === 5 &&
           cells.length === 5 &&
           scroll?.clientWidth > logical + 50 &&
-          headers[4].colSpan === 2 &&
-          cells[4].colSpan === 2 &&
+          table.querySelector("colgroup > col[data-fill]") !== null &&
           widths.every(
-            (width, index) => Math.abs(headers[index].getBoundingClientRect().width - width) <= 1,
+            (width, index) =>
+              index === fill || Math.abs(headers[index].getBoundingClientRect().width - width) <= 1,
           ) &&
           Math.abs(table.getBoundingClientRect().width - scroll.clientWidth) <= 1
         );
       },
-      { widths: WIDTHS.slice(0, 4), logical: LOGICAL_WIDTH },
+      { widths: WIDTHS, fill: FILL_INDEX, logical: LOGICAL_WIDTH },
       WAIT,
     );
     const wide = await inspect(page);
+    checkColumns(wide);
     assert(
       wide.scrollWidth > LOGICAL_WIDTH + 50,
-      "The 2000px viewport needs genuine trailing residual space",
+      "The 2000px viewport needs genuine leftover width",
     );
-    wide.columnWidths
-      .slice(0, 4)
-      .forEach((width, index) => near(width, WIDTHS[index], "Manual data width"));
+    WIDTHS.forEach((width, index) => {
+      if (index !== FILL_INDEX) {
+        near(wide.columnWidths[index], width, "Manual column header width");
+        near(wide.cellWidths[index], width, "Manual column body width");
+      }
+    });
     near(wide.table.width, wide.scrollWidth, "Desktop table fills its scrollport");
+    near(
+      wide.columnWidths[FILL_INDEX],
+      getFillWidth(wide.scrollWidth),
+      "Fill column header takes the leftover width",
+    );
+    near(
+      wide.cellWidths[FILL_INDEX],
+      getFillWidth(wide.scrollWidth),
+      "Fill column body takes the leftover width",
+    );
     near(wide.actionsHeader.right, wide.table.right, "Trailing header ends with table");
     near(wide.actionsCell.right, wide.table.right, "Trailing body ends with table");
-    assert(
-      wide.headerSpan === 2 && wide.cellSpan === 2 && !wide.standaloneSpacer,
-      "Unpinned Actions must merge its residual header/body track",
-    );
-    near(wide.actionsHeader.width, wide.scrollWidth - LOGICAL_WIDTH + 96, "Trailing display width");
     stage = "native header pointer/tooltip checks";
     await sortAt(page, wide.header.right - 48, wide.header.top + wide.header.height / 2, "name");
     await page.waitForFunction((selector) => !document.querySelector(selector), TIP, WAIT);
@@ -356,7 +389,7 @@ async function runSmoke() {
     );
     const reduced = await inspect(page);
     checkTransition(reduced.transition, reduced.duration, true);
-    stage = "narrow unpinned Actions/internal scrolling";
+    stage = "narrow fill column/internal scrolling";
     await page.cdp("Emulation.setDeviceMetricsOverride", {
       width: 390,
       height: 844,
@@ -366,13 +399,11 @@ async function runSmoke() {
     await page.waitForFunction(
       (logical) => {
         const table = document.querySelector("table");
-        const header = table?.querySelector("thead tr:first-child th:last-child");
         const cell = table?.querySelector("tbody tr:first-child td:last-child");
         return (
           innerWidth === 390 &&
           document.documentElement.scrollWidth <= 391 &&
-          header?.colSpan === 1 &&
-          cell?.colSpan === 1 &&
+          cell !== null &&
           ["static", "relative"].includes(getComputedStyle(cell).position) &&
           Math.abs(table.getBoundingClientRect().width - logical) <= 1
         );
@@ -381,15 +412,16 @@ async function runSmoke() {
       WAIT,
     );
     const narrow = await inspect(page);
+    checkColumns(narrow);
     assert(narrow.documentWidth <= 391, "Narrow Users must not widen the document");
-    near(narrow.table.width, LOGICAL_WIDTH, "Narrow table retains manual logical widths");
+    near(narrow.table.width, LOGICAL_WIDTH, "Narrow table keeps the sum of column sizes");
+    WIDTHS.forEach((width, index) => {
+      near(narrow.columnWidths[index], width, "Narrow column keeps its size");
+    });
     assert(
-      narrow.headerSpan === 1 &&
-        narrow.cellSpan === 1 &&
-        ["static", "relative"].includes(narrow.actionsPosition),
-      "Narrow explicitly unpinned Actions must stay in normal flow with one track",
+      ["static", "relative"].includes(narrow.actionsPosition),
+      "Narrow explicitly unpinned Actions must stay in normal flow",
     );
-    near(narrow.actionsHeader.width, 96, "Narrow Actions base width");
     assert(
       narrow.scrollWidth < narrow.table.width,
       "Narrow overflow must belong to the table scrollport",
@@ -406,7 +438,7 @@ async function runSmoke() {
     console.error(
       `FAIL: ${stage}${error instanceof assert.AssertionError ? `: ${error.message}` : " (browser/service prerequisite or command failed)"}`,
     );
-    if (page && stage === "narrow unpinned Actions/internal scrolling") {
+    if (page && stage === "narrow fill column/internal scrolling") {
       const layout = await inspect(page).catch(() => null);
       if (layout) {
         console.error("Narrow layout:", {
@@ -414,8 +446,8 @@ async function runSmoke() {
           document: layout.documentWidth,
           table: layout.table.width,
           scrollport: layout.scrollWidth,
-          headerSpan: layout.headerSpan,
-          bodySpan: layout.cellSpan,
+          columns: layout.columnWidths,
+          spans: layout.spans,
           actionsPosition: layout.actionsPosition,
         });
       }
@@ -462,15 +494,25 @@ async function runSmoke() {
   process.exitCode = failure ? 1 : 0;
   if (!failure) {
     console.log(
-      "PASS: Users header/tooltip/motion/residual/narrow smoke; exact preference restored. Grouped/permission browser variants were not exercised.",
+      "PASS: Users header/tooltip/motion/fill-column/narrow smoke; exact preference restored. Grouped/permission browser variants were not exercised.",
     );
   }
 }
 
 if (process.env.TENON_EGO_SELF_CHECK === "1") {
   const fixture = createFixture();
-  assert.deepEqual(fixture.hidden, ["roles"]);
+  assert.deepEqual(fixture.hidden, HIDDEN_IDS);
   assert.equal(LOGICAL_WIDTH, 1179);
+  near(getFillWidth(1950), 1143.5, "Wide fill width");
+  near(getFillWidth(358), 372.5, "Narrow fill floor");
+  const columns = {
+    colCount: 5,
+    spans: Array.from({ length: 10 }, () => 1),
+    fillIds: [{ id: FILL_ID, index: FILL_INDEX }],
+  };
+  checkColumns(columns);
+  assert.throws(() => checkColumns({ ...columns, spans: [...columns.spans.slice(1), 2] }));
+  assert.throws(() => checkColumns({ ...columns, colCount: 6 }));
   assert.deepEqual(parseEnv('ADMIN_PORT=16000\nVALUE="kept # text"\nOTHER=plain # note'), {
     ADMIN_PORT: "16000",
     VALUE: "kept # text",

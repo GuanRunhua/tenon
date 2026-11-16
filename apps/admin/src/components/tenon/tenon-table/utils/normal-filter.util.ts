@@ -4,7 +4,7 @@ import { FILTER_TEXT_MAX_LENGTH, VALUE_TYPES } from "@tenon/contracts";
 import type { FilterField, FilterTree, SearchConfig } from "@tenon/contracts";
 
 import { NULL_REFERENCE_VALUE } from "../constants/reference-filter.constants.ts";
-import type { OrdinaryFilterValue, OrdinaryFilterValues } from "../types/list-search.types.ts";
+import type { NormalFilterValue, NormalFilterValues } from "../types/list-search.types.ts";
 import { createCalendarFilterTreeSchema } from "./filter-tree.util.ts";
 
 // Enum and reference fields hold value sets; a single flat URL value is a one-member set meaning `in`.
@@ -12,8 +12,8 @@ export function isMembershipField(field: FilterField) {
   return field.type === VALUE_TYPES.ENUM || field.type === VALUE_TYPES.REFERENCE;
 }
 
-// Ordinary values are validated independently of row defaults and query-builder identities.
-export function getOrdinaryValueSchema(field: FilterField): z.ZodType<OrdinaryFilterValue> {
+// Normal values are validated independently of row defaults and query-builder identities.
+export function getNormalValueSchema(field: FilterField): z.ZodType<NormalFilterValue> {
   switch (field.type) {
     case VALUE_TYPES.TEXT:
       return z.string().min(1).max(FILTER_TEXT_MAX_LENGTH);
@@ -43,22 +43,22 @@ export function getOrdinaryValueSchema(field: FilterField): z.ZodType<OrdinaryFi
 }
 
 // Every retained key and value must satisfy its generated capability and scalar schema.
-function hasOrdinaryValues<Config extends SearchConfig>(
+function hasNormalValues<Config extends SearchConfig>(
   values: Record<string, unknown>,
   config: Config,
-): values is OrdinaryFilterValues<Config> {
+): values is NormalFilterValues<Config> {
   return Object.entries(values).every(([key, value]) => {
     const field = config.filters[key];
-    return field !== undefined && getOrdinaryValueSchema(field).safeParse(value).success;
+    return field !== undefined && getNormalValueSchema(field).safeParse(value).success;
   });
 }
 
 // Generate a typed partial field map without applying item-schema coercions or defaults.
-export function createOrdinaryFilterSchema<Config extends SearchConfig>(config: Config) {
+export function createNormalFilterSchema<Config extends SearchConfig>(config: Config) {
   const shape = Object.fromEntries(
     Object.entries(config.filters).map(([key, field]) => [
       key,
-      getOrdinaryValueSchema(field).optional(),
+      getNormalValueSchema(field).optional(),
     ]),
   );
   const schema = z.object(shape);
@@ -73,23 +73,23 @@ export function createOrdinaryFilterSchema<Config extends SearchConfig>(config: 
         Object.entries(parsed.data).filter(([, value]) => value !== undefined),
       );
     },
-    z.custom<OrdinaryFilterValues<Config>>(
+    z.custom<NormalFilterValues<Config>>(
       (raw) =>
         typeof raw === "object" &&
         raw !== null &&
-        hasOrdinaryValues(Object.fromEntries(Object.entries(raw)), config),
+        hasNormalValues(Object.fromEntries(Object.entries(raw)), config),
     ),
   );
 }
 
 // Flat URLs and forms use the same values; applied builder expressions have no reverse projection.
-export function getOrdinaryFilterValues<Config extends SearchConfig>(
+export function getNormalFilterValues<Config extends SearchConfig>(
   search: unknown,
   config: Config,
-): OrdinaryFilterValues<Config> {
+): NormalFilterValues<Config> {
   const input = typeof search === "object" && search !== null ? search : {};
   if (Object.hasOwn(input, "filter") && Reflect.get(input, "filter") !== undefined) {
-    return createOrdinaryFilterSchema(config).parse({});
+    return createNormalFilterSchema(config).parse({});
   }
   const values: Record<string, unknown> = {};
   for (const [key, field] of Object.entries(config.filters)) {
@@ -109,17 +109,17 @@ export function getOrdinaryFilterValues<Config extends SearchConfig>(
       }
     }
   }
-  return createOrdinaryFilterSchema(config).parse(values);
+  return createNormalFilterSchema(config).parse(values);
 }
 
-// Valid ordinary conditions form one AND tree; an empty valid form clears its condition source.
-export function toOrdinaryFilterTree<Config extends SearchConfig>(
+// Valid normal conditions form one AND tree; an empty valid form clears its condition source.
+export function toNormalFilterTree<Config extends SearchConfig>(
   values: unknown,
   config: Config,
 ):
   | { success: true; data: FilterTree<Config["filters"]> | undefined }
   | { success: false; error: z.ZodError } {
-  const parsed = createOrdinaryFilterSchema(config).safeParse(values);
+  const parsed = createNormalFilterSchema(config).safeParse(values);
   if (!parsed.success) {
     return { success: false, error: parsed.error };
   }
@@ -178,7 +178,7 @@ export function toOrdinaryFilterTree<Config extends SearchConfig>(
 
 // Emit only generated flat keys, with a scalar encoding for exactly one selected set member.
 export function toFlatFilterValues<Config extends SearchConfig>(values: unknown, config: Config) {
-  const parsed = createOrdinaryFilterSchema(config).parse(values);
+  const parsed = createNormalFilterSchema(config).parse(values);
   const flat: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(parsed)) {
     if (value === undefined) {
@@ -206,18 +206,18 @@ export function toFlatFilterValues<Config extends SearchConfig>(values: unknown,
 }
 
 // Editing checks the selected metadata family; date strings may remain incomplete until submission.
-export function changeOrdinaryFilterValue<Config extends SearchConfig>(
-  values: OrdinaryFilterValues<Config>,
+export function changeNormalFilterValue<Config extends SearchConfig>(
+  values: NormalFilterValues<Config>,
   name: string,
-  value: OrdinaryFilterValue | undefined,
+  value: NormalFilterValue | undefined,
   config: Config,
-): OrdinaryFilterValues<Config> {
+): NormalFilterValues<Config> {
   const field = config.filters[name];
   if (!field) {
-    throw new Error("Undeclared ordinary filter field");
+    throw new Error("Undeclared normal filter field");
   }
   if (value !== undefined && field.type !== VALUE_TYPES.DATE_TIME) {
-    getOrdinaryValueSchema(field).parse(value);
+    getNormalValueSchema(field).parse(value);
   }
   const next = { ...values };
   if (value === undefined) {
@@ -229,10 +229,7 @@ export function changeOrdinaryFilterValue<Config extends SearchConfig>(
 }
 
 // Runtime metadata iteration reads the typed map without treating arbitrary objects as field values.
-export function readOrdinaryFilterValue(
-  values: object,
-  name: string,
-): OrdinaryFilterValue | undefined {
+export function readNormalFilterValue(values: object, name: string): NormalFilterValue | undefined {
   const value: unknown = Reflect.get(values, name);
   if (
     typeof value === "string" ||
@@ -255,5 +252,5 @@ export function readOrdinaryFilterValue(
       return { ...(from === undefined ? {} : { from }), ...(to === undefined ? {} : { to }) };
     }
   }
-  throw new Error("Invalid ordinary field draft");
+  throw new Error("Invalid normal field draft");
 }

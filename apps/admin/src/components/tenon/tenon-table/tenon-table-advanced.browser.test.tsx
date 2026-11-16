@@ -62,7 +62,7 @@ it("keeps a hidden applied enum readable in the builder without exposing it to n
   expect(fixture.result().table.search.filter).toStrictEqual(filter);
 });
 
-it("preserves false and zero in ordinary controls and distinguishes empty enum members from clearing", async () => {
+it("preserves false and zero in normal controls and distinguishes empty enum members from clearing", async () => {
   const fixture = await mountCard({ memory: true });
   await expect.poll(() => fixture.result().query.isSuccess).toBe(true);
   await openFilters();
@@ -103,7 +103,7 @@ it("opens the advanced form above the separate table card and moves focus into i
   await expect.element(selectedTab).toHaveTextContent("Normal filters");
 });
 
-it("converts current ordinary edits to JSON only on builder Apply and replaces that source on valid empty Search", async () => {
+it("converts current normal edits to JSON only on builder Apply and replaces that source on valid empty Search", async () => {
   const fixture = await mountCard({
     search: { q: "First", status: "ready", sort: "-title", foreign: "keep" },
   });
@@ -140,7 +140,7 @@ it("converts current ordinary edits to JSON only on builder Apply and replaces t
   );
 });
 
-it("opens OR expressions in the builder and selects an empty ordinary draft without changing applied results", async () => {
+it("opens OR expressions in the builder and selects an empty normal draft without changing applied results", async () => {
   const filter = {
     combinator: "or",
     rules: [{ field: "title", operator: "contains", value: "First" }],

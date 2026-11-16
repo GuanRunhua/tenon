@@ -100,17 +100,13 @@ it("keeps always-visible columns sortable by keyboard and menu, with independent
   expect(fixture.result().value.order).toStrictEqual(["email", "status", "name", "actions"]);
 });
 
-it("names global resizing and selected-column growth once through explicit visible labels", async () => {
+it("names global resizing once through its explicit visible label", async () => {
   await setUpSettings();
   await mountSettings();
-  const NAMES = ["Allow header resizing", "Name Auto-fill remaining space"];
-  expect(NAMES).toHaveLength(2);
-  for (const name of NAMES) {
-    const control = dialog.getByRole("checkbox", { name, exact: true });
-    await expect.element(control).toBeInTheDocument();
-    await expect.element(control).not.toHaveAttribute("aria-label");
-    expect(control.element().getAttribute("aria-labelledby")).toBeTruthy();
-  }
+  const control = dialog.getByRole("checkbox", { name: "Allow header resizing", exact: true });
+  await expect.element(control).toBeInTheDocument();
+  await expect.element(control).not.toHaveAttribute("aria-label");
+  expect(control.element().getAttribute("aria-labelledby")).toBeTruthy();
 });
 
 it("restores focus to the replacement column grip after pinning and unpinning across sections", async () => {
@@ -219,5 +215,4 @@ it("retains the selected column context in Base UI input names", async () => {
   await setUpSettings();
   await mountSettings();
   await expect.element(field("Name base width")).toHaveAccessibleName("Name base width");
-  await expect.element(field("Name growth weight")).toHaveAccessibleName("Name growth weight");
 });

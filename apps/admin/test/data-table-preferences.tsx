@@ -38,8 +38,6 @@ export const BASELINE: TenonTableSettings = {
   hidden: ["budget", "absent"],
   pinning: { start: ["absent"], end: ["budget"] },
   sizes: { name: 200, budget: 160, note: 180, absent: 123 },
-  resized: ["absent"],
-  grow: { name: 0, budget: 0, note: 0, absent: 2 },
   density: "standard",
   enableColumnResizing: true,
 };
@@ -85,7 +83,7 @@ export async function mountPreferences(mode: Mode, seed = true) {
   if (mode === "stored" && seed) {
     localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ ...BASELINE, version: 1, savedAt: Date.now() }),
+      JSON.stringify({ ...BASELINE, version: 2, savedAt: Date.now() }),
     );
   }
   const changed = vi.fn<(next: TenonTableSettings | null) => void>();
@@ -102,7 +100,6 @@ export async function mountPreferences(mode: Mode, seed = true) {
             header: "Name",
             enableHiding: false,
             size: 200,
-            meta: { grow: false },
             cell: ({ table, row }) => (
               <>
                 <CaptureTable table={table} />
@@ -113,7 +110,7 @@ export async function mountPreferences(mode: Mode, seed = true) {
           HELPER.accessor("budget", {
             header: "Budget",
             size: 160,
-            meta: { defaultHidden: true, grow: false },
+            meta: { defaultHidden: true },
             cell: ({ row }) =>
               editing ? (
                 <TenonFormNumberInput name="budget" label="Budget editor" />
@@ -121,7 +118,8 @@ export async function mountPreferences(mode: Mode, seed = true) {
                 row.original.budget
               ),
           }),
-          HELPER.accessor("note", { header: "Note", size: 180, meta: { grow: false } }),
+          // Note takes the leftover width, so Name resizes from its own 200px.
+          HELPER.accessor("note", { header: "Note", size: 180, meta: { fill: true } }),
         ]),
       [editing, TenonFormNumberInput],
     );

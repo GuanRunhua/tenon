@@ -11,8 +11,7 @@ import {
 
 afterEach(resetFrame);
 
-// Past the sidebar's 240ms move, the table's width settling (`TABLE_WIDTH_SETTLE_MS`) and any
-// commit that follows them.
+// Past the sidebar's 240ms move and any commit that follows it.
 function settle() {
   return new Promise((resolve) => setTimeout(resolve, 600));
 }
@@ -30,7 +29,7 @@ it("re-renders no page part when the sidebar toggles, the window resizes within 
   await setReducedMotion("no-preference");
   await expect.poll(() => document.querySelectorAll("tbody tr").length).toBeGreaterThan(0);
   await settle();
-  // The page around the table renders nothing; the table renders once, after its width settles.
+  // The page around the table renders nothing; the table renders only for a width that moves its pins.
   async function expectFrameOnly(change: () => Promise<void>) {
     const before = fixture.renders();
     await change();

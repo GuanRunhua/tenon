@@ -27,12 +27,12 @@ it("presents enabled/off 2FA without sort and keeps boolean false through quick,
   await userEvent.click(page.getByRole("button", { name: /^Filters/ }));
   const normal = page.getByRole("tabpanel");
   await userEvent.click(normal.getByRole("combobox", { name: /^2FA/ }));
-  await userEvent.click(page.getByRole("option", { name: "Yes", exact: true }));
+  await userEvent.click(page.getByRole("option", { name: "Enabled", exact: true }));
   await userEvent.keyboard("{Escape}");
   await userEvent.click(page.getByRole("button", { name: "Search", exact: true }));
   await expect.poll(() => fixture.router.state.location.search.twoFactorEnabled).toBe(true);
   await userEvent.click(normal.getByRole("combobox", { name: /^2FA/ }));
-  await userEvent.click(page.getByRole("option", { name: "No", exact: true }));
+  await userEvent.click(page.getByRole("option", { name: "Off", exact: true }));
   await userEvent.keyboard("{Escape}");
   await userEvent.click(page.getByRole("tab", { name: "Condition builder", exact: true }));
   await expect.element(page.getByRole("button", { name: "Add rule", exact: true })).toBeVisible();

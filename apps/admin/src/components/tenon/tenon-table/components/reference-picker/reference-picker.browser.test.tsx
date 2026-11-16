@@ -58,7 +58,7 @@ function createFixtureSource() {
   });
 }
 
-// The owner holds the ID set, as ordinary filters and condition rules do.
+// The owner holds the ID set, as normal filters and condition rules do.
 async function mountPicker({
   initial = [],
   resolveOption,

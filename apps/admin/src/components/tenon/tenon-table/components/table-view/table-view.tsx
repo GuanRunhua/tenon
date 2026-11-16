@@ -18,39 +18,30 @@ import type { z } from "zod";
 import { ReadErrorAlert } from "#/components/errors/read-error-alert/read-error-alert.tsx";
 import { TenonAlert } from "#/components/tenon/tenon-alert/tenon-alert.tsx";
 import { SearchHighlightContext } from "#/components/tenon/tenon-search-highlight/hooks/use-search-highlight.ts";
+import { useMediaQuery } from "#/hooks/use-media-query.ts";
 import { PageGuardContext } from "#/hooks/use-page-guard.ts";
 import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
+import { tenonConfigSchema } from "#/lib/schemas/tenon-config.schema.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
-import { DEFAULT_PAGE_SIZE, VALUE_TYPES } from "@tenon/contracts";
-import type { FilterFields, ListPagination } from "@tenon/contracts";
+import { DEFAULT_PAGE_SIZE } from "@tenon/contracts";
+import type { ListPagination } from "@tenon/contracts";
 
-import { FILTER_OPERATOR_KEYS } from "../../constants/tenon-table.constants.ts";
+import { useFilterFieldLabels } from "../../hooks/use-filter-field-labels.ts";
+import { useQuickFilters } from "../../hooks/use-quick-filters.tsx";
 import { ReferenceFieldsContext, useReferenceFields } from "../../hooks/use-reference-fields.ts";
 import { TableActionsContext } from "../../hooks/use-table-actions-context.ts";
 import { useTableFullscreen } from "../../hooks/use-table-fullscreen.ts";
 import { useTableSettings } from "../../hooks/use-table-settings.ts";
-import type {
-  FilterLabel,
-  FilterValue,
-  TenonTableDefinition,
-  TenonTableProps,
-} from "../../types/tenon-table.types.ts";
+import type { TenonTableDefinition, TenonTableProps } from "../../types/tenon-table.types.ts";
 import { getColumnLabels } from "../../utils/column-labels.util.ts";
 import { countFilterRules } from "../../utils/filter-tree.util.ts";
-import {
-  changeOrdinaryFilterValue,
-  readOrdinaryFilterValue,
-  toOrdinaryFilterTree,
-} from "../../utils/ordinary-filter.util.ts";
-import { createQueryBuilderFields } from "../../utils/query-builder-fields.util.ts";
 import { captureTableIntent, invalidateTableKeyword } from "../../utils/table-intent.util.ts";
 import { AdvancedFilter } from "../advanced-filter/advanced-filter.tsx";
 import { DataTable } from "../data-table/data-table.tsx";
 import { ListEmpty } from "../list-empty/list-empty.tsx";
 import { ListToolbar } from "../list-toolbar/list-toolbar.tsx";
 import { PaginationBar } from "../pagination-bar/pagination-bar.tsx";
-import { QuickFilter } from "../quick-filter/quick-filter.tsx";
 import { TableSettings } from "../table-settings/table-settings.tsx";
 import { TableTools } from "../table-tools/table-tools.tsx";
 
@@ -65,6 +56,10 @@ type TableViewProps<
   temporarilyVisibleColumnIds?: readonly string[];
   columnPreferenceChangesDisabled?: boolean;
 };
+
+// Use the global scalar contract for local overrides too; undefined inherits and zero survives.
+const LOADING_DELAY_MS_SCHEMA =
+  tenonConfigSchema.shape.components.shape.table.shape.loadingDelayMs.optional();
 
 // The kit shares one renderer/settings owner; only the data region can join a row Form.
 export function TableView<
@@ -91,6 +86,12 @@ export function TableView<
   const { t } = useTranslation<FlatNamespace[]>(["common"]);
   const pageGuard = useContext(PageGuardContext);
   const columnSettings = useTableSettings(columns, settings);
+  const isDesktop = useMediaQuery("(min-width: 768px)");
+  // Invalid values throw rather than inherit; DataTable receives the checked value.
+  const checkedLoadingDelayMs = useMemo(
+    () => LOADING_DELAY_MS_SCHEMA.parse(loadingDelayMs),
+    [loadingDelayMs],
+  );
   const boundaryRef = useRef<HTMLDivElement>(null);
   const fullscreenRef = useRef<HTMLButtonElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -106,20 +107,20 @@ export function TableView<
   if (!fullscreenEnabled && isFullscreen) {
     setIsFullscreen(false);
   }
-  const bounded = fullscreen || (height === "viewport" && columnSettings.desktop);
+  const fillsHeight = fullscreen || (height === "viewport" && isDesktop);
   // From 768px the viewport mode fills the rest of a filling page container's body.
-  const fillsPage = bounded && !fullscreen;
+  const fillsPage = fillsHeight && !fullscreen;
   const [isPinCapped, setIsPinCapped] = useState(false);
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [isAdvancedFilterOpen, setIsAdvancedFilterOpen] = useState(false);
   const [advancedDraftKey, setAdvancedDraftKey] = useState(0);
   const [isDraftDirty, setIsDraftDirty] = useState(false);
   // Every explicit opening starts from committed filters, even if an exit was interrupted.
-  function toggleAdvanced() {
-    if (!isExpanded) {
+  function toggleAdvancedFilter() {
+    if (!isAdvancedFilterOpen) {
       setAdvancedDraftKey((key) => key + 1);
     }
     setIsDraftDirty(false);
-    setIsExpanded((open) => !open);
+    setIsAdvancedFilterOpen((open) => !open);
   }
   const panelId = useId();
   const panelRef = useRef<HTMLElement>(null);
@@ -182,80 +183,14 @@ export function TableView<
       return commit({ sort: `${sort.startsWith("-") ? "-" : ""}${name}` });
     }
   }
-  const labels: Record<string, FilterLabel<FilterValue> | undefined> = filterLabels ?? {};
-  function valueGroups(name: string) {
-    const label = labels[name];
-    return typeof label === "object" ? label.groups : undefined;
-  }
   const referenceFields = useReferenceFields(definition.filters, referenceSources ?? {});
-  // A reference field needs its page source to be offered; other fields always qualify.
-  function isOffered(name: string) {
-    const reference = referenceFields.get(name);
-    return reference === undefined || reference.source !== undefined;
-  }
-  // Namespaced enum keys resolve against the route's already-loaded module namespace;
-  // reference IDs use remembered, page-known or short-ID labels.
-  function labelValue(name: string, value: FilterValue) {
-    const reference = referenceFields.get(name);
-    if (reference && typeof value === "string") {
-      return reference.resolveOption(value).label;
-    }
-    const options = columnLabels.get(name)?.enumOptions;
-    const metadata =
-      options && Object.hasOwn(options, String(value)) ? options[String(value)] : undefined;
-    if (metadata) {
-      return t(metadata.label);
-    }
-    const descriptor = labels[name];
-    const option =
-      typeof descriptor === "object"
-        ? descriptor.options?.find((option) => Object.is(option.value, value))
-        : undefined;
-    return (
-      option?.label ??
-      (typeof value === "boolean"
-        ? t(value ? "common:lists.true" : "common:lists.false")
-        : String(value))
-    );
-  }
-  // Column headings remain the first label source even for grouped or hidden definitions.
-  function labelField(name: string) {
-    const descriptor = labels[name];
-    return (
-      columnLabels.get(name)?.label ??
-      (typeof descriptor === "string" ? descriptor : descriptor?.label) ??
-      name
-    );
-  }
-  const fieldLabels = Object.fromEntries(
-    Object.entries(definition.filters).map(([name, field]) => {
-      let values: readonly FilterValue[] = [];
-      if (field.type === VALUE_TYPES.ENUM) {
-        values = field.values;
-      } else if (field.type === VALUE_TYPES.BOOLEAN) {
-        values = [true, false];
-      }
-      return [
-        name,
-        {
-          label: labelField(name),
-          groups: valueGroups(name),
-          values: Object.fromEntries(
-            values.map((value) => [String(value), labelValue(name, value)]),
-          ),
-        },
-      ];
-    }),
+  const fieldLabels = useFilterFieldLabels(
+    definition.filters,
+    columnLabels,
+    filterLabels,
+    referenceFields,
   );
-  const advancedDefinition: FilterFields = Object.fromEntries(
-    Object.entries(definition.filters).filter(([name]) => {
-      const visibility = columnLabels.get(name)?.search;
-      return isOffered(name) && visibility !== false && visibility?.advancedFilter !== false;
-    }),
-  );
-  const fields = createQueryBuilderFields(definition.filters, fieldLabels, (operator) =>
-    t(FILTER_OPERATOR_KEYS[operator]),
-  );
+  const { labelField, labelValue, valueGroups, advancedDefinition, fields } = fieldLabels;
   const hasFilters = Boolean(search.q || search.filter || Object.keys(filterValues).length);
   const conditionCount = search.filter
     ? countFilterRules(search.filter)
@@ -264,58 +199,26 @@ export function TableView<
     toolbar !== false &&
     toolbar?.advancedFilter !== false &&
     Object.keys(advancedDefinition).length > 0;
-  const columnFilters = new Map<string, ReactNode>();
-  if (toolbar !== false && toolbar?.quickFilters !== false) {
-    for (const [name, field] of Object.entries(definition.filters)) {
-      const column = columnLabels.get(name);
-      if (
-        !column?.isLeaf ||
-        column.search === false ||
-        column.search?.quickFilter === false ||
-        !isOffered(name)
-      ) {
-        continue;
-      }
-      const descriptor = labels[name];
-      columnFilters.set(
-        column.id,
-        <QuickFilter
-          key={name}
-          config={definition}
-          name={name}
-          field={field}
-          label={labelField(name)}
-          allLabel={typeof descriptor === "object" ? descriptor.allLabel : undefined}
-          value={readOrdinaryFilterValue(filterValues, name)}
-          onChange={(value) => {
-            const next = changeOrdinaryFilterValue(filterValues, name, value, definition);
-            if (!toOrdinaryFilterTree(next, definition).success) {
-              return false;
-            }
-            return captureTableIntent(setSearch, () => setFilterValues(next)).then((accepted) =>
-              accepted ? true : "cancelled",
-            );
-          }}
-          labelValue={(value) => labelValue(name, value)}
-          groups={valueGroups(name)}
-          appliedBuilder={search.filter !== undefined}
-          disabled={isDraftDirty || (search.filter !== undefined && !showAdvanced)}
-          onOpenAdvanced={() => {
-            if (!isExpanded || search.filter !== undefined) {
-              setAdvancedDraftKey((key) => key + 1);
-            }
-            setIsExpanded(true);
-          }}
-        />,
-      );
+  function openAdvanced() {
+    if (!isAdvancedFilterOpen || search.filter !== undefined) {
+      setAdvancedDraftKey((key) => key + 1);
     }
+    setIsAdvancedFilterOpen(true);
   }
+  const quickFilters = useQuickFilters(table, {
+    isEnabled: toolbar !== false && toolbar?.quickFilters !== false,
+    columnLabels,
+    filterLabels,
+    fieldLabels,
+    disabled: isDraftDirty || (search.filter !== undefined && !showAdvanced),
+    onOpenAdvanced: openAdvanced,
+  });
   // The newly revealed form precedes its trigger in DOM order; focus it only when opened.
   useEffect(() => {
-    if (showAdvanced && isExpanded) {
+    if (showAdvanced && isAdvancedFilterOpen) {
       panelRef.current?.focus();
     }
-  }, [isExpanded, showAdvanced, advancedDraftKey]);
+  }, [isAdvancedFilterOpen, showAdvanced, advancedDraftKey]);
   // Descriptors retain the standard filtered-empty recovery; custom content owns its presentation.
   function renderEmpty() {
     if (
@@ -364,6 +267,11 @@ export function TableView<
         }}
       />
     ) : null;
+  // The advanced filter remounts from committed filters whenever they change.
+  const committedFiltersKey = useMemo(
+    () => JSON.stringify({ filter: search.filter, values: filterValues }),
+    [search.filter, filterValues],
+  );
   let emptyContent: ReactNode = null;
   if (query.data && !query.isPaused && !query.isFetching && !query.isPlaceholderData) {
     emptyContent = renderEmpty();
@@ -390,14 +298,19 @@ export function TableView<
       isFetching={query.isFetching}
       isPending={query.isPending}
       isPaused={query.isPaused}
-      loadingDelayMs={loadingDelayMs}
+      loadingDelayMs={checkedLoadingDelayMs}
       empty={emptyContent}
       focusRef={actions?.registerTable}
       label={label}
-      settings={columnSettings}
+      settings={{
+        value: columnSettings.value,
+        defaults: columnSettings.defaults,
+        density: columnSettings.density,
+        update: columnSettings.update,
+      }}
       onPinCapChange={setIsPinCapped}
-      columnFilters={columnFilters}
-      bounded={bounded}
+      quickFilters={quickFilters}
+      fillsHeight={fillsHeight}
       temporarilyVisibleColumnIds={temporarilyVisibleColumnIds}
       columnPreferenceChangesDisabled={columnPreferenceChangesDisabled}
       enableColumnResizing={enableColumnResizing && columnSettings.value.enableColumnResizing}
@@ -409,7 +322,7 @@ export function TableView<
         <ReferenceFieldsContext value={referenceFields}>
           <Collapsible.Root
             ref={boundaryRef}
-            open={showAdvanced && isExpanded}
+            open={showAdvanced && isAdvancedFilterOpen}
             className={cn(
               // Isolation keeps the sticky header, pins and progress bar under a sticky page
               // header or footer; in full screen this same root is the fixed full-screen layer.
@@ -421,8 +334,8 @@ export function TableView<
           >
             {showAdvanced && (
               <Collapsible.Panel
-                inert={!isExpanded}
-                aria-hidden={!isExpanded}
+                inert={!isAdvancedFilterOpen}
+                aria-hidden={!isAdvancedFilterOpen}
                 className={cn(
                   "tenon-disclosure-motion -mx-1 overflow-hidden",
                   fullscreen && "max-h-[45%] shrink-0 overflow-y-auto",
@@ -430,7 +343,7 @@ export function TableView<
               >
                 <div className="px-1 pt-1 pb-4">
                   <AdvancedFilter
-                    key={`${advancedDraftKey}:${JSON.stringify({ filter: search.filter, values: filterValues })}`}
+                    key={`${advancedDraftKey}:${committedFiltersKey}`}
                     ref={panelRef}
                     id={panelId}
                     config={definition}
@@ -443,7 +356,7 @@ export function TableView<
                     valueGroups={valueGroups}
                     onDirtyChange={setIsDraftDirty}
                     onApply={(filter) => void setFilter(filter)}
-                    onApplyOrdinary={(values) => void setFilterValues(values)}
+                    onApplyNormal={(values) => void setFilterValues(values)}
                     onClear={(mode) => {
                       if (mode === "builder") {
                         void setFilter(undefined);
@@ -464,7 +377,7 @@ export function TableView<
                 aria-label={label}
                 className={cn(
                   "overflow-hidden rounded-xl border bg-card",
-                  bounded && "flex min-h-0 flex-col",
+                  fillsHeight && "flex min-h-0 flex-col",
                   fullscreen && "flex-1 rounded-none border-0 bg-tn-panel",
                 )}
               >
@@ -480,9 +393,9 @@ export function TableView<
                     }
                     showSearch={toolbar?.search !== false && definition.search.length > 0}
                     searchState={{ syncToUrl, search }}
-                    isExpanded={isExpanded}
+                    isAdvancedFilterOpen={isAdvancedFilterOpen}
                     conditionCount={conditionCount}
-                    onToggle={toggleAdvanced}
+                    onAdvancedFilterToggle={toggleAdvancedFilter}
                     showAdvanced={showAdvanced}
                     filterPanelId={panelId}
                     extra={toolbar?.extra}
@@ -521,20 +434,29 @@ export function TableView<
                 )}
                 {readError && <div className="mx-4 mb-4 shrink-0">{readError}</div>}
                 {renderDataRegion ? renderDataRegion(dataRegion) : dataRegion}
-                {query.data && (
-                  <PaginationBar
-                    mode={pagination}
-                    pagination={query.data.pagination}
-                    hasPosition={Boolean(search.after || search.before)}
-                    onFirstPage={() =>
-                      void commit({ after: undefined, before: undefined, page: undefined })
-                    }
-                    onCursorChange={(anchor) => void commit(anchor)}
-                    onPageChange={(page) => void commit({ page })}
-                    onPageSizeChange={(pageSize) => void commit({ pageSize })}
-                    disabled={query.isPlaceholderData}
-                  />
-                )}
+                {/* The response page has the binding's pagination mode, so its shape selects the bar. */}
+                {query.data &&
+                  ("page" in query.data.pagination ? (
+                    <PaginationBar
+                      mode="offset"
+                      pagination={query.data.pagination}
+                      onPageChange={(page) => void commit({ page })}
+                      onPageSizeChange={(pageSize) => void commit({ pageSize })}
+                      disabled={query.isPlaceholderData}
+                    />
+                  ) : (
+                    <PaginationBar
+                      mode="cursor"
+                      pagination={query.data.pagination}
+                      hasPosition={Boolean(search.after || search.before)}
+                      onFirstPage={() =>
+                        void commit({ after: undefined, before: undefined, page: undefined })
+                      }
+                      onCursorChange={(anchor) => void commit(anchor)}
+                      onPageSizeChange={(pageSize) => void commit({ pageSize })}
+                      disabled={query.isPlaceholderData}
+                    />
+                  ))}
               </section>
             </div>
           </Collapsible.Root>

@@ -244,7 +244,7 @@ it("rejects malformed calendar values before conversion and does not execute bro
   }
 });
 
-it("converts ordinary scalar/multi enum and optional calendar bounds into one AND expression", () => {
+it("converts normal scalar/multi enum and optional calendar bounds into one AND expression", () => {
   vi.stubEnv("TZ", "Australia/Sydney");
   expect(
     toListInput(

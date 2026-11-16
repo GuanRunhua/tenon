@@ -22,7 +22,7 @@ it("accepts exactly one settings owner and native logical pin sides", () => {
   const missingHandler: TenonTableSettingsProp = { value: null };
   type Meta = ColumnMeta<typeof TENON_TABLE_FEATURES, { id: string }, string>;
   expectTypeOf<Meta["defaultPin"]>().toEqualTypeOf<"start" | "end" | undefined>();
-  expectTypeOf<Meta["grow"]>().toEqualTypeOf<boolean | number | undefined>();
+  expectTypeOf<Meta["fill"]>().toEqualTypeOf<boolean | undefined>();
   // @ts-expect-error Physical pin names are not TanStack logical sides.
   const physicalPin: Meta = { defaultPin: "left" };
   void [twoOwners, missingHandler, physicalPin];

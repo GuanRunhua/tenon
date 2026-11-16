@@ -11,11 +11,11 @@ import type { ListPagination, SearchConfig } from "@tenon/contracts";
 import type { ListSearch, ListSearchOptions } from "../types/list-search.types.ts";
 import { createCalendarFilterTreeSchema } from "./filter-tree.util.ts";
 import {
-  getOrdinaryFilterValues,
-  getOrdinaryValueSchema,
+  getNormalFilterValues,
+  getNormalValueSchema,
   isMembershipField,
-  toOrdinaryFilterTree,
-} from "./ordinary-filter.util.ts";
+  toNormalFilterTree,
+} from "./normal-filter.util.ts";
 
 // Own every generated field key and protocol position, including positions of the other caller mode.
 export function getListOwnedKeys(config: SearchConfig) {
@@ -56,7 +56,7 @@ function hasListSearchShape<Config extends SearchConfig, Pagination extends List
       search.filter,
     ).success;
   }
-  return toOrdinaryFilterTree(getOrdinaryFilterValues(search, config), config).success;
+  return toNormalFilterTree(getNormalFilterValues(search, config), config).success;
 }
 
 // Filter presence selects its source before flat parsing; an invalid expression remains an error.
@@ -125,13 +125,13 @@ export function createListSearchSchema<
             [`${key}.from`]: search[`${key}.from`],
             [`${key}.to`]: search[`${key}.to`],
           };
-          if (!toOrdinaryFilterTree(getOrdinaryFilterValues(bounds, config), config).success) {
+          if (!toNormalFilterTree(getNormalFilterValues(bounds, config), config).success) {
             delete search[`${key}.from`];
             delete search[`${key}.to`];
           }
         } else {
           const value = Reflect.get(input, key);
-          const result = getOrdinaryValueSchema(field).safeParse(
+          const result = getNormalValueSchema(field).safeParse(
             isMembershipField(field) && value !== undefined && !Array.isArray(value)
               ? [value]
               : value,

@@ -9,7 +9,7 @@ import {
   useRouterState,
 } from "@tanstack/react-router";
 import { createColumnHelper } from "@tanstack/react-table";
-import { useEffect, useState } from "react";
+import { Profiler, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
@@ -26,6 +26,7 @@ import { useTableActions } from "../../hooks/use-table-actions.tsx";
 import { useTableSearch } from "../../hooks/use-table-search.ts";
 import { TenonTable } from "../../tenon-table.tsx";
 import type { TENON_TABLE_FEATURES } from "../../tenon-table.tsx";
+import { TableView } from "../table-view/table-view.tsx";
 
 const DEFINITION = createSearchConfig({
   item: z.object({ id: z.string(), name: z.string() }),
@@ -112,8 +113,12 @@ async function mountPage(
 }
 
 // The name cell's renderer counts every time a body row renders it; the position header's
-// renderer counts every time DataTable renders its header.
-async function mountRows(binding: typeof BINDING = BINDING) {
+// renderer counts every time DataTable renders its header. `renderDataRegion` wraps DataTable
+// through the kit's own data-region seam.
+async function mountRows(
+  binding: typeof BINDING = BINDING,
+  renderDataRegion?: (region: ReactNode) => ReactNode,
+) {
   const renders = { name: 0, header: 0 };
   let actions: ReturnType<typeof useTableActions> | undefined;
   const columns = HELPER.columns([
@@ -149,7 +154,13 @@ async function mountRows(binding: typeof BINDING = BINDING) {
         <button type="button" data-status={status} onClick={() => setCount(count + 1)}>
           Re-render page {count}
         </button>
-        <TenonTable table={table} actions={tableActions} columns={columns} label="Render rows" />
+        <TableView
+          table={table}
+          actions={tableActions}
+          columns={columns}
+          label="Render rows"
+          renderDataRegion={renderDataRegion}
+        />
       </>
     );
   }
@@ -182,7 +193,6 @@ it("re-renders neither DataTable nor a body row when the page re-renders with th
 // records with the fetch's end.
 it("renders DataTable at most three times for one sort", async () => {
   const fixture = await mountRows();
-  await userEvent.click(page.getByRole("button", { name: "Sort Name ascending" }));
   const descending = page.getByRole("button", { name: "Sort Name descending" });
   await expect.element(descending).toBeVisible();
   await expect
@@ -197,10 +207,33 @@ it("renders DataTable at most three times for one sort", async () => {
   expect(fixture.renders.header - before).toBeLessThanOrEqual(3);
 });
 
+// Profiler counts every commit that reaches DataTable or anything under it, rows included.
+it("commits the DataTable region at most three times for one sort", async () => {
+  const profile = { commits: 0 };
+  function profileRegion(region: ReactNode) {
+    return (
+      <Profiler id="data-table" onRender={() => (profile.commits += 1)}>
+        {region}
+      </Profiler>
+    );
+  }
+  await mountRows(BINDING, profileRegion);
+  const descending = page.getByRole("button", { name: "Sort Name descending" });
+  await expect.element(descending).toBeVisible();
+  await expect
+    .element(page.getByRole("group", { name: "Render rows" }))
+    .toHaveAttribute("aria-busy", "false");
+  const before = profile.commits;
+  await userEvent.click(descending);
+  await expect.poll(readRows).toStrictEqual(["1Cy", "2Bea", "3Ada"]);
+  await expect
+    .element(page.getByRole("group", { name: "Render rows" }))
+    .toHaveAttribute("aria-busy", "false");
+  expect(profile.commits - before).toBeLessThanOrEqual(3);
+});
+
 it("renders each row at most once when a sort returns its records", async () => {
   const fixture = await mountRows();
-  // The first press only names the default ascending order; the second reverses it.
-  await userEvent.click(page.getByRole("button", { name: "Sort Name ascending" }));
   const descending = page.getByRole("button", { name: "Sort Name descending" });
   await expect.element(descending).toBeVisible();
   const before = fixture.renders.name;
@@ -226,7 +259,6 @@ it("flashes a row that skipped the page's re-render", async () => {
 
 it("renders a moved row again when a sort keeps its record", async () => {
   await mountRows(KEPT_BINDING);
-  await userEvent.click(page.getByRole("button", { name: "Sort Name ascending" }));
   await userEvent.click(page.getByRole("button", { name: "Sort Name descending" }));
   await expect.poll(readRows).toStrictEqual(["1Cy", "2Bea", "3Ada"]);
 });

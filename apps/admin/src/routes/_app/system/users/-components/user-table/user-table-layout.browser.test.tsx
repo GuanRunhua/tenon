@@ -4,9 +4,9 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { cleanupUserTable, renderUserTable, OWNER } from "#test/user-table.tsx";
 
 afterEach(cleanupUserTable);
-it("includes wide trailing residual space in unpinned Actions while retaining manual and base widths", async () => {
+it("gives wide leftover space to the first widest data column while retaining manual and base widths", async () => {
   const saved = JSON.stringify({
-    version: 1,
+    version: 2,
     savedAt: Date.now(),
     sizes: {
       name: 372.5,
@@ -17,7 +17,6 @@ it("includes wide trailing residual space in unpinned Actions while retaining ma
       roles: 240,
       actions: 96,
     },
-    resized: ["name", "email", "status", "createdAt", "lastSignInAt", "roles"],
     hidden: ["twoFactorEnabled"],
     pinning: { start: [], end: [] },
   });
@@ -25,16 +24,9 @@ it("includes wide trailing residual space in unpinned Actions while retaining ma
   const write = vi.spyOn(Storage.prototype, "setItem");
   await renderUserTable(undefined, false, 1660);
   const table = page.getByRole("table").element();
-  expect(table?.querySelectorAll("colgroup col")).toHaveLength(8);
+  expect(table?.querySelectorAll("colgroup col")).toHaveLength(7);
   expect(page.getByRole("row").first().getByRole("cell").elements()).toHaveLength(7);
   expect(page.getByRole("row").last().getByRole("cell").elements()).toHaveLength(7);
-  expect(
-    page.getByRole("row").first().getByRole("cell").last().element()?.getAttribute("colspan"),
-  ).toBe("2");
-  expect(
-    page.getByRole("row").last().getByRole("cell").last().element()?.getAttribute("colspan"),
-  ).toBe("2");
-  expect(table?.querySelector("[data-spacer]")).toBeNull();
   expect(
     [0, 1, 2, 4, 5, 6, 7].map((index) => table?.style.getPropertyValue(`--col-${index}-size`)),
   ).toStrictEqual(["372.5px", "311.5px", "202.5px", "196.5px", "192px", "240px", "96px"]);
@@ -48,7 +40,7 @@ it("includes wide trailing residual space in unpinned Actions while retaining ma
         .elements()
         .map((cell) => Math.round(cell.getBoundingClientRect().width * 2) / 2),
     )
-    .toStrictEqual([372.5, 311.5, 202.5, 196.5, 192, 240, 143]);
+    .toStrictEqual([419.5, 311.5, 202.5, 196.5, 192, 240, 96]);
 
   expect(page.getByRole("separator", { name: "Resize Actions", exact: true }).query()).toBeNull();
   expect(localStorage.getItem(`tenon.table:${OWNER}:users`)).toBe(saved);
