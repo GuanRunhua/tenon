@@ -132,6 +132,7 @@ export function AccountDevices() {
       <p className="mt-1 text-sm text-muted-foreground">{t("devices.description")}</p>
       {query.isError && (!query.isPaused || isAcknowledgedReadFailure) && (
         <FormMessage
+          className="mt-6"
           tone="error"
           error={query.error}
           message={t(
