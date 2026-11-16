@@ -7,6 +7,7 @@ export type AuditChange<Value> = { from: Value | null; to: Value };
 export type AuditRequest = {
   actorId: string;
   requestId: string;
+  traceId: string;
   ipAddress: string | null;
   userAgent: string | null;
   log: Logger;

@@ -16,6 +16,7 @@ export type RequestContext = ResponseHeadersPluginContext & {
   sendEmail?: SendEmail;
   log: Logger;
   requestId: string;
+  traceId: string;
   headers: Headers;
   idempotencyKey?: string;
   idempotency?: IdempotencyRequest;

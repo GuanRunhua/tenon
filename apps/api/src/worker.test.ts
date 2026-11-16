@@ -134,6 +134,7 @@ test("the Worker entry reports configuration and database failures and keeps res
     level: "error",
     msg: "Worker request failed",
     requestId: "worker-config",
+    trace_id: expect.stringMatching(/^[\da-f]{32}$/),
     service: "tenon-api",
     runtime: "worker",
     phase: "configuration",

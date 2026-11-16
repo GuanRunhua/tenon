@@ -1,9 +1,11 @@
 import { implement } from "@orpc/server";
+import { tryGetContext } from "hono/context-storage";
 
 import { ACCESS_ALLOWED, checkAccess } from "#/infra/auth/utils/access.util.ts";
 import { getAccountState } from "#/infra/auth/utils/account-state.util.ts";
 import { loadActorPermissions } from "#/infra/auth/utils/permission.util.ts";
 import { readIdempotencyKey } from "#/infra/idempotency/utils/idempotency-request.util.ts";
+import type { TenonRequestVariables } from "#/infra/orpc/types/request-variables.types.ts";
 import { getAccess, getIdempotency, orpcContract } from "@tenon/contracts";
 import { USER_STATUS } from "@tenon/contracts/schemas";
 import {
@@ -17,7 +19,10 @@ import type { RequestContext } from "./types/request-context.types.ts";
 export const implementer = implement(orpcContract).$context<RequestContext>();
 
 export const os = implementer
-  .use(async ({ context, next }) => {
+  .use(async ({ context, path, next }) => {
+    // The HTTP access line names the procedure and its actor; Hono's request context carries them.
+    const request = tryGetContext<{ Variables: TenonRequestVariables }>();
+    request?.set("operation", path.join("."));
     const session = await context.auth.api.getSession({
       headers: context.headers,
       returnHeaders: true,
@@ -30,6 +35,7 @@ export const os = implementer
       session.response && getAccountState(session.response.user) !== USER_STATUS.DELETED
         ? session.response
         : null;
+    request?.set("actorId", current?.user.id);
     return next({
       context: {
         actor: current?.user ?? null,

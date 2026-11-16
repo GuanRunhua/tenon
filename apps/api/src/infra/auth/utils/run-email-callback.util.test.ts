@@ -2,8 +2,8 @@ import { Hono } from "hono";
 import { contextStorage } from "hono/context-storage";
 import { expect, it, vi } from "vite-plus/test";
 
-import type { AuthObservationVariables } from "#/infra/auth/types/auth-observation.types.ts";
 import { createLogger } from "#/infra/log/logger.factory.ts";
+import type { TenonRequestVariables } from "#/infra/orpc/types/request-variables.types.ts";
 
 import { runEmailCallback } from "./run-email-callback.util.ts";
 
@@ -11,7 +11,7 @@ it("logs a callback rejection once with its captured request ID after the respon
   const output = vi.spyOn(console, "error").mockImplementation(() => {});
   const failure = Promise.withResolvers<void>();
   const completed = Promise.withResolvers<void>();
-  const app = new Hono<{ Variables: AuthObservationVariables }>();
+  const app = new Hono<{ Variables: TenonRequestVariables }>();
   app.use(contextStorage());
   app.get("/", (context) => {
     context.set("requestId", "late-email-callback");

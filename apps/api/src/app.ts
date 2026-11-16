@@ -4,17 +4,19 @@ import { Hono } from "hono";
 import { contextStorage } from "hono/context-storage";
 import { routePath } from "hono/route";
 
-import type { AuthObservationVariables } from "#/infra/auth/types/auth-observation.types.ts";
 import { takeAuthLibraryError } from "#/infra/auth/utils/auth-error.util.ts";
 import type { ReadEmailWebhook } from "#/infra/email/types/email.types.ts";
 import { createLogger } from "#/infra/log/logger.factory.ts";
+import { getIpPrefix } from "#/infra/log/utils/ip-prefix.util.ts";
 import { getRequestId } from "#/infra/log/utils/request-id.util.ts";
+import { getTraceId } from "#/infra/log/utils/trace-context.util.ts";
 import { ERROR_STATUS_MAP } from "#/infra/orpc/constants/error-status.constants.ts";
 import {
   mapRpcErrors,
   mapRpcHandlerErrors,
 } from "#/infra/orpc/interceptors/error-mapping.interceptor.ts";
 import type { RequestContext } from "#/infra/orpc/types/request-context.types.ts";
+import type { TenonRequestVariables } from "#/infra/orpc/types/request-variables.types.ts";
 import { recordEmailEvent } from "#/modules/email/services/email-event.service.ts";
 import { orpcRouter } from "#/modules/orpc.router.ts";
 import {
@@ -25,7 +27,7 @@ import {
   toPublicError,
 } from "@tenon/exceptions";
 
-export type AppBindings = Pick<RequestContext, "config" | "db" | "auth" | "sendEmail"> & {
+export type TenonAppBindings = Pick<RequestContext, "config" | "db" | "auth" | "sendEmail"> & {
   // Present only when Resend delivers the email and its webhook secret is configured.
   readResendWebhook?: ReadEmailWebhook;
   runtime: "node" | "worker";
@@ -39,20 +41,24 @@ const rpcHandler = new RPCHandler(orpcRouter, {
 });
 
 export const app = new Hono<{
-  Bindings: AppBindings;
-  Variables: AuthObservationVariables;
+  Bindings: TenonAppBindings;
+  Variables: TenonRequestVariables;
 }>();
 
 app.use(contextStorage());
 
 app.use("*", async (context, next) => {
+  const startedAt = Date.now();
   const requestId = getRequestId(context.req.raw.headers);
+  const traceId = getTraceId(context.req.raw.headers);
   const config = context.env.config;
   context.set("requestId", requestId);
+  context.set("traceId", traceId);
   context.set(
     "log",
     createLogger({
       requestId,
+      traceId,
       level: config.LOG_LEVEL,
       service: "tenon-api",
       runtime: context.env.runtime,
@@ -69,6 +75,18 @@ app.use("*", async (context, next) => {
       .get("log")
       .error("Authentication library error", { libraryError, phase: "auth.library" });
   }
+  // One access line per request names a route pattern or procedure and a network prefix, so raw
+  // paths, query strings and full client addresses stay out of logs.
+  const actorId = context.get("actorId");
+  const ipPrefix = getIpPrefix(context.req.header(config.TRUSTED_IP_HEADER));
+  context.get("log").info("Request completed", {
+    method: context.req.method,
+    route: context.get("operation") ?? routePath(context),
+    status: context.res.status,
+    durationMs: Date.now() - startedAt,
+    ...(actorId !== undefined && { userId: actorId }),
+    ...(ipPrefix !== undefined && { ipPrefix }),
+  });
   // Responses created by protocol adapters replace Hono headers, so attach the ID after dispatch.
   context.header("x-request-id", requestId);
 });
@@ -166,6 +184,7 @@ app.all("/api/rpc/*", async (context) => {
       ...context.env,
       log: context.get("log"),
       requestId: context.get("requestId"),
+      traceId: context.get("traceId"),
       headers: context.req.raw.headers,
     },
   });

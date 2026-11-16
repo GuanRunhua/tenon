@@ -4,13 +4,13 @@ import { DrizzleQueryError } from "drizzle-orm";
 import { tryGetContext } from "hono/context-storage";
 import { z } from "zod";
 
-import type { AuthObservationVariables } from "#/infra/auth/types/auth-observation.types.ts";
 import type {
   RecordSecurityAudit,
   SecurityAuditEvent,
 } from "#/infra/auth/types/security-audit.types.ts";
 import { keepAuthLibraryError } from "#/infra/auth/utils/auth-error.util.ts";
 import { requireActiveAccount } from "#/infra/auth/utils/native-account-state.util.ts";
+import type { TenonRequestVariables } from "#/infra/orpc/types/request-variables.types.ts";
 
 const VERIFY_PATHS = [
   "/two-factor/verify-totp",
@@ -85,7 +85,7 @@ export function createSecurityAudit(
                 });
                 // Capture the unverified factor before the native endpoint marks it verified.
                 if (factor?.verified === false) {
-                  tryGetContext<{ Variables: AuthObservationVariables }>()?.set(
+                  tryGetContext<{ Variables: TenonRequestVariables }>()?.set(
                     "addingAuthenticatorUserId",
                     session.user.id,
                   );
@@ -106,7 +106,7 @@ export function createSecurityAudit(
                 : null;
               userId = user?.id;
               if (VERIFY_PATHS.includes(context.path ?? "") && userId) {
-                tryGetContext<{ Variables: AuthObservationVariables }>()?.set(
+                tryGetContext<{ Variables: TenonRequestVariables }>()?.set(
                   "twoFactorSignInUserId",
                   userId,
                 );
@@ -153,7 +153,7 @@ export function createSecurityAudit(
               where: [{ field: "credentialID", value: assertion.data.response.id }],
             });
             if (passkey) {
-              tryGetContext<{ Variables: AuthObservationVariables }>()?.set(
+              tryGetContext<{ Variables: TenonRequestVariables }>()?.set(
                 "passkeySignInUserId",
                 passkey.userId,
               );
@@ -173,7 +173,7 @@ export function createSecurityAudit(
               ...VERIFY_PATHS,
             ].includes(context.path ?? ""),
           handler: createAuthMiddleware(async (context) => {
-            const requestContext = tryGetContext<{ Variables: AuthObservationVariables }>();
+            const requestContext = tryGetContext<{ Variables: TenonRequestVariables }>();
             if (!requestContext) {
               return;
             }

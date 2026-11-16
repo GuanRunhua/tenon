@@ -20,7 +20,12 @@ export function createEmailSender(
   const resend = config.EMAIL_PROVIDER === "resend" ? createResendEmailProvider(config) : undefined;
   return async (message, options) => {
     const requestLog =
-      options?.requestId === undefined ? log : log.child({ requestId: options.requestId });
+      options?.requestId === undefined
+        ? log
+        : log.child({
+            requestId: options.requestId,
+            ...(options.traceId !== undefined && { trace_id: options.traceId }),
+          });
     const idempotencyKey = await createEmailIdempotencyKey(
       { templateKey: message.templateKey, recipient: message.userId ?? message.to },
       options,

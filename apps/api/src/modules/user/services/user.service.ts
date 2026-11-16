@@ -262,10 +262,11 @@ export async function resetUserPassword(
   const emailOptions = request.idempotency
     ? {
         requestId: request.requestId,
+        traceId: request.traceId,
         idempotencyKey: request.idempotency.key,
         actor: { id: request.actorId, procedure: request.idempotency.procedure },
       }
-    : { requestId: request.requestId };
+    : { requestId: request.requestId, traceId: request.traceId };
   try {
     const completed = await runAuditedOperation(
       db,
@@ -396,10 +397,11 @@ export async function sendUserWelcomeEmail(
   const emailOptions = request.idempotency
     ? {
         requestId: request.requestId,
+        traceId: request.traceId,
         idempotencyKey: request.idempotency.key,
         actor: { id: request.actorId, procedure: request.idempotency.procedure },
       }
-    : { requestId: request.requestId };
+    : { requestId: request.requestId, traceId: request.traceId };
   try {
     const completed = await runAuditedOperation(
       db,

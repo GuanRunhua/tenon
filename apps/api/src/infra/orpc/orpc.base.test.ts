@@ -55,6 +55,7 @@ it("resolves permissions from the fresh session and carries them into the proced
     ...runtime,
     headers: new Headers({ cookie: getSessionCookie(signedIn) }),
     requestId: "permission-context",
+    traceId: "0af7651916cd43dd8448eb211c80319c",
     log: createLogger({
       requestId: "permission-context",
       service: "api",

@@ -15,6 +15,8 @@ type LogMethod = <Values extends Record<string, unknown>>(
 
 export type LoggerOptions = {
   requestId: string;
+  // A request's W3C trace ID, written as `trace_id` like OpenTelemetry's JSON logs.
+  traceId?: string;
   level: Config["LOG_LEVEL"];
   service: string;
   runtime: "node" | "worker";
@@ -32,7 +34,7 @@ export type Logger = {
 
 // Each logger owns its immutable context so concurrent requests never share diagnostic state.
 export function createLogger(options: LoggerOptions): Logger {
-  const { level: minimumLevel, ...context } = options;
+  const { level: minimumLevel, traceId, ...context } = options;
   // Child loggers add scalar context without sharing mutable state with their parent.
   function bind(bound: Record<string, Primitive>): Logger {
     // Serialize one filtered record and contain sink failures at the logging boundary.
@@ -51,6 +53,7 @@ export function createLogger(options: LoggerOptions): Logger {
             ...fields,
             ...context,
             requestId: bound.requestId ?? context.requestId,
+            trace_id: bound.trace_id ?? traceId,
             timestamp: new Date().toISOString(),
             level,
             msg,

@@ -110,3 +110,33 @@ it("binds independent child request IDs without allowing per-call fields to repl
     expect(row.timestamp).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   }
 });
+
+it("writes the context or child trace ID as trace_id and omits it without one", () => {
+  const info = vi.spyOn(console, "info").mockImplementation(() => {});
+  const options = {
+    requestId: "trace",
+    level: "info",
+    service: "tenon-api",
+    runtime: "node",
+  } as const;
+  const parent = createLogger({ ...options, traceId: "a".repeat(32) });
+  const loggers = [
+    parent,
+    parent.child({ trace_id: "b".repeat(32) }),
+    parent.child({ operation: "account.me" }),
+    createLogger(options),
+  ];
+  for (const log of loggers) {
+    log.info("Traced", { trace_id: "per-call" });
+  }
+  const rows = info.mock.calls.map(([line]) => JSON.parse(String(line)));
+  expect(rows.map((row) => row.trace_id)).toStrictEqual([
+    "a".repeat(32),
+    "b".repeat(32),
+    "a".repeat(32),
+    undefined,
+  ]);
+  expect(rows[3]).not.toHaveProperty("trace_id");
+  expect(rows[3]).not.toHaveProperty("traceId");
+  expect(rows[0]).not.toHaveProperty("traceId");
+});

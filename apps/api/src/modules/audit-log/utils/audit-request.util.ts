@@ -12,6 +12,7 @@ export function createAuditRequest(
   return {
     actorId: context.actor.id,
     requestId: context.requestId,
+    traceId: context.traceId,
     ipAddress: context.headers.get(context.config.TRUSTED_IP_HEADER),
     userAgent: context.headers.get("user-agent"),
     log: context.log,

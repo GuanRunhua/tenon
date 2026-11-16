@@ -54,6 +54,7 @@ it.each(HASHING_OPERATIONS)(
     const request = {
       actorId: actor.id,
       requestId,
+      traceId: "0af7651916cd43dd8448eb211c80319c",
       ipAddress: null,
       userAgent: null,
       log: createLogger({ requestId, level: "error", service: "api", runtime: "node" }),

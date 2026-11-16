@@ -11,13 +11,13 @@ import type { Db } from "#/infra/db/db.factory.ts";
 import * as schema from "#/infra/db/schema/auth.table.ts";
 import type { SendEmail } from "#/infra/email/types/email.types.ts";
 import { createEmailMessage } from "#/infra/email/utils/email-message.util.ts";
+import type { TenonRequestVariables } from "#/infra/orpc/types/request-variables.types.ts";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@tenon/contracts";
 import { USER_STATUS } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { createPasskeyRegistration } from "./factories/passkey-registration.factory.ts";
 import { createSecurityAudit } from "./factories/security-audit.factory.ts";
-import type { AuthObservationVariables } from "./types/auth-observation.types.ts";
 import type { RecordSecurityAudit } from "./types/security-audit.types.ts";
 import { revokePasswordResetTokens } from "./utils/account-access.util.ts";
 import { getAccountState } from "./utils/account-state.util.ts";
@@ -58,7 +58,7 @@ export function createAuth(
         // Disabled and soft-deleted accounts get the same response as any other request, but
         // no message. Better Auth still stores a token for them that is never delivered.
         sendResetPassword: ({ user, url }) =>
-          runEmailCallback("auth.password-reset", user.id, async (requestId) => {
+          runEmailCallback("auth.password-reset", user.id, async (requestId, traceId) => {
             const state = await readAccountState(db, user.id);
             if (state === USER_STATUS.DELETED || state === USER_STATUS.DISABLED) {
               return;
@@ -71,14 +71,14 @@ export function createAuth(
                 userId: user.id,
                 url,
               }),
-              { requestId },
+              { requestId, traceId },
             );
           }),
       }),
       // Kept without a provider too: a link issued before the provider was removed still resets
       // the password, and that reset must still sign out every session and complete setup.
       onPasswordReset: async ({ user }) => {
-        tryGetContext<{ Variables: AuthObservationVariables }>()?.set("passwordResetIdentity", {
+        tryGetContext<{ Variables: TenonRequestVariables }>()?.set("passwordResetIdentity", {
           userId: user.id,
           wasPasswordSetupRequired:
             "isPasswordSetupRequired" in user && user.isPasswordSetupRequired === true,
@@ -155,7 +155,7 @@ export function createAuth(
           otpOptions: {
             storeOTP: "hashed",
             sendOTP: ({ user, otp }) =>
-              runEmailCallback("auth.two-factor-code", user.id, async (requestId) => {
+              runEmailCallback("auth.two-factor-code", user.id, async (requestId, traceId) => {
                 await sendEmail(
                   createEmailMessage("auth.two-factor-code", {
                     locale: await readEmailLocale(db, user.id),
@@ -164,7 +164,7 @@ export function createAuth(
                     userId: user.id,
                     code: otp,
                   }),
-                  { requestId },
+                  { requestId, traceId },
                 );
               }),
           },

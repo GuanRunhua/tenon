@@ -18,7 +18,7 @@ export type EmailMessage = {
   text: string;
 };
 
-export type EmailSendOptions = { requestId?: string } & (
+export type EmailSendOptions = { requestId?: string; traceId?: string } & (
   | { idempotencyKey: string; actor: { id: string; procedure: string } }
   | { idempotencyKey?: never; actor?: never }
 );

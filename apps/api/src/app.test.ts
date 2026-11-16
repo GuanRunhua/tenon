@@ -8,10 +8,17 @@ import {
   RESEND_WEBHOOK_SECRET,
   signResendWebhook,
 } from "#test/resend-webhook.ts";
-import { createTestRuntime, TEST_ORIGIN } from "#test/runtime.ts";
+import {
+  createAuthRequest,
+  createRpcClient,
+  createTestRuntime,
+  getSessionCookie,
+  TEST_ORIGIN,
+} from "#test/runtime.ts";
 
 import { app } from "./app.ts";
 import { createResendWebhookReader } from "./infra/email/factories/resend-webhook-reader.factory.ts";
+import { createLogger } from "./infra/log/logger.factory.ts";
 
 let runtime: ReturnType<typeof createTestRuntime>;
 let httpFailure: unknown = new Error("HTTP fixture not initialized");
@@ -24,6 +31,25 @@ beforeAll(() => {
   runtime = createTestRuntime();
   return () => runtime.pool.end();
 });
+
+const TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
+const TRACEPARENT = `00-${TRACE_ID}-00f067aa0ba902b7-01`;
+
+// Captures the raw console lines that the test's requests write.
+function captureLogs() {
+  const lines: string[] = [];
+  for (const level of ["error", "warn", "info"] as const) {
+    vi.spyOn(console, level).mockImplementation((line: unknown) => {
+      lines.push(String(line));
+    });
+  }
+  return lines;
+}
+
+// The shared test runtime logs errors only; the access line is written at info.
+async function requestAtInfo(request: Request) {
+  return await app.fetch(request, { ...runtime, config: { ...runtime.config, LOG_LEVEL: "info" } });
+}
 
 it("preserves bounded request ids and replaces missing or invalid values", async () => {
   for (const requestId of ["trace_123-abc", "a".repeat(128)]) {
@@ -84,6 +110,7 @@ it("logs original Drizzle diagnostics once while keeping request metadata and re
     level: "error",
     msg: "Unexpected HTTP error",
     requestId,
+    trace_id: expect.stringMatching(/^[\da-f]{32}$/),
     service: "tenon-api",
     runtime: "node",
     environment: "test",
@@ -226,4 +253,146 @@ it("serves the Resend webhook only with a reader, rejects a changed body and sto
       where: { emailMessageId: message.id },
     }),
   ).toStrictEqual([{ type: "delivered" }]);
+});
+
+it("logs a valid traceparent's trace ID on every request line and generates one otherwise", async () => {
+  const lines = captureLogs();
+  httpFailure = new Error("traced failure");
+  const traceparents = [
+    TRACEPARENT,
+    undefined,
+    TRACEPARENT.toUpperCase(),
+    `00-${"0".repeat(32)}-00f067aa0ba902b7-01`,
+    `ff-${TRACE_ID}-00f067aa0ba902b7-01`,
+    "malformed",
+  ];
+  expect(traceparents).toHaveLength(6);
+  const traceIds: unknown[] = [];
+  for (const [index, traceparent] of traceparents.entries()) {
+    lines.length = 0;
+    const requestId = `traced-${index}`;
+    const response = await requestAtInfo(
+      new Request(`${TEST_ORIGIN}/test/http-error/traced`, {
+        headers: { "x-request-id": requestId, ...(traceparent && { traceparent }) },
+      }),
+    );
+    expect(response.headers.get("x-request-id")).toBe(requestId);
+    await expect(response.json()).resolves.toMatchObject({ requestId });
+    const records = lines.map((line) => JSON.parse(line));
+    expect(records.map((record) => record.msg)).toStrictEqual([
+      "Unexpected HTTP error",
+      "Request completed",
+    ]);
+    expect(records[1]?.trace_id).toBe(records[0]?.trace_id);
+    traceIds.push(records[0]?.trace_id);
+  }
+  expect(traceIds[0]).toBe(TRACE_ID);
+  for (const traceId of traceIds.slice(1)) {
+    expect(traceId).toMatch(/^[\da-f]{32}$/);
+    expect(traceId).not.toBe(TRACE_ID);
+  }
+  expect(new Set(traceIds).size).toBe(traceparents.length);
+});
+
+it("writes one access line per request naming a procedure or route pattern, never the raw path", async () => {
+  const password = crypto.randomUUID();
+  const { user } = await runtime.auth.api.createUser({
+    body: { email: `${crypto.randomUUID()}@example.test`, password, name: "Access line" },
+  });
+  const signedIn = await runtime.request(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email: user.email, password },
+      { "x-real-ip": "192.0.2.233" },
+    ),
+  );
+  expect(signedIn.status).toBe(200);
+  const lines = captureLogs();
+  const ip = { "x-real-ip": "203.0.113.57" };
+  await createRpcClient(requestAtInfo, {
+    ...ip,
+    cookie: getSessionCookie(signedIn),
+    "x-request-id": "access-rpc",
+    traceparent: TRACEPARENT,
+  }).account.me();
+  await expect(
+    createRpcClient(requestAtInfo, { ...ip, "x-request-id": "access-rpc-denied" }).account.me(),
+  ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  const token = "access-private-token";
+  const requests = [
+    [`/api/auth/reset-password/${token}?callbackURL=%2Freset-password`, "access-auth"],
+    [`/missing/${token}?token=${token}`, "access-missing"],
+    ["/api/health", "access-health"],
+  ] as const;
+  expect(requests).toHaveLength(3);
+  for (const [path, requestId] of requests) {
+    await requestAtInfo(
+      new Request(`${TEST_ORIGIN}${path}`, { headers: { ...ip, "x-request-id": requestId } }),
+    );
+  }
+  const access = lines
+    .map((line) => JSON.parse(line))
+    .filter((record) => record.msg === "Request completed");
+  const traced = { durationMs: expect.any(Number), ipPrefix: "203.0.113.0/24" };
+  expect(access).toMatchObject([
+    { requestId: "access-rpc" },
+    { ...traced, requestId: "access-rpc-denied", method: "POST", route: "account.me", status: 401 },
+    { ...traced, requestId: "access-auth", method: "GET", route: "/api/auth/*", status: 302 },
+    { ...traced, requestId: "access-missing", method: "GET", route: "/*", status: 404 },
+    { ...traced, requestId: "access-health", method: "GET", route: "/api/health", status: 200 },
+  ]);
+  expect(access[0]).toStrictEqual({
+    timestamp: expect.any(String),
+    level: "info",
+    msg: "Request completed",
+    requestId: "access-rpc",
+    trace_id: TRACE_ID,
+    service: "tenon-api",
+    runtime: "node",
+    environment: "test",
+    version: "test",
+    commit: "test",
+    method: "POST",
+    route: "account.me",
+    status: 200,
+    durationMs: expect.any(Number),
+    userId: user.id,
+    ipPrefix: "203.0.113.0/24",
+  });
+  for (const record of access.slice(1)) {
+    expect(record).not.toHaveProperty("userId");
+  }
+  expect(lines.join("\n")).not.toContain(token);
+});
+
+it("logs an email sent for a request with that request's ID and trace ID", async () => {
+  const emailRuntime = createTestRuntime({
+    emailLog: createLogger({
+      requestId: "email",
+      level: "info",
+      service: "tenon-api",
+      runtime: "node",
+    }),
+  });
+  try {
+    const email = `${crypto.randomUUID()}@example.test`;
+    await emailRuntime.auth.api.createUser({
+      body: { email, password: crypto.randomUUID(), name: "Traced reset" },
+    });
+    const lines = captureLogs();
+    const response = await emailRuntime.request(
+      createAuthRequest(
+        "/api/auth/request-password-reset",
+        { email, redirectTo: "/reset-password" },
+        { "x-real-ip": "192.0.2.234", "x-request-id": "traced-email", traceparent: TRACEPARENT },
+      ),
+    );
+    expect(response.status).toBe(200);
+    const messages = lines
+      .map((line) => JSON.parse(line))
+      .filter((record) => record.msg === "Email message");
+    expect(messages).toMatchObject([{ requestId: "traced-email", trace_id: TRACE_ID }]);
+  } finally {
+    await emailRuntime.pool.end();
+  }
 });

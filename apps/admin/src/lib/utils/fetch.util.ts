@@ -1,9 +1,23 @@
 import { TenonCommunicationException } from "@tenon/exceptions";
 
+// A new W3C trace per request (version 00, sampled), so the API's log lines carry its trace ID.
+function createTraceparent() {
+  const toHex = (bytes: number) =>
+    Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+  return `00-${toHex(16)}-${toHex(8)}-01`;
+}
+
 // Fetch can fail after headers arrive; complete these finite responses inside the transport boundary.
 export const fetchWithTransportErrors: typeof globalThis.fetch = async (input, init) => {
   try {
-    const response = await globalThis.fetch(input, init);
+    // init.headers replaces a Request input's headers in fetch, so start from whichever applies.
+    const headers = new Headers(
+      init?.headers ?? (input instanceof Request ? input.headers : undefined),
+    );
+    headers.set("traceparent", createTraceparent());
+    const response = await globalThis.fetch(input, { ...init, headers });
     // Read a clone so SDK decoders retain the original response, headers, cookies and body.
     await response.clone().arrayBuffer();
     return response;

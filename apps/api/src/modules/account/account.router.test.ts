@@ -372,6 +372,7 @@ it("diagnoses output validation failures without logging the invalid account dat
     level: "error",
     msg: "Unexpected RPC error",
     requestId: "output-validation-test",
+    trace_id: expect.stringMatching(/^[\da-f]{32}$/),
     operation: "account.me",
     service: "tenon-api",
     runtime: "node",

@@ -2,10 +2,10 @@ import { isAPIError } from "better-auth/api";
 import { tryGetContext } from "hono/context-storage";
 import { routePath } from "hono/route";
 
-import type { AuthObservationVariables } from "#/infra/auth/types/auth-observation.types.ts";
+import type { TenonRequestVariables } from "#/infra/orpc/types/request-variables.types.ts";
 
 function getObservationContext() {
-  return tryGetContext<{ Variables: AuthObservationVariables }>();
+  return tryGetContext<{ Variables: TenonRequestVariables }>();
 }
 
 // Some endpoints, such as getSession, give the raw error only to the library logger and then throw a

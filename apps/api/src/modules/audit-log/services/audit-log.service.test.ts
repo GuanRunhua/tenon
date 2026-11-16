@@ -82,6 +82,7 @@ async function createOperation() {
     request: {
       actorId: actor.id,
       requestId: crypto.randomUUID(),
+      traceId: "0af7651916cd43dd8448eb211c80319c",
       ipAddress: "192.0.2.240",
       userAgent: "Audit integration test",
       log,

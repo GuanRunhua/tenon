@@ -24,11 +24,12 @@
 
 ## Logging
 
-- Write one JSON object per line with `timestamp`, `level`, `msg`, `requestId`, `service` and `runtime`; include environment, version and commit once configuration is available.
+- Write one JSON object per line with `timestamp`, `level`, `msg`, `requestId`, `service` and `runtime`; a request's lines also carry its `trace_id`. Include environment, version and commit once configuration is available.
 - Levels: `error` requires someone to act; `warn` is unusual but handled; `info` records an important state change; `debug` is for local development only.
 - Pass errors to the backend logger as `error`. It selects the type, original message, stack, Tenon code and kind, and at most five distinct causes. Original diagnostic text is retained without redaction, so a database error message can include SQL and bound parameters. Do not separately attach passwords, tokens, cookies, request bodies, raw URLs, arbitrary exception properties or whole data records.
 - Describe where an error happened with the matched route pattern, operation name or a fixed phase, not the raw request.
-- Share one request ID between the logs and the response, generating it when the incoming value is missing or invalid.
+- Share one request ID between the logs and the response, generating it when the incoming value is missing or invalid. Continue a valid incoming W3C trace context's trace ID the same way and start a new trace otherwise; it goes in logs only.
+- Write one access line per request when its response is ready, naming the route pattern or operation rather than the raw path and recording the client IP only as a network prefix.
 - Business audit records are data in the database, separate from technical logs.
 
 ## Comments
