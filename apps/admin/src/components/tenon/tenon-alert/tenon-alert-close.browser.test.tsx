@@ -23,13 +23,12 @@ async function mount(children: ReactNode, motion = "no-preference") {
   return render(<I18nextProvider i18n={createI18n()}>{children}</I18nextProvider>);
 }
 
-// Pause the browser's real animation in the activation microtask, before its first frame.
-function pauseClose(button: Element, alert: HTMLElement) {
-  button.addEventListener(
+// Pause the browser's real exit synchronously, before its first frame: a document listener runs
+// after React's root listener has started it, so a slow next user event cannot outlast it.
+function pauseClose(alert: HTMLElement) {
+  document.addEventListener(
     "click",
-    () => {
-      queueMicrotask(() => alert.getAnimations().forEach((animation) => animation.pause()));
-    },
+    () => alert.getAnimations().forEach((animation) => animation.pause()),
     { once: true },
   );
 }
@@ -64,7 +63,7 @@ it("fades and collapses before one callback, ignores repeated activation and res
   alert.getAnimations().forEach((animation) => animation.finish());
   const height = alert.getBoundingClientRect().height;
   const close = screen.getByRole("button", { name: "Close", exact: true });
-  pauseClose(close.element(), alert);
+  pauseClose(alert);
   close.element().focus();
   await userEvent.keyboard("{Enter}");
   const animation = readAnimation(alert);
@@ -93,7 +92,7 @@ it("fades and collapses before one callback, ignores repeated activation and res
   await expect.element(close).toHaveFocus();
   await expect.element(screen.getByText("Retained notice")).toBeVisible();
   // A retained owner can receive a later distinct close request as well.
-  pauseClose(close.element(), alert);
+  pauseClose(alert);
   await userEvent.keyboard("{Enter}");
   readAnimation(alert).finish();
   await expect.poll(() => closes).toBe(2);
@@ -148,7 +147,7 @@ it("cancels an external unmount without a late callback and retains React callba
   }
   expect(root).toBe(alert);
   const close = screen.getByRole("button", { name: "Close", exact: true });
-  pauseClose(close.element(), alert);
+  pauseClose(alert);
   await userEvent.click(close);
   const animation = readAnimation(alert);
   const completion = animation.finished.then(
@@ -188,7 +187,7 @@ it("keeps keyboard focus on Close through the exit and lets the owner focus its 
     throw new Error("Expected the mounted Alert");
   }
   const close = screen.getByRole("button", { name: "Close", exact: true });
-  pauseClose(close.element(), alert);
+  pauseClose(alert);
   screen.getByRole("button", { name: "Survivor" }).element().focus();
   await userEvent.tab();
   await userEvent.keyboard(" ");
@@ -301,7 +300,7 @@ it("lets a Close during the entry continue from its live paint and notifies the 
   expect(opacity).toBeLessThan(0.8);
   expect(transform).not.toBe("none");
   const close = screen.getByRole("button", { name: "Close", exact: true });
-  pauseClose(close.element(), alert);
+  pauseClose(alert);
   close.element().focus();
   await userEvent.keyboard("{Enter}");
   expect(entry.playState).toBe("idle");
@@ -364,7 +363,7 @@ it("folds a scrolled flex stack's gap and margins without moving its scroll offs
   scroller.scrollTop = 16;
   const restingStyle = alert.getAttribute("style");
   const close = screen.getByRole("button", { name: "Close", exact: true });
-  pauseClose(close.element(), alert);
+  pauseClose(alert);
   close.element().focus();
   await userEvent.keyboard("{Enter}");
   // Activation reads layout only, so the owner's scroll offset stays where the user left it.
@@ -411,7 +410,7 @@ it("folds the trailing gap of a flex stack when the notice is its last item", as
     throw new Error("Expected the mounted notice");
   }
   const close = screen.getByRole("button", { name: "Close", exact: true });
-  pauseClose(close.element(), alert);
+  pauseClose(alert);
   close.element().focus();
   await userEvent.keyboard("{Enter}");
   readAnimation(alert).finish();

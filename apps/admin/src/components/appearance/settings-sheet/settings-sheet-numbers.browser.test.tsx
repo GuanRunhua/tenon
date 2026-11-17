@@ -41,12 +41,17 @@ it("coalesces rapid NumberField steps once and respects both radius bounds", asy
   const increment = page
     .getByRole("button", { name: "Increase Corner radius", exact: true })
     .element();
+  // The idle commit waits on the test clock, so a slow click cannot save before the last step.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   for (let index = 0; index < 3; index += 1) {
     await userEvent.click(increment);
   }
   expect(getAppearanceSnapshot().preferences.tokens.radius.basePx).toBe(24);
-  await expect.element(increment).toBeDisabled();
   expect(request).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(APPEARANCE_COMMIT_DELAY);
+  // A poll advances a fake clock, so the save is awaited on the real one.
+  vi.useRealTimers();
+  await expect.element(increment).toBeDisabled();
   await expect.poll(() => request).toHaveBeenCalledOnce();
   expect(requestPatch(request.mock.calls[0]?.[1])).toStrictEqual({
     tokens: { radius: { basePx: 24 } },
@@ -96,6 +101,9 @@ it("activates Auto on the first numeric edit and round-trips explicit values and
   expect(input.readOnly).toBe(true);
   // The Form control recipe's read-only fill would paint a block inside the stepper.
   expect(getComputedStyle(input).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  // The idle commit waits on the test clock, so a slow keystroke cannot save the partial "1",
+  // which previews the clamped minimum, before Enter commits 18.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   input.focus();
   await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
   await userEvent.keyboard("1");
@@ -106,6 +114,7 @@ it("activates Auto on the first numeric edit and round-trips explicit values and
   await userEvent.keyboard("18");
   input.focus();
   await userEvent.keyboard("{Enter}");
+  vi.useRealTimers();
   await expect.poll(() => getAppearanceSnapshot().isChanging).toBe(false);
   expect(patches.at(-1)).toStrictEqual({ tokens: { typography: { rootFontSizePx: 18 } } });
 
@@ -122,6 +131,8 @@ it("activates Auto on the first numeric edit and round-trips explicit values and
   if (!(width instanceof HTMLInputElement)) {
     throw new Error("Expected width input");
   }
+  // Likewise for the partial "2" before 240.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   width.focus();
   await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
   await userEvent.keyboard("2");
@@ -131,6 +142,7 @@ it("activates Auto on the first numeric edit and round-trips explicit values and
   await userEvent.keyboard("240");
   width.focus();
   await userEvent.keyboard("{Enter}");
+  vi.useRealTimers();
   await expect.poll(() => getAppearanceSnapshot().isChanging).toBe(false);
   expect(patches.at(-1)).toStrictEqual({ form: { labelWidth: 240 } });
 

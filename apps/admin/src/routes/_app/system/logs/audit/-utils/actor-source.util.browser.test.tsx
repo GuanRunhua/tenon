@@ -56,6 +56,7 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   client.clear();
 });
@@ -136,6 +137,9 @@ it("shares the canonical raw page and pending read with the mounted member, with
   unsubscribe();
 });
 it("never lends cached privileged options to the distinct anonymous source after a permission switch", async () => {
+  // The seeded page ages on the test clock, so a slow render or open cannot pass its staleTime and
+  // refetch it before the switch.
+  vi.useFakeTimers({ toFake: ["Date"] });
   const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ json: PAGE }));
   client.setQueryData(getUserListQueryOptions(INPUT).queryKey, PAGE);
   const screen = await render(<Members source={createActorSource(ANONYMOUS, [])} />);

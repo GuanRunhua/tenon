@@ -38,6 +38,7 @@
 - Give a public prop whose effect is layout or position, such as horizontal arrangement, sticky placement or truncation, one real-browser check of that effect, such as label and value sharing one line.
 - Test behavior by running the code rather than reading source or stylesheet text.
 - Wait for an observable condition, with a retrying assertion or a poll on one expectation, or advance a controlled clock. Sleeps and counted ticks depend on scheduling.
+- Pause a real animation synchronously, or control the clock, for any window an assertion depends on; a user event's delivery time has no upper bound.
 - When parameterized tests iterate a shared list, also assert its length so removing an item cannot silently remove a test case.
 
 ## Location: TypeScript

@@ -1275,10 +1275,15 @@ it("highlights a settled async search again when its text is typed away and back
   await userEvent.keyboard("{ArrowDown}");
   await expect.poll(() => activeText("Role")).toBe("Editor");
   // The edit hides the rows while it waits; typing back returns the settled rows at once, and
-  // their first row is highlighted again rather than left without a highlight.
+  // their first row is highlighted again rather than left without a highlight. The wait runs on
+  // the test clock, so a slow keystroke cannot end it.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   await userEvent.fill(combobox("Role"), "ix");
-  await expect.poll(optionTexts).toHaveLength(0);
+  await vi.advanceTimersByTimeAsync(299);
+  expect(optionTexts()).toHaveLength(0);
   await userEvent.fill(combobox("Role"), "i");
+  // A poll advances a fake clock, so the rows are awaited on the real one.
+  vi.useRealTimers();
   await expect.poll(optionTexts).toStrictEqual(["Administrator", "Editor", "Auditor"]);
   await expect.poll(() => activeText("Role")).toBe("Administrator");
   expect(roles.searches()).toStrictEqual(["", "i"]);
