@@ -111,6 +111,8 @@ export type {
   AuditReferences,
   AuditLog,
 } from "#/modules/audit-log/schemas/audit-log.schema.ts";
+export { sendTestEmailInputSchema } from "#/modules/email/schemas/send-test-email.schema.ts";
+export type { SendTestEmailInput } from "#/modules/email/schemas/send-test-email.schema.ts";
 export { setUserRolesInputSchema } from "#/modules/user/schemas/set-user-roles.schema.ts";
 export type { SetUserRolesInput } from "#/modules/user/schemas/set-user-roles.schema.ts";
 export {

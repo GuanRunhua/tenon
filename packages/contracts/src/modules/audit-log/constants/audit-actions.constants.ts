@@ -31,8 +31,9 @@ export const AUDIT_ACTIONS = [
   "user.addPasskey",
   "user.removePasskey",
   "user.sendWelcomeEmail",
+  "email.sendTest",
 ] as const;
-export const AUDIT_TARGET_TYPES = ["user", "role"] as const;
+export const AUDIT_TARGET_TYPES = ["user", "role", "email"] as const;
 export const AUDIT_OUTCOMES = ["success", "failure"] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

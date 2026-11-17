@@ -1,3 +1,9 @@
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { I18nextProvider } from "react-i18next";
 import { expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
@@ -50,9 +56,19 @@ async function renderSheet(message: EmailMessage) {
   await page.viewport(1280, 800);
   const i18n = createI18n();
   await i18n.loadNamespaces("email");
+  // The template version links to the template's page, so the Sheet renders inside a router.
+  const router = createRouter({
+    routeTree: createRootRoute({
+      component: () => (
+        <EmailMessageSheet message={message} open onOpenChange={() => {}} finalFocus={() => null} />
+      ),
+    }),
+    history: createMemoryHistory(),
+  });
+  await router.load();
   await render(
     <I18nextProvider i18n={i18n}>
-      <EmailMessageSheet message={message} open onOpenChange={() => {}} finalFocus={() => null} />
+      <RouterProvider router={router} />
     </I18nextProvider>,
   );
   await expect.element(page.getByRole("dialog")).toBeVisible();
@@ -81,6 +97,12 @@ it("shows the status, the send result and each delivery event with its time and 
     { label: "Template version", value: "01234567" },
     { label: "Language", value: "中文" },
   ]);
+  await expect
+    .element(sheet.getByRole("link", { name: "01234567" }))
+    .toHaveAttribute(
+      "href",
+      `/system/email-templates/user.welcome?version=${BOUNCED.templateContentHash}`,
+    );
   await expect.element(sheet).toMatchTextContent("Send statusSubmitted");
   // The timeline holds the Sheet's only list items: events oldest first.
   const events = sheet.getByRole("listitem").elements();

@@ -190,6 +190,33 @@ it("names role, unresolvable and not-created targets in the flow", async () => {
   expect(page.getByTitle(MISSING).element().textContent).toBe("…deadbeef");
 });
 
+it("names a test email's recipient as its target and lists its recipient and language", async () => {
+  const testSend: AuditLog = {
+    ...DISABLE,
+    action: "email.sendTest",
+    targetType: "email",
+    targetId: null,
+    target: null,
+    actorDeleted: false,
+    details: { recipient: "delivered@resend.dev", locale: "zh-CN" },
+  };
+  for (const log of [testSend, { ...testSend, outcome: "failure" as const }]) {
+    await cleanup();
+    await render(
+      <I18nextProvider i18n={await createCatalog("en")}>
+        <AuditLogSheet log={log} open onOpenChange={() => {}} finalFocus={() => null} />
+      </I18nextProvider>,
+    );
+    await expect.element(page.getByRole("dialog")).toBeVisible();
+    const sheet = page.getByRole("dialog").element();
+    expect(readFlow(sheet)[2]?.lines).toStrictEqual(["delivered@resend.dev", "Email"]);
+    expect(sheet.textContent).not.toContain("Not created");
+    await expect
+      .element(page.getByRole("dialog"))
+      .toMatchTextContent("ChangesRecipientdelivered@resend.devLanguage中文");
+  }
+});
+
 it("marks a failed action in the flow and states the reason directly under it", async () => {
   await render(
     <I18nextProvider i18n={await createCatalog("en")}>

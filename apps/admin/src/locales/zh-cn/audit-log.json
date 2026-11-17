@@ -38,7 +38,9 @@
     "affectedUserAgent": "被退出的设备",
     "twoFactorCleared": "已清除两步验证",
     "passkeyName": "通行密钥",
-    "passkeysRemoved": "删除的通行密钥数"
+    "passkeysRemoved": "删除的通行密钥数",
+    "recipient": "收件人",
+    "locale": "语言"
   },
   "actions": {
     "user": {
@@ -73,11 +75,15 @@
       "restore": "恢复角色",
       "addMembers": "添加成员",
       "removeMember": "移除成员"
+    },
+    "email": {
+      "sendTest": "发送测试邮件"
     }
   },
   "targetTypes": {
     "user": "用户",
-    "role": "角色"
+    "role": "角色",
+    "email": "邮件"
   },
   "outcomes": {
     "success": "成功",
@@ -128,6 +134,7 @@
   "groups": {
     "security": "登录与安全",
     "user": "用户管理",
-    "role": "角色管理"
+    "role": "角色管理",
+    "email": "邮件"
   }
 }

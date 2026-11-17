@@ -18,7 +18,7 @@ Export `DATABASE_URL` in the calling shell before running `pnpm check` at the ro
 | --- | --- |
 | Keyed `user.create`, sequential and parallel duplicates | Equal ACKs, one user, one committed record and one success audit. Reuse across `user.create` and `user.setRoles` succeeds with separate procedure-scoped records. |
 | Same key, different validated input | `IDEMPOTENCY_KEY_REUSED` / 422, no mutation or rejection audit. Inputs that decode to the same value share the fingerprint. |
-| Missing required / malformed key | `BAD_REQUEST` / 400 with `Idempotency-Key` issue path. An optional unkeyed `user.update` still works. Contract tests assert exactly the four required procedures. |
+| Missing required / malformed key | `BAD_REQUEST` / 400 with `Idempotency-Key` issue path. An optional unkeyed `user.update` still works. Contract tests assert exactly the five required procedures. |
 | Business rejection or transaction failure | No retained claim; the next attempt executes again. Rejection audits retain their ordinary semantics. |
 | Keyed `user.disable` replay | Original ACK without a second mutation, state-conflict rejection or audit. |
 | Account snapshot replay after an intervening change | Current complete account returned for locale/preferences/Profile; no stale patch or rename reapplied. |
@@ -26,7 +26,7 @@ Export `DATABASE_URL` in the calling shell before running `pnpm check` at the ro
 | Router composition | Every implemented leaf has the middleware after its schemas; invalid replay output fails output validation; session and access execute once per request. |
 | Worker runtime | A keyed write and replay through the real Miniflare bundle exercise Web Crypto HMAC and the same database result. |
 
-Shared fixtures supply keys only for the four required procedures; optional-key cases pass them explicitly. Existing business-concurrency checks in the [module documents](modules/) describe independent operations (distinct keys, or optional unkeyed calls), not duplicate delivery with one key. Keep concurrent first-password fixtures unkeyed: keyed calls can encounter the accepted actor-row deadlock, whose lock-mode trade-off is documented in the ADR. Admin checks live with [write keys](../admin/write-keys.md#required-tests) and [form submission](../admin/contracts/form-submission.md#6-tests-required).
+Shared fixtures supply keys only for the five required procedures; optional-key cases pass them explicitly. Existing business-concurrency checks in the [module documents](modules/) describe independent operations (distinct keys, or optional unkeyed calls), not duplicate delivery with one key. Keep concurrent first-password fixtures unkeyed: keyed calls can encounter the accepted actor-row deadlock, whose lock-mode trade-off is documented in the ADR. Admin checks live with [write keys](../admin/write-keys.md#required-tests) and [form submission](../admin/contracts/form-submission.md#6-tests-required).
 
 ## Edit versions
 
@@ -101,7 +101,7 @@ Every new or changed procedure requires integration tests through oRPC against r
 | [password.util.test.ts](../../apps/api/src/infra/auth/utils/password.util.test.ts) | Only one of two concurrent first-password completions succeeds; transactional credential creation/reset, real login and rollback |
 | [logger.factory.test.ts](../../apps/api/src/infra/log/logger.factory.test.ts) | Single-line JSON, child context, `trace_id` from context or child binding, level filtering, error serialization and harmless sink failure |
 | [email-sender.factory.test.ts](../../apps/api/src/infra/email/email-sender.factory.test.ts) | One JSON log line per message with the log provider; no provider when unset |
-| [orpc.router.test.ts](../../apps/api/src/modules/orpc.router.test.ts) | Thirty-four paths, eleven user handlers, seven role handlers, the one audit-log handler, the one email handler and their access values. Hidden contracts can appear without handlers: check both. Review still verifies metadata is declared once |
+| [orpc.router.test.ts](../../apps/api/src/modules/orpc.router.test.ts) | Thirty-eight paths, eleven user handlers, seven role handlers, the one audit-log handler, the five email handlers and their access values. Hidden contracts can appear without handlers: check both. Review still verifies metadata is declared once |
 | [auth-error.util.test.ts](../../apps/api/src/infra/auth/utils/auth-error.util.test.ts) | Real Auth/app response baseline, synchronous callback ownership, original error/cause identity, concurrent request isolation, preconverted responses and initialization/onRequest failures |
 | [auth.factory.test.ts](../../apps/api/src/infra/auth/auth.factory.test.ts) | Physical schema, database-generated IDs and real rate-limit timestamp comparisons, updates and resets; the sign-in outcome per account state, the sign-in rate limit, protected account-state fields and password reset with and without a provider |
 | [super-admin.seed.test.ts](../../apps/api/src/infra/auth/seeds/super-admin.seed.test.ts) and [the seed entry test](../../apps/api/src/seed-super-admin.test.ts) | Seed creation and each refusal without changes; the command's exit codes and messages, each in its own database |

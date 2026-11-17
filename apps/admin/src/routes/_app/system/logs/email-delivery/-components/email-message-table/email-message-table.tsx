@@ -14,12 +14,12 @@ import { TenonValue } from "#/components/tenon/tenon-value/tenon-value.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { useStableRowActionCallback } from "#/routes/_app/-hooks/use-stable-row-action-callback.ts";
 import type { emailMessageTableConfig } from "#/routes/_app/-instances/email-message-table-config.instance.ts";
-import { DeletedMarker } from "#/routes/_app/system/logs/-components/deleted-marker/deleted-marker.tsx";
 import {
   EMAIL_LOCALE_LABELS,
-  EMAIL_MESSAGE_STATUS_OPTIONS,
   EMAIL_TEMPLATE_OPTIONS,
-} from "#/routes/_app/system/logs/email-delivery/-constants/email-message-options.constants.ts";
+} from "#/routes/_app/system/-constants/email-options.constants.ts";
+import { DeletedMarker } from "#/routes/_app/system/logs/-components/deleted-marker/deleted-marker.tsx";
+import { EMAIL_MESSAGE_STATUS_OPTIONS } from "#/routes/_app/system/logs/email-delivery/-constants/email-message-options.constants.ts";
 import { emailMessageSearchConfig } from "@tenon/contracts";
 import type { EmailMessage } from "@tenon/contracts";
 

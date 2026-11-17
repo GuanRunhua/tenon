@@ -203,6 +203,7 @@ export function AuditLogTable({ table, actions, scope, onOpen }: AuditLogTablePr
             { label: t("groups.security"), values: AUDIT_ACTION_GROUPS.security },
             { label: t("groups.user"), values: AUDIT_ACTION_GROUPS.user },
             { label: t("groups.role"), values: AUDIT_ACTION_GROUPS.role },
+            { label: t("groups.email"), values: AUDIT_ACTION_GROUPS.email },
           ],
         },
         targetType: { allLabel: t("labels.allTargetTypes") },

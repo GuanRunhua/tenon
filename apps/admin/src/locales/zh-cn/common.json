@@ -254,11 +254,12 @@
     "passkeyFailed": "无法使用此通行密钥登录。请重试，或使用密码登录。",
     "passkeyChallengeExpired": "通行密钥请求已过期，请重试。",
     "emailOutcomeUnconfirmed": "邮件可能还没有发出，请稍后再试。",
+    "emailUnavailable": "未配置邮件服务。",
     "emailDelivery": {
       "transient": "邮件未能发送，请稍后重试。",
       "rate-limited": "发送过于频繁，请稍后重试。",
       "quota": "邮件未发送，发送额度已用完，请联系运维人员恢复发送。",
-      "rejected": "邮件服务拒绝了这封邮件，请联系运维人员检查。"
+      "rejected": "邮件服务拒绝了这封邮件，常见原因是发件域名未验证或收件地址无效，请联系运维人员检查。"
     }
   },
   "validation": {
@@ -314,6 +315,8 @@
     "logs": "日志",
     "auditLogs": "操作日志",
     "emailDeliveryLog": "邮件投递日志",
+    "emailTemplates": "邮件模板",
+    "emailTemplate": "邮件模板详情",
     "more": "更多",
     "submenu": "子菜单",
     "pinSubmenu": "钉住子菜单",

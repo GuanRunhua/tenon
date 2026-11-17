@@ -12,6 +12,7 @@ import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
+import { EMAIL_LOCALE_LABELS } from "#/routes/_app/system/-constants/email-options.constants.ts";
 import { DeletedMarker } from "#/routes/_app/system/logs/-components/deleted-marker/deleted-marker.tsx";
 import { diffJson } from "#/routes/_app/system/logs/audit/-utils/json-diff.util.ts";
 import type { JsonDiffEntry } from "#/routes/_app/system/logs/audit/-utils/json-diff.util.ts";
@@ -44,6 +45,8 @@ const KNOWN_FIELDS = {
     permissions: { kind: "permissions", label: "fields.role.permissions" },
     deleted: { kind: "boolean", label: "fields.role.deleted" },
   },
+  // A test send changes no field; its recipient and language are extras.
+  email: {},
 } as const satisfies Record<AuditTargetType, Record<string, KnownField>>;
 
 type AuditChangeListProps = { log: AuditLog };
@@ -381,6 +384,21 @@ export function AuditChangeList({ log }: AuditChangeListProps) {
       key: "passwordResetEmailRequested",
       label: t("extras.passwordResetEmailRequested"),
       render: () => renderScalar(log.details.passwordResetEmailRequested, "boolean"),
+    });
+  }
+  if (log.details.recipient !== undefined) {
+    items.push({
+      key: "recipient",
+      label: t("extras.recipient"),
+      render: () => log.details.recipient,
+    });
+  }
+  const { locale } = log.details;
+  if (locale !== undefined) {
+    items.push({
+      key: "locale",
+      label: t("extras.locale"),
+      render: () => t(EMAIL_LOCALE_LABELS[locale]),
     });
   }
   if (!items.length) {

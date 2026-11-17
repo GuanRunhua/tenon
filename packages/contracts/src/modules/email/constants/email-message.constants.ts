@@ -4,6 +4,7 @@ export const EMAIL_TEMPLATE_KEYS = [
   "auth.two-factor-code",
   "user.welcome",
   "user.password-reset",
+  "email.test",
 ] as const;
 // Tenon's own names for a provider's delivery events, so the store and the display share one set.
 export const EMAIL_EVENT_TYPES = [

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { listDateTimeSchema } from "#/common/schemas/list-date.schema.ts";
+import { localeSchema } from "#/common/schemas/locale.schema.ts";
 import {
   AUDIT_ACTIONS,
   AUDIT_OUTCOMES,
@@ -27,6 +28,8 @@ export const auditDetailsSchema = z.strictObject({
   affectedUserAgent: z.string().nullable().optional(),
   passkeyName: z.string().optional(),
   passkeysRemoved: z.int().min(0).optional(),
+  recipient: z.string().optional(),
+  locale: localeSchema.optional(),
 });
 // Targets carry current names, resolved when read; deleted rows remain named and marked.
 export const auditTargetSchema = z.discriminatedUnion("type", [

@@ -13,7 +13,7 @@ it("declares occurrence, enum and actor filters with actor keywords and newest-f
   expect(auditLogSearchConfig.filters).toStrictEqual({
     occurredAt: { type: "dateTime" },
     action: { type: "enum", values: AUDIT_ACTIONS },
-    targetType: { type: "enum", values: ["user", "role"] },
+    targetType: { type: "enum", values: ["user", "role", "email"] },
     outcome: { type: "enum", values: ["success", "failure"] },
     actorId: { type: "reference", nullable: true },
   });

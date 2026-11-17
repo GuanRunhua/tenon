@@ -20,6 +20,7 @@ const ERROR_KEYS = {
   [TENON_ERRORS.EDIT_CONFLICT.code]: "common:errors.editConflict",
   [TENON_ERRORS.EMAIL_DELIVERY_FAILED.code]: "common:errors.generic",
   [TENON_ERRORS.EMAIL_OUTCOME_UNCONFIRMED.code]: "common:errors.emailOutcomeUnconfirmed",
+  [TENON_ERRORS.EMAIL_UNAVAILABLE.code]: "common:errors.emailUnavailable",
   [TENON_ERRORS.ACCOUNT_DISABLED.code]: "common:errors.accountDisabled",
   [TENON_ERRORS.PASSWORD_SETUP_REQUIRED.code]: "common:errors.passwordSetupRequired",
   [TENON_ERRORS.INVALID_EMAIL_OR_PASSWORD.code]: "common:errors.invalidCredentials",

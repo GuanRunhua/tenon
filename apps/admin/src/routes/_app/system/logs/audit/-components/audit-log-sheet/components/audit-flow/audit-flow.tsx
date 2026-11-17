@@ -1,4 +1,4 @@
-import { RiShieldUserLine, RiUserLine } from "@remixicon/react";
+import { RiMailLine, RiShieldUserLine, RiUserLine } from "@remixicon/react";
 import type { RemixiconComponentType } from "@remixicon/react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -20,6 +20,7 @@ type AuditFlowProps = { log: AuditLog };
 const TARGET_ICONS = {
   user: RiUserLine,
   role: RiShieldUserLine,
+  email: RiMailLine,
 } satisfies Record<AuditTargetType, RemixiconComponentType>;
 const FailedIcon = AUDIT_OUTCOME_OPTIONS.failure.icon;
 const NAME_LINE = "flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 font-medium";
@@ -37,7 +38,15 @@ export function AuditFlow({ log }: AuditFlowProps) {
   const { target } = log;
   let targetTitle: ReactNode;
   let targetDetail: ReactNode;
-  if (target) {
+  if (log.targetType === "email") {
+    // A test email has no stored target; its recipient names it.
+    targetTitle = (
+      <div className={cn(NAME_LINE, isFailure && "font-normal")}>
+        <span className="min-w-0 wrap-break-word">{log.details.recipient}</span>
+      </div>
+    );
+    targetDetail = type;
+  } else if (target) {
     const name = target.type === "role" ? localize(target.name) : target.name;
     targetTitle = (
       <div className={cn(NAME_LINE, isFailure && "font-normal")}>

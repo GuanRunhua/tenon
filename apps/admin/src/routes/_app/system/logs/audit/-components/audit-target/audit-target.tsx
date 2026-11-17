@@ -32,7 +32,14 @@ export function AuditTarget({ log }: AuditTargetProps) {
     );
   }
   let content;
-  if (target) {
+  if (log.targetType === "email") {
+    // A test email has no stored target; its recipient names it.
+    content = (
+      <span className="truncate" title={log.details.recipient}>
+        {log.details.recipient}
+      </span>
+    );
+  } else if (target) {
     const name = target.type === "role" ? localize(target.name) : target.name;
     const identity = target.type === "role" ? target.key : target.email;
     content = (

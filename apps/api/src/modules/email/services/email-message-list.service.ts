@@ -16,9 +16,10 @@ const EMAIL_MESSAGE_LIST = createListQuery(emailMessageSearchConfig, emailMessag
 }));
 
 // What a reader sees: the latest delivery event by the event's own time; without one, the send
-// status, where a record still sending after a minute has lost its outcome. The status filter and
-// each row's value share this one expression, so a row always matches the filter that found it.
-function getEmailMessageStatus(table: typeof emailMessages) {
+// status, where a record still sending after a minute has lost its outcome. The status filter,
+// each row's value and the template version counts share this one expression, so a row always
+// matches the filter that found it and the counts match the delivery log.
+export function getEmailMessageStatus(table: typeof emailMessages) {
   const latestEvent = new QueryBuilder()
     .select({ type: emailEvents.type })
     .from(emailEvents)

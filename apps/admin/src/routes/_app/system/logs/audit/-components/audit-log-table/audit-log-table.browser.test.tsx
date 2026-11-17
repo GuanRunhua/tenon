@@ -362,7 +362,23 @@ it("names an unresolved target as missing and an unlisted target condition by a 
   await expect.element(page.getByTitle(unlisted)).toHaveTextContent("…feedface");
 });
 
-it("lists each log page under Logs in System after Roles only for accounts that may read it", () => {
+it("names a test email's recipient as its target", async () => {
+  const testSend: AuditLog = {
+    ...DISABLE,
+    id: "019a17e4-3c4b-7000-8000-000000000025",
+    action: "email.sendTest",
+    targetType: "email",
+    targetId: null,
+    target: null,
+    actorDeleted: false,
+    details: { recipient: "delivered@resend.dev", locale: "en" },
+  };
+  await renderPage({ items: [...PAGE.items, testSend] });
+  const row = findRow("Send test email");
+  expect(cellTexts(row)).toContain("Email·delivered@resend.dev");
+});
+
+it("lists each log page under Logs in System after Roles, then Email templates, only for accounts that may read them", () => {
   const routes = Object.values(getRouter().routesById);
   const systemItems = (permissions: readonly Permission[]) =>
     buildNavigation(routes, defineAbilityFor(permissions))
@@ -375,11 +391,14 @@ it("lists each log page under Logs in System after Roles only for accounts that 
     logs,
   ]);
   expect(systemItems(["auditLog.read"])).toStrictEqual([logs]);
+  const emailTemplates = { to: "/system/email-templates", children: [] };
   expect(systemItems(["email.read"])).toStrictEqual([
     { to: "/system/logs", children: ["/system/logs/email-delivery/"] },
+    emailTemplates,
   ]);
   expect(systemItems(["auditLog.read", "email.read"])).toStrictEqual([
     { to: "/system/logs", children: ["/system/logs/audit/", "/system/logs/email-delivery/"] },
+    emailTemplates,
   ]);
   expect(systemItems(["user.read", "role.read"])).toStrictEqual([
     { to: "/system/users/", children: [] },
@@ -410,14 +429,15 @@ it("offers and applies anonymous-only Actor selection without a user-list reques
   expect(requests.some(({ path }) => path.endsWith("/user/list"))).toBe(false);
 });
 
-it("groups every action choice by Sign-in & security, User management and Role management", async () => {
+it("groups every action choice by Sign-in & security, User management, Role management and Email", async () => {
   await renderPage();
   await userEvent.click(page.getByRole("button", { name: /^Filter Action/ }));
   const menu = page.getByRole("menu");
   await expect.element(menu).toMatchTextContent("Sign-in & security");
   await expect.element(menu).toMatchTextContent("User management");
   await expect.element(menu).toMatchTextContent("Role management");
-  expect(menu.getByRole("menuitemcheckbox").elements()).toHaveLength(29);
+  await expect.element(menu).toMatchTextContent("Send test email");
+  expect(menu.getByRole("menuitemcheckbox").elements()).toHaveLength(30);
   await expect.element(menu).toMatchTextContent("Send welcome email");
   await expect.element(menu).toMatchTextContent("Enable two-factor authentication");
   await expect.element(menu).toMatchTextContent("Disable two-factor authentication");

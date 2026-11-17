@@ -14,7 +14,7 @@ TanStack Start SPA consuming shared contracts. The root [AGENTS.md](../../AGENTS
 
 Routes, navigation, breadcrumbs or file placement: read [application structure](../../docs/admin/structure.md).
 
-Users, Roles, operation-log or email delivery-log pages: read [system routes](../../docs/admin/system-routes.md).
+Users, Roles, operation-log, email delivery-log or email template pages: read [system routes](../../docs/admin/system-routes.md).
 
 The `/demo/table` and `/demo/insights` Demo pages: read [Demo routes](../../docs/admin/demo-routes.md).
 

@@ -7,7 +7,8 @@ import { EMAIL_COLORS } from "#/constants/email-brand.constants.ts";
 import type { Locale } from "@tenon/contracts/schemas";
 
 // Owns every style so templates declare only copy and content; the intro doubles as the
-// inbox preview text, which otherwise repeats the subject.
+// inbox preview text, which otherwise repeats the subject. A template without an action passes
+// no children.
 export function EmailLayout({
   locale,
   assetBaseUrl,
@@ -21,7 +22,7 @@ export function EmailLayout({
   subject: string;
   intro: string;
   notice: string;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <Html lang={locale}>

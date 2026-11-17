@@ -171,6 +171,46 @@ export type {
   ListEmailMessagesInput,
   ListEmailMessagesOutput,
 } from "./modules/email/factories/email-message-search.factory.ts";
+export {
+  emailTemplateStatusSchema,
+  emailProviderKindSchema,
+  emailTemplateSchema,
+} from "./modules/email/schemas/email-template.schema.ts";
+export type {
+  EmailTemplateStatus,
+  EmailProviderKind,
+  EmailTemplate,
+} from "./modules/email/schemas/email-template.schema.ts";
+export {
+  getEmailTemplateInputSchema,
+  getEmailTemplateOutputSchema,
+  emailTemplateVersionSchema,
+  emailTemplateVersionCountsSchema,
+} from "./modules/email/schemas/get-email-template.schema.ts";
+export type {
+  GetEmailTemplateInput,
+  GetEmailTemplateOutput,
+  EmailTemplateVersion,
+  EmailTemplateVersionCounts,
+} from "./modules/email/schemas/get-email-template.schema.ts";
+export {
+  getEmailTemplateContentInputSchema,
+  getEmailTemplateContentOutputSchema,
+} from "./modules/email/schemas/get-email-template-content.schema.ts";
+export type {
+  GetEmailTemplateContentInput,
+  GetEmailTemplateContentOutput,
+} from "./modules/email/schemas/get-email-template-content.schema.ts";
+export {
+  sendTestEmailInputSchema,
+  sendTestEmailOutputSchema,
+} from "./modules/email/schemas/send-test-email.schema.ts";
+export type { SendTestEmailInput } from "./modules/email/schemas/send-test-email.schema.ts";
+export { emailTemplateSearchConfig } from "./modules/email/factories/email-template-search.factory.ts";
+export type {
+  ListEmailTemplatesInput,
+  ListEmailTemplatesOutput,
+} from "./modules/email/factories/email-template-search.factory.ts";
 export { setUserRolesInputSchema } from "#/modules/user/schemas/set-user-roles.schema.ts";
 export type { SetUserRolesInput } from "#/modules/user/schemas/set-user-roles.schema.ts";
 export {

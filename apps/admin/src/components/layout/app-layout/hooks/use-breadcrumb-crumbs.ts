@@ -5,11 +5,12 @@ import { findNavItem } from "#/lib/utils/navigation.util.ts";
 import { useNavigation } from "./use-navigation.ts";
 
 // The breadcrumb's crumbs: the matched routes that declare a `staticData.title`, from the outermost
-// to the page. Before the page, a crumb whose menu item has visible sub-items is a menu parent,
-// which has no page of its own; any other crumb links to its page.
+// to the page. A layout and its index page share one address, so they make one crumb: the page's,
+// under the layout's menu item. Before the page, a crumb whose menu item has visible sub-items is a
+// menu parent, which has no page of its own; any other crumb links to its page.
 export function useBreadcrumbCrumbs() {
   const sections = useNavigation();
-  const matches = useMatches({
+  const titled = useMatches({
     select: (entries) =>
       entries.flatMap(({ id, routeId, pathname, staticData }) =>
         staticData.title
@@ -17,6 +18,16 @@ export function useBreadcrumbCrumbs() {
           : [],
       ),
   });
+  const matches = titled.reduce<typeof titled>((crumbs, match) => {
+    const previous = crumbs.at(-1);
+    // An index route's pathname ends with a slash.
+    if (previous?.pathname === match.pathname.replace(/\/$/, "")) {
+      crumbs.splice(-1, 1, { ...match, nav: match.nav ?? previous.nav });
+    } else {
+      crumbs.push(match);
+    }
+    return crumbs;
+  }, []);
   return matches.map((match, index) => {
     const isPage = index === matches.length - 1;
     const menuItem = isPage ? undefined : findNavItem(sections, match.routeId);

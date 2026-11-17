@@ -16,15 +16,21 @@ const definitions = await Promise.all(
         localeSchema.options.toSorted().map(async (locale) => {
           // These placeholders cover every template variable; the render test fails when one is missing.
           const html = await render(
-            createElement<{ locale: Locale; assetBaseUrl: string; url: string; code: string }>(
-              definition.component,
-              {
-                locale,
-                assetBaseUrl: "{{assetBaseUrl}}",
-                url: "{{url}}",
-                code: "{{code}}",
-              },
-            ),
+            createElement<{
+              locale: Locale;
+              assetBaseUrl: string;
+              url: string;
+              code: string;
+              sentAt: string;
+              senderName: string;
+            }>(definition.component, {
+              locale,
+              assetBaseUrl: "{{assetBaseUrl}}",
+              url: "{{url}}",
+              code: "{{code}}",
+              sentAt: "{{sentAt}}",
+              senderName: "{{senderName}}",
+            }),
           );
           return [
             locale,

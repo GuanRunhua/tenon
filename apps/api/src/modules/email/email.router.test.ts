@@ -99,17 +99,32 @@ async function addEvent(emailMessageId: string, values: Partial<typeof emailEven
   });
 }
 
-const OPERATIONS = ["listMessages"] as const;
-it("admits only delivery-log readers and super administrators", async () => {
+const OPERATIONS = [
+  "listMessages",
+  "listTemplates",
+  "getTemplate",
+  "getTemplateContent",
+  "sendTestEmail",
+] as const;
+// Valid input for each procedure, so a refusal can only come from access.
+const INPUTS: Record<(typeof OPERATIONS)[number], unknown> = {
+  listMessages: { pagination: "cursor" },
+  listTemplates: {},
+  getTemplate: { templateKey: "user.welcome" },
+  getTemplateContent: { templateKey: "user.welcome", contentHash: "unknown", locale: "en" },
+  sendTestEmail: { recipient: "delivered@example.test", locale: "en" },
+};
+it("admits delivery-log readers to the reads and only super administrators to a test send", async () => {
   expect([...OPERATIONS].sort()).toStrictEqual(Object.keys(orpcContract.email).sort());
   const refusals = [
-    [undefined, "UNAUTHORIZED", 401],
-    [cookies.otherReader, "FORBIDDEN", 403],
+    [undefined, "UNAUTHORIZED", 401, OPERATIONS],
+    [cookies.otherReader, "FORBIDDEN", 403, OPERATIONS],
+    [cookies.reader, "FORBIDDEN", 403, ["sendTestEmail"]],
   ] as const;
-  expect(refusals).toHaveLength(2);
-  for (const [cookie, code, status] of refusals) {
-    for (const operation of OPERATIONS) {
-      const response = await raw(operation, { pagination: "cursor" }, cookie);
+  expect(refusals).toHaveLength(3);
+  for (const [cookie, code, status, operations] of refusals) {
+    for (const operation of operations) {
+      const response = await raw(operation, INPUTS[operation], cookie);
       expect(response.status).toBe(status);
       expect(await response.json()).toMatchObject({ json: { code, data: { tenon: { code } } } });
     }
@@ -120,6 +135,9 @@ it("admits only delivery-log readers and super administrators", async () => {
     expect(await response.json()).toMatchObject({
       json: { items: expect.any(Array), pagination: { pageSize: 1 } },
     });
+    const templates = await raw("listTemplates", {}, cookie);
+    expect(templates.status).toBe(200);
+    expect(await templates.json()).toMatchObject({ json: { provider: null } });
   }
 });
 

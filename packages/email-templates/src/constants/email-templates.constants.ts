@@ -18,4 +18,8 @@ export const emailTemplates = {
     variables: emailTemplateVariablesSchemas["user.password-reset"],
     ...emailTemplateData["user.password-reset"],
   },
+  "email.test": {
+    variables: emailTemplateVariablesSchemas["email.test"],
+    ...emailTemplateData["email.test"],
+  },
 } as const;

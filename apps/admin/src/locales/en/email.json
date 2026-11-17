@@ -33,6 +33,9 @@
     "user": {
       "welcome": "Welcome",
       "password-reset": "Password reset (by administrator)"
+    },
+    "email": {
+      "test": "Test email"
     }
   },
   "sendStatuses": {
@@ -70,5 +73,67 @@
     "commitHash": "Commit",
     "idempotencyKey": "Idempotency key",
     "close": "Close details"
+  },
+  "templatePages": {
+    "title": "Email templates",
+    "description": "Every email Tenon sends and its versions. Previews show sample links and codes; the values actually sent are never stored.",
+    "fields": {
+      "template": "Template",
+      "currentVersion": "Current version",
+      "versionCount": "Versions",
+      "lastSentAt": "Last sent",
+      "details": "Details"
+    },
+    "view": "View",
+    "noTemplates": "No email templates",
+    "markers": {
+      "current": "Current",
+      "unregistered": "Unregistered",
+      "retired": "Retired"
+    },
+    "sendTest": "Send test email",
+    "providerMissing": "Email provider not configured (EMAIL_PROVIDER)",
+    "detail": {
+      "currentVersion": "Current version {{hash}}",
+      "versionCount_one": "{{count}} version",
+      "versionCount_other": "{{count}} versions",
+      "lastSentAt": "Last sent {{time}}",
+      "neverSent": "Never sent",
+      "viewInLog": "View in delivery log",
+      "versions": "Versions",
+      "registeredAt": "Registered {{time}}",
+      "notRegistered": "Not registered yet",
+      "commit": "commit {{commit}}",
+      "counts": {
+        "sent": "Sent",
+        "delivered": "Delivered",
+        "bouncedOrComplained": "Bounced or spam",
+        "failed": "Failed"
+      },
+      "countsNote": "Counts cover all sends, by the delivery log's status.",
+      "content": "Content",
+      "subject": "Subject",
+      "language": "Language",
+      "format": "Format",
+      "preview": "Preview",
+      "plainText": "Plain text",
+      "previewTitle": "Email preview",
+      "olderVersion": "This is an older version, {{hash}}. Emails are now sent with the current version, {{current}}.",
+      "sampleValues": "Links and codes show sample values; the values actually sent are never stored."
+    },
+    "testEmail": {
+      "title": "Send test email",
+      "description": "Sends an email without links to confirm that Tenon can send through the current configuration.",
+      "recipient": "Recipient",
+      "recipientHint": "Your address by default. A Resend test address such as delivered@resend.dev also works.",
+      "locale": "Language",
+      "submit": "Send",
+      "viewInLog": "View in delivery log",
+      "submitted": "Test email submitted",
+      "submittedDescription": "Its delivery result appears in the delivery log within a few seconds.",
+      "logged": "Test email written to the API log",
+      "loggedDescription": "The log provider is configured, so the email was not delivered.",
+      "viewRecord": "View delivery record"
+    }
   }
 }

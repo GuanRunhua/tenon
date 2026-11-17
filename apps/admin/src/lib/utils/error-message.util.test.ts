@@ -91,8 +91,9 @@ it.each([
   },
   {
     kind: "rejected",
-    english: "The email provider refused this message; ask an operator to check it.",
-    chinese: "邮件服务拒绝了这封邮件，请联系运维人员检查。",
+    english:
+      "The email provider refused this message, often because the sender domain is not verified or the recipient address is invalid; ask an operator to check it.",
+    chinese: "邮件服务拒绝了这封邮件，常见原因是发件域名未验证或收件地址无效，请联系运维人员检查。",
   },
 ] as const)(
   "translates email delivery failure $kind in both languages",

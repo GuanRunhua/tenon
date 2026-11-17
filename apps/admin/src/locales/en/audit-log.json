@@ -38,7 +38,9 @@
     "affectedUserAgent": "Signed-out device",
     "twoFactorCleared": "Two-factor authentication cleared",
     "passkeyName": "Passkey",
-    "passkeysRemoved": "Passkeys removed"
+    "passkeysRemoved": "Passkeys removed",
+    "recipient": "Recipient",
+    "locale": "Language"
   },
   "actions": {
     "user": {
@@ -73,11 +75,15 @@
       "restore": "Restore role",
       "addMembers": "Add members",
       "removeMember": "Remove member"
+    },
+    "email": {
+      "sendTest": "Send test email"
     }
   },
   "targetTypes": {
     "user": "User",
-    "role": "Role"
+    "role": "Role",
+    "email": "Email"
   },
   "outcomes": {
     "success": "Succeeded",
@@ -128,6 +134,7 @@
   "groups": {
     "security": "Sign-in & security",
     "user": "User management",
-    "role": "Role management"
+    "role": "Role management",
+    "email": "Email"
   }
 }

@@ -15,7 +15,19 @@ const KEYS = [
   "auth.two-factor-code",
   "user.welcome",
   "user.password-reset",
+  "email.test",
 ] as const;
+// The variables each template shows in its HTML and plain text.
+const VARIABLE_NAMES: Record<
+  (typeof KEYS)[number],
+  readonly ("code" | "url" | "sentAt" | "senderName")[]
+> = {
+  "auth.password-reset": ["url"],
+  "auth.two-factor-code": ["code"],
+  "user.welcome": ["url"],
+  "user.password-reset": ["url"],
+  "email.test": ["sentAt", "senderName"],
+};
 
 it("uses bounded group.name keys for every registered template", () => {
   Object.keys(emailTemplates).forEach((key) => {
@@ -30,15 +42,21 @@ for (const key of KEYS) {
       const variables = {
         code: "012345",
         url: `https://example.com/reset-password?token=${"x".repeat(512)}&callbackURL=%2Fsign-in&label="Tenon's account"`,
+        sentAt: "2026-11-17 09:30 UTC",
+        senderName: `Ada "O'Brien" <Ops> & Co`,
       };
       const input = { ...variables, locale, assetBaseUrl: "https://example.com" };
       const output = renderEmail(key, input);
       const definition = emailTemplateDefinitions[key];
       const html = await render(
-        createElement<{ locale: Locale; assetBaseUrl: string; url: string; code: string }>(
-          definition.component,
-          input,
-        ),
+        createElement<{
+          locale: Locale;
+          assetBaseUrl: string;
+          url: string;
+          code: string;
+          sentAt: string;
+          senderName: string;
+        }>(definition.component, input),
       );
       expect(output).toStrictEqual({
         subject: definition.copy[locale].subject,
@@ -49,16 +67,18 @@ for (const key of KEYS) {
       expect(output.html).toMatch(new RegExp(`<body[^>]*lang="${locale}"`));
       expect(output.html).not.toMatch(/\{\{\w+\}\}/);
       expect(output.text).not.toMatch(/\{\{\w+\}\}/);
-      const textValue = key === "auth.two-factor-code" ? variables.code : variables.url;
-      const htmlValue =
-        key === "auth.two-factor-code"
-          ? variables.code
-          : variables.url
-              .replaceAll("&", "&amp;")
-              .replaceAll('"', "&quot;")
-              .replaceAll("'", "&#x27;");
-      expect(output.html).toContain(htmlValue);
-      expect(output.text).toContain(textValue);
+      for (const name of VARIABLE_NAMES[key]) {
+        const value = variables[name];
+        expect(output.html).toContain(
+          value
+            .replaceAll("&", "&amp;")
+            .replaceAll('"', "&quot;")
+            .replaceAll("'", "&#x27;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;"),
+        );
+        expect(output.text).toContain(value);
+      }
     });
   }
 }

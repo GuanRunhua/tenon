@@ -79,6 +79,12 @@ export const TENON_ERRORS = {
     kind: "conflict",
     message: "The email outcome is not confirmed yet.",
   },
+  EMAIL_UNAVAILABLE: {
+    code: "EMAIL_UNAVAILABLE",
+    codeNumber: 11005,
+    kind: "conflict",
+    message: "Email delivery is not configured.",
+  },
   INVALID_EMAIL_OR_PASSWORD: {
     code: "INVALID_EMAIL_OR_PASSWORD",
     codeNumber: 12001,

@@ -17,7 +17,7 @@ it("exports the cursor-only audit-log list for API and Admin consumers", () => {
   expect(contracts.orpcContract.auditLog.list["~orpc"].inputSchemas).toStrictEqual([
     contracts.auditLogSearchConfig.cursorInput,
   ]);
-  expect(contracts.AUDIT_TARGET_TYPES).toStrictEqual(["user", "role"]);
+  expect(contracts.AUDIT_TARGET_TYPES).toStrictEqual(["user", "role", "email"]);
 });
 
 it("exports the cursor-only email delivery log for API and Admin consumers", () => {

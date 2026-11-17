@@ -254,11 +254,12 @@
     "passkeyFailed": "Couldn't sign in with this passkey. Try again, or sign in with your password.",
     "passkeyChallengeExpired": "The passkey request has expired. Try again.",
     "emailOutcomeUnconfirmed": "The email may not have been sent yet. Try again in a moment.",
+    "emailUnavailable": "Email delivery is not configured.",
     "emailDelivery": {
       "transient": "The email could not be sent; try again later.",
       "rate-limited": "Too many emails are being sent; try again later.",
       "quota": "Email was not sent because the sending quota is used up; ask an operator to restore sending.",
-      "rejected": "The email provider refused this message; ask an operator to check it."
+      "rejected": "The email provider refused this message, often because the sender domain is not verified or the recipient address is invalid; ask an operator to check it."
     }
   },
   "validation": {
@@ -314,6 +315,8 @@
     "logs": "Logs",
     "auditLogs": "Operation log",
     "emailDeliveryLog": "Email delivery log",
+    "emailTemplates": "Email templates",
+    "emailTemplate": "Email template",
     "more": "More",
     "submenu": "Submenu",
     "pinSubmenu": "Pin submenu",

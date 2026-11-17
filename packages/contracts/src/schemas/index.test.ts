@@ -77,6 +77,7 @@ it("exports form schemas and constants without loading @orpc/contract", async ()
       "listSecurityActivityInputSchema",
       "listSecurityActivityOutputSchema",
       "securityActivitySchema",
+      "sendTestEmailInputSchema",
       "localizedTextSchema",
       "localizedTextPatchSchema",
       "passwordSchema",

@@ -66,9 +66,13 @@ export function createRpcClient(
       url: "/api/rpc",
       origin: TEST_ORIGIN,
       headers: (_options, path) => ({
-        ...(["user.create", "user.resetPassword", "user.sendWelcomeEmail", "role.create"].includes(
-          path.join("."),
-        ) && {
+        ...([
+          "user.create",
+          "user.resetPassword",
+          "user.sendWelcomeEmail",
+          "role.create",
+          "email.sendTestEmail",
+        ].includes(path.join(".")) && {
           "idempotency-key": crypto.randomUUID(),
         }),
         ...Object.fromEntries(new Headers(headers)),

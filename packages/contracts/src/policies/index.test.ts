@@ -31,5 +31,9 @@ it("exports module policies and permissions without loading a transport runtime"
   });
   expect(policies.EMAIL_POLICIES).toStrictEqual({
     listMessages: { authorization: permissions.PERMISSION.EMAIL.READ },
+    listTemplates: { authorization: permissions.PERMISSION.EMAIL.READ },
+    getTemplate: { authorization: permissions.PERMISSION.EMAIL.READ },
+    getTemplateContent: { authorization: permissions.PERMISSION.EMAIL.READ },
+    sendTestEmail: { authorization: permissions.AUTHORIZATION.SUPER_ADMIN },
   });
 });

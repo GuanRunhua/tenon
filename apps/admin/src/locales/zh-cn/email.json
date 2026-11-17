@@ -33,6 +33,9 @@
     "user": {
       "welcome": "欢迎邮件",
       "password-reset": "密码重置（管理员发起）"
+    },
+    "email": {
+      "test": "测试邮件"
     }
   },
   "sendStatuses": {
@@ -70,5 +73,67 @@
     "commitHash": "代码提交",
     "idempotencyKey": "幂等键",
     "close": "关闭详情"
+  },
+  "templatePages": {
+    "title": "邮件模板",
+    "description": "Tenon 发出的每种邮件和它的历史版本。预览里的链接和验证码是示例值，实际发出的值从不保存。",
+    "fields": {
+      "template": "模板",
+      "currentVersion": "当前版本",
+      "versionCount": "版本数",
+      "lastSentAt": "最近发送",
+      "details": "详情"
+    },
+    "view": "查看",
+    "noTemplates": "没有邮件模板",
+    "markers": {
+      "current": "当前",
+      "unregistered": "未登记",
+      "retired": "已停用"
+    },
+    "sendTest": "发送测试邮件",
+    "providerMissing": "未配置邮件服务（EMAIL_PROVIDER）",
+    "detail": {
+      "currentVersion": "当前版本 {{hash}}",
+      "versionCount_one": "{{count}} 个版本",
+      "versionCount_other": "{{count}} 个版本",
+      "lastSentAt": "最近发送 {{time}}",
+      "neverSent": "从未发送",
+      "viewInLog": "在投递日志中查看",
+      "versions": "版本",
+      "registeredAt": "登记于 {{time}}",
+      "notRegistered": "尚未登记",
+      "commit": "commit {{commit}}",
+      "counts": {
+        "sent": "发送",
+        "delivered": "送达",
+        "bouncedOrComplained": "退信/垃圾邮件",
+        "failed": "失败"
+      },
+      "countsNote": "统计范围：全部历史。状态算法与投递日志相同。",
+      "content": "内容",
+      "subject": "标题",
+      "language": "语言",
+      "format": "格式",
+      "preview": "预览",
+      "plainText": "纯文本",
+      "previewTitle": "邮件预览",
+      "olderVersion": "这是历史版本 {{hash}}。现在发送使用当前版本 {{current}}。",
+      "sampleValues": "链接和验证码显示为示例值；实际发出的值不保存。"
+    },
+    "testEmail": {
+      "title": "发送测试邮件",
+      "description": "发送一封不含链接的测试邮件，确认 Tenon 能通过当前配置发出邮件。",
+      "recipient": "收件人",
+      "recipientHint": "默认是你的邮箱。也可以改成 delivered@resend.dev 等 Resend 测试地址。",
+      "locale": "语言",
+      "submit": "发送",
+      "viewInLog": "在投递日志中查看",
+      "submitted": "测试邮件已提交",
+      "submittedDescription": "送达结果几秒后出现在投递日志里。",
+      "logged": "测试邮件已写入 API 日志",
+      "loggedDescription": "当前配置为 log，邮件没有真正发出。",
+      "viewRecord": "查看投递记录"
+    }
   }
 }

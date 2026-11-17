@@ -5,6 +5,7 @@ import AuthPasswordReset, {
 import AuthTwoFactorCode, {
   authTwoFactorCodeCopy,
 } from "#/templates/auth/two-factor-code.template.tsx";
+import EmailTest, { emailTestCopy } from "#/templates/email/test.template.tsx";
 import UserPasswordReset, {
   userPasswordResetCopy,
 } from "#/templates/user/password-reset.template.tsx";
@@ -30,5 +31,10 @@ export const emailTemplateDefinitions = {
     component: UserPasswordReset,
     variables: emailTemplateVariablesSchemas["user.password-reset"],
     copy: userPasswordResetCopy,
+  },
+  "email.test": {
+    component: EmailTest,
+    variables: emailTemplateVariablesSchemas["email.test"],
+    copy: emailTestCopy,
   },
 } as const;

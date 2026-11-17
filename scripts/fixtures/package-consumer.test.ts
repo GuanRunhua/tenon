@@ -818,7 +818,7 @@ assert.equal(
     .success,
   true,
 );
-assert.equal(schemas.AUDIT_ACTIONS.length, 29);
+assert.equal(schemas.AUDIT_ACTIONS.length, 30);
 type _AuditListMode = Assert<Equal<Inputs["auditLog"]["list"]["pagination"], "cursor">>;
 type _AuditTargetScope = Assert<Equal<Inputs["auditLog"]["list"]["targetId"], string | undefined>>;
 type _AuditListItems = Assert<Equal<Outputs["auditLog"]["list"]["items"][number], AuditLog>>;
@@ -854,7 +854,7 @@ type _EmailPolicyKey = Assert<
   Equal<typeof policies.EMAIL_POLICIES.listMessages.authorization, "email.read">
 >;
 
-assert.equal(contracts.AUDIT_ACTIONS.at(-1), "user.sendWelcomeEmail");
+assert.equal(contracts.AUDIT_ACTIONS.at(-1), "email.sendTest");
 assert.equal(schemas.SECURITY_ACTIVITY_ACTIONS.includes("user.addAuthenticator"), true);
 assert.equal(schemas.SECURITY_ACTIVITY_ACTIONS.includes("user.addPasskey"), true);
 assert.deepEqual(schemas.updateProfileInputSchema.parse({ name: " Member " }), { name: "Member" });
@@ -931,13 +931,18 @@ assert.match(packedResetEmail.text, /token=packed/);
 assert.deepEqual(Object.keys(email.emailTemplates).sort(), [
   "auth.password-reset",
   "auth.two-factor-code",
+  "email.test",
   "user.password-reset",
   "user.welcome",
 ]);
 type _EmailTemplateKeys = Assert<
   Equal<
     EmailTemplateKey,
-    "auth.password-reset" | "auth.two-factor-code" | "user.password-reset" | "user.welcome"
+    | "auth.password-reset"
+    | "auth.two-factor-code"
+    | "email.test"
+    | "user.password-reset"
+    | "user.welcome"
   >
 >;
 

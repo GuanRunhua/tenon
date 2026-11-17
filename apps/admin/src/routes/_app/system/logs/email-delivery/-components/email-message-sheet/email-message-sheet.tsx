@@ -1,4 +1,5 @@
 import { RiCloseLine } from "@remixicon/react";
+import { Link } from "@tanstack/react-router";
 import { useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -14,13 +15,15 @@ import {
   SheetDescription,
   SheetTitle,
 } from "#/components/ui/sheet.tsx";
+import {
+  EMAIL_LOCALE_LABELS,
+  EMAIL_TEMPLATE_OPTIONS,
+} from "#/routes/_app/system/-constants/email-options.constants.ts";
 import { DeletedMarker } from "#/routes/_app/system/logs/-components/deleted-marker/deleted-marker.tsx";
 import {
   EMAIL_FAILURE_KIND_OPTIONS,
-  EMAIL_LOCALE_LABELS,
   EMAIL_MESSAGE_STATUS_OPTIONS,
   EMAIL_SEND_STATUS_OPTIONS,
-  EMAIL_TEMPLATE_OPTIONS,
 } from "#/routes/_app/system/logs/email-delivery/-constants/email-message-options.constants.ts";
 import type { EmailMessage } from "@tenon/contracts";
 
@@ -75,7 +78,17 @@ export function EmailMessageSheet({
       key: "templateContentHash",
       label: t("sheet.version"),
       mono: true,
-      render: ({ templateContentHash }) => templateContentHash.slice(0, 8),
+      // The template's page shows this version's stored content.
+      render: ({ templateKey, templateContentHash }) => (
+        <Link
+          to="/system/email-templates/$templateKey"
+          params={{ templateKey }}
+          search={{ version: templateContentHash }}
+          className="inline-flex items-center font-medium text-tn-brand-solid underline-offset-4 hover:underline pointer-coarse:min-h-11"
+        >
+          {templateContentHash.slice(0, 8)}
+        </Link>
+      ),
     },
     {
       key: "locale",

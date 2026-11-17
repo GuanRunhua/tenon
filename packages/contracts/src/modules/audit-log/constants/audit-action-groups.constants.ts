@@ -37,6 +37,7 @@ export const AUDIT_ACTION_GROUPS = {
     "role.addMembers",
     "role.removeMember",
   ],
+  email: ["email.sendTest"],
 } as const satisfies Record<string, readonly AuditAction[]>;
 
 // Administrators' credential/access changes belong in the affected owner's history too.

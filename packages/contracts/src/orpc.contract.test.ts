@@ -29,7 +29,7 @@ it("composes the account, user, role, audit-log and email modules", () => {
   });
 });
 
-it("requires idempotency keys only for the four designated writes", () => {
+it("requires idempotency keys only for the five designated writes", () => {
   const requiredOperations = Object.entries(orpcContract).flatMap(([module, procedures]) =>
     Object.entries(procedures)
       .filter(([, procedure]) => getIdempotency(procedure) === "required")
@@ -37,6 +37,7 @@ it("requires idempotency keys only for the four designated writes", () => {
   );
 
   expect(requiredOperations.sort()).toStrictEqual([
+    "email.sendTestEmail",
     "role.create",
     "user.create",
     "user.resetPassword",
@@ -61,7 +62,7 @@ it("requires an edit version only for the three edit forms", () => {
   }
 });
 
-it("covers all thirty-four operations with valid module policies and only two setup exceptions", () => {
+it("covers all thirty-eight operations with valid module policies and only two setup exceptions", () => {
   const policyModules: Record<string, Record<string, AccessPolicy>> = {
     account: ACCOUNT_POLICIES,
     user: USER_POLICIES,
@@ -89,7 +90,7 @@ it("covers all thirty-four operations with valid module policies and only two se
       }
     }
   }
-  expect(operationCount).toBe(34);
+  expect(operationCount).toBe(38);
   expect(publicOperations).toStrictEqual(["account.signInOptions"]);
   expect(setupOperations).toStrictEqual(["account.me", "account.completePasswordSetup"]);
 });
