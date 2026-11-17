@@ -30,7 +30,7 @@ export function RowActionsMenu({ rowId, label, items }: RowActionsMenuProps) {
           variant="ghost"
           size="icon-sm"
           data-row-action-id={rowId}
-          className="size-8 pointer-coarse:size-11"
+          className="size-8"
         />
       }
     />

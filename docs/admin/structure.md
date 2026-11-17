@@ -48,7 +48,7 @@ The row's bottom padding equals the underline's overhang below the list: 0.5px w
 - **Frame:** one `100dvh` shell. Original retains the 56px Header, 12px Float gap and incumbent role corners; the selected finite recipe owns its gutters/materials. Saved Header 48–80px/4px, ordinary side 200–320px/8px expanded and 64–96px/8px collapsed, and independent subpanel 200–320px/8px exclude gutters. Defaults are 56/256/64/256px.
 - **Side menus:** an unfixed Header supplies the side menus' visible bottom until the Float gutter.
 - **Content surface:** canvas or panel, each with three tab styles. Auto keeps the per-style tab geometry; a custom 28–56px/2px applies to the tab body. Font/focus/coarse floors protect that body, while the strip includes its independent arrows and spacing. Drag overlays keep the body's real measured geometry and zero-safe joins.
-- **Header:** one row contains brand, applicable navigation/breadcrumb and utilities. The utility scrollport includes 4px inner clearance on every edge for the existing external focus boundary. Mobile row padding remains bounded.
+- **Header:** one row contains brand, applicable navigation/breadcrumb and utilities. On coarse pointers the utilities sit 8px apart, so their 44px touch targets meet without overlapping. The utility scrollport includes 4px inner clearance on every edge for the existing external focus boundary. Mobile row padding remains bounded.
 - **Footer:** project copy is literally `Tenon Built with love`, with an empty project-link list and no version. Hidden and fixed-off by default; saved minimum 32–96px/4px defaults to 48px. Natural wrapping can grow beyond 96px. Its text is 12px Quiet Grey on a 16px line (`caption`), centred, with brand links at least 32px tall (44px on coarse pointers). A fixed Footer is a panel strip with the Float radius on its lower corners.
 - **Content:** 24px padding on desktop, 16px on phones, on the canvas or in the content panel; content blocks such as tables use card surfaces with their own edge, so they stay distinct on either surface. [Page Container](#page-container) gives the page padding and bottom gap.
 
@@ -73,7 +73,7 @@ Behaviour: [Navigation and frame ownership](#navigation-and-frame-ownership).
 
 ### Account Menu
 
-A 32px circle with the name's first character in 14px/600 Ink on Mist, inside a 40px ghost trigger (44px on coarse pointers); there is no profile image source. The menu shows the name and email, then "My account" and "Sign out", in 36px items (44px on coarse pointers). Behaviour: [My account](my-account.md).
+A 32px circle with the name's first character in 14px/600 Ink on Mist, inside a 40px ghost trigger (a 44px touch target on coarse pointers); there is no profile image source. The menu shows the name and email, then "My account" and "Sign out", in 36px items (44px on coarse pointers). Behaviour: [My account](my-account.md).
 
 ### Page Container
 

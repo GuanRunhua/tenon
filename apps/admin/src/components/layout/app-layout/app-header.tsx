@@ -60,7 +60,10 @@ export function AppHeader() {
             <AppBreadcrumb />
           </div>
         )}
-        <div data-app-utilities="" className="ml-auto flex shrink-0 items-center gap-0.5">
+        <div
+          data-app-utilities=""
+          className="ml-auto flex shrink-0 items-center gap-0.5 pointer-coarse:gap-[calc(var(--spacing-tn-touch)-2.25rem)]"
+        >
           <NavigationSearch />
           {config.layout.isThemeSwitchVisible && <ThemeToggle />}
           {config.layout.isLanguageSwitchVisible && <LanguageSelector isCompact />}

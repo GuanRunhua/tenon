@@ -99,7 +99,7 @@ export function ThemeToggle() {
           variant="ghost"
           size="icon"
           aria-label={t("navigation.reload")}
-          className="size-9 pointer-coarse:size-11"
+          className="size-9"
           onClick={() => window.location.reload()}
         >
           <RiRefreshLine aria-hidden="true" />

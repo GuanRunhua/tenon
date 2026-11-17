@@ -90,10 +90,6 @@
   .tenon-form-tag-input [data-slot="tag-input-control"] {
     min-height: var(--spacing-tn-touch-fluid);
   }
-  .tenon-form-tag-input [data-slot="tag-chip"] > button {
-    min-width: var(--spacing-tn-touch-fluid);
-    min-height: var(--spacing-tn-touch-fluid);
-  }
 }
 @media (width < 768px) {
   .tenon-form-tag-input [data-slot="tag-input-control"] {

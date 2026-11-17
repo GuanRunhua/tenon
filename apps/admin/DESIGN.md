@@ -156,7 +156,7 @@ The approved identity uses five geometric SVG paths, a separate pixel-aligned op
 - Coherent neutral/material structure in both modes under each finite theme; conventional semantic defaults and non-colour status cues.
 - Generous frame radius with a soft guest-shell shadow on a neutral canvas; dark mode uses neutral dark shadows.
 - Signed in: light or dark panels floating on a grey canvas, each with a single soft shadow.
-- 14px body and 24px titles. Signed-in controls default to 32px and the guest form's to 40px; coarse pointers get at least 44px ([Control heights](#control-heights)).
+- 14px body and 24px titles. Signed-in controls default to 32px and the guest form's to 40px; coarse pointers get targets of at least 44px ([Control heights](#control-heights)).
 - Typeface follows the language: Geist for Latin, PingFang SC / Microsoft YaHei / Noto Sans SC for Simplified Chinese.
 
 ## Colors
@@ -256,13 +256,13 @@ Buttons, inputs and select triggers share one rule:
 | Signed-in pages | 28px (`h-7`) | 32px (`h-8`)  | 36px (`h-9`) |
 | Guest form      | —            | 40px (medium) | —            |
 
-On coarse pointers each reaches at least 44px (`pointer-coarse:h-11` or `min-h-11`; inside a form, the form's control height token). The signed-in sizes are shadcn's Button sizes (`sm`, default, `lg`), shadcn Input's 32px default and the Tenon Forms small/medium/large. In the frontmatter, `button-primary`, `button-ghost` and `input-field` describe the guest form's 40px submit, ghost and input controls, and `tenon-input-field` the signed-in 32px default. `menu-item` (36px) and `nav-item-active` (40px) are row heights, not control heights.
+On coarse pointers inputs and select triggers reach at least 44px (inside a form, the form's control height token, which form actions follow); Buttons keep these heights and take an invisible 44px target ([Touch floor](#touch-targets-and-indicators)). The signed-in sizes are shadcn's Button sizes (`sm`, default, `lg`), shadcn Input's 32px default and the Tenon Forms small/medium/large. In the frontmatter, `button-primary`, `button-ghost` and `input-field` describe the guest form's 40px submit, ghost and input controls, and `tenon-input-field` the signed-in 32px default. `menu-item` (36px) and `nav-item-active` (40px) are row heights, not control heights.
 
 Current deviations from this scale are in [forms](../../docs/admin/forms.md#control-heights).
 
 ### Touch targets and indicators
 
-- **Touch floor:** on coarse pointers every control and link reaches 44px (`pointer-coarse:` variants with the `tn-touch` and `tn-touch-fluid` spacing tokens: `--spacing-tn-touch` is `44px` and `--spacing-tn-touch-fluid` is `max(44px, 2.75rem)`). The floor is absolute: it holds at a custom 14px root and under every profile, and it also follows the stable `group/button` class where Base UI composition replaces `data-slot`. Home links, menu and Sidebar rows, role=option search and Select items keep it, and the Footer's links keep it under each profile's Footer sizing. Adjacent targets meet without overlapping.
+- **Touch floor:** on coarse pointers every control and link has a target of at least 44px (`pointer-coarse:` variants with the `tn-touch` and `tn-touch-fluid` spacing tokens: `--spacing-tn-touch` is `44px` and `--spacing-tn-touch-fluid` is `max(44px, 2.75rem)`). The floor is absolute: it holds at a custom 14px root and under every profile. Buttons keep the size they draw with a mouse: every Button carries the `touch-target` utility, an invisible coarse-pointer hit area that centres a 44px square on a smaller Button, so hover, open and pressed fills stay at the drawn size (D-833, D-837). A Button that is a row, tab or grid cell (page tabs, cascader rows, full-width disclosures, calendar days, time columns) and a Button inside an input keep a 44px box (D-843). Inputs, select triggers, home links, menu and Sidebar rows, role=option search and Select items grow to it, and the Footer's links keep it under each profile's Footer sizing. Targets do not overlap: shared components space small Buttons 44px apart on coarse pointers (header utilities, table toolbar, column settings rows, stacked dialog footers), and a small Button inside or beside a larger target, such as a column filter in its sort cell or a combobox trigger in its input, takes that slice.
 
 Indicator, Tabs and Badge sizes are in [generated UI primitives](../../docs/admin/ui-primitives.md#touch-targets-and-indicators).
 

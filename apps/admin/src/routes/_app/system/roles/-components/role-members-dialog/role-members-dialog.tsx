@@ -108,7 +108,7 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
         </FormPresentation>
         {canAddMembers && (
           <Button
-            className="h-10 pointer-coarse:h-11"
+            className="h-10"
             type="button"
             onClick={() => void actions.openWith(openAddRoleMembersDialog, { role })}
           >
@@ -124,7 +124,7 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
         />
         {query.isError && !query.isPaused && (
           <Button
-            className="h-10 pointer-coarse:h-11"
+            className="h-10"
             type="button"
             variant="outline"
             onClick={() => void query.refetch()}
@@ -160,7 +160,7 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
                   {canRemoveMembers && (
                     <td className="p-2">
                       <Button
-                        className="h-10 pointer-coarse:h-11"
+                        className="h-10"
                         type="button"
                         size="sm"
                         variant="ghost"
@@ -192,7 +192,7 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
               })}
             </span>
             <Button
-              className="h-10 pointer-coarse:h-11"
+              className="h-10"
               type="button"
               variant="outline"
               disabled={!pagination.hasPreviousPage}
@@ -201,7 +201,7 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
               {t("role:labels.previous")}
             </Button>
             <Button
-              className="h-10 pointer-coarse:h-11"
+              className="h-10"
               type="button"
               variant="outline"
               disabled={!pagination.hasNextPage}
@@ -212,12 +212,7 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
           </div>
         )}
         <DialogFooter>
-          <Button
-            className="h-10 pointer-coarse:h-11"
-            type="button"
-            variant="outline"
-            onClick={close}
-          >
+          <Button className="h-10" type="button" variant="outline" onClick={close}>
             {t("common:actions.close")}
           </Button>
         </DialogFooter>

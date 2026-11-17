@@ -24,7 +24,7 @@ export function TechnicalDetails({ message }: TechnicalDetailsProps) {
             <Button
               type="button"
               variant="ghost"
-              className="-mx-2 flex h-10 w-[calc(100%+1rem)] justify-between gap-2 px-2 aria-expanded:bg-transparent aria-expanded:hover:bg-muted dark:aria-expanded:hover:bg-muted/50 pointer-coarse:h-11"
+              className="-mx-2 flex h-10 w-[calc(100%+1rem)] justify-between gap-2 px-2 aria-expanded:bg-transparent aria-expanded:hover:bg-muted dark:aria-expanded:hover:bg-muted/50 pointer-coarse:min-h-tn-touch-fluid"
             />
           }
         >

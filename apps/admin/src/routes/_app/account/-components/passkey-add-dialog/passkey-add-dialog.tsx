@@ -187,16 +187,11 @@ export function PasskeyAddDialog() {
               <Button
                 type="button"
                 variant="outline"
-                className="pointer-coarse:h-11"
                 onClick={() => void createPasskey("cross-platform")}
               >
                 {t("passkeys.otherDevice")}
               </Button>
-              <Button
-                type="button"
-                className="pointer-coarse:h-11"
-                onClick={() => void requestClose()}
-              >
+              <Button type="button" onClick={() => void requestClose()}>
                 {t("common:actions.done")}
               </Button>
             </>
@@ -209,11 +204,7 @@ export function PasskeyAddDialog() {
         return (
           <>
             {cancel}
-            <Button
-              type="button"
-              className="pointer-coarse:h-11"
-              onClick={() => void createPasskey()}
-            >
+            <Button type="button" onClick={() => void createPasskey()}>
               {t("common:navigation.retry")}
             </Button>
           </>

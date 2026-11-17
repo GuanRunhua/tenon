@@ -69,7 +69,7 @@ export function CredentialSlip({ email, password, emailOutcome }: CredentialSlip
           value={text}
           label={t("credentials.details")}
           variant="default"
-          className="h-8 pointer-coarse:h-11"
+          className="h-8"
           fallbackContainer={fallbackSlot}
         >
           {t("credentials.copy")}

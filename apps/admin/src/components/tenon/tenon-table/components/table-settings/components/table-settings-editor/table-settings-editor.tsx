@@ -138,7 +138,7 @@ export function TableSettingsEditor({
                   type="button"
                   variant="ghost"
                   aria-pressed={draft.density === density}
-                  className="h-8 px-3 focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-tn-brand-selected aria-pressed:text-primary aria-pressed:inset-ring aria-pressed:inset-ring-tn-brand-selected-edge aria-pressed:hover:bg-tn-brand-selected aria-pressed:hover:text-primary dark:aria-pressed:hover:bg-tn-brand-selected dark:aria-pressed:hover:text-primary forced-colors:aria-pressed:outline-2 forced-colors:aria-pressed:-outline-offset-2 forced-colors:aria-pressed:outline-[Highlight] forced-colors:aria-pressed:outline-solid pointer-coarse:h-11"
+                  className="h-8 px-3 focus-visible:outline-2 focus-visible:outline-ring aria-pressed:bg-tn-brand-selected aria-pressed:text-primary aria-pressed:inset-ring aria-pressed:inset-ring-tn-brand-selected-edge aria-pressed:hover:bg-tn-brand-selected aria-pressed:hover:text-primary dark:aria-pressed:hover:bg-tn-brand-selected dark:aria-pressed:hover:text-primary forced-colors:aria-pressed:outline-2 forced-colors:aria-pressed:-outline-offset-2 forced-colors:aria-pressed:outline-[Highlight] forced-colors:aria-pressed:outline-solid"
                   onClick={() => setDraft((value) => ({ ...value, density }))}
                 >
                   {t(DENSITY_KEYS[density])}
@@ -213,7 +213,7 @@ export function TableSettingsEditor({
         <Button
           type="button"
           variant="ghost"
-          className="h-10 gap-2 focus-visible:outline-2 focus-visible:outline-ring sm:mr-auto pointer-coarse:h-11"
+          className="h-10 gap-2 focus-visible:outline-2 focus-visible:outline-ring sm:mr-auto"
           onClick={reset}
         >
           <RiRestartLine aria-hidden="true" />
@@ -222,14 +222,14 @@ export function TableSettingsEditor({
         <Button
           type="button"
           variant="outline"
-          className="h-10 focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:h-11"
+          className="h-10 focus-visible:outline-2 focus-visible:outline-ring"
           onClick={onClose}
         >
           {t("actions.cancel")}
         </Button>
         <Button
           type="button"
-          className="h-10 focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:h-11"
+          className="h-10 focus-visible:outline-2 focus-visible:outline-ring"
           disabled={!isValid || !hasChanges}
           onClick={() => {
             if (next) {

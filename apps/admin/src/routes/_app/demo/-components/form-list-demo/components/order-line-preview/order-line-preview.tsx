@@ -41,7 +41,7 @@ export function OrderLinePreview({
         "pointer-events-none absolute inset-x-0 top-0 z-10 items-start rounded-xl border bg-card shadow-lg",
       )}
     >
-      <span className="row-span-3 flex size-8 items-center justify-center text-muted-foreground @xl:row-span-1 pointer-coarse:size-11">
+      <span className="row-span-3 flex size-8 items-center justify-center text-muted-foreground @xl:row-span-1">
         <RiDraggable className="size-4" />
       </span>
       <form.Dependency names={[names.name, names.quantity, names.price]}>

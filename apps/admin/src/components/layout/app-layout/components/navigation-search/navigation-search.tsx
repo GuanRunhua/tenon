@@ -138,7 +138,7 @@ export function NavigationSearch() {
           type="button"
           variant="ghost"
           size="icon"
-          className="size-9 pointer-coarse:size-11"
+          className="size-9"
           aria-label={t("navigation.searchTitle")}
           aria-keyshortcuts="Meta+K Control+K"
           disabled={!isEligible}

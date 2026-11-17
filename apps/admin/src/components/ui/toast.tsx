@@ -101,7 +101,7 @@ function ToastAction({
     <ToastPrimitive.Action
       data-slot="toast-action"
       render={render}
-      className={cn("shrink-0 pointer-coarse:min-h-11", className)}
+      className={cn("shrink-0", className)}
       {...props}
     />
   );
@@ -119,10 +119,7 @@ function ToastClose({
       data-slot="toast-close"
       aria-label={t("toast.close")}
       render={render}
-      className={cn(
-        "relative shrink-0 text-muted-foreground hover:text-foreground pointer-coarse:size-11",
-        className,
-      )}
+      className={cn("relative shrink-0 text-muted-foreground hover:text-foreground", className)}
       {...props}
     >
       {children ?? <RiCloseLine aria-hidden="true" />}

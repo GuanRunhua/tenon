@@ -13,7 +13,7 @@ import { VALUE_TYPES } from "@tenon/contracts";
 
 import type { FilterOperator } from "../utils/query-builder-fields.util.ts";
 
-export const TABLE_TOOLBAR_ICON_CLASSES = "size-8 shrink-0 p-0 pointer-coarse:size-11";
+export const TABLE_TOOLBAR_ICON_CLASSES = "size-8 shrink-0 p-0";
 export const TABLE_ICON_FEEDBACK_CLASSES =
   "transition-colors duration-(--tn-duration-hover) motion-reduce:transition-none group-hover/button:group-not-disabled/button:group-not-aria-disabled/button:text-primary group-focus-visible/button:group-not-disabled/button:group-not-aria-disabled/button:text-primary";
 export const TENON_TABLE_FEATURES = tableFeatures({

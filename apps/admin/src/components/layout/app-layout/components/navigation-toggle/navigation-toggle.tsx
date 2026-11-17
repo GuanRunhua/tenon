@@ -18,7 +18,7 @@ export function NavigationToggle() {
       aria-expanded={isMobile ? openMobile : open}
       aria-keyshortcuts="Meta+B Control+B"
       data-nav-toggle=""
-      className="size-9 pointer-coarse:size-11"
+      className="size-9"
       onClick={toggleSidebar}
     >
       {isMobile ? (

@@ -2,6 +2,17 @@
 /* Preserve the original state selectors and specificity behind the project aliases. */
 @custom-variant icon-rail (&:is(:where(.group)[data-collapsible="icon"] *));
 @custom-variant current (&[aria-current="page"]);
+/* A coarse-pointer hit area of at least 44px, centred on an element smaller than that, without
+   growing its drawn box; the element needs a positioning context. */
+@utility touch-target {
+  @media (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      inset: min(0px, calc((100% - var(--spacing-tn-touch)) / 2));
+    }
+  }
+}
 
 @layer base {
   * {

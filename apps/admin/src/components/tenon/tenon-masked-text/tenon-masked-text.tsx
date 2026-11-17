@@ -113,7 +113,7 @@ export function TenonMaskedText({
         variant="ghost"
         size="icon-sm"
         // Negative margins keep the 20px text line, as the copy button does.
-        className="-my-1 pointer-coarse:-my-3"
+        className="-my-1"
         // The name alone states the action, so screen readers hear no pressed state beside it.
         aria-label={t(isRevealed ? "masked.hide" : "masked.show", { label })}
         // Stays focusable while loading, so keyboard and screen-reader users keep their place.

@@ -103,12 +103,12 @@
     --cascader-check-inline: max(var(--spacing-tn-touch), 2.5rem);
     --cascader-check-block: var(--spacing-tn-touch-fluid);
   }
+  /* Rows are their own 44px targets; a chip line holds its remove button's target, as tag input
+     chips do. */
+  .tenon-cascader-chip,
   .tenon-cascader-main,
-  .tenon-cascader-clear,
-  .tenon-cascader-chip > button,
   .tenon-cascader-node,
-  .tenon-cascader-result,
-  .tenon-cascader-overflow button {
+  .tenon-cascader-result {
     min-height: var(--spacing-tn-touch);
     min-width: var(--spacing-tn-touch);
   }

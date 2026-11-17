@@ -90,12 +90,10 @@
     row-gap: calc(var(--spacing-tn-touch-fluid) - 1.3125rem);
   }
   .tenon-form-field[data-slot="field"]
-    :is(
-      .tenon-form-select [data-slot="combobox-chip-remove"],
-      .tenon-form-select [data-slot="combobox-chips"] > [data-select-actions] > button,
-      [data-select-overflow]
-    ) {
-    position: relative;
+    .tenon-form-select
+    [data-slot="combobox-chips"]
+    > [data-select-actions]
+    > button {
     min-width: 0;
     min-height: 0;
   }

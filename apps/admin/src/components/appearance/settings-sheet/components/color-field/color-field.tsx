@@ -144,7 +144,9 @@ export function ColorField({
       error={isInvalid && !isOpen ? error : undefined}
       extra={
         colorKey === "info" ? (
-          <label className="ml-1.5 inline-flex items-center gap-1.5 text-xs text-muted-foreground pointer-coarse:min-h-tn-touch">
+          // On coarse pointers the 1.25rem info button's 44px target and the 1rem checkbox's target
+          // meet without overlapping: half of each target, less the two half drawings and the 0.25rem gap.
+          <label className="ml-1.5 inline-flex items-center gap-1.5 text-xs text-muted-foreground pointer-coarse:ml-[calc(var(--spacing-tn-touch)/2+var(--spacing-tn-touch-fluid)/2-1.375rem)] pointer-coarse:min-h-tn-touch">
             <Checkbox
               nativeButton
               render={<button type="button" aria-label={t("settings.isInfoFollowingPrimary")} />}

@@ -232,25 +232,30 @@ it("puts the icon and Close on the title's first line and weights the title by i
   expect(weight(alerts[3])).toBe("500");
 });
 
-it("centres the 44px coarse Close on the title's first line at every root size", async () => {
+it("centres the coarse Close and its 44px target on the title's first line at every root size", async () => {
   await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
   const rootSizes = [14, 16, 20];
   expect(rootSizes).toHaveLength(3);
   for (const rootFontSizePx of rootSizes) {
     const screen = await mount(
+      // The padding keeps the target, which overhangs the notice, inside the viewport.
       <TenonConfigProvider config={{ tokens: { typography: { rootFontSizePx } } }}>
-        <TenonAlert title="Coarse close" description="Details" onClose={() => {}} />
+        <div className="p-8">
+          <TenonAlert title="Coarse close" description="Details" onClose={() => {}} />
+        </div>
       </TenonConfigProvider>,
     );
     const title = screen.getByText("Coarse close", { exact: true }).element();
     const line =
       title.getBoundingClientRect().top + Number.parseFloat(getComputedStyle(title).lineHeight) / 2;
-    const close = screen
-      .getByRole("button", { name: "Close", exact: true })
-      .element()
-      .getBoundingClientRect();
-    expect(close.height).toBeGreaterThanOrEqual(44);
+    const button = screen.getByRole("button", { name: "Close", exact: true }).element();
+    const close = button.getBoundingClientRect();
+    // The icon-xs Button keeps its drawn size, which scales with the root.
+    expect(close.height).toBe(rootFontSizePx * 1.5);
+    const centre = close.left + close.width / 2;
     expect(Math.abs(close.top + close.height / 2 - line)).toBeLessThanOrEqual(1);
+    expect(document.elementFromPoint(centre, line - 20)).toBe(button);
+    expect(document.elementFromPoint(centre, line + 20)).toBe(button);
     await screen.unmount();
   }
 });
@@ -323,7 +328,7 @@ it("lets the owner restore focus after keyboard removal and leaves unrelated foc
   expect(screen.container.querySelector('[data-slot="alert"]')).toBeNull();
 });
 
-it("reserves a separate close column for 44px coarse targets and wraps long content and caller-sized actions", async () => {
+it("reserves a separate close column on coarse pointers and wraps long content and caller-sized actions", async () => {
   await page.viewport(320, 800);
   await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
   const screen = await mount(
@@ -354,13 +359,16 @@ it("reserves a separate close column for 44px coarse targets and wraps long cont
     .getByRole("button", { name: /A longer action/ })
     .element()
     .getBoundingClientRect();
-  expect(close.width).toBeGreaterThanOrEqual(44);
-  expect(close.height).toBeGreaterThanOrEqual(44);
+  // The icon-xs Close keeps its drawn size at the 14px root.
+  expect([close.width, close.height]).toStrictEqual([21, 21]);
   expect(title.right).toBeLessThanOrEqual(close.left);
   expect(action.top).toBeGreaterThan(title.bottom);
+  // The drawn content wraps inside the notice; only the invisible Close target may overhang it.
   const alert = screen.container.querySelector<HTMLElement>('[data-slot="alert"]');
-  expect(alert).not.toBeNull();
-  expect(alert?.scrollWidth).toBeLessThanOrEqual(alert?.clientWidth ?? 0);
+  const description = alert?.querySelector<HTMLElement>('[data-slot="alert-description"]');
+  expect(description?.scrollWidth).toBeLessThanOrEqual(description?.clientWidth ?? 0);
+  expect(action.right).toBeLessThanOrEqual(alert?.getBoundingClientRect().right ?? 0);
+  expect(close.right).toBeLessThanOrEqual(alert?.getBoundingClientRect().right ?? 0);
 });
 
 // Reads the boxes the placement tests compare, and the centre of the title's first line.
@@ -421,7 +429,7 @@ it("puts actions in the title row from a 30rem content width and below the text 
   expect(Math.abs(below.title.top - below.alert.top - 9)).toBeLessThanOrEqual(1);
 });
 
-it("centres a 44px coarse title-row action on the first line and wraps a long label inside 40%", async () => {
+it("keeps a coarse title-row action at 28px with a 44px target on the first line and wraps a long label inside 40%", async () => {
   await page.viewport(1024, 800);
   await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
   const screen = await mount(
@@ -460,9 +468,13 @@ it("centres a 44px coarse title-row action on the first line and wraps a long la
     throw new Error("Both alerts must render");
   }
   const { alert, action, firstLine } = measureActionLayout(short);
-  expect(action.height).toBe(44);
+  expect(action.height).toBe(28);
   expect(Math.abs(action.top + action.height / 2 - firstLine)).toBeLessThanOrEqual(1);
   expect(Math.abs(action.top - alert.top - 9)).toBeLessThanOrEqual(1);
+  const tryAgain = screen.getByRole("button", { name: "Try again" }).element();
+  const centre = action.left + action.width / 2;
+  expect(document.elementFromPoint(centre, firstLine - 20)).toBe(tryAgain);
+  expect(document.elementFromPoint(centre, firstLine + 20)).toBe(tryAgain);
 
   const wrapped = measureActionLayout(long);
   // The column holding the text and the action group.
@@ -471,5 +483,5 @@ it("centres a 44px coarse title-row action on the first line and wraps a long la
     ?.parentElement?.parentElement?.getBoundingClientRect();
   expect(wrapped.action.left).toBeGreaterThanOrEqual(wrapped.title.right);
   expect(wrapped.action.width).toBeLessThanOrEqual((content?.width ?? 0) * 0.4 + 1);
-  expect(wrapped.action.height).toBeGreaterThan(44);
+  expect(wrapped.action.height).toBeGreaterThan(28);
 });

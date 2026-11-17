@@ -2,13 +2,14 @@ import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 
-// Local edit (see docs/admin/ui-primitives.md): a button's height, minimum height and
-// minimum width read its own `--button-*` tokens, which also raise the shared coarse-pointer floor in
-// `styles.css`. A `data-form-action` button inside a form sets them from the field height, as Input
-// does, and a form accessory sets them itself; elsewhere they are unset and each size falls back
-// to its generated height.
+// Local edits (see docs/admin/ui-primitives.md): a button's height, minimum height and minimum
+// width read its own `--button-*` tokens. A `data-form-action` button inside a form sets them from
+// the field height, as Input does, and a form accessory sets them itself; elsewhere they are unset
+// and each size falls back to its generated height. On coarse pointers `touch-target` gives every
+// button a 44px hit area without growing it; `relative` positions that area, and a caller's
+// `absolute` or `static` replaces it.
 const buttonVariants = cva(
-  "group/button inline-flex min-h-(--button-min-height,auto) min-w-(--button-min-width,auto) shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 aria-invalid:focus-visible:ring-destructive/50 data-form-action:[--button-height:var(--form-control-box-height)] data-form-action:[--button-min-height:var(--form-control-min-height)] dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 dark:aria-invalid:focus-visible:ring-destructive/50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button touch-target relative inline-flex min-h-(--button-min-height,auto) min-w-(--button-min-width,auto) shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 aria-invalid:focus-visible:ring-destructive/50 data-form-action:[--button-height:var(--form-control-box-height)] data-form-action:[--button-min-height:var(--form-control-min-height)] dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 dark:aria-invalid:focus-visible:ring-destructive/50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {

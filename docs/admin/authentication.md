@@ -26,7 +26,7 @@
 - **Responsive guest frame:** below 1024px, outer padding becomes 24px and columns use 1:1.6. Below 768px, the Admin's mobile boundary, the panel is hidden, the neutral frame fills the viewport without a shadow, and the header shows the static identity beside the existing theme/language controls. The form starts 64px below the header (40px at 360px and below) to keep mobile entry near the top.
 - **Open guest form:** max 360px wide on desktop and 400px on mobile, without a card border, fill or shadow. Heading-to-content spacing is 32px; fields retain 20px gaps and an 8px label-to-input gap. Existing controls remain 40px tall. The recovery link sits beside the password label as its sibling, with the loading/touch height reserved; unavailable recovery retains the administrator instruction below the field.
 - **Passkey sign-in:** below the submit button, a lowercase "or" divider (hairlines at either side, 12px Quiet Grey text) and a full-width 40px outline "Sign in with passkey" button with a fingerprint icon. While its browser prompt waits, the passkey button shows a spinner with "Waiting for passkey…". [Passkeys](my-account.md#passkeys) owns when it shows and what it disables.
-- **Touch:** on coarse pointers every control and link reaches 44px height, including the forgot-password link and menu items.
+- **Touch:** on coarse pointers inputs, links and menu items reach 44px height, including the forgot-password link, and Buttons keep their drawn height with a 44px touch target.
 - **Future sign-in methods:** third-party sign-in buttons may join the passkey button below the "or" divider; remember-me is not implemented.
 
 ### Cards / Containers

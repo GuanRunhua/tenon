@@ -40,7 +40,7 @@ export function TableTools({
   return (
     <fieldset
       aria-label={t("table.tools.title")}
-      className="m-0 flex min-w-0 flex-wrap items-center gap-0 border-0 p-0"
+      className="m-0 flex min-w-0 flex-wrap items-center gap-0 border-0 p-0 pointer-coarse:gap-[calc(var(--spacing-tn-touch)-2rem)]"
     >
       {tools?.refresh !== false && (
         <Tooltip>

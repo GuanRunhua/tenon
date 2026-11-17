@@ -96,7 +96,7 @@ export function EmailMessageTable({ table, actions, onOpen }: EmailMessageTableP
               variant="link"
               data-row-action-id={row.original.id}
               aria-haspopup="dialog"
-              className="h-8 justify-start px-0 pointer-coarse:h-11"
+              className="h-8 justify-start px-0"
               onClick={(event) => handleOpen(row.original, event.currentTarget)}
             >
               {t("labels.viewDetails")}

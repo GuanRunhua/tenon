@@ -135,7 +135,7 @@ export function SettingsSheet() {
                   variant="ghost"
                   size="icon"
                   aria-label={t("settings.title")}
-                  className="size-9 pointer-coarse:size-11"
+                  className="size-9"
                 />
               }
             />
@@ -163,7 +163,7 @@ export function SettingsSheet() {
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-10 pointer-coarse:size-11"
+                className="size-10"
                 aria-label={t("settings.close")}
               />
             }
@@ -303,11 +303,9 @@ export function SettingsSheet() {
             <AlertDialogDescription>{t("settings.confirmResetNote")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="h-10 pointer-coarse:h-11">
-              {t("actions.cancel")}
-            </AlertDialogCancel>
+            <AlertDialogCancel className="h-10">{t("actions.cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              className="h-10 pointer-coarse:h-11"
+              className="h-10"
               disabled={isChanging || isReloadRequired}
               onClick={() => void resetAppearance()}
             >

@@ -131,7 +131,7 @@ export function KeywordSearch({
               type="button"
               variant="ghost"
               size="icon"
-              className="absolute top-0 right-0"
+              className="absolute top-0 right-0 h-full"
               aria-label={t("lists.clearSearch")}
               onClick={() => {
                 onDraftChange?.();

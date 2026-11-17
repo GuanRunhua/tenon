@@ -169,7 +169,7 @@ export function RoleFormDialog({
               <Button
                 type="button"
                 variant="link"
-                className="w-full sm:w-auto pointer-coarse:h-11"
+                className="w-full sm:w-auto"
                 disabled={pending}
                 onClick={() => void viewDeleted(deleted, requestClose)}
               >
@@ -193,7 +193,7 @@ export function RoleFormDialog({
             <Button
               type="button"
               variant="ghost"
-              className="h-10 w-full justify-between px-3 pointer-coarse:h-11"
+              className="h-10 w-full justify-between px-3 pointer-coarse:min-h-tn-touch-fluid"
             />
           }
           aria-label={t("permissionEditor.basics")}

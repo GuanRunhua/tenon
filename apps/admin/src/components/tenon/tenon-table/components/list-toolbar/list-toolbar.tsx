@@ -50,7 +50,7 @@ export function ListToolbar({
     <div data-slot="table-toolbar" className="flex shrink-0 flex-wrap items-center gap-3 px-4 py-2">
       <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2">
         {extra}
-        <div className="flex max-w-full min-w-0 flex-wrap items-center justify-end empty:hidden">
+        <div className="flex max-w-full min-w-0 flex-wrap items-center justify-end empty:hidden pointer-coarse:gap-[calc(var(--spacing-tn-touch)-2rem)]">
           {showSearch && (
             <KeywordSearch
               value={keyword}

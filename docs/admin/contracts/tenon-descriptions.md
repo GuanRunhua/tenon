@@ -4,7 +4,7 @@
 
 ## Library traps
 
-- 44px coarse-pointer copy or reveal buttons overflow 38px detail rows and overlap neighbours. Pad only those rows on coarse pointers (`pointer-coarse:has-[button]:py-3` in `tenon-descriptions.tsx`) and measure the hit boxes with touch emulation.
+- The 44px coarse-pointer touch targets of copy or reveal buttons overflow 38px detail rows and overlap neighbours. Pad only those rows on coarse pointers (`pointer-coarse:has-[button]:py-3` in `tenon-descriptions.tsx`) and measure the hit boxes with touch emulation.
 
 ## Visual design
 

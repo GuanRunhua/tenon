@@ -42,7 +42,7 @@ type SettingsColumnRowProps = {
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
 };
 const ICON_CLASSES =
-  "size-8 shrink-0 p-0 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid pointer-coarse:size-11";
+  "size-8 shrink-0 p-0 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid";
 const PIN_CLASSES = `${ICON_CLASSES} forced-colors:aria-pressed:outline-2 forced-colors:aria-pressed:-outline-offset-2 forced-colors:aria-pressed:outline-[Highlight] forced-colors:aria-pressed:outline-solid`;
 
 // A row keeps its checkbox independent from selection, grip and native accessible move/pin menu.
@@ -85,7 +85,7 @@ export function SettingsColumnRow({
       }}
       data-column-id={id}
       className={cn(
-        "group relative flex min-h-11 items-center gap-1 rounded-lg px-1",
+        "group relative flex min-h-11 items-center gap-1 rounded-lg px-1 pointer-coarse:min-h-tn-touch pointer-coarse:gap-3 pointer-coarse:px-1.5",
         selected === id
           ? // The edge shows only for an achromatic brand, whose fill differs from hover by lightness.
             "bg-tn-brand-selected inset-ring inset-ring-tn-brand-selected-edge hover:bg-tn-brand-selected forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight] forced-colors:outline-solid"
@@ -140,7 +140,7 @@ export function SettingsColumnRow({
           </span>
         )}
       </button>
-      <div className="flex shrink-0 items-center opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
+      <div className="flex shrink-0 items-center opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:gap-[calc(var(--spacing-tn-touch)-2rem)] pointer-coarse:opacity-100">
         <Tooltip disabled={!column.canPin}>
           <TooltipTrigger
             render={

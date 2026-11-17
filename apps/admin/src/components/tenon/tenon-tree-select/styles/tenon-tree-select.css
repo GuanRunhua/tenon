@@ -23,12 +23,6 @@
    overlapping. */
 @media (pointer: coarse) {
   .tenon-tree-select
-    :is([data-slot="tree-select-tag-remove"], [data-tree-select-clear], [data-select-overflow]) {
-    position: relative;
-    min-width: 0;
-    min-height: 0;
-  }
-  .tenon-tree-select
     :is(
       [data-slot="tree-select-tag-remove"],
       [data-tree-select-clear],

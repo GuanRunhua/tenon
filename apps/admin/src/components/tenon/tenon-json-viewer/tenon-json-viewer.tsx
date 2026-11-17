@@ -284,7 +284,8 @@ export function TenonJsonViewer({
 
   return (
     <div className="min-w-0 rounded-lg border bg-card">
-      <div className="flex min-h-9 items-center gap-1 border-b py-0.5 pr-1 pl-3 text-xs text-muted-foreground">
+      {/* On coarse pointers the row holds the copy button's 44px target, clear of Expand all. */}
+      <div className="flex min-h-9 items-center gap-1 border-b py-0.5 pr-1 pl-3 text-xs text-muted-foreground pointer-coarse:min-h-tn-touch pointer-coarse:gap-[calc((var(--spacing-tn-touch)-1.75rem)/2)] pointer-coarse:pr-2">
         <span className="mr-auto min-w-0 truncate">{summary}</span>
         {containers.length > 1 && (
           <Button

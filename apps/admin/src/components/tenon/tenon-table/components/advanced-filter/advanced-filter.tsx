@@ -116,9 +116,7 @@ export function AdvancedFilter<Config extends SearchConfig>({
     "--form-control-height": TENON_FORM_CONTROL_HEIGHTS[presentation.size],
   };
   const footerActionClassName =
-    mode === "normal"
-      ? "h-(--form-control-height) pointer-coarse:min-h-11"
-      : "h-10 pointer-coarse:h-11";
+    mode === "normal" ? "h-(--form-control-height) pointer-coarse:min-h-tn-touch" : "h-10";
   return (
     <section
       ref={ref}

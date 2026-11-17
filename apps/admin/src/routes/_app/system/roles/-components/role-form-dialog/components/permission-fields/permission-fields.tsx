@@ -347,7 +347,6 @@ export function PermissionFields({
                   <Button
                     type="button"
                     variant="outline"
-                    className="pointer-coarse:h-11"
                     aria-label={t(
                       isFiltered
                         ? "permissionEditor.selectResults"
@@ -362,7 +361,6 @@ export function PermissionFields({
                   <Button
                     type="button"
                     variant="ghost"
-                    className="pointer-coarse:h-11"
                     aria-label={t(
                       isFiltered ? "permissionEditor.readResults" : "permissionEditor.readModule",
                     )}
@@ -373,7 +371,6 @@ export function PermissionFields({
                   <Button
                     type="button"
                     variant="ghost"
-                    className="pointer-coarse:h-11"
                     aria-label={t(
                       isFiltered ? "permissionEditor.clearResults" : "permissionEditor.clearModule",
                     )}

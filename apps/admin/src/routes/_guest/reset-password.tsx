@@ -91,10 +91,7 @@ function ResetPasswordPage() {
               {isLinkInvalid ? t("common:errors.resetLinkInvalid") : undefined}
             </FormMessage>
             {isLinkInvalid ? (
-              <Link
-                to="/forgot-password"
-                className={cn(buttonVariants(), "h-10 w-full pointer-coarse:h-11")}
-              >
+              <Link to="/forgot-password" className={cn(buttonVariants(), "h-10 w-full")}>
                 {t("resetPassword.requestNewLink")}
               </Link>
             ) : (

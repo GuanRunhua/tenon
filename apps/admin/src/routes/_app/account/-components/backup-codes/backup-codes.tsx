@@ -45,17 +45,12 @@ export function BackupCodes({ codes }: BackupCodesProps) {
           value={text}
           label={t("twoFactor.backupCodes")}
           variant="default"
-          className="h-8 pointer-coarse:h-11"
+          className="h-8"
           fallbackContainer={fallbackSlot}
         >
           {t("twoFactor.copyCodes")}
         </TenonCopyButton>
-        <Button
-          type="button"
-          variant="outline"
-          className="pointer-coarse:h-11"
-          onClick={downloadCodes}
-        >
+        <Button type="button" variant="outline" onClick={downloadCodes}>
           {t("twoFactor.downloadCodes")}
         </Button>
       </div>

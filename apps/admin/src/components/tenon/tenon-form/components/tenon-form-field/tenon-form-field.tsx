@@ -511,7 +511,7 @@ function DescriptionPopup({
         openOnHover
         disabled={!available}
         aria-label={label}
-        className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:size-11"
+        className="touch-target relative inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <RiInformationLine className="size-4" aria-hidden="true" />
       </PopoverTrigger>

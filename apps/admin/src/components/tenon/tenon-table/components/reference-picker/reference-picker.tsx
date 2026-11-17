@@ -160,7 +160,7 @@ function ReferenceQueryPicker<FnData, QueryError, Data, Key extends QueryKey>({
           <Button
             type="button"
             variant="link"
-            className="mx-3 h-10 justify-start px-0 pointer-coarse:h-11"
+            className="mx-3 h-10 justify-start px-0"
             onClick={() => void result.refetch()}
           >
             {t("navigation.retry")}

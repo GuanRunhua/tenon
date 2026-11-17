@@ -310,11 +310,10 @@ it("retries a cancelled prompt without the password, then saves a changed name",
     .poll(() => document.body.textContent)
     .toContain("The browser prompt was cancelled or timed out.");
   expect(footerLabels()).toStrictEqual(["Cancel", "Try again"]);
-  // Business actions keep 44px on coarse pointers.
+  // Business actions keep their 32px drawn size on coarse pointers, with a 44px target.
   await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
-  await expect
-    .poll(() => button("Try again").getBoundingClientRect().height)
-    .toBeGreaterThanOrEqual(44);
+  await expect.poll(() => getComputedStyle(button("Try again"), "::after").height).toBe("44px");
+  expect(button("Try again").getBoundingClientRect().height).toBe(32);
   await userEvent.click(button("Try again"));
   await expect.poll(() => dialogTitle()).toBe("Passkey saved");
   expect(requestPaths(requests, "/api/auth/tenon/passkey/confirm-password")).toHaveLength(1);

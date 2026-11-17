@@ -205,6 +205,8 @@
   width: 2.5rem;
   height: 2.5rem;
   color: var(--muted-foreground);
+  /* Its coarse touch target takes the slice it shares with the neighbouring tab. */
+  z-index: 1;
 }
 /* A limit arrow stays focusable, so keyboard focus never drops to the page when it disables; only
    its icon dims, keeping the focus ring opaque. */
@@ -272,11 +274,9 @@
 }
 
 @media (pointer: coarse) {
-  .page-tabs,
-  .page-tab-arrow {
+  .page-tabs {
     height: var(--spacing-tn-touch-fluid);
   }
-  .page-tab-arrow,
   .page-tab-close,
   .page-tab-overlay-close {
     width: var(--spacing-tn-touch-fluid);

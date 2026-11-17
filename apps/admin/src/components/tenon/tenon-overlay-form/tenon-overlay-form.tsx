@@ -76,7 +76,7 @@ const PRESENTATION = {
     Footer: DialogFooter,
     // The Dialog footer brings its hairline, tint, padding and phone stacking.
     footer: "mx-0 mb-0 shrink-0 sm:mx-0 sm:mb-0 sm:items-center",
-    close: "absolute top-2 right-2 pointer-coarse:size-11",
+    close: "absolute top-2 right-2",
     closeSize: "icon-sm",
     closeIcon: undefined,
   },
@@ -93,15 +93,15 @@ const PRESENTATION = {
     body: "min-h-0 flex-1 overflow-y-auto p-5",
     Footer: SheetFooter,
     footer:
-      "mt-0 shrink-0 flex-col-reverse border-t bg-muted/50 px-5 py-3 sm:flex-row sm:items-center sm:justify-end",
-    close: "absolute top-2 right-2 size-10 pointer-coarse:size-11",
+      "mt-0 shrink-0 flex-col-reverse border-t bg-muted/50 px-5 py-3 max-sm:pointer-coarse:gap-[calc(var(--spacing-tn-touch)-2rem)] sm:flex-row sm:items-center sm:justify-end",
+    close: "absolute top-2 right-2 size-10",
     closeSize: "icon",
     closeIcon: "size-4.5",
   },
 } as const;
 // Footer actions keep the Button default, level with the fields; phones stack them full width,
 // primary first.
-const ACTION = "w-full pointer-coarse:h-11 sm:w-auto";
+const ACTION = "w-full sm:w-auto";
 // A shown message is its own focus target, with the ring on its box, 16px above the fields.
 const MESSAGE = "mb-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 // Page protection for the open overlay's input covers the targets that drop the overlay: a refresh,
@@ -598,14 +598,8 @@ export function TenonOverlayForm<Model, Kind extends TenonOverlayKind>(
           </AlertDialogHeader>
           <AlertDialogFooter>
             {/* Keep editing closes through the primitive, which returns focus where it was. */}
-            <AlertDialogCancel ref={keepEditing} className="pointer-coarse:h-11">
-              {t("actions.keepEditing")}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              className="pointer-coarse:h-11"
-              onClick={() => answer(true)}
-            >
+            <AlertDialogCancel ref={keepEditing}>{t("actions.keepEditing")}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => answer(true)}>
               {t("actions.discard")}
             </AlertDialogAction>
           </AlertDialogFooter>

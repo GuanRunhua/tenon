@@ -208,7 +208,7 @@ export function TenonDescriptions<TData extends object>({
             key={item.key}
             data-layout={configuredLayout}
             className={cn(
-              // A coarse pointer's 44px copy or reveal button fits within its own row.
+              // The 44px coarse target of a copy or reveal button fits within its own row.
               "grid min-w-0 border-t py-2 pointer-coarse:has-[button]:py-3",
               placed[index]?.isFirstRow && "border-t-0",
               isHorizontal ? "grid-cols-subgrid items-baseline" : "content-start gap-0.5",

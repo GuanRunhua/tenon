@@ -112,7 +112,7 @@ export function HeaderCell<Data extends { id: string }>({
     >
       <div
         className={cn(
-          "flex min-w-0 items-center gap-0 overflow-hidden",
+          "flex min-w-0 items-center gap-0 overflow-hidden pointer-coarse:min-h-tn-touch",
           presentation.align === "end" && "justify-end",
         )}
       >
@@ -125,7 +125,7 @@ export function HeaderCell<Data extends { id: string }>({
                     type="button"
                     variant="ghost"
                     className={cn(
-                      "static h-10 min-w-0 shrink cursor-pointer gap-1 rounded-none border-0 px-0 hover:bg-transparent dark:hover:bg-transparent pointer-coarse:h-11",
+                      "static h-10 min-w-0 shrink cursor-pointer gap-1 rounded-none border-0 px-0 hover:bg-transparent dark:hover:bg-transparent",
                       // Any active translation makes the stretched target shrink to the button itself.
                       "active:not-aria-[haspopup]:translate-none",
                       // Stretch the sort hit area across the cell; sibling filters and resize edges sit above it.

@@ -89,7 +89,7 @@ export function QuickFilter({
   const description = `${title}${selection ? `: ${selection}` : ""}${disabled ? `: ${t("lists.dirtyFilters")}` : ""}`;
   const Icon = active ? RiFilterFill : RiFilterLine;
   const buttonClasses = cn(
-    "relative z-10 size-8 shrink-0 cursor-pointer p-0 text-foreground hover:text-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-muted dark:aria-expanded:hover:bg-muted/50 pointer-coarse:size-11",
+    "relative z-10 size-8 shrink-0 cursor-pointer p-0 text-foreground hover:text-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-muted dark:aria-expanded:hover:bg-muted/50",
     active &&
       "forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight] forced-colors:outline-solid",
   );

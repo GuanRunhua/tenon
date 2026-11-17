@@ -82,7 +82,7 @@ function RolesPage() {
         actions: (
           <Can authorization={ROLE_POLICIES.create.authorization}>
             <Button
-              className="h-10 pointer-coarse:h-11"
+              className="h-10"
               type="button"
               onClick={() =>
                 void actions.openWith(openRoleFormDialog, { onViewDeleted: viewDeleted })

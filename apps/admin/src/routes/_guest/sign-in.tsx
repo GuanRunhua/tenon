@@ -291,7 +291,7 @@ function SignInPage() {
                       disabled={isLocked || isPending}
                       focusableWhenDisabled
                       aria-busy={passkeySignIn.isPending}
-                      className="h-10 w-full pointer-coarse:h-11"
+                      className="h-10 w-full"
                       onClick={() => void signInWithPasskey()}
                     >
                       {passkeySignIn.isPending ? (

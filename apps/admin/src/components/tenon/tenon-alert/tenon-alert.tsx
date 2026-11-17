@@ -153,9 +153,8 @@ export function TenonAlert({
       <div
         className={cn(
           "grid gap-x-2",
-          // A title-row action overhangs the 20px first line: by 4px at 28px, by 12px at the 44px
-          // coarse floor, which goes once Buttons keep their size on touch (D-833).
-          actions !== undefined && "@min-[30rem]/alert:pt-1 pointer-coarse:@min-[30rem]/alert:pt-3",
+          // A 28px title-row action overhangs the 20px first line by 4px.
+          actions !== undefined && "@min-[30rem]/alert:pt-1",
         )}
         style={{
           gridTemplateColumns: `${Icon ? "auto " : ""}minmax(0, 1fr)${onClose ? " auto" : ""}`,
@@ -199,7 +198,6 @@ export function TenonAlert({
               className={cn(
                 "mt-3 flex min-w-0 flex-wrap gap-2",
                 "@min-[30rem]/alert:-mt-1 @min-[30rem]/alert:max-w-2/5 @min-[30rem]/alert:shrink-0",
-                "pointer-coarse:@min-[30rem]/alert:-mt-3",
               )}
             >
               {actions}
@@ -207,8 +205,8 @@ export function TenonAlert({
           )}
         </div>
         {onClose && (
-          // A box one title line high centres the 24px target, or the absolute 44px coarse one,
-          // on the first line at every root size; the button overflows it instead of growing the row.
+          // A box one title line high centres the 24px button, and its 44px coarse target, on the
+          // first line at every root size; the button overflows it instead of growing the row.
           <div
             className={cn("col-start-2 flex h-5 items-center self-start", Icon && "col-start-3")}
           >

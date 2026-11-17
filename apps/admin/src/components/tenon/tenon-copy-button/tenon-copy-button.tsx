@@ -117,9 +117,9 @@ export function TenonCopyButton({
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  // Negative margins keep the 20px text line (the 44px coarse-pointer floor
-                  // included), so a copyable value shares its neighbours' baseline.
-                  className={cn("-my-1 pointer-coarse:-my-3", className)}
+                  // Negative margins keep the 20px text line, so a copyable value shares its
+                  // neighbours' baseline.
+                  className={cn("-my-1", className)}
                   aria-label={t(isCopied ? "copy.copiedLabel" : "copy.label", { label })}
                   onClick={() => void copy()}
                 />

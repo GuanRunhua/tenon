@@ -65,7 +65,7 @@ function LanguageControl({ isCompact = false, isLabelVisible = false }: Language
                       "border-(--form-control-border,transparent) bg-(--form-control-background,transparent) hover:bg-(--form-control-background,var(--muted)) aria-expanded:bg-(--form-control-background,var(--muted)) dark:hover:bg-(--form-control-background,color-mix(in_oklab,var(--muted)_50%,transparent))",
                       FORM_CONTROL_CLASS,
                     ]
-                  : "size-10 p-0 data-popup-open:bg-muted pointer-coarse:size-11",
+                  : "size-10 p-0 data-popup-open:bg-muted",
                 isCompact && "size-9",
               )}
             />
@@ -131,7 +131,7 @@ function LanguageControl({ isCompact = false, isLabelVisible = false }: Language
             <Button
               type="button"
               variant="outline"
-              className="mt-2 pointer-coarse:min-h-11"
+              className="mt-2"
               onClick={() => window.location.reload()}
             >
               {t("navigation.reload")}

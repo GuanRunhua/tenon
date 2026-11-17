@@ -160,7 +160,7 @@ export function PaginationBar(props: PaginationBarProps) {
               type="button"
               variant="outline"
               size="icon"
-              className="size-10 pointer-coarse:size-11"
+              className="size-10"
               aria-label={t(`lists.${action.key}`)}
               disabled={disabled || !action.canMove}
               onClick={action.move}

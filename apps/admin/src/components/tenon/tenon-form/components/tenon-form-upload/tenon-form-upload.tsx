@@ -66,7 +66,9 @@ const MEDIA_CLASS = "forced-colors:border forced-colors:border-[CanvasText]";
 const TITLE_CLASS =
   "wrap-anywhere whitespace-normal motion-reduce:animate-none max-md:in-[.tenon-form-read-only]:text-[max(16px,1rem)] max-md:in-[.tenon-form-read-only]:leading-normal";
 const DESCRIPTION_CLASS = "wrap-anywhere whitespace-normal";
-const ACTIONS_CLASS = "flex-wrap justify-end max-md:col-2";
+// On coarse pointers the 1.5rem action buttons sit 44px apart, so their touch targets meet.
+const ACTIONS_CLASS =
+  "flex-wrap justify-end max-md:col-2 pointer-coarse:gap-[calc(var(--spacing-tn-touch)-1.5rem)]";
 // Progress exposes no indicator prop, so these reach its one part.
 const PROGRESS_CLASS =
   "mt-2 data-indeterminate:animate-pulse motion-reduce:animate-none motion-reduce:**:data-indeterminate:animate-none **:data-[slot=progress-indicator]:transition-none [&_[data-slot=progress-indicator][data-indeterminate]]:w-full forced-colors:**:data-[slot=progress-indicator]:bg-[Highlight]";

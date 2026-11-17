@@ -10,7 +10,8 @@ import { Textarea } from "#/components/ui/textarea.tsx";
 // generated `role="group"` and the addon's pointer-only focus shortcut, which fail the local
 // accessibility lint; the group reads the Form's control tokens as Input does (its `0px` padding
 // and `1em` text fallbacks are the generated none and inherited size), and its controls keep their
-// own height and border colour, since the group draws the control.
+// own height and border colour, since the group draws the control; and a button inside the group
+// fills a 44px coarse-pointer input instead of taking a touch target over its neighbours.
 function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -59,19 +60,22 @@ function InputGroupAddon({
   );
 }
 
-const inputGroupButtonVariants = cva("flex items-center gap-2 text-sm shadow-none", {
-  variants: {
-    size: {
-      xs: "h-6 gap-1 rounded-[calc(var(--radius)-3px)] px-1.5 [&>svg:not([class*='size-'])]:size-3.5",
-      sm: "",
-      "icon-xs": "size-6 rounded-[calc(var(--radius)-3px)] p-0 has-[>svg]:p-0",
-      "icon-sm": "size-8 p-0 has-[>svg]:p-0",
+const inputGroupButtonVariants = cva(
+  "flex items-center gap-2 text-sm shadow-none pointer-coarse:min-h-tn-touch pointer-coarse:min-w-tn-touch",
+  {
+    variants: {
+      size: {
+        xs: "h-6 gap-1 rounded-[calc(var(--radius)-3px)] px-1.5 [&>svg:not([class*='size-'])]:size-3.5",
+        sm: "",
+        "icon-xs": "size-6 rounded-[calc(var(--radius)-3px)] p-0 has-[>svg]:p-0",
+        "icon-sm": "size-8 p-0 has-[>svg]:p-0",
+      },
+    },
+    defaultVariants: {
+      size: "xs",
     },
   },
-  defaultVariants: {
-    size: "xs",
-  },
-});
+);
 
 function InputGroupButton({
   className,

@@ -57,7 +57,8 @@ export function TimePanel({ value, precision, disabled, onChange }: TimePanelPro
                     key={number}
                     type="button"
                     variant={selected === number ? "default" : "ghost"}
-                    className="w-full tabular-nums"
+                    // A column row keeps the absolute 44px touch height on coarse pointers.
+                    className="w-full tabular-nums pointer-coarse:min-h-tn-touch"
                     disabled={disabled}
                     aria-label={`${t(`form.time.${part}`)} ${text}`}
                     aria-pressed={selected === number}
