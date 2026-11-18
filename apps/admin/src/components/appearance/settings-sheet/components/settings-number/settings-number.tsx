@@ -44,6 +44,16 @@ const STEP_BUTTON_CLASS = cn(
   "disabled:opacity-40 group-data-disabled/number:disabled:opacity-100",
 );
 
+// Text that begins a legal value may still be completed, so its message waits for Enter.
+function isLegalPrefix(text: string, min: number, max: number, step: number) {
+  for (let legal = min; legal <= max; legal += step) {
+    if (String(legal).startsWith(text)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 // The primitive owns numeric text/steps; the existing editor coalesces legal preview values.
 export function SettingsNumber({
   label,
@@ -68,13 +78,20 @@ export function SettingsNumber({
   const scope = useSettingsPanel();
   const draftEpoch = isThemeBundle ? scope.colorDraftEpoch : scope.generalDraftEpoch;
   const [previousEpoch, setPreviousEpoch] = useState(draftEpoch);
-  const [isInvalid, setIsInvalid] = useState(false);
+  // "partial" text is refused but may still become legal; "invalid" text shows the row message.
+  const [textStatus, setTextStatus] = useState<"legal" | "partial" | "invalid">("legal");
   const [isEditingAuto, setIsEditingAuto] = useState(false);
   if (previousEpoch !== draftEpoch) {
     setPreviousEpoch(draftEpoch);
-    setIsInvalid(false);
+    setTextStatus("legal");
     setIsEditingAuto(false);
   }
+  // Refused text shows the message once it cannot become legal, and keeps it until legal text or blur.
+  const refuseText = (text: string) => {
+    setTextStatus((status) =>
+      status === "invalid" || !isLegalPrefix(text, min, max, step) ? "invalid" : "partial",
+    );
+  };
   const shownValue = value ?? actual ?? defaultValue;
   const isAuto = value === null;
   const autoDescriptionId = useId();
@@ -84,7 +101,7 @@ export function SettingsNumber({
       note={note}
       reason={reason}
       reasonId={reasonId}
-      error={isInvalid ? t("settings.invalidNumber", { min, max, step }) : undefined}
+      error={textStatus === "invalid" ? t("settings.invalidNumber", { min, max, step }) : undefined}
       actual={
         actual !== undefined && !isAuto && actual !== value
           ? t("settings.actualPixels", { value: Math.round(actual) })
@@ -122,7 +139,7 @@ export function SettingsNumber({
               onClick={() => {
                 if (!readOnly) {
                   setIsEditingAuto(false);
-                  setIsInvalid(false);
+                  setTextStatus("legal");
                   if (isAuto) {
                     const explicitValue = Math.min(
                       max,
@@ -148,6 +165,8 @@ export function SettingsNumber({
             smallStep={step}
             largeStep={step * 5}
             snapOnStep
+            // Typed text outside the range is refused below like off-grid text; steps still clamp.
+            allowOutOfRange
             disabled={disabled}
             readOnly={readOnly}
             locale={i18n.language}
@@ -160,10 +179,12 @@ export function SettingsNumber({
                 (next - min) % step !== 0
               ) {
                 details.cancel();
-                setIsInvalid(details.reason !== "input-blur" && details.event.type !== "focusout");
+                if (details.event.type !== "focusout") {
+                  refuseText(next === null ? "" : String(next));
+                }
                 return;
               }
-              setIsInvalid(false);
+              setTextStatus("legal");
               if (next === value) {
                 return;
               }
@@ -188,7 +209,7 @@ export function SettingsNumber({
                   [describedBy, isAuto ? autoDescriptionId : undefined].filter(Boolean).join(" ") ||
                   undefined
                 }
-                aria-invalid={isInvalid || undefined}
+                aria-invalid={textStatus === "invalid" || undefined}
                 className={INPUT_CLASS}
                 readOnly={readOnly || (isAuto && !isEditingAuto)}
                 onPasteCapture={(event) => {
@@ -228,13 +249,26 @@ export function SettingsNumber({
                       }),
                     );
                   }
-                  if (event.key === "Enter" && !isInvalid && !readOnly) {
-                    onCommit();
+                  if (event.key === "Enter" && !readOnly) {
+                    if (textStatus === "legal") {
+                      onCommit();
+                    } else {
+                      setTextStatus("invalid");
+                    }
+                  }
+                }}
+                onChange={(event) => {
+                  // The primitive cannot parse a sign or separator alone, so it sends no value
+                  // change; other text is judged by its parsed value, after the primitive keeps it.
+                  const text = event.currentTarget.value;
+                  if (/^[-+.,]+$/.test(text)) {
+                    refuseText(text);
                   }
                 }}
                 onBlur={() => {
                   setIsEditingAuto(false);
-                  setIsInvalid(false);
+                  // Leaving refused text re-renders, so the primitive shows the last legal value again.
+                  setTextStatus("legal");
                 }}
               />
               <span

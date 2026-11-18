@@ -101,8 +101,8 @@ it("activates Auto on the first numeric edit and round-trips explicit values and
   expect(input.readOnly).toBe(true);
   // The Form control recipe's read-only fill would paint a block inside the stepper.
   expect(getComputedStyle(input).backgroundColor).toBe("rgba(0, 0, 0, 0)");
-  // The idle commit waits on the test clock, so a slow keystroke cannot save the partial "1",
-  // which previews the clamped minimum, before Enter commits 18.
+  // The partial "1" leaves Auto for editing but previews nothing; the idle commit waits on the
+  // test clock, so Enter is what commits 18.
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   input.focus();
   await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
@@ -131,7 +131,7 @@ it("activates Auto on the first numeric edit and round-trips explicit values and
   if (!(width instanceof HTMLInputElement)) {
     throw new Error("Expected width input");
   }
-  // Likewise for the partial "2" before 240.
+  // Likewise the partial "2" previews nothing before 240.
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   width.focus();
   await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
@@ -205,6 +205,102 @@ it("keeps keyboard small/large steps on-grid and refuses typed off-grid and empt
   expect(getAppearanceSnapshot().preferences.form.labelWidth).toBe(160);
 });
 
+it("refuses typed text outside the range or grid and shows its message once the text cannot become legal or on Enter", async () => {
+  const { account, cache } = await mountSettings(
+    preferencesSchema.parse({
+      tokens: { typography: { rootFontSizePx: 16 }, radius: { basePx: 12 } },
+    }),
+  );
+  const patches: ReturnType<typeof requestPatch>[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
+    const current = getCachedAccount(cache) ?? account;
+    const patch = requestPatch(options);
+    patches.push(patch);
+    return Response.json({
+      json: { ...current, preferences: applyAppearancePatch(current.preferences, patch) },
+    });
+  });
+  await userEvent.keyboard("{Escape}");
+  const size = page.getByRole("textbox", { name: "Text size", exact: true }).element();
+  const radius = page.getByRole("textbox", { name: "Corner radius", exact: true }).element();
+  if (!(size instanceof HTMLInputElement) || !(radius instanceof HTMLInputElement)) {
+    throw new Error("Expected number inputs");
+  }
+  const tokens = () => getAppearanceSnapshot().preferences.tokens;
+  const sizeMessage = "Enter 14–20 in steps of 1.";
+  const radiusMessage = "Enter 0–24 in steps of 2.";
+  // Each key is typed over the selected text; `shows` is whether the message is up after it.
+  const refused = [
+    { input: size, keys: [{ key: "1", shows: false }], message: sizeMessage, restored: "16" },
+    {
+      input: size,
+      keys: [
+        { key: "2", shows: false },
+        { key: "5", shows: true },
+      ],
+      message: sizeMessage,
+      restored: "16",
+    },
+    // A lone minus is text the primitive cannot parse yet, so it sends no value change.
+    { input: size, keys: [{ key: "-", shows: true }], message: sizeMessage, restored: "16" },
+    {
+      input: size,
+      keys: [{ key: "{Backspace}", shows: false }],
+      message: sizeMessage,
+      restored: "16",
+    },
+    { input: radius, keys: [{ key: "1", shows: false }], message: radiusMessage, restored: "12" },
+    {
+      input: radius,
+      keys: [
+        { key: "1", shows: false },
+        { key: "3", shows: true },
+      ],
+      message: radiusMessage,
+      restored: "12",
+    },
+  ];
+  expect(refused).toHaveLength(6);
+  for (const { input, keys, message, restored } of refused) {
+    input.focus();
+    await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
+    let text = "";
+    for (const { key, shows } of keys) {
+      text = key === "{Backspace}" ? "" : text + key;
+      await userEvent.keyboard(key);
+      await expect.element(input).toHaveValue(text);
+      expect(input.getAttribute("aria-invalid")).toBe(shows ? "true" : null);
+      expect(descriptions(input).includes(message)).toBe(shows);
+      expect(tokens().typography.rootFontSizePx).toBe(16);
+      expect(tokens().radius.basePx).toBe(12);
+    }
+    await userEvent.keyboard("{Enter}");
+    await expect.element(input).toHaveAttribute("aria-invalid", "true");
+    expect(descriptions(input)).toContain(message);
+    await userEvent.keyboard("{Tab}");
+    await expect.element(input).toHaveValue(restored);
+    expect(input.getAttribute("aria-invalid")).toBeNull();
+    expect(descriptions(input)).not.toContain(message);
+  }
+
+  size.focus();
+  await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
+  await userEvent.keyboard("1");
+  await expect.element(size).toHaveValue("1");
+  expect(tokens().typography.rootFontSizePx).toBe(16);
+  await userEvent.keyboard("8");
+  expect(tokens().typography.rootFontSizePx).toBe(18);
+  expect(size.getAttribute("aria-invalid")).toBeNull();
+  expect(descriptions(size)).not.toContain(sizeMessage);
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => patches).toHaveLength(1);
+  await expect.poll(() => getAppearanceSnapshot().isChanging).toBe(false);
+  await userEvent.keyboard("{Tab}");
+  expect(size.value).toBe("18");
+  // The refused rows wrote nothing, so the only write is 18.
+  expect(patches).toStrictEqual([{ tokens: { typography: { rootFontSizePx: 18 } } }]);
+});
+
 it("takes the first pasted numeric edit out of Auto through the primitive", async () => {
   const { account, cache } = await mountSettings();
   const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
@@ -238,6 +334,66 @@ it("takes the first pasted numeric edit out of Auto through the primitive", asyn
   expect(requestPatch(request.mock.calls[0]?.[1])).toStrictEqual({
     tokens: { typography: { rootFontSizePx: 18 } },
   });
+});
+
+it("refuses a pasted value outside the range at once and restores the last legal value on blur", async () => {
+  await mountSettings(preferencesSchema.parse({ tokens: { typography: { rootFontSizePx: 16 } } }));
+  const request = vi.spyOn(globalThis, "fetch");
+  const input = page.getByRole("textbox", { name: "Text size", exact: true }).element();
+  if (!(input instanceof HTMLInputElement)) {
+    throw new Error("Expected text size input");
+  }
+  const hex = page.getByRole("textbox", { name: "Brand colour HEX", exact: true });
+  await userEvent.fill(hex, "25");
+  await userEvent.keyboard("{ControlOrMeta>}a{/ControlOrMeta}");
+  await userEvent.copy();
+  await userEvent.keyboard("{Escape}");
+  input.focus();
+  input.select();
+  await userEvent.paste();
+  await expect.element(input).toHaveValue("25");
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+  expect(descriptions(input)).toContain("Enter 14–20 in steps of 1.");
+  expect(getAppearanceSnapshot().preferences.tokens.typography.rootFontSizePx).toBe(16);
+  await userEvent.keyboard("{Tab}");
+  await expect.element(input).toHaveValue("16");
+  expect(input.getAttribute("aria-invalid")).toBeNull();
+  expect(request).not.toHaveBeenCalled();
+});
+
+it("judges only text the primitive keeps, so a dropped character or a full-width digit shows no message", async () => {
+  await mountSettings(preferencesSchema.parse({ tokens: { typography: { rootFontSizePx: 16 } } }));
+  const input = page.getByRole("textbox", { name: "Text size", exact: true }).element();
+  if (!(input instanceof HTMLInputElement)) {
+    throw new Error("Expected text size input");
+  }
+  const message = "Enter 14–20 in steps of 1.";
+  input.focus();
+  input.select();
+  // macOS Option+A types "å", which the primitive drops.
+  await cdp().send("Input.dispatchKeyEvent", {
+    type: "keyDown",
+    modifiers: 1,
+    key: "å",
+    code: "KeyA",
+    text: "å",
+  });
+  await cdp().send("Input.dispatchKeyEvent", {
+    type: "keyUp",
+    modifiers: 1,
+    key: "å",
+    code: "KeyA",
+  });
+  await expect.element(input).toHaveValue("16");
+  expect(input.getAttribute("aria-invalid")).toBeNull();
+  expect(descriptions(input)).not.toContain(message);
+  // An input method commits a full-width digit, which the primitive parses as 1: still a prefix.
+  input.select();
+  await cdp().send("Input.insertText", { text: "１" });
+  await expect.poll(() => input.value).not.toBe("16");
+  expect(input.getAttribute("aria-invalid")).toBeNull();
+  expect(descriptions(input)).not.toContain(message);
+  expect(getAppearanceSnapshot().preferences.tokens.typography.rootFontSizePx).toBe(16);
 });
 
 it("toggles Auto off with its displayed default, then restores null without an extra blur write", async () => {
