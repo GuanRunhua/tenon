@@ -1,4 +1,4 @@
-import { QueryClientProvider } from "@tanstack/react-query";
+import { hashKey, QueryClientProvider } from "@tanstack/react-query";
 import type { QueryKey } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { I18nextProvider } from "react-i18next";
@@ -36,14 +36,9 @@ export function getRouter() {
       }
       sessionRecovery ??= recoverSession(
         code === TENON_ERRORS.ACCOUNT_DISABLED.code ? endDisabledSession : endExpiredSession,
-      )
-        .catch(() => {
-          // The original request still owns its visible failure; a failed recovery can be attempted manually.
-        })
-        .finally(() => {
-          sessionRecovery = undefined;
-          failedQueryKeys = [];
-        });
+      ).catch(() => {
+        // The original request still owns its visible failure; a failed recovery can be attempted manually.
+      });
     },
   });
   const i18n = createI18n();
@@ -76,18 +71,39 @@ export function getRouter() {
 
   // A reply sent with an older cookie, such as one begun before password rotation, must not end the
   // current session: only a session native Auth no longer finds ends. A failed check keeps it.
+  // Queries failing while it runs, including during its refetches, join it; each key refetches at
+  // most once, so a server that keeps rejecting a request cannot start a verification loop.
   async function recoverSession(endSession: () => Promise<void>) {
-    if (!(await loadSession())) {
-      await endSession();
-      return;
+    try {
+      if (!(await loadSession())) {
+        await endSession();
+        return;
+      }
+      const refetched = new Set<string>();
+      for (;;) {
+        // The first sighting of a key claims its one refetch in this recovery.
+        const batch = failedQueryKeys.filter((queryKey) => {
+          const hash = hashKey(queryKey);
+          if (refetched.has(hash)) {
+            return false;
+          }
+          refetched.add(hash);
+          return true;
+        });
+        failedQueryKeys = [];
+        if (batch.length === 0) {
+          return;
+        }
+        // Active queries refetch; an inactive one is marked invalid and follows its own rules.
+        await Promise.all(
+          batch.map((queryKey) => queryClient.invalidateQueries({ queryKey, exact: true })),
+        );
+      }
+    } finally {
+      // Released in the same step as the last check, so a later failure starts a new recovery.
+      sessionRecovery = undefined;
+      failedQueryKeys = [];
     }
-    // Awaiting the refetch keeps its own failure inside this recovery, so a server that keeps
-    // rejecting the request cannot start a verification loop.
-    const queryKeys = failedQueryKeys;
-    failedQueryKeys = [];
-    await Promise.all(
-      queryKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey, exact: true })),
-    );
   }
 
   // The layouts resolve a first unauthenticated visit; only an established session expires here.

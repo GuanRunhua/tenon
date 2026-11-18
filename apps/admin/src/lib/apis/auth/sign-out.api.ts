@@ -17,5 +17,7 @@ export function useSignOut() {
     // Sign-in loads as a new page, so the guest layout reads the signed-out account afresh.
     // Browser language memory stays, so sign-in keeps the language used before sign-out.
     onSuccess: () => leaveSession(queryClient, "/sign-in"),
+    // Offline, sign-out fails at once instead of ending the session later without notice.
+    networkMode: "always",
   });
 }

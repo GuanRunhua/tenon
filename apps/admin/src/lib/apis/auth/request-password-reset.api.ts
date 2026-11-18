@@ -12,5 +12,7 @@ export function useRequestPasswordReset() {
         AUTH_FETCH_OPTIONS,
       );
     },
+    // Offline, the request fails at once instead of sending after the visitor has left.
+    networkMode: "always",
   });
 }

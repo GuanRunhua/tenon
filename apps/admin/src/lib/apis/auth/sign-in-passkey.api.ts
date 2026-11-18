@@ -47,10 +47,23 @@ export function useSignInPasskey(options: { onSuccess?: () => Promise<void> } = 
 
 async function signInWithPasskey(autoFill: boolean): Promise<SignInPasskeyResult> {
   const recorder = createAuthFailureRecorder();
-  const result = await authClient.signIn.passkey(
-    { autoFill, returnWebAuthnResponse: true },
-    recorder.fetchOptions,
-  );
+  const result = await authClient.signIn
+    .passkey({ autoFill, returnWebAuthnResponse: true }, recorder.fetchOptions)
+    .catch((error: unknown) => {
+      // Autofill reads its options in the background when the page opens; nobody asked for it.
+      if (autoFill) {
+        return undefined;
+      }
+      throw error;
+    });
+  if (result === undefined) {
+    return "cancelled";
+  }
+  // Autofill sent no verification: the options read failed or offered nothing, or the user
+  // dismissed the browser prompt. Only a verification records its failure.
+  if (autoFill && !("webauthn" in result) && recorder.getFailure() === undefined) {
+    return "cancelled";
+  }
   if (result.error) {
     const failure = readPasskeyFailure(result.error, recorder.getFailure());
     if ("browserCode" in failure) {

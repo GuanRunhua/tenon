@@ -1,11 +1,12 @@
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { useTenonFormFeedback } from "#/components/tenon/tenon-form/hooks/use-tenon-form-feedback.ts";
 import { getCachedAccount, setCachedAccount } from "#/lib/apis/account/me.api.ts";
+import { startPageLoad } from "#/lib/utils/page-load.util.ts";
 import { routeTree } from "#/route-tree.gen.ts";
 import { getRouter } from "#/router.tsx";
 import { preferencesSchema } from "@tenon/contracts/schemas";
@@ -14,6 +15,10 @@ import type { TenonErrorCode } from "@tenon/exceptions";
 
 // Spies keep the real feedback behavior and expose the page's native form to the tests.
 vi.mock("#/components/tenon/tenon-form/hooks/use-tenon-form-feedback.ts", { spy: true });
+// A session end loads sign-in as a new page; the test observes the requested load instead.
+vi.mock("#/lib/utils/page-load.util.ts", () => ({
+  startPageLoad: vi.fn<(href: string) => void>(),
+}));
 
 const PENDING = {
   id: "019a17e4-3c4b-7000-8000-000000000001",
@@ -66,6 +71,7 @@ afterEach(async () => {
     document.documentElement.setAttribute(attribute.name, attribute.value);
   }
   vi.mocked(useTenonFormFeedback).mockClear();
+  vi.mocked(startPageLoad).mockReset();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -84,11 +90,20 @@ function rejectRpc(code: TenonErrorCode, status: number, data?: unknown) {
   );
 }
 
-// The actual router on an eligible pending account. Each setup write is answered by `respond`;
-// the page's navigation is observed at the router, so a test can fail it.
-async function renderPage(respond: (attempt: number) => Response | Promise<Response>) {
+// The actual router on an eligible pending account. Each setup write is answered by `respond`,
+// and each native sign-out by `signOut`; the page's navigation is observed at the router, so a
+// test can fail it.
+async function renderPage(
+  respond: (attempt: number) => Response | Promise<Response>,
+  signOut?: (attempt: number) => Response | Promise<Response>,
+) {
   const writes: unknown[] = [];
+  let signOuts = 0;
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url, options) => {
+    const path = new URL(url instanceof Request ? url.url : url, "http://localhost").pathname;
+    if (signOut && path === "/api/auth/sign-out") {
+      return signOut(++signOuts);
+    }
     if (url !== SETUP_PATH || typeof options?.body !== "string") {
       throw new Error("Unexpected request");
     }
@@ -114,11 +129,12 @@ async function renderPage(respond: (attempt: number) => Response | Promise<Respo
   );
   await expect.element(confirmation).toBeVisible();
   const navigate = vi.spyOn(router, "navigate").mockResolvedValue(undefined);
-  return { router, writes, navigate };
+  return { router, writes, navigate, getSignOuts: () => signOuts };
 }
 const passwordInput = page.getByLabelText(/^New password/);
 const confirmation = page.getByLabelText(/^Confirm new password/);
 const button = (name: string) => page.getByRole("button", { name, exact: true });
+const getExactText = (content: string) => page.getByText(content, { exact: true });
 // The page's form-level region above the fields.
 function formMessage() {
   return document.querySelector("[aria-live]")?.textContent ?? "";
@@ -251,4 +267,128 @@ it("keeps an accepted password when navigation fails and retries only the naviga
   await expect.poll(() => navigate).toHaveBeenCalledTimes(2);
   expect(navigate).toHaveBeenLastCalledWith({ href: "/account" });
   expect(writes).toHaveLength(1);
+});
+
+it("signs out from setup and loads sign-in as a new page", async () => {
+  const { router, writes, getSignOuts } = await renderPage(
+    () => {
+      throw new Error("Unexpected setup write");
+    },
+    () => Response.json({ success: true }),
+  );
+  await userEvent.click(button("Sign out"));
+  await expect.poll(() => startPageLoad).toHaveBeenCalled();
+  expect(vi.mocked(startPageLoad).mock.calls).toStrictEqual([["/sign-in"]]);
+  expect(getSignOuts()).toBe(1);
+  expect(writes).toHaveLength(0);
+  expect(getCachedAccount(router.options.context.queryClient)).toBeUndefined();
+});
+
+it("keeps the form after a failed sign-out, and blocks setup once a sign-out is unconfirmed", async () => {
+  const { router, writes, getSignOuts } = await renderPage(
+    () => new Response(null),
+    (attempt) => {
+      if (attempt === 1) {
+        return new Response(null, { status: 500 });
+      }
+      throw new TypeError("Failed to fetch");
+    },
+  );
+  // Valid matching passwords, so only the sign-out can stop the setup write.
+  await userEvent.fill(passwordInput, PASSWORD);
+  await userEvent.fill(confirmation, PASSWORD);
+
+  await userEvent.click(button("Sign out"));
+  await expect.element(getExactText("Something went wrong. Please try again.")).toBeVisible();
+  await expect.element(getExactText("Error 10007")).toBeVisible();
+  await expect.element(button("Sign out")).not.toHaveAttribute("aria-disabled", "true");
+  await expect.element(button("Set password")).not.toHaveAttribute("aria-disabled", "true");
+  await expect.element(passwordInput).toHaveValue(PASSWORD);
+  expect(button("Reload page").query()).toBeNull();
+  expect(formMessage()).toBe("");
+
+  await userEvent.click(button("Sign out"));
+  await expect.element(button("Reload page")).toBeVisible();
+  await expect.element(getExactText("We could not confirm the result.")).toBeVisible();
+  await expect.element(button("Sign out")).toHaveAttribute("aria-disabled", "true");
+  await expect.element(button("Set password")).toHaveAttribute("aria-disabled", "true");
+  // A programmatic submit bypasses the disabled button.
+  const input = passwordInput.element();
+  if (!(input instanceof HTMLInputElement) || !input.form) {
+    throw new Error("Expected password form");
+  }
+  input.form.requestSubmit();
+  // One real input round trip lets a started setup reach the transport before counting.
+  await userEvent.hover(document.body);
+  expect(writes).toHaveLength(0);
+  expect(getSignOuts()).toBe(2);
+  expect(startPageLoad).not.toHaveBeenCalled();
+  expect(getCachedAccount(router.options.context.queryClient)).toStrictEqual(PENDING);
+});
+
+it("shows only the latest action's failure: Sign out dismisses setup's, and setup dismisses sign-out's", async () => {
+  const unmappedFieldIssue = { path: ["unknown"], code: "INVALID_VALUE" };
+  const { writes, getSignOuts } = await renderPage(
+    (attempt) =>
+      attempt === 1
+        ? rejectRpc("BAD_REQUEST", 400, { issues: [unmappedFieldIssue] })
+        : rejectRpc("INTERNAL_SERVER_ERROR", 500),
+    () => new Response(null, { status: 429 }),
+  );
+  const firstSetupFailure = getExactText("Check your input and try again.");
+  const secondSetupFailure = getExactText("Something went wrong. Please try again.");
+  const signOutFailure = getExactText("Too many attempts. Try again later.");
+  await userEvent.fill(passwordInput, PASSWORD);
+  await userEvent.fill(confirmation, PASSWORD);
+  await userEvent.click(button("Set password"));
+  await expect.element(firstSetupFailure).toBeVisible();
+
+  await userEvent.click(button("Sign out"));
+  await expect.element(signOutFailure).toBeVisible();
+  expect(firstSetupFailure.query()).toBeNull();
+  await expect.element(passwordInput).toHaveValue(PASSWORD);
+  await expect.element(confirmation).toHaveValue(PASSWORD);
+
+  await userEvent.click(button("Set password"));
+  await expect.element(secondSetupFailure).toBeVisible();
+  expect(firstSetupFailure.query()).toBeNull();
+  expect(signOutFailure.query()).toBeNull();
+  expect(writes).toHaveLength(2);
+  expect(getSignOuts()).toBe(1);
+});
+
+it("keeps a sign-out started just before a setup submit observed: its unconfirmed outcome shows Reload, blocks setup and hides setup's failure", async () => {
+  const unmappedFieldIssue = { path: ["unknown"], code: "INVALID_VALUE" };
+  const signOutReply = Promise.withResolvers<Response>();
+  // A failed assertion must not leave the sign-out pending into later tests.
+  onTestFinished(() => signOutReply.resolve(new Response(null, { status: 500 })));
+  const { getSignOuts } = await renderPage(
+    () => rejectRpc("BAD_REQUEST", 400, { issues: [unmappedFieldIssue] }),
+    () => signOutReply.promise,
+  );
+  await userEvent.fill(passwordInput, PASSWORD);
+  await userEvent.fill(confirmation, PASSWORD);
+  const input = passwordInput.element();
+  const signOutButton = button("Sign out").element();
+  if (
+    !(input instanceof HTMLInputElement) ||
+    !input.form ||
+    !(signOutButton instanceof HTMLElement)
+  ) {
+    throw new Error("Expected password form and Sign out button");
+  }
+  // Both in one task, before the page renders the started sign-out.
+  signOutButton.click();
+  input.form.requestSubmit();
+  await expect.poll(getSignOuts).toBe(1);
+
+  signOutReply.reject(new TypeError("Failed to fetch"));
+
+  await expect.element(button("Reload page")).toBeVisible();
+  await expect.element(getExactText("We could not confirm the result.")).toBeVisible();
+  await expect.element(button("Set password")).toHaveAttribute("aria-disabled", "true");
+  // One real input round trip lets a setup reply that raced ahead render before checking.
+  await userEvent.hover(document.body);
+  expect(getExactText("Check your input and try again.").query()).toBeNull();
+  expect(formMessage()).toBe("");
 });

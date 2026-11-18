@@ -13,10 +13,12 @@ import { SubmitButton } from "#/components/form/submit-button/submit-button.tsx"
 import { DocumentTitle } from "#/components/layout/document-title/document-title.tsx";
 import { useTenonFormFeedback } from "#/components/tenon/tenon-form/hooks/use-tenon-form-feedback.ts";
 import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
+import { Button } from "#/components/ui/button.tsx";
 import { CardContent, CardDescription, CardHeader } from "#/components/ui/card.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { useCompletePasswordSetup } from "#/lib/apis/account/complete-password-setup.api.ts";
-import { getFieldErrorMessage } from "#/lib/utils/error-message.util.ts";
+import { useSignOut } from "#/lib/apis/auth/sign-out.api.ts";
+import { getFieldErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { getSafeReturnPath } from "#/lib/utils/return-path.util.ts";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
@@ -67,6 +69,18 @@ function PasswordSetupPage() {
     },
   });
   const feedback = useTenonFormFeedback(form);
+  // Another person at this computer can end the session instead of choosing the password. Once
+  // sign-out is sent the session may already be gone, so setup stays blocked.
+  const signOut = useSignOut();
+  const isSetupBlockedBySignOut =
+    signOut.isPending || signOut.isSuccess || isUnconfirmedWrite(signOut.error);
+  // Only the latest action's failure shows: starting one action dismisses the other's failure
+  // shown at that moment, and a later failure is a new error that shows again. Dismissing leaves
+  // both lifecycles alone; a form reset would restore the empty default passwords. While sign-out
+  // blocks setup, recovering the session comes first and no setup failure applies.
+  const [dismissedSetupError, setDismissedSetupError] = useState<unknown>();
+  const [dismissedSignOutError, setDismissedSignOutError] = useState<unknown>();
+  const setupError = feedback.formErrors[0];
 
   return (
     <>
@@ -84,14 +98,23 @@ function PasswordSetupPage() {
           />
         ) : (
           <>
-            <FormMessage tone="error" error={feedback.formErrors[0]} recovery={false} />
+            <FormMessage
+              tone="error"
+              error={
+                isSetupBlockedBySignOut || setupError === dismissedSetupError
+                  ? undefined
+                  : setupError
+              }
+              recovery={false}
+            />
             <FormPresentation profile={{ layout: "vertical" }} className="contents">
               <form
                 noValidate
                 className="grid gap-5"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  if (!hasCompleted) {
+                  if (!hasCompleted && !isSetupBlockedBySignOut) {
+                    setDismissedSignOutError(signOut.error);
                     void feedback.submit();
                   }
                 }}
@@ -131,11 +154,32 @@ function PasswordSetupPage() {
                     />
                   )}
                 </form.Field>
-                <SubmitButton isPending={completeSetup.isPending}>
+                <SubmitButton
+                  isPending={completeSetup.isPending}
+                  isDisabled={isSetupBlockedBySignOut}
+                >
                   {t("passwordSetup.submit")}
                 </SubmitButton>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={completeSetup.isPending || isSetupBlockedBySignOut}
+                  focusableWhenDisabled
+                  className="h-10 w-full data-disabled:opacity-50"
+                  onClick={() => {
+                    setDismissedSetupError(setupError);
+                    signOut.mutate();
+                  }}
+                >
+                  {t("common:account.signOut")}
+                </Button>
               </form>
             </FormPresentation>
+            <FormMessage
+              tone="error"
+              error={signOut.error === dismissedSignOutError ? undefined : signOut.error}
+              className="mt-5 mb-0"
+            />
           </>
         )}
       </CardContent>
