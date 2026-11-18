@@ -42,6 +42,9 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
     let pendingFlashId: string | undefined;
     let currentQuery = query;
     let isMounted = true;
+    // A Retry toast belongs to this list; it closes with the list rather than offering a dead
+    // button on another page.
+    const retryToastIds = new Set<string>();
     // Refetch can remove a trigger; the named table remains the last usable focus target.
     function findFocus(rowId?: string, captured?: HTMLElement | null) {
       if (captured?.isConnected) {
@@ -205,7 +208,13 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
                           },
                         }
                       : undefined,
+                    onRemove: () => {
+                      retryToastIds.delete(id);
+                    },
                   });
+                  if (isUnconfirmed) {
+                    retryToastIds.add(id);
+                  }
                 }
               }
             },
@@ -240,6 +249,10 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
         if (flashTimer !== undefined) {
           clearTimeout(flashTimer);
         }
+        for (const id of retryToastIds) {
+          toast.close(id);
+        }
+        retryToastIds.clear();
       },
     };
   });

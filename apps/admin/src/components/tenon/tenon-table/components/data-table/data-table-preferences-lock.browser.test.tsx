@@ -22,6 +22,12 @@ import {
 beforeEach(setUpPreferences);
 afterEach(tearDownPreferences);
 
+// Reading an entry renews the cache's time of last use; compare the settings it keeps.
+function parseSettingsWithoutSavedAt(entry: string | null) {
+  const { savedAt: _savedAt, ...settings }: Record<string, unknown> = JSON.parse(entry ?? "{}");
+  return settings;
+}
+
 it.each(MODES)(
   "reveals only an existing authorized editor and freezes every native preference channel (%s)",
   async (mode) => {
@@ -130,7 +136,9 @@ it("reopens stored preferences after edit without saving the temporary reveal", 
   await setEditing(true);
   await fixture.screen.unmount();
   await mountPreferences("stored", false);
-  expect(localStorage.getItem(STORAGE_KEY)).toBe(saved);
+  expect(parseSettingsWithoutSavedAt(localStorage.getItem(STORAGE_KEY))).toStrictEqual(
+    parseSettingsWithoutSavedAt(saved),
+  );
   expect(column("budget").getIsVisible()).toBe(false);
   expect(current().owner.value.sizes.name).toBe(200);
   expect(current().owner.value.pinning.end).toStrictEqual(["budget"]);

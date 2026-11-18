@@ -71,6 +71,39 @@ it("sweeps expired and unparseable entries while retaining fresh and other prefi
   expect([...ENTRIES.keys()]).toStrictEqual(["tenon.table:edge:records", "tenon.tabs"]);
 });
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+it("counts expiry from the last read: an entry read on day 179 survives a sweep on day 200", () => {
+  vi.spyOn(Date, "now").mockReturnValue(DAY_MS);
+  writeTableSettings("account", "records", { hidden: ["secret"] });
+  vi.mocked(Date.now).mockReturnValue(DAY_MS + 179 * DAY_MS);
+  expect(readTableSettings("account", "records")).toStrictEqual({ hidden: ["secret"] });
+  sweepTableSettings(DAY_MS + 200 * DAY_MS);
+  expect([...ENTRIES.keys()]).toStrictEqual([getTableSettingsKey("account", "records")]);
+});
+
+it("removes an entry first read after it expired, without returning it", () => {
+  vi.spyOn(Date, "now").mockReturnValue(DAY_MS);
+  writeTableSettings("account", "records", { hidden: ["secret"] });
+  vi.mocked(Date.now).mockReturnValue(DAY_MS + 181 * DAY_MS);
+  expect(readTableSettings("account", "records")).toBeUndefined();
+  expect(ENTRIES.size).toBe(0);
+});
+
+it("returns and keeps an entry whose renewal hits a storage quota", () => {
+  writeTableSettings("account", "records", { hidden: ["secret"] });
+  const stored = ENTRIES.get(getTableSettingsKey("account", "records"));
+  const write = vi.spyOn(localStorage, "setItem").mockImplementation(() => {
+    throw new DOMException("quota", "QuotaExceededError");
+  });
+  expect(readTableSettings("account", "records")).toStrictEqual({ hidden: ["secret"] });
+  expect(write).toHaveBeenCalledExactlyOnceWith(
+    getTableSettingsKey("account", "records"),
+    expect.any(String),
+  );
+  expect(ENTRIES.get(getTableSettingsKey("account", "records"))).toBe(stored);
+});
+
 it("treats blocked reads, quota writes and blocked removal as optional storage", () => {
   vi.stubGlobal("localStorage", {
     getItem() {

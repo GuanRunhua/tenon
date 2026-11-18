@@ -4,7 +4,7 @@ import { LayoutError } from "#/components/errors/layout-error/layout-error.tsx";
 import { GuestLayout } from "#/components/layout/guest-layout/guest-layout.tsx";
 import { loadCurrentAccount } from "#/lib/apis/account/me.api.ts";
 import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
-import { applyLocale, readBrowserLocale } from "#/lib/utils/locale.util.ts";
+import { applyLocale, readBrowserLocale, showLocale } from "#/lib/utils/locale.util.ts";
 import { loadRouteNamespaces } from "#/lib/utils/route-namespaces.util.ts";
 import { localeSchema } from "@tenon/contracts";
 
@@ -16,9 +16,15 @@ export const Route = createFileRoute("/_guest")({
     const me = await loadCurrentAccount(context.queryClient);
     applyAccountAppearance(me);
     await loadRouteNamespaces(context.i18n, matches);
-    await applyLocale(
+    if (me && !me.isPasswordSetupRequired) {
+      await applyLocale(context.i18n, me.locale);
+      return { me };
+    }
+    // Only a choice in the language selector, or a signed-in load, is remembered. Until setup
+    // completes, a remembered choice wins over the account's language, which setup then saves.
+    await showLocale(
       context.i18n,
-      me?.locale ?? readBrowserLocale() ?? localeSchema.parse(context.i18n.language),
+      readBrowserLocale() ?? me?.locale ?? localeSchema.parse(context.i18n.language),
     );
     return { me };
   },

@@ -11,7 +11,7 @@ Keep a key only after `isUnconfirmedWrite`: a communication outcome that cannot 
 | Managed form | Business `onSubmit` passes `submission.idempotencyKey` to its RPC hooks; [form submission](contracts/form-submission.md) owns key lifetime and validation-blocked attempts. |
 | ConfirmDialog | Retains the key for an unconfirmed retry while open; closing retires it. |
 | Device confirmation | Retains the key for the selected target while open; another target or closing retires it. Its read-state eligibility guard still applies. |
-| `useTableActions().run` | Its non-expiring unconfirmed toast offers Retry with the same key and write callback. A new `run` starts a new action. |
+| `useTableActions().run` | Its non-expiring unconfirmed toast offers Retry with the same key and write callback. A new `run` starts a new action. The toast closes when its list unmounts, so no Retry outlives its table ([table action regressions](../../apps/admin/src/components/tenon/tenon-table/hooks/use-table-actions.browser.test.tsx)). |
 
 One action may reuse a key across different procedures, as create → roles → welcome email does. A loop over different targets of the same procedure needs a key per target. Business callbacks rethrow unconfirmed failures to the managed boundary; they do not report key outcomes themselves. Preserve known ACKs and retry only unfinished stages.
 

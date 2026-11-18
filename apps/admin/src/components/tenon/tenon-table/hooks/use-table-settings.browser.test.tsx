@@ -106,7 +106,9 @@ it("writes a complete value once and preserves temporarily absent preferences", 
     density: "comfortable" as const,
   };
   expect(result().value.sizes.id).toBe(300);
-  expect(write).not.toHaveBeenCalled();
+  // Reading the entry renews it, so it expires from its last use.
+  expect(write).toHaveBeenCalledExactlyOnceWith("tenon.table:account:draft", expect.any(String));
+  write.mockClear();
   result().update(draft);
   await expect.poll(() => result().density).toBe("comfortable");
   expect(onChange).toHaveBeenCalledOnce();

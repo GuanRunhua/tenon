@@ -34,8 +34,8 @@ export async function loadLocale(i18n: i18n, locale: Locale) {
   }
 }
 
-// Switches the page to a language and remembers it for signed-out visits.
-export async function applyLocale(i18n: i18n, locale: Locale) {
+// Switches the page to a language without remembering it.
+export async function showLocale(i18n: i18n, locale: Locale) {
   // i18next switches even when a file fails, mixing languages, so load first.
   await loadLocale(i18n, locale);
   // Layouts call this on every navigation, and i18next announces even an unchanged language, which
@@ -43,6 +43,11 @@ export async function applyLocale(i18n: i18n, locale: Locale) {
   if (i18n.language !== locale) {
     await i18n.changeLanguage(locale);
   }
+}
+
+// Switches the page to a language and remembers it for signed-out visits.
+export async function applyLocale(i18n: i18n, locale: Locale) {
+  await showLocale(i18n, locale);
   try {
     localStorage.setItem(LOCALE_STORAGE_KEY, locale);
   } catch {

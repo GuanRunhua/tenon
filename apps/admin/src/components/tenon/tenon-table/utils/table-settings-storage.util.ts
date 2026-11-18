@@ -11,7 +11,14 @@ export function getTableSettingsKey(accountId: string, persistenceKey: string) {
   return `${TABLE_SETTINGS_PREFIX}${accountId}:${persistenceKey}`;
 }
 
-// Corrupt or incompatible browser memory must never prevent rendering a table.
+// Expiry counts from the last time a table read or saved its entry.
+function isExpired(savedAt: number, now: number) {
+  return now - savedAt > TABLE_SETTINGS_TTL;
+}
+
+// Corrupt or incompatible browser memory must never prevent rendering a table. A table reads its
+// entry before the layout's sweep runs, so the read applies expiry itself, and renews an entry it
+// uses.
 export function readTableSettings(
   accountId: string,
   persistenceKey: string,
@@ -25,9 +32,14 @@ export function readTableSettings(
     try {
       const {
         version: _version,
-        savedAt: _savedAt,
+        savedAt,
         ...settings
       } = tableSettingsCacheSchema.parse(JSON.parse(stored));
+      if (isExpired(savedAt, Date.now())) {
+        localStorage.removeItem(key);
+        return undefined;
+      }
+      writeTableSettings(accountId, persistenceKey, settings);
       return settings;
     } catch {
       localStorage.removeItem(key);
@@ -75,7 +87,7 @@ export function sweepTableSettings(now = Date.now()) {
         const entry = tableSettingsCacheSchema.parse(
           JSON.parse(localStorage.getItem(key) ?? "null"),
         );
-        if (now - entry.savedAt > TABLE_SETTINGS_TTL) {
+        if (isExpired(entry.savedAt, now)) {
           localStorage.removeItem(key);
         }
       } catch {

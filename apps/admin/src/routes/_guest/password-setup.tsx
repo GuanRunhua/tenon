@@ -17,9 +17,11 @@ import { Button } from "#/components/ui/button.tsx";
 import { CardContent, CardDescription, CardHeader } from "#/components/ui/card.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { useCompletePasswordSetup } from "#/lib/apis/account/complete-password-setup.api.ts";
+import { useUpdateLocale } from "#/lib/apis/account/update-locale.api.ts";
 import { useSignOut } from "#/lib/apis/auth/sign-out.api.ts";
 import { getFieldErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { getSafeReturnPath } from "#/lib/utils/return-path.util.ts";
+import { localeSchema } from "@tenon/contracts";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { NEW_PASSWORD_FORM_OPTIONS } from "./-constants/new-password-form.constants.ts";
@@ -40,7 +42,7 @@ export const Route = createFileRoute("/_guest/password-setup")({
 
 // Keep first-password failures attached to their controls and retain acknowledgement before navigating.
 function PasswordSetupPage() {
-  const { t } = useTranslation(["auth", "common"]);
+  const { t, i18n } = useTranslation(["auth", "common"]);
   const { me } = Route.useRouteContext();
   const { redirect: returnTo } = Route.useSearch();
   const navigate = useNavigate();
@@ -49,6 +51,7 @@ function PasswordSetupPage() {
   async function continueToPage() {
     await navigate({ href: getSafeReturnPath(returnTo) });
   }
+  const updateLocale = useUpdateLocale();
   const completeSetup = useCompletePasswordSetup({
     onSuccess: async () => {
       // The mutation also awaits this navigation, so its rejection alone does not mean the
@@ -57,6 +60,12 @@ function PasswordSetupPage() {
       // entered values stay until the success view replaces the form, for password managers.
       feedback.reset(form.state.values);
       setHasCompleted(true);
+      // The account can save a language only now. A failed save opens the application in the
+      // reloaded account's language, where the user can choose again.
+      const locale = localeSchema.parse(i18n.language);
+      if (locale !== me.locale) {
+        await updateLocale.mutateAsync({ locale }).catch(() => undefined);
+      }
       await continueToPage();
     },
   });

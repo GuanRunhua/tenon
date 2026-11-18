@@ -1,6 +1,7 @@
 import type { TenonConfig } from "#/lib/types/tenon-config.types.ts";
 
-import { DEFAULT_TENON_CONFIG, deriveConfigColors } from "./tenon-config.util.ts";
+import { DEFAULT_TENON_CONFIG } from "./tenon-config.util.ts";
+import type { deriveConfigColors } from "./tenon-config.util.ts";
 
 // This finite mapper is closure-free so the prepaint script and Provider use identical variables.
 export function getTenonConfigCss(
@@ -48,7 +49,10 @@ export function getTenonConfigCss(
 }
 
 // Recipe attributes encode resolved finite values, never a preset identity or preference origin.
-export function applyTenonConfig(config: TenonConfig) {
+export function applyTenonConfig(
+  config: TenonConfig,
+  roles: ReturnType<typeof deriveConfigColors>,
+) {
   const root = document.documentElement;
   const { tokens, components } = config;
   root.classList.toggle("dark", config.themeMode === "dark");
@@ -58,9 +62,7 @@ export function applyTenonConfig(config: TenonConfig) {
   } else {
     root.style.fontSize = `${tokens.typography.rootFontSizePx}px`;
   }
-  for (const [key, value] of Object.entries(
-    getTenonConfigCss(config, deriveConfigColors(config)),
-  )) {
+  for (const [key, value] of Object.entries(getTenonConfigCss(config, roles))) {
     root.style.setProperty(key, value);
   }
   const defaultMenu = DEFAULT_TENON_CONFIG.components.menu;

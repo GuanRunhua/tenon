@@ -80,7 +80,8 @@ export function resolveTenonConfig(
 }
 export const DEFAULT_TENON_CONFIG = resolveTenonConfig({});
 
-// Paired derivation stays private to DOM application; public reads select the configured mode.
+// Paired derivation feeds DOM application, the snapshot and Settings' paired colours; public kit
+// reads select the configured mode. TenonConfigProvider runs it once per config.
 export function deriveConfigColors(config: TenonConfig, derive = deriveColorCore) {
   const { colors, materials, colorPolicy } = config.tokens;
   const options = {
@@ -126,8 +127,10 @@ export function deriveConfigColors(config: TenonConfig, derive = deriveColorCore
 }
 
 // Derived outputs are a read-only facade, never accepted as config or personal input.
-export function getTenonConfigSnapshot(config: TenonConfig): TenonConfigSnapshot {
-  const roles = deriveConfigColors(config);
+export function getTenonConfigSnapshot(
+  config: TenonConfig,
+  roles: ReturnType<typeof deriveConfigColors>,
+): TenonConfigSnapshot {
   const read = (role: typeof roles.primary) =>
     Object.freeze({
       actualHex: role.actual[config.themeMode],

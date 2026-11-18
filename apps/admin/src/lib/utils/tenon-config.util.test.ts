@@ -162,7 +162,7 @@ it("merges defined leaves, preserves raw intent and derives changed actual mater
   expect(deriveConfigColors(changed).primary.css).not.toStrictEqual(
     deriveConfigColors(config).primary.css,
   );
-  const snapshot = getTenonConfigSnapshot(changed);
+  const snapshot = getTenonConfigSnapshot(changed, deriveConfigColors(changed));
   expect(snapshot.derived.colors.primary.actualHex).toBe(
     deriveConfigColors(changed).primary.actual.light,
   );

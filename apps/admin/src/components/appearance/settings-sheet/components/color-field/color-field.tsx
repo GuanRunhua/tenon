@@ -1,11 +1,14 @@
 import { Radio } from "@base-ui/react/radio";
 import { RiCheckLine } from "@remixicon/react";
 import { cn } from "cn";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FormField } from "#/components/form/form-field/form-field.tsx";
-import { useTenonConfig } from "#/components/tenon/tenon-config-provider/hooks/use-tenon-config.ts";
+import {
+  useTenonConfig,
+  useTenonConfigRoles,
+} from "#/components/tenon/tenon-config-provider/hooks/use-tenon-config.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { Input } from "#/components/ui/input.tsx";
@@ -15,7 +18,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip
 import type { usePreferenceEditor } from "#/hooks/use-preference-editor.ts";
 import { usePreferences } from "#/hooks/use-preferences.ts";
 import { BRAND_PRESETS } from "#/lib/constants/appearance.constants.ts";
-import { deriveConfigColors } from "#/lib/utils/tenon-config.util.ts";
 import { brandColorSchema } from "@tenon/contracts/schemas";
 
 import { useSettingsPanel } from "../../hooks/use-settings-panel.ts";
@@ -66,7 +68,7 @@ export function ColorField({
   const config = useTenonConfig();
   const colors = config.derived.colors[colorKey];
   // The picker compares both modes while the public facade describes only the current mode.
-  const pairedColors = useMemo(() => deriveConfigColors(config)[colorKey], [config, colorKey]);
+  const pairedColors = useTenonConfigRoles()[colorKey];
   const raw = preferences.tokens.colors[colorKey];
   const isDisabled = isReloadRequired || isUnavailable;
   const id = useId();

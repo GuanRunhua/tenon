@@ -38,6 +38,14 @@ function EmailDeliveryLogPage() {
   const actions = useTableActions({ query });
   const [selected, setSelected] = useState<EmailMessage>();
   const [isOpen, setIsOpen] = useState(false);
+  // The open record follows the list's latest copy, so a refetch updates its status and events.
+  // Once the record leaves the loaded page, the Sheet keeps the last copy it showed; a closed Sheet
+  // keeps its record only for the exit animation and focus return.
+  const latest =
+    isOpen && selected ? query.data?.items.find((item) => item.id === selected.id) : undefined;
+  if (latest && latest !== selected) {
+    setSelected(latest);
+  }
   function openMessage(message: EmailMessage) {
     setSelected(message);
     setIsOpen(true);

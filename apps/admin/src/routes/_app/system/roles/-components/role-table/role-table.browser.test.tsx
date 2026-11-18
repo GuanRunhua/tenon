@@ -114,6 +114,11 @@ async function renderDialog(width = 1280) {
   await expect.poll(() => page.getByRole("region").query()?.textContent).toContain(ROLE.key);
   return { container, request, i18n, onAction };
 }
+// Reading an entry renews the cache's time of last use; compare the settings it keeps.
+function parseSettingsWithoutSavedAt(entry: string | null) {
+  const { savedAt: _savedAt, ...settings }: Record<string, unknown> = JSON.parse(entry ?? "{}");
+  return settings;
+}
 it.each([false, true])(
   "preserves name-column settings (hidden=%s) across language changes without refetch/storage rewrites",
   async (hidden) => {
@@ -130,6 +135,13 @@ it.each([false, true])(
     localStorage.setItem(storageKey, saved);
     const write = vi.spyOn(Storage.prototype, "setItem");
     const { container, request, i18n, onAction } = await renderDialog();
+    // Mounting renews only the entry's time of last use.
+    expect(write.mock.calls.filter(([key]) => key === storageKey)).toHaveLength(1);
+    expect(parseSettingsWithoutSavedAt(localStorage.getItem(storageKey))).toStrictEqual(
+      parseSettingsWithoutSavedAt(saved),
+    );
+    const renewed = localStorage.getItem(storageKey);
+    write.mockClear();
     const table = page.getByRole("table").element();
     const nameCell = page.getByText(ROLE.name.en, { exact: true }).query();
     const trigger = page
@@ -174,7 +186,7 @@ it.each([false, true])(
     // input round trip lets it land before the counts are read.
     await userEvent.hover(document.body);
     expect(request).toHaveBeenCalledOnce();
-    expect(localStorage.getItem(storageKey)).toBe(saved);
+    expect(localStorage.getItem(storageKey)).toBe(renewed);
     expect(write).not.toHaveBeenCalled();
     await userEvent.click(page.getByRole("button", { name: new RegExp("^.*" + ROLE.key) }));
     await userEvent.click(page.getByRole("menuitem", { name: "编辑", exact: true }));

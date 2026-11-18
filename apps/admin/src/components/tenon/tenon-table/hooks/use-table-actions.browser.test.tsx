@@ -1,7 +1,7 @@
 import NiceModal from "@ebay/nice-modal-react";
 import { useEffect } from "react";
 import { I18nextProvider } from "react-i18next";
-import { afterEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
@@ -230,6 +230,31 @@ it("retries an unconfirmed toast with its action key and starts each new run wit
   await expect.poll(() => fixture.actions().store.getState().busyRowId).toBeUndefined();
   await fixture.actions().run("one", write, { success: "Saved" });
   expect(write.mock.calls[2]?.[0]).not.toBe(key);
+});
+
+it("closes an unconfirmed toast when its list unmounts and leaves other toasts open", async () => {
+  const fixture = await mountActions();
+  await render(
+    <I18nextProvider i18n={i18n}>
+      <Toaster />
+    </I18nextProvider>,
+  );
+  const unrelated = toast.add({ title: "Unrelated notice", timeout: 0 });
+  onTestFinished(() => toast.close(unrelated));
+  await fixture
+    .actions()
+    .run("one", () => Promise.reject(new TenonCommunicationException("network")), {
+      success: "Saved",
+    });
+  const retry = page.getByRole("button", { name: "Try again", exact: true });
+  await expect.element(retry).toBeVisible();
+  const listToast = retry.element().closest('[data-slot="toast"]');
+  if (!listToast) {
+    throw new Error("Expected a recovery toast");
+  }
+  await fixture.screen.unmount();
+  await expect.poll(() => listToast.isConnected).toBe(false);
+  await expect.element(page.getByText("Unrelated notice", { exact: true })).toBeVisible();
 });
 
 it("unconfirmed and ordinary failures leave the row usable, use their toast lifetimes and never repeat the request", async () => {

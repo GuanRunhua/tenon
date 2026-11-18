@@ -187,7 +187,7 @@ describe("current-user route context", () => {
   });
 });
 
-it("uses validated browser language for guests and keeps router instances isolated", async () => {
+it("uses validated browser language for guests without remembering it, and keeps router instances isolated", async () => {
   for (const remembered of ["zh-CN", "en", "invalid", null]) {
     const storage = {
       getItem: vi.fn<Storage["getItem"]>(() => remembered),
@@ -209,6 +209,8 @@ it("uses validated browser language for guests and keeps router instances isolat
     await router.load();
     await waitForPage(router, "/_guest/sign-in");
     expect(router.options.context.i18n.language).toBe(remembered === "zh-CN" ? "zh-CN" : "en");
+    // Only a choice in the language selector is remembered, not the default English.
+    expect(storage.setItem).not.toHaveBeenCalled();
     expect(getRouter().options.context.i18n.language).toBe("en");
     router.options.context.queryClient.clear();
   }

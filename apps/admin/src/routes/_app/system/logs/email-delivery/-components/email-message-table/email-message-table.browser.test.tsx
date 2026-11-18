@@ -83,11 +83,11 @@ afterEach(() => {
 });
 
 // The real page component, search validation and API hook under an account that may read the log.
-async function renderPage() {
+async function renderPage(respond: () => typeof PAGE = () => PAGE) {
   const inputs: unknown[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
     inputs.push(JSON.parse(typeof options?.body === "string" ? options.body : "null").json);
-    return Response.json({ json: PAGE });
+    return Response.json({ json: respond() });
   });
   const i18n = createI18n();
   await i18n.loadNamespaces("email");
@@ -222,4 +222,43 @@ it("opens the record Sheet from a row click without a request and returns focus 
   await expect.element(sheet.getByRole("button", { name: "Close details" })).toHaveFocus();
   await userEvent.keyboard("{Escape}");
   await expect.element(chevron).toHaveFocus();
+});
+
+it("updates the open Sheet from a refetched list and keeps its last copy once the record leaves the page", async () => {
+  let current = PAGE;
+  await renderPage(() => current);
+  await userEvent.click(findRow(BOUNCED.recipient).getByRole("button", { name: "View details" }));
+  const sheet = page.getByRole("dialog");
+  await expect.element(sheet).toMatchTextContent("Bounced");
+  const deliveredEvent: EmailMessage["events"][number] = {
+    type: "delivered",
+    occurredAt: "2026-11-10T08:30:20.000Z",
+    reasonType: null,
+    reasonSubType: null,
+    reason: null,
+  };
+  const delivered: EmailMessage = { ...BOUNCED, status: "delivered", events: [deliveredEvent] };
+  current = { ...PAGE, items: [delivered, SUBMITTED] };
+  await queryClient.invalidateQueries();
+  await expect.element(sheet).toMatchTextContent("Delivered");
+  expect(sheet.element().textContent).not.toContain("Bounced");
+  // Only an event changes; the status stays the same.
+  const reason = "250 2.0.0 Accepted by the recipient's server";
+  current = {
+    ...PAGE,
+    items: [{ ...delivered, events: [{ ...deliveredEvent, reason }] }, SUBMITTED],
+  };
+  await queryClient.invalidateQueries();
+  await expect.element(sheet).toMatchTextContent(reason);
+  current = { ...PAGE, items: [SUBMITTED] };
+  await queryClient.invalidateQueries();
+  // The table behind the modal Sheet leaves the accessibility tree, so read its body directly.
+  await expect
+    .poll(() => document.querySelector("tbody")?.textContent)
+    .not.toContain(BOUNCED.recipient);
+  await expect
+    .element(sheet.getByRole("heading", { level: 2 }))
+    .toHaveTextContent(BOUNCED.recipient);
+  await expect.element(sheet).toMatchTextContent("Delivered");
+  await expect.element(sheet).toMatchTextContent(reason);
 });

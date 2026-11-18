@@ -4,6 +4,12 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { cleanupUserTable, renderUserTable, OWNER } from "#test/user-table.tsx";
 
 afterEach(cleanupUserTable);
+
+// Reading an entry renews the cache's time of last use; compare the settings it keeps.
+function parseSettingsWithoutSavedAt(entry: string | null) {
+  const { savedAt: _savedAt, ...settings }: Record<string, unknown> = JSON.parse(entry ?? "{}");
+  return settings;
+}
 it("gives wide leftover space to the first widest data column while retaining manual and base widths", async () => {
   const saved = JSON.stringify({
     version: 2,
@@ -43,8 +49,11 @@ it("gives wide leftover space to the first widest data column while retaining ma
     .toStrictEqual([463.5, 311.5, 202.5, 196.5, 192, 240, 52]);
 
   expect(page.getByRole("separator", { name: "Resize Actions", exact: true }).query()).toBeNull();
-  expect(localStorage.getItem(`tenon.table:${OWNER}:users`)).toBe(saved);
-  expect(write).not.toHaveBeenCalled();
+  expect(
+    parseSettingsWithoutSavedAt(localStorage.getItem(`tenon.table:${OWNER}:users`)),
+  ).toStrictEqual(parseSettingsWithoutSavedAt(saved));
+  // Only the mount's read renewed the entry.
+  expect(write.mock.calls.filter(([key]) => key === `tenon.table:${OWNER}:users`)).toHaveLength(1);
 });
 
 it("declares the approved fixed widths and a default end-pinned 52px actions column without a header", async () => {

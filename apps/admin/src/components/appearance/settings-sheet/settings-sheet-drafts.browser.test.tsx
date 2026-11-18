@@ -8,7 +8,10 @@ import {
   finishAppearanceChange,
   getAppearanceSnapshot,
 } from "#/lib/instances/appearance.instance.ts";
+import { TENON_THEME_PRESETS } from "#/lib/theme/constants/theme-profile.constants.ts";
+import { deriveColorCore } from "#/lib/theme/utils/color-core.util.ts";
 import { applyAppearancePatch } from "#/lib/utils/appearance-patch.util.ts";
+import { deriveConfigColors, resolveTenonConfig } from "#/lib/utils/tenon-config.util.ts";
 import {
   cleanupSettings,
   field,
@@ -21,6 +24,17 @@ import {
 } from "#test/settings-sheet.tsx";
 import { preferencesSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
+
+// Spies keep the real colour solver and count its runs from every module.
+vi.mock("#/lib/theme/utils/color-core.util.ts", { spy: true });
+// Preset swatches and the appearance cache run the solver with their own options; only a role
+// colour derivation passes the colour policy's recommendation setting.
+function countRoleColourRuns() {
+  return vi
+    .mocked(deriveColorCore)
+    .mock.calls.filter(([, options]) => options?.isRecommendationEnabled !== undefined).length;
+}
+
 afterEach(async () => {
   vi.useRealTimers();
   await cdp().send("Emulation.setEmulatedMedia", {
@@ -149,10 +163,23 @@ it("accepts 100 literal Unicode points and three CRLF lines without truncation, 
     throw new Error("Expected watermark text");
   }
   const valid = "😀".repeat(94) + "\r\na\r\nb";
+  // One config update derives its role colours once, for the snapshot, the DOM and all five
+  // fields: as many solver runs as one derivation of the same colours takes.
+  const { preferences } = getAppearanceSnapshot();
+  vi.mocked(deriveColorCore).mockClear();
+  deriveConfigColors(
+    resolveTenonConfig(TENON_THEME_PRESETS[preferences.themePreset], {
+      tokens: { colors: preferences.tokens.colors, colorPolicy: preferences.tokens.colorPolicy },
+    }),
+  );
+  const runsPerDerivation = countRoleColourRuns();
+  expect(runsPerDerivation).toBeGreaterThan(0);
+  vi.mocked(deriveColorCore).mockClear();
   // A textarea normalizes native line endings to LF, while the public contract also accepts CRLF.
   await userEvent.fill(textarea, valid);
   await userEvent.keyboard("{Tab}");
   await expect.poll(() => getAppearanceSnapshot().isChanging).toBe(false);
+  expect(countRoleColourRuns()).toBe(runsPerDerivation);
   expect(requestPatch(request.mock.calls[0]?.[1])).toStrictEqual({
     components: { watermark: { text: valid.replace(/\r\n/g, "\n") } },
   });
