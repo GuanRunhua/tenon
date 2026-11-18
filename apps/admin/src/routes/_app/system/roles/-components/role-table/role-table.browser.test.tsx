@@ -56,8 +56,8 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 // Native router, query, columns and settings exercise the real presentation/cache boundary.
-async function renderDialog() {
-  await page.viewport(1280, 900);
+async function renderDialog(width = 1280) {
+  await page.viewport(width, 900);
   const request = vi.spyOn(globalThis, "fetch").mockResolvedValue(
     Response.json({
       json: {
@@ -111,7 +111,7 @@ async function renderDialog() {
     </QueryClientProvider>,
   );
   const container = screen.container;
-  await expect.poll(() => page.getByRole("table").query()?.textContent).toContain(ROLE.key);
+  await expect.poll(() => page.getByRole("region").query()?.textContent).toContain(ROLE.key);
   return { container, request, i18n, onAction };
 }
 it.each([false, true])(
@@ -126,7 +126,6 @@ it.each([false, true])(
       pinning: { start: ["name"], end: ["actions"] },
       sizes: { name: 333 },
       density: "compact",
-      enableColumnResizing: true,
     });
     localStorage.setItem(storageKey, saved);
     const write = vi.spyOn(Storage.prototype, "setItem");
@@ -182,6 +181,14 @@ it.each([false, true])(
     expect(onAction).toHaveBeenCalledWith("update", ROLE);
   },
 );
+
+it("titles each phone card with the role's name rather than its key", async () => {
+  await renderDialog(390);
+  await expect
+    .element(page.getByRole("article", { name: ROLE.name.en, exact: true }))
+    .toBeVisible();
+  expect(page.getByRole("table").query()).toBeNull();
+});
 
 // The real Roles page beside a stand-in log route that records the address it was opened with.
 async function renderRolesPage(permissions: readonly Permission[]) {
@@ -242,7 +249,9 @@ async function renderRolesPage(permissions: readonly Permission[]) {
     </QueryClientProvider>,
   );
   const container = screen.container;
-  await expect.poll(() => page.getByRole("table").query()?.textContent).toContain(DELETED_ROLE.key);
+  await expect
+    .poll(() => page.getByRole("region").query()?.textContent)
+    .toContain(DELETED_ROLE.key);
   return { container, router };
 }
 

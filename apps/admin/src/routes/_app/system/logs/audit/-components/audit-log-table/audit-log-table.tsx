@@ -16,7 +16,6 @@ import type {
   TENON_TABLE_FEATURES,
 } from "#/components/tenon/tenon-table/tenon-table.tsx";
 import { TenonValue } from "#/components/tenon/tenon-value/tenon-value.tsx";
-import { Button } from "#/components/ui/button.tsx";
 import { getErrorCodeMessageKey } from "#/lib/utils/error-message.util.ts";
 import { useStableRowActionCallback } from "#/routes/_app/-hooks/use-stable-row-action-callback.ts";
 import type { auditLogTableConfig } from "#/routes/_app/-instances/audit-log-table-config.instance.ts";
@@ -44,11 +43,10 @@ type AuditLogTableProps = {
   actions: TenonTableProps<typeof auditLogSearchConfig>["actions"];
   // A page-owned condition shown with the toolbar, such as the one-target scope.
   scope?: ReactNode;
-  onOpen: (log: AuditLog, trigger: HTMLElement) => void;
+  onOpen: (log: AuditLog) => void;
 };
 
-// Read-only records: the Details column's View button is the only way into a record, so the table
-// has no row menu.
+// Read-only records: a row click or its chevron opens a record, so the table has no row menu.
 export function AuditLogTable({ table, actions, scope, onOpen }: AuditLogTableProps) {
   const { t } = useTranslation(["audit-log", "common"]);
   const ability = APP_ROUTE.useRouteContext({ select: (context) => context.ability });
@@ -81,11 +79,13 @@ export function AuditLogTable({ table, actions, scope, onOpen }: AuditLogTablePr
   const columns = useMemo(
     () =>
       COLUMN_HELPER.columns([
+        // Declared widths and the 52px chevron stay within 1080px, so a 1440px screen shows every
+        // column (D-864); Target, the widest, takes the leftover width.
         ...createTableColumns(auditLogSearchConfig, {
           occurredAt: { header: t("fields.occurredAt") },
           actorId: {
             header: t("fields.actor"),
-            size: 240,
+            size: 192,
             cell: ({ row }) => (
               <span className="grid min-w-0">
                 <span className="flex min-w-0 items-center gap-1.5">
@@ -117,6 +117,7 @@ export function AuditLogTable({ table, actions, scope, onOpen }: AuditLogTablePr
             header: t("fields.action"),
             size: 208,
             enableHiding: false,
+            meta: { card: "title" },
             enumOptions: AUDIT_ACTION_OPTIONS,
             cell: ({ row }) => {
               const label = t(AUDIT_ACTION_OPTIONS[row.original.action].label);
@@ -129,13 +130,13 @@ export function AuditLogTable({ table, actions, scope, onOpen }: AuditLogTablePr
           },
           targetType: {
             header: t("fields.target"),
-            size: 280,
+            size: 224,
             enumOptions: AUDIT_TARGET_TYPE_OPTIONS,
             cell: ({ row }) => <AuditTarget log={row.original} />,
           },
           outcome: {
             header: t("fields.outcome"),
-            size: 240,
+            size: 208,
             enumOptions: AUDIT_OUTCOME_OPTIONS,
             cell: ({ row }) => {
               const reason =
@@ -158,30 +159,8 @@ export function AuditLogTable({ table, actions, scope, onOpen }: AuditLogTablePr
             },
           },
         }),
-        COLUMN_HELPER.display({
-          id: "details",
-          header: t("fields.details"),
-          size: 96,
-          minSize: 96,
-          maxSize: 96,
-          enableHiding: false,
-          enableResizing: false,
-          meta: { defaultPin: "end" },
-          cell: ({ row }) => (
-            <Button
-              type="button"
-              variant="link"
-              data-row-action-id={row.original.id}
-              aria-haspopup="dialog"
-              className="h-8 justify-start px-0"
-              onClick={(event) => handleOpen(row.original, event.currentTarget)}
-            >
-              {t("labels.viewDetails")}
-            </Button>
-          ),
-        }),
       ]),
-    [t, handleOpen],
+    [t],
   );
   return (
     <TenonTable
@@ -210,6 +189,7 @@ export function AuditLogTable({ table, actions, scope, onOpen }: AuditLogTablePr
         outcome: { allLabel: t("labels.allOutcomes") },
       }}
       referenceSources={referenceSources}
+      onRowOpen={handleOpen}
     />
   );
 }

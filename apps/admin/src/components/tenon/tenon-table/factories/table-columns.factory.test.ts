@@ -159,7 +159,6 @@ it("keeps localized map inference and the raw accessor on the Role name column",
     pinning: { start: ["name"], end: [] },
     sizes: { name: 333 },
     density: "compact",
-    enableColumnResizing: false,
   };
   const settings = reconcileTableSettings(getTableSettingsDefaults(columns), saved);
   expect(settings).toMatchObject(saved);

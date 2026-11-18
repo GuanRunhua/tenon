@@ -12,7 +12,7 @@ import { Button } from "#/components/ui/button.tsx";
 export function PageNotFound() {
   const { t } = useTranslation();
   return (
-    <div className="px-(--page-gutter) pt-(--page-gutter) pb-(--page-bottom-gap)">
+    <div className="px-(--page-inline-gutter) pt-(--page-gutter) pb-(--page-bottom-gap)">
       <DocumentTitle page={t("navigation.notFound")} />
       <ContentBreadcrumb />
       <TenonResult

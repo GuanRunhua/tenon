@@ -9,8 +9,7 @@
     "user": "User",
     "template": "Template",
     "locale": "Language",
-    "status": "Status",
-    "details": "Details"
+    "status": "Status"
   },
   "statuses": {
     "sent": "Sent",
@@ -51,7 +50,6 @@
   },
   "labels": {
     "search": "Search recipient…",
-    "viewDetails": "View",
     "noMessages": "No emails sent yet"
   },
   "sheet": {

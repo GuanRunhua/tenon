@@ -80,7 +80,7 @@ it("keeps memory settings only for the mount", async () => {
   expect(second.result().value.hidden).toStrictEqual([]);
 });
 
-it("saves the complete draft atomically and preserves temporarily absent preferences", async () => {
+it("writes a complete value once and preserves temporarily absent preferences", async () => {
   const baseline = {
     order: ["id", "absent", "actions"],
     hidden: ["absent"],
@@ -104,11 +104,10 @@ it("saves the complete draft atomically and preserves temporarily absent prefere
     hidden: ["id"],
     sizes: { id: 280, actions: 200 },
     density: "comfortable" as const,
-    enableColumnResizing: false,
   };
   expect(result().value.sizes.id).toBe(300);
   expect(write).not.toHaveBeenCalled();
-  result().save(draft);
+  result().update(draft);
   await expect.poll(() => result().density).toBe("comfortable");
   expect(onChange).toHaveBeenCalledOnce();
   expect(write).toHaveBeenCalledOnce();
@@ -122,27 +121,9 @@ it("saves the complete draft atomically and preserves temporarily absent prefere
   result().update({ ...result().value, hidden: [] });
   await expect.poll(() => result().raw?.hidden).toStrictEqual(["absent"]);
   expect(result().raw?.sizes).toStrictEqual({ absent: 123, ...draft.sizes });
-  expect(result().value.enableColumnResizing).toBe(false);
 });
 
-it("validates Save before any controlled commit and never touches storage", async () => {
-  const read = vi.spyOn(Storage.prototype, "getItem");
-  const write = vi.spyOn(Storage.prototype, "setItem");
-  const onChange = vi.fn<(next: TenonTableSettings | null) => void>();
-  const { result } = await renderSettings({ value: { sizes: { id: 300 } }, onChange });
-  expect(() => result().save({ ...result().value, sizes: { id: Number.NaN } })).toThrow(
-    /expected number/,
-  );
-  expect(onChange).not.toHaveBeenCalled();
-  result().save({ ...result().value, density: "compact" });
-  await expect.poll(() => result().density).toBe("compact");
-  expect(onChange).toHaveBeenCalledOnce();
-  expect(result().value.sizes.id).toBe(300);
-  expect(read).not.toHaveBeenCalled();
-  expect(write).not.toHaveBeenCalled();
-});
-
-it("recovers a returning column's manual width after saving while it was absent", async () => {
+it("recovers a returning column's manual width after a write while it was absent", async () => {
   localStorage.setItem(
     "tenon.table:account:legacy",
     JSON.stringify({
@@ -156,7 +137,7 @@ it("recovers a returning column's manual width after saving while it was absent"
     "account",
     COLUMNS.filter((column) => column.id === "actions"),
   );
-  absent.result().save({ ...absent.result().value, density: "compact" });
+  absent.result().update({ ...absent.result().value, density: "compact" });
   await expect.poll(() => absent.result().density).toBe("compact");
   expect(absent.result().raw?.sizes?.id).toBe(300);
   await absent.unmount();
@@ -165,7 +146,7 @@ it("recovers a returning column's manual width after saving while it was absent"
   expect(returned().density).toBe("compact");
 });
 
-it("retains absent widths through edits, storage and a complete draft Reset", async () => {
+it("retains absent widths through edits, storage and a complete Reset", async () => {
   localStorage.setItem(
     "tenon.table:account:sizes",
     JSON.stringify({ version: 2, savedAt: Date.now(), sizes: { "temporarily-absent": 150 } }),
@@ -179,20 +160,20 @@ it("retains absent widths through edits, storage and a complete draft Reset", as
     .toStrictEqual({ "temporarily-absent": 150, id: 240, actions: 200 });
   result().update({ ...result().value, hidden: ["id"] });
   await expect.poll(() => result().value.hidden).toStrictEqual(["id"]);
-  result().save({ ...result().value, density: "compact" });
+  result().update({ ...result().value, density: "compact" });
   await expect.poll(() => result().density).toBe("compact");
   await first.unmount();
   const { result: reopened } = await renderSettings({ persistenceKey: "sizes" });
   expect(reopened().value.sizes.id).toBe(240);
-  reopened().save(reconcileTableSettings(reopened().defaults, null));
+  reopened().update(reconcileTableSettings(reopened().defaults, null));
   await expect.poll(() => reopened().density).toBe("standard");
   expect(reopened().raw?.sizes).toStrictEqual({ "temporarily-absent": 150, id: 200, actions: 200 });
 });
 
-it("saves density and complete draft defaults through each existing preference owner", async () => {
+it("writes density and complete defaults through each existing preference owner", async () => {
   const memory = await renderSettings();
   expect(memory.result().density).toBe("standard");
-  memory.result().save({ ...memory.result().value, density: "compact" });
+  memory.result().update({ ...memory.result().value, density: "compact" });
   await expect.poll(() => memory.result().density).toBe("compact");
   expect(localStorage.length).toBe(0);
   await memory.unmount();
@@ -200,7 +181,7 @@ it("saves density and complete draft defaults through each existing preference o
   const stored = await renderSettings({ persistenceKey: "density", onChange: onStoredChange });
   stored.result().update({ ...stored.result().value, hidden: ["id"] });
   await expect.poll(() => stored.result().value.hidden).toStrictEqual(["id"]);
-  stored.result().save({ ...stored.result().value, density: "comfortable" });
+  stored.result().update({ ...stored.result().value, density: "comfortable" });
   await expect.poll(() => stored.result().density).toBe("comfortable");
   expect(stored.result().value.hidden).toStrictEqual(["id"]);
   expect(onStoredChange).toHaveBeenLastCalledWith(
@@ -210,7 +191,7 @@ it("saves density and complete draft defaults through each existing preference o
   await stored.unmount();
   const reopened = await renderSettings({ persistenceKey: "density" });
   expect(reopened.result().density).toBe("comfortable");
-  reopened.result().save(reconcileTableSettings(reopened.result().defaults, null));
+  reopened.result().update(reconcileTableSettings(reopened.result().defaults, null));
   await expect.poll(() => reopened.result().density).toBe("standard");
   expect(reopened.result().value.hidden).toStrictEqual([]);
   await reopened.unmount();
@@ -221,7 +202,7 @@ it("saves density and complete draft defaults through each existing preference o
     value: { order: ["actions", "id"] },
     onChange: onControlledChange,
   });
-  controlled().save({ ...controlled().value, density: "compact" });
+  controlled().update({ ...controlled().value, density: "compact" });
   await expect.poll(() => controlled().density).toBe("compact");
   expect(onControlledChange).toHaveBeenLastCalledWith(
     expect.objectContaining({
@@ -229,7 +210,7 @@ it("saves density and complete draft defaults through each existing preference o
       density: "compact",
     }),
   );
-  controlled().save(reconcileTableSettings(controlled().defaults, null));
+  controlled().update(reconcileTableSettings(controlled().defaults, null));
   await expect.poll(() => controlled().density).toBe("standard");
   expect(controlled().value.order).toStrictEqual(["id", "actions"]);
   expect(read).not.toHaveBeenCalled();
@@ -251,7 +232,7 @@ it("loads and writes per account/table, notifying the module", async () => {
   expect(returned.result().value.hidden).toStrictEqual(["id"]);
 });
 
-it("never touches storage in controlled mode when saving a draft Reset", async () => {
+it("never touches storage in controlled mode when writing a Reset", async () => {
   const read = vi.spyOn(Storage.prototype, "getItem");
   const write = vi.spyOn(Storage.prototype, "setItem");
   const remove = vi.spyOn(Storage.prototype, "removeItem");
@@ -259,7 +240,7 @@ it("never touches storage in controlled mode when saving a draft Reset", async (
   const { result } = await renderSettings({ value: { hidden: ["id"] }, onChange });
   expect(result().value.hidden).toStrictEqual(["id"]);
   const defaults = reconcileTableSettings(result().defaults, null);
-  result().save(defaults);
+  result().update(defaults);
   await expect.poll(() => result().value.hidden).toStrictEqual([]);
   expect(onChange).toHaveBeenCalledWith(defaults);
   expect(read).not.toHaveBeenCalled();

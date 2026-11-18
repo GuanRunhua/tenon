@@ -119,13 +119,12 @@ export function UserTable({ table, onAction, actions }: UserTableProps) {
           ? [
               COLUMN_HELPER.display({
                 id: "actions",
-                header: t("fields.actions"),
-                size: 96,
-                minSize: 96,
-                maxSize: 96,
+                size: 52,
+                minSize: 52,
+                maxSize: 52,
                 enableHiding: false,
                 enableResizing: false,
-                meta: { label: t("fields.actions"), defaultPin: "end" },
+                meta: { label: t("fields.actions"), defaultPin: "end", align: "end" },
                 cell: ({ row }) => <UserRowActions user={row.original} onAction={handleAction} />,
               }),
             ]

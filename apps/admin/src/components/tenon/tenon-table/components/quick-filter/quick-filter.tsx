@@ -68,7 +68,7 @@ export function QuickFilter({
   const [draft, setDraft] = useState(value);
   const [badNative, setBadNative] = useState(false);
   const [draftKey, setDraftKey] = useState(0);
-  const active = value !== undefined || appliedBuilder;
+  const active = value !== undefined;
   const title = t("lists.filterColumn", { field: label });
   let selection = "";
   if (appliedBuilder) {
@@ -100,6 +100,7 @@ export function QuickFilter({
       className={buttonClasses}
       aria-label={description}
       disabled={disabled}
+      data-active={active || undefined}
     />
   );
   if (appliedBuilder) {
@@ -113,6 +114,7 @@ export function QuickFilter({
               className={buttonClasses}
               aria-label={description}
               disabled={disabled}
+              data-active={active || undefined}
               onClick={onOpenAdvanced}
             />
           }

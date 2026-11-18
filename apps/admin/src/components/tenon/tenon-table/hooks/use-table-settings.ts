@@ -51,17 +51,11 @@ export function useTableSettings<Row extends RowData, Value extends CellData>(
   function update(next: ReconciledTableSettings) {
     commit(mergeTableSettings(defaults, raw, next));
   }
-  // Save validates the complete draft before one publication to its existing preference owner.
-  function save(next: TenonTableSettings) {
-    const parsed = tableSettingsSchema.parse(next);
-    commit(mergeTableSettings(defaults, raw, reconcileTableSettings(defaults, parsed)));
-  }
   return {
     defaults,
     value,
     raw,
     update,
-    save,
     density: raw?.density ?? "standard",
   };
 }

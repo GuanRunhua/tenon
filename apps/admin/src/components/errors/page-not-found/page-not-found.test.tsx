@@ -35,7 +35,7 @@ it.each([
   // It names the document and pads itself as a page does, inside the layout's main.
   expect(markup).toMatch(
     new RegExp(
-      `^<title>${texts[0]} · [^<]+</title><div class="px-\\(--page-gutter\\) pt-\\(--page-gutter\\) pb-\\(--page-bottom-gap\\)">`,
+      `^<title>${texts[0]} · [^<]+</title><div class="px-\\(--page-inline-gutter\\) pt-\\(--page-gutter\\) pb-\\(--page-bottom-gap\\)">`,
     ),
   );
 });

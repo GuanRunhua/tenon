@@ -1,100 +1,242 @@
-import { RiSettings3Line } from "@remixicon/react";
-import type { CellData, ColumnDef, RowData } from "@tanstack/react-table";
+import { RiCloseLine, RiLayoutColumnLine, RiRestartLine, RiSettings3Line } from "@remixicon/react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "#/components/ui/button.tsx";
-import { Dialog, DialogContent, DialogTrigger } from "#/components/ui/dialog.tsx";
+import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "#/components/ui/select.tsx";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+} from "#/components/ui/sheet.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
 import { cn } from "#/lib/utils/class-names.util.ts";
 
-import {
-  TABLE_ICON_FEEDBACK_CLASSES,
-  TABLE_TOOLBAR_ICON_CLASSES,
-} from "../../constants/tenon-table.constants.ts";
-import type { TENON_TABLE_FEATURES } from "../../constants/tenon-table.constants.ts";
+import { TABLE_ICON_FEEDBACK_CLASSES } from "../../constants/tenon-table.constants.ts";
 import type { useTableSettings } from "../../hooks/use-table-settings.ts";
-import { getColumnLabels } from "../../utils/column-labels.util.ts";
-import { TableSettingsEditor } from "./components/table-settings-editor/table-settings-editor.tsx";
+import { tableSettingsSchema } from "../../schemas/table-settings.schema.ts";
+import type { getColumnLabels } from "../../utils/column-labels.util.ts";
+import {
+  pinTableColumn,
+  reconcileTableSettings,
+  reorderTableColumns,
+} from "../../utils/table-settings.util.ts";
+import type { ReconciledTableSettings } from "../../utils/table-settings.util.ts";
+import { SettingsColumnList } from "./components/settings-column-list/settings-column-list.tsx";
 
-type TableSettingsProps<Row extends RowData, Value extends CellData> = {
-  columns: readonly ColumnDef<typeof TENON_TABLE_FEATURES, Row, Value>[];
-  settings: ReturnType<typeof useTableSettings>;
+type TableSettingsProps = {
+  labels: ReturnType<typeof getColumnLabels>;
+  settings: Pick<ReturnType<typeof useTableSettings>, "value" | "defaults" | "update">;
   isCapped: boolean;
-  enableColumnResizing: boolean;
-  disabled?: boolean;
+  // The desktop table layout: pushpins in the list and a Density row heading the popover; cards
+  // and the sheet show neither.
+  showPins: boolean;
+  // A phone opens the list in a bottom sheet from its Columns button instead of a popover at the gear.
+  sheet: boolean;
+  // The D-521 column lock closes the list and disables its button.
+  disabled: boolean;
+  triggerClassName: string;
 };
 
-// Each opening owns a fresh draft; every native dismissal retires it and restores trigger focus.
-export function TableSettings<Row extends RowData, Value extends CellData>({
-  columns,
+// Every change writes at once; a closed or closing popover is inert and writes nothing (D-521).
+export function TableSettings({
+  labels,
   settings,
   isCapped,
-  enableColumnResizing,
-  disabled = false,
-}: TableSettingsProps<Row, Value>) {
+  showPins,
+  sheet,
+  disabled,
+  triggerClassName,
+}: TableSettingsProps) {
   const { t } = useTranslation(["common"]);
-  const [isOpen, setIsOpen] = useState(false);
-  const [draftVersion, setDraftVersion] = useState(0);
-  // Retire the old draft before unlock; the primitive still owns its mounted exit.
-  if (disabled && isOpen) {
-    setIsOpen(false);
+  const [open, setOpen] = useState(false);
+  // The primitive still owns the mounted exit of a list the lock retires.
+  if (disabled && open) {
+    setOpen(false);
   }
-  // Reopening during the native exit animation still creates a fresh committed draft.
-  function changeOpen(open: boolean) {
-    if (disabled && open) {
-      return;
-    }
+  const [announcement, setAnnouncement] = useState({ text: "", sequence: 0 });
+  // Reset remounts the list, which puts down a picked-up row so Escape cannot restore its order.
+  const [resets, setResets] = useState(0);
+  const densities = tableSettingsSchema.shape.density
+    .unwrap()
+    .options.map((density) => ({ value: density, label: t(`table.density.${density}`) }));
+  // Label renderers remain opaque, including native display columns.
+  function label(id: string) {
+    return labels.get(id)?.label ?? id;
+  }
+  // Repeated moves are individually announced without moving keyboard focus.
+  function announce(text: string) {
+    setAnnouncement((previous) => ({ text, sequence: previous.sequence + 1 }));
+  }
+  // A drag that outlives the lock keeps moving its pointer; its late writes stop here.
+  function update(next: ReconciledTableSettings) {
     if (open) {
-      setDraftVersion((version) => version + 1);
+      settings.update(next);
     }
-    setIsOpen(open);
   }
-  return (
-    <Dialog open={isOpen && !disabled} onOpenChange={changeOpen}>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <DialogTrigger
+  // Pin actions affect saved choices; temporary viewport caps belong to the native grid.
+  function pin(id: string, side: "start" | "end" | false) {
+    update(pinTableColumn(settings.value, id, side));
+    let key: "table.columns.pinnedStart" | "table.columns.pinnedEnd" | "table.columns.unpinned" =
+      "table.columns.unpinned";
+    if (side === "start") {
+      key = "table.columns.pinnedStart";
+    }
+    if (side === "end") {
+      key = "table.columns.pinnedEnd";
+    }
+    announce(t(key, { column: label(id) }));
+  }
+  function reset() {
+    update({ ...reconcileTableSettings(settings.defaults, null), density: settings.value.density });
+    setResets((count) => count + 1);
+  }
+  const list = (
+    <SettingsColumnList
+      key={resets}
+      value={settings.value}
+      defaults={settings.defaults}
+      label={label}
+      onChange={update}
+      onReorder={(section, ids) => update(reorderTableColumns(settings.value, section, ids))}
+      onPin={pin}
+      showPins={showPins}
+      announce={announce}
+    />
+  );
+  const triggerLabel = t(sheet ? "table.columns.title" : "table.tools.tableSettings");
+  const TriggerIcon = sheet ? RiLayoutColumnLine : RiSettings3Line;
+  const button = (
+    <Button
+      type="button"
+      variant="ghost"
+      className={cn(
+        triggerClassName,
+        "aria-expanded:bg-transparent aria-expanded:hover:bg-muted dark:aria-expanded:hover:bg-muted/50",
+      )}
+      aria-label={triggerLabel}
+      disabled={disabled}
+    />
+  );
+  const trigger = (
+    <Tooltip>
+      <TooltipTrigger
+        render={sheet ? <SheetTrigger render={button} /> : <PopoverTrigger render={button} />}
+      >
+        <TriggerIcon
+          aria-hidden="true"
+          className={cn(TABLE_ICON_FEEDBACK_CLASSES, "group-aria-expanded/button:text-primary")}
+        />
+      </TooltipTrigger>
+      <TooltipContent>{triggerLabel}</TooltipContent>
+    </Tooltip>
+  );
+  const liveRegion = (
+    <div aria-live="polite" aria-atomic="true" className="sr-only">
+      <span key={announcement.sequence}>{announcement.text}</span>
+    </div>
+  );
+  if (sheet) {
+    return (
+      <Sheet open={open} onOpenChange={setOpen}>
+        {trigger}
+        <SheetContent
+          side="bottom"
+          showCloseButton={false}
+          inert={!open}
+          className="max-h-[85dvh] gap-3 rounded-t-(--tn-float-radius) p-4"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <SheetTitle className="font-semibold">{t("table.columns.title")}</SheetTitle>
+            <SheetClose
               render={
                 <Button
                   type="button"
-                  disabled={disabled}
                   variant="ghost"
-                  aria-label={t("table.tools.settings")}
-                  className={`${TABLE_TOOLBAR_ICON_CLASSES} focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-solid aria-expanded:bg-transparent aria-expanded:hover:bg-muted dark:aria-expanded:hover:bg-muted/50`}
+                  size="icon"
+                  className="-me-3 size-11"
+                  aria-label={t("actions.close")}
                 />
               }
-            />
-          }
-        >
-          <RiSettings3Line
-            aria-hidden="true"
-            className={cn(TABLE_ICON_FEEDBACK_CLASSES, isOpen && "text-primary")}
-          />
-        </TooltipTrigger>
-        <TooltipContent>{t("table.tools.settings")}</TooltipContent>
-      </Tooltip>
-      <DialogContent
-        inert={disabled || !isOpen}
-        className="max-w-4xl gap-0 overflow-hidden p-0 sm:p-0"
+            >
+              <RiCloseLine aria-hidden="true" />
+            </SheetClose>
+          </div>
+          {list}
+          <div className="grid grid-cols-2 gap-2">
+            <Button type="button" variant="outline" className="h-11" onClick={reset}>
+              {t("table.columns.reset")}
+            </Button>
+            <SheetClose render={<Button type="button" className="h-11" />}>
+              {t("actions.done")}
+            </SheetClose>
+          </div>
+          {liveRegion}
+        </SheetContent>
+      </Sheet>
+    );
+  }
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      {trigger}
+      <PopoverContent
+        align="end"
+        inert={!open}
+        aria-label={t("table.tools.tableSettings")}
+        className="max-h-(--available-height) w-75 gap-1 p-1.5"
       >
-        <TableSettingsEditor
-          key={draftVersion}
-          settings={{
-            ...settings,
-            save: (next) => {
-              if (!disabled && isOpen) {
-                settings.save(next);
-              }
-            },
-          }}
-          labels={getColumnLabels(columns)}
-          isCapped={isCapped}
-          enableColumnResizing={enableColumnResizing}
-          onClose={() => setIsOpen(false)}
-        />
-      </DialogContent>
-    </Dialog>
+        {showPins && (
+          <div className="flex items-center justify-between gap-2 pl-2">
+            <span>{t("table.tools.density")}</span>
+            <Select
+              items={densities}
+              value={settings.value.density}
+              onValueChange={(density) => {
+                if (density) {
+                  update({ ...settings.value, density });
+                }
+              }}
+            >
+              <SelectTrigger
+                type="button"
+                className="min-w-32"
+                aria-label={t("table.tools.density")}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {densities.map((density) => (
+                  <SelectItem key={density.value} value={density.value}>
+                    {density.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        {/* A heading rather than the popover's title, which would replace its Table settings name. */}
+        <div className="flex items-center justify-between gap-2 pl-2">
+          <h2 className="font-semibold">{t("table.columns.title")}</h2>
+          <Button type="button" variant="ghost" size="sm" onClick={reset}>
+            <RiRestartLine aria-hidden="true" />
+            {t("table.columns.reset")}
+          </Button>
+        </div>
+        {list}
+        {showPins && isCapped && (
+          <p className="px-2 text-xs text-muted-foreground">{t("table.columns.capNote")}</p>
+        )}
+        {liveRegion}
+      </PopoverContent>
+    </Popover>
   );
 }

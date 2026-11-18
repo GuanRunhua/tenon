@@ -63,7 +63,6 @@
   --color-tn-brand-fg-muted: var(--tn-brand-fg-muted);
   --color-tn-brand-fg-muted-strong: var(--tn-brand-fg-muted-strong);
   --color-tn-brand-selected: var(--tn-brand-selected);
-  --color-tn-brand-selected-edge: var(--tn-brand-selected-edge);
   --color-tn-info-solid: var(--tn-info-solid);
   --color-tn-info-solid-hover: var(--tn-info-solid-hover);
   --color-tn-info-solid-active: var(--tn-info-solid-active);
@@ -208,7 +207,6 @@
   --tn-brand-fg-muted: var(--tn-brand-fg-muted-light);
   --tn-brand-fg-muted-strong: var(--tn-brand-fg-muted-strong-light);
   --tn-brand-selected: var(--tn-brand-selected-light);
-  --tn-brand-selected-edge: var(--tn-brand-selected-edge-light);
   --tn-info-solid: var(--tn-info-solid-light);
   --tn-info-solid-hover: var(--tn-info-solid-hover-light);
   --tn-info-solid-active: var(--tn-info-solid-active-light);
@@ -276,6 +274,7 @@
     0 1px 2px color-mix(in srgb, var(--tn-brand-solid) 6%, transparent),
     0 16px 40px -16px color-mix(in srgb, var(--tn-brand-solid) 28%, transparent);
   --tn-chrome-tab-label: var(--muted-foreground);
+  --tn-table-pin-shadow-color: oklch(0 0 0 / 0.1);
   --foreground: oklch(0.145 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover-foreground: oklch(0.145 0 0);
@@ -311,7 +310,6 @@
   --tn-brand-fg-muted: var(--tn-brand-fg-muted-dark);
   --tn-brand-fg-muted-strong: var(--tn-brand-fg-muted-strong-dark);
   --tn-brand-selected: var(--tn-brand-selected-dark);
-  --tn-brand-selected-edge: var(--tn-brand-selected-edge-dark);
   --tn-info-solid: var(--tn-info-solid-dark);
   --tn-info-solid-hover: var(--tn-info-solid-hover-dark);
   --tn-info-solid-active: var(--tn-info-solid-active-dark);
@@ -377,6 +375,7 @@
   --tn-guest-panel-foreground: oklch(0.96 0 0);
   --tn-guest-shadow: 0 18px 44px -18px oklch(0 0 0 / 0.7);
   --tn-chrome-tab-label: oklch(0.62 0 0);
+  --tn-table-pin-shadow-color: oklch(0 0 0 / 0.35);
   --foreground: oklch(0.985 0 0);
   --card-foreground: oklch(0.985 0 0);
   --popover-foreground: oklch(0.985 0 0);
@@ -403,9 +402,8 @@
   --tn-float-shadow: 0 8px 28px var(--tn-float-shadow-color);
   --tn-chrome-tab: var(--tn-canvas);
   --tn-chrome-tab-lift: 0 4px 14px oklch(0 0 0 / 0.22), inset 0 0 0 1px var(--border);
-  --tn-table-header: var(--card);
+  --tn-table-header: color-mix(in oklch, var(--muted) 55%, var(--card));
   --tn-table-cell: var(--card);
-  --tn-table-pin-shadow-color: oklch(0 0 0 / 0.18);
   --tn-neutral-solid: var(--foreground);
   --tn-neutral-solid-hover: var(--tn-neutral-solid);
   --tn-neutral-solid-active: var(--tn-neutral-solid);

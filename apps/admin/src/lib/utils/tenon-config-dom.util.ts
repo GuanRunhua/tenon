@@ -41,11 +41,9 @@ export function getTenonConfigCss(
       }
     }
   }
-  // Only the brand has a selection fill and its edge.
+  // Only the brand has a selection fill.
   css["--tn-brand-selected-light"] = roles.primary.selected.light;
   css["--tn-brand-selected-dark"] = roles.primary.selected.dark;
-  css["--tn-brand-selected-edge-light"] = roles.primary.selectedEdge.light;
-  css["--tn-brand-selected-edge-dark"] = roles.primary.selectedEdge.dark;
   return css;
 }
 

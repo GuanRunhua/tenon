@@ -19,6 +19,8 @@ type NormalFilterFieldsProps = {
   valueGroups?: (
     name: string,
   ) => readonly { label: string; values: readonly (string | boolean)[] }[] | undefined;
+  // Labels above every control, as a phone's sheet shows them.
+  stacked?: boolean;
 };
 
 // CSS owns the responsive column count; the label registry follows those actual rendered columns.
@@ -28,6 +30,7 @@ export function NormalFilterFields({
   labelField,
   labelValue,
   valueGroups,
+  stacked = false,
 }: NormalFilterFieldsProps) {
   const grid = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState({ columns: 1, labelWidthMax: 160 });
@@ -55,7 +58,7 @@ export function NormalFilterFields({
   }, [rootFontSize]);
   return (
     <TenonFormConfigProvider
-      layout="horizontal"
+      layout={stacked ? "vertical" : "horizontal"}
       labelAlign="right"
       labelWidth="auto"
       labelWidthMax={layout.labelWidthMax}
@@ -92,6 +95,7 @@ type NormalFilterMemberProps = {
 };
 
 // Per-kind dictionaries keep generated public member bindings honest without path/value casts.
+// Each field shows its label, so an empty select reads All alone.
 function NormalFilterMember({
   form,
   name,
@@ -129,7 +133,7 @@ function NormalFilterMember({
           name={getFilterMemberName("boolean", key)}
           {...presentation}
           allowClear
-          placeholder={t("lists.all", { field: label })}
+          placeholder={t("lists.allValues")}
           options={[true, false].map((value) => ({ value, label: labelValue(value) }))}
         />
       );
@@ -141,7 +145,7 @@ function NormalFilterMember({
           multiple
           allowClear
           maxTagCount={3}
-          placeholder={t("lists.all", { field: label })}
+          placeholder={t("lists.allValues")}
           options={field.values.map((value) => ({
             value,
             label: labelValue(value),
@@ -172,7 +176,7 @@ function NormalFilterMember({
           allowClear
           maxTagCount={3}
           maxSelectedCount={100}
-          placeholder={t("lists.all", { field: label })}
+          placeholder={t("lists.allValues")}
           source={source}
           selectedOptions={(ids) =>
             ids.map((id) => ({ ...reference.resolveOption(id), value: id }))

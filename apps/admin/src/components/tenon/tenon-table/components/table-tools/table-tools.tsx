@@ -1,5 +1,5 @@
 import { RiRefreshLine, RiFullscreenLine, RiFullscreenExitLine } from "@remixicon/react";
-import type { ReactNode, RefObject } from "react";
+import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "#/components/ui/button.tsx";
@@ -10,10 +10,20 @@ import {
   TABLE_ICON_FEEDBACK_CLASSES,
   TABLE_TOOLBAR_ICON_CLASSES,
 } from "../../constants/tenon-table.constants.ts";
+import type { useTableSettings } from "../../hooks/use-table-settings.ts";
+import type { getColumnLabels } from "../../utils/column-labels.util.ts";
+import { TableSettings } from "../table-settings/table-settings.tsx";
 
 type TableToolsProps = {
   tools?: { refresh?: boolean; settings?: boolean; fullscreen?: boolean };
-  settings: ReactNode;
+  labels: ReturnType<typeof getColumnLabels>;
+  settings: Pick<ReturnType<typeof useTableSettings>, "value" | "defaults" | "update">;
+  settingsDisabled: boolean;
+  isPinCapped: boolean;
+  // Cards apply neither density nor pins.
+  showCards: boolean;
+  // A phone toolbar has Refresh and a Columns button that opens a sheet, without full screen.
+  compact: boolean;
   isFetching: boolean;
   onRefresh: () => void;
   fullscreen: boolean;
@@ -24,7 +34,12 @@ const TOOL_BUTTON_CLASSES = `${TABLE_TOOLBAR_ICON_CLASSES} focus-visible:outline
 // The composite owns one ordered tool group; modules only choose which capabilities are visible.
 export function TableTools({
   tools,
+  labels,
   settings,
+  settingsDisabled,
+  isPinCapped,
+  showCards,
+  compact,
   isFetching,
   onRefresh,
   fullscreen,
@@ -34,13 +49,20 @@ export function TableTools({
   const { t } = useTranslation(["common"]);
   const fullscreenLabel = t(fullscreen ? "table.tools.exitFullscreen" : "table.tools.fullscreen");
   const FullscreenIcon = fullscreen ? RiFullscreenExitLine : RiFullscreenLine;
-  if (tools?.refresh === false && tools.settings === false && !tools.fullscreen) {
+  const showSettings = tools?.settings !== false;
+  const showFullscreen = Boolean(tools?.fullscreen) && !compact;
+  if (tools?.refresh === false && !showSettings && !showFullscreen) {
     return null;
   }
+  // Drawn 44px, the compact tools need no wider touch pitch.
+  const buttonClasses = cn(TOOL_BUTTON_CLASSES, compact && "size-11");
   return (
     <fieldset
       aria-label={t("table.tools.title")}
-      className="m-0 flex min-w-0 flex-wrap items-center gap-0 border-0 p-0 pointer-coarse:gap-[calc(var(--spacing-tn-touch)-2rem)]"
+      className={cn(
+        "m-0 flex min-w-0 flex-wrap items-center gap-1 border-0 p-0",
+        compact ? "ms-auto" : "pointer-coarse:gap-[calc(var(--spacing-tn-touch)-2rem)]",
+      )}
     >
       {tools?.refresh !== false && (
         <Tooltip>
@@ -49,7 +71,7 @@ export function TableTools({
               <Button
                 type="button"
                 variant="ghost"
-                className={TOOL_BUTTON_CLASSES}
+                className={buttonClasses}
                 aria-label={t("table.tools.refresh")}
                 disabled={isFetching}
                 onClick={onRefresh}
@@ -64,29 +86,36 @@ export function TableTools({
           <TooltipContent>{t("table.tools.refresh")}</TooltipContent>
         </Tooltip>
       )}
-      {tools?.settings !== false && settings}
-      {tools?.fullscreen && (
+      {showFullscreen && (
         <Tooltip>
           <TooltipTrigger
             render={
+              // Full screen focuses this button on entry and again on exit (useTableFullscreen).
               <Button
                 ref={fullscreenRef}
                 type="button"
                 variant="ghost"
-                className={`${TOOL_BUTTON_CLASSES} forced-colors:aria-pressed:outline-2 forced-colors:aria-pressed:-outline-offset-2 forced-colors:aria-pressed:outline-[Highlight] forced-colors:aria-pressed:outline-solid`}
+                className={TOOL_BUTTON_CLASSES}
                 aria-label={fullscreenLabel}
-                aria-pressed={fullscreen}
                 onClick={onFullscreenChange}
               />
             }
           >
-            <FullscreenIcon
-              aria-hidden="true"
-              className={cn(TABLE_ICON_FEEDBACK_CLASSES, fullscreen && "text-primary")}
-            />
+            <FullscreenIcon aria-hidden="true" className={TABLE_ICON_FEEDBACK_CLASSES} />
           </TooltipTrigger>
           <TooltipContent>{fullscreenLabel}</TooltipContent>
         </Tooltip>
+      )}
+      {showSettings && (
+        <TableSettings
+          labels={labels}
+          settings={settings}
+          isCapped={isPinCapped}
+          showPins={!showCards && !compact}
+          sheet={compact}
+          disabled={settingsDisabled}
+          triggerClassName={buttonClasses}
+        />
       )}
     </fieldset>
   );

@@ -112,7 +112,7 @@ export function PageHeader({
           isSticky &&
             // Below the navigation progress bar. While stuck, a cap of the page surface covers the
             // gap above the row.
-            "sticky top-[calc(var(--page-sticky-top)+var(--page-sticky-gap))] z-(--tn-z-sticky) -mx-(--page-gutter) bg-(--page-surface) px-(--page-gutter) data-stuck:before:absolute data-stuck:before:inset-x-0 data-stuck:before:bottom-full data-stuck:before:h-(--page-sticky-gap) data-stuck:before:bg-(--page-surface)",
+            "sticky top-[calc(var(--page-sticky-top)+var(--page-sticky-gap))] z-(--tn-z-sticky) -mx-(--page-inline-gutter) bg-(--page-surface) px-(--page-inline-gutter) data-stuck:before:absolute data-stuck:before:inset-x-0 data-stuck:before:bottom-full data-stuck:before:h-(--page-sticky-gap) data-stuck:before:bg-(--page-surface)",
         )}
       >
         <div className="min-w-0 flex-1">
@@ -149,7 +149,7 @@ export function PageHeader({
           className={cn(
             // The rule bleeds to the page gutters. It and the sticky surface sit outside the faded
             // scroller, so both stay solid at its edges.
-            "-mx-(--page-gutter) mt-4 border-b",
+            "-mx-(--page-inline-gutter) mt-4 border-b",
             isSticky &&
               "sticky top-[calc(var(--page-sticky-top)+var(--page-sticky-gap)+var(--page-title-row-height))] z-(--tn-z-sticky) bg-(--page-surface)",
           )}
@@ -162,7 +162,10 @@ export function PageHeader({
               // as a fade brings a focused tab clear of it. The gutters keep room for the end tabs'
               // focus rings, and the bottom padding keeps the selected underline, which hangs just
               // below the tab list, inside the scroll area and resting on the rule.
-              "scroll-px-10 scrollbar-none overflow-x-auto px-(--page-gutter) pb-[0.5px] pointer-coarse:pb-px",
+              // shortcut: on a phone's canvas the side gutter is 0, so the scroller clips the first
+              // tab's 7px start padding and focus ring; give the row its own inset if keyboard use
+              // on phones matters.
+              "scroll-px-10 scrollbar-none overflow-x-auto px-(--page-inline-gutter) pb-[0.5px] pointer-coarse:pb-px",
               // Without scroll-driven animations the fade would cover both ends at rest; skip it.
               "supports-[animation-timeline:scroll()]:scroll-fade-x",
             )}

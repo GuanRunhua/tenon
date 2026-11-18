@@ -25,14 +25,15 @@ export function useSettingsColumnDrag(
   sections: Record<Section, string[]>,
   onReorder: (section: Section, ids: string[]) => void,
   onDrop: (id: string, canceled: boolean) => void,
+  onTap: (id: string, section: Section) => void,
 ) {
-  const latest = useRef({ sections, onReorder, onDrop });
+  const latest = useRef({ sections, onReorder, onDrop, onTap });
   const gesture = useRef<Gesture | undefined>(undefined);
   const [overlay, setOverlay] = useState<DragOverlay>();
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   useLayoutEffect(() => {
-    latest.current = { sections, onReorder, onDrop };
+    latest.current = { sections, onReorder, onDrop, onTap };
   });
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
@@ -62,6 +63,8 @@ export function useSettingsColumnDrag(
       current.grip.focus({ preventScroll: true });
       if (current.isDragging) {
         latest.current.onDrop(current.id, canceled);
+      } else if (!canceled) {
+        latest.current.onTap(current.id, current.section);
       }
     }
     function move(event: PointerEvent) {
@@ -142,7 +145,7 @@ export function useSettingsColumnDrag(
     window.addEventListener("keydown", escape, true);
     window.addEventListener("blur", blur);
     return () => {
-      // Unmount cancels the visual only: its draft is already being discarded by the dialog.
+      // Unmount cancels the visual only; reorders written during the drag stay saved.
       gesture.current = undefined;
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", release);

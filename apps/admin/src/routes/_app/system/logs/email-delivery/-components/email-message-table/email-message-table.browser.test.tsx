@@ -120,7 +120,7 @@ async function renderPage() {
       </I18nextProvider>
     </QueryClientProvider>,
   );
-  await expect.element(findRow(BOUNCED.recipient)).toBeVisible();
+  await expect.element(page.getByText(BOUNCED.recipient, { exact: true })).toBeVisible();
   return inputs;
 }
 
@@ -135,7 +135,7 @@ function cellTexts(recipient: string) {
     .map((cell) => cell.textContent);
 }
 
-it("renders time, recipient, user, template, language and status cells, with View in an end-pinned Details column and no row menu", async () => {
+it("renders time, recipient, user, template, language and status cells, with a row-open chevron and no row menu", async () => {
   const inputs = await renderPage();
   expect(inputs[0]).toStrictEqual({ pagination: "cursor", pageSize: 20, sort: "-createdAt" });
   // A time element has no role; its machine-readable value is in its datetime attribute.
@@ -146,7 +146,7 @@ it("renders time, recipient, user, template, language and status cells, with Vie
     "Welcome",
     "中文",
     "Bounced",
-    "View",
+    "",
   ]);
   // An email without an account shows the kit's empty value in the User cell.
   expect(cellTexts(SUBMITTED.recipient).slice(1)).toStrictEqual([
@@ -155,7 +155,7 @@ it("renders time, recipient, user, template, language and status cells, with Vie
     "Password reset (self-service)",
     "English",
     "Submitted",
-    "View",
+    "",
   ]);
   expect(
     page
@@ -164,22 +164,54 @@ it("renders time, recipient, user, template, language and status cells, with Vie
       .getByRole("cell")
       .elements()
       .some((cell) => cell.textContent === "Details"),
-  ).toBe(true);
-  // View is each row's only control: the recipient is plain text.
+  ).toBe(false);
+  // The row's chevron is its only control: the recipient is plain text.
   const controls = findRow(BOUNCED.recipient).getByRole("button").elements();
-  expect(controls.map((button) => button.textContent)).toStrictEqual(["View"]);
+  expect(controls.map((button) => button.getAttribute("aria-label"))).toStrictEqual([
+    "View details",
+  ]);
   expect(controls[0]?.getAttribute("aria-haspopup")).toBe("dialog");
+  // Without an end pin the chevron column stays in normal flow.
   expect(
     getComputedStyle(findRow(BOUNCED.recipient).getByRole("cell").last().element()).position,
-  ).toBe("sticky");
+  ).not.toBe("sticky");
   await expect.element(page.getByRole("button", { name: /^Actions for/ })).not.toBeInTheDocument();
 });
 
-it("opens the record Sheet from its View button without a request and returns focus there", async () => {
+it("fits the table card of a 1440px screen without horizontal scrolling, chevron included", async () => {
+  // With the sidebar expanded, a 1440px screen leaves the table card 1110px wide.
+  await page.viewport(1110, 800);
+  await renderPage();
+  const scroller = document.querySelector<HTMLElement>('[data-slot="table-container"]');
+  if (!scroller) {
+    throw new Error("Expected the table scroll container");
+  }
+  expect(scroller.scrollWidth).toBeLessThanOrEqual(scroller.clientWidth);
+  const chevron = findRow(BOUNCED.recipient).getByRole("cell").last().element();
+  expect(chevron.getBoundingClientRect().right).toBeLessThanOrEqual(
+    scroller.getBoundingClientRect().right,
+  );
+});
+
+it("titles each phone card with its recipient", async () => {
+  await page.viewport(390, 800);
+  await renderPage();
+  expect(
+    page
+      .getByRole("article")
+      .elements()
+      .map(
+        (card) => document.getElementById(card.getAttribute("aria-labelledby") ?? "")?.textContent,
+      ),
+  ).toStrictEqual([BOUNCED.recipient, SUBMITTED.recipient]);
+  expect(page.getByRole("table").query()).toBeNull();
+});
+
+it("opens the record Sheet from a row click without a request and returns focus to the row's chevron", async () => {
   const inputs = await renderPage();
-  const trigger = findRow(BOUNCED.recipient).getByRole("button", { name: "View" });
+  const chevron = findRow(BOUNCED.recipient).getByRole("button", { name: "View details" });
   const reads = inputs.length;
-  await userEvent.click(trigger);
+  await userEvent.click(findRow(BOUNCED.recipient).getByRole("cell").nth(1));
   const sheet = page.getByRole("dialog");
   await expect
     .element(sheet.getByRole("heading", { level: 2 }))
@@ -189,5 +221,5 @@ it("opens the record Sheet from its View button without a request and returns fo
   // Focus enters the modal on Close as it opens, before Base UI hides the table.
   await expect.element(sheet.getByRole("button", { name: "Close details" })).toHaveFocus();
   await userEvent.keyboard("{Escape}");
-  await expect.element(trigger).toHaveFocus();
+  await expect.element(chevron).toHaveFocus();
 });

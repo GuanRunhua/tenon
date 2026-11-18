@@ -63,10 +63,12 @@ afterEach(() => {
 });
 
 // `inPage` renders the table as the body of a filling page in the app frame's scrolling page area.
+// `layout="table"` keeps the table below 768px, where cards show by default.
 async function mountTools({
   height,
   inPage = false,
-}: { height?: "viewport" | "auto"; inPage?: boolean } = {}) {
+  layout,
+}: { height?: "viewport" | "auto"; inPage?: boolean; layout?: "table" } = {}) {
   const queryClient = createQueryClient({ onAuthError: () => undefined });
   cache = queryClient;
   function options(input: z.input<typeof DEFINITION.offsetInput>): UseQueryOptions<
@@ -92,6 +94,7 @@ async function mountTools({
         label="Tool rows"
         toolbar={{ tools: { fullscreen: true } }}
         height={height}
+        layout={layout}
       />
     );
     if (!inPage) {
@@ -144,10 +147,14 @@ async function mountTools({
   await expect.element(page.getByText("Tool record 1", { exact: true })).toBeVisible();
 }
 
+async function enterFullscreen() {
+  await userEvent.click(page.getByRole("button", { name: "Full screen", exact: true }));
+}
+
 it("lays the full-screen table over the whole viewport within an even margin", async () => {
   await page.viewport(1280, 800);
   await mountTools();
-  await userEvent.click(page.getByRole("button", { name: "Full screen" }));
+  await enterFullscreen();
   await expect.element(page.getByRole("button", { name: "Exit full screen" })).toBeVisible();
   const card = page.getByRole("region", { name: "Tool rows" }).element().getBoundingClientRect();
   const margins = [
@@ -160,10 +167,10 @@ it("lays the full-screen table over the whole viewport within an even margin", a
   expect(margins[0]).toBeLessThan(24);
 });
 
-it("scrolls a phone's full-screen rows under a header that stays in view", async () => {
-  await page.viewport(390, 640);
+it("scrolls the full-screen rows of the narrowest desktop under a header that stays in view", async () => {
+  await page.viewport(768, 640);
   await mountTools();
-  await userEvent.click(page.getByRole("button", { name: "Full screen" }));
+  await enterFullscreen();
   const header = page.getByRole("button", { name: "Sort Name descending" });
   const last = page.getByText("Tool record 20", { exact: true });
   await expect.element(last).not.toBeInViewport();
@@ -208,7 +215,7 @@ it.each([
   "keeps the card's natural height %s, scrolling the page to the last row",
   async (_, width, height) => {
     await page.viewport(width, 800);
-    await mountTools({ inPage: true, height });
+    await mountTools({ inPage: true, height, layout: "table" });
     const main = page.getByRole("main").element();
     const last = page.getByText("Tool record 20", { exact: true });
     // The card holds the whole table, which is taller than the page area.

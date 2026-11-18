@@ -22,7 +22,7 @@ import {
 // Like a page, it shows the content-area breadcrumb above the error.
 export function RouteError(props: ErrorComponentProps) {
   return (
-    <div className="px-(--page-gutter) pt-(--page-gutter) pb-(--page-bottom-gap)">
+    <div className="px-(--page-inline-gutter) pt-(--page-gutter) pb-(--page-bottom-gap)">
       <ContentBreadcrumb />
       <RouteErrorContent {...props} />
     </div>

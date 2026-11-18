@@ -43,6 +43,8 @@ type AdvancedFilterProps<Config extends SearchConfig> = {
   onApplyNormal: (values: NormalFilterValues<Config>) => void;
   onClear: (mode: FilterMode) => void;
   onDirtyChange: (dirty: boolean) => void;
+  // Without the builder (a phone's sheet), Normal is the only mode, even over an applied query.
+  builder?: boolean;
 };
 
 // Source-specific drafts stay local; only explicit Search/Apply replaces the committed query.
@@ -61,10 +63,11 @@ export function AdvancedFilter<Config extends SearchConfig>({
   onApplyNormal,
   onClear,
   onDirtyChange,
+  builder: hasBuilder = true,
 }: AdvancedFilterProps<Config>) {
   const { t } = useTranslation(["common"]);
   const presentation = useTenonFormConfig();
-  const [mode, setMode] = useState<FilterMode>(filter ? "builder" : "normal");
+  const [mode, setMode] = useState<FilterMode>(filter && hasBuilder ? "builder" : "normal");
   const [builder, setBuilder] = useState<FilterQuery | undefined>(() =>
     filter ? toQueryBuilder(filter, config.filters) : undefined,
   );
@@ -109,7 +112,7 @@ export function AdvancedFilter<Config extends SearchConfig>({
     setBuilder(nextBuilder);
     setHasTransitionError(false);
     if (!clear) {
-      setMode(filter ? "builder" : "normal");
+      setMode(filter && hasBuilder ? "builder" : "normal");
     }
   }
   const footerStyle: CSSProperties & { "--form-control-height": string } = {
@@ -152,28 +155,30 @@ export function AdvancedFilter<Config extends SearchConfig>({
           }
         }}
       >
-        <Tabs.List
-          activateOnFocus
-          aria-label={t("lists.filterMode")}
-          className="mb-5 flex flex-wrap gap-1 border-b"
-        >
-          {[
-            { value: "normal", label: t("lists.normalFilters") },
-            { value: "builder", label: t("lists.conditionBuilder") },
-          ].map((tab) => (
-            <Tabs.Tab
-              key={tab.value}
-              type="button"
-              value={tab.value}
-              className={cn(
-                "min-h-10 border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground pointer-coarse:min-h-11 data-active:border-primary data-active:text-primary",
-                "outline-ring focus-visible:outline-2 focus-visible:-outline-offset-2 forced-colors:focus-visible:outline-[Highlight] forced-colors:data-active:border-[Highlight]",
-              )}
-            >
-              {tab.label}
-            </Tabs.Tab>
-          ))}
-        </Tabs.List>
+        {hasBuilder && (
+          <Tabs.List
+            activateOnFocus
+            aria-label={t("lists.filterMode")}
+            className="mb-5 flex flex-wrap gap-1 border-b"
+          >
+            {[
+              { value: "normal", label: t("lists.normalFilters") },
+              { value: "builder", label: t("lists.conditionBuilder") },
+            ].map((tab) => (
+              <Tabs.Tab
+                key={tab.value}
+                type="button"
+                value={tab.value}
+                className={cn(
+                  "min-h-10 border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground pointer-coarse:min-h-11 data-active:border-primary data-active:text-primary",
+                  "outline-ring focus-visible:outline-2 focus-visible:-outline-offset-2 forced-colors:focus-visible:outline-[Highlight] forced-colors:data-active:border-[Highlight]",
+                )}
+              >
+                {tab.label}
+              </Tabs.Tab>
+            ))}
+          </Tabs.List>
+        )}
         <Tabs.Panel value="normal" keepMounted className="@container/normal-filter">
           <TenonForm id={`${id}-normal-form`} form={form}>
             <FilterDraftLifecycle store={form.store} ref={lifecycle} onDraftChange={setHasDraft} />
@@ -183,35 +188,38 @@ export function AdvancedFilter<Config extends SearchConfig>({
               labelField={labelField}
               labelValue={labelValue}
               valueGroups={valueGroups}
+              stacked={!hasBuilder}
             />
           </TenonForm>
         </Tabs.Panel>
-        <Tabs.Panel value="builder">
-          <form
-            id={`${id}-builder-form`}
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (builder) {
-                const result = toFilterTree<Config["filters"]>(builder, config.filters);
-                if (result.success) {
-                  onApply(result.data);
+        {hasBuilder && (
+          <Tabs.Panel value="builder">
+            <form
+              id={`${id}-builder-form`}
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (builder) {
+                  const result = toFilterTree<Config["filters"]>(builder, config.filters);
+                  if (result.success) {
+                    onApply(result.data);
+                  }
                 }
-              }
-            }}
-          >
-            {builder && (
-              <Suspense fallback={<output>{t("lists.loading")}</output>}>
-                <ConditionBuilder
-                  fields={fields}
-                  query={builder}
-                  definition={config.filters}
-                  visibleFields={Object.keys(definition)}
-                  onChange={setBuilder}
-                />
-              </Suspense>
-            )}
-          </form>
-        </Tabs.Panel>
+              }}
+            >
+              {builder && (
+                <Suspense fallback={<output>{t("lists.loading")}</output>}>
+                  <ConditionBuilder
+                    fields={fields}
+                    query={builder}
+                    definition={config.filters}
+                    visibleFields={Object.keys(definition)}
+                    onChange={setBuilder}
+                  />
+                </Suspense>
+              )}
+            </form>
+          </Tabs.Panel>
+        )}
       </Tabs.Root>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <div className="text-sm text-muted-foreground">

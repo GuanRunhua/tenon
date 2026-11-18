@@ -9,6 +9,7 @@ import {
   mergeTableSettings,
   getAppliedTablePinning,
   pinTableColumn,
+  reorderTableColumns,
 } from "./table-settings.util.ts";
 
 const HELPER = createColumnHelper<
@@ -34,27 +35,24 @@ const COLUMNS = HELPER.columns([
 ]);
 const DEFAULTS = getTableSettingsDefaults(COLUMNS);
 
-it("validates header resizing and rejects the removed growth and resize-intent fields", () => {
+it("rejects the removed header-resizing, growth and resize-intent fields", () => {
   expect(tableSettingsSchema.parse({ sizes: { title: 320 } })).toStrictEqual({
     sizes: { title: 320 },
   });
-  expect(tableSettingsSchema.parse({ enableColumnResizing: false })).toStrictEqual({
-    enableColumnResizing: false,
-  });
+  expect(tableSettingsSchema.safeParse({ enableColumnResizing: false }).success).toBe(false);
   expect(tableSettingsSchema.safeParse({ grow: { title: 1 } }).success).toBe(false);
   expect(tableSettingsSchema.safeParse({ resized: ["title"] }).success).toBe(false);
 });
-it("resolves saved density and header resizing, with defaults when absent", () => {
+it("resolves saved density, with the default when absent, and carries no header resizing", () => {
   const legacy = reconcileTableSettings(DEFAULTS, { sizes: { title: 320 } });
   expect(legacy.density).toBe("standard");
-  expect(legacy.enableColumnResizing).toBe(true);
-  const saved = reconcileTableSettings(DEFAULTS, {
-    sizes: { title: 320 },
-    enableColumnResizing: false,
-    density: "compact",
-  });
+  expect(legacy).not.toHaveProperty("enableColumnResizing");
+  const saved = reconcileTableSettings(DEFAULTS, { sizes: { title: 320 }, density: "compact" });
   expect(saved.density).toBe("compact");
-  expect(saved.enableColumnResizing).toBe(false);
+  // A saved entry that still has the removed field fails validation as a whole.
+  expect(
+    reconcileTableSettings(DEFAULTS, { density: "compact", enableColumnResizing: false }).density,
+  ).toBe("standard");
 });
 it("retains manual widths for columns absent during a settings save", () => {
   const withoutTitle = getTableSettingsDefaults(
@@ -94,7 +92,6 @@ it("derives declaration defaults, enum sizing and bounds from native options", (
     pinning: { start: ["title"], end: ["actions"] },
     sizes: { title: 280, added: 640, status: 144, actions: 64 },
     density: "standard",
-    enableColumnResizing: true,
   });
 });
 it("drops removed/renamed ids, inserts new ids after their preceding declaration, and respects flags", () => {
@@ -111,7 +108,6 @@ it("drops removed/renamed ids, inserts new ids after their preceding declaration
     pinning: { start: [], end: ["actions"] },
     sizes: { title: 80, added: 640, status: 640, actions: 64 },
     density: "standard",
-    enableColumnResizing: true,
   });
 });
 it("keeps absent ids when current settings are written back", () => {
@@ -132,6 +128,7 @@ it("keeps absent ids when current settings are written back", () => {
   expect(merged.pinning?.start).toContain("secret");
   expect(merged.sizes?.secret).toBe(123);
   expect(merged.density).toBe("comfortable");
+  expect(merged).not.toHaveProperty("enableColumnResizing");
 });
 it("caps oversized saved start/end pins on narrow screens without dropping their intent", () => {
   const saved = reconcileTableSettings(DEFAULTS, {
@@ -189,6 +186,20 @@ it("pins at the inner edge and unpins without changing the manual order", () => 
   expect(pinned.pinning.end).toStrictEqual(["added", "actions"]);
   expect(pinTableColumn(pinned, "added", "start").pinning.start).toStrictEqual(["title", "added"]);
   expect(pinTableColumn(pinned, "added", false).order).toStrictEqual(settings.order);
+});
+it("reorders unpinned ids within their own slots and replaces a pin group", () => {
+  const settings = reconcileTableSettings(DEFAULTS, null);
+  // Title and Actions are pinned, so they keep their manual-order slots.
+  expect(reorderTableColumns(settings, "center", ["status", "added"]).order).toStrictEqual([
+    "title",
+    "status",
+    "added",
+    "actions",
+  ]);
+  const pinned = pinTableColumn(settings, "added", "start");
+  const start = reorderTableColumns(pinned, "start", ["added", "title"]);
+  expect(start.pinning).toStrictEqual({ start: ["added", "title"], end: ["actions"] });
+  expect(start.order).toStrictEqual(settings.order);
 });
 
 it("leaves a third of a phone scrollport free without writing saved pin intent", () => {

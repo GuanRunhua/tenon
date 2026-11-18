@@ -65,7 +65,9 @@ function glyphs() {
 }
 
 // Mount the real control under a parent route and real cache, independently of Users.
-async function renderKeywordSearch() {
+async function renderKeywordSearch(
+  url = "/records/one?q=Alpha&status=ready&enabled=false&rank=0&code=&childTab=activity#details",
+) {
   setCachedAccount(queryClient, {
     id: "019a17e4-3c4b-7000-8000-000000000001",
     name: "Admin",
@@ -139,9 +141,7 @@ async function renderKeywordSearch() {
   const router = createRouter({
     routeTree: rootRoute.addChildren([parentRoute.addChildren([childRoute])]),
     history: createMemoryHistory({
-      initialEntries: [
-        "/records/one?q=Alpha&status=ready&enabled=false&rank=0&code=&childTab=activity#details",
-      ],
+      initialEntries: [url],
     }),
     scrollRestoration: false,
   });
@@ -154,7 +154,7 @@ async function renderKeywordSearch() {
     </I18nextProvider>,
   );
   // The Router renders the list page once its first load resolves.
-  await expect.element(trigger).toBeVisible();
+  await expect.element(hiddenKeyword).toBeInTheDocument();
   return { router, change, read, container: screen.container };
 }
 
@@ -179,7 +179,6 @@ it("mounts the parent list with synthetic defaults and debounces the real keywor
       ],
     },
   });
-  await userEvent.click(trigger);
   // React renders a timer's update in a later task, so a controlled clock stopped just short of the
   // deadline cannot show that nothing is pending. Real time can: the keyword arrives no sooner than
   // the debounce after the edit.
@@ -197,7 +196,6 @@ it("mounts the parent list with synthetic defaults and debounces the real keywor
 
 it("retires an uncommitted keyword when navigation changes its URL ownership", async () => {
   const { router, change } = await renderKeywordSearch();
-  await userEvent.click(trigger);
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   await userEvent.fill(keyword, "Uncommitted");
   await router.navigate({
@@ -216,10 +214,26 @@ it("retires an uncommitted keyword when navigation changes its URL ownership", a
   expect(change).not.toHaveBeenCalled();
 });
 
-it("discloses the retained active keyword with focus without submitting or rereading", async () => {
+it("opens with a loaded keyword without taking focus and stays open while typing empties it", async () => {
   const { read, change } = await renderKeywordSearch();
+  await expect.element(keyword).toBeVisible();
+  await expect.element(keyword).toHaveValue("Alpha");
+  await expect.element(keyword).not.toHaveFocus();
+  // The open field carries its own magnifier; the trigger shows only while collapsed.
+  await expect.element(trigger).not.toBeInTheDocument();
+  await userEvent.click(keyword);
+  await userEvent.clear(keyword);
+  await expect.element(keyword).toHaveValue("");
+  await expect.element(keyword).toHaveFocus();
+  await expect.element(trigger).not.toBeInTheDocument();
+  await expect.poll(() => change).toHaveBeenCalledExactlyOnceWith("");
+  expect(read).toHaveBeenCalledOnce();
+});
+
+it("shows the trigger only while collapsed and opens a focused field without submitting or rereading", async () => {
+  const { read, change } = await renderKeywordSearch("/records/one#details");
+  await expect.element(trigger).toHaveAccessibleName("Show search");
   await expect.element(trigger).toHaveAttribute("aria-expanded", "false");
-  await expect.element(trigger).toHaveAccessibleName("Show search (active: Alpha)");
   expect(trigger.element().getAttribute("aria-controls")).toBe(hiddenKeyword.element().id);
   // Reduced motion stops the glyph's colour transition.
   expect(getComputedStyle(glyphs()[0] ?? document.body).transitionProperty).toBe("none");
@@ -231,119 +245,104 @@ it("discloses the retained active keyword with focus without submitting or rerea
   await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
   await expect.element(trigger).not.toHaveFocus();
   await expect.element(hiddenKeyword).not.toHaveFocus();
-  await expect
-    .element(page.getByRole("button", { name: "Clear search", includeHidden: true }))
-    .not.toHaveFocus();
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   await userEvent.click(trigger);
-  await expect.element(trigger).toHaveAttribute("aria-expanded", "true");
   await expect.element(keyword).toHaveFocus();
-  await expect.element(keyword).toHaveValue("Alpha");
+  await expect.element(trigger).not.toBeInTheDocument();
   // A submit or reread would come through the keyword debounce, so check past it.
   await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
   expect(read).toHaveBeenCalledOnce();
   expect(change).not.toHaveBeenCalled();
 });
 
+it("collapses on blur only while the draft is empty", async () => {
+  const { change } = await renderKeywordSearch("/records/one#details");
+  const outside = page.getByRole("status", { name: "First title" });
+  await userEvent.click(trigger);
+  await expect.element(keyword).toHaveFocus();
+  await userEvent.click(outside);
+  await expect.element(trigger).toHaveAttribute("aria-expanded", "false");
+  await expect.element(keyword).not.toBeInTheDocument();
+  await expect.element(trigger).not.toHaveFocus();
+  await userEvent.click(trigger);
+  await userEvent.fill(keyword, "Beta");
+  await userEvent.click(outside);
+  await expect.element(keyword).toBeVisible();
+  await expect.element(keyword).toHaveValue("Beta");
+  await expect.element(trigger).not.toBeInTheDocument();
+  await expect.poll(() => change).toHaveBeenCalledExactlyOnceWith("Beta");
+});
+
+it("collapses an unfocused field when its keyword clears from outside, and keeps a focused one open", async () => {
+  const { router } = await renderKeywordSearch();
+  await expect.element(keyword).toBeVisible();
+  // ListEmpty's Clear filters or a navigation removes the keyword without touching the field.
+  await router.navigate({ href: "/records/one?status=ready#details" });
+  await expect.element(trigger).toHaveAttribute("aria-expanded", "false");
+  await expect.element(keyword).not.toBeInTheDocument();
+  // A typed draft keeps the field open past blur; the outside clear retires it.
+  await userEvent.click(trigger);
+  await userEvent.fill(keyword, "Beta");
+  await userEvent.click(page.getByRole("status", { name: "First title" }));
+  await expect.element(keyword).toHaveValue("Beta");
+  await router.navigate({ href: "/records/one?status=ready&childTab=activity#details" });
+  await expect.element(trigger).toHaveAttribute("aria-expanded", "false");
+  await router.navigate({ href: "/records/one?q=Gamma#details" });
+  await userEvent.click(keyword);
+  await router.navigate({ href: "/records/one#details" });
+  await expect.element(keyword).toHaveValue("");
+  await expect.element(keyword).toHaveFocus();
+  await expect.element(trigger).not.toBeInTheDocument();
+});
+
 it("keeps the standalone input outside Form presentation", async () => {
   await renderKeywordSearch();
-  await userEvent.click(trigger);
   await expect.element(keyword).toBeVisible();
   expect(keyword.element().closest("[data-form-presentation]")).toBeNull();
 });
 
-it("adds an expanded collapse mark while keeping the same outline glyph and independent Clear", async () => {
+it("clears and collapses with Clear, focusing the trigger while the empty keyword waits for the debounce", async () => {
   const { change, router } = await renderKeywordSearch();
-  const outline = glyphs()[0]?.querySelector("path")?.getAttribute("d");
-  expect(outline).toBeTruthy();
-  expect(glyphs()).toHaveLength(1);
-  await userEvent.click(trigger);
-  await expect.element(trigger).toHaveAccessibleName("Hide search (active: Alpha)");
-  expect(glyphs()).toHaveLength(2);
-  expect(glyphs()[1]?.getAttribute("aria-hidden")).toBe("true");
-  await userEvent.click(trigger);
-  await expect.element(trigger).toHaveAttribute("aria-expanded", "false");
-  await expect.element(hiddenKeyword).toHaveValue("Alpha");
-  expect(glyphs()).toHaveLength(1);
-  expect(change).not.toHaveBeenCalled();
-  await userEvent.click(trigger);
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   await userEvent.click(clear);
-  expect(glyphs()[0]?.querySelector("path")?.getAttribute("d")).toBe(outline);
-  await expect.element(trigger).toHaveAttribute("aria-expanded", "true");
-  await expect.element(keyword).toHaveValue("");
-  await expect.element(keyword).toHaveFocus();
-  await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+  await expect.element(trigger).toHaveFocus();
+  await expect.element(trigger).toHaveAttribute("aria-expanded", "false");
+  await expect.element(hiddenKeyword).toHaveValue("");
+  // While the clear is debouncing, the trigger still names the committed keyword.
+  await expect.element(trigger).toHaveAccessibleName("Show search (active: Alpha)");
+  expect(glyphs()).toHaveLength(1);
+  await vi.advanceTimersByTimeAsync(DEBOUNCE_MS - 1);
+  expect(change).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
   vi.useRealTimers();
   await expect.poll(() => change).toHaveBeenCalledExactlyOnceWith("");
   await router.navigate({
     href: "/records/one?status=ready&enabled=false&rank=0&code=&childTab=activity#details",
   });
-  await expect.element(trigger).toHaveAccessibleName("Hide search");
-  expect(glyphs()[0]?.querySelector("path")?.getAttribute("d")).toBe(outline);
+  await expect.element(trigger).toHaveAccessibleName("Show search");
 });
 
-it("names a trimmed pending keyword and retains the committed keyword while clearing", async () => {
+it("reopens without replacing its pending input or restarting its debounce", async () => {
   const { change } = await renderKeywordSearch();
-  await userEvent.click(trigger);
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  await userEvent.fill(keyword, " Pending ");
-  await userEvent.click(trigger);
-  await expect.element(trigger).toHaveAccessibleName("Show search (active: Pending)");
-  await expect.element(hiddenKeyword).toHaveValue(" Pending ");
-  expect(change).not.toHaveBeenCalled();
-  await userEvent.click(trigger);
-  await userEvent.fill(keyword, "  ");
-  await userEvent.click(trigger);
-  await expect.element(trigger).toHaveAccessibleName("Show search (active: Alpha)");
-  expect(change).not.toHaveBeenCalled();
-  await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
-  vi.useRealTimers();
-  await expect.poll(() => change).toHaveBeenCalledExactlyOnceWith("  ");
-});
-
-it("reverses disclosure without replacing its pending input or restarting its debounce", async () => {
-  const { change } = await renderKeywordSearch();
-  await userEvent.click(trigger);
   const input = keyword.element();
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  await userEvent.fill(keyword, "Pending");
+  await userEvent.click(clear);
   await vi.advanceTimersByTimeAsync(100);
-  await userEvent.click(trigger);
   await expect.element(keyword).not.toBeInTheDocument();
-  await expect.element(trigger).toHaveFocus();
   await userEvent.click(trigger);
   await expect.element(keyword).toHaveFocus();
   expect(keyword.element()).toBe(input);
-  await expect.element(keyword).toHaveValue("Pending");
+  await expect.element(keyword).toHaveValue("");
   await vi.advanceTimersByTimeAsync(DEBOUNCE_MS - 101);
   expect(change).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1);
   vi.useRealTimers();
-  await expect.poll(() => change).toHaveBeenCalledExactlyOnceWith("Pending");
+  await expect.poll(() => change).toHaveBeenCalledExactlyOnceWith("");
 });
 
-it("keeps the same draft and debounce alive while collapsed", async () => {
-  const { change } = await renderKeywordSearch();
-  await userEvent.click(trigger);
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  await userEvent.fill(keyword, "Beta");
-  await vi.advanceTimersByTimeAsync(200);
-  await userEvent.click(trigger);
-  await expect.element(keyword).not.toBeInTheDocument();
-  await expect.element(trigger).toHaveFocus();
-  expect(change).not.toHaveBeenCalled();
-  await vi.advanceTimersByTimeAsync(DEBOUNCE_MS - 200);
-  vi.useRealTimers();
-  await expect.poll(() => change).toHaveBeenCalledExactlyOnceWith("Beta");
-  await userEvent.click(trigger);
-  await expect.element(keyword).toHaveValue("Beta");
-  await expect.element(keyword).toHaveFocus();
-});
-
-it("ignores composing Escape, collapses without native clearing and keeps Clear open with input focus", async () => {
+it("ignores composing Escape, clears a draft on Escape, then collapses to the trigger without native clearing", async () => {
   const { change, container } = await renderKeywordSearch();
-  await userEvent.click(trigger);
+  await userEvent.click(keyword);
   await expect.element(keyword).toHaveFocus();
   // Record whether the input left each Escape to the browser, on the React root after React's own
   // handlers. A real input method consumes its own Escape; a CDP key event has none behind it, so
@@ -373,25 +372,21 @@ it("ignores composing Escape, collapses without native clearing and keeps Clear 
     });
   }
   expect(escapes).toStrictEqual([{ isComposing: true, defaultPrevented: false }]);
-  await expect.element(trigger).toHaveAttribute("aria-expanded", "true");
+  await expect.element(keyword).toBeVisible();
   // The input method cancels its composition, leaving the committed keyword.
   await session.send("Input.imeSetComposition", { text: "", selectionStart: 0, selectionEnd: 0 });
   await expect.element(keyword).toHaveValue("Alpha");
   // Chromium clears a search input on Escape unless the page prevents it.
   await userEvent.keyboard("{Escape}");
-  expect(escapes).toHaveLength(2);
   expect(escapes[1]).toStrictEqual({ isComposing: false, defaultPrevented: true });
+  await expect.element(keyword).toHaveValue("");
+  await expect.element(keyword).toHaveFocus();
+  await expect.element(trigger).not.toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
+  expect(escapes).toHaveLength(3);
+  expect(escapes[2]).toStrictEqual({ isComposing: false, defaultPrevented: true });
   await expect.element(trigger).toHaveAttribute("aria-expanded", "false");
   await expect.element(trigger).toHaveFocus();
-  await expect.element(hiddenKeyword).toHaveValue("Alpha");
-  expect(change).not.toHaveBeenCalled();
-  await userEvent.click(trigger);
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  await userEvent.click(clear);
-  await expect.element(keyword).toHaveValue("");
-  await expect.element(trigger).toHaveAttribute("aria-expanded", "true");
-  await expect.element(keyword).toHaveFocus();
-  await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
-  vi.useRealTimers();
+  await expect.element(hiddenKeyword).toHaveValue("");
   await expect.poll(() => change).toHaveBeenCalledExactlyOnceWith("");
 });

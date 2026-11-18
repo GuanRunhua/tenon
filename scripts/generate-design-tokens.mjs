@@ -353,7 +353,6 @@ function runSelfTests() {
   assert.match(light, /--tn-info-fg-muted-strong: var\(--tn-info-fg-muted-strong-light\);/);
   assert.match(light, /--tn-panel: var\(--tn-panel-light\);/);
   assert.match(light, /--tn-brand-selected: var\(--tn-brand-selected-light\);/);
-  assert.match(light, /--tn-brand-selected-edge: var\(--tn-brand-selected-edge-light\);/);
   assert.doesNotMatch(css, /--tn-info-selected|--tn-tone-selected/);
   assert.match(
     css,

@@ -7,20 +7,22 @@ import {
 import { createColumnHelper } from "@tanstack/react-table";
 import type { ColumnDef } from "@tanstack/react-table";
 import { MotionConfig } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { I18nextProvider } from "react-i18next";
 import { expect, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
-import { TableSettings } from "#/components/tenon/tenon-table/components/table-settings/table-settings.tsx";
+import { TableTools } from "#/components/tenon/tenon-table/components/table-tools/table-tools.tsx";
 import type { TENON_TABLE_FEATURES } from "#/components/tenon/tenon-table/constants/tenon-table.constants.ts";
 import { useTableSettings } from "#/components/tenon/tenon-table/hooks/use-table-settings.ts";
 import type { TenonTableSettings } from "#/components/tenon/tenon-table/types/tenon-table.types.ts";
+import { getColumnLabels } from "#/components/tenon/tenon-table/utils/column-labels.util.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 
-// The shared harness of the split TableSettings tests: the real settings dialog over a real
-// settings owner (stored or controlled), opened once the mount has rendered.
+// The shared harness of the split TableSettings tests: the real gear and its settings popover, or
+// the compact toolbar's Columns sheet, over a real settings owner (stored or controlled), opened
+// once mounted.
 
 type SettingsRow = { id: string; name: string; email: string; status: string };
 export type SettingsColumns = readonly ColumnDef<typeof TENON_TABLE_FEATURES, SettingsRow>[];
@@ -50,24 +52,27 @@ export async function setUpSettings(width = 1280) {
   await page.viewport(width, 800);
 }
 
-// Real ambient account, settings owner, primitives and Motion config exercise the saved editor.
+// Real ambient account, settings owner, primitives and Motion config exercise the live popover.
 export async function mountSettings({
   controlled = false,
   initial = null,
-  enableColumnResizing = true,
   isCapped = false,
+  compact = false,
 }: {
   controlled?: boolean;
   initial?: TenonTableSettings | null;
-  enableColumnResizing?: boolean;
   isCapped?: boolean;
+  compact?: boolean;
 } = {}) {
   const changed = vi.fn<(next: TenonTableSettings | null) => void>();
   let current: ReturnType<typeof useTableSettings> | undefined;
   let updateColumns = (_next: SettingsColumns) => {};
+  let lock = (_locked: boolean) => {};
   function View() {
     const [columns, setColumns] = useState<SettingsColumns>(COLUMNS);
     const [value, setValue] = useState(initial);
+    const [locked, setLocked] = useState(false);
+    const fullscreenRef = useRef<HTMLButtonElement>(null);
     const settings = useTableSettings(
       columns,
       controlled
@@ -83,13 +88,21 @@ export async function mountSettings({
     useEffect(() => {
       current = settings;
       updateColumns = setColumns;
+      lock = setLocked;
     }, [settings]);
     return (
-      <TableSettings
-        columns={columns}
+      <TableTools
+        labels={getColumnLabels(columns)}
         settings={settings}
-        isCapped={isCapped}
-        enableColumnResizing={enableColumnResizing}
+        settingsDisabled={locked}
+        isPinCapped={isCapped}
+        showCards={false}
+        compact={compact}
+        isFetching={false}
+        onRefresh={() => {}}
+        fullscreen={false}
+        onFullscreenChange={() => {}}
+        fullscreenRef={fullscreenRef}
       />
     );
   }
@@ -108,11 +121,11 @@ export async function mountSettings({
       </MotionConfig>
     </I18nextProvider>,
   );
-  await userEvent.click(settingsButton);
-  await expect.element(dialog).toBeVisible();
+  await openColumns(compact);
   return {
     changed,
     updateColumns: (next: SettingsColumns) => updateColumns(next),
+    lock: (locked: boolean) => lock(locked),
     result: () => {
       if (!current) {
         throw new Error("Expected settings owner");
@@ -122,29 +135,28 @@ export async function mountSettings({
   };
 }
 
-export const settingsButton = page.getByRole("button", { name: "Settings", exact: true });
-export const dialog = page.getByRole("dialog");
+export const gear = page.getByRole("button", { name: "Table settings", exact: true });
+export const columnsButton = page.getByRole("button", { name: "Columns", exact: true });
+// The desktop popover takes the gear's name; the compact sheet is named Columns.
+export const popover = page.getByRole("dialog", { name: /^(Table settings|Columns)$/ });
+// The gear opens the popover; a compact toolbar opens the Columns sheet from its own button.
+export async function openColumns(compact = false) {
+  await userEvent.click(compact ? columnsButton : gear);
+  await expect.element(popover).toBeVisible();
+}
 export function button(name: string) {
   return page.getByRole("button", { name, exact: true });
 }
 // A column's visibility checkbox, named by its column.
 export function columnCheckbox(name: string) {
-  return dialog.getByRole("checkbox", { name, exact: true });
+  return popover.getByRole("checkbox", { name, exact: true });
 }
-export function field(name: string) {
-  return dialog.getByRole("spinbutton", { name, exact: true });
-}
-// Replace a number field's text with a select-all and keystrokes, as a user retypes it.
-export async function enter(name: string, value: string) {
-  await userEvent.tripleClick(field(name));
-  await userEvent.keyboard(value);
-}
-// Open a row's actions menu and choose an item; the menu closes before the next step.
-export async function selectMenu(column: string, item: string) {
-  await userEvent.click(button(`Settings for ${column}`));
-  await userEvent.click(page.getByRole("menuitem", { name: item, exact: true }));
-  await expect.element(page.getByRole("menu")).not.toBeInTheDocument();
+// Rows of a section, in their rendered order; rows carry no role of their own.
+export function sectionIds(section: "start" | "center" | "end") {
+  return [...document.querySelectorAll(`[data-column-section="${section}"] [data-column-id]`)].map(
+    (row) => row.getAttribute("data-column-id"),
+  );
 }
 export async function waitForClosed() {
-  await expect.element(dialog).not.toBeInTheDocument();
+  await expect.element(popover).not.toBeInTheDocument();
 }

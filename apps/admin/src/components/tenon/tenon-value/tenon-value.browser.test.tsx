@@ -104,6 +104,24 @@ it("uses one enum map for translated labels and hidden icons, showing an unknown
   expect(screen.container.querySelectorAll("svg")).toHaveLength(3);
 });
 
+it("ends a badge too wide for its box with an ellipsis, with the full label on hover", async () => {
+  const label = "Outcome unknown (send interrupted)";
+  const screen = await mount(
+    <div style={{ width: "6rem" }}>
+      <TenonValue
+        value={label}
+        valueType={{ type: "enum", options: { ready: { label: "common:actions.done" } } }}
+      />
+    </div>,
+  );
+  const [badge] = badges(screen.container);
+  const element = text(label).element();
+  expect(badge?.getBoundingClientRect().width).toBeLessThanOrEqual(96);
+  expect(getComputedStyle(element).textOverflow).toBe("ellipsis");
+  expect(element.scrollWidth).toBeGreaterThan(element.clientWidth);
+  expect(badge?.getAttribute("title")).toBe(label);
+});
+
 it("renders prototype-name strings as unmapped neutral values while retaining an explicit own entry", async () => {
   const options = { ready: { label: "common:actions.done" } } satisfies EnumOptions<"ready">;
   const ownOptions = {
@@ -241,11 +259,13 @@ it("reads booleans as yes/no unless true/false options declare enum badges", asy
   ]);
   // Plain booleans hold no badge anywhere in their value.
   expect(values.slice(0, 2).map((value) => badges(value).length)).toStrictEqual([0, 0]);
-  await expect.element(text("Done")).toHaveAttribute("data-slot", "badge");
-  await expect.element(text("Cancel")).toHaveAttribute("data-slot", "badge");
-  expect(text("Done").element().querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  // The label sits in the badge's own ellipsis span.
+  const [done, cancel] = values.slice(2, 4).map((value) => badges(value)[0]);
+  expect(done?.textContent).toBe("Done");
+  expect(cancel?.textContent).toBe("Cancel");
+  expect(done?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   // A coloured option without its own icon shows its tone's (D-810).
-  expect(text("Cancel").element().querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+  expect(cancel?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   await i18n.changeLanguage("zh-CN");
   await expect
     .poll(() => values.slice(0, 2).map((value) => value.textContent))

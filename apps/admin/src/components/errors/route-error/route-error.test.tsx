@@ -37,7 +37,7 @@ it("keeps a retry action for a cancelled read without announcing an error", () =
   expect(markup).not.toContain('role="alert"');
   // The outlet no longer pads pages, so the error takes the page gutters and bottom gap itself.
   expect(markup).toMatch(
-    /^<div class="px-\(--page-gutter\) pt-\(--page-gutter\) pb-\(--page-bottom-gap\)">/,
+    /^<div class="px-\(--page-inline-gutter\) pt-\(--page-gutter\) pb-\(--page-bottom-gap\)">/,
   );
 });
 

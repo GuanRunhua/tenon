@@ -543,9 +543,6 @@ export function deriveColorCore(hex: string, options: ColorOptions = {}) {
         "fg-muted-strong": toCss(strong.description),
       },
       selected: toCss(deriveSelected(isDark, solid, standard.surface, strong.text)),
-      // An achromatic brand's selected fill differs from hover by lightness alone, so selected rows
-      // add a brand edge (Q44, D-817); a tinted fill needs none.
-      selectedEdge: solid[1] < 0.02 ? toCss(solid) : "transparent",
     };
   }
   const lightSlots = deriveRoleSlots(false);
@@ -564,6 +561,5 @@ export function deriveColorCore(hex: string, options: ColorOptions = {}) {
     roleSlots: { light: lightSlots.slots, dark: darkSlots.slots },
     // Published for the brand only.
     selected: { light: lightSlots.selected, dark: darkSlots.selected },
-    selectedEdge: { light: lightSlots.selectedEdge, dark: darkSlots.selectedEdge },
   };
 }

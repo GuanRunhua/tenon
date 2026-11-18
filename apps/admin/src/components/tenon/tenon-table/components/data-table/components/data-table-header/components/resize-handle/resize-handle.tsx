@@ -22,7 +22,7 @@ type ResizeHandleProps<Data extends { id: string }> = {
   fillColumnId?: string;
   getStartSize: (id: string, size: number) => number;
 };
-// A header's right edge: a focusable resize separator, or a thin fixed divider.
+// A header's right edge: a focusable resize separator, or nothing when the edge is fixed.
 export function ResizeHandle<Data extends { id: string }>({
   table,
   header,
@@ -68,13 +68,7 @@ export function ResizeHandle<Data extends { id: string }>({
     }
   });
   if (!canResize || header.isPlaceholder) {
-    return (
-      <span
-        aria-hidden="true"
-        data-column-divider="fixed"
-        className="pointer-events-none absolute inset-y-0 right-0 w-px bg-border forced-color-adjust-none forced-colors:bg-[ButtonText]"
-      />
-    );
+    return null;
   }
   return (
     <Separator
@@ -83,6 +77,7 @@ export function ResizeHandle<Data extends { id: string }>({
       tabIndex={0}
       aria-label={t("table.columns.resize", { column: columnLabel })}
       data-column-divider="resize"
+      data-resizing={header.column.getIsResizing() || undefined}
       aria-valuenow={showsFill ? undefined : header.getSize()}
       aria-valuemin={leaves.reduce(
         (sum, leaf) =>
@@ -101,7 +96,11 @@ export function ResizeHandle<Data extends { id: string }>({
         0,
       )}
       className={cn(
-        "absolute inset-y-0 right-0 z-20 m-0 w-1 cursor-col-resize touch-none border-0 bg-border forced-color-adjust-none after:absolute after:inset-y-0 forced-colors:bg-[ButtonText] data-vertical:w-1",
+        "absolute inset-y-0 right-0 z-20 m-0 w-1 cursor-col-resize touch-none border-0 bg-transparent forced-color-adjust-none after:absolute after:inset-y-0 data-vertical:w-1",
+        // A quiet line while the header is hovered or focused, and always on touch; the handle's
+        // own hover and a drag show the full-height ring line.
+        "before:absolute before:inset-y-2 before:right-0 before:w-px before:bg-muted-foreground before:opacity-0 group-focus-within/header:before:opacity-100 group-hover/header:before:opacity-100 pointer-coarse:before:opacity-100",
+        "hover:before:inset-y-0 hover:before:w-0.5 hover:before:bg-ring data-resizing:before:inset-y-0 data-resizing:before:w-0.5 data-resizing:before:bg-ring data-resizing:before:opacity-100 forced-colors:before:bg-[ButtonText] forced-colors:hover:before:bg-[Highlight]",
         // Header-edge target; coarse pointers get a hit area of at least 44px at any
         // root size. The row's last handle keeps its target inside the table, or it
         // would add scroll width.
@@ -109,7 +108,7 @@ export function ResizeHandle<Data extends { id: string }>({
           ? "after:right-0 after:-left-2 pointer-coarse:after:left-auto pointer-coarse:after:w-tn-touch-fluid"
           : "after:-inset-x-2 pointer-coarse:after:inset-x-[calc((100%-var(--spacing-tn-touch-fluid))/2)]",
         // Opaque visible focus survives forced colours.
-        "hover:bg-ring focus-visible:bg-ring focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring forced-colors:hover:bg-[Highlight]",
+        "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
       )}
       onMouseDown={(event) => {
         event.stopPropagation();

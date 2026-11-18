@@ -427,6 +427,52 @@ it("stretches the outlet for a filling page and publishes the chrome its height 
   expect(outlet.firstElementChild).toBe(container);
 });
 
+it("lines phone page content up with the floating Header on the canvas, and pads it inside the panel", async () => {
+  const fixture = await mountFrame(
+    { contentSurface: "canvas" },
+    { page: { fill: false }, width: 390 },
+  );
+  const edges = (element: Element) => {
+    const box = element.getBoundingClientRect();
+    return { left: box.left, right: box.right };
+  };
+  const header = () => edges(required(fixture.container.querySelector("header"), "the Header"));
+  const content = () => {
+    const container = required(
+      fixture.container.querySelector("main > .app-page-outlet > *"),
+      "the page inside the outlet",
+    );
+    const style = getComputedStyle(container);
+    const { left, right } = edges(container);
+    return {
+      left: left + Number.parseFloat(style.paddingLeft),
+      right: right - Number.parseFloat(style.paddingRight),
+    };
+  };
+  await expect.poll(content).toStrictEqual(header());
+  // The panel draws its own edge level with the Header, so content keeps the 16px gutter inside it.
+  await fixture.setLayout({ contentSurface: "panel" });
+  await expect
+    .poll(content)
+    .toStrictEqual({ left: header().left + 16, right: header().right - 16 });
+  // A Header without a float gap spans the screen, so the canvas keeps the gutter too.
+  await fixture.setLayout({ contentSurface: "canvas" });
+  await fixture.setAppearance({
+    themeMode: "light",
+    themePreset: "baseline",
+    layout: { contentSurface: "canvas" },
+  });
+  await expect.poll(() => header().left).toBe(0);
+  await expect.poll(content).toStrictEqual({ left: 16, right: header().right - 16 });
+  // From 768px the canvas keeps its 24px gutter.
+  await resizeTo(1024);
+  const container = required(
+    fixture.container.querySelector("main > .app-page-outlet > *"),
+    "the page",
+  );
+  await expect.poll(() => getComputedStyle(container).paddingLeft).toBe("24px");
+});
+
 it("hands the same actual fullscreen composite between both page owners and restores captured offset", async () => {
   const fixture = await mountFrame({}, { hasTable: true });
   const main = required(page.getByRole("main").element(), "main");
@@ -435,23 +481,28 @@ it("hands the same actual fullscreen composite between both page owners and rest
     "the frame",
   );
   const toggle = required(
-    page.getByRole("button", { name: "Full screen" }).query(),
-    "the Table's full-screen tool",
+    page.getByRole("button", { name: "Full screen", exact: true }).query(),
+    "the Table's Full screen button",
   );
+  // The same button reads Exit full screen while full screen lasts.
+  const exit = page.getByRole("button", { name: "Exit full screen" });
+  async function enterFullscreen() {
+    await userEvent.click(toggle);
+  }
   const cell = page.getByRole("cell", { name: "Frame row", exact: true }).query();
   const store = fixture.tabs();
   await scrollOwner(main, 60);
   // The press must not scroll the page first: the tool stays fully visible at this offset.
   await expect.element(toggle).toBeInViewport({ ratio: 1 });
-  await userEvent.click(toggle);
+  await enterFullscreen();
   await expect.poll(() => main.style.overflow).toBe("hidden");
   main.scrollTop = 0;
   await fixture.setLayout({ scrollMode: "layout" });
   await expect.poll(() => frame.style.overflow).toBe("hidden");
   expect(main.style.overflow).toBe("");
-  expect(page.getByRole("button", { name: "Exit full screen" }).query()).toBe(toggle);
+  await expect.element(exit).toBeVisible();
   frame.scrollTop = 0;
-  await userEvent.click(toggle);
+  await userEvent.click(exit);
   await expect.poll(() => frame.style.overflow).toBe("");
   await expect.poll(() => frame.scrollTop).toBe(60);
   expect(page.getByRole("cell", { name: "Frame row", exact: true }).query()).toBe(cell);
@@ -459,13 +510,13 @@ it("hands the same actual fullscreen composite between both page owners and rest
   expect(fixture.router.state.location.href).toBe("/system/users?q=retained");
   await scrollOwner(frame, 90);
   await expect.element(toggle).toBeInViewport({ ratio: 1 });
-  await userEvent.click(toggle);
+  await enterFullscreen();
   await expect.poll(() => frame.style.overflow).toBe("hidden");
   frame.scrollTop = 0;
   await fixture.setLayout({ scrollMode: "content" });
   await expect.poll(() => main.style.overflow).toBe("hidden");
   expect(frame.style.overflow).toBe("");
-  await userEvent.click(toggle);
+  await userEvent.click(exit);
   await expect.poll(() => main.style.overflow).toBe("");
   await expect.poll(() => main.scrollTop).toBe(90);
 });

@@ -48,10 +48,7 @@ it("preserves every legacy role field across the existing presets and policy com
     };
     return Object.fromEntries(
       Object.entries(assigned).map(
-        ([name, { roleSlots: _roleSlots, selected: _selected, selectedEdge: _edge, ...role }]) => [
-          name,
-          role,
-        ],
+        ([name, { roleSlots: _roleSlots, selected: _selected, ...role }]) => [name, role],
       ),
     );
   });
@@ -168,7 +165,7 @@ it("meets the contrast and separation minimums on every preset and extreme seed"
         ).toBeGreaterThanOrEqual(4.5);
       }
       // No grey both stays ΔE 0.04 from a darker or tinted hover fill and keeps the brand fg at
-      // 4.5:1; the solver then keeps the standard surface, and the brand edge (Q44) marks the row.
+      // 4.5:1; the solver then keeps the standard surface.
       const [, brandChroma] = readOklch(primary.roleSlots[mode].solid);
       if (brandChroma === 0 && selected === primary.roleSlots[mode].surface) {
         fallbacks.push(`${label} ${mode}`);
@@ -229,40 +226,6 @@ it("keeps Info on primary unless the primary is achromatic or close to success (
     const { info, primary } = deriveConfigColors(configs[id]);
     expect(info.original).toBe(configs[id].tokens.colors.info);
     expect(info.original).not.toBe(primary.original);
-  }
-});
-
-it("edges the selected fill with the brand solid only for an achromatic brand (Q44, D-817)", () => {
-  const edges = Object.entries(TENON_THEME_PRESETS).map(([id, preset]) => {
-    const { primary } = deriveConfigColors(resolveTenonConfig(preset));
-    return [
-      id,
-      (["light", "dark"] as const).map((mode) =>
-        primary.selectedEdge[mode] === primary.roleSlots[mode].solid
-          ? "solid"
-          : primary.selectedEdge[mode],
-      ),
-    ];
-  });
-  expect(Object.fromEntries(edges)).toStrictEqual({
-    "tenon-original": ["transparent", "transparent"],
-    "native-desk": ["transparent", "transparent"],
-    baseline: ["solid", "solid"],
-    "enterprise-grid": ["transparent", "transparent"],
-  });
-  for (const [seed, expected] of [
-    ["#171717", "solid"],
-    ["#ffffff", "solid"],
-    ["#ffff00", "transparent"],
-  ] as const) {
-    const { primary } = deriveConfigColors(
-      resolveTenonConfig({}, { tokens: { colors: { primary: seed } } }),
-    );
-    for (const mode of ["light", "dark"] as const) {
-      expect(primary.selectedEdge[mode], `${seed} ${mode}`).toBe(
-        expected === "solid" ? primary.roleSlots[mode].solid : "transparent",
-      );
-    }
   }
 });
 

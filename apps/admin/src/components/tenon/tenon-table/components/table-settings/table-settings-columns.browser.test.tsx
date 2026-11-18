@@ -1,124 +1,83 @@
-import { afterEach, expect, it, vi } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { afterEach, expect, it } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import {
   button,
   columnCheckbox,
-  dialog,
-  enter,
-  field,
+  gear,
   mountSettings,
-  selectMenu,
+  popover,
+  sectionIds,
   setUpSettings,
+  waitForClosed,
 } from "#test/table-settings.tsx";
 
 afterEach(() => {
   localStorage.clear();
 });
 
-// Rows of the unpinned section, in their rendered order; rows carry no role of their own.
-function centerIds() {
-  return [...document.querySelectorAll('[data-column-section="center"] [data-column-id]')].map(
-    (row) => row.getAttribute("data-column-id"),
+it("opens the Table settings popover at the gear in one click, returns focus to the gear and closes on a second press", async () => {
+  await setUpSettings();
+  await mountSettings();
+  await expect
+    .element(page.getByRole("dialog", { name: "Table settings", exact: true }))
+    .toBeVisible();
+  await expect.element(gear).toHaveAttribute("aria-expanded", "true");
+  // The popover sits just below the gear, overlapping it horizontally, once its 6px enter slide ends.
+  await Promise.all(
+    popover
+      .element()
+      .getAnimations()
+      .map((animation) => animation.finished),
   );
-}
+  const anchor = gear.element().getBoundingClientRect();
+  const box = popover.element().getBoundingClientRect();
+  expect(box.top).toBeGreaterThanOrEqual(anchor.bottom);
+  expect(box.top - anchor.bottom).toBeLessThanOrEqual(8);
+  expect(box.left).toBeLessThan(anchor.right);
+  expect(box.right).toBeGreaterThan(anchor.left);
+  await expect.poll(() => popover.element().contains(document.activeElement)).toBe(true);
+  await userEvent.keyboard("{Escape}");
+  await waitForClosed();
+  await expect.element(gear).toHaveFocus();
+  await expect.element(gear).toHaveAttribute("aria-expanded", "false");
+  // The gear is the popover's trigger, so a second press closes what the first opened.
+  await userEvent.click(gear);
+  await expect.element(popover).toBeVisible();
+  await userEvent.click(gear);
+  await waitForClosed();
+});
 
-const WIDTHS = [390, 639, 640, 1440];
-it.each(WIDTHS)(
-  "hands column selection to details only on narrow screens and preserves the draft (width=%s)",
-  async (viewportWidth) => {
-    expect(WIDTHS).toHaveLength(4);
-    const isNarrow = viewportWidth < 640;
-    await setUpSettings(viewportWidth);
-    // Records the real calls; each still scrolls.
-    const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
-    const fixture = await mountSettings();
-    const write = vi.spyOn(Storage.prototype, "setItem");
-    scroll.mockClear();
-    const emailRow = button("Email");
-    const email = emailRow.element();
-    const columns = button("Columns");
-    await userEvent.click(emailRow);
-    await expect
-      .element(page.getByRole("complementary", { name: "Settings for Email" }))
-      .toBeInTheDocument();
-    await expect.element(isNarrow ? columns : emailRow).toHaveFocus();
-    expect(scroll.mock.calls).toStrictEqual(
-      isNarrow ? [[{ block: "start", behavior: "instant" }]] : [],
-    );
-    await enter("Email base width", "320");
-    if (isNarrow) {
-      await userEvent.click(columns);
-    }
-    // Typing focuses the field; on narrow screens Columns hands focus back to the Email row.
-    await expect
-      .poll(() => document.activeElement)
-      .toBe(isNarrow ? email : field("Email base width").element());
-    expect(scroll.mock.lastCall).toStrictEqual(
-      isNarrow ? [{ block: "nearest", behavior: "instant" }] : undefined,
-    );
-    await userEvent.click(emailRow);
-    await expect.element(isNarrow ? columns : emailRow).toHaveFocus();
-    await expect.element(field("Email base width")).toHaveValue(320);
-    if (isNarrow) {
-      await selectMenu("Email", "Move up");
-      await userEvent.click(columns);
-    }
-    await expect.element(isNarrow ? emailRow : button("Email")).toHaveFocus();
-    if (isNarrow) {
-      await selectMenu("Email", "Pin left");
-      await userEvent.click(columns);
-    }
-    await expect.poll(() => email.isConnected).toBe(!isNarrow);
-    await expect.element(button("Email")).toHaveFocus();
-    expect(fixture.result().value.sizes.email).toBe(280);
-    expect(fixture.changed).not.toHaveBeenCalled();
-    expect(write).not.toHaveBeenCalled();
-    await userEvent.click(button("Save"));
-    expect(fixture.changed).toHaveBeenCalledOnce();
-    expect(write).toHaveBeenCalledOnce();
-    expect(fixture.result().value.sizes.email).toBe(320);
-  },
-);
+it("fits the popover in a short window, scrolling its column list", async () => {
+  await page.viewport(1280, 240);
+  await mountSettings();
+  await expect.element(popover).toBeVisible();
+  const list = popover.element().querySelector("[data-column-section]")?.parentElement;
+  expect(popover.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+  expect(list && list.scrollHeight > list.clientHeight).toBe(true);
+});
 
-it("keeps always-visible columns sortable by keyboard and menu, with independent checkbox naming", async () => {
+it("keeps always-visible columns reorderable by keyboard, with independent checkbox naming", async () => {
   await setUpSettings();
   const fixture = await mountSettings();
   const checkbox = columnCheckbox("Name");
   await expect.element(checkbox).toHaveAttribute("aria-disabled", "true");
   const labelId = checkbox.element().getAttribute("aria-labelledby");
   expect(labelId ? document.getElementById(labelId)?.textContent : null).toBe("Name");
+  await expect.element(checkbox).toHaveAccessibleDescription("Always visible");
   const grip = button("Reorder Name");
   await expect.element(grip).toBeEnabled();
   // Focus the grip by script, then press the key under test.
   grip.element().focus();
   await userEvent.keyboard("{ArrowDown}");
   await expect.element(grip).toHaveFocus();
-  expect(fixture.changed).not.toHaveBeenCalled();
-  await selectMenu("Name", "Move down");
-  await userEvent.click(button("Save"));
-  expect(fixture.result().value.order).toStrictEqual(["email", "status", "name", "actions"]);
-});
-
-it("names global resizing once through its explicit visible label", async () => {
-  await setUpSettings();
-  await mountSettings();
-  const control = dialog.getByRole("checkbox", { name: "Allow header resizing", exact: true });
-  await expect.element(control).toBeInTheDocument();
-  await expect.element(control).not.toHaveAttribute("aria-label");
-  expect(control.element().getAttribute("aria-labelledby")).toBeTruthy();
+  expect(sectionIds("center")).toStrictEqual(["email", "name", "status"]);
+  expect(fixture.result().value.order).toStrictEqual(["email", "name", "status", "actions"]);
 });
 
 it("restores focus to the replacement column grip after pinning and unpinning across sections", async () => {
   await setUpSettings();
-  const fixture = await mountSettings();
-  // An empty group shows the compact empty state until a column is pinned into it.
-  const emptyGroups = () =>
-    [...document.querySelectorAll('[role="dialog"] [data-slot="empty"]')].map((empty) => [
-      empty.getAttribute("data-size"),
-      empty.textContent,
-    ]);
-  expect(emptyGroups()).toStrictEqual([["compact", "No columns in this group."]]);
+  await mountSettings();
   const tooltip = () => document.querySelector('[data-slot="tooltip-content"]')?.textContent;
   // A key press puts the page in keyboard modality, so focusing by script shows the hint.
   await userEvent.keyboard("{Shift}");
@@ -126,93 +85,26 @@ it("restores focus to the replacement column grip after pinning and unpinning ac
   await expect.poll(tooltip).toBe("Pin Email left");
   await userEvent.click(button("Pin Email left"));
   await expect.element(button("Reorder Email")).toHaveFocus();
-  expect(emptyGroups()).toStrictEqual([]);
+  expect(sectionIds("start")).toStrictEqual(["email"]);
   await userEvent.keyboard("{Shift}");
   button("Unpin Email").element().focus();
   await expect.poll(tooltip).toBe("Unpin Email");
   await userEvent.click(button("Unpin Email"));
   await expect.element(button("Reorder Email")).toHaveFocus();
-  expect(fixture.changed).not.toHaveBeenCalled();
+  expect(sectionIds("center")).toStrictEqual(["name", "email", "status"]);
 });
 
-it("moves the pressed selection between rows, density and pin choices without applying the draft", async () => {
+it("closes an open popover on lock and disables the gear until unlock", async () => {
   await setUpSettings();
   const fixture = await mountSettings();
-  const name = button("Name");
-  const email = button("Email");
-  await expect.element(name).toHaveAttribute("aria-pressed", "true");
-  await expect.element(email).toHaveAttribute("aria-pressed", "false");
-  await userEvent.click(email);
-  await expect.element(name).toHaveAttribute("aria-pressed", "false");
-  await expect.element(email).toHaveAttribute("aria-pressed", "true");
-  await userEvent.click(button("Compact"));
-  await expect.element(button("Compact")).toHaveAttribute("aria-pressed", "true");
-  await expect.element(button("Standard")).toHaveAttribute("aria-pressed", "false");
-  await userEvent.click(button("Pin Email left"));
-  await expect.element(button("Unpin Email")).toHaveAttribute("aria-pressed", "true");
-  await userEvent.click(button("Unpin Email"));
-  await expect.element(button("Pin Email left")).toHaveAttribute("aria-pressed", "false");
+  fixture.lock(true);
+  await waitForClosed();
+  await expect.element(gear).toBeDisabled();
+  await userEvent.click(gear, { force: true });
+  expect(popover.query()).toBeNull();
+  fixture.lock(false);
+  await expect.element(gear).toBeEnabled();
+  await userEvent.click(gear);
+  await expect.element(popover).toBeVisible();
   expect(fixture.changed).not.toHaveBeenCalled();
-});
-
-// CDP takes page coordinates, so the test frame's offset and scale are added to a frame point.
-async function mouse(type: "mousePressed" | "mouseMoved" | "mouseReleased", x: number, y: number) {
-  const frame = window.frameElement?.getBoundingClientRect();
-  const scale = frame ? frame.width / window.innerWidth : 1;
-  await cdp().send("Input.dispatchMouseEvent", {
-    type,
-    x: (frame?.left ?? 0) + x * scale,
-    y: (frame?.top ?? 0) + y * scale,
-    button: "left",
-    buttons: type === "mouseReleased" ? 0 : 1,
-    clickCount: type === "mouseMoved" ? 0 : 1,
-  });
-}
-
-it("supports pointer drag/cancel and keyboard pickup/cancel entirely in the local draft", async () => {
-  await setUpSettings();
-  const fixture = await mountSettings();
-  const grip = button("Reorder Name");
-  // Drag the Name grip from its centre to below the middle of the Email row.
-  const start = grip.element().getBoundingClientRect();
-  const emailRow = document.querySelector('[data-column-id="email"]')?.getBoundingClientRect();
-  if (!emailRow) {
-    throw new Error("Expected the Email row");
-  }
-  const x = start.left + start.width / 2;
-  const y = start.top + start.height / 2;
-  const below = emailRow.top + emailRow.height * 0.75;
-  await mouse("mousePressed", x, y);
-  await mouse("mouseMoved", x, (y + below) / 2);
-  await mouse("mouseMoved", x, below);
-  await expect.poll(centerIds).toStrictEqual(["email", "name", "status"]);
-  expect(fixture.changed).not.toHaveBeenCalled();
-  // The platform cancels the pointer (for example, the system takes over the gesture); the drag
-  // listens for it natively on the window. A mouse is pointer 1 in Chromium.
-  window.dispatchEvent(new PointerEvent("pointercancel", { pointerId: 1, bubbles: true }));
-  await expect.poll(centerIds).toStrictEqual(["name", "email", "status"]);
-  await mouse("mouseReleased", x, below);
-  await expect.element(grip).toHaveFocus();
-  await userEvent.keyboard(" ");
-  await userEvent.keyboard("{ArrowDown}");
-  await expect.poll(centerIds).toStrictEqual(["email", "name", "status"]);
-  await userEvent.keyboard("{Escape}");
-  await expect.poll(centerIds).toStrictEqual(["name", "email", "status"]);
-  await expect.element(dialog).toBeInTheDocument();
-  await expect.element(button("Save")).toBeDisabled();
-  const again = grip.element().getBoundingClientRect();
-  await mouse("mousePressed", again.left + again.width / 2, again.top + again.height / 2);
-  await mouse("mouseMoved", x, (y + below) / 2);
-  await mouse("mouseMoved", x, below);
-  await mouse("mouseReleased", x, below);
-  await expect.poll(centerIds).toStrictEqual(["email", "name", "status"]);
-  await userEvent.click(button("Save"));
-  expect(fixture.result().value.order).toStrictEqual(["email", "name", "status", "actions"]);
-  expect(fixture.changed).toHaveBeenCalledOnce();
-});
-
-it("retains the selected column context in Base UI input names", async () => {
-  await setUpSettings();
-  await mountSettings();
-  await expect.element(field("Name base width")).toHaveAccessibleName("Name base width");
 });

@@ -45,10 +45,10 @@ function AuditLogsPage() {
   const table = useTableSearch(auditLogTableConfig, { scope: { targetId } });
   const { query } = table;
   const actions = useTableActions({ query });
-  const [selected, setSelected] = useState<{ log: AuditLog; trigger: HTMLElement }>();
+  const [selected, setSelected] = useState<AuditLog>();
   const [isOpen, setIsOpen] = useState(false);
-  function openLog(log: AuditLog, trigger: HTMLElement) {
-    setSelected({ log, trigger });
+  function openLog(log: AuditLog) {
+    setSelected(log);
     setIsOpen(true);
   }
   return (
@@ -72,10 +72,10 @@ function AuditLogsPage() {
       />
       {selected && (
         <AuditLogSheet
-          log={selected.log}
+          log={selected}
           open={isOpen}
           onOpenChange={setIsOpen}
-          finalFocus={() => actions.returnFocus(selected.log.id, selected.trigger)}
+          finalFocus={() => actions.returnFocus(selected.id)}
         />
       )}
     </PageContainer>

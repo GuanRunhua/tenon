@@ -167,6 +167,8 @@ export async function mountCard({
   settings,
   enableColumnResizing,
   loadingDelayMs,
+  onRowOpen,
+  layout,
   width,
 }: {
   search?: Record<string, unknown>;
@@ -178,6 +180,8 @@ export async function mountCard({
   settings?: Props["settings"];
   enableColumnResizing?: Props["enableColumnResizing"];
   loadingDelayMs?: Props["loadingDelayMs"];
+  onRowOpen?: Props["onRowOpen"];
+  layout?: Props["layout"];
   width?: number;
 } = {}) {
   const request = vi
@@ -227,6 +231,8 @@ export async function mountCard({
         settings={settings}
         enableColumnResizing={enableColumnResizing}
         loadingDelayMs={loadingDelayMs}
+        onRowOpen={onRowOpen}
+        layout={layout}
       />
     );
   }

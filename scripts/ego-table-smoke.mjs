@@ -25,8 +25,12 @@ const SORT = "thead th:first-child button:not([aria-haspopup])";
 const TIP = '[data-slot="tooltip-content"][data-open]';
 const COLUMN_IDS = ["name", "email", "status", "createdAt", "actions"];
 const HIDDEN_IDS = ["twoFactorEnabled", "lastSignInAt", "roles"];
-const WIDTHS = [372.5, 311.5, 202.5, 196.5, 96];
+const WIDTHS = [372.5, 311.5, 202.5, 196.5, 52];
 const LOGICAL_WIDTH = WIDTHS.reduce((total, width) => total + width, 0);
+// A desktop width whose scrollport is narrower than the columns, so the table scrolls within it.
+const NARROW_WIDTH = 1024;
+// Below 768px Users shows a card per row instead of the table.
+const PHONE_WIDTH = 390;
 // Users' fill column: Name, the first of its two widest declared data columns.
 const FILL_ID = "name";
 const FILL_INDEX = COLUMN_IDS.indexOf(FILL_ID);
@@ -73,7 +77,6 @@ function createFixture() {
     pinning: { start: [], end: [] },
     sizes: Object.fromEntries(COLUMN_IDS.map((id, index) => [id, WIDTHS[index]])),
     density: "standard",
-    enableColumnResizing: true,
   });
 }
 
@@ -103,6 +106,20 @@ function checkColumns(layout) {
   );
 }
 
+// Each card has a title, Users' Actions beside it and the three other visible columns as fields.
+function checkCards(cards) {
+  assert(cards.tables === 0 && cards.count > 0, "Phone Users must show cards instead of a table");
+  assert(
+    cards.items.every((card) => card.titled && card.headCells === 2 && card.fields === 3),
+    "Each card needs a title, its Actions beside it and the Email, Status and Created at fields",
+  );
+  assert(
+    cards.items.every((card) => card.left >= 0 && card.right <= cards.viewportWidth) &&
+      cards.documentWidth <= cards.viewportWidth + 1,
+    "Phone cards must stay within the viewport without widening the document",
+  );
+}
+
 // Reduced motion can disable the transition property even when its duration remains declared.
 function checkTransition(property, duration, reduced) {
   if (reduced) {
@@ -112,8 +129,14 @@ function checkTransition(property, duration, reduced) {
     );
   } else {
     assert(
-      property.includes("color") && !/transform|translate|opacity|width|height/.test(property),
-      "Glyph feedback must transition colour only",
+      // Tailwind's transition-colors lists every colour property; an idle sort icon also fades in.
+      property.includes("color") &&
+        property
+          .split(",")
+          .every((name) =>
+            /^(opacity|fill|stroke|[\w-]*color|--tw-gradient-\w+)$/.test(name.trim()),
+          ),
+      "Glyph feedback must transition colour and opacity only",
     );
     assert(
       duration.split(",").every((value) => parseFloat(value) === 0.15),
@@ -174,6 +197,33 @@ async function inspect(page) {
       colour: getComputedStyle(icon).color,
       transition: getComputedStyle(icon).transitionProperty,
       duration: getComputedStyle(icon).transitionDuration,
+    };
+  });
+}
+
+// Read only counts and dimensions of the cards, never their titles or values.
+async function inspectCards(page) {
+  return page.evaluate(() => {
+    const cards = [...document.querySelectorAll('article[data-slot="table-card-item"]')];
+    return {
+      tables: document.querySelectorAll("table").length,
+      count: cards.length,
+      items: cards.map((card) => {
+        const bounds = card.getBoundingClientRect();
+        return {
+          titled: Boolean(
+            document
+              .getElementById(card.getAttribute("aria-labelledby") ?? "")
+              ?.textContent?.trim(),
+          ),
+          headCells: card.firstElementChild?.children.length ?? 0,
+          fields: card.querySelectorAll("dt").length,
+          left: bounds.left,
+          right: bounds.right,
+        };
+      }),
+      documentWidth: document.documentElement.scrollWidth,
+      viewportWidth: innerWidth,
     };
   });
 }
@@ -391,29 +441,29 @@ async function runSmoke() {
     checkTransition(reduced.transition, reduced.duration, true);
     stage = "narrow fill column/internal scrolling";
     await page.cdp("Emulation.setDeviceMetricsOverride", {
-      width: 390,
+      width: NARROW_WIDTH,
       height: 844,
       deviceScaleFactor: 1,
-      mobile: true,
+      mobile: false,
     });
     await page.waitForFunction(
-      (logical) => {
+      ({ logical, width }) => {
         const table = document.querySelector("table");
         const cell = table?.querySelector("tbody tr:first-child td:last-child");
         return (
-          innerWidth === 390 &&
-          document.documentElement.scrollWidth <= 391 &&
+          innerWidth === width &&
+          document.documentElement.scrollWidth <= width + 1 &&
           cell !== null &&
           ["static", "relative"].includes(getComputedStyle(cell).position) &&
           Math.abs(table.getBoundingClientRect().width - logical) <= 1
         );
       },
-      LOGICAL_WIDTH,
+      { logical: LOGICAL_WIDTH, width: NARROW_WIDTH },
       WAIT,
     );
     const narrow = await inspect(page);
     checkColumns(narrow);
-    assert(narrow.documentWidth <= 391, "Narrow Users must not widen the document");
+    assert(narrow.documentWidth <= NARROW_WIDTH + 1, "Narrow Users must not widen the document");
     near(narrow.table.width, LOGICAL_WIDTH, "Narrow table keeps the sum of column sizes");
     WIDTHS.forEach((width, index) => {
       near(narrow.columnWidths[index], width, "Narrow column keeps its size");
@@ -432,12 +482,45 @@ async function runSmoke() {
       return scroll.scrollLeft;
     });
     assert(scrolled > 0, "The existing table must scroll horizontally inside its scrollport");
-    await checkEvents(page, "table checks");
+    stage = "phone cards";
+    await page.cdp("Emulation.setDeviceMetricsOverride", {
+      width: PHONE_WIDTH,
+      height: 844,
+      deviceScaleFactor: 1,
+      mobile: true,
+    });
+    await page.waitForFunction(
+      (width) =>
+        innerWidth === width &&
+        !document.querySelector("table") &&
+        document.querySelector('article[data-slot="table-card-item"]') !== null,
+      PHONE_WIDTH,
+      WAIT,
+    );
+    checkCards(await inspectCards(page));
+    await checkEvents(page, "table and card checks");
   } catch (error) {
     failure = error;
     console.error(
       `FAIL: ${stage}${error instanceof assert.AssertionError ? `: ${error.message}` : " (browser/service prerequisite or command failed)"}`,
     );
+    if (page && stage === "phone cards") {
+      const cards = await inspectCards(page).catch(() => null);
+      if (cards) {
+        console.error("Phone cards:", {
+          viewport: cards.viewportWidth,
+          document: cards.documentWidth,
+          tables: cards.tables,
+          cards: cards.items.map(({ titled, headCells, fields, left, right }) => ({
+            titled,
+            headCells,
+            fields,
+            left,
+            right,
+          })),
+        });
+      }
+    }
     if (page && stage === "narrow fill column/internal scrolling") {
       const layout = await inspect(page).catch(() => null);
       if (layout) {
@@ -494,7 +577,7 @@ async function runSmoke() {
   process.exitCode = failure ? 1 : 0;
   if (!failure) {
     console.log(
-      "PASS: Users header/tooltip/motion/fill-column/narrow smoke; exact preference restored. Grouped/permission browser variants were not exercised.",
+      "PASS: Users header/tooltip/motion/fill-column/narrow/phone-card smoke; exact preference restored. Grouped/permission browser variants were not exercised.",
     );
   }
 }
@@ -502,8 +585,8 @@ async function runSmoke() {
 if (process.env.TENON_EGO_SELF_CHECK === "1") {
   const fixture = createFixture();
   assert.deepEqual(fixture.hidden, HIDDEN_IDS);
-  assert.equal(LOGICAL_WIDTH, 1179);
-  near(getFillWidth(1950), 1143.5, "Wide fill width");
+  assert.equal(LOGICAL_WIDTH, 1135);
+  near(getFillWidth(1950), 1187.5, "Wide fill width");
   near(getFillWidth(358), 372.5, "Narrow fill floor");
   const columns = {
     colCount: 5,
@@ -521,10 +604,19 @@ if (process.env.TENON_EGO_SELF_CHECK === "1") {
   assert.throws(() => tableSettingsCacheSchema.parse({ ...fixture, version: -1 }));
   near(96.5, 96, "Fractional tolerance");
   assert.throws(() => near(NaN, 96, "Invalid geometry"));
+  const card = { titled: true, headCells: 2, fields: 3, left: 16, right: 374 };
+  const cards = { tables: 0, count: 1, items: [card], documentWidth: 390, viewportWidth: 390 };
+  checkCards(cards);
+  assert.throws(() => checkCards({ ...cards, tables: 1 }));
+  assert.throws(() => checkCards({ ...cards, items: [{ ...card, titled: false }] }));
+  assert.throws(() => checkCards({ ...cards, items: [{ ...card, fields: 2 }] }));
+  assert.throws(() => checkCards({ ...cards, items: [{ ...card, right: 400 }] }));
   checkTransition("color, fill, stroke", "0.15s", false);
+  checkTransition("color, opacity", "0.15s", false);
   checkTransition("none", "0.15s", true);
   assert.throws(() => checkTransition("color, transform", "0.15s", false));
-  console.log("PASS: table fixture, env parsing, geometry and reduced-motion self-check");
+  assert.throws(() => checkTransition("color, filter", "0.15s", false));
+  console.log("PASS: table fixture, env parsing, geometry, card and reduced-motion self-check");
 } else {
   await runSmoke();
 }

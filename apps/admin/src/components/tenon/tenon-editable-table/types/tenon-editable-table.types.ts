@@ -202,7 +202,7 @@ export type TenonEditableTableProps<
   OnServer extends undefined | FormAsyncValidateOrFn<Model>,
   Data,
   Pagination extends ListPagination = "offset",
-> = TenonTableProps<Definition, Pagination> & {
+> = Omit<TenonTableProps<Definition, Pagination>, "onRowOpen"> & {
   editable: TenonEditableTableConfiguration<
     z.output<NoInfer<Definition>["item"]>,
     Model,

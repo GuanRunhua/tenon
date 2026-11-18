@@ -20,9 +20,8 @@ export const ROLE_SLOTS = [
   "fg-muted",
   "fg-muted-strong",
 ] as const;
-// The brand's selection and highlight fill and the edge that selected rows add for an achromatic
-// brand (transparent otherwise), beside the slots every role has.
-export const BRAND_ONLY_SLOTS = ["selected", "selected-edge"] as const;
+// The brand's selection and highlight fill, beside the slots every role has.
+export const BRAND_ONLY_SLOTS = ["selected"] as const;
 export const STRONG_LEVEL_SLOTS = {
   surface: "surface-strong",
   border: "border-strong",
@@ -74,6 +73,8 @@ export const MODE_TOKENS = {
   },
   // Dimmer than muted text so the selected Ink label differs by 3.49:1; still 5.12:1 on the panel.
   "chrome-tab-label": { light: "var(--muted-foreground)", dark: "oklch(0.62 0 0)" },
+  // The pinned-column edge shadow; dark surfaces need a deeper shade to show it.
+  "table-pin-shadow-color": { light: "oklch(0 0 0 / 0.1)", dark: "oklch(0 0 0 / 0.35)" },
 } as const;
 // Mode-independent expressions of mode-dependent tokens, resolved on each root or local region.
 export const ELEMENT_TOKENS = {
@@ -81,11 +82,10 @@ export const ELEMENT_TOKENS = {
   "chrome-tab": "var(--tn-canvas)",
   // A held tab lifts off the row in either mode: a shadow plus a faint edge for dark surfaces.
   "chrome-tab-lift": "0 4px 14px oklch(0 0 0 / 0.22), inset 0 0 0 1px var(--border)",
-  // Table surfaces that preset recipes override on the table card; cells paint them.
-  "table-header": "var(--card)",
+  // Table surfaces that preset recipes override on the table card; cells paint them. The header
+  // takes a quiet tint towards muted.
+  "table-header": "color-mix(in oklch, var(--muted) 55%, var(--card))",
   "table-cell": "var(--card)",
-  // The pinned-column edge shadow, the same in either mode.
-  "table-pin-shadow-color": "oklch(0 0 0 / 0.18)",
 } as const;
 // shadcn's names read Tenon's roles; they stay unprefixed.
 export const SHADCN_ALIASES = {
@@ -269,7 +269,7 @@ export const TOKEN_DOCS = [
     group: "mode",
     layer: "Semantic",
     setBy: "`theme.gen.css`, fixed per mode",
-    use: "Floating shadows, the guest panel and the page tabs",
+    use: "Floating and pinned-column shadows, the guest panel and the page tabs",
   },
   {
     group: "element",

@@ -142,7 +142,6 @@ export function reconcileTableSettings(
     pinning: { start: [...new Set(start)], end: [...new Set(end)] },
     sizes,
     density: value.density ?? "standard",
-    enableColumnResizing: value.enableColumnResizing ?? true,
   };
 }
 
@@ -167,7 +166,6 @@ export function mergeTableSettings(
       ...next.sizes,
     },
     density: next.density,
-    enableColumnResizing: next.enableColumnResizing,
   };
 }
 
@@ -193,7 +191,7 @@ export function getAppliedTablePinning(settings: ReconciledTableSettings, width:
   return { pinning, isCapped };
 }
 
-// Menu pinning inserts at the inner edge; unpinning leaves the manual order intact.
+// Pinning inserts at the inner edge; unpinning leaves the manual order intact.
 export function pinTableColumn(
   settings: ReconciledTableSettings,
   id: string,
@@ -208,4 +206,19 @@ export function pinTableColumn(
     end.unshift(id);
   }
   return { ...settings, pinning: { start, end } };
+}
+
+// Unpinned ids keep the manual-order slots they share; a pin group takes the new order whole.
+export function reorderTableColumns(
+  settings: ReconciledTableSettings,
+  section: "start" | "center" | "end",
+  ids: string[],
+): ReconciledTableSettings {
+  let index = 0;
+  return section === "center"
+    ? {
+        ...settings,
+        order: settings.order.map((id) => (ids.includes(id) ? (ids[index++] ?? id) : id)),
+      }
+    : { ...settings, pinning: { ...settings.pinning, [section]: ids } };
 }

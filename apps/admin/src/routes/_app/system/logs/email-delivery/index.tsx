@@ -36,10 +36,10 @@ function EmailDeliveryLogPage() {
   const table = useTableSearch(emailMessageTableConfig);
   const { query } = table;
   const actions = useTableActions({ query });
-  const [selected, setSelected] = useState<{ message: EmailMessage; trigger: HTMLElement }>();
+  const [selected, setSelected] = useState<EmailMessage>();
   const [isOpen, setIsOpen] = useState(false);
-  function openMessage(message: EmailMessage, trigger: HTMLElement) {
-    setSelected({ message, trigger });
+  function openMessage(message: EmailMessage) {
+    setSelected(message);
     setIsOpen(true);
   }
   return (
@@ -50,10 +50,10 @@ function EmailDeliveryLogPage() {
       <EmailMessageTable table={table} actions={actions} onOpen={openMessage} />
       {selected && (
         <EmailMessageSheet
-          message={selected.message}
+          message={selected}
           open={isOpen}
           onOpenChange={setIsOpen}
-          finalFocus={() => actions.returnFocus(selected.message.id, selected.trigger)}
+          finalFocus={() => actions.returnFocus(selected.id)}
         />
       )}
     </PageContainer>

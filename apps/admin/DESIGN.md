@@ -245,7 +245,7 @@ The guest pages' layout is in [SPA loading and authentication](../../docs/admin/
 
 ### Spacing and breakpoints
 
-Spacing follows Tailwind's 4px scale. The named spacings are the field gap (8px, label to control), the form gap (20px), guest form gutters (24px on phones, 40px on desktop), the guest toolbar (64px minimum), the 12px Float gap and the page gutter (16px, 24px from 768px). Breakpoints are Tailwind's: `sm` 640px, `md` 768px (phone drawer below it) and `lg` 1024px (wide frame from it).
+Spacing follows Tailwind's 4px scale. The named spacings are the field gap (8px, label to control), the form gap (20px), guest form gutters (24px on phones, 40px on desktop), the guest toolbar (64px minimum), the 12px Float gap and the page gutter (16px, 24px from 768px; on a phone's canvas under a floating Header the side gutter is 0, so page content spans the Header's width). Breakpoints are Tailwind's: `sm` 640px, `md` 768px (phone drawer below it) and `lg` 1024px (wide frame from it).
 
 ### Control heights
 
@@ -262,18 +262,18 @@ Current deviations from this scale are in [forms](../../docs/admin/forms.md#cont
 
 ### Touch targets and indicators
 
-- **Touch floor:** on coarse pointers every control and link has a target of at least 44px (`pointer-coarse:` variants with the `tn-touch` and `tn-touch-fluid` spacing tokens: `--spacing-tn-touch` is `44px` and `--spacing-tn-touch-fluid` is `max(44px, 2.75rem)`). The floor is absolute: it holds at a custom 14px root and under every profile. Buttons keep the size they draw with a mouse: every Button carries the `touch-target` utility, an invisible coarse-pointer hit area that centres a 44px square on a smaller Button, so hover, open and pressed fills stay at the drawn size (D-833, D-837). A Button that is a row, tab or grid cell (page tabs, cascader rows, full-width disclosures, calendar days, time columns) and a Button inside an input keep a 44px box (D-843). Inputs, select triggers, home links, menu and Sidebar rows, role=option search and Select items grow to it, and the Footer's links keep it under each profile's Footer sizing. Targets do not overlap: shared components space small Buttons 44px apart on coarse pointers (header utilities, table toolbar, column settings rows, stacked dialog footers), and a small Button inside or beside a larger target, such as a column filter in its sort cell or a combobox trigger in its input, takes that slice.
+- **Touch floor:** on coarse pointers every control and link has a target of at least 44px (`pointer-coarse:` variants with the `tn-touch` and `tn-touch-fluid` spacing tokens: `--spacing-tn-touch` is `44px` and `--spacing-tn-touch-fluid` is `max(44px, 2.75rem)`). The floor is absolute: it holds at a custom 14px root and under every profile. Buttons keep the size they draw with a mouse: every Button carries the `touch-target` utility, an invisible coarse-pointer hit area that centres a 44px square on a smaller Button, so hover, open and pressed fills stay at the drawn size (D-833, D-837). A Button that is a row, tab or grid cell (page tabs, cascader rows, full-width disclosures, calendar days, time columns) and a Button inside an input keep a 44px box (D-843). Below 768px the table draws its phone toolbar, compact pager and sheet controls (each sheet's close, the Columns sheet's Reset and Done) at 44px. Inputs, select triggers, home links, menu and Sidebar rows, role=option search and Select items grow to it, and the Footer's links keep it under each profile's Footer sizing. Targets do not overlap: shared components space small Buttons 44px apart on coarse pointers (header utilities, table toolbar and filter chips, column settings rows, table pagination, stacked dialog footers), and a small Button inside or beside a larger target, such as a column filter in its sort cell or a combobox trigger in its input, takes that slice.
 
 Indicator, Tabs and Badge sizes are in [generated UI primitives](../../docs/admin/ui-primitives.md#touch-targets-and-indicators).
 
 ### Overflowing rows
 
-A row of tabs or chips wider than its space scrolls sideways with no scrollbar (`scrollbar-none`) and fades an edge only while items are hidden beyond it (`scroll-fade-x`), so each end of the row stays sharp once reached. The attachment list is the existing example; PageContainer section tabs, the Settings group tabs and the Header utilities at enlarged type follow it.
+A row of tabs or chips wider than its space scrolls sideways with no scrollbar (`scrollbar-none`) and fades an edge only while items are hidden beyond it (`scroll-fade-x`), so each end of the row stays sharp once reached. The attachment list is the existing example; PageContainer section tabs, the Settings group tabs, the Header utilities at enlarged type and the table's phone chip row follow it.
 
 - **Mask scope:** the fade masks only the scrolling row. A rule or sticky surface around it stays solid on its own element.
 - **Reveal:** scroll padding as wide as the fade brings a selected or focused item clear of it. At either end that edge's fade is gone, and the row's own padding keeps the end items' focus rings and underlines inside the scroll area.
 - **Support:** these rows apply the fade only where scroll-driven animations exist; elsewhere they show no fade rather than the utility's static fade on both edges.
-- **Exceptions:** data regions (tables, Cascader columns, dialog and sheet bodies) keep native scrollbars, and the page tab strip keeps its own scroll buttons.
+- **Exceptions:** data regions (tables and their card lists, Cascader columns, dialog and sheet bodies) keep native scrollbars, and the page tab strip keeps its own scroll buttons. A table marks columns hidden beyond an edge with its own [edge shadows](../../docs/admin/contracts/data-table.md#table-column-settings-and-resizing) instead of a fade, and its toolbar from 768px wraps the filter chips onto further lines.
 
 ### Layers
 
@@ -288,11 +288,11 @@ z-index values form one ordering, from the page up. Each page layer is a token, 
 | 30         | The floating subpanel                                                                           |
 | 40         | The full-screen table                                                                           |
 | 50         | Popups (dialogs, sheets, menus, popovers, tooltips, lists), the message viewport, the skip link |
-| 60         | The table settings column drag overlay, above its dialog                                        |
+| 60         | The table Columns drag overlay, above its popover or sheet                                      |
 | 80         | The page tab drag overlay                                                                       |
 | 2147483647 | The noninteractive watermark                                                                    |
 
-Toasts stack by index inside the popup layer. A table isolates its own stack: filter hit areas and quick-filter buttons (10), the sticky header group and resize handles (20), pinned header corners (30) and the loading bar (40) stay under a sticky page header or footer.
+Toasts stack by index inside the popup layer. A table isolates its own stack: filter hit areas and quick-filter buttons (10), the sticky header group and resize handles (20), pinned header corners and the edge shadows (30) and the loading bar (40) stay under a sticky page header or footer.
 
 ## Elevation & Depth
 

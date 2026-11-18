@@ -7,25 +7,26 @@ import {
 import { createColumnHelper } from "@tanstack/react-table";
 import type { CellContext } from "@tanstack/react-table";
 import { MotionConfig } from "motion/react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { I18nextProvider } from "react-i18next";
 import { expect, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { DataTable } from "#/components/tenon/tenon-table/components/data-table/data-table.tsx";
-import { TableSettings } from "#/components/tenon/tenon-table/components/table-settings/table-settings.tsx";
+import { TableTools } from "#/components/tenon/tenon-table/components/table-tools/table-tools.tsx";
 import type { TENON_TABLE_FEATURES } from "#/components/tenon/tenon-table/constants/tenon-table.constants.ts";
 import { useTableSettings } from "#/components/tenon/tenon-table/hooks/use-table-settings.ts";
 import type { TenonTableSettings } from "#/components/tenon/tenon-table/types/tenon-table.types.ts";
+import { getColumnLabels } from "#/components/tenon/tenon-table/utils/column-labels.util.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 
 // The shared harness of the split DataTable preference tests: one real settings owner (controlled
-// or stored), the actual TableSettings popup and DataTable inside a row Form, and a switch that
-// locks column preferences while an editor is temporarily revealed.
+// or stored), the actual gear menu with its Columns popover and DataTable inside a row Form, and a
+// switch that locks column preferences while an editor is temporarily revealed.
 
 type Row = { id: string; name: string; budget: number; note: string };
 type NativeTable = CellContext<typeof TENON_TABLE_FEATURES, Row>["table"];
@@ -39,7 +40,6 @@ export const BASELINE: TenonTableSettings = {
   pinning: { start: ["absent"], end: ["budget"] },
   sizes: { name: 200, budget: 160, note: 180, absent: 123 },
   density: "standard",
-  enableColumnResizing: true,
 };
 const FORM_DEFAULTS: { budget: number | null } = { budget: 7 };
 export const STORAGE_KEY = "tenon.table:visibility-account:visibility-q33";
@@ -91,6 +91,7 @@ export async function mountPreferences(mode: Mode, seed = true) {
     const [editing, setEditing] = useState(false);
     const [saved, setSaved] = useState<TenonTableSettings>(BASELINE);
     const [read, setRead] = useState(0);
+    const fullscreenRef = useRef<HTMLButtonElement>(null);
     const form = useTenonForm({ defaultValues: FORM_DEFAULTS, onSubmit: () => {} });
     const { TenonFormNumberInput } = useTenonFormFields(form);
     const columns = useMemo(
@@ -145,12 +146,18 @@ export async function mountPreferences(mode: Mode, seed = true) {
     }, [owner]);
     return (
       <section>
-        <TableSettings
-          columns={columns}
+        <TableTools
+          labels={getColumnLabels(columns)}
           settings={owner}
-          isCapped={false}
-          enableColumnResizing
-          disabled={editing}
+          settingsDisabled={editing}
+          isPinCapped={false}
+          showCards={false}
+          compact={false}
+          isFetching={false}
+          onRefresh={() => {}}
+          fullscreen={false}
+          onFullscreenChange={() => {}}
+          fullscreenRef={fullscreenRef}
         />
         <TenonForm form={form} layout="vertical">
           <DataTable
@@ -209,12 +216,17 @@ export function column(id: string) {
   return value;
 }
 
-export const settingsButton = page.getByRole("button", { name: "Settings", exact: true });
+export const gear = page.getByRole("button", { name: "Table settings", exact: true });
 export const resizeHandle = page.getByRole("separator", { name: /Name/ });
 export const budgetEditor = page.getByRole("textbox", { name: "Budget editor" });
-export const settingsDialog = page.getByRole("dialog");
-export const budgetCheckbox = settingsDialog.getByRole("checkbox", { name: /Budget/ });
-export const saveButton = settingsDialog.getByRole("button", { name: "Save", exact: true });
+export const columnsPopover = page.getByRole("dialog", { name: "Table settings", exact: true });
+export const budgetCheckbox = columnsPopover.getByRole("checkbox", { name: /Budget/ });
+
+// The gear opens the settings popover.
+export async function openColumns() {
+  await userEvent.click(gear);
+  await expect.element(columnsPopover).toBeVisible();
+}
 
 // Each switch waits for what it renders: the revealed Budget editor, or its absence.
 export async function setEditing(value: boolean) {
@@ -231,6 +243,6 @@ export async function refreshRows() {
   current().refresh();
   await expect.element(page.getByText(`Entry read ${generation}`)).toBeVisible();
 }
-export async function waitForSettingsClosed() {
-  await expect.element(settingsDialog).not.toBeInTheDocument();
+export async function waitForColumnsClosed() {
+  await expect.element(columnsPopover).not.toBeInTheDocument();
 }

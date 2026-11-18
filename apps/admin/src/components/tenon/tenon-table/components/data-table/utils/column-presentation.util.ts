@@ -15,9 +15,12 @@ export function getColumnPresentation<Data extends { id: string }, Value extends
     typeof meta?.valueType === "string" ? meta.valueType : (meta?.valueType?.type ?? "text");
   const numeric = type === "number" || type === "money";
   const align = meta?.align ?? (numeric ? "end" : "start");
+  // Display leaves, such as row buttons, sit closer to their neighbours than data and groups.
+  const isDisplay = !column.accessorFn && column.columns.length === 0;
   return {
     align,
     className: cn(
+      isDisplay ? "ps-2 pe-3" : "px-4",
       align === "end" ? "text-end" : "text-start",
       type === "text" ? "whitespace-normal" : "whitespace-nowrap",
       numeric && "tabular-nums",
@@ -41,6 +44,15 @@ export function getColumnStyle<Data extends { id: string }>(
 ): CSSProperties {
   const index = getColumnIndex(defaults, column.id);
   const side = column.getIsPinned();
+  // Only the kit's chevron column has no settings entry: fixed and always last, it needs no
+  // variables.
+  if (index === -1) {
+    return {
+      width: `${column.getSize()}px`,
+      position: side ? "sticky" : undefined,
+      insetInlineEnd: side ? 0 : undefined,
+    };
+  }
   return {
     width: `var(--col-${index}-size)`,
     position: side ? "sticky" : undefined,
@@ -48,18 +60,9 @@ export function getColumnStyle<Data extends { id: string }>(
     insetInlineEnd: side === "end" ? `var(--col-${index}-end)` : undefined,
   };
 }
-// Boundary shadows indicate the scrollable middle without altering declared column widths.
+// Pinned cells sit above the scrolling cells; the edge shadow is DataTable's overlay beside them.
 export function getPinClass<Data extends { id: string }>(
   column: Column<typeof TENON_TABLE_FEATURES, Data>,
 ) {
-  const side = column.getIsPinned();
-  return cn(
-    side && "z-10",
-    side === "start" &&
-      column.getIsLastColumn("start") &&
-      "shadow-[inset_-8px_0_8px_-8px_var(--tn-table-pin-shadow-color)]",
-    side === "end" &&
-      column.getIsFirstColumn("end") &&
-      "shadow-[inset_8px_0_8px_-8px_var(--tn-table-pin-shadow-color)]",
-  );
+  return column.getIsPinned() ? "z-10" : undefined;
 }

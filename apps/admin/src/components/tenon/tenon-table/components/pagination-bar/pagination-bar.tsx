@@ -4,6 +4,7 @@ import {
   RiSkipBackLine,
   RiSkipForwardLine,
 } from "@remixicon/react";
+import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import type { z } from "zod";
 
@@ -15,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "#/components/ui/select.tsx";
+import { cn } from "#/lib/utils/class-names.util.ts";
 import { PAGE_SIZE_OPTIONS } from "@tenon/contracts";
 import type {
   cursorPaginationSchema,
@@ -38,11 +40,13 @@ type PaginationBarProps = (
 ) & {
   onPageSizeChange: (size: ListPageSize) => void;
   disabled?: boolean;
+  // A phone pages only back and forth with 44px buttons, at the page size the address names.
+  compact?: boolean;
 };
 
 // The list's pagination mode determines controls; empty cursor pages recover without invented tokens.
 export function PaginationBar(props: PaginationBarProps) {
-  const { pagination, onPageSizeChange, disabled = false } = props;
+  const { pagination, onPageSizeChange, disabled = false, compact = false } = props;
   const { t, i18n } = useTranslation(["common"]);
   const items = PAGE_SIZE_OPTIONS.map((value) => ({ value: String(value), label: String(value) }));
   const offset = props.mode === "offset" ? props.pagination : undefined;
@@ -84,10 +88,15 @@ export function PaginationBar(props: PaginationBarProps) {
           {
             key: "previous",
             icon: RiArrowLeftSLine,
-            canMove: Boolean(props.pagination.hasPreviousPage && props.pagination.startCursor),
+            // Without First, a position without a start cursor goes back to the first page.
+            canMove:
+              Boolean(props.pagination.hasPreviousPage && props.pagination.startCursor) ||
+              (compact && props.hasPosition && !props.pagination.startCursor),
             move: () => {
-              if (props.pagination.startCursor) {
+              if (props.pagination.hasPreviousPage && props.pagination.startCursor) {
                 props.onCursorChange({ before: props.pagination.startCursor });
+              } else {
+                props.onFirstPage();
               }
             },
           },
@@ -102,8 +111,12 @@ export function PaginationBar(props: PaginationBarProps) {
             },
           },
         ] as const);
+  const position = offset && { page: offset.page, pages: Math.max(1, offset.pageCount) };
   return (
-    <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-t px-4 py-3 text-sm">
+    <div
+      data-slot="table-pagination"
+      className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-t px-4 py-2 text-sm"
+    >
       {offset ? (
         <p className="text-muted-foreground">
           {t("lists.total", { total: new Intl.NumberFormat(i18n.language).format(offset.total) })}
@@ -112,62 +125,61 @@ export function PaginationBar(props: PaginationBarProps) {
         <span />
       )}
       <div className="flex flex-wrap items-center gap-4">
-        <div className="flex items-center gap-2">
-          <span>{t("lists.perPage")}</span>
-          <Select
-            items={items}
-            value={String(pagination.pageSize)}
-            disabled={disabled}
-            onValueChange={(value) => {
-              const size = PAGE_SIZE_OPTIONS.find((option) => String(option) === value);
-              if (size) {
-                onPageSizeChange(size);
-              }
-            }}
-          >
-            <SelectTrigger
-              type="button"
-              className="min-w-20 data-[size=default]:h-10"
-              aria-label={t("lists.perPage")}
+        {!compact && (
+          <div className="flex items-center gap-2">
+            <span>{t("lists.perPage")}</span>
+            <Select
+              items={items}
+              value={String(pagination.pageSize)}
+              disabled={disabled}
+              onValueChange={(value) => {
+                const size = PAGE_SIZE_OPTIONS.find((option) => String(option) === value);
+                if (size) {
+                  onPageSizeChange(size);
+                }
+              }}
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {items.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        {offset && (
-          <p className="tabular-nums">
-            {t("lists.page", { page: offset.page, pages: Math.max(1, offset.pageCount) })}
-          </p>
+              <SelectTrigger type="button" className="min-w-20" aria-label={t("lists.perPage")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {items.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         )}
+        {position && !compact && <p className="tabular-nums">{t("lists.page", position)}</p>}
         <nav
-          className="flex items-center gap-1"
-          aria-label={
-            offset
-              ? t("lists.page", { page: offset.page, pages: Math.max(1, offset.pageCount) })
-              : t("lists.cursorNavigation")
-          }
+          className={cn(
+            "flex items-center",
+            compact ? "gap-2" : "gap-1 pointer-coarse:gap-[calc(var(--spacing-tn-touch)-2rem)]",
+          )}
+          aria-label={position ? t("lists.page", position) : t("lists.cursorNavigation")}
         >
-          {actions.map((action) => (
-            <Button
-              key={action.key}
-              type="button"
-              variant="outline"
-              size="icon"
-              className="size-10"
-              aria-label={t(`lists.${action.key}`)}
-              disabled={disabled || !action.canMove}
-              onClick={action.move}
-            >
-              <action.icon aria-hidden />
-            </Button>
-          ))}
+          {actions
+            .filter(({ key }) => !compact || key === "previous" || key === "next")
+            .map((action) => (
+              <Fragment key={action.key}>
+                {compact && position && action.key === "next" && (
+                  <span className="tabular-nums">{t("lists.pageCompact", position)}</span>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className={cn(compact && "size-11")}
+                  aria-label={t(`lists.${action.key}`)}
+                  disabled={disabled || !action.canMove}
+                  onClick={action.move}
+                >
+                  <action.icon aria-hidden />
+                </Button>
+              </Fragment>
+            ))}
         </nav>
       </div>
     </div>

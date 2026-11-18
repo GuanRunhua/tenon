@@ -50,7 +50,7 @@ function TableShell({ children }: { children: ReactNode }) {
   );
 }
 
-// A popup's title, note and optional search box above its list area.
+// A popup's title, note and search box above its list area.
 function PopupFrame({
   title,
   note,
@@ -59,7 +59,7 @@ function PopupFrame({
 }: {
   title: string;
   note: string;
-  search?: { label: string; value: string };
+  search: { label: string; value: string };
   children: ReactNode;
 }) {
   const id = useId();
@@ -74,11 +74,9 @@ function PopupFrame({
         </h3>
         <p className="text-muted-foreground">{note}</p>
       </div>
-      {search && (
-        <div className="px-4 pb-3">
-          <Input readOnly aria-label={search.label} value={search.value} />
-        </div>
-      )}
+      <div className="px-4 pb-3">
+        <Input readOnly aria-label={search.label} value={search.value} />
+      </div>
       <div className="border-t">{children}</div>
     </section>
   );
@@ -152,7 +150,7 @@ export function EmptyResultDemo() {
           </label>
         }
       >
-        <div className="grid items-start gap-4 md:grid-cols-3">
+        <div className="grid items-start gap-4 md:grid-cols-2">
           <PopupFrame
             title={t("common:navigation.searchTitle")}
             note={t("common:navigation.searchNote")}
@@ -164,23 +162,6 @@ export function EmptyResultDemo() {
                   <RiSearchLine aria-hidden="true" />
                 </EmptyMedia>
                 <EmptyTitle>{t("common:navigation.searchEmpty")}</EmptyTitle>
-              </EmptyHeader>
-            </Empty>
-          </PopupFrame>
-          <PopupFrame
-            title={t("common:table.settings.title")}
-            note={t("common:table.columns.title")}
-          >
-            <p className="px-4 pt-2.5 pb-1 text-xs font-medium text-muted-foreground">
-              {t("common:table.columns.start")}
-            </p>
-            <p className="flex min-h-9 items-center px-4">{t("displayDemo.fields.name")}</p>
-            <p className="px-4 pt-2.5 pb-1 text-xs font-medium text-muted-foreground">
-              {t("common:table.columns.end")}
-            </p>
-            <Empty size={size}>
-              <EmptyHeader>
-                <EmptyTitle>{t("common:table.settings.emptySection")}</EmptyTitle>
               </EmptyHeader>
             </Empty>
           </PopupFrame>

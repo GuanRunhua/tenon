@@ -392,8 +392,7 @@
   "lists": {
     "search": "搜索",
     "showSearch": "展开搜索",
-    "hideSearch": "收起搜索",
-    "activeSearch": "{{action}}（已启用：{{keyword}}）",
+    "activeSearch": "展开搜索（已启用：{{keyword}}）",
     "searchPlaceholder": "输入关键词…",
     "clearSearch": "清空关键词",
     "advanced": "筛选",
@@ -406,6 +405,10 @@
     "dateTo": "{{field}}结束日期",
     "filterColumn": "筛选{{field}}",
     "conditions": "{{count}} 个条件",
+    "conditionsChip": "条件（{{count}}）",
+    "filterChip": "{{field}}：{{value}}",
+    "removeFilter": "移除{{filter}}",
+    "clearAll": "全部清除",
     "apply": "应用",
     "clear": "清除筛选",
     "combinator": "匹配方式",
@@ -428,6 +431,7 @@
     "total": "共 {{total}} 条",
     "perPage": "每页条数",
     "page": "第 {{page}} / {{pages}} 页",
+    "pageCompact": "{{page}} / {{pages}}",
     "first": "首页",
     "previous": "上一页",
     "next": "下一页",
@@ -444,6 +448,7 @@
     "false": "否",
     "noData": "暂无数据",
     "all": "{{field}}：全部",
+    "allValues": "全部",
     "discardFilters": "放弃草稿",
     "cursorNavigation": "列表导航",
     "dirtyFilters": "请先提交或放弃筛选草稿，再使用快捷筛选。",
@@ -810,10 +815,7 @@
     "density": {
       "compact": "紧凑",
       "standard": "标准",
-      "comfortable": "宽松",
-      "compactDescription": "减少垂直间距",
-      "standardDescription": "默认垂直间距",
-      "comfortableDescription": "增加垂直间距"
+      "comfortable": "宽松"
     },
     "tools": {
       "title": "表格视图工具",
@@ -821,10 +823,19 @@
       "density": "密度",
       "fullscreen": "全屏",
       "exitFullscreen": "退出全屏",
-      "settings": "设置"
+      "tableSettings": "表格设置"
     },
     "emptyValue": "空值",
     "justNow": "刚刚",
+    "viewDetails": "查看详情",
+    "editRecord": "编辑记录",
+    "sort": {
+      "by": "排序字段",
+      "direction": "排序方向",
+      "ascending": "升序",
+      "descending": "降序",
+      "current": "排序：{{field}}，{{direction}}"
+    },
     "columns": {
       "resize": "调整{{column}}列宽",
       "title": "列设置",
@@ -833,12 +844,6 @@
       "start": "固定在左侧",
       "center": "未固定",
       "end": "固定在右侧",
-      "pinStart": "固定到左侧",
-      "unpin": "取消固定",
-      "pinEnd": "固定到右侧",
-      "moveUp": "上移",
-      "moveDown": "下移",
-      "menu": "{{column}}列设置",
       "alwaysVisible": "始终显示",
       "capNote": "部分固定列已暂时取消固定，以保留滚动空间。",
       "movedUp": "{{column}}已上移",
@@ -848,23 +853,11 @@
       "unpinned": "{{column}}已取消固定"
     },
     "settings": {
-      "title": "表格设置",
-      "description": "保存后应用更改；取消或关闭将放弃本次修改。",
-      "resizing": "允许拖动表头调整列宽",
-      "resizingDisabled": "此表格已禁用表头拖动调整列宽。",
-      "details": "{{column}}的设置",
-      "baseWidth": "基础列宽",
-      "pixels": "像素",
-      "widthLabel": "{{column}}基础列宽",
-      "widthBounds": "{{min}}–{{max}} 像素。",
-      "fixedWidth": "此列的基础宽度固定为 {{width}} 像素。",
-      "visibleCount": "显示 {{visible}} / {{total}} 列",
-      "emptySection": "此组暂无列。",
       "reorder": "排序{{column}}",
       "pinStartLabel": "将{{column}}固定在左侧",
       "pinEndLabel": "将{{column}}固定在右侧",
       "unpinLabel": "取消{{column}}固定",
-      "dragHint": "拖动手柄调整组内顺序，也可使用菜单。方向键移动，空格键拿起或放下，Esc 取消拖动。",
+      "dragHint": "拖动手柄调整组内顺序，或先点按手柄，再点按同组的另一个手柄。方向键移动，空格键拿起或放下，Esc 取消拖动。",
       "dragStarted": "已拿起{{column}}。方向键移动，空格键放下，Esc 取消。",
       "dragDropped": "已放下{{column}}",
       "dragCanceled": "已取消{{column}}排序"

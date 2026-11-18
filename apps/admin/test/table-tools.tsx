@@ -18,10 +18,10 @@ import { page } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 import { z } from "zod";
 
+import { TableView } from "#/components/tenon/tenon-table/components/table-view/table-view.tsx";
 import { defineTableConfig } from "#/components/tenon/tenon-table/factories/table-config.factory.ts";
 import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
 import type { TableSearchController } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
-import { TenonTable } from "#/components/tenon/tenon-table/tenon-table.tsx";
 import type {
   TenonTableProps,
   TENON_TABLE_FEATURES,
@@ -100,18 +100,21 @@ export function cleanupTools() {
 }
 
 // Real route/account/query ownership covers tools without passing ambient state through production props.
+// TableView is TenonTable's renderer; `locked` is its D-521 column-preference lock.
 export async function renderTools({
   memory = false,
   toolbar,
   settings,
   height,
   scroll,
+  locked = false,
 }: {
   memory?: boolean;
   toolbar?: Toolbar;
   settings?: TenonTableProps<typeof DEFINITION>["settings"];
   height?: TenonTableProps<typeof DEFINITION>["height"];
   scroll?: keyof typeof SCROLL_STYLES;
+  locked?: boolean;
 } = {}) {
   // Browser Mode runs a worker's test files in one page, so the origin's storage holds what earlier
   // files left there, such as the appearance cache; start each test without it.
@@ -120,7 +123,10 @@ export async function renderTools({
     onAuthError: vi.fn<Parameters<typeof createQueryClient>[0]["onAuthError"]>(),
   });
   cache = queryClient;
-  const request = vi.fn<(input: Input) => Promise<Page>>().mockResolvedValue(PAGE);
+  const request = vi.fn<(input: Input) => Promise<Page>>().mockImplementation(async (input) => ({
+    ...PAGE,
+    pagination: { ...PAGE.pagination, pageSize: input.pageSize },
+  }));
   function options(
     input: z.input<typeof DEFINITION.offsetInput>,
   ): UseQueryOptions<Page, Error, Page, Key> & { queryFn: QueryFunction<Page, Key> } {
@@ -154,7 +160,7 @@ export async function renderTools({
       current = { table, query };
     }, [table, query]);
     return (
-      <TenonTable
+      <TableView
         table={table}
         columns={COLUMNS}
         label="Tool rows"
@@ -171,6 +177,7 @@ export async function renderTools({
           },
           phase: { options: [{ value: "toString", label: "Advanced string" }] },
         }}
+        columnPreferenceChangesDisabled={locked}
       />
     );
   }
@@ -213,7 +220,10 @@ export async function renderTools({
   const router = createRouter({
     routeTree: base.addChildren([app.addChildren([route, other])]),
     history: createMemoryHistory({
-      initialEntries: [`/tools${defaultStringifySearch({ q: "record", foreign: "kept" })}`],
+      // A chosen page size keeps this one-page list's pagination bar, where fullscreen focus ends.
+      initialEntries: [
+        `/tools${defaultStringifySearch({ q: "record", pageSize: 50, foreign: "kept" })}`,
+      ],
     }),
   });
   await router.load();

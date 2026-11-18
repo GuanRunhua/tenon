@@ -9,9 +9,10 @@ import { createColumnHelper } from "@tanstack/react-table";
 import type { CellContext } from "@tanstack/react-table";
 import { MotionConfig } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { cdp, page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 import { z } from "zod";
 
@@ -38,6 +39,8 @@ const CONFIG = createSearchConfig({
 type Row = z.output<typeof CONFIG.item>;
 type Page = z.output<typeof CONFIG.offsetOutput>;
 type Input = z.output<typeof CONFIG.offsetInput>;
+type CursorInput = z.output<typeof CONFIG.cursorInput>;
+type CursorPage = z.output<typeof CONFIG.cursorOutput>;
 type Controller = TableSearchController<TableConfig<typeof CONFIG, "offset">>;
 type NativeTable = CellContext<typeof TENON_TABLE_FEATURES, Row>["table"];
 const ENTRY: Row = { id: "a", name: "Entry", budget: 7 };
@@ -79,11 +82,14 @@ beforeEach(async () => {
   await page.viewport(1280, 800);
   localStorage.clear();
 });
-afterEach(() => {
+afterEach(async () => {
   cache?.clear();
   cache = undefined;
   nativeTable = undefined;
   localStorage.clear();
+  await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  // A phone page change scrolls the window; reset it while this tree is still mounted.
+  window.scrollTo(0, 0);
 });
 
 // One real controller, settings owner and native Form exercise the actual private composition.
@@ -229,7 +235,7 @@ async function mount(mode: "controlled" | "stored" = "controlled") {
 
 const rowName = page.getByRole("textbox", { name: "Row name" });
 const rowBudget = page.getByRole("textbox", { name: "Row budget" });
-const settingsButton = page.getByRole("button", { name: "Settings", exact: true });
+const gear = page.getByRole("button", { name: "Table settings", exact: true });
 // Form-associated nodes have no role of their own, so only a selector reaches the filter Form.
 function filterForm() {
   return document.querySelector<HTMLFormElement>('form[id$="-form"]');
@@ -393,14 +399,255 @@ it.each(MODES)(
     const header = () => document.querySelector("thead");
     expect(header()).toMatchTextContent(/Budget/);
     expect(header()).not.toMatchTextContent(/permission-excluded/);
-    await expect.element(settingsButton).toBeDisabled();
+    await expect.element(gear).toBeDisabled();
     expect(fixture.changed).not.toHaveBeenCalled();
     expect(write).not.toHaveBeenCalled();
     fixture.result().setEditing(false);
-    await expect.element(settingsButton).toBeEnabled();
+    await expect.element(gear).toBeEnabled();
     expect(header()).not.toMatchTextContent(/Budget/);
     expect(fixture.changed).not.toHaveBeenCalled();
     expect(write).not.toHaveBeenCalled();
     expect(localStorage.getItem(STORAGE_KEY)).toBe(before);
   },
 );
+
+// The pagination cases fake only the transport; each read answers with the page its test builds.
+const offsetRead = vi.fn<(input: Input) => Promise<Page>>();
+const cursorRead = vi.fn<(input: CursorInput) => Promise<CursorPage>>();
+const OFFSET_BINDING = defineTableConfig(CONFIG, {
+  queryOptions: (input) => {
+    const normalized = CONFIG.offsetInput.parse(input);
+    return {
+      queryKey: ["paged", normalized],
+      queryFn: () => offsetRead(normalized),
+      staleTime: Infinity,
+    };
+  },
+});
+const CURSOR_BINDING = defineTableConfig(CONFIG, {
+  pagination: "cursor",
+  queryOptions: (input) => {
+    const normalized = CONFIG.cursorInput.parse(input);
+    return {
+      queryKey: ["paged-cursor", normalized],
+      queryFn: () => cursorRead(normalized),
+      staleTime: Infinity,
+    };
+  },
+});
+const NAME_COLUMNS = HELPER.columns([HELPER.accessor("name", { header: "Name" })]);
+const rowsPerPage = page.getByRole("combobox", { name: "Rows per page", exact: true });
+const entryCell = page.getByRole("cell", { name: "Entry", exact: true });
+
+function OffsetList() {
+  const table = useTableSearch(OFFSET_BINDING);
+  return <TableView table={table} columns={NAME_COLUMNS} label="Paged" height="auto" />;
+}
+function CursorList() {
+  const table = useTableSearch(CURSOR_BINDING);
+  return <TableView table={table} columns={NAME_COLUMNS} label="Paged" height="auto" />;
+}
+
+// A URL-synced list starts at the search its address names.
+async function mountList(List: () => ReactNode, href: string) {
+  const queryClient = createQueryClient({
+    onAuthError: vi.fn<Parameters<typeof createQueryClient>[0]["onAuthError"]>(),
+  });
+  cache = queryClient;
+  const router = createRouter({
+    routeTree: createRootRoute({ component: List }),
+    history: createMemoryHistory({ initialEntries: [href] }),
+  });
+  await router.load();
+  await render(
+    <I18nextProvider i18n={createI18n()}>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </I18nextProvider>,
+  );
+}
+
+// An offset page of a list holding `total` rows, at the position and size the read asked for.
+function offsetPage(input: Input, total: number): Page {
+  return {
+    items: [ENTRY, OTHER],
+    pagination: {
+      page: input.page,
+      pageSize: input.pageSize,
+      total,
+      pageCount: Math.ceil(total / input.pageSize),
+      hasNextPage: input.page * input.pageSize < total,
+      hasPreviousPage: input.page > 1,
+    },
+  };
+}
+
+// A cursor page with no earlier page; a page after an anchor is empty.
+function cursorPage(input: CursorInput, hasNextPage: boolean): CursorPage {
+  return {
+    items: input.after ? [] : [ENTRY, OTHER],
+    pagination: {
+      pageSize: input.pageSize,
+      hasNextPage,
+      hasPreviousPage: false,
+      startCursor: null,
+      endCursor: hasNextPage ? "next" : null,
+    },
+  };
+}
+
+// The rectangle the Button's coarse `::after` covers, inside its 1px border.
+function touchTarget(element: Element) {
+  const box = element.getBoundingClientRect();
+  const after = getComputedStyle(element, "::after");
+  const border = Number.parseFloat(getComputedStyle(element).borderTopWidth);
+  return {
+    left: box.left + border + Number.parseFloat(after.left),
+    right: box.right - border - Number.parseFloat(after.right),
+    top: box.top + border + Number.parseFloat(after.top),
+    bottom: box.bottom - border - Number.parseFloat(after.bottom),
+  };
+}
+
+it.each([
+  { list: "fits one page at the default size", href: "/", total: 20, shown: false },
+  { list: "has a second page", href: "/", total: 21, shown: true },
+  { list: "names its page size", href: "/?pageSize=50", total: 2, shown: true },
+])("offset pagination when the list $list: shown $shown", async ({ href, total, shown }) => {
+  offsetRead.mockImplementation(async (input) => offsetPage(input, total));
+  await mountList(OffsetList, href);
+  await expect.element(entryCell).toBeVisible();
+  // The rows and the bar render from the same response.
+  expect(rowsPerPage.query() !== null).toBe(shown);
+});
+
+it.each([
+  { list: "has no neighbouring page or position", href: "/", hasNextPage: false, shown: false },
+  { list: "has a next page", href: "/", hasNextPage: true, shown: true },
+  { list: "names its page size", href: "/?pageSize=50", hasNextPage: false, shown: true },
+])("cursor pagination when the list $list: shown $shown", async ({ href, hasNextPage, shown }) => {
+  cursorRead.mockImplementation(async (input) => cursorPage(input, hasNextPage));
+  await mountList(CursorList, href);
+  await expect.element(entryCell).toBeVisible();
+  expect(rowsPerPage.query() !== null).toBe(shown);
+});
+
+it("keeps cursor pagination and its First page on an empty page at a position", async () => {
+  cursorRead.mockImplementation(async (input) => cursorPage(input, false));
+  await mountList(CursorList, "/?after=anchor");
+  await expect.element(rowsPerPage).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "First page", exact: true })).toBeEnabled();
+  expect(entryCell.query()).toBeNull();
+});
+
+it("draws 32px page buttons whose 44px coarse targets do not overlap", async () => {
+  // Touch emulation makes `(pointer: coarse)` match, as on a phone or tablet.
+  await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+  offsetRead.mockImplementation(async (input) => offsetPage(input, 60));
+  await mountList(OffsetList, "/?page=2");
+  const buttons = page
+    .getByRole("navigation", { name: "Page 2 of 3", exact: true })
+    .getByRole("button");
+  await expect.poll(() => buttons.elements()).toHaveLength(4);
+  const targets = buttons.elements().map((button) => {
+    expect(button.getBoundingClientRect().width).toBe(32);
+    expect(button.getBoundingClientRect().height).toBe(32);
+    return touchTarget(button);
+  });
+  for (const box of targets) {
+    expect(box.right - box.left).toBeGreaterThanOrEqual(44);
+    expect(box.bottom - box.top).toBeGreaterThanOrEqual(44);
+  }
+  // In one row, no target overlaps its neighbour exactly when every edge follows the one before.
+  const edges = targets.flatMap((box) => [box.left, box.right]);
+  expect(edges).toStrictEqual(edges.toSorted((a, b) => a - b));
+});
+
+const previousPage = page.getByRole("button", { name: "Previous page", exact: true });
+const nextPage = page.getByRole("button", { name: "Next page", exact: true });
+
+it("pages a phone list with Previous, the page and Next at 44px, keeping the page size from the address", async () => {
+  await page.viewport(390, 800);
+  offsetRead.mockImplementation(async (input) => offsetPage(input, 120));
+  await mountList(OffsetList, "/?page=2&pageSize=50");
+  const pager = page.getByRole("navigation", { name: "Page 2 of 3", exact: true });
+  await expect.element(pager).toBeVisible();
+  expect(pager.element().textContent).toBe("2 / 3");
+  const buttons = pager.getByRole("button").elements();
+  expect(buttons.map((button) => button.getAttribute("aria-label"))).toStrictEqual([
+    "Previous page",
+    "Next page",
+  ]);
+  for (const button of buttons) {
+    const box = button.getBoundingClientRect();
+    expect([box.width, box.height]).toStrictEqual([44, 44]);
+  }
+  await expect.element(page.getByText("Total: 120", { exact: true })).toBeVisible();
+  expect(rowsPerPage.query()).toBeNull();
+  await userEvent.click(nextPage);
+  await expect.poll(() => offsetRead.mock.lastCall?.[0]).toMatchObject({ page: 3, pageSize: 50 });
+});
+
+it("pages a phone cursor list with Previous and Next, returning from an empty page to the first", async () => {
+  await page.viewport(390, 800);
+  cursorRead.mockImplementation(async (input) => cursorPage(input, true));
+  await mountList(CursorList, "/");
+  await expect.element(nextPage).toBeEnabled();
+  await expect.element(previousPage).toBeDisabled();
+  expect(page.getByRole("button", { name: "First page", exact: true }).query()).toBeNull();
+  expect(rowsPerPage.query()).toBeNull();
+  await userEvent.click(nextPage);
+  await expect.poll(() => cursorRead.mock.lastCall?.[0].after).toBe("next");
+  // The empty page after the anchor has no start cursor, so Previous returns to the first page.
+  await expect.element(page.getByText("Entry", { exact: true })).not.toBeInTheDocument();
+  await expect.element(previousPage).toBeEnabled();
+  await userEvent.click(previousPage);
+  await expect.element(page.getByText("Entry", { exact: true })).toBeVisible();
+  await expect.element(previousPage).toBeDisabled();
+});
+
+it("brings a phone list's top into view when its page changes", async () => {
+  await page.viewport(390, 800);
+  offsetRead.mockImplementation(async (input) => offsetPage(input, 60));
+  function SpacedList() {
+    return (
+      <>
+        <div style={{ height: 1000 }} />
+        <OffsetList />
+        <div style={{ height: 1000 }} />
+      </>
+    );
+  }
+  await mountList(SpacedList, "/");
+  await userEvent.click(nextPage);
+  await expect
+    .poll(() =>
+      Math.round(page.getByRole("region", { name: "Paged" }).element().getBoundingClientRect().top),
+    )
+    .toBe(0);
+});
+
+it.each([
+  { layout: undefined, width: 390, cards: true },
+  { layout: undefined, width: 1440, cards: false },
+  { layout: "table", width: 390, cards: false },
+  { layout: "cards", width: 1440, cards: true },
+] as const)("layout $layout at $width px shows cards: $cards", async ({ layout, width, cards }) => {
+  await page.viewport(width, 800);
+  offsetRead.mockImplementation(async (input) => offsetPage(input, 2));
+  function LayoutList() {
+    const table = useTableSearch(OFFSET_BINDING);
+    return (
+      <TableView table={table} columns={NAME_COLUMNS} label="Paged" height="auto" layout={layout} />
+    );
+  }
+  await mountList(LayoutList, "/");
+  await expect.element(page.getByText("Entry", { exact: true })).toBeVisible();
+  expect(page.getByRole("table").query() === null).toBe(cards);
+  expect(page.getByRole("article", { name: "Entry", exact: true }).query() === null).toBe(!cards);
+  // Cards sit on the page: the table card section drops its frame.
+  expect(page.getByRole("region", { name: "Paged" }).element().getAttribute("data-layout")).toBe(
+    cards ? "cards" : null,
+  );
+});

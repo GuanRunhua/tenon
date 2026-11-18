@@ -24,6 +24,9 @@ const SORT_ICONS = {
   descending: RiArrowDownLine,
   none: RiArrowUpDownLine,
 };
+// Idle header icons show while their header is hovered or holds focus, and always on touch.
+const IDLE_ICON_CLASSES =
+  "opacity-0 transition-[color,opacity] duration-(--tn-duration-hover) motion-reduce:transition-none group-focus-within/header:opacity-100 group-hover/header:opacity-100 pointer-coarse:opacity-100";
 type HeaderCellProps<Data extends { id: string }> = {
   table: ReactTable<typeof TENON_TABLE_FEATURES, Data>;
   header: Header<typeof TENON_TABLE_FEATURES, Data>;
@@ -97,8 +100,8 @@ export function HeaderCell<Data extends { id: string }>({
     <TableHead
       colSpan={header.colSpan}
       className={cn(
-        "relative cursor-default bg-(--tn-table-header) px-4 focus-within:bg-muted hover:bg-muted",
-        getPinClass(side === "end" ? firstColumn : lastColumn),
+        "group/header relative cursor-default bg-(--tn-table-header) focus-within:bg-muted hover:bg-muted",
+        getPinClass(firstColumn),
         presentation.className,
         fillsHeight && side && "z-30",
       )}
@@ -143,7 +146,7 @@ export function HeaderCell<Data extends { id: string }>({
                   className={cn(
                     "size-4 shrink-0",
                     TABLE_ICON_FEEDBACK_CLASSES,
-                    isSorted ? "text-primary" : "text-muted-foreground",
+                    isSorted ? "text-primary" : ["text-muted-foreground", IDLE_ICON_CLASSES],
                   )}
                   aria-hidden="true"
                 />
@@ -156,8 +159,16 @@ export function HeaderCell<Data extends { id: string }>({
             </span>
           ))}
         {!header.isPlaceholder && header.subHeaders.length === 0 && quickFilter !== undefined && (
-          // The wrapper keeps disabled filter hit areas above the stretched sort button.
-          <div data-header-filter="" className="relative z-10 shrink-0">
+          // The wrapper keeps disabled filter hit areas above the stretched sort button. An open
+          // menu takes focus and the pointer out of the header, so its funnel stays shown.
+          <div
+            data-header-filter=""
+            className={cn(
+              "relative z-10 shrink-0",
+              IDLE_ICON_CLASSES,
+              "has-aria-expanded:opacity-100 has-data-active:opacity-100",
+            )}
+          >
             {quickFilter}
           </div>
         )}

@@ -34,6 +34,7 @@ export const TABLE_COLUMN_WIDTHS = {
   enum: 144,
   [VALUE_TYPES.BOOLEAN]: 200,
 } as const;
+export const ROW_OPEN_COLUMN_ID = "tenon-table-row-open";
 export const TABLE_COLUMN_MIN_SIZE = 80;
 export const TABLE_COLUMN_MAX_SIZE = 640;
 export const FILTER_OPERATOR_KEYS = {

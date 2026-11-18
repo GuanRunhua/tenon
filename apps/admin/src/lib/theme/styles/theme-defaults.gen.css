@@ -163,6 +163,4 @@
   --tn-error-fg-muted-strong-dark: oklch(0.8 0 0);
   --tn-brand-selected-light: oklch(0.94 0.02854298 262.045273);
   --tn-brand-selected-dark: oklch(0.248 0.03415658 262.045273);
-  --tn-brand-selected-edge-light: transparent;
-  --tn-brand-selected-edge-dark: transparent;
 }

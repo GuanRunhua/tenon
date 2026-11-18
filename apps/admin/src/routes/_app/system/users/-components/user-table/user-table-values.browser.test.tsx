@@ -56,16 +56,7 @@ it("renders role summaries for user.read without granting assignment or role cat
       .getByRole("cell")
       .elements()
       .map((header) => header.textContent),
-  ).toStrictEqual([
-    "Name",
-    "Email",
-    "Status",
-    "2FA",
-    "Created at",
-    "Last sign-in",
-    "Roles",
-    "Actions",
-  ]);
+  ).toStrictEqual(["Name", "Email", "Status", "2FA", "Created at", "Last sign-in", "Roles", ""]);
   const trigger = page.getByRole("row").last().getByRole("button");
   await userEvent.click(trigger);
   await expect.element(page.getByRole("menuitem", { name: "Rename", exact: true })).toBeVisible();

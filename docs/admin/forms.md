@@ -20,7 +20,7 @@ Deviations, each changing when its form adopts `TenonForm` or in its own task:
 - **Legacy FormPresentation forms (40px medium):** the role members dialog, the controls that the Role editor's permission search row (search and phone module selector) and Add members' search keep in their own FormPresentation, the Profile form, its pickers and the 40px full-width submit button.
 - **Legacy confirmations:** the Settings reset confirmation passes 40px (`h-10`) to AlertDialog's Action and Cancel, whose primitive keeps shadcn's 32px; ConfirmDialog, the [overlay forms](contracts/overlay-forms.md#overlay-forms)' discard prompt and the account profile and device confirmations use 32px buttons.
 - **Filters:** the reference picker, the date range trigger and the Normal and quick filter fields follow the outlined 40px Form default.
-- **Other signed-in 40px buttons:** page header actions such as New user, the Role editor's Basics toggle, the table settings dialog, pagination, the Settings sheet's buttons, the Detail Sheet close and Technical details trigger, the [Drawer form](contracts/overlay-forms.md#overlay-forms)'s close, and the account trigger.
+- **Other signed-in 40px buttons:** page header actions such as New user, the Role editor's Basics toggle, the Settings sheet's buttons, the Detail Sheet close and Technical details trigger, the [Drawer form](contracts/overlay-forms.md#overlay-forms)'s close, and the account trigger.
 - **Off the 28/32/36px scale:** the 34px (`2.125rem`) page tab strip and Segment items, the 36px theme toggle box, the 40px Settings swatch and colour input, and the 40px Settings row line and rail entries (row and navigation heights, like sidebar items of at least 40px).
 
 ### Inputs / Fields

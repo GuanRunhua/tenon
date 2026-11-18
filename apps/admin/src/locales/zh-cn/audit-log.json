@@ -9,7 +9,6 @@
     "action": "操作",
     "target": "操作对象",
     "outcome": "结果",
-    "details": "详情",
     "user": {
       "name": "姓名",
       "email": "邮箱",
@@ -104,7 +103,6 @@
   },
   "labels": {
     "search": "搜索操作人姓名或邮箱…",
-    "viewDetails": "查看",
     "noLogs": "暂无操作记录",
     "notCreated": "未创建",
     "targetMissing": "{{type}}已不存在",

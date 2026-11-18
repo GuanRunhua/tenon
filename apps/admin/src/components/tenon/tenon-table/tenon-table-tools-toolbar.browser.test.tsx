@@ -7,7 +7,9 @@ import { TenonCommunicationException } from "@tenon/exceptions";
 
 import type { TenonTableProps } from "./tenon-table.tsx";
 
-const settingsButton = page.getByRole("button", { name: "Settings", exact: true });
+const gear = page.getByRole("button", { name: "Table settings", exact: true });
+const popover = page.getByRole("dialog", { name: "Table settings", exact: true });
+const density = popover.getByRole("combobox", { name: "Density", exact: true });
 
 beforeEach(async () => {
   // The old matchMedia stub matched every query, the desktop breakpoint among them.
@@ -118,18 +120,22 @@ it("shows default tools after extra content with translated names and honors eve
   const fixture = await renderTools({
     toolbar: { extra: <button type="button">Extra action</button> },
   });
-  expect(toolNames("Table view tools")).toStrictEqual(["Refresh", "Settings"]);
+  expect(toolNames("Table view tools")).toStrictEqual(["Refresh", "Table settings"]);
   const extra = page.getByRole("button", { name: "Extra action", exact: true }).element();
   const group = page.getByRole("group", { name: "Table view tools", exact: true }).element();
   expect(extra.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   await fixture.i18n.changeLanguage("zh-CN");
-  await expect.poll(() => toolNames("表格视图工具")).toStrictEqual(["刷新", "设置"]);
+  await expect.poll(() => toolNames("表格视图工具")).toStrictEqual(["刷新", "表格设置"]);
   const variants = [
-    { toolbar: { tools: { refresh: false } }, expected: ["Settings"] },
+    { toolbar: { tools: { refresh: false } }, expected: ["Table settings"] },
     { toolbar: { tools: { settings: false } }, expected: ["Refresh"] },
     {
       toolbar: { tools: { fullscreen: true } },
-      expected: ["Refresh", "Settings", "Full screen"],
+      expected: ["Refresh", "Full screen", "Table settings"],
+    },
+    {
+      toolbar: { tools: { settings: false, fullscreen: true } },
+      expected: ["Refresh", "Full screen"],
     },
     {
       toolbar: { tools: { refresh: false, settings: false, fullscreen: false } },
@@ -137,7 +143,7 @@ it("shows default tools after extra content with translated names and honors eve
     },
     { toolbar: false, expected: [] },
   ] satisfies { toolbar: TenonTableProps<typeof DEFINITION>["toolbar"]; expected: string[] }[];
-  expect(variants).toHaveLength(5);
+  expect(variants).toHaveLength(6);
   let screen = fixture.screen;
   for (const variant of variants) {
     await screen.unmount();
@@ -148,34 +154,64 @@ it("shows default tools after extra content with translated names and honors eve
   }
 });
 
-it("saves density through Settings and resets every draft preference without query or URL changes", async () => {
-  const fixture = await renderTools({ memory: true });
+it("opens the Table settings popover from the gear in one click, with Density above Columns", async () => {
+  await renderTools({ toolbar: { tools: { fullscreen: true } } });
+  await userEvent.click(gear);
+  await expect.element(popover).toBeVisible();
+  await expect.element(gear).toHaveAttribute("aria-expanded", "true");
+  await expect.element(density).toHaveTextContent("Standard");
+  const columns = popover.getByRole("heading", { name: "Columns", exact: true }).element();
+  expect(
+    density.element().compareDocumentPosition(columns) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  await userEvent.click(density);
+  const options = page.getByRole("listbox").getByRole("option");
+  await expect.element(options.first()).toBeVisible();
+  expect(options.elements().map((node) => node.textContent)).toStrictEqual([
+    "Compact",
+    "Standard",
+    "Comfortable",
+  ]);
+});
+
+it("applies and saves density from its select at once, keeping the popover open, without query or URL changes", async () => {
+  const fixture = await renderTools({ settings: { persistenceKey: "tools" } });
   const href = fixture.router.state.location.href;
   const state = fixture.result().table.search;
   const table = page.getByRole("table").element();
   expect(table.getAttribute("data-density")).toBe("standard");
-  const dialog = page.getByRole("dialog");
-  const levels = [
-    { label: "Compact", value: "compact" },
-    { label: "Comfortable", value: "comfortable" },
-    { label: "Standard", value: "standard" },
-  ];
-  expect(levels).toHaveLength(3);
-  for (const level of levels) {
-    await userEvent.click(settingsButton);
-    await userEvent.click(dialog.getByRole("button", { name: level.label, exact: true }));
-    await userEvent.click(dialog.getByRole("button", { name: "Save", exact: true }));
-    await expect.poll(() => dialog.elements()).toHaveLength(0);
-    expect(table.getAttribute("data-density")).toBe(level.value);
+  await userEvent.click(gear);
+  await expect.element(density).toHaveTextContent("Standard");
+  for (const [label, value] of [
+    ["Compact", "compact"],
+    ["Comfortable", "comfortable"],
+  ] as const) {
+    await userEvent.click(density);
+    await userEvent.click(page.getByRole("option", { name: label, exact: true }));
+    await expect.poll(() => table.getAttribute("data-density")).toBe(value);
+    await expect.poll(() => page.getByRole("listbox").elements()).toHaveLength(0);
+    await expect.element(density).toHaveTextContent(label);
+    await expect.element(popover).toBeVisible();
+    expect(JSON.parse(localStorage.getItem("tenon.table:tool-owner:tools") ?? "{}")).toMatchObject({
+      density: value,
+    });
   }
-  await userEvent.click(settingsButton);
-  await userEvent.click(dialog.getByRole("button", { name: "Comfortable", exact: true }));
-  expect(table.getAttribute("data-density")).toBe("standard");
-  await userEvent.click(dialog.getByRole("button", { name: "Reset to default", exact: true }));
-  await expect.element(dialog.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
-  expect(table.getAttribute("data-density")).toBe("standard");
+  // The closed select returns focus to its trigger, so the next Escape belongs to the popover.
+  await expect.element(density).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(popover).not.toBeInTheDocument();
+  await expect.element(gear).toHaveFocus();
   expect(fixture.request).toHaveBeenCalledOnce();
   expect(fixture.result().table.search).toStrictEqual(state);
   expect(fixture.router.state.location.href).toBe(href);
-  expect(localStorage.length).toBe(0);
+});
+
+it("disables the gear while column preferences are locked, leaving Full screen available", async () => {
+  await renderTools({ toolbar: { tools: { fullscreen: true } }, locked: true });
+  await expect.element(gear).toBeDisabled();
+  await userEvent.click(gear, { force: true });
+  expect(popover.query()).toBeNull();
+  await expect
+    .element(page.getByRole("button", { name: "Full screen", exact: true }))
+    .toBeEnabled();
 });

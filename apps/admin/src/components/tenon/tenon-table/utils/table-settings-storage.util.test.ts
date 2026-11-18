@@ -52,6 +52,8 @@ it.each([
   JSON.stringify({ version: 2, savedAt: 1, hidden: "title" }),
   JSON.stringify({ version: 2, savedAt: 1, sizes: { title: "200" } }),
   JSON.stringify({ version: 2, savedAt: 1, accountId: "foreign" }),
+  // Every v2 write carried header resizing before it left the settings.
+  JSON.stringify({ version: 2, savedAt: 1, density: "compact", enableColumnResizing: true }),
 ])("removes malformed or incompatible entries: %s", (entry) => {
   const key = getTableSettingsKey("account", "records");
   ENTRIES.set(key, entry);

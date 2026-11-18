@@ -9,8 +9,7 @@
     "user": "用户",
     "template": "模板",
     "locale": "语言",
-    "status": "状态",
-    "details": "详情"
+    "status": "状态"
   },
   "statuses": {
     "sent": "已发送",
@@ -51,7 +50,6 @@
   },
   "labels": {
     "search": "搜索收件人…",
-    "viewDetails": "查看",
     "noMessages": "暂无已发送的邮件"
   },
   "sheet": {

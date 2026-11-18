@@ -28,7 +28,7 @@ export function SkeletonRows<Data extends { id: string }>({
             <TableCell
               key={column.id}
               className={cn(
-                "overflow-hidden bg-(--tn-table-cell) px-4",
+                "overflow-hidden bg-(--tn-table-cell)",
                 DENSITY_PADDING[density],
                 getPinClass(column),
                 getColumnPresentation(column).className,

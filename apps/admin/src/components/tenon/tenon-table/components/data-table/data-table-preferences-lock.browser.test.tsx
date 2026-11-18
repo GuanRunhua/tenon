@@ -11,9 +11,9 @@ import {
   mountPreferences,
   refreshRows,
   resizeHandle,
+  columnsPopover,
+  gear,
   setEditing,
-  settingsButton,
-  settingsDialog,
   setUpPreferences,
   STORAGE_KEY,
   tearDownPreferences,
@@ -45,10 +45,10 @@ it.each(MODES)(
         .table.getAllLeafColumns()
         .map(({ id }) => id),
     ).not.toContain("permission-excluded");
-    await expect.element(settingsButton).toBeDisabled();
-    // A press on the disabled trigger is a real click that the browser does not deliver.
-    await userEvent.click(settingsButton, { force: true });
-    await expect.element(settingsDialog).not.toBeInTheDocument();
+    await expect.element(gear).toBeDisabled();
+    // A press on the disabled gear is a real click that opens nothing.
+    await userEvent.click(gear, { force: true });
+    await expect.element(columnsPopover).not.toBeInTheDocument();
     expect(document.querySelector('[data-column-divider="resize"]')).toBeNull();
     // Every native engine channel a header, menu or plugin could call.
     const table = current().table;
@@ -78,7 +78,7 @@ it.each(MODES)(
     expect(column("budget").getIsVisible()).toBe(false);
     expect(current().owner.raw).toStrictEqual(before);
     expect(localStorage.getItem(STORAGE_KEY)).toBe(storedBefore);
-    await expect.element(settingsButton).toBeEnabled();
+    await expect.element(gear).toBeEnabled();
     await expect.element(resizeHandle).toBeInTheDocument();
   },
 );

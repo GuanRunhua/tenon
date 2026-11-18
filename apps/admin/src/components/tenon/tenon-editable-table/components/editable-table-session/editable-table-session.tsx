@@ -22,7 +22,10 @@ import {
 } from "#/components/tenon/tenon-form/hooks/use-tenon-form-scope.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { runOwnedFormEvent } from "#/components/tenon/tenon-form/utils/owned-form-event.util.ts";
-import { TableCellContentContext } from "#/components/tenon/tenon-table/components/table-cell-content/table-cell-content.tsx";
+import {
+  TableCellContentContext,
+  TableEditedRowContext,
+} from "#/components/tenon/tenon-table/components/table-cell-content/table-cell-content.tsx";
 import {
   usePageGuardIsSealed,
   usePageGuardOwner,
@@ -364,22 +367,24 @@ function SessionBody({
       >
         <TenonFormStepContext.Provider value={interaction}>
           <TableCellContentContext.Provider value={renderCell}>
-            <div
-              className="flex min-h-0 flex-col [&_td:has([data-slot=editable-table-field])]:align-top"
-              onKeyDownCapture={(event) => {
-                if (event.key !== "Tab" && event.key !== "Escape") {
-                  block(event);
-                }
-              }}
-              onPointerDownCapture={block}
-              onMouseDownCapture={block}
-              onClickCapture={block}
-              onPasteCapture={block}
-              onCutCapture={block}
-              onDropCapture={block}
-            >
-              {children}
-            </div>
+            <TableEditedRowContext.Provider value={id}>
+              <div
+                className="flex min-h-0 flex-col [&_td:has([data-slot=editable-table-field])]:align-top"
+                onKeyDownCapture={(event) => {
+                  if (event.key !== "Tab" && event.key !== "Escape") {
+                    block(event);
+                  }
+                }}
+                onPointerDownCapture={block}
+                onMouseDownCapture={block}
+                onClickCapture={block}
+                onPasteCapture={block}
+                onCutCapture={block}
+                onDropCapture={block}
+              >
+                {children}
+              </div>
+            </TableEditedRowContext.Provider>
           </TableCellContentContext.Provider>
         </TenonFormStepContext.Provider>
       </EditableSessionContext.Provider>

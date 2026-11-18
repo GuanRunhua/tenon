@@ -3,7 +3,9 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import { cleanupTools, renderTools } from "#test/table-tools.tsx";
 
-const fullscreen = page.getByRole("button", { name: /^(Full screen|Exit full screen)$/ });
+const gear = page.getByRole("button", { name: "Table settings", exact: true });
+const fullscreenButton = page.getByRole("button", { name: "Full screen", exact: true });
+const exitFullscreen = page.getByRole("button", { name: "Exit full screen", exact: true });
 const filters = page.getByRole("button", { name: /^Filters/ });
 const editor = page.getByRole("region", { name: "Filters", exact: true });
 const rowsPerPage = page.getByRole("combobox", { name: "Rows per page", exact: true });
@@ -16,20 +18,26 @@ afterEach(() => {
   cleanupTools();
 });
 
+// The Full screen button reads Exit full screen while full screen lasts.
+async function enterFullscreen() {
+  await userEvent.click(fullscreenButton);
+  await expect.element(exitFullscreen).toBeVisible();
+}
+
 // Fullscreen owns its own Escape and Tab handling; each key is pressed with focus on its target.
 async function pressOn(target: HTMLElement | SVGElement, keys: string) {
   target.focus();
   await userEvent.keyboard(keys);
 }
 
-// After a key press, focusing the toggle shows its tooltip, and the tooltip takes the first Escape.
-async function escapeFromToggle(toggle: HTMLElement | SVGElement) {
-  const tooltip = page.getByText("Exit full screen", { exact: true });
-  toggle.focus();
+// After a key press, focusing a tool shows its tooltip, and the tooltip takes the first Escape.
+async function escapeFrom(tool: HTMLElement | SVGElement, name: string) {
+  const tooltip = page.getByText(name, { exact: true });
+  tool.focus();
   await expect.element(tooltip).toBeVisible();
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => tooltip.elements()).toHaveLength(0);
-  expect(toggle.getAttribute("aria-pressed")).toBe("true");
+  expect(exitFullscreen.query()).not.toBeNull();
   await userEvent.keyboard("{Escape}");
 }
 
@@ -51,10 +59,8 @@ it.each([false, true])(
     const before = fixture.router.state.location.href;
     const beforeSearch = fixture.result().table.search;
     const originalCell = page.getByRole("cell", { name: "Tool record", exact: true }).element();
-    await userEvent.click(fullscreen);
-    const toggle = fullscreen.element();
-    await expect.element(fullscreen).toHaveAttribute("aria-pressed", "true");
-    await expect.element(fullscreen).toHaveAccessibleName("Exit full screen");
+    await enterFullscreen();
+    const toggle = exitFullscreen.element();
     expect(main.style.overflow).toBe("hidden");
     expect(heading.hasAttribute("inert")).toBe(true);
     expect(aside.getAttribute("inert")).toBe("kept");
@@ -67,16 +73,16 @@ it.each([false, true])(
     expect(editor.element().closest("[inert]")).toBeNull();
     // Escape in a body portal belongs to that popup.
     await pressOn(portalButton, "{Escape}");
-    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    expect(exitFullscreen.query()).not.toBeNull();
     // Escape that an inner handler already consumed leaves fullscreen on.
     const section = editor.element();
     section.addEventListener("keydown", (event) => event.preventDefault(), { once: true });
     await pressOn(section, "{Escape}");
-    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    expect(exitFullscreen.query()).not.toBeNull();
     portal.remove();
-    // Escape from inside the composite exits and returns focus to the toggle.
+    // Escape from inside the composite exits and returns focus to the Full screen button.
     await pressOn(section, "{Escape}");
-    await expect.element(fullscreen).toHaveAttribute("aria-pressed", "false");
+    await expect.element(exitFullscreen).not.toBeInTheDocument();
     expect(main.style.overflow).toBe("auto");
     expect(heading.hasAttribute("inert")).toBe(false);
     expect(aside.getAttribute("inert")).toBe("kept");
@@ -91,33 +97,33 @@ it.each([false, true])(
   },
 );
 
-it("lets real settings dialog and keyword disclosure consume Escape before exiting fullscreen", async () => {
+it("lets the real settings popover and keyword disclosure consume Escape before exiting fullscreen", async () => {
   await renderTools({ toolbar: { tools: { fullscreen: true } } });
-  await userEvent.click(fullscreen);
-  const toggle = fullscreen.element();
-  await userEvent.click(page.getByRole("button", { name: "Settings", exact: true }));
-  const dialog = page.getByRole("dialog");
+  await enterFullscreen();
+  const toggle = exitFullscreen.element();
+  await userEvent.click(gear);
+  const dialog = page.getByRole("dialog", { name: "Table settings", exact: true });
   await expect.element(dialog).toBeVisible();
   await expect.poll(() => dialog.element().contains(document.activeElement)).toBe(true);
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => dialog.elements()).toHaveLength(0);
-  expect(toggle.getAttribute("aria-pressed")).toBe("true");
-  const search = page.getByRole("button", { name: /^Show search/ });
-  await userEvent.click(search);
-  const disclosure = page.getByRole("button", { name: /^Hide search/ }).element();
+  expect(exitFullscreen.query()).not.toBeNull();
+  // The loaded keyword keeps the field open; Escape clears it, then collapses the field.
   const input = page.getByRole("searchbox", { name: "Search", exact: true });
-  // Expanding the keyword search focuses its input.
-  await expect.element(input).toHaveFocus();
+  await userEvent.click(input);
   await userEvent.keyboard("{Escape}");
-  await expect.poll(() => disclosure.getAttribute("aria-expanded")).toBe("false");
-  expect(toggle.getAttribute("aria-pressed")).toBe("true");
-  await escapeFromToggle(toggle);
-  await expect.poll(() => toggle.getAttribute("aria-pressed")).toBe("false");
+  await expect.element(input).toHaveValue("");
+  expect(exitFullscreen.query()).not.toBeNull();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(page.getByRole("button", { name: /^Show search/ })).toHaveFocus();
+  expect(exitFullscreen.query()).not.toBeNull();
+  await escapeFrom(toggle, "Exit full screen");
+  await expect.poll(() => exitFullscreen.query()).toBeNull();
 });
 
 it("wraps reverse Tab from the programmatically focused Advanced section inside fullscreen", async () => {
   await renderTools({ toolbar: { tools: { fullscreen: true } } });
-  await userEvent.click(fullscreen);
+  await enterFullscreen();
   await userEvent.click(filters);
   await expect.element(editor).toHaveAttribute("tabindex", "-1");
   await expect.poll(() => document.activeElement).toBe(editor.element());
@@ -140,12 +146,12 @@ it.each(FULLSCREEN_COMPLETIONS)(
     const { main } = fixture;
     main.style.setProperty("overflow-y", "auto", "important");
     main.style.setProperty("color", "red");
-    await userEvent.click(fullscreen);
+    await enterFullscreen();
     // Chromium's shorthand write replaces both longhands while fullscreen holds the page.
     expect(main.style.getPropertyValue("overflow-y")).toBe("hidden");
     const complete = {
       unmount: () => fixture.screen.unmount(),
-      toggle: () => userEvent.click(fullscreen),
+      toggle: () => userEvent.click(exitFullscreen),
     };
     await complete[completion]();
     await expect.poll(() => main.style.getPropertyValue("overflow-y")).toBe("auto");
@@ -164,13 +170,12 @@ it.each(SCROLL_COMPLETIONS)(
     const { main } = fixture;
     main.scrollTop = 100;
     expect(main.scrollTop).toBe(100);
-    await userEvent.click(fullscreen);
-    await expect.element(fullscreen).toHaveAttribute("aria-pressed", "true");
+    await enterFullscreen();
     // A phone browser clamps main once the fixed composite leaves normal flow.
     main.scrollTop = 0;
     const complete = {
       hide: async () => fixture.updateToolbar({ tools: { fullscreen: false } }),
-      toggle: () => userEvent.click(fullscreen),
+      toggle: () => userEvent.click(exitFullscreen),
     };
     await complete[completion]();
     await expect.poll(() => main.scrollTop).toBe(100);
@@ -192,13 +197,12 @@ it("captures, locks and restores the actual layout scroll owner without changing
   main.scrollTop = 8;
   expect([owner.scrollTop, main.scrollTop]).toStrictEqual([160, 8]);
   const before = fixture.result().table.search;
-  await userEvent.click(fullscreen);
-  await expect.element(fullscreen).toHaveAttribute("aria-pressed", "true");
+  await enterFullscreen();
   expect(owner.style.overflow).toBe("hidden");
   expect(main.style.overflow).toBe("auto");
   owner.scrollTop = 0;
-  await userEvent.click(fullscreen);
-  await expect.element(fullscreen).toHaveAttribute("aria-pressed", "false");
+  await userEvent.click(exitFullscreen);
+  await expect.element(exitFullscreen).not.toBeInTheDocument();
   expect(owner.scrollTop).toBe(160);
   expect(main.scrollTop).toBe(8);
   expect(fixture.result().table.search).toStrictEqual(before);
@@ -208,8 +212,7 @@ it("leaves a new route's main scroll untouched when the fullscreen owner unmount
   const fixture = await renderTools({ toolbar: { tools: { fullscreen: true } }, scroll: "main" });
   const { main } = fixture;
   main.scrollTop = 100;
-  await userEvent.click(fullscreen);
-  await expect.element(fullscreen).toHaveAttribute("aria-pressed", "true");
+  await enterFullscreen();
   main.scrollTop = 0;
   // The new route scrolls main before the old page unmounts.
   const navigation = fixture.router.navigate({ to: "/system/users" });
@@ -221,23 +224,83 @@ it("leaves a new route's main scroll untouched when the fullscreen owner unmount
   expect(main.style.getPropertyValue("overflow")).toBe("auto");
 });
 
-it("cycles keyboard focus in phone fullscreen and cleans up on unmount", async () => {
-  // The old matchMedia stub matched nothing: a phone below the 768px breakpoint.
-  await page.viewport(390, 640);
+it("ends full screen when the viewport narrows below 768px, where the toolbar offers none", async () => {
   const fixture = await renderTools({ toolbar: { tools: { fullscreen: true } } });
   const { main, aside } = fixture;
-  await userEvent.click(fullscreen);
-  await expect.element(fullscreen).toHaveAttribute("aria-pressed", "true");
+  await enterFullscreen();
+  expect(aside.hasAttribute("inert")).toBe(true);
+  await page.viewport(390, 640);
+  await expect.element(exitFullscreen).not.toBeInTheDocument();
+  expect(gear.query()).toBeNull();
+  await expect.poll(() => main.style.overflow).toBe("");
+  expect(aside.hasAttribute("inert")).toBe(false);
+  await page.viewport(1280, 800);
+  await expect.element(gear).toBeVisible();
+  expect(exitFullscreen.query()).toBeNull();
+});
+
+it("cycles keyboard focus in fullscreen and cleans up on unmount", async () => {
+  const fixture = await renderTools({ toolbar: { tools: { fullscreen: true } } });
+  const { main, aside } = fixture;
+  await enterFullscreen();
   const card = page.getByRole("region", { name: "Tool rows", exact: true });
   expect(card.element().getAttribute("style")).toBeNull();
   const last = rowsPerPage.element();
-  const first = page.getByRole("button", { name: /^Show search/ }).element();
+  // The loaded keyword keeps the search field open, so its input leads the card.
+  const first = page.getByRole("searchbox", { name: "Search", exact: true }).element();
   await pressOn(last, "{Tab}");
   await expect.poll(() => document.activeElement).toBe(first);
   await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
   await expect.poll(() => document.activeElement).toBe(last);
-  await expect.element(fullscreen).toHaveAttribute("aria-pressed", "true");
+  expect(exitFullscreen.query()).not.toBeNull();
   await fixture.screen.unmount();
   expect(main.style.overflow).toBe("");
   expect(aside.hasAttribute("inert")).toBe(false);
+});
+
+it("keeps focus on the Full screen button, before the gear, as full screen starts and ends from it", async () => {
+  await renderTools({ toolbar: { tools: { fullscreen: true } } });
+  const toggle = fullscreenButton.element();
+  await enterFullscreen();
+  expect(exitFullscreen.element()).toBe(toggle);
+  await expect.poll(() => document.activeElement).toBe(toggle);
+  expect(
+    page
+      .getByRole("group", { name: "Table view tools", exact: true })
+      .getByRole("button")
+      .elements()
+      .map((node) => node.getAttribute("aria-label")),
+  ).toStrictEqual(["Refresh", "Exit full screen", "Table settings"]);
+  await userEvent.click(exitFullscreen);
+  await expect.element(exitFullscreen).not.toBeInTheDocument();
+  expect(fullscreenButton.element()).toBe(toggle);
+  await expect.poll(() => document.activeElement).toBe(toggle);
+});
+
+it("returns focus to the Full screen button when Escape ends full screen", async () => {
+  await renderTools({ toolbar: { tools: { fullscreen: true } } });
+  const toggle = fullscreenButton.element();
+  await enterFullscreen();
+  await pressOn(rowsPerPage.element(), "{Escape}");
+  await expect.element(exitFullscreen).not.toBeInTheDocument();
+  await expect.poll(() => document.activeElement).toBe(toggle);
+});
+
+it("lets Escape close the open settings popover before it ends full screen", async () => {
+  await renderTools({ toolbar: { tools: { fullscreen: true } } });
+  const toggle = fullscreenButton.element();
+  await enterFullscreen();
+  await userEvent.click(gear);
+  const popover = page.getByRole("dialog", { name: "Table settings", exact: true });
+  await expect.element(popover).toBeVisible();
+  // The popover moves focus inside after it opens; an earlier Escape never leaves the gear.
+  await expect.poll(() => popover.element().contains(document.activeElement)).toBe(true);
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => popover.elements()).toHaveLength(0);
+  expect(exitFullscreen.query()).not.toBeNull();
+  await expect.poll(() => document.activeElement).toBe(gear.element());
+  // Keyboard focus returning to the gear reopens its tooltip, which takes the next Escape.
+  await escapeFrom(gear.element(), "Table settings");
+  await expect.element(exitFullscreen).not.toBeInTheDocument();
+  await expect.poll(() => document.activeElement).toBe(toggle);
 });

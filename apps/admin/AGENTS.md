@@ -54,7 +54,7 @@ Business form composition, legacy Form, FormField or FormPresentation, or form c
 
 List search, filtering, sorting, pagination, URLs or cache behavior: read the [list contract](../../docs/admin/lists.md) and [list query decision](../../docs/adr/0002-list-query-contract.md).
 
-Table toolbar, filters, headers or values: read [TenonTable](../../docs/admin/contracts/tenon-table.md); column settings, sizing, grid or view tools: [DataTable](../../docs/admin/contracts/data-table.md); editable rows: [TenonEditableTable](../../docs/admin/contracts/tenon-editable-table.md). Each also uses [List Card](../../docs/admin/contracts/tenon-table.md#list-card). Presentation-only changes use these references; query behavior changes also use the list contract.
+Table toolbar, filters, headers, values, cards or phone layout: read [TenonTable](../../docs/admin/contracts/tenon-table.md); column settings, sizing, grid or view tools: [DataTable](../../docs/admin/contracts/data-table.md); editable rows: [TenonEditableTable](../../docs/admin/contracts/tenon-editable-table.md). Each also uses [List Card](../../docs/admin/contracts/tenon-table.md#list-card). Presentation-only changes use these references; query behavior changes also use the list contract.
 
 ### Management actions
 

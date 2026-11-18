@@ -179,8 +179,6 @@ it("resizes a group once while honoring per-column flags and bounds", async () =
   // The group header spans the fill column, so it sets no width that would fix it.
   expect(colWidths()).toStrictEqual([456, 144]);
   await expect.element(resizeHandle("Status")).not.toBeInTheDocument();
-  // The permanent divider marker is presentation other code styles; no locator reaches it.
-  expect(table().querySelector('th:last-child [data-column-divider="fixed"]')).not.toBeNull();
   // The gesture starts from the fill column's rendered width, about 456px under the group header.
   await dragHandle(handle, 32, {
     beforeRelease: async () => {
@@ -295,7 +293,11 @@ it("caps phone pins from the actual scrollport observer, restores wide pins and 
     };
     const bytes = JSON.stringify(saved);
     const onChange = vi.fn<(next: TenonTableSettings | null) => void>();
-    const fixture = await mountCard({ width: 900, settings: { value: saved, onChange } });
+    const fixture = await mountCard({
+      width: 900,
+      settings: { value: saved, onChange },
+      layout: "table",
+    });
     await expect.element(firstRecord).toBeVisible();
     function positions() {
       return [...table().querySelectorAll<HTMLElement>("tbody tr:first-child td")].map(

@@ -43,6 +43,7 @@ export function RoleTable({ table, actions, onAction }: RoleTableProps) {
           key: { header: t("fields.key"), enableHiding: false },
           name: {
             header: t("fields.name"),
+            meta: { card: "title" },
             cell: ({ row }) => {
               const name = localize(row.original.name);
               return (
@@ -71,13 +72,12 @@ export function RoleTable({ table, actions, onAction }: RoleTableProps) {
           ? [
               COLUMN_HELPER.display({
                 id: "actions",
-                header: t("fields.actions"),
-                size: 96,
-                minSize: 96,
-                maxSize: 96,
+                size: 52,
+                minSize: 52,
+                maxSize: 52,
                 enableHiding: false,
                 enableResizing: false,
-                meta: { defaultPin: "end" },
+                meta: { label: t("fields.actions"), defaultPin: "end", align: "end" },
                 cell: ({ row }) => <RoleRowActions role={row.original} onAction={handleAction} />,
               }),
             ]

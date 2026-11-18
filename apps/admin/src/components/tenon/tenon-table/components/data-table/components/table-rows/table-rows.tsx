@@ -8,6 +8,7 @@ import { cn } from "#/lib/utils/class-names.util.ts";
 
 import type { TENON_TABLE_FEATURES } from "../../../../constants/tenon-table.constants.ts";
 import { useTableRowState } from "../../../../hooks/use-table-actions-context.ts";
+import { openRowOnClick } from "../../../../utils/row-open.util.ts";
 import { TableCellContent } from "../../../table-cell-content/table-cell-content.tsx";
 import { DENSITY_PADDING } from "../../constants/data-table.constants.ts";
 import type { RowLayout } from "../../types/data-table.types.ts";
@@ -24,6 +25,7 @@ export function TableRows<Data extends { id: string }>({
   visibleColumnCount,
   layoutKey,
   empty,
+  onRowOpen,
   ...layout
 }: RowLayout & {
   rows: Row<typeof TENON_TABLE_FEATURES, Data>[];
@@ -31,6 +33,7 @@ export function TableRows<Data extends { id: string }>({
   visibleColumnCount: number;
   layoutKey: string;
   empty: ReactNode;
+  onRowOpen?: (record: Data) => void;
 }) {
   // TanStack Table's row and cell instances read the live column order and pinning, which
   // `layoutKey` only signals; React Compiler would keep the first cells.
@@ -49,8 +52,10 @@ export function TableRows<Data extends { id: string }>({
             layout.defaults,
             layout.density,
             layout.fillColumnId,
+            onRowOpen,
           ]}
           renderCells={() => renderRowCells(row, layout)}
+          onOpen={onRowOpen && (() => onRowOpen(row.original))}
         />
       ))}
       {rows.length === 0 && empty !== null && empty !== undefined && (
@@ -65,21 +70,27 @@ export function TableRows<Data extends { id: string }>({
   );
 }
 // One body row. It renders again only when a value in `dependencies` changes: its record, its
-// position, the column definitions (every cell renderer and its closures) or the layout. A
-// refetch keeps unchanged records through Query's structural sharing, and flash, busy and
-// highlight state reach the row through its own subscriptions.
+// position, the column definitions (every cell renderer and its closures), the layout or the open
+// handler. A refetch keeps unchanged records through Query's structural sharing, and flash, busy
+// and highlight state reach the row through its own subscriptions.
 const DataTableRow = memo(
   function DataTableRow({
     rowId,
     renderCells,
+    onOpen,
   }: {
     rowId: string;
     dependencies: readonly unknown[];
     renderCells: () => ReactNode;
+    onOpen?: () => void;
   }) {
     // `renderCells` reads TanStack's live row and cell instances, as `TableRows` does.
     "use no memo";
-    return <ActionRow rowId={rowId}>{renderCells()}</ActionRow>;
+    return (
+      <ActionRow rowId={rowId} onOpen={onOpen}>
+        {renderCells()}
+      </ActionRow>
+    );
   },
   (before, after) =>
     before.rowId === after.rowId &&
@@ -95,7 +106,7 @@ function renderRowCells<Data extends { id: string }>(
     <TableCell
       key={cell.id}
       className={cn(
-        "overflow-hidden bg-(--tn-table-cell) px-4 group-hover:bg-muted",
+        "overflow-hidden bg-(--tn-table-cell) group-hover:bg-muted",
         DENSITY_PADDING[density],
         getPinClass(cell.column),
         getColumnPresentation(cell.column).className,
@@ -109,7 +120,22 @@ function renderRowCells<Data extends { id: string }>(
   ));
 }
 // Flash subscriptions remain at the row boundary, including every sticky cell.
-function ActionRow({ rowId, children }: { rowId: string; children: ReactNode }) {
+function ActionRow({
+  rowId,
+  onOpen,
+  children,
+}: {
+  rowId: string;
+  onOpen?: () => void;
+  children: ReactNode;
+}) {
   const { isFlashing } = useTableRowState(rowId);
-  return <TableRow className={cn("group", isFlashing && "table-row-flash")}>{children}</TableRow>;
+  return (
+    <TableRow
+      className={cn("group", onOpen && "cursor-pointer", isFlashing && "table-row-flash")}
+      onClick={onOpen && ((event) => openRowOnClick(event, onOpen))}
+    >
+      {children}
+    </TableRow>
+  );
 }

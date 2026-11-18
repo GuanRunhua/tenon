@@ -37,6 +37,9 @@ declare module "@tanstack/react-table" {
     search?: false | { quickFilter?: boolean; advancedFilter?: boolean };
     // This column takes the leftover table width instead of the widest data column.
     fill?: boolean;
+    // In cards, "title" heads each card instead of the first visible data column; "hidden" leaves
+    // the column out of the cards.
+    card?: "title" | "hidden";
   }
 }
 
@@ -149,4 +152,8 @@ export type TenonTableProps<
   // Undefined inherits the global delay; zero reveals table indicators immediately.
   loadingDelayMs?: number;
   enableColumnResizing?: boolean;
+  // A row click or the appended chevron opens the record; rows memoise on this callback.
+  onRowOpen?: (record: z.output<NoInfer<Definition>["item"]>) => void;
+  // "auto" shows a card per record below 768px and the table from there.
+  layout?: "auto" | "table" | "cards";
 };

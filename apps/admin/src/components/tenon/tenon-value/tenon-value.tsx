@@ -59,19 +59,26 @@ function getRawText(value: unknown): string {
   return String(value);
 }
 
+// A badge wider than its cell ends its label with an ellipsis and shows the full label on hover.
 function OptionBadge({
   option,
+  truncate,
   children,
 }: {
   option: EnumOptions<string>[string] | undefined;
-  children: ReactNode;
+  truncate: boolean;
+  children: string;
 }) {
   const tone = TONE_BADGES[option?.tone ?? "neutral"];
   const Icon = option?.icon ?? tone.icon;
   return (
-    <Badge variant={tone.variant} className="rounded-[min(6px,var(--radius))]">
-      {Icon && <Icon className="size-3" aria-hidden="true" />}
-      {children}
+    <Badge
+      variant={tone.variant}
+      className="max-w-full rounded-[min(6px,var(--radius))]"
+      title={truncate ? children : undefined}
+    >
+      {Icon && <Icon className="size-3 shrink-0" aria-hidden="true" />}
+      <span className="min-w-0 overflow-hidden text-ellipsis">{children}</span>
     </Badge>
   );
 }
@@ -228,14 +235,22 @@ function FormattedValue<TData>({
       typeof valueType === "object" && valueType.type === "boolean" ? valueType.options : undefined;
     if (options) {
       const option = value ? options.true : options.false;
-      return <OptionBadge option={option}>{t(option.label)}</OptionBadge>;
+      return (
+        <OptionBadge option={option} truncate={truncate}>
+          {t(option.label)}
+        </OptionBadge>
+      );
     }
     return <span>{t(value ? "common:lists.true" : "common:lists.false")}</span>;
   }
   if (typeof valueType === "object" && valueType.type === "enum") {
     // Runtime values can name Object prototypes; only declared entries provide presentation.
     const option = Object.hasOwn(valueType.options, text) ? valueType.options[text] : undefined;
-    return <OptionBadge option={option}>{option ? t(option.label) : text}</OptionBadge>;
+    return (
+      <OptionBadge option={option} truncate={truncate}>
+        {option ? t(option.label) : text}
+      </OptionBadge>
+    );
   }
   return (
     <span

@@ -5,8 +5,6 @@ import type { KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
-import { Empty, EmptyHeader, EmptyTitle } from "#/components/ui/empty.tsx";
-
 import type {
   ReconciledTableSettings,
   TableSettingsDefaults,
@@ -17,27 +15,25 @@ import { SettingsColumnRow } from "../settings-column-row/settings-column-row.ts
 const SECTIONS = ["start", "center", "end"] as const;
 type Section = (typeof SECTIONS)[number];
 type SettingsColumnListProps = {
-  draft: ReconciledTableSettings;
+  value: ReconciledTableSettings;
   defaults: TableSettingsDefaults;
-  selected?: string;
   label: (id: string) => string;
-  onSelect: (id: string) => void;
   onChange: (next: ReconciledTableSettings) => void;
   onReorder: (section: Section, ids: string[]) => void;
   onPin: (id: string, side: "start" | "end" | false) => void;
+  showPins: boolean;
   announce: (text: string) => void;
 };
 
-// Visibility, selection and reordering are independent; always-visible columns keep their grip and menu.
+// Visibility and reordering are independent; always-visible columns keep their grip and pins.
 export function SettingsColumnList({
-  draft,
+  value,
   defaults,
-  selected,
   label,
-  onSelect,
   onChange,
   onReorder,
   onPin,
+  showPins,
   announce,
 }: SettingsColumnListProps) {
   const { t } = useTranslation(["common"]);
@@ -51,18 +47,41 @@ export function SettingsColumnList({
   }>();
   const known = new Set(defaults.columns.map((column) => column.id));
   const sections = {
-    start: draft.pinning.start.filter((id) => known.has(id)),
-    center: draft.order.filter(
-      (id) => known.has(id) && !draft.pinning.start.includes(id) && !draft.pinning.end.includes(id),
+    start: value.pinning.start.filter((id) => known.has(id)),
+    center: value.order.filter(
+      (id) => known.has(id) && !value.pinning.start.includes(id) && !value.pinning.end.includes(id),
     ),
-    end: draft.pinning.end.filter((id) => known.has(id)),
+    end: value.pinning.end.filter((id) => known.has(id)),
   };
-  const drag = useSettingsColumnDrag(scrollerRef, sections, onReorder, (id, canceled) =>
-    announce(
-      t(canceled ? "table.settings.dragCanceled" : "table.settings.dragDropped", {
-        column: label(id),
-      }),
-    ),
+  // A tap picks a row up as Space does; the next tap drops it, moving it to a tapped row of its group.
+  function tap(id: string, section: Section) {
+    if (!keyboardDrag) {
+      setKeyboardDrag({ id, section, origin: [...sections[section]] });
+      announce(t("table.settings.dragStarted", { column: label(id) }));
+      return;
+    }
+    if (section === keyboardDrag.section && id !== keyboardDrag.id) {
+      const ids = sections[section].filter((other) => other !== keyboardDrag.id);
+      ids.splice(sections[section].indexOf(id), 0, keyboardDrag.id);
+      onReorder(section, ids);
+    }
+    setKeyboardDrag(undefined);
+    announce(t("table.settings.dragDropped", { column: label(keyboardDrag.id) }));
+  }
+  const drag = useSettingsColumnDrag(
+    scrollerRef,
+    sections,
+    onReorder,
+    // A pointer drag replaces the order, so a row picked up before it is put down unmoved.
+    (id, canceled) => {
+      setKeyboardDrag(undefined);
+      announce(
+        t(canceled ? "table.settings.dragCanceled" : "table.settings.dragDropped", {
+          column: label(id),
+        }),
+      );
+    },
+    tap,
   );
   // Cross-section moves replace their row; resolve its new grip after React commits.
   useLayoutEffect(() => {
@@ -75,8 +94,8 @@ export function SettingsColumnList({
       ...(scrollerRef.current?.querySelectorAll<HTMLElement>("[data-column-id]") ?? []),
     ].find((element) => element.dataset.columnId === id);
     row?.querySelector<HTMLElement>("[data-settings-grip]")?.focus({ preventScroll: true });
-  }, [draft.pinning]);
-  // Inline pin controls may unmount; menu focus resolves its replacement through the native popup.
+  }, [value.pinning]);
+  // A pin moves its row to another group, so focus follows the row's new grip.
   function pin(id: string, side: "start" | "end" | false) {
     const active = document.activeElement;
     if (
@@ -88,7 +107,7 @@ export function SettingsColumnList({
     setKeyboardDrag(undefined);
     onPin(id, side);
   }
-  // One adjacent move serves keyboard arrows and the accessible tap menu.
+  // One adjacent move serves keyboard arrows.
   function move(id: string, section: Section, direction: -1 | 1) {
     const ids = [...sections[section]];
     const index = ids.indexOf(id);
@@ -105,7 +124,7 @@ export function SettingsColumnList({
       }),
     );
   }
-  // Space creates an explicit keyboard drag; Escape rolls back that gesture without closing the dialog.
+  // Space creates an explicit keyboard drag; Escape rolls back that gesture without closing the popover.
   function key(event: KeyboardEvent<HTMLElement>, id: string, section: Section) {
     if (event.key === "ArrowUp" || event.key === "ArrowDown") {
       event.preventDefault();
@@ -129,72 +148,52 @@ export function SettingsColumnList({
     }
   }
   return (
-    <div
-      ref={scrollerRef}
-      className="relative min-w-0 px-4 py-5 sm:max-h-[min(50dvh,460px)] sm:overflow-y-auto sm:px-5"
-    >
-      <div className="mb-4 flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">{t("table.columns.title")}</h3>
-        <span className="text-sm text-muted-foreground">
-          {t("table.settings.visibleCount", {
-            visible: defaults.columns.length - draft.hidden.filter((id) => known.has(id)).length,
-            total: defaults.columns.length,
-          })}
-        </span>
+    <>
+      <div ref={scrollerRef} className="relative max-h-[min(70dvh,32rem)] min-w-0 overflow-y-auto">
+        {SECTIONS.map(
+          (section) =>
+            // An empty pin group is not rendered; the unpinned group always is.
+            (section === "center" || sections[section].length > 0) && (
+              <section
+                key={section}
+                data-column-section={section}
+                aria-label={t(`table.columns.${section}`)}
+              >
+                <h3 className="px-2 pt-2 pb-0.5 text-xs text-muted-foreground">
+                  {t(`table.columns.${section}`)}
+                </h3>
+                <ul className="relative">
+                  {sections[section].map((id) => {
+                    const column = defaults.columns.find((entry) => entry.id === id);
+                    if (!column) {
+                      return null;
+                    }
+                    const labelId = `${listId}-${defaults.columns.indexOf(column)}`;
+                    return (
+                      <SettingsColumnRow
+                        key={id}
+                        column={column}
+                        value={value}
+                        section={section}
+                        label={label(id)}
+                        labelId={labelId}
+                        hintId={`${listId}-hint`}
+                        isDragging={drag.overlay?.id === id}
+                        isKeyboardDragging={keyboardDrag?.id === id}
+                        onChange={onChange}
+                        onPin={pin}
+                        showPins={showPins}
+                        onPointerDown={(event) => drag.begin(event, id, section)}
+                        onKeyDown={(event) => key(event, id, section)}
+                      />
+                    );
+                  })}
+                </ul>
+              </section>
+            ),
+        )}
       </div>
-      <div className="space-y-5">
-        {SECTIONS.map((section) => (
-          <section
-            key={section}
-            data-column-section={section}
-            aria-label={t(`table.columns.${section}`)}
-          >
-            <h4 className="mb-2 text-xs font-medium text-muted-foreground">
-              {t(`table.columns.${section}`)}
-            </h4>
-            <ul className="relative space-y-1">
-              {sections[section].map((id, index) => {
-                const column = defaults.columns.find((entry) => entry.id === id);
-                if (!column) {
-                  return null;
-                }
-                const labelId = `${listId}-${defaults.columns.indexOf(column)}`;
-                return (
-                  <SettingsColumnRow
-                    listRef={scrollerRef}
-                    key={id}
-                    column={column}
-                    draft={draft}
-                    section={section}
-                    index={index}
-                    count={sections[section].length}
-                    selected={selected}
-                    label={label(id)}
-                    labelId={labelId}
-                    hintId={`${listId}-hint`}
-                    isDragging={drag.overlay?.id === id}
-                    isKeyboardDragging={keyboardDrag?.id === id}
-                    onSelect={onSelect}
-                    onChange={onChange}
-                    onPin={pin}
-                    onMove={(direction) => move(id, section, direction)}
-                    onPointerDown={(event) => drag.begin(event, id, section)}
-                    onKeyDown={(event) => key(event, id, section)}
-                  />
-                );
-              })}
-            </ul>
-            {sections[section].length === 0 && (
-              <Empty size="compact">
-                <EmptyHeader>
-                  <EmptyTitle>{t("table.settings.emptySection")}</EmptyTitle>
-                </EmptyHeader>
-              </Empty>
-            )}
-          </section>
-        ))}
-      </div>
-      <p id={`${listId}-hint`} className="mt-5 text-sm text-muted-foreground">
+      <p id={`${listId}-hint`} className="px-2 text-xs text-muted-foreground">
         {t("table.settings.dragHint")}
       </p>
       {drag.overlay &&
@@ -209,6 +208,6 @@ export function SettingsColumnList({
           </motion.div>,
           document.body,
         )}
-    </div>
+    </>
   );
 }

@@ -11,7 +11,7 @@ Failure modes found while building the Admin: library behaviour at the installed
 
 ## Traps
 
-- A primitive default written with a variant, such as SelectTrigger's `data-[size=default]:h-8`, outranks a plain call-site `h-10` (the attribute selector adds specificity) and `cn()` does not merge the two, so the call-site height silently does nothing. Override with the same variant, `data-[size=default]:h-10`, which `cn()` merges over the default, as `pagination-bar.tsx` does; check the rendered height after changing a primitive default (10-15 caught the Users pagination dropping to 32px this way).
+- A primitive default written with a variant, such as SelectTrigger's `data-[size=default]:h-8`, outranks a plain call-site `h-10` (the attribute selector adds specificity) and `cn()` does not merge the two, so the call-site height silently does nothing. Override with the same variant, `data-[size=default]:h-10`, which `cn()` merges over the default; check the rendered height after changing a primitive default (10-15 caught the Users pagination dropping to 32px this way).
 - Focus (D-339): generated primitives use shadcn's `focus-visible:ring-3 focus-visible:ring-ring/50` plus the registered `aria-invalid:focus-visible:ring-destructive/50` (and its `dark:` pair); do not add `focus-visible:ring-2 focus-visible:ring-ring` at call sites. Only Admin-drawn composites keep an opaque 2px outline. In forced colours rings disappear, so a new focusable role or slot that relies on a ring needs adding to the entry's forced-colours focus list — select by the shadcn slot (`[data-slot="radio-group-item"]`), not a broad role that also matches Admin composites.
 - A FormField's label/control block has different geometry from a plain Select; centering that block beside bare buttons can misalign a query-builder header. Choose composition through [Controls and forms](../../docs/coding-standards/frontend.md#controls-and-forms), and retain native controls rather than patching the offset with more sizing utilities.
 - A selected state carried only by a tint or a raised segment (1.1–1.3:1) fails the 3:1 selection rule. Add a brand edge (`inset 0 0 0 1px var(--tn-brand-solid)`) and keep existing lift shadows by listing both in one `box-shadow`.
@@ -84,7 +84,7 @@ const expandedClasses =
 // The active SVG itself receives text-primary.
 ```
 
-See [KeywordSearch](../../apps/admin/src/components/tenon/tenon-table/components/keyword-search/keyword-search.tsx) and [ListToolbar](../../apps/admin/src/components/tenon/tenon-table/components/list-toolbar/list-toolbar.tsx). Verify settled computed colours with `aria-expanded="true"`, both hovered and not hovered; class presence does not establish the cascade. Keep closed-active and open states distinct rather than editing the generated primitive or applying blanket `!important`.
+See [TableTools](../../apps/admin/src/components/tenon/tenon-table/components/table-tools/table-tools.tsx) and [ListToolbar](../../apps/admin/src/components/tenon/tenon-table/components/list-toolbar/list-toolbar.tsx). Verify settled computed colours with `aria-expanded="true"`, both hovered and not hovered; class presence does not establish the cascade. Keep closed-active and open states distinct rather than editing the generated primitive or applying blanket `!important`.
 
 ## Tooltip checks use the installed primitive's lifecycle
 

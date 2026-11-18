@@ -183,7 +183,7 @@ async function renderPage({
       </I18nextProvider>
     </QueryClientProvider>,
   );
-  await expect.element(findRow("Disable user")).toBeVisible();
+  await expect.element(page.getByText("Disable user", { exact: true })).toBeVisible();
   return { router, requests, unmount: screen.unmount };
 }
 
@@ -212,12 +212,17 @@ it("renders time, actor, action, target and outcome cells with localized failure
   });
   // Chromium exposes these header cells as plain cells of the header row.
   const headings = cellTexts(page.getByRole("rowgroup").first());
-  for (const heading of ["Time", "Actor", "Action", "Target", "Outcome", "Details"]) {
+  for (const heading of ["Time", "Actor", "Action", "Target", "Outcome"]) {
     expect(headings.some((text) => text?.startsWith(heading))).toBe(true);
   }
-  // View is each row's only control: the action is plain text.
+  expect(headings.some((text) => text?.startsWith("Details"))).toBe(false);
+  // The row's chevron is its only control: the action is plain text.
   const controls = page.getByRole("rowgroup").nth(1).getByRole("button").elements();
-  expect(controls.map((button) => button.textContent)).toStrictEqual(["View", "View", "View"]);
+  expect(controls.map((button) => button.getAttribute("aria-label"))).toStrictEqual([
+    "View details",
+    "View details",
+    "View details",
+  ]);
   expect(controls.map((button) => button.getAttribute("aria-haspopup"))).toStrictEqual([
     "dialog",
     "dialog",
@@ -229,9 +234,10 @@ it("renders time, actor, action, target and outcome cells with localized failure
     "Create user",
     "Edit role",
   ]);
+  // Without an end pin the chevron column stays in normal flow.
   expect(
     getComputedStyle(findRow("Disable user").getByRole("cell").last().element()).position,
-  ).toBe("sticky");
+  ).not.toBe("sticky");
   await expect.element(page.getByRole("button", { name: /^Actions for/ })).not.toBeInTheDocument();
 
   const disabled = findRow("Disable user");
@@ -252,6 +258,35 @@ it("renders time, actor, action, target and outcome cells with localized failure
   const role = findRow("Edit role");
   expect(cellTexts(role)).toContain("Role·Editors");
   await expect.element(role.getByTitle("Editors (editors)")).toBeInTheDocument();
+});
+
+it("fits the table card of a 1440px screen without horizontal scrolling, chevron included", async () => {
+  // With the sidebar expanded, a 1440px screen leaves the table card 1110px wide.
+  await page.viewport(1110, 800);
+  await renderPage();
+  const scroller = document.querySelector<HTMLElement>('[data-slot="table-container"]');
+  if (!scroller) {
+    throw new Error("Expected the table scroll container");
+  }
+  expect(scroller.scrollWidth).toBeLessThanOrEqual(scroller.clientWidth);
+  const chevron = findRow("Disable user").getByRole("cell").last().element();
+  expect(chevron.getBoundingClientRect().right).toBeLessThanOrEqual(
+    scroller.getBoundingClientRect().right,
+  );
+});
+
+it("titles each phone card with its action", async () => {
+  await page.viewport(390, 800);
+  await renderPage();
+  expect(
+    page
+      .getByRole("article")
+      .elements()
+      .map(
+        (card) => document.getElementById(card.getAttribute("aria-labelledby") ?? "")?.textContent,
+      ),
+  ).toStrictEqual(["Disable user", "Create user", "Edit role"]);
+  expect(page.getByRole("table").query()).toBeNull();
 });
 
 it("marks the committed keyword in actor names and emails", async () => {
@@ -295,11 +330,11 @@ it("offers anonymous Actor selection to all log readers and named choices only w
   expect(hidden.requests.some(({ path }) => path.endsWith("/user/list"))).toBe(false);
 });
 
-it("opens the record Sheet from its View button and returns focus there on Escape", async () => {
+it("opens the record Sheet from a row click and returns focus to the row's chevron on Escape", async () => {
   const { requests } = await renderPage();
-  const trigger = findRow("Disable user").getByRole("button", { name: "View" });
+  const chevron = findRow("Disable user").getByRole("button", { name: "View details" });
   const reads = requests.length;
-  await userEvent.click(trigger);
+  await userEvent.click(findRow("Disable user").getByRole("cell").nth(2));
   const sheet = page.getByRole("dialog");
   await expect.element(sheet.getByRole("heading", { level: 2 })).toHaveTextContent("Disable user");
   await expect
@@ -315,7 +350,7 @@ it("opens the record Sheet from its View button and returns focus there on Escap
   // Focus enters the modal on Close as it opens, before Base UI hides the table.
   await expect.element(sheet.getByRole("button", { name: "Close details" })).toHaveFocus();
   await userEvent.keyboard("{Escape}");
-  await expect.element(trigger).toHaveFocus();
+  await expect.element(chevron).toHaveFocus();
 });
 
 it("clears the target condition with its cursor position and keeps every other search choice", async () => {

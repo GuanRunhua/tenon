@@ -36,6 +36,8 @@
     /* Page padding, which sticky page parts bleed to, and where a sticky page header stops: one
        gutter below main's top in content mode. */
     --page-gutter: calc(var(--spacing) * 4);
+    /* The page's left and right padding, which sticky page parts bleed to. */
+    --page-inline-gutter: var(--page-gutter);
     --page-sticky-top: 0px;
     --page-sticky-gap: var(--page-gutter);
     /* The Header and page tabs above main, with the float gap above each, before any scrolling. */
@@ -73,6 +75,14 @@
   }
   .app-content-column[data-content-surface="panel"] {
     --page-surface: var(--tn-panel);
+  }
+  /* A phone's canvas has no panel to pad against: while the Header floats, page content spans its
+     width, one float gap from each screen edge. A Header without a float gap spans the screen, so
+     the page keeps its gutter; the multiplier turns any float gap into a zero gutter. */
+  @media (width < 48rem) {
+    .app-content-column[data-content-surface="canvas"] {
+      --page-inline-gutter: max(0px, var(--page-gutter) - 100 * var(--tn-float-gap));
+    }
   }
   @media (width >= 48rem) {
     .app-content-column[data-content-surface="canvas"] [data-page-fill] {

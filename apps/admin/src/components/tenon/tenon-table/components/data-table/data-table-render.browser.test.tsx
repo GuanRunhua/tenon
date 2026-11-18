@@ -12,7 +12,7 @@ import { createColumnHelper } from "@tanstack/react-table";
 import { Profiler, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
-import { afterEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 import { z } from "zod";
@@ -72,8 +72,14 @@ const KEPT_BINDING = defineTableConfig(DEFINITION, {
   }),
 });
 const HELPER = createColumnHelper<typeof TENON_TABLE_FEATURES, Page["items"][number]>();
+// Pages pass a stable row-open callback, which every body row depends on.
+const openRow = vi.fn<(record: Page["items"][number]) => void>();
 
 let cache: ReturnType<typeof createQueryClient> | undefined;
+// Below 768px the table shows cards.
+beforeEach(async () => {
+  await page.viewport(1280, 800);
+});
 afterEach(() => {
   cache?.clear();
   cache = undefined;
@@ -83,6 +89,10 @@ const rerender = page.getByRole("button", { name: /^Re-render page/ });
 // Each body row's text: its position, then its name.
 function readRows() {
   return [...document.querySelectorAll("tbody tr")].map((row) => row.textContent);
+}
+// Each card's text: its name, then its position.
+function readCards() {
+  return [...document.querySelectorAll("article")].map((card) => card.textContent);
 }
 
 // Renders one page at `entry` under the app's router, Query and i18n providers.
@@ -109,7 +119,7 @@ async function mountPage(
       </QueryClientProvider>
     </I18nextProvider>,
   );
-  return i18n;
+  return { i18n, router };
 }
 
 // The name cell's renderer counts every time a body row renders it; the position header's
@@ -118,6 +128,7 @@ async function mountPage(
 async function mountRows(
   binding: typeof BINDING = BINDING,
   renderDataRegion?: (region: ReactNode) => ReactNode,
+  layout?: "cards",
 ) {
   const renders = { name: 0, header: 0 };
   let actions: ReturnType<typeof useTableActions> | undefined;
@@ -160,16 +171,21 @@ async function mountRows(
           columns={columns}
           label="Render rows"
           renderDataRegion={renderDataRegion}
+          onRowOpen={openRow}
+          layout={layout}
         />
       </>
     );
   }
-  await mountPage(
+  const { router } = await mountPage(
     { path: "rows", validateSearch: binding.searchSchema, component: PageView },
     "/rows",
   );
-  await expect.poll(readRows).toStrictEqual(["1Ada", "2Bea", "3Cy"]);
+  await expect
+    .poll(layout ? readCards : readRows)
+    .toStrictEqual(layout ? ["Ada1", "Bea2", "Cy3"] : ["1Ada", "2Bea", "3Cy"]);
   return {
+    router,
     renders,
     actions: () => {
       if (!actions) {
@@ -230,6 +246,45 @@ it("commits the DataTable region at most three times for one sort", async () => 
     .element(page.getByRole("group", { name: "Render rows" }))
     .toHaveAttribute("aria-busy", "false");
   expect(profile.commits - before).toBeLessThanOrEqual(3);
+});
+
+it("re-renders neither DataCards nor a card when the page re-renders with the same table", async () => {
+  const profile = { commits: 0 };
+  const fixture = await mountRows(
+    BINDING,
+    (region) => (
+      <Profiler id="data-cards" onRender={() => (profile.commits += 1)}>
+        {region}
+      </Profiler>
+    ),
+    "cards",
+  );
+  const before = { commits: profile.commits, name: fixture.renders.name };
+  await userEvent.click(rerender);
+  await expect.element(rerender).toHaveTextContent("Re-render page 1");
+  expect({ commits: profile.commits, name: fixture.renders.name }).toStrictEqual(before);
+});
+
+// Cards have no header: a sort arrives through the address, as the cards' Sort menu commits it.
+it("commits the DataCards region at most three times for one sort, rendering each card at most once", async () => {
+  const profile = { commits: 0 };
+  const fixture = await mountRows(
+    BINDING,
+    (region) => (
+      <Profiler id="data-cards" onRender={() => (profile.commits += 1)}>
+        {region}
+      </Profiler>
+    ),
+    "cards",
+  );
+  const group = page.getByRole("group", { name: "Render rows" });
+  await expect.element(group).toHaveAttribute("aria-busy", "false");
+  const before = { commits: profile.commits, name: fixture.renders.name };
+  fixture.router.history.push(`/rows${defaultStringifySearch({ sort: "-name" })}`);
+  await expect.poll(readCards).toStrictEqual(["Cy1", "Bea2", "Ada3"]);
+  await expect.element(group).toHaveAttribute("aria-busy", "false");
+  expect(profile.commits - before.commits).toBeLessThanOrEqual(3);
+  expect(fixture.renders.name - before.name).toBeLessThanOrEqual(ITEMS.length);
 });
 
 it("renders each row at most once when a sort returns its records", async () => {
@@ -321,7 +376,7 @@ async function mountLabels() {
       </>
     );
   }
-  const i18n = await mountPage(
+  const { i18n } = await mountPage(
     { path: "labels", validateSearch: LABELLED_BINDING.searchSchema, component: PageView },
     `/labels${defaultStringifySearch({ state: ["open", "closed"] })}`,
   );

@@ -32,7 +32,7 @@ The generated line tabs inset the first label 10px from their list's edge: the l
 <TabsTrigger className="px-0" />
 
 // Correct (page-header.tsx): the list pulls back over the first trigger's padding and border.
-<div className="-mx-(--page-gutter) overflow-x-auto border-b px-(--page-gutter) pb-[0.5px] pointer-coarse:pb-px">
+<div className="-mx-(--page-inline-gutter) overflow-x-auto border-b px-(--page-inline-gutter) pb-[0.5px] pointer-coarse:pb-px">
   <TabsList variant="line" className="-ml-[7px] gap-1.5 px-0">
     <TabsTrigger className="group-data-horizontal/tabs:after:inset-x-1.5" />
   </TabsList>
@@ -86,7 +86,7 @@ The titles of all signed-in pages share one left edge. The header sits directly 
 - **Footer toolbar:** actions aligned right above a top border. Sticky, it follows the body under short content and, once the body overflows, sticks to the bottom of the page scroll area, above a fixed app footer, on the opaque page surface bleeding to the gutters; its actions wrap on phones. Not sticky, it sits after the body with only its top border.
 - **Fill:** a filling container is at least the visible page area, below the Header and page tabs and above a fixed app footer, in both scroll modes.
 
-The container pads the page: `--page-gutter` (16px, or 24px from 768px) on the left, right and top, and `--page-bottom-gap` at the bottom: the 12px Float gap for a filling page on the canvas from 768px, so filled content ends level with the sidebar, and the gutter otherwise. The frame sets `--page-gutter` and the content column `--page-surface` and `--page-bottom-gap`, which a filling container overrides. The sticky layers sit below the navigation progress bar, a full-screen table and popups ([Layers](../../apps/admin/DESIGN.md#layers)).
+The container pads the page: `--page-gutter` (16px, or 24px from 768px) at the top and `--page-inline-gutter` on the left and right, and `--page-bottom-gap` at the bottom: the 12px Float gap for a filling page on the canvas from 768px, so filled content ends level with the sidebar, and the gutter otherwise. The inline gutter is the page gutter, except on a phone's canvas (below 768px, content surface canvas) while the Header floats: there it is 0, so page content spans the floating Header's width, one float gap from each screen edge; a Header without a float gap spans the screen, and the page keeps its gutter (D-873). Sticky page parts and the section tabs row bleed to the inline gutter; on a phone's canvas that is 0, so the tabs row clips the first tab's start padding and focus ring, a known limit while keyboard use on phones is rare. The frame sets `--page-gutter` and `--page-inline-gutter`, and the content column `--page-surface`, `--page-bottom-gap` and the phone canvas's inline gutter, which a filling container overrides. The sticky layers sit below the navigation progress bar, a full-screen table and popups ([Layers](../../apps/admin/DESIGN.md#layers)).
 
 Behaviour: [Navigation and frame ownership](#navigation-and-frame-ownership).
 

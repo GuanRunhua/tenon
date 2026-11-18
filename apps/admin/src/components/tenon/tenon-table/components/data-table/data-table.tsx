@@ -1,21 +1,20 @@
 import { functionalUpdate, useTable } from "@tanstack/react-table";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, ReactNode, Ref } from "react";
-import { useTranslation } from "react-i18next";
+import type { ReactNode, Ref } from "react";
 
-import { Loading } from "#/components/feedback/loading/loading.tsx";
-import { useTenonConfig } from "#/components/tenon/tenon-config-provider/hooks/use-tenon-config.ts";
 import { Table } from "#/components/ui/table.tsx";
 import { cn } from "#/lib/utils/class-names.util.ts";
 
 import {
+  ROW_OPEN_COLUMN_ID,
   TENON_TABLE_FEATURES,
   TABLE_COLUMN_WIDTHS,
   TABLE_COLUMN_MIN_SIZE,
   TABLE_COLUMN_MAX_SIZE,
 } from "../../constants/tenon-table.constants.ts";
 import type { useTableSettings } from "../../hooks/use-table-settings.ts";
+import { DataRegion } from "../data-region/data-region.tsx";
 import { ValueCell } from "../value-cell/value-cell.tsx";
 import { DataTableHeader } from "./components/data-table-header/data-table-header.tsx";
 import { SkeletonRows } from "./components/skeleton-rows/skeleton-rows.tsx";
@@ -49,7 +48,12 @@ type DataTableProps<Data extends { id: string }> = {
   enableColumnResizing?: boolean;
   temporarilyVisibleColumnIds?: readonly string[];
   columnPreferenceChangesDisabled?: boolean;
+  onRowOpen?: (record: Data) => void;
 };
+// A side's shadow follows the horizontal scroll timeline: it shows while columns lie under it.
+const EDGE_CLASSES =
+  "pointer-events-none absolute top-0 z-30 h-[min(100%,var(--table-height,100%))] w-3 from-(--tn-table-pin-shadow-color) opacity-0 supports-[animation-timeline:scroll()]:[animation-timeline:--tn-table-x]";
+
 // Server data/URL sorting stay authoritative; column settings only change presentation.
 export function DataTable<Data extends { id: string }>({
   items,
@@ -75,13 +79,8 @@ export function DataTable<Data extends { id: string }>({
   enableColumnResizing = true,
   temporarilyVisibleColumnIds,
   columnPreferenceChangesDisabled = false,
+  onRowOpen,
 }: DataTableProps<Data>) {
-  const { t } = useTranslation(["common"]);
-  const config = useTenonConfig();
-  const effectiveLoadingDelayMs = loadingDelayMs ?? config.components.table.loadingDelayMs;
-  const loadingStyle: CSSProperties & { "--loading-delay": string } = {
-    "--loading-delay": `${effectiveLoadingDelayMs}ms`,
-  };
   const effectiveSort = sort ?? defaultSort;
   const element = useRef<HTMLTableElement>(null);
   // A scrollport width with the same pins as the latest observed one, which can run ahead of it.
@@ -115,7 +114,11 @@ export function DataTable<Data extends { id: string }>({
       columnVisibility: Object.fromEntries(
         settings.defaults.columns.map(({ id }) => [id, !renderedHidden.includes(id)]),
       ),
-      columnPinning: applied.pinning,
+      // The chevron column stays last, so it joins end pins whenever there are any; it never
+      // counts toward the pin cap. TanStack skips the id when the table has no such column.
+      columnPinning: applied.pinning.end.length
+        ? { ...applied.pinning, end: [...applied.pinning.end, ROW_OPEN_COLUMN_ID] }
+        : applied.pinning,
       columnSizing: sizes,
       columnResizing: resizing,
       pagination: { pageIndex: page === undefined ? 0 : page - 1, pageSize },
@@ -162,22 +165,37 @@ export function DataTable<Data extends { id: string }>({
     }
   });
   useLayoutEffect(() => {
-    const scroll = element.current?.parentElement;
-    if (!scroll) {
+    const node = element.current;
+    const scroll = node?.parentElement;
+    const overlays = scroll?.parentElement;
+    if (!node || !scroll || !overlays) {
       return;
     }
+    // The edge shadows clear a classic vertical scrollbar and stop at the table's last row.
+    const syncEdges = () => {
+      overlays.style.setProperty(
+        "--table-scrollbar",
+        `${scroll.offsetWidth - scroll.clientWidth}px`,
+      );
+      overlays.style.setProperty("--table-height", `${node.offsetHeight}px`);
+    };
     observedWidth.current = scroll.clientWidth;
     syncWidth();
+    syncEdges();
     if (typeof ResizeObserver === "undefined") {
       return;
     }
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) {
-        observedWidth.current = entry.contentRect.width;
-        syncWidth();
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.target === scroll) {
+          observedWidth.current = entry.contentRect.width;
+          syncWidth();
+        }
       }
+      syncEdges();
     });
     observer.observe(scroll);
+    observer.observe(node);
     return () => observer.disconnect();
   }, []);
   // New sizes, pins or visibility can change what fits the latest width, which `width` may trail.
@@ -238,6 +256,7 @@ export function DataTable<Data extends { id: string }>({
         empty={isPaused ? null : empty}
         density={settings.density}
         fillColumnId={fillColumnId}
+        onRowOpen={onRowOpen}
       />
     ),
     [
@@ -250,41 +269,26 @@ export function DataTable<Data extends { id: string }>({
       isPaused,
       settings.density,
       fillColumnId,
+      onRowOpen,
     ],
   );
   return (
-    <div
-      ref={focusRef}
-      role="group"
-      tabIndex={-1}
-      aria-label={label}
-      aria-busy={isBusy}
-      style={loadingStyle}
+    <DataRegion
+      isBusy={isBusy}
+      hasProgress={!isPaused && isFetching && rows.length > 0}
+      loadingDelayMs={loadingDelayMs}
+      focusRef={focusRef}
+      label={label}
       className={cn(
-        "relative outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
         // The scrollport is the query container that sizes empty feedback to its visible width.
         "*:data-[slot=table-container]:@container",
+        // Its horizontal scroll drives the edge shadows beside it.
+        "[timeline-scope:--tn-table-x] *:data-[slot=table-container]:[scroll-timeline:--tn-table-x_inline]",
         // The generated wrapper owns both axes so sticky headers and column pins share one scrollport.
         fillsHeight &&
           "flex min-h-0 flex-1 flex-col *:data-[slot=table-container]:min-h-0 *:data-[slot=table-container]:flex-1 *:data-[slot=table-container]:overflow-auto",
       )}
     >
-      {!isPaused && isFetching && rows.length > 0 && (
-        <div
-          data-slot="table-progress"
-          className="pointer-events-none absolute inset-x-0 top-0 z-40 h-0.5 overflow-hidden"
-          aria-hidden="true"
-        >
-          <Loading
-            delay={effectiveLoadingDelayMs}
-            silent
-            className="block h-full"
-            indicator={
-              <span className="block h-full w-1/3 animate-tn-navigation-progress bg-primary motion-reduce:w-full motion-reduce:animate-none" />
-            }
-          />
-        </div>
-      )}
       <Table
         ref={element}
         data-density={settings.density}
@@ -332,7 +336,40 @@ export function DataTable<Data extends { id: string }>({
           body
         )}
       </Table>
-      <output className="sr-only">{isBusy ? t("lists.loading") : null}</output>
-    </div>
+      {/* Each side's shadow lies on the scrolling columns, at its pin boundary or the grid edge. */}
+      {(rows.length > 0 || isLoading) && (
+        <>
+          <span
+            data-slot="table-edge"
+            data-side="start"
+            aria-hidden="true"
+            style={{ insetInlineStart: `${table.getStartTotalSize()}px` }}
+            className={cn(
+              EDGE_CLASSES,
+              "bg-linear-to-r supports-[animation-timeline:scroll()]:animate-[tn-table-edge-in_1ms_linear_both] supports-[animation-timeline:scroll()]:[animation-range:0_16px] rtl:bg-linear-to-l",
+              applied.pinning.start.length === 0
+                ? "not-supports-[animation-timeline:scroll()]:hidden"
+                : "not-supports-[animation-timeline:scroll()]:opacity-100",
+            )}
+          />
+          <span
+            data-slot="table-edge"
+            data-side="end"
+            aria-hidden="true"
+            // shortcut: the scrollbar offset assumes LTR, where it sits at the inline end; move it for RTL.
+            style={{
+              insetInlineEnd: `calc(${table.getEndTotalSize()}px + var(--table-scrollbar, 0px))`,
+            }}
+            className={cn(
+              EDGE_CLASSES,
+              "bg-linear-to-l supports-[animation-timeline:scroll()]:animate-[tn-table-edge-out_1ms_linear_both] supports-[animation-timeline:scroll()]:[animation-range:calc(100%-16px)_100%] rtl:bg-linear-to-r",
+              applied.pinning.end.length === 0
+                ? "not-supports-[animation-timeline:scroll()]:hidden"
+                : "not-supports-[animation-timeline:scroll()]:opacity-100",
+            )}
+          />
+        </>
+      )}
+    </DataRegion>
   );
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { cdp, page, userEvent } from "vite-plus/test/browser";
 
 import {
   card,
@@ -60,6 +60,35 @@ it("keeps a hidden applied enum readable in the builder without exposing it to n
       .map((option) => option.textContent),
   ).not.toContain("Status");
   expect(fixture.result().table.search.filter).toStrictEqual(filter);
+});
+
+it("lights no header funnel while a builder query is applied and opens the builder from it", async () => {
+  // Funnels show on hover, so the pointer starts off the page.
+  await cdp().send("Input.dispatchMouseEvent", { type: "mouseMoved", x: -1, y: -1 });
+  const fixture = await mountCard({
+    search: {
+      filter: { combinator: "and", rules: [{ field: "status", operator: "in", value: ["ready"] }] },
+    },
+  });
+  await expect.poll(() => fixture.result().query.isSuccess).toBe(true);
+  const quick = page.getByRole("button", { name: /^Filter Status/ });
+  // The builder owns the applied rule, so the column's funnel stays idle: unmarked, hidden at
+  // rest and not Primary.
+  await expect.element(quick).not.toHaveAttribute("data-active");
+  expect(
+    getComputedStyle(quick.element().closest("[data-header-filter]") ?? document.body).opacity,
+  ).toBe("0");
+  const probe = document.createElement("span");
+  probe.style.color = "var(--primary)";
+  card.element().append(probe);
+  const primary = getComputedStyle(probe).color;
+  probe.remove();
+  expect(getComputedStyle(quick.element().querySelector("svg") ?? document.body).color).not.toBe(
+    primary,
+  );
+  await userEvent.click(quick);
+  await expect.element(filtersToggle).toHaveAttribute("aria-expanded", "true");
+  await expect.element(selectedTab).toHaveTextContent("Condition builder");
 });
 
 it("preserves false and zero in normal controls and distinguishes empty enum members from clearing", async () => {

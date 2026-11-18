@@ -45,7 +45,8 @@ export function PageContainer({ header, content, tabs, footer, children }: PageC
       )}
     </>
   );
-  const className = "flex flex-col px-(--page-gutter) pt-(--page-gutter) pb-(--page-bottom-gap)";
+  const className =
+    "flex flex-col px-(--page-inline-gutter) pt-(--page-gutter) pb-(--page-bottom-gap)";
   const fillMarker = isFilled ? "" : undefined;
   if (!tabs) {
     return (

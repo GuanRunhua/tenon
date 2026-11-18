@@ -33,10 +33,10 @@ it("switches the popup empty states to the default size and shows every TenonRes
     [...screen.container.querySelectorAll('[data-slot="empty"]:not([data-status])')].map((empty) =>
       empty.getAttribute("data-size"),
     );
-  // Two table states keep the default size; the three popups start compact.
-  expect(sizes()).toEqual(["default", "default", "compact", "compact", "compact"]);
+  // Two table states keep the default size; the two popups start compact.
+  expect(sizes()).toEqual(["default", "default", "compact", "compact"]);
   await userEvent.click(page.getByRole("checkbox"));
-  expect(sizes()).toEqual(["default", "default", "default", "default", "default"]);
+  expect(sizes()).toEqual(["default", "default", "default", "default"]);
   const statuses = [...screen.container.querySelectorAll('[data-slot="empty"][data-status]')].map(
     (result) => [result.getAttribute("data-status"), result.querySelector("h3")?.textContent],
   );

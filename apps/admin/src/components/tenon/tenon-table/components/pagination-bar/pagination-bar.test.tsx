@@ -75,3 +75,30 @@ it("shows first-position recovery for an empty anchored cursor page without inve
   expect(markup.match(/ disabled=""/g)).toHaveLength(2);
   expect(markup).toContain('aria-label="First page"');
 });
+
+it("disables compact Previous on a first page reached with a cursor, and keeps it for an empty anchored page", () => {
+  function render(startCursor: string | null, hasPreviousPage: boolean) {
+    return renderToStaticMarkup(
+      <I18nextProvider i18n={createI18n()}>
+        <PaginationBar
+          mode="cursor"
+          compact
+          hasPosition
+          pagination={{
+            pageSize: 20,
+            hasNextPage: true,
+            hasPreviousPage,
+            startCursor,
+            endCursor: "e",
+          }}
+          onCursorChange={() => {}}
+          onFirstPage={() => {}}
+          onPageSizeChange={() => {}}
+        />
+      </I18nextProvider>,
+    );
+  }
+  const previous = /<button[^>]*aria-label="Previous page"[^>]*>/;
+  expect(render("s", false).match(previous)?.[0]).toContain('disabled=""');
+  expect(render(null, true).match(previous)?.[0]).not.toContain('disabled=""');
+});

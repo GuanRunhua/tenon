@@ -129,7 +129,7 @@ export const KEYWORD_DEBOUNCE_MS = 300;
 export type Mode = "confirm" | "complete" | "false" | "throw" | "report" | "unknown" | "post-ack";
 
 // Ambient PageTabs state is seeded without adding a test prop to the actual shared bridge.
-function tabsFixture() {
+export function tabsFixture() {
   const guards = new Set<PageRefreshGuard>();
   return createStore<PageTabsState>(() => ({
     tabs: [],

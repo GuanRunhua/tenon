@@ -48,7 +48,7 @@ export function PageFooter({ actions, sticky, inert }: PageFooterProps) {
         "mt-6 flex flex-wrap justify-end gap-2 border-t",
         sticky
           ? // Bleeds to the page gutters and the bottom gap, flush with the bottom of the page area.
-            "sticky bottom-(--app-footer-reserve) z-(--tn-z-sticky) -mx-(--page-gutter) -mb-(--page-bottom-gap) bg-(--page-surface) px-(--page-gutter) py-3"
+            "sticky bottom-(--app-footer-reserve) z-(--tn-z-sticky) -mx-(--page-inline-gutter) -mb-(--page-bottom-gap) bg-(--page-surface) px-(--page-inline-gutter) py-3"
           : "pt-3",
       )}
     >

@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, expect, it } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { afterEach, beforeEach, expect, it, onTestFinished } from "vite-plus/test";
+import { cdp, page, userEvent } from "vite-plus/test/browser";
 
-import { centre, mouse } from "#test/pointer.ts";
+import { centre, mouse, stopTouchEmulation } from "#test/pointer.ts";
 import {
   cleanupCard,
   COLUMN_HELPER,
@@ -50,11 +50,10 @@ function tooltipText() {
   return document.querySelector('[data-slot="tooltip-content"]')?.textContent;
 }
 
-it("keeps permanent inactive dividers when resizing is disabled and isolates header actions", async () => {
+it("isolates header actions when resizing is disabled", async () => {
   const fixture = await mountCard({ enableColumnResizing: false });
   await expect.element(page.getByText("First record", { exact: true })).toBeVisible();
   await expect.element(page.getByRole("separator").first()).not.toBeInTheDocument();
-  expect(table().querySelectorAll('thead [data-column-divider="fixed"]')).toHaveLength(2);
   expect(table().querySelector("button button")).toBeNull();
   await userEvent.click(page.getByRole("button", { name: "Filter Record title", exact: true }));
   expect(fixture.result().table.search.sort).toBeUndefined();
@@ -67,6 +66,77 @@ it("keeps permanent inactive dividers when resizing is disabled and isolates hea
   expect([held.translate, held.transform]).toStrictEqual(["none", "none"]);
   await mouse("mouseReleased", point.x, point.y);
   await expect.poll(() => fixture.result().table.search.sort).toBe("-title");
+});
+
+it("shows idle sort and filter icons only while their header is hovered or focused, and always when active or on touch", async () => {
+  // The icons react to hover, so the pointer starts off the page.
+  await cdp().send("Input.dispatchMouseEvent", { type: "mouseMoved", x: -1, y: -1 });
+  onTestFinished(stopTouchEmulation);
+  const fixture = await mountCard({
+    columns: COLUMN_HELPER.columns([
+      ...COLUMNS,
+      COLUMN_HELPER.accessor("rank", { header: "Rank" }),
+    ]),
+  });
+  await expect.poll(() => fixture.result().query.isSuccess).toBe(true);
+  // Opacity is the whole effect: hidden icons keep their names, space and hit areas.
+  const sortIcon = (name: string) =>
+    getComputedStyle(sortButton(name).element().querySelector("svg") ?? document.body).opacity;
+  const filterIcon = (name: string) =>
+    getComputedStyle(
+      page
+        .getByRole("button", { name: new RegExp(`^Filter ${name}`) })
+        .element()
+        .closest("[data-header-filter]") ?? document.body,
+    ).opacity;
+  const icons = () => [sortIcon("Rank"), filterIcon("Rank"), filterIcon("Status")];
+  // The effective sort, here the module default, keeps its glyph.
+  expect(sortIcon("Record title")).toBe("1");
+  expect(filterIcon("Record title")).toBe("0");
+  expect(icons()).toStrictEqual(["0", "0", "0"]);
+  await userEvent.hover(sortButton("Rank"));
+  await expect.poll(icons).toStrictEqual(["1", "1", "0"]);
+  await cdp().send("Input.dispatchMouseEvent", { type: "mouseMoved", x: -1, y: -1 });
+  await expect.poll(icons).toStrictEqual(["0", "0", "0"]);
+  await keyboardFocus(sortButton("Rank").element());
+  await expect.poll(icons).toStrictEqual(["1", "1", "0"]);
+  sortButton("Rank").element().blur();
+  await expect.poll(icons).toStrictEqual(["0", "0", "0"]);
+  // An applied quick filter keeps its funnel; the menu returns focus to it, so blur first.
+  await selectColumnOption("Status", "Done");
+  await expect.poll(() => fixture.result().table.search.status).toBe("ready");
+  page
+    .getByRole("button", { name: /^Filter Status/ })
+    .element()
+    .blur();
+  await cdp().send("Input.dispatchMouseEvent", { type: "mouseMoved", x: -1, y: -1 });
+  await expect.poll(icons).toStrictEqual(["0", "0", "1"]);
+  // Touch has no hover, so every header icon shows.
+  await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+  await expect.poll(icons).toStrictEqual(["1", "1", "1"]);
+  expect(filterIcon("Record title")).toBe("1");
+});
+
+it("keeps an idle funnel visible while its own menu is open", async () => {
+  // The funnel reacts to hover, so the pointer starts off the page.
+  await cdp().send("Input.dispatchMouseEvent", { type: "mouseMoved", x: -1, y: -1 });
+  const fixture = await mountCard();
+  await expect.poll(() => fixture.result().query.isSuccess).toBe(true);
+  const quick = page.getByRole("button", { name: /^Filter Status/ });
+  const funnel = () =>
+    getComputedStyle(quick.element().closest("[data-header-filter]") ?? document.body).opacity;
+  expect(funnel()).toBe("0");
+  await userEvent.click(quick);
+  const menu = page.getByRole("menu");
+  await expect.element(menu).toBeVisible();
+  // Neither hover nor focus remains in the header: focus is in the portalled menu.
+  await expect.poll(() => menu.element().contains(document.activeElement)).toBe(true);
+  await cdp().send("Input.dispatchMouseEvent", { type: "mouseMoved", x: -1, y: -1 });
+  await expect.poll(funnel).toBe("1");
+  await userEvent.keyboard("{Escape}");
+  await expect.element(menu).not.toBeInTheDocument();
+  quick.element().blur();
+  await expect.poll(funnel).toBe("0");
 });
 
 it("names each header's next sort step, restores the default sort and opens the advanced panel from an advanced-filtered header", async () => {
