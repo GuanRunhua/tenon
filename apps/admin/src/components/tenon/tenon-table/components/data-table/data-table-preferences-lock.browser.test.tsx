@@ -91,9 +91,9 @@ it.each(MODES)(
     await setEditing(true);
     await setEditing(false);
     const write = vi.spyOn(Storage.prototype, "setItem");
-    // Focus the separator by script, then press the key under test.
-    resizeHandle.element().focus();
-    await userEvent.keyboard("{ArrowRight}");
+    // Name's header cell is its own keyboard target; Alt+→ widens it.
+    resizeHandle.element().closest("th")?.focus();
+    await userEvent.keyboard("{Alt>}{ArrowRight}{/Alt}");
     await expect.poll(() => current().owner.value.sizes.name).toBe(208);
     expect(fixture.changed).toHaveBeenCalledTimes(1);
     // Each write must reach the next render before the next one, as separate user actions do.

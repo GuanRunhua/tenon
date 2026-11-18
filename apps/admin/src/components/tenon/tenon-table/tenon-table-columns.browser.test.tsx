@@ -229,8 +229,9 @@ it.each([false, true])(
     expect(onChange).not.toHaveBeenCalled();
     const handle = resizeHandle("Identity");
     await expect.element(handle).toBeInTheDocument();
-    handle.element().focus();
-    await userEvent.keyboard("{ArrowRight}");
+    // The group header cell is its own keyboard target; Alt+→ widens it.
+    handle.element().closest("th")?.focus();
+    await userEvent.keyboard("{Alt>}{ArrowRight}{/Alt}");
     expect(onChange).toHaveBeenCalledOnce();
     // Record title starts from its rendered 704px and clamps to its 640px maximum.
     expect(onChange.mock.lastCall?.[0]?.sizes).toStrictEqual({

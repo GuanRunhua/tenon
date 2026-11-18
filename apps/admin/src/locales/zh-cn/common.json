@@ -854,6 +854,10 @@
       "pinnedEnd": "{{column}}已固定到右侧",
       "unpinned": "{{column}}已取消固定"
     },
+    "keys": {
+      "filter": "{{modifier}}↓ 筛选",
+      "width": "{{modifier}}←/→ 列宽"
+    },
     "settings": {
       "reorder": "排序{{column}}",
       "pinStartLabel": "将{{column}}固定在左侧",

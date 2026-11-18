@@ -1,5 +1,6 @@
 import { RiArrowDownLine, RiArrowUpDownLine, RiArrowUpLine } from "@remixicon/react";
 import type { Header, ReactTable } from "@tanstack/react-table";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -10,6 +11,7 @@ import { cn } from "#/lib/utils/class-names.util.ts";
 
 import { TABLE_ICON_FEEDBACK_CLASSES } from "../../../../../../constants/tenon-table.constants.ts";
 import type { TENON_TABLE_FEATURES } from "../../../../../../constants/tenon-table.constants.ts";
+import { useKeyboardTooltip } from "../../../../../../hooks/use-keyboard-tooltip.ts";
 import { getNextSort } from "../../../../../../utils/list-navigation.util.ts";
 import type { TableSettingsDefaults } from "../../../../../../utils/table-settings.util.ts";
 import {
@@ -17,6 +19,8 @@ import {
   getColumnStyle,
   getPinClass,
 } from "../../../../utils/column-presentation.util.ts";
+import { getResizableLeaves } from "../../../../utils/column-resize.util.ts";
+import { HeaderFilterContext } from "../../hooks/use-header-filter.ts";
 import { ResizeHandle } from "../resize-handle/resize-handle.tsx";
 
 const SORT_ICONS = {
@@ -36,6 +40,12 @@ type HeaderCellProps<Data extends { id: string }> = {
   defaultSort: string;
   onSortChange: (sort: string | undefined) => void;
   quickFilter: ReactNode;
+  // This header's one keyboard target, and its place in the header's single Tab stop.
+  target: "sort" | "filter" | "cell" | undefined;
+  targetTabIndex: 0 | -1;
+  // Whether its quick filter is shown and enabled.
+  canFilter: boolean;
+  onFocus: () => void;
   fillsHeight: boolean;
   fillColumnId?: string;
   isLast: boolean;
@@ -65,6 +75,10 @@ export function HeaderCell<Data extends { id: string }>({
   defaultSort,
   onSortChange,
   quickFilter,
+  target,
+  targetTabIndex,
+  canFilter,
+  onFocus,
   fillsHeight,
   fillColumnId,
   isLast,
@@ -96,11 +110,24 @@ export function HeaderCell<Data extends { id: string }>({
   const sortLabel = t(getSortLabelKey(next), { field: columnLabel });
   const Icon = SORT_ICONS[direction];
   const presentation = getColumnPresentation(header.column);
-  return (
+  const sortTooltip = useKeyboardTooltip();
+  const [isCellTooltipOpen, setIsCellTooltipOpen] = useState(false);
+  // Keyboard focus adds the keys that apply to the tooltip; Enter already opens a filter-only
+  // column's filter. Apple writes modifier symbols without a plus, such as ⌥↓.
+  const modifier = /Mac|iPhone|iPad|iPod/.test(navigator.userAgent) ? "⌥" : "Alt+";
+  const keyHint = [
+    target === "sort" && canFilter && t("table.keys.filter", { modifier }),
+    getResizableLeaves(header).length > 0 && t("table.keys.width", { modifier }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const cell = (
     <TableHead
       colSpan={header.colSpan}
       className={cn(
         "group/header relative cursor-default bg-(--tn-table-header) focus-within:bg-muted hover:bg-muted",
+        // A header whose only keyboard target is the cell itself.
+        "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid forced-colors:focus-visible:outline-[Highlight]",
         getPinClass(firstColumn),
         presentation.className,
         fillsHeight && side && "z-30",
@@ -112,6 +139,8 @@ export function HeaderCell<Data extends { id: string }>({
         width: spansFill ? undefined : columnWidth,
       }}
       aria-sort={canSort ? direction : undefined}
+      tabIndex={target === "cell" ? targetTabIndex : undefined}
+      onFocus={onFocus}
     >
       <div
         className={cn(
@@ -121,7 +150,7 @@ export function HeaderCell<Data extends { id: string }>({
       >
         {!header.isPlaceholder &&
           (canSort ? (
-            <Tooltip>
+            <Tooltip onOpenChange={sortTooltip.onOpenChange}>
               <TooltipTrigger
                 render={
                   <Button
@@ -135,6 +164,8 @@ export function HeaderCell<Data extends { id: string }>({
                       "before:absolute before:inset-0 focus-visible:ring-0 focus-visible:before:outline-2 focus-visible:before:-outline-offset-2 focus-visible:before:outline-ring focus-visible:before:outline-solid forced-colors:focus-visible:before:outline-[Highlight]",
                     )}
                     aria-label={sortLabel}
+                    tabIndex={targetTabIndex}
+                    data-header-sort=""
                     onClick={() => onSortChange(next)}
                   />
                 }
@@ -151,7 +182,14 @@ export function HeaderCell<Data extends { id: string }>({
                   aria-hidden="true"
                 />
               </TooltipTrigger>
-              <TooltipContent>{sortLabel}</TooltipContent>
+              <TooltipContent>
+                <span>
+                  {sortLabel}
+                  {sortTooltip.byKeyboard && keyHint && (
+                    <span className="block opacity-80">{keyHint}</span>
+                  )}
+                </span>
+              </TooltipContent>
             </Tooltip>
           ) : (
             <span className="truncate">
@@ -169,7 +207,11 @@ export function HeaderCell<Data extends { id: string }>({
               "has-aria-expanded:opacity-100 has-data-active:opacity-100",
             )}
           >
-            {quickFilter}
+            <HeaderFilterContext
+              value={{ tabIndex: target === "filter" ? targetTabIndex : -1, keyHint }}
+            >
+              {quickFilter}
+            </HeaderFilterContext>
           </div>
         )}
       </div>
@@ -183,5 +225,20 @@ export function HeaderCell<Data extends { id: string }>({
         getStartSize={getStartSize}
       />
     </TableHead>
+  );
+  if (target !== "cell") {
+    return cell;
+  }
+  // A cell target has no other tooltip: keyboard focus alone opens its key line.
+  return (
+    <Tooltip
+      open={isCellTooltipOpen}
+      onOpenChange={(open, { reason }) => setIsCellTooltipOpen(open && reason === "trigger-focus")}
+    >
+      <TooltipTrigger render={cell} />
+      <TooltipContent>
+        <span className="opacity-80">{keyHint}</span>
+      </TooltipContent>
+    </Tooltip>
   );
 }

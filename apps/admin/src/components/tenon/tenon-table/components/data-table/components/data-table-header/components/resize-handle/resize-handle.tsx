@@ -10,6 +10,7 @@ import {
   TABLE_COLUMN_MAX_SIZE,
 } from "../../../../../../constants/tenon-table.constants.ts";
 import type { TENON_TABLE_FEATURES } from "../../../../../../constants/tenon-table.constants.ts";
+import { getResizableLeaves } from "../../../../utils/column-resize.util.ts";
 
 type ResizeHandleProps<Data extends { id: string }> = {
   table: ReactTable<typeof TENON_TABLE_FEATURES, Data>;
@@ -22,7 +23,8 @@ type ResizeHandleProps<Data extends { id: string }> = {
   fillColumnId?: string;
   getStartSize: (id: string, size: number) => number;
 };
-// A header's right edge: a focusable resize separator, or nothing when the edge is fixed.
+// A header's right edge: a resize separator, or nothing when the edge is fixed. The header resizes
+// from the keyboard (DataTableHeader), so the separator takes no focus.
 export function ResizeHandle<Data extends { id: string }>({
   table,
   header,
@@ -37,8 +39,7 @@ export function ResizeHandle<Data extends { id: string }>({
   "use no memo";
   const { t } = useTranslation(["common"]);
   const [separator, setSeparator] = useState<HTMLDivElement | null>(null);
-  const resizableLeaves = leaves.filter((leaf) => leaf.column.getCanResize());
-  const canResize = header.column.getCanResize() && resizableLeaves.length > 0;
+  const resizableLeaves = getResizableLeaves(header);
   const showsFill = leaves.some((leaf) => leaf.column.id === fillColumnId);
   // A separator over the fill column announces the width it shows, as keyboard resizing starts
   // from it.
@@ -67,14 +68,13 @@ export function ResizeHandle<Data extends { id: string }>({
       announce();
     }
   });
-  if (!canResize || header.isPlaceholder) {
+  if (!resizableLeaves.length) {
     return null;
   }
   return (
     <Separator
       ref={setSeparator}
       orientation="vertical"
-      tabIndex={0}
       aria-label={t("table.columns.resize", { column: columnLabel })}
       data-column-divider="resize"
       data-resizing={header.column.getIsResizing() || undefined}
@@ -107,8 +107,6 @@ export function ResizeHandle<Data extends { id: string }>({
         isLast
           ? "after:right-0 after:-left-2 pointer-coarse:after:left-auto pointer-coarse:after:w-tn-touch-fluid"
           : "after:-inset-x-2 pointer-coarse:after:inset-x-[calc((100%-var(--spacing-tn-touch-fluid))/2)]",
-        // Opaque visible focus survives forced colours.
-        "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
       )}
       onMouseDown={(event) => {
         event.stopPropagation();
@@ -128,23 +126,6 @@ export function ResizeHandle<Data extends { id: string }>({
             ),
           ),
         );
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-          event.preventDefault();
-          event.stopPropagation();
-          table.setColumnSizing((previous) => ({
-            ...previous,
-            ...Object.fromEntries(
-              resizableLeaves.map((leaf) => [
-                leaf.column.id,
-                getStartSize(leaf.column.id, leaf.column.getSize()) +
-                  ((event.key === "ArrowLeft" ? -1 : 1) * (event.shiftKey ? 32 : 8)) /
-                    resizableLeaves.length,
-              ]),
-            ),
-          }));
-        }
       }}
     />
   );

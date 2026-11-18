@@ -20,8 +20,10 @@ import { VALUE_TYPES, MAX_FILTER_RULES } from "@tenon/contracts";
 import type { FilterField as FieldDefinition, SearchConfig } from "@tenon/contracts";
 
 import { TABLE_ICON_FEEDBACK_CLASSES } from "../../constants/tenon-table.constants.ts";
+import { useKeyboardTooltip } from "../../hooks/use-keyboard-tooltip.ts";
 import type { NormalFilterValue } from "../../types/list-search.types.ts";
 import { toNormalFilterTree } from "../../utils/normal-filter.util.ts";
+import { useHeaderFilter } from "../data-table/components/data-table-header/hooks/use-header-filter.ts";
 import { FilterField } from "../filter-field/filter-field.tsx";
 
 type QuickFilterProps = {
@@ -55,6 +57,8 @@ export function QuickFilter({
   onOpenAdvanced,
 }: QuickFilterProps) {
   const { t } = useTranslation(["common"]);
+  const { tabIndex, keyHint } = useHeaderFilter();
+  const { byKeyboard, onOpenChange } = useKeyboardTooltip();
   const [open, setOpen] = useState(false);
   const accepting = useRef(false);
   const [hasError, setHasError] = useState(false);
@@ -93,6 +97,14 @@ export function QuickFilter({
     active &&
       "forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight] forced-colors:outline-solid",
   );
+  const tooltip = (
+    <TooltipContent>
+      <span>
+        {description}
+        {byKeyboard && keyHint && <span className="block opacity-80">{keyHint}</span>}
+      </span>
+    </TooltipContent>
+  );
   const button = (
     <Button
       type="button"
@@ -100,12 +112,13 @@ export function QuickFilter({
       className={buttonClasses}
       aria-label={description}
       disabled={disabled}
+      tabIndex={tabIndex}
       data-active={active || undefined}
     />
   );
   if (appliedBuilder) {
     return (
-      <Tooltip>
+      <Tooltip onOpenChange={onOpenChange}>
         <TooltipTrigger
           render={
             <Button
@@ -114,6 +127,7 @@ export function QuickFilter({
               className={buttonClasses}
               aria-label={description}
               disabled={disabled}
+              tabIndex={tabIndex}
               data-active={active || undefined}
               onClick={onOpenAdvanced}
             />
@@ -121,7 +135,7 @@ export function QuickFilter({
         >
           <Icon aria-hidden className={cn(TABLE_ICON_FEEDBACK_CLASSES, active && "text-primary")} />
         </TooltipTrigger>
-        <TooltipContent>{description}</TooltipContent>
+        {tooltip}
       </Tooltip>
     );
   }
@@ -130,7 +144,7 @@ export function QuickFilter({
       ? value.filter((item: unknown): item is string => typeof item === "string")
       : [];
     return (
-      <Tooltip>
+      <Tooltip onOpenChange={onOpenChange}>
         <DropdownMenu>
           <TooltipTrigger render={<DropdownMenuTrigger render={button} />}>
             <Icon
@@ -182,13 +196,13 @@ export function QuickFilter({
             )}
           </DropdownMenuContent>
         </DropdownMenu>
-        <TooltipContent>{description}</TooltipContent>
+        {tooltip}
       </Tooltip>
     );
   }
   const result = toNormalFilterTree(draft === undefined ? {} : { [name]: draft }, config);
   return (
-    <Tooltip>
+    <Tooltip onOpenChange={onOpenChange}>
       <Popover
         open={open}
         onOpenChange={(next, details) => {
@@ -257,7 +271,7 @@ export function QuickFilter({
           </FormPresentation>
         </PopoverContent>
       </Popover>
-      <TooltipContent>{description}</TooltipContent>
+      {tooltip}
     </Tooltip>
   );
 }

@@ -287,13 +287,14 @@ export function TableView<
     }
     setIsAdvancedFilterOpen(true);
   }
+  const quickFiltersDisabled = isDraftDirty || (search.filter !== undefined && !showAdvanced);
   const quickFilters = useQuickFilters(table, {
     // Cards have no header to hold them.
     isEnabled: !showCards && toolbar !== false && toolbar?.quickFilters !== false,
     columnLabels,
     filterLabels,
     fieldLabels,
-    disabled: isDraftDirty || (search.filter !== undefined && !showAdvanced),
+    disabled: quickFiltersDisabled,
     onOpenAdvanced: openAdvanced,
   });
   // The newly revealed form precedes its trigger in DOM order; focus it only when opened.
@@ -443,6 +444,7 @@ export function TableView<
       }}
       onPinCapChange={setIsPinCapped}
       quickFilters={quickFilters}
+      quickFiltersDisabled={quickFiltersDisabled}
       fillsHeight={fillsHeight}
       temporarilyVisibleColumnIds={temporarilyVisibleColumnIds}
       columnPreferenceChangesDisabled={columnPreferenceChangesDisabled}

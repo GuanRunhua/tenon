@@ -854,6 +854,10 @@
       "pinnedEnd": "{{column}} pinned right",
       "unpinned": "{{column}} unpinned"
     },
+    "keys": {
+      "filter": "{{modifier}}↓ filter",
+      "width": "{{modifier}}←/→ width"
+    },
     "settings": {
       "reorder": "Reorder {{column}}",
       "pinStartLabel": "Pin {{column}} left",

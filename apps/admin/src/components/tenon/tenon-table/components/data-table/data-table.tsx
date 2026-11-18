@@ -44,6 +44,7 @@ type DataTableProps<Data extends { id: string }> = {
   focusRef?: Ref<HTMLDivElement>;
   label?: string;
   quickFilters?: ReadonlyMap<string, ReactNode>;
+  quickFiltersDisabled?: boolean;
   fillsHeight?: boolean;
   enableColumnResizing?: boolean;
   temporarilyVisibleColumnIds?: readonly string[];
@@ -75,6 +76,7 @@ export function DataTable<Data extends { id: string }>({
   focusRef,
   label,
   quickFilters,
+  quickFiltersDisabled,
   fillsHeight = false,
   enableColumnResizing = true,
   temporarilyVisibleColumnIds,
@@ -212,6 +214,11 @@ export function DataTable<Data extends { id: string }>({
       return;
     }
     node.style.setProperty("--table-size", `${table.getTotalSize()}px`);
+    // Focus and scrolling into view stop clear of the pinned columns, which stick over the rest.
+    node.parentElement?.style.setProperty(
+      "scroll-padding-inline",
+      `${table.getStartTotalSize()}px ${table.getEndTotalSize()}px`,
+    );
     for (const [index, entry] of settings.defaults.columns.entries()) {
       const column = table.getColumn(entry.id);
       if (!column) {
@@ -321,6 +328,7 @@ export function DataTable<Data extends { id: string }>({
           defaultSort={defaultSort}
           onSortChange={onSortChange}
           quickFilters={quickFilters}
+          quickFiltersDisabled={quickFiltersDisabled}
           fillsHeight={fillsHeight}
           fillColumnId={fillColumnId}
           getStartSize={getStartSize}

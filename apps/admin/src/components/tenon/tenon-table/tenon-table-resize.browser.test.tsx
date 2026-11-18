@@ -31,9 +31,11 @@ function colWidths() {
 function valueNow(name: string) {
   return Number(resizeHandle(name).element().getAttribute("aria-valuenow"));
 }
+// Keyboard resizing holds Alt on the column's header: its sort or filter button, else the cell.
 async function press(name: string, keys: string) {
-  resizeHandle(name).element().focus();
-  await userEvent.keyboard(keys);
+  const cell = resizeHandle(name).element().closest("th");
+  (cell?.querySelector("button") ?? cell)?.focus();
+  await userEvent.keyboard(`{Alt>}${keys}{/Alt}`);
 }
 const titleHandle = resizeHandle("Record title");
 const firstRecord = page.getByText("First record", { exact: true });

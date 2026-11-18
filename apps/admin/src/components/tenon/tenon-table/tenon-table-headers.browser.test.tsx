@@ -45,10 +45,14 @@ async function keyboardFocus(element: HTMLOrSVGElement) {
   await userEvent.keyboard("{Shift}");
   element.focus();
 }
-// The tooltip is only text in a popup; its slot is the one marker that reaches it.
+// The tooltip is only text in a popup; its slot is the one marker that reaches it. Keyboard focus
+// adds the column's key line, which writes Alt+ as ⌥ on Apple platforms.
 function tooltipText() {
-  return document.querySelector('[data-slot="tooltip-content"]')?.textContent;
+  return document
+    .querySelector('[data-slot="tooltip-content"]')
+    ?.textContent?.replaceAll("⌥", "Alt+");
 }
+const KEY_LINE = "Alt+↓ filter · Alt+←/→ width";
 
 it("isolates header actions when resizing is disabled", async () => {
   const fixture = await mountCard({ enableColumnResizing: false });
@@ -151,17 +155,17 @@ it("names each header's next sort step, restores the default sort and opens the 
   expect(title.getAttribute("aria-sort")).toBe("ascending");
   const initialSort = sortButton("Record title").element();
   await keyboardFocus(initialSort);
-  await expect.poll(tooltipText).toBe(initialSort.getAttribute("aria-label"));
+  await expect.poll(tooltipText).toBe(`${initialSort.getAttribute("aria-label")}${KEY_LINE}`);
   await userEvent.click(page.getByRole("button", { name: "Sort Rank ascending", exact: true }));
   await expect.poll(() => fixture.result().table.search.sort).toBe("rank");
   expect(header("Rank").getAttribute("aria-sort")).toBe("ascending");
   await keyboardFocus(sortButton("Rank").element());
-  await expect.poll(tooltipText).toBe("Sort Rank descending");
+  await expect.poll(tooltipText).toBe(`Sort Rank descending${KEY_LINE}`);
   await userEvent.click(sortButton("Rank"));
   await expect.poll(() => fixture.result().table.search.sort).toBe("-rank");
   expect(header("Rank").getAttribute("aria-sort")).toBe("descending");
   await keyboardFocus(sortButton("Rank").element());
-  await expect.poll(tooltipText).toBe("Restore default sorting for Rank");
+  await expect.poll(tooltipText).toBe(`Restore default sorting for Rank${KEY_LINE}`);
   await userEvent.click(
     page.getByRole("button", { name: "Restore default sorting for Rank", exact: true }),
   );

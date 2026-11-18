@@ -49,9 +49,9 @@ it.each(MODES)(
     expect(fixture.changed).not.toHaveBeenCalled();
     expect(write).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();
-    // Focus the separator by script, then press the key under test.
-    resizeHandle.element().focus();
-    await userEvent.keyboard("{ArrowRight}");
+    // Name's header cell is its own keyboard target; Alt+→ widens it.
+    resizeHandle.element().closest("th")?.focus();
+    await userEvent.keyboard("{Alt>}{ArrowRight}{/Alt}");
     await expect.poll(() => current().owner.value.sizes.name).toBe(208);
     expect(fixture.changed).toHaveBeenCalledTimes(1);
     expect(write).toHaveBeenCalledTimes(mode === "stored" ? 1 : 0);
