@@ -192,3 +192,35 @@ it("classifies transport failures after headers arrive without losing their caus
     });
   }
 });
+
+it("reads each RPC response once, without cloning it", async () => {
+  const client = createORPCClient<RouterContractClient<typeof orpcContract>>(
+    new RPCLink({ url: "/api/rpc", fetch: fetchRpc, interceptors: [mapRpcException] }),
+  );
+  vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({ json: { name: "Ada" } }));
+  const clone = vi.spyOn(Response.prototype, "clone");
+  await expect(client.account.me()).resolves.toStrictEqual({ name: "Ada" });
+  expect(clone).not.toHaveBeenCalled();
+});
+
+it("checks bodiless failures by status: a status-0 redirect is malformed, an empty 503 a gateway failure", async () => {
+  const client = createORPCClient<RouterContractClient<typeof orpcContract>>(
+    new RPCLink({ url: "/api/rpc", fetch: fetchRpc, interceptors: [mapRpcException] }),
+  );
+  const fetch = vi.spyOn(globalThis, "fetch");
+  const cases = [
+    // RPCLink fetches with redirect: "manual", whose redirect answers with status 0 and no body.
+    { response: Response.error(), reason: "malformed" },
+    { response: new Response(null, { status: 503 }), reason: "gateway" },
+  ];
+  expect(cases).toHaveLength(2);
+  for (const { response, reason } of cases) {
+    expect(response.body).toBeNull();
+    const arrayBuffer = vi.spyOn(response, "arrayBuffer");
+    const clone = vi.spyOn(response, "clone");
+    fetch.mockResolvedValueOnce(response);
+    await expect(client.account.me()).rejects.toMatchObject({ kind: "communication", reason });
+    expect(arrayBuffer).not.toHaveBeenCalled();
+    expect(clone).not.toHaveBeenCalled();
+  }
+});

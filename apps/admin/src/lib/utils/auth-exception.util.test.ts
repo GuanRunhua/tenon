@@ -138,6 +138,16 @@ it("normalizes interrupted native auth response streams at the fetch boundary", 
   }
 });
 
+it("reads each Auth response once, without cloning it", async () => {
+  const client = createAuthClient({ baseURL: "http://localhost:16000" });
+  vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({ token: "session-token" }));
+  const clone = vi.spyOn(Response.prototype, "clone");
+  await expect(
+    client.signIn.email({ email: "one@example.test", password: "password" }, AUTH_FETCH_OPTIONS),
+  ).resolves.toStrictEqual({ token: "session-token" });
+  expect(clone).not.toHaveBeenCalled();
+});
+
 it("treats a nonempty non-JSON error page as a malformed response, not as a server error", async () => {
   const client = createAuthClient({ baseURL: "http://localhost:16000" });
   const fetch = vi.spyOn(globalThis, "fetch");

@@ -2,7 +2,7 @@ import { ORPCError } from "@orpc/client";
 import type { RPCLinkOptions } from "@orpc/client/fetch";
 import { z } from "zod";
 
-import { fetchWithTransportErrors, isGatewayStatus } from "#/lib/utils/fetch.util.ts";
+import { fetchBody, isGatewayStatus, toResponse } from "#/lib/utils/fetch.util.ts";
 import {
   TenonCommunicationException,
   TenonRemoteException,
@@ -13,15 +13,20 @@ const rpcErrorDataSchema = z.object({ tenon: publicErrorSchema });
 
 // Preserve HTTP errors created before the RPC handler; the SDK otherwise treats their DTO as malformed.
 export const fetchRpc: NonNullable<RPCLinkOptions<object>["fetch"]> = async (url, init) => {
-  const response = await fetchWithTransportErrors(url, init);
+  const result = await fetchBody(url, init);
+  const { response, bytes } = result;
+  const text = bytes === null ? "" : new TextDecoder().decode(bytes);
   // The native void response has no bytes, including when fetch exposes an empty ReadableStream.
-  if (response.ok && (await response.clone().text()).length === 0) {
-    return response;
+  // RPCLink treats status 0 as a success, so a bodiless manual redirect still needs the checks below.
+  if (response.ok && text.length === 0) {
+    return toResponse(result);
   }
-  const body: unknown = await response
-    .clone()
-    .json()
-    .catch(() => undefined);
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    body = undefined;
+  }
   const isRpcEnvelope =
     response.headers.get("content-type")?.split(";")[0]?.trim() === "application/json" &&
     typeof body === "object" &&
@@ -40,7 +45,7 @@ export const fetchRpc: NonNullable<RPCLinkOptions<object>["fetch"]> = async (url
   if (!isRpcEnvelope) {
     throw new TenonCommunicationException("malformed");
   }
-  return response;
+  return toResponse(result);
 };
 
 // UI and query consumers see only Tenon exceptions; SDK envelopes stay at this boundary.

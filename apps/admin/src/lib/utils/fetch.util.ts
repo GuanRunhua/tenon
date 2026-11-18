@@ -9,8 +9,8 @@ function createTraceparent() {
   return `00-${toHex(16)}-${toHex(8)}-01`;
 }
 
-// Fetch can fail after headers arrive; complete these finite responses inside the transport boundary.
-export const fetchWithTransportErrors: typeof globalThis.fetch = async (input, init) => {
+// Fetch can fail after headers arrive; read these finite responses once inside the transport boundary.
+export async function fetchBody(...[input, init]: Parameters<typeof globalThis.fetch>) {
   try {
     // init.headers replaces a Request input's headers in fetch, so start from whichever applies.
     const headers = new Headers(
@@ -18,9 +18,9 @@ export const fetchWithTransportErrors: typeof globalThis.fetch = async (input, i
     );
     headers.set("traceparent", createTraceparent());
     const response = await globalThis.fetch(input, { ...init, headers });
-    // Read a clone so SDK decoders retain the original response, headers, cookies and body.
-    await response.clone().arrayBuffer();
-    return response;
+    // A null-body status, or oRPC's manual redirect with status 0, has nothing to read.
+    const bytes = response.body === null ? null : await response.arrayBuffer();
+    return { response, bytes };
   } catch (error) {
     if (typeof error === "object" && error !== null && "name" in error) {
       if (error.name === "AbortError") {
@@ -35,7 +35,20 @@ export const fetchWithTransportErrors: typeof globalThis.fetch = async (input, i
     }
     throw error;
   }
-};
+}
+
+// The SDKs decode their own copy. A byte body adds no Content-Type, so they see the original
+// headers; a null body keeps the original response, which `new Response` cannot rebuild at status 0.
+export function toResponse({ response, bytes }: Awaited<ReturnType<typeof fetchBody>>) {
+  if (bytes === null) {
+    return response;
+  }
+  return new Response(bytes.byteLength === 0 ? null : bytes, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
 
 // These statuses normally come from a proxy when the API cannot supply its own error response.
 export function isGatewayStatus(status: number) {

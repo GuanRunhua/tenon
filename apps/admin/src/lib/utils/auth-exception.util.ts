@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { TENON_ERRORS, TenonCommunicationException, TenonRemoteException } from "@tenon/exceptions";
 
-import { fetchWithTransportErrors, isGatewayStatus } from "./fetch.util.ts";
+import { fetchBody, isGatewayStatus, toResponse } from "./fetch.util.ts";
 
 const authErrorSchema = z.object({ code: z.string().optional() });
 const AUTH_ERRORS = [
@@ -38,22 +38,24 @@ const AUTH_ERRORS = [
 // proxy or CDN page, neither an Auth result nor a server error with a number. Gateway statuses keep
 // their own classification.
 export const fetchAuth: typeof globalThis.fetch = async (input, init) => {
-  const response = await fetchWithTransportErrors(input, init);
+  const result = await fetchBody(input, init);
+  const { response, bytes } = result;
   if (isGatewayStatus(response.status)) {
-    return response;
+    return toResponse(result);
   }
-  const body = await response.clone().text();
-  if (body.length > 0) {
-    if (response.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json") {
-      throw new TenonCommunicationException("malformed");
-    }
-    try {
-      JSON.parse(body);
-    } catch (cause) {
-      throw new TenonCommunicationException("malformed", { cause });
-    }
+  const text = bytes === null ? "" : new TextDecoder().decode(bytes);
+  if (text.length === 0) {
+    return toResponse(result);
   }
-  return response;
+  if (response.headers.get("content-type")?.split(";")[0]?.trim() !== "application/json") {
+    throw new TenonCommunicationException("malformed");
+  }
+  try {
+    JSON.parse(text);
+  } catch (cause) {
+    throw new TenonCommunicationException("malformed", { cause });
+  }
+  return toResponse(result);
 };
 
 // Preserve a server-supplied delay as fixed display data, without a timer or an automatic retry.
