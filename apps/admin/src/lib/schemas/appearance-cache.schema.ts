@@ -1,7 +1,4 @@
-import { z } from "zod";
-
-import { APPEARANCE_CACHE_VERSION } from "#/lib/constants/appearance.constants.ts";
-import { deriveColorCore } from "#/lib/theme/utils/color-core.util.ts";
+import type { deriveColorCore } from "#/lib/theme/utils/color-core.util.ts";
 import type { ThemeMode } from "@tenon/contracts/schemas";
 
 type AppearanceCache = {
@@ -53,13 +50,3 @@ export function readAppearanceCache(
   }
   return { version, themeMode: value.themeMode, brandColor: value.brandColor, css: canonical };
 }
-
-// The current write format is strict; legacy handling is confined to the explicit read boundary.
-export const appearanceCacheSchema = z.custom<AppearanceCache>(
-  (value) =>
-    typeof value === "object" &&
-    value !== null &&
-    "version" in value &&
-    value.version === APPEARANCE_CACHE_VERSION &&
-    readAppearanceCache(value, APPEARANCE_CACHE_VERSION, deriveColorCore) !== undefined,
-);

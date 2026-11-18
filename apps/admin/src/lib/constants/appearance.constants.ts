@@ -1,10 +1,8 @@
-import { deriveBrandColors } from "#/lib/theme/utils/brand-color.util.ts";
 import { preferencesSchema, DEFAULT_BRAND_COLOR } from "@tenon/contracts/schemas";
 
 export const APPEARANCE_CACHE_KEY = "tenon.appearance";
 export const APPEARANCE_CACHE_VERSION = 3;
 export const DEFAULT_APPEARANCE = preferencesSchema.parse({});
-export const DEFAULT_BRAND_COLORS = deriveBrandColors(DEFAULT_BRAND_COLOR);
 export const SYSTEM_THEME_QUERY = "(prefers-color-scheme: dark)";
 export const THEME_TRANSITION_DURATION = 800;
 export const THEME_FADE_DURATION = 250;

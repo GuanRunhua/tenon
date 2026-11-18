@@ -13,9 +13,13 @@ type CredentialSlipProps = {
   emailOutcome?: "welcome-sent" | "sent" | "failed";
 };
 
-// Groups of four keep a generated password readable while it is typed elsewhere.
+// Groups of four keep a generated password readable while it is typed elsewhere. An administrator
+// can type any password, so grouping counts graphemes and never splits an emoji or a flag.
 function groupInFours(value: string) {
-  return value.match(/.{1,4}/g)?.join(" ") ?? value;
+  const graphemes = Array.from(new Intl.Segmenter().segment(value), ({ segment }) => segment);
+  return graphemes
+    .map((grapheme, index) => (index > 0 && index % 4 === 0 ? ` ${grapheme}` : grapheme))
+    .join("");
 }
 
 // The dialog owns credentials until close and its footer owns closing. Escape and the backdrop close

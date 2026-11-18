@@ -7,6 +7,7 @@ import { PageContainer } from "#/components/layout/page-container/page-container
 import { formatDateValue } from "#/components/tenon/tenon-value/utils/value-format.util.ts";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
 import { useGetEmailTemplate } from "#/lib/apis/email/get-email-template.api.ts";
 import { EMAIL_TEMPLATE_OPTIONS } from "#/routes/_app/system/-constants/email-options.constants.ts";
 import { TENON_ERRORS, TenonNotFoundException } from "@tenon/exceptions";
@@ -24,19 +25,29 @@ export const Route = createFileRoute("/_app/system/email-templates/$templateKey"
 });
 
 // One template's versions with their send counts beside the chosen version's content. The current
-// version shows by default, or the newest stored one for a retired template.
+// version shows by default, or the newest stored one for a retired template. A read waiting for the
+// network says so in place of loading, above any page already shown.
 function EmailTemplatePage() {
   const { t, i18n } = useTranslation(["email", "common"]);
   const { templateKey } = Route.useParams();
   const { version } = Route.useSearch();
-  const { data } = useGetEmailTemplate({ templateKey });
+  const query = useGetEmailTemplate({ templateKey });
+  const { data } = query;
+  const pausedMessage = usePausedReadMessage(query.isPaused);
+  const pausedStatus = pausedMessage && (
+    <p role="status" className="mb-4 text-sm text-muted-foreground">
+      {pausedMessage}
+    </p>
+  );
   // The template's name is unknown until it loads, so loading shows a generic title alone.
   if (!data) {
     return (
       <PageContainer
         header={{ title: t("common:navigation.emailTemplate") }}
-        content={{ loading: true }}
-      />
+        content={{ loading: pausedMessage === undefined }}
+      >
+        {pausedStatus}
+      </PageContainer>
     );
   }
   const { versions, currentContentHash, lastSentAt } = data;
@@ -91,6 +102,7 @@ function EmailTemplatePage() {
         ),
       }}
     >
+      {pausedStatus}
       <div className="@container">
         <div className="grid items-start gap-4 @3xl:grid-cols-[21rem_minmax(0,1fr)]">
           <EmailVersionList

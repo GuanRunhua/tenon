@@ -5,6 +5,7 @@ import { ReadErrorAlert } from "#/components/errors/read-error-alert/read-error-
 import { TenonAlert } from "#/components/tenon/tenon-alert/tenon-alert.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs.tsx";
+import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
 import { useGetEmailTemplateContent } from "#/lib/apis/email/get-email-template-content.api.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { EMAIL_LOCALE_LABELS } from "#/routes/_app/system/-constants/email-options.constants.ts";
@@ -19,7 +20,8 @@ type EmailContentPreviewProps = {
 
 // One version's subject and body in the chosen language, as the rendered email or its plain text.
 // The rendered email runs no script and takes no pointer or keyboard input, so its links stay
-// inert; its frame takes the email's height.
+// inert; its frame takes the email's height. A read waiting for the network says so in place of
+// its loading or obsolete error, above any content already shown.
 export function EmailContentPreview({
   templateKey,
   contentHash,
@@ -30,6 +32,7 @@ export function EmailContentPreview({
   const [locale, setLocale] = useState(() => localeSchema.parse(i18n.language));
   const [format, setFormat] = useState("preview");
   const content = useGetEmailTemplateContent({ templateKey, contentHash, locale });
+  const pausedMessage = usePausedReadMessage(content.isPaused);
   const isOlder = currentContentHash !== null && contentHash !== currentContentHash;
   return (
     <section aria-labelledby={headingId} className="min-w-0 rounded-xl border bg-card p-5 sm:p-6">
@@ -68,7 +71,7 @@ export function EmailContentPreview({
           />
         )}
         <TenonAlert status="info" title={t("templatePages.detail.sampleValues")} />
-        {content.error && !content.data && (
+        {content.error && !content.data && !pausedMessage && (
           <ReadErrorAlert
             error={content.error}
             message={getErrorMessage(content.error, t)}
@@ -76,7 +79,12 @@ export function EmailContentPreview({
             onRetry={() => void content.refetch()}
           />
         )}
-        {content.isPending && <Skeleton className="h-96 w-full" />}
+        {pausedMessage && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {pausedMessage}
+          </p>
+        )}
+        {content.isPending && !pausedMessage && <Skeleton className="h-96 w-full" />}
         {content.data && (
           <div className="overflow-hidden rounded-lg border has-focus-visible:border-ring has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50">
             <TabsContent value="preview">
@@ -85,6 +93,7 @@ export function EmailContentPreview({
                 inert
                 sandbox="allow-same-origin"
                 srcDoc={content.data.html}
+                ref={refitOnWidthChange}
                 onLoad={(event) => fitToContent(event.currentTarget)}
                 className="block w-full border-0"
               />
@@ -106,4 +115,21 @@ export function EmailContentPreview({
 function fitToContent(frame: HTMLIFrameElement) {
   frame.style.height = "0px";
   frame.style.height = `${frame.contentDocument?.documentElement.scrollHeight ?? 0}px`;
+}
+
+// A narrower frame wraps the email onto more lines, so a width change refits the height. Height
+// changes, including the fit's own, are ignored. The width is read on attach rather than from the
+// first observation, which a background tab can deliver only after a resize. Returning to the
+// Preview tab mounts a new frame and observer.
+function refitOnWidthChange(frame: HTMLIFrameElement) {
+  let width = frame.getBoundingClientRect().width;
+  const observer = new ResizeObserver(([entry]) => {
+    if (entry === undefined || entry.contentRect.width === width) {
+      return;
+    }
+    width = entry.contentRect.width;
+    fitToContent(frame);
+  });
+  observer.observe(frame);
+  return () => observer.disconnect();
 }

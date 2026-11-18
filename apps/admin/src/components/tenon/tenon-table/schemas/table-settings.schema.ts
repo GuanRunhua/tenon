@@ -13,3 +13,7 @@ export const tableSettingsCacheSchema = tableSettingsSchema.extend({
   version: z.literal(TABLE_SETTINGS_VERSION),
   savedAt: z.number().nonnegative(),
 });
+// A newer settings version may change any other field, so only its version is read.
+export const newerTableSettingsCacheSchema = z.object({
+  version: z.number().gt(TABLE_SETTINGS_VERSION),
+});

@@ -39,7 +39,7 @@ type DataTableProps<Data extends { id: string }> = {
   // Already checked against the table configuration's contract; undefined inherits.
   loadingDelayMs?: number;
   empty: ReactNode;
-  settings: Pick<ReturnType<typeof useTableSettings>, "value" | "defaults" | "density" | "update">;
+  settings: Pick<ReturnType<typeof useTableSettings>, "value" | "defaults" | "update">;
   onPinCapChange?: (isCapped: boolean) => void;
   focusRef?: Ref<HTMLDivElement>;
   label?: string;
@@ -261,7 +261,7 @@ export function DataTable<Data extends { id: string }>({
         defaults={settings.defaults}
         layoutKey={layoutKey}
         empty={isPaused ? null : empty}
-        density={settings.density}
+        density={settings.value.density}
         fillColumnId={fillColumnId}
         onRowOpen={onRowOpen}
       />
@@ -274,7 +274,7 @@ export function DataTable<Data extends { id: string }>({
       layoutKey,
       empty,
       isPaused,
-      settings.density,
+      settings.value.density,
       fillColumnId,
       onRowOpen,
     ],
@@ -298,7 +298,7 @@ export function DataTable<Data extends { id: string }>({
     >
       <Table
         ref={element}
-        data-density={settings.density}
+        data-density={settings.value.density}
         className="table-fixed border-collapse"
         // Without an unpinned column to take the rest, the table keeps its columns' total width.
         style={{
@@ -337,7 +337,7 @@ export function DataTable<Data extends { id: string }>({
           <SkeletonRows
             columns={visible}
             defaults={settings.defaults}
-            density={settings.density}
+            density={settings.value.density}
             fillColumnId={fillColumnId}
           />
         ) : (

@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
-import { preferencesSchema } from "@tenon/contracts/schemas";
+import { deriveColorCore } from "#/lib/theme/utils/color-core.util.ts";
+import { DEFAULT_BRAND_COLOR, preferencesSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 
 import { getRouter } from "./router.tsx";
@@ -380,10 +381,22 @@ describe("sign-in routing", () => {
   });
 });
 
+it("loads a page restored from the back/forward cache again, with one listener per document", () => {
+  // Node has no page lifecycle; the stub window records the reload a restored page requests.
+  const location = { reload: vi.fn<() => void>() };
+  const page = Object.assign(new EventTarget(), { location });
+  vi.stubGlobal("window", page);
+  getRouter();
+  getRouter();
+  page.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: false }));
+  expect(location.reload).not.toHaveBeenCalled();
+  page.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+  expect(location.reload).toHaveBeenCalledOnce();
+});
+
 it("preserves a pending account's browser theme through revalidation and applies account defaults after setup", async () => {
   const router = createClientRouter("/password-setup");
-  const { APPEARANCE_CACHE_VERSION, DEFAULT_BRAND_COLORS } =
-    await import("#/lib/constants/appearance.constants.ts");
+  const { APPEARANCE_CACHE_VERSION } = await import("#/lib/constants/appearance.constants.ts");
   const { getAppearanceSnapshot, initializePreferences } =
     await import("#/lib/instances/appearance.instance.ts");
   const { setCachedAccount } = await import("#/lib/apis/account/me.api.ts");
@@ -395,7 +408,7 @@ it("preserves a pending account's browser theme through revalidation and applies
             version: APPEARANCE_CACHE_VERSION,
             themeMode: "dark",
             brandColor: "#245fd4",
-            css: DEFAULT_BRAND_COLORS.css,
+            css: deriveColorCore(DEFAULT_BRAND_COLOR).css,
           })
         : null,
     setItem: () => {},

@@ -1,4 +1,4 @@
-import { revalidateLogic } from "@tanstack/react-form";
+import { revalidateLogic, useSelector } from "@tanstack/react-form";
 import { Trans, useTranslation } from "react-i18next";
 
 import { Can } from "#/components/layout/can/can.tsx";
@@ -22,7 +22,8 @@ export function AssignUserRolesDialog(props: TableDialogProps<{ user: User }>) {
   );
 }
 
-// All current roles seed local selection even when their catalog rows are on another page.
+// All current roles seed local selection even when their catalog rows are on another page. Save
+// stays unavailable while the selection holds exactly the current roles, in any order.
 function AssignmentForm({ user, onAcknowledged, returnFocus }: TableDialogProps<{ user: User }>) {
   const { t } = useTranslation(["user", "role", "common"]);
   const mutation = useSetUserRoles();
@@ -42,6 +43,13 @@ function AssignmentForm({ user, onAcknowledged, returnFocus }: TableDialogProps<
       });
     },
   });
+  const isUnchanged = useSelector(form.store, ({ values }) => {
+    const currentRoleIds = new Set(user.roles.map((role) => role.id));
+    return (
+      values.roleIds.length === currentRoleIds.size &&
+      values.roleIds.every((roleId) => currentRoleIds.has(roleId))
+    );
+  });
   return (
     <TenonDialogForm
       className="max-w-160"
@@ -49,6 +57,7 @@ function AssignmentForm({ user, onAcknowledged, returnFocus }: TableDialogProps<
       title={t("user:dialog.assignTitle", { name: user.name })}
       description={t("user:dialog.assignDescription")}
       submitLabel={t("user:actions.setRoles")}
+      submitDisabled={isUnchanged}
       finalFocus={returnFocus}
     >
       <form.Item name="roleIds" label={t("user:fields.roles")}>

@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { TABLE_SETTINGS_TTL } from "../constants/table-settings.constants.ts";
+import {
+  TABLE_SETTINGS_TTL,
+  TABLE_SETTINGS_VERSION,
+} from "../constants/table-settings.constants.ts";
 import {
   getTableSettingsKey,
   readTableSettings,
@@ -59,6 +62,27 @@ it.each([
   ENTRIES.set(key, entry);
   expect(readTableSettings("account", "records")).toBeUndefined();
   expect(ENTRIES.has(key)).toBe(false);
+});
+
+it("leaves an entry from a newer settings version for the newer tab that wrote it", () => {
+  const key = getTableSettingsKey("account", "records");
+  const entry = JSON.stringify({
+    version: TABLE_SETTINGS_VERSION + 1,
+    savedAt: 1,
+    columns: { title: { width: 200 } },
+  });
+  ENTRIES.set(key, entry);
+  expect(readTableSettings("account", "records")).toBeUndefined();
+  sweepTableSettings(TABLE_SETTINGS_TTL + 100);
+  expect(ENTRIES.get(key)).toBe(entry);
+});
+
+it("keeps an entry from a newer settings version when this version saves settings", () => {
+  const key = getTableSettingsKey("account", "records");
+  const entry = JSON.stringify({ version: TABLE_SETTINGS_VERSION + 1, savedAt: 1, columns: {} });
+  ENTRIES.set(key, entry);
+  writeTableSettings("account", "records", { hidden: ["secret"] });
+  expect(ENTRIES.get(key)).toBe(entry);
 });
 
 it("sweeps expired and unparseable entries while retaining fresh and other prefixes", () => {

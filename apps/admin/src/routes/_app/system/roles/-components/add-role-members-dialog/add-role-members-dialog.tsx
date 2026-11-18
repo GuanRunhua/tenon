@@ -1,4 +1,5 @@
 import { revalidateLogic } from "@tanstack/react-form";
+import { getRouteApi } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
@@ -16,11 +17,12 @@ import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
 import { useAddRoleMembers } from "#/lib/apis/role/add-role-members.api.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { userTableConfig } from "#/routes/_app/-instances/user-table-config.instance.ts";
-import { KEYWORD_MAX_LENGTH } from "@tenon/contracts";
+import { getUserOperationRejection, KEYWORD_MAX_LENGTH } from "@tenon/contracts";
 import type { Role, User } from "@tenon/contracts";
-import { USER_STATUS, addRoleMembersInputSchema } from "@tenon/contracts/schemas";
+import { addRoleMembersInputSchema } from "@tenon/contracts/schemas";
 
 // Exclusions filter only this candidate page; server navigation still reaches later eligible users.
+// A candidate is a user whose roles the server would let this actor set.
 // Selections persist across pages, and the bounded list hands the wheel to the body at its ends.
 export function AddRoleMembersDialog({
   role,
@@ -30,6 +32,7 @@ export function AddRoleMembersDialog({
   const pickerId = useId();
   const localize = useLocalizedText();
   const { t } = useTranslation(["role", "common"]);
+  const { me } = getRouteApi("/_app").useRouteContext();
   const [known, setKnown] = useState(() => new Map<string, User>());
   const table = useTableSearch(userTableConfig, { syncToUrl: false });
   const { query } = table;
@@ -54,8 +57,7 @@ export function AddRoleMembersDialog({
   });
   const candidates = (query.data?.items ?? []).filter(
     (user) =>
-      !user.isSuperAdmin &&
-      user.status !== USER_STATUS.DELETED &&
+      getUserOperationRejection(user, me.id, "setRoles") === null &&
       !user.roles.some((summary) => summary.id === role.id),
   );
   const pagination = query.data?.pagination;

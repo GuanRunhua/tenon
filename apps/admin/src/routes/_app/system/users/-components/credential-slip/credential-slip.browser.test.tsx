@@ -32,6 +32,18 @@ it("shows the password in groups of four with a local show/hide toggle in both l
   await expect.element(page.getByRole("button", { name: "隐藏密码", exact: true })).toBeVisible();
 });
 
+it("groups the password by grapheme, keeping joined emoji and flags whole", async () => {
+  const i18n = createI18n();
+  await i18n.loadNamespaces("user");
+  await render(
+    <I18nextProvider i18n={i18n}>
+      <CredentialSlip email="new@example.test" password="ab👨‍👩‍👧🇦🇺cdefg" />
+    </I18nextProvider>,
+  );
+  const password = page.getByRole("definition").last();
+  await expect.poll(() => password.element().textContent).toBe("ab👨‍👩‍👧🇦🇺 cdef g");
+});
+
 it("focuses the labelled copy action and opens a selected manual copy above the actions when the clipboard fails", async () => {
   const writeText = vi.spyOn(navigator.clipboard, "writeText");
   const i18n = createI18n();

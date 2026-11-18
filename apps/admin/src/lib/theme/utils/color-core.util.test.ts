@@ -7,7 +7,7 @@ import { TENON_THEME_PRESETS } from "#/lib/theme/constants/theme-profile.constan
 import { deriveConfigColors, resolveTenonConfig } from "#/lib/utils/tenon-config.util.ts";
 import { preferencesSchema } from "@tenon/contracts/schemas";
 
-import { deriveBrandColors } from "./brand-color.util.ts";
+import { deriveColorCore } from "./color-core.util.ts";
 
 // Independent matrix evaluation tests the serialized CSS, not internal solver state.
 function readColor(css: string) {
@@ -89,7 +89,7 @@ it("keeps every serialized brand pair in gamut and passes all four contrast grou
     "#808080",
     ...randomColors,
   ]) {
-    const colors = deriveBrandColors(hex);
+    const colors = deriveColorCore(hex);
     for (const mode of ["light", "dark"] as const) {
       const brand = readColor(colors.css[mode]);
       const foreground = readColor(
@@ -126,7 +126,7 @@ it("keeps the solver surfaces and default fallback in step with the actual style
       expect(sheet).toContain(`--tn-${name}-${mode}: ${css};`);
     }
   }
-  const colors = deriveBrandColors("#245fd4");
+  const colors = deriveColorCore("#245fd4");
   const expected = {
     "tn-brand-solid-light": colors.css.light,
     "tn-brand-on-solid-light": colors.css.lightForeground,
@@ -167,7 +167,7 @@ it("keeps all four contrast groups above 4.5 after final 8-bit rasterization", (
   ];
   expect(colors).toHaveLength(3012);
   for (const hex of colors) {
-    const derived = deriveBrandColors(hex);
+    const derived = deriveColorCore(hex);
     for (const mode of ["light", "dark"] as const) {
       const brand = readColor(derived.css[mode]);
       const rasterBrand = quantizeColor(brand);

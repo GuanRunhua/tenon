@@ -3,9 +3,9 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import {
   APPEARANCE_CACHE_VERSION,
   DEFAULT_APPEARANCE,
-  DEFAULT_BRAND_COLORS,
 } from "#/lib/constants/appearance.constants.ts";
-import { preferencesSchema } from "@tenon/contracts/schemas";
+import { deriveColorCore } from "#/lib/theme/utils/color-core.util.ts";
+import { DEFAULT_BRAND_COLOR, preferencesSchema } from "@tenon/contracts/schemas";
 
 // Each browser/module lifetime gets its own real store; only platform capabilities are fixtures.
 async function createBrowserStore(cache: unknown = null, isDark = false, denied = false) {
@@ -64,7 +64,7 @@ it("keeps server reads immutable and initializes browser memory before any accou
     version: APPEARANCE_CACHE_VERSION,
     themeMode: "dark",
     brandColor: "#245fd4",
-    css: DEFAULT_BRAND_COLORS.css,
+    css: deriveColorCore(DEFAULT_BRAND_COLOR).css,
   });
   store.initializePreferences();
   expect(store.getAppearanceSnapshot().isDark).toBe(true);
@@ -122,7 +122,7 @@ it("uses light/default fallback under storage/media denial and keeps cache conte
   expect(store.getAppearanceSnapshot().isDark).toBe(false);
   const cached = JSON.parse(writes.mock.calls.at(-1)?.[1] ?? "null");
   expect(Object.keys(cached).sort()).toStrictEqual(["brandColor", "css", "themeMode", "version"]);
-  expect(cached.css).toStrictEqual(DEFAULT_BRAND_COLORS.css);
+  expect(cached.css).toStrictEqual(deriveColorCore(DEFAULT_BRAND_COLOR).css);
 });
 
 it("starts and stops system-mode observation without a listener under media denial", async () => {

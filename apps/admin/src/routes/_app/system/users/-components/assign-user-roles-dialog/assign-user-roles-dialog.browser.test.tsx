@@ -207,6 +207,8 @@ it("lands a rejected assignment on the labelled picker and acknowledges nothing"
     user: { ...USER, roles: USER.roles.slice() },
     onAcknowledged: acknowledge,
   });
+  // An unchanged selection cannot be saved, so the rejected save sends a changed one.
+  await userEvent.click(button("Clear selection"));
   await userEvent.click(button("Assign roles"));
   await expect.poll(() => document.body.textContent).toContain("Check this field.");
   // Native field/label association is asserted alongside the picker's accessible group.
@@ -219,6 +221,54 @@ it("lands a rejected assignment on the labelled picker and acknowledges nothing"
   await expect.poll(() => document.activeElement).toBe(group);
   expect(acknowledge).not.toHaveBeenCalled();
   expect(page.getByRole("dialog").query()).not.toBeNull();
+});
+it("keeps Assign roles unavailable until the selection differs from the current roles, in any order", async () => {
+  actor.isSuperAdmin = true;
+  await renderDialog();
+  const catalog = ["first", "second"].map((key, index) => ({
+    id: `019a17e4-3c4b-7000-8000-00000000001${index + 1}`,
+    key,
+    name: { en: `${key} role` },
+    status: "active",
+    permissions: [],
+    memberCount: 0,
+    createdAt: "2026-10-01T00:00:00Z",
+    version: 0,
+  }));
+  const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+    Response.json({
+      json: {
+        items: catalog,
+        pagination: {
+          page: 1,
+          pageSize: 20,
+          total: catalog.length,
+          pageCount: 1,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      },
+    }),
+  );
+  void openAssignDialog({
+    user: { ...USER, roles: catalog.map(({ id, key, name }) => ({ id, key, name })) },
+  });
+  const firstRole = page.getByRole("checkbox", { name: /first/ });
+  await expect.element(firstRole).toBeChecked();
+  await expect.element(button("Assign roles")).toHaveAttribute("aria-disabled", "true");
+  await userEvent.click(firstRole);
+  await expect.element(button("Assign roles")).not.toHaveAttribute("aria-disabled", "true");
+  // Adding the first role back puts it last; the same roles in another order are no change.
+  await userEvent.click(firstRole);
+  await expect.element(firstRole).toBeChecked();
+  await expect.element(button("Assign roles")).toHaveAttribute("aria-disabled", "true");
+  await userEvent.click(button("Assign roles"), { force: true });
+  // A refused press changes nothing to wait for; a real input round trip lets a write that it
+  // started reach fetch through the RPC link before the count.
+  await userEvent.hover(firstRole);
+  expect(
+    fetch.mock.calls.filter(([url]) => requestPath(url).endsWith("user/setRoles")),
+  ).toHaveLength(0);
 });
 it("resend cancellation makes no request and unavailable delivery stays retryable until acknowledged", async () => {
   await renderDialog();

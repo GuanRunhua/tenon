@@ -73,6 +73,7 @@ const chineseInput = page.getByRole("textbox", {
 });
 const button = (name: string) => page.getByRole("button", { name, exact: true });
 const basics = page.getByRole("button", { name: "Role details", exact: true });
+const createUsers = page.getByRole("checkbox", { name: "Create users", exact: true });
 function invalidInputs() {
   return page
     .getByRole("textbox", { includeHidden: true })
@@ -325,14 +326,51 @@ it.each([
   await userEvent.fill(chineseInput, "临时中文");
   await userEvent.fill(englishInput, english);
   await userEvent.fill(chineseInput, chinese);
+  // A changed permission set keeps Save available when the names alone match the role.
+  await userEvent.click(createUsers);
   await userEvent.click(button("Save role"));
   await expect.poll(() => acknowledge).toHaveBeenCalledOnce();
   expect(wire).toStrictEqual({
     roleId: ROLE_ID,
     name: patch,
-    permissions: ["user.read"],
+    permissions: ["user.read", "user.create"],
     version: 3,
   });
+});
+
+it("keeps an edit's Save unavailable until a trimmed name or the permission set changes", async () => {
+  await renderDialog();
+  const request = vi.spyOn(globalThis, "fetch");
+  // The stored set is out of catalog order, which the editor's own changes keep.
+  void openRoleDialog({
+    role: { ...editedRole({ en: "Editors" }), permissions: ["role.read", "user.read"] },
+    onViewDeleted() {},
+  });
+  await expect.element(page.getByRole("dialog")).toBeVisible();
+  const save = button("Save role");
+  await expect.element(save).toHaveAttribute("aria-disabled", "true");
+  await userEvent.click(basics);
+  // Surrounding spaces and a blank Chinese name in place of an absent one are not changes.
+  await userEvent.fill(englishInput, " Editors ");
+  await userEvent.fill(chineseInput, " ");
+  await expect.element(save).toHaveAttribute("aria-disabled", "true");
+  await userEvent.fill(englishInput, "Reviewers");
+  await expect.element(save).not.toHaveAttribute("aria-disabled", "true");
+  await userEvent.fill(englishInput, "Editors");
+  await expect.element(save).toHaveAttribute("aria-disabled", "true");
+  const readRoles = page.getByRole("checkbox", { name: "Read roles", exact: true });
+  await userEvent.click(page.getByRole("button", { name: /^Roles/ }));
+  await userEvent.click(readRoles);
+  await expect.element(save).not.toHaveAttribute("aria-disabled", "true");
+  // Adding the first permission back returns the same set in catalog order.
+  await userEvent.click(readRoles);
+  await expect.element(readRoles).toBeChecked();
+  await expect.element(save).toHaveAttribute("aria-disabled", "true");
+  await userEvent.click(save, { force: true });
+  // A refused press changes nothing to wait for; a real input round trip lets a write that it
+  // started reach fetch through the RPC link before the count.
+  await userEvent.hover(englishInput);
+  expect(request).not.toHaveBeenCalled();
 });
 
 it("normalizes bilingual creation and rejects clearing English", async () => {
@@ -398,6 +436,8 @@ it("binds nested BAD_REQUEST to collapsed actual-value controls and permanently 
   });
   await expect.element(page.getByRole("dialog")).toBeVisible();
   await expect.element(basics).toHaveAttribute("aria-expanded", "false");
+  // A permission change makes the draft savable while the basics stay collapsed.
+  await userEvent.click(createUsers);
   await userEvent.click(button("Save role"));
   await expect.poll(() => invalidInputs()).toHaveLength(2);
   await expect.element(basics).toHaveAttribute("aria-expanded", "true");

@@ -110,7 +110,7 @@ it("writes a complete value once and preserves temporarily absent preferences", 
   expect(write).toHaveBeenCalledExactlyOnceWith("tenon.table:account:draft", expect.any(String));
   write.mockClear();
   result().update(draft);
-  await expect.poll(() => result().density).toBe("comfortable");
+  await expect.poll(() => result().value.density).toBe("comfortable");
   expect(onChange).toHaveBeenCalledOnce();
   expect(write).toHaveBeenCalledOnce();
   expect(result().raw).toStrictEqual({
@@ -140,12 +140,12 @@ it("recovers a returning column's manual width after a write while it was absent
     COLUMNS.filter((column) => column.id === "actions"),
   );
   absent.result().update({ ...absent.result().value, density: "compact" });
-  await expect.poll(() => absent.result().density).toBe("compact");
+  await expect.poll(() => absent.result().value.density).toBe("compact");
   expect(absent.result().raw?.sizes?.id).toBe(300);
   await absent.unmount();
   const { result: returned } = await renderSettings({ persistenceKey: "legacy" });
   expect(returned().value.sizes.id).toBe(300);
-  expect(returned().density).toBe("compact");
+  expect(returned().value.density).toBe("compact");
 });
 
 it("retains absent widths through edits, storage and a complete Reset", async () => {
@@ -163,20 +163,20 @@ it("retains absent widths through edits, storage and a complete Reset", async ()
   result().update({ ...result().value, hidden: ["id"] });
   await expect.poll(() => result().value.hidden).toStrictEqual(["id"]);
   result().update({ ...result().value, density: "compact" });
-  await expect.poll(() => result().density).toBe("compact");
+  await expect.poll(() => result().value.density).toBe("compact");
   await first.unmount();
   const { result: reopened } = await renderSettings({ persistenceKey: "sizes" });
   expect(reopened().value.sizes.id).toBe(240);
   reopened().update(reconcileTableSettings(reopened().defaults, null));
-  await expect.poll(() => reopened().density).toBe("standard");
+  await expect.poll(() => reopened().value.density).toBe("standard");
   expect(reopened().raw?.sizes).toStrictEqual({ "temporarily-absent": 150, id: 200, actions: 200 });
 });
 
 it("writes density and complete defaults through each existing preference owner", async () => {
   const memory = await renderSettings();
-  expect(memory.result().density).toBe("standard");
+  expect(memory.result().value.density).toBe("standard");
   memory.result().update({ ...memory.result().value, density: "compact" });
-  await expect.poll(() => memory.result().density).toBe("compact");
+  await expect.poll(() => memory.result().value.density).toBe("compact");
   expect(localStorage.length).toBe(0);
   await memory.unmount();
   const onStoredChange = vi.fn<(next: TenonTableSettings | null) => void>();
@@ -184,7 +184,7 @@ it("writes density and complete defaults through each existing preference owner"
   stored.result().update({ ...stored.result().value, hidden: ["id"] });
   await expect.poll(() => stored.result().value.hidden).toStrictEqual(["id"]);
   stored.result().update({ ...stored.result().value, density: "comfortable" });
-  await expect.poll(() => stored.result().density).toBe("comfortable");
+  await expect.poll(() => stored.result().value.density).toBe("comfortable");
   expect(stored.result().value.hidden).toStrictEqual(["id"]);
   expect(onStoredChange).toHaveBeenLastCalledWith(
     expect.objectContaining({ density: "comfortable", hidden: ["id"] }),
@@ -192,9 +192,9 @@ it("writes density and complete defaults through each existing preference owner"
   expect(localStorage.getItem("tenon.table:account:density")).toContain('"density":"comfortable"');
   await stored.unmount();
   const reopened = await renderSettings({ persistenceKey: "density" });
-  expect(reopened.result().density).toBe("comfortable");
+  expect(reopened.result().value.density).toBe("comfortable");
   reopened.result().update(reconcileTableSettings(reopened.result().defaults, null));
-  await expect.poll(() => reopened.result().density).toBe("standard");
+  await expect.poll(() => reopened.result().value.density).toBe("standard");
   expect(reopened.result().value.hidden).toStrictEqual([]);
   await reopened.unmount();
   const read = vi.spyOn(Storage.prototype, "getItem");
@@ -205,7 +205,7 @@ it("writes density and complete defaults through each existing preference owner"
     onChange: onControlledChange,
   });
   controlled().update({ ...controlled().value, density: "compact" });
-  await expect.poll(() => controlled().density).toBe("compact");
+  await expect.poll(() => controlled().value.density).toBe("compact");
   expect(onControlledChange).toHaveBeenLastCalledWith(
     expect.objectContaining({
       order: ["actions", "id"],
@@ -213,7 +213,7 @@ it("writes density and complete defaults through each existing preference owner"
     }),
   );
   controlled().update(reconcileTableSettings(controlled().defaults, null));
-  await expect.poll(() => controlled().density).toBe("standard");
+  await expect.poll(() => controlled().value.density).toBe("standard");
   expect(controlled().value.order).toStrictEqual(["id", "actions"]);
   expect(read).not.toHaveBeenCalled();
   expect(write).not.toHaveBeenCalled();

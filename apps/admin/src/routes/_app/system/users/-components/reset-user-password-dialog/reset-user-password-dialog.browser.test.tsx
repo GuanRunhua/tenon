@@ -278,6 +278,48 @@ it.each([true, false])(
   },
 );
 
+it("drops the email option when email delivery is unavailable and resets without it", async () => {
+  const answerReset = vi
+    .fn<() => Response>()
+    .mockReturnValueOnce(
+      Response.json(
+        {
+          json: {
+            defined: true,
+            code: "SETUP_EMAIL_UNAVAILABLE",
+            message: TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE.message,
+            data: { tenon: TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE },
+          },
+        },
+        { status: 409 },
+      ),
+    )
+    .mockImplementation(() => Response.json({ json: { userId: USER.id } }));
+  const { request } = await renderPage(answerReset);
+  void openResetDialog({ user: USER });
+  await expect.element(page.getByRole("dialog")).toBeVisible();
+  await userEvent.fill(passwordInput, "AbcD2345EfgH6789");
+  const emailOption = page.getByRole("checkbox", { name: /^Send a password reset email/ });
+  await userEvent.click(emailOption);
+  await userEvent.click(button("Reset sign-in methods"));
+  await expect
+    .element(page.getByRole("dialog"))
+    .toMatchTextContent("Email delivery is unavailable.");
+  await expect.element(emailOption).not.toBeInTheDocument();
+  await userEvent.click(button("Reset sign-in methods"));
+  await expect
+    .element(page.getByRole("heading", { level: 2 }))
+    .toMatchTextContent("Sign-in methods reset");
+  // Each reset request names whether it asks for the email.
+  const emailRequests = request.mock.calls
+    .filter(([url]) => url === RESET_PATH)
+    .map(([, init]) => {
+      const body = init?.body;
+      return JSON.parse(typeof body === "string" ? body : "null").json.sendPasswordResetEmail;
+    });
+  expect(emailRequests).toStrictEqual([true, false]);
+});
+
 it("keeps the reset credential and reports a failed requested email in both languages", async () => {
   const answer = Promise.withResolvers<Response>();
   const { i18n } = await renderPage(() => answer.promise);

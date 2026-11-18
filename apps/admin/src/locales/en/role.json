@@ -45,7 +45,6 @@
     "searchRoles": "Search roles…",
     "searchUsers": "Search name or email…",
     "removeSelection": "Remove {{name}}",
-    "selectionLimit": "Select up to 100 items.",
     "viewRestore": "View deleted roles and restore"
   },
   "dialog": {

@@ -439,7 +439,6 @@ export function TableView<
       settings={{
         value: columnSettings.value,
         defaults: columnSettings.defaults,
-        density: columnSettings.density,
         update: columnSettings.update,
       }}
       onPinCapChange={setIsPinCapped}

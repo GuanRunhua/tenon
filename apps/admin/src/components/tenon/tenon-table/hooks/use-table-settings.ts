@@ -56,6 +56,5 @@ export function useTableSettings<Row extends RowData, Value extends CellData>(
     value,
     raw,
     update,
-    density: raw?.density ?? "standard",
   };
 }

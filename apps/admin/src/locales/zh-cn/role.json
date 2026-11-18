@@ -45,7 +45,6 @@
     "searchRoles": "搜索角色…",
     "searchUsers": "搜索姓名或邮箱…",
     "removeSelection": "移除 {{name}}",
-    "selectionLimit": "最多选择 100 项。",
     "viewRestore": "查看已删除角色并恢复"
   },
   "dialog": {

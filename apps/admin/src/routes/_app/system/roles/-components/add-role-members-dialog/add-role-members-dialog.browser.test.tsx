@@ -78,7 +78,7 @@ async function renderDialog() {
     getParentRoute: () => rootRoute,
     id: "_app",
     beforeLoad: () => ({
-      me: { isSuperAdmin: true },
+      me: { id: "019a17e4-3c4b-7000-8000-000000000001", isSuperAdmin: true },
       ability: defineAbilityFor(["role.read", "user.read"]),
     }),
     component: () => <DialogProvider>{null}</DialogProvider>,

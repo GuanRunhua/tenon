@@ -1,6 +1,6 @@
 import { Collapsible } from "@base-ui/react/collapsible";
 import { RiArrowDownSLine } from "@remixicon/react";
-import { revalidateLogic } from "@tanstack/react-form";
+import { revalidateLogic, useSelector } from "@tanstack/react-form";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -140,6 +140,20 @@ export function RoleFormDialog({
       }
     },
   });
+  // An edit whose trimmed names and permission set match the role has nothing to save. Raw values
+  // are compared, since the schema throws on an invalid draft; absent and blank Chinese match.
+  const isUnchanged = useSelector(form.store, ({ values }) => {
+    if (role === undefined) {
+      return false;
+    }
+    const currentPermissions = new Set(role.permissions);
+    return (
+      values.name.en.trim() === role.name.en.trim() &&
+      values.name["zh-CN"].trim() === (role.name["zh-CN"] ?? "").trim() &&
+      values.permissions.length === currentPermissions.size &&
+      values.permissions.every((permission) => currentPermissions.has(permission))
+    );
+  });
   // The reset leaves no draft for the close to ask about, so the link closes without a prompt.
   async function viewDeleted(target: DeletedRole, requestClose: () => Promise<boolean>) {
     form.reset();
@@ -160,6 +174,7 @@ export function RoleFormDialog({
           : t("dialog.createDescription")
       }
       submitLabel={t("dialog.save")}
+      submitDisabled={isUnchanged}
       finalFocus={returnFocus}
       renderActions={({ cancel, submit, requestClose, pending }) => (
         <>

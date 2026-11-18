@@ -6,7 +6,7 @@ import type { GetEmailTemplateContentInput } from "@tenon/contracts";
 import { getEmailTemplateContentOutputSchema } from "@tenon/contracts";
 
 // A version's content never changes once its hash names it, so a read stays fresh for the session.
-export function getEmailTemplateContentQueryOptions(input: GetEmailTemplateContentInput) {
+function getEmailTemplateContentQueryOptions(input: GetEmailTemplateContentInput) {
   const original = orpcQuery.email.getTemplateContent.queryOptions({ input });
   return queryOptions({
     ...original,

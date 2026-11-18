@@ -1,5 +1,6 @@
-import { revalidateLogic, useSelector } from "@tanstack/react-form";
+import { revalidateLogic } from "@tanstack/react-form";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
@@ -18,17 +19,20 @@ const appRoute = getRouteApi("/_app");
 
 // A super administrator's test email to any address, by default their own, in the interface
 // language. Success closes with a toast that does not wait for delivery; a failure stays here with
-// a way to the delivery log, which shows the provider's error code.
+// a way to the delivery log, which shows the provider's error code. That link searches the
+// recipient the failed send named, even after the field changes.
 export function TestEmailDialog({ provider }: TestEmailDialogProps) {
   const { t, i18n } = useTranslation(["email", "common"]);
   const email = appRoute.useRouteContext({ select: (context) => context.me.email });
   const navigate = useNavigate();
   const send = useSendTestEmail();
+  const [attemptedRecipient, setAttemptedRecipient] = useState(email);
   const form = useTenonDialogForm({
     defaultValues: { recipient: email, locale: localeSchema.parse(i18n.language) },
     validationLogic: revalidateLogic(),
     validators: { onDynamic: sendTestEmailInputSchema },
     onSubmit: async ({ value, idempotencyKey }) => {
+      setAttemptedRecipient(value.recipient);
       await send.mutateAsync(value, idempotencyKey);
       const id = toast.add({
         type: "success",
@@ -52,7 +56,6 @@ export function TestEmailDialog({ provider }: TestEmailDialogProps) {
       });
     },
   });
-  const recipient = useSelector(form.store, (state) => state.values.recipient);
   return (
     <TenonDialogForm
       form={form}
@@ -67,7 +70,7 @@ export function TestEmailDialog({ provider }: TestEmailDialogProps) {
               variant="link"
               nativeButton={false}
               className="order-last w-full sm:order-0 sm:mr-auto sm:w-auto"
-              render={<Link to="/system/logs/email-delivery" search={{ q: recipient }} />}
+              render={<Link to="/system/logs/email-delivery" search={{ q: attemptedRecipient }} />}
             >
               {t("templatePages.testEmail.viewInLog")}
             </Button>

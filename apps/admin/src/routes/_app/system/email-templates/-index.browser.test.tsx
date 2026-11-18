@@ -247,6 +247,14 @@ it("keeps a failed send in the dialog with its reason and a link to the delivery
     .element(link)
     .toHaveAttribute("href", "/system/logs/email-delivery?q=admin%40example.test");
   expect(sends).toHaveLength(1);
+  // The link keeps searching the failed send's recipient once the field names another.
+  const recipient = dialog.getByRole("textbox", { name: "Recipient" });
+  await userEvent.fill(recipient, "other@example.test");
+  await expect.element(recipient).toHaveValue("other@example.test");
+  await userEvent.hover(link);
+  await expect
+    .element(link)
+    .toHaveAttribute("href", "/system/logs/email-delivery?q=admin%40example.test");
 });
 
 it("sends once when Send is pressed twice", async () => {

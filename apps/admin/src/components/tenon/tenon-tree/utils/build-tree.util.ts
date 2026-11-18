@@ -49,9 +49,12 @@ export function buildTree<Row extends object>(
     const parentId = findParentId(id);
     if (parentId === undefined || closesCycle(id)) {
       rootIds.push(id);
-    } else {
-      childIds.set(parentId, [...(childIds.get(parentId) ?? []), id]);
+      continue;
     }
+    // Each parent keeps one array of child IDs, appended in row order.
+    const siblingIds = childIds.get(parentId) ?? [];
+    siblingIds.push(id);
+    childIds.set(parentId, siblingIds);
   }
   const buildNode = (id: string): TreeRow<Row>[] => {
     const row = rowsById.get(id);

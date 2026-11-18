@@ -6,7 +6,7 @@ import type { GetEmailTemplateInput } from "@tenon/contracts";
 import { getEmailTemplateOutputSchema } from "@tenon/contracts";
 
 // One template with its versions and their send counts, validated before it reaches the cache.
-export function getEmailTemplateQueryOptions(input: GetEmailTemplateInput) {
+function getEmailTemplateQueryOptions(input: GetEmailTemplateInput) {
   const original = orpcQuery.email.getTemplate.queryOptions({ input });
   return queryOptions({
     ...original,

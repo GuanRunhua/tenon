@@ -20,9 +20,22 @@ import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { routeTree } from "./route-tree.gen.ts";
 
+// Admin never shows a page restored from the back/forward cache: one restored after a session ended
+// would show that session's data. The signed-out document no longer holds the account, so no cache
+// check can tell, and every restored page loads again.
+function reloadRestoredPage(event: PageTransitionEvent) {
+  if (event.persisted) {
+    window.location.reload();
+  }
+}
+
 // Router-local caches and recovery state keep independent browser roots isolated.
 export function getRouter() {
   initializePreferences();
+  // The same function registers once per document, however many routers it creates.
+  if (typeof window !== "undefined") {
+    window.addEventListener("pageshow", reloadRestoredPage);
+  }
   let sessionRecovery: Promise<void> | undefined;
   // Queries that failed while one recovery verifies the session; a live session refetches them.
   let failedQueryKeys: QueryKey[] = [];

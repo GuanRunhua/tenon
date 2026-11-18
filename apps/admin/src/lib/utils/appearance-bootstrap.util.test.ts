@@ -2,12 +2,10 @@ import { runInNewContext } from "node:vm";
 
 import { expect, it } from "vite-plus/test";
 
-import {
-  APPEARANCE_CACHE_VERSION,
-  DEFAULT_BRAND_COLORS,
-} from "#/lib/constants/appearance.constants.ts";
-import { appearanceCacheSchema } from "#/lib/schemas/appearance-cache.schema.ts";
-import { deriveBrandColors } from "#/lib/theme/utils/brand-color.util.ts";
+import { APPEARANCE_CACHE_VERSION } from "#/lib/constants/appearance.constants.ts";
+import { readAppearanceCache } from "#/lib/schemas/appearance-cache.schema.ts";
+import { deriveColorCore } from "#/lib/theme/utils/color-core.util.ts";
+import { DEFAULT_BRAND_COLOR } from "@tenon/contracts/schemas";
 
 import { createAppearanceBootstrapScript } from "./appearance-bootstrap.util.ts";
 
@@ -44,14 +42,14 @@ function runBootstrap(cache: unknown, isSystemDark: boolean, isStorageBlocked = 
 }
 
 it("applies validated nondefault colours and the chosen mode before hydration", () => {
-  const colors = deriveBrandColors("#ce2854");
+  const colors = deriveColorCore("#ce2854");
   const cache = {
     version: APPEARANCE_CACHE_VERSION,
     themeMode: "dark",
     brandColor: "#ce2854",
     css: colors.css,
   };
-  expect(appearanceCacheSchema.safeParse(cache).success).toBe(true);
+  expect(readAppearanceCache(cache, APPEARANCE_CACHE_VERSION, deriveColorCore)).toBeDefined();
   const result = runBootstrap(cache, false);
   expect(result.classes.has("dark")).toBe(true);
   expect(result.style.colorScheme).toBe("dark");
@@ -73,7 +71,7 @@ it("rejects invalid caches consistently and still applies default system dark wh
     version: APPEARANCE_CACHE_VERSION,
     themeMode: "light",
     brandColor: "#245fd4",
-    css: DEFAULT_BRAND_COLORS.css,
+    css: deriveColorCore(DEFAULT_BRAND_COLOR).css,
   };
   const invalid = [
     null,
@@ -90,10 +88,12 @@ it("rejects invalid caches consistently and still applies default system dark wh
   ];
   expect(invalid).toHaveLength(11);
   for (const cache of invalid) {
-    expect(appearanceCacheSchema.safeParse(cache).success).toBe(false);
+    expect(readAppearanceCache(cache, APPEARANCE_CACHE_VERSION, deriveColorCore)).toBeUndefined();
     const result = runBootstrap(cache, true);
     expect(result.classes.has("dark")).toBe(true);
-    expect(result.properties.get("--tn-brand-solid-light")).toBe(DEFAULT_BRAND_COLORS.css.light);
+    expect(result.properties.get("--tn-brand-solid-light")).toBe(
+      deriveColorCore(DEFAULT_BRAND_COLOR).css.light,
+    );
   }
   expect(runBootstrap(valid, true, true).classes.has("dark")).toBe(true);
   expect(runBootstrap(null, false).style.colorScheme).toBe("light");
@@ -109,15 +109,15 @@ it("migrates validv2 originals while ignoring obsolete CSS and rejects forgedv3 
   const result = runBootstrap(legacy, true);
   expect(result.classes.has("dark")).toBe(false);
   expect(result.properties.get("--tn-brand-solid-light")).toBe(
-    deriveBrandColors("#171717").css.light,
+    deriveColorCore("#171717").css.light,
   );
   const forged = {
     version: APPEARANCE_CACHE_VERSION,
     themeMode: "light",
     brandColor: "#171717",
-    css: DEFAULT_BRAND_COLORS.css,
+    css: deriveColorCore(DEFAULT_BRAND_COLOR).css,
   };
-  expect(appearanceCacheSchema.safeParse(forged).success).toBe(false);
+  expect(readAppearanceCache(forged, APPEARANCE_CACHE_VERSION, deriveColorCore)).toBeUndefined();
   expect(runBootstrap(forged, true).classes.has("dark")).toBe(true);
 });
 
@@ -134,7 +134,7 @@ it("accepts a v3 cache entry written before the solver derived role slots", () =
       darkForeground: "oklch(0.20000000 0.04000000 262.045273)",
     },
   };
-  expect(appearanceCacheSchema.safeParse(cached).success).toBe(true);
+  expect(readAppearanceCache(cached, APPEARANCE_CACHE_VERSION, deriveColorCore)).toBeDefined();
   const result = runBootstrap(cached, false);
   expect(result.classes.has("dark")).toBe(true);
   expect(result.properties.get("--tn-brand-solid-dark")).toBe(cached.css.dark);

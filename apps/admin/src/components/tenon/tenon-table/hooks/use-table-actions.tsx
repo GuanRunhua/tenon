@@ -263,4 +263,3 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
   useEffect(() => owner.updateQuery(query), [owner, query]);
   return owner.actions;
 }
-export type TableActions = ReturnType<typeof useTableActions>;
