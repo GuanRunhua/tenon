@@ -157,7 +157,7 @@ The approved identity uses five geometric SVG paths, a separate pixel-aligned op
 - Generous frame radius with a soft guest-shell shadow on a neutral canvas; dark mode uses neutral dark shadows.
 - Signed in: light or dark panels floating on a grey canvas, each with a single soft shadow.
 - 14px body and 24px titles. Signed-in controls default to 32px and the guest form's to 40px; coarse pointers get targets of at least 44px ([Control heights](#control-heights)).
-- Typeface follows the language: Geist for Latin, PingFang SC / Microsoft YaHei / Noto Sans SC for Simplified Chinese.
+- Typeface follows the language: the preset's Latin font, or the account's chosen Geist, Manrope or Figtree, for Latin; PingFang SC / Microsoft YaHei / Noto Sans SC for Simplified Chinese.
 
 ## Colors
 
@@ -208,7 +208,7 @@ The finite catalogue is [TENON_THEME_PRESETS](src/lib/theme/constants/theme-prof
 
 ## Typography
 
-**Families:** Original and Baseline use Geist Variable; Native Desk uses Mona Sans and Enterprise Grid IBM Plex Sans 400/500/600, both for Latin text; these four additional Latin binaries total 334,072 bytes. Every theme falls back to PingFang SC, Microsoft YaHei, Noto Sans SC and sans-serif for Chinese. **Headings:** the same stack (`--font-heading` aliases `--font-sans`). [Appearance](../../docs/admin/appearance.md) owns font loading and the root size.
+**Families:** Original and Baseline use Geist Variable; Native Desk uses Mona Sans and Enterprise Grid IBM Plex Sans 400/500/600, both for Latin text; these four additional Latin binaries total 334,072 bytes. Each account may instead choose Geist, Manrope (three Latin, Latin Extended and Vietnamese subsets, 48,476 bytes) or Figtree (27,676 bytes, no Vietnamese letters, which use the system font) under any theme; Follow preset, the default, keeps the theme's family. Every theme falls back to PingFang SC, Microsoft YaHei, Noto Sans SC and sans-serif for Chinese. **Headings:** the same stack (`--font-heading` aliases `--font-sans`). [Appearance](../../docs/admin/appearance.md) owns font loading and the root size.
 
 **Character:** each finite theme has one English family and heading recipe over the platform's CJK fallback. Sizes are rem-based and are given here at the default 16px root. Profile heading sizes, line heights and Latin tracking are code-owned; Chinese-locale headings and any Han or mixed business title use neutral tracking, also under an English interface.
 
@@ -237,7 +237,7 @@ Exceptions, each kept on purpose: input text below 768px has an absolute 16px fl
 
 ### Named Rules
 
-**The Baseline Weight Rule.** Original hierarchy uses size and 400/500/600 weights; optional themes use their finite acquired-face weight/role recipes. No display-font picker or arbitrary typography override is added.
+**The Baseline Weight Rule.** Original hierarchy uses size and 400/500/600 weights; optional themes use their finite acquired-face weight/role recipes. The personal Font choice offers only Follow preset, Geist, Manrope and Figtree; no display-font picker or arbitrary typography override is added.
 
 ## Layout
 

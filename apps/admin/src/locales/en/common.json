@@ -637,6 +637,8 @@
     "form": "Form",
     "general": "General",
     "presets": "Presets",
+    "font": "Font",
+    "fontFollowPreset": "Follow preset",
     "fontSize": "Text size",
     "fontSizeNote": "Auto follows your browser text size.",
     "radius": "Corner radius",

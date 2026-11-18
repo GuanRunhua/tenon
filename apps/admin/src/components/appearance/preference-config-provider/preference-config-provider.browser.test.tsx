@@ -2,14 +2,19 @@ import { useEffect } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vite-plus/test";
+import { render } from "vitest-browser-react";
 
 import {
   APPEARANCE_CACHE_KEY,
   APPEARANCE_CACHE_VERSION,
 } from "#/lib/constants/appearance.constants.ts";
-import { initializePreferences } from "#/lib/instances/appearance.instance.ts";
+import {
+  applyAccountAppearance,
+  initializePreferences,
+} from "#/lib/instances/appearance.instance.ts";
 import { deriveColorCore } from "#/lib/theme/utils/color-core.util.ts";
 import { createAppearanceBootstrapScript } from "#/lib/utils/appearance-bootstrap.util.ts";
+import { preferencesSchema } from "@tenon/contracts/schemas";
 
 import { PreferenceConfigProvider } from "./preference-config-provider.tsx";
 
@@ -86,4 +91,38 @@ it("keeps valid prepaint dark/primary through the first controlled hydration com
   );
   root.unmount();
   container.remove();
+});
+
+it("writes the chosen font's family under any preset and the preset's own family for null", async () => {
+  const id = crypto.randomUUID();
+  const cases = [
+    { themePreset: "tenon-original", font: "manrope", family: '"Manrope Variable"' },
+    { themePreset: "enterprise-grid", font: null, family: '"IBM Plex Sans"' },
+    { themePreset: "native-desk", font: null, family: '"Mona Sans VF"' },
+    { themePreset: "native-desk", font: "geist", family: '"Geist Variable"' },
+    { themePreset: "enterprise-grid", font: "figtree", family: '"Figtree Variable"' },
+  ] as const;
+  expect(cases).toHaveLength(5);
+  applyAccountAppearance({
+    id,
+    isPasswordSetupRequired: false,
+    preferences: preferencesSchema.parse({}),
+  });
+  const screen = await render(
+    <PreferenceConfigProvider>
+      <div />
+    </PreferenceConfigProvider>,
+  );
+  for (const { themePreset, font, family } of cases) {
+    applyAccountAppearance({
+      id,
+      isPasswordSetupRequired: false,
+      preferences: preferencesSchema.parse({ themePreset, tokens: { typography: { font } } }),
+    });
+    await expect
+      .poll(() => document.documentElement.style.getPropertyValue("--tn-font-family"))
+      .toBe(family);
+  }
+  await screen.unmount();
+  applyAccountAppearance(null);
 });

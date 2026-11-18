@@ -98,7 +98,10 @@ it("rediscovers a label cut off by an ambient fontSize change", async () => {
   await frames(3);
   expect(openTooltip()).toBeNull();
   applyAccountPreferences({
-    tokens: { ...DEFAULT_APPEARANCE.tokens, typography: { rootFontSizePx: 20 } },
+    tokens: {
+      ...DEFAULT_APPEARANCE.tokens,
+      typography: { ...DEFAULT_APPEARANCE.tokens.typography, rootFontSizePx: 20 },
+    },
   });
   await expect.poll(() => openTooltip()?.textContent).toBe("Summary");
   expect(page.getByRole("textbox", { name: "Summary" }).element()).toBe(input);

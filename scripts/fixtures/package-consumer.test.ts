@@ -202,7 +202,10 @@ type _AccountOutput = Assert<
             isInfoFollowingPrimary: boolean;
             isGrayscaleEnabled: boolean;
           };
-          typography: { rootFontSizePx: number | null };
+          typography: {
+            rootFontSizePx: number | null;
+            font: "geist" | "manrope" | "figtree" | null;
+          };
           radius: { basePx: number };
         };
         components: {

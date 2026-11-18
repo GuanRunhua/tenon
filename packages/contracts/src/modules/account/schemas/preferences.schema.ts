@@ -152,7 +152,8 @@ export const watermarkTextSchema = z.string().superRefine((text, context) => {
   }
 });
 
-// Config and preferences share these serializable leaves; patches never acquire defaults.
+// Config and preferences share these serializable leaves, except `font`, which Admin resolves to the
+// config's CSS family; patches never acquire defaults.
 export const roleColorsFieldsSchema = z.strictObject({
   primary: brandColorSchema,
   info: brandColorSchema,
@@ -167,6 +168,8 @@ export const colorPolicyFieldsSchema = z.strictObject({
 });
 export const typographyFieldsSchema = z.strictObject({
   rootFontSizePx: z.int().min(14).max(20).nullable(),
+  // null follows the theme preset's font.
+  font: z.enum(["geist", "manrope", "figtree"]).nullable(),
 });
 export const radiusFieldsSchema = z.strictObject({ basePx: z.int().min(0).max(24).multipleOf(2) });
 export const watermarkFieldsSchema = z.strictObject({
@@ -195,7 +198,10 @@ export const personalTokensSchema = z.strictObject({
     })
     .prefault({}),
   typography: z
-    .strictObject({ rootFontSizePx: typographyFieldsSchema.shape.rootFontSizePx.default(null) })
+    .strictObject({
+      rootFontSizePx: typographyFieldsSchema.shape.rootFontSizePx.default(null),
+      font: typographyFieldsSchema.shape.font.default(null),
+    })
     .prefault({}),
   radius: z.strictObject({ basePx: radiusFieldsSchema.shape.basePx.default(10) }).prefault({}),
 });

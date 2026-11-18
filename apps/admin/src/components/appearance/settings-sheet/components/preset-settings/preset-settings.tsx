@@ -15,7 +15,7 @@ import type { ThemePresetId } from "@tenon/contracts/schemas";
 
 import { SettingsSection } from "../settings-section/settings-section.tsx";
 
-// Compare only the preset's seven persisted choices, independent of all other personal settings.
+// Compare only the preset's eight persisted choices, independent of all other personal settings.
 function isCustomized(
   current: ReturnType<typeof getAppearanceSnapshot>["preferences"],
   profile: ThemePresetId,
@@ -24,6 +24,7 @@ function isCustomized(
   return (
     current.themePreset !== profile ||
     current.tokens.radius.basePx !== patch.tokens?.radius?.basePx ||
+    current.tokens.typography.font !== null ||
     Object.entries(patch.tokens?.colors ?? {}).some(
       ([key, value]) => Reflect.get(current.tokens.colors, key) !== value,
     )

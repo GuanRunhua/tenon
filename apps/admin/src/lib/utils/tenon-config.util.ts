@@ -18,7 +18,10 @@ const defaults = {
     ...TENON_ORIGINAL_THEME_PRESET.tokens,
     colors: personalDefaults.tokens.colors,
     colorPolicy: { ...personalDefaults.tokens.colorPolicy, isNeutralInverted: false },
-    typography: { ...personalDefaults.tokens.typography, fontFamily: '"Geist Variable"' },
+    typography: {
+      rootFontSizePx: personalDefaults.tokens.typography.rootFontSizePx,
+      fontFamily: '"Geist Variable"',
+    },
   },
   components: {
     alert: { isIconFilled: true, isSurfaceEmphasized: false, isTitleColored: false },

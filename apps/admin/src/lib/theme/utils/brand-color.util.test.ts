@@ -236,7 +236,10 @@ it("keeps semantic recipes readable on every selected material with recommendati
           },
         });
         const config = resolveTenonConfig(TENON_THEME_PRESETS[preferences.themePreset], {
-          tokens: preferences.tokens,
+          tokens: {
+            colors: preferences.tokens.colors,
+            colorPolicy: preferences.tokens.colorPolicy,
+          },
         });
         const recipe = config.tokens.materials;
         const colors = deriveConfigColors(config);
@@ -294,7 +297,9 @@ it("preserves valid achromatic emphasis and gives Info its own seed beside it", 
     tokens: { colors: { primary: "#171717", info: "#0284c7" } },
   });
   const linked = deriveConfigColors(
-    resolveTenonConfig(TENON_THEME_PRESETS[baseline.themePreset], { tokens: baseline.tokens }),
+    resolveTenonConfig(TENON_THEME_PRESETS[baseline.themePreset], {
+      tokens: { colors: baseline.tokens.colors, colorPolicy: baseline.tokens.colorPolicy },
+    }),
   );
   expect(linked.primary.actual.light).toBe("#171717");
   expect(linked.primary.recommended).toBe("#171717");
@@ -303,7 +308,7 @@ it("preserves valid achromatic emphasis and gives Info its own seed beside it", 
   const separate = deriveConfigColors(
     resolveTenonConfig(TENON_THEME_PRESETS[baseline.themePreset], {
       tokens: {
-        ...baseline.tokens,
+        colors: baseline.tokens.colors,
         colorPolicy: { ...baseline.tokens.colorPolicy, isInfoFollowingPrimary: false },
       },
     }),

@@ -666,6 +666,46 @@ it("saves radius 24 through PostgreSQL and keeps it after rejecting 26", async (
   await expect(client.account.me()).resolves.toStrictEqual(expected);
 });
 
+it("reads a stored row without a font as following the preset, saves a listed font and rejects another", async () => {
+  const { user, cookie } = await signIn();
+  const defaults = preferencesSchema.parse({});
+  const storedWithoutFont = {
+    ...defaults,
+    tokens: { ...defaults.tokens, typography: { rootFontSizePx: 16 } },
+  };
+  await runtime.db
+    .insert(userPreferences)
+    .values({ userId: user.id, preferences: storedWithoutFont });
+  const client = createRpcClient(runtime.request, { cookie });
+  const before = await client.account.me();
+  expect(before.preferences.tokens.typography).toStrictEqual({ rootFontSizePx: 16, font: null });
+  const expected = {
+    ...before,
+    preferences: {
+      ...before.preferences,
+      tokens: {
+        ...before.preferences.tokens,
+        typography: { rootFontSizePx: 16, font: "manrope" },
+      },
+    },
+  };
+  await expect(
+    client.account.updatePreferences({ tokens: { typography: { font: "manrope" } } }),
+  ).resolves.toStrictEqual(expected);
+  await expect(client.account.me()).resolves.toStrictEqual(expected);
+  expect(
+    (await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } }))?.preferences,
+  ).toMatchObject({ tokens: { typography: { rootFontSizePx: 16, font: "manrope" } } });
+  const { response } = await rawAccountRequest(
+    "updatePreferences",
+    { tokens: { typography: { font: "inter" } } },
+    cookie,
+  );
+  expect(response.status).toBe(400);
+  await expect(response.json()).resolves.toMatchObject({ json: { code: "BAD_REQUEST" } });
+  await expect(client.account.me()).resolves.toStrictEqual(expected);
+});
+
 it("round-trips every page transition while reads and unrelated writes preserve saved IDs", async () => {
   const { user, cookie } = await signIn();
   const client = createRpcClient(runtime.request, { cookie });
@@ -1022,8 +1062,16 @@ it("rejects malformed known stored preferences/Form values without deleting unkn
   const invalid = [
     { ...preferencesSchema.parse({}), themePreset: "removed-profile", retiredTheme: true },
     { ...preferencesSchema.parse({}), form: { hasColon: null }, retiredTheme: true },
+    {
+      ...preferencesSchema.parse({}),
+      tokens: {
+        ...preferencesSchema.parse({}).tokens,
+        typography: { rootFontSizePx: null, font: "removed-font" },
+      },
+      retiredTheme: true,
+    },
   ];
-  expect(invalid).toHaveLength(2);
+  expect(invalid).toHaveLength(3);
   await runtime.db.insert(userPreferences).values({ userId: user.id });
   for (const preferences of invalid) {
     await runtime.db
@@ -1036,7 +1084,7 @@ it("rejects malformed known stored preferences/Form values without deleting unkn
         ?.preferences,
     ).toStrictEqual(preferences);
   }
-  expect(log).toHaveBeenCalledTimes(2);
+  expect(log).toHaveBeenCalledTimes(3);
 });
 
 it("projects unknown stored layout keys away while keeping subsequent preference and locale saves usable", async () => {
@@ -1587,7 +1635,10 @@ it("applies a complete nested preset and resets all current personal inputs with
   await client.account.updateLocale({ locale: "zh-CN" });
   const before = await client.account.updatePreferences({
     themeMode: "dark",
-    tokens: { typography: { rootFontSizePx: 20 }, colorPolicy: { isGrayscaleEnabled: true } },
+    tokens: {
+      typography: { rootFontSizePx: 20, font: "figtree" },
+      colorPolicy: { isGrayscaleEnabled: true },
+    },
     layout: { tabs: false },
     form: { size: "small", hasColon: false },
     components: { watermark: { text: "Independent" } },
@@ -1602,6 +1653,7 @@ it("applies a complete nested preset and resets all current personal inputs with
         warning: "#d97706",
         error: "#dc2626",
       },
+      typography: { font: null },
       radius: { basePx: 2 },
     },
   };
@@ -1609,7 +1661,12 @@ it("applies a complete nested preset and resets all current personal inputs with
   expect(saved.preferences).toStrictEqual({
     ...before.preferences,
     themePreset: "enterprise-grid",
-    tokens: { ...before.preferences.tokens, ...preset.tokens },
+    tokens: {
+      ...before.preferences.tokens,
+      colors: preset.tokens.colors,
+      typography: { rootFontSizePx: 20, font: null },
+      radius: preset.tokens.radius,
+    },
   });
   const defaults = preferencesSchema.parse({});
   const reset = await client.account.updatePreferences({

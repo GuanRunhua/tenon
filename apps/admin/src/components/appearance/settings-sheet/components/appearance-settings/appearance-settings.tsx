@@ -8,14 +8,21 @@ import { useOptionalAppFrame } from "#/components/layout/app-layout/hooks/use-ap
 import { RadioGroup } from "#/components/ui/radio-group.tsx";
 import type { usePreferenceEditor } from "#/hooks/use-preference-editor.ts";
 import { usePreferences } from "#/hooks/use-preferences.ts";
-import { themeModeSchema } from "@tenon/contracts/schemas";
+import { themeModeSchema, typographyFieldsSchema } from "@tenon/contracts/schemas";
+import type { Preferences } from "@tenon/contracts/schemas";
 
 import { ColorField } from "../color-field/color-field.tsx";
+import { SettingsChoice } from "../settings-choice/settings-choice.tsx";
 import { SettingsNumber } from "../settings-number/settings-number.tsx";
 import { SettingsSection } from "../settings-section/settings-section.tsx";
 import { SettingsToggle } from "../settings-toggle/settings-toggle.tsx";
 
 const THEME_ICONS = { light: RiSunLine, dark: RiMoonLine, system: RiComputerLine };
+// Font names are proper nouns, so they stay untranslated.
+const FONT_NAMES = { geist: "Geist", manrope: "Manrope", figtree: "Figtree" } satisfies Record<
+  NonNullable<Preferences["tokens"]["typography"]["font"]>,
+  string
+>;
 type AppearanceSettingsProps = {
   change: ReturnType<typeof usePreferenceEditor>;
   isReloadRequired: boolean;
@@ -108,6 +115,31 @@ export function AppearanceSettings({
         ))}
       </SettingsSection>
       <SettingsSection title={t("settings.sections.basics")}>
+        <SettingsChoice
+          label={t("settings.font")}
+          value={preferences.tokens.typography.font ?? "follow"}
+          items={[
+            { value: "follow", label: t("settings.fontFollowPreset") },
+            ...typographyFieldsSchema.shape.font
+              .unwrap()
+              .options.map((font) => ({ value: font, label: FONT_NAMES[font] })),
+          ]}
+          disabled={isReloadRequired}
+          readOnly={isChanging}
+          onChange={(value) =>
+            void change.update(
+              {
+                tokens: {
+                  typography: {
+                    font:
+                      value === "follow" ? null : typographyFieldsSchema.shape.font.parse(value),
+                  },
+                },
+              },
+              { kind: "immediate" },
+            )
+          }
+        />
         <SettingsNumber
           label={t("settings.fontSize")}
           value={preferences.tokens.typography.rootFontSizePx}

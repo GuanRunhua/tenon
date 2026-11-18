@@ -32,7 +32,10 @@ export const tenonConfigSchema = z.strictObject({
     colors: roleColorsFieldsSchema,
     materials: z.strictObject({ light: materialsSchema, dark: materialsSchema }),
     colorPolicy: colorPolicyFieldsSchema.extend({ isNeutralInverted: z.boolean() }),
-    typography: typographyFieldsSchema.extend({ fontFamily: z.string().min(1) }),
+    // Admin resolves the preference's font id to this CSS family.
+    typography: typographyFieldsSchema
+      .omit({ font: true })
+      .extend({ fontFamily: z.string().min(1) }),
     radius: radiusFieldsSchema.extend({
       factors: z.strictObject({
         small: factorSchema,

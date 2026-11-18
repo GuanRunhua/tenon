@@ -47,6 +47,8 @@ it("applies one complete preset and keeps independent account intent while pendi
   const { account, cache } = await mountSettings(before);
   const pending = Promise.withResolvers<Response>();
   const request = vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
+  // At a 20px root the open colour editor flips up over the group tabs; close it first.
+  await userEvent.keyboard("{Escape}");
   await group("Presets");
   const native = presetAction("Native Desk");
   // A double press sends one write.
@@ -135,6 +137,30 @@ it("reapplies the same selected profile after a real hex edit and restores only 
   expect(getCachedAccount(cache)?.preferences).toStrictEqual(preset);
   await expect.poll(bodyText).not.toContain("Customized");
   expect(request).toHaveBeenCalledTimes(3);
+});
+
+it("offers Reapply while a personal font is chosen and reapplying returns the font to the preset's", async () => {
+  const before = preferencesSchema.parse({ tokens: { typography: { font: "manrope" } } });
+  const { account, cache } = await mountSettings(before);
+  const patches: ReturnType<typeof requestPatch>[] = [];
+  const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
+    const patch = requestPatch(options);
+    patches.push(patch);
+    return Response.json({
+      json: { ...account, preferences: applyAppearancePatch(before, patch) },
+    });
+  });
+  await group("Presets");
+  expect(presetCard("Tenon Original").getAttribute("data-current")).toBe("true");
+  expect(bodyText()).toContain("Customized");
+  expect(presetAction("Tenon Original").textContent).toBe("Reapply");
+  await userEvent.click(presetAction("Tenon Original"));
+  await expect.poll(() => patches.length).toBe(1);
+  await expect.poll(() => getAppearanceSnapshot().isChanging).toBe(false);
+  expect(patches[0]?.tokens?.typography).toStrictEqual({ font: null });
+  expect(getCachedAccount(cache)?.preferences.tokens.typography.font).toBeNull();
+  await expect.poll(bodyText).not.toContain("Customized");
+  expect(request).toHaveBeenCalledOnce();
 });
 
 it("shows raw customization while information follows primary and localizes feedback without saving", async () => {

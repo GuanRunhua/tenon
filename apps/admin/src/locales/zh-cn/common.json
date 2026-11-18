@@ -637,6 +637,8 @@
     "form": "表单",
     "general": "通用",
     "presets": "预设",
+    "font": "字体",
+    "fontFollowPreset": "跟随预设",
     "fontSize": "文字大小",
     "fontSizeNote": "自动跟随浏览器文字大小。",
     "radius": "圆角半径",

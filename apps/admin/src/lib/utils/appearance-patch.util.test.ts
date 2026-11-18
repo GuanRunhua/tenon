@@ -43,7 +43,7 @@ it("applies one complete bundle without changing independent saved intent, and r
     form: { layout: "inline", size: "large" },
     layout: { tabStyle: "underline", tabMaxWidth: 248, pageTransition: "fade-scale" },
     tokens: {
-      typography: { rootFontSizePx: 20 },
+      typography: { rootFontSizePx: 20, font: "figtree" },
       colorPolicy: {
         isColorRecommendationEnabled: false,
         isInfoFollowingPrimary: false,
@@ -60,7 +60,8 @@ it("applies one complete bundle without changing independent saved intent, and r
   expect(after.layout).toStrictEqual(before.layout);
   expect(after.layout.pageTransition).toBe("fade-scale");
   expect(after.form).toStrictEqual(before.form);
-  expect(after.tokens.typography.rootFontSizePx).toBe(20);
+  // The preset returns the font to its own; root text size stays personal.
+  expect(after.tokens.typography).toStrictEqual({ rootFontSizePx: 20, font: null });
   expect(after.themeMode).toBe("dark");
   expect(after.tokens.colorPolicy.isColorRecommendationEnabled).toBe(false);
   expect(after.tokens.colorPolicy.isInfoFollowingPrimary).toBe(false);
@@ -70,4 +71,5 @@ it("applies one complete bundle without changing independent saved intent, and r
   expect(Object.values(reset.form ?? {})).toHaveLength(8);
   expect(updatePreferencesInputSchema.safeParse(reset).success).toBe(true);
   expect(applyAppearancePatch(after, reset)).toStrictEqual(DEFAULT_APPEARANCE);
+  expect(applyAppearancePatch(before, reset)).toStrictEqual(DEFAULT_APPEARANCE);
 });

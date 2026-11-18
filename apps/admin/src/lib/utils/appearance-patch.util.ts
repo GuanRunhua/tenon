@@ -25,13 +25,15 @@ export function mergeAppearancePatches(
 ): UpdatePreferencesInput {
   return updatePreferencesInputSchema.parse(mergeConfigLeaves(before ?? {}, patch));
 }
-// Seven logical choices belong to a preset; independent personal settings remain untouched.
+// Eight logical choices belong to a preset, its font returning to the preset's own; independent
+// personal settings remain untouched.
 export function getThemePresetPatch(themePreset: ThemePresetId): UpdatePreferencesInput {
   const preset = TENON_THEME_PRESETS[themePreset];
   return {
     themePreset,
     tokens: {
       colors: { ...DEFAULT_APPEARANCE.tokens.colors, primary: preset.tokens.colors.primary },
+      typography: { font: null },
       radius: { basePx: preset.tokens.radius.basePx },
     },
   };

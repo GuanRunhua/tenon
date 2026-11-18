@@ -6,6 +6,7 @@ import {
   applyAccountAppearance,
   getAppearanceSnapshot,
 } from "#/lib/instances/appearance.instance.ts";
+import { applyAppearancePatch } from "#/lib/utils/appearance-patch.util.ts";
 import {
   cleanupSettings,
   field,
@@ -268,4 +269,38 @@ it("exposes all eight independent Form properties, saves default-equal values an
   expect(patches.at(-1)).toStrictEqual({ form: { labelWidth: null } });
   expect(getCachedAccount(cache)?.preferences.form).toStrictEqual({});
   expect(patches).toHaveLength(16);
+});
+
+it("saves a font from the Appearance row, applies it at once and returns it to Follow preset", async () => {
+  const { account, cache } = await mountSettings();
+  const patches: ReturnType<typeof requestPatch>[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, options) => {
+    const patch = requestPatch(options);
+    patches.push(patch);
+    const current = getCachedAccount(cache) ?? account;
+    return Response.json({
+      json: { ...current, preferences: applyAppearancePatch(current.preferences, patch) },
+    });
+  });
+  // Close the colour editor the harness opens, which covers the row.
+  await userEvent.keyboard("{Escape}");
+  const font = page.getByRole("combobox", { name: "Font", exact: true });
+  await expect.element(font).toHaveTextContent("Follow preset");
+  await userEvent.click(font);
+  await userEvent.click(page.getByRole("option", { name: "Manrope", exact: true }));
+  await expect.poll(() => getAppearanceSnapshot().isChanging).toBe(false);
+  expect(patches.at(-1)).toStrictEqual({ tokens: { typography: { font: "manrope" } } });
+  expect(getCachedAccount(cache)?.preferences.tokens.typography.font).toBe("manrope");
+  await expect
+    .poll(() => document.documentElement.style.getPropertyValue("--tn-font-family"))
+    .toBe('"Manrope Variable"');
+  await userEvent.click(font);
+  await userEvent.click(page.getByRole("option", { name: "Follow preset", exact: true }));
+  await expect.poll(() => getAppearanceSnapshot().isChanging).toBe(false);
+  expect(patches.at(-1)).toStrictEqual({ tokens: { typography: { font: null } } });
+  expect(getCachedAccount(cache)?.preferences.tokens.typography.font).toBeNull();
+  await expect
+    .poll(() => document.documentElement.style.getPropertyValue("--tn-font-family"))
+    .toBe('"Geist Variable"');
+  expect(patches).toHaveLength(2);
 });

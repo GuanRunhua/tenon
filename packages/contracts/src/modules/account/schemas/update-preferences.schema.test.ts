@@ -7,6 +7,7 @@ import {
   layoutPreferencesFieldsSchema,
   layoutPreferencesSchema,
   themePresetSchema,
+  typographyFieldsSchema,
 } from "./preferences.schema.ts";
 import { updatePreferencesInputSchema } from "./update-preferences.schema.ts";
 
@@ -30,7 +31,7 @@ it("keeps patches sparse while completing account appearance defaults", () => {
         isInfoFollowingPrimary: true,
         isGrayscaleEnabled: false,
       },
-      typography: { rootFontSizePx: null },
+      typography: { rootFontSizePx: null, font: null },
       radius: { basePx: 10 },
     },
     components: {
@@ -81,6 +82,26 @@ it("defaults page transitions to fade and preserves canonical and legacy IDs wit
     expect(updatePreferencesInputSchema.safeParse({ layout: { pageTransition } }).success).toBe(
       false,
     );
+  }
+});
+
+it("accepts the three listed fonts or null and reads a missing font as following the preset", () => {
+  const fonts = ["geist", "manrope", "figtree"];
+  expect(typographyFieldsSchema.shape.font.unwrap().options).toStrictEqual(fonts);
+  for (const font of [...fonts, null]) {
+    const input = { tokens: { typography: { font } } };
+    expect(updatePreferencesInputSchema.parse(input)).toStrictEqual(input);
+    expect(preferencesSchema.parse(input).tokens.typography.font).toBe(font);
+  }
+  expect(
+    preferencesSchema.parse({ tokens: { typography: { rootFontSizePx: 16 } } }).tokens.typography,
+  ).toStrictEqual({ rootFontSizePx: 16, font: null });
+  const invalid = ["inter", "Geist", "", "mona-sans", 0];
+  expect(invalid).toHaveLength(5);
+  for (const font of invalid) {
+    const input = { tokens: { typography: { font } } };
+    expect(updatePreferencesInputSchema.safeParse(input).success).toBe(false);
+    expect(preferencesSchema.safeParse(input).success).toBe(false);
   }
 });
 
