@@ -31,6 +31,9 @@ export async function beginEmailMessage(
   }
   return db.transaction(async (tx) => {
     await tx.select({ id: users.id }).from(users).where(eq(users.id, input.userId)).for("update");
+    // Only the longest window's rows can count, so the index range stops there instead of at
+    // the user's whole history.
+    const longestSeconds = Math.max(...input.throttle.map((window) => window.withinSeconds));
     // HAVING checks every window in one query and returns a row only when a limit is reached.
     const limited = await tx
       .select({ limitReached: sql<boolean>`true` })
@@ -39,6 +42,7 @@ export async function beginEmailMessage(
         and(
           eq(emailMessages.userId, input.userId),
           eq(emailMessages.templateKey, input.templateKey),
+          sql`${emailMessages.createdAt} > statement_timestamp() - ${longestSeconds} * interval '1 second'`,
         ),
       )
       .having(

@@ -1,6 +1,5 @@
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
-import { DrizzleQueryError } from "drizzle-orm";
 import { tryGetContext } from "hono/context-storage";
 import { z } from "zod";
 
@@ -141,6 +140,17 @@ export function createSecurityAudit(
           }),
         },
         {
+          // completePasswordSetup is a pending account's only way to set a password: it also ends
+          // the pending state, which native password change would leave in place.
+          matcher: (context) => context.path === "/change-password",
+          handler: createAuthMiddleware(async (context) => {
+            const session = await getSessionFromCtx(context);
+            if (session) {
+              requireActiveAccount(session.user);
+            }
+          }),
+        },
+        {
           matcher: (context) => context.path === PASSKEY_SIGN_IN_PATH,
           handler: createAuthMiddleware(async (context) => {
             // Capture the owner before rejection; an unregistered credential names no account.
@@ -236,7 +246,9 @@ export function createSecurityAudit(
                   errorCode === "INVALID_CODE" ||
                   errorCode === "INVALID_BACKUP_CODE" ||
                   errorCode === "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE" ||
-                  errorCode === "ACCOUNT_TEMPORARILY_LOCKED"
+                  errorCode === "ACCOUNT_TEMPORARILY_LOCKED" ||
+                  // Disabled after the password step: the session hook refuses the completed challenge.
+                  errorCode === "ACCOUNT_DISABLED"
                 ) {
                   event = {
                     action: "user.signIn",
@@ -318,26 +330,16 @@ export function createSecurityAudit(
                     await context.context.internalAdapter.deleteSession(newSession.session.token);
                   }
                 } catch (compensationError) {
-                  // The SQL wrapper contains the bound session token; retain the actual driver fault.
-                  const deletionError =
-                    compensationError instanceof DrizzleQueryError
-                      ? (compensationError.cause ?? new Error("Unaudited session deletion failed"))
-                      : compensationError;
                   keepAuthLibraryError(
                     "error",
                     "Failed to remove unaudited session",
-                    deletionError,
+                    compensationError,
                   );
                 }
                 throw error;
               }
-              // Lookup SQL wrappers can contain a mistyped secret; preserve the driver fault only.
-              const recordingError =
-                error instanceof DrizzleQueryError
-                  ? (error.cause ?? new Error("Security event recording failed"))
-                  : error;
               requestContext.get("log").error("Failed to record security event", {
-                error: recordingError,
+                error,
                 action: event.action,
               });
             }

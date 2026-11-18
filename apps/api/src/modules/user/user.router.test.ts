@@ -52,7 +52,7 @@ const OPERATION_GRANTS = {
   enable: PERMISSION.USER.DISABLE,
   delete: PERMISSION.USER.DELETE,
   restore: PERMISSION.USER.DELETE,
-  resetPassword: PERMISSION.USER.RESET_PASSWORD,
+  resetPassword: null,
   setRoles: null,
   sendWelcomeEmail: PERMISSION.USER.CREATE,
   revokeSessions: PERMISSION.USER.DISABLE,
@@ -297,7 +297,7 @@ it.each(ACCESS_CASES)(
   },
 );
 
-it("denies each procedure to an actor holding every other user grant, and setRoles to a full-grant actor", async () => {
+it("denies each procedure to an actor holding every other user grant, and super-administrator procedures to a full-grant actor", async () => {
   for (const operation of OPERATIONS) {
     const grant = OPERATION_GRANTS[operation];
     const actor = grant === null ? actors.fullGrant : getActorWithout(grant);
@@ -318,7 +318,7 @@ it("denies each procedure to an actor holding every other user grant, and setRol
       ? []
       : [{ operation, actor: getActorWithout(other) }];
   });
-  expect(granted).toHaveLength(10);
+  expect(granted).toHaveLength(9);
   for (const { operation, actor } of granted) {
     const { response } = await rawUserRequest(operation, operationInput(operation), actor.cookie);
     expect(response.status).not.toBe(403);
@@ -1013,18 +1013,17 @@ it.each(REVOKING_OPERATIONS)(
   },
 );
 
-it("protects a granted ordinary actor from disabling, deleting or resetting itself", async () => {
+it("protects a granted ordinary actor from disabling or deleting itself", async () => {
   const actor = await createTarget();
   const access = await createAccess(actor);
   const role = await seedRole([
     PERMISSION.USER.READ,
     PERMISSION.USER.DISABLE,
     PERMISSION.USER.DELETE,
-    PERMISSION.USER.RESET_PASSWORD,
   ]);
   await runtime.db.insert(userRoles).values({ userId: actor.id, roleId: role.id });
   const before = await runtime.db.query.users.findFirst({ where: { id: actor.id } });
-  for (const operation of REVOKING_OPERATIONS) {
+  for (const operation of ["disable", "delete"] as const) {
     const { response, requestId } = await rawUserRequest(
       operation,
       operationInput(operation, actor.id),
@@ -1058,12 +1057,16 @@ it.each(REVOKING_OPERATIONS)(
       ),
     );
     expect(secondSession.status).toBe(200);
+    // Reset tokens store the lowercase ID as text, so an uppercase request must still reach them.
     const result = await rawUserRequest(
       operation,
-      operationInput(operation, target.id),
+      operationInput(operation, target.id.toUpperCase()),
       actors.admin.cookie,
     );
     expect(result.response.status).toBe(200);
+    await expect(result.response.json()).resolves.toMatchObject({
+      json: { userId: target.id },
+    });
     await expect(rpc(access.cookie).client.account.me()).rejects.toMatchObject({
       code: "UNAUTHORIZED",
     });

@@ -5,6 +5,7 @@ import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { accounts, sessions, users } from "#/infra/db/schema/auth.table.ts";
 import { TenonInternalException } from "@tenon/exceptions";
 
+import { revokePasswordResetTokens } from "./account-access.util.ts";
 import { requireCurrentSession } from "./session.util.ts";
 
 // Better Auth's configured hasher, so a password set outside its endpoints still verifies at
@@ -25,14 +26,22 @@ export async function findCredentialPasswordHash(db: DbExecutor, userId: string)
   return credential?.password ?? null;
 }
 
-// The caller supplies its transaction so account creation and its audit record commit together.
+// The caller supplies its transaction, so the user, its credential and any audit record commit
+// together.
 export async function insertCredentialUser(
   db: DbExecutor,
-  input: Pick<typeof users.$inferInsert, "name" | "email"> & { passwordHash: string },
+  input: Pick<typeof users.$inferInsert, "name" | "email" | "isSuperAdmin"> & {
+    passwordHash: string;
+  },
 ) {
   const [user] = await db
     .insert(users)
-    .values({ name: input.name, email: input.email, isPasswordSetupRequired: true })
+    .values({
+      name: input.name,
+      email: input.email,
+      isSuperAdmin: input.isSuperAdmin,
+      isPasswordSetupRequired: true,
+    })
     .returning({ id: users.id });
   if (!user) {
     throw new TenonInternalException({ message: "Credential user insert returned no ID" });
@@ -89,5 +98,7 @@ export async function completeInitialPassword(
     .set({ password: passwordHash })
     .where(and(eq(accounts.userId, userId), eq(accounts.providerId, "credential")));
   await db.delete(sessions).where(and(eq(sessions.userId, userId), ne(sessions.id, keepSessionId)));
+  // An outstanding welcome or reset link would otherwise replace the password just chosen.
+  await revokePasswordResetTokens(db, userId);
   return true;
 }

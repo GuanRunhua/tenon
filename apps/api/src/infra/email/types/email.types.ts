@@ -27,8 +27,8 @@ export type SendEmail = (
   message: EmailMessage,
   options?: EmailSendOptions,
 ) => Promise<
-  | { status: "sent"; idempotencyKey: string; recordId: string | null }
-  | { status: "failed"; kind: EmailFailureKind; idempotencyKey: string; recordId: string | null }
+  | { status: "sent" }
+  | { status: "failed"; kind: EmailFailureKind }
   | { status: "skipped"; reason: "duplicate" | "throttled" }
 >;
 
@@ -42,7 +42,6 @@ export type EmailAttemptResult =
     ));
 
 export type EmailProvider = {
-  idempotent: boolean;
   attempt: (
     message: EmailMessage,
     options: { signal: AbortSignal; idempotencyKey: string; recordId: string | null },

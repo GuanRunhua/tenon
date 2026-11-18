@@ -124,9 +124,10 @@ const unsupportedDates = [
   "2026-10-04T00:00:00+16:00",
   "2026-10-04T00:00:00-16:00",
   "2026-10-04T00:00:00+23:59",
+  "2026-10-04T00:00:00.0000004Z",
 ];
-it("retains five PostgreSQL-incompatible ISO dates", () => {
-  expect(unsupportedDates).toHaveLength(5);
+it("retains six PostgreSQL-incompatible ISO dates", () => {
+  expect(unsupportedDates).toHaveLength(6);
 });
 it.each(unsupportedDates)("rejects unsupported date %s at the submitted value", (value) => {
   const schema = createFilterTreeSchema(filters);

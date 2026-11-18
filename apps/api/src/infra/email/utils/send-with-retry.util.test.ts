@@ -28,7 +28,6 @@ it("retries transient delivery with the same key and record after the prescribed
   const keys: string[] = [];
   const records: (string | null)[] = [];
   const provider: EmailProvider = {
-    idempotent: true,
     attempt: async (_message, options) => {
       times.push(Date.now());
       keys.push(options.idempotencyKey);
@@ -87,7 +86,7 @@ it("retries only transient and rate-limited failures", async () => {
   for (const entry of cases) {
     vi.setSystemTime(0);
     const attempt = vi.fn<EmailProvider["attempt"]>(async () => entry.result);
-    const sending = sendWithRetry({ idempotent: true, attempt }, MESSAGE, {
+    const sending = sendWithRetry({ attempt }, MESSAGE, {
       idempotencyKey: "email/logical",
       recordId: null,
     });
@@ -105,7 +104,6 @@ it("aborts each attempt and shortens the last timeout to the 25-second budget", 
   vi.setSystemTime(0);
   const abortedAt: number[] = [];
   const provider: EmailProvider = {
-    idempotent: true,
     attempt: (_message, options) =>
       new Promise((resolve) => {
         options.signal.addEventListener(
@@ -132,35 +130,6 @@ it("aborts each attempt and shortens the last timeout to the 25-second budget", 
   expect(vi.getTimerCount()).toBe(0);
 });
 
-it.each(["network", "timeout"] as const)(
-  "does not retry a non-idempotent %s failure",
-  async (failure) => {
-    vi.useFakeTimers();
-    const attempt = vi.fn<EmailProvider["attempt"]>((_message, options) => {
-      if (failure === "network") {
-        return Promise.resolve({ ok: false, kind: "transient", providerCode: "application_error" });
-      }
-      return new Promise((resolve) =>
-        options.signal.addEventListener(
-          "abort",
-          () => resolve({ ok: false, kind: "transient", providerCode: "application_error" }),
-          { once: true },
-        ),
-      );
-    });
-    const sending = sendWithRetry({ idempotent: false, attempt }, MESSAGE, {
-      idempotencyKey: "email/logical",
-      recordId: null,
-    });
-    await vi.runAllTimersAsync();
-    await expect(sending).resolves.toMatchObject({
-      result: { ok: false, kind: "transient" },
-      attempts: 1,
-    });
-    expect(attempt).toHaveBeenCalledTimes(1);
-  },
-);
-
 it("uses a provider delay only when another attempt fits the budget", async () => {
   vi.useFakeTimers();
   vi.setSystemTime(0);
@@ -169,7 +138,7 @@ it("uses a provider delay only when another attempt fits the budget", async () =
     kind: "rate-limited",
     retryAfterMs: 30_000,
   }));
-  const sending = sendWithRetry({ idempotent: true, attempt }, MESSAGE, {
+  const sending = sendWithRetry({ attempt }, MESSAGE, {
     idempotencyKey: "email/logical",
     recordId: null,
   });
@@ -190,7 +159,7 @@ it("starts no new attempt when a backoff wakes after the deadline", async () => 
     kind: "transient",
     providerCode: "application_error",
   }));
-  const sending = sendWithRetry({ idempotent: true, attempt }, MESSAGE, {
+  const sending = sendWithRetry({ attempt }, MESSAGE, {
     idempotencyKey: "email/logical",
     recordId: null,
   });

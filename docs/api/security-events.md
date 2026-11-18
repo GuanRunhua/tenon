@@ -25,10 +25,10 @@ Native sign-in, password change and password reset remain Better Auth endpoints.
 | Native endpoint | Recorded outcomes |
 | --- | --- |
 | `/api/auth/sign-in/email` | Complete success; known-account `INVALID_EMAIL_OR_PASSWORD` or `ACCOUNT_DISABLED` failure |
-| `/api/auth/change-password` | Complete success; authenticated `INVALID_PASSWORD` failure |
+| `/api/auth/change-password` | Complete success; authenticated `INVALID_PASSWORD` failure; a pending-setup `PASSWORD_SETUP_REQUIRED` rejection records nothing |
 | `/api/auth/reset-password` | Complete recovery or first-password setup success, chosen from request-local pre-reset state |
 | `/api/auth/two-factor/enable`, `/two-factor/get-totp-uri` | Wrong current password records enableTwoFactor, or addAuthenticator for get-URI on an already-protected account; setup output is not a completed success |
-| `/api/auth/two-factor/verify-totp`, `/two-factor/verify-otp`, `/two-factor/verify-backup-code` | Challenge completion/failure remains sign-in; initial session proof enables2FA; first TOTP connection on protected email-only state records addAuthenticator |
+| `/api/auth/two-factor/verify-totp`, `/two-factor/verify-otp`, `/two-factor/verify-backup-code` | Challenge completion/failure remains sign-in, including `ACCOUNT_DISABLED` for an account disabled after its password step; initial session proof enables2FA; first TOTP connection on protected email-only state records addAuthenticator |
 | `/api/auth/two-factor/disable`, `/two-factor/generate-backup-codes` | Complete success or wrong current password; best-effort security recording |
 | `/api/auth/tenon/passkey/confirm-password` | Wrong current password records user.addPasskey INVALID_PASSWORD; an issued grant is not a completed success |
 | `/api/auth/passkey/verify-registration` | Saved passkey records user.addPasskey with `passkeyName`; best-effort |
@@ -40,8 +40,8 @@ Native sign-in, password change and password reset remain Better Auth endpoints.
 
 - Sign-in success uses the authenticated account as actor and target, including an account pending first-password setup. Rejected sign-in records only an existing attempted account (including disabled/deleted) as target, with a null actor, INVALID_EMAIL_OR_PASSWORD or ACCOUNT_DISABLED, and empty details. Unknown email, malformed input and rate-limit429 create no record; attempted email never enters stored history.
 - Known-account lookup/recording can take longer than an unknown-account attempt; this timing difference is accepted. No detached recording or extra rate-limit scheme conceals it.
-- Sign-in audit insertion and last-sign-in stamp share a transaction, preserving updatedAt and earlier history. A failure returns500 without a new cookie and attempts new-session deletion. A failed deletion may leave the stored session until ordinary expiry; no repair queue exists. Its correlated diagnostic retains the driver cause rather than a SQL wrapper that binds the session token.
-- Recorder diagnostics discard SQL wrappers that can contain the attempted email, retaining the actual driver cause and request/action correlation without changing the native expected rejection.
+- Sign-in audit insertion and last-sign-in stamp share a transaction, preserving updatedAt and earlier history. A failure returns500 without a new cookie and attempts new-session deletion. A failed deletion may leave the stored session until ordinary expiry; no repair queue exists. Its correlated diagnostic logs the Drizzle query error without bound parameters, so the session token stays out of the log.
+- Recorder diagnostics log Drizzle query errors without bound parameters, so the attempted email stays out of the log, and keep request/action correlation without changing the native expected rejection.
 - Native password success means the complete endpoint succeeded, including token/session cleanup. Change records user.changePassword; a wrong current password records native INVALID_PASSWORD/12005. Reset uses user.completePasswordSetup when its pre-reset identity was pending, otherwise user.recoverPassword. Recorder failure preserves the acknowledged native outcome with one request-owned diagnostic.
 - First-proof attribution captures request-local pre-state. Sequential repeated authenticator proofs create no duplicate event; concurrent proofs may observe the same unverified state. This follows the existing native in-flight boundary, without a new lock/idempotency layer.
 - Native writes and their audits are not atomic. Intermediate faults may leave committed credentials without a completed event; they produce technical diagnostics and no fabricated security outcome. Keep response protocol, cookie rotation, rate limits and reset replay boundaries unchanged.

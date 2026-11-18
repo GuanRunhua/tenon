@@ -1,7 +1,18 @@
+import { DrizzleQueryError } from "drizzle-orm";
+
 import { TenonException } from "@tenon/exceptions";
 
 // Select diagnostic fields explicitly; arbitrary error properties can contain request or database data.
 function describeValue(value: unknown) {
+  if (value instanceof DrizzleQueryError) {
+    // Its message and stack repeat bound parameters, such as passwords, tokens or email addresses.
+    const message = `Failed query: ${value.query}`;
+    return {
+      type: value.constructor.name,
+      message,
+      stack: value.stack?.replace(value.message, () => message),
+    };
+  }
   if (value instanceof Error) {
     return {
       type: value.constructor.name,
@@ -25,7 +36,8 @@ function describeValue(value: unknown) {
   return { type: value === null ? "null" : typeof value };
 }
 
-// Keep the original message and stack, with at most five distinct causes even for cyclic chains.
+// Keep the original message and stack, minus SQL parameters, with at most five distinct causes even
+// for cyclic chains.
 export function describeError(error: unknown) {
   const causes: ReturnType<typeof describeValue>[] = [];
   const seen = new Set<unknown>([error]);

@@ -3,6 +3,7 @@ import { count, eq, max, sql } from "drizzle-orm";
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { emailMessages, emailTemplateVersions } from "#/infra/db/schema/email.table.ts";
+import { getOffsetPagination } from "#/infra/list-query/list-query.base.ts";
 import { emailTemplateContentSchema } from "#/modules/email/schemas/email-template-version.schema.ts";
 import { getEmailMessageStatus } from "#/modules/email/services/email-message-list.service.ts";
 import { EMAIL_TEMPLATE_KEYS } from "@tenon/contracts";
@@ -12,7 +13,7 @@ import type {
   GetEmailTemplateInput,
   ListEmailTemplatesInput,
 } from "@tenon/contracts";
-import { emailTemplates } from "@tenon/email-templates";
+import { emailTemplates, escapeHtml } from "@tenon/email-templates";
 import { TENON_ERRORS, TenonNotFoundException } from "@tenon/exceptions";
 
 // Previews show these in place of a send's own values, so no real link or code is ever displayed.
@@ -23,6 +24,14 @@ const EMAIL_SAMPLE_VALUES = new Map([
   ["senderName", "Tenon"],
 ]);
 const NO_SENDS = { sent: 0, delivered: 0, bouncedOrComplained: 0, failed: 0 };
+// The count a delivery-log status adds to, besides `sent`; other statuses add to `sent` only.
+const STATUS_COUNTS = new Map<string, "delivered" | "bouncedOrComplained" | "failed">([
+  ["delivered", "delivered"],
+  ["bounced", "bouncedOrComplained"],
+  ["complained", "bouncedOrComplained"],
+  ["send-failed", "failed"],
+  ["delivery-failed", "failed"],
+]);
 
 // The code's current version of a template; a retired key, listed but gone from the code, has none.
 function getCurrentVersion(templateKey: EmailTemplateKey) {
@@ -76,20 +85,10 @@ export async function listEmailTemplates(
   const sorted = input.sort === "templateKey" ? items : items.toReversed();
   // No field takes a keyword, so one matches nothing, as in the shared list query.
   const matched = input.q === undefined ? sorted : [];
-  const total = matched.length;
-  const pageCount = Math.ceil(total / input.pageSize);
-  // Like the shared offset pagination: an empty list reads page 1, a page past the end the last.
-  const page = Math.min(input.page, Math.max(pageCount, 1));
+  const pagination = getOffsetPagination(input.page, input.pageSize, matched.length);
   return {
-    items: matched.slice((page - 1) * input.pageSize, page * input.pageSize),
-    pagination: {
-      page,
-      pageSize: input.pageSize,
-      total,
-      pageCount,
-      hasNextPage: page < pageCount,
-      hasPreviousPage: page > 1,
-    },
+    items: matched.slice((pagination.page - 1) * input.pageSize, pagination.page * input.pageSize),
+    pagination,
     provider: config.EMAIL_PROVIDER ?? null,
   };
 }
@@ -102,8 +101,11 @@ export async function getEmailTemplate(db: DbExecutor, input: GetEmailTemplateIn
     throw new TenonNotFoundException(TENON_ERRORS.NOT_FOUND);
   }
   const current = getCurrentVersion(templateKey);
-  const status = getEmailMessageStatus(emailMessages);
-  const [stored, sends] = await Promise.all([
+  // Grouping by the status evaluates its latest-event lookup once per message; filtered counts
+  // would repeat it per count, even from a subquery, which PostgreSQL inlines. The group names the
+  // output alias: the expression binds a parameter, so a repeated copy would not match it.
+  const status = getEmailMessageStatus(emailMessages).as("display_status");
+  const [stored, groups] = await Promise.all([
     db.query.emailTemplateVersions.findMany({
       columns: { contentHash: true, commitHash: true, createdAt: true },
       where: { templateKey },
@@ -112,22 +114,24 @@ export async function getEmailTemplate(db: DbExecutor, input: GetEmailTemplateIn
     db
       .select({
         contentHash: emailMessages.templateContentHash,
-        sent: count(),
-        delivered: sql<number>`count(*) filter (where ${status} = 'delivered')`.mapWith(Number),
-        bouncedOrComplained:
-          sql<number>`count(*) filter (where ${status} in ('bounced', 'complained'))`.mapWith(
-            Number,
-          ),
-        failed:
-          sql<number>`count(*) filter (where ${status} in ('send-failed', 'delivery-failed'))`.mapWith(
-            Number,
-          ),
+        status,
+        messages: count(),
         lastSentAt: max(emailMessages.createdAt),
       })
       .from(emailMessages)
       .where(eq(emailMessages.templateKey, templateKey))
-      .groupBy(emailMessages.templateContentHash),
+      .groupBy(emailMessages.templateContentHash, sql`display_status`),
   ]);
+  const counts = new Map<string, typeof NO_SENDS>();
+  for (const group of groups) {
+    const versionCounts = counts.get(group.contentHash) ?? { ...NO_SENDS };
+    versionCounts.sent += group.messages;
+    const statusCount = STATUS_COUNTS.get(group.status);
+    if (statusCount) {
+      versionCounts[statusCount] += group.messages;
+    }
+    counts.set(group.contentHash, versionCounts);
+  }
   const unregistered =
     current && !stored.some((version) => version.contentHash === current.contentHash)
       ? [{ contentHash: current.contentHash, registeredAt: null, commitHash: null }]
@@ -143,29 +147,19 @@ export async function getEmailTemplate(db: DbExecutor, input: GetEmailTemplateIn
   if (versions.length === 0) {
     throw new TenonNotFoundException(TENON_ERRORS.NOT_FOUND);
   }
-  const lastSentAt = sends
-    .flatMap((send) => (send.lastSentAt ? [send.lastSentAt] : []))
+  const lastSentAt = groups
+    .flatMap((group) => (group.lastSentAt ? [group.lastSentAt] : []))
     .reduce<Date | null>((latest, sentAt) => (latest && latest > sentAt ? latest : sentAt), null);
   return {
     templateKey,
     status: current ? ("active" as const) : ("retired" as const),
     currentContentHash: current?.contentHash ?? null,
     lastSentAt: lastSentAt?.toISOString() ?? null,
-    versions: versions.map((version) => {
-      const send = sends.find((row) => row.contentHash === version.contentHash);
-      return {
-        ...version,
-        isCurrent: version.contentHash === current?.contentHash,
-        counts: send
-          ? {
-              sent: send.sent,
-              delivered: send.delivered,
-              bouncedOrComplained: send.bouncedOrComplained,
-              failed: send.failed,
-            }
-          : NO_SENDS,
-      };
-    }),
+    versions: versions.map((version) => ({
+      ...version,
+      isCurrent: version.contentHash === current?.contentHash,
+      counts: counts.get(version.contentHash) ?? NO_SENDS,
+    })),
   };
 }
 
@@ -208,14 +202,4 @@ async function loadVersionContent(
     throw new TenonNotFoundException(TENON_ERRORS.NOT_FOUND);
   }
   return emailTemplateContentSchema.parse(stored.content);
-}
-
-// Matches the sender's escaping, so a sample reads in the preview as it would in a sent email.
-function escapeHtml(value: string) {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#x27;");
 }

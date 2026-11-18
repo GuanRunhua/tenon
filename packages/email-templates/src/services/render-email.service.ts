@@ -26,7 +26,8 @@ export function renderEmail<Key extends EmailTemplateKey>(
   };
 }
 
-function escapeHtml(value: string) {
+// The API's template preview uses it too, so a sample reads there as it would in a sent email.
+export function escapeHtml(value: string) {
   return value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")

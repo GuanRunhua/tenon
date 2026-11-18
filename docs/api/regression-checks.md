@@ -59,6 +59,7 @@ Every new or changed procedure requires integration tests through oRPC against r
 | Any request that reaches the app | Exactly one `Request completed` info line with method, status, numeric `durationMs`, the RPC procedure name or a registered route pattern (`/*` when unmatched), `userId` for an RPC with a signed-in actor and `ipPrefix` when the trusted IP header holds one address, on Node and workerd; no raw path, query string, token, body, User-Agent or full IP |
 | Unconfigured authentication-secret example | Configuration validation fails; malformed-secret diagnostics do not echo secret values |
 | GET RPC | 405 with `Allow: POST` and METHOD_NOT_ALLOWED DTO (10006) |
+| Body over 1 MiB on any path, with or without Content-Length | 413 PAYLOAD_TOO_LARGE DTO (10010) before a handler buffers it; exactly 1 MiB passes |
 | Malformed RPC body | BAD_REQUEST DTO (10005), including decoding before procedure invocation |
 | Invalid request input | BAD_REQUEST with only path, registered rule and constrained params; no raw validator issue/input/message |
 | Output or internal validation failure | Internal DTO and one original diagnostic; invalid output records remain excluded |
@@ -116,7 +117,7 @@ Shared policies govern all implemented RPC operations. The oRPC adapter resolves
 
 ### 2. Signatures
 
-- `checkAccess(policy: unknown, { state: AccountState | null, permissions: readonly Permission[], isSuperAdmin: boolean })` in [access.util.ts](../../apps/api/src/infra/auth/utils/access.util.ts) returns `ACCESS_ALLOWED` or an existing access-error code.
+- `checkAccess(policy: unknown, { state: UserStatus | null, permissions: readonly Permission[], isSuperAdmin: boolean })` in [access.util.ts](../../apps/api/src/infra/auth/utils/access.util.ts) returns `ACCESS_ALLOWED` or an existing access-error code.
 - `hasPermission(ability, permission)` and `isAuthorized({ ability, isSuperAdmin }, authorization)` are shared CASL predicates. NONE concerns privileges only; SUPER_ADMIN requires the flag.
 - Module constants declare `ACCOUNT_POLICIES`, `USER_POLICIES`, `ROLE_POLICIES` and `AUDIT_LOG_POLICIES`. Contracts reference them once through root-exported `access` / `getAccess`.
 

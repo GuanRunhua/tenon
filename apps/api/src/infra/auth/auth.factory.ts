@@ -130,7 +130,7 @@ export function createAuth(
             if (state === USER_STATUS.DISABLED) {
               throw APIError.from("FORBIDDEN", {
                 code: TENON_ERRORS.ACCOUNT_DISABLED.code,
-                message: "Account is disabled",
+                message: TENON_ERRORS.ACCOUNT_DISABLED.message,
               });
             }
           },

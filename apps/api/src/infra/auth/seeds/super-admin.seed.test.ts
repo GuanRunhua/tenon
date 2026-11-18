@@ -104,6 +104,24 @@ it("refuses an email that belongs to an existing account without changes", async
   await expect(readUsers()).resolves.toStrictEqual(before);
 });
 
+it("leaves no account behind when the credential insert fails, so a retry succeeds", async () => {
+  const input = createInput();
+  await runtime.pool.query(
+    "alter table accounts add constraint seed_test_reject_check check (false) not valid",
+  );
+  try {
+    await expect(seedSuperAdmin(runtime.db, runtime.auth, input)).rejects.toMatchObject({
+      cause: { constraint: "seed_test_reject_check" },
+    });
+  } finally {
+    await runtime.pool.query("alter table accounts drop constraint seed_test_reject_check");
+  }
+  await expect(readUsers()).resolves.toStrictEqual([]);
+  await expect(seedSuperAdmin(runtime.db, runtime.auth, input)).resolves.toMatchObject({
+    status: "created",
+  });
+});
+
 it("refuses passwords outside 8 to 128 characters and accepts both limits", async () => {
   for (const password of ["a".repeat(7), "a".repeat(129)]) {
     await expect(

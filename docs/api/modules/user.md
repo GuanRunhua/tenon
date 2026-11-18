@@ -22,7 +22,7 @@ Apply these checks to `user.*`, the shared object-operation matrix, administrati
 | `user.disable` / `user.enable` | `user.disable`       | `{ userId }`                               |
 | `user.revokeSessions`          | `user.disable`       | `{ userId }`                               |
 | `user.delete` / `user.restore` | `user.delete`        | `{ userId }`                               |
-| `user.resetPassword`           | `user.resetPassword` | `{ userId, newPassword, sendPasswordResetEmail? }` |
+| `user.resetPassword`           | `super-admin`        | `{ userId, newPassword, sendPasswordResetEmail? }` |
 | `user.setRoles`                | `super-admin`        | `{ userId, roleIds, version }`             |
 | `user.sendWelcomeEmail`          | `user.create`        | `{ userId }`                               |
 

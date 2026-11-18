@@ -10,7 +10,9 @@ export const USER_POLICIES = {
   enable: { authorization: PERMISSION.USER.DISABLE },
   delete: { authorization: PERMISSION.USER.DELETE },
   restore: { authorization: PERMISSION.USER.DELETE },
-  resetPassword: { authorization: PERMISSION.USER.RESET_PASSWORD },
+  // Whoever resets learns the new password and can sign in as the target, so only super
+  // administrators may; super-administrator targets stay protected.
+  resetPassword: { authorization: AUTHORIZATION.SUPER_ADMIN },
   setRoles: { authorization: AUTHORIZATION.SUPER_ADMIN },
   sendWelcomeEmail: { authorization: PERMISSION.USER.CREATE },
   revokeSessions: { authorization: PERMISSION.USER.DISABLE },

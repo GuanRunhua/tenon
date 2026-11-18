@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 
+import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import { buildArtifact } from "#test/build.ts";
 import {
   createAuthRequest,
@@ -35,47 +36,62 @@ beforeAll(async () => {
   await buildArtifact("pack");
 });
 
+// Starts one entry on an ephemeral port. `request` keeps the public origin in auth requests while
+// forwarding HTTP to the listener; `onStderr` sees all stderr written so far.
+function startNodeEntry(entry: string, config: Config, onStderr?: (stderr: string) => void) {
+  const ready = Promise.withResolvers<number>();
+  const child = spawn(
+    process.execPath,
+    ["--enable-source-maps", fileURLToPath(new URL(entry, import.meta.url))],
+    {
+      env: { ...config, PORT: "0", LOG_LEVEL: "info" },
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: 10000,
+    },
+  );
+  let stdout = "";
+  let stderr = "";
+  child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+    stdout += chunk;
+    const match = /"port":(\d+)/.exec(stdout);
+    if (match?.[1]) {
+      ready.resolve(Number(match[1]));
+    }
+  });
+  child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+    stderr += chunk;
+    onStderr?.(stderr);
+  });
+  child.once("error", ready.reject);
+  const exited = new Promise<number | null>((resolve) =>
+    child.once("close", (status) => {
+      ready.reject(new Error("Node exited before listening"));
+      resolve(status);
+    }),
+  );
+  return {
+    exited,
+    stderr: () => stderr,
+    request: async (input: Request) => {
+      const url = new URL(input.url);
+      url.host = `127.0.0.1:${await ready.promise}`;
+      return await fetch(new Request(url, input));
+    },
+    // Resolves with the exit status after a graceful shutdown.
+    stop: async () => {
+      child.kill("SIGTERM");
+      return await exited;
+    },
+  };
+}
+
 // Source development and the exact production artifact must keep identical process behavior.
 describe.each(NODE_ENTRIES)("Node entry %s", (entry) => {
   it("serves health, authenticates against PostgreSQL and drains after real requests", async () => {
     const runtime = createTestRuntime();
-    const ready = Promise.withResolvers<number>();
-    const child = spawn(
-      process.execPath,
-      ["--enable-source-maps", fileURLToPath(new URL(entry, import.meta.url))],
-      {
-        env: { ...runtime.config, PORT: "0", LOG_LEVEL: "info" },
-        stdio: ["ignore", "pipe", "pipe"],
-        timeout: 10000,
-      },
-    );
-    let stdout = "";
-    let stderr = "";
-    child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
-      stdout += chunk;
-      const match = /"port":(\d+)/.exec(stdout);
-      if (match?.[1]) {
-        ready.resolve(Number(match[1]));
-      }
-    });
-    child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
-      stderr += chunk;
-    });
-    child.once("error", ready.reject);
-    const exited = new Promise<number | null>((resolve) =>
-      child.once("close", (status) => {
-        ready.reject(new Error("Node exited before listening"));
-        resolve(status);
-      }),
-    );
+    const node = startNodeEntry(entry, runtime.config);
+    const { request } = node;
     try {
-      const port = await ready.promise;
-      // Keep the original public origin in auth requests while forwarding HTTP to the ephemeral listener.
-      const request = async (input: Request) => {
-        const url = new URL(input.url);
-        url.host = `127.0.0.1:${port}`;
-        return await fetch(new Request(url, input));
-      };
       const health = await request(new Request(`${TEST_ORIGIN}/api/health`));
       expect(health.status).toBe(200);
       await expect(health.json()).resolves.toStrictEqual({ version: "test", commit: "test" });
@@ -107,11 +123,66 @@ describe.each(NODE_ENTRIES)("Node entry %s", (entry) => {
         code: "UNAUTHORIZED",
       });
     } finally {
-      child.kill("SIGTERM");
-      const status = await exited;
+      const status = await node.stop();
       await runtime.pool.end();
-      expect(stderr).toBe("");
+      expect(node.stderr()).toBe("");
       expect(status).toBe(0);
+    }
+  });
+
+  it("keeps serving after PostgreSQL closes an idle pooled connection", async () => {
+    const runtime = createTestRuntime();
+    // A unique application name lets the probe terminate only this child's connections.
+    const applicationName = `tenon-idle-${crypto.randomUUID()}`;
+    const databaseUrl = new URL(runtime.config.DATABASE_URL);
+    databaseUrl.searchParams.set("application_name", applicationName);
+    const logged = Promise.withResolvers<void>();
+    const node = startNodeEntry(
+      entry,
+      { ...runtime.config, DATABASE_URL: databaseUrl.href },
+      (stderr) => {
+        if (stderr.includes('"msg":"Idle database connection failed"')) {
+          logged.resolve();
+        }
+      },
+    );
+    const { request } = node;
+    try {
+      const email = `node-idle-${crypto.randomUUID()}@example.test`;
+      const password = crypto.randomUUID();
+      const { user } = await runtime.auth.api.createUser({
+        body: { email, password, name: "Node idle" },
+      });
+      // Sign-in limits are stored in the database, so each entry needs its own address.
+      const signIn = await request(
+        createAuthRequest(
+          "/api/auth/sign-in/email",
+          { email, password },
+          { "x-real-ip": `198.51.100.${240 + NODE_ENTRIES.indexOf(entry)}` },
+        ),
+      );
+      expect(signIn.status).toBe(200);
+      const terminated = await runtime.pool.query(
+        "select pg_terminate_backend(pid) from pg_stat_activity where application_name = $1 and state = 'idle'",
+        [applicationName],
+      );
+      expect(terminated.rowCount).toBeGreaterThan(0);
+      // Without the pool's error listener the child exits instead of logging.
+      expect(await Promise.race([logged.promise.then(() => "logged"), node.exited])).toBe("logged");
+      const cookie = getSessionCookie(signIn);
+      expect((await createRpcClient(request, { cookie }).account.me()).id).toBe(user.id);
+    } finally {
+      const status = await node.stop();
+      await runtime.pool.end();
+      expect(status).toBe(0);
+    }
+    for (const line of node.stderr().trim().split("\n")) {
+      expect(JSON.parse(line)).toMatchObject({
+        level: "error",
+        msg: "Idle database connection failed",
+        phase: "database",
+        error: { message: expect.any(String) },
+      });
     }
   });
 

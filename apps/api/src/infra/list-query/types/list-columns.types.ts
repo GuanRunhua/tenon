@@ -14,11 +14,6 @@ export type RelatedListField = { related: PgTable; on: SQL; column: PgColumn };
 export type LowestNullTimestampField = { column: PgColumn; sortNulls: "lowest" };
 export type ListSortField = PgColumn | LowestNullTimestampField;
 export type ListField = ListSortField | DerivedListField | RelatedListField;
-export type ListColumnKey<Config extends SearchConfig> =
-  | "id"
-  | Config["search"][number]
-  | Extract<keyof Config["filters"], string>
-  | Config["sort"][number];
 // Derived predicates may replace only field conditions and related columns only keyword matches;
 // ordering and cursor keys stay physical.
 export type ListColumns<Config extends SearchConfig, Table> = (

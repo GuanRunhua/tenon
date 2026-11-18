@@ -42,6 +42,10 @@ const logOptions = {
 };
 log = createLogger({ ...logOptions, requestId: "startup" });
 const pool = new Pool({ connectionString: config.DATABASE_URL });
+// An idle client's lost connection is otherwise an uncaught exception; the pool already discards it.
+pool.on("error", (error) => {
+  log.error("Idle database connection failed", { error, phase: "database" });
+});
 const db = createDb(pool);
 const tasks = createBackgroundTasks();
 if (config.APP_ENV === "development") {

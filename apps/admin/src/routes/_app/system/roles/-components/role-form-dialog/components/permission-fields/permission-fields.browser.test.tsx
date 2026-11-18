@@ -88,14 +88,14 @@ it("shows partial module selection, supports selected-only empty recovery and ne
   await userEvent.click(button("Clear current results"));
   await expect.element(page.getByText("No selected permissions", { exact: true })).toBeVisible();
   await userEvent.click(button("Show all permissions"));
-  await expect.poll(() => document.querySelectorAll("[data-permission-key]").length).toBe(6);
-  await expect.element(page.getByText("0 of 9 selected", { exact: true }).first()).toBeVisible();
+  await expect.poll(() => document.querySelectorAll("[data-permission-key]").length).toBe(5);
+  await expect.element(page.getByText("0 of 8 selected", { exact: true }).first()).toBeVisible();
   await userEvent.fill(search, "not-a-permission");
   await expect.element(page.getByText("No matching permissions", { exact: true })).toBeVisible();
   // The shared compact empty-state marker has no role.
   expect(document.querySelector('[data-slot="empty"]')?.getAttribute("data-size")).toBe("compact");
   await userEvent.click(button("Clear search and filters"));
-  await expect.poll(() => document.querySelectorAll("[data-permission-key]").length).toBe(6);
+  await expect.poll(() => document.querySelectorAll("[data-permission-key]").length).toBe(5);
 });
 it("editing another module preserves a historical write-only grant without normalizing its missing Read", async () => {
   await renderEditor(["user.create"]);
@@ -118,7 +118,6 @@ it("module checkbox selects and clears the whole current module while retaining 
         "user.update",
         "user.disable",
         "user.delete",
-        "user.resetPassword",
         "role.read",
       ]),
     );

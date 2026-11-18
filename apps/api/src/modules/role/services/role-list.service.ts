@@ -3,8 +3,9 @@ import { isNull, sql } from "drizzle-orm";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { roles, userRoles } from "#/infra/db/schema/role.table.ts";
 import { createListQuery } from "#/infra/list-query/list-query.base.ts";
+import { selectsFilterValue } from "#/infra/list-query/utils/selects-filter-value.util.ts";
 import { roleSearchConfig, VALUE_TYPES } from "@tenon/contracts";
-import type { FilterTree, ListRolesInput } from "@tenon/contracts";
+import type { ListRolesInput } from "@tenon/contracts";
 import { PERMISSIONS } from "@tenon/contracts/permissions";
 const ROLE_LIST = createListQuery(roleSearchConfig, roles, (table) => ({
   id: table.id,
@@ -16,22 +17,11 @@ const ROLE_LIST = createListQuery(roleSearchConfig, roles, (table) => ({
     expression: sql`case when ${table.deletedAt} is not null then 'deleted' else 'active' end`,
   },
 }));
-// Positive deleted selection expands the scope before the full validated expression is applied.
-function includesDeleted(tree: FilterTree | undefined): boolean {
-  return (
-    tree?.rules.some((rule) =>
-      "rules" in rule
-        ? includesDeleted(rule)
-        : rule.field === "status" &&
-          ((rule.operator === "=" && rule.value === "deleted") ||
-            (rule.operator === "in" && rule.value.includes("deleted"))),
-    ) ?? false
-  );
-}
 // Related permissions and member counts are projected without exposing private storage fields.
 export async function listRoles(db: DbExecutor, input: ListRolesInput) {
   return await ROLE_LIST.paginateOffset(input, {
-    scope: (table) => (includesDeleted(input.filter) ? undefined : isNull(table.deletedAt)),
+    scope: (table) =>
+      selectsFilterValue(input.filter, "status", "deleted") ? undefined : isNull(table.deletedAt),
     count: (where) => db.$count(roles, where(roles)),
     rows: async ({ where, orderBy, limit, offset }) => {
       const rows = await db.query.roles.findMany({

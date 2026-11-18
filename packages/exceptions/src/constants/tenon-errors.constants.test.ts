@@ -4,8 +4,8 @@ import { TENON_ERRORS } from "./tenon-errors.constants.ts";
 
 it("keeps registered keys, numbers and semantic domains unique", () => {
   const entries = Object.entries(TENON_ERRORS);
-  expect(entries).toHaveLength(48);
-  expect(new Set(entries.map(([, definition]) => definition.codeNumber)).size).toBe(48);
+  expect(entries).toHaveLength(49);
+  expect(new Set(entries.map(([, definition]) => definition.codeNumber)).size).toBe(49);
   const domains = {
     UNAUTHORIZED: 10,
     FORBIDDEN: 10,
@@ -16,6 +16,7 @@ it("keeps registered keys, numbers and semantic domains unique", () => {
     INTERNAL_SERVER_ERROR: 10,
     IDEMPOTENCY_KEY_REUSED: 10,
     EDIT_CONFLICT: 10,
+    PAYLOAD_TOO_LARGE: 10,
     ACCOUNT_DISABLED: 11,
     PASSWORD_SETUP_REQUIRED: 11,
     EMAIL_DELIVERY_FAILED: 11,

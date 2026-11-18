@@ -29,10 +29,7 @@ export async function sendWithRetry(
       result.ok ||
       result.kind === "quota" ||
       result.kind === "rejected" ||
-      attempts === EMAIL_MAX_ATTEMPTS ||
-      (!provider.idempotent &&
-        result.kind === "transient" &&
-        (controller.signal.aborted || result.httpStatus === undefined))
+      attempts === EMAIL_MAX_ATTEMPTS
     ) {
       return { result, attempts };
     }

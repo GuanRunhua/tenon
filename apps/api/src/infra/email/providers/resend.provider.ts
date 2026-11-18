@@ -16,7 +16,6 @@ export function createResendEmailProvider(
 ): EmailProvider {
   const client = new Resend(config.RESEND_API_KEY);
   return {
-    idempotent: true,
     attempt: async (message, options) => {
       try {
         const response = await client.emails.send(

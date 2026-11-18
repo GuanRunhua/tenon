@@ -45,7 +45,7 @@ const USER_PROCEDURES = [
   },
   {
     operation: "resetPassword",
-    permission: PERMISSION.USER.RESET_PASSWORD,
+    permission: AUTHORIZATION.SUPER_ADMIN,
     errors: [
       "USER_PROTECTED",
       "USER_STATE_CONFLICT",

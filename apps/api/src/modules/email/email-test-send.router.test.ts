@@ -173,12 +173,7 @@ it("audits a test send without a configured provider as EMAIL_UNAVAILABLE", asyn
 
 it("reports a delivery failure with its kind, and a new write key sends again", async () => {
   const recipient = createRecipient();
-  const failing: SendEmail = async () => ({
-    status: "failed",
-    kind: "rejected",
-    idempotencyKey: "test-send-failure",
-    recordId: null,
-  });
+  const failing: SendEmail = async () => ({ status: "failed", kind: "rejected" });
   const failed = rpc(runtime, failing);
   await expect(
     failed.client.email.sendTestEmail({ recipient, locale: "en" }),

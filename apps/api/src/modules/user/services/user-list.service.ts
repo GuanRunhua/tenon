@@ -4,12 +4,13 @@ import { getAccountState } from "#/infra/auth/utils/account-state.util.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { users } from "#/infra/db/schema/auth.table.ts";
 import { createListQuery } from "#/infra/list-query/list-query.base.ts";
+import { selectsFilterValue } from "#/infra/list-query/utils/selects-filter-value.util.ts";
 import {
   getUserRoleScope,
   loadUserRoles,
 } from "#/modules/role/services/role-membership.service.ts";
 import { userSearchConfig, VALUE_TYPES } from "@tenon/contracts";
-import type { FilterTree, ListUsersInput } from "@tenon/contracts";
+import type { ListUsersInput } from "@tenon/contracts";
 import { USER_STATUS } from "@tenon/contracts/schemas";
 
 const USER_LIST = createListQuery(userSearchConfig, users, (table) => ({
@@ -38,19 +39,6 @@ const USER_COLUMNS = {
   version: true,
 } as const;
 
-// Positive deleted selection expands the base scope; the compiler still applies the entire expression.
-function includesDeleted(tree: FilterTree | undefined): boolean {
-  return (
-    tree?.rules.some((rule) =>
-      "rules" in rule
-        ? includesDeleted(rule)
-        : rule.field === "status" &&
-          ((rule.operator === "=" && rule.value === USER_STATUS.DELETED) ||
-            (rule.operator === "in" && rule.value.includes(USER_STATUS.DELETED))),
-    ) ?? false
-  );
-}
-
 // Exact cursor positions remain private; public dates keep the established millisecond rendering.
 function projectUser(row: Pick<typeof users.$inferSelect, keyof typeof USER_COLUMNS>) {
   return {
@@ -68,7 +56,8 @@ function projectUser(row: Pick<typeof users.$inferSelect, keyof typeof USER_COLU
 
 // Every count, retry, row and existence query shares the same module-owned scope and expression.
 export async function listUsers(db: DbExecutor, input: ListUsersInput) {
-  const isDeletedIncluded = input.roles === undefined && includesDeleted(input.filter);
+  const isDeletedIncluded =
+    input.roles === undefined && selectsFilterValue(input.filter, "status", USER_STATUS.DELETED);
   // Members always exclude deleted users, even when an explicit status condition selects them.
   function getUserScope(table: typeof users) {
     return and(

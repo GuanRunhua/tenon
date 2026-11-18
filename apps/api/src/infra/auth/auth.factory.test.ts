@@ -223,7 +223,7 @@ it("rejects the correct password of disabled and soft-deleted accounts without a
     {
       state: { disabledAt: new Date() },
       status: 403,
-      body: { code: "ACCOUNT_DISABLED", message: "Account is disabled" },
+      body: { code: "ACCOUNT_DISABLED", message: "This account is disabled." },
     },
     { state: { deletedAt: new Date() }, status: 401, body: INVALID_CREDENTIALS },
     {
@@ -735,7 +735,7 @@ it.each(DEFAULT_COOKIE_ENVIRONMENTS)(
   },
 );
 
-it("blocks every replaced native profile/device/passkey endpoint and normalized variants without writes", async () => {
+it("blocks every replaced native profile/device/passkey endpoint, the server-only password check and normalized variants without writes", async () => {
   const account = await createAccount();
   const signedIn = await signIn(account.email, account.password);
   const cookie = getSessionCookie(signedIn);
@@ -768,8 +768,9 @@ it("blocks every replaced native profile/device/passkey endpoint and normalized 
     "passkey/list-user-passkeys",
     "passkey/update-passkey",
     "passkey/delete-passkey",
+    "verify-password",
   ];
-  expect(endpoints).toHaveLength(8);
+  expect(endpoints).toHaveLength(9);
   for (const endpoint of endpoints) {
     const variants = [
       `/api/auth/${endpoint}`,

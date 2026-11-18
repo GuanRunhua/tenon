@@ -1,6 +1,5 @@
-import { APIError } from "better-auth";
-
 import type { Auth } from "#/infra/auth/auth.factory.ts";
+import { hashPassword, insertCredentialUser } from "#/infra/auth/utils/password.util.ts";
 import type { Db } from "#/infra/db/db.factory.ts";
 import { passwordSchema } from "@tenon/contracts";
 
@@ -29,24 +28,25 @@ export async function seedSuperAdmin(
   if (existing) {
     return { status: "refused", reason: "SUPER_ADMIN_EXISTS" };
   }
-  // Better Auth's createUser enforces only the maximum length.
   if (!passwordSchema.safeParse(input.password).success) {
     return { status: "refused", reason: "PASSWORD_POLICY" };
   }
-  try {
-    const { user } = await auth.api.createUser({
-      body: {
-        email: input.email,
-        password: input.password,
-        name: input.name,
-        data: { isSuperAdmin: true, isPasswordSetupRequired: true },
-      },
-    });
-    return { status: "created", userId: user.id };
-  } catch (error) {
-    if (error instanceof APIError && error.body?.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL") {
+  // Hash before the transaction so CPU work cannot extend its lifetime.
+  const passwordHash = await hashPassword(auth, input.password);
+  // Better Auth stores and signs in with lowercase emails.
+  const email = input.email.toLowerCase();
+  // The user and its credential commit together, so a failed seed leaves nothing that blocks a retry.
+  return await db.transaction(async (tx): Promise<SeedSuperAdminResult> => {
+    const taken = await tx.query.users.findFirst({ columns: { id: true }, where: { email } });
+    if (taken) {
       return { status: "refused", reason: "EMAIL_TAKEN" };
     }
-    throw error;
-  }
+    const user = await insertCredentialUser(tx, {
+      name: input.name,
+      email,
+      isSuperAdmin: true,
+      passwordHash,
+    });
+    return { status: "created", userId: user.id };
+  });
 }

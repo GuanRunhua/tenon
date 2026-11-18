@@ -9,6 +9,4 @@ export const USER_PERMISSION = {
   DISABLE: "user.disable",
   /** Delete or restore users. */
   DELETE: "user.delete",
-  /** Reset user passwords. */
-  RESET_PASSWORD: "user.resetPassword",
 } as const;

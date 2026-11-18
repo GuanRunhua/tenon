@@ -6,7 +6,7 @@ import { USER_STATUSES } from "@tenon/contracts/schemas";
 
 import { getUserMenuItems, hasAnyUserOperation } from "./user-menu-items.util.ts";
 
-it("covers all 32768 state, sign-in, grant, protected-target and actor combinations", () => {
+it("covers all 16384 state, sign-in, grant, protected-target and actor combinations", () => {
   const expectedByStatus: Record<(typeof USER_STATUSES)[number], UserOperation[]> = {
     active: ["update", "resetPassword", "setRoles", "revokeSessions", "disable", "delete"],
     "password-setup-required": [
@@ -22,11 +22,11 @@ it("covers all 32768 state, sign-in, grant, protected-target and actor combinati
     deleted: ["restore"],
   };
   let cases = 0;
-  expect(PERMISSIONS).toHaveLength(9);
+  expect(PERMISSIONS).toHaveLength(8);
   expect(USER_STATUSES).toHaveLength(4);
   for (const status of USER_STATUSES) {
     for (const lastSignInAt of [null, "2026-11-06T00:00:00.000Z"]) {
-      for (let mask = 0; mask < 512; mask++) {
+      for (let mask = 0; mask < 256; mask++) {
         const grants = PERMISSIONS.filter((_permission, index) => Boolean(mask & (1 << index)));
         for (const isSuperAdmin of [false, true]) {
           for (const isSelf of [false, true]) {
@@ -41,7 +41,7 @@ it("covers all 32768 state, sign-in, grant, protected-target and actor combinati
                     ) {
                       return false;
                     }
-                    if (operation === "setRoles") {
+                    if (operation === "setRoles" || operation === "resetPassword") {
                       return isActorSuperAdmin;
                     }
                     if (operation === "sendWelcomeEmail") {
@@ -49,9 +49,6 @@ it("covers all 32768 state, sign-in, grant, protected-target and actor combinati
                     }
                     if (operation === "update") {
                       return grants.includes("user.update");
-                    }
-                    if (operation === "resetPassword") {
-                      return grants.includes("user.resetPassword");
                     }
                     if (
                       operation === "disable" ||
@@ -80,7 +77,7 @@ it("covers all 32768 state, sign-in, grant, protected-target and actor combinati
       }
     }
   }
-  expect(cases).toBe(32768);
+  expect(cases).toBe(16384);
 });
 
 it("shows the actions column exactly when some user menu policy passes", () => {
@@ -89,10 +86,9 @@ it("shows the actions column exactly when some user menu policy passes", () => {
     "user.update",
     "user.disable",
     "user.delete",
-    "user.resetPassword",
     "auditLog.read",
   ];
-  for (let mask = 0; mask < 512; mask++) {
+  for (let mask = 0; mask < 256; mask++) {
     const grants = PERMISSIONS.filter((_permission, index) => Boolean(mask & (1 << index)));
     for (const isSuperAdmin of [false, true]) {
       expect(hasAnyUserOperation({ ability: defineAbilityFor(grants), isSuperAdmin })).toBe(

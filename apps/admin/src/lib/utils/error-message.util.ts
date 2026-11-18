@@ -18,6 +18,7 @@ const ERROR_KEYS = {
   [TENON_ERRORS.INTERNAL_SERVER_ERROR.code]: "common:errors.generic",
   [TENON_ERRORS.IDEMPOTENCY_KEY_REUSED.code]: "common:errors.generic",
   [TENON_ERRORS.EDIT_CONFLICT.code]: "common:errors.editConflict",
+  [TENON_ERRORS.PAYLOAD_TOO_LARGE.code]: "common:errors.generic",
   [TENON_ERRORS.EMAIL_DELIVERY_FAILED.code]: "common:errors.generic",
   [TENON_ERRORS.EMAIL_OUTCOME_UNCONFIRMED.code]: "common:errors.emailOutcomeUnconfirmed",
   [TENON_ERRORS.EMAIL_UNAVAILABLE.code]: "common:errors.emailUnavailable",

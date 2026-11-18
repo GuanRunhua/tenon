@@ -245,10 +245,9 @@ export async function changeRoleState(
     async (tx): Promise<RoleAuditedOperationResult<RoleTarget>> => {
       const lockedIds =
         operation === "delete" ? await lockCurrentMembers(tx, roleId) : new Set<string>();
-      const role = await lockRole(tx, roleId, operation === "restore");
-      if (operation === "restore") {
-        await assertRoleUnique(tx, { key: role.key, name: role.name }, roleId);
-      }
+      // Restore needs no uniqueness check: the unique indexes keep covering a deleted role's key and
+      // names, so no other role can have taken them.
+      await lockRole(tx, roleId, operation === "restore");
       const removed =
         operation === "delete"
           ? await tx

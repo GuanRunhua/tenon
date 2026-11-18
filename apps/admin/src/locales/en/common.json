@@ -881,8 +881,7 @@
       "create": "Create users",
       "update": "Rename users",
       "disable": "Disable or enable users",
-      "delete": "Delete or restore users",
-      "resetPassword": "Reset sign-in methods"
+      "delete": "Delete or restore users"
     },
     "role": {
       "read": "Read roles"

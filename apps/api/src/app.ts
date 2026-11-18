@@ -1,6 +1,7 @@
 import { RPCHandler } from "@orpc/server/fetch";
 import { ResponseHeadersPlugin } from "@orpc/server/plugins";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { contextStorage } from "hono/context-storage";
 import { routePath } from "hono/route";
 
@@ -100,6 +101,23 @@ app.use("*", async (_context, next) => {
   }
 });
 
+// Every body is capped before a handler, including the webhook's signature check, reads it into
+// memory. 1 MiB is far above any RPC, auth or delivery-event payload.
+app.use(
+  "*",
+  bodyLimit({
+    maxSize: 1024 * 1024,
+    onError: (context) =>
+      context.json(
+        toPublicError(
+          new TenonValidationException(TENON_ERRORS.PAYLOAD_TOO_LARGE),
+          context.get("requestId"),
+        ),
+        ERROR_STATUS_MAP.PAYLOAD_TOO_LARGE,
+      ),
+  }),
+);
+
 app.all("/api/auth/admin/*", (context) =>
   context.json(
     toPublicError(new TenonNotFoundException(TENON_ERRORS.NOT_FOUND), context.get("requestId")),
@@ -127,6 +145,8 @@ app.all("/api/auth/*", async (context, next) => {
       "passkey/list-user-passkeys",
       "passkey/update-passkey",
       "passkey/delete-passkey",
+      // Server-only password check: over HTTP it guesses passwords without sign-in limits or audit.
+      "verify-password",
     ].some((endpoint) => path === `/api/auth/${endpoint}`)
   ) {
     return context.json(

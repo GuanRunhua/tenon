@@ -115,8 +115,7 @@
       "create": "Create an ordinary user account.",
       "update": "Change a user’s name only.",
       "disable": "Disable or enable an ordinary user’s access.",
-      "delete": "Delete or restore an ordinary user account.",
-      "resetPassword": "Reset the initial password, invalidate sessions and require password setup again."
+      "delete": "Delete or restore an ordinary user account."
     },
     "role": {
       "read": "View roles. Viewing members also requires Read users; role changes remain restricted to super administrators."

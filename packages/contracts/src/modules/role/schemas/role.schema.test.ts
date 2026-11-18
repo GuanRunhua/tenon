@@ -30,7 +30,7 @@ it("requires each write's module read, permitting empty and read-only grants", (
   expect(rolePermissionsSchema.parse([])).toStrictEqual([]);
   expect(rolePermissionsSchema.parse([PERMISSION.ROLE.READ])).toStrictEqual(["role.read"]);
   const writes = PERMISSIONS.filter((key) => !key.endsWith(".read"));
-  expect(writes).toHaveLength(5);
+  expect(writes).toHaveLength(4);
   for (const permission of writes) {
     expect(rolePermissionsSchema.safeParse([PERMISSION.USER.READ, permission]).success).toBe(true);
     const result = createRoleInputSchema.safeParse({

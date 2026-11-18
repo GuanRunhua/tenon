@@ -20,6 +20,7 @@ import {
   getSessionCookie,
 } from "#test/runtime.ts";
 import { createTotpCode } from "#test/two-factor.ts";
+import { TENON_ERRORS } from "@tenon/exceptions";
 
 let runtime: ReturnType<typeof createTestRuntime>;
 let withoutEmail: ReturnType<typeof createTestRuntime>;
@@ -273,6 +274,35 @@ it("keeps TOTP off until proof, defers login stamps/audits to the second step, a
       where: { targetId: owner.userId, action: "user.signIn", outcome: "failure" },
     }),
   ).toMatchObject([{ actorId: null, errorCode: "INVALID_BACKUP_CODE", details: {} }]);
+});
+
+it("records a challenge completed after the account was disabled as a failed sign-in", async () => {
+  const owner = await account();
+  const data = await enable(owner);
+  const proof = await request(
+    "/two-factor/verify-totp",
+    { code: createTotpCode(data.totpURI) },
+    owner.cookie,
+  );
+  expect(proof.status).toBe(200);
+  const challenge = await request("/sign-in/email", {
+    email: owner.email,
+    password: owner.password,
+  });
+  expect(await challenge.json()).toMatchObject({ twoFactorRedirect: true });
+  await runtime.db.update(users).set({ disabledAt: new Date() }).where(eq(users.id, owner.userId));
+  const denied = await request(
+    "/two-factor/verify-totp",
+    { code: createTotpCode(data.totpURI) },
+    getSessionCookie(challenge),
+  );
+  expect(denied.status).toBe(403);
+  expect(await denied.json()).toMatchObject({ code: "ACCOUNT_DISABLED" });
+  expect(
+    await runtime.db.query.auditLogs.findMany({
+      where: { targetId: owner.userId, action: "user.signIn", outcome: "failure" },
+    }),
+  ).toMatchObject([{ actorId: null, errorCode: "ACCOUNT_DISABLED", details: {} }]);
 });
 
 it("enrols email alone with hashed delivery, enables an authenticator later without replacing codes, and disables with password", async () => {
@@ -612,6 +642,38 @@ it("clears factors, sessions and pending challenge codes atomically during admin
   expect(await login.json()).not.toHaveProperty("twoFactorRedirect");
 });
 
+it("refuses native password change before first-password setup, without changing or auditing", async () => {
+  const owner = await account();
+  await runtime.db
+    .update(users)
+    .set({ isPasswordSetupRequired: true })
+    .where(eq(users.id, owner.userId));
+  const readPassword = async () =>
+    (
+      await runtime.db.query.accounts.findFirst({
+        columns: { password: true },
+        where: { userId: owner.userId, providerId: "credential" },
+      })
+    )?.password;
+  const before = await readPassword();
+  const auditsBefore = await runtime.db.$count(auditLogs, eq(auditLogs.targetId, owner.userId));
+  const denied = await request(
+    "/change-password",
+    { currentPassword: owner.password, newPassword: crypto.randomUUID() },
+    owner.cookie,
+  );
+  expect(denied.status).toBe(403);
+  expect(await denied.json()).toMatchObject({
+    code: "PASSWORD_SETUP_REQUIRED",
+    message: TENON_ERRORS.PASSWORD_SETUP_REQUIRED.message,
+  });
+  // Boolean comparison keeps the password hash out of failure output.
+  expect((await readPassword()) === before).toBe(true);
+  expect(await runtime.db.$count(auditLogs, eq(auditLogs.targetId, owner.userId))).toBe(
+    auditsBefore,
+  );
+});
+
 // The account access table owns the factor-status RPC's denials; this keeps the native gate.
 it("applies lifecycle rules before active-factor guards on native two-factor enable", async () => {
   const lifecycleCases = [
@@ -643,7 +705,8 @@ it("applies lifecycle rules before active-factor guards on native two-factor ena
         owner.cookie,
       );
       expect(denied.status).toBe(status);
-      expect(await denied.json()).toMatchObject({ code });
+      // Native rejections carry the registry message that RPCs return for the same code.
+      expect(await denied.json()).toMatchObject({ code, message: TENON_ERRORS[code].message });
       expect(getSessionCookie(denied)).toBe("");
       expect(
         JSON.stringify(

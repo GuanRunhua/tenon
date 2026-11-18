@@ -17,12 +17,8 @@ export type ListPagination = (typeof LIST_PAGINATION)[keyof typeof LIST_PAGINATI
 export type FilterTree<Fields extends FilterFields = FilterFields> = z.output<
   ReturnType<typeof createFilterTreeSchema<Fields>>
 >;
-export type FilterTreeInput<Fields extends FilterFields = FilterFields> = z.input<
-  ReturnType<typeof createFilterTreeSchema<Fields>>
->;
 export type ListItemSchema = z.ZodObject<z.ZodRawShape & { id: z.ZodType }>;
 export type ListFieldKey<Item extends ListItemSchema> = Extract<keyof z.output<Item>, string>;
-export type ListSortValue<Fields extends readonly string[]> = Fields[number] | `-${Fields[number]}`;
 export type ListPageSize = (typeof PAGE_SIZE_OPTIONS)[number];
 export type ListQueryParameter =
   | "pagination"

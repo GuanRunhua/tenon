@@ -2,9 +2,8 @@ import { defineAbilityFor, isAuthorized } from "@tenon/contracts/permissions";
 import type { Permission } from "@tenon/contracts/permissions";
 import { accessPolicySchema } from "@tenon/contracts/policies";
 import { USER_STATUS } from "@tenon/contracts/schemas";
+import type { UserStatus } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
-
-import type { AccountState } from "./account-state.util.ts";
 
 export const ACCESS_ALLOWED = "allow" as const;
 export type AccessDecision = ReturnType<typeof checkAccess>;
@@ -12,7 +11,7 @@ export type AccessDecision = ReturnType<typeof checkAccess>;
 // Only a validated policy can allow public/setup access; account failures precede authorization.
 export function checkAccess(
   policy: unknown,
-  actor: { state: AccountState | null; permissions: readonly Permission[]; isSuperAdmin: boolean },
+  actor: { state: UserStatus | null; permissions: readonly Permission[]; isSuperAdmin: boolean },
 ) {
   const parsed = accessPolicySchema.safeParse(policy);
   if (parsed.success && parsed.data.public === true) {

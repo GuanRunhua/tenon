@@ -21,6 +21,20 @@ function isTextColumn(column: PgColumn) {
   return ["PgText", "PgVarchar", "PgChar"].includes(column.columnType);
 }
 
+// An empty list reads page 1 and a page past the end reads the last one; in-memory lists share it.
+export function getOffsetPagination(requestedPage: number, pageSize: number, total: number) {
+  const pageCount = Math.ceil(total / pageSize);
+  const page = Math.min(requestedPage, Math.max(pageCount, 1));
+  return {
+    page,
+    pageSize,
+    total,
+    pageCount,
+    hasNextPage: page < pageCount,
+    hasPreviousPage: page > 1,
+  };
+}
+
 // Bind declared fields to real columns; services retain query execution and business data scope.
 export function createListQuery<Definition extends SearchConfig, Table extends PgTable>(
   definition: Definition,
@@ -155,34 +169,24 @@ export function createListQuery<Definition extends SearchConfig, Table extends P
     callbacks: OffsetCallbacks<Table, z.output<Definition["item"]>>,
   ) {
     const query = compileScoped(input, callbacks.scope);
-    let page = input.page;
     const [total, initialItems] = await Promise.all([
       callbacks.count(query.where),
-      callbacks.rows({ ...query, limit: input.pageSize, offset: (page - 1) * input.pageSize }),
-    ]);
-    const pageCount = Math.ceil(total / input.pageSize);
-    let items = initialItems;
-    if (total === 0) {
-      page = 1;
-    } else if (page > pageCount) {
-      page = pageCount;
-      items = await callbacks.rows({
+      callbacks.rows({
         ...query,
         limit: input.pageSize,
-        offset: (page - 1) * input.pageSize,
-      });
-    }
-    return {
-      items,
-      pagination: {
-        page,
-        pageSize: input.pageSize,
-        total,
-        pageCount,
-        hasNextPage: page < pageCount,
-        hasPreviousPage: page > 1,
-      },
-    };
+        offset: (input.page - 1) * input.pageSize,
+      }),
+    ]);
+    const pagination = getOffsetPagination(input.page, input.pageSize, total);
+    const items =
+      total > 0 && pagination.page !== input.page
+        ? await callbacks.rows({
+            ...query,
+            limit: input.pageSize,
+            offset: (pagination.page - 1) * input.pageSize,
+          })
+        : initialItems;
+    return { items, pagination };
   }
   // Fetch one extra row for the travel direction and include the anchor when checking the other side.
   async function paginateCursor(

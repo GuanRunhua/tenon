@@ -9,11 +9,9 @@ type User = typeof users.$inferSelect;
 type AccountStateFields = Pick<User, "isPasswordSetupRequired"> &
   Partial<Pick<User, "disabledAt" | "deletedAt">>;
 
-export type AccountState = UserStatus;
-
 // The single source for sign-in and per-request enforcement. Soft deletion is checked first so
 // a deleted account never reveals that it is also disabled.
-export function getAccountState(account: AccountStateFields): AccountState {
+export function getAccountState(account: AccountStateFields): UserStatus {
   if (account.deletedAt) {
     return USER_STATUS.DELETED;
   }

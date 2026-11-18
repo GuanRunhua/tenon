@@ -1,6 +1,7 @@
 import { APIError } from "better-auth/api";
 
 import { USER_STATUS } from "@tenon/contracts/schemas";
+import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { getAccountState } from "./account-state.util.ts";
 
@@ -11,7 +12,8 @@ type NativeSessionUser = Record<string, unknown> & {
   deletedAt?: Date | null;
 };
 
-// Native self-service credential endpoints apply the same lifecycle precedence as protected RPCs.
+// Native self-service credential endpoints apply the same lifecycle precedence and registry
+// messages as protected RPCs.
 export function requireActiveAccount(user: NativeSessionUser) {
   const state = getAccountState({
     isPasswordSetupRequired: user.isPasswordSetupRequired === true,
@@ -20,20 +22,20 @@ export function requireActiveAccount(user: NativeSessionUser) {
   });
   if (state === USER_STATUS.DELETED) {
     throw APIError.from("UNAUTHORIZED", {
-      code: "UNAUTHORIZED",
-      message: "Authentication required",
+      code: TENON_ERRORS.UNAUTHORIZED.code,
+      message: TENON_ERRORS.UNAUTHORIZED.message,
     });
   }
   if (state === USER_STATUS.DISABLED) {
     throw APIError.from("FORBIDDEN", {
-      code: "ACCOUNT_DISABLED",
-      message: "Account is disabled",
+      code: TENON_ERRORS.ACCOUNT_DISABLED.code,
+      message: TENON_ERRORS.ACCOUNT_DISABLED.message,
     });
   }
   if (state === USER_STATUS.PASSWORD_SETUP_REQUIRED) {
     throw APIError.from("FORBIDDEN", {
-      code: "PASSWORD_SETUP_REQUIRED",
-      message: "Password setup is required",
+      code: TENON_ERRORS.PASSWORD_SETUP_REQUIRED.code,
+      message: TENON_ERRORS.PASSWORD_SETUP_REQUIRED.message,
     });
   }
 }

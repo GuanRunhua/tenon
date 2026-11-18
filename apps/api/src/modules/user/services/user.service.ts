@@ -226,16 +226,18 @@ export async function changeUserState(
       const isMarked = operation === "disable" || operation === "delete";
       const timestamp = isMarked ? sql`now()` : null;
       const state = isDisablement ? { disabledAt: timestamp } : { deletedAt: timestamp };
+      // Use the stored ID: reset tokens match it as text, so the input's letter case must not reach them.
       await tx
         .update(users)
         .set({ ...state, version: sql`${users.version} + 1` })
-        .where(eq(users.id, userId));
+        .where(eq(users.id, target.id));
       if (operation === "disable" || operation === "delete") {
-        await revokeAccountAccess(tx, userId);
+        await revokeAccountAccess(tx, target.id);
       }
-      const removedRoles = operation === "delete" ? await removeUserRoles(tx, userId) : undefined;
+      const removedRoles =
+        operation === "delete" ? await removeUserRoles(tx, target.id) : undefined;
       return {
-        result: { userId },
+        result: { userId: target.id },
         changes: isDisablement
           ? { disabled: { from: target.disabledAt !== null, to: isMarked } }
           : {

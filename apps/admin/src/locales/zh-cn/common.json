@@ -881,8 +881,7 @@
       "create": "创建用户",
       "update": "重命名用户",
       "disable": "停用或启用用户",
-      "delete": "删除或恢复用户",
-      "resetPassword": "重设登录方式"
+      "delete": "删除或恢复用户"
     },
     "role": {
       "read": "查看角色"

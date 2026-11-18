@@ -61,8 +61,8 @@ it("retains every account-state decision with both empty and full permission gra
   expect(count).toBe(40);
 });
 
-it("checks all nine permission keys after account state, with matching, missing and different grants", () => {
-  expect(PERMISSIONS).toHaveLength(9);
+it("checks all eight permission keys after account state, with matching, missing and different grants", () => {
+  expect(PERMISSIONS).toHaveLength(8);
   let count = 0;
   for (const authorization of PERMISSIONS) {
     const cases: { permissions: readonly Permission[]; decisions: readonly AccessDecision[] }[] = [
@@ -85,7 +85,7 @@ it("checks all nine permission keys after account state, with matching, missing 
       });
     }
   }
-  expect(count).toBe(135);
+  expect(count).toBe(120);
 });
 
 it("denies missing, unknown and malformed policies even to a super administrator", () => {

@@ -3,7 +3,7 @@ import { Client } from "pg";
 import { beforeAll, expect, it, vi } from "vite-plus/test";
 
 import { createDb } from "#/infra/db/db.factory.ts";
-import { accounts, users } from "#/infra/db/schema/auth.table.ts";
+import { accounts, users, verifications } from "#/infra/db/schema/auth.table.ts";
 import { createAuthRequest, createTestRuntime } from "#test/runtime.ts";
 
 import { revokeAccountAccess } from "./account-access.util.ts";
@@ -74,6 +74,31 @@ it("lets only one of two concurrent first-password completions succeed", async (
     isSecondCompleted,
   );
   await expect(complete(firstHash)).resolves.toBe(false);
+});
+
+it("revokes an outstanding welcome or reset link when first-password setup completes", async () => {
+  const { user, session } = await createPendingSession();
+  const token = crypto.randomUUID();
+  await runtime.db.insert(verifications).values({
+    identifier: `reset-password:${token}`,
+    value: user.id,
+    expiresAt: new Date(Date.now() + 3_600_000),
+  });
+  const hash = await passwordUtils.hashPassword(runtime.auth, crypto.randomUUID());
+
+  await expect(
+    runtime.db.transaction((tx) =>
+      passwordUtils.completeInitialPassword(tx, user.id, session.id, hash),
+    ),
+  ).resolves.toBe(true);
+
+  const reset = await runtime.request(
+    createAuthRequest("/api/auth/reset-password", { token, newPassword: crypto.randomUUID() }),
+  );
+  expect(reset.status).toBe(400);
+  await expect(reset.json()).resolves.toMatchObject({ code: "INVALID_TOKEN" });
+  const stored = (await passwordUtils.findCredentialPasswordHash(runtime.db, user.id)) ?? "";
+  expect(stored).toBe(hash);
 });
 
 it("reads session revocation after waiting for an administrative reset's user lock", async () => {

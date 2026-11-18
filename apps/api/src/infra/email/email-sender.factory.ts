@@ -87,7 +87,7 @@ export function createEmailSender(
       }
     }
     if (delivery.result.ok) {
-      return { status: "sent", idempotencyKey, recordId };
+      return { status: "sent" };
     }
     requestLog.error("Email delivery failed", {
       template: message.templateKey,
@@ -98,6 +98,6 @@ export function createEmailSender(
       idempotencyKey,
       userId: message.userId,
     });
-    return { status: "failed", kind: delivery.result.kind, idempotencyKey, recordId };
+    return { status: "failed", kind: delivery.result.kind };
   };
 }

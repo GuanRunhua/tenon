@@ -56,7 +56,7 @@ it("logs text only with the triggering request and records the accepted delivery
     throw new Error("Expected log delivery");
   }
   const result = await sendEmail(MESSAGE, { requestId: "request-1" });
-  expect(result).toMatchObject({ status: "sent", recordId: "record-1" });
+  expect(result).toStrictEqual({ status: "sent" });
   expect(info).toHaveBeenCalledTimes(1);
   const line = info.mock.calls[0]?.[0];
   if (typeof line !== "string") {
@@ -185,7 +185,7 @@ it("keeps one generated key across retries when the record insertion fails", asy
   }
   try {
     const result = await sendEmail(MESSAGE, { requestId: "request-no-record" });
-    expect(result).toStrictEqual({ status: "sent", idempotencyKey: keys[0], recordId: null });
+    expect(result).toStrictEqual({ status: "sent" });
     expect(requests).toStrictEqual([keys[0], keys[0]]);
     expect(finish).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalledTimes(1);
@@ -252,10 +252,9 @@ it("records the provider code and logs HTTP status once without message data", a
     throw new Error("Expected Resend delivery");
   }
   try {
-    await expect(sendEmail(MESSAGE, { requestId: "request-failed" })).resolves.toMatchObject({
+    await expect(sendEmail(MESSAGE, { requestId: "request-failed" })).resolves.toStrictEqual({
       status: "failed",
       kind: "rejected",
-      recordId: "record-1",
     });
     expect(finished).toStrictEqual([
       [
@@ -318,9 +317,8 @@ it.each(["ensure", "finish"] as const)(
     if (!sendEmail) {
       throw new Error("Expected log delivery");
     }
-    await expect(sendEmail(MESSAGE, { requestId: "request-record-error" })).resolves.toMatchObject({
+    await expect(sendEmail(MESSAGE, { requestId: "request-record-error" })).resolves.toStrictEqual({
       status: "sent",
-      recordId: "record-1",
     });
     expect(error).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(error.mock.calls)).not.toContain(MESSAGE.to);

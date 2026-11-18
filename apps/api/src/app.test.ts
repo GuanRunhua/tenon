@@ -73,13 +73,21 @@ it("preserves bounded request ids and replaces missing or invalid values", async
   }
 });
 
-it("logs original Drizzle diagnostics once while keeping request metadata and response private", async () => {
+it("logs Drizzle diagnostics once without bound parameters, request metadata or response details", async () => {
   const secret = "private-sentinel@example.test";
-  const cause = new DatabaseError(secret, 0, "error");
+  const cause = new DatabaseError(
+    'duplicate key value violates unique constraint "users_email_unique"',
+    0,
+    "error",
+  );
   cause.code = "23505";
   cause.constraint = "users_email_unique";
   cause.detail = secret;
-  const error = new DrizzleQueryError(`select '${secret}'`, [secret], cause);
+  const error = new DrizzleQueryError(
+    'select "id" from "users" where "email" = $1',
+    [secret],
+    cause,
+  );
   httpFailure = error;
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
 
@@ -124,11 +132,16 @@ it("logs original Drizzle diagnostics once while keeping request metadata and re
       message: "Internal server error.",
       stack: expect.any(String),
       causes: [
-        { type: "DrizzleQueryError", message: error.message, stack: error.stack },
-        { type: "DatabaseError", message: secret, stack: cause.stack },
+        {
+          type: "DrizzleQueryError",
+          message: `Failed query: ${error.query}`,
+          stack: error.stack?.replace(`\nparams: ${secret}`, ""),
+        },
+        { type: "DatabaseError", message: cause.message, stack: cause.stack },
       ],
     },
   });
+  expect(line).not.toContain(secret);
   expect(line).not.toContain("request-only-secret");
 });
 
@@ -220,6 +233,46 @@ it("returns a correlated public error for malformed RPC bodies and HTTP boundari
     });
   }
   expect(log).not.toHaveBeenCalled();
+});
+
+it("refuses bodies over 1 MiB with PAYLOAD_TOO_LARGE, with or without Content-Length", async () => {
+  const readResendWebhook = createResendWebhookReader({
+    ...runtime.config,
+    EMAIL_PROVIDER: "resend",
+    RESEND_API_KEY: "re_test",
+    EMAIL_FROM: "test@example.test",
+    RESEND_WEBHOOK_SECRET,
+  });
+  const limit = 1024 * 1024;
+  // An in-process Request has no Content-Length unless the test sets one.
+  const send = async (path: string, size: number, hasLength: boolean) =>
+    await app.fetch(
+      new Request(`${TEST_ORIGIN}${path}`, {
+        method: "POST",
+        headers: hasLength ? { "content-length": String(size) } : {},
+        body: "x".repeat(size),
+      }),
+      { ...runtime, readResendWebhook },
+    );
+  const cases = [
+    ["/api/rpc/account/me", true],
+    ["/api/auth/sign-in/email", true],
+    ["/api/webhooks/resend", true],
+    // A sender that omits Content-Length is stopped while the webhook buffers the stream.
+    ["/api/webhooks/resend", false],
+  ] as const;
+  expect(cases).toHaveLength(4);
+  for (const [path, hasLength] of cases) {
+    const refused = await send(path, limit + 1, hasLength);
+    expect(refused.status).toBe(413);
+    await expect(refused.json()).resolves.toMatchObject({
+      code: "PAYLOAD_TOO_LARGE",
+      codeNumber: 10010,
+      requestId: refused.headers.get("x-request-id"),
+    });
+  }
+  // The limit itself is accepted; the unsigned body then fails verification.
+  expect((await send("/api/webhooks/resend", limit, false)).status).toBe(400);
 });
 
 it("serves the Resend webhook only with a reader, rejects a changed body and stores a signed event", async () => {

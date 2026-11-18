@@ -138,7 +138,7 @@ it.each(["transient", "rate-limited", "quota", "rejected"] as const)(
           where: { value: target.id },
         }),
       ).toStrictEqual([{ value: target.id }]);
-      return { status: "failed", kind, idempotencyKey: "test-failure", recordId: null };
+      return { status: "failed", kind };
     };
     const operation = rpc(runtime, sendEmail);
     await expect(
@@ -191,14 +191,7 @@ it.each(["sent", "failed"] as const)(
     );
     expect(signedIn.status).toBe(200);
     const sendEmail: SendEmail | undefined =
-      status === "failed"
-        ? async () => ({
-            status: "failed",
-            kind: "quota",
-            idempotencyKey: "reset-failure",
-            recordId: null,
-          })
-        : runtime.sendEmail;
+      status === "failed" ? async () => ({ status: "failed", kind: "quota" }) : runtime.sendEmail;
     const operation = rpc(runtime, sendEmail);
     const newPassword = crypto.randomUUID();
     const before = Date.now();

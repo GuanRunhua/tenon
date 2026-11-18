@@ -54,6 +54,12 @@ export const TENON_ERRORS = {
     kind: "conflict",
     message: "The record was changed after it was opened. Reopen it and try again.",
   },
+  PAYLOAD_TOO_LARGE: {
+    code: "PAYLOAD_TOO_LARGE",
+    codeNumber: 10010,
+    kind: "validation",
+    message: "The request body is too large.",
+  },
   ACCOUNT_DISABLED: {
     code: "ACCOUNT_DISABLED",
     codeNumber: 11001,
