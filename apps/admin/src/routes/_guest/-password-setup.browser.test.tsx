@@ -172,9 +172,7 @@ it("checks the confirmation locally, keeps a reused password on its field until 
     { json: { newPassword: OTHER_PASSWORD } },
   ]);
   expect(getCachedAccount(router.options.context.queryClient)).toBeUndefined();
-  expect(document.body.textContent).toContain(
-    "The operation succeeded. Continue to the next page.",
-  );
+  await expect.element(page.getByRole("heading", { level: 1, name: "Password set" })).toBeVisible();
 });
 
 it("shows an unbound rejection at form level, keeps it through edits and clears it for the retry", async () => {
@@ -242,21 +240,46 @@ it("retries an unconfirmed initial password with its key and retires the key aft
   expect(keys[2]).not.toBe(keys[1]);
 });
 
-it("keeps an accepted password when navigation fails and retries only the navigation", async () => {
+it("keeps an accepted password while the page opens and when navigation fails, and retries only the navigation", async () => {
   const { router, writes, navigate } = await renderPage(() => new Response(null));
-  // The page's own native form, read when the acknowledged setup starts navigating.
+  // The page's own native form, read when the acknowledged setup starts opening the next page.
   const form = vi.mocked(useTenonFormFeedback).mock.lastCall?.[0];
   let acknowledgedValues: unknown;
+  const opening = Promise.withResolvers<void>();
+  // The next page starts preloading as soon as the setup is acknowledged.
+  vi.spyOn(router, "preloadRoute").mockImplementation(async () => {
+    acknowledgedValues ??= form?.store.get().values;
+    return undefined;
+  });
   navigate.mockImplementationOnce(async () => {
-    acknowledgedValues = form?.store.get().values;
+    await opening.promise;
     throw new Error("navigation failed");
   });
   await userEvent.fill(passwordInput, PASSWORD);
   await userEvent.fill(confirmation, PASSWORD);
   await userEvent.click(button("Set password"));
+  // The result replaces the heading and the form, and offers no button while the page opens.
+  await expect.element(getExactText("Opening your page…")).toBeVisible();
+  expect(
+    page
+      .getByRole("heading", { level: 1 })
+      .elements()
+      .map((heading) => heading.textContent),
+  ).toStrictEqual(["Password set"]);
+  // The finished steps lead to the one still running.
+  expect(
+    page
+      .getByRole("main")
+      .getByRole("listitem")
+      .elements()
+      .map((item) => item.textContent),
+  ).toStrictEqual(["New password saved", "Opening your page…"]);
+  expect(page.getByRole("main").getByRole("button").elements()).toHaveLength(0);
+  opening.resolve();
   await expect
-    .poll(() => document.body.textContent)
-    .toContain("Your change succeeded, but the page could not finish updating.");
+    .element(getExactText("The next page didn't open. You're still signed in."))
+    .toBeVisible();
+  await expect.element(button("Continue")).toHaveFocus();
   expect(passwordInput.query()).toBeNull();
   expect(confirmation.query()).toBeNull();
   // Retiring the attempt at acknowledgement keeps the entered password until the success view

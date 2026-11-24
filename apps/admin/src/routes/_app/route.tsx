@@ -20,7 +20,7 @@ let hasSweptTableSettings = false;
 
 export const Route = createFileRoute("/_app")({
   ssr: false,
-  beforeLoad: async ({ context, location, matches }) => {
+  beforeLoad: async ({ context, location, matches, preload }) => {
     const me = await loadCurrentAccount(context.queryClient);
     if (!me) {
       throw redirect({ to: "/sign-in", search: { redirect: location.href } });
@@ -28,9 +28,15 @@ export const Route = createFileRoute("/_app")({
     if (me.isPasswordSetupRequired) {
       throw redirect({ to: "/password-setup", search: { redirect: location.href } });
     }
-    applyAccountAppearance(me);
+    // A preload, such as a completed sign-in's, readies the page without restyling or translating
+    // the page on screen; the account's look and language apply when the page opens.
+    if (!preload) {
+      applyAccountAppearance(me);
+    }
     await loadRouteNamespaces(context.i18n, matches);
-    await applyLocale(context.i18n, me.locale);
+    if (!preload) {
+      await applyLocale(context.i18n, me.locale);
+    }
     const ability = getAccountAbility(me.permissions);
     // The router is out of reach here, so the menu comes from this layout's own route objects.
     const routes = listDescendantRoutes(Route);

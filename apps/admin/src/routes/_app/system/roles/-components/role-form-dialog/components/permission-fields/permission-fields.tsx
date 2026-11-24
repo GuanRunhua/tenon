@@ -4,7 +4,6 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 
-import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import {
@@ -203,9 +202,8 @@ export function PermissionFields({
       </div>
       {/* Sticks at the body's top edge, rising through the body padding the preset sets. Phones
           keep the module selector and the selected count in it. */}
-      <FormPresentation
+      <div
         ref={searchRow}
-        profile={{ layout: "inline" }}
         className="sticky -top-(--dialog-body-padding-top) z-10 grid gap-2 bg-popover py-2.5"
       >
         <div className="flex items-center gap-3">
@@ -286,7 +284,7 @@ export function PermissionFields({
             <span className="shrink-0 text-xs text-muted-foreground">{selectedCount}</span>
           </div>
         )}
-      </FormPresentation>
+      </div>
       {/* Clipping without scrolling keeps the rounded corners and leaves the rail free to stick. */}
       <div className="flex min-h-90 flex-col overflow-clip rounded-lg border **:scroll-mt-[calc(var(--permission-search-height,0px)+(--spacing(2)))] md:flex-row">
         <nav

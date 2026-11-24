@@ -2,15 +2,13 @@ import { revalidateLogic, useSelector } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { z } from "zod";
 
-import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
-import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { useTenonFormFeedback } from "#/components/tenon/tenon-form/hooks/use-tenon-form-feedback.ts";
 import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
+import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { TenonValue } from "#/components/tenon/tenon-value/tenon-value.tsx";
-import { Button } from "#/components/ui/button.tsx";
-import { Input } from "#/components/ui/input.tsx";
 import { useCurrentAccount } from "#/hooks/use-current-account.ts";
 import {
   usePageGuardIsSealed,
@@ -20,8 +18,10 @@ import {
 import { getCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { useUpdateProfile } from "#/lib/apis/account/update-profile.api.ts";
 import type { PageGuardOwner } from "#/lib/types/page-guard.types.ts";
-import { getFieldErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { updateProfileInputSchema } from "@tenon/contracts/schemas";
+
+// The read-only email joins the model for display; only the name is sent.
+const profileFormSchema = updateProfileInputSchema.extend({ email: z.string() });
 
 // The mounted form owns its draft; presentation and preference replies never reinitialize it.
 export function AccountProfile({ isCompact }: { isCompact: boolean }) {
@@ -36,9 +36,9 @@ export function AccountProfile({ isCompact }: { isCompact: boolean }) {
   const interactionRevision = useRef(0);
   const [session] = useState(() => ({}));
   const form = useTenonForm({
-    defaultValues: { name: account?.name ?? "" },
+    defaultValues: { name: account?.name ?? "", email: account?.email ?? "" },
     validationLogic: revalidateLogic(),
-    validators: { onDynamic: updateProfileInputSchema },
+    validators: { onDynamic: profileFormSchema },
     listeners: {
       onChange: () => {
         setIsSaved(false);
@@ -46,12 +46,12 @@ export function AccountProfile({ isCompact }: { isCompact: boolean }) {
     },
     onSubmit: async ({ value, idempotencyKey }) => {
       // Shared feedback owns failures and retains this action's key for an unconfirmed retry.
-      const acknowledged = await update.mutateAsync(value, idempotencyKey);
+      const acknowledged = await update.mutateAsync({ name: value.name }, idempotencyKey);
       // The acknowledged account is already cached. The saved state comes first, and the draft
       // reset retires this attempt, so nothing after the acknowledgement reaches write feedback
       // or writes again.
       setIsSaved(true);
-      feedback.reset({ name: acknowledged.name });
+      feedback.reset({ name: acknowledged.name, email: acknowledged.email });
     },
   });
   const feedback = useTenonFormFeedback(form);
@@ -105,111 +105,81 @@ export function AccountProfile({ isCompact }: { isCompact: boolean }) {
           (isCompact && currentSection === "profile" && nextSection === undefined)
         );
       },
-      discard: () => reset({ name: getCachedAccount(queryClient)?.name ?? "" }),
+      discard: () => {
+        const cached = getCachedAccount(queryClient);
+        reset({ name: cached?.name ?? "", email: cached?.email ?? "" });
+      },
     }),
     [form, isCompact, queryClient, reset, session],
   );
   usePageGuardOwner(owner);
   const currentName = account?.name;
+  const currentEmail = account?.email;
   useEffect(() => {
-    if (currentName !== undefined && !form.state.isDirty && !form.state.isSubmitting) {
-      form.reset({ name: currentName });
+    if (
+      currentName !== undefined &&
+      currentEmail !== undefined &&
+      !form.state.isDirty &&
+      !form.state.isSubmitting
+    ) {
+      form.reset({ name: currentName, email: currentEmail });
     }
-  }, [currentName, form]);
+  }, [currentName, currentEmail, form]);
   return (
     <>
       <h2 className="text-lg font-semibold">{t("sections.profile")}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{t("profile.description")}</p>
-      <FormPresentation profile={{ layout: "vertical" }} className="mt-6">
-        <form
-          noValidate
-          onInputCapture={(event) => {
-            if (scope.isSealed() || form.state.isSubmitting) {
-              event.preventDefault();
-              event.stopPropagation();
-              return;
-            }
-            interactionRevision.current++;
-          }}
-          onSubmitCapture={(event) => {
-            if (scope.isSealed() || form.state.isSubmitting) {
-              event.preventDefault();
-              event.stopPropagation();
-            }
-          }}
-          onSubmit={(event) => {
+      <TenonForm
+        form={form}
+        layout="vertical"
+        disabled={isSealed || isSubmitting}
+        // The message below the fields presents form-level failures, so the summary leaves them out.
+        isPresentedFailure={() => true}
+        className="mt-6"
+        onInputCapture={(event) => {
+          if (scope.isSealed() || form.state.isSubmitting) {
             event.preventDefault();
-            if (!scope.isSealed() && !form.state.isSubmitting) {
-              void feedback.submit();
-            }
-          }}
-        >
-          <fieldset
-            disabled={isSubmitting || isSealed}
-            className="grid items-start gap-5 sm:grid-cols-2"
-          >
-            <form.Field name="name">
-              {(field) => {
-                const errors = feedback.getFieldErrors(field);
-                return (
-                  <FormField
-                    label={t("common:fields.name")}
-                    required
-                    invalid={errors.length > 0}
-                    error={getFieldErrorMessage(errors, t)}
-                  >
-                    <Input
-                      required
-                      name="name"
-                      autoComplete="name"
-                      value={field.state.value}
-                      onChange={(event) => {
-                        if (!scope.isSealed() && !form.state.isSubmitting) {
-                          field.handleChange(event.target.value);
-                        }
-                      }}
-                      onBlur={field.handleBlur}
-                    />
-                  </FormField>
-                );
-              }}
-            </form.Field>
-            <FormField label={t("common:fields.email")} required={false}>
-              <Input
-                name="email"
-                autoComplete="email"
-                value={account?.email ?? ""}
-                readOnly
-                aria-describedby="account-email-note"
-              />
-              <p id="account-email-note" className="mt-2 text-xs text-muted-foreground">
-                {t("profile.emailDescription")}
-              </p>
-            </FormField>
-          </fieldset>
-          <FormMessage tone="error" error={feedback.formErrors[0]} recovery={false} />
-          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t pt-5">
-            <p className="text-sm text-muted-foreground">
-              {t("profile.lastSignIn")}:{" "}
-              <TenonValue
-                value={account?.lastSignInAt}
-                valueType={{ type: "dateTime", relative: true }}
-                empty={t("profile.never")}
-              />
-            </p>
-            <div className="flex items-center gap-3">
-              {isSaved && (
-                <span role="status" className="text-sm text-muted-foreground">
-                  {t("profile.saved")}
-                </span>
-              )}
-              <Button type="submit" disabled={isSubmitting || isSealed || !isDirty}>
-                {t("common:actions.save")}
-              </Button>
-            </div>
+            event.stopPropagation();
+            return;
+          }
+          interactionRevision.current++;
+        }}
+        onSubmitCapture={(event) => {
+          if (scope.isSealed() || form.state.isSubmitting) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}
+      >
+        <div className="grid items-start gap-5 sm:grid-cols-2">
+          <form.Input name="name" label={t("common:fields.name")} required autoComplete="name" />
+          <form.Input
+            name="email"
+            label={t("common:fields.email")}
+            readOnly
+            description={t("profile.emailDescription")}
+          />
+        </div>
+        <FormMessage tone="error" error={feedback.formErrors[0]} recovery={false} />
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t pt-5">
+          <p className="text-sm text-muted-foreground">
+            {t("profile.lastSignIn")}:{" "}
+            <TenonValue
+              value={account?.lastSignInAt}
+              valueType={{ type: "dateTime", relative: true }}
+              empty={t("profile.never")}
+            />
+          </p>
+          <div className="flex items-center gap-3">
+            {isSaved && (
+              <span role="status" className="text-sm text-muted-foreground">
+                {t("profile.saved")}
+              </span>
+            )}
+            <form.Submit disabled={!isDirty}>{t("common:actions.save")}</form.Submit>
           </div>
-        </form>
-      </FormPresentation>
+        </div>
+      </TenonForm>
     </>
   );
 }

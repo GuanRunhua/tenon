@@ -187,8 +187,10 @@ it("keeps a language chosen before sign-in through setup and saves it once setup
 
   setupReply.resolve();
   await expect.poll(() => requests).toStrictEqual(["completePasswordSetup", "updateLocale"]);
-  await expect.element(page.getByText("操作已成功，请继续前往下一页。")).toBeVisible();
-  await expect.element(page.getByRole("button", { name: "继续", exact: true })).toBeDisabled();
+  await expect.element(page.getByText("正在打开页面…")).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "继续", exact: true }))
+    .not.toBeInTheDocument();
   expect(router.state.location.pathname).toBe("/password-setup");
 
   saveReply.resolve();

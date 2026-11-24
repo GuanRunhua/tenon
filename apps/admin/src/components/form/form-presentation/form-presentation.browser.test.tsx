@@ -6,7 +6,7 @@ import { render } from "vitest-browser-react";
 
 import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { PasswordInput } from "#/components/form/password-input/password-input.tsx";
-import { SubmitButton } from "#/components/form/submit-button/submit-button.tsx";
+import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
@@ -43,7 +43,9 @@ function SizedForm({ size }: { size: "small" | "large" }) {
       <FormField label="Secret" required={false}>
         <PasswordInput />
       </FormField>
-      <SubmitButton isPending={false}>Save</SubmitButton>
+      <Button type="submit" data-form-action="">
+        Save
+      </Button>
     </FormPresentation>
   );
 }

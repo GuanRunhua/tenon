@@ -71,7 +71,7 @@ export function createManagedFormOptions<
         // Raw native calls start new actions; only managed attempts retain an unconfirmed key.
         return onSubmit?.({ ...submission, idempotencyKey: crypto.randomUUID() });
       }
-      // A reset, newer attempt or owner end during native validation retired this attempt.
+      // A reset, feedback retirement or owner end during native validation retired this attempt.
       if (!invocation.enter()) {
         return undefined;
       }

@@ -166,6 +166,12 @@
   :is(.tenon-form-label, .tenon-form-label-text, .tenon-form-label-text > span) {
   display: inline;
 }
+/* A row with a label action stays flex in every wrap mode: the label wraps in its own box, and the
+   action, outside the label, sits centred at the row's end. */
+.tenon-form-field[data-form-effective-wrap] .tenon-form-label-row:has(> [data-form-label-action]) {
+  display: flex;
+  align-items: center;
+}
 .tenon-form-field[data-form-effective-colon="false"]
   .tenon-form-label-region
   [data-form-colon-mark] {
@@ -227,32 +233,4 @@
   .tenon-form-radio .tenon-form-choice [data-slot="radio-group-item"]::after {
     inset: calc((100% - var(--spacing-tn-touch-fluid)) / 2);
   }
-}
-
-/* A real label action remains outside Base UI's label and keeps the no-action markup intact. */
-.tenon-form-label-with-action {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.25rem 0.75rem;
-  min-width: 0;
-}
-.tenon-form-label-with-action > .tenon-form-label {
-  flex: 0 1 auto;
-}
-.tenon-form-field:is(
-    [data-form-effective-layout="vertical"],
-    [data-form-effective-layout="stacked"]
-  )
-  > .tenon-form-label-with-action
-  > .tenon-form-label {
-  padding-block: 0;
-}
-.tenon-form-field[data-form-effective-colon="false"]
-  > .tenon-form-label-with-action
-  [data-form-colon-mark] {
-  position: absolute;
-  visibility: hidden;
-  pointer-events: none;
 }

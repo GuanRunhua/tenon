@@ -135,7 +135,7 @@ it("protects raw duplicate section search before route validation and preserves 
   await userEvent.click(button("Keep editing"));
   expect(router.history.location.href).toBe("/account?section=profile");
   expect(input.value).toBe("Before");
-  expect(button("Save").disabled).toBe(false);
+  expect(button("Save").getAttribute("aria-disabled")).not.toBe("true");
 });
 
 it("releases actual accepted Back and Forward transitions without reviving discarded Profile values", async () => {

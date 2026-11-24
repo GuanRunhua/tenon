@@ -4,7 +4,6 @@ import { useId, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
-import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
 import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
@@ -74,15 +73,13 @@ export function AddRoleMembersDialog({
       formConfig={{ layout: "vertical" }}
       finalFocus={returnFocus}
     >
-      <FormPresentation profile={{ layout: "inline" }} className="contents">
-        {/* The field keeps the typed text; list state holds the trimmed keyword and resets the page. */}
-        <Input
-          aria-label={t("labels.searchUsers")}
-          placeholder={t("labels.searchUsers")}
-          maxLength={KEYWORD_MAX_LENGTH}
-          onChange={(event) => void table.setSearch({ q: event.target.value })}
-        />
-      </FormPresentation>
+      {/* The field keeps the typed text; list state holds the trimmed keyword and resets the page. */}
+      <Input
+        aria-label={t("labels.searchUsers")}
+        placeholder={t("labels.searchUsers")}
+        maxLength={KEYWORD_MAX_LENGTH}
+        onChange={(event) => void table.setSearch({ q: event.target.value })}
+      />
       <FormMessage
         tone="error"
         error={query.isPaused ? undefined : query.error}

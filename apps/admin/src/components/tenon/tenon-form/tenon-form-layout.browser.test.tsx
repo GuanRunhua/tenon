@@ -21,6 +21,7 @@ import {
 
 import { TenonFormConfigProvider } from "./components/tenon-form-config-provider/tenon-form-config-provider.tsx";
 import { useTenonFormFields } from "./hooks/use-tenon-form-fields.tsx";
+import { useTenonForm } from "./hooks/use-tenon-form.ts";
 import { TenonForm } from "./tenon-form.tsx";
 import { resolveDescriptionConfig } from "./utils/description-config.util.ts";
 
@@ -405,4 +406,96 @@ it("attaches a caller's function ref once across renders", async () => {
   await expect.element(page.getByRole("textbox", { name: "Work email" })).toBeVisible();
   expect(formRef).toHaveBeenCalledOnce();
   expect(formRef.mock.calls[0]?.[0]).toBeInstanceOf(HTMLFormElement);
+});
+
+// A password field with a label action, beside a label-less List that declares one too and keeps
+// a label region for its description.
+function LabelActionHarness({
+  layout,
+  labelWidth,
+  label = "Password",
+}: {
+  layout: "horizontal" | "vertical";
+  labelWidth?: number;
+  label?: string;
+}) {
+  const form = useTenonForm({
+    defaultValues: { password: "", lines: [{ name: "" }] },
+    onSubmit: () => undefined,
+  });
+  return (
+    <TenonForm form={form} layout={layout} labelWidth={labelWidth}>
+      <form.Input name="password" label={label} labelAction={<span>Recover</span>} />
+      <form.List
+        name="lines"
+        labelAction={<span>List action</span>}
+        description={{ content: "Line help", position: "label-block-end" }}
+      >
+        {({ rows }) =>
+          rows.map((row) => {
+            const name: `lines[${number}].name` = row.getFieldName("name");
+            return <form.Input key={row.key} name={name} label="Line" />;
+          })
+        }
+      </form.List>
+    </TenonForm>
+  );
+}
+
+it("puts a label action at the end of the label row, outside the label, in every wrap mode", async () => {
+  const action = page.getByText("Recover");
+  const parts = () => {
+    const box = action.element().closest<HTMLElement>("[data-form-label-action]");
+    const row = box?.closest<HTMLElement>(".tenon-form-label-row");
+    const label = row?.querySelector<HTMLElement>(".tenon-form-label");
+    if (!box || !row || !label) {
+      throw new Error("Label action row missing");
+    }
+    return { box: box.getBoundingClientRect(), row, label };
+  };
+  // The action ends the row on the label's line, after the label's own box.
+  const expectAtRowEnd = () => {
+    const { box, row, label } = parts();
+    const labelBox = label.getBoundingClientRect();
+    expect(box.right).toBeCloseTo(row.getBoundingClientRect().right, 0);
+    expect(labelBox.right).toBeLessThanOrEqual(box.left);
+    expect(box.top).toBeLessThan(labelBox.bottom);
+    expect(box.bottom).toBeGreaterThan(labelBox.top);
+  };
+  const screen = await mountForm(<LabelActionHarness layout="vertical" />);
+  await expect.element(action).toBeVisible();
+  expect(rowOf(action.element()).getAttribute("data-form-effective-wrap")).toBe("wrap");
+  expect(action.element().closest("label")).toBeNull();
+  expectAtRowEnd();
+  // A label-less List shows no action, even where its description keeps a label region.
+  await expect.element(page.getByText("Line help")).toBeVisible();
+  expect(page.getByText("List action").elements()).toHaveLength(0);
+  // At a narrow width the label wraps inside its own box, and the action keeps the row's end.
+  setColumnWidth(screen, 220);
+  await mountForm(
+    <LabelActionHarness layout="vertical" label="Current account password on this device" />,
+  );
+  await expect.poll(() => parts().label.getBoundingClientRect().height).toBeGreaterThan(30);
+  expectAtRowEnd();
+  // Beside the control, the action stays in the label column, in wrap and ellipsis modes alike.
+  setColumnWidth(screen, 640);
+  await mountForm(<LabelActionHarness layout="horizontal" labelWidth={200} />);
+  await expect
+    .poll(() => rowOf(action.element()).getAttribute("data-form-effective-wrap"))
+    .toBe("wrap");
+  expectAtRowEnd();
+  await mountForm(<LabelActionHarness layout="horizontal" />);
+  const field = rowOf(action.element());
+  await expect.poll(() => field.getAttribute("data-form-effective-wrap")).toBe("ellipsis");
+  expectAtRowEnd();
+  const control = field.querySelector(".tenon-form-control-group")?.getBoundingClientRect();
+  expect(parts().box.right).toBeLessThanOrEqual(control?.left ?? 0);
+  // The automatic column counts the action, so the label is not truncated beside it.
+  const text = field.querySelector<HTMLElement>(".tenon-form-label-text > span");
+  expect(text?.scrollWidth).toBeLessThanOrEqual(text?.clientWidth ?? 0);
+  // Clicking the action leaves the control unfocused, as it sits outside the label.
+  await userEvent.click(action);
+  expect(document.activeElement).not.toBe(
+    page.getByRole("textbox", { name: /^Password/ }).element(),
+  );
 });

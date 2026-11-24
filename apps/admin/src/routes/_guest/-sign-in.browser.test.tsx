@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { getCachedAccount } from "#/lib/apis/account/me.api.ts";
@@ -178,6 +178,114 @@ it("returns an expired/exhausted challenge to the password step without a new ve
   await expect.element(code).not.toBeInTheDocument();
   await userEvent.click(button("Sign in again"));
   await expect.element(password).toBeVisible();
+  expect(fetch.mock.calls.filter(([url]) => getPath(url).endsWith("verify-totp"))).toHaveLength(1);
+});
+
+it("refuses every submit in email mode before a code is sent, and validates an empty code", async () => {
+  let sends = 0;
+  const { fetch } = await renderSignIn(["otp"], (path) => {
+    if (path.endsWith("send-otp")) {
+      sends++;
+      return sends === 1
+        ? Response.json({ code: "OTP_NOT_CONFIGURED" }, { status: 400 })
+        : Response.json({ status: true });
+    }
+    if (path.endsWith("verify-otp")) {
+      return Response.json({ code: "INVALID_CODE" }, { status: 401 });
+    }
+    throw new Error("Unexpected request");
+  });
+  const verifies = () => fetch.mock.calls.filter(([url]) => getPath(url).endsWith("verify-otp"));
+  const submitForm = () => code.element().closest("form")?.requestSubmit();
+  await passwordStep();
+  await expect.element(textContaining("Email codes are unavailable")).toBeVisible();
+  const verify = button("Verify and sign in");
+  await expect.element(verify).toHaveAttribute("aria-disabled", "true");
+  // No code was sent yet, so the form itself refuses a submit: nothing is sent and nothing validates.
+  submitForm();
+  await userEvent.fill(code, "123456");
+  await expect.element(verify).toHaveAttribute("aria-disabled", "true");
+  submitForm();
+  // One real input round trip lets a started submit validate or reach the transport.
+  await userEvent.hover(document.body);
+  expect(verifies()).toHaveLength(0);
+  expect(code.element().getAttribute("aria-invalid")).not.toBe("true");
+  await userEvent.click(button("Send code"));
+  await expect.element(textContaining("Code sent.")).toBeVisible();
+  // Sending cleared the typed code. A form submit still validates an empty code and shows its
+  // message. Enter clicks the disabled Verify button, which cancels the submit.
+  await expect.element(code).toHaveValue("");
+  await expect.element(verify).toHaveAttribute("aria-disabled", "true");
+  submitForm();
+  await expect.element(code).toHaveAttribute("aria-invalid", "true");
+  await expect.element(code).toHaveAccessibleDescription(/This field is required\./);
+  await userEvent.click(code);
+  await userEvent.keyboard("{Enter}");
+  await userEvent.hover(document.body);
+  expect(verifies()).toHaveLength(0);
+  await userEvent.fill(code, "123456");
+  await userEvent.click(verify);
+  await expect.element(textContaining("incorrect")).toBeVisible();
+  expect(verifies()).toHaveLength(1);
+});
+
+it("clears the earlier method's failure when switching methods", async () => {
+  await renderSignIn(["totp", "otp"], (path) => {
+    if (path.endsWith("verify-backup-code")) {
+      return new Response(null, { status: 500 });
+    }
+    throw new Error("Unexpected request");
+  });
+  await passwordStep();
+  await userEvent.click(button("Use a backup code"));
+  await userEvent.fill(code, "AbCdE-FgHiJ");
+  await userEvent.click(button("Verify and sign in"));
+  const failure = page.getByText("Something went wrong. Please try again.", { exact: true });
+  await expect.element(failure).toBeVisible();
+  await userEvent.click(button("Use authenticator"));
+  await expect.element(code).toHaveAccessibleName(/^6-digit code/);
+  await expect.element(code).toHaveValue("");
+  await expect.element(failure).not.toBeInTheDocument();
+});
+
+it("shows the verified sign-in's result while the page opens, and retries only the navigation when it fails", async () => {
+  const { router, fetch } = await renderSignIn(["totp"], () =>
+    Response.json({ token: "secret-token", user: { id: ACCOUNT.id } }),
+  );
+  await passwordStep();
+  const opening = Promise.withResolvers<never>();
+  const navigate = vi.spyOn(router, "navigate").mockReturnValueOnce(opening.promise);
+  await userEvent.fill(code, "012345");
+  await userEvent.click(button("Verify and sign in"));
+  // The result replaces the page's heading and the step, and offers no button while the page opens.
+  await expect.element(textContaining("Opening your page…")).toBeVisible();
+  expect(
+    page
+      .getByRole("heading", { level: 1 })
+      .elements()
+      .map((heading) => heading.textContent),
+  ).toStrictEqual(["Signed in"]);
+  // The finished steps lead to the one still running.
+  expect(
+    page
+      .getByRole("main")
+      .getByRole("listitem")
+      .elements()
+      .map((item) => item.textContent),
+  ).toStrictEqual(["Password verified", "Code verified", "Opening your page…"]);
+  expect(page.getByRole("main").getByRole("heading", { level: 2 }).elements()).toHaveLength(0);
+  expect(page.getByRole("main").getByRole("button").elements()).toHaveLength(0);
+  await expect.element(code).not.toBeInTheDocument();
+  // The page opens after the next one has preloaded.
+  await expect.poll(() => navigate).toHaveBeenCalled();
+  opening.reject(new Error("navigation failed"));
+  await expect
+    .element(textContaining("The next page didn't open. You're still signed in."))
+    .toBeVisible();
+  await expect.element(button("Continue")).toHaveFocus();
+  await userEvent.click(button("Continue"));
+  await expect.poll(() => router.state.location.pathname).toBe("/");
+  expect(navigate).toHaveBeenCalledTimes(2);
   expect(fetch.mock.calls.filter(([url]) => getPath(url).endsWith("verify-totp"))).toHaveLength(1);
 });
 

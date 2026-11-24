@@ -12,10 +12,16 @@ import { localeSchema } from "@tenon/contracts";
 export const Route = createFileRoute("/_guest")({
   ssr: false,
   staticData: { ns: ["auth"] },
-  beforeLoad: async ({ context, matches }) => {
+  beforeLoad: async ({ context, matches, preload }) => {
     const me = await loadCurrentAccount(context.queryClient);
-    applyAccountAppearance(me);
+    // A preload, such as a completed reset's, leaves the page on screen as it is.
+    if (!preload) {
+      applyAccountAppearance(me);
+    }
     await loadRouteNamespaces(context.i18n, matches);
+    if (preload) {
+      return { me };
+    }
     if (me && !me.isPasswordSetupRequired) {
       await applyLocale(context.i18n, me.locale);
       return { me };

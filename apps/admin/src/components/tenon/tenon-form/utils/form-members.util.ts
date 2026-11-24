@@ -56,5 +56,6 @@ export function buildFormMembers<
     TreeSelect: fields.TenonFormTreeSelect,
     Dependency: fields.TenonFormDependency,
     List: fields.TenonFormList,
+    Submit: fields.TenonFormSubmit,
   };
 }

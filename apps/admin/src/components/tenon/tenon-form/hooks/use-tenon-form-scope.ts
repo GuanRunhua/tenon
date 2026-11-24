@@ -34,9 +34,9 @@ export type TenonFormScope = {
   // Marks a completed workflow's form settled: page protection reads it clean until its next reset.
   markSettled: () => void;
   // Submits through the form: the submission's token and its result (form-submission contract).
-  // "blocked" means a sealed page or an unfinished draft started nothing. The caller positions a
-  // failure, such as a step activating its owner, then calls focusErrors; only a plain form's
-  // native rejection asks for focus here, before it propagates.
+  // "blocked" means a pending submission, a sealed page or an unfinished draft started nothing. The
+  // caller positions a failure, such as a step activating its owner, then calls focusErrors; only a
+  // plain form's native rejection asks for focus here, before it propagates.
   submit: () => FormSubmission;
   // Whether a token from submit() is still the latest native submission of this form.
   isCurrentSubmission: (token: FormSubmissionToken | undefined) => boolean;

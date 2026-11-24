@@ -190,22 +190,84 @@ it("fails a managed attempt on native validation or a captured failure", async (
   await expect(submission.start().result).resolves.toBe("failed");
 });
 
-it("retires a managed attempt that a reset, a newer attempt or owner end overtakes", async () => {
+it("retires a managed attempt that a reset or owner end overtakes", async () => {
   let during: (() => void) | undefined;
   const managed = createManagedForm({ write: () => during?.() });
   during = () => managed.feedback.retire();
   await expect(managed.submission.start().result).resolves.toBe("retired");
 
-  let newer: Promise<string> | undefined;
-  during = () => {
-    during = undefined;
-    newer = managed.submission.start().result;
-  };
-  await expect(managed.submission.start().result).resolves.toBe("retired");
-  await expect(newer).resolves.toBe("completed");
-
   during = () => managed.detach();
   await expect(managed.submission.start().result).resolves.toBe("retired");
+});
+
+it("refuses a start from business code while its submission is pending, keeping the first current", async () => {
+  let newer: FormSubmission | undefined;
+  const managed = createManagedForm({
+    write: () => {
+      newer ??= managed.submission.start();
+    },
+  });
+  const first = managed.submission.start();
+  await expect(first.result).resolves.toBe("completed");
+  expect(newer?.token).toBeUndefined();
+  await expect(newer?.result).resolves.toBe("blocked");
+  expect(managed.submission.isCurrent(first.token)).toBe(true);
+});
+
+it("holds the form until its submission settles or retires, and tells subscribers", async () => {
+  const requests: PromiseWithResolvers<void>[] = [];
+  const managed = createManagedForm({
+    write: async () => {
+      const request = Promise.withResolvers<void>();
+      requests.push(request);
+      await request.promise;
+    },
+  });
+  const seen: boolean[] = [];
+  cleanups.push(managed.submission.subscribe(() => seen.push(managed.submission.isPending())));
+  const first = managed.submission.start();
+  expect(seen.at(-1)).toBe(true);
+  await expect.poll(() => requests).toHaveLength(1);
+  const refused = managed.submission.start();
+  expect(refused.token).toBeUndefined();
+  await expect(refused.result).resolves.toBe("blocked");
+  requests[0]?.resolve();
+  await expect(first.result).resolves.toBe("completed");
+  expect(seen.at(-1)).toBe(false);
+  expect(requests).toHaveLength(1);
+
+  // A retirement frees the form while the retired request is still outstanding.
+  const outstanding = managed.submission.start();
+  await expect.poll(() => requests).toHaveLength(2);
+  expect(managed.submission.isPending()).toBe(true);
+  managed.feedback.retire();
+  expect(seen.at(-1)).toBe(false);
+  const next = managed.submission.start();
+  expect(next.token).toBeDefined();
+  await expect.poll(() => requests).toHaveLength(3);
+  requests[1]?.resolve();
+  requests[2]?.resolve();
+  await expect(outstanding.result).resolves.toBe("retired");
+  await expect(next.result).resolves.toBe("completed");
+});
+
+it("frees the form after a throwing submit-time validator leaves native isSubmitting set", async () => {
+  const broken = new Error("broken validator");
+  let isBroken = true;
+  const managed = createManagedForm({
+    check: () => {
+      if (isBroken) {
+        throw broken;
+      }
+      return undefined;
+    },
+    write: () => undefined,
+  });
+  await expect(managed.submission.start().result).rejects.toBe(broken);
+  expect(managed.form.state.isSubmitting).toBe(true);
+  expect(managed.submission.isPending()).toBe(false);
+  isBroken = false;
+  await expect(managed.submission.start().result).resolves.toBe("completed");
 });
 
 it("settles or fails a plain native attempt", async () => {
@@ -315,7 +377,7 @@ it("invalidates the token when a store subscriber submits raw during its dispatc
   expect(submission.isCurrent(started.token)).toBe(false);
 });
 
-it("keeps a nested submission intact when a store subscriber starts it during a dispatch", async () => {
+it("refuses a start from a store subscriber during a dispatch, keeping the outer submission", async () => {
   let nested: FormSubmission | undefined;
   const managed = createManagedForm({ write: () => undefined });
   // Recreate the module's position: this subscriber registers after the module, which runs first.
@@ -326,13 +388,13 @@ it("keeps a nested submission intact when a store subscriber starts it during a 
   });
   cleanups.push(() => subscription.unsubscribe());
   const outer = managed.submission.start();
-  await expect(outer.result).resolves.toBe("retired");
-  await expect(nested?.result).resolves.toBe("completed");
-  expect(managed.submission.isCurrent(outer.token)).toBe(false);
-  expect(managed.submission.isCurrent(nested?.token)).toBe(true);
+  await expect(outer.result).resolves.toBe("completed");
+  expect(nested?.token).toBeUndefined();
+  await expect(nested?.result).resolves.toBe("blocked");
+  expect(managed.submission.isCurrent(outer.token)).toBe(true);
 });
 
-it("retires a nested submission's token when a raw submit follows it inside the same dispatch", async () => {
+it("invalidates the outer token, not its result, when a raw submit follows a refused nested start", async () => {
   let nested: FormSubmission | undefined;
   const managed = createManagedForm({ write: () => undefined });
   const subscription = managed.form.store.subscribe(() => {
@@ -344,9 +406,9 @@ it("retires a nested submission's token when a raw submit follows it inside the 
   cleanups.push(() => subscription.unsubscribe());
   const outer = managed.submission.start();
   // Checked before any later store notification could invalidate it.
-  expect(managed.submission.isCurrent(nested?.token)).toBe(false);
-  await expect(outer.result).resolves.toBe("retired");
-  await nested?.result;
+  expect(managed.submission.isCurrent(outer.token)).toBe(false);
+  await expect(nested?.result).resolves.toBe("blocked");
+  await expect(outer.result).resolves.toBe("completed");
 });
 
 it("completes a managed attempt despite a raw reset during its asynchronous validation", async () => {

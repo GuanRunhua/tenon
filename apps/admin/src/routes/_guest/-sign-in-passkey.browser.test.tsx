@@ -110,6 +110,47 @@ it("signs in with the passkey button without a second factor, holding both butto
   expect(mutationState()).not.toContain("session");
 });
 
+it("replaces the sign-in heading with the result while the page opens, and retries only the navigation when it fails", async () => {
+  const get = vi.fn<() => Promise<Credential | null>>(async () => createAssertion());
+  stubPasskeys(get);
+  const { router, fetch } = await renderSignIn(
+    ["totp"],
+    passkeyHandler(() => Response.json(PASSKEY_SESSION)),
+  );
+  const opening = Promise.withResolvers<never>();
+  const navigate = vi.spyOn(router, "navigate").mockReturnValueOnce(opening.promise);
+  await userEvent.click(button("Sign in with passkey"));
+  await expect.element(textContaining("Opening your page…")).toBeVisible();
+  expect(
+    page
+      .getByRole("heading", { level: 1 })
+      .elements()
+      .map((heading) => heading.textContent),
+  ).toStrictEqual(["Signed in"]);
+  // The finished steps lead to the one still running.
+  expect(
+    page
+      .getByRole("main")
+      .getByRole("listitem")
+      .elements()
+      .map((item) => item.textContent),
+  ).toStrictEqual(["Passkey verified", "Session started", "Opening your page…"]);
+  expect(page.getByRole("main").getByRole("button").elements()).toHaveLength(0);
+  // The page opens after the next one has preloaded.
+  await expect.poll(() => navigate).toHaveBeenCalled();
+  opening.reject(new Error("navigation failed"));
+  await expect
+    .element(textContaining("The next page didn't open. You're still signed in."))
+    .toBeVisible();
+  await expect.element(button("Continue")).toHaveFocus();
+  await userEvent.click(button("Continue"));
+  await expect.poll(() => router.state.location.pathname).toBe("/");
+  expect(navigate).toHaveBeenCalledTimes(2);
+  expect(
+    fetch.mock.calls.filter(([url]) => getPath(url).endsWith("verify-authentication")),
+  ).toHaveLength(1);
+});
+
 it("shows nothing when the passkey prompt is dismissed", async () => {
   const get = vi.fn<() => Promise<Credential | null>>(async () => {
     throw new DOMException("The operation was not allowed.", "NotAllowedError");
@@ -189,6 +230,8 @@ it("offers saved passkeys in the email field's autofill and signs in when one is
   );
   await expect.poll(() => get).toHaveBeenCalledOnce();
   expect(get.mock.calls[0]?.[0]?.mediation).toBe("conditional");
+  // The browser offers saved passkeys only in a field that asks for webauthn autofill.
+  await expect.element(email).toHaveAttribute("autocomplete", "username webauthn");
   await expect.element(button("Sign in with passkey")).not.toHaveAttribute("aria-disabled", "true");
   await expect.element(button("Sign in")).not.toHaveAttribute("aria-disabled", "true");
   prompt.resolve(createAssertion());

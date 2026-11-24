@@ -226,7 +226,7 @@ Text uses Tailwind's type steps only, through `text-xs` … `text-2xl` or `var(-
 | `label`         | 14px / 20px | 500    | `text-sm font-medium`     | Field labels, button text, page and section tabs        |
 | `caption`       | 12px / 16px | 400    | `text-xs`                 | Footer, secondary lines, badges, small headings         |
 
-- **`title`:** Original adds `tracking-tight` (−0.025em). Baseline and Native Desk keep the size and line height with neutral tracking. Enterprise Grid's `title-compact` also uses neutral tracking.
+- **`title`:** page and guest card titles carry `page-heading` (`styles/appearance.css`), which applies the theme's heading weight, tracking and size. Original adds `tracking-tight` (−0.025em). Baseline and Native Desk keep the size and line height with neutral tracking. Enterprise Grid's `title-compact` also uses neutral tracking.
 - **`wordmark`:** the retained 18px/600 scale serves My account section headings and the two-factor step title with neutral tracking. Guest wordmarks use outlined SVG paths; signed-in textual brand labels use the `heading` size with `tracking-tight`.
 - **`heading`:** Dialog's title keeps shadcn's `leading-none`. The Settings and Detail Sheet titles set 600 at the call site over shadcn's 500 SheetTitle.
 - **`body`:** also field values and read-only values, field errors, number inputs, the Detail Sheet label column and the credential slip password (monospace). At 600: the avatar initial, the current navigation item and the Detail Sheet actor name.
@@ -251,12 +251,12 @@ Spacing follows Tailwind's 4px scale. The named spacings are the field gap (8px,
 
 Buttons, inputs and select triggers share one rule:
 
-| Context         | Small        | Default       | Large        |
-| --------------- | ------------ | ------------- | ------------ |
-| Signed-in pages | 28px (`h-7`) | 32px (`h-8`)  | 36px (`h-9`) |
-| Guest form      | —            | 40px (medium) | —            |
+| Context         | Small        | Default      | Large        |
+| --------------- | ------------ | ------------ | ------------ |
+| Signed-in pages | 28px (`h-7`) | 32px (`h-8`) | 36px (`h-9`) |
+| Guest form      | —            | 40px (`xl`)  | —            |
 
-On coarse pointers inputs and select triggers reach at least 44px (inside a form, the form's control height token, which form actions follow); Buttons keep these heights and take an invisible 44px target ([Touch floor](#touch-targets-and-indicators)). The signed-in sizes are shadcn's Button sizes (`sm`, default, `lg`), shadcn Input's 32px default and the Tenon Forms small/medium/large. In the frontmatter, `button-primary`, `button-ghost` and `input-field` describe the guest form's 40px submit, ghost and input controls, and `tenon-input-field` the signed-in 32px default. `menu-item` (36px) and `nav-item-active` (40px) are row heights, not control heights.
+On coarse pointers inputs and select triggers reach at least 44px (inside a form, the form's control height token, which form actions follow); Buttons keep these heights and take an invisible 44px target ([Touch floor](#touch-targets-and-indicators)). The signed-in sizes are shadcn's Button sizes (`sm`, default, `lg`), shadcn Input's 32px default and the Tenon Forms small/medium/large; the guest form declares the Tenon Forms code-only `xl`. In the frontmatter, `button-primary`, `button-ghost` and `input-field` describe the guest form's 40px submit, ghost and input controls, and `tenon-input-field` the signed-in 32px default. `menu-item` (36px) and `nav-item-active` (40px) are row heights, not control heights.
 
 Current deviations from this scale are in [forms](../../docs/admin/forms.md#control-heights).
 
@@ -300,13 +300,13 @@ Mostly flat with a hairline ring. The lifted surfaces are the guest frame and, s
 
 ### Shadow Vocabulary
 
-- **Card lift** (`--tn-guest-shadow`, exposed as `shadow-tn-guest`): the guest frame. Light mode mixes the current brand at 6% for the `0 1px 2px` contact shadow and 28% for the `0 16px 40px -16px` drop. Dark mode uses `0 18px 44px -18px oklch(0 0 0 / 0.7)`.
+- **Card lift** (`--tn-guest-shadow`, exposed as `shadow-tn-guest`): the guest frame. Light mode is neutral grey: `0 1px 2px oklch(0.25 0 0 / 0.06)` contact and `0 16px 40px -16px oklch(0.25 0 0 / 0.22)` drop (D-895). Dark mode uses `0 18px 44px -18px oklch(0 0 0 / 0.7)`.
 - **Popover** (Tailwind `shadow-md` plus a 1px ring of foreground at 10%): dropdown menus and Select lists. Dialogs use `shadow-xl` with the same ring.
 - **Float** (`--tn-float-shadow`, exposed as `shadow-tn-float`): `0 8px 28px` with `--tn-float-shadow-color`, `oklch(0.3 0.06 262 / 0.08)` in light mode and `oklch(0 0 0 / 0.32)` in dark. On the canvas surface, a tab strip with browser-style tabs uses `0 -6px 24px -6px` with the same colour, lifting its top and sides while the active tab joins the canvas below; a strip with solid/underline tabs uses the downward Float shadow. The header, sidebar and content panel use the downward Float shadow. Each panel retains a transparent 1px border for forced-colors mode; the content panel uses an inset transparent outline instead, so its content aligns with the canvas surface. The Tailwind `--shadow-tn-float` registration points at `--tn-float-shadow`; it is not the value token.
 
 ### Named Rules
 
-**The Soft Lift Rule.** Shadows are diffuse and tinted toward the brand hue, never hard-edged or offset. The guest frame on the neutral canvas gets the two-layer lift; the app layout's floating panels get the single Float shadow, never two layers; other surfaces rely on the hairline ring.
+**The Soft Lift Rule.** Shadows are diffuse, never hard-edged or offset, and never carry the brand colour: the guest frame's lift is neutral grey and the Float shadow a fixed cool grey. The guest frame on the neutral canvas gets the two-layer lift; the app layout's floating panels get the single Float shadow, never two layers; other surfaces rely on the hairline ring.
 
 ## Shapes
 
@@ -328,9 +328,9 @@ Each component's visual rules are in the `Visual design` section at the end of t
 
 ## Motion
 
-Each component's motion is in its document: [generated primitives](../../docs/admin/ui-primitives.md#motion), [the current item and sidebar](../../docs/admin/structure.md#motion), [theme changes and page transitions](../../docs/admin/appearance.md#motion) and [the guest identity](../../docs/admin/components.md#motion).
+Each component's motion is in its document: [generated primitives](../../docs/admin/ui-primitives.md#motion), [the current item and sidebar](../../docs/admin/structure.md#motion), [theme changes and page transitions](../../docs/admin/appearance.md#motion) and [the guest identity and completed guest writes](../../docs/admin/components.md#motion).
 
-- **Reduced motion:** no page transition or local preview motion; popups/drawers/disclosures show and close directly, the sidebar collapses, expands and reveals submenus at once, the current item and the hover fill jump instead of sliding and the progress bar stands still.
+- **Reduced motion:** no page transition or local preview motion; popups/drawers/disclosures show and close directly, the sidebar collapses, expands and reveals submenus at once, the current item and the hover fill jump instead of sliding, the progress bar stands still and a completed guest write shows its finished steps and greeting without motion.
 
 ## Do's and Don'ts
 

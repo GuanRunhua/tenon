@@ -2,18 +2,18 @@ import { useContext } from "react";
 import type { ReactNode } from "react";
 
 import { TenonFormConfigContext } from "../../hooks/use-tenon-form-config.ts";
-import type { TenonFormConfig } from "../../hooks/use-tenon-form-config.ts";
+import type { TenonFormDeclaration } from "../../hooks/use-tenon-form-config.ts";
 import { resolveDescriptionConfig } from "../../utils/description-config.util.ts";
 
 // Undefined inherits; explicit false, zero and default-equal declarations keep their intent.
 export function TenonFormConfigProvider({
   children,
   ...config
-}: TenonFormConfig & { children: ReactNode }) {
+}: TenonFormDeclaration & { children: ReactNode }) {
   const parent = useContext(TenonFormConfigContext);
   const { description, select, cascader, date, radioGroup, checkboxGroup, upload, ...leaves } =
     config;
-  const declaration: TenonFormConfig = { ...parent };
+  const declaration: TenonFormDeclaration = { ...parent };
   for (const key of Object.keys(leaves)) {
     const value: unknown = Reflect.get(leaves, key);
     if (value !== undefined) {

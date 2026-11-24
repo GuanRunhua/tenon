@@ -49,13 +49,17 @@ it("keeps the new password and the reset token out of MutationCache while pendin
         .map((mutation) => ({ state: mutation.state, options: mutation.options })),
     );
 
-  reset.mutate({ newPassword: "secret-new-password", token: "secret-reset-token" });
+  const done = reset.mutateAsync({
+    newPassword: "secret-new-password",
+    token: "secret-reset-token",
+  });
 
   await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
   expect(getMutationState(cache)?.status).toBe("pending");
   expect(cached()).not.toMatch(/secret-new-password|secret-reset-token/);
   native.resolve(Response.json({ status: true }));
-  await vi.waitFor(() => expect(getMutationState(cache)?.status).toBe("success"));
+  await done;
+  expect(getMutationState(cache)?.status).toBe("success");
   expect(cached()).not.toMatch(/secret-new-password|secret-reset-token/);
   // Serialization shows a Promise as {}, so check the tracked value and its removal directly.
   const mutation = cache.getMutationCache().getAll()[0];
@@ -75,9 +79,10 @@ it("fails at once offline instead of waiting to send the reset later", async () 
     hasPaused ||= event.mutation?.state.isPaused === true;
   });
 
-  reset.mutate({ newPassword: "secret-new-password", token: "secret-reset-token" });
-
-  await vi.waitFor(() => expect(getMutationState(cache)?.status).toBe("error"));
+  await expect(
+    reset.mutateAsync({ newPassword: "secret-new-password", token: "secret-reset-token" }),
+  ).rejects.toBeInstanceOf(TenonCommunicationException);
+  expect(getMutationState(cache)?.status).toBe("error");
   expect(getMutationState(cache)?.error).toBeInstanceOf(TenonCommunicationException);
   expect(getMutationState(cache)?.error).toMatchObject({ reason: "network" });
   expect(hasPaused).toBe(false);

@@ -6,7 +6,7 @@ import type { ManagedAttempt } from "../utils/server-feedback.util.ts";
 // Identifies one submission the module started; compared by identity only.
 export type FormSubmissionToken = symbol;
 // What one submission came to. completed, kept-open and retired apply to managed forms, settled
-// to plain native forms, and blocked only to an adapter that refused to start one.
+// to plain native forms, and blocked to a start refused while another was pending or by an adapter.
 export type FormSubmitResult =
   | "completed"
   | "kept-open"
@@ -68,6 +68,21 @@ function createFormSubmission(form: SubmissionForm) {
   let previousValues = form.store.get().values;
   let owning = 0;
   let lastCount = form.store.get().submissionAttempts;
+  // The last started submission until its result settles; a semantic start waits for it.
+  let pending: SubmissionRecord | undefined;
+  const pendingListeners = new Set<() => void>();
+  function notifyPending() {
+    for (const listener of pendingListeners) {
+      listener();
+    }
+  }
+  // A managed attempt that a reset, feedback retirement or owner end retired holds the form no
+  // longer, so a new action can start while its old request is outstanding. Native isSubmitting is
+  // not read: a throwing submit-time validator leaves it true.
+  function isPending() {
+    return pending !== undefined && (pending.attempt?.isCurrent() ?? true);
+  }
+  serverFeedback.onRetire(notifyPending);
   // Delivered counts can coalesce, so start() attributes its own window by count. Outside it, a
   // native submit the module did not start invalidates the token; a reset does not. The
   // subscription lives as long as the store.
@@ -96,8 +111,8 @@ function createFormSubmission(form: SubmissionForm) {
     if (!attempt) {
       return form.store.get().isSubmitSuccessful ? "settled" : "failed";
     }
-    // Retirement before completion: an attempt a reset, a newer attempt or owner end overtook
-    // claims nothing, even when its business callback finished.
+    // Retirement before completion: an attempt a reset or owner end retired claims nothing, even
+    // when its business callback finished.
     if (!attempt.isCurrent()) {
       return "retired";
     }
@@ -119,8 +134,12 @@ function createFormSubmission(form: SubmissionForm) {
       }
       return key;
     },
-    // Starts a submission and returns its token before business onSubmit can run.
-    start(): { token: FormSubmissionToken; result: Promise<FormSubmitResult> } {
+    // Starts a submission and returns its token before business onSubmit can run. While an earlier
+    // one is pending it starts nothing, so a second Enter or click cannot send a second request.
+    start(): FormSubmission {
+      if (isPending()) {
+        return { token: undefined, result: Promise.resolve("blocked") };
+      }
       const token = Symbol("form submission");
       const record: SubmissionRecord = {
         token,
@@ -130,6 +149,8 @@ function createFormSubmission(form: SubmissionForm) {
         isTokenValid: true,
       };
       current = record;
+      pending = record;
+      notifyPending();
       isUnconfirmed = false;
       const before = form.store.get().submissionAttempts;
       let attempt: ManagedAttempt | undefined;
@@ -147,14 +168,8 @@ function createFormSubmission(form: SubmissionForm) {
       if (after !== before + 1) {
         record.isTokenValid = false;
       }
-      // A submission started reentrantly inside this window has already recorded its own count, so
-      // only a native submit above that count, also unseen while the window was open, retires it.
-      if (current === record) {
-        lastCount = after;
-      } else if (current && after > lastCount) {
-        current.isTokenValid = false;
-        lastCount = after;
-      }
+      // A semantic start inside this window is refused, so this is still the current record.
+      lastCount = after;
       record.attempt = attempt;
       if (attempt?.isCurrent()) {
         managed = record;
@@ -166,7 +181,19 @@ function createFormSubmission(form: SubmissionForm) {
           if (current === record && record.hasBusinessInvocation && !isUnconfirmed) {
             key = undefined;
           }
+          if (pending === record) {
+            pending = undefined;
+            notifyPending();
+          }
         }),
+      };
+    },
+    // Whether a started submission holds the form; form.Submit subscribes to show it as busy.
+    isPending,
+    subscribe(this: void, listener: () => void) {
+      pendingListeners.add(listener);
+      return () => {
+        pendingListeners.delete(listener);
       };
     },
     isCurrent: (token: FormSubmissionToken | undefined) =>

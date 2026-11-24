@@ -26,7 +26,12 @@ export type TenonFormConfig = Omit<FormPresentationProfile, "labelWidth"> & {
   date?: TenonDateConfig;
   upload?: UploadConfig;
 };
-export const TenonFormConfigContext = createContext<TenonFormConfig>({});
+// The control sizes: the personal preference scale plus xl (40px), which only code declares.
+export type TenonFormSize = NonNullable<TenonFormConfig["size"]> | "xl";
+// What TenonForm and TenonFormConfigProvider declare in code; the root configuration and personal
+// preferences keep TenonFormConfig, without xl.
+export type TenonFormDeclaration = Omit<TenonFormConfig, "size"> & { size?: TenonFormSize };
+export const TenonFormConfigContext = createContext<TenonFormDeclaration>({});
 
 // Tenon declarations, including the root input, resolve before project defaults; legacy
 // FormPresentation scopes are a separate family and never apply here.

@@ -55,6 +55,8 @@ export type TenonFormItemPresentationProps<Value = unknown, Name extends string 
   "description" | "select" | "cascader" | "date" | "upload" | "radioGroup" | "checkboxGroup"
 > & {
   label: ReactNode;
+  // Content at the end of the label row, outside the label, such as a recovery link.
+  labelAction?: ReactNode;
   required?: boolean;
   hidden?: boolean;
   description?: ReactNode | ({ content: ReactNode } & TenonDescriptionConfig);
@@ -129,6 +131,7 @@ function ItemPresentation<Value, Name extends string>({
   isTouched,
   isValid,
   label,
+  labelAction,
   required = false,
   hidden = false,
   description,
@@ -391,6 +394,12 @@ function ItemPresentation<Value, Name extends string>({
                 </span>
               )}
             </span>
+            {/* A label-less List has no label row of its own, so it shows no action. */}
+            {hasContent(labelAction) && (!composesRows || hasContent(label)) && (
+              <div data-form-label-action="" className="ms-auto shrink-0 ps-3">
+                {labelAction}
+              </div>
+            )}
           </div>
           {type === "text" && resolvedPosition === "label-block-end" && descriptionNode}
         </div>

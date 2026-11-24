@@ -1,20 +1,20 @@
-import { revalidateLogic, useForm, useSelector } from "@tanstack/react-form";
+import { revalidateLogic, useSelector } from "@tanstack/react-form";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { CompletedAction } from "#/components/errors/completed-action/completed-action.tsx";
-import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
-import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
-import { SubmitButton } from "#/components/form/submit-button/submit-button.tsx";
+import { useTenonFormFeedback } from "#/components/tenon/tenon-form/hooks/use-tenon-form-feedback.ts";
+import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
+import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { Input } from "#/components/ui/input.tsx";
+import { FieldGroup } from "#/components/ui/field.tsx";
 import { useSendTwoFactorEmail } from "#/lib/apis/auth/send-two-factor-email.api.ts";
 import { useVerifyTwoFactorBackupCode } from "#/lib/apis/auth/verify-two-factor-backup-code.api.ts";
 import { useVerifyTwoFactorEmail } from "#/lib/apis/auth/verify-two-factor-email.api.ts";
 import { useVerifyTwoFactorTotp } from "#/lib/apis/auth/verify-two-factor-totp.api.ts";
-import { getFieldErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
+import { isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 
 type SignInTwoFactorProps = {
@@ -40,8 +40,8 @@ export function SignInTwoFactor({
     }
     return methods.includes("otp") ? "otp" : "backup";
   });
+  // A sending failure; a verification failure stays in the form's own feedback.
   const [error, setError] = useState<unknown>();
-  const [fieldError, setFieldError] = useState<unknown>();
   const [hasCompleted, setHasCompleted] = useState(false);
   const [isSending, setIsSending] = useState(Boolean(initialEmailSend));
   const [hasSent, setHasSent] = useState(false);
@@ -60,6 +60,8 @@ export function SignInTwoFactor({
     if (!isMounted.current) {
       return;
     }
+    // The session is acknowledged, so a failed navigation stays out of the form's feedback.
+    feedback.reset(form.state.values);
     setHasCompleted(true);
     await onContinue();
   }
@@ -103,7 +105,7 @@ export function SignInTwoFactor({
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [resendUntil, now]);
-  const form = useForm({
+  const form = useTenonForm({
     defaultValues: { code: "" },
     validationLogic: revalidateLogic(),
     validators: {
@@ -117,39 +119,33 @@ export function SignInTwoFactor({
                 .pipe(z.string().regex(/^[0-9]{6}$/)),
       }),
     },
+    // A wrong code stays on the field until it is edited; other failures reach the message.
+    errorFields: {
+      [TENON_ERRORS.INVALID_CODE.code]: "code",
+      [TENON_ERRORS.INVALID_BACKUP_CODE.code]: "code",
+    },
     onSubmit: async ({ value }) => {
-      if (hasCompleted || isUnconfirmedWrite(error) || verify.isPending || isSending) {
-        return;
-      }
       setError(undefined);
-      setFieldError(undefined);
-      try {
-        await verify.mutateAsync(value.code);
-      } catch (failure) {
-        if (
-          failure instanceof TenonRemoteException &&
-          (failure.code === TENON_ERRORS.INVALID_CODE.code ||
-            failure.code === TENON_ERRORS.INVALID_BACKUP_CODE.code)
-        ) {
-          setFieldError(failure);
-        } else {
-          setError(failure);
-        }
-      }
+      await verify.mutateAsync(value.code);
     },
   });
+  const feedback = useTenonFormFeedback(form);
+  const failure = error ?? feedback.formErrors[0];
   const code = useSelector(form.store, (state) => state.values.code);
   const isExpired =
-    error instanceof TenonRemoteException &&
+    failure instanceof TenonRemoteException &&
     [
       TENON_ERRORS.INVALID_TWO_FACTOR_COOKIE.code,
       TENON_ERRORS.TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE.code,
       TENON_ERRORS.TWO_FACTOR_NOT_ENABLED.code,
       TENON_ERRORS.TOTP_NOT_ENABLED.code,
       TENON_ERRORS.BACKUP_CODES_NOT_ENABLED.code,
-    ].some((code) => code === error.code);
-  const isLocked = isUnconfirmedWrite(error);
+    ].some((code) => code === failure.code);
+  const isLocked = isUnconfirmedWrite(failure);
   const isBusy = verify.isPending || isSending;
+  // In email mode no submit entry, Enter and a programmatic submit included, verifies before a code
+  // was sent; an empty code still validates and shows its message.
+  const isCodeUnsent = method === "otp" && !hasSent;
   const seconds = Math.max(0, Math.ceil((resendUntil - now) / 1000));
   const emailSendStatus = hasSent ? t("twoFactor.sent") : "";
   const sendStatus = isSending ? t("twoFactor.sending") : emailSendStatus;
@@ -159,8 +155,7 @@ export function SignInTwoFactor({
       return;
     }
     setMethod("otp");
-    form.reset();
-    setFieldError(undefined);
+    feedback.reset();
     setError(undefined);
     setIsSending(true);
     try {
@@ -179,79 +174,69 @@ export function SignInTwoFactor({
       return;
     }
     setMethod(next);
-    form.reset();
+    feedback.reset();
     setError(undefined);
-    setFieldError(undefined);
   }
   if (hasCompleted) {
     return (
       <CompletedAction
+        title={t("signIn.completed")}
+        steps={[t("completedSteps.passwordVerified"), t("completedSteps.codeVerified")]}
+        description={t("navigation.openingPage")}
+        failedDescription={t("navigation.pageNotOpened")}
         isPending={verify.isPending}
-        hasFailed={verify.isError}
         onContinue={onContinue}
       />
     );
   }
   return (
-    <FormPresentation profile={{ layout: "vertical" }} className="contents">
-      <div className="grid gap-5">
-        <div>
-          <h2 className="text-lg font-semibold">{t(`twoFactor.${method}Title`)}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t(`twoFactor.${method}Description`)}
+    <div className="grid gap-5">
+      <div>
+        <h2 className="text-lg font-semibold">{t(`twoFactor.${method}Title`)}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{t(`twoFactor.${method}Description`)}</p>
+        {method === "otp" && (
+          <p className="mt-1 text-sm break-all text-muted-foreground">
+            {t("twoFactor.emailDestination", { email })}
           </p>
-          {method === "otp" && (
-            <p className="mt-1 text-sm break-all text-muted-foreground">
-              {t("twoFactor.emailDestination", { email })}
-            </p>
-          )}
-        </div>
-        <FormMessage tone="error" error={error} />
-        {isExpired ? (
-          <Button type="button" onClick={onBack}>
-            {t("twoFactor.restart")}
-          </Button>
-        ) : (
-          <form
-            noValidate
-            className="grid gap-5"
-            onSubmit={(event) => {
+        )}
+      </div>
+      <FormMessage tone="error" error={failure} />
+      {isExpired ? (
+        <Button type="button" onClick={onBack}>
+          {t("twoFactor.restart")}
+        </Button>
+      ) : (
+        <TenonForm
+          form={form}
+          size="xl"
+          layout="vertical"
+          disabled={isBusy || isLocked}
+          isPresentedFailure={() => true}
+          onSubmitCapture={(event) => {
+            if (isBusy || isLocked || isCodeUnsent) {
               event.preventDefault();
-              void form.handleSubmit();
-            }}
-          >
-            <form.Field name="code">
-              {(field) => (
-                <FormField
-                  label={t(method === "backup" ? "twoFactor.backupCode" : "twoFactor.code")}
-                  required
-                  invalid={Boolean(fieldError) || field.state.meta.errors.length > 0}
-                  error={getFieldErrorMessage(
-                    fieldError ? [fieldError] : field.state.meta.errors,
-                    t,
-                  )}
-                >
-                  <Input
-                    required
-                    value={field.state.value}
-                    onChange={(event) => {
-                      field.handleChange(event.target.value);
-                      setFieldError(undefined);
-                    }}
-                    onBlur={field.handleBlur}
-                    inputMode={method === "backup" ? "text" : "numeric"}
-                    autoComplete="one-time-code"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    maxLength={method === "backup" ? undefined : 6}
-                    disabled={isBusy || isLocked}
-                    enterKeyHint="go"
-                    className="font-mono"
-                  />
-                </FormField>
-              )}
-            </form.Field>
+              event.stopPropagation();
+            }
+          }}
+        >
+          <FieldGroup>
+            <form.Input
+              name="code"
+              label={t(method === "backup" ? "twoFactor.backupCode" : "twoFactor.code")}
+              required
+              autoComplete="one-time-code"
+              maxLength={method === "backup" ? undefined : 6}
+              slotProps={{
+                control: {
+                  inputMode: method === "backup" ? "text" : "numeric",
+                  autoCapitalize: "none",
+                  autoCorrect: "off",
+                  spellCheck: false,
+                  enterKeyHint: "go",
+                  className: "font-mono",
+                },
+              }}
+            />
             {method === "otp" && (
               <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -269,51 +254,48 @@ export function SignInTwoFactor({
                 </p>
               </div>
             )}
-            <SubmitButton
-              isPending={verify.isPending}
-              isDisabled={isBusy || isLocked || !code || (method === "otp" && !hasSent)}
-            >
+            <form.Submit disabled={!code || isCodeUnsent} className="w-full">
               {t("twoFactor.verify")}
-            </SubmitButton>
-          </form>
+            </form.Submit>
+          </FieldGroup>
+        </TenonForm>
+      )}
+      <div className="flex flex-wrap gap-x-4 gap-y-2">
+        {method !== "backup" && (
+          <Button
+            type="button"
+            variant="link"
+            disabled={isBusy || isLocked || isExpired}
+            onClick={() => switchMethod("backup")}
+          >
+            {t("twoFactor.useBackup")}
+          </Button>
         )}
-        <div className="flex flex-wrap gap-x-4 gap-y-2">
-          {method !== "backup" && (
-            <Button
-              type="button"
-              variant="link"
-              disabled={isBusy || isLocked || isExpired}
-              onClick={() => switchMethod("backup")}
-            >
-              {t("twoFactor.useBackup")}
-            </Button>
-          )}
-          {method !== "totp" && methods.includes("totp") && (
-            <Button
-              type="button"
-              variant="link"
-              disabled={isBusy || isLocked || isExpired}
-              onClick={() => switchMethod("totp")}
-            >
-              {t("twoFactor.useAuthenticator")}
-            </Button>
-          )}
-          {method !== "otp" && methods.includes("otp") && (
-            <Button
-              type="button"
-              variant="link"
-              disabled={isBusy || isLocked || isExpired || seconds > 0}
-              onClick={() => void sendEmailCode()}
-            >
-              {t("twoFactor.useEmail")}
-            </Button>
-          )}
-        </div>
-        <Button type="button" variant="ghost" disabled={isBusy || isLocked} onClick={onBack}>
-          {t("twoFactor.back")}
-        </Button>
-        <p className="text-sm text-muted-foreground">{t("twoFactor.recovery")}</p>
+        {method !== "totp" && methods.includes("totp") && (
+          <Button
+            type="button"
+            variant="link"
+            disabled={isBusy || isLocked || isExpired}
+            onClick={() => switchMethod("totp")}
+          >
+            {t("twoFactor.useAuthenticator")}
+          </Button>
+        )}
+        {method !== "otp" && methods.includes("otp") && (
+          <Button
+            type="button"
+            variant="link"
+            disabled={isBusy || isLocked || isExpired || seconds > 0}
+            onClick={() => void sendEmailCode()}
+          >
+            {t("twoFactor.useEmail")}
+          </Button>
+        )}
       </div>
-    </FormPresentation>
+      <Button type="button" variant="ghost" disabled={isBusy || isLocked} onClick={onBack}>
+        {t("twoFactor.back")}
+      </Button>
+      <p className="text-sm text-muted-foreground">{t("twoFactor.recovery")}</p>
+    </div>
   );
 }

@@ -1,29 +1,25 @@
 import { RiFingerprintLine, RiLoader4Line } from "@remixicon/react";
-import { revalidateLogic, useForm } from "@tanstack/react-form";
-import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { revalidateLogic } from "@tanstack/react-form";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { CompletedAction } from "#/components/errors/completed-action/completed-action.tsx";
 import { ReadErrorAlert } from "#/components/errors/read-error-alert/read-error-alert.tsx";
-import { EmailField } from "#/components/form/email-field/email-field.tsx";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
-import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
-import { PasswordField } from "#/components/form/password-field/password-field.tsx";
-import { SubmitButton } from "#/components/form/submit-button/submit-button.tsx";
 import { DocumentTitle } from "#/components/layout/document-title/document-title.tsx";
+import { useTenonFormFeedback } from "#/components/tenon/tenon-form/hooks/use-tenon-form-feedback.ts";
+import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
+import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { CardContent, CardDescription, CardHeader } from "#/components/ui/card.tsx";
+import { FieldGroup } from "#/components/ui/field.tsx";
 import { useGetSignInOptions } from "#/lib/apis/account/get-sign-in-options.api.ts";
 import { useSendTwoFactorEmail } from "#/lib/apis/auth/send-two-factor-email.api.ts";
 import { useSignInPasskey } from "#/lib/apis/auth/sign-in-passkey.api.ts";
 import { useSignIn } from "#/lib/apis/auth/sign-in.api.ts";
-import {
-  getErrorMessage,
-  getFieldErrorMessage,
-  isUnconfirmedWrite,
-} from "#/lib/utils/error-message.util.ts";
+import { getErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import {
   isPasskeyAutofillSupported,
   isPasskeySupported,
@@ -31,6 +27,7 @@ import {
 import { getSafeReturnPath } from "#/lib/utils/return-path.util.ts";
 
 import { SignInTwoFactor } from "./-components/sign-in-two-factor/sign-in-two-factor.tsx";
+import { useOpenNextPage } from "./-hooks/use-open-next-page.ts";
 
 const SIGN_IN_REASONS = ["expired", "disabled", "password-reset"] as const;
 
@@ -67,7 +64,7 @@ const REASON_KEYS = {
 function SignInPage() {
   const { t } = useTranslation(["auth", "common"]);
   const { redirect: returnTo, reason } = Route.useSearch();
-  const navigate = useNavigate();
+  const openNextPage = useOpenNextPage();
   const signInOptions = useGetSignInOptions();
   const isMounted = useRef(false);
   useEffect(() => {
@@ -78,6 +75,8 @@ function SignInPage() {
   }, []);
   const [completedMethod, setCompletedMethod] = useState<"password" | "passkey" | "autofill">();
   const [isPasskeyAvailable] = useState(isPasskeySupported);
+  // Only a precise pointer focuses the email at once: on touch screens the keyboard would cover the page.
+  const [isFinePointer] = useState(() => matchMedia("(pointer: fine)").matches);
   const [challenge, setChallenge] = useState<{
     email: string;
     methods: string[];
@@ -86,7 +85,13 @@ function SignInPage() {
   const sendEmail = useSendTwoFactorEmail();
   // A successful session can retry its navigation without repeating sign-in.
   async function continueToPage() {
-    await navigate({ href: getSafeReturnPath(returnTo) });
+    await openNextPage({ href: getSafeReturnPath(returnTo) });
+  }
+  // The two-factor step shows its own completed result, which replaces this page's heading too.
+  const [hasVerifiedTwoFactor, setHasVerifiedTwoFactor] = useState(false);
+  async function continueAfterTwoFactor() {
+    setHasVerifiedTwoFactor(true);
+    await continueToPage();
   }
   // Each method's completed authentication replaces the form with navigation-only recovery.
   function completeWith(method: NonNullable<typeof completedMethod>) {
@@ -94,6 +99,9 @@ function SignInPage() {
       if (!isMounted.current) {
         return;
       }
+      // The session is acknowledged, so a failed navigation stays out of the form's feedback:
+      // CompletedAction owns its recovery and never sends the credentials again.
+      feedback.reset(form.state.values);
       setCompletedMethod(method);
       await continueToPage();
     };
@@ -143,49 +151,61 @@ function SignInPage() {
       // Query retains the structured failure for the form message.
     }
   }
-  const form = useForm({
+  const form = useTenonForm({
     defaultValues: { email: "", password: "" },
     validationLogic: revalidateLogic(),
     validators: { onDynamic: signInFormSchema },
+    // A refused or unconfirmed sign-in rejects into this attempt; the page's message presents it
+    // from the mutation, which also keeps it for the passkey methods.
     onSubmit: async ({ value }) => {
-      if (!hasCompleted && !isLocked && !passkeySignIn.isPending) {
-        clearSettledFailures();
-        try {
-          const result = await signIn.mutateAsync(value);
-          if (!isMounted.current) {
-            return;
-          }
-          if (result) {
-            form.setFieldValue("password", "");
-            const methods = result.twoFactorMethods;
-            const initialEmailSend =
-              !methods.includes("totp") && methods.includes("otp")
-                ? sendEmail.mutateAsync()
-                : undefined;
-            void initialEmailSend?.catch(() => undefined);
-            setChallenge({ email: value.email, methods, initialEmailSend });
-          }
-        } catch {
-          // Query retains the structured failure for the password form.
-        }
+      if (hasCompleted || isLocked || passkeySignIn.isPending) {
+        return;
       }
+      clearSettledFailures();
+      const result = await signIn.mutateAsync(value);
+      if (!isMounted.current || !result) {
+        return;
+      }
+      form.setFieldValue("password", "");
+      const methods = result.twoFactorMethods;
+      const initialEmailSend =
+        !methods.includes("totp") && methods.includes("otp") ? sendEmail.mutateAsync() : undefined;
+      void initialEmailSend?.catch(() => undefined);
+      setChallenge({ email: value.email, methods, initialEmailSend });
     },
   });
+  const feedback = useTenonFormFeedback(form);
+  // Names passkeys only when this browser shows the passkey button.
+  const signInDescription = isPasskeyAvailable
+    ? "signIn.descriptionWithPasskey"
+    : "signIn.description";
 
   return (
     <>
       <DocumentTitle page={t("signIn.title")} />
-      <CardHeader>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("signIn.title")}</h1>
-        <CardDescription>
-          {t(challenge ? "twoFactor.description" : "signIn.description")}
-        </CardDescription>
-      </CardHeader>
+      {!hasCompleted && !hasVerifiedTwoFactor && (
+        <CardHeader>
+          <h1 className="page-heading text-2xl font-semibold">{t("signIn.title")}</h1>
+          <CardDescription>
+            {t(challenge ? "twoFactor.description" : signInDescription)}
+          </CardDescription>
+        </CardHeader>
+      )}
       <CardContent>
         {completion && (
           <CompletedAction
+            title={t("signIn.completed")}
+            steps={[
+              t(
+                completedMethod === "password"
+                  ? "completedSteps.passwordVerified"
+                  : "completedSteps.passkeyVerified",
+              ),
+              t("completedSteps.sessionStarted"),
+            ]}
+            description={t("navigation.openingPage")}
+            failedDescription={t("navigation.pageNotOpened")}
             isPending={completion.isPending}
-            hasFailed={completion.isError}
             onContinue={continueToPage}
           />
         )}
@@ -194,7 +214,7 @@ function SignInPage() {
             email={challenge.email}
             methods={challenge.methods}
             initialEmailSend={challenge.initialEmailSend}
-            onContinue={continueToPage}
+            onContinue={continueAfterTwoFactor}
             onBack={() => {
               setChallenge(undefined);
               signIn.reset();
@@ -210,54 +230,51 @@ function SignInPage() {
             >
               {reason && t(REASON_KEYS[reason])}
             </FormMessage>
-            <FormPresentation profile={{ layout: "vertical" }} className="contents">
-              <form
-                noValidate
-                className="grid gap-5"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void form.handleSubmit();
-                }}
-              >
-                <form.Field name="email">
-                  {(field) => (
-                    <EmailField
-                      value={field.state.value}
-                      onValueChange={field.handleChange}
-                      onBlur={field.handleBlur}
-                      error={getFieldErrorMessage(field.state.meta.errors, t)}
-                      disabled={isPending}
-                      enterKeyHint="next"
-                      autoComplete="username webauthn"
-                    />
-                  )}
-                </form.Field>
-                <form.Field name="password">
-                  {(field) => (
-                    <PasswordField
-                      label={t("common:fields.password")}
-                      labelAction={
-                        <div className="flex min-h-5 items-center text-sm pointer-coarse:min-h-11">
-                          {signInOptions.data?.canResetPassword && (
-                            <Link
-                              to="/forgot-password"
-                              className="inline-flex items-center font-medium text-tn-brand-solid underline-offset-4 hover:underline pointer-coarse:min-h-11"
-                            >
-                              {t("signIn.forgotPassword")}
-                            </Link>
-                          )}
-                        </div>
-                      }
-                      value={field.state.value}
-                      onValueChange={field.handleChange}
-                      onBlur={field.handleBlur}
-                      autoComplete="current-password"
-                      enterKeyHint="go"
-                      error={getFieldErrorMessage(field.state.meta.errors, t)}
-                      disabled={isPending}
-                    />
-                  )}
-                </form.Field>
+            <TenonForm
+              form={form}
+              size="xl"
+              layout="vertical"
+              disabled={isPending}
+              isPresentedFailure={() => true}
+            >
+              <FieldGroup>
+                <form.Input
+                  name="email"
+                  type="email"
+                  label={t("common:fields.email")}
+                  required
+                  autoComplete="username webauthn"
+                  autoFocus={isFinePointer}
+                  slotProps={{
+                    control: {
+                      autoCapitalize: "none",
+                      autoCorrect: "off",
+                      spellCheck: false,
+                      inputMode: "email",
+                      enterKeyHint: "next",
+                    },
+                  }}
+                />
+                <form.Input
+                  name="password"
+                  type="password"
+                  label={t("common:fields.password")}
+                  required
+                  autoComplete="current-password"
+                  labelAction={
+                    <div className="flex min-h-5 items-center text-sm pointer-coarse:min-h-11">
+                      {signInOptions.data?.canResetPassword && (
+                        <Link
+                          to="/forgot-password"
+                          className="inline-flex items-center font-medium text-tn-brand-solid underline-offset-4 hover:underline pointer-coarse:min-h-11"
+                        >
+                          {t("signIn.forgotPassword")}
+                        </Link>
+                      )}
+                    </div>
+                  }
+                  slotProps={{ control: { enterKeyHint: "go" } }}
+                />
                 {signInOptions.data && !signInOptions.data.canResetPassword && (
                   <p className="text-sm text-muted-foreground">
                     {t("signIn.contactAdministrator")}
@@ -274,9 +291,9 @@ function SignInPage() {
                     onRetry={() => void signInOptions.refetch()}
                   />
                 )}
-                <SubmitButton isPending={signIn.isPending} isDisabled={isLocked || isPending}>
+                <form.Submit disabled={isLocked} className="w-full">
                   {t("signIn.submit")}
-                </SubmitButton>
+                </form.Submit>
                 {/* Future third-party sign-in buttons join the passkey button after the divider. */}
                 {isPasskeyAvailable && (
                   <>
@@ -288,10 +305,11 @@ function SignInPage() {
                     <Button
                       type="button"
                       variant="outline"
+                      data-form-action=""
                       disabled={isLocked || isPending}
                       focusableWhenDisabled
                       aria-busy={passkeySignIn.isPending}
-                      className="h-10 w-full"
+                      className="w-full"
                       onClick={() => void signInWithPasskey()}
                     >
                       {passkeySignIn.isPending ? (
@@ -303,8 +321,8 @@ function SignInPage() {
                     </Button>
                   </>
                 )}
-              </form>
-            </FormPresentation>
+              </FieldGroup>
+            </TenonForm>
           </>
         )}
       </CardContent>

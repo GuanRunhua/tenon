@@ -4,7 +4,6 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
-import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
 import { useTableActions } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
@@ -97,18 +96,15 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
           <DialogTitle>{t("role:dialog.membersTitle", { name })}</DialogTitle>
           <DialogDescription>{t("role:dialog.membersDescription")}</DialogDescription>
         </DialogHeader>
-        <FormPresentation profile={{ layout: "inline" }} className="contents">
-          {/* The field keeps the typed text; list state holds the trimmed keyword and resets the page. */}
-          <Input
-            aria-label={t("role:labels.searchUsers")}
-            placeholder={t("role:labels.searchUsers")}
-            maxLength={KEYWORD_MAX_LENGTH}
-            onChange={(event) => void table.setSearch({ q: event.target.value })}
-          />
-        </FormPresentation>
+        {/* The field keeps the typed text; list state holds the trimmed keyword and resets the page. */}
+        <Input
+          aria-label={t("role:labels.searchUsers")}
+          placeholder={t("role:labels.searchUsers")}
+          maxLength={KEYWORD_MAX_LENGTH}
+          onChange={(event) => void table.setSearch({ q: event.target.value })}
+        />
         {canAddMembers && (
           <Button
-            className="h-10"
             type="button"
             onClick={() => void actions.openWith(openAddRoleMembersDialog, { role })}
           >
@@ -123,12 +119,7 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
           }
         />
         {query.isError && !query.isPaused && (
-          <Button
-            className="h-10"
-            type="button"
-            variant="outline"
-            onClick={() => void query.refetch()}
-          >
+          <Button type="button" variant="outline" onClick={() => void query.refetch()}>
             {t("role:labels.retry")}
           </Button>
         )}
@@ -160,9 +151,7 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
                   {canRemoveMembers && (
                     <td className="p-2">
                       <Button
-                        className="h-10"
                         type="button"
-                        size="sm"
                         variant="ghost"
                         data-row-action-id={user.id}
                         aria-label={t("role:confirm.removeTitle", { name: user.name })}
@@ -192,7 +181,6 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
               })}
             </span>
             <Button
-              className="h-10"
               type="button"
               variant="outline"
               disabled={!pagination.hasPreviousPage}
@@ -201,7 +189,6 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
               {t("role:labels.previous")}
             </Button>
             <Button
-              className="h-10"
               type="button"
               variant="outline"
               disabled={!pagination.hasNextPage}
@@ -212,7 +199,7 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
           </div>
         )}
         <DialogFooter>
-          <Button className="h-10" type="button" variant="outline" onClick={close}>
+          <Button type="button" variant="outline" onClick={close}>
             {t("common:actions.close")}
           </Button>
         </DialogFooter>

@@ -1,30 +1,30 @@
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useSelector } from "@tanstack/react-form";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { CompletedAction } from "#/components/errors/completed-action/completed-action.tsx";
-import { FormField } from "#/components/form/form-field/form-field.tsx";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
-import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
-import { PasswordField } from "#/components/form/password-field/password-field.tsx";
 import { PasswordRequirements } from "#/components/form/password-requirements/password-requirements.tsx";
-import { SubmitButton } from "#/components/form/submit-button/submit-button.tsx";
 import { DocumentTitle } from "#/components/layout/document-title/document-title.tsx";
 import { useTenonFormFeedback } from "#/components/tenon/tenon-form/hooks/use-tenon-form-feedback.ts";
 import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
+import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { CardContent, CardDescription, CardHeader } from "#/components/ui/card.tsx";
+import { Field, FieldGroup, FieldLabel } from "#/components/ui/field.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { useCompletePasswordSetup } from "#/lib/apis/account/complete-password-setup.api.ts";
 import { useUpdateLocale } from "#/lib/apis/account/update-locale.api.ts";
 import { useSignOut } from "#/lib/apis/auth/sign-out.api.ts";
-import { getFieldErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
+import { isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { getSafeReturnPath } from "#/lib/utils/return-path.util.ts";
 import { localeSchema } from "@tenon/contracts";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { NEW_PASSWORD_FORM_OPTIONS } from "./-constants/new-password-form.constants.ts";
+import { useOpenNextPage } from "./-hooks/use-open-next-page.ts";
 
 export const Route = createFileRoute("/_guest/password-setup")({
   validateSearch: z.object({ redirect: z.string().optional().catch(undefined) }),
@@ -45,11 +45,11 @@ function PasswordSetupPage() {
   const { t, i18n } = useTranslation(["auth", "common"]);
   const { me } = Route.useRouteContext();
   const { redirect: returnTo } = Route.useSearch();
-  const navigate = useNavigate();
+  const openNextPage = useOpenNextPage();
   const [hasCompleted, setHasCompleted] = useState(false);
   // Recovery repeats navigation only after the password was accepted.
   async function continueToPage() {
-    await navigate({ href: getSafeReturnPath(returnTo) });
+    await openNextPage({ href: getSafeReturnPath(returnTo) });
   }
   const updateLocale = useUpdateLocale();
   const completeSetup = useCompletePasswordSetup({
@@ -78,6 +78,8 @@ function PasswordSetupPage() {
     },
   });
   const feedback = useTenonFormFeedback(form);
+  const newPassword = useSelector(form.store, (state) => state.values.newPassword);
+  const emailId = useId();
   // Another person at this computer can end the session instead of choosing the password. Once
   // sign-out is sent the session may already be gone, so setup stays blocked.
   const signOut = useSignOut();
@@ -94,15 +96,20 @@ function PasswordSetupPage() {
   return (
     <>
       <DocumentTitle page={t("passwordSetup.title")} />
-      <CardHeader>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("passwordSetup.title")}</h1>
-        <CardDescription>{t("passwordSetup.description")}</CardDescription>
-      </CardHeader>
+      {!hasCompleted && (
+        <CardHeader>
+          <h1 className="page-heading text-2xl font-semibold">{t("passwordSetup.title")}</h1>
+          <CardDescription>{t("passwordSetup.description")}</CardDescription>
+        </CardHeader>
+      )}
       <CardContent>
         {hasCompleted ? (
           <CompletedAction
+            title={t("passwordSetup.completed")}
+            steps={[t("completedSteps.passwordSaved")]}
+            description={t("navigation.openingPage")}
+            failedDescription={t("navigation.pageNotOpened")}
             isPending={completeSetup.isPending}
-            hasFailed={completeSetup.isError}
             onContinue={continueToPage}
           />
         ) : (
@@ -116,65 +123,62 @@ function PasswordSetupPage() {
               }
               recovery={false}
             />
-            <FormPresentation profile={{ layout: "vertical" }} className="contents">
-              <form
-                noValidate
-                className="grid gap-5"
-                onSubmit={(event) => {
+            <TenonForm
+              form={form}
+              size="xl"
+              layout="vertical"
+              disabled={completeSetup.isPending}
+              isPresentedFailure={() => true}
+              // Every submit entry, Enter and a programmatic submit included, stops while sign-out
+              // blocks setup; a setup that starts dismisses the sign-out failure shown.
+              onSubmitCapture={(event) => {
+                if (isSetupBlockedBySignOut) {
                   event.preventDefault();
-                  if (!hasCompleted && !isSetupBlockedBySignOut) {
-                    setDismissedSignOutError(signOut.error);
-                    void feedback.submit();
-                  }
-                }}
-              >
+                  event.stopPropagation();
+                  return;
+                }
+                setDismissedSignOutError(signOut.error);
+              }}
+            >
+              <FieldGroup>
                 {/* Password managers save the new password under this account name. */}
-                <FormField label={t("common:fields.email")} required={false}>
-                  <Input type="email" autoComplete="username" readOnly value={me.email} />
-                </FormField>
-                <form.Field name="newPassword">
-                  {(field) => (
-                    <PasswordField
-                      label={t("common:fields.newPassword")}
-                      value={field.state.value}
-                      onValueChange={field.handleChange}
-                      onBlur={field.handleBlur}
-                      autoComplete="new-password"
-                      enterKeyHint="next"
-                      error={getFieldErrorMessage(feedback.getFieldErrors(field), t)}
-                      disabled={completeSetup.isPending}
-                      description={
-                        <PasswordRequirements password={field.state.value} isPasswordSetup />
-                      }
-                    />
-                  )}
-                </form.Field>
-                <form.Field name="confirmPassword">
-                  {(field) => (
-                    <PasswordField
-                      label={t("common:fields.confirmPassword")}
-                      value={field.state.value}
-                      onValueChange={field.handleChange}
-                      onBlur={field.handleBlur}
-                      autoComplete="new-password"
-                      enterKeyHint="go"
-                      error={getFieldErrorMessage(feedback.getFieldErrors(field), t)}
-                      disabled={completeSetup.isPending}
-                    />
-                  )}
-                </form.Field>
-                <SubmitButton
-                  isPending={completeSetup.isPending}
-                  isDisabled={isSetupBlockedBySignOut}
-                >
+                <Field>
+                  <FieldLabel htmlFor={emailId}>{t("common:fields.email")}</FieldLabel>
+                  <Input
+                    id={emailId}
+                    type="email"
+                    autoComplete="username"
+                    readOnly
+                    value={me.email}
+                  />
+                </Field>
+                <form.Input
+                  name="newPassword"
+                  type="password"
+                  label={t("common:fields.newPassword")}
+                  required
+                  autoComplete="new-password"
+                  description={<PasswordRequirements password={newPassword} isPasswordSetup />}
+                  slotProps={{ control: { enterKeyHint: "next" } }}
+                />
+                <form.Input
+                  name="confirmPassword"
+                  type="password"
+                  label={t("common:fields.confirmPassword")}
+                  required
+                  autoComplete="new-password"
+                  slotProps={{ control: { enterKeyHint: "go" } }}
+                />
+                <form.Submit disabled={isSetupBlockedBySignOut} className="w-full">
                   {t("passwordSetup.submit")}
-                </SubmitButton>
+                </form.Submit>
                 <Button
                   type="button"
                   variant="ghost"
+                  data-form-action=""
                   disabled={completeSetup.isPending || isSetupBlockedBySignOut}
                   focusableWhenDisabled
-                  className="h-10 w-full data-disabled:opacity-50"
+                  className="w-full data-disabled:opacity-50"
                   onClick={() => {
                     setDismissedSetupError(setupError);
                     signOut.mutate();
@@ -182,8 +186,8 @@ function PasswordSetupPage() {
                 >
                   {t("common:account.signOut")}
                 </Button>
-              </form>
-            </FormPresentation>
+              </FieldGroup>
+            </TenonForm>
             <FormMessage
               tone="error"
               error={signOut.error === dismissedSignOutError ? undefined : signOut.error}

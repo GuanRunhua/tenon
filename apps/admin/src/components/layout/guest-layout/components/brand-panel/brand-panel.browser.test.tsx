@@ -6,10 +6,12 @@ import {
   RouterProvider,
   useRouterState,
 } from "@tanstack/react-router";
-import { StrictMode } from "react";
+import { createContext, StrictMode, useContext } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { cdp, page } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
+
+import type { GuestCompletion } from "#/hooks/use-guest-completion.ts";
 
 import { BrandPanel } from "./brand-panel.tsx";
 
@@ -125,9 +127,10 @@ it("assembles all five display paths once and finishes lettering at the same end
   expect(animate.mock.calls[5]?.[1]).toStrictEqual({ delay: 800, duration: 400, fill: "both" });
   const played = animations(animate);
   expect(played.map((animation) => animation.playState)).toStrictEqual(Array(6).fill("running"));
-  const mark = screen.container.querySelector("aside svg");
-  expect(mark?.getAttribute("viewBox")).toBe("0 0 24 24");
-  expect(mark?.querySelectorAll("path")).toHaveLength(5);
+  // The panel holds only the animated lockup: no static header mark beside it.
+  expect(
+    [...screen.container.querySelectorAll("aside svg")].map((svg) => svg.getAttribute("viewBox")),
+  ).toStrictEqual(["0 0 108 100", "0 0 965 254"]);
   // Finishing the lettering ends the lockup: every animation is cancelled to the static identity.
   played[5]?.finish();
   await expect
@@ -254,4 +257,92 @@ it("keeps other guest routes, reduced motion and missing animation support stati
   expect(animate).not.toHaveBeenCalled();
   expect(screen.container.querySelectorAll(".guest-hero-mark > path")).toHaveLength(5);
   expect(screen.container.querySelector(".guest-hero-wordmark path")).not.toBeNull();
+});
+
+// The completed write the test reports to the panel, as GuestLayout's state would.
+const Completion = createContext<GuestCompletion | undefined>(undefined);
+
+function CompletionShell() {
+  return <BrandPanel completion={useContext(Completion)} />;
+}
+
+async function renderCompletion(path: string, completion: GuestCompletion | undefined) {
+  const parent = createRootRoute({ component: CompletionShell });
+  const router = createRouter({
+    routeTree: parent.addChildren([
+      createRoute({ getParentRoute: () => parent, path: "/sign-in" }),
+      createRoute({ getParentRoute: () => parent, path: "/reset-password" }),
+    ]),
+    history: createMemoryHistory({ initialEntries: [path] }),
+  });
+  routers.push(router);
+  await router.load();
+  const tree = (value: GuestCompletion | undefined) => (
+    <Completion.Provider value={value}>
+      <RouterProvider router={router} />
+    </Completion.Provider>
+  );
+  const screen = await render(tree(completion));
+  return {
+    router,
+    screen,
+    report: (value: GuestCompletion | undefined) => screen.rerender(tree(value)),
+  };
+}
+
+it("locks the joint once and breathes the pieces in turn while the next page opens, until it fails", async () => {
+  const { animate } = observe();
+  const { report } = await renderCompletion("/reset-password", "opening");
+  await expect.poll(() => animate.mock.calls.length).toBe(10);
+  const calls = animate.mock.calls;
+  // Each piece pulls to its intro offset and snaps back, then dims and returns forever.
+  expect(
+    calls
+      .filter((_, index) => index % 2 === 0)
+      .map(([keyframes]) => (Array.isArray(keyframes) ? keyframes[1]?.transform : undefined)),
+  ).toStrictEqual([
+    "translate(-10px, -10px)",
+    "translate(-12px, 0px)",
+    "translate(-8px, 12px)",
+    "translate(12px, -10px)",
+    "translate(12px, 0px)",
+  ]);
+  expect(calls.map(([, options]) => options)).toStrictEqual([
+    { duration: 560, delay: 0 },
+    { duration: 1400, delay: 700, iterations: Infinity },
+    { duration: 560, delay: 30 },
+    { duration: 1400, delay: 1060, iterations: Infinity },
+    { duration: 560, delay: 60 },
+    { duration: 1400, delay: 1180, iterations: Infinity },
+    { duration: 560, delay: 0 },
+    { duration: 1400, delay: 820, iterations: Infinity },
+    { duration: 560, delay: 40 },
+    { duration: 1400, delay: 940, iterations: Infinity },
+  ]);
+  const played = animations(animate);
+  expect(played.map((animation) => animation.playState)).toStrictEqual(Array(10).fill("running"));
+  // A failed transition stops the wait indicator at the static mark, and nothing replays.
+  await report("failed");
+  await expect
+    .poll(() => played.map((animation) => animation.playState))
+    .toStrictEqual(Array(10).fill("idle"));
+  expect(animate).toHaveBeenCalledTimes(10);
+});
+
+it("greets only on the rendered sign-in page and shows its end state at once under reduced motion", async () => {
+  await setReducedMotion("reduce");
+  const { animate } = observe();
+  const { router, screen, report } = await renderCompletion("/reset-password", "opening");
+  const wordmark = screen.container.querySelector(".guest-hero-wordmark");
+  const greeting = screen.container.querySelector("aside p");
+  const shown = () =>
+    [wordmark, greeting].map((element) => element && getComputedStyle(element).opacity);
+  // A reset keeps the lettering: only a signed-in user is welcomed back.
+  expect(greeting?.textContent).toBe("signIn.welcomeBack");
+  expect(shown()).toStrictEqual(["1", "0"]);
+  await router.navigate({ to: "/sign-in" });
+  await expect.poll(shown).toStrictEqual(["0", "1"]);
+  await report(undefined);
+  await expect.poll(shown).toStrictEqual(["1", "0"]);
+  expect(animate).not.toHaveBeenCalled();
 });

@@ -15,7 +15,6 @@ import { useFormFieldLayout } from "./hooks/use-form-field-layout.ts";
 type FormFieldProps = Omit<ComponentProps<"div">, "children" | "ref"> & {
   label: string;
   labelId?: string;
-  labelAction?: ReactNode;
   /** Full semantic name when a compact visible label needs its owning field/column context. */
   accessibleLabel?: string;
   error?: ReactNode;
@@ -30,7 +29,6 @@ type FormFieldProps = Omit<ComponentProps<"div">, "children" | "ref"> & {
 // Requiredness is declared from the owner's actual validation rule, never from its current value.
 export function FormField({
   label,
-  labelAction,
   labelId: explicitLabelId,
   accessibleLabel,
   error,
@@ -179,14 +177,7 @@ export function FormField({
         props.onBlurCapture?.(event);
       }}
     >
-      {labelAction !== undefined ? (
-        <div className="tenon-form-label-region tenon-form-label-with-action">
-          {fieldLabel}
-          {labelAction}
-        </div>
-      ) : (
-        fieldLabel
-      )}
+      {fieldLabel}
       <div
         className="tenon-form-control-group grid min-w-0 gap-2"
         role={isGroup ? "group" : undefined}

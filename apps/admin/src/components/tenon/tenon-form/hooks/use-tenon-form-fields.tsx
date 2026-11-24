@@ -18,6 +18,7 @@ import { createTenonFormNumberInput } from "../components/tenon-form-number-inpu
 import { createTenonFormRadioGroup } from "../components/tenon-form-radio-group/factories/tenon-form-radio-group.factory.tsx";
 import { createTenonFormSelect } from "../components/tenon-form-select/factories/tenon-form-select.factory.tsx";
 import { createTenonFormSlider } from "../components/tenon-form-slider/factories/tenon-form-slider.factory.tsx";
+import { createTenonFormSubmit } from "../components/tenon-form-submit/factories/tenon-form-submit.factory.tsx";
 import { createTenonFormSwitch } from "../components/tenon-form-switch/factories/tenon-form-switch.factory.tsx";
 import { createTenonFormTagInput } from "../components/tenon-form-tag-input/factories/tenon-form-tag-input.factory.tsx";
 import { createTenonFormTextarea } from "../components/tenon-form-textarea/factories/tenon-form-textarea.factory.tsx";
@@ -85,6 +86,7 @@ export function useTenonFormFields<
       TenonFormSlider: createTenonFormSlider(form, Item),
       TenonFormDatePicker,
       TenonFormDateRangePicker,
+      TenonFormSubmit: createTenonFormSubmit(form),
     };
   }, [form]);
 }

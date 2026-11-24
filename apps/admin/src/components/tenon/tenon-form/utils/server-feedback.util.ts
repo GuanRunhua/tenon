@@ -34,8 +34,8 @@ export type ManagedSubmitPort = {
 };
 
 type ManagedInvocation = {
-  // Binds the attempt to its business callback; false once reset, a newer attempt or owner end
-  // retired it.
+  // Binds the attempt to its business callback; false once a reset, feedback retirement or owner
+  // end retired it.
   enter: () => boolean;
   report: (error: unknown) => void;
   hasCapturedFailure: () => boolean;
@@ -135,6 +135,7 @@ function createServerFeedback(form: ServerFeedbackForm) {
   let subscription: { unsubscribe: () => void } | undefined;
   let previousValues: unknown;
   const listeners = new Set<(state: TenonServerFeedbackState) => void>();
+  const retirements = new Set<() => void>();
 
   // Every change replaces the snapshot, so selector readers compare by identity.
   function publish(next: TenonServerFeedbackState) {
@@ -149,6 +150,9 @@ function createServerFeedback(form: ServerFeedbackForm) {
     edited = undefined;
     if (state.fields.size > 0 || state.formErrors.length > 0) {
       publish(NO_FEEDBACK);
+    }
+    for (const listener of retirements) {
+      listener();
     }
   }
   // Registration, not visibility: a hidden Item keeps its native field mounted.
@@ -305,5 +309,10 @@ function createServerFeedback(form: ServerFeedbackForm) {
     },
     // A real reset or discard retires the live attempt and its feedback, even for equal values.
     retire,
+    // The submission module hears every retirement, which frees a form held by its pending attempt;
+    // like the module, the listener lives as long as the store.
+    onRetire(listener: () => void) {
+      retirements.add(listener);
+    },
   };
 }

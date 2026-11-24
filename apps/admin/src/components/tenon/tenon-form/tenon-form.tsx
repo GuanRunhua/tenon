@@ -32,7 +32,7 @@ import { getFormSubmission } from "./factories/form-submission.factory.ts";
 import type { FormSubmission, FormSubmissionToken } from "./factories/form-submission.factory.ts";
 import { useServerFeedback } from "./hooks/use-server-feedback.ts";
 import { useTenonFormConfig } from "./hooks/use-tenon-form-config.ts";
-import type { TenonFormConfig } from "./hooks/use-tenon-form-config.ts";
+import type { TenonFormDeclaration } from "./hooks/use-tenon-form-config.ts";
 import {
   TENON_FORM_IDLE_STEP,
   TenonFormContext,
@@ -80,12 +80,15 @@ export type TenonFormUnsavedChangesWarning =
 const DEFAULT_DRAFT_KEY = "form";
 type TenonFormProps<Model> = Omit<
   ComponentProps<"form">,
-  keyof TenonFormConfig | "onSubmit" | "onReset" | "children"
+  keyof TenonFormDeclaration | "onSubmit" | "onReset" | "children"
 > &
-  TenonFormConfig & {
+  TenonFormDeclaration & {
     form: TenonFormInstance<Model>;
     children: ReactNode;
     warnWhenUnsavedChanges?: TenonFormUnsavedChangesWarning;
+    // Form-level failures the page presents itself, such as above the form, stay out of the
+    // summary; field issues stay on their fields.
+    isPresentedFailure?: (failure: unknown) => boolean;
   };
 
 // The supplied native useForm is the sole owner of validation, reset and business submission.
@@ -270,6 +273,7 @@ type DraftStepOwner = ReturnType<typeof createDraftStepOwner>;
 function FormScope<Model>({
   form,
   warnWhenUnsavedChanges,
+  isPresentedFailure: isPagePresentedFailure,
   onSealedChange,
   children,
   className,
@@ -280,12 +284,14 @@ function FormScope<Model>({
 }: {
   form: TenonFormInstance<Model>;
   warnWhenUnsavedChanges: TenonFormUnsavedChangesWarning | undefined;
+  isPresentedFailure?: (failure: unknown) => boolean;
   onSealedChange: (isSealed: boolean) => void;
   children: ReactNode;
 } & ComponentProps<"form">) {
   const profile = useTenonFormConfig();
   const serverFeedback = useServerFeedback(form);
-  const isPresentedFailure = useContext(TenonFormPresentedFailureContext);
+  const isWorkflowPresentedFailure = useContext(TenonFormPresentedFailureContext);
+  const isPresentedFailure = isPagePresentedFailure ?? isWorkflowPresentedFailure;
   const elementRef = useRef<HTMLFormElement | null>(null);
   // The element is shared with the caller's ref; a stable callback reattaches only when that ref
   // changes, rather than on every render.
@@ -414,12 +420,13 @@ function FormScope<Model>({
       resetForm();
     }
   }, [guard, resetForm]);
-  // Submits through the form. A sealed page or an unfinished draft, which has already requested its
-  // own focus, starts nothing and resolves "blocked". The caller positions a failure, such as a step
-  // activating its owner, then calls focusErrors; only a plain form's native rejection asks for
-  // focus here, before it propagates.
+  // Submits through the form. A pending submission, a sealed page or an unfinished draft, which has
+  // already requested its own focus, starts nothing and resolves "blocked"; the pending check runs
+  // first, so a repeated Enter reports no draft and moves no focus. The caller positions a failure,
+  // such as a step activating its owner, then calls focusErrors; only a plain form's native
+  // rejection asks for focus here, before it propagates.
   const submit = useCallback((): FormSubmission => {
-    if (guard.isSealed() || checkDrafts().size > 0) {
+    if (getFormSubmission(form).isPending() || guard.isSealed() || checkDrafts().size > 0) {
       return { token: undefined, result: Promise.resolve("blocked") };
     }
     const isManaged = serverFeedback.isManaged();

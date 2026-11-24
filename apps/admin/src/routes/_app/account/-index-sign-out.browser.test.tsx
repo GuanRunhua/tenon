@@ -66,8 +66,11 @@ it("signs out a dirty Profile with one sign-in page load, clearing tabs and appe
   expect(guard?.hasProtection()).toBe(false);
   expect(page.getByRole("alertdialog").query()).toBeNull();
   expect(router.state.location.pathname).toBe("/account");
-  // Until the page load replaces it, Profile renders without the removed account.
-  await expect.element(page.getByRole("textbox", { name: "Email", exact: true })).toHaveValue("");
+  // Until the page load replaces it, Profile keeps rendering its draft without the removed account.
+  await expect
+    .element(page.getByRole("textbox", { name: "Name", exact: true }))
+    .toHaveValue("Unsaved before sign-out");
+  await expect.element(page.getByRole("group", { name: "Email" })).toBeVisible();
 });
 
 it("asks before signing out while a page tab holds a draft; Cancel keeps the session, and a failure after Sign out shows as a global error message that stays in the menu", async () => {

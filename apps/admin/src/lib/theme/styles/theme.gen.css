@@ -169,6 +169,12 @@
       color: transparent;
     }
   }
+  --animate-tn-check-reveal: check-reveal 280ms ease-out both;
+  @keyframes check-reveal {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+  }
 }
 
 /* Tailwind has no z-index or duration namespace: use `z-(--tn-z-popup)`, `duration-(--tn-duration-panel)`. */
@@ -270,9 +276,7 @@
   --tn-float-shadow-color: oklch(0.3 0.06 262 / 0.08);
   --tn-guest-panel: var(--tn-brand-solid);
   --tn-guest-panel-foreground: var(--tn-brand-on-solid);
-  --tn-guest-shadow:
-    0 1px 2px color-mix(in srgb, var(--tn-brand-solid) 6%, transparent),
-    0 16px 40px -16px color-mix(in srgb, var(--tn-brand-solid) 28%, transparent);
+  --tn-guest-shadow: 0 1px 2px oklch(0.25 0 0 / 0.06), 0 16px 40px -16px oklch(0.25 0 0 / 0.22);
   --tn-chrome-tab-label: var(--muted-foreground);
   --tn-table-pin-shadow-color: oklch(0 0 0 / 0.1);
   --foreground: oklch(0.145 0 0);

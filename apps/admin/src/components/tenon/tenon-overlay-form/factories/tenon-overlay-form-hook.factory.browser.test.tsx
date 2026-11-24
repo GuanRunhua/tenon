@@ -188,7 +188,7 @@ it("fails without business code when validation stops the submission", async () 
   expect(writes).toHaveLength(0);
 });
 
-it("drops a retired attempt's late failure and resolves the newer attempt's own outcome", async () => {
+it("refuses a newer attempt while one is pending, and drops the late failure of an attempt a Reset retired", async () => {
   let rejectFirst: (error: unknown) => void = () => {};
   const responses: Respond[] = [
     () =>
@@ -201,12 +201,14 @@ it("drops a retired attempt's late failure and resolves the newer attempt's own 
   const first = submitThroughForm();
   // Native submit validation runs first, so the write starts a few ticks later.
   await expect.poll(() => writes).toHaveLength(1);
-  // A newer attempt retires the pending one.
-  expect(await submitThroughForm()).toBe("completed");
+  // A newer attempt starts nothing while the first is pending; a Reset retires the first.
+  expect(await submitThroughForm()).toBe("blocked");
+  (await mountedPort()).scope.reset();
   rejectFirst(emailTaken());
   expect(await first).toBe("retired");
   await nextFrames();
   expect(fieldError("Email")).toBeUndefined();
+  expect(await submitThroughForm()).toBe("completed");
 });
 
 it("drops the completion of an attempt that a Reset retired", async () => {

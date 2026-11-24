@@ -67,8 +67,7 @@ export const MODE_TOKENS = {
   },
   "guest-panel-foreground": { light: "var(--tn-brand-on-solid)", dark: "oklch(0.96 0 0)" },
   "guest-shadow": {
-    light:
-      "0 1px 2px color-mix(in srgb, var(--tn-brand-solid) 6%, transparent), 0 16px 40px -16px color-mix(in srgb, var(--tn-brand-solid) 28%, transparent)",
+    light: "0 1px 2px oklch(0.25 0 0 / 0.06), 0 16px 40px -16px oklch(0.25 0 0 / 0.22)",
     dark: "0 18px 44px -18px oklch(0 0 0 / 0.7)",
   },
   // Dimmer than muted text so the selected Ink label differs by 3.49:1; still 5.12:1 on the panel.
@@ -212,6 +211,12 @@ export const ANIMATIONS = {
     value: "loading-text-reveal 0s var(--loading-delay) both",
     keyframes: { from: { color: "transparent" } },
   },
+  // A completed step's check reveals from the left; the step sets its delay. Remix icons are filled
+  // paths, so the reveal clips the icon instead of drawing a stroke.
+  "check-reveal": {
+    value: "check-reveal 280ms ease-out both",
+    keyframes: { from: { "clip-path": "inset(0 100% 0 0)" } },
+  },
 } as const;
 
 // Catalogue rows, in order; the generator fills each row's token list from the data above.
@@ -323,6 +328,6 @@ export const TOKEN_DOCS = [
     group: "animation",
     layer: "Semantic",
     setBy: "`theme.constants.ts`, written to `theme.gen.css` `@theme inline` with their keyframes",
-    use: "`animate-tn-navigation-progress`; the reveals read the element's `--loading-delay`",
+    use: "`animate-tn-navigation-progress`, `animate-tn-check-reveal`; the loading reveals read the element's `--loading-delay`",
   },
 ] as const;

@@ -1,13 +1,7 @@
 import { useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 
-const OFFSETS = [
-  [-10, -10],
-  [-12, 0],
-  [-8, 12],
-  [12, -10],
-  [12, 0],
-];
+import { MARK_PIECE_OFFSETS } from "../constants/brand-motion.constants.ts";
 
 // Play at the first visible desktop opportunity; cancellation always reveals the static identity.
 export function useBrandIntro() {
@@ -38,7 +32,7 @@ export function useBrandIntro() {
       }
       hasPlayed.current = true;
       paths.forEach((path, index) => {
-        const offset = OFFSETS[index];
+        const offset = MARK_PIECE_OFFSETS[index];
         if (offset) {
           animations.push(
             path.animate(

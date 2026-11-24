@@ -1,25 +1,27 @@
-import { useForm } from "@tanstack/react-form";
-import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { useSelector } from "@tanstack/react-form";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { CompletedAction } from "#/components/errors/completed-action/completed-action.tsx";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
-import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
-import { PasswordField } from "#/components/form/password-field/password-field.tsx";
 import { PasswordRequirements } from "#/components/form/password-requirements/password-requirements.tsx";
-import { SubmitButton } from "#/components/form/submit-button/submit-button.tsx";
 import { DocumentTitle } from "#/components/layout/document-title/document-title.tsx";
+import { useTenonFormFeedback } from "#/components/tenon/tenon-form/hooks/use-tenon-form-feedback.ts";
+import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
+import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { buttonVariants } from "#/components/ui/button.tsx";
 import { CardContent, CardDescription, CardHeader } from "#/components/ui/card.tsx";
+import { FieldGroup } from "#/components/ui/field.tsx";
 import { useResetPassword } from "#/lib/apis/auth/reset-password.api.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
-import { getFieldErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
+import { isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { getSafeReturnPath } from "#/lib/utils/return-path.util.ts";
 import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 
 import { NEW_PASSWORD_FORM_OPTIONS } from "./-constants/new-password-form.constants.ts";
+import { useOpenNextPage } from "./-hooks/use-open-next-page.ts";
 
 export const Route = createFileRoute("/_guest/reset-password")({
   // Better Auth's reset link redirects here with `token`, or with `error` when the token is invalid.
@@ -43,26 +45,33 @@ export const Route = createFileRoute("/_guest/reset-password")({
 function ResetPasswordPage() {
   const { t } = useTranslation(["auth", "common"]);
   const { token, error } = Route.useSearch();
-  const navigate = useNavigate();
+  const openNextPage = useOpenNextPage();
   const [hasCompleted, setHasCompleted] = useState(false);
   // The recovery action returns to sign-in without using the reset token again.
   async function continueToPage() {
-    await navigate({ to: "/sign-in", search: { reason: "password-reset" } });
+    await openNextPage({ to: "/sign-in", search: { reason: "password-reset" } });
   }
   const resetPassword = useResetPassword({
     onSuccess: async () => {
+      // The reset is acknowledged, so a failed navigation stays out of the form's feedback:
+      // CompletedAction owns its recovery and never sends the token again.
+      feedback.reset(form.state.values);
       setHasCompleted(true);
       await continueToPage();
     },
   });
-  const form = useForm({
+  const form = useTenonForm({
     ...NEW_PASSWORD_FORM_OPTIONS,
-    onSubmit: ({ value }) => {
+    // The submit stays pending until the reset settles; the page's message presents a failure
+    // from the mutation.
+    onSubmit: async ({ value }) => {
       if (!hasCompleted && !isUnconfirmedWrite(resetPassword.error)) {
-        resetPassword.mutate({ newPassword: value.newPassword, token });
+        await resetPassword.mutateAsync({ newPassword: value.newPassword, token });
       }
     },
   });
+  const feedback = useTenonFormFeedback(form);
+  const newPassword = useSelector(form.store, (state) => state.values.newPassword);
   const isLinkInvalid =
     !token ||
     error !== undefined ||
@@ -72,17 +81,22 @@ function ResetPasswordPage() {
   return (
     <>
       <DocumentTitle page={t("resetPassword.title")} />
-      <CardHeader>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("resetPassword.title")}</h1>
-        <CardDescription>
-          {t(isLinkInvalid ? "resetPassword.invalidDescription" : "resetPassword.description")}
-        </CardDescription>
-      </CardHeader>
+      {!hasCompleted && (
+        <CardHeader>
+          <h1 className="page-heading text-2xl font-semibold">{t("resetPassword.title")}</h1>
+          <CardDescription>
+            {t(isLinkInvalid ? "resetPassword.invalidDescription" : "resetPassword.description")}
+          </CardDescription>
+        </CardHeader>
+      )}
       <CardContent>
         {hasCompleted ? (
           <CompletedAction
+            title={t("resetPassword.completed")}
+            steps={[t("completedSteps.passwordChanged")]}
+            description={t("resetPassword.openingSignIn")}
+            failedDescription={t("resetPassword.signInNotOpened")}
             isPending={resetPassword.isPending}
-            hasFailed={resetPassword.isError}
             onContinue={continueToPage}
           />
         ) : (
@@ -95,63 +109,53 @@ function ResetPasswordPage() {
                 {t("resetPassword.requestNewLink")}
               </Link>
             ) : (
-              <FormPresentation profile={{ layout: "vertical" }} className="contents">
-                <form
-                  noValidate
-                  className="grid gap-5"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void form.handleSubmit();
-                  }}
-                >
-                  <form.Field name="newPassword">
-                    {(field) => (
-                      <PasswordField
-                        label={t("common:fields.newPassword")}
-                        value={field.state.value}
-                        onValueChange={field.handleChange}
-                        onBlur={field.handleBlur}
-                        autoComplete="new-password"
-                        enterKeyHint="next"
-                        error={getFieldErrorMessage(field.state.meta.errors, t)}
-                        disabled={resetPassword.isPending}
-                        description={<PasswordRequirements password={field.state.value} />}
-                      />
-                    )}
-                  </form.Field>
-                  <form.Field name="confirmPassword">
-                    {(field) => (
-                      <PasswordField
-                        label={t("common:fields.confirmPassword")}
-                        value={field.state.value}
-                        onValueChange={field.handleChange}
-                        onBlur={field.handleBlur}
-                        autoComplete="new-password"
-                        enterKeyHint="go"
-                        error={getFieldErrorMessage(field.state.meta.errors, t)}
-                        disabled={resetPassword.isPending}
-                      />
-                    )}
-                  </form.Field>
-                  <SubmitButton
-                    isPending={resetPassword.isPending}
-                    isDisabled={isUnconfirmedWrite(resetPassword.error)}
+              <TenonForm
+                form={form}
+                size="xl"
+                layout="vertical"
+                disabled={resetPassword.isPending}
+                isPresentedFailure={() => true}
+              >
+                <FieldGroup>
+                  <form.Input
+                    name="newPassword"
+                    type="password"
+                    label={t("common:fields.newPassword")}
+                    required
+                    autoComplete="new-password"
+                    description={<PasswordRequirements password={newPassword} />}
+                    slotProps={{ control: { enterKeyHint: "next" } }}
+                  />
+                  <form.Input
+                    name="confirmPassword"
+                    type="password"
+                    label={t("common:fields.confirmPassword")}
+                    required
+                    autoComplete="new-password"
+                    slotProps={{ control: { enterKeyHint: "go" } }}
+                  />
+                  <form.Submit
+                    disabled={isUnconfirmedWrite(resetPassword.error)}
+                    className="w-full"
                   >
                     {t("resetPassword.submit")}
-                  </SubmitButton>
-                </form>
-              </FormPresentation>
+                  </form.Submit>
+                </FieldGroup>
+              </TenonForm>
             )}
           </>
         )}
-        <p className="mt-6 text-center text-sm">
-          <Link
-            to="/sign-in"
-            className="inline-flex items-center font-medium text-tn-brand-solid underline-offset-4 hover:underline pointer-coarse:min-h-11"
-          >
-            {t("navigation.backToSignIn")}
-          </Link>
-        </p>
+        {/* Once reset, the result's own transition and Continue lead to sign-in. */}
+        {!hasCompleted && (
+          <p className="mt-6 text-center text-sm">
+            <Link
+              to="/sign-in"
+              className="inline-flex items-center font-medium text-tn-brand-solid underline-offset-4 hover:underline pointer-coarse:min-h-11"
+            >
+              {t("navigation.backToSignIn")}
+            </Link>
+          </p>
+        )}
       </CardContent>
     </>
   );

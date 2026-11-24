@@ -299,7 +299,6 @@
     "notFoundDescription": "This address doesn't match a page you can open. Check the link, or go back to Home.",
     "reload": "Reload page",
     "continue": "Continue",
-    "operationCompleted": "The operation succeeded. Continue to the next page.",
     "home": "Home",
     "systemGroup": "System",
     "demoGroup": "Demo",

@@ -8,6 +8,7 @@ import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/u
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
 import { useTenonDrawerForm } from "#/components/tenon/tenon-drawer-form/hooks/use-tenon-drawer-form.ts";
 import { TenonDrawerForm } from "#/components/tenon/tenon-drawer-form/tenon-drawer-form.tsx";
+import type { TenonConfigInput } from "#/lib/types/tenon-config.types.ts";
 
 import { TenonForm } from "../tenon-form.tsx";
 import type { TenonManagedSubmitMeta } from "../types/tenon-form-feedback.types.ts";
@@ -143,6 +144,9 @@ export function ProfilePage() {
       </form.List>
       {/* @ts-expect-error List accepts only object-array fields */}
       <form.List name="name">{() => null}</form.List>
+      <form.Submit variant="outline">Save</form.Submit>
+      {/* @ts-expect-error the submit button's type stays submit */}
+      <form.Submit type="button">Save</form.Submit>
     </TenonForm>
   );
 }
@@ -174,7 +178,7 @@ declare const attachment: TenonFormUploadAttachment;
 export function SettingsPage() {
   const form = useTenonForm({ defaultValues: settings, onSubmit: () => undefined });
   return (
-    <TenonForm form={form}>
+    <TenonForm form={form} size="xl">
       <form.AutoComplete name="nickname" label="Nickname" items={["Sam"]} allowClear />
       <form.Textarea name="bio" label="Bio" rows={3} />
       <form.Switch name="active" label="Active" />
@@ -201,6 +205,11 @@ export function SettingsPage() {
     </TenonForm>
   );
 }
+
+// Only code declares xl: the root configuration and personal preferences keep their three sizes.
+// @ts-expect-error the root form configuration has no xl size
+const rootFormConfig: TenonConfigInput["form"] = { size: "xl" };
+void rootFormConfig;
 
 // Overlay forms carry their container brand; attaching members must keep it accepted.
 export function RenameDialog({ id, current }: { id: string; current: string }) {
@@ -304,6 +313,7 @@ const memberNames: Assert<
     | "TreeSelect"
     | "Dependency"
     | "List"
+    | "Submit"
   >
 > = true;
 // Every member the hook returns has a short name, so a member added to the hook reaches the form.

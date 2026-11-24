@@ -140,6 +140,17 @@ it("reads members twenty at a time, retains disabled status and corrects a remov
   await expect.poll(() => document.body.textContent).toContain("Disabled member");
   expect(inputs[0]).toMatchObject({ roles: ROLE.id, pageSize: 20, page: 1 });
   expect(document.body.textContent).toContain("Disabled");
+  // The dialog is a search list, not a form: its search and buttons keep the native 32px, settled
+  // once the dialog's opening animation ends.
+  const controls = [
+    page.getByRole("textbox", { name: "Search name or email…", exact: true }),
+    button("Add members"),
+    page.getByRole("button", { name: "Remove Disabled member?", exact: true }),
+    button("Next"),
+  ];
+  await expect
+    .poll(() => controls.map((control) => control.element().getBoundingClientRect().height))
+    .toStrictEqual([32, 32, 32, 32]);
   await userEvent.click(button("Next"));
   await expect.poll(() => document.body.textContent).toContain("Page 2 of 2");
   await userEvent.click(page.getByRole("button", { name: "Remove Disabled member?", exact: true }));

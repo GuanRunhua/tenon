@@ -1,16 +1,17 @@
-import { revalidateLogic, useForm } from "@tanstack/react-form";
+import { revalidateLogic } from "@tanstack/react-form";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { z } from "zod";
 
-import { EmailField } from "#/components/form/email-field/email-field.tsx";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
-import { FormPresentation } from "#/components/form/form-presentation/form-presentation.tsx";
-import { SubmitButton } from "#/components/form/submit-button/submit-button.tsx";
 import { DocumentTitle } from "#/components/layout/document-title/document-title.tsx";
+import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
+import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { CardContent, CardDescription, CardHeader } from "#/components/ui/card.tsx";
+import { FieldGroup } from "#/components/ui/field.tsx";
 import { useRequestPasswordReset } from "#/lib/apis/auth/request-password-reset.api.ts";
-import { getFieldErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
+import { isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { getSafeReturnPath } from "#/lib/utils/return-path.util.ts";
 
 export const Route = createFileRoute("/_guest/forgot-password")({
@@ -33,13 +34,17 @@ const forgotPasswordFormSchema = z.object({ email: z.string().min(1).pipe(z.emai
 function ForgotPasswordPage() {
   const { t } = useTranslation(["auth", "common"]);
   const requestReset = useRequestPasswordReset();
-  const form = useForm({
+  // Only a precise pointer focuses the email at once: on touch screens the keyboard would cover the page.
+  const [isFinePointer] = useState(() => matchMedia("(pointer: fine)").matches);
+  const form = useTenonForm({
     defaultValues: { email: "" },
     validationLogic: revalidateLogic(),
     validators: { onDynamic: forgotPasswordFormSchema },
-    onSubmit: ({ value }) => {
+    // The submit stays pending until the request settles; the page's message presents a failure
+    // from the mutation.
+    onSubmit: async ({ value }) => {
       if (!isUnconfirmedWrite(requestReset.error)) {
-        requestReset.mutate(value);
+        await requestReset.mutateAsync(value);
       }
     },
   });
@@ -48,7 +53,7 @@ function ForgotPasswordPage() {
     <>
       <DocumentTitle page={t("forgotPassword.title")} />
       <CardHeader>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("forgotPassword.title")}</h1>
+        <h1 className="page-heading text-2xl font-semibold">{t("forgotPassword.title")}</h1>
         <CardDescription>{t("forgotPassword.description")}</CardDescription>
       </CardHeader>
       <CardContent>
@@ -66,35 +71,36 @@ function ForgotPasswordPage() {
             />
           )}
         </FormMessage>
-        <FormPresentation profile={{ layout: "vertical" }} className="contents">
-          <form
-            noValidate
-            className="grid gap-5"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void form.handleSubmit();
-            }}
-          >
-            <form.Field name="email">
-              {(field) => (
-                <EmailField
-                  value={field.state.value}
-                  onValueChange={field.handleChange}
-                  onBlur={field.handleBlur}
-                  error={getFieldErrorMessage(field.state.meta.errors, t)}
-                  disabled={requestReset.isPending}
-                  enterKeyHint="send"
-                />
-              )}
-            </form.Field>
-            <SubmitButton
-              isPending={requestReset.isPending}
-              isDisabled={isUnconfirmedWrite(requestReset.error)}
-            >
+        <TenonForm
+          form={form}
+          size="xl"
+          layout="vertical"
+          disabled={requestReset.isPending}
+          isPresentedFailure={() => true}
+        >
+          <FieldGroup>
+            <form.Input
+              name="email"
+              type="email"
+              label={t("common:fields.email")}
+              required
+              autoComplete="username"
+              autoFocus={isFinePointer}
+              slotProps={{
+                control: {
+                  autoCapitalize: "none",
+                  autoCorrect: "off",
+                  spellCheck: false,
+                  inputMode: "email",
+                  enterKeyHint: "send",
+                },
+              }}
+            />
+            <form.Submit disabled={isUnconfirmedWrite(requestReset.error)} className="w-full">
               {t("forgotPassword.submit")}
-            </SubmitButton>
-          </form>
-        </FormPresentation>
+            </form.Submit>
+          </FieldGroup>
+        </TenonForm>
         <p className="mt-6 text-center text-sm">
           <Link
             to="/sign-in"

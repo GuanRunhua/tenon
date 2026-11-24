@@ -53,6 +53,7 @@ const MEMBER_NAMES = [
   "TreeSelect",
   "Dependency",
   "List",
+  "Submit",
 ] as const;
 type MemberName = (typeof MEMBER_NAMES)[number];
 type Capture = { form: object; members: unknown[] };
@@ -161,7 +162,7 @@ it("finds none of the short names on a native form, and attachment adds exactly 
   if (!pair) {
     throw new Error("Forms missing");
   }
-  expect(MEMBER_NAMES).toHaveLength(20);
+  expect(MEMBER_NAMES).toHaveLength(21);
   expect(MEMBER_NAMES.filter((name) => name in pair.native)).toStrictEqual([]);
   expect(Object.keys(pair.tenon).filter((key) => !Object.hasOwn(pair.native, key))).toStrictEqual([
     ...MEMBER_NAMES,

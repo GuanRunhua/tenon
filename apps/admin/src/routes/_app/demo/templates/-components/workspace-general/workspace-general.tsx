@@ -75,9 +75,7 @@ export function WorkspaceGeneral() {
           <Button type="reset" variant="outline" data-form-action="">
             {t("templatesDemo.settings.general.reset")}
           </Button>
-          <Button type="submit" data-form-action="">
-            {t("templatesDemo.settings.general.save")}
-          </Button>
+          <form.Submit>{t("templatesDemo.settings.general.save")}</form.Submit>
         </div>
       </TenonForm>
     </>

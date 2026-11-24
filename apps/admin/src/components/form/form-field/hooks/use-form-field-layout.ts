@@ -7,8 +7,11 @@ import type { ResolvedFormPresentation } from "#/components/form/form-presentati
 import { useTenonConfig } from "#/components/tenon/tenon-config-provider/hooks/use-tenon-config.ts";
 
 // Share measured reflow and label discovery without touching any control's value or identity.
+// TenonForm also passes its code-only xl size, which here only triggers re-measurement.
 export function useFormFieldLayout(
-  profile: ResolvedFormPresentation,
+  profile: Omit<ResolvedFormPresentation, "size"> & {
+    size: ResolvedFormPresentation["size"] | "xl";
+  },
   label: ReactNode,
   required: boolean,
   isVisible = true,

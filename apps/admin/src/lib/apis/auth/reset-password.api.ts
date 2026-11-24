@@ -10,8 +10,8 @@ type Input = Pick<Parameters<typeof authClient.resetPassword>[0], "newPassword" 
 // successful reset runs the caller's transition without repeating the acknowledged write.
 export function useResetPassword(options: { onSuccess?: () => Promise<void> } = {}) {
   const {
-    mutate: track,
-    mutateAsync: _mutateAsync,
+    mutate: _mutate,
+    mutateAsync: track,
     ...state
   } = useMutation<void, TenonClientError, Promise<void>>({
     mutationFn: (result) => result,
@@ -20,9 +20,10 @@ export function useResetPassword(options: { onSuccess?: () => Promise<void> } = 
     networkMode: "always",
     gcTime: 0,
   });
-  // Query keeps a rejection in the mutation state, so callers need no catch.
-  function mutate(input: Input) {
-    track(authClient.resetPassword(input, AUTH_FETCH_OPTIONS).then(() => undefined));
+  // Settles with the acknowledgement and the caller's transition, so a form submit can await it;
+  // Query keeps the rejection in the mutation state as well.
+  function mutateAsync(input: Input) {
+    return track(authClient.resetPassword(input, AUTH_FETCH_OPTIONS).then(() => undefined));
   }
-  return { ...state, mutate };
+  return { ...state, mutateAsync };
 }

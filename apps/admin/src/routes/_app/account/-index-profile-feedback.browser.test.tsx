@@ -1,10 +1,12 @@
 import { QueryObserver } from "@tanstack/react-query";
-import { afterEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { getCachedAccount } from "#/lib/apis/account/me.api.ts";
+import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
 import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
 import {
+  ACCOUNT,
   getInput,
   cleanups,
   renderAccount,
@@ -92,11 +94,11 @@ it("clears edited Profile feedback and retries an unconfirmed write with the sam
   await expect.poll(() => document.body.textContent).not.toContain("Check this field.");
   await userEvent.click(button("Save"), { force: true });
   await expect.poll(() => document.body.textContent).toContain("We could not confirm the result");
-  await expect.poll(() => button("Save").disabled).toBe(false);
+  await expect.poll(() => button("Save").getAttribute("aria-disabled")).not.toBe("true");
   expect(page.getByRole("button", { name: "Reload page", exact: true }).query()).toBeNull();
   await userEvent.click(button("Save"));
   await expect.poll(() => attempts).toBe(3);
-  await expect.poll(() => button("Save").disabled).toBe(false);
+  await expect.poll(() => button("Save").getAttribute("aria-disabled")).not.toBe("true");
   await userEvent.fill(nameInput, "Confirmed retry");
   await userEvent.click(button("Save"));
   await expect.poll(() => document.body.textContent).toContain("Your profile was saved.");
@@ -107,10 +109,13 @@ it("clears edited Profile feedback and retries an unconfirmed write with the sam
   expect(keys[3]).not.toBe(keys[2]);
 });
 
-// The Profile form's own feedback region, which holds form-level write failures.
-
+// The Profile form's own message region below the fields, which holds form-level write failures;
+// the form's summary region comes first and leaves them out.
 function profileMessage() {
-  return nameInput.query()?.closest("form")?.querySelector("[aria-live]")?.textContent ?? "";
+  return (
+    nameInput.query()?.closest("form")?.querySelector("[aria-live]:not([data-slot=form-summary])")
+      ?.textContent ?? ""
+  );
 }
 
 it("keeps a Profile form-level rejection through edits until the next attempt, then saves once", async () => {
@@ -159,7 +164,7 @@ it("keeps a Profile form-level rejection through edits until the next attempt, t
   expect(profileMessage()).toBe("");
   expect(writes).toHaveLength(2);
   expect(getCachedAccount(router.options.context.queryClient)?.name).toBe("Confirmed");
-  expect(button("Save").disabled).toBe(true);
+  expect(button("Save").getAttribute("aria-disabled")).toBe("true");
 });
 
 it("keeps an acknowledged Profile save when its User list refresh fails, without a write error or another write", async () => {
@@ -189,7 +194,7 @@ it("keeps an acknowledged Profile save when its User list refresh fails, without
   expect(input.value).toBe("Confirmed");
   expect(input.getAttribute("aria-invalid")).not.toBe("true");
   expect(profileMessage()).toBe("");
-  expect(button("Save").disabled).toBe(true);
+  expect(button("Save").getAttribute("aria-disabled")).toBe("true");
   expect(
     vi
       .mocked(fetch)
@@ -198,3 +203,35 @@ it("keeps an acknowledged Profile save when its User list refresh fails, without
 });
 
 // The actual account route and observer exercise first/next/refresh failures without a UI seam.
+
+it("sizes Profile with the personal Form size and sends only the name", async () => {
+  await renderAccount();
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await expect.poll(() => nameInput.element().getBoundingClientRect().height).toBe(32);
+  expect(save.element().getBoundingClientRect().height).toBe(32);
+  // The signed-in layout applies the account's preferences as it loads; apply a large Form size.
+  onTestFinished(() => applyAccountAppearance(null));
+  applyAccountAppearance({
+    ...ACCOUNT,
+    preferences: { ...ACCOUNT.preferences, form: { ...ACCOUNT.preferences.form, size: "large" } },
+  });
+  await expect.poll(() => nameInput.element().getBoundingClientRect().height).toBe(36);
+  // Button transitions its size, so its height settles a moment later.
+  await expect.poll(() => save.element().getBoundingClientRect().height).toBe(36);
+  const respond = vi.mocked(fetch).getMockImplementation();
+  const writes: unknown[] = [];
+  vi.mocked(fetch).mockImplementation(async (url, options) => {
+    if (getRequestPath(url) === "/api/rpc/account/updateProfile") {
+      writes.push(readJsonBody(options?.body));
+    }
+    if (!respond) {
+      throw new Error("Expected the mounted request handler");
+    }
+    return respond(url, options);
+  });
+  await userEvent.fill(nameInput, "Confirmed");
+  await userEvent.click(save);
+  await expect.poll(() => document.body.textContent).toContain("Your profile was saved.");
+  // The read-only email belongs to the form model but never to the write.
+  expect(writes).toStrictEqual([{ json: { name: "Confirmed" } }]);
+});
