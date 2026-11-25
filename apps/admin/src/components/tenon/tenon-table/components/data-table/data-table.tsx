@@ -14,6 +14,7 @@ import {
   TABLE_COLUMN_MAX_SIZE,
 } from "../../constants/tenon-table.constants.ts";
 import type { useTableSettings } from "../../hooks/use-table-settings.ts";
+import { pinTableColumn } from "../../utils/table-settings.util.ts";
 import { DataRegion } from "../data-region/data-region.tsx";
 import { ValueCell } from "../value-cell/value-cell.tsx";
 import { DataTableHeader } from "./components/data-table-header/data-table-header.tsx";
@@ -49,6 +50,8 @@ type DataTableProps<Data extends { id: string }> = {
   enableColumnResizing?: boolean;
   temporarilyVisibleColumnIds?: readonly string[];
   columnPreferenceChangesDisabled?: boolean;
+  // Header menus offer pin items only where the Columns list shows pin toggles.
+  canShowPinItems?: boolean;
   onRowOpen?: (record: Data) => void;
 };
 // A side's shadow follows the horizontal scroll timeline: it shows while columns lie under it.
@@ -81,6 +84,7 @@ export function DataTable<Data extends { id: string }>({
   enableColumnResizing = true,
   temporarilyVisibleColumnIds,
   columnPreferenceChangesDisabled = false,
+  canShowPinItems = true,
   onRowOpen,
 }: DataTableProps<Data>) {
   const effectiveSort = sort ?? defaultSort;
@@ -332,6 +336,16 @@ export function DataTable<Data extends { id: string }>({
           fillsHeight={fillsHeight}
           fillColumnId={fillColumnId}
           getStartSize={getStartSize}
+          savedPinning={settings.value.pinning}
+          appliedPinning={applied.pinning}
+          // The inner-edge rule of the Columns list, which TanStack's own pin does not follow.
+          onPin={(id, side) => {
+            if (!columnPreferenceChangesDisabled) {
+              settings.update(pinTableColumn(settings.value, id, side));
+            }
+          }}
+          canChangeColumns={!columnPreferenceChangesDisabled}
+          canShowPinItems={canShowPinItems}
         />
         {isLoading ? (
           <SkeletonRows

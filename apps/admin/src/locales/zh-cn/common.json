@@ -856,7 +856,15 @@
     },
     "keys": {
       "filter": "{{modifier}}↓ 筛选",
-      "width": "{{modifier}}←/→ 列宽"
+      "width": "{{modifier}}←/→ 列宽",
+      "menu": "{{modifier}}F10 菜单"
+    },
+    "columnMenu": {
+      "label": "{{column}}列选项",
+      "pinStart": "固定在左侧",
+      "pinEnd": "固定在右侧",
+      "unpin": "取消固定",
+      "hide": "隐藏此列"
     },
     "settings": {
       "reorder": "排序{{column}}",

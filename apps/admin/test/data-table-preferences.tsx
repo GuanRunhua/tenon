@@ -76,7 +76,11 @@ export function tearDownPreferences() {
 }
 
 // Router identity, settings persistence, native table engine and Form members are all real owners.
-export async function mountPreferences(mode: Mode, seed = true) {
+export async function mountPreferences(
+  mode: Mode,
+  seed = true,
+  sortFields: readonly string[] = [],
+) {
   nativeTable = undefined;
   controls = undefined;
   generation = 0;
@@ -163,7 +167,7 @@ export async function mountPreferences(mode: Mode, seed = true) {
           <DataTable
             items={ROWS.map((row) => ({ ...row, name: `${row.name} read ${read}` }))}
             columns={columns}
-            sortFields={[]}
+            sortFields={sortFields}
             sort={undefined}
             defaultSort="name"
             onSortChange={() => {}}

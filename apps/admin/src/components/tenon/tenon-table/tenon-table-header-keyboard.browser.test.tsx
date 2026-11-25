@@ -48,11 +48,12 @@ function headerCell(name: string) {
 function focused() {
   return document.activeElement;
 }
-// The open tooltip's text; the key line writes Alt+ as ⌥ on Apple platforms.
+// The open tooltip's text; the key line writes Alt+ as ⌥ and Shift+ as ⇧ on Apple platforms.
 function openTooltip() {
   return document
     .querySelector('[data-slot="tooltip-content"][data-open]')
-    ?.textContent?.replaceAll("⌥", "Alt+");
+    ?.textContent?.replaceAll("⌥", "Alt+")
+    .replaceAll("⇧", "Shift+");
 }
 function caret(element: Element) {
   return element instanceof HTMLInputElement ? element.selectionStart : undefined;
@@ -208,11 +209,64 @@ it("keeps arrow keys typed in an open filter popup inside the popup", async () =
   expect(focused()).toBe(input.element());
 });
 
+it("opens the focused column's menu with Shift+F10 or the Menu key and returns Escape to the column, keeping one Tab stop", async () => {
+  await mountCard({ columns: COLUMN_HELPER.columns([...COLUMNS, RANK]) });
+  await expect.element(firstRecord).toBeVisible();
+  const menu = page.getByRole("menu");
+  titleSort.element().focus();
+  await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+  await expect.element(menu).toBeVisible();
+  await expect.poll(() => menu.element().contains(document.activeElement)).toBe(true);
+  // The menu opens below the header; this one starts at the frame edge, so Base UI aligns it to
+  // the header's end instead of its start.
+  const cell = headerCell("Record title").getBoundingClientRect();
+  const popup = menu.element().getBoundingClientRect();
+  expect(popup.top).toBeGreaterThanOrEqual(cell.bottom);
+  expect(popup.left >= cell.left && popup.right <= cell.right).toBe(true);
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.poll(focused).toBe(menu.getByRole("menuitemradio", { name: "Ascending" }).element());
+  await userEvent.keyboard("{Escape}");
+  await expect.element(menu).not.toBeInTheDocument();
+  await expect.poll(focused).toBe(titleSort.element());
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.poll(focused).toBe(quickFilter("Status").element());
+  await userEvent.keyboard("{ContextMenu}");
+  await expect.element(menu).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(menu).not.toBeInTheDocument();
+  await expect.poll(focused).toBe(quickFilter("Status").element());
+  // The menu icons take no Tab stop.
+  await userEvent.keyboard("{Tab}");
+  await expect.poll(isInHeader).toBe(false);
+  await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+  await expect.poll(focused).toBe(quickFilter("Status").element());
+});
+
+it("moves focus to the header's Tab stop after hiding the column from the keyboard", async () => {
+  await mountCard({ columns: COLUMN_HELPER.columns([...COLUMNS, RANK]) });
+  await expect.element(firstRecord).toBeVisible();
+  const menu = page.getByRole("menu");
+  quickFilter("Status").element().focus();
+  await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+  await expect.poll(() => menu.element().contains(document.activeElement)).toBe(true);
+  await userEvent.keyboard("{End}");
+  await expect.poll(focused).toBe(menu.getByRole("menuitem", { name: "Hide column" }).element());
+  await userEvent.keyboard("{Enter}");
+  await expect.element(quickFilter("Status")).not.toBeInTheDocument();
+  await expect.poll(focused).toBe(titleSort.element());
+});
+
 it("reaches a filter-only column whose filter is disabled through its cell when it resizes, where Enter, Space and Alt+↓ do nothing, and skips it otherwise", async () => {
   const fixture = await mountCard({
     columns: COLUMN_HELPER.columns([
       ...COLUMNS,
-      COLUMN_HELPER.accessor("code", { header: "Code", enableResizing: false }),
+      // Fixed, and without a menu, so the arrow keys skip it.
+      COLUMN_HELPER.accessor("code", {
+        header: "Code",
+        enableResizing: false,
+        enableHiding: false,
+        enablePinning: false,
+      }),
       RANK,
     ]),
   });
@@ -239,6 +293,32 @@ it("reaches a filter-only column whose filter is disabled through its cell when 
   expect(page.getByRole("menu").query()).toBeNull();
   expect(fixture.result().table.search).toStrictEqual(search);
   expect(window.scrollY).toBe(scrollY);
+});
+
+it("reaches a fixed column whose only control is its menu through its cell, where Shift+F10 opens the menu", async () => {
+  await mountCard({
+    columns: COLUMN_HELPER.columns([
+      ...COLUMNS,
+      COLUMN_HELPER.accessor("code", { header: "Code", enableResizing: false }),
+      RANK,
+    ]),
+  });
+  await expect.element(firstRecord).toBeVisible();
+  // A Filters panel value disables the quick filters, leaving Code only its menu.
+  await openFilters();
+  await userEvent.fill(filtersPanel.getByRole("textbox", { name: "priority" }), "7");
+  await expect.element(quickFilter("Code")).toBeDisabled();
+  titleSort.element().focus();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.poll(focused).toBe(headerCell("Status"));
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.poll(focused).toBe(headerCell("Code"));
+  await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+  const menu = page.getByRole("menu", { name: "Code column options", exact: true });
+  await expect.element(menu.getByRole("menuitem", { name: "Hide column" })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(menu).not.toBeInTheDocument();
+  await expect.poll(focused).toBe(headerCell("Code"));
 });
 
 it("resizes the focused column with Alt+←/→, by 32px with Shift, and leaves a fixed column alone", async () => {
@@ -373,16 +453,18 @@ it("adds the keys that apply to a header's tooltip after keyboard focus, never a
   // A key press gives the next focus keyboard modality.
   await userEvent.keyboard("{Shift}");
   titleSort.element().focus();
-  await expect.poll(openTooltip).toBe("Sort Record title descendingAlt+↓ filter · Alt+←/→ width");
+  await expect
+    .poll(openTooltip)
+    .toBe("Sort Record title descendingAlt+↓ filter · Alt+←/→ width · Shift+F10 menu");
   // A filter-only column opens its filter with Enter, so it names only the width keys.
   await userEvent.keyboard("{ArrowRight}");
-  await expect.poll(openTooltip).toBe("Filter StatusAlt+←/→ width");
+  await expect.poll(openTooltip).toBe("Filter StatusAlt+←/→ width · Shift+F10 menu");
   await userEvent.keyboard("{ArrowRight}");
-  await expect.poll(openTooltip).toBe("Sort Rank ascendingAlt+↓ filter");
+  await expect.poll(openTooltip).toBe("Sort Rank ascendingAlt+↓ filter · Shift+F10 menu");
   // A cell target shows its key line alone.
   await userEvent.keyboard("{ArrowRight}");
   await expect.poll(focused).toBe(headerCell("Notes"));
-  await expect.poll(openTooltip).toBe("Alt+←/→ width");
+  await expect.poll(openTooltip).toBe("Alt+←/→ width · Shift+F10 menu");
   headerCell("Notes").blur();
   await expect.poll(openTooltip).toBeUndefined();
   // Hovering the cell past the tooltip delay opens nothing.

@@ -1,6 +1,6 @@
 import { getDefaultColumnResizingState } from "@tanstack/react-table/static-functions";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import {
   BASELINE,
@@ -162,4 +162,53 @@ it("restores the latest controlled preferences after an external value replaceme
   expect(current().owner.value.sizes.note).toBe(240);
   expect(fixture.changed).not.toHaveBeenCalled();
   expect(localStorage.length).toBe(0);
+});
+
+it("drops the header menu's pin and hide items under the lock", async () => {
+  await mountPreferences("controlled");
+  const menu = page.getByRole("menu");
+  const note = page.getByRole("columnheader").filter({ hasText: "Note" });
+  await userEvent.click(note, { button: "right" });
+  await expect.element(menu.getByRole("menuitem", { name: "Hide column" })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(menu).not.toBeInTheDocument();
+  await setEditing(true);
+  // Nothing sorts here, so the lock leaves Note without a menu.
+  await userEvent.click(note, { button: "right" });
+  // A real input round trip lets an opening commit before the absence is checked.
+  await userEvent.keyboard("{Shift}");
+  expect(menu.query()).toBeNull();
+});
+
+it("keeps a sorting column's sort items under the lock", async () => {
+  await mountPreferences("controlled", true, ["name"]);
+  const menu = page.getByRole("menu");
+  const name = page.getByRole("columnheader").filter({ hasText: "Name" });
+  await userEvent.click(name, { button: "right" });
+  await expect.element(menu.getByRole("menuitem", { name: "Pin to left" })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(menu).not.toBeInTheDocument();
+  await setEditing(true);
+  await userEvent.click(name, { button: "right" });
+  await expect.element(menu).toBeVisible();
+  expect(
+    Array.from(menu.element().querySelectorAll('[role^="menuitem"]'), (item) => item.textContent),
+  ).toStrictEqual(["Ascending", "Descending"]);
+  await userEvent.keyboard("{Escape}");
+  await expect.element(menu).not.toBeInTheDocument();
+});
+
+it("leaves a menu the lock removed closed when the lock ends", async () => {
+  await mountPreferences("controlled");
+  const menu = page.getByRole("menu");
+  await userEvent.click(page.getByRole("columnheader").filter({ hasText: "Note" }), {
+    button: "right",
+  });
+  await expect.element(menu).toBeVisible();
+  await setEditing(true);
+  await expect.element(menu).not.toBeInTheDocument();
+  await setEditing(false);
+  // A real input round trip lets a reopening commit before the absence is checked.
+  await userEvent.keyboard("{Shift}");
+  expect(menu.query()).toBeNull();
 });

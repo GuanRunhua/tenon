@@ -856,7 +856,15 @@
     },
     "keys": {
       "filter": "{{modifier}}↓ filter",
-      "width": "{{modifier}}←/→ width"
+      "width": "{{modifier}}←/→ width",
+      "menu": "{{modifier}}F10 menu"
+    },
+    "columnMenu": {
+      "label": "{{column}} column options",
+      "pinStart": "Pin to left",
+      "pinEnd": "Pin to right",
+      "unpin": "Unpin",
+      "hide": "Hide column"
     },
     "settings": {
       "reorder": "Reorder {{column}}",

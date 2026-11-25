@@ -16,6 +16,10 @@ import type { FilterOperator } from "../utils/query-builder-fields.util.ts";
 export const TABLE_TOOLBAR_ICON_CLASSES = "size-8 shrink-0 p-0";
 export const TABLE_ICON_FEEDBACK_CLASSES =
   "transition-colors duration-(--tn-duration-hover) motion-reduce:transition-none group-hover/button:group-not-disabled/button:group-not-aria-disabled/button:text-primary group-focus-visible/button:group-not-disabled/button:group-not-aria-disabled/button:text-primary";
+// Header ghost buttons: the ghost hover fill is the hovered header's own muted paint, so their
+// square takes the input tone, and an open popup leaves the button unfilled.
+export const HEADER_ICON_BUTTON_CLASSES =
+  "cursor-pointer hover:bg-input/50 aria-expanded:bg-transparent aria-expanded:hover:bg-input/50 dark:hover:bg-input/50 dark:aria-expanded:hover:bg-input/50";
 export const TENON_TABLE_FEATURES = tableFeatures({
   columnPinningFeature,
   columnVisibilityFeature,

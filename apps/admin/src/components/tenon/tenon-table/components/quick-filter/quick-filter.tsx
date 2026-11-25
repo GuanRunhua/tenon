@@ -19,7 +19,10 @@ import { cn } from "#/lib/utils/class-names.util.ts";
 import { VALUE_TYPES, MAX_FILTER_RULES } from "@tenon/contracts";
 import type { FilterField as FieldDefinition, SearchConfig } from "@tenon/contracts";
 
-import { TABLE_ICON_FEEDBACK_CLASSES } from "../../constants/tenon-table.constants.ts";
+import {
+  HEADER_ICON_BUTTON_CLASSES,
+  TABLE_ICON_FEEDBACK_CLASSES,
+} from "../../constants/tenon-table.constants.ts";
 import { useKeyboardTooltip } from "../../hooks/use-keyboard-tooltip.ts";
 import type { NormalFilterValue } from "../../types/list-search.types.ts";
 import { toNormalFilterTree } from "../../utils/normal-filter.util.ts";
@@ -93,7 +96,8 @@ export function QuickFilter({
   const description = `${title}${selection ? `: ${selection}` : ""}${disabled ? `: ${t("lists.dirtyFilters")}` : ""}`;
   const Icon = active ? RiFilterFill : RiFilterLine;
   const buttonClasses = cn(
-    "relative z-10 size-8 shrink-0 cursor-pointer p-0 text-foreground hover:text-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-muted dark:aria-expanded:hover:bg-muted/50",
+    HEADER_ICON_BUTTON_CLASSES,
+    "z-10 text-foreground hover:text-foreground",
     active &&
       "forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight] forced-colors:outline-solid",
   );
@@ -109,6 +113,7 @@ export function QuickFilter({
     <Button
       type="button"
       variant="ghost"
+      size="icon"
       className={buttonClasses}
       aria-label={description}
       disabled={disabled}

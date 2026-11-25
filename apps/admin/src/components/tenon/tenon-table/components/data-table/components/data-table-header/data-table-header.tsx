@@ -5,7 +5,10 @@ import type { KeyboardEvent, ReactNode } from "react";
 import { TableHeader, TableRow } from "#/components/ui/table.tsx";
 
 import type { TENON_TABLE_FEATURES } from "../../../../constants/tenon-table.constants.ts";
-import type { TableSettingsDefaults } from "../../../../utils/table-settings.util.ts";
+import type {
+  ReconciledTableSettings,
+  TableSettingsDefaults,
+} from "../../../../utils/table-settings.util.ts";
 import { getResizableLeaves, resizeHeaderByKey } from "../../utils/column-resize.util.ts";
 import { HeaderCell } from "./components/header-cell/header-cell.tsx";
 
@@ -22,6 +25,11 @@ type DataTableHeaderProps<Data extends { id: string }> = {
   fillsHeight: boolean;
   fillColumnId?: string;
   getStartSize: (id: string, size: number) => number;
+  savedPinning: ReconciledTableSettings["pinning"];
+  appliedPinning: ReconciledTableSettings["pinning"];
+  onPin: (id: string, side: "start" | "end" | false) => void;
+  canChangeColumns: boolean;
+  canShowPinItems: boolean;
 };
 // One header row per native header group, sticky while the table fills its height. The header is
 // one Tab stop: each header has at most one focus target, and arrow keys move between them.
@@ -37,6 +45,11 @@ export function DataTableHeader<Data extends { id: string }>({
   fillsHeight,
   fillColumnId,
   getStartSize,
+  savedPinning,
+  appliedPinning,
+  onPin,
+  canChangeColumns,
+  canShowPinItems,
 }: DataTableHeaderProps<Data>) {
   // TanStack's header and column instances read live resizability, which the props only signal;
   // React Compiler would keep the first targets.
@@ -51,8 +64,24 @@ export function DataTableHeader<Data extends { id: string }>({
       !quickFiltersDisabled
     );
   }
+  // A leaf header with visible content has a column menu when one of its groups applies; the
+  // result names the pin and hide groups. TanStack gives every column a header renderer, which
+  // shows nothing for a display column, such as Actions, that names no header of its own.
+  function getMenu(header: TableHeaderCell<Data>) {
+    const { column } = header;
+    const columnDefaults = defaults.columns.find((item) => item.id === column.id);
+    const canPin = columnDefaults?.canPin === true && canChangeColumns && canShowPinItems;
+    const canHide = columnDefaults?.canHide === true && canChangeColumns;
+    const hasContent =
+      column.accessorFn !== undefined ||
+      (typeof column.columnDef.header === "string" && column.columnDef.header !== "");
+    const hasItems = sortFields.includes(column.id) || canPin || canHide;
+    return !header.isPlaceholder && !header.subHeaders.length && hasContent && hasItems
+      ? { canPin, canHide }
+      : undefined;
+  }
   // A header's one focus target: its sort button, else its enabled quick filter, else the cell
-  // itself when it resizes. A header without one is skipped.
+  // itself when it resizes or has a column menu. A header without one is skipped.
   function getTarget(header: TableHeaderCell<Data>) {
     if (header.isPlaceholder) {
       return undefined;
@@ -63,7 +92,7 @@ export function DataTableHeader<Data extends { id: string }>({
     if (canFilter(header)) {
       return "filter";
     }
-    return getResizableLeaves(header).length ? "cell" : undefined;
+    return getResizableLeaves(header).length || getMenu(header) ? "cell" : undefined;
   }
   // Tab returns to the header last used while it has a target, else to the first target of the
   // lowest row that has one.
@@ -194,6 +223,10 @@ export function DataTableHeader<Data extends { id: string }>({
               fillColumnId={fillColumnId}
               isLast={index === group.headers.length - 1}
               getStartSize={getStartSize}
+              savedPinning={savedPinning}
+              appliedPinning={appliedPinning}
+              onPin={onPin}
+              menu={getMenu(header)}
             />
           ))}
         </TableRow>

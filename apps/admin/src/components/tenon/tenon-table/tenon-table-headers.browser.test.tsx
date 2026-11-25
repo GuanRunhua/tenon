@@ -46,13 +46,14 @@ async function keyboardFocus(element: HTMLOrSVGElement) {
   element.focus();
 }
 // The tooltip is only text in a popup; its slot is the one marker that reaches it. Keyboard focus
-// adds the column's key line, which writes Alt+ as ⌥ on Apple platforms.
+// adds the column's key line, which writes Alt+ as ⌥ and Shift+ as ⇧ on Apple platforms.
 function tooltipText() {
   return document
     .querySelector('[data-slot="tooltip-content"]')
-    ?.textContent?.replaceAll("⌥", "Alt+");
+    ?.textContent?.replaceAll("⌥", "Alt+")
+    .replaceAll("⇧", "Shift+");
 }
-const KEY_LINE = "Alt+↓ filter · Alt+←/→ width";
+const KEY_LINE = "Alt+↓ filter · Alt+←/→ width · Shift+F10 menu";
 
 it("isolates header actions when resizing is disabled", async () => {
   const fixture = await mountCard({ enableColumnResizing: false });

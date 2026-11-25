@@ -447,6 +447,7 @@ export function TableView<
       fillsHeight={fillsHeight}
       temporarilyVisibleColumnIds={temporarilyVisibleColumnIds}
       columnPreferenceChangesDisabled={columnPreferenceChangesDisabled}
+      canShowPinItems={isDesktop}
       enableColumnResizing={enableColumnResizing}
       onRowOpen={onRowOpen}
     />
