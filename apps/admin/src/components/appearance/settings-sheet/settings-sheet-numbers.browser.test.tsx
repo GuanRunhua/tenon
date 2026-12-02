@@ -161,6 +161,15 @@ it("activates Auto on the first numeric edit and round-trips explicit values and
   ]);
 });
 
+// The row fades once on its wrapper, so the disabled Follow button drops Button's own fade.
+it("keeps a disabled numeric row's Follow button out of a second fade", async () => {
+  await mountSettings(preferencesSchema.parse({ form: { layout: "vertical" } }));
+  await group("Form");
+  const follow = page.getByRole("button", { name: "Label width Follow", exact: true });
+  await expect.element(follow).toBeDisabled();
+  await expect.element(follow).toHaveStyle({ opacity: "1" });
+});
+
 it("keeps keyboard small/large steps on-grid and refuses typed off-grid and empty number writes", async () => {
   const { account, cache } = await mountSettings(
     preferencesSchema.parse({ form: { labelWidth: 112 } }),

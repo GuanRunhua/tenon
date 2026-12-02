@@ -209,9 +209,10 @@
   z-index: 1;
 }
 /* A limit arrow stays focusable, so keyboard focus never drops to the page when it disables; only
-   its icon dims, keeping the focus ring opaque. */
+   its icon dims, in place of Button's disabled fade, keeping the focus ring opaque. */
 .page-tab-arrow[aria-disabled="true"] {
   pointer-events: none;
+  opacity: 1;
 }
 @layer components {
   .page-tab-arrow[aria-disabled="true"] svg {

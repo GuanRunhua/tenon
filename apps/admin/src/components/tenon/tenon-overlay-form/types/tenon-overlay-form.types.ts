@@ -4,8 +4,9 @@ import type {
   FormValidateOrFn,
   ReactFormExtendedApi,
 } from "@tanstack/react-form";
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 
+import type { TenonFormSubmitProps } from "#/components/tenon/tenon-form/components/tenon-form-submit/tenon-form-submit.tsx";
 import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
 import type { TenonFormInstance } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import type {
@@ -122,12 +123,13 @@ export type TenonOverlayForm<
   > &
   TenonOverlayBrand<Kind, HasSubmit>;
 
-// The native members an overlay reads besides TenonForm's semantic root: the dirty state of its
-// discard rule, and field and form-level validation for revealErrorsOnOpen.
+// The members an overlay reads besides TenonForm's semantic root: the dirty state of its discard
+// rule, field and form-level validation for revealErrorsOnOpen, and the submit button.
 export type TenonOverlayShellForm<Model> = TenonFormInstance<Model> & {
   state: { isDirty: boolean; isDefaultValue: boolean; isValid: boolean };
   validateAllFields: (cause: "submit") => Promise<unknown>;
   validate: (cause: "submit") => unknown;
+  Submit: ComponentType<TenonFormSubmitProps>;
 };
 
 // The form a container of one kind accepts: only that kind's overlay form, and one created without

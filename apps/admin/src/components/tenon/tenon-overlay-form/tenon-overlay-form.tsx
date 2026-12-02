@@ -1,5 +1,5 @@
 import type { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { RiCloseLine, RiLoader4Line } from "@remixicon/react";
+import { RiCloseLine } from "@remixicon/react";
 import { useSelector } from "@tanstack/react-form";
 import { cn } from "cn";
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -409,28 +409,17 @@ export function TenonOverlayForm<Model, Kind extends TenonOverlayKind>(
       {cancelLabel ?? t(hasResult ? "actions.done" : editingCancelKey)}
     </Button>
   );
-  // The busy indicator covers the kept, transparent label, so the primary keeps its width, focus
-  // and accessible name.
+  // isPending keeps the primary busy beyond the submission, through the close after a completed save.
   const submitAction = readOnly ? null : (
-    <Button
-      type="submit"
+    <form.Submit
       form={formId}
       variant={submitTone}
-      className={cn(
-        ACTION,
-        "relative aria-busy:cursor-progress aria-busy:opacity-80 data-disabled:not-aria-busy:opacity-50",
-      )}
-      disabled={pending || disabled || submitDisabled}
-      focusableWhenDisabled
-      aria-busy={pending}
+      className={ACTION}
+      disabled={disabled || submitDisabled}
+      isPending={pending}
     >
-      <span className={cn(pending && "opacity-0")}>{submitLabel ?? t("actions.save")}</span>
-      {pending && (
-        <span aria-hidden="true" className="absolute inset-0 grid place-items-center">
-          <RiLoader4Line className="animate-spin motion-reduce:animate-none" />
-        </span>
-      )}
-    </Button>
+      {submitLabel ?? t("actions.save")}
+    </form.Submit>
   );
   const resetAction = readOnly ? null : (
     <Button

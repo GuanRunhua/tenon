@@ -129,12 +129,13 @@ export function SettingsNumber({
               aria-pressed={isAuto}
               disabled={disabled}
               aria-disabled={readOnly}
-              // Important: these states hold over the outline variant's hover, focus and dark colours.
+              // Important: these hold over the outline variant's hover, focus and dark colours and
+              // over Button's disabled fade, since a disabled row fades once on its wrapper.
               className={cn(
                 isAuto &&
                   !disabled &&
                   "border-tn-brand-solid! bg-tn-brand-selected! text-tn-brand-solid!",
-                disabled && "border-input! bg-muted! text-muted-foreground! disabled:opacity-100",
+                disabled && "border-input! bg-muted! text-muted-foreground! opacity-100!",
               )}
               onClick={() => {
                 if (!readOnly) {

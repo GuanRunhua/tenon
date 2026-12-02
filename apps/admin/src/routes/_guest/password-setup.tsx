@@ -178,7 +178,7 @@ function PasswordSetupPage() {
                   data-form-action=""
                   disabled={completeSetup.isPending || isSetupBlockedBySignOut}
                   focusableWhenDisabled
-                  className="w-full data-disabled:opacity-50"
+                  className="w-full"
                   onClick={() => {
                     setDismissedSetupError(setupError);
                     signOut.mutate();

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { afterEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 import type { Locator } from "vite-plus/test/browser";
 
@@ -199,16 +199,13 @@ it("locks pending edits, popups, resubmission, Reset and close while values stay
   await userEvent.copy();
   await userEvent.keyboard("{End}");
   const background = getComputedStyle(name).backgroundColor;
-  const saveWidth = primary.element().getBoundingClientRect().width;
   await userEvent.keyboard("{Enter}");
   await expect.poll(() => respond).toHaveBeenCalledOnce();
   await expect.element(page.getByRole("status", { name: "Pending" })).toHaveTextContent("true");
-  // Values stay readable and focus stays put; the primary keeps its label, and width, under the
-  // indicator.
+  // Values stay readable and focus stays put; the primary shows it is busy.
   await expect.element(nameInput).toBeEnabled();
   await expect.element(nameInput).toHaveFocus();
   await expect.element(primary).toHaveAttribute("aria-busy", "true");
-  expect(primary.element().getBoundingClientRect().width).toBe(saveWidth);
   // Text controls turn natively read-only, so an IME composition cannot write either; the held
   // field keeps its colours, and the busy cursor reaches every control and label.
   await expect.element(nameInput).toHaveAttribute("readonly");
@@ -278,7 +275,10 @@ it("locks pending edits, popups, resubmission, Reset and close while values stay
   expect(endings).not.toHaveBeenCalled();
 });
 
-it("keeps the pending primary named by its label, which the indicator covers at the idle width", async () => {
+it("shows the pending primary's spinner before its label, widening it, at 80% with the progress cursor", async () => {
+  // From 640px the footer actions take their own width, so the spinner widens the primary.
+  await page.viewport(1280, 800);
+  onTestFinished(() => page.viewport(414, 896));
   const save = Promise.withResolvers<false>();
   respond.mockReturnValue(save.promise);
   await renderOverlay(<Editor />);
@@ -288,16 +288,36 @@ it("keeps the pending primary named by its label, which the indicator covers at 
   await expect.poll(() => respond).toHaveBeenCalledOnce();
   // Still found by its role and name while the save runs.
   await expect.element(primary).toHaveAttribute("aria-busy", "true");
-  expect(primary.element().getBoundingClientRect().width).toBe(idleWidth);
-  // The label stays in place but paints nothing; the indicator shows over it.
-  expect(getComputedStyle(primary.getByText("Save", { exact: true }).element()).opacity).toBe("0");
-  const indicator = primary.element().querySelector("svg");
-  if (!indicator) {
-    throw new Error("Missing busy indicator");
-  }
-  await expect.element(page.elementLocator(indicator)).toBeVisible();
+  await expect.element(primary).toHaveStyle({ opacity: "0.8", cursor: "progress" });
+  const spinner = primary.element().firstElementChild;
+  expect(spinner?.tagName.toLowerCase()).toBe("svg");
+  expect(spinner?.getAttribute("aria-hidden")).toBe("true");
+  await expect.element(primary).toHaveTextContent("Save");
+  await expect
+    .poll(() => primary.element().getBoundingClientRect().width)
+    .toBeGreaterThan(idleWidth);
   save.resolve(false);
   await expect.element(primary).toHaveAttribute("aria-busy", "false");
+});
+
+it("keeps the primary busy until the overlay has gone after a completed save", async () => {
+  const save = Promise.withResolvers<undefined>();
+  respond.mockReturnValue(save.promise);
+  await renderOverlay(<Editor />);
+  const primary = button("Save");
+  await userEvent.click(primary);
+  await expect.element(primary).toHaveAttribute("aria-busy", "true");
+  // The submission settles before the exit, so record every busy value the primary shows until it
+  // is removed.
+  const element = primary.element();
+  const busy: (string | null)[] = [];
+  const observer = new MutationObserver(() => busy.push(element.getAttribute("aria-busy")));
+  observer.observe(element, { attributeFilter: ["aria-busy"] });
+  save.resolve(undefined);
+  await expect.element(dialog).not.toBeInTheDocument();
+  observer.disconnect();
+  expect(endings).toHaveBeenCalledWith("completed");
+  expect(busy).not.toContain("false");
 });
 
 it("holds a password input and its visibility button under the pending lock", async () => {

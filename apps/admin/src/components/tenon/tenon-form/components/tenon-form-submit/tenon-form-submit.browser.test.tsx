@@ -15,10 +15,12 @@ const writes: SubmitModel[] = [];
 function SubmitHarness({
   disabled,
   isFormDisabled,
+  isPending,
   render,
 }: {
   disabled?: boolean;
   isFormDisabled?: boolean;
+  isPending?: boolean;
   render?: TenonFormSubmitProps["render"];
 }) {
   const form = useTenonForm({
@@ -37,7 +39,7 @@ function SubmitHarness({
         label="Name"
         validators={{ onSubmit: ({ value }) => (value ? undefined : "Name required") }}
       />
-      <form.Submit disabled={disabled} render={render}>
+      <form.Submit disabled={disabled} isPending={isPending} render={render}>
         Save
       </form.Submit>
     </TenonForm>
@@ -115,4 +117,42 @@ it("submits through a rendered native button by mouse and keyboard", async () =>
   await expect.poll(() => writes).toHaveLength(3);
   requests[2]?.resolve();
   expect(writes.map((write) => write.name)).toStrictEqual(["Mouse", "Keyboard", "Keyboard"]);
+});
+
+it("dims to 50% while disabled and not busy", async () => {
+  const screen = await mountForm(<SubmitHarness disabled />);
+  await expect.element(save).toHaveStyle({ opacity: "0.5" });
+  await screen.rerender(<SubmitHarness />);
+  await expect.element(save).toHaveStyle({ opacity: "1" });
+});
+
+it("shows 80% and the progress cursor while its own submission is pending", async () => {
+  await mountForm(<SubmitHarness isPending={false} />);
+  await userEvent.fill(name, "Sam");
+  await userEvent.click(save);
+  await expect.element(save).toHaveAttribute("aria-busy", "true");
+  await expect.element(save).toHaveStyle({ opacity: "0.8", cursor: "progress" });
+  requests[0]?.resolve();
+  await expect.element(save).toHaveAttribute("aria-busy", "false");
+  await expect.element(save).toHaveStyle({ opacity: "1" });
+});
+
+it("stays busy for an owner's isPending without a submission, focusable but inert", async () => {
+  const screen = await mountForm(<SubmitHarness isPending disabled />);
+  await expect.element(save).toHaveAttribute("aria-busy", "true");
+  await expect.element(save).toHaveAttribute("aria-disabled", "true");
+  await expect.element(save).toHaveStyle({ opacity: "0.8", cursor: "progress" });
+  expect(save.element().firstElementChild?.tagName.toLowerCase()).toBe("svg");
+  await userEvent.fill(name, "Sam");
+  await userEvent.tab();
+  await expect.element(save).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await userEvent.click(save, { force: true });
+  await screen.rerender(<SubmitHarness />);
+  await expect.element(save).toHaveAttribute("aria-busy", "false");
+  expect(writes).toHaveLength(0);
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => writes).toHaveLength(1);
+  requests[0]?.resolve();
+  await expect.element(save).toHaveAttribute("aria-busy", "false");
 });
