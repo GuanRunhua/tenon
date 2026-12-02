@@ -212,7 +212,10 @@ it.each(["members", "add", "remove", "delete"] as const)(
         void NiceModal.show(RemoveRoleMemberDialog, { role, user: { ...USER, roles: [] } });
         break;
       case "delete":
-        void NiceModal.show(DeleteRoleDialog, { role });
+        void NiceModal.show(DeleteRoleDialog, {
+          role,
+          undoDelete: vi.fn<() => Promise<{ roleId: string }>>(),
+        });
         break;
     }
     await expect.poll(() => document.body.textContent).toContain(name.en);

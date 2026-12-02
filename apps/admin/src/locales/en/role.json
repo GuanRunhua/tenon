@@ -60,7 +60,7 @@
   },
   "confirm": {
     "deleteTitle": "Delete {{name}}?",
-    "deleteDescription": "There are currently {{count}} members. Deletion removes every assignment; restoring the role will not restore members.",
+    "deleteDescription": "There are currently {{count}} members. Deletion removes every assignment; restoring the role from Deleted later brings back no members.",
     "removeTitle": "Remove {{name}}?",
     "removeDescription": "This user will lose permissions from {{role}}."
   },

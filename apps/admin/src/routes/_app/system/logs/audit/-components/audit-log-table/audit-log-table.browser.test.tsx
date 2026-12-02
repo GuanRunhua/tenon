@@ -472,7 +472,9 @@ it("groups every action choice by Sign-in & security, User management, Role mana
   await expect.element(menu).toMatchTextContent("User management");
   await expect.element(menu).toMatchTextContent("Role management");
   await expect.element(menu).toMatchTextContent("Send test email");
-  expect(menu.getByRole("menuitemcheckbox").elements()).toHaveLength(30);
+  expect(menu.getByRole("menuitemcheckbox").elements()).toHaveLength(32);
+  await expect.element(menu).toMatchTextContent("Undo user deletion");
+  await expect.element(menu).toMatchTextContent("Undo role deletion");
   await expect.element(menu).toMatchTextContent("Send welcome email");
   await expect.element(menu).toMatchTextContent("Enable two-factor authentication");
   await expect.element(menu).toMatchTextContent("Disable two-factor authentication");

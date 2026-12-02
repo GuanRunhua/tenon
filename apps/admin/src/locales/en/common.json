@@ -190,7 +190,9 @@
     }
   },
   "feedback": {
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "undoRejected": "Couldn't undo {{name}}",
+    "undoUnconfirmed": "Couldn't confirm undo of {{name}}"
   },
   "brand": {
     "name": "Tenon Admin",
@@ -492,7 +494,8 @@
     "discard": "Discard",
     "keepEditing": "Keep editing",
     "refreshList": "Refresh list",
-    "forRow": "Actions for {{name}}"
+    "forRow": "Actions for {{name}}",
+    "undo": "Undo"
   },
   "discard": {
     "title": "Discard changes?",

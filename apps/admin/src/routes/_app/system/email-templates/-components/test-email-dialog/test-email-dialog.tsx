@@ -8,6 +8,7 @@ import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dial
 import { Button } from "#/components/ui/button.tsx";
 import { toast } from "#/components/ui/toast.tsx";
 import { useSendTestEmail } from "#/lib/apis/email/send-test-email.api.ts";
+import { TOAST_LONG_TIMEOUT } from "#/lib/constants/toast.constants.ts";
 import { EMAIL_LOCALE_LABELS } from "#/routes/_app/system/-constants/email-options.constants.ts";
 import { localeSchema } from "@tenon/contracts";
 import type { EmailProviderKind } from "@tenon/contracts";
@@ -36,6 +37,7 @@ export function TestEmailDialog({ provider }: TestEmailDialogProps) {
       await send.mutateAsync(value, idempotencyKey);
       const id = toast.add({
         type: "success",
+        timeout: TOAST_LONG_TIMEOUT,
         title: t(
           provider === "log"
             ? "templatePages.testEmail.logged"

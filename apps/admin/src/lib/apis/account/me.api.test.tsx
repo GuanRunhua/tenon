@@ -7,6 +7,7 @@ import { useAddRoleMembers } from "#/lib/apis/role/add-role-members.api.ts";
 import { useDeleteRole } from "#/lib/apis/role/delete-role.api.ts";
 import { useRemoveRoleMember } from "#/lib/apis/role/remove-role-member.api.ts";
 import { useRestoreRole } from "#/lib/apis/role/restore-role.api.ts";
+import { useUndoDeleteRole } from "#/lib/apis/role/undo-delete-role.api.ts";
 import { useUpdateRole } from "#/lib/apis/role/update-role.api.ts";
 import { useSetUserRoles } from "#/lib/apis/user/set-user-roles.api.ts";
 import { useUpdateUser } from "#/lib/apis/user/update-user.api.ts";
@@ -68,6 +69,7 @@ function renderGrantWrites(cache: QueryClient) {
     const update = useUpdateRole(),
       remove = useDeleteRole(),
       restore = useRestoreRole(),
+      undoDelete = useUndoDeleteRole(),
       add = useAddRoleMembers(),
       removeMember = useRemoveRoleMember(),
       setRoles = useSetUserRoles(),
@@ -85,6 +87,7 @@ function renderGrantWrites(cache: QueryClient) {
         ),
       () => remove.mutateAsync({ roleId: ACCOUNT.id }, crypto.randomUUID()),
       () => restore.mutateAsync({ roleId: ACCOUNT.id }, crypto.randomUUID()),
+      () => undoDelete.mutateAsync({ roleId: ACCOUNT.id, version: 1 }, crypto.randomUUID()),
       () => add.mutateAsync({ roleId: ACCOUNT.id, userIds: [ACCOUNT.id] }, crypto.randomUUID()),
       () =>
         removeMember.mutateAsync({ roleId: ACCOUNT.id, userId: ACCOUNT.id }, crypto.randomUUID()),
@@ -159,7 +162,7 @@ it("keeps every grant-changing write resolved and unrepeated, and the last snaps
   const cache = createCache();
   observeAccount(cache);
   const writes = renderGrantWrites(cache);
-  expect(writes).toHaveLength(7);
+  expect(writes).toHaveLength(8);
   const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
     if (url === "/api/rpc/account/me") {
       throw new TypeError("Offline refresh");
@@ -173,7 +176,7 @@ it("keeps every grant-changing write resolved and unrepeated, and the last snaps
   });
   for (const [index, write] of writes.entries()) {
     await expect(write()).resolves.toStrictEqual(
-      index >= 5 ? { userId: ACCOUNT.id } : { roleId: ACCOUNT.id },
+      index >= 6 ? { userId: ACCOUNT.id } : { roleId: ACCOUNT.id },
     );
     await vi.waitFor(() => expect(countAccountReads(fetch)).toBe(index + 1));
     await vi.waitFor(() => expect(cache.isFetching()).toBe(0));

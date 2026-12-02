@@ -1,6 +1,7 @@
 import { expect, it } from "vite-plus/test";
 
 import { getAccess } from "#/common/utils/access.util.ts";
+import { base } from "#/errors/common-errors.base.ts";
 import { roleSearchConfig } from "#/modules/role/factories/role-search.factory.ts";
 import { roleContract } from "#/modules/role/role.contract.ts";
 import { AUTHORIZATION } from "#/permissions/constants/authorization.constants.ts";
@@ -9,6 +10,8 @@ import { toValidationIssues } from "@tenon/exceptions";
 
 import { addRoleMembersInputSchema } from "./add-role-members.schema.ts";
 import { createRoleInputSchema } from "./create-role.schema.ts";
+import { deleteRoleOutputSchema } from "./delete-role.schema.ts";
+import { roleTargetSchema } from "./role-target.schema.ts";
 import { roleKeySchema, roleNameSchema, rolePermissionsSchema, roleSchema } from "./role.schema.ts";
 import { updateRoleInputSchema } from "./update-role.schema.ts";
 
@@ -152,6 +155,7 @@ it("declares only role reading and super-admin writes with offset list defaults"
     "create",
     "update",
     "delete",
+    "undoDelete",
     "restore",
     "addMembers",
     "removeMember",
@@ -241,4 +245,26 @@ it("normalizes full name maps and patches without materializing absent translati
   ).toBe(false);
   expect(roleSearchConfig.search).toStrictEqual(["key", "name"]);
   expect(roleSearchConfig.offsetInput.safeParse({ sort: "name" }).success).toBe(false);
+});
+
+it("returns the deletion's version and undoes it with that version and the member errors", () => {
+  const roleId = "019a17e4-3c4b-7000-8000-000000000001";
+  expect(deleteRoleOutputSchema.parse({ roleId, version: 2 })).toStrictEqual({
+    roleId,
+    version: 2,
+  });
+  expect(deleteRoleOutputSchema.safeParse({ roleId }).success).toBe(false);
+  expect(roleContract.delete["~orpc"].outputSchemas).toStrictEqual([deleteRoleOutputSchema]);
+  const undo = roleContract.undoDelete["~orpc"];
+  expect(undo.inputSchemas).toStrictEqual([deleteRoleOutputSchema]);
+  expect(undo.outputSchemas).toStrictEqual([roleTargetSchema]);
+  expect(Object.keys(undo.errorMap).sort()).toStrictEqual(
+    [
+      ...Object.keys(base["~orpc"].errorMap),
+      "ROLE_STATE_CONFLICT",
+      "USER_PROTECTED",
+      "USER_STATE_CONFLICT",
+      "EDIT_CONFLICT",
+    ].sort(),
+  );
 });

@@ -7,6 +7,7 @@ import { AUTHORIZATION } from "#/permissions/constants/authorization.constants.t
 import { PERMISSION } from "#/permissions/constants/permission-catalog.constants.ts";
 
 import { userSearchConfig } from "./factories/user-search.factory.ts";
+import { deleteUserOutputSchema } from "./schemas/delete-user.schema.ts";
 import { resetUserPasswordOutputSchema } from "./schemas/reset-user-password.schema.ts";
 import { userTargetSchema } from "./schemas/user-target.schema.ts";
 import { userContract } from "./user.contract.ts";
@@ -37,6 +38,11 @@ const USER_PROCEDURES = [
     operation: "delete",
     permission: PERMISSION.USER.DELETE,
     errors: ["USER_PROTECTED", "USER_STATE_CONFLICT"],
+  },
+  {
+    operation: "undoDelete",
+    permission: PERMISSION.USER.DELETE,
+    errors: ["USER_PROTECTED", "USER_STATE_CONFLICT", "EDIT_CONFLICT", "ROLE_STATE_CONFLICT"],
   },
   {
     operation: "restore",
@@ -76,8 +82,8 @@ const USER_PROCEDURES = [
   },
 ] as const;
 
-it("exposes exactly eleven user procedures", () => {
-  expect(USER_PROCEDURES).toHaveLength(11);
+it("exposes exactly twelve user procedures", () => {
+  expect(USER_PROCEDURES).toHaveLength(12);
   expect(userContract).toBeDefined();
   expect(Object.keys(userContract)).toStrictEqual(
     USER_PROCEDURES.map(({ operation }) => operation),
@@ -96,8 +102,23 @@ it.each(USER_PROCEDURES)(
     for (const declaration of Object.values(procedure["~orpc"].errorMap)) {
       expect(declaration.data).toBe(rpcErrorDataSchema);
     }
-    const output = operation === "list" ? userSearchConfig.output : userTargetSchema;
-    const writeOutput = operation === "resetPassword" ? resetUserPasswordOutputSchema : output;
-    expect(procedure["~orpc"].outputSchemas).toStrictEqual([writeOutput]);
+    const outputs: Partial<Record<typeof operation, unknown>> = {
+      list: userSearchConfig.output,
+      delete: deleteUserOutputSchema,
+      resetPassword: resetUserPasswordOutputSchema,
+    };
+    expect(procedure["~orpc"].outputSchemas).toStrictEqual([
+      outputs[operation] ?? userTargetSchema,
+    ]);
   },
 );
+
+it("returns the deletion's version and takes it back for Undo", () => {
+  const userId = "019a17e4-3c4b-7000-8000-000000000001";
+  expect(deleteUserOutputSchema.parse({ userId, version: 3 })).toStrictEqual({
+    userId,
+    version: 3,
+  });
+  expect(deleteUserOutputSchema.safeParse({ userId }).success).toBe(false);
+  expect(userContract.undoDelete["~orpc"].inputSchemas).toStrictEqual([deleteUserOutputSchema]);
+});

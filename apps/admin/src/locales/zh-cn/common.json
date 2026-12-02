@@ -190,7 +190,9 @@
     }
   },
   "feedback": {
-    "loading": "加载中…"
+    "loading": "加载中…",
+    "undoRejected": "无法撤销 {{name}}",
+    "undoUnconfirmed": "无法确认是否已撤销 {{name}}"
   },
   "brand": {
     "name": "Tenon 管理后台",
@@ -492,7 +494,8 @@
     "discard": "放弃",
     "keepEditing": "继续编辑",
     "refreshList": "刷新列表",
-    "forRow": "{{name}} 的操作"
+    "forRow": "{{name}} 的操作",
+    "undo": "撤销"
   },
   "discard": {
     "title": "放弃修改？",

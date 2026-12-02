@@ -1,3 +1,5 @@
+import { and, desc, eq } from "drizzle-orm";
+
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { auditLogs } from "#/infra/db/schema/audit-log.table.ts";
 import {
@@ -10,7 +12,31 @@ import type {
   AuditRequest,
   AuditedOperationResult,
 } from "#/modules/audit-log/types/audit-log.types.ts";
+import type { AuditAction } from "@tenon/contracts";
 import { toTenonException } from "@tenon/exceptions";
+
+// Undo reads the write it reverses: the target's latest success of that action. Records never
+// change after commit, so the read takes no lock; the caller's row lock and version check prove
+// that no later write followed it. Details stay unparsed JSON for the owning module to read.
+export async function findLatestSuccessAudit(
+  db: DbExecutor,
+  action: AuditAction,
+  targetId: string,
+) {
+  const [record] = await db
+    .select({ id: auditLogs.id, actorId: auditLogs.actorId, details: auditLogs.details })
+    .from(auditLogs)
+    .where(
+      and(
+        eq(auditLogs.targetId, targetId),
+        eq(auditLogs.action, action),
+        eq(auditLogs.outcome, "success"),
+      ),
+    )
+    .orderBy(desc(auditLogs.occurredAt), desc(auditLogs.id))
+    .limit(1);
+  return record;
+}
 
 // Claim, business write, audit and replay ACK commit together; business rejections are recorded after rollback.
 export async function runAuditedOperation<

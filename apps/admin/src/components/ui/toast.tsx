@@ -1,11 +1,13 @@
 import { Toast as ToastPrimitive } from "@base-ui/react/toast";
 import { RiCloseLine, RiLoaderLine } from "@remixicon/react";
 import { cn } from "cn";
+import { useEffect, useState } from "react";
 import type * as React from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "#/components/ui/button.tsx";
 import { STATUS_ICONS } from "#/lib/constants/status-icon.constants.ts";
+import { TOAST_TIMEOUT } from "#/lib/constants/toast.constants.ts";
 
 const toast = ToastPrimitive.createToastManager();
 
@@ -19,9 +21,25 @@ function ToastPortal({ ...props }: ToastPrimitive.Portal.Props) {
 
 function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
   const { t } = useTranslation(["common"]);
+  const isEmpty = ToastPrimitive.useToastManager().toasts.length === 0;
+  const [isWindowBlurred, setIsWindowBlurred] = useState(false);
+  // Base UI pauses the timers while the window is blurred, listening only while toasts exist, and
+  // exposes neither; the countdown bars pause on the same events.
+  useEffect(() => {
+    if (isEmpty) {
+      return undefined;
+    }
+    const controller = new AbortController();
+    window.addEventListener("blur", () => setIsWindowBlurred(true), { signal: controller.signal });
+    window.addEventListener("focus", () => setIsWindowBlurred(false), {
+      signal: controller.signal,
+    });
+    return () => controller.abort();
+  }, [isEmpty]);
   return (
     <ToastPrimitive.Viewport
       data-slot="toast-viewport"
+      data-window-blurred={isWindowBlurred || undefined}
       aria-label={t("toast.notifications")}
       className={cn(
         "pointer-events-none fixed inset-x-4 bottom-[calc(--spacing(4)+var(--page-footer-toolbar-height,0px))] z-50 mx-auto w-auto max-w-sm outline-none sm:right-4 sm:left-auto sm:mx-0 sm:w-full",
@@ -64,7 +82,7 @@ function ToastContent({ className, ...props }: ToastPrimitive.Content.Props) {
     <ToastPrimitive.Content
       data-slot="toast-content"
       className={cn(
-        "flex h-full items-center gap-3 overflow-hidden p-4 transition-opacity duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] data-behind:opacity-0 data-expanded:opacity-100 motion-reduce:transition-none",
+        "relative flex h-full items-center gap-3 overflow-hidden rounded-[inherit] p-4 transition-opacity duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] data-behind:opacity-0 data-expanded:opacity-100 motion-reduce:transition-none",
         className,
       )}
       {...props}
@@ -156,29 +174,49 @@ function ToastIcon({ type }: { type: string | undefined }) {
 function ToastList() {
   const { toasts } = ToastPrimitive.useToastManager();
 
-  return toasts.map((toastItem) => (
-    // A typed toast colours its icon through its own tone; a tone does not cross the portal.
-    <Toast
-      key={toastItem.id}
-      toast={toastItem}
-      data-tone={toastItem.type === "loading" ? undefined : toastItem.type}
-    >
-      <ToastContent>
-        <ToastIcon type={toastItem.type} />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <ToastTitle />
-          <ToastDescription />
-        </div>
-        <ToastAction />
-        <ToastClose />
-      </ToastContent>
-    </Toast>
-  ));
+  return toasts.map((toastItem) => {
+    // Base UI times every toast but a loading one, for its own timeout or the Toaster's.
+    const timeout = toastItem.type === "loading" ? 0 : (toastItem.timeout ?? TOAST_TIMEOUT);
+    const countdownStyle: React.CSSProperties & { "--toast-timeout": string } = {
+      "--toast-timeout": `${timeout}ms`,
+    };
+    return (
+      // A toast colours its icon and countdown through its own tone, brand when untyped; a tone does
+      // not cross the portal.
+      <Toast
+        key={toastItem.id}
+        toast={toastItem}
+        data-tone={toastItem.type === "loading" ? undefined : (toastItem.type ?? "brand")}
+      >
+        <ToastContent>
+          <ToastIcon type={toastItem.type} />
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <ToastTitle />
+            <ToastDescription />
+          </div>
+          <ToastAction />
+          <ToastClose />
+          {timeout > 0 && (
+            // Each update restarts the bar, but Base UI restarts its timer only for an update that
+            // names a timeout, so a timed toast's updates name one. It pauses whenever Base UI's
+            // timers do: expanded, or the window blurred.
+            <span
+              key={toastItem.updateKey}
+              data-slot="toast-countdown"
+              aria-hidden="true"
+              style={countdownStyle}
+              className="absolute inset-x-0 bottom-0 h-0.5 origin-left animate-tn-toast-countdown bg-tn-tone-icon group-data-expanded/toast:paused in-data-window-blurred:paused"
+            />
+          )}
+        </ToastContent>
+      </Toast>
+    );
+  });
 }
 
 function Toaster({ children, toastManager = toast, ...props }: ToastPrimitive.Provider.Props) {
   return (
-    <ToastProvider toastManager={toastManager} {...props}>
+    <ToastProvider toastManager={toastManager} timeout={TOAST_TIMEOUT} {...props}>
       {children}
       <ToastPortal>
         <ToastViewport>

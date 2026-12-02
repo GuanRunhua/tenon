@@ -56,6 +56,7 @@ it("keeps every policy and appends one replay middleware after each leaf's schem
     "revokeSessions",
     "sendWelcomeEmail",
     "setRoles",
+    "undoDelete",
     "update",
   ]);
   expect(Object.keys(orpcRouter.auditLog)).toStrictEqual(["list"]);
@@ -72,7 +73,7 @@ it("keeps every policy and appends one replay middleware after each leaf's schem
   const implemented: unknown[] = Object.values(orpcRouter).flatMap((module) =>
     Object.values(module),
   );
-  expect(implemented).toHaveLength(38);
+  expect(implemented).toHaveLength(40);
   for (const procedure of implemented) {
     if (!(procedure instanceof ImplementedProcedure)) {
       throw new Error("Expected an implemented procedure");
@@ -127,6 +128,7 @@ it("keeps every policy and appends one replay middleware after each leaf's schem
     "role.list",
     "role.removeMember",
     "role.restore",
+    "role.undoDelete",
     "role.update",
     "user.create",
     "user.delete",
@@ -138,6 +140,7 @@ it("keeps every policy and appends one replay middleware after each leaf's schem
     "user.revokeSessions",
     "user.sendWelcomeEmail",
     "user.setRoles",
+    "user.undoDelete",
     "user.update",
   ]);
 });

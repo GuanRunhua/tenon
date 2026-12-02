@@ -175,6 +175,12 @@
       clip-path: inset(0 100% 0 0);
     }
   }
+  --animate-tn-toast-countdown: toast-countdown var(--toast-timeout) linear both;
+  @keyframes toast-countdown {
+    to {
+      transform: scaleX(0);
+    }
+  }
 }
 
 /* Tailwind has no z-index or duration namespace: use `z-(--tn-z-popup)`, `duration-(--tn-duration-panel)`. */

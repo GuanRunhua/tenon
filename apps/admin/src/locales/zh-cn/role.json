@@ -60,7 +60,7 @@
   },
   "confirm": {
     "deleteTitle": "删除{{name}}？",
-    "deleteDescription": "当前有 {{count}} 位成员。删除会移除所有分配；恢复角色不会恢复成员。",
+    "deleteDescription": "当前有 {{count}} 位成员。删除会移除所有分配；之后从「已删除」恢复角色，不会带回成员。",
     "removeTitle": "移除{{name}}？",
     "removeDescription": "此用户将失去{{role}}的权限。"
   },

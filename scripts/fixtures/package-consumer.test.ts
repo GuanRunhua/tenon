@@ -437,7 +437,13 @@ type _UserResetOutput = Assert<
 type _RemovedSetupEmailProcedure = Assert<
   Equal<Extract<keyof Outputs["user"], "sendSetupEmail">, never>
 >;
-type UserWriteOperation = Exclude<keyof Outputs["user"], "list" | "resetPassword">;
+type UserWriteOperation = Exclude<keyof Outputs["user"], "list" | "resetPassword" | "delete">;
+type _UserDeleteOutput = Assert<
+  Equal<Outputs["user"]["delete"], { userId: string; version: number }>
+>;
+type _UserUndoDeleteInput = Assert<
+  Equal<Inputs["user"]["undoDelete"], { userId: string; version: number }>
+>;
 type _UserWriteResults = Assert<
   {
     [Operation in UserWriteOperation]: Equal<Outputs["user"][Operation], { userId: string }>;
@@ -694,6 +700,9 @@ assert.deepEqual(
 );
 type _RoleMemberScope = Assert<Equal<Inputs["user"]["list"]["roles"], string | undefined>>;
 type _RoleOutput = Assert<Equal<Outputs["role"]["create"], { roleId: string }>>;
+type _RoleDeleteOutput = Assert<
+  Equal<Outputs["role"]["delete"], { roleId: string; version: number }>
+>;
 type _SetRolesInput = Assert<
   Equal<Inputs["user"]["setRoles"], { userId: string; roleIds: string[]; version: number }>
 >;
@@ -819,7 +828,7 @@ assert.equal(
     .success,
   true,
 );
-assert.equal(schemas.AUDIT_ACTIONS.length, 30);
+assert.equal(schemas.AUDIT_ACTIONS.length, 32);
 type _AuditListMode = Assert<Equal<Inputs["auditLog"]["list"]["pagination"], "cursor">>;
 type _AuditTargetScope = Assert<Equal<Inputs["auditLog"]["list"]["targetId"], string | undefined>>;
 type _AuditListItems = Assert<Equal<Outputs["auditLog"]["list"]["items"][number], AuditLog>>;
@@ -855,7 +864,7 @@ type _EmailPolicyKey = Assert<
   Equal<typeof policies.EMAIL_POLICIES.listMessages.authorization, "email.read">
 >;
 
-assert.equal(contracts.AUDIT_ACTIONS.at(-1), "email.sendTest");
+assert.equal(contracts.AUDIT_ACTIONS.at(-1), "role.undoDelete");
 assert.equal(schemas.SECURITY_ACTIVITY_ACTIONS.includes("user.addAuthenticator"), true);
 assert.equal(schemas.SECURITY_ACTIVITY_ACTIONS.includes("user.addPasskey"), true);
 assert.deepEqual(schemas.updateProfileInputSchema.parse({ name: " Member " }), { name: "Member" });

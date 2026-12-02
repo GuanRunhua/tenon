@@ -4,12 +4,21 @@ import { useTranslation } from "react-i18next";
 import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { useDeleteRole } from "#/lib/apis/role/delete-role.api.ts";
+import type { useUndoDeleteRole } from "#/lib/apis/role/undo-delete-role.api.ts";
 import { ConfirmDialog } from "#/routes/_app/-components/confirm-dialog/confirm-dialog.tsx";
 import { RoleNameFeedback } from "#/routes/_app/system/roles/-components/role-name-feedback/role-name-feedback.tsx";
 import type { Role } from "@tenon/contracts";
-// Deletion clears assignments permanently even when the role itself is later restored.
+// Deletion clears assignments; only its Undo brings them back, a later restore does not. The page
+// owns the undo write, because this dialog unmounts before anyone presses Undo.
 export const DeleteRoleDialog = NiceModal.create(
-  ({ role, ...dialog }: TableDialogProps<{ role: Role }>) => {
+  ({
+    role,
+    undoDelete,
+    ...dialog
+  }: TableDialogProps<{
+    role: Role;
+    undoDelete: ReturnType<typeof useUndoDeleteRole>["mutateAsync"];
+  }>) => {
     const localize = useLocalizedText();
     const { t } = useTranslation(["role", "common"]);
     const mutation = useDeleteRole();
@@ -26,6 +35,11 @@ export const DeleteRoleDialog = NiceModal.create(
           acknowledge({
             rowId: output.roleId,
             message: <RoleNameFeedback kind="delete" name={role.name} />,
+            undo: {
+              write: (key) => undoDelete(output, key),
+              success: <RoleNameFeedback kind="restore" name={role.name} />,
+              name: role.name,
+            },
           });
         }}
       >

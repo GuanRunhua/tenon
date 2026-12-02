@@ -15,7 +15,7 @@ This is optimistic concurrency with a version token, the mainstream mechanism (H
 ## Signatures
 
 - Data: `users.version` and `roles.version`, `integer NOT NULL DEFAULT 0`. `users` is the Better Auth table, so the column is also declared in `additionalFields` with `input: false`, and the [auth table header](../../apps/api/src/infra/db/schema/auth.table.ts) keeps it through regeneration. A created record starts at the contracts constant `INITIAL_EDIT_VERSION` (0).
-- Contracts: `editVersionSchema` (non-negative integer). Every `user.list` and `role.list` item carries `version`; role summaries inside a user row do not. `role.update`, `user.update` and `user.setRoles` require `version` in their input, asserted by the contract test. These three and `role.delete` declare `EDIT_CONFLICT` (10009, kind `conflict`, HTTP 409).
+- Contracts: `editVersionSchema` (non-negative integer). Every `user.list` and `role.list` item carries `version`; role summaries inside a user row do not. `role.update`, `user.update` and `user.setRoles` require `version` in their input, asserted by the contract test, as do `user.undoDelete` and `role.undoDelete`, which send back the version that `user.delete` / `role.delete` returned. These five and `role.delete` declare `EDIT_CONFLICT` (10009, kind `conflict`, HTTP 409).
 - API: `lockRole(db, roleId, isDeleted, expectedVersion?)` and `lockUser(db, userId, actorId, operation, expectedVersion?)` compare after the row lock, after their not-found and state checks, so a deleted record still answers with its more specific state error. No middleware pre-check.
 - Admin: the Role editor, the rename dialog and the role-assignment dialog send the `version` of the row they were opened from; it is a submitted value, not a form field. Create user's assignment stage sends `INITIAL_EDIT_VERSION`.
 
@@ -25,8 +25,8 @@ A version counts changes to what the management editors and list rows show for t
 
 | Record | Moves on |
 | --- | --- |
-| User | Admin rename, own profile rename, disable, enable, delete, restore, `user.setRoles`, being added to or removed from a role, losing a role because that role was deleted |
-| Role | `role.update`, delete, restore |
+| User | Admin rename, own profile rename, disable, enable, delete, undo of its deletion, restore, `user.setRoles`, being added to or removed from a role, losing a role because that role was deleted, regaining a role through undo of that role's deletion |
+| Role | `role.update`, delete, undo of its deletion, restore |
 
 Every successful protected write moves the version, including a save that changes nothing; a change that is later reverted still counts. Authentication-owned changes (sign-in stamp, password setup and reset, two-factor state, sessions) and welcome emails do not move a user's version: they do not change what an editor shows, and several are written by Better Auth outside these services. A Drizzle `$onUpdateFn` was rejected for the same reason: it would fire on those writes too. Membership changes do not move the role's version; the Role editor shows name and permissions. Because they now update the user row, they also move `users.updated_at` through its update hook.
 

@@ -330,7 +330,7 @@ Each component's visual rules are in the `Visual design` section at the end of t
 
 Each component's motion is in its document: [generated primitives](../../docs/admin/ui-primitives.md#motion), [the current item and sidebar](../../docs/admin/structure.md#motion), [theme changes and page transitions](../../docs/admin/appearance.md#motion) and [the guest identity and completed guest writes](../../docs/admin/components.md#motion).
 
-- **Reduced motion:** no page transition or local preview motion; popups/drawers/disclosures show and close directly, the sidebar collapses, expands and reveals submenus at once, the current item and the hover fill jump instead of sliding, the progress bar stands still and a completed guest write shows its finished steps and greeting without motion.
+- **Reduced motion:** no page transition or local preview motion; popups/drawers/disclosures show and close directly, the sidebar collapses, expands and reveals submenus at once, the current item and the hover fill jump instead of sliding, the progress bar stands still and a completed guest write shows its finished steps and greeting without motion. One exception keeps moving: a timed toast's countdown bar still drains, because it measures the time left rather than decorating, and a still bar would misreport it (D-913).
 
 ## Do's and Don'ts
 

@@ -147,6 +147,7 @@ const OPERATIONS = [
   "create",
   "update",
   "delete",
+  "undoDelete",
   "restore",
   "addMembers",
   "removeMember",
@@ -173,9 +174,12 @@ function inputFor(
   if (operation === "removeMember") {
     return { roleId, userId };
   }
+  if (operation === "undoDelete") {
+    return { roleId, version: 0 };
+  }
   return { roleId };
 }
-it("checks all seven role procedures across rejected actors before audit", async () => {
+it("checks all eight role procedures across rejected actors before audit", async () => {
   const cases = [
     [undefined, "UNAUTHORIZED", 10001, 401],
     [actors.ordinary.cookie, "FORBIDDEN", 10002, 403],
@@ -184,7 +188,7 @@ it("checks all seven role procedures across rejected actors before audit", async
     [actors.deleted.cookie, "UNAUTHORIZED", 10001, 401],
   ] as const;
   expect([...OPERATIONS].sort()).toStrictEqual(Object.keys(orpcContract.role).sort());
-  expect(OPERATIONS).toHaveLength(7);
+  expect(OPERATIONS).toHaveLength(8);
   expect(cases).toHaveLength(5);
   for (const [cookie, code, codeNumber, status] of cases) {
     for (const operation of OPERATIONS) {
@@ -334,7 +338,10 @@ it("creates, updates, manages members, deletes and restores with precise audited
   await rpc().client.role.addMembers({ roleId, userIds: [member.id] });
   await backdateRole(roleId);
   const deleted = rpc();
-  await deleted.client.role.delete({ roleId });
+  await expect(deleted.client.role.delete({ roleId })).resolves.toStrictEqual({
+    roleId,
+    version: 3,
+  });
   expect(await readRoleUpdatedAt(roleId)).toBeGreaterThan(0);
   expect((await audit(deleted.requestId))[0]?.details).toStrictEqual({
     changes: { deleted: { from: false, to: true } },
@@ -378,7 +385,14 @@ it("records unknown and wrong-state target failures without mutation", async () 
   const user = await seedUser();
   const deleted = await seedRole({ deletedAt: new Date() });
   const active = await seedRole();
-  for (const operation of ["update", "delete", "restore", "addMembers", "removeMember"] as const) {
+  for (const operation of [
+    "update",
+    "delete",
+    "undoDelete",
+    "restore",
+    "addMembers",
+    "removeMember",
+  ] as const) {
     const unknown = await raw(operation, inputFor(operation, crypto.randomUUID(), user.id));
     expect(unknown.response.status).toBe(404);
     expect((await audit(unknown.requestId))[0]).toMatchObject({
@@ -386,7 +400,7 @@ it("records unknown and wrong-state target failures without mutation", async () 
       errorCode: "NOT_FOUND",
       details: {},
     });
-    const roleId = operation === "restore" ? active.id : deleted.id;
+    const roleId = operation === "restore" || operation === "undoDelete" ? active.id : deleted.id;
     const invalid = await raw(operation, inputFor(operation, roleId, user.id));
     expect(invalid.response.status).toBe(409);
     expect(await invalid.response.json()).toMatchObject({

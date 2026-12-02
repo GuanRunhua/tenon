@@ -33,6 +33,7 @@ const OPERATIONS = [
   "setRoles",
   "sendWelcomeEmail",
   "revokeSessions",
+  "undoDelete",
 ] as const;
 const TARGET_OPERATIONS = [
   "update",
@@ -56,6 +57,7 @@ const OPERATION_GRANTS = {
   setRoles: null,
   sendWelcomeEmail: PERMISSION.USER.CREATE,
   revokeSessions: PERMISSION.USER.DISABLE,
+  undoDelete: PERMISSION.USER.DELETE,
 } satisfies Record<(typeof OPERATIONS)[number], string | null>;
 let runtime: ReturnType<typeof createTestRuntime>;
 let emailRuntime: ReturnType<typeof createTestRuntime>;
@@ -259,6 +261,9 @@ function operationInput(
   if (operation === "setRoles") {
     return { userId, roleIds: [], version: 0 };
   }
+  if (operation === "undoDelete") {
+    return { userId, version: 0 };
+  }
   return { userId };
 }
 
@@ -275,9 +280,9 @@ const ACCESS_CASES = [
   { actor: "deleted", code: "UNAUTHORIZED", status: 401 },
 ] as const;
 
-it("covers all eleven user procedures and all five rejected actor states", () => {
+it("covers all twelve user procedures and all five rejected actor states", () => {
   expect([...OPERATIONS].sort()).toStrictEqual(Object.keys(orpcContract.user).sort());
-  expect(OPERATIONS).toHaveLength(11);
+  expect(OPERATIONS).toHaveLength(12);
   expect(ACCESS_CASES).toHaveLength(5);
 });
 
@@ -318,7 +323,7 @@ it("denies each procedure to an actor holding every other user grant, and super-
       ? []
       : [{ operation, actor: getActorWithout(other) }];
   });
-  expect(granted).toHaveLength(9);
+  expect(granted).toHaveLength(10);
   for (const { operation, actor } of granted) {
     const { response } = await rawUserRequest(operation, operationInput(operation), actor.cookie);
     expect(response.status).not.toBe(403);
@@ -342,7 +347,7 @@ it("rejects one invalid input per procedure, including mass-assigned account sta
       input: { userId: target.id, roleIds: [duplicate, duplicate.toUpperCase()], version: 0 },
     },
   ];
-  expect(cases).toHaveLength(12);
+  expect(cases).toHaveLength(13);
   for (const { operation, input } of cases) {
     const { response, requestId } = await rawUserRequest(operation, input, actors.admin.cookie);
     expect(response.status).toBe(400);
@@ -576,7 +581,9 @@ it.each(ALLOWED_CASES)(
       actors.admin.cookie,
     );
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toStrictEqual({ json: { userId: target.id } });
+    await expect(response.json()).resolves.toStrictEqual({
+      json: operation === "delete" ? { userId: target.id, version: 1 } : { userId: target.id },
+    });
     const after = await runtime.db.query.users.findFirst({ where: { id: target.id } });
     const timestamp = expect.any(Date);
     expect(after).toMatchObject({
@@ -1726,7 +1733,9 @@ it("audits only assignments its delete actually removes after another transactio
       await held.query("delete from user_roles where role_id=$1", [previous.id]);
       await held.query("update roles set deleted_at=now() where id=$1", [previous.id]);
       await held.query("commit");
-      await expect(pending).resolves.toStrictEqual({ userId: user.id });
+      await expect(pending).resolves.toStrictEqual(
+        operation === "setRoles" ? { userId: user.id } : { userId: user.id, version: 1 },
+      );
       expect((await readAudit(request.requestId))[0]?.details).toStrictEqual({
         changes:
           operation === "setRoles"

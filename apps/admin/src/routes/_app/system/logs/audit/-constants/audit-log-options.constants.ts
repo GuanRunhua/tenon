@@ -33,6 +33,8 @@ export const AUDIT_ACTION_OPTIONS = {
   "role.removeMember": { label: "audit-log:actions.role.removeMember" },
   "user.revokeSessions": { label: "audit-log:actions.user.revokeSessions" },
   "user.sendWelcomeEmail": { label: "audit-log:actions.user.sendWelcomeEmail" },
+  "user.undoDelete": { label: "audit-log:actions.user.undoDelete" },
+  "role.undoDelete": { label: "audit-log:actions.role.undoDelete" },
   "email.sendTest": { label: "audit-log:actions.email.sendTest" },
 } as const satisfies EnumOptions<AuditAction>;
 

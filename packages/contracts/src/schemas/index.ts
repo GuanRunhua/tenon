@@ -60,6 +60,14 @@ export type { CreateUserInput } from "#/modules/user/schemas/create-user.schema.
 export { updateUserInputSchema } from "#/modules/user/schemas/update-user.schema.ts";
 export type { UpdateUserInput } from "#/modules/user/schemas/update-user.schema.ts";
 export {
+  deleteUserOutputSchema,
+  undoDeleteUserInputSchema,
+} from "#/modules/user/schemas/delete-user.schema.ts";
+export type {
+  DeleteUserOutput,
+  UndoDeleteUserInput,
+} from "#/modules/user/schemas/delete-user.schema.ts";
+export {
   resetUserPasswordInputSchema,
   resetUserPasswordOutputSchema,
 } from "#/modules/user/schemas/reset-user-password.schema.ts";
@@ -78,6 +86,14 @@ export {
 export type { Role, RoleSummary, RoleStatus } from "#/modules/role/schemas/role.schema.ts";
 export { roleTargetSchema } from "#/modules/role/schemas/role-target.schema.ts";
 export type { RoleTarget } from "#/modules/role/schemas/role-target.schema.ts";
+export {
+  deleteRoleOutputSchema,
+  undoDeleteRoleInputSchema,
+} from "#/modules/role/schemas/delete-role.schema.ts";
+export type {
+  DeleteRoleOutput,
+  UndoDeleteRoleInput,
+} from "#/modules/role/schemas/delete-role.schema.ts";
 export { createRoleInputSchema } from "#/modules/role/schemas/create-role.schema.ts";
 export type { CreateRoleInput } from "#/modules/role/schemas/create-role.schema.ts";
 export { updateRoleInputSchema } from "#/modules/role/schemas/update-role.schema.ts";

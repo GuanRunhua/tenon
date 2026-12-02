@@ -1,14 +1,18 @@
 import NiceModal from "@ebay/nice-modal-react";
+import { RiLoader4Line } from "@remixicon/react";
 import { useEffect, useState } from "react";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { Translation } from "react-i18next";
 import { createStore } from "zustand/vanilla";
 
 import { toast } from "#/components/ui/toast.tsx";
+import { TOAST_LONG_TIMEOUT, TOAST_TIMEOUT } from "#/lib/constants/toast.constants.ts";
 import { message } from "#/lib/instances/message.instance.ts";
 import { runWithCleanupAsync } from "#/lib/utils/cleanup.util.ts";
 import { getErrorMessageKey, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
+import type { LocalizedText } from "@tenon/contracts/schemas";
 
+import { UndoFailureTitle } from "../components/undo-failure-title/undo-failure-title.tsx";
 import { WriteFeedback } from "../components/write-feedback/write-feedback.tsx";
 import type { TableRowFeedbackState } from "../types/table-actions.types.ts";
 
@@ -16,11 +20,22 @@ export type TableAcknowledgement = {
   rowId?: string;
   message?: ReactNode;
   flashWhenVisible?: boolean;
+  // Shows the message in a bottom-right toast that offers to reverse the write, instead of the
+  // top-centre success message; a failed undo names the record by `name`, resolving a locale map
+  // on render.
+  undo?: {
+    write: (idempotencyKey: string) => Promise<unknown>;
+    success: ReactNode;
+    name: string | LocalizedText;
+  };
 };
 export type TableDialogProps<Props = object> = Props & {
   onAcknowledged?: (acknowledgement: TableAcknowledgement) => void;
   returnFocus?: () => HTMLElement | null;
 };
+// Toast labels follow the active language while their toast stays open.
+const UNDO_LABEL = <Translation ns="common">{(t) => t("actions.undo")}</Translation>;
+const RETRY_LABEL = <Translation ns="common">{(t) => t("navigation.retry")}</Translation>;
 type TableActionsQuery = {
   data?: { items: readonly { id: string }[] };
   isSuccess: boolean;
@@ -42,9 +57,9 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
     let pendingFlashId: string | undefined;
     let currentQuery = query;
     let isMounted = true;
-    // A Retry toast belongs to this list; it closes with the list rather than offering a dead
-    // button on another page.
-    const retryToastIds = new Set<string>();
+    // Retry and Undo toasts belong to this list; they close with the list rather than offering a
+    // dead button on another page.
+    const actionToastIds = new Set<string>();
     // Refetch can remove a trigger; the named table remains the last usable focus target.
     function findFocus(rowId?: string, captured?: HTMLElement | null) {
       if (captured?.isConnected) {
@@ -101,7 +116,12 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
       });
     }
     // Acknowledgement drives presentation only; the owning API already invalidated its lists.
-    function onAcknowledged({ rowId, message: text, flashWhenVisible }: TableAcknowledgement) {
+    function onAcknowledged({
+      rowId,
+      message: text,
+      flashWhenVisible,
+      undo,
+    }: TableAcknowledgement) {
       if (!isMounted) {
         return;
       }
@@ -113,9 +133,110 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
           flash(rowId);
         }
       }
-      if (text) {
+      if (undo) {
+        offerUndo(rowId, text, undo);
+      } else if (text) {
         message.success(text);
       }
+    }
+    // One toast owns one key, kept across manual retries. Every update names its timeout: Base UI
+    // restarts its timer only then, while the countdown bar restarts on each update.
+    function offerUndo(
+      rowId: string | undefined,
+      text: ReactNode,
+      { write, success, name }: NonNullable<TableAcknowledgement["undo"]>,
+    ) {
+      const idempotencyKey = crypto.randomUUID();
+      let isUndoing = false;
+      // The pressed button, Undo or a later Retry, stays in place and busy until the answer.
+      async function undo(label: ReactNode, toastElement: HTMLElement | null) {
+        if (!isMounted || isUndoing) {
+          return;
+        }
+        isUndoing = true;
+        toast.update(id, {
+          timeout: 0,
+          actionProps: {
+            "aria-busy": true,
+            "aria-disabled": true,
+            children: (
+              <>
+                <RiLoader4Line
+                  aria-hidden="true"
+                  className="animate-spin motion-reduce:animate-none"
+                />
+                {label}
+              </>
+            ),
+          },
+        });
+        // A closed list closed its toast, which then ignores updates; acknowledgement and focus
+        // check the owner themselves.
+        try {
+          await write(idempotencyKey);
+          const buttonHadFocus = holdToastFocus(toastElement);
+          // A retry after an unconfirmed attempt replaces that attempt's error.
+          toast.update(id, {
+            type: "success",
+            title: success,
+            description: undefined,
+            timeout: TOAST_TIMEOUT,
+            actionProps: undefined,
+          });
+          onAcknowledged({ rowId, flashWhenVisible: true });
+          if (buttonHadFocus) {
+            returnFocus(rowId);
+          }
+        } catch (error) {
+          if (getErrorMessageKey(error, "write") === undefined) {
+            toast.close(id);
+            return;
+          }
+          const isUnconfirmed = isUnconfirmedWrite(error);
+          // Retry replaces Undo in the same button, which keeps its focus.
+          const buttonHadFocus = !isUnconfirmed && holdToastFocus(toastElement);
+          toast.update(id, {
+            type: "error",
+            title: <UndoFailureTitle name={name} isUnconfirmed={isUnconfirmed} />,
+            description: <WriteFeedback error={error} />,
+            timeout: isUnconfirmed ? 0 : TOAST_LONG_TIMEOUT,
+            actionProps: isUnconfirmed ? action(RETRY_LABEL) : undefined,
+          });
+          if (buttonHadFocus) {
+            returnFocus(rowId);
+          }
+        } finally {
+          isUndoing = false;
+        }
+      }
+      // An answer removes the button; only a user still in this toast continues from the row, and
+      // focus elsewhere, another toast included, stays put. Focus waits on the toast first: Base UI
+      // misses the blur of a removed button, so its toast would stay expanded with the bar paused
+      // while a later focus outside resumes its timer.
+      function holdToastFocus(element: HTMLElement | null) {
+        if (!element?.contains(document.activeElement)) {
+          return false;
+        }
+        element.focus({ preventScroll: true });
+        return true;
+      }
+      function action(label: ReactNode) {
+        return {
+          children: label,
+          onClick: (event: MouseEvent<HTMLButtonElement>) =>
+            void undo(label, event.currentTarget.closest<HTMLElement>('[data-slot="toast"]')),
+        };
+      }
+      const id = toast.add({
+        type: "success",
+        title: text,
+        timeout: TOAST_LONG_TIMEOUT,
+        actionProps: action(UNDO_LABEL),
+        onRemove: () => {
+          actionToastIds.delete(id);
+        },
+      });
+      actionToastIds.add(id);
     }
     // Query's DOM commit can remove a target after our frame; preserve focus only while still owned.
     function updateQuery(current: TableActionsQuery) {
@@ -193,12 +314,10 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
                   const id = toast.add({
                     type: "error",
                     description: <WriteFeedback error={error} />,
-                    timeout: isUnconfirmed ? 0 : 8000,
+                    timeout: isUnconfirmed ? 0 : TOAST_LONG_TIMEOUT,
                     actionProps: isUnconfirmed
                       ? {
-                          children: (
-                            <Translation ns="common">{(t) => t("navigation.retry")}</Translation>
-                          ),
+                          children: RETRY_LABEL,
                           onClick: () => {
                             if (!isMounted || store.getState().busyRowId !== undefined) {
                               return;
@@ -209,11 +328,11 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
                         }
                       : undefined,
                     onRemove: () => {
-                      retryToastIds.delete(id);
+                      actionToastIds.delete(id);
                     },
                   });
                   if (isUnconfirmed) {
-                    retryToastIds.add(id);
+                    actionToastIds.add(id);
                   }
                 }
               }
@@ -249,10 +368,10 @@ export function useTableActions({ query }: { query: TableActionsQuery }) {
         if (flashTimer !== undefined) {
           clearTimeout(flashTimer);
         }
-        for (const id of retryToastIds) {
+        for (const id of actionToastIds) {
           toast.close(id);
         }
-        retryToastIds.clear();
+        actionToastIds.clear();
       },
     };
   });

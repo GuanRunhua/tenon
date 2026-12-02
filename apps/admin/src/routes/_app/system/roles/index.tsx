@@ -8,6 +8,7 @@ import { useTableActions } from "#/components/tenon/tenon-table/hooks/use-table-
 import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { useRestoreRole } from "#/lib/apis/role/restore-role.api.ts";
+import { useUndoDeleteRole } from "#/lib/apis/role/undo-delete-role.api.ts";
 import { createDialogOpener } from "#/routes/_app/-factories/dialog-opener.factory.tsx";
 import { roleTableConfig } from "#/routes/_app/-instances/role-table-config.instance.ts";
 import { requirePermission } from "#/routes/_app/-utils/require-permission.util.ts";
@@ -40,6 +41,7 @@ function RolesPage() {
   const table = useTableSearch(roleTableConfig);
   const actions = useTableActions({ query: table.query });
   const restore = useRestoreRole();
+  const undoDelete = useUndoDeleteRole();
   const navigate = useNavigate();
   function viewDeleted(keyword: string, roleId: string) {
     actions.onAcknowledged({ rowId: roleId, flashWhenVisible: true });
@@ -52,7 +54,7 @@ function RolesPage() {
         void actions.openWith(openRoleFormDialog, { role, onViewDeleted: viewDeleted });
         break;
       case "delete":
-        void actions.open(DeleteRoleDialog, { role });
+        void actions.open(DeleteRoleDialog, { role, undoDelete: undoDelete.mutateAsync });
         break;
       case "members":
         void actions.open(RoleMembersDialog, { role });

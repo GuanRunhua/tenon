@@ -217,6 +217,12 @@ export const ANIMATIONS = {
     value: "check-reveal 280ms ease-out both",
     keyframes: { from: { "clip-path": "inset(0 100% 0 0)" } },
   },
+  // A timed toast's countdown bar drains over the toast's own timeout, which it sets as
+  // --toast-timeout. It measures time rather than decorating, so it also runs under reduced motion.
+  "toast-countdown": {
+    value: "toast-countdown var(--toast-timeout) linear both",
+    keyframes: { to: { transform: "scaleX(0)" } },
+  },
 } as const;
 
 // Catalogue rows, in order; the generator fills each row's token list from the data above.
@@ -328,6 +334,6 @@ export const TOKEN_DOCS = [
     group: "animation",
     layer: "Semantic",
     setBy: "`theme.constants.ts`, written to `theme.gen.css` `@theme inline` with their keyframes",
-    use: "`animate-tn-navigation-progress`, `animate-tn-check-reveal`; the loading reveals read the element's `--loading-delay`",
+    use: "`animate-tn-navigation-progress`, `animate-tn-check-reveal`; the loading reveals read the element's `--loading-delay`, the toast countdown its `--toast-timeout`",
   },
 ] as const;

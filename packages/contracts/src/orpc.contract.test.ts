@@ -45,7 +45,7 @@ it("requires idempotency keys only for the five designated writes", () => {
   ]);
 });
 
-it("requires an edit version only for the three edit forms", () => {
+it("requires an edit version only for the three edit forms and the two undos", () => {
   const versionedOperations = Object.entries(orpcContract).flatMap(([module, procedures]) =>
     Object.entries(procedures)
       .filter(([, procedure]) => {
@@ -55,14 +55,20 @@ it("requires an edit version only for the three edit forms", () => {
       .map(([operation]) => `${module}.${operation}`),
   );
 
-  expect(versionedOperations.sort()).toStrictEqual(["role.update", "user.setRoles", "user.update"]);
+  expect(versionedOperations.sort()).toStrictEqual([
+    "role.undoDelete",
+    "role.update",
+    "user.setRoles",
+    "user.undoDelete",
+    "user.update",
+  ]);
   expect(editVersionSchema.safeParse(0).success).toBe(true);
   for (const version of [-1, 1.5, "1", null]) {
     expect(editVersionSchema.safeParse(version).success).toBe(false);
   }
 });
 
-it("covers all thirty-eight operations with valid module policies and only two setup exceptions", () => {
+it("covers all forty operations with valid module policies and only two setup exceptions", () => {
   const policyModules: Record<string, Record<string, AccessPolicy>> = {
     account: ACCOUNT_POLICIES,
     user: USER_POLICIES,
@@ -90,7 +96,7 @@ it("covers all thirty-eight operations with valid module policies and only two s
       }
     }
   }
-  expect(operationCount).toBe(38);
+  expect(operationCount).toBe(40);
   expect(publicOperations).toStrictEqual(["account.signInOptions"]);
   expect(setupOperations).toStrictEqual(["account.me", "account.completePasswordSetup"]);
 });

@@ -24,5 +24,6 @@ export type UserAuditedOperationResult<Result> = AuditedOperationResult<
     twoFactorCleared?: boolean;
     passkeysRemoved?: number;
     revokedSessionCount?: number;
+    undoneAuditId?: string;
   }
 >;

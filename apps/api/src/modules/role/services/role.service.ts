@@ -3,8 +3,12 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { users } from "#/infra/db/schema/auth.table.ts";
 import { roles, rolePermissions, userRoles } from "#/infra/db/schema/role.table.ts";
-import { runAuditedOperation } from "#/modules/audit-log/services/audit-log.service.ts";
+import {
+  findLatestSuccessAudit,
+  runAuditedOperation,
+} from "#/modules/audit-log/services/audit-log.service.ts";
 import type { AuditRequest } from "#/modules/audit-log/types/audit-log.types.ts";
+import { roleDeletionAuditSchema } from "#/modules/role/schemas/role-deletion-audit.schema.ts";
 import type {
   RoleAuditOperationMetadata,
   RoleAuditedOperationResult,
@@ -12,10 +16,12 @@ import type {
 import type {
   AddRoleMembersInput,
   CreateRoleInput,
+  DeleteRoleOutput,
   RemoveRoleMemberInput,
   RoleTarget,
   LocalizedText,
   Locale,
+  UndoDeleteRoleInput,
   UpdateRoleInput,
 } from "@tenon/contracts";
 import { PERMISSIONS } from "@tenon/contracts/permissions";
@@ -23,6 +29,7 @@ import { localeSchema } from "@tenon/contracts/schemas";
 import {
   TENON_ERRORS,
   TenonConflictException,
+  TenonForbiddenException,
   TenonInternalException,
   TenonNotFoundException,
 } from "@tenon/exceptions";
@@ -226,35 +233,24 @@ export async function updateRole(db: DbExecutor, request: AuditRequest, input: U
     },
   );
 }
-// Deleting records every removed member and moves their edit versions; restoration preserves
-// metadata but never restores grants.
-export async function changeRoleState(
-  db: DbExecutor,
-  request: AuditRequest,
-  roleId: string,
-  operation: "delete" | "restore",
-) {
+// Deleting records every removed member, moves their edit versions and returns the role version it
+// wrote: Undo sends it back to prove that nothing changed since.
+export async function deleteRole(db: DbExecutor, request: AuditRequest, roleId: string) {
   return await runAuditedOperation(
     db,
     request,
     {
-      action: `role.${operation}`,
+      action: "role.delete",
       targetType: "role",
       targetId: roleId,
     } satisfies RoleAuditOperationMetadata,
-    async (tx): Promise<RoleAuditedOperationResult<RoleTarget>> => {
-      const lockedIds =
-        operation === "delete" ? await lockCurrentMembers(tx, roleId) : new Set<string>();
-      // Restore needs no uniqueness check: the unique indexes keep covering a deleted role's key and
-      // names, so no other role can have taken them.
-      await lockRole(tx, roleId, operation === "restore");
-      const removed =
-        operation === "delete"
-          ? await tx
-              .delete(userRoles)
-              .where(eq(userRoles.roleId, roleId))
-              .returning({ userId: userRoles.userId })
-          : [];
+    async (tx): Promise<RoleAuditedOperationResult<DeleteRoleOutput>> => {
+      const lockedIds = await lockCurrentMembers(tx, roleId);
+      const role = await lockRole(tx, roleId);
+      const removed = await tx
+        .delete(userRoles)
+        .where(eq(userRoles.roleId, roleId))
+        .returning({ userId: userRoles.userId });
       // A member added before the role lock was not locked, and locking it now would take a user
       // after the role; repeating the deletion reads the new member.
       if (removed.some((row) => !lockedIds.has(row.userId))) {
@@ -266,17 +262,79 @@ export async function changeRoleState(
       );
       await tx
         .update(roles)
-        .set({
-          deletedAt: operation === "delete" ? sql`now()` : null,
-          version: sql`${roles.version} + 1`,
-        })
+        .set({ deletedAt: sql`now()`, version: sql`${roles.version} + 1` })
         .where(eq(roles.id, roleId));
       return {
-        result: { roleId },
-        changes: { deleted: { from: operation === "restore", to: operation === "delete" } },
-        ...(operation === "delete"
-          ? { details: { removedUserIds: removed.map((row) => row.userId).sort() } }
-          : {}),
+        result: { roleId, version: role.version + 1 },
+        changes: { deleted: { from: false, to: true } },
+        details: { removedUserIds: removed.map((row) => row.userId).sort() },
+      };
+    },
+  );
+}
+// Restoration preserves metadata but never restores grants. It needs no uniqueness check: the
+// unique indexes keep covering a deleted role's key and names, so no other role can have taken them.
+export async function restoreRole(db: DbExecutor, request: AuditRequest, roleId: string) {
+  return await runAuditedOperation(
+    db,
+    request,
+    {
+      action: "role.restore",
+      targetType: "role",
+      targetId: roleId,
+    } satisfies RoleAuditOperationMetadata,
+    async (tx): Promise<RoleAuditedOperationResult<RoleTarget>> => {
+      await lockRole(tx, roleId, true);
+      await tx
+        .update(roles)
+        .set({ deletedAt: null, version: sql`${roles.version} + 1` })
+        .where(eq(roles.id, roleId));
+      return { result: { roleId }, changes: { deleted: { from: true, to: false } } };
+    },
+  );
+}
+// Undo reverses the actor's own latest deletion of a role untouched since: the role returns with
+// the members that deletion's audit recorded, or not at all. Users lock before the role, as in
+// every membership write.
+export async function undoRoleDeletion(
+  db: DbExecutor,
+  request: AuditRequest,
+  input: UndoDeleteRoleInput,
+) {
+  return await runAuditedOperation(
+    db,
+    request,
+    {
+      action: "role.undoDelete",
+      targetType: "role",
+      targetId: input.roleId,
+    } satisfies RoleAuditOperationMetadata,
+    async (tx): Promise<RoleAuditedOperationResult<RoleTarget>> => {
+      // Read before any lock: a later restore or deletion would move the version checked below.
+      const deletion = await findLatestSuccessAudit(tx, "role.delete", input.roleId);
+      const userIds = deletion
+        ? roleDeletionAuditSchema.parse(deletion.details).removedUserIds
+        : [];
+      await lockRoleMembers(tx, userIds, request.actorId);
+      await lockRole(tx, input.roleId, true, input.version);
+      // An actor reverses only memberships they removed.
+      if (deletion?.actorId !== request.actorId) {
+        throw new TenonForbiddenException(TENON_ERRORS.FORBIDDEN);
+      }
+      if (userIds.length > 0) {
+        await tx
+          .insert(userRoles)
+          .values(userIds.map((userId) => ({ userId, roleId: input.roleId })));
+      }
+      await incrementUserVersions(tx, userIds);
+      await tx
+        .update(roles)
+        .set({ deletedAt: null, version: sql`${roles.version} + 1` })
+        .where(eq(roles.id, input.roleId));
+      return {
+        result: { roleId: input.roleId },
+        changes: { deleted: { from: true, to: false } },
+        details: { addedUserIds: userIds, undoneAuditId: deletion.id },
       };
     },
   );

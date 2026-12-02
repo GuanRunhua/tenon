@@ -49,6 +49,7 @@
       "enable": "Enable user",
       "delete": "Delete user",
       "restore": "Restore user",
+      "undoDelete": "Undo user deletion",
       "resetPassword": "Reset sign-in methods",
       "setRoles": "Assign roles",
       "sendSetupEmail": "Resend setup email",
@@ -72,6 +73,7 @@
       "update": "Edit role",
       "delete": "Delete role",
       "restore": "Restore role",
+      "undoDelete": "Undo role deletion",
       "addMembers": "Add members",
       "removeMember": "Remove member"
     },

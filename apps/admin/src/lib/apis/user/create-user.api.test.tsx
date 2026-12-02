@@ -11,6 +11,7 @@ import { getUserListQueryOptions } from "#/lib/apis/user/get-user-list.api.ts";
 import { useResetUserPassword } from "#/lib/apis/user/reset-user-password.api.ts";
 import { useRestoreUser } from "#/lib/apis/user/restore-user.api.ts";
 import { useRevokeUserSessions } from "#/lib/apis/user/revoke-user-sessions.api.ts";
+import { useUndoDeleteUser } from "#/lib/apis/user/undo-delete-user.api.ts";
 import { useUpdateUser } from "#/lib/apis/user/update-user.api.ts";
 import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
 import { TENON_ERRORS } from "@tenon/exceptions";
@@ -127,6 +128,7 @@ function renderMutations(queryClient: QueryClient) {
         enable: ReturnType<typeof useEnableUser>;
         delete: ReturnType<typeof useDeleteUser>;
         restore: ReturnType<typeof useRestoreUser>;
+        undoDelete: ReturnType<typeof useUndoDeleteUser>;
         reset: ReturnType<typeof useResetUserPassword>;
       }) => void
     >();
@@ -138,6 +140,7 @@ function renderMutations(queryClient: QueryClient) {
       enable: useEnableUser(),
       delete: useDeleteUser(),
       restore: useRestoreUser(),
+      undoDelete: useUndoDeleteUser(),
       reset: useResetUserPassword(),
     });
     return null;
@@ -205,7 +208,7 @@ it("keeps raw create/reset credentials out of pending and settled MutationCache 
     cache.clear();
   }
 });
-it("invalidates every list address for all seven acknowledged operations", async () => {
+it("invalidates every list address for all eight acknowledged operations", async () => {
   const cache = new QueryClient();
   setCachedAccount(cache, ACCOUNT);
   const hooks = renderMutations(cache);
@@ -231,6 +234,7 @@ it("invalidates every list address for all seven acknowledged operations", async
     () => hooks.enable.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
     () => hooks.delete.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
     () => hooks.restore.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
+    () => hooks.undoDelete.mutateAsync({ userId: USER_ID, version: 1 }, crypto.randomUUID()),
     () =>
       hooks.reset.mutateAsync(
         {
@@ -241,7 +245,7 @@ it("invalidates every list address for all seven acknowledged operations", async
         crypto.randomUUID(),
       ),
   ];
-  expect(writes).toHaveLength(7);
+  expect(writes).toHaveLength(8);
   for (const write of writes) {
     const listCases = getListCases();
     expect(listCases).toHaveLength(6);
@@ -258,7 +262,7 @@ it("invalidates every list address for all seven acknowledged operations", async
   cache.clear();
 });
 
-it("does not invalidate after any of the seven failed writes and never retries", async () => {
+it("does not invalidate after any of the eight failed writes and never retries", async () => {
   const cache = new QueryClient();
   setCachedAccount(cache, ACCOUNT);
   const hooks = renderMutations(cache);
@@ -281,6 +285,7 @@ it("does not invalidate after any of the seven failed writes and never retries",
     () => hooks.enable.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
     () => hooks.delete.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
     () => hooks.restore.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
+    () => hooks.undoDelete.mutateAsync({ userId: USER_ID, version: 1 }, crypto.randomUUID()),
     () =>
       hooks.reset.mutateAsync(
         {
@@ -291,7 +296,7 @@ it("does not invalidate after any of the seven failed writes and never retries",
         crypto.randomUUID(),
       ),
   ];
-  expect(writes).toHaveLength(7);
+  expect(writes).toHaveLength(8);
   const request = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
     Response.json(
       {
@@ -318,7 +323,7 @@ it("does not invalidate after any of the seven failed writes and never retries",
       );
     }
   }
-  expect(request).toHaveBeenCalledTimes(7);
+  expect(request).toHaveBeenCalledTimes(8);
   cache.clear();
 });
 

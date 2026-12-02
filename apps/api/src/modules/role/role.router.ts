@@ -4,9 +4,11 @@ import { createAuditRequest } from "#/modules/audit-log/utils/audit-request.util
 import { listRoles } from "./services/role-list.service.ts";
 import {
   addRoleMembers,
-  changeRoleState,
   createRole,
+  deleteRole,
   removeRoleMember,
+  restoreRole,
+  undoRoleDeletion,
   updateRole,
 } from "./services/role.service.ts";
 export const roleRouter = {
@@ -18,10 +20,13 @@ export const roleRouter = {
     updateRole(context.db, createAuditRequest(context), input),
   ),
   delete: os.role.delete.handler(({ context, input }) =>
-    changeRoleState(context.db, createAuditRequest(context), input.roleId, "delete"),
+    deleteRole(context.db, createAuditRequest(context), input.roleId),
+  ),
+  undoDelete: os.role.undoDelete.handler(({ context, input }) =>
+    undoRoleDeletion(context.db, createAuditRequest(context), input),
   ),
   restore: os.role.restore.handler(({ context, input }) =>
-    changeRoleState(context.db, createAuditRequest(context), input.roleId, "restore"),
+    restoreRole(context.db, createAuditRequest(context), input.roleId),
   ),
   addMembers: os.role.addMembers.handler(({ context, input }) =>
     addRoleMembers(context.db, createAuditRequest(context), input),

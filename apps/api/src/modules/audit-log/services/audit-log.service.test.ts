@@ -36,6 +36,7 @@ it("preserves explicit changes, success details and failure details through the 
       twoFactorCleared?: boolean;
       passkeysRemoved?: number;
       revokedSessionCount?: number;
+      undoneAuditId?: string;
     },
     { email: string }
   >;

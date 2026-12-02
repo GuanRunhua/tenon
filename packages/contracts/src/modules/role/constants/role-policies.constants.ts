@@ -7,6 +7,7 @@ export const ROLE_POLICIES = {
   create: { authorization: AUTHORIZATION.SUPER_ADMIN },
   update: { authorization: AUTHORIZATION.SUPER_ADMIN },
   delete: { authorization: AUTHORIZATION.SUPER_ADMIN },
+  undoDelete: { authorization: AUTHORIZATION.SUPER_ADMIN },
   restore: { authorization: AUTHORIZATION.SUPER_ADMIN },
   addMembers: { authorization: AUTHORIZATION.SUPER_ADMIN },
   removeMember: { authorization: AUTHORIZATION.SUPER_ADMIN },

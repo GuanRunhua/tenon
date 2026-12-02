@@ -14,5 +14,5 @@ export type RoleAuditOperationMetadata = AuditOperationMetadata<{ key: string }>
 export type RoleAuditedOperationResult<Result> = AuditedOperationResult<
   Result,
   RoleAuditChanges,
-  { addedUserIds?: string[]; removedUserIds?: string[] }
+  { addedUserIds?: string[]; removedUserIds?: string[]; undoneAuditId?: string }
 >;

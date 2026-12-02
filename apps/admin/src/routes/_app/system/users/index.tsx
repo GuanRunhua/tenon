@@ -9,6 +9,7 @@ import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-s
 import { Button } from "#/components/ui/button.tsx";
 import { useEnableUser } from "#/lib/apis/user/enable-user.api.ts";
 import { useRestoreUser } from "#/lib/apis/user/restore-user.api.ts";
+import { useUndoDeleteUser } from "#/lib/apis/user/undo-delete-user.api.ts";
 import { createDialogOpener } from "#/routes/_app/-factories/dialog-opener.factory.tsx";
 import { userTableConfig } from "#/routes/_app/-instances/user-table-config.instance.ts";
 import { requirePermission } from "#/routes/_app/-utils/require-permission.util.ts";
@@ -49,6 +50,7 @@ function UsersPage() {
   const { t } = useTranslation(["user", "common"]);
   const enable = useEnableUser();
   const restore = useRestoreUser();
+  const undoDelete = useUndoDeleteUser();
   const table = useTableSearch(userTableConfig);
   const actions = useTableActions({ query: table.query });
   const navigate = useNavigate();
@@ -74,7 +76,7 @@ function UsersPage() {
         void actions.open(DisableUserDialog, { user });
         break;
       case "delete":
-        void actions.open(DeleteUserDialog, { user });
+        void actions.open(DeleteUserDialog, { user, undoDelete: undoDelete.mutateAsync });
         break;
       case "enable":
         void actions.run(

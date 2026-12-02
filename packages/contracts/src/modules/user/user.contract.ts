@@ -7,6 +7,7 @@ import { TENON_ERRORS } from "@tenon/exceptions";
 import { USER_POLICIES } from "./constants/user-policies.constants.ts";
 import { userSearchConfig } from "./factories/user-search.factory.ts";
 import { createUserInputSchema } from "./schemas/create-user.schema.ts";
+import { deleteUserOutputSchema, undoDeleteUserInputSchema } from "./schemas/delete-user.schema.ts";
 import {
   resetUserPasswordInputSchema,
   resetUserPasswordOutputSchema,
@@ -71,6 +72,18 @@ export const userContract = {
     .meta(access(USER_POLICIES.delete))
     .errors(USER_TARGET_ERRORS)
     .input(userTargetSchema)
+    .output(deleteUserOutputSchema),
+  undoDelete: base
+    .meta(access(USER_POLICIES.undoDelete))
+    .errors({
+      ...USER_TARGET_ERRORS,
+      ...EDIT_CONFLICT_ERRORS,
+      [TENON_ERRORS.ROLE_STATE_CONFLICT.code]: {
+        message: TENON_ERRORS.ROLE_STATE_CONFLICT.message,
+        data: rpcErrorDataSchema,
+      },
+    })
+    .input(undoDeleteUserInputSchema)
     .output(userTargetSchema),
   restore: base
     .meta(access(USER_POLICIES.restore))

@@ -2,13 +2,15 @@ import NiceModal from "@ebay/nice-modal-react";
 import { useEffect } from "react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, onTestFinished, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { cdp, page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover.tsx";
 import { Toaster, toast } from "#/components/ui/toast.tsx";
+import { TOAST_LONG_TIMEOUT, TOAST_TIMEOUT } from "#/lib/constants/toast.constants.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { message } from "#/lib/instances/message.instance.ts";
+import type { LocalizedText } from "@tenon/contracts/schemas";
 import { TenonCommunicationException } from "@tenon/exceptions";
 
 import { useTableActions } from "./use-table-actions.tsx";
@@ -269,7 +271,7 @@ it("unconfirmed and ordinary failures leave the row usable, use their toast life
   write.mockRejectedValueOnce(new Error("Local failure"));
   await fixture.actions().run("one", write, { success: "Saved" });
   expect(write).toHaveBeenCalledTimes(2);
-  expect(add).toHaveBeenLastCalledWith(expect.objectContaining({ timeout: 8000 }));
+  expect(add).toHaveBeenLastCalledWith(expect.objectContaining({ timeout: TOAST_LONG_TIMEOUT }));
   await expect.element(trigger).toBeEnabled();
 });
 
@@ -345,3 +347,228 @@ it.each(["success", "failure"] as const)(
     expect(actions.store.getState()).toStrictEqual({ flashRowId: undefined, busyRowId: undefined });
   },
 );
+
+// The row as the list shows it again once an undo's invalidation has refetched it.
+const RESTORED: { query: Query; trigger: Trigger } = {
+  query: { data: { items: [{ id: "one" }] }, isSuccess: true, isPlaceholderData: false },
+  trigger: "original",
+};
+
+// The Undo toast shows in the bottom-right Toaster; the hook's other tests read only its calls.
+async function renderUndoToast(
+  write: (key: string) => Promise<void>,
+  name: string | LocalizedText = "One",
+) {
+  // Hovering a toast pauses its timer, so the pointer starts off the page.
+  await cdp().send("Input.dispatchMouseEvent", { type: "mouseMoved", x: -1, y: -1 });
+  const fixture = await mountActions();
+  await render(
+    <I18nextProvider i18n={i18n}>
+      <Toaster />
+    </I18nextProvider>,
+  );
+  // The delete took its row out of the list and acknowledges it with one flash, which ends
+  // before the undo, so a later flash belongs to the undo.
+  await fixture.update({
+    query: { data: { items: [] }, isSuccess: true, isPlaceholderData: false },
+    trigger: "none",
+  });
+  fixture.actions().onAcknowledged({
+    rowId: "one",
+    message: "Deleted One",
+    undo: { write, success: "Restored One", name },
+  });
+  const flashRowId = () => fixture.actions().store.getState().flashRowId;
+  await expect.poll(flashRowId).toBe("one");
+  await expect.poll(flashRowId).toBeUndefined();
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  await expect.element(undo).toBeVisible();
+  const toastElement = undo.element().closest<HTMLElement>('[data-slot="toast"]');
+  if (!toastElement) {
+    throw new Error("Expected an Undo toast");
+  }
+  // The bar's duration is the timeout Base UI timed; no bar means no timer.
+  const countdown = () =>
+    toastElement
+      .querySelector<HTMLElement>('[data-slot="toast-countdown"]')
+      ?.style.getPropertyValue("--toast-timeout");
+  const barPlayState = () =>
+    toastElement.querySelector('[data-slot="toast-countdown"]')?.getAnimations()[0]?.playState;
+  return { fixture, undo, toastElement, countdown, barPlayState };
+}
+
+it("offers Undo bottom-right instead of the message, runs it once while busy, then confirms and flashes the row", async () => {
+  const success = vi.spyOn(message, "success");
+  const pending = Promise.withResolvers<void>();
+  const write = vi.fn<(key: string) => Promise<void>>(() => pending.promise);
+  onTestFinished(() => pending.resolve());
+  const { fixture, undo, toastElement, countdown } = await renderUndoToast(write);
+  expect(success).not.toHaveBeenCalled();
+  expect(toastElement.textContent).toContain("Deleted One");
+  expect(countdown()).toBe(`${TOAST_LONG_TIMEOUT}ms`);
+  await userEvent.click(undo);
+  await expect.element(undo).toHaveAttribute("aria-busy", "true");
+  expect(countdown()).toBeUndefined();
+  await userEvent.click(undo, { force: true });
+  await userEvent.hover(document.body);
+  expect(write).toHaveBeenCalledOnce();
+  expect(write.mock.calls[0]?.[0]).toMatch(/^[0-9a-f-]{36}$/);
+  await fixture.update(RESTORED);
+  pending.resolve();
+  await expect.element(page.getByText("Restored One", { exact: true })).toBeVisible();
+  expect(undo.query()).toBeNull();
+  expect(countdown()).toBe(`${TOAST_TIMEOUT}ms`);
+  expect(success).not.toHaveBeenCalled();
+  await expect.poll(() => fixture.actions().store.getState().flashRowId).toBe("one");
+  await expect.element(trigger).toHaveFocus();
+});
+
+it("retries an unconfirmed undo with its key and ends a rejection in the same toast without a button", async () => {
+  const write = vi
+    .fn<(key: string) => Promise<void>>()
+    .mockRejectedValueOnce(new TenonCommunicationException("network"))
+    .mockRejectedValueOnce(new Error("Local failure"));
+  const { fixture, undo, toastElement, countdown } = await renderUndoToast(write);
+  await userEvent.click(undo);
+  const retry = page.getByRole("button", { name: "Try again", exact: true });
+  await expect.element(retry).toBeVisible();
+  expect(toastElement.dataset.tone).toBe("error");
+  expect(countdown()).toBeUndefined();
+  // The title names the action and the record above the reason (D-914).
+  await expect
+    .element(page.getByText("Couldn't confirm undo of One", { exact: true }))
+    .toBeVisible();
+  await userEvent.click(retry);
+  await expect.element(page.getByText("Couldn't undo One", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("Something went wrong. Please try again.")).toBeVisible();
+  expect(write).toHaveBeenCalledTimes(2);
+  expect(write.mock.calls[1]?.[0]).toBe(write.mock.calls[0]?.[0]);
+  expect(toastElement.isConnected).toBe(true);
+  expect(retry.query()).toBeNull();
+  expect(countdown()).toBe(`${TOAST_LONG_TIMEOUT}ms`);
+  // A rejected undo leaves no flash waiting for the row.
+  await fixture.update(RESTORED);
+  await new Promise(requestAnimationFrame);
+  await new Promise(requestAnimationFrame);
+  expect(fixture.actions().store.getState().flashRowId).toBeUndefined();
+});
+
+it("names a locale map in a failed undo's title in the active language while the toast stays open", async () => {
+  const write = vi
+    .fn<(key: string) => Promise<void>>()
+    .mockRejectedValueOnce(new Error("Local failure"));
+  const { undo } = await renderUndoToast(write, { en: "One", "zh-CN": "壹" });
+  await userEvent.click(undo);
+  await expect.element(page.getByText("Couldn't undo One", { exact: true })).toBeVisible();
+  onTestFinished(async () => {
+    await i18n.changeLanguage("en");
+  });
+  await i18n.changeLanguage("zh-CN");
+  await expect.element(page.getByText("无法撤销 壹", { exact: true })).toBeVisible();
+});
+
+it("replaces an unconfirmed undo's error when its retry succeeds", async () => {
+  const write = vi
+    .fn<(key: string) => Promise<void>>()
+    .mockRejectedValueOnce(new TenonCommunicationException("network"))
+    .mockResolvedValueOnce();
+  const { undo, toastElement } = await renderUndoToast(write);
+  await userEvent.click(undo);
+  await userEvent.click(page.getByRole("button", { name: "Try again", exact: true }));
+  await expect.element(page.getByText("Restored One", { exact: true })).toBeVisible();
+  expect(toastElement.dataset.tone).toBe("success");
+  expect(toastElement.textContent).toBe("Restored One");
+});
+
+it("closes the Undo toast with its list", async () => {
+  const { fixture, toastElement } = await renderUndoToast(vi.fn<(key: string) => Promise<void>>());
+  await fixture.screen.unmount();
+  await expect.poll(() => toastElement.isConnected).toBe(false);
+});
+
+// An answer removes the focused Undo button. Base UI must see focus leave the toast, or the toast
+// stays expanded with its bar paused while its timer runs on.
+async function undoByKeyboard() {
+  const pending = Promise.withResolvers<void>();
+  onTestFinished(() => pending.resolve());
+  const rendered = await renderUndoToast(() => pending.promise);
+  await userEvent.keyboard("{F6}");
+  await expect.poll(() => document.activeElement?.getAttribute("data-slot")).toBe("toast-viewport");
+  await userEvent.keyboard("{Tab}");
+  await expect.poll(() => document.activeElement).toBe(rendered.toastElement);
+  await userEvent.keyboard("{Tab}");
+  await expect.element(rendered.undo).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(rendered.undo).toHaveAttribute("aria-busy", "true");
+  return { ...rendered, pending };
+}
+
+it("collapses the toast and runs its bar after a keyboard Undo succeeds", async () => {
+  const { fixture, toastElement, barPlayState, pending } = await undoByKeyboard();
+  await fixture.update(RESTORED);
+  pending.resolve();
+  await expect.element(page.getByText("Restored One", { exact: true })).toBeVisible();
+  await expect.element(trigger).toHaveFocus();
+  await expect.poll(() => toastElement.hasAttribute("data-expanded")).toBe(false);
+  expect(barPlayState()).toBe("running");
+});
+
+it("collapses the toast and runs its bar after a keyboard Undo is rejected", async () => {
+  const { fixture, toastElement, barPlayState, pending } = await undoByKeyboard();
+  pending.reject(new Error("Local failure"));
+  await expect.element(page.getByText("Couldn't undo One", { exact: true })).toBeVisible();
+  await expect.element(fixture.screen.getByTestId("table")).toHaveFocus();
+  await expect.poll(() => toastElement.hasAttribute("data-expanded")).toBe(false);
+  expect(barPlayState()).toBe("running");
+});
+
+it("leaves focus in another toast when an Undo answers", async () => {
+  const pending = Promise.withResolvers<void>();
+  onTestFinished(() => pending.resolve());
+  const { fixture, undo } = await renderUndoToast(() => pending.promise);
+  await userEvent.click(undo);
+  await expect.element(undo).toHaveAttribute("aria-busy", "true");
+  const unrelated = toast.add({
+    title: "Unrelated notice",
+    timeout: 0,
+    actionProps: { children: "Open notice" },
+  });
+  onTestFinished(() => toast.close(unrelated));
+  const notice = page.getByRole("button", { name: "Open notice", exact: true });
+  await expect.element(notice).toBeVisible();
+  notice.element().focus();
+  await fixture.update(RESTORED);
+  pending.resolve();
+  await expect.element(page.getByText("Restored One", { exact: true })).toBeVisible();
+  // The answer commits, then the focus frame would run.
+  await new Promise(requestAnimationFrame);
+  await new Promise(requestAnimationFrame);
+  await expect.element(notice).toHaveFocus();
+});
+
+it("keeps the bar and the timer paused while the pointer stays on the toast after Undo", async () => {
+  const pending = Promise.withResolvers<void>();
+  onTestFinished(() => pending.resolve());
+  const { fixture, undo, toastElement, barPlayState } = await renderUndoToast(
+    () => pending.promise,
+  );
+  await userEvent.click(undo);
+  await expect.element(undo).toHaveAttribute("aria-busy", "true");
+  await fixture.update(RESTORED);
+  // Base UI times toasts with setTimeout; a fake clock shows whether that timer runs.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  pending.resolve();
+  // The answer commits, then the focus frame runs.
+  await new Promise(requestAnimationFrame);
+  await new Promise(requestAnimationFrame);
+  await vi.advanceTimersByTimeAsync(TOAST_TIMEOUT);
+  vi.useRealTimers();
+  await expect.element(page.getByText("Restored One", { exact: true })).toBeVisible();
+  await expect.element(trigger).toHaveFocus();
+  expect(toastElement).not.toHaveAttribute("data-ending-style");
+  expect(toastElement).toHaveAttribute("data-expanded");
+  expect(barPlayState()).toBe("paused");
+  await userEvent.unhover(toastElement);
+  await expect.poll(() => toastElement.hasAttribute("data-expanded")).toBe(false);
+  expect(barPlayState()).toBe("running");
+});

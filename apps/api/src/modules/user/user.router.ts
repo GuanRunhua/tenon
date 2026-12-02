@@ -5,6 +5,8 @@ import { listUsers } from "./services/user-list.service.ts";
 import {
   changeUserState,
   createUser,
+  deleteUser,
+  undoUserDeletion,
   resetUserPassword,
   updateUser,
   setUserRoles,
@@ -27,7 +29,10 @@ export const userRouter = {
     changeUserState(context.db, createAuditRequest(context), input.userId, "enable"),
   ),
   delete: os.user.delete.handler(({ context, input }) =>
-    changeUserState(context.db, createAuditRequest(context), input.userId, "delete"),
+    deleteUser(context.db, createAuditRequest(context), input.userId),
+  ),
+  undoDelete: os.user.undoDelete.handler(({ context, input }) =>
+    undoUserDeletion(context.db, createAuditRequest(context), input),
   ),
   restore: os.user.restore.handler(({ context, input }) =>
     changeUserState(context.db, createAuditRequest(context), input.userId, "restore"),

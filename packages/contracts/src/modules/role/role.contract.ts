@@ -8,6 +8,7 @@ import { ROLE_POLICIES } from "./constants/role-policies.constants.ts";
 import { roleSearchConfig } from "./factories/role-search.factory.ts";
 import { addRoleMembersInputSchema } from "./schemas/add-role-members.schema.ts";
 import { createRoleInputSchema } from "./schemas/create-role.schema.ts";
+import { deleteRoleOutputSchema, undoDeleteRoleInputSchema } from "./schemas/delete-role.schema.ts";
 import { removeRoleMemberInputSchema } from "./schemas/remove-role-member.schema.ts";
 import { roleTargetSchema } from "./schemas/role-target.schema.ts";
 import { updateRoleInputSchema } from "./schemas/update-role.schema.ts";
@@ -73,6 +74,11 @@ export const roleContract = {
     .meta(access(ROLE_POLICIES.delete))
     .errors({ ...ROLE_STATE_ERRORS, ...EDIT_CONFLICT_ERRORS })
     .input(roleTargetSchema)
+    .output(deleteRoleOutputSchema),
+  undoDelete: base
+    .meta(access(ROLE_POLICIES.undoDelete))
+    .errors({ ...MEMBER_ERRORS, ...EDIT_CONFLICT_ERRORS })
+    .input(undoDeleteRoleInputSchema)
     .output(roleTargetSchema),
   restore: base
     .meta(access(ROLE_POLICIES.restore))

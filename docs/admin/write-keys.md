@@ -12,6 +12,7 @@ Keep a key only after `isUnconfirmedWrite`: a communication outcome that cannot 
 | ConfirmDialog | Retains the key for an unconfirmed retry while open; closing retires it. |
 | Device confirmation | Retains the key for the selected target while open; another target or closing retires it. Its read-state eligibility guard still applies. |
 | `useTableActions().run` | Its non-expiring unconfirmed toast offers Retry with the same key and write callback. A new `run` starts a new action. The toast closes when its list unmounts, so no Retry outlives its table ([table action regressions](../../apps/admin/src/components/tenon/tenon-table/hooks/use-table-actions.browser.test.tsx)). |
+| Undo notification (`TableAcknowledgement.undo`) | Creates one key when it opens and keeps it across Try again after an unconfirmed undo; success or rejection ends the notification's action. It closes with its list. |
 
 One action may reuse a key across different procedures, as create → roles → welcome email does. A loop over different targets of the same procedure needs a key per target. Business callbacks rethrow unconfirmed failures to the managed boundary; they do not report key outcomes themselves. Preserve known ACKs and retry only unfinished stages.
 
@@ -32,4 +33,4 @@ Both unconfirmed rows, and locale or preference saves that lock until reload, sh
 
 ## Required tests
 
-- Preserve action-key regressions: one real hook proves header transport; managed forms keep an unchanged unconfirmed key and retire it on edits/reverts, rejection and success; a validation-blocked attempt sends nothing and retains the pending action key. ConfirmDialog and device confirmation cover retry, target and close lifetimes; table toast Retry uses the original key. Welcome email retries after `EMAIL_DELIVERY_FAILED` use a new key. Preference requests generate keys at queued dispatch; Profile preserves the caller's key through its queue.
+- Preserve action-key regressions: one real hook proves header transport; managed forms keep an unchanged unconfirmed key and retire it on edits/reverts, rejection and success; a validation-blocked attempt sends nothing and retains the pending action key. ConfirmDialog and device confirmation cover retry, target and close lifetimes; table toast Retry and the Undo notification's Try again use the original key. Welcome email retries after `EMAIL_DELIVERY_FAILED` use a new key. Preference requests generate keys at queued dispatch; Profile preserves the caller's key through its queue.

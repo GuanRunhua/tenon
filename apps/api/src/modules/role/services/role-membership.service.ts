@@ -123,6 +123,15 @@ export async function replaceUserRoles(db: DbExecutor, userId: string, roleIds: 
     to: selected.map((role) => role.key).sort(),
   };
 }
+// Undo names the roles a user deletion removed by their keys, which stay reserved after deletion.
+export async function findRoleIdsByKeys(db: DbExecutor, keys: readonly string[]) {
+  const selected = await db.select({ id: roles.id }).from(roles).where(inArray(roles.key, keys));
+  // A role that no longer exists rejects the whole undo rather than restoring the rest.
+  if (selected.length !== keys.length) {
+    throw new TenonNotFoundException(TENON_ERRORS.NOT_FOUND);
+  }
+  return selected.map((role) => role.id);
+}
 // Canonical UUID reads and DELETE RETURNING audit only memberships this transaction actually removes.
 export async function removeUserRoles(db: DbExecutor, userId: string) {
   const previous = (await loadUserRoles(db, [userId])).get(userId.toLowerCase()) ?? [];

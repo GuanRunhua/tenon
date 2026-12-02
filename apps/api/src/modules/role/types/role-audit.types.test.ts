@@ -14,6 +14,7 @@ it("limits role history to metadata, permission changes and actual member identi
   expectTypeOf<NonNullable<RoleAuditedOperationResult<RoleTarget>["details"]>>().toEqualTypeOf<{
     addedUserIds?: string[];
     removedUserIds?: string[];
+    undoneAuditId?: string;
   }>();
   expectTypeOf<NonNullable<RoleAuditOperationMetadata["failureDetails"]>>().toEqualTypeOf<{
     key: string;

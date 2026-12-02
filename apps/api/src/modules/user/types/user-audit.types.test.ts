@@ -37,6 +37,7 @@ it("keeps success and failure details separate and excludes credentials and unkn
     twoFactorCleared?: boolean;
     passkeysRemoved?: number;
     revokedSessionCount?: number;
+    undoneAuditId?: string;
   }>();
   expectTypeOf<FailureDetails>().toEqualTypeOf<{ email: string }>();
   expectTypeOf<Extract<keyof SuccessDetails, ForbiddenKeys | "email" | "changes">>().toBeNever();

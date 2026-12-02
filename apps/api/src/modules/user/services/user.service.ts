@@ -23,14 +23,19 @@ import type { SendEmail } from "#/infra/email/types/email.types.ts";
 import { createEmailIdempotencyKey } from "#/infra/email/utils/email-idempotency.util.ts";
 import { createEmailMessage } from "#/infra/email/utils/email-message.util.ts";
 import { IdempotentReplay } from "#/infra/idempotency/utils/idempotency-record.util.ts";
-import { runAuditedOperation } from "#/modules/audit-log/services/audit-log.service.ts";
+import {
+  findLatestSuccessAudit,
+  runAuditedOperation,
+} from "#/modules/audit-log/services/audit-log.service.ts";
 import type { AuditRequest } from "#/modules/audit-log/types/audit-log.types.ts";
 import { getEmailMessageOutcome } from "#/modules/email/services/email-message.service.ts";
 import {
+  findRoleIdsByKeys,
   incrementUserVersions,
   removeUserRoles,
   replaceUserRoles,
 } from "#/modules/role/services/role-membership.service.ts";
+import { userDeletionAuditSchema } from "#/modules/user/schemas/user-deletion-audit.schema.ts";
 import type {
   UserAuditChanges,
   UserAuditOperationMetadata,
@@ -40,7 +45,9 @@ import { getUserOperationRejection } from "@tenon/contracts";
 import type {
   SetUserRolesInput,
   CreateUserInput,
+  DeleteUserOutput,
   ResetUserPasswordInput,
+  UndoDeleteUserInput,
   UpdateUserInput,
   UserOperation,
   UserTarget,
@@ -210,7 +217,7 @@ export async function changeUserState(
   db: DbExecutor,
   request: AuditRequest,
   userId: string,
-  operation: "disable" | "enable" | "delete" | "restore",
+  operation: "disable" | "enable" | "restore",
 ) {
   return await runAuditedOperation(
     db,
@@ -222,28 +229,99 @@ export async function changeUserState(
     } satisfies UserAuditOperationMetadata,
     async (tx): Promise<UserAuditedOperationResult<UserTarget>> => {
       const target = await lockUser(tx, userId, request.actorId, operation);
-      const isDisablement = operation === "disable" || operation === "enable";
-      const isMarked = operation === "disable" || operation === "delete";
-      const timestamp = isMarked ? sql`now()` : null;
-      const state = isDisablement ? { disabledAt: timestamp } : { deletedAt: timestamp };
+      const isDisablement = operation !== "restore";
+      const state = isDisablement
+        ? { disabledAt: operation === "disable" ? sql`now()` : null }
+        : { deletedAt: null };
       // Use the stored ID: reset tokens match it as text, so the input's letter case must not reach them.
       await tx
         .update(users)
         .set({ ...state, version: sql`${users.version} + 1` })
         .where(eq(users.id, target.id));
-      if (operation === "disable" || operation === "delete") {
+      if (operation === "disable") {
         await revokeAccountAccess(tx, target.id);
       }
-      const removedRoles =
-        operation === "delete" ? await removeUserRoles(tx, target.id) : undefined;
       return {
         result: { userId: target.id },
         changes: isDisablement
-          ? { disabled: { from: target.disabledAt !== null, to: isMarked } }
-          : {
-              deleted: { from: target.deletedAt !== null, to: isMarked },
-              ...(removedRoles && removedRoles.from.length > 0 ? { roles: removedRoles } : {}),
-            },
+          ? { disabled: { from: target.disabledAt !== null, to: operation === "disable" } }
+          : { deleted: { from: target.deletedAt !== null, to: false } },
+      };
+    },
+  );
+}
+
+// Deletion revokes access and every role assignment, and returns the version it wrote: Undo sends
+// it back to prove that nothing changed since.
+export async function deleteUser(db: DbExecutor, request: AuditRequest, userId: string) {
+  return await runAuditedOperation(
+    db,
+    request,
+    {
+      action: "user.delete",
+      targetType: "user",
+      targetId: userId,
+    } satisfies UserAuditOperationMetadata,
+    async (tx): Promise<UserAuditedOperationResult<DeleteUserOutput>> => {
+      const target = await lockUser(tx, userId, request.actorId, "delete");
+      // Use the stored ID: reset tokens match it as text, so the input's letter case must not reach them.
+      await tx
+        .update(users)
+        .set({ deletedAt: sql`now()`, version: sql`${users.version} + 1` })
+        .where(eq(users.id, target.id));
+      await revokeAccountAccess(tx, target.id);
+      const removedRoles = await removeUserRoles(tx, target.id);
+      return {
+        result: { userId: target.id, version: target.version + 1 },
+        changes: {
+          deleted: { from: false, to: true },
+          ...(removedRoles.from.length > 0 ? { roles: removedRoles } : {}),
+        },
+      };
+    },
+  );
+}
+
+// Undo reverses the actor's own latest deletion of a user untouched since: the user returns with
+// the roles that deletion's audit recorded, or not at all. Sessions and reset links stay revoked.
+export async function undoUserDeletion(
+  db: DbExecutor,
+  request: AuditRequest,
+  input: UndoDeleteUserInput,
+) {
+  return await runAuditedOperation(
+    db,
+    request,
+    {
+      action: "user.undoDelete",
+      targetType: "user",
+      targetId: input.userId,
+    } satisfies UserAuditOperationMetadata,
+    async (tx): Promise<UserAuditedOperationResult<UserTarget>> => {
+      const target = await lockUser(tx, input.userId, request.actorId, "restore", input.version);
+      // Read under the user lock, so the record is the deletion that wrote the matched version.
+      const deletion = await findLatestSuccessAudit(tx, "user.delete", target.id);
+      // An actor reverses only grants they removed: delete-only administrators cannot assign roles.
+      if (deletion?.actorId !== request.actorId) {
+        throw new TenonForbiddenException(TENON_ERRORS.FORBIDDEN);
+      }
+      const keys = userDeletionAuditSchema.parse(deletion.details).changes.roles?.from ?? [];
+      const restoredRoles = await replaceUserRoles(
+        tx,
+        target.id,
+        await findRoleIdsByKeys(tx, keys),
+      );
+      await tx
+        .update(users)
+        .set({ deletedAt: null, version: sql`${users.version} + 1` })
+        .where(eq(users.id, target.id));
+      return {
+        result: { userId: target.id },
+        changes: {
+          deleted: { from: true, to: false },
+          ...(restoredRoles.to.length > 0 ? { roles: restoredRoles } : {}),
+        },
+        details: { undoneAuditId: deletion.id },
       };
     },
   );

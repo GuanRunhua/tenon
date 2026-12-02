@@ -49,6 +49,7 @@
       "enable": "启用用户",
       "delete": "删除用户",
       "restore": "恢复用户",
+      "undoDelete": "撤销删除用户",
       "resetPassword": "重设登录方式",
       "setRoles": "分配角色",
       "sendSetupEmail": "重发设置邮件",
@@ -72,6 +73,7 @@
       "update": "编辑角色",
       "delete": "删除角色",
       "restore": "恢复角色",
+      "undoDelete": "撤销删除角色",
       "addMembers": "添加成员",
       "removeMember": "移除成员"
     },

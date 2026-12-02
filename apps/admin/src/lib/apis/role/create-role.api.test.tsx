@@ -6,6 +6,7 @@ import { useDeleteUser } from "#/lib/apis/user/delete-user.api.ts";
 import { getUserListQueryOptions } from "#/lib/apis/user/get-user-list.api.ts";
 import { useSendUserWelcomeEmail } from "#/lib/apis/user/send-user-welcome-email.api.ts";
 import { useSetUserRoles } from "#/lib/apis/user/set-user-roles.api.ts";
+import { useUndoDeleteUser } from "#/lib/apis/user/undo-delete-user.api.ts";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { useAddRoleMembers } from "./add-role-members.api.ts";
@@ -14,6 +15,7 @@ import { useDeleteRole } from "./delete-role.api.ts";
 import { getRoleListQueryOptions } from "./get-role-list.api.ts";
 import { useRemoveRoleMember } from "./remove-role-member.api.ts";
 import { useRestoreRole } from "./restore-role.api.ts";
+import { useUndoDeleteRole } from "./undo-delete-role.api.ts";
 import { useUpdateRole } from "./update-role.api.ts";
 const ROLE_ID = "019a17e4-3c4b-7000-8000-000000000010";
 const USER_ID = "019a17e4-3c4b-7000-8000-000000000020";
@@ -40,7 +42,9 @@ function mount(cache: QueryClient) {
       removeMember = useRemoveRoleMember(),
       set = useSetUserRoles(),
       deleteUser = useDeleteUser(),
-      email = useSendUserWelcomeEmail();
+      email = useSendUserWelcomeEmail(),
+      undoRemove = useUndoDeleteRole(),
+      undoDeleteUser = useUndoDeleteUser();
     capture([
       () =>
         create.mutateAsync(
@@ -60,6 +64,8 @@ function mount(cache: QueryClient) {
         set.mutateAsync({ userId: USER_ID, roleIds: [ROLE_ID], version: 0 }, crypto.randomUUID()),
       () => deleteUser.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
       () => email.mutateAsync({ userId: USER_ID }, crypto.randomUUID()),
+      () => undoRemove.mutateAsync({ roleId: ROLE_ID, version: 1 }, crypto.randomUUID()),
+      () => undoDeleteUser.mutateAsync({ userId: USER_ID, version: 1 }, crypto.randomUUID()),
     ]);
     return null;
   }
@@ -78,7 +84,7 @@ afterEach(() => vi.restoreAllMocks());
 it("acknowledged relationship writes invalidate both private families; resend invalidates only Users", async () => {
   const cache = new QueryClient();
   const writes = mount(cache);
-  expect(writes).toHaveLength(9);
+  expect(writes).toHaveLength(11);
   const role = getRoleListQueryOptions({ q: "catalog" });
   const user = getUserListQueryOptions({ roles: ROLE_ID });
   const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
@@ -95,7 +101,7 @@ it("acknowledged relationship writes invalidate both private families; resend in
     );
     expect(cache.getQueryCache().find({ queryKey: user.queryKey })?.state.isInvalidated).toBe(true);
   }
-  expect(fetch).toHaveBeenCalledTimes(9);
+  expect(fetch).toHaveBeenCalledTimes(11);
   cache.clear();
 });
 it("every rejected write leaves both families fresh and performs exactly one request", async () => {
@@ -127,13 +133,13 @@ it("every rejected write leaves both families fresh and performs exactly one req
       false,
     );
   }
-  expect(fetch).toHaveBeenCalledTimes(9);
+  expect(fetch).toHaveBeenCalledTimes(11);
   cache.clear();
 });
 it("an edit conflict refreshes both families after role.update, role.delete and user.setRoles only", async () => {
   const cache = new QueryClient();
   const writes = mount(cache);
-  expect(writes).toHaveLength(9);
+  expect(writes).toHaveLength(11);
   const role = getRoleListQueryOptions({});
   const user = getUserListQueryOptions({});
   vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
