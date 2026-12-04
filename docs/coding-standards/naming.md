@@ -47,6 +47,7 @@
 ## React
 
 - Component files use kebab-case; components use PascalCase. Export one component per file, such as `date-picker.tsx` exporting `DatePicker`.
+- Name a business component and its props with the domain's terms, then add the suffix its neighbours use for the same kind of surface, so the first call site reads without opening the component: `open(AuditHistorySheet, { target })` lists one user's or role's audit records, beside `AuditLogSheet`, which shows one audit record. Replace words that fit any component, such as `Record`, `Item` or `Data`, with the domain term, and keep a qualifier only when it tells the component apart from a neighbour.
 - Hook files use `use-<name>.ts`; hook functions use `use<Name>`, such as `use-date-range.ts` exporting `useDateRange`.
 - A hook's name states what it provides, including any guarantee its implementation keeps: `useStableRowActionCallback` returns a row-action callback whose identity stays stable.
 

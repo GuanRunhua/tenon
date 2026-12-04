@@ -45,7 +45,7 @@ function countdown(title: string) {
 it("drains an untyped toast's brand bar over the default timeout, also under reduced motion", async () => {
   toast.add({ title: "Untyped notice" });
   await expect.element(page.getByText("Untyped notice", { exact: true })).toBeVisible();
-  // The project emulates reduced motion; the countdown measures time, so it still runs (D-913).
+  // The project emulates reduced motion; the countdown measures time, so it still runs.
   expect(countdown("Untyped notice")).toMatchObject({
     name: "toast-countdown",
     duration: TOAST_TIMEOUT,

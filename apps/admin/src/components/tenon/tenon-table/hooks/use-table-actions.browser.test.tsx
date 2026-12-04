@@ -434,7 +434,7 @@ it("retries an unconfirmed undo with its key and ends a rejection in the same to
   await expect.element(retry).toBeVisible();
   expect(toastElement.dataset.tone).toBe("error");
   expect(countdown()).toBeUndefined();
-  // The title names the action and the record above the reason (D-914).
+  // The title names the action and the record above the reason.
   await expect
     .element(page.getByText("Couldn't confirm undo of One", { exact: true }))
     .toBeVisible();

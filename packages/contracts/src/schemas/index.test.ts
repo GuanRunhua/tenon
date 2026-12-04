@@ -40,6 +40,8 @@ it("exports form schemas and constants without loading @orpc/contract", async ()
       "auditReferencesSchema",
       "auditTargetSchema",
       "auditTargetTypeSchema",
+      "getAuditTargetInputSchema",
+      "getAuditTargetOutputSchema",
       "addRoleMembersInputSchema",
       "createRoleInputSchema",
       "deleteRoleOutputSchema",

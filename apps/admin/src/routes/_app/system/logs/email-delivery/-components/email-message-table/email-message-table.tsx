@@ -13,11 +13,11 @@ import type {
 import { TenonValue } from "#/components/tenon/tenon-value/tenon-value.tsx";
 import { useStableRowActionCallback } from "#/routes/_app/-hooks/use-stable-row-action-callback.ts";
 import type { emailMessageTableConfig } from "#/routes/_app/-instances/email-message-table-config.instance.ts";
+import { DeletedMarker } from "#/routes/_app/system/-components/deleted-marker/deleted-marker.tsx";
 import {
   EMAIL_LOCALE_LABELS,
   EMAIL_TEMPLATE_OPTIONS,
 } from "#/routes/_app/system/-constants/email-options.constants.ts";
-import { DeletedMarker } from "#/routes/_app/system/logs/-components/deleted-marker/deleted-marker.tsx";
 import { EMAIL_MESSAGE_STATUS_OPTIONS } from "#/routes/_app/system/logs/email-delivery/-constants/email-message-options.constants.ts";
 import { emailMessageSearchConfig } from "@tenon/contracts";
 import type { EmailMessage } from "@tenon/contracts";
@@ -37,7 +37,7 @@ export function EmailMessageTable({ table, actions, onOpen }: EmailMessageTableP
     () =>
       COLUMN_HELPER.columns([
         // Declared widths and the 52px chevron stay within 1080px, so a 1440px screen shows every
-        // column (D-864); Recipient takes the leftover width, and Template keeps its longest badge.
+        // column; Recipient takes the leftover width, and Template keeps its longest badge.
         ...createTableColumns(emailMessageSearchConfig, {
           createdAt: { header: t("fields.createdAt") },
           recipient: {

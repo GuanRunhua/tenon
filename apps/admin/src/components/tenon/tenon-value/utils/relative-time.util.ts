@@ -15,7 +15,7 @@ function getRelativeFormatter(language: string) {
   return formatter;
 }
 
-// D-330: minutes and hours round down; beyond a day, calendar days in the browser zone decide the
+// Minutes and hours round down; beyond a day, calendar days in the browser zone decide the
 // wording, and from the cutoff the caller shows the date. Intl says "now", so "just now" is the caller's text.
 export function formatRelativeTime(
   value: Date,

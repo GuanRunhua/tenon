@@ -61,13 +61,7 @@ function AuditLogsPage() {
         actions={actions}
         onOpen={openLog}
         scope={
-          targetId && (
-            <TargetScope
-              targetId={targetId}
-              log={query.data?.items.find((log) => log.targetId === targetId)}
-              onCleared={() => actions.returnFocus()}
-            />
-          )
+          targetId && <TargetScope targetId={targetId} onCleared={() => actions.returnFocus()} />
         }
       />
       {selected && (

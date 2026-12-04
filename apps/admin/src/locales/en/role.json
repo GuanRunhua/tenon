@@ -23,7 +23,7 @@
     "restore": "Restore",
     "addMembers": "Add members",
     "removeMember": "Remove",
-    "auditLog": "Operation log"
+    "auditHistory": "Operation log"
   },
   "status": {
     "active": "Active",

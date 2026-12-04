@@ -34,7 +34,7 @@ it("ordinary full grants never authorize super-admin writes, while member reads 
         }
         // Active and deleted roles both end with their read-only operation log.
         if (grants.some((key) => key === "auditLog.read")) {
-          expected.push("auditLog");
+          expected.push("auditHistory");
         }
         expect(items).toStrictEqual(expected);
       }

@@ -12,29 +12,29 @@ import { isAuthorized } from "@tenon/contracts/permissions";
 import type { AuthorizationContext, defineAbilityFor } from "@tenon/contracts/permissions";
 import { AUDIT_LOG_POLICIES, ROLE_POLICIES, USER_POLICIES } from "@tenon/contracts/policies";
 import type { AccessPolicy } from "@tenon/contracts/policies";
-export type RoleOperation = "update" | "members" | "delete" | "restore" | "auditLog";
-// Member management reads the role's users through the user list; the operation log is read-only
-// navigation to the role's records.
+export type RoleOperation = "update" | "members" | "delete" | "restore" | "auditHistory";
+// Member management reads the role's users through the user list; the operation log is a read-only
+// drawer of the role's records.
 const ROLE_OPERATION_POLICIES = {
   update: ROLE_POLICIES.update,
   members: USER_POLICIES.list,
   delete: ROLE_POLICIES.delete,
   restore: ROLE_POLICIES.restore,
-  auditLog: AUDIT_LOG_POLICIES.list,
+  auditHistory: AUDIT_LOG_POLICIES.list,
 } as const satisfies Record<RoleOperation, AccessPolicy>;
 const ICONS = {
   update: RiEditLine,
   members: RiGroupLine,
   delete: RiDeleteBinLine,
   restore: RiArrowGoBackLine,
-  auditLog: RiFileHistoryLine,
+  auditHistory: RiFileHistoryLine,
 };
 const GROUPS = {
   update: "edit",
   members: "edit",
   delete: "remove",
   restore: "edit",
-  auditLog: "history",
+  auditHistory: "history",
 };
 // Full catalog grants still cannot replace the explicit super-administrator flag.
 export function getRoleMenuItems(
@@ -49,8 +49,8 @@ export function getRoleMenuItems(
   // Deleted roles keep their history, so the separated operation log closes both menus.
   const operations: readonly RoleOperation[] =
     role.status === "deleted"
-      ? ["restore", "auditLog"]
-      : ["update", "members", "delete", "auditLog"];
+      ? ["restore", "auditHistory"]
+      : ["update", "members", "delete", "auditHistory"];
   return operations
     .filter((operation) =>
       isAuthorized({ ability, isSuperAdmin }, ROLE_OPERATION_POLICIES[operation].authorization),

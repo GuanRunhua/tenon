@@ -10,7 +10,7 @@ const ROW_SELECTOR = [
   '[data-sidebar="menu-sub-button"]:not(:disabled, [aria-disabled="true"])',
 ].join(", ");
 
-// One hover fill that glides between a menu's rows for a mouse pointer (D-734). It is the last child
+// One hover fill that glides between a menu's rows for a mouse pointer. It is the last child
 // of a positioned, isolated nav and stacks beneath everything else there, the current-item marker
 // and the names included. It fades in where the pointer enters and out where it leaves, and out when
 // the sidebar collapses or expands, since the rows move under it then.

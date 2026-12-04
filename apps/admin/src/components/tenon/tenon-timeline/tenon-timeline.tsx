@@ -130,7 +130,15 @@ export function TenonTimeline({
               >
                 {item.label && <span className="sr-only">{item.label}</span>}
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                  <div className="min-w-0 font-medium wrap-anywhere">{item.title}</div>
+                  {/* A title without a time fills the row, so it can lay out its own trailing parts. */}
+                  <div
+                    className={cn(
+                      "min-w-0 font-medium wrap-anywhere",
+                      item.time === undefined && "grow",
+                    )}
+                  >
+                    {item.title}
+                  </div>
                   {item.time !== undefined && (
                     <span className={cn("text-xs", hasColumn && "hidden @max-[26rem]:inline")}>
                       <TenonValue value={item.time} valueType={RELATIVE_TIME} />

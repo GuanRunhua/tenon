@@ -68,7 +68,7 @@ it("requires an edit version only for the three edit forms and the two undos", (
   }
 });
 
-it("covers all forty operations with valid module policies and only two setup exceptions", () => {
+it("covers all forty-one operations with valid module policies and only two setup exceptions", () => {
   const policyModules: Record<string, Record<string, AccessPolicy>> = {
     account: ACCOUNT_POLICIES,
     user: USER_POLICIES,
@@ -96,7 +96,7 @@ it("covers all forty operations with valid module policies and only two setup ex
       }
     }
   }
-  expect(operationCount).toBe(40);
+  expect(operationCount).toBe(41);
   expect(publicOperations).toStrictEqual(["account.signInOptions"]);
   expect(setupOperations).toStrictEqual(["account.me", "account.completePasswordSetup"]);
 });

@@ -7,12 +7,12 @@ import { TenonTimeline } from "#/components/tenon/tenon-timeline/tenon-timeline.
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
 import { getShortReferenceLabel } from "#/lib/utils/reference-label.util.ts";
-import { DeletedMarker } from "#/routes/_app/system/logs/-components/deleted-marker/deleted-marker.tsx";
 import {
   AUDIT_ACTION_OPTIONS,
   AUDIT_OUTCOME_OPTIONS,
   AUDIT_TARGET_TYPE_OPTIONS,
-} from "#/routes/_app/system/logs/audit/-constants/audit-log-options.constants.ts";
+} from "#/routes/_app/-constants/audit-log-options.constants.ts";
+import { DeletedMarker } from "#/routes/_app/system/-components/deleted-marker/deleted-marker.tsx";
 import type { AuditLog, AuditTargetType } from "@tenon/contracts";
 
 type AuditFlowProps = { log: AuditLog };

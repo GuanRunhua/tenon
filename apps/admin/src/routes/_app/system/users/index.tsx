@@ -1,5 +1,5 @@
 import { RiUserLine, RiUserAddLine } from "@remixicon/react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { Trans, useTranslation } from "react-i18next";
 
 import { Can } from "#/components/layout/can/can.tsx";
@@ -13,6 +13,7 @@ import { useUndoDeleteUser } from "#/lib/apis/user/undo-delete-user.api.ts";
 import { createDialogOpener } from "#/routes/_app/-factories/dialog-opener.factory.tsx";
 import { userTableConfig } from "#/routes/_app/-instances/user-table-config.instance.ts";
 import { requirePermission } from "#/routes/_app/-utils/require-permission.util.ts";
+import { AuditHistorySheet } from "#/routes/_app/system/-components/audit-history-sheet/audit-history-sheet.tsx";
 import type { User } from "@tenon/contracts";
 import { PERMISSION } from "@tenon/contracts/permissions";
 import { USER_POLICIES } from "@tenon/contracts/policies";
@@ -39,7 +40,7 @@ export const Route = createFileRoute("/_app/system/users/")({
   beforeLoad: ({ context }) => requirePermission(context, PERMISSION.USER.READ),
   staticData: {
     title: "navigation.users",
-    ns: ["user", "role"],
+    ns: ["user", "role", "audit-log"],
     nav: { icon: RiUserLine, group: "system", order: 0, permission: PERMISSION.USER.READ },
   },
   component: UsersPage,
@@ -53,8 +54,7 @@ function UsersPage() {
   const undoDelete = useUndoDeleteUser();
   const table = useTableSearch(userTableConfig);
   const actions = useTableActions({ query: table.query });
-  const navigate = useNavigate();
-  // Permission-filtered menu items select the corresponding dialog, immediate mutation or page.
+  // Permission-filtered menu items select the corresponding dialog, immediate mutation or drawer.
   function selectAction(operation: UserMenuOperation, user: User) {
     switch (operation) {
       case "update":
@@ -96,10 +96,9 @@ function UsersPage() {
           },
         );
         break;
-      case "auditLog":
-        void navigate({
-          to: "/system/logs/audit",
-          search: { targetType: "user", targetId: user.id },
+      case "auditHistory":
+        void actions.open(AuditHistorySheet, {
+          target: { type: "user", id: user.id, name: user.name, email: user.email },
         });
         break;
     }

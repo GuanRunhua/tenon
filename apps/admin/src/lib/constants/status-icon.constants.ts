@@ -12,8 +12,8 @@ import type { RemixiconComponentType } from "@remixicon/react";
 
 import type { StatusRole } from "#/lib/theme/theme.constants.ts";
 
-// The one icon per status, in its filled and line forms, so a shape always means the same status
-// (D-818): a warning is a triangle and an error a crossed circle wherever they appear.
+// The one icon per status, in its filled and line forms, so a shape always means the same status:
+// a warning is a triangle and an error a crossed circle wherever they appear.
 export const STATUS_ICONS = {
   success: { filled: RiCheckboxCircleFill, line: RiCheckboxCircleLine },
   info: { filled: RiInformationFill, line: RiInformationLine },

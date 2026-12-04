@@ -312,7 +312,7 @@ it("starts dark titles and icons from the role's strong dark colour and turns er
   }
 });
 
-it("caps standard surfaces, turns warm hues toward yellow and keeps a brighter success (D-803)", () => {
+it("caps standard surfaces, turns warm hues toward yellow and keeps a brighter success", () => {
   const roles = deriveConfigColors(DEFAULT_TENON_CONFIG);
   for (const name of ["info", "warning", "error"] as const) {
     const [lightness, chroma = 1] = readOklch(roles[name].roleSlots.light.surface);

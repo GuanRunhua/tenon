@@ -33,7 +33,10 @@ export function clearAuditLogListCache(queryClient: QueryClient) {
   queryClient.removeQueries({ queryKey: orpcQuery.auditLog.list.key() });
 }
 
-// The shared observer keeps the native signal; cursor responses never seed a corrected address.
+// Reopening the history drawer must recheck for new writes even if its cached page is still fresh.
 export function useGetAuditLogList(input: Input) {
-  return usePaginatedQuery(getAuditLogListQueryOptions, input);
+  return usePaginatedQuery(
+    (request: Input) => ({ ...getAuditLogListQueryOptions(request), refetchOnMount: "always" }),
+    input,
+  );
 }

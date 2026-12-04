@@ -1,4 +1,4 @@
-/* AppSidebar's collapse motion (D-734). Unlayered: the group-label rule overrides the generated
+/* AppSidebar's collapse motion. Unlayered: the group-label rule overrides the generated
    primitive's transition utilities, and the rail fold must follow `.tenon-disclosure-motion` in
    overlay-motion.css, which the entry imports first. */
 

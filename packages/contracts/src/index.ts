@@ -156,6 +156,14 @@ export type {
   AuditReferences,
   AuditLog,
 } from "./modules/audit-log/schemas/audit-log.schema.ts";
+export {
+  getAuditTargetInputSchema,
+  getAuditTargetOutputSchema,
+} from "./modules/audit-log/schemas/get-audit-target.schema.ts";
+export type {
+  GetAuditTargetInput,
+  GetAuditTargetOutput,
+} from "./modules/audit-log/schemas/get-audit-target.schema.ts";
 export { auditLogContract } from "./modules/audit-log/audit-log.contract.ts";
 export { auditLogSearchConfig } from "./modules/audit-log/factories/audit-log-search.factory.ts";
 export type {

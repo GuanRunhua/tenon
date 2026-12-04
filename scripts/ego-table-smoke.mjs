@@ -412,7 +412,7 @@ async function runSmoke() {
     await page.mouse.move(0, 0, { label: "leave inactive header" });
     await page.keyboard.press("Tab");
     await page.focus(SORT);
-    // Keyboard focus adds the key line below the action label (D-880); hover above does not.
+    // Keyboard focus adds the key line below the action label; hover above does not.
     await page.waitForFunction(
       ({ selector, tip }) => {
         const label = document.querySelector(selector)?.getAttribute("aria-label");

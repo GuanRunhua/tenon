@@ -15,11 +15,11 @@ import {
   SheetDescription,
   SheetTitle,
 } from "#/components/ui/sheet.tsx";
+import { DeletedMarker } from "#/routes/_app/system/-components/deleted-marker/deleted-marker.tsx";
 import {
   EMAIL_LOCALE_LABELS,
   EMAIL_TEMPLATE_OPTIONS,
 } from "#/routes/_app/system/-constants/email-options.constants.ts";
-import { DeletedMarker } from "#/routes/_app/system/logs/-components/deleted-marker/deleted-marker.tsx";
 import {
   EMAIL_FAILURE_KIND_OPTIONS,
   EMAIL_MESSAGE_STATUS_OPTIONS,

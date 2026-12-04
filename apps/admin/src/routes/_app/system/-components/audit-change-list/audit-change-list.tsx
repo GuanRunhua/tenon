@@ -12,11 +12,12 @@ import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
+import { DeletedMarker } from "#/routes/_app/system/-components/deleted-marker/deleted-marker.tsx";
+import { AUDIT_FIELDS } from "#/routes/_app/system/-constants/audit-fields.constants.ts";
 import { EMAIL_LOCALE_LABELS } from "#/routes/_app/system/-constants/email-options.constants.ts";
-import { DeletedMarker } from "#/routes/_app/system/logs/-components/deleted-marker/deleted-marker.tsx";
-import { diffJson } from "#/routes/_app/system/logs/audit/-utils/json-diff.util.ts";
-import type { JsonDiffEntry } from "#/routes/_app/system/logs/audit/-utils/json-diff.util.ts";
-import type { AuditLog, AuditTargetType } from "@tenon/contracts";
+import { diffJson } from "#/routes/_app/system/-utils/json-diff.util.ts";
+import type { JsonDiffEntry } from "#/routes/_app/system/-utils/json-diff.util.ts";
+import type { AuditLog } from "@tenon/contracts";
 import { PERMISSIONS } from "@tenon/contracts/permissions";
 
 type FieldKind = "text" | "boolean" | "permissions" | "roles";
@@ -25,29 +26,6 @@ type KnownField = { kind: FieldKind; label: ParseKeys<"audit-log"> };
 type ListKind = "permissions" | "roles" | "values";
 // A listed item and what the change did to it; a creation's items carry no change.
 type ListedItem = { item: string; change: "added" | "removed" | null };
-
-// Fields current writers record, in reading order. Records are immutable, so anything else, such
-// as a historical field name, still renders under its raw name with its JSON value: a scalar
-// inline, a structure as its changed paths with the full values one disclosure away.
-const KNOWN_FIELDS = {
-  user: {
-    name: { kind: "text", label: "fields.user.name" },
-    email: { kind: "text", label: "fields.user.email" },
-    passwordSetupRequired: { kind: "boolean", label: "fields.user.passwordSetupRequired" },
-    disabled: { kind: "boolean", label: "fields.user.disabled" },
-    deleted: { kind: "boolean", label: "fields.user.deleted" },
-    roles: { kind: "roles", label: "fields.user.roles" },
-  },
-  role: {
-    key: { kind: "text", label: "fields.role.key" },
-    "name.en": { kind: "text", label: "fields.role.name.en" },
-    "name.zh-CN": { kind: "text", label: "fields.role.name.zh-CN" },
-    permissions: { kind: "permissions", label: "fields.role.permissions" },
-    deleted: { kind: "boolean", label: "fields.role.deleted" },
-  },
-  // A test send changes no field; its recipient and language are extras.
-  email: {},
-} as const satisfies Record<AuditTargetType, Record<string, KnownField>>;
 
 type AuditChangeListProps = { log: AuditLog };
 
@@ -91,7 +69,9 @@ function compareLists(from: readonly string[], to: readonly string[]) {
 export function AuditChangeList({ log }: AuditChangeListProps) {
   const { t } = useTranslation(["audit-log", "common"]);
   const localize = useLocalizedText();
-  const fields: Readonly<Record<string, KnownField>> = KNOWN_FIELDS[log.targetType];
+  // A field outside AUDIT_FIELDS renders under its raw name with its JSON value: a scalar inline, a
+  // structure as its changed paths with the full values one disclosure away.
+  const fields: Readonly<Record<string, KnownField>> = AUDIT_FIELDS[log.targetType];
   const order = Object.keys(fields);
   // Known fields follow their declared order; unknown fields keep their recorded order after them.
   function rank(name: string) {

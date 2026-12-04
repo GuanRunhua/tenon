@@ -61,7 +61,7 @@ it("covers all 16384 state, sign-in, grant, protected-target and actor combinati
                   });
               // The read-only log entry closes every row's menu, protected and deleted rows included.
               const expected: string[] = grants.includes("auditLog.read")
-                ? [...operations, "auditLog"]
+                ? [...operations, "auditHistory"]
                 : operations;
               expect(
                 getUserMenuItems(

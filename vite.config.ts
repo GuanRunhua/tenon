@@ -136,7 +136,7 @@ export default defineConfig({
                 ...ADMIN_RESTRICTED_IMPORTS,
                 {
                   regex: "^#/routes/",
-                  message: "Kit components never import routes (D-420).",
+                  message: "Kit components never import routes.",
                 },
               ],
             },

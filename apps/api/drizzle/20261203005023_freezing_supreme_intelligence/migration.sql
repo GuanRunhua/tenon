@@ -1,0 +1,1 @@
+CREATE INDEX "audit_logs_details_idx" ON "audit_logs" USING gin ("details" jsonb_path_ops);

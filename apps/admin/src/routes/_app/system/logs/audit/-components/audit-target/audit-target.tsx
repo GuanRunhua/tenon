@@ -2,8 +2,8 @@ import { useTranslation } from "react-i18next";
 
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { getShortReferenceLabel } from "#/lib/utils/reference-label.util.ts";
-import { DeletedMarker } from "#/routes/_app/system/logs/-components/deleted-marker/deleted-marker.tsx";
-import { AUDIT_TARGET_TYPE_OPTIONS } from "#/routes/_app/system/logs/audit/-constants/audit-log-options.constants.ts";
+import { AUDIT_TARGET_TYPE_OPTIONS } from "#/routes/_app/-constants/audit-log-options.constants.ts";
+import { DeletedMarker } from "#/routes/_app/system/-components/deleted-marker/deleted-marker.tsx";
 import type { AuditLog } from "@tenon/contracts";
 
 type AuditTargetProps = { log: Pick<AuditLog, "targetType" | "targetId" | "target" | "details"> };

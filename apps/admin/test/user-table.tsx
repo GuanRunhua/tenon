@@ -18,9 +18,11 @@ import { defineTableConfig } from "#/components/tenon/tenon-table/factories/tabl
 import type { TableSearchController } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
 import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
+import { DialogProvider } from "#/routes/_app/-components/dialog-provider/dialog-provider.tsx";
 import { UserTable } from "#/routes/_app/system/users/-components/user-table/user-table.tsx";
 import { Route } from "#/routes/_app/system/users/index.tsx";
 import { userSearchConfig } from "@tenon/contracts";
+import type { auditLogSearchConfig } from "@tenon/contracts";
 import { defineAbilityFor } from "@tenon/contracts/permissions";
 import type { Permission } from "@tenon/contracts/permissions";
 
@@ -170,12 +172,33 @@ export const LOG_ROWS: z.output<typeof userSearchConfig.offsetOutput> = {
   pagination: { ...PAGE.pagination, total: 3 },
 };
 
-// The real Users page beside a stand-in log route that records the address it was opened with.
+const EMPTY_HISTORY: z.output<typeof auditLogSearchConfig.cursorOutput> = {
+  items: [],
+  pagination: {
+    pageSize: 50,
+    hasNextPage: false,
+    hasPreviousPage: false,
+    startCursor: null,
+    endCursor: null,
+  },
+};
+
+// The real Users page in the application's dialog provider. A user's history reads as empty;
+// `historyReads` collects the IDs it was read for.
 export async function renderUsersPage(permissions: readonly Permission[]) {
-  vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ json: LOG_ROWS }));
+  const historyReads: string[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    if (String(input instanceof Request ? input.url : input).endsWith("/auditLog/list")) {
+      historyReads.push(
+        JSON.parse(typeof init?.body === "string" ? init.body : "null").json.targetId,
+      );
+      return Response.json({ json: EMPTY_HISTORY });
+    }
+    return Response.json({ json: LOG_ROWS });
+  });
   await page.viewport(1800, 1000);
   const i18n = createI18n();
-  await i18n.loadNamespaces(["user", "role"]);
+  await i18n.loadNamespaces(["user", "role", "audit-log"]);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   cache = queryClient;
   const UsersPage = Route.options.component;
@@ -190,7 +213,11 @@ export async function renderUsersPage(permissions: readonly Permission[]) {
       me: { id: OWNER, isSuperAdmin: false },
       ability: defineAbilityFor(permissions),
     }),
-    component: Outlet,
+    component: () => (
+      <DialogProvider>
+        <Outlet />
+      </DialogProvider>
+    ),
   });
   const users = createRoute({
     getParentRoute: () => app,
@@ -198,13 +225,8 @@ export async function renderUsersPage(permissions: readonly Permission[]) {
     validateSearch: Route.options.validateSearch,
     component: UsersPage,
   });
-  const auditLogs = createRoute({
-    getParentRoute: () => app,
-    path: "system/logs/audit",
-    component: () => <p>Operation log page</p>,
-  });
   const router = createRouter({
-    routeTree: rootRoute.addChildren([app.addChildren([users, auditLogs])]),
+    routeTree: rootRoute.addChildren([app.addChildren([users])]),
     history: createMemoryHistory({ initialEntries: ["/system/users"] }),
   });
   await router.load();
@@ -216,5 +238,5 @@ export async function renderUsersPage(permissions: readonly Permission[]) {
     </QueryClientProvider>,
   );
   await expect.element(page.getByText("Protected Person", { exact: true })).toBeVisible();
-  return { screen, container: screen.container, router };
+  return { screen, container: screen.container, router, historyReads };
 }

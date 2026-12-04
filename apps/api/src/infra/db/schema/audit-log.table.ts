@@ -55,5 +55,7 @@ export const auditLogs = pgTable(
       table.occurredAt.desc().nullsFirst(),
     ),
     index("audit_logs_actor_id_idx").on(table.actorId),
+    // Containment (`@>`) on member IDs and role keys, for membership records seen from the other side.
+    index("audit_logs_details_idx").using("gin", table.details.op("jsonb_path_ops")),
   ],
 );

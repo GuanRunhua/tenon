@@ -190,7 +190,7 @@ export const COLORS = {
   panel: "var(--tn-panel)",
   "guest-panel": "var(--tn-guest-panel)",
   "guest-panel-foreground": "var(--tn-guest-panel-foreground)",
-  // The sidebar's gliding hover, one step lighter than the current item's accent fill (D-734).
+  // The sidebar's gliding hover, one step lighter than the current item's accent fill.
   "sidebar-hover": "color-mix(in oklch, var(--sidebar-accent) 50%, var(--sidebar))",
 } as const;
 // Inline registrations, so each element resolves its own --loading-delay. Each `value` starts with

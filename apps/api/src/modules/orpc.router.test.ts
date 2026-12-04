@@ -59,7 +59,7 @@ it("keeps every policy and appends one replay middleware after each leaf's schem
     "undoDelete",
     "update",
   ]);
-  expect(Object.keys(orpcRouter.auditLog)).toStrictEqual(["list"]);
+  expect(Object.keys(orpcRouter.auditLog)).toStrictEqual(["list", "getTarget"]);
   expect(Object.keys(orpcRouter.email).sort()).toStrictEqual([
     "getTemplate",
     "getTemplateContent",
@@ -73,7 +73,7 @@ it("keeps every policy and appends one replay middleware after each leaf's schem
   const implemented: unknown[] = Object.values(orpcRouter).flatMap((module) =>
     Object.values(module),
   );
-  expect(implemented).toHaveLength(40);
+  expect(implemented).toHaveLength(41);
   for (const procedure of implemented) {
     if (!(procedure instanceof ImplementedProcedure)) {
       throw new Error("Expected an implemented procedure");
@@ -116,6 +116,7 @@ it("keeps every policy and appends one replay middleware after each leaf's schem
     "account.updateLocale",
     "account.updatePreferences",
     "account.updateProfile",
+    "auditLog.getTarget",
     "auditLog.list",
     "email.getTemplate",
     "email.getTemplateContent",

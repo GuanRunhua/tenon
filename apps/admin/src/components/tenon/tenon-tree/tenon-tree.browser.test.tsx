@@ -307,7 +307,7 @@ describe("checkboxes", () => {
     await userEvent.click(row("East China"));
     await expect.element(row("East China")).toHaveAttribute("aria-expanded", "false");
     expect(change).toHaveBeenCalledTimes(calls);
-    // No screen-reader extras on items (D-394).
+    // No screen-reader extras on items.
     const items = page.getByRole("treeitem").elements();
     expect(items).toHaveLength(3);
     expect(items.some((element) => element.hasAttribute("aria-checked"))).toBe(false);

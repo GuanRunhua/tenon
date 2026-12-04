@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 
 import { clearAuditLogListCache } from "#/lib/apis/audit-log/get-audit-log-list.api.ts";
+import { clearAuditTargetCache } from "#/lib/apis/audit-log/get-audit-target.api.ts";
 import { clearEmailMessageListCache } from "#/lib/apis/email/get-email-message-list.api.ts";
 import { clearEmailTemplateContentCache } from "#/lib/apis/email/get-email-template-content.api.ts";
 import { clearEmailTemplateListCache } from "#/lib/apis/email/get-email-template-list.api.ts";
@@ -73,6 +74,7 @@ export function removeCachedAccount(queryClient: QueryClient) {
   clearUserListCache(queryClient);
   clearRoleListCache(queryClient);
   clearAuditLogListCache(queryClient);
+  clearAuditTargetCache(queryClient);
   clearEmailMessageListCache(queryClient);
   clearEmailTemplateListCache(queryClient);
   clearEmailTemplateCache(queryClient);

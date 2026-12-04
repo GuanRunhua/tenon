@@ -131,6 +131,26 @@
     "close": "关闭详情",
     "eventInformation": "事件信息"
   },
+  "history": {
+    "title": "操作日志 · {{name}}",
+    "close": "关闭操作日志",
+    "today": "今天",
+    "yesterday": "昨天",
+    "joinedRoles_one": "加入角色「{{names}}」",
+    "joinedRoles_other": "加入角色「{{names}}」",
+    "leftRoles_one": "移出角色「{{names}}」",
+    "leftRoles_other": "移出角色「{{names}}」",
+    "addedMembers_one": "新增成员 {{names}}",
+    "addedMembers_other": "新增成员 {{names}}",
+    "removedMembers_one": "移除成员 {{names}}",
+    "removedMembers_other": "移除成员 {{names}}",
+    "addedMemberCount": "新增 {{count}} 位成员",
+    "removedMemberCount": "移除 {{count}} 位成员",
+    "changedFields": "改动：{{fields}}",
+    "notWritten": "未写入：{{reason}}",
+    "capped": "仅显示最近 {{limit}} 条",
+    "viewAll": "在操作日志页查看全部（含登录记录）"
+  },
   "groups": {
     "security": "登录与安全",
     "user": "用户管理",

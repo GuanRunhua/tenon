@@ -43,8 +43,8 @@ const RULE_HINTS = {
   2: "is a raw colour; use a token, or add an ALLOW_LIST entry with its reason",
   3: "builds a status colour from opacity; use the role's surface, border or selected slot, or add an ALLOW_LIST entry with its reason",
 };
-const INVALID_RING = "Invalid-state ring copying the shadcn inputs' aria-invalid ring (D-820).";
-const THUMBNAIL = "Settings thumbnail: a translucent brand sketch, not a status colour (D-820).";
+const INVALID_RING = "Invalid-state ring copying the shadcn inputs' aria-invalid ring.";
+const THUMBNAIL = "Settings thumbnail: a translucent brand sketch, not a status colour.";
 // Audited exceptions: `file` is relative to apps/admin/src and `match` is the exact text found;
 // `*` allows every match of that rule in a file whose colours all form one drawing or palette. An
 // entry that matches nothing fails the check, so the list stays exact.
@@ -186,7 +186,7 @@ const ALLOW_LIST = [
       "color-mix(in srgb, var(--tn-brand-solid) 26%, white)",
       "color-mix(in srgb, var(--tn-brand-solid) 24%, white)",
     ],
-    "The theme toggle drawing tints its light track and back cloud with the brand (D-820).",
+    "The theme toggle drawing tints its light track and back cloud with the brand.",
   ],
 ].flatMap(([rule, file, matches, reason]) =>
   matches.map((match) => ({ rule, file, match, reason })),

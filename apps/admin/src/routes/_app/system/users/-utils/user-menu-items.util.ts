@@ -30,11 +30,11 @@ const USER_OPERATION_POLICIES = {
   sendWelcomeEmail: USER_POLICIES.sendWelcomeEmail,
   revokeSessions: USER_POLICIES.revokeSessions,
 } as const satisfies Record<UserOperation, AccessPolicy>;
-// Reading a user's records is navigation, not a user operation: no target rule limits it, so every
+// Reading a user's records is not a user operation: no target rule limits it, so every
 // row, including deleted and protected users, offers it to readers of the log.
 const USER_MENU_POLICIES = {
   ...USER_OPERATION_POLICIES,
-  auditLog: AUDIT_LOG_POLICIES.list,
+  auditHistory: AUDIT_LOG_POLICIES.list,
 } as const satisfies Record<UserMenuOperation, AccessPolicy>;
 const ICONS = {
   update: RiEditLine,
@@ -45,7 +45,7 @@ const ICONS = {
   restore: RiArrowGoBackLine,
   setRoles: RiShieldUserLine,
   sendWelcomeEmail: RiMailSendLine,
-  auditLog: RiFileHistoryLine,
+  auditHistory: RiFileHistoryLine,
   revokeSessions: RiLogoutBoxRLine,
 };
 const GROUPS = {
@@ -57,7 +57,7 @@ const GROUPS = {
   restore: "remove",
   setRoles: "edit",
   sendWelcomeEmail: "edit",
-  auditLog: "history",
+  auditHistory: "history",
   revokeSessions: "state",
 };
 const MENU_ORDER = [
@@ -70,14 +70,14 @@ const MENU_ORDER = [
   "enable",
   "delete",
   "restore",
-  "auditLog",
+  "auditHistory",
 ] as const;
 
 export type UserMenuOperation = (typeof MENU_ORDER)[number];
 
 // Contract operations follow the shared target rules; the Admin-only log entry has none.
 function isAllowedForTarget(operation: UserMenuOperation, allowed: readonly UserOperation[]) {
-  return operation === "auditLog" || allowed.includes(operation);
+  return operation === "auditHistory" || allowed.includes(operation);
 }
 
 // The shared target rules limit operations; procedure grants further limit their visibility.

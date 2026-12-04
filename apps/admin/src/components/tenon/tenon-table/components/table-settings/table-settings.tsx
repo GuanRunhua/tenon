@@ -42,12 +42,12 @@ type TableSettingsProps = {
   showPins: boolean;
   // A phone opens the list in a bottom sheet from its Columns button instead of a popover at the gear.
   sheet: boolean;
-  // The D-521 column lock closes the list and disables its button.
+  // The column lock closes the list and disables its button.
   disabled: boolean;
   triggerClassName: string;
 };
 
-// Every change writes at once; a closed or closing popover is inert and writes nothing (D-521).
+// Every change writes at once; a closed or closing popover is inert and writes nothing.
 export function TableSettings({
   labels,
   settings,

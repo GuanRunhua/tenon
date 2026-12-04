@@ -23,7 +23,7 @@
     "restore": "恢复",
     "addMembers": "添加成员",
     "removeMember": "移除",
-    "auditLog": "操作日志"
+    "auditHistory": "操作日志"
   },
   "status": {
     "active": "正常",

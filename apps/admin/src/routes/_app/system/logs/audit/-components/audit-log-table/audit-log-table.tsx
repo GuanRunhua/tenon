@@ -17,15 +17,15 @@ import type {
 } from "#/components/tenon/tenon-table/tenon-table.tsx";
 import { TenonValue } from "#/components/tenon/tenon-value/tenon-value.tsx";
 import { getErrorCodeMessageKey } from "#/lib/utils/error-message.util.ts";
-import { useStableRowActionCallback } from "#/routes/_app/-hooks/use-stable-row-action-callback.ts";
-import type { auditLogTableConfig } from "#/routes/_app/-instances/audit-log-table-config.instance.ts";
-import { DeletedMarker } from "#/routes/_app/system/logs/-components/deleted-marker/deleted-marker.tsx";
-import { AuditTarget } from "#/routes/_app/system/logs/audit/-components/audit-target/audit-target.tsx";
 import {
   AUDIT_ACTION_OPTIONS,
   AUDIT_OUTCOME_OPTIONS,
   AUDIT_TARGET_TYPE_OPTIONS,
-} from "#/routes/_app/system/logs/audit/-constants/audit-log-options.constants.ts";
+} from "#/routes/_app/-constants/audit-log-options.constants.ts";
+import { useStableRowActionCallback } from "#/routes/_app/-hooks/use-stable-row-action-callback.ts";
+import type { auditLogTableConfig } from "#/routes/_app/-instances/audit-log-table-config.instance.ts";
+import { DeletedMarker } from "#/routes/_app/system/-components/deleted-marker/deleted-marker.tsx";
+import { AuditTarget } from "#/routes/_app/system/logs/audit/-components/audit-target/audit-target.tsx";
 import {
   createActorSource,
   createAnonymousActorSource,
@@ -80,7 +80,7 @@ export function AuditLogTable({ table, actions, scope, onOpen }: AuditLogTablePr
     () =>
       COLUMN_HELPER.columns([
         // Declared widths and the 52px chevron stay within 1080px, so a 1440px screen shows every
-        // column (D-864); Target, the widest, takes the leftover width.
+        // column; Target, the widest, takes the leftover width.
         ...createTableColumns(auditLogSearchConfig, {
           occurredAt: { header: t("fields.occurredAt") },
           actorId: {

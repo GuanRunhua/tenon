@@ -80,6 +80,23 @@ it("shows a relative time with the full time on hover in the default layout", as
   await expect.element(first).toHaveAttribute("title", expect.stringMatching(/2026/));
 });
 
+it("lets a title without a time fill the row and keeps a timed title to its text", async () => {
+  await render(
+    <Events
+      items={[
+        { key: "timed", title: "Timed", time: "2026-10-21T10:28:00Z" },
+        { key: "untimed", title: <span className="block w-full">Untimed</span> },
+      ]}
+    />,
+  );
+  const timed = page.getByText("Timed", { exact: true });
+  await expect.element(timed).toBeVisible();
+  const untimed = page.getByText("Untimed", { exact: true }).element();
+  const body = untimed.closest("li")?.lastElementChild?.getBoundingClientRect();
+  expect(untimed.getBoundingClientRect().width).toBe(body?.width);
+  expect(timed.element().getBoundingClientRect().width).toBeLessThan(body?.width ?? 0);
+});
+
 it("speaks an item's label before its title without drawing it", async () => {
   await render(
     <Events

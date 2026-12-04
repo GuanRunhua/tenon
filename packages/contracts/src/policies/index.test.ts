@@ -28,6 +28,7 @@ it("exports module policies and permissions without loading a transport runtime"
   });
   expect(policies.AUDIT_LOG_POLICIES).toStrictEqual({
     list: { authorization: permissions.PERMISSION.AUDIT_LOG.READ },
+    getTarget: { authorization: permissions.PERMISSION.AUDIT_LOG.READ },
   });
   expect(policies.EMAIL_POLICIES).toStrictEqual({
     listMessages: { authorization: permissions.PERMISSION.EMAIL.READ },

@@ -3,24 +3,22 @@ import { useRouter } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "#/components/ui/button.tsx";
+import { useGetAuditTarget } from "#/lib/apis/audit-log/get-audit-target.api.ts";
 import { getShortReferenceLabel } from "#/lib/utils/reference-label.util.ts";
 import { AuditTarget } from "#/routes/_app/system/logs/audit/-components/audit-target/audit-target.tsx";
-import type { AuditLog } from "@tenon/contracts";
 
 // Cursor anchors belong to the scoped result set, so leaving the scope restarts at the newest page.
 const CLEARED_KEYS = new Set(["targetId", "after", "before"]);
 
-type TargetScopeProps = {
-  targetId: string;
-  // Any listed record of this target; without one the condition shows the ID's short form.
-  log: AuditLog | undefined;
-  onCleared: () => void;
-};
+type TargetScopeProps = { targetId: string; onCleared: () => void };
 
 // The one-object condition a Users or Roles row action opens; clearing keeps every other search choice.
-export function TargetScope({ targetId, log, onCleared }: TargetScopeProps) {
+// The name is read by ID, since a filter can leave only records stored on the other side of a
+// membership; show the short ID until the name resolves.
+export function TargetScope({ targetId, onCleared }: TargetScopeProps) {
   const { t } = useTranslation(["audit-log"]);
   const router = useRouter();
+  const { data: target } = useGetAuditTarget({ targetId });
   async function clear() {
     const { search } = router.parseLocation(router.history.location);
     await router.navigate({
@@ -37,8 +35,8 @@ export function TargetScope({ targetId, log, onCleared }: TargetScopeProps) {
     <span className="flex min-h-8 max-w-full min-w-0 items-center gap-1.5 rounded-lg border bg-muted/40 pr-0.5 pl-2.5 text-sm">
       <span className="shrink-0 text-muted-foreground">{t("audit-log:scope.target")}</span>
       <span className="flex max-w-64 min-w-0">
-        {log ? (
-          <AuditTarget log={log} />
+        {target ? (
+          <AuditTarget log={{ targetType: target.type, targetId, target, details: {} }} />
         ) : (
           <span className="truncate font-mono text-xs" title={targetId}>
             {getShortReferenceLabel(targetId)}

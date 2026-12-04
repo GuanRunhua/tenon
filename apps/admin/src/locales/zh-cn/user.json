@@ -39,7 +39,7 @@
     "forUser": "{{name}} 的操作",
     "setRoles": "分配角色",
     "sendWelcomeEmail": "重发欢迎邮件",
-    "auditLog": "操作日志",
+    "auditHistory": "操作日志",
     "revokeSessions": "登出所有设备"
   },
   "dialog": {

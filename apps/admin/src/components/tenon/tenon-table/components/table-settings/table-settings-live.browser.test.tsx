@@ -112,7 +112,7 @@ it("reorders and persists a pointer drag past 4px without a pick-up, and a cance
   await expect.element(grip).toHaveFocus();
 });
 
-it("writes nothing from a drag that the D-521 lock outlives", async () => {
+it("writes nothing from a drag that the column lock outlives", async () => {
   const fixture = await mountSettings();
   const start = centre(button("Reorder Name"));
   const email = document.querySelector('[data-column-id="email"]')?.getBoundingClientRect();

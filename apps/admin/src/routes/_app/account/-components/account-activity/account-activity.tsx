@@ -16,11 +16,11 @@ import {
   useGetSecurityActivity,
 } from "#/lib/apis/account/get-security-activity.api.ts";
 import { getErrorCodeMessageKey } from "#/lib/utils/error-message.util.ts";
-import { describeUserAgent } from "#/routes/_app/-utils/user-agent.util.ts";
 import {
   AUDIT_ACTION_OPTIONS,
   AUDIT_OUTCOME_OPTIONS,
-} from "#/routes/_app/system/logs/audit/-constants/audit-log-options.constants.ts";
+} from "#/routes/_app/-constants/audit-log-options.constants.ts";
+import { describeUserAgent } from "#/routes/_app/-utils/user-agent.util.ts";
 
 // Only this body scrolls; accumulated pages and failed reads leave its offset intact.
 export function AccountActivity() {

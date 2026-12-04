@@ -1,5 +1,5 @@
 import { RiShieldUserLine, RiAddLine } from "@remixicon/react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { Can } from "#/components/layout/can/can.tsx";
@@ -12,6 +12,7 @@ import { useUndoDeleteRole } from "#/lib/apis/role/undo-delete-role.api.ts";
 import { createDialogOpener } from "#/routes/_app/-factories/dialog-opener.factory.tsx";
 import { roleTableConfig } from "#/routes/_app/-instances/role-table-config.instance.ts";
 import { requirePermission } from "#/routes/_app/-utils/require-permission.util.ts";
+import { AuditHistorySheet } from "#/routes/_app/system/-components/audit-history-sheet/audit-history-sheet.tsx";
 import type { Role } from "@tenon/contracts";
 import { PERMISSION } from "@tenon/contracts/permissions";
 import { ROLE_POLICIES } from "@tenon/contracts/policies";
@@ -30,7 +31,7 @@ export const Route = createFileRoute("/_app/system/roles/")({
   beforeLoad: ({ context }) => requirePermission(context, PERMISSION.ROLE.READ),
   staticData: {
     title: "navigation.roles",
-    ns: ["role", "user"],
+    ns: ["role", "user", "audit-log"],
     nav: { icon: RiShieldUserLine, group: "system", order: 1, permission: PERMISSION.ROLE.READ },
   },
   component: RolesPage,
@@ -42,7 +43,6 @@ function RolesPage() {
   const actions = useTableActions({ query: table.query });
   const restore = useRestoreRole();
   const undoDelete = useUndoDeleteRole();
-  const navigate = useNavigate();
   function viewDeleted(keyword: string, roleId: string) {
     actions.onAcknowledged({ rowId: roleId, flashWhenVisible: true });
     void table.replaceSearch({ status: "deleted", q: keyword });
@@ -68,10 +68,9 @@ function RolesPage() {
           },
         );
         break;
-      case "auditLog":
-        void navigate({
-          to: "/system/logs/audit",
-          search: { targetType: "role", targetId: role.id },
+      case "auditHistory":
+        void actions.open(AuditHistorySheet, {
+          target: { type: "role", id: role.id, name: role.name, key: role.key },
         });
         break;
     }

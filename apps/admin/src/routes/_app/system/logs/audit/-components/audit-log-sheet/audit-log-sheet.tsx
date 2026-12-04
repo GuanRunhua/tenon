@@ -17,11 +17,11 @@ import { getErrorCodeMessageKey } from "#/lib/utils/error-message.util.ts";
 import {
   AUDIT_ACTION_OPTIONS,
   AUDIT_OUTCOME_OPTIONS,
-} from "#/routes/_app/system/logs/audit/-constants/audit-log-options.constants.ts";
+} from "#/routes/_app/-constants/audit-log-options.constants.ts";
+import { AuditChangeList } from "#/routes/_app/system/-components/audit-change-list/audit-change-list.tsx";
 import type { AuditLog } from "@tenon/contracts";
 import { AUDIT_ACTION_GROUPS } from "@tenon/contracts";
 
-import { AuditChangeList } from "./components/audit-change-list/audit-change-list.tsx";
 import { AuditFlow } from "./components/audit-flow/audit-flow.tsx";
 import { EventInformation } from "./components/event-information/event-information.tsx";
 import { TechnicalDetails } from "./components/technical-details/technical-details.tsx";

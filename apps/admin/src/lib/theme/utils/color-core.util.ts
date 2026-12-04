@@ -325,7 +325,7 @@ export function deriveColorCore(hex: string, options: ColorOptions = {}) {
             mix: 0.2,
             borderMix: 0.5,
           };
-    // Success keeps a brighter, more saturated standard step than the shared cap (D-803).
+    // Success keeps a brighter, more saturated standard step than the shared cap.
     const standard =
       options.statusRole === "success"
         ? { ...standardLevel, light: 0.972, chroma: 0.34, cap: 0.034, mix: 0.19 }

@@ -9,7 +9,7 @@ import { cn } from "cn";
 // button a 44px hit area without growing it; `relative` positions that area, and a caller's
 // `absolute` or `static` replaces it. A disabled button fades to 50% by `data-disabled`, focusable
 // or native, and drops its hover and press through `interactive`; a busy one sits at 80% with the
-// progress cursor and keeps pointer events (D-905, D-906).
+// progress cursor and keeps pointer events.
 const buttonVariants = cva(
   "group/button touch-target relative inline-flex min-h-(--button-min-height,auto) min-w-(--button-min-width,auto) shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:not-aria-busy:pointer-events-none disabled:not-aria-busy:opacity-50 aria-busy:cursor-progress aria-busy:opacity-80 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 aria-invalid:focus-visible:ring-destructive/50 data-form-action:[--button-height:var(--form-control-box-height)] data-form-action:[--button-min-height:var(--form-control-min-height)] dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 dark:aria-invalid:focus-visible:ring-destructive/50 data-disabled:not-aria-busy:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {

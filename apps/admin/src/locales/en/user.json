@@ -39,7 +39,7 @@
     "forUser": "Actions for {{name}}",
     "setRoles": "Assign roles",
     "sendWelcomeEmail": "Resend welcome email",
-    "auditLog": "Operation log",
+    "auditHistory": "Operation log",
     "revokeSessions": "Sign out all devices"
   },
   "dialog": {

@@ -19,7 +19,12 @@ import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { buildNavigation } from "#/lib/utils/navigation.util.ts";
 import { getRouter } from "#/router.tsx";
 import { Route } from "#/routes/_app/system/logs/audit/index.tsx";
-import type { AuditLog, auditLogSearchConfig, userSearchConfig } from "@tenon/contracts";
+import type {
+  AuditLog,
+  auditLogSearchConfig,
+  AuditTarget,
+  userSearchConfig,
+} from "@tenon/contracts";
 import { defineAbilityFor } from "@tenon/contracts/permissions";
 import type { Permission } from "@tenon/contracts/permissions";
 import { USER_STATUSES } from "@tenon/contracts/schemas";
@@ -133,16 +138,22 @@ async function renderPage({
   search = {},
   permissions = ["auditLog.read", "user.read"],
   items = PAGE.items,
+  target = null,
 }: {
   search?: Record<string, unknown>;
   permissions?: readonly Permission[];
   items?: readonly AuditLog[];
+  // What the target condition's own read answers.
+  target?: AuditTarget | null | Promise<AuditTarget | null>;
 } = {}) {
   const requests: { path: string; input: Record<string, unknown> }[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url, options) => {
     const path = requestPath(url);
     const input = JSON.parse(typeof options?.body === "string" ? options.body : "null").json;
     requests.push({ path, input });
+    if (path.endsWith("/auditLog/getTarget")) {
+      return Response.json({ json: await target });
+    }
     return Response.json({
       json: path.endsWith("/user/list") ? USER_PAGE : { ...PAGE, items },
     });
@@ -356,11 +367,12 @@ it("opens the record Sheet from a row click and returns focus to the row's chevr
 it("clears the target condition with its cursor position and keeps every other search choice", async () => {
   const { router, requests } = await renderPage({
     search: { targetId: ADA, after: "end-0", q: "gra", action: "user.disable", targetType: "user" },
+    target: DISABLE.target,
   });
   const listInputs = () =>
     requests.filter(({ path }) => path.endsWith("/auditLog/list")).map(({ input }) => input);
   expect(listInputs()[0]).toMatchObject({ targetId: ADA, after: "end-0", q: "gra" });
-  expect(targetChipText()).toBe("Target:User·AdaDeleted");
+  await expect.poll(targetChipText).toBe("Target:User·AdaDeleted");
   await userEvent.click(clearTarget);
   await expect
     .poll(() => ({ ...router.state.location.search }))
@@ -372,9 +384,8 @@ it("clears the target condition with its cursor position and keeps every other s
   await expect.element(page.getByRole("group", { name: "Operation log" })).toHaveFocus();
 });
 
-it("names an unresolved target as missing and an unlisted target condition by a short ID", async () => {
+it("names an unresolved target as missing and an unresolved target condition by a short ID", async () => {
   const missing = "019a17e4-3c4b-7000-8000-0000deadbeef";
-  const unlisted = "019a17e4-3c4b-7000-8000-0000feedface";
   const unresolved: AuditLog = {
     ...ROLE_UPDATE,
     id: "019a17e4-3c4b-7000-8000-000000000024",
@@ -382,19 +393,29 @@ it("names an unresolved target as missing and an unlisted target condition by a 
     target: null,
   };
 
-  const listed = await renderPage({
-    search: { targetId: missing },
-    items: [...PAGE.items, unresolved],
-  });
+  await renderPage({ search: { targetId: missing }, items: [...PAGE.items, unresolved] });
   const row = findRow("Edit role").nth(1);
   expect(cellTexts(row)).toContain("Role no longer exists·…deadbeef");
   await expect.element(row.getByTitle(missing)).toHaveTextContent("…deadbeef");
-  expect(targetChipText()).toBe("Target:Role no longer exists·…deadbeef");
-  await listed.unmount();
+  await expect.poll(targetChipText).toBe("Target:…deadbeef");
+});
 
-  await renderPage({ search: { targetId: unlisted }, items: [...PAGE.items, unresolved] });
-  expect(targetChipText()).toBe("Target:…feedface");
-  await expect.element(page.getByTitle(unlisted)).toHaveTextContent("…feedface");
+// A role's scope can contain only user records that changed its members; none names the role as its target.
+it("shows the scoped ID until its own name arrives, even without a matching row", async () => {
+  const { promise, resolve } = Promise.withResolvers<AuditTarget | null>();
+  const { requests } = await renderPage({
+    search: { targetId: ROLE },
+    items: [DISABLE],
+    target: promise,
+  });
+  const shortId = page.getByTitle(ROLE);
+  await expect.element(shortId).toBeVisible();
+  await expect.element(shortId).toHaveTextContent("…0000d0d4");
+  resolve(ROLE_UPDATE.target);
+  await expect.poll(targetChipText).toBe("Target:Role·Editors");
+  expect(requests.filter(({ path }) => path.endsWith("/auditLog/getTarget"))).toStrictEqual([
+    { path: expect.any(String), input: { targetId: ROLE } },
+  ]);
 });
 
 it("names a test email's recipient as its target", async () => {

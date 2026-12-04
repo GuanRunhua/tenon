@@ -100,7 +100,7 @@ export function cleanupTools() {
 }
 
 // Real route/account/query ownership covers tools without passing ambient state through production props.
-// TableView is TenonTable's renderer; `locked` is its D-521 column-preference lock.
+// TableView is TenonTable's renderer; `locked` is its column-preference lock.
 export async function renderTools({
   memory = false,
   toolbar,

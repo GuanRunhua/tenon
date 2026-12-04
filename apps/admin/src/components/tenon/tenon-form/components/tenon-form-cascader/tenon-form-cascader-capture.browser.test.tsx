@@ -107,7 +107,7 @@ it("explicit Clear corrects the complete capture-updated field in one UI write",
 });
 
 // In Chromium the capture write commits before Clear's handler runs, and an empty value removes
-// Clear, so the handler's own empty-value guard is never reached (D-675). This checks what users get.
+// Clear, so the handler's own empty-value guard is never reached. This checks what users get.
 it.each([null, undefined, []])(
   "a capture that empties the field to %s before Clear lands adds no selection write",
   async (value) => {

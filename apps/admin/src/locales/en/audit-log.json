@@ -131,6 +131,26 @@
     "close": "Close details",
     "eventInformation": "Event information"
   },
+  "history": {
+    "title": "Operation log · {{name}}",
+    "close": "Close operation log",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "joinedRoles_one": "Added to role “{{names}}”",
+    "joinedRoles_other": "Added to roles “{{names}}”",
+    "leftRoles_one": "Removed from role “{{names}}”",
+    "leftRoles_other": "Removed from roles “{{names}}”",
+    "addedMembers_one": "Added member {{names}}",
+    "addedMembers_other": "Added members {{names}}",
+    "removedMembers_one": "Removed member {{names}}",
+    "removedMembers_other": "Removed members {{names}}",
+    "addedMemberCount": "Added {{count}} members",
+    "removedMemberCount": "Removed {{count}} members",
+    "changedFields": "Changed: {{fields}}",
+    "notWritten": "Not saved: {{reason}}",
+    "capped": "Showing the latest {{limit}} only",
+    "viewAll": "See the full operation log, with sign-ins"
+  },
   "groups": {
     "security": "Sign-in & security",
     "user": "User management",

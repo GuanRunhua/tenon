@@ -96,7 +96,7 @@ it("uses one enum map for translated labels and hidden icons, showing an unknown
     "destructive",
     "secondary",
   ]);
-  // A coloured option without its own icon shows its tone's (D-810); icons stay out of the
+  // A coloured option without its own icon shows its tone's; icons stay out of the
   // accessibility tree, which no locator reaches.
   expect(
     all.map((badge) => badge.querySelectorAll('svg[aria-hidden="true"]').length),
@@ -264,7 +264,7 @@ it("reads booleans as yes/no unless true/false options declare enum badges", asy
   expect(done?.textContent).toBe("Done");
   expect(cancel?.textContent).toBe("Cancel");
   expect(done?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-  // A coloured option without its own icon shows its tone's (D-810).
+  // A coloured option without its own icon shows its tone's.
   expect(cancel?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   await i18n.changeLanguage("zh-CN");
   await expect

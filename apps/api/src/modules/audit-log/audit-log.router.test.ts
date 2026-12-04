@@ -171,7 +171,10 @@ function getIds(page: { items: { id: string }[] }) {
   return page.items.map((item) => item.id);
 }
 
-const OPERATIONS = ["list"] as const;
+const OPERATIONS = {
+  list: { pagination: "cursor" },
+  getTarget: { targetId: crypto.randomUUID() },
+} as const;
 it("admits only audit-log readers and super administrators, without recording reads", async () => {
   const cases = [
     [undefined, "UNAUTHORIZED", 10001, 401],
@@ -180,12 +183,12 @@ it("admits only audit-log readers and super administrators, without recording re
     [actors.disabled.cookie, "ACCOUNT_DISABLED", 11001, 403],
     [actors.deleted.cookie, "UNAUTHORIZED", 10001, 401],
   ] as const;
-  expect([...OPERATIONS].sort()).toStrictEqual(Object.keys(orpcContract.auditLog).sort());
-  expect(OPERATIONS).toHaveLength(1);
+  expect(Object.keys(OPERATIONS).sort()).toStrictEqual(Object.keys(orpcContract.auditLog).sort());
+  expect(Object.keys(OPERATIONS)).toHaveLength(2);
   expect(cases).toHaveLength(5);
   for (const [cookie, code, codeNumber, status] of cases) {
-    for (const operation of OPERATIONS) {
-      const { response, requestId } = await raw(operation, { pagination: "cursor" }, cookie ?? "");
+    for (const [operation, input] of Object.entries(OPERATIONS)) {
+      const { response, requestId } = await raw(operation, input, cookie ?? "");
       expect(response.status).toBe(status);
       expect(await response.json()).toMatchObject({
         json: { code, data: { tenon: { code, codeNumber } } },
@@ -194,17 +197,38 @@ it("admits only audit-log readers and super administrators, without recording re
     }
   }
   for (const cookie of [actors.reader.cookie, actors.admin.cookie]) {
-    const { response, requestId } = await raw(
-      "list",
-      { pagination: "cursor", pageSize: 1 },
-      cookie,
-    );
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
+    const listed = await raw("list", { pagination: "cursor", pageSize: 1 }, cookie);
+    expect(listed.response.status).toBe(200);
+    expect(await listed.response.json()).toMatchObject({
       json: { items: expect.any(Array), pagination: { pageSize: 1 } },
     });
-    expect(await audit(requestId)).toStrictEqual([]);
+    const target = await raw("getTarget", OPERATIONS.getTarget, cookie);
+    expect(target.response.status).toBe(200);
+    expect(await target.response.json()).toMatchObject({ json: null });
+    for (const { requestId } of [listed, target]) {
+      expect(await audit(requestId)).toStrictEqual([]);
+    }
   }
+});
+
+// A filter can leave only records stored on the other side, so the scope's name never comes from them.
+it("reads the scoped user or role by ID, deleted rows included, and null for any other ID", async () => {
+  const user = await seedUser({ name: "Scoped member", deletedAt: new Date() });
+  const role = await seedRole({ name: { en: "Scoped role" } });
+  const { client } = rpc();
+  expect(await client.auditLog.getTarget({ targetId: user.id.toUpperCase() })).toStrictEqual({
+    type: "user",
+    name: "Scoped member",
+    email: user.email,
+    deleted: true,
+  });
+  expect(await client.auditLog.getTarget({ targetId: role.id })).toStrictEqual({
+    type: "role",
+    key: role.key,
+    name: { en: "Scoped role" },
+    deleted: false,
+  });
+  expect(await client.auditLog.getTarget({ targetId: crypto.randomUUID() })).toBeNull();
 });
 
 // Contracts tests own the other schema rejections; these two are the endpoint's own rules.
@@ -451,6 +475,107 @@ it("applies the target scope to rows and cursor existence in both directions", a
   const outsideScope = await list({ filter, targetId: crypto.randomUUID() });
   expect(outsideScope.items).toStrictEqual([]);
   expect(outsideScope.pagination).toMatchObject({ hasNextPage: false, hasPreviousPage: false });
+});
+
+// One-record pages walk the whole scope, proving rows and cursor existence share the wider scope.
+async function walkScope(input: ListInput) {
+  const ids: string[] = [];
+  let after: string | undefined;
+  do {
+    const page = await list({ ...input, pageSize: 1, after });
+    ids.push(...getIds(page));
+    after = page.pagination.hasNextPage ? (page.pagination.endCursor ?? "") : undefined;
+  } while (after !== undefined);
+  return ids;
+}
+
+it("extends a user's target scope to role-side membership records naming them", async () => {
+  const actor = await seedUser();
+  const member = await seedUser();
+  const other = await seedUser();
+  const role = await seedRole();
+  const records = await seedRecords(
+    [
+      { targetId: member.id },
+      {
+        action: "role.addMembers",
+        targetType: "role",
+        targetId: role.id,
+        details: { addedUserIds: [other.id, member.id] },
+      },
+      {
+        action: "role.removeMember",
+        targetType: "role",
+        targetId: role.id,
+        details: { removedUserIds: [member.id] },
+      },
+      {
+        action: "role.delete",
+        targetType: "role",
+        targetId: role.id,
+        details: { changes: { deleted: { from: false, to: true } }, removedUserIds: [member.id] },
+      },
+      {
+        action: "role.undoDelete",
+        targetType: "role",
+        targetId: role.id,
+        details: { changes: { deleted: { from: true, to: false } }, addedUserIds: [member.id] },
+      },
+      // Out of scope: another member, and a role record that does not change membership.
+      {
+        action: "role.addMembers",
+        targetType: "role",
+        targetId: role.id,
+        details: { addedUserIds: [other.id] },
+      },
+      {
+        action: "role.update",
+        targetType: "role",
+        targetId: role.id,
+        details: { changes: { permissions: { from: [], to: [] } } },
+      },
+      { targetId: other.id },
+    ].map((record) => ({ actorId: actor.id, ...record })),
+  );
+  const expected = getIds({ items: records.slice(0, 5) }).reverse();
+  const filter = byActors([actor.id]);
+  expect(getIds(await list({ filter, targetId: member.id, pageSize: 20 }))).toStrictEqual(expected);
+  expect(await walkScope({ filter, targetId: member.id })).toStrictEqual(expected);
+  expect(getIds(await list({ filter, targetId: other.id, pageSize: 20 }))).toStrictEqual(
+    [records[1]?.id, records[5]?.id, records[7]?.id].reverse(),
+  );
+});
+
+it("extends a role's target scope to user-side records that changed its assignment", async () => {
+  const actor = await seedUser();
+  const member = await seedUser();
+  const role = await seedRole();
+  const otherRole = await seedRole();
+  const assignment = (action: string, from: string[], to: string[]) => ({
+    action,
+    targetId: member.id,
+    details: { changes: { roles: { from, to } } },
+  });
+  const records = await seedRecords(
+    [
+      { action: "role.update", targetType: "role", targetId: role.id },
+      assignment("user.setRoles", [], [role.key]),
+      assignment("user.setRoles", [role.key, otherRole.key], [otherRole.key]),
+      assignment("user.delete", [role.key], []),
+      assignment("user.undoDelete", [], [role.key]),
+      // Out of scope: an assignment that kept the role, and assignments of another role only.
+      assignment("user.setRoles", [role.key], [role.key, otherRole.key]),
+      assignment("user.setRoles", [], [otherRole.key]),
+      { action: "role.update", targetType: "role", targetId: otherRole.id },
+    ].map((record) => ({ actorId: actor.id, ...record })),
+  );
+  const expected = getIds({ items: records.slice(0, 5) }).reverse();
+  const filter = byActors([actor.id]);
+  expect(getIds(await list({ filter, targetId: role.id, pageSize: 20 }))).toStrictEqual(expected);
+  expect(await walkScope({ filter, targetId: role.id })).toStrictEqual(expected);
+  expect(getIds(await list({ filter, targetId: otherRole.id, pageSize: 20 }))).toStrictEqual(
+    [records[5]?.id, records[6]?.id, records[7]?.id].reverse(),
+  );
 });
 
 it("resolves actors, targets and detail references to current names, including deleted rows", async () => {

@@ -499,7 +499,7 @@ function NavSubParentItem({ item, matchedIds, depth, index }: NavSubParentItemPr
 type StaggerStyle = CSSProperties & Record<`--${string}`, string>;
 
 // A submenu the user opens brings its rows in 33ms apart, closer past ten rows so a long list does
-// not wait (D-734).
+// not wait.
 function getStaggerStepStyle(rowCount: number) {
   const step = rowCount > 10 ? 33 * Math.sqrt(10 / rowCount) : 33;
   const style: StaggerStyle = { "--stagger-step": `${step}ms` };
@@ -514,7 +514,7 @@ function getStaggerIndexStyle(index: number) {
 
 // A parent starts open while the current page is inside it and opens again whenever navigation
 // moves into it; leaving never closes it, and nothing is remembered across reloads. Only the user's
-// toggle staggers the rows it opens (D-734): a load, a route-driven open or a return from the rail
+// toggle staggers the rows it opens: a load, a route-driven open or a return from the rail
 // shows them at once.
 function useParentDisclosure(hasCurrent: boolean, isRail = false) {
   const [isOpen, setIsOpen] = useState(hasCurrent);

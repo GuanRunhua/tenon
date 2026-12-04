@@ -14,6 +14,7 @@ import { render } from "vitest-browser-react";
 
 import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
+import { DialogProvider } from "#/routes/_app/-components/dialog-provider/dialog-provider.tsx";
 import { roleTableConfig } from "#/routes/_app/-instances/role-table-config.instance.ts";
 import type { RoleOperation } from "#/routes/_app/system/roles/-utils/role-menu-items.util.ts";
 import { Route } from "#/routes/_app/system/roles/index.tsx";
@@ -202,10 +203,29 @@ it("titles each phone card with the role's name rather than its key", async () =
   expect(page.getByRole("table").query()).toBeNull();
 });
 
-// The real Roles page beside a stand-in log route that records the address it was opened with.
+// The real Roles page in the application's dialog provider. A role's history reads as empty;
+// `historyReads` collects the IDs it was read for.
 async function renderRolesPage(permissions: readonly Permission[]) {
-  vi.spyOn(globalThis, "fetch").mockResolvedValue(
-    Response.json({
+  const historyReads: string[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    if (String(input instanceof Request ? input.url : input).endsWith("/auditLog/list")) {
+      historyReads.push(
+        JSON.parse(typeof init?.body === "string" ? init.body : "null").json.targetId,
+      );
+      return Response.json({
+        json: {
+          items: [],
+          pagination: {
+            pageSize: 50,
+            hasNextPage: false,
+            hasPreviousPage: false,
+            startCursor: null,
+            endCursor: null,
+          },
+        },
+      });
+    }
+    return Response.json({
       json: {
         items: [ROLE, DELETED_ROLE],
         pagination: {
@@ -217,10 +237,10 @@ async function renderRolesPage(permissions: readonly Permission[]) {
           hasPreviousPage: false,
         },
       },
-    }),
-  );
+    });
+  });
   const i18n = createI18n();
-  await i18n.loadNamespaces(["role", "user"]);
+  await i18n.loadNamespaces(["role", "user", "audit-log"]);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   cache = queryClient;
   const pageComponent = Route.options.component;
@@ -235,7 +255,11 @@ async function renderRolesPage(permissions: readonly Permission[]) {
       me: { id: OWNER, isSuperAdmin: false },
       ability: defineAbilityFor(permissions),
     }),
-    component: Outlet,
+    component: () => (
+      <DialogProvider>
+        <Outlet />
+      </DialogProvider>
+    ),
   });
   const roles = createRoute({
     getParentRoute: () => app,
@@ -243,13 +267,8 @@ async function renderRolesPage(permissions: readonly Permission[]) {
     validateSearch: Route.options.validateSearch,
     component: pageComponent,
   });
-  const auditLogs = createRoute({
-    getParentRoute: () => app,
-    path: "system/logs/audit",
-    component: () => <p>Operation log page</p>,
-  });
   const router = createRouter({
-    routeTree: rootRoute.addChildren([app.addChildren([roles, auditLogs])]),
+    routeTree: rootRoute.addChildren([app.addChildren([roles])]),
     history: createMemoryHistory({ initialEntries: ["/system/roles"] }),
   });
   await router.load();
@@ -264,16 +283,16 @@ async function renderRolesPage(permissions: readonly Permission[]) {
   await expect
     .poll(() => page.getByRole("region").query()?.textContent)
     .toContain(DELETED_ROLE.key);
-  return { container, router };
+  return { container, router, historyReads };
 }
 
-it("opens the operation log filtered to an active or deleted role only for log readers", async () => {
+it("opens an active or deleted role's history beside the list only for log readers", async () => {
   await renderRolesPage(["role.read"]);
   await expect.element(page.getByRole("button", { name: /^Actions for / })).not.toBeInTheDocument();
   await screen?.unmount();
 
   for (const role of [ROLE, DELETED_ROLE]) {
-    const { router } = await renderRolesPage(["role.read", "auditLog.read"]);
+    const { router, historyReads } = await renderRolesPage(["role.read", "auditLog.read"]);
     await userEvent.click(
       page.getByRole("button", { name: `Actions for ${role.name.en} (${role.key})`, exact: true }),
     );
@@ -281,11 +300,12 @@ it("opens the operation log filtered to an active or deleted role only for log r
     const items = page.getByRole("menuitem").elements();
     expect(items.map((item) => item.textContent)).toStrictEqual(["Operation log"]);
     await userEvent.click(page.getByRole("menuitem", { name: "Operation log", exact: true }));
-    await expect.poll(() => router.state.location.pathname).toBe("/system/logs/audit");
-    expect({ ...router.state.location.search }).toStrictEqual({
-      targetType: "role",
-      targetId: role.id,
-    });
+    const drawer = page.getByRole("dialog", { name: `Operation log · ${role.name.en}` });
+    await expect.element(drawer).toBeVisible();
+    await expect.element(drawer.getByText(role.key, { exact: true })).toBeVisible();
+    await expect.element(drawer.getByText("No operation records yet")).toBeVisible();
+    expect(router.state.location.pathname).toBe("/system/roles");
+    expect(historyReads).toStrictEqual([role.id]);
     await screen?.unmount();
   }
 });

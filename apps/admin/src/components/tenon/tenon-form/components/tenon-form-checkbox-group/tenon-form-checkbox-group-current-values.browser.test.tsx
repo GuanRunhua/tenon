@@ -166,7 +166,7 @@ const cases: Scenario[] = [
     writes: [["legacy", "locked", "locked"], []],
   },
   // An empty capture disables Clear before the click lands in Chromium, so Clear's empty-value guard
-  // is never reached (D-675); these rows check that no extra write follows.
+  // is never reached; these rows check that no extra write follows.
   { initial: ["a"], capture: undefined, action: "Clear", expected: undefined, writes: [undefined] },
   { initial: ["a"], capture: null, action: "Clear", expected: null, writes: [null] },
   { initial: ["a"], capture: [], action: "Clear", expected: [], writes: [[]] },
