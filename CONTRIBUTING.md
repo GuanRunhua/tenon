@@ -42,11 +42,10 @@ During early development, changes reach `main` by a local merge; a GitHub pull r
 1. On the branch (in its worktree, if it has one), pass the [local checks](#local-checks).
 2. With explicit merge authorization, rebase the branch onto `main`, shape its commits by the [commit rules](#commits), and fast-forward `main` from the main checkout with `git merge --ff-only <branch>`. Pushing `main` needs its own push authorization.
 3. When the user asks for a pull request instead: with explicit push authorization, push the branch and open a pull request targeting `main`; after review and explicit merge authorization, squash-merge it and update local `main` with `git pull --ff-only`.
-4. Merge authorization covers removing the worktree, its branch and its database. Stop the processes running in the worktree first (dev servers, language servers, index daemons), and ask before stopping any you did not start.
+4. Merge authorization covers removing the worktree and its database. Keep the merged branch: with fast-forward merges, it is the record of where the change ends on `main`. Stop the processes running in the worktree first (dev servers, language servers, index daemons), and ask before stopping any you did not start.
 
 ```sh
 git worktree remove "<worktree path>"
-git branch -D <branch>
 dropdb --maintenance-db="<main checkout DATABASE_URL>" tenon_<db-slug>
 ```
 
