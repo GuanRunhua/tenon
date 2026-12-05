@@ -147,7 +147,8 @@ it("keeps navigation search options at least 44px tall on coarse pointers at a 1
   await expect.element(option).toBeVisible();
   // Touch emulation makes `(pointer: coarse)` match, as on a phone or tablet.
   await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
-  expect(option.element().getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  // The computed height ignores the dialog's opening scale(0.94), which the client rect includes.
+  expect(Number.parseFloat(getComputedStyle(option.element()).height)).toBeGreaterThanOrEqual(44);
 });
 
 // Approximate lightness (0 to 1) of a computed colour, read back through a canvas so any colour
