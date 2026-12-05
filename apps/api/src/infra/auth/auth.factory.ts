@@ -10,7 +10,7 @@ import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import type { Db } from "#/infra/db/db.factory.ts";
 import * as schema from "#/infra/db/schema/auth.table.ts";
 import type { SendEmail } from "#/infra/email/types/email.types.ts";
-import { createEmailMessage } from "#/infra/email/utils/email-message.util.ts";
+import { renderEmailMessage } from "#/infra/email/utils/email-message.util.ts";
 import type { TenonRequestVariables } from "#/infra/orpc/types/request-variables.types.ts";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@tenon/contracts";
 import { USER_STATUS } from "@tenon/contracts/schemas";
@@ -64,7 +64,7 @@ export function createAuth(
               return;
             }
             await sendEmail(
-              createEmailMessage("auth.password-reset", {
+              renderEmailMessage("auth.password-reset", {
                 locale: await readEmailLocale(db, user.id),
                 assetBaseUrl: config.EMAIL_ASSET_BASE_URL,
                 to: user.email,
@@ -157,7 +157,7 @@ export function createAuth(
             sendOTP: ({ user, otp }) =>
               runEmailCallback("auth.two-factor-code", user.id, async (requestId, traceId) => {
                 await sendEmail(
-                  createEmailMessage("auth.two-factor-code", {
+                  renderEmailMessage("auth.two-factor-code", {
                     locale: await readEmailLocale(db, user.id),
                     assetBaseUrl: config.EMAIL_ASSET_BASE_URL,
                     to: user.email,

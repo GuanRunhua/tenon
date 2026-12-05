@@ -194,7 +194,7 @@ async function mount(mode: "controlled" | "stored" = "controlled") {
         }
         renderedItems={renderedItems}
         temporarilyVisibleColumnIds={editing ? REVEALED_IDS : undefined}
-        columnPreferenceChangesDisabled={editing}
+        isColumnPreferenceLocked={editing}
         renderDataRegion={(region) => (
           <TenonForm key="session" form={form} layout="vertical">
             {region}

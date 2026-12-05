@@ -57,7 +57,7 @@ export async function listOwnSessions(db: DbExecutor, userId: string, sessionId:
 }
 
 // SQL compares UUID values rather than spelling, so an uppercase current UUID stays protected.
-export async function revokeOwnSession(
+export async function deleteOwnSession(
   db: DbExecutor,
   userId: string,
   currentSessionId: string,
@@ -86,7 +86,7 @@ export async function revokeOwnSession(
 }
 
 // Expired rows go too; callers read the device list for what remains.
-export async function revokeOtherSessions(
+export async function deleteOtherSessions(
   db: DbExecutor,
   userId: string,
   currentSessionId: string,
@@ -99,7 +99,7 @@ export async function revokeOtherSessions(
 }
 
 // Administrative sign-out leaves credentials, reset links and memberships intact.
-export async function revokeUserSessions(db: DbExecutor, userId: string) {
+export async function deleteUserSessions(db: DbExecutor, userId: string) {
   const removed = await db
     .delete(sessions)
     .where(eq(sessions.userId, userId))

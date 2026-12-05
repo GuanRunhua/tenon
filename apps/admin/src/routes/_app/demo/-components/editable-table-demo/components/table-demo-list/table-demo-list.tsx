@@ -60,19 +60,19 @@ export function TableDemoList({ fixture, group, syncToUrl }: TableDemoListProps)
           memo: t("tableDemo.fields.memo"),
         }}
         editable={{
-          getFormOptions: (record: TableDemoRecord) => ({
+          getFormOptions: (row: TableDemoRecord) => ({
             defaultValues: {
-              name: record.name,
-              budget: record.budget,
-              enabled: record.enabled,
-              memo: record.memo,
+              name: row.name,
+              budget: row.budget,
+              enabled: row.enabled,
+              memo: row.memo,
               localNote: "Fixture form only",
             },
             onSubmitMeta: undefined,
             validationLogic: revalidateLogic(),
             validators: { onDynamic: tableDemoFormSchema },
             onSubmit: async ({ value }) => {
-              const acknowledged = await fixture.write(group, createTableDemoWrite(record, value));
+              const acknowledged = await fixture.write(group, createTableDemoWrite(row, value));
               if (acknowledged === false) {
                 return false;
               }
@@ -106,19 +106,19 @@ export function TableDemoList({ fixture, group, syncToUrl }: TableDemoListProps)
               ),
             }),
           ],
-          getEditState: (record) => {
+          getEditState: (row) => {
             let reason: string | undefined;
-            if (state.deleted.includes(record.id)) {
+            if (state.deleted.includes(row.id)) {
               reason = t("tableDemo.reasons.deleted");
-            } else if (state.revoked.includes(record.id)) {
+            } else if (state.revoked.includes(row.id)) {
               reason = t("tableDemo.reasons.revoked");
-            } else if (state.lockUnconfirmed && state.uncertain.includes(record.id)) {
+            } else if (state.lockUnconfirmed && state.uncertain.includes(row.id)) {
               reason = t("tableDemo.reasons.unconfirmed");
             }
             return {
-              canEdit: !state.revoked.includes(record.id),
-              isDeleted: state.deleted.includes(record.id),
-              submitDisabled: state.lockUnconfirmed && state.uncertain.includes(record.id),
+              canEdit: !state.revoked.includes(row.id),
+              isDeleted: state.deleted.includes(row.id),
+              submitDisabled: state.lockUnconfirmed && state.uncertain.includes(row.id),
               reason,
             };
           },

@@ -295,11 +295,11 @@ export async function mount({
             toolbar={toolbar ? { tools: { refresh: true } } : false}
             settings={{ value: hidden ? { hidden: ["budget"] } : null, onChange: settingsChanged }}
             editable={{
-              getFormOptions: (record: Row) => ({
+              getFormOptions: (row: Row) => ({
                 defaultValues: {
-                  name: record.name,
-                  budget: record.budget,
-                  appointment: record.appointment,
+                  name: row.name,
+                  budget: row.budget,
+                  appointment: row.appointment,
                   memo: "",
                   localOnly: "complete native model",
                 },
@@ -313,7 +313,7 @@ export async function mount({
                   ) {
                     return false;
                   }
-                  writes(record.id, value);
+                  writes(row.id, value);
                   await writeWait;
                   if (mode === "false") {
                     return false;
@@ -333,16 +333,16 @@ export async function mount({
                   return undefined;
                 },
               }),
-              columns: ({ form, editor: field }, record) => [
+              columns: ({ form, editor: field }, row) => [
                 field({
                   columnId: "name",
                   name: "name",
-                  render: (name) => <form.Input name={name} label={`${record.id} Name`} />,
+                  render: (name) => <form.Input name={name} label={`${row.id} Name`} />,
                 }),
                 field({
                   columnId: "budget",
                   name: "budget",
-                  render: (name) => <form.NumberInput name={name} label={`${record.id} Budget`} />,
+                  render: (name) => <form.NumberInput name={name} label={`${row.id} Budget`} />,
                 }),
                 field({
                   columnId: "appointment",
@@ -350,7 +350,7 @@ export async function mount({
                   render: (name) => (
                     <form.DatePicker
                       name={name}
-                      label={`${record.id} Appointment`}
+                      label={`${row.id} Appointment`}
                       showTime
                       valueType="string"
                       format="yyyy-MM-dd"
@@ -360,7 +360,7 @@ export async function mount({
                 field({
                   columnId: "memo",
                   name: "memo",
-                  render: (name) => <form.Textarea name={name} label={`${record.id} Memo`} />,
+                  render: (name) => <form.Textarea name={name} label={`${row.id} Memo`} />,
                 }),
               ],
               getEditState: () => ({

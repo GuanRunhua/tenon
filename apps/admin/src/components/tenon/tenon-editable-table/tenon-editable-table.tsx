@@ -73,14 +73,14 @@ export function TenonEditableTable<
   Pagination
 >): ReactElement {
   type Row = z.output<Definition["item"]>;
-  type Entry = { record: Row; token: object; generation: number; focusFrom: Element | null };
+  type ActiveEdit = { row: Row; token: object; generation: number; focusFrom: Element | null };
   const { t } = useTranslation(["common"]);
   const page = usePageGuardScope();
-  const sealed = usePageGuardIsSealed();
-  const [entry, setEntry] = useState<Entry>();
+  const isSealed = usePageGuardIsSealed();
+  const [activeEdit, setActiveEdit] = useState<ActiveEdit>();
   const [revealed, setRevealed] = useState<{ token: object; ids: readonly string[] }>();
   const ownerRef = useRef<EditableRowOwner | undefined>(undefined);
-  const entryRef = useRef<Entry | undefined>(undefined);
+  const activeEditRef = useRef<ActiveEdit | undefined>(undefined);
   const generation = useRef(0);
   const latest = useRef({ table: tableProps.table, editable });
   const group = useRef<HTMLDivElement | null>(null);
@@ -140,12 +140,12 @@ export function TenonEditableTable<
   }, []);
   const onEnd = useCallback(
     (token: object, reason: "saved" | "cancel" | "transition") => {
-      const ending = entryRef.current;
+      const ending = activeEditRef.current;
       if (ending?.token !== token) {
         return;
       }
-      entryRef.current = undefined;
-      setEntry(undefined);
+      activeEditRef.current = undefined;
+      setActiveEdit(undefined);
       if (reason === "saved") {
         message.success(t("form.editableTable.saved"));
       }
@@ -157,34 +157,34 @@ export function TenonEditableTable<
         exitFrame.current = requestAnimationFrame(() => {
           const active = document.activeElement;
           if (
-            !entryRef.current &&
+            !activeEditRef.current &&
             group.current &&
             (active === from || active === document.body) &&
             !document.querySelector(
               '[role="dialog"][data-open], [role="alertdialog"][data-open], [role="menu"][data-open]',
             )
           ) {
-            focusEditableExit(group.current, ending.record.id);
+            focusEditableExit(group.current, ending.row.id);
           }
         });
       }
     },
     [t],
   );
-  function findRecord(id: string) {
+  function findRow(id: string) {
     return latest.current.table.query.data?.items.find((row) => row.id === id);
   }
-  function canEdit(record: Row) {
-    const state = latest.current.editable.getEditState?.(record) ?? { canEdit: true };
+  function canEdit(row: Row) {
+    const state = latest.current.editable.getEditState?.(row) ?? { canEdit: true };
     return state.canEdit && !state.isDeleted;
   }
   // Opens a row for editing; leaving a row with unsaved input asks the page guard first.
   async function edit(id: string) {
-    if (page.isSealed() || ownerRef.current?.isPending() || entryRef.current?.record.id === id) {
+    if (page.isSealed() || ownerRef.current?.isPending() || activeEditRef.current?.row.id === id) {
       return;
     }
-    const record = findRecord(id);
-    if (!record || !canEdit(record)) {
+    const row = findRow(id);
+    if (!row || !canEdit(row)) {
       return;
     }
     const previous = ownerRef.current;
@@ -194,10 +194,10 @@ export function TenonEditableTable<
     }
     runWithCleanup(
       () => {
-        const currentRecord = findRecord(id);
+        const currentRow = findRow(id);
         if (
-          !currentRecord ||
-          !canEdit(currentRecord) ||
+          !currentRow ||
+          !canEdit(currentRow) ||
           (previous && (ownerRef.current !== previous || !previous.isActive())) ||
           (approval && !page.isCurrent(approval))
         ) {
@@ -207,13 +207,13 @@ export function TenonEditableTable<
           return;
         }
         const next = {
-          record: currentRecord,
+          row: currentRow,
           token: {},
           generation: ++generation.current,
           focusFrom: document.activeElement,
         };
-        entryRef.current = next;
-        setEntry(next);
+        activeEditRef.current = next;
+        setActiveEdit(next);
       },
       () => {
         if (approval) {
@@ -252,15 +252,16 @@ export function TenonEditableTable<
       return true;
     }
   }
-  const currentRecord = entry
-    ? (tableProps.table.query.data?.items.find((row) => row.id === entry.record.id) ?? entry.record)
+  const currentRow = activeEdit
+    ? (tableProps.table.query.data?.items.find((row) => row.id === activeEdit.row.id) ??
+      activeEdit.row)
     : undefined;
-  const retained =
-    entry !== undefined &&
-    !tableProps.table.query.data?.items.some((row) => row.id === entry.record.id);
+  const isOutsideResults =
+    activeEdit !== undefined &&
+    !tableProps.table.query.data?.items.some((row) => row.id === activeEdit.row.id);
   const items =
-    retained && entry
-      ? [entry.record, ...(tableProps.table.query.data?.items ?? [])]
+    isOutsideResults && activeEdit
+      ? [activeEdit.row, ...(tableProps.table.query.data?.items ?? [])]
       : tableProps.table.query.data?.items;
   const allowedColumnIds = new Set(
     [...getColumnLabels(tableProps.columns).values()]
@@ -296,15 +297,13 @@ export function TenonEditableTable<
   return (
     <EditableTableContext.Provider
       value={{
-        sealed,
+        isSealed,
         edit,
         getEditState: (id) => {
-          const record =
-            tableProps.table.query.data?.items.find((row) => row.id === id) ??
-            (entry?.record.id === id ? entry.record : undefined);
-          return record
-            ? (editable.getEditState?.(record) ?? { canEdit: true })
-            : { canEdit: false };
+          const row =
+            tableProps.table.query.data?.items.find((item) => item.id === id) ??
+            (activeEdit?.row.id === id ? activeEdit.row : undefined);
+          return row ? (editable.getEditState?.(row) ?? { canEdit: true }) : { canEdit: false };
         },
       }}
     >
@@ -314,25 +313,25 @@ export function TenonEditableTable<
         columns={columns}
         renderedItems={items}
         temporarilyVisibleColumnIds={
-          entry && revealed?.token === entry.token ? revealed.ids : undefined
+          activeEdit && revealed?.token === activeEdit.token ? revealed.ids : undefined
         }
-        columnPreferenceChangesDisabled={entry !== undefined || sealed}
+        isColumnPreferenceLocked={activeEdit !== undefined || isSealed}
         renderDataRegion={(region) =>
-          entry && currentRecord ? (
+          activeEdit && currentRow ? (
             <EditableTableSession
-              key={entry.generation}
+              key={activeEdit.generation}
               configuration={editable}
-              record={entry.record}
-              currentRecord={currentRecord}
-              token={entry.token}
-              retained={retained}
+              row={activeEdit.row}
+              currentRow={currentRow}
+              token={activeEdit.token}
+              isOutsideResults={isOutsideResults}
               allowedColumnIds={allowedColumnIds}
               label={tableProps.label}
               affects={affects}
               onEnd={onEnd}
               onOwner={onOwner}
               onColumns={onColumns}
-              focusFrom={entry.focusFrom}
+              focusFrom={activeEdit.focusFrom}
             >
               {region}
             </EditableTableSession>

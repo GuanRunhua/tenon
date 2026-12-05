@@ -18,10 +18,10 @@ import { SettingsSection } from "../settings-section/settings-section.tsx";
 import { SettingsToggle } from "../settings-toggle/settings-toggle.tsx";
 
 type LayoutSettingsProps = {
-  change: ReturnType<typeof usePreferenceEditor>;
+  editor: ReturnType<typeof usePreferenceEditor>;
   isReloadRequired: boolean;
 };
-export function LayoutSettings({ change, isReloadRequired }: LayoutSettingsProps) {
+export function LayoutSettings({ editor, isReloadRequired }: LayoutSettingsProps) {
   const { t } = useTranslation(["common"]);
   const preferences = usePreferences((state) => state.preferences);
   const isChanging = usePreferences((state) => state.isChanging);
@@ -45,7 +45,7 @@ export function LayoutSettings({ change, isReloadRequired }: LayoutSettingsProps
   );
   const layout = preferences.layout;
   const availability = { disabled: isReloadRequired, readOnly: isChanging };
-  const continuous = { disabled: isReloadRequired, readOnly: isChanging && !change.isPreviewing };
+  const continuous = { disabled: isReloadRequired, readOnly: isChanging && !editor.isPreviewing };
   const choices = ["tabStyle", "contentSurface", "scrollMode"] as const;
   const toggles = [
     "isSubpanelPinned",
@@ -224,7 +224,7 @@ export function LayoutSettings({ change, isReloadRequired }: LayoutSettingsProps
         disabled={isReloadRequired || (key === "tabStyle" && !layout.tabs)}
         {...reasons[key]}
         onChange={(value) =>
-          void change.update(
+          void editor.update(
             { layout: { [key]: layoutPreferencesFieldsSchema.shape[key].parse(value) } },
             { kind: "immediate" },
           )
@@ -249,11 +249,11 @@ export function LayoutSettings({ change, isReloadRequired }: LayoutSettingsProps
         {...reasons[key]}
         note={key === "tabHeight" ? t("settings.tabBodyNote") : undefined}
         defaultValue={key === "tabHeight" ? defaultTabHeight : undefined}
-        onPreview={(value) => change.preview({ layout: { [key]: value } })}
-        onCommit={() => void change.commit()}
+        onPreview={(value) => editor.preview({ layout: { [key]: value } })}
+        onCommit={() => void editor.commit()}
         onAuto={
           key === "tabHeight"
-            ? () => void change.update({ layout: { tabHeight: null } }, { kind: "immediate" })
+            ? () => void editor.update({ layout: { tabHeight: null } }, { kind: "immediate" })
             : undefined
         }
       />
@@ -270,7 +270,7 @@ export function LayoutSettings({ change, isReloadRequired }: LayoutSettingsProps
         {...reasons[key]}
         note={key === "isTabRestorationEnabled" ? t("settings.restorationNote") : undefined}
         onChange={(checked) =>
-          void change.update({ layout: { [key]: checked } }, { kind: "immediate" })
+          void editor.update({ layout: { [key]: checked } }, { kind: "immediate" })
         }
       />
     );
@@ -278,7 +278,7 @@ export function LayoutSettings({ change, isReloadRequired }: LayoutSettingsProps
   return (
     <>
       <SettingsSection title={t("settings.navigationMode")}>
-        <NavigationLayoutPicker change={change} isReloadRequired={isReloadRequired} />
+        <NavigationLayoutPicker editor={editor} isReloadRequired={isReloadRequired} />
       </SettingsSection>
       <SettingsSection title={t("settings.layoutBlocks.side")}>
         {renderNumber("sidebarExpandedWidth")}
@@ -319,7 +319,7 @@ export function LayoutSettings({ change, isReloadRequired }: LayoutSettingsProps
             label={t(`settings.${key}`)}
             checked={preferences.layout[key]}
             onChange={(checked) =>
-              void change.update({ layout: { [key]: checked } }, { kind: "immediate" })
+              void editor.update({ layout: { [key]: checked } }, { kind: "immediate" })
             }
           />
         ))}

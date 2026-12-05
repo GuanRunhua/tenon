@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
 
 // Every native operation tracks only a void Promise, never its input or secret result.
-export function useTwoFactorWrite(
+export function useTwoFactorMutation(
   operation: string,
   options: { onSuccess?: () => void | Promise<void>; sessionRecovery?: boolean } = {},
 ) {

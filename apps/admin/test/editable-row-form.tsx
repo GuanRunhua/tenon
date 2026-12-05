@@ -65,9 +65,9 @@ function toFormModel(record: ReadRow): FormModel {
 function useProbeForm(props: ProbeProps) {
   return useEditableTableForm(
     {
-      getFormOptions: (record: ReadRow) => ({
+      getFormOptions: (row: ReadRow) => ({
         onSubmitMeta: undefined,
-        defaultValues: toFormModel(record),
+        defaultValues: toFormModel(row),
         errorFields: { EMAIL_TAKEN: "name" },
         validators: { onSubmitAsync: async () => await props.waitForValidation },
         onSubmit: async ({ value, meta }) => {

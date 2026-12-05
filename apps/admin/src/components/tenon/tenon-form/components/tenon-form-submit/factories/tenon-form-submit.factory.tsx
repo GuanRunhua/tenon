@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import { getFormSubmission } from "../../../factories/form-submission.factory.ts";
+import { getFormSubmissionModule } from "../../../factories/form-submission.factory.ts";
 import type { TenonFormInstance } from "../../../tenon-form.tsx";
 import { TenonFormSubmit as SubmitButton } from "../tenon-form-submit.tsx";
 import type { TenonFormSubmitProps } from "../tenon-form-submit.tsx";
@@ -9,7 +9,7 @@ import type { TenonFormSubmitProps } from "../tenon-form-submit.tsx";
 // form, so the member keeps the identity the hook keys on that form.
 export function createTenonFormSubmit<Model>(form: TenonFormInstance<Model>) {
   return function TenonFormSubmit({ isPending = false, ...props }: TenonFormSubmitProps) {
-    const submission = getFormSubmission(form);
+    const submission = getFormSubmissionModule(form);
     const isSubmitting = useSyncExternalStore(submission.subscribe, submission.isPending);
     return <SubmitButton {...props} isPending={isPending || isSubmitting} />;
   };

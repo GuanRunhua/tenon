@@ -41,12 +41,12 @@ type PaginationBarProps = (
   onPageSizeChange: (size: ListPageSize) => void;
   disabled?: boolean;
   // A phone pages only back and forth with 44px buttons, at the page size the address names.
-  compact?: boolean;
+  isPhone?: boolean;
 };
 
 // The list's pagination mode determines controls; empty cursor pages recover without invented tokens.
 export function PaginationBar(props: PaginationBarProps) {
-  const { pagination, onPageSizeChange, disabled = false, compact = false } = props;
+  const { pagination, onPageSizeChange, disabled = false, isPhone = false } = props;
   const { t, i18n } = useTranslation(["common"]);
   const items = PAGE_SIZE_OPTIONS.map((value) => ({ value: String(value), label: String(value) }));
   const offset = props.mode === "offset" ? props.pagination : undefined;
@@ -91,7 +91,7 @@ export function PaginationBar(props: PaginationBarProps) {
             // Without First, a position without a start cursor goes back to the first page.
             canMove:
               Boolean(props.pagination.hasPreviousPage && props.pagination.startCursor) ||
-              (compact && props.hasPosition && !props.pagination.startCursor),
+              (isPhone && props.hasPosition && !props.pagination.startCursor),
             move: () => {
               if (props.pagination.hasPreviousPage && props.pagination.startCursor) {
                 props.onCursorChange({ before: props.pagination.startCursor });
@@ -125,7 +125,7 @@ export function PaginationBar(props: PaginationBarProps) {
         <span />
       )}
       <div className="flex flex-wrap items-center gap-4">
-        {!compact && (
+        {!isPhone && (
           <div className="flex items-center gap-2">
             <span>{t("lists.perPage")}</span>
             <Select
@@ -152,26 +152,26 @@ export function PaginationBar(props: PaginationBarProps) {
             </Select>
           </div>
         )}
-        {position && !compact && <p className="tabular-nums">{t("lists.page", position)}</p>}
+        {position && !isPhone && <p className="tabular-nums">{t("lists.page", position)}</p>}
         <nav
           className={cn(
             "flex items-center",
-            compact ? "gap-2" : "gap-1 pointer-coarse:gap-[calc(var(--spacing-tn-touch)-2rem)]",
+            isPhone ? "gap-2" : "gap-1 pointer-coarse:gap-[calc(var(--spacing-tn-touch)-2rem)]",
           )}
           aria-label={position ? t("lists.page", position) : t("lists.cursorNavigation")}
         >
           {actions
-            .filter(({ key }) => !compact || key === "previous" || key === "next")
+            .filter(({ key }) => !isPhone || key === "previous" || key === "next")
             .map((action) => (
               <Fragment key={action.key}>
-                {compact && position && action.key === "next" && (
+                {isPhone && position && action.key === "next" && (
                   <span className="tabular-nums">{t("lists.pageCompact", position)}</span>
                 )}
                 <Button
                   type="button"
                   variant="outline"
                   size="icon"
-                  className={cn(compact && "size-11")}
+                  className={cn(isPhone && "size-11")}
                   aria-label={t(`lists.${action.key}`)}
                   disabled={disabled || !action.canMove}
                   onClick={action.move}

@@ -10,12 +10,12 @@ import { SettingsNumber } from "../settings-number/settings-number.tsx";
 import { SettingsSection } from "../settings-section/settings-section.tsx";
 
 type FormSettingsProps = {
-  change: ReturnType<typeof usePreferenceEditor>;
+  editor: ReturnType<typeof usePreferenceEditor>;
   isReloadRequired: boolean;
 };
 
 // Sparse personal values remain independent; Follow removes only the selected property's override.
-export function FormSettings({ change, isReloadRequired }: FormSettingsProps) {
+export function FormSettings({ editor, isReloadRequired }: FormSettingsProps) {
   const { t } = useTranslation(["common"]);
   const preferences = usePreferences((state) => state.preferences);
   const isChanging = usePreferences((state) => state.isChanging);
@@ -44,7 +44,7 @@ export function FormSettings({ change, isReloadRequired }: FormSettingsProps) {
           })),
         ]}
         onChange={(value) =>
-          void change.update(
+          void editor.update(
             {
               form: {
                 [key]:
@@ -71,11 +71,11 @@ export function FormSettings({ change, isReloadRequired }: FormSettingsProps) {
           autoLabel="follow"
           note={t("settings.widthNote")}
           reason={!isWidthAvailable ? t("settings.labelWidthOff") : undefined}
-          readOnly={isChanging && !change.isPreviewing}
+          readOnly={isChanging && !editor.isPreviewing}
           disabled={isReloadRequired || !isWidthAvailable}
-          onPreview={(value) => change.preview({ form: { labelWidth: value } })}
-          onCommit={() => void change.commit()}
-          onAuto={() => void change.update({ form: { labelWidth: null } }, { kind: "immediate" })}
+          onPreview={(value) => editor.preview({ form: { labelWidth: value } })}
+          onCommit={() => void editor.commit()}
+          onAuto={() => void editor.update({ form: { labelWidth: null } }, { kind: "immediate" })}
         />
         {renderChoice("labelAlign")}
         {renderChoice("requiredMark")}
@@ -97,7 +97,7 @@ export function FormSettings({ change, isReloadRequired }: FormSettingsProps) {
           readOnly={isChanging}
           note={t("settings.colonNote")}
           onChange={(value) =>
-            void change.update(
+            void editor.update(
               { form: { hasColon: value === "follow" ? null : value === "true" } },
               { kind: "immediate" },
             )

@@ -3,7 +3,7 @@ import type { QueryFunction, UseQueryOptions, UseQueryResult } from "@tanstack/r
 import { afterEach, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import type { z } from "zod";
 
-import { removeCachedAccount } from "#/lib/apis/account/me.api.ts";
+import { clearSessionState } from "#/lib/apis/account/me.api.ts";
 import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
 import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
 import { auditLogSearchConfig } from "@tenon/contracts";
@@ -176,7 +176,7 @@ it("retires every private record address at an authentication boundary and keeps
   const anchored = getAuditLogListQueryOptions({ pagination: "cursor", after: "position" });
   cache.setQueryData(anchored.queryKey, PAGE);
   cache.setQueryData(["public"], true);
-  removeCachedAccount(cache);
+  clearSessionState(cache);
   pending.resolve(Response.json({ json: PAGE }));
   await result;
   expect(cache.getQueryData(options.queryKey)).toBeUndefined();

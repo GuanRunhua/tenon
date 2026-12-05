@@ -45,7 +45,7 @@ export function createEmailSender(
         userId: message.userId,
       });
     }
-    let recordId: string | null = null;
+    let emailMessageId: string | null = null;
     try {
       const reservation = await recorder.begin(message, {
         idempotencyKey,
@@ -60,7 +60,7 @@ export function createEmailSender(
         });
         return reservation;
       }
-      recordId = reservation.id;
+      emailMessageId = reservation.id;
     } catch {
       requestLog.error("Email record write failed", {
         phase: "begin",
@@ -68,10 +68,10 @@ export function createEmailSender(
         userId: message.userId,
       });
     }
-    const delivery = await sendWithRetry(provider, message, { idempotencyKey, recordId });
-    if (recordId !== null) {
+    const delivery = await sendWithRetry(provider, message, { idempotencyKey, emailMessageId });
+    if (emailMessageId !== null) {
       try {
-        await recorder.finish(recordId, {
+        await recorder.finish(emailMessageId, {
           status: delivery.result.ok ? "sent" : "failed",
           failureKind: delivery.result.ok ? null : delivery.result.kind,
           failureCode: delivery.result.ok ? null : (delivery.result.providerCode ?? null),

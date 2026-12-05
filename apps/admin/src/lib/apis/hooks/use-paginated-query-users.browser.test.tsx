@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { renderHook } from "vitest-browser-react";
 
-import { removeCachedAccount, setCachedAccount } from "#/lib/apis/account/me.api.ts";
+import { clearSessionState, setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { getUserListQueryOptions, useGetUserList } from "#/lib/apis/user/get-user-list.api.ts";
 import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
@@ -123,7 +123,7 @@ it.each(USER_REQUEST_CASES)(
     expect(signal?.aborted).toBe(false);
     if (signOut) {
       // The real authentication boundary removes User queries; Query.destroy aborts their in-flight signal.
-      removeCachedAccount(queryClient);
+      clearSessionState(queryClient);
     }
     expect(signal?.aborted).toBe(signOut);
     expect(

@@ -19,7 +19,7 @@ import {
   useGetTwoFactorStatus,
 } from "#/lib/apis/account/get-two-factor-status.api.ts";
 import { useEnableTwoFactor } from "#/lib/apis/auth/enable-two-factor.api.ts";
-import { useGetAuthenticatorSetup } from "#/lib/apis/auth/get-authenticator-setup.api.ts";
+import { useRevealAuthenticatorSetup } from "#/lib/apis/auth/reveal-authenticator-setup.api.ts";
 import { useSendTwoFactorEmail } from "#/lib/apis/auth/send-two-factor-email.api.ts";
 import { useVerifyTwoFactorEmail } from "#/lib/apis/auth/verify-two-factor-email.api.ts";
 import { useVerifyTwoFactorTotp } from "#/lib/apis/auth/verify-two-factor-totp.api.ts";
@@ -40,7 +40,7 @@ export function TwoFactorSetupDialog({ mode, onAcknowledged }: TwoFactorSetupDia
   const { account } = useCurrentAccount();
   const capability = useGetSignInOptions();
   const enable = useEnableTwoFactor();
-  const getAuthenticator = useGetAuthenticatorSetup();
+  const getAuthenticator = useRevealAuthenticatorSetup();
   const send = useSendTwoFactorEmail();
   const verifyTotp = useVerifyTwoFactorTotp("account");
   const verifyEmail = useVerifyTwoFactorEmail("account");

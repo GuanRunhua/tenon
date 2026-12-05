@@ -22,7 +22,7 @@ type KeywordSearchProps = {
   placeholder?: string;
   state?: { syncToUrl: boolean; search: object };
   // A phone toolbar's full-width field, shown at all times.
-  compact?: boolean;
+  isPhone?: boolean;
 };
 // Draft ownership stays private: URL mode follows href, memory mode follows committed list state.
 export function KeywordSearch({
@@ -31,7 +31,7 @@ export function KeywordSearch({
   onDraftChange,
   placeholder,
   state,
-  compact = false,
+  isPhone = false,
 }: KeywordSearchProps) {
   const { t } = useTranslation(["common"]);
   // Opening or focus sets it and blur, Escape and Clear unset it; a non-empty draft keeps the field
@@ -55,7 +55,7 @@ export function KeywordSearch({
   // The source owns retirement; callback identity/ordinary metadata renders do not.
   useEffect(() => () => retireIntent(), [source, value]);
   const current = isCurrentDraft ? draft.value : value;
-  const isExpanded = compact || isOpen || current !== "";
+  const isExpanded = isPhone || isOpen || current !== "";
   const pending = useMemo(() => ({ source, value: current }), [source, current]);
   const debounced = useDebouncedValue(pending);
   const consumed = useRef<typeof debounced | undefined>(undefined);
@@ -80,7 +80,7 @@ export function KeywordSearch({
       setDraft({ source, sourceValue: value, value: "" });
       setIsOpen(false);
     });
-    (compact ? inputRef : triggerRef).current?.focus();
+    (isPhone ? inputRef : triggerRef).current?.focus();
   }
   // Collapsed means an empty draft, so the trigger can only name a keyword a clear has yet to commit.
   const hasKeyword = value !== "";
@@ -91,7 +91,7 @@ export function KeywordSearch({
     <div
       className={cn(
         "flex max-w-full min-w-0 flex-1 items-center",
-        isExpanded && !compact && "basis-auto justify-end",
+        isExpanded && !isPhone && "basis-auto justify-end",
       )}
     >
       <div
@@ -101,9 +101,9 @@ export function KeywordSearch({
           // Animate the existing mounted input; inner padding protects its focus paint.
           "tenon-search-motion min-w-0 overflow-hidden",
           // A compact field fills its row.
-          compact && "-m-1 grow",
+          isPhone && "-m-1 grow",
           // Collapse the hidden field's footprint without shrinking its exit paint.
-          !compact &&
+          !isPhone &&
             (isExpanded
               ? "-my-1 w-[calc(15rem+8px)] opacity-100"
               : "-my-2 w-0 opacity-0 pointer-coarse:-my-1"),
@@ -125,7 +125,7 @@ export function KeywordSearch({
             className={cn(
               "pr-8 pl-8 pointer-coarse:pr-[max(var(--spacing-tn-touch),2rem)] [&::-webkit-search-cancel-button]:appearance-none",
               // The phone field spans its unpadded row, so its focus ring draws inside the border.
-              compact && "h-11 ring-inset",
+              isPhone && "h-11 ring-inset",
             )}
             onCompositionStart={() => {
               setComposing(true);

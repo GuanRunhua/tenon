@@ -7,7 +7,7 @@ import { TableBody, TableCell, TableRow } from "#/components/ui/table.tsx";
 import { cn } from "#/lib/utils/class-names.util.ts";
 
 import type { TENON_TABLE_FEATURES } from "../../../../constants/tenon-table.constants.ts";
-import { useTableRowState } from "../../../../hooks/use-table-actions-context.ts";
+import { useTableRowFeedback } from "../../../../hooks/use-table-actions-context.ts";
 import { openRowOnClick } from "../../../../utils/row-open.util.ts";
 import { TableCellContent } from "../../../table-cell-content/table-cell-content.tsx";
 import { DENSITY_PADDING } from "../../constants/data-table.constants.ts";
@@ -33,7 +33,7 @@ export function TableRows<Data extends { id: string }>({
   visibleColumnCount: number;
   layoutKey: string;
   empty: ReactNode;
-  onRowOpen?: (record: Data) => void;
+  onRowOpen?: (row: Data) => void;
 }) {
   // TanStack Table's row and cell instances read the live column order and pinning, which
   // `layoutKey` only signals; React Compiler would keep the first cells.
@@ -129,7 +129,7 @@ function ActionRow({
   onOpen?: () => void;
   children: ReactNode;
 }) {
-  const { isFlashing } = useTableRowState(rowId);
+  const { isFlashing } = useTableRowFeedback(rowId);
   return (
     <TableRow
       className={cn("group", onOpen && "cursor-pointer", isFlashing && "table-row-flash")}

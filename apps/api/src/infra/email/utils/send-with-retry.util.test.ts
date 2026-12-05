@@ -26,12 +26,12 @@ it("retries transient delivery with the same key and record after the prescribed
   vi.setSystemTime(0);
   const times: number[] = [];
   const keys: string[] = [];
-  const records: (string | null)[] = [];
+  const messageIds: (string | null)[] = [];
   const provider: EmailProvider = {
     attempt: async (_message, options) => {
       times.push(Date.now());
       keys.push(options.idempotencyKey);
-      records.push(options.recordId);
+      messageIds.push(options.emailMessageId);
       return times.length < 3
         ? { ok: false, kind: "transient", providerCode: "internal_server_error", httpStatus: 500 }
         : { ok: true, providerMessageId: "provider-1" };
@@ -39,7 +39,7 @@ it("retries transient delivery with the same key and record after the prescribed
   };
   const sending = sendWithRetry(provider, MESSAGE, {
     idempotencyKey: "email/logical",
-    recordId: "record-1",
+    emailMessageId: "message-1",
   });
   await vi.runAllTimersAsync();
   await expect(sending).resolves.toStrictEqual({
@@ -48,7 +48,7 @@ it("retries transient delivery with the same key and record after the prescribed
   });
   expect(times).toStrictEqual([0, 1_000, 4_000]);
   expect(keys).toStrictEqual(["email/logical", "email/logical", "email/logical"]);
-  expect(records).toStrictEqual(["record-1", "record-1", "record-1"]);
+  expect(messageIds).toStrictEqual(["message-1", "message-1", "message-1"]);
 });
 
 it("retries only transient and rate-limited failures", async () => {
@@ -88,7 +88,7 @@ it("retries only transient and rate-limited failures", async () => {
     const attempt = vi.fn<EmailProvider["attempt"]>(async () => entry.result);
     const sending = sendWithRetry({ attempt }, MESSAGE, {
       idempotencyKey: "email/logical",
-      recordId: null,
+      emailMessageId: null,
     });
     await vi.runAllTimersAsync();
     await expect(sending).resolves.toStrictEqual({
@@ -118,7 +118,7 @@ it("aborts each attempt and shortens the last timeout to the 25-second budget", 
   };
   const sending = sendWithRetry(provider, MESSAGE, {
     idempotencyKey: "email/logical",
-    recordId: null,
+    emailMessageId: null,
   });
   await vi.runAllTimersAsync();
   await expect(sending).resolves.toStrictEqual({
@@ -140,7 +140,7 @@ it("uses a provider delay only when another attempt fits the budget", async () =
   }));
   const sending = sendWithRetry({ attempt }, MESSAGE, {
     idempotencyKey: "email/logical",
-    recordId: null,
+    emailMessageId: null,
   });
   await vi.runAllTimersAsync();
   await expect(sending).resolves.toStrictEqual({
@@ -161,7 +161,7 @@ it("starts no new attempt when a backoff wakes after the deadline", async () => 
   }));
   const sending = sendWithRetry({ attempt }, MESSAGE, {
     idempotencyKey: "email/logical",
-    recordId: null,
+    emailMessageId: null,
   });
   await vi.advanceTimersByTimeAsync(0);
   expect(attempt).toHaveBeenCalledTimes(1);

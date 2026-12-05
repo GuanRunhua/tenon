@@ -2,7 +2,7 @@ import type { FormAsyncValidateOrFn, FormOptions, FormValidateOrFn } from "@tans
 
 import { isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 
-import { getFormSubmission } from "../factories/form-submission.factory.ts";
+import { getFormSubmissionModule } from "../factories/form-submission.factory.ts";
 import type {
   TenonFormOptions,
   TenonManagedSubmitMeta,
@@ -79,11 +79,11 @@ export function createManagedFormOptions<
       try {
         result = await onSubmit?.({
           ...submission,
-          idempotencyKey: getFormSubmission(submission.formApi).idempotencyKey(),
+          idempotencyKey: getFormSubmissionModule(submission.formApi).idempotencyKey(),
         });
       } catch (error) {
         if (isUnconfirmedWrite(error) && invocation.enter()) {
-          getFormSubmission(submission.formApi).record("unconfirmed");
+          getFormSubmissionModule(submission.formApi).record("unconfirmed");
         }
         // A report that throws escapes, so the submission rejects.
         invocation.report(error);
@@ -91,7 +91,9 @@ export function createManagedFormOptions<
       }
       // Only a still-live attempt records its business outcome; a captured failure records none.
       if (invocation.enter()) {
-        getFormSubmission(submission.formApi).record(result === false ? "kept-open" : "completed");
+        getFormSubmissionModule(submission.formApi).record(
+          result === false ? "kept-open" : "completed",
+        );
       }
       return result;
     },

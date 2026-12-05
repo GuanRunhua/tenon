@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { renderHook } from "vitest-browser-react";
 
-import { removeCachedAccount } from "#/lib/apis/account/me.api.ts";
+import { clearSessionState } from "#/lib/apis/account/me.api.ts";
 import { roleSearchConfig } from "@tenon/contracts";
 
 import { getRoleListQueryOptions, useGetRoleList } from "./get-role-list.api.ts";
@@ -60,7 +60,7 @@ it("late private hook completion seeds no original or effective page after authe
   const validate = vi.spyOn(roleSearchConfig.offsetOutput, "parse");
   await renderRoleList();
   await expect.poll(() => fetch).toHaveBeenCalledOnce();
-  removeCachedAccount(queryClient);
+  clearSessionState(queryClient);
   pending.resolve(Response.json({ json: PAGE }));
   await expect.poll(() => validate).toHaveBeenCalledOnce();
   expect(

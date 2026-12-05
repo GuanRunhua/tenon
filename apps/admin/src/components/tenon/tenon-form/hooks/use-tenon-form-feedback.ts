@@ -1,7 +1,7 @@
 import { useSelector } from "@tanstack/react-form";
 import { useCallback, useMemo } from "react";
 
-import { getFormSubmission } from "../factories/form-submission.factory.ts";
+import { getFormSubmissionModule } from "../factories/form-submission.factory.ts";
 import type { TenonFormInstance } from "../tenon-form.tsx";
 import { useServerFeedback } from "./use-server-feedback.ts";
 
@@ -18,7 +18,7 @@ export function useTenonFormFeedback<Model>(form: TenonFormInstance<Model>) {
   // A managed form's attempt clears prior feedback before native validation and carries its own
   // metadata, from the latest committed options, through it; a plain native form submits unchanged.
   // The result follows the form-submission contract; acknowledgement stays with the page.
-  const submit = useCallback(() => getFormSubmission(form).start(), [form]);
+  const submit = useCallback(() => getFormSubmissionModule(form).start(), [form]);
   // A real reset or discard retires late continuations and their feedback, even for equal values.
   const reset = useCallback(
     (values?: Model) => {

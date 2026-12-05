@@ -20,7 +20,7 @@ import { Input } from "#/components/ui/input.tsx";
 import { TooltipProvider } from "#/components/ui/tooltip.tsx";
 import {
   getCachedAccount,
-  removeCachedAccount,
+  clearSessionState,
   setCachedAccount,
 } from "#/lib/apis/account/me.api.ts";
 import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
@@ -37,7 +37,7 @@ let queryClient: QueryClient | undefined;
 
 export function cleanupSettings() {
   if (queryClient) {
-    removeCachedAccount(queryClient);
+    clearSessionState(queryClient);
     queryClient.clear();
   }
   queryClient = undefined;

@@ -2,14 +2,14 @@ import { useMatches } from "@tanstack/react-router";
 
 import { findNavItem } from "#/lib/utils/navigation.util.ts";
 
-import { useNavigation } from "./use-navigation.ts";
+import { useNavSections } from "./use-nav-sections.ts";
 
 // The breadcrumb's crumbs: the matched routes that declare a `staticData.title`, from the outermost
 // to the page. A layout and its index page share one address, so they make one crumb: the page's,
 // under the layout's menu item. Before the page, a crumb whose menu item has visible sub-items is a
 // menu parent, which has no page of its own; any other crumb links to its page.
 export function useBreadcrumbCrumbs() {
-  const sections = useNavigation();
+  const sections = useNavSections();
   const titled = useMatches({
     select: (entries) =>
       entries.flatMap(({ id, routeId, pathname, staticData }) =>

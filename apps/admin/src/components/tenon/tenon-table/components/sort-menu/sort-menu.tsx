@@ -26,7 +26,7 @@ type SortMenuProps = {
   defaultSort: string;
   onSortChange: (sort: string | undefined) => void;
   // A phone toolbar names the sort in an outline button instead of an icon.
-  compact?: boolean;
+  isPhone?: boolean;
 };
 
 // Cards have no header to sort by, so the toolbar chooses the field and the direction separately.
@@ -35,7 +35,7 @@ export function SortMenu({
   sort,
   defaultSort,
   onSortChange,
-  compact = false,
+  isPhone = false,
 }: SortMenuProps) {
   const { t } = useTranslation(["common"]);
   const effectiveSort = sort ?? defaultSort;
@@ -59,7 +59,7 @@ export function SortMenu({
           render={
             <DropdownMenuTrigger
               render={
-                compact ? (
+                isPhone ? (
                   <Button
                     type="button"
                     variant="outline"
@@ -78,7 +78,7 @@ export function SortMenu({
             />
           }
         >
-          {compact ? (
+          {isPhone ? (
             <>
               <span className="truncate">{currentLabel}</span>
               <DirectionIcon aria-hidden="true" data-icon="inline-end" />

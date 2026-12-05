@@ -1,5 +1,5 @@
 import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
-import { TENON_THEME_PRESETS } from "#/lib/theme/constants/theme-profile.constants.ts";
+import { TENON_THEME_PRESETS } from "#/lib/theme/constants/theme-preset.constants.ts";
 import { mergeConfigLeaves } from "#/lib/utils/tenon-config.util.ts";
 import { preferencesSchema, updatePreferencesInputSchema } from "@tenon/contracts/schemas";
 import type { Preferences, ThemePresetId, UpdatePreferencesInput } from "@tenon/contracts/schemas";

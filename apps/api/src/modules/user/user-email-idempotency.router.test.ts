@@ -162,7 +162,7 @@ it.each([
 
 it("replays a reset without email as only userId without reading email outcomes", async () => {
   const emailService = await import("#/modules/email/services/email-message.service.ts");
-  const outcomeRead = vi.spyOn(emailService, "getEmailMessageOutcome");
+  const outcomeRead = vi.spyOn(emailService, "findEmailMessageOutcome");
   const target = await createTarget();
   const key = crypto.randomUUID();
   const requestId = crypto.randomUUID();

@@ -1,14 +1,14 @@
 import type { PageGuardOwner } from "#/lib/types/page-guard.types.ts";
 
-type Capture = { current: () => boolean; acknowledge: (result: boolean) => void };
+type Capture = { isCurrent: () => boolean; acknowledge: (result: boolean) => void };
 type Binding = { owner: () => PageGuardOwner | undefined; editGeneration: () => number };
 
 // The binding belongs to useTableSearch, independently of its fresh public controller object.
 export function createTableIntentChannel() {
   let binding: Binding | undefined;
   let capture: Capture | undefined;
-  const accepted = new WeakSet<PageGuardOwner>();
-  let keyword = 0;
+  const acceptedOwners = new WeakSet<PageGuardOwner>();
+  let keywordRevision = 0;
   let jobs = 0;
   let queue = Promise.resolve();
   return {
@@ -32,12 +32,12 @@ export function createTableIntentChannel() {
       };
     },
     owner: () => binding?.owner(),
-    accepted(owner: PageGuardOwner | undefined) {
+    markAccepted(owner: PageGuardOwner | undefined) {
       if (owner) {
-        accepted.add(owner);
+        acceptedOwners.add(owner);
       }
     },
-    snapshot() {
+    createBindingCheck() {
       const origin = binding;
       const generation = origin?.editGeneration();
       const owner = origin?.owner();
@@ -47,7 +47,8 @@ export function createTableIntentChannel() {
         }
         const current = binding?.owner();
         return (
-          current === owner || (current === undefined && owner !== undefined && accepted.has(owner))
+          current === owner ||
+          (current === undefined && owner !== undefined && acceptedOwners.has(owner))
         );
       };
     },
@@ -57,13 +58,13 @@ export function createTableIntentChannel() {
       return next;
     },
     invalidateKeyword: () => {
-      keyword++;
+      keywordRevision++;
     },
     capture(operation: () => unknown, isKeyword: boolean) {
-      const revision = keyword;
+      const revision = keywordRevision;
       const result = Promise.withResolvers<boolean>();
       const request: Capture = {
-        current: () => !isKeyword || revision === keyword,
+        isCurrent: () => !isKeyword || revision === keywordRevision,
         acknowledge: result.resolve,
       };
       capture = request;
@@ -97,11 +98,11 @@ export function getTableIntentChannel(controller: object) {
 export function captureTableIntent(
   controller: object,
   operation: () => unknown,
-  keyword = false,
+  isKeyword = false,
 ): Promise<boolean> {
   const channel = channels.get(controller);
   return channel
-    ? channel.capture(operation, keyword)
+    ? channel.capture(operation, isKeyword)
     : Promise.resolve(operation()).then(() => true);
 }
 export function invalidateTableKeyword(controller: object): void {

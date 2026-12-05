@@ -7,7 +7,7 @@ import { render } from "vitest-browser-react";
 import { PageGuardContext } from "#/hooks/use-page-guard.ts";
 import {
   getCachedAccount,
-  removeCachedAccount,
+  clearSessionState,
   setCachedAccount,
 } from "#/lib/apis/account/me.api.ts";
 import { createPageGuardScope } from "#/lib/factories/page-guard-scope.factory.ts";
@@ -65,7 +65,7 @@ it("retires the actual ordinary Demo owner's dirty protection when the cached ac
   expect(name.value).toBe("Unsaved Demo profile");
   expect(scope.hasProtection()).toBe(true);
 
-  removeCachedAccount(queryClient);
+  clearSessionState(queryClient);
   expect(getCachedAccount(queryClient)).toBeUndefined();
   expect(name.value).toBe("Unsaved Demo profile");
   await expect.poll(() => scope.hasProtection()).toBe(false);
@@ -103,7 +103,7 @@ it("retires the actual ordinary Demo owner's pending protection when the cached 
     // The held write locks the form until it completes.
     await expect.poll(() => name.matches(":disabled")).toBe(true);
     expect(scope.hasProtection()).toBe(true);
-    removeCachedAccount(queryClient);
+    clearSessionState(queryClient);
     expect(getCachedAccount(queryClient)).toBeUndefined();
     // The write is still pending, yet the ended session no longer protects it.
     expect(name.matches(":disabled")).toBe(true);

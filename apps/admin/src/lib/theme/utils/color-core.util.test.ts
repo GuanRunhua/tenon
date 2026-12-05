@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vite-plus/test";
 
 import { BRAND_PRESETS } from "#/lib/constants/appearance.constants.ts";
-import { TENON_THEME_PRESETS } from "#/lib/theme/constants/theme-profile.constants.ts";
+import { TENON_THEME_PRESETS } from "#/lib/theme/constants/theme-preset.constants.ts";
 import { deriveConfigColors, resolveTenonConfig } from "#/lib/utils/tenon-config.util.ts";
 import { preferencesSchema } from "@tenon/contracts/schemas";
 
@@ -219,9 +219,9 @@ it("keeps all four contrast groups above 4.5 after final 8-bit rasterization", (
 });
 
 it("keeps semantic recipes readable on every selected material with recommendation off and grayscale", () => {
-  const profiles = Object.keys(TENON_THEME_PRESETS);
-  expect(profiles).toHaveLength(4);
-  for (const themePreset of profiles) {
+  const presets = Object.keys(TENON_THEME_PRESETS);
+  expect(presets).toHaveLength(4);
+  for (const themePreset of presets) {
     for (const isGrayscaleEnabled of [false, true]) {
       for (const raw of ["#ffffff", "#ffff00", "#00ffff", "#ff00ff", "#000000"]) {
         const preferences = preferencesSchema.parse({

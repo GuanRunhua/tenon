@@ -7,14 +7,14 @@ import {
   SYSTEM_THEME_QUERY,
 } from "#/lib/constants/appearance.constants.ts";
 import { runThemeTransition } from "#/lib/instances/theme-transition.instance.ts";
-import { readAppearanceCache } from "#/lib/schemas/appearance-cache.schema.ts";
 import { deriveColorCore } from "#/lib/theme/utils/color-core.util.ts";
+import { readAppearanceCache } from "#/lib/utils/appearance-cache.util.ts";
 import { applyAppearancePatch } from "#/lib/utils/appearance-patch.util.ts";
 import { preferencesSchema } from "@tenon/contracts/schemas";
 import type { Preferences, ThemeMode, UpdatePreferencesInput } from "@tenon/contracts/schemas";
 
 export type AppearanceFailure = { kind: "rejected" | "unconfirmed" | "completion"; error: unknown };
-export type PreferenceSnapshot = {
+export type AppearanceSnapshot = {
   preferences: Preferences;
   isDark: boolean;
   accountId: string | null;
@@ -24,7 +24,7 @@ export type PreferenceSnapshot = {
 };
 type AppearanceOperation = { before: Preferences; canSave: boolean };
 type AppearanceAccount = { id: string; isPasswordSetupRequired: boolean; preferences: Preferences };
-const SERVER_SNAPSHOT: PreferenceSnapshot = {
+const SERVER_SNAPSHOT: AppearanceSnapshot = {
   preferences: DEFAULT_APPEARANCE,
   isDark: false,
   accountId: null,
@@ -32,16 +32,16 @@ const SERVER_SNAPSHOT: PreferenceSnapshot = {
   isChanging: false,
   failure: undefined,
 };
-export const preferenceStore = createStore<PreferenceSnapshot>(() => SERVER_SNAPSHOT);
+export const appearanceStore = createStore<AppearanceSnapshot>(() => SERVER_SNAPSHOT);
 let isInitialized = false;
 let operation: AppearanceOperation | undefined;
 
 // Imperative account/editor operations read the same Zustand state as React selectors.
 export function getAppearanceSnapshot() {
-  return preferenceStore.getState();
+  return appearanceStore.getState();
 }
-function publish(next: PreferenceSnapshot) {
-  preferenceStore.setState(next, true);
+function publish(next: AppearanceSnapshot) {
+  appearanceStore.setState(next, true);
 }
 
 // System choice stays raw; only application composition receives the resolved mode.
@@ -76,7 +76,7 @@ function readBrowserAppearance() {
 }
 // Publish raw intent; the controlled Provider alone applies configured visuals.
 function renderAppearance(preferences: Preferences) {
-  const snapshot = preferenceStore.getState();
+  const snapshot = appearanceStore.getState();
   const isDark = resolveDarkTheme(preferences.themeMode);
   if (
     isInitialized &&
@@ -101,7 +101,7 @@ function renderAppearance(preferences: Preferences) {
   publish({ ...snapshot, preferences, isDark });
 }
 // Router startup initializes browser memory before the first controlled Provider application.
-export function initializePreferences() {
+export function initializeAppearance() {
   if (isInitialized || typeof window === "undefined" || typeof document === "undefined") {
     return;
   }
@@ -114,8 +114,8 @@ export function applyAccountAppearance(account: AppearanceAccount | null) {
   if (typeof window === "undefined" || typeof document === "undefined") {
     return;
   }
-  initializePreferences();
-  const snapshot = preferenceStore.getState();
+  initializeAppearance();
+  const snapshot = appearanceStore.getState();
   const accountId = account?.id ?? null;
   const canSave = Boolean(account && !account.isPasswordSetupRequired);
   const hasSourceChanged = snapshot.accountId !== accountId || snapshot.canSave !== canSave;
@@ -146,12 +146,12 @@ export function applyAccountAppearance(account: AppearanceAccount | null) {
 export function observeSystemTheme() {
   let media: MediaQueryList | undefined;
   function handleSystemChange() {
-    const snapshot = preferenceStore.getState();
+    const snapshot = appearanceStore.getState();
     if (!isInitialized || snapshot.preferences.themeMode !== "system" || snapshot.isChanging) {
       return;
     }
     const update = () => {
-      const current = preferenceStore.getState();
+      const current = appearanceStore.getState();
       if (current.preferences.themeMode === "system") {
         renderAppearance(current.preferences);
       }
@@ -171,7 +171,7 @@ export function observeSystemTheme() {
 
 // Lock synchronously before starting a snapshot or mutation, including two events in one frame.
 export function beginAppearanceChange() {
-  const snapshot = preferenceStore.getState();
+  const snapshot = appearanceStore.getState();
   if (
     !isInitialized ||
     snapshot.isChanging ||
@@ -192,7 +192,7 @@ export function isAppearanceChangeCurrent(candidate: AppearanceOperation) {
 // Only the owning session can preview, confirm, roll back or unlock its operation.
 export function previewAppearance(candidate: AppearanceOperation, patch: UpdatePreferencesInput) {
   if (isAppearanceChangeCurrent(candidate)) {
-    renderAppearance(applyAppearancePatch(preferenceStore.getState().preferences, patch));
+    renderAppearance(applyAppearancePatch(appearanceStore.getState().preferences, patch));
   }
 }
 
@@ -211,7 +211,7 @@ export function rejectAppearanceChange(
 ) {
   if (isAppearanceChangeCurrent(candidate)) {
     renderAppearance(confirmed);
-    publish({ ...preferenceStore.getState(), failure });
+    publish({ ...appearanceStore.getState(), failure });
   }
 }
 
@@ -219,10 +219,10 @@ export function rejectAppearanceChange(
 export function finishAppearanceChange(candidate: AppearanceOperation) {
   if (isAppearanceChangeCurrent(candidate)) {
     operation = undefined;
-    publish({ ...preferenceStore.getState(), isChanging: false });
+    publish({ ...appearanceStore.getState(), isChanging: false });
     // Media events are held during preview/save; resolve the latest OS state before releasing the display.
-    if (preferenceStore.getState().preferences.themeMode === "system") {
-      renderAppearance(preferenceStore.getState().preferences);
+    if (appearanceStore.getState().preferences.themeMode === "system") {
+      renderAppearance(appearanceStore.getState().preferences);
     }
   }
 }

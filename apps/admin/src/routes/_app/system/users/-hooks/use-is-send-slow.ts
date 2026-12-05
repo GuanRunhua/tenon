@@ -6,7 +6,7 @@ const SLOW_SEND_DELAY_MS = 9_000;
 
 // Tells a dialog that an email send has been pending long enough to say the service is slow; a new
 // send starts its own delay.
-export function useSlowSend(isPending: boolean): boolean {
+export function useIsSendSlow(isPending: boolean): boolean {
   const [isSlow, setIsSlow] = useState(false);
   useEffect(() => {
     if (!isPending) {

@@ -41,7 +41,7 @@ import { incrementUserVersions, lockRoleMembers } from "./role-membership.servic
 async function lockRole(
   db: DbExecutor,
   roleId: string,
-  isDeleted = false,
+  isDeletedExpected = false,
   expectedVersion?: number,
 ) {
   const [role] = await db
@@ -58,7 +58,7 @@ async function lockRole(
   if (!role) {
     throw new TenonNotFoundException(TENON_ERRORS.NOT_FOUND);
   }
-  if ((role.deletedAt !== null) !== isDeleted) {
+  if ((role.deletedAt !== null) !== isDeletedExpected) {
     throw new TenonConflictException(TENON_ERRORS.ROLE_STATE_CONFLICT);
   }
   if (expectedVersion !== undefined && role.version !== expectedVersion) {

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import {
   TableActionsContext,
-  useTableRowState,
+  useTableRowFeedback,
 } from "#/components/tenon/tenon-table/hooks/use-table-actions-context.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { ActionsMenu } from "#/routes/_app/-components/actions-menu/actions-menu.tsx";
@@ -15,7 +15,7 @@ type RowActionsMenuProps = { rowId: string; label: string; items: readonly RowAc
 // The row's busy state drives the trigger, and a closing menu returns focus through the table.
 export function RowActionsMenu({ rowId, label, items }: RowActionsMenuProps) {
   const { t } = useTranslation(["common"]);
-  const { isBusy } = useTableRowState(rowId);
+  const { isBusy } = useTableRowFeedback(rowId);
   const actions = useContext(TableActionsContext);
   return (
     <ActionsMenu

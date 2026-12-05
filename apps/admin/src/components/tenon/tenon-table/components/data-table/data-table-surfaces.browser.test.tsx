@@ -3,7 +3,7 @@ import { cdp, page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { TenonConfigProvider } from "#/components/tenon/tenon-config-provider/tenon-config-provider.tsx";
-import { TENON_THEME_PRESETS } from "#/lib/theme/constants/theme-profile.constants.ts";
+import { TENON_THEME_PRESETS } from "#/lib/theme/constants/theme-preset.constants.ts";
 import { resolveTenonConfig } from "#/lib/utils/tenon-config.util.ts";
 import { stopTouchEmulation } from "#test/pointer.ts";
 import {

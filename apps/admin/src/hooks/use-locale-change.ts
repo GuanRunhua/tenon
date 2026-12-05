@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useUpdateLocale } from "#/lib/apis/account/update-locale.api.ts";
 import { runWithCleanupAsync } from "#/lib/utils/cleanup.util.ts";
 import { getErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
-import { applyLocale, loadLocale } from "#/lib/utils/locale.util.ts";
+import { switchAndRememberLocale, loadLocale } from "#/lib/utils/locale.util.ts";
 import { localeSchema } from "@tenon/contracts";
 import { TenonCommunicationException } from "@tenon/exceptions";
 
@@ -57,7 +57,7 @@ export function useCreateLocaleChange() {
             await router.invalidate();
           } else {
             try {
-              await applyLocale(i18n, parsed.data);
+              await switchAndRememberLocale(i18n, parsed.data);
             } catch {
               setIsLoadFailed(true);
               return "failed";

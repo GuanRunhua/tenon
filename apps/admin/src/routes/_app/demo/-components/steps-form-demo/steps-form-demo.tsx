@@ -61,8 +61,8 @@ export function StepsFormDemo({ config }: { config: TenonFormConfig }) {
   const delayedCheck = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [queued, setQueued] = useState(false);
   const [orientation, setOrientation] = useState<"horizontal" | "vertical">("horizontal");
-  const [customActions, setCustomActions] = useState(false);
-  const [customSuccess, setCustomSuccess] = useState(false);
+  const [hasCustomActions, setHasCustomActions] = useState(false);
+  const [hasCustomSuccess, setHasCustomSuccess] = useState(false);
   const [savedNotice, setSavedNotice] = useState("");
   const [saveResult, setSaveResult] = useState<SaveResult>("success");
   useEffect(() => () => clearTimeout(delayedCheck.current), []);
@@ -149,16 +149,16 @@ export function StepsFormDemo({ config }: { config: TenonFormConfig }) {
         <label className="flex items-center gap-2 pointer-coarse:min-h-tn-touch">
           <input
             type="checkbox"
-            checked={customActions}
-            onChange={(event) => setCustomActions(event.target.checked)}
+            checked={hasCustomActions}
+            onChange={(event) => setHasCustomActions(event.target.checked)}
           />
           {t("formDemo.stepsFields.customActions")}
         </label>
         <label className="flex items-center gap-2 pointer-coarse:min-h-tn-touch">
           <input
             type="checkbox"
-            checked={customSuccess}
-            onChange={(event) => setCustomSuccess(event.target.checked)}
+            checked={hasCustomSuccess}
+            onChange={(event) => setHasCustomSuccess(event.target.checked)}
           />
           {t("formDemo.stepsFields.customSuccess")}
         </label>
@@ -170,7 +170,7 @@ export function StepsFormDemo({ config }: { config: TenonFormConfig }) {
         stepperOrientation={orientation}
         onSuccess={({ result }) => setSavedNotice(result?.recordId ?? "")}
         renderSuccess={
-          customSuccess
+          hasCustomSuccess
             ? ({ values, result, reset }) => (
                 <div className="py-10 text-center">
                   <h2 className="text-xl font-semibold">{t("formDemo.stepsFields.saved")}</h2>
@@ -277,7 +277,7 @@ export function StepsFormDemo({ config }: { config: TenonFormConfig }) {
           },
         ]}
         renderActions={
-          customActions
+          hasCustomActions
             ? (actions) => {
                 const isPending = actions.isChecking || actions.isSubmitting;
                 return (

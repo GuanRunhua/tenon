@@ -1,4 +1,4 @@
-import type { Materials } from "#/lib/theme/types/theme-profile.types.ts";
+import type { Materials } from "#/lib/theme/types/theme-preset.types.ts";
 
 type SeparatedSlots = Record<"solid" | "fg" | "icon" | "icon-strong", string>;
 type ColorOptions = {

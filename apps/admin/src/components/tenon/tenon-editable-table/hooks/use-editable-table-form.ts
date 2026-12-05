@@ -41,7 +41,7 @@ export function useEditableTableForm<
     OnServer,
     Data
   >,
-  record: NoInfer<Row>,
+  row: NoInfer<Row>,
 ): {
   session: TenonEditableTableSession<
     Model,
@@ -59,10 +59,10 @@ export function useEditableTableForm<
   >;
   editors: readonly TenonEditableTableEditor[];
 } {
-  const options = configuration.getFormOptions(record);
+  const options = configuration.getFormOptions(row);
   // A new object from the latest options factory must not move this generation's entry baseline.
   const [defaultValues] = useState(() => options.defaultValues);
   const form = useTenonForm({ ...options, defaultValues });
   const session = { form, editor: createEditableRowEditor<Model>() };
-  return { session, editors: configuration.columns(session, record) };
+  return { session, editors: configuration.columns(session, row) };
 }

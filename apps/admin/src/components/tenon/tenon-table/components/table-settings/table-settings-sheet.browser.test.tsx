@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 it("edits columns live in a bottom sheet without pins, resets them and closes on Done", async () => {
-  const fixture = await mountSettings({ compact: true });
+  const fixture = await mountSettings({ isPhone: true });
   expect(gear.query()).toBeNull();
   expect(popover.element().getAttribute("data-side")).toBe("bottom");
   await expect.element(popover.getByRole("button", { name: "Close", exact: true })).toBeVisible();
@@ -40,7 +40,7 @@ it("edits columns live in a bottom sheet without pins, resets them and closes on
 });
 
 it("closes the Columns sheet and disables its button under the column lock", async () => {
-  const fixture = await mountSettings({ compact: true });
+  const fixture = await mountSettings({ isPhone: true });
   fixture.lock(true);
   await waitForClosed();
   await expect.element(columnsButton).toBeDisabled();

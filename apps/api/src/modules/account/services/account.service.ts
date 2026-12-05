@@ -16,8 +16,8 @@ import {
 import { loadActorPermissions } from "#/infra/auth/utils/permission.util.ts";
 import {
   listOwnSessions,
-  revokeOwnSession,
-  revokeOtherSessions,
+  deleteOwnSession,
+  deleteOtherSessions,
 } from "#/infra/auth/utils/session.util.ts";
 import { loadTwoFactorStatus } from "#/infra/auth/utils/two-factor.util.ts";
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
@@ -330,7 +330,7 @@ export async function updateProfile(
 }
 
 // Middleware supplies identity, while auth infrastructure projects only safe device fields.
-export async function getAccountSessions(
+export async function listAccountSessions(
   db: DbExecutor,
   actor: Actor | null,
   sessionId: string | null,
@@ -358,7 +358,7 @@ export async function revokeAccountSession(
     { action: "user.revokeSession", targetType: "user", targetId: actor.id },
     async (tx): Promise<AccountAuditedOperationResult> => {
       const caller = await lockCurrentUser(tx, actor.id, sessionId);
-      const details = await revokeOwnSession(
+      const details = await deleteOwnSession(
         tx,
         actor.id,
         caller.currentSessionId,
@@ -388,14 +388,14 @@ export async function revokeOtherAccountSessions(
       return {
         result: undefined,
         changes: {},
-        details: await revokeOtherSessions(tx, actor.id, caller.currentSessionId),
+        details: await deleteOtherSessions(tx, actor.id, caller.currentSessionId),
       };
     },
   );
 }
 
 // Passkey rows are auth-owned; the account sees only labels and creation times.
-export async function getAccountPasskeys(db: DbExecutor, actor: Actor | null) {
+export async function listAccountPasskeys(db: DbExecutor, actor: Actor | null) {
   if (!actor) {
     throw new TenonUnauthorizedException(TENON_ERRORS.UNAUTHORIZED);
   }

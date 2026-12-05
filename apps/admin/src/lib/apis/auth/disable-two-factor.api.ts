@@ -7,12 +7,12 @@ import { invalidateCurrentAccount } from "#/lib/apis/account/me.api.ts";
 import { authClient } from "#/lib/instances/auth.instance.ts";
 import { AUTH_FETCH_OPTIONS } from "#/lib/utils/auth-exception.util.ts";
 
-import { useTwoFactorWrite } from "./hooks/use-two-factor-write.ts";
+import { useTwoFactorMutation } from "./hooks/use-two-factor-mutation.ts";
 
 // Disabling rotates this session; retire every read sent with the old cookie.
 export function useDisableTwoFactor() {
   const queryClient = useQueryClient();
-  const { trackResult, ...state } = useTwoFactorWrite("disable", {
+  const { trackResult, ...state } = useTwoFactorMutation("disable", {
     onSuccess: () => {
       invalidateCurrentAccount(queryClient);
       invalidateTwoFactorStatus(queryClient);

@@ -16,7 +16,7 @@ import { PreferenceConfigProvider } from "#/components/appearance/preference-con
 import { TooltipProvider } from "#/components/ui/tooltip.tsx";
 import {
   getCachedAccount,
-  removeCachedAccount,
+  clearSessionState,
   setCachedAccount,
 } from "#/lib/apis/account/me.api.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
@@ -32,7 +32,7 @@ let queryClient: QueryClient | undefined;
 afterEach(async () => {
   await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
   if (queryClient) {
-    removeCachedAccount(queryClient);
+    clearSessionState(queryClient);
     queryClient.clear();
   }
   queryClient = undefined;

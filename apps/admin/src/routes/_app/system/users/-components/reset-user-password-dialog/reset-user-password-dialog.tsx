@@ -11,7 +11,7 @@ import { useResetUserPassword } from "#/lib/apis/user/reset-user-password.api.ts
 import { runWithCleanupAsync } from "#/lib/utils/cleanup.util.ts";
 import { CredentialSlip } from "#/routes/_app/system/users/-components/credential-slip/credential-slip.tsx";
 import { InitialPasswordControl } from "#/routes/_app/system/users/-components/initial-password-control/initial-password-control.tsx";
-import { useSlowSend } from "#/routes/_app/system/users/-hooks/use-slow-send.ts";
+import { useIsSendSlow } from "#/routes/_app/system/users/-hooks/use-is-send-slow.ts";
 import { useUserEmailOption } from "#/routes/_app/system/users/-hooks/use-user-email-option.ts";
 import type { User } from "@tenon/contracts";
 import {
@@ -42,7 +42,7 @@ export function ResetUserPasswordDialog({
   }>();
   // Only a reset that sends the email waits on the provider, so only it can turn slow.
   const [isSendingEmail, setIsSendingEmail] = useState(false);
-  const isEmailSlow = useSlowSend(isSendingEmail);
+  const isEmailSlow = useIsSendSlow(isSendingEmail);
   const form = useTenonDialogForm({
     defaultValues: { userId: user.id, newPassword: "", sendPasswordResetEmail: false },
     validationLogic: revalidateLogic(),

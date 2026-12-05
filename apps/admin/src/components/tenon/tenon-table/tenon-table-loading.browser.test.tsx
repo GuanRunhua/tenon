@@ -29,7 +29,7 @@ import type { Page, Query } from "#test/tenon-table.tsx";
 import { TenonCommunicationException } from "@tenon/exceptions";
 
 import { defineTableConfig } from "./factories/table-config.factory.ts";
-import { useTableRowState } from "./hooks/use-table-actions-context.ts";
+import { useTableRowFeedback } from "./hooks/use-table-actions-context.ts";
 import { useTableSearch } from "./hooks/use-table-search.ts";
 import { TenonTable } from "./tenon-table.tsx";
 
@@ -441,7 +441,7 @@ it("renders native pending, new-address failure and same-address refresh failure
 it("rerenders only the affected row for flash and busy changes and registers the real focus fallback", async () => {
   const renders = new Map<string, number>();
   function RowProbe({ id }: { id: string }) {
-    const state = useTableRowState(id);
+    const state = useTableRowFeedback(id);
     renders.set(id, (renders.get(id) ?? 0) + 1);
     return (
       <span>

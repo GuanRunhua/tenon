@@ -177,7 +177,7 @@ export async function renderTools({
           },
           phase: { options: [{ value: "toString", label: "Advanced string" }] },
         }}
-        columnPreferenceChangesDisabled={locked}
+        isColumnPreferenceLocked={locked}
       />
     );
   }

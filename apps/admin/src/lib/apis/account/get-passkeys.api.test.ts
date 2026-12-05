@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
 
 import { getPasskeysQueryOptions } from "./get-passkeys.api.ts";
-import { removeCachedAccount } from "./me.api.ts";
+import { clearSessionState } from "./me.api.ts";
 
 const PASSKEY = {
   id: "019a17e4-3c4b-7000-8000-000000000031",
@@ -31,7 +31,7 @@ it("drops the previous account's passkeys at authentication removal", () => {
   const options = getPasskeysQueryOptions();
   cache.setQueryData(options.queryKey, { items: [PASSKEY] });
   cache.setQueryData(["public-health"], { healthy: true });
-  removeCachedAccount(cache);
+  clearSessionState(cache);
   expect(cache.getQueryData(options.queryKey)).toBeUndefined();
   expect(cache.getQueryData(["public-health"])).toStrictEqual({ healthy: true });
   cache.clear();

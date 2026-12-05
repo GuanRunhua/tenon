@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
-import { removeCachedAccount } from "#/lib/apis/account/me.api.ts";
+import { clearSessionState } from "#/lib/apis/account/me.api.ts";
 
 import { getRoleListQueryOptions } from "./get-role-list.api.ts";
 const PAGE = {
@@ -52,7 +52,7 @@ it("retires every private role address while keeping public data", async () => {
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
   cache.setQueryData(getRoleListQueryOptions({ q: "saved" }).queryKey, PAGE);
   cache.setQueryData(["public"], true);
-  removeCachedAccount(cache);
+  clearSessionState(cache);
   pending.resolve(Response.json({ json: PAGE }));
   await result;
   expect(cache.getQueryData(options.queryKey)).toBeUndefined();

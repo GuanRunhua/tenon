@@ -82,7 +82,7 @@ it("disables compact Previous on a first page reached with a cursor, and keeps i
       <I18nextProvider i18n={createI18n()}>
         <PaginationBar
           mode="cursor"
-          compact
+          isPhone
           hasPosition
           pagination={{
             pageSize: 20,

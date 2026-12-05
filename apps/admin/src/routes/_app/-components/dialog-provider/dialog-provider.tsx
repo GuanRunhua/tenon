@@ -21,7 +21,7 @@ let activeRegistry: DialogOpeningRegistry | undefined;
 
 // Registers one opening with the mounted provider and returns its removal. An opening without a
 // provider could never be hosted, so it fails as a configuration error.
-export function acceptDialogOpening(entry: DialogOpeningEntry) {
+export function registerDialogOpening(entry: DialogOpeningEntry) {
   const registry = activeRegistry;
   if (!registry) {
     throw new Error("Route-level dialog openers need a mounted DialogProvider");

@@ -60,7 +60,7 @@ type TableViewProps<
   // Keep the returned session component type/key stable while its editor is retained.
   renderDataRegion?: (region: ReactNode) => ReactNode;
   temporarilyVisibleColumnIds?: readonly string[];
-  columnPreferenceChangesDisabled?: boolean;
+  isColumnPreferenceLocked?: boolean;
 };
 
 // Use the global scalar contract for local overrides too; undefined inherits and zero survives.
@@ -89,7 +89,7 @@ export function TableView<
   renderedItems,
   renderDataRegion,
   temporarilyVisibleColumnIds,
-  columnPreferenceChangesDisabled = false,
+  isColumnPreferenceLocked = false,
 }: TableViewProps<Definition, Pagination>) {
   const { t } = useTranslation<FlatNamespace[]>(["common"]);
   const pageGuard = useContext(PageGuardContext);
@@ -134,7 +134,7 @@ export function TableView<
   const isDesktop = useMediaQuery("(min-width: 768px)");
   // Below 768px the toolbar, filter editor, column settings and pager take their phone forms.
   const isPhone = !isDesktop;
-  const showCards = layout === "cards" || (layout === "auto" && isPhone);
+  const isCardLayout = layout === "cards" || (layout === "auto" && isPhone);
   // Invalid values throw rather than inherit; DataTable receives the checked value.
   const checkedLoadingDelayMs = useMemo(
     () => LOADING_DELAY_MS_SCHEMA.parse(loadingDelayMs),
@@ -142,25 +142,26 @@ export function TableView<
   );
   const boundaryRef = useRef<HTMLDivElement>(null);
   const fullscreenRef = useRef<HTMLButtonElement>(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isFullscreenRequested, setIsFullscreenRequested] = useState(false);
   // The phone toolbar has no full-screen control, so narrowing below 768px ends full screen.
-  const fullscreenEnabled = isDesktop && toolbar !== false && toolbar?.tools?.fullscreen === true;
-  const fullscreen = fullscreenEnabled && isFullscreen;
-  const exitFullscreen = useCallback(() => setIsFullscreen(false), []);
+  const isFullscreenAvailable =
+    isDesktop && toolbar !== false && toolbar?.tools?.fullscreen === true;
+  const isFullscreen = isFullscreenAvailable && isFullscreenRequested;
+  const exitFullscreen = useCallback(() => setIsFullscreenRequested(false), []);
   const captureFullscreenScroll = useTableFullscreen(
-    fullscreen,
+    isFullscreen,
     boundaryRef,
     fullscreenRef,
     exitFullscreen,
   );
-  if (!fullscreenEnabled && isFullscreen) {
-    setIsFullscreen(false);
+  if (!isFullscreenAvailable && isFullscreenRequested) {
+    setIsFullscreenRequested(false);
   }
-  const fillsHeight = fullscreen || (height === "viewport" && isDesktop);
+  const fillsHeight = isFullscreen || (height === "viewport" && isDesktop);
   // From 768px the viewport mode fills the rest of a filling page container's body.
-  const fillsPage = fillsHeight && !fullscreen;
+  const fillsPage = fillsHeight && !isFullscreen;
   // Cards sit on the page, so the section drops the frame each card takes instead.
-  const isUnframed = showCards && !fullscreen;
+  const isUnframed = isCardLayout && !isFullscreen;
   const [isPinCapped, setIsPinCapped] = useState(false);
   const [isAdvancedFilterOpen, setIsAdvancedFilterOpen] = useState(false);
   const [advancedDraftKey, setAdvancedDraftKey] = useState(0);
@@ -290,7 +291,7 @@ export function TableView<
   const quickFiltersDisabled = isDraftDirty || (search.filter !== undefined && !showAdvanced);
   const quickFilters = useQuickFilters(table, {
     // Cards have no header to hold them.
-    isEnabled: !showCards && toolbar !== false && toolbar?.quickFilters !== false,
+    isEnabled: !isCardLayout && toolbar !== false && toolbar?.quickFilters !== false,
     columnLabels,
     filterLabels,
     fieldLabels,
@@ -395,7 +396,7 @@ export function TableView<
     />
   );
   // Retained editors stay under the same parent across pending/error/empty Query transitions.
-  const dataRegion = showCards ? (
+  const dataRegion = isCardLayout ? (
     <DataCards
       items={items}
       columns={dataColumns}
@@ -446,7 +447,7 @@ export function TableView<
       quickFiltersDisabled={quickFiltersDisabled}
       fillsHeight={fillsHeight}
       temporarilyVisibleColumnIds={temporarilyVisibleColumnIds}
-      columnPreferenceChangesDisabled={columnPreferenceChangesDisabled}
+      isColumnPreferenceLocked={isColumnPreferenceLocked}
       canShowPinItems={isDesktop}
       enableColumnResizing={enableColumnResizing}
       onRowOpen={onRowOpen}
@@ -464,7 +465,7 @@ export function TableView<
               // header or footer; in full screen this same root is the fixed full-screen layer.
               "isolate flex min-w-0 flex-col",
               fillsPage && "grow",
-              fullscreen &&
+              isFullscreen &&
                 "fixed inset-(--tn-float-gap) z-(--tn-z-fullscreen) min-h-0 overflow-hidden rounded-(--tn-float-radius) border border-transparent bg-tn-panel shadow-tn-float forced-colors:border-[CanvasText]",
             )}
           >
@@ -474,7 +475,7 @@ export function TableView<
                 aria-hidden={!isAdvancedFilterOpen}
                 className={cn(
                   "tenon-disclosure-motion -mx-1 overflow-hidden",
-                  fullscreen && "max-h-[45%] shrink-0 overflow-y-auto",
+                  isFullscreen && "max-h-[45%] shrink-0 overflow-y-auto",
                 )}
               >
                 <div className="px-1 pt-1 pb-4">{advancedFilter}</div>
@@ -524,17 +525,17 @@ export function TableView<
             <div className={fillsPage ? "flex min-h-80 grow basis-0 flex-col" : "contents"}>
               <section
                 data-slot="table-card"
-                data-layout={showCards ? "cards" : undefined}
+                data-layout={isCardLayout ? "cards" : undefined}
                 aria-label={label}
                 className={cn(
                   "overflow-hidden",
-                  !showCards && "rounded-xl border bg-card",
+                  !isCardLayout && "rounded-xl border bg-card",
                   // Unframed, the toolbar, cards and pager line up with the page content; the
                   // full-screen panel keeps their inset.
                   isUnframed &&
                     "**:data-[slot=table-cards]:px-0 *:data-[slot=table-pagination]:border-t-0 *:data-[slot=table-pagination]:px-0 *:data-[slot=table-toolbar]:px-0",
                   fillsHeight && "flex min-h-0 flex-col",
-                  fullscreen && "flex-1 rounded-none border-0 bg-tn-panel",
+                  isFullscreen && "flex-1 rounded-none border-0 bg-tn-panel",
                 )}
               >
                 {toolbar !== false && (
@@ -555,7 +556,7 @@ export function TableView<
                     showAdvanced={showAdvanced}
                     filterPanelId={panelId}
                     extra={toolbar?.extra}
-                    compact={isPhone}
+                    isPhone={isPhone}
                     chips={
                       <FilterChips
                         config={definition}
@@ -588,7 +589,7 @@ export function TableView<
                       />
                     }
                     sort={
-                      showCards && (
+                      isCardLayout && (
                         <SortMenu
                           fields={[...sortFields].map(([id, name]) => ({
                             id,
@@ -597,7 +598,7 @@ export function TableView<
                           sort={columnSort(search.sort)}
                           defaultSort={columnSort(definition.defaultSort) ?? definition.defaultSort}
                           onSortChange={(sort) => void commitSort(sort)}
-                          compact={isPhone}
+                          isPhone={isPhone}
                         />
                       )
                     }
@@ -610,10 +611,10 @@ export function TableView<
                             void refetch();
                           }
                         }}
-                        fullscreen={fullscreen}
+                        isFullscreen={isFullscreen}
                         onFullscreenChange={() => {
                           captureFullscreenScroll();
-                          setIsFullscreen((value) => !value);
+                          setIsFullscreenRequested((value) => !value);
                         }}
                         fullscreenRef={fullscreenRef}
                         labels={columnLabels}
@@ -622,10 +623,10 @@ export function TableView<
                           defaults: columnSettings.defaults,
                           update: columnSettings.update,
                         }}
-                        settingsDisabled={columnPreferenceChangesDisabled}
+                        isColumnPreferenceLocked={isColumnPreferenceLocked}
                         isPinCapped={isPinCapped}
-                        showCards={showCards}
-                        compact={isPhone}
+                        isCardLayout={isCardLayout}
+                        isPhone={isPhone}
                       />
                     }
                   />
@@ -649,7 +650,7 @@ export function TableView<
                       onPageChange={(page) => void turnPage({ page })}
                       onPageSizeChange={(pageSize) => void commit({ pageSize })}
                       disabled={query.isPlaceholderData}
-                      compact={isPhone}
+                      isPhone={isPhone}
                     />
                   ) : (
                     <PaginationBar
@@ -662,7 +663,7 @@ export function TableView<
                       onCursorChange={(anchor) => void turnPage(anchor)}
                       onPageSizeChange={(pageSize) => void commit({ pageSize })}
                       disabled={query.isPlaceholderData}
-                      compact={isPhone}
+                      isPhone={isPhone}
                     />
                   ))}
               </section>

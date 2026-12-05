@@ -3,9 +3,9 @@ import { z } from "zod";
 import { TENON_ERRORS, TenonValidationException, toValidationIssues } from "@tenon/exceptions";
 
 // Validate the client-owned header once and use PostgreSQL's lowercase UUID form throughout replay.
-export function readIdempotencyKey(headers: Headers, required: boolean): string | undefined {
+export function readIdempotencyKey(headers: Headers, isRequired: boolean): string | undefined {
   const value = headers.get("Idempotency-Key");
-  if (value === null && !required) {
+  if (value === null && !isRequired) {
     return undefined;
   }
   const key = z.uuid().safeParse(value);

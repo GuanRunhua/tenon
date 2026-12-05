@@ -2,7 +2,7 @@ import { DrizzleQueryError } from "drizzle-orm/errors";
 import { DatabaseError } from "pg";
 import { beforeAll, expect, it, vi } from "vite-plus/test";
 
-import { createEmailMessage } from "#test/email-message.ts";
+import { seedEmailMessage } from "#test/email-message.ts";
 import {
   createResendEvent,
   RESEND_WEBHOOK_SECRET,
@@ -276,7 +276,7 @@ it("refuses bodies over 1 MiB with PAYLOAD_TOO_LARGE, with or without Content-Le
 });
 
 it("serves the Resend webhook only with a reader, rejects a changed body and stores a signed event", async () => {
-  const message = await createEmailMessage(runtime.db);
+  const message = await seedEmailMessage(runtime.db);
   const body = createResendEvent("email.delivered", { tags: { email_message_id: message.id } });
   const createRequest = (headers: Headers) =>
     new Request(`${TEST_ORIGIN}/api/webhooks/resend`, { method: "POST", headers, body });

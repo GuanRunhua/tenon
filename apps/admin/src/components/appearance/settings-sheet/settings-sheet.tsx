@@ -64,7 +64,7 @@ export function SettingsSheet() {
   const { t } = useTranslation(["common"]);
   const isChanging = usePreferences((state) => state.isChanging);
   const failure = usePreferences((state) => state.failure);
-  const change = usePreferenceEditor();
+  const editor = usePreferenceEditor();
   const frame = useOptionalAppFrame();
   const groupPanels = useRef<Record<string, HTMLDivElement | null>>({});
   const groupScroll = useRef<Record<string, number>>({});
@@ -85,13 +85,13 @@ export function SettingsSheet() {
   }, [group, isOpen]);
   // The editor reports only an acknowledgement of its still-current operation; a session end
   // revokes that operation.
-  async function applyPreset(profile: Parameters<typeof change.applyThemePreset>[0]) {
-    if (await change.applyThemePreset(profile)) {
+  async function applyPreset(profile: Parameters<typeof editor.applyThemePreset>[0]) {
+    if (await editor.applyThemePreset(profile)) {
       setColorDraftEpoch((epoch) => epoch + 1);
     }
   }
   async function resetAppearance() {
-    if (await change.update(getPreferencesResetPatch(), { kind: "fade" })) {
+    if (await editor.update(getPreferencesResetPatch(), { kind: "fade" })) {
       setColorDraftEpoch((epoch) => epoch + 1);
       setGeneralDraftEpoch((epoch) => epoch + 1);
       frame?.resetWideCollapse();
@@ -121,7 +121,7 @@ export function SettingsSheet() {
         }
         setIsOpen(open);
         if (!open) {
-          void change.commit();
+          void editor.commit();
         }
       }}
     >
@@ -234,20 +234,20 @@ export function SettingsSheet() {
                 >
                   {value === "appearance" && (
                     <AppearanceSettings
-                      change={change}
+                      editor={editor}
                       isReloadRequired={isReloadRequired}
                       draftEpoch={colorDraftEpoch}
                     />
                   )}
                   {value === "layout" && (
-                    <LayoutSettings change={change} isReloadRequired={isReloadRequired} />
+                    <LayoutSettings editor={editor} isReloadRequired={isReloadRequired} />
                   )}
                   {value === "form" && (
-                    <FormSettings change={change} isReloadRequired={isReloadRequired} />
+                    <FormSettings editor={editor} isReloadRequired={isReloadRequired} />
                   )}
                   {value === "general" && (
                     <GeneralSettings
-                      change={change}
+                      editor={editor}
                       isReloadRequired={isReloadRequired}
                       draftEpoch={generalDraftEpoch}
                     />

@@ -25,10 +25,10 @@ export function createResendEmailProvider(
             subject: message.subject,
             html: message.html,
             text: message.text,
-            ...(options.recordId === null
+            ...(options.emailMessageId === null
               ? {}
               : {
-                  tags: [{ name: EMAIL_MESSAGE_ID_TAG, value: options.recordId }],
+                  tags: [{ name: EMAIL_MESSAGE_ID_TAG, value: options.emailMessageId }],
                 }),
           },
           { signal: options.signal, idempotencyKey: options.idempotencyKey },

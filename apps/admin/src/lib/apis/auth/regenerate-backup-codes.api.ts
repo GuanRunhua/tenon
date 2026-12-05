@@ -5,14 +5,14 @@ import { invalidateTwoFactorStatus } from "#/lib/apis/account/get-two-factor-sta
 import { authClient } from "#/lib/instances/auth.instance.ts";
 import { AUTH_FETCH_OPTIONS } from "#/lib/utils/auth-exception.util.ts";
 
-import { useTwoFactorWrite } from "./hooks/use-two-factor-write.ts";
+import { useTwoFactorMutation } from "./hooks/use-two-factor-mutation.ts";
 import { backupCodesSchema } from "./schemas/two-factor-result.schema.ts";
 import { parseNativeAuthResult } from "./utils/parse-native-auth-result.util.ts";
 
 // The replacement codes reach only the transient slip; Query keeps their ACK and safe count.
 export function useRegenerateBackupCodes() {
   const queryClient = useQueryClient();
-  const { trackResult, ...state } = useTwoFactorWrite("regenerate", {
+  const { trackResult, ...state } = useTwoFactorMutation("regenerate", {
     onSuccess: () => {
       invalidateTwoFactorStatus(queryClient);
       refreshActiveSecurityActivity(queryClient);

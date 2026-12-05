@@ -27,7 +27,7 @@ type ListToolbarProps = {
   chips?: ReactNode;
   sort?: ReactNode;
   tools?: ReactNode;
-  compact?: boolean;
+  isPhone?: boolean;
 };
 // Module content and applied-filter chips lead; Search, Filters, Sort and the tools end the row.
 // A phone stacks a full-width search, a row of Filters, Sort and the tools, and a scrolling chip row.
@@ -47,7 +47,7 @@ export function ListToolbar({
   chips,
   sort,
   tools,
-  compact = false,
+  isPhone = false,
 }: ListToolbarProps) {
   const { t } = useTranslation(["common"]);
   const advancedLabel = conditionCount
@@ -58,7 +58,7 @@ export function ListToolbar({
       aria-hidden="true"
       className={cn(
         "h-4 min-w-4 rounded-full bg-primary px-1 text-center text-xs text-primary-foreground tabular-nums",
-        !compact && "absolute top-0 right-0",
+        !isPhone && "absolute top-0 right-0",
       )}
     >
       {conditionCount}
@@ -71,10 +71,10 @@ export function ListToolbar({
       onDraftChange={onKeywordDraftChange}
       placeholder={placeholder}
       state={searchState}
-      compact={compact}
+      isPhone={isPhone}
     />
   );
-  if (compact) {
+  if (isPhone) {
     return (
       <div data-slot="table-toolbar" className="flex shrink-0 flex-col gap-2 px-4 py-2">
         {search}

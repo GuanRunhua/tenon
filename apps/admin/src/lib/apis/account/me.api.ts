@@ -66,7 +66,7 @@ export function invalidateCurrentAccount(queryClient: QueryClient) {
 }
 
 // Authentication transitions require a fresh account read on the next layout load.
-export function removeCachedAccount(queryClient: QueryClient) {
+export function clearSessionState(queryClient: QueryClient) {
   clearTwoFactorStatusCache(queryClient);
   clearPasskeysCache(queryClient);
   clearSecurityActivityCache(queryClient);

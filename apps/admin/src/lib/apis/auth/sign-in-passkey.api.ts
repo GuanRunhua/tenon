@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 
-import { removeCachedAccount } from "#/lib/apis/account/me.api.ts";
+import { clearSessionState } from "#/lib/apis/account/me.api.ts";
 import { authClient } from "#/lib/instances/auth.instance.ts";
 import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
 import { createAuthFailureRecorder } from "#/lib/utils/auth-exception.util.ts";
@@ -30,7 +30,7 @@ export function useSignInPasskey(options: { onSuccess?: () => Promise<void> } = 
     meta: { sessionRecovery: false },
     onSuccess: async (result) => {
       if (result === "signedIn") {
-        removeCachedAccount(queryClient);
+        clearSessionState(queryClient);
         await options.onSuccess?.();
       }
     },

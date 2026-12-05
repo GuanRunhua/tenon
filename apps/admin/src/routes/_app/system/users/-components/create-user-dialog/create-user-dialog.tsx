@@ -15,7 +15,7 @@ import { useSetUserRoles } from "#/lib/apis/user/set-user-roles.api.ts";
 import { CredentialSlip } from "#/routes/_app/system/users/-components/credential-slip/credential-slip.tsx";
 import { InitialPasswordControl } from "#/routes/_app/system/users/-components/initial-password-control/initial-password-control.tsx";
 import { RolePickerControl } from "#/routes/_app/system/users/-components/role-picker-control/role-picker-control.tsx";
-import { useSlowSend } from "#/routes/_app/system/users/-hooks/use-slow-send.ts";
+import { useIsSendSlow } from "#/routes/_app/system/users/-hooks/use-is-send-slow.ts";
 import { useUserEmailOption } from "#/routes/_app/system/users/-hooks/use-user-email-option.ts";
 import { INITIAL_EDIT_VERSION } from "@tenon/contracts";
 import { isAuthorized } from "@tenon/contracts/permissions";
@@ -38,9 +38,9 @@ type CreatedUser = {
   name: string;
   email: string;
   password: string;
-  rolesComplete: boolean;
+  isRoleAssignmentComplete: boolean;
   hasAssignedRoles: boolean;
-  emailComplete: boolean;
+  isWelcomeEmailComplete: boolean;
 };
 type DeletedTarget = { email: string; userId: string };
 type CreateUserDialogProps = TableDialogProps<{
@@ -63,7 +63,7 @@ export function CreateUserDialog({
   const create = useCreateUser();
   const assign = useSetUserRoles();
   const send = useSendUserWelcomeEmail();
-  const isEmailSlow = useSlowSend(send.isPending);
+  const isEmailSlow = useIsSendSlow(send.isPending);
   const emailOption = useUserEmailOption();
   const isMounted = useRef(false);
   const confirmed = useRef<CreatedUser | undefined>(undefined);
@@ -111,9 +111,9 @@ export function CreateUserDialog({
             name: value.name.trim(),
             email: value.email.trim().toLowerCase(),
             password: value.password,
-            rolesComplete: !canAssignRoles || value.roleIds.length === 0,
+            isRoleAssignmentComplete: !canAssignRoles || value.roleIds.length === 0,
             hasAssignedRoles: false,
-            emailComplete: false,
+            isWelcomeEmailComplete: false,
           };
           confirmed.current = current;
           setProgress(current);
@@ -121,7 +121,7 @@ export function CreateUserDialog({
         if (!isMounted.current) {
           return false;
         }
-        if (!current.rolesComplete) {
+        if (!current.isRoleAssignmentComplete) {
           if (value.roleIds.length > 0) {
             // A change to the new user before this stage answers with an edit conflict.
             await assign.mutateAsync(
@@ -133,19 +133,19 @@ export function CreateUserDialog({
               return false;
             }
           }
-          current = { ...current, rolesComplete: true };
+          current = { ...current, isRoleAssignmentComplete: true };
           confirmed.current = current;
           setProgress(current);
         }
         if (!isMounted.current) {
           return false;
         }
-        if (value.sendWelcomeEmail && !current.emailComplete) {
+        if (value.sendWelcomeEmail && !current.isWelcomeEmailComplete) {
           await send.mutateAsync({ userId: current.userId }, idempotencyKey);
           if (!isMounted.current) {
             return false;
           }
-          current = { ...current, emailComplete: true };
+          current = { ...current, isWelcomeEmailComplete: true };
           confirmed.current = current;
           setProgress(current);
         }
@@ -202,7 +202,7 @@ export function CreateUserDialog({
           <CredentialSlip
             email={issued.email}
             password={issued.password}
-            emailOutcome={issued.emailComplete ? "welcome-sent" : undefined}
+            emailOutcome={issued.isWelcomeEmailComplete ? "welcome-sent" : undefined}
           />
         )
       }
@@ -232,8 +232,12 @@ export function CreateUserDialog({
             {canAssignRoles && progress.hasAssignedRoles && t("dialog.rolesDone")}
             {canAssignRoles &&
               !progress.hasAssignedRoles &&
-              t(progress.rolesComplete ? "labels.noRoles" : "dialog.rolesRemaining")}{" "}
-            {sendWelcomeEmail && !progress.emailComplete ? t("dialog.emailRemaining") : null}
+              t(
+                progress.isRoleAssignmentComplete ? "labels.noRoles" : "dialog.rolesRemaining",
+              )}{" "}
+            {sendWelcomeEmail && !progress.isWelcomeEmailComplete
+              ? t("dialog.emailRemaining")
+              : null}
           </span>
         </FormMessage>
       )}
@@ -282,7 +286,7 @@ export function CreateUserDialog({
         <form.Item
           name="roleIds"
           label={t("fields.roles")}
-          disabled={progress?.rolesComplete === true}
+          disabled={progress?.isRoleAssignmentComplete === true}
         >
           {({ field, controlProps }) => (
             <RolePickerControl
@@ -290,7 +294,7 @@ export function CreateUserDialog({
               value={field.state.value}
               onChange={field.handleChange}
             >
-              {progress && !progress.rolesComplete && field.state.value.length > 0 && (
+              {progress && !progress.isRoleAssignmentComplete && field.state.value.length > 0 && (
                 <Button
                   type="button"
                   variant="outline"
@@ -309,11 +313,11 @@ export function CreateUserDialog({
         <form.Checkbox
           name="sendWelcomeEmail"
           label={t("welcomeEmail.label")}
-          disabled={progress?.emailComplete === true}
+          disabled={progress?.isWelcomeEmailComplete === true}
           helperText={
             progress &&
             sendWelcomeEmail &&
-            !progress.emailComplete && (
+            !progress.isWelcomeEmailComplete && (
               <Button
                 type="button"
                 variant="outline"

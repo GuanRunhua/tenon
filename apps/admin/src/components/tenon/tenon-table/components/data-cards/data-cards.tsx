@@ -8,7 +8,7 @@ import { Skeleton } from "#/components/ui/skeleton.tsx";
 import { cn } from "#/lib/utils/class-names.util.ts";
 
 import { TENON_TABLE_FEATURES } from "../../constants/tenon-table.constants.ts";
-import { useTableRowState } from "../../hooks/use-table-actions-context.ts";
+import { useTableRowFeedback } from "../../hooks/use-table-actions-context.ts";
 import type { useTableSettings } from "../../hooks/use-table-settings.ts";
 import { openRowOnClick } from "../../utils/row-open.util.ts";
 import { DataRegion } from "../data-region/data-region.tsx";
@@ -32,7 +32,7 @@ type DataCardsProps<Data extends { id: string }> = {
   label?: string;
   fillsHeight?: boolean;
   temporarilyVisibleColumnIds?: readonly string[];
-  onRowOpen?: (record: Data) => void;
+  onRowOpen?: (row: Data) => void;
 };
 const LIST_CLASSES =
   "grid grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))] content-start gap-2 px-4 pt-1 pb-4 md:gap-3";
@@ -140,7 +140,7 @@ function CardList<Data extends { id: string }>({
   columns: readonly ColumnDef<typeof TENON_TABLE_FEATURES, Data>[];
   layoutKey: string;
   titleColumnId: string | undefined;
-  onRowOpen?: (record: Data) => void;
+  onRowOpen?: (row: Data) => void;
 }) {
   // TanStack Table's row and cell instances read the live column order and visibility, which
   // `layoutKey` only signals; React Compiler would keep the first cells.
@@ -284,7 +284,7 @@ function CardItem({
   onOpen?: () => void;
   children: ReactNode;
 }) {
-  const { isFlashing } = useTableRowState(rowId);
+  const { isFlashing } = useTableRowFeedback(rowId);
   return (
     <li>
       {/* Delegates clicks bubbling from the card; its chevron button is the keyboard path. */}

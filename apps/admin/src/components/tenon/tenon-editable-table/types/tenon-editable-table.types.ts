@@ -150,7 +150,7 @@ export type TenonEditableTableConfiguration<
   Data,
 > = {
   getFormOptions: (
-    record: Row,
+    row: Row,
   ) => TenonEditableTableFormOptions<
     Model,
     OnMount,
@@ -182,9 +182,9 @@ export type TenonEditableTableConfiguration<
         Data
       >
     >,
-    record: NoInfer<Row>,
+    row: NoInfer<Row>,
   ) => readonly TenonEditableTableEditor[];
-  getEditState?: (record: Row) => TenonEditableTableEditState;
+  getEditState?: (row: Row) => TenonEditableTableEditState;
 };
 
 export type TenonEditableTableProps<

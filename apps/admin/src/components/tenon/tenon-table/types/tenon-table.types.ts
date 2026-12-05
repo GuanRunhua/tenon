@@ -153,7 +153,7 @@ export type TenonTableProps<
   loadingDelayMs?: number;
   enableColumnResizing?: boolean;
   // A row click or the appended chevron opens the record; rows memoise on this callback.
-  onRowOpen?: (record: z.output<NoInfer<Definition>["item"]>) => void;
+  onRowOpen?: (row: z.output<NoInfer<Definition>["item"]>) => void;
   // "auto" shows a card per record below 768px and the table from there.
   layout?: "auto" | "table" | "cards";
 };

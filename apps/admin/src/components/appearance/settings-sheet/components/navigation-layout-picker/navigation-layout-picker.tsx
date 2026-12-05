@@ -17,12 +17,12 @@ import {
 } from "../../constants/settings-sheet.constants.ts";
 
 type NavigationLayoutPickerProps = {
-  change: ReturnType<typeof usePreferenceEditor>;
+  editor: ReturnType<typeof usePreferenceEditor>;
   isReloadRequired: boolean;
 };
 
 // These decorative frames project the same six saved modes; RadioGroup retains keyboard selection.
-export function NavigationLayoutPicker({ change, isReloadRequired }: NavigationLayoutPickerProps) {
+export function NavigationLayoutPicker({ editor, isReloadRequired }: NavigationLayoutPickerProps) {
   const { t } = useTranslation(["common"]);
   const preferences = usePreferences((state) => state.preferences);
   const isChanging = usePreferences((state) => state.isChanging);
@@ -38,7 +38,7 @@ export function NavigationLayoutPicker({ change, isReloadRequired }: NavigationL
         readOnly={isChanging}
         disabled={isReloadRequired}
         onValueChange={(value) =>
-          void change.update(
+          void editor.update(
             {
               layout: {
                 navigationMode: layoutPreferencesFieldsSchema.shape.navigationMode.parse(value),

@@ -7,7 +7,7 @@ import { PageTabsProvider } from "#/components/layout/page-tabs-provider/page-ta
 import { sweepTableSettings } from "#/components/tenon/tenon-table/utils/table-settings-storage.util.ts";
 import { loadCurrentAccount } from "#/lib/apis/account/me.api.ts";
 import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
-import { applyLocale } from "#/lib/utils/locale.util.ts";
+import { switchAndRememberLocale } from "#/lib/utils/locale.util.ts";
 import { listDescendantRoutes } from "#/lib/utils/navigation.util.ts";
 import { loadRouteNamespaces } from "#/lib/utils/route-namespaces.util.ts";
 
@@ -35,7 +35,7 @@ export const Route = createFileRoute("/_app")({
     }
     await loadRouteNamespaces(context.i18n, matches);
     if (!preload) {
-      await applyLocale(context.i18n, me.locale);
+      await switchAndRememberLocale(context.i18n, me.locale);
     }
     const ability = getAccountAbility(me.permissions);
     // The router is out of reach here, so the menu comes from this layout's own route objects.

@@ -20,12 +20,12 @@ import { SettingsRow } from "../settings-row/settings-row.tsx";
 import { PageEntryPreview } from "./components/page-entry-preview/page-entry-preview.tsx";
 
 type PageEntryPickerProps = {
-  change: ReturnType<typeof usePreferenceEditor>;
+  editor: ReturnType<typeof usePreferenceEditor>;
   isReloadRequired: boolean;
 };
 
 // Canonical selection comes from rendering config; only an explicit radio change saves a value.
-export function PageEntryPicker({ change, isReloadRequired }: PageEntryPickerProps) {
+export function PageEntryPicker({ editor, isReloadRequired }: PageEntryPickerProps) {
   const { t } = useTranslation(["common"]);
   const effect = useTenonConfig().layout.pageTransition;
   const isChanging = usePreferences((state) => state.isChanging);
@@ -50,7 +50,7 @@ export function PageEntryPicker({ change, isReloadRequired }: PageEntryPickerPro
             readOnly={isChanging}
             disabled={isReloadRequired}
             onValueChange={(value) =>
-              void change.update(
+              void editor.update(
                 {
                   layout: {
                     pageTransition: layoutPreferencesFieldsSchema.shape.pageTransition.parse(value),

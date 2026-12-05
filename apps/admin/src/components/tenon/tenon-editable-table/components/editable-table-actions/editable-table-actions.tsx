@@ -5,7 +5,7 @@ import type { TENON_TABLE_FEATURES } from "#/components/tenon/tenon-table/consta
 import { Button } from "#/components/ui/button.tsx";
 
 import {
-  useEditableSessionContext,
+  useOptionalEditableSession,
   useEditableTableContext,
 } from "../../hooks/use-editable-table-context.ts";
 
@@ -19,7 +19,7 @@ export function EditableTableActions<Data extends { id: string }, Value extends 
 }: CellContext<typeof TENON_TABLE_FEATURES, Data, Value>) {
   const { t } = useTranslation(["common"]);
   const table = useEditableTableContext();
-  const session = useEditableSessionContext();
+  const session = useOptionalEditableSession();
   if (session?.id === row.original.id) {
     return (
       <div className="flex flex-wrap items-center gap-2">
@@ -39,7 +39,7 @@ export function EditableTableActions<Data extends { id: string }, Value extends 
           size="sm"
           className={CARD_ACTION_CLASSES}
           disabled={!session.canSave}
-          aria-busy={session.pending}
+          aria-busy={session.isPending}
         >
           {t("actions.save")}
         </Button>
@@ -54,7 +54,7 @@ export function EditableTableActions<Data extends { id: string }, Value extends 
       size="sm"
       className="-my-1"
       data-editable-row-id={row.original.id}
-      disabled={session?.pending || table.sealed || !state.canEdit || state.isDeleted}
+      disabled={session?.isPending || table.isSealed || !state.canEdit || state.isDeleted}
       title={state.reason}
       onClick={() => {
         void table.edit(row.original.id);

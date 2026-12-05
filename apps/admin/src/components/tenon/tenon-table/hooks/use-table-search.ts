@@ -215,15 +215,15 @@ export function useTableSearch<
   // Both modes apply against current state, including multiple updates queued before the next render.
   function updateSearch(update: (current: Search) => Search | undefined, replace: boolean) {
     const capture = intents.take();
-    const isSameBinding = intents.snapshot();
-    const current = () => isMounted.current && isSameBinding() && (capture?.current() ?? true);
-    const selected = intents.owner();
-    if (!current() || pageGuard?.isSealed() || selected?.read().isPending) {
+    const isSameBinding = intents.createBindingCheck();
+    const current = () => isMounted.current && isSameBinding() && (capture?.isCurrent() ?? true);
+    const selectedOwner = intents.owner();
+    if (!current() || pageGuard?.isSealed() || selectedOwner?.read().isPending) {
       capture?.acknowledge(false);
       return;
     }
     // Ordinary memory controllers retain their synchronous functional updater and compose queued calls.
-    if (!syncToUrl && !selected && !intents.hasQueued()) {
+    if (!syncToUrl && !selectedOwner && !intents.hasQueued()) {
       setLocalSearch((before) => {
         const next = update(before);
         return next === undefined || deepEqual(before, next, false, true) ? before : next;
@@ -239,7 +239,7 @@ export function useTableSearch<
       if (syncToUrl) {
         const result = await updateUrlSearch(update, replace, false, current);
         if (result === true) {
-          intents.accepted(selected);
+          intents.markAccepted(selectedOwner);
         }
         capture?.acknowledge(current() && result !== false);
         return;
@@ -281,7 +281,7 @@ export function useTableSearch<
             capture?.acknowledge(false);
             return;
           }
-          intents.accepted(rowOwner);
+          intents.markAccepted(rowOwner);
           notifyPageGuardAcceptance([rowOwner]);
           setLocalSearch((before) => {
             const value = update(before);

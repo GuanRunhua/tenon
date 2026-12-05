@@ -15,7 +15,7 @@ import { LanguageSelector } from "#/components/locale/language-selector/language
 import { getCachedAccount, setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
-import { applyLocale } from "#/lib/utils/locale.util.ts";
+import { switchAndRememberLocale } from "#/lib/utils/locale.util.ts";
 import enCommon from "#/locales/en/common.json";
 import { preferencesSchema } from "@tenon/contracts/schemas";
 
@@ -59,7 +59,7 @@ async function mount(i18n = createI18n()) {
   const route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
     beforeLoad: async () => {
       const me = getCachedAccount(queryClient) ?? null;
-      await applyLocale(i18n, me?.locale ?? "en");
+      await switchAndRememberLocale(i18n, me?.locale ?? "en");
       return { me };
     },
     component: Page,

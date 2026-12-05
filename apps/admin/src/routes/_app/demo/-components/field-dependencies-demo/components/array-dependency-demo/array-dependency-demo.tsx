@@ -35,7 +35,7 @@ export function ArrayDependencyDemo({ config }: { config: TenonFormConfig }) {
   const [timingMode, setTimingMode] = useState<(typeof TIMING_MODES)[number]>("realtime");
   const [intervalMs, setIntervalMs] = useState(600);
   const [intervalDraft, setIntervalDraft] = useState("600");
-  const [mixedNames, setMixedNames] = useState(false);
+  const [hasMixedNames, setHasMixedNames] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const [scenarioTimers] = useState(() => new Set<ReturnType<typeof setTimeout>>());
   const rowsRef = useRef<HTMLDivElement>(null);
@@ -48,7 +48,7 @@ export function ArrayDependencyDemo({ config }: { config: TenonFormConfig }) {
   if (timingMode === "throttle") {
     timing = { throttleMs: intervalMs };
   }
-  const names = mixedNames
+  const names = hasMixedNames
     ? (["items[*].amount", "items[0].amount", "address.country"] as const)
     : (["items[*].amount"] as const);
   const isIntervalInvalid =
@@ -346,10 +346,10 @@ export function ArrayDependencyDemo({ config }: { config: TenonFormConfig }) {
                 <div className="mt-3">
                   <DependencyToolSelect
                     label={t("formDemo.dependencyFields.paths")}
-                    value={mixedNames ? "mixed" : "amounts"}
+                    value={hasMixedNames ? "mixed" : "amounts"}
                     onChange={(value) => {
                       cancelScenario();
-                      setMixedNames(value === "mixed");
+                      setHasMixedNames(value === "mixed");
                     }}
                     items={[
                       { value: "amounts", label: "items[*].amount" },

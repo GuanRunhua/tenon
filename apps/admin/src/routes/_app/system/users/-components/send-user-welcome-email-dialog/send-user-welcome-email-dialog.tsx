@@ -5,14 +5,14 @@ import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { useSendUserWelcomeEmail } from "#/lib/apis/user/send-user-welcome-email.api.ts";
 import { ConfirmDialog } from "#/routes/_app/-components/confirm-dialog/confirm-dialog.tsx";
-import { useSlowSend } from "#/routes/_app/system/users/-hooks/use-slow-send.ts";
+import { useIsSendSlow } from "#/routes/_app/system/users/-hooks/use-is-send-slow.ts";
 import type { User } from "@tenon/contracts";
 // Resending is a distinct confirmed operation; only its acknowledged response announces sent email.
 export const SendUserWelcomeEmailDialog = NiceModal.create(
   ({ user, ...dialog }: TableDialogProps<{ user: User }>) => {
     const { t } = useTranslation(["user", "common"]);
     const mutation = useSendUserWelcomeEmail();
-    const isSlow = useSlowSend(mutation.isPending);
+    const isSlow = useIsSendSlow(mutation.isPending);
     return (
       <ConfirmDialog
         {...dialog}

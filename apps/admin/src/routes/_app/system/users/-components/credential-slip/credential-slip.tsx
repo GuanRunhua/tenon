@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { TenonCopyButton } from "#/components/tenon/tenon-copy-button/tenon-copy-button.tsx";
 import { TenonMaskedText } from "#/components/tenon/tenon-masked-text/tenon-masked-text.tsx";
-import { getSignInDetails } from "#/routes/_app/system/users/-utils/sign-in-details.util.ts";
+import { formatSignInDetails } from "#/routes/_app/system/users/-utils/sign-in-details.util.ts";
 
 type CredentialSlipProps = {
   email: string;
@@ -30,7 +30,7 @@ export function CredentialSlip({ email, password, emailOutcome }: CredentialSlip
   const copyButton = useRef<HTMLButtonElement>(null);
   const [fallbackSlot, setFallbackSlot] = useState<HTMLDivElement | null>(null);
   const url = new URL("/sign-in", window.location.origin).href;
-  const text = getSignInDetails({ url, email, password }, (key) => t(key));
+  const text = formatSignInDetails({ url, email, password }, (key) => t(key));
   useEffect(() => {
     copyButton.current?.focus();
   }, []);

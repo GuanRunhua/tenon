@@ -22,7 +22,8 @@ import { useRevokeOtherSessions } from "#/lib/apis/account/revoke-other-sessions
 import { useRevokeSession } from "#/lib/apis/account/revoke-session.api.ts";
 import { message } from "#/lib/instances/message.instance.ts";
 import { isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
-import { describeUserAgent, getActivityDay } from "#/routes/_app/-utils/user-agent.util.ts";
+import { getDaysSinceActive } from "#/routes/_app/-utils/days-since-active.util.ts";
+import { describeUserAgent } from "#/routes/_app/-utils/user-agent.util.ts";
 import type { AccountSession } from "@tenon/contracts/schemas";
 
 // Reads and confirmed writes have separate feedback: an acknowledged deletion is never retried.
@@ -102,7 +103,7 @@ export function AccountDevices() {
     if (item.isCurrent) {
       return t("devices.activeNow");
     }
-    const days = getActivityDay(new Date(item.lastActiveAt));
+    const days = getDaysSinceActive(new Date(item.lastActiveAt));
     if (days === 0) {
       return t("devices.activeToday");
     }

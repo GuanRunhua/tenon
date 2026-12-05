@@ -7,7 +7,7 @@ import type { usePreferenceEditor } from "#/hooks/use-preference-editor.ts";
 import { usePreferences } from "#/hooks/use-preferences.ts";
 import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
 import { getAppearanceSnapshot } from "#/lib/instances/appearance.instance.ts";
-import { TENON_THEME_PRESETS } from "#/lib/theme/constants/theme-profile.constants.ts";
+import { TENON_THEME_PRESETS } from "#/lib/theme/constants/theme-preset.constants.ts";
 import { deriveColorCore } from "#/lib/theme/utils/color-core.util.ts";
 import { getThemePresetPatch } from "#/lib/utils/appearance-patch.util.ts";
 import { themePresetSchema } from "@tenon/contracts/schemas";

@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 
-import { applyLocale, loadLocale } from "./locale.util.ts";
+import { switchAndRememberLocale, loadLocale } from "./locale.util.ts";
 
 // A Chinese file whose chunk cannot load while offline, as when the network drops during a language
 // change.
@@ -29,7 +29,7 @@ it("loads a language's files before switching to it and remembers it", async () 
   const storage = stubStorage();
   const i18n = createI18n();
 
-  await applyLocale(i18n, "zh-CN");
+  await switchAndRememberLocale(i18n, "zh-CN");
 
   expect(i18n.language).toBe("zh-CN");
   expect(i18n.t("language.label")).toBe("语言");
@@ -46,9 +46,9 @@ it("announces a language only when it changes", async () => {
   const announced: string[] = [];
   i18n.on("languageChanged", (language) => announced.push(language));
 
-  await applyLocale(i18n, "en");
-  await applyLocale(i18n, "zh-CN");
-  await applyLocale(i18n, "zh-CN");
+  await switchAndRememberLocale(i18n, "en");
+  await switchAndRememberLocale(i18n, "zh-CN");
+  await switchAndRememberLocale(i18n, "zh-CN");
 
   expect(announced).toStrictEqual(["zh-CN"]);
 });
@@ -83,11 +83,15 @@ it("keeps the current language when a file in use fails to load, including on re
   const i18n = createI18n();
   await i18n.loadNamespaces("auth");
 
-  await expect(applyLocale(i18n, "zh-CN")).rejects.toThrow("Missing zh-CN translations: auth");
+  await expect(switchAndRememberLocale(i18n, "zh-CN")).rejects.toThrow(
+    "Missing zh-CN translations: auth",
+  );
   expect(i18n.language).toBe("en");
   expect(i18n.t("language.label")).toBe("Language");
   // While the file still cannot load, a second attempt must not switch either.
-  await expect(applyLocale(i18n, "zh-CN")).rejects.toThrow("Missing zh-CN translations: auth");
+  await expect(switchAndRememberLocale(i18n, "zh-CN")).rejects.toThrow(
+    "Missing zh-CN translations: auth",
+  );
   expect(i18n.language).toBe("en");
   expect(storage.setItem).not.toHaveBeenCalled();
 });
@@ -97,10 +101,12 @@ it("reads a file that failed before when the language is chosen again", async ()
   const storage = stubStorage();
   const i18n = createI18n();
   await i18n.loadNamespaces("auth");
-  await expect(applyLocale(i18n, "zh-CN")).rejects.toThrow("Missing zh-CN translations: auth");
+  await expect(switchAndRememberLocale(i18n, "zh-CN")).rejects.toThrow(
+    "Missing zh-CN translations: auth",
+  );
 
   network.isOffline = false;
-  await applyLocale(i18n, "zh-CN");
+  await switchAndRememberLocale(i18n, "zh-CN");
 
   expect(i18n.language).toBe("zh-CN");
   expect(i18n.t("auth:signIn.title")).toBe("登录");

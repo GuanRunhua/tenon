@@ -5,7 +5,7 @@ import { render } from "vitest-browser-react";
 import { PreferenceConfigProvider } from "#/components/appearance/preference-config-provider/preference-config-provider.tsx";
 import {
   getCachedAccount,
-  removeCachedAccount,
+  clearSessionState,
   setCachedAccount,
 } from "#/lib/apis/account/me.api.ts";
 import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
@@ -19,7 +19,7 @@ let cache: QueryClient | undefined;
 afterEach(() => {
   vi.useRealTimers();
   if (cache) {
-    removeCachedAccount(cache);
+    clearSessionState(cache);
     cache.clear();
   }
   cache = undefined;
@@ -129,7 +129,7 @@ it("drops a blank account name beside visible text and paints nothing for whites
   );
   await expect.poll(fixture.tile).toBe("Workspace");
   await fixture.screen.unmount();
-  removeCachedAccount(fixture.queryClient);
+  clearSessionState(fixture.queryClient);
   fixture.queryClient.clear();
   await mount({ components: { watermark: { isEnabled: true, text: "  " } } });
   await expect.poll(overlay).toBeNull();
@@ -144,13 +144,13 @@ it("retires output immediately for pending setup, guest and same-account Query r
   await expect.poll(overlay).toBeNull();
   applyAccountAppearance(pending);
   expect(overlay()).toBeNull();
-  removeCachedAccount(fixture.queryClient);
+  clearSessionState(fixture.queryClient);
   expect(overlay()).toBeNull();
   setCachedAccount(fixture.queryClient, fixture.account);
   applyAccountAppearance(fixture.account);
   await expect.poll(overlay).not.toBeNull();
   // Guest: the cached account leaves while the appearance owner still names it.
-  removeCachedAccount(fixture.queryClient);
+  clearSessionState(fixture.queryClient);
   await expect.poll(overlay).toBeNull();
 });
 

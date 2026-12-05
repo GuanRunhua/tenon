@@ -13,7 +13,7 @@ const EMPTY_STORE = createStore<TableRowFeedbackState>(() => ({
   busyRowId: undefined,
 }));
 // Each row observes only its two flags, so another row's feedback cannot rerender it.
-export function useTableRowState(rowId: string) {
+export function useTableRowFeedback(rowId: string) {
   const actions = useContext(TableActionsContext);
   const store = actions?.store ?? EMPTY_STORE;
   const isFlashing = useStore(store, (state) => state.flashRowId === rowId);

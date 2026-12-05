@@ -24,14 +24,14 @@ const FONT_NAMES = { geist: "Geist", manrope: "Manrope", figtree: "Figtree" } sa
   string
 >;
 type AppearanceSettingsProps = {
-  change: ReturnType<typeof usePreferenceEditor>;
+  editor: ReturnType<typeof usePreferenceEditor>;
   isReloadRequired: boolean;
   draftEpoch: number;
 };
 
 // The group reads live appearance; its editor and acknowledged draft epoch remain owned by the Sheet.
 export function AppearanceSettings({
-  change,
+  editor,
   isReloadRequired,
   draftEpoch,
 }: AppearanceSettingsProps) {
@@ -40,7 +40,7 @@ export function AppearanceSettings({
   const isDark = usePreferences((state) => state.isDark);
   const isChanging = usePreferences((state) => state.isChanging);
   const frame = useOptionalAppFrame();
-  const isContinuousReadOnly = isChanging && !change.isPreviewing;
+  const isContinuousReadOnly = isChanging && !editor.isPreviewing;
   return (
     <>
       <SettingsSection title={t("settings.themeMode")}>
@@ -54,7 +54,7 @@ export function AppearanceSettings({
           aria-disabled={isChanging || isReloadRequired}
           onValueChange={(value) => {
             const mode = themeModeSchema.parse(value);
-            void change.update({ themeMode: mode }, { kind: "immediate" });
+            void editor.update({ themeMode: mode }, { kind: "immediate" });
           }}
         >
           {themeModeSchema.options.map((mode) => {
@@ -104,7 +104,7 @@ export function AppearanceSettings({
                 : undefined
             }
             onChange={(checked) =>
-              void change.update(
+              void editor.update(
                 key === "isDarkSidebarEnabled"
                   ? { layout: { isDarkSidebarEnabled: checked } }
                   : { tokens: { colorPolicy: { isGrayscaleEnabled: checked } } },
@@ -127,7 +127,7 @@ export function AppearanceSettings({
           disabled={isReloadRequired}
           readOnly={isChanging}
           onChange={(value) =>
-            void change.update(
+            void editor.update(
               {
                 tokens: {
                   typography: {
@@ -154,11 +154,11 @@ export function AppearanceSettings({
           disabled={isReloadRequired}
           readOnly={isContinuousReadOnly}
           onPreview={(value) =>
-            change.preview({ tokens: { typography: { rootFontSizePx: value } } })
+            editor.preview({ tokens: { typography: { rootFontSizePx: value } } })
           }
-          onCommit={() => void change.commit()}
+          onCommit={() => void editor.commit()}
           onAuto={() =>
-            void change.update(
+            void editor.update(
               { tokens: { typography: { rootFontSizePx: null } } },
               { kind: "immediate" },
             )
@@ -175,8 +175,8 @@ export function AppearanceSettings({
           step={2}
           disabled={isReloadRequired}
           readOnly={isContinuousReadOnly}
-          onPreview={(value) => change.preview({ tokens: { radius: { basePx: value } } })}
-          onCommit={() => void change.commit()}
+          onPreview={(value) => editor.preview({ tokens: { radius: { basePx: value } } })}
+          onCommit={() => void editor.commit()}
         />
       </SettingsSection>
       <SettingsSection title={t("settings.sections.colors")}>
@@ -186,7 +186,7 @@ export function AppearanceSettings({
           disabled={isReloadRequired}
           readOnly={isChanging}
           onChange={(checked) =>
-            void change.update(
+            void editor.update(
               { tokens: { colorPolicy: { isColorRecommendationEnabled: checked } } },
               { kind: "immediate" },
             )
@@ -197,7 +197,7 @@ export function AppearanceSettings({
             key={colorKey}
             colorKey={colorKey}
             draftEpoch={draftEpoch}
-            {...change}
+            {...editor}
             isReloadRequired={isReloadRequired}
             isContinuousReadOnly={isContinuousReadOnly}
             isUnavailable={

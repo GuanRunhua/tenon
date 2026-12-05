@@ -7,7 +7,7 @@ import { preferencesSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { getAccountSessionsQueryOptions, resetAccountSessions } from "./get-sessions.api.ts";
-import { getCachedAccount, removeCachedAccount, setCachedAccount } from "./me.api.ts";
+import { getCachedAccount, clearSessionState, setCachedAccount } from "./me.api.ts";
 
 const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
   id: "019a17e4-3c4b-7000-8000-000000000001",
@@ -49,7 +49,7 @@ it("retires private device data through authentication removal including same-us
   const options = getAccountSessionsQueryOptions();
   cache.setQueryData(options.queryKey, { items: [SESSION] });
   cache.setQueryData(["public-health"], { healthy: true });
-  removeCachedAccount(cache);
+  clearSessionState(cache);
   setCachedAccount(cache, ACCOUNT);
   expect(cache.getQueryData(options.queryKey)).toBeUndefined();
   expect(cache.getQueryData(["public-health"])).toStrictEqual({ healthy: true });

@@ -5,7 +5,7 @@ import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { emailMessages, emailTemplateVersions } from "#/infra/db/schema/email.table.ts";
 import { getOffsetPagination } from "#/infra/list-query/list-query.base.ts";
 import { emailTemplateContentSchema } from "#/modules/email/schemas/email-template-version.schema.ts";
-import { getEmailMessageStatus } from "#/modules/email/services/email-message-list.service.ts";
+import { getEmailMessageDisplayStatus } from "#/modules/email/services/email-message-list.service.ts";
 import { EMAIL_TEMPLATE_KEYS } from "@tenon/contracts";
 import type {
   EmailTemplateKey,
@@ -104,7 +104,7 @@ export async function getEmailTemplate(db: DbExecutor, input: GetEmailTemplateIn
   // Grouping by the status evaluates its latest-event lookup once per message; filtered counts
   // would repeat it per count, even from a subquery, which PostgreSQL inlines. The group names the
   // output alias: the expression binds a parameter, so a repeated copy would not match it.
-  const status = getEmailMessageStatus(emailMessages).as("display_status");
+  const status = getEmailMessageDisplayStatus(emailMessages).as("display_status");
   const [stored, groups] = await Promise.all([
     db.query.emailTemplateVersions.findMany({
       columns: { contentHash: true, commitHash: true, createdAt: true },

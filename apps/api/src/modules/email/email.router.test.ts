@@ -4,7 +4,7 @@ import type { z } from "zod";
 import { users } from "#/infra/db/schema/auth.table.ts";
 import { emailEvents } from "#/infra/db/schema/email.table.ts";
 import { rolePermissions, roles, userRoles } from "#/infra/db/schema/role.table.ts";
-import { createEmailMessage } from "#test/email-message.ts";
+import { seedEmailMessage } from "#test/email-message.ts";
 import {
   createAuthRequest,
   createRpcClient,
@@ -152,29 +152,29 @@ it("shows the send status until a delivery event exists, then the event with the
   const token = createToken();
   const recipient = `${token}@example.test`;
   const pending = { providerMessageId: null, finishedAt: null, attempts: 0 };
-  const submitted = await createEmailMessage(runtime.db, { recipient });
-  const sendFailed = await createEmailMessage(runtime.db, {
+  const submitted = await seedEmailMessage(runtime.db, { recipient });
+  const sendFailed = await seedEmailMessage(runtime.db, {
     recipient,
     status: "failed",
     failureKind: "quota",
     providerMessageId: null,
   });
-  const sending = await createEmailMessage(runtime.db, {
+  const sending = await seedEmailMessage(runtime.db, {
     recipient,
     status: "sending",
     ...pending,
   });
-  const interrupted = await createEmailMessage(runtime.db, {
+  const interrupted = await seedEmailMessage(runtime.db, {
     recipient,
     status: "sending",
     createdAt: new Date(Date.now() - 2 * 60 * 1000),
     ...pending,
   });
-  const delivered = await createEmailMessage(runtime.db, { recipient });
+  const delivered = await seedEmailMessage(runtime.db, { recipient });
   // The later event arrives first: arrival order must not decide.
   await addEvent(delivered.id, { type: "delivered", occurredAt: new Date("2026-11-11T08:00:02Z") });
   await addEvent(delivered.id, { type: "sent", occurredAt: new Date("2026-11-11T08:00:01Z") });
-  const bounced = await createEmailMessage(runtime.db, {
+  const bounced = await seedEmailMessage(runtime.db, {
     recipient,
     status: "failed",
     failureKind: "transient",
@@ -223,7 +223,7 @@ it("returns the stored record, its user by current values and its events, withou
   if (!user) {
     throw new Error("Missing user fixture");
   }
-  const message = await createEmailMessage(runtime.db, {
+  const message = await seedEmailMessage(runtime.db, {
     recipient: `${token}@example.test`,
     templateKey: "auth.password-reset",
     locale: "zh-CN",
@@ -239,7 +239,7 @@ it("returns the stored record, its user by current values and its events, withou
     reasonSubType: "General",
     reason: "Mailbox does not exist",
   });
-  await createEmailMessage(runtime.db, { recipient: `${token}@example.test` });
+  await seedEmailMessage(runtime.db, { recipient: `${token}@example.test` });
 
   const page = await list(token, {
     filter: {
@@ -290,14 +290,14 @@ it("matches the keyword against the recipient and pages newest first with id tie
     "2026-01-02T00:00:00Z",
     "2026-01-03T00:00:00Z",
   ]) {
-    const message = await createEmailMessage(runtime.db, {
+    const message = await seedEmailMessage(runtime.db, {
       recipient: `Person.${token}@example.test`,
       createdAt: new Date(createdAt),
     });
     ids.push(message.id);
   }
   const [oldest, tiedFirst, tiedSecond, newest] = ids;
-  await createEmailMessage(runtime.db, { recipient: `${createToken()}@example.test` });
+  await seedEmailMessage(runtime.db, { recipient: `${createToken()}@example.test` });
 
   const first = await list(token, { pageSize: 3 });
   expect(first.items.map((item) => item.id)).toStrictEqual([newest, tiedSecond, tiedFirst]);

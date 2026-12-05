@@ -1,6 +1,6 @@
-import { afterEach, expect, it, vi } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 
-import { describeUserAgent, getActivityDay } from "./user-agent.util.ts";
+import { describeUserAgent } from "./user-agent.util.ts";
 
 it.each([
   [null, undefined],
@@ -26,13 +26,4 @@ it.each([
   ["unrecognized string", undefined],
 ])("describes only recognized browser and platform: %s", (ua, expected) => {
   expect(describeUserAgent(ua)).toBe(expected);
-});
-afterEach(() => vi.useRealTimers());
-it("groups activity by the viewer's calendar day across midnight and DST", () => {
-  vi.useFakeTimers();
-  vi.setSystemTime(new Date(2026, 9, 14, 0, 10));
-  expect(getActivityDay(new Date(2026, 9, 13, 23, 55))).toBe(1);
-  expect(getActivityDay(new Date(2026, 9, 14, 0, 1))).toBe(0);
-  expect(getActivityDay(new Date(2026, 9, 11, 12))).toBe(3);
-  expect(getActivityDay(new Date(2026, 9, 15))).toBe(0);
 });

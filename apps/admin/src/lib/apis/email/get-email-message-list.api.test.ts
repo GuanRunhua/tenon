@@ -3,7 +3,7 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import { afterEach, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import type { z } from "zod";
 
-import { removeCachedAccount } from "#/lib/apis/account/me.api.ts";
+import { clearSessionState } from "#/lib/apis/account/me.api.ts";
 import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
 import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
 import { emailMessageSearchConfig } from "@tenon/contracts";
@@ -106,7 +106,7 @@ it("retires every delivery-log address at an authentication boundary and keeps p
   cache.setQueryData(first.queryKey, PAGE);
   cache.setQueryData(anchored.queryKey, PAGE);
   cache.setQueryData(["public"], true);
-  removeCachedAccount(cache);
+  clearSessionState(cache);
   expect(cache.getQueryData(first.queryKey)).toBeUndefined();
   expect(cache.getQueryData(anchored.queryKey)).toBeUndefined();
   expect(cache.getQueryData(["public"])).toBe(true);

@@ -62,10 +62,10 @@ export function EditableTableSession<
   Data,
 >({
   configuration,
-  record,
-  currentRecord,
+  row,
+  currentRow,
   token,
-  retained,
+  isOutsideResults,
   children,
   label,
   affects,
@@ -90,10 +90,10 @@ export function EditableTableSession<
     OnServer,
     Data
   >;
-  record: Row;
-  currentRecord: Row;
+  row: Row;
+  currentRow: Row;
   token: object;
-  retained: boolean;
+  isOutsideResults: boolean;
   children: ReactNode;
   label: string;
   affects: (target: PageGuardTarget) => boolean;
@@ -103,7 +103,7 @@ export function EditableTableSession<
   focusFrom: Element | null;
   allowedColumnIds: ReadonlySet<string>;
 }) {
-  const { session, editors } = useEditableTableForm(configuration, record);
+  const { session, editors } = useEditableTableForm(configuration, row);
   const page = usePageGuardScope();
   const queryClient = useQueryClient();
   const formStore = session.form.store;
@@ -112,11 +112,11 @@ export function EditableTableSession<
     [formStore, page, queryClient, token],
   );
   const allowedEditors = editors.filter((editor) => allowedColumnIds.has(editor.columnId));
-  const editState = configuration.getEditState?.(currentRecord) ?? { canEdit: true };
+  const editState = configuration.getEditState?.(currentRow) ?? { canEdit: true };
   useLayoutEffect(() =>
     owner.update({
       name: label,
-      getEditState: () => configuration.getEditState?.(currentRecord) ?? { canEdit: true },
+      getEditState: () => configuration.getEditState?.(currentRow) ?? { canEdit: true },
       affects,
       end: (reason) => onEnd(token, reason),
     }),
@@ -171,10 +171,10 @@ export function EditableTableSession<
         <SessionBody
           form={session.form}
           owner={owner}
-          id={record.id}
+          id={row.id}
           editors={allowedEditors}
           editState={editState}
-          retained={retained}
+          isOutsideResults={isOutsideResults}
           formElement={formElement}
           focusFrom={focusFrom}
         >
@@ -195,7 +195,7 @@ function SessionBody({
   id,
   editors,
   editState,
-  retained,
+  isOutsideResults,
   formElement,
   focusFrom,
   children,
@@ -205,7 +205,7 @@ function SessionBody({
   id: string;
   editors: readonly Editor[];
   editState: TenonEditableTableEditState;
-  retained: boolean;
+  isOutsideResults: boolean;
   formElement: { current: HTMLFormElement | null };
   focusFrom: Element | null;
   children: ReactNode;
@@ -222,10 +222,10 @@ function SessionBody({
   );
   const getSnapshot = useCallback(() => form.store.get(), [form.store]);
   const native = useSyncExternalStore(subscribe, getSnapshot);
-  const sealed = usePageGuardIsSealed();
+  const isSealed = usePageGuardIsSealed();
   const hasDraft = useTenonFormHasDraft(form.store);
-  const pending = state.pending || native.isSubmitting;
-  const locked = pending || sealed || !editState.canEdit || editState.isDeleted === true;
+  const isPending = state.pending || native.isSubmitting;
+  const locked = isPending || isSealed || !editState.canEdit || editState.isDeleted === true;
   const feedback = useSelector(scope.serverFeedback, (current) =>
     current.formErrors.find(isUnconfirmedWrite),
   );
@@ -313,7 +313,7 @@ function SessionBody({
     return editor ? (
       <div data-slot="editable-table-field">
         <p
-          hidden={!retained || columnId !== firstColumn}
+          hidden={!isOutsideResults || columnId !== firstColumn}
           className="mb-2 text-xs text-muted-foreground"
         >
           {t("form.editableTable.outsideResults")}
@@ -359,9 +359,9 @@ function SessionBody({
       <EditableSessionContext.Provider
         value={{
           id,
-          pending,
+          isPending,
           canSave: !locked && !editState.submitDisabled && (!native.isDefaultValue || hasDraft),
-          canCancel: !pending && !sealed,
+          canCancel: !isPending && !isSealed,
           cancel: owner.cancel,
         }}
       >

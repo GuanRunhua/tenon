@@ -10,7 +10,7 @@ import {
 } from "#/lib/constants/appearance.constants.ts";
 import {
   applyAccountAppearance,
-  initializePreferences,
+  initializeAppearance,
 } from "#/lib/instances/appearance.instance.ts";
 import { deriveColorCore } from "#/lib/theme/utils/color-core.util.ts";
 import { createAppearanceBootstrapScript } from "#/lib/utils/appearance-bootstrap.util.ts";
@@ -55,7 +55,7 @@ it("keeps valid prepaint dark/primary through the first controlled hydration com
   document.head.append(bootstrap);
   bootstrap.remove();
   expect(document.documentElement.classList.contains("dark")).toBe(true);
-  initializePreferences();
+  initializeAppearance();
   const container = document.createElement("div");
   container.innerHTML = markup;
   document.body.append(container);

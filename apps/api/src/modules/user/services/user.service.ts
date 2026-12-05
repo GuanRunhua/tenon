@@ -11,26 +11,23 @@ import {
   insertCredentialUser,
   setInitialPassword,
 } from "#/infra/auth/utils/password.util.ts";
-import {
-  requireCurrentSession,
-  revokeUserSessions as revokeStoredUserSessions,
-} from "#/infra/auth/utils/session.util.ts";
+import { requireCurrentSession, deleteUserSessions } from "#/infra/auth/utils/session.util.ts";
 import { clearTwoFactorCredentials } from "#/infra/auth/utils/two-factor.util.ts";
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { users } from "#/infra/db/schema/auth.table.ts";
 import type { SendEmail } from "#/infra/email/types/email.types.ts";
 import { createEmailIdempotencyKey } from "#/infra/email/utils/email-idempotency.util.ts";
-import { createEmailMessage } from "#/infra/email/utils/email-message.util.ts";
+import { renderEmailMessage } from "#/infra/email/utils/email-message.util.ts";
 import { IdempotentReplay } from "#/infra/idempotency/utils/idempotency-record.util.ts";
 import {
   findLatestSuccessAudit,
   runAuditedOperation,
 } from "#/modules/audit-log/services/audit-log.service.ts";
 import type { AuditRequest } from "#/modules/audit-log/types/audit-log.types.ts";
-import { getEmailMessageOutcome } from "#/modules/email/services/email-message.service.ts";
+import { findEmailMessageOutcome } from "#/modules/email/services/email-message.service.ts";
 import {
-  findRoleIdsByKeys,
+  loadRoleIdsByKeys,
   incrementUserVersions,
   removeUserRoles,
   replaceUserRoles,
@@ -309,7 +306,7 @@ export async function undoUserDeletion(
       const restoredRoles = await replaceUserRoles(
         tx,
         target.id,
-        await findRoleIdsByKeys(tx, keys),
+        await loadRoleIdsByKeys(tx, keys),
       );
       await tx
         .update(users)
@@ -410,7 +407,7 @@ export async function resetUserPassword(
       return { userId: completed.userId };
     }
     const outcome = await completed.delivery.sendEmail(
-      createEmailMessage("user.password-reset", {
+      renderEmailMessage("user.password-reset", {
         locale: completed.delivery.locale,
         assetBaseUrl: config.EMAIL_ASSET_BASE_URL,
         to: completed.delivery.to,
@@ -433,7 +430,7 @@ export async function resetUserPassword(
       { templateKey: "user.password-reset", recipient: userId },
       emailOptions,
     );
-    const outcome = await getEmailMessageOutcome(db, idempotencyKey);
+    const outcome = await findEmailMessageOutcome(db, idempotencyKey);
     if (outcome?.status === "sent" || outcome?.status === "failed") {
       return { userId, passwordResetEmail: outcome.status };
     }
@@ -526,7 +523,7 @@ export async function sendUserWelcomeEmail(
       },
     );
     const outcome = await completed.sendEmail(
-      createEmailMessage("user.welcome", {
+      renderEmailMessage("user.welcome", {
         locale: completed.locale,
         assetBaseUrl: config.EMAIL_ASSET_BASE_URL,
         to: completed.email,
@@ -550,7 +547,7 @@ export async function sendUserWelcomeEmail(
       { templateKey: "user.welcome", recipient: userId },
       emailOptions,
     );
-    const outcome = await getEmailMessageOutcome(db, idempotencyKey);
+    const outcome = await findEmailMessageOutcome(db, idempotencyKey);
     if (outcome?.status === "sent") {
       return { userId };
     }
@@ -608,7 +605,7 @@ export async function revokeUserSessions(db: DbExecutor, request: AuditRequest, 
     } satisfies UserAuditOperationMetadata,
     async (tx): Promise<UserAuditedOperationResult<UserTarget>> => {
       const target = await lockUser(tx, input.userId, request.actorId, "revokeSessions");
-      const details = await revokeStoredUserSessions(tx, target.id);
+      const details = await deleteUserSessions(tx, target.id);
       return { result: { userId: target.id }, changes: {}, details };
     },
   );

@@ -10,7 +10,7 @@ import {
 import {
   applyAccountAppearance,
   getAppearanceSnapshot,
-  preferenceStore,
+  appearanceStore,
 } from "#/lib/instances/appearance.instance.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { getRouter } from "#/router.tsx";
@@ -191,8 +191,8 @@ it("keeps a newer preview through a late acknowledgement and saves only the late
   preview({ layout: { tabMaxWidth: 248 }, tokens: { colors: { primary: "#108846" } } });
   const closing = commit();
   const observed: string[] = [];
-  const { preferenceStore } = await import("#/lib/instances/appearance.instance.ts");
-  const unsubscribe = preferenceStore.subscribe(() =>
+  const { appearanceStore } = await import("#/lib/instances/appearance.instance.ts");
+  const unsubscribe = appearanceStore.subscribe(() =>
     observed.push(getAppearanceSnapshot().preferences.tokens.colors.primary),
   );
   const final = {
@@ -309,7 +309,7 @@ it("keeps a continuous acknowledgement and drops unsaved input after display com
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
   preview({ tokens: { colors: { primary: "#108846" } } });
   // A real store subscriber can fail during local completion after the RPC ACK.
-  const stop = preferenceStore.subscribe(() => {
+  const stop = appearanceStore.subscribe(() => {
     stop();
     throw new Error("The confirmed display failed");
   });

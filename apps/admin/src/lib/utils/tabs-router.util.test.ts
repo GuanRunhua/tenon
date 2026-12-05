@@ -1,7 +1,7 @@
 import { createMemoryHistory, createRoute } from "@tanstack/react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { removeCachedAccount, setCachedAccount } from "#/lib/apis/account/me.api.ts";
+import { clearSessionState, setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { routeTree } from "#/route-tree.gen.ts";
 import { getRouter } from "#/router.tsx";
@@ -156,7 +156,7 @@ it("waits for the first committed page and keeps preloads out of the projection"
 it("does not publish a superseded slow navigation when a later page wins", async () => {
   const router = createTabsRouter("/__tabs-unit/a");
   await router.load();
-  removeCachedAccount(router.options.context.queryClient);
+  clearSessionState(router.options.context.queryClient);
   const response = Promise.withResolvers<Response>();
   const fetch = vi.spyOn(globalThis, "fetch").mockReturnValue(response.promise);
   const committedPaths: string[] = [];
@@ -260,7 +260,7 @@ it("keeps tabs through account updates and retires them when the same account si
   ]);
   setCachedAccount(queryClient, { ...ACCOUNT, locale: "zh-CN" });
   expect(readTabsCache(ACCOUNT.id)).toHaveLength(2);
-  removeCachedAccount(queryClient);
+  clearSessionState(queryClient);
   expect(readTabsCache(ACCOUNT.id)).toStrictEqual([]);
   setCachedAccount(queryClient, ACCOUNT);
   expect(readTabsCache(ACCOUNT.id)).toStrictEqual([]);

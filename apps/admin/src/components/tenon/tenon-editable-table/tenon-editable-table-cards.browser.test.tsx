@@ -135,12 +135,12 @@ async function mount() {
         }}
         filterLabels={LABELS}
         editable={{
-          getFormOptions: (record: z.output<typeof CONFIG.item>) => ({
+          getFormOptions: (row: z.output<typeof CONFIG.item>) => ({
             defaultValues: {
-              name: record.name,
-              budget: record.budget,
-              enabled: record.enabled,
-              memo: record.memo,
+              name: row.name,
+              budget: row.budget,
+              enabled: row.enabled,
+              memo: row.memo,
               localNote: "Fixture form only",
             },
             onSubmitMeta: undefined,

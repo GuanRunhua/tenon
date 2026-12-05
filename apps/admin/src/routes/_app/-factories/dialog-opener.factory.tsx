@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { DialogOpenerHost } from "#/routes/_app/-components/dialog-opener-host/dialog-opener-host.tsx";
 import type { HostedDialogOpening } from "#/routes/_app/-components/dialog-opener-host/dialog-opener-host.tsx";
-import { acceptDialogOpening } from "#/routes/_app/-components/dialog-provider/dialog-provider.tsx";
+import { registerDialogOpening } from "#/routes/_app/-components/dialog-provider/dialog-provider.tsx";
 
 // What an opener gives its business wrapper besides the wrapper's own props.
 export type DialogOpenerProps<Result = undefined> = {
@@ -115,7 +115,7 @@ export function createDialogOpener<Props extends object>(
       };
       try {
         // An opening the page change drops before its host mounts ends here.
-        removeEntry = acceptDialogOpening({
+        removeEntry = registerDialogOpening({
           id,
           retire: () => {
             if (!hasMounted) {

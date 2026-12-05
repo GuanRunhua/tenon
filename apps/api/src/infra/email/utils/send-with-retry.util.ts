@@ -13,7 +13,7 @@ import type {
 export async function sendWithRetry(
   provider: EmailProvider,
   message: EmailMessage,
-  options: { idempotencyKey: string; recordId: string | null },
+  options: { idempotencyKey: string; emailMessageId: string | null },
 ): Promise<{ result: EmailAttemptResult; attempts: number }> {
   const startedAt = Date.now();
   for (let attempts = 1; ; attempts++) {

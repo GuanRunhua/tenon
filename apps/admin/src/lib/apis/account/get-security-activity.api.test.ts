@@ -9,7 +9,7 @@ import {
   getSecurityActivityQueryOptions,
   refreshSecurityActivity,
 } from "./get-security-activity.api.ts";
-import { removeCachedAccount } from "./me.api.ts";
+import { clearSessionState } from "./me.api.ts";
 
 function page(start: number, hasNextPage = true): ListSecurityActivityOutput {
   return {
@@ -75,7 +75,7 @@ it.each(["success", "unauthorized"] as const)(
     const unsubscribe = observer.subscribe(() => {});
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
     const signal = fetch.mock.calls[0]?.[1]?.signal;
-    removeCachedAccount(cache);
+    clearSessionState(cache);
     expect(signal?.aborted).toBe(true);
     pending.resolve(
       result === "success"

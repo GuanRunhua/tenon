@@ -13,7 +13,7 @@ import { afterAll, beforeAll, expect, test, vi } from "vite-plus/test";
 import { rateLimits, users } from "#/infra/db/schema/auth.table.ts";
 import { AUTH_RESPONSE_CASES, readAuthResponse } from "#test/auth-observation.ts";
 import { buildArtifact, readWorkerModules } from "#test/build.ts";
-import { createEmailMessage } from "#test/email-message.ts";
+import { seedEmailMessage } from "#test/email-message.ts";
 import { registerPasskey, requestPasskeyAuth, signInWithPasskey } from "#test/passkey.ts";
 import {
   createResendEvent,
@@ -1260,7 +1260,7 @@ test("the real Worker bundle verifies a Resend webhook signature and stores the 
   );
   try {
     await webhookWorker.ready;
-    const message = await createEmailMessage(runtime.db);
+    const message = await seedEmailMessage(runtime.db);
     const body = createResendEvent("email.bounced", {
       tags: { email_message_id: message.id },
       bounce: { type: "Permanent", subType: "General", message: "Mailbox does not exist" },

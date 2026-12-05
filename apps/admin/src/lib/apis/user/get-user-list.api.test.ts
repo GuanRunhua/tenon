@@ -3,7 +3,7 @@ import type { QueryFunction, UseQueryOptions, UseQueryResult } from "@tanstack/r
 import { afterEach, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import type { z } from "zod";
 
-import { removeCachedAccount } from "#/lib/apis/account/me.api.ts";
+import { clearSessionState } from "#/lib/apis/account/me.api.ts";
 import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
 import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
 import { userSearchConfig } from "@tenon/contracts";
@@ -114,7 +114,7 @@ it("clears all user-list addresses at an authentication boundary while preservin
   cache.setQueryData(cursorOptions.queryKey, CURSOR_PAGE);
   cache.setQueryData(anchoredOptions.queryKey, CURSOR_PAGE);
   cache.setQueryData(["public-health"], { healthy: true });
-  removeCachedAccount(cache);
+  clearSessionState(cache);
   expect(cache.getQueryData(getUserListQueryOptions(sourceInput).queryKey)).toBeUndefined();
   expect(cache.getQueryData(["public-health"])).toStrictEqual({ healthy: true });
   expect(cache.getQueryData(cursorOptions.queryKey)).toBeUndefined();

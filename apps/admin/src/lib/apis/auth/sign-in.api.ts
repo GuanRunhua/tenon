@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 
-import { removeCachedAccount } from "#/lib/apis/account/me.api.ts";
+import { clearSessionState } from "#/lib/apis/account/me.api.ts";
 import { authClient } from "#/lib/instances/auth.instance.ts";
 import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
 import { AUTH_FETCH_OPTIONS } from "#/lib/utils/auth-exception.util.ts";
@@ -33,7 +33,7 @@ export function useSignIn(
       if (result) {
         return;
       } else {
-        removeCachedAccount(queryClient);
+        clearSessionState(queryClient);
         await options.onSuccess?.();
       }
     },

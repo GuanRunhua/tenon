@@ -19,7 +19,7 @@ import { MAIN_CONTENT_ID } from "#/lib/constants/navigation.constants.ts";
 import { projectNavigation } from "#/lib/utils/navigation-projection.util.ts";
 import type { NavigationEntry } from "#/lib/utils/navigation-projection.util.ts";
 
-import { useNavigation } from "./use-navigation.ts";
+import { useNavSections } from "./use-nav-sections.ts";
 
 const WIDE_COLLAPSE_KEY = "tenon.sidebar";
 
@@ -120,7 +120,7 @@ export function useCreateAppFrame() {
   const isDark = config.themeMode === "dark";
   const isWide = useMediaQuery("(min-width: 1024px)");
   const isMobile = useMediaQuery("(max-width: 767px)");
-  const sections = useNavigation();
+  const sections = useNavSections();
   // Structural sharing keeps match loading flags from re-rendering the frame before a page commits.
   const matchedIds: readonly string[] = useMatches({
     select: (matches) => matches.map((match) => match.routeId),

@@ -59,17 +59,17 @@ it("keeps server reads immutable and initializes browser memory before any accou
     isPasswordSetupRequired: false,
     preferences: preferencesSchema.parse({ themeMode: "dark" }),
   });
-  expect(server.getAppearanceSnapshot()).toBe(server.preferenceStore.getInitialState());
+  expect(server.getAppearanceSnapshot()).toBe(server.appearanceStore.getInitialState());
   const { store, root } = await createBrowserStore({
     version: APPEARANCE_CACHE_VERSION,
     themeMode: "dark",
     brandColor: "#245fd4",
     css: deriveColorCore(DEFAULT_BRAND_COLOR).css,
   });
-  store.initializePreferences();
+  store.initializeAppearance();
   expect(store.getAppearanceSnapshot().isDark).toBe(true);
   expect(store.getAppearanceSnapshot().preferences.themeMode).toBe("dark");
-  expect(store.preferenceStore.getInitialState().preferences).toStrictEqual(DEFAULT_APPEARANCE);
+  expect(store.appearanceStore.getInitialState().preferences).toStrictEqual(DEFAULT_APPEARANCE);
   expect(root.classList.toggle).not.toHaveBeenCalled();
 });
 
@@ -127,7 +127,7 @@ it("uses light/default fallback under storage/media denial and keeps cache conte
 
 it("starts and stops system-mode observation without a listener under media denial", async () => {
   const { store, listeners } = await createBrowserStore(null, true, true);
-  store.initializePreferences();
+  store.initializeAppearance();
   const stop = store.observeSystemTheme();
   expect(listeners.size).toBe(0);
   expect(stop).not.toThrow();
@@ -136,7 +136,7 @@ it("starts and stops system-mode observation without a listener under media deni
 
 it("observes system mode at one root and cleans up without changing the raw choice", async () => {
   const { store, listeners, media } = await createBrowserStore();
-  store.initializePreferences();
+  store.initializeAppearance();
   const stop = store.observeSystemTheme();
   expect(listeners.size).toBe(1);
   media.matches = true;

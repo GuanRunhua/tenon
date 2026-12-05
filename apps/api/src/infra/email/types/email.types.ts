@@ -44,7 +44,7 @@ export type EmailAttemptResult =
 export type EmailProvider = {
   attempt: (
     message: EmailMessage,
-    options: { signal: AbortSignal; idempotencyKey: string; recordId: string | null },
+    options: { signal: AbortSignal; idempotencyKey: string; emailMessageId: string | null },
   ) => Promise<EmailAttemptResult>;
 };
 

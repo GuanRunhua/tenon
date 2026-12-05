@@ -3,8 +3,8 @@ import { runInNewContext } from "node:vm";
 import { expect, it } from "vite-plus/test";
 
 import { APPEARANCE_CACHE_VERSION } from "#/lib/constants/appearance.constants.ts";
-import { readAppearanceCache } from "#/lib/schemas/appearance-cache.schema.ts";
 import { deriveColorCore } from "#/lib/theme/utils/color-core.util.ts";
+import { readAppearanceCache } from "#/lib/utils/appearance-cache.util.ts";
 import { DEFAULT_BRAND_COLOR } from "@tenon/contracts/schemas";
 
 import { createAppearanceBootstrapScript } from "./appearance-bootstrap.util.ts";

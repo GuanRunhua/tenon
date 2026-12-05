@@ -397,7 +397,7 @@ it("loads a page restored from the back/forward cache again, with one listener p
 it("preserves a pending account's browser theme through revalidation and applies account defaults after setup", async () => {
   const router = createClientRouter("/password-setup");
   const { APPEARANCE_CACHE_VERSION } = await import("#/lib/constants/appearance.constants.ts");
-  const { getAppearanceSnapshot, initializePreferences } =
+  const { getAppearanceSnapshot, initializeAppearance } =
     await import("#/lib/instances/appearance.instance.ts");
   const { setCachedAccount } = await import("#/lib/apis/account/me.api.ts");
   const pending = { ...ACCOUNT, isPasswordSetupRequired: true };
@@ -421,7 +421,7 @@ it("preserves a pending account's browser theme through revalidation and applies
       style: { colorScheme: "", setProperty: () => {}, removeProperty: () => {}, fontSize: "" },
     },
   });
-  initializePreferences();
+  initializeAppearance();
   vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ json: pending }));
   await router.load();
   expect(getAppearanceSnapshot().preferences.themeMode).toBe("dark");

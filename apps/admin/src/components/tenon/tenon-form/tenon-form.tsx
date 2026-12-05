@@ -28,7 +28,7 @@ import type { TabDraft, TabDraftForm } from "#/lib/types/tabs.types.ts";
 import { TenonFormConfigProvider } from "./components/tenon-form-config-provider/tenon-form-config-provider.tsx";
 import { TENON_FORM_CONTROL_HEIGHTS } from "./constants/tenon-form-config.constants.ts";
 import { createFormDraftOwner } from "./factories/form-draft.factory.ts";
-import { getFormSubmission } from "./factories/form-submission.factory.ts";
+import { getFormSubmissionModule } from "./factories/form-submission.factory.ts";
 import type { FormSubmission, FormSubmissionToken } from "./factories/form-submission.factory.ts";
 import { useServerFeedback } from "./hooks/use-server-feedback.ts";
 import { useTenonFormConfig } from "./hooks/use-tenon-form-config.ts";
@@ -426,11 +426,11 @@ function FormScope<Model>({
   // such as a step activating its owner, then calls focusErrors; only a plain form's native
   // rejection asks for focus here, before it propagates.
   const submit = useCallback((): FormSubmission => {
-    if (getFormSubmission(form).isPending() || guard.isSealed() || checkDrafts().size > 0) {
+    if (getFormSubmissionModule(form).isPending() || guard.isSealed() || checkDrafts().size > 0) {
       return { token: undefined, result: Promise.resolve("blocked") };
     }
     const isManaged = serverFeedback.isManaged();
-    const { token, result } = getFormSubmission(form).start();
+    const { token, result } = getFormSubmissionModule(form).start();
     if (isManaged) {
       return { token, result };
     }
@@ -443,7 +443,7 @@ function FormScope<Model>({
     };
   }, [form, guard, checkDrafts, focusErrors, serverFeedback]);
   const isCurrentSubmission = useCallback(
-    (token: FormSubmissionToken | undefined) => getFormSubmission(form).isCurrent(token),
+    (token: FormSubmissionToken | undefined) => getFormSubmissionModule(form).isCurrent(token),
     [form],
   );
   const scope = useMemo(

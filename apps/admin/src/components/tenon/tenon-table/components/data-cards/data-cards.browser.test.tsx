@@ -4,7 +4,7 @@ import type { Locator } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { TenonConfigProvider } from "#/components/tenon/tenon-config-provider/tenon-config-provider.tsx";
-import { TENON_THEME_PRESETS } from "#/lib/theme/constants/theme-profile.constants.ts";
+import { TENON_THEME_PRESETS } from "#/lib/theme/constants/theme-preset.constants.ts";
 import { resolveTenonConfig } from "#/lib/utils/tenon-config.util.ts";
 import {
   card,
@@ -17,7 +17,7 @@ import {
   setUpCard,
 } from "#test/tenon-table.tsx";
 
-import { useTableRowState } from "../../hooks/use-table-actions-context.ts";
+import { useTableRowFeedback } from "../../hooks/use-table-actions-context.ts";
 import type { TenonTableSettings } from "../../types/tenon-table.types.ts";
 
 let rootAttributes: { name: string; value: string }[] = [];
@@ -51,7 +51,7 @@ const ROW_MENU = COLUMN_HELPER.display({
 });
 // A stand-in for the routes' row menu, which reads its row's busy state the same way.
 function BusyMenu({ rowId }: { rowId: string }) {
-  const { isBusy } = useTableRowState(rowId);
+  const { isBusy } = useTableRowFeedback(rowId);
   return (
     <button type="button" disabled={isBusy}>
       Row menu

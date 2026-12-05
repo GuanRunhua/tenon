@@ -18,7 +18,7 @@ import { getCachedAccount, meQueryOptions, setCachedAccount } from "#/lib/apis/a
 import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
-import { applyLocale } from "#/lib/utils/locale.util.ts";
+import { switchAndRememberLocale } from "#/lib/utils/locale.util.ts";
 import enCommon from "#/locales/en/common.json";
 
 import { LanguageSelector } from "./language-selector.tsx";
@@ -78,7 +78,7 @@ async function renderSelector(source: "account" | "guest" | "pending") {
     path: "/",
     beforeLoad: async () => {
       const me = getCachedAccount(queryClient) ?? null;
-      await applyLocale(i18n, me?.locale ?? "en");
+      await switchAndRememberLocale(i18n, me?.locale ?? "en");
       return { me };
     },
     component: LanguageSelector,

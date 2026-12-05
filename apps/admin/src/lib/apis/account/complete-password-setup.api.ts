@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { orpcClient, orpcQuery } from "#/lib/instances/orpc.instance.ts";
 import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
 
-import { removeCachedAccount } from "./me.api.ts";
+import { clearSessionState } from "./me.api.ts";
 
 type Input = Parameters<typeof orpcClient.account.completePasswordSetup>[0];
 
@@ -19,7 +19,7 @@ export function useCompletePasswordSetup(options: { onSuccess?: () => Promise<vo
     mutationFn: (result) => result,
     // The account no longer requires setup; the next layout load fetches it again.
     onSuccess: async () => {
-      removeCachedAccount(queryClient);
+      clearSessionState(queryClient);
       await options.onSuccess?.();
     },
     retry: false,

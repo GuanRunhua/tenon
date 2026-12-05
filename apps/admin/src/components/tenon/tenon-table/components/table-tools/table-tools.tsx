@@ -18,15 +18,15 @@ type TableToolsProps = {
   tools?: { refresh?: boolean; settings?: boolean; fullscreen?: boolean };
   labels: ReturnType<typeof getColumnLabels>;
   settings: Pick<ReturnType<typeof useTableSettings>, "value" | "defaults" | "update">;
-  settingsDisabled: boolean;
+  isColumnPreferenceLocked: boolean;
   isPinCapped: boolean;
   // Cards apply neither density nor pins.
-  showCards: boolean;
+  isCardLayout: boolean;
   // A phone toolbar has Refresh and a Columns button that opens a sheet, without full screen.
-  compact: boolean;
+  isPhone: boolean;
   isFetching: boolean;
   onRefresh: () => void;
-  fullscreen: boolean;
+  isFullscreen: boolean;
   onFullscreenChange: () => void;
   fullscreenRef: RefObject<HTMLButtonElement | null>;
 };
@@ -36,32 +36,32 @@ export function TableTools({
   tools,
   labels,
   settings,
-  settingsDisabled,
+  isColumnPreferenceLocked,
   isPinCapped,
-  showCards,
-  compact,
+  isCardLayout,
+  isPhone,
   isFetching,
   onRefresh,
-  fullscreen,
+  isFullscreen,
   onFullscreenChange,
   fullscreenRef,
 }: TableToolsProps) {
   const { t } = useTranslation(["common"]);
-  const fullscreenLabel = t(fullscreen ? "table.tools.exitFullscreen" : "table.tools.fullscreen");
-  const FullscreenIcon = fullscreen ? RiFullscreenExitLine : RiFullscreenLine;
+  const fullscreenLabel = t(isFullscreen ? "table.tools.exitFullscreen" : "table.tools.fullscreen");
+  const FullscreenIcon = isFullscreen ? RiFullscreenExitLine : RiFullscreenLine;
   const showSettings = tools?.settings !== false;
-  const showFullscreen = Boolean(tools?.fullscreen) && !compact;
+  const showFullscreen = Boolean(tools?.fullscreen) && !isPhone;
   if (tools?.refresh === false && !showSettings && !showFullscreen) {
     return null;
   }
   // Drawn 44px, the compact tools need no wider touch pitch.
-  const buttonClasses = cn(TOOL_BUTTON_CLASSES, compact && "size-11");
+  const buttonClasses = cn(TOOL_BUTTON_CLASSES, isPhone && "size-11");
   return (
     <fieldset
       aria-label={t("table.tools.title")}
       className={cn(
         "m-0 flex min-w-0 flex-wrap items-center gap-1 border-0 p-0",
-        compact ? "ms-auto" : "pointer-coarse:gap-[calc(var(--spacing-tn-touch)-2rem)]",
+        isPhone ? "ms-auto" : "pointer-coarse:gap-[calc(var(--spacing-tn-touch)-2rem)]",
       )}
     >
       {tools?.refresh !== false && (
@@ -111,9 +111,9 @@ export function TableTools({
           labels={labels}
           settings={settings}
           isCapped={isPinCapped}
-          showPins={!showCards && !compact}
-          sheet={compact}
-          disabled={settingsDisabled}
+          showPins={!isCardLayout && !isPhone}
+          sheet={isPhone}
+          disabled={isColumnPreferenceLocked}
           triggerClassName={buttonClasses}
         />
       )}

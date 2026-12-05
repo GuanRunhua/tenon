@@ -6,7 +6,7 @@ import { emailTemplates } from "@tenon/email-templates";
 
 // Inserts one send record under a template version of its own, so test files that run in parallel
 // never share a version row. `values` replace the defaults of a message the provider accepted.
-export async function createEmailMessage(
+export async function seedEmailMessage(
   db: DbExecutor,
   values: Partial<typeof emailMessages.$inferInsert> & { templateKey?: EmailTemplateKey } = {},
 ) {

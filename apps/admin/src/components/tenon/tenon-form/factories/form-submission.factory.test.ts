@@ -7,7 +7,7 @@ import type { TenonManagedSubmitMeta } from "../types/tenon-form-feedback.types.
 import { createManagedFormOptions } from "../utils/form-options.util.ts";
 import { getServerFeedback } from "../utils/server-feedback.util.ts";
 import type { ManagedSubmitPort } from "../utils/server-feedback.util.ts";
-import { getFormSubmission } from "./form-submission.factory.ts";
+import { getFormSubmissionModule } from "./form-submission.factory.ts";
 import type { FormSubmission } from "./form-submission.factory.ts";
 
 type Model = { name: string };
@@ -59,7 +59,7 @@ function createManagedForm({
   );
   const detach = feedback.attach();
   cleanups.push(detach);
-  return { form, feedback, detach, submission: getFormSubmission(form) };
+  return { form, feedback, detach, submission: getFormSubmissionModule(form) };
 }
 
 // A plain native form: no managed options and no submit port.
@@ -71,7 +71,7 @@ function createPlainForm(check?: (value: Model) => string | undefined) {
   });
   cleanups.push(form.mount());
   cleanups.push(new FieldApi({ form, name: "name" }).mount());
-  return { form, submission: getFormSubmission(form) };
+  return { form, submission: getFormSubmissionModule(form) };
 }
 
 it("resolves a managed attempt's business outcome", async () => {
@@ -370,7 +370,7 @@ it("invalidates the token when a store subscriber submits raw during its dispatc
     }
   });
   cleanups.push(() => subscription.unsubscribe());
-  const submission = getFormSubmission(plain);
+  const submission = getFormSubmissionModule(plain);
   const started = submission.start();
   await started.result;
   expect(hasReentered).toBe(true);

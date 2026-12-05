@@ -5,7 +5,7 @@ import { TenonConfigProvider } from "#/components/tenon/tenon-config-provider/te
 import { usePreferences } from "#/hooks/use-preferences.ts";
 import { getAppearanceSnapshot, observeSystemTheme } from "#/lib/instances/appearance.instance.ts";
 import { FONT_FAMILIES } from "#/lib/theme/constants/font-family.constants.ts";
-import { TENON_THEME_PRESETS } from "#/lib/theme/constants/theme-profile.constants.ts";
+import { TENON_THEME_PRESETS } from "#/lib/theme/constants/theme-preset.constants.ts";
 import { resolveTenonConfig } from "#/lib/utils/tenon-config.util.ts";
 
 // Application composition owns preference selection and device observation; the kit sees values.

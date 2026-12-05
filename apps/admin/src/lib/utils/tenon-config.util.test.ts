@@ -1,7 +1,7 @@
 import { expect, it } from "vite-plus/test";
 
 import { LOADING_DELAY_MS } from "#/components/feedback/loading/constants/loading.constants.ts";
-import { TENON_THEME_PRESETS } from "#/lib/theme/constants/theme-profile.constants.ts";
+import { TENON_THEME_PRESETS } from "#/lib/theme/constants/theme-preset.constants.ts";
 import type { TenonConfigInput } from "#/lib/types/tenon-config.types.ts";
 import { preferencesSchema } from "@tenon/contracts/schemas";
 import type { LayoutPreferences } from "@tenon/contracts/schemas";

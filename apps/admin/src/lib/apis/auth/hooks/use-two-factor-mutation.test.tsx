@@ -9,13 +9,13 @@ import {
   getCachedAccount,
   leaveSession,
   meQueryOptions,
-  removeCachedAccount,
+  clearSessionState,
   setCachedAccount,
 } from "#/lib/apis/account/me.api.ts";
 import { useDisableTwoFactor } from "#/lib/apis/auth/disable-two-factor.api.ts";
 import { useEnableTwoFactor } from "#/lib/apis/auth/enable-two-factor.api.ts";
-import { useGetAuthenticatorSetup } from "#/lib/apis/auth/get-authenticator-setup.api.ts";
 import { useRegenerateBackupCodes } from "#/lib/apis/auth/regenerate-backup-codes.api.ts";
+import { useRevealAuthenticatorSetup } from "#/lib/apis/auth/reveal-authenticator-setup.api.ts";
 import { useSendTwoFactorEmail } from "#/lib/apis/auth/send-two-factor-email.api.ts";
 import { useSignIn } from "#/lib/apis/auth/sign-in.api.ts";
 import { useVerifyTwoFactorBackupCode } from "#/lib/apis/auth/verify-two-factor-backup-code.api.ts";
@@ -118,7 +118,7 @@ it("retains the account/cache during a native password challenge and clears them
 it("keeps every native secret outside pending and settled Query state and preserves native case/zeros", async () => {
   const cache = createCache();
   const enable = renderHook(cache, useEnableTwoFactor);
-  const setup = renderHook(cache, useGetAuthenticatorSetup);
+  const setup = renderHook(cache, useRevealAuthenticatorSetup);
   const regenerate = renderHook(cache, useRegenerateBackupCodes);
   const send = renderHook(cache, useSendTwoFactorEmail);
   const verifyTotp = renderHook(cache, () => useVerifyTwoFactorTotp("account"));
@@ -213,7 +213,7 @@ it("invalidates protected status and resets old-cookie device reads after accoun
 
 it("clears the protected status on both account removal and session end", () => {
   const cache = createCache();
-  for (const end of [() => removeCachedAccount(cache), () => leaveSession(cache, "/sign-in")]) {
+  for (const end of [() => clearSessionState(cache), () => leaveSession(cache, "/sign-in")]) {
     cache.setQueryData(getTwoFactorStatusQueryOptions().queryKey, {
       twoFactorEnabled: true,
       hasAuthenticator: true,

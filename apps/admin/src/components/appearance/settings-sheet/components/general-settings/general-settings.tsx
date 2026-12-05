@@ -20,11 +20,11 @@ const WATERMARK_SOURCE_LEAVES = {
   hasWatermarkTime: "hasTime",
 } as const;
 type GeneralSettingsProps = {
-  change: ReturnType<typeof usePreferenceEditor>;
+  editor: ReturnType<typeof usePreferenceEditor>;
   isReloadRequired: boolean;
   draftEpoch: number;
 };
-export function GeneralSettings({ change, isReloadRequired, draftEpoch }: GeneralSettingsProps) {
+export function GeneralSettings({ editor, isReloadRequired, draftEpoch }: GeneralSettingsProps) {
   const { t } = useTranslation(["common"]);
   const preferences = usePreferences((state) => state.preferences);
   const isChanging = usePreferences((state) => state.isChanging);
@@ -70,7 +70,7 @@ export function GeneralSettings({ change, isReloadRequired, draftEpoch }: Genera
       (hasSource || !preferences.components.watermark.isEnabled) &&
       draft !== preferences.components.watermark.text
     ) {
-      void change.update({ components: { watermark: { text: draft } } }, { kind: "immediate" });
+      void editor.update({ components: { watermark: { text: draft } } }, { kind: "immediate" });
     }
   }
   return (
@@ -79,7 +79,7 @@ export function GeneralSettings({ change, isReloadRequired, draftEpoch }: Genera
         <SettingsRow label={t("language.label")}>
           {() => <LanguageSelector isLabelVisible />}
         </SettingsRow>
-        <PageEntryPicker change={change} isReloadRequired={isReloadRequired} />
+        <PageEntryPicker editor={editor} isReloadRequired={isReloadRequired} />
       </SettingsSection>
       <SettingsSection title={t("settings.sections.watermark")}>
         <SettingsToggle
@@ -91,7 +91,7 @@ export function GeneralSettings({ change, isReloadRequired, draftEpoch }: Genera
           readOnly={isChanging}
           reason={!hasStoredSource ? t("settings.watermarkSourceRequired") : undefined}
           onChange={(checked) =>
-            void change.update(
+            void editor.update(
               { components: { watermark: { isEnabled: checked } } },
               { kind: "immediate" },
             )
@@ -146,7 +146,7 @@ export function GeneralSettings({ change, isReloadRequired, draftEpoch }: Genera
               readOnly={isChanging}
               reason={reason}
               onChange={(checked) =>
-                void change.update(
+                void editor.update(
                   { components: { watermark: { [leaf]: checked } } },
                   { kind: "immediate" },
                 )

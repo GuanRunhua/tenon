@@ -15,7 +15,7 @@ import { message } from "#/lib/instances/message.instance.ts";
 import { isPasskeySupported } from "#/lib/utils/passkey-support.util.ts";
 import { createDialogOpener } from "#/routes/_app/-factories/dialog-opener.factory.tsx";
 import { PasskeyAddDialog } from "#/routes/_app/account/-components/passkey-add-dialog/passkey-add-dialog.tsx";
-import { PasskeyDeleteDialog } from "#/routes/_app/account/-components/passkey-delete-dialog/passkey-delete-dialog.tsx";
+import { PasskeyRemoveDialog } from "#/routes/_app/account/-components/passkey-remove-dialog/passkey-remove-dialog.tsx";
 import { PasskeyRenameDialog } from "#/routes/_app/account/-components/passkey-rename-dialog/passkey-rename-dialog.tsx";
 
 const openPasskeyAddDialog = createDialogOpener(PasskeyAddDialog);
@@ -130,7 +130,7 @@ export function AccountPasskeys() {
                     variant="outline"
                     aria-label={t("passkeys.deleteLabel", { name: label })}
                     onClick={() =>
-                      void NiceModal.show(PasskeyDeleteDialog, {
+                      void NiceModal.show(PasskeyRemoveDialog, {
                         passkey: { id: item.id, label },
                         onAcknowledged,
                       })

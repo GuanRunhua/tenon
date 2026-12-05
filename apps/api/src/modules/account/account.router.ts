@@ -6,14 +6,14 @@ import {
   completePasswordSetup,
   getCurrentAccount,
   getSignInOptions,
-  getAccountPasskeys,
+  listAccountPasskeys,
   getTwoFactorStatus,
   removeAccountPasskey,
   renameAccountPasskey,
   updateLocale,
   updatePreferences,
   updateProfile,
-  getAccountSessions,
+  listAccountSessions,
   revokeAccountSession,
   revokeOtherAccountSessions,
 } from "./services/account.service.ts";
@@ -49,7 +49,7 @@ export const accountRouter = {
     listUserSecurityActivity(context.db, createAuditRequest(context).actorId, input),
   ),
   listSessions: os.account.listSessions.handler(({ context }) =>
-    getAccountSessions(context.db, context.actor, context.sessionId),
+    listAccountSessions(context.db, context.actor, context.sessionId),
   ),
   revokeSession: os.account.revokeSession.handler(({ context, input }) =>
     revokeAccountSession(
@@ -69,7 +69,7 @@ export const accountRouter = {
     ),
   ),
   listPasskeys: os.account.listPasskeys.handler(({ context }) =>
-    getAccountPasskeys(context.db, context.actor),
+    listAccountPasskeys(context.db, context.actor),
   ),
   renamePasskey: os.account.renamePasskey.handler(({ context, input }) =>
     renameAccountPasskey(context.db, context.actor, context.sessionId, input, context.idempotency),

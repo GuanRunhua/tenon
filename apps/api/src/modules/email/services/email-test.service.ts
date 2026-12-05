@@ -2,7 +2,7 @@ import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import type { SendEmail } from "#/infra/email/types/email.types.ts";
 import { createEmailIdempotencyKey } from "#/infra/email/utils/email-idempotency.util.ts";
-import { createEmailMessage } from "#/infra/email/utils/email-message.util.ts";
+import { renderEmailMessage } from "#/infra/email/utils/email-message.util.ts";
 import { IdempotentReplay } from "#/infra/idempotency/utils/idempotency-record.util.ts";
 import type { Actor } from "#/infra/orpc/types/request-context.types.ts";
 import { runAuditedOperation } from "#/modules/audit-log/services/audit-log.service.ts";
@@ -11,7 +11,7 @@ import type {
   AuditOperationMetadata,
   AuditRequest,
 } from "#/modules/audit-log/types/audit-log.types.ts";
-import { getEmailMessageOutcome } from "#/modules/email/services/email-message.service.ts";
+import { findEmailMessageOutcome } from "#/modules/email/services/email-message.service.ts";
 import type { SendTestEmailInput } from "@tenon/contracts";
 import {
   TENON_ERRORS,
@@ -65,7 +65,7 @@ export async function sendTestEmail(
       },
     );
     const outcome = await send(
-      createEmailMessage("email.test", {
+      renderEmailMessage("email.test", {
         locale: input.locale,
         assetBaseUrl: config.EMAIL_ASSET_BASE_URL,
         to: input.recipient,
@@ -88,7 +88,7 @@ export async function sendTestEmail(
       { templateKey: "email.test", recipient: input.recipient },
       emailOptions,
     );
-    const outcome = await getEmailMessageOutcome(db, idempotencyKey);
+    const outcome = await findEmailMessageOutcome(db, idempotencyKey);
     if (outcome?.status === "sent") {
       return;
     }

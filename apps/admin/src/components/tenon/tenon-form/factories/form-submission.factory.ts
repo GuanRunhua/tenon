@@ -42,15 +42,15 @@ type SubmissionRecord = {
   hasBusinessInvocation: boolean;
   isTokenValid: boolean;
 };
-export type FormSubmissionModule = ReturnType<typeof createFormSubmission>;
+export type FormSubmissionModule = ReturnType<typeof createFormSubmissionModule>;
 
 const modules = new WeakMap<object, FormSubmissionModule>();
 
 // One module per native store, shared by both adapters and the managed onSubmit wrapper.
-export function getFormSubmission(form: SubmissionForm): FormSubmissionModule {
+export function getFormSubmissionModule(form: SubmissionForm): FormSubmissionModule {
   let submission = modules.get(form.store);
   if (!submission) {
-    submission = createFormSubmission(form);
+    submission = createFormSubmissionModule(form);
     modules.set(form.store, submission);
   }
   return submission;
@@ -58,7 +58,7 @@ export function getFormSubmission(form: SubmissionForm): FormSubmissionModule {
 
 // Owns submission tokens, business outcomes and the action key. ServerFeedback decides managed
 // liveness; only the latest submission can retire the action key when it settles.
-function createFormSubmission(form: SubmissionForm) {
+function createFormSubmissionModule(form: SubmissionForm) {
   const serverFeedback = getServerFeedback(form);
   let current: SubmissionRecord | undefined;
   // The latest record whose managed attempt was live when it started; outcomes go only there.

@@ -136,7 +136,7 @@ components:
 
 # Design System: Tenon Admin
 
-The frontmatter tokens describe Tenon Original in light mode. `TENON_THEME_PRESETS` (`src/lib/theme/constants/theme-profile.constants.ts`) and each preset's data in `src/lib/theme/theme-profiles/<id>/` supply finite values; shared `src/styles/appearance.css` consumes them. `src/lib/theme/theme.constants.ts` owns the shared light/dark defaults, generated into `src/lib/theme/styles/theme.gen.css` ([design tokens](../../docs/admin/design-tokens.md)), and `src/styles/appearance-fonts.css` registers static Latin faces.
+The frontmatter tokens describe Tenon Original in light mode. `TENON_THEME_PRESETS` (`src/lib/theme/constants/theme-preset.constants.ts`) and each preset's data in `src/lib/theme/theme-presets/<id>/` supply finite values; shared `src/styles/appearance.css` consumes them. `src/lib/theme/theme.constants.ts` owns the shared light/dark defaults, generated into `src/lib/theme/styles/theme.gen.css` ([design tokens](../../docs/admin/design-tokens.md)), and `src/styles/appearance-fonts.css` registers static Latin faces.
 
 This file states what the Admin looks like. Behaviour (state, persistence, data flow, focus ownership, URLs, queries and gestures) lives in the [Admin application rules](AGENTS.md), [Lists](../../docs/admin/lists.md), [TenonTable](../../docs/admin/contracts/tenon-table.md) and [Management actions](../../docs/admin/management-actions.md); each component's document holds its visual rules.
 
@@ -197,7 +197,7 @@ A paired neutral/material scale with five original colour roles. Frontmatter rec
 
 ### Complete appearance systems
 
-The finite catalogue is [TENON_THEME_PRESETS](src/lib/theme/constants/theme-profile.constants.ts); `TenonConfigProvider` applies its source-independent token and component values. IDs are tenon-original, native-desk, baseline and enterprise-grid. Keep functional sticky-column/drag/selection/focus cues even in flat themes.
+The finite catalogue is [TENON_THEME_PRESETS](src/lib/theme/constants/theme-preset.constants.ts); `TenonConfigProvider` applies its source-independent token and component values. IDs are tenon-original, native-desk, baseline and enterprise-grid. Keep functional sticky-column/drag/selection/focus cues even in flat themes.
 
 | Theme                         | Presentation and English type                                                            | Preset base radius                                   |
 | ----------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------- |

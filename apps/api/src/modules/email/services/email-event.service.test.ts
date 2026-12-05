@@ -1,7 +1,7 @@
 import { beforeAll, expect, it } from "vite-plus/test";
 
 import type { EmailEventInput } from "#/infra/email/types/email.types.ts";
-import { createEmailMessage } from "#test/email-message.ts";
+import { seedEmailMessage } from "#test/email-message.ts";
 import { createTestRuntime } from "#test/runtime.ts";
 
 import { recordEmailEvent } from "./email-event.service.ts";
@@ -14,7 +14,7 @@ beforeAll(() => {
 });
 
 it("records an event under the tagged message once and leaves the message unchanged", async () => {
-  const message = await createEmailMessage(runtime.db);
+  const message = await seedEmailMessage(runtime.db);
   const event = createEvent({
     emailMessageId: message.id,
     type: "bounced",
@@ -45,7 +45,7 @@ it("records an event under the tagged message once and leaves the message unchan
 
 it("finds the message by the provider's ID when the tag is absent or names no record", async () => {
   const providerMessageId = crypto.randomUUID();
-  const message = await createEmailMessage(runtime.db, { providerMessageId });
+  const message = await seedEmailMessage(runtime.db, { providerMessageId });
   const events = [
     createEvent({ providerMessageId }),
     createEvent({ emailMessageId: crypto.randomUUID(), providerMessageId }),

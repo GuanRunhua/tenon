@@ -244,7 +244,7 @@ export function HeaderCell<Data extends { id: string }>({
               <TooltipContent>
                 <span>
                   {sortLabel}
-                  {sortTooltip.byKeyboard && keyHint && (
+                  {sortTooltip.isOpenedByKeyboard && keyHint && (
                     <span className="block opacity-80">{keyHint}</span>
                   )}
                 </span>

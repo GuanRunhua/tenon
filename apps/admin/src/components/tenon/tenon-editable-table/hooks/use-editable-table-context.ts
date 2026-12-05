@@ -3,13 +3,13 @@ import { createContext, useContext } from "react";
 import type { TenonEditableTableEditState } from "../types/tenon-editable-table.types.ts";
 
 type EditableTableContextValue = {
-  sealed: boolean;
+  isSealed: boolean;
   getEditState: (id: string) => TenonEditableTableEditState;
   edit: (id: string) => Promise<void>;
 };
 type EditableSessionContextValue = {
   id: string;
-  pending: boolean;
+  isPending: boolean;
   canSave: boolean;
   canCancel: boolean;
   cancel: () => void;
@@ -27,6 +27,6 @@ export function useEditableTableContext(): EditableTableContextValue {
   return context;
 }
 
-export function useEditableSessionContext() {
+export function useOptionalEditableSession() {
   return useContext(EditableSessionContext);
 }

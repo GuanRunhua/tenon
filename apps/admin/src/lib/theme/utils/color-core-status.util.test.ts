@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { expect, it } from "vite-plus/test";
 
-import { TENON_THEME_PRESETS } from "#/lib/theme/constants/theme-profile.constants.ts";
+import { TENON_THEME_PRESETS } from "#/lib/theme/constants/theme-preset.constants.ts";
 import { SHADCN_MODE_VALUES } from "#/lib/theme/theme.constants.ts";
 import {
   DEFAULT_TENON_CONFIG,

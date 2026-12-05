@@ -49,10 +49,10 @@ type DataTableProps<Data extends { id: string }> = {
   fillsHeight?: boolean;
   enableColumnResizing?: boolean;
   temporarilyVisibleColumnIds?: readonly string[];
-  columnPreferenceChangesDisabled?: boolean;
+  isColumnPreferenceLocked?: boolean;
   // Header menus offer pin items only where the Columns list shows pin toggles.
   canShowPinItems?: boolean;
-  onRowOpen?: (record: Data) => void;
+  onRowOpen?: (row: Data) => void;
 };
 // A side's shadow follows the horizontal scroll timeline: it shows while columns lie under it.
 const EDGE_CLASSES =
@@ -83,7 +83,7 @@ export function DataTable<Data extends { id: string }>({
   fillsHeight = false,
   enableColumnResizing = true,
   temporarilyVisibleColumnIds,
-  columnPreferenceChangesDisabled = false,
+  isColumnPreferenceLocked = false,
   canShowPinItems = true,
   onRowOpen,
 }: DataTableProps<Data>) {
@@ -98,7 +98,7 @@ export function DataTable<Data extends { id: string }>({
     [settings.value.hidden, temporarilyVisibleColumnIds],
   );
   const { sizes, resizing, applied, changeSizes, changeResizing, getPinning, getStartSize } =
-    useColumnSizing(settings, width, renderedHidden, columnPreferenceChangesDisabled, element);
+    useColumnSizing(settings, width, renderedHidden, isColumnPreferenceLocked, element);
   const table = useTable({
     features: TENON_TABLE_FEATURES,
     columns,
@@ -114,7 +114,7 @@ export function DataTable<Data extends { id: string }>({
     manualSorting: true,
     rowCount: total,
     columnResizeMode: "onChange",
-    enableColumnResizing: enableColumnResizing && !columnPreferenceChangesDisabled,
+    enableColumnResizing: enableColumnResizing && !isColumnPreferenceLocked,
     state: {
       columnOrder: settings.value.order,
       columnVisibility: Object.fromEntries(
@@ -133,7 +133,7 @@ export function DataTable<Data extends { id: string }>({
     onColumnSizingChange: changeSizes,
     onColumnResizingChange: changeResizing,
     onColumnOrderChange: (updater) => {
-      if (!columnPreferenceChangesDisabled) {
+      if (!isColumnPreferenceLocked) {
         settings.update({
           ...settings.value,
           order: functionalUpdate(updater, settings.value.order),
@@ -141,14 +141,14 @@ export function DataTable<Data extends { id: string }>({
       }
     },
     onColumnVisibilityChange: (updater) => {
-      if (columnPreferenceChangesDisabled) {
+      if (isColumnPreferenceLocked) {
         return;
       }
       const next = functionalUpdate(updater, table.state.columnVisibility);
       settings.update({ ...settings.value, hidden: Object.keys(next).filter((id) => !next[id]) });
     },
     onColumnPinningChange: (updater) => {
-      if (!columnPreferenceChangesDisabled) {
+      if (!isColumnPreferenceLocked) {
         settings.update({
           ...settings.value,
           pinning: functionalUpdate(updater, settings.value.pinning),
@@ -340,11 +340,11 @@ export function DataTable<Data extends { id: string }>({
           appliedPinning={applied.pinning}
           // The inner-edge rule of the Columns list, which TanStack's own pin does not follow.
           onPin={(id, side) => {
-            if (!columnPreferenceChangesDisabled) {
+            if (!isColumnPreferenceLocked) {
               settings.update(pinTableColumn(settings.value, id, side));
             }
           }}
-          canChangeColumns={!columnPreferenceChangesDisabled}
+          canChangeColumns={!isColumnPreferenceLocked}
           canShowPinItems={canShowPinItems}
         />
         {isLoading ? (

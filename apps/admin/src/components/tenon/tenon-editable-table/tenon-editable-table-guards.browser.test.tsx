@@ -1,11 +1,7 @@
 import { afterEach, beforeEach, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
-import {
-  meQueryOptions,
-  removeCachedAccount,
-  setCachedAccount,
-} from "#/lib/apis/account/me.api.ts";
+import { meQueryOptions, clearSessionState, setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import {
   ACCOUNT,
   button,
@@ -141,7 +137,7 @@ it("honors ordinary Form cohabitation, two table guards, async policy rejection 
   expect(namedInput("a Name").value).toBe("First draft");
   expect(namedInput("b Name").value).toBe("Second draft");
   expect(namedInput("Ordinary note").value).toBe("Ordinary draft");
-  removeCachedAccount(app.queryClient);
+  clearSessionState(app.queryClient);
   expect(app.queryClient.getQueryData(meQueryOptions.queryKey)).toBeUndefined();
   // The ordinary owner intentionally still protects its own form; table owners retire cached-session priority.
   expect(app.guard().hasProtection()).toBe(true);
@@ -241,7 +237,7 @@ it("does not let an old business attempt close a new session after cache-priorit
   await type(editor(), "Old write");
   await userEvent.click(button("Save"));
   await expect.poll(() => app.writes.mock.calls).toHaveLength(1);
-  removeCachedAccount(app.queryClient);
+  clearSessionState(app.queryClient);
   await app.router.navigate({ href: "/other" });
   await expect.element(page.getByText("Other page")).toBeVisible();
   setCachedAccount(app.queryClient, ACCOUNT);

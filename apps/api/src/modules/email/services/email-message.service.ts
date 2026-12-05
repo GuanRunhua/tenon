@@ -76,7 +76,7 @@ export async function finishEmailMessage(
 
 // Replays need only the original delivery outcome, never the message content or a new send. Any
 // delivery event proves the provider accepted the message, whatever the sender managed to record.
-export async function getEmailMessageOutcome(db: DbExecutor, idempotencyKey: string) {
+export async function findEmailMessageOutcome(db: DbExecutor, idempotencyKey: string) {
   // Built as a query: columns written straight into a selected `sql` lose their table names.
   const hasEvent = exists(
     db

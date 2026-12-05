@@ -1,6 +1,6 @@
 import { LOADING_DELAY_MS } from "#/components/feedback/loading/constants/loading.constants.ts";
 import { tenonConfigSchema } from "#/lib/schemas/tenon-config.schema.ts";
-import { TENON_ORIGINAL_THEME_PRESET } from "#/lib/theme/theme-profiles/tenon-original/tenon-original.constants.ts";
+import { TENON_ORIGINAL_THEME_PRESET } from "#/lib/theme/theme-presets/tenon-original/tenon-original.constants.ts";
 import { deriveColorCore } from "#/lib/theme/utils/color-core.util.ts";
 import type {
   TenonConfig,

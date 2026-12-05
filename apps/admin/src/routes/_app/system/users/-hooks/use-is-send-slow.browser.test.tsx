@@ -1,14 +1,14 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { render } from "vitest-browser-react";
 
-import { useSlowSend } from "./use-slow-send.ts";
+import { useIsSendSlow } from "./use-is-send-slow.ts";
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
 function Send({ isPending }: { isPending: boolean }) {
-  return <output>{useSlowSend(isPending) ? "slow" : "waiting"}</output>;
+  return <output>{useIsSendSlow(isPending) ? "slow" : "waiting"}</output>;
 }
 
 it("turns slow once a send has been pending for 9 seconds, and back as soon as it ends", async () => {

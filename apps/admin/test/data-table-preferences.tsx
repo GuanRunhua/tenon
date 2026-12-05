@@ -153,13 +153,13 @@ export async function mountPreferences(
         <TableTools
           labels={getColumnLabels(columns)}
           settings={owner}
-          settingsDisabled={editing}
+          isColumnPreferenceLocked={editing}
           isPinCapped={false}
-          showCards={false}
-          compact={false}
+          isCardLayout={false}
+          isPhone={false}
           isFetching={false}
           onRefresh={() => {}}
-          fullscreen={false}
+          isFullscreen={false}
           onFullscreenChange={() => {}}
           fullscreenRef={fullscreenRef}
         />
@@ -181,7 +181,7 @@ export async function mountPreferences(
             settings={owner}
             label="Preference ownership"
             temporarilyVisibleColumnIds={editing ? REVEALED_IDS : undefined}
-            columnPreferenceChangesDisabled={editing}
+            isColumnPreferenceLocked={editing}
           />
         </TenonForm>
       </section>

@@ -15,7 +15,7 @@ import { signOut } from "#/lib/apis/auth/sign-out.api.ts";
 import { MAIN_CONTENT_ID } from "#/lib/constants/navigation.constants.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
-import { initializePreferences } from "#/lib/instances/appearance.instance.ts";
+import { initializeAppearance } from "#/lib/instances/appearance.instance.ts";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { routeTree } from "./route-tree.gen.ts";
@@ -31,7 +31,7 @@ function reloadRestoredPage(event: PageTransitionEvent) {
 
 // Router-local caches and recovery state keep independent browser roots isolated.
 export function getRouter() {
-  initializePreferences();
+  initializeAppearance();
   // The same function registers once per document, however many routers it creates.
   if (typeof window !== "undefined") {
     window.addEventListener("pageshow", reloadRestoredPage);

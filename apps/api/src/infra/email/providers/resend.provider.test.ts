@@ -68,7 +68,7 @@ it("sends rendered content, stable idempotency key and the record tag through th
     provider.attempt(MESSAGE, {
       signal: controller.signal,
       idempotencyKey: "email/logical",
-      recordId: "00000000-0000-7000-8000-000000000002",
+      emailMessageId: "00000000-0000-7000-8000-000000000002",
     }),
   ).resolves.toStrictEqual({ ok: true, providerMessageId: "provider-1" });
   expect(requests).toHaveLength(1);
@@ -113,7 +113,7 @@ it("maps real Resend error names without retaining their private messages", asyn
       provider.attempt(MESSAGE, {
         signal: new AbortController().signal,
         idempotencyKey: "email/logical",
-        recordId: null,
+        emailMessageId: null,
       }),
     ).resolves.toStrictEqual({
       ok: false,
@@ -140,7 +140,7 @@ it.each(["retry-after", "ratelimit-reset"])(
       provider.attempt(MESSAGE, {
         signal: new AbortController().signal,
         idempotencyKey: "email/logical",
-        recordId: null,
+        emailMessageId: null,
       }),
     ).resolves.toStrictEqual({
       ok: false,
@@ -161,7 +161,7 @@ it("omits the provider tag when recording failed", async () => {
     provider.attempt(MESSAGE, {
       signal: new AbortController().signal,
       idempotencyKey: "email/logical",
-      recordId: null,
+      emailMessageId: null,
     }),
   ).resolves.toStrictEqual({ ok: true, providerMessageId: "provider-1" });
   expect(requests[0]?.body).not.toHaveProperty("tags");
@@ -171,7 +171,7 @@ it("normalizes network errors, aborts, SDK throws and malformed success response
   const options = {
     signal: new AbortController().signal,
     idempotencyKey: "email/logical",
-    recordId: null,
+    emailMessageId: null,
   };
   const provider = createResendEmailProvider({
     RESEND_API_KEY: "re_test",

@@ -57,12 +57,12 @@ export async function mountSettings({
   controlled = false,
   initial = null,
   isCapped = false,
-  compact = false,
+  isPhone = false,
 }: {
   controlled?: boolean;
   initial?: TenonTableSettings | null;
   isCapped?: boolean;
-  compact?: boolean;
+  isPhone?: boolean;
 } = {}) {
   const changed = vi.fn<(next: TenonTableSettings | null) => void>();
   let current: ReturnType<typeof useTableSettings> | undefined;
@@ -94,13 +94,13 @@ export async function mountSettings({
       <TableTools
         labels={getColumnLabels(columns)}
         settings={settings}
-        settingsDisabled={locked}
+        isColumnPreferenceLocked={locked}
         isPinCapped={isCapped}
-        showCards={false}
-        compact={compact}
+        isCardLayout={false}
+        isPhone={isPhone}
         isFetching={false}
         onRefresh={() => {}}
-        fullscreen={false}
+        isFullscreen={false}
         onFullscreenChange={() => {}}
         fullscreenRef={fullscreenRef}
       />
@@ -121,7 +121,7 @@ export async function mountSettings({
       </MotionConfig>
     </I18nextProvider>,
   );
-  await openColumns(compact);
+  await openColumns(isPhone);
   return {
     changed,
     updateColumns: (next: SettingsColumns) => updateColumns(next),
@@ -140,8 +140,8 @@ export const columnsButton = page.getByRole("button", { name: "Columns", exact: 
 // The desktop popover takes the gear's name; the compact sheet is named Columns.
 export const popover = page.getByRole("dialog", { name: /^(Table settings|Columns)$/ });
 // The gear opens the popover; a compact toolbar opens the Columns sheet from its own button.
-export async function openColumns(compact = false) {
-  await userEvent.click(compact ? columnsButton : gear);
+export async function openColumns(isPhone = false) {
+  await userEvent.click(isPhone ? columnsButton : gear);
   await expect.element(popover).toBeVisible();
 }
 export function button(name: string) {

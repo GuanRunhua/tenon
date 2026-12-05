@@ -61,7 +61,7 @@ export function QuickFilter({
 }: QuickFilterProps) {
   const { t } = useTranslation(["common"]);
   const { tabIndex, keyHint } = useHeaderFilter();
-  const { byKeyboard, onOpenChange } = useKeyboardTooltip();
+  const { isOpenedByKeyboard, onOpenChange } = useKeyboardTooltip();
   const [open, setOpen] = useState(false);
   const accepting = useRef(false);
   const [hasError, setHasError] = useState(false);
@@ -105,7 +105,7 @@ export function QuickFilter({
     <TooltipContent>
       <span>
         {description}
-        {byKeyboard && keyHint && <span className="block opacity-80">{keyHint}</span>}
+        {isOpenedByKeyboard && keyHint && <span className="block opacity-80">{keyHint}</span>}
       </span>
     </TooltipContent>
   );

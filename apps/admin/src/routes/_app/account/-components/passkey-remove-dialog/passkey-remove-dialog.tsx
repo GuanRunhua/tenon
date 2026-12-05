@@ -6,7 +6,7 @@ import { useRemovePasskey } from "#/lib/apis/account/remove-passkey.api.ts";
 import { ConfirmDialog } from "#/routes/_app/-components/confirm-dialog/confirm-dialog.tsx";
 
 // Removal needs no password: it only takes a sign-in method away, and password sign-in remains.
-export const PasskeyDeleteDialog = NiceModal.create(
+export const PasskeyRemoveDialog = NiceModal.create(
   ({ passkey, ...dialog }: TableDialogProps<{ passkey: { id: string; label: string } }>) => {
     const { t } = useTranslation(["account", "common"]);
     const remove = useRemovePasskey();

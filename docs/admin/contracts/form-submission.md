@@ -12,7 +12,7 @@ Apply when changing `tenon-form/factories/form-submission.factory.ts`, the manag
 
 ## 2. Signatures
 
-- `getFormSubmission(form)`, one module per `form.store`:
+- `getFormSubmissionModule(form)`, one module per `form.store`:
   - `start(): { token, result }` starts a submission and returns its token synchronously, before business `onSubmit` can run; while an earlier one is pending it returns `{ token: undefined, result: "blocked" }`.
   - `isPending()` and `subscribe(listener)` read and observe whether a submission holds the form; a retirement notifies too.
   - `isCurrent(token)` tells whether that submission is still the form's latest native submission.

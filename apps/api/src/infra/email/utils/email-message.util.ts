@@ -2,7 +2,7 @@ import type { EmailMessage } from "#/infra/email/types/email.types.ts";
 import { emailTemplates, renderEmail } from "@tenon/email-templates";
 import type { EmailTemplateKey } from "@tenon/email-templates";
 
-export function createEmailMessage<Key extends EmailTemplateKey>(
+export function renderEmailMessage<Key extends EmailTemplateKey>(
   key: Key,
   input: Parameters<typeof renderEmail<Key>>[1] & {
     to: string;
