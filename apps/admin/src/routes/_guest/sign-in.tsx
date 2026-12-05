@@ -60,9 +60,17 @@ const REASON_KEYS = {
   "password-reset": "signIn.passwordReset",
 } as const satisfies Record<(typeof SIGN_IN_REASONS)[number], string>;
 
+// A public demo build names its shared account through these build variables, shown as the empty
+// fields' placeholders; other builds leave the fields blank.
+function readDemoValue(value: unknown) {
+  return typeof value === "string" && value !== "" ? value : undefined;
+}
+
 // Keep credential failures local and recover a completed sign-in without sending credentials again.
 function SignInPage() {
   const { t } = useTranslation(["auth", "common"]);
+  const demoEmail = readDemoValue(import.meta.env.VITE_DEMO_SIGN_IN_EMAIL);
+  const demoPassword = readDemoValue(import.meta.env.VITE_DEMO_SIGN_IN_PASSWORD);
   const { redirect: returnTo, reason } = Route.useSearch();
   const openNextPage = useOpenNextPage();
   const signInOptions = useGetSignInOptions();
@@ -245,6 +253,7 @@ function SignInPage() {
                   required
                   autoComplete="username webauthn"
                   autoFocus={isFinePointer}
+                  placeholder={demoEmail}
                   slotProps={{
                     control: {
                       autoCapitalize: "none",
@@ -261,6 +270,7 @@ function SignInPage() {
                   label={t("common:fields.password")}
                   required
                   autoComplete="current-password"
+                  placeholder={demoPassword}
                   labelAction={
                     <div className="flex min-h-5 items-center text-sm pointer-coarse:min-h-11">
                       {signInOptions.data?.canResetPassword && (

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { getCachedAccount } from "#/lib/apis/account/me.api.ts";
@@ -296,3 +296,20 @@ function readJsonBody(body: RequestInit["body"]): unknown {
   }
   return JSON.parse(body);
 }
+
+it("leaves the fields without placeholders unless a demo build names its shared account", async () => {
+  await renderSignIn([], () => Response.json({}));
+  await expect.element(email).not.toHaveAttribute("placeholder");
+  await expect.element(password).not.toHaveAttribute("placeholder");
+});
+
+it("names a demo build's shared account as the empty fields' placeholders", async () => {
+  vi.stubEnv("VITE_DEMO_SIGN_IN_EMAIL", "demo@example.test");
+  vi.stubEnv("VITE_DEMO_SIGN_IN_PASSWORD", "demo1234");
+  onTestFinished(() => {
+    vi.unstubAllEnvs();
+  });
+  await renderSignIn([], () => Response.json({}));
+  await expect.element(email).toHaveAttribute("placeholder", "demo@example.test");
+  await expect.element(password).toHaveAttribute("placeholder", "demo1234");
+});
