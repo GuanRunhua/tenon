@@ -97,9 +97,13 @@ function labelText(row: HTMLElement) {
   }
   return text;
 }
+// Whether the text is wider than its box, fractions included: scrollWidth and clientWidth round
+// them away, yet a fraction of a pixel already paints an ellipsis.
 function isTruncated(row: HTMLElement) {
   const text = labelText(row);
-  return text.scrollWidth > text.clientWidth;
+  const content = document.createRange();
+  content.selectNodeContents(text);
+  return content.getBoundingClientRect().width > text.getBoundingClientRect().width;
 }
 function rowAt(index: number) {
   const row = rows()[index];
@@ -122,8 +126,8 @@ function naturalWidth(row: HTMLElement) {
   }
   return width;
 }
-// Whether a label column is exactly as wide as the given natural width: the form rounds the text
-// width and then the total up to whole pixels, so the column may exceed it by less than 2px.
+// Whether a label column is exactly as wide as the given natural width: the form rounds it up to
+// whole pixels, so the column may exceed it by up to 1px; the bound leaves room for subpixel noise.
 function fits(column: string | undefined, natural: number) {
   const excess = Number.parseFloat(column ?? "") - natural;
   return excess >= 0 && excess < 2;
@@ -171,6 +175,48 @@ it("sizes horizontal labels to the widest natural label, capped, with ellipsis b
     />,
   );
   await expect.poll(labelWidths).toStrictEqual(["144px", "144px"]);
+});
+
+it("sizes automatic labels to their settled width while an opening popup is still scaled down", async () => {
+  // A dialog opens from scale(0.94); a smaller scale makes a column sized from scaled rects
+  // miss by several pixels instead of a rounding-sized fraction of one.
+  await mountForm(
+    <div data-testid="popup" style={{ transform: "scale(0.5)" }}>
+      <Harness profile={{ layout: "horizontal" }} />
+    </div>,
+  );
+  await expect
+    .poll(() =>
+      labelWidths().every((width) => width !== `${DEFAULT_FORM_PRESENTATION.labelWidth}px`),
+    )
+    .toBe(true);
+  // The transition ends without a resize or a render, so nothing measures again.
+  page.getByTestId("popup").element().setAttribute("style", "");
+  expect(rows().map(isTruncated)).toStrictEqual([false, false]);
+});
+
+// Optional fields without colons: nothing but the text sets each column.
+function PlainLabelsHarness() {
+  const form = useForm({ defaultValues: { name: "", locale: "", phone: "", title: "" } });
+  const { TenonFormInput } = useTenonFormFields(form);
+  return (
+    <TenonForm form={form} labelWidth="auto" hasColon={false}>
+      <TenonFormInput name="name" label="Name" labelGroup="name" />
+      <TenonFormInput name="locale" label="Locale" labelGroup="locale" />
+      <TenonFormInput name="phone" label="Phone" labelGroup="phone" />
+      <TenonFormInput name="title" label="Title" labelGroup="title" />
+    </TenonForm>
+  );
+}
+
+it("keeps a label whole when its text alone has a fractional width", async () => {
+  await mountForm(<PlainLabelsHarness />);
+  await expect
+    .poll(() =>
+      labelWidths().every((width) => width !== `${DEFAULT_FORM_PRESENTATION.labelWidth}px`),
+    )
+    .toBe(true);
+  expect(rows().map(isTruncated)).toStrictEqual([false, false, false, false]);
 });
 
 // One native form can regroup its existing fields without changing their value or DOM identity.

@@ -46,7 +46,12 @@ export function useFormFieldLayout(
       }
       const fieldStyles = getComputedStyle(element);
       const fontSize = Number.parseFloat(fieldStyles.fontSize) || 14;
-      const width = element.getBoundingClientRect().width;
+      // The computed width is layout: fractional, and blind to transforms.
+      const width = Number.parseFloat(fieldStyles.width) || 0;
+      // An opening popup starts scaled down and its end resizes nothing, so client rects are
+      // divided back to the layout widths the settled field shows.
+      const scale = width > 0 ? element.getBoundingClientRect().width / width : 1;
+      const layoutWidth = (node: Element) => node.getBoundingClientRect().width / scale;
       const labelElement = element.querySelector<HTMLElement>(
         ":scope > .tenon-form-label, :scope > .tenon-form-label-region .tenon-form-label",
       );
@@ -58,7 +63,8 @@ export function useFormFieldLayout(
         text.style.position = "absolute";
         text.style.width = "max-content";
         text.style.whiteSpace = "nowrap";
-        naturalLabelWidth = text.scrollWidth;
+        // Fractions count: scrollWidth would round them away and leave the text a fraction short.
+        naturalLabelWidth = layoutWidth(text);
         if (previousStyle === null) {
           text.removeAttribute("style");
         } else {
@@ -69,7 +75,7 @@ export function useFormFieldLayout(
         ":scope > [data-form-mark], :scope > [data-form-colon-mark]",
       );
       for (const adornment of adornments ?? []) {
-        naturalLabelWidth += adornment.getBoundingClientRect().width;
+        naturalLabelWidth += layoutWidth(adornment);
       }
       naturalLabelWidth +=
         (Number.parseFloat(labelElement ? getComputedStyle(labelElement).columnGap : "0") || 0) *
@@ -80,7 +86,7 @@ export function useFormFieldLayout(
         const rowGap = Number.parseFloat(getComputedStyle(labelRow).columnGap) || 0;
         for (const sibling of labelRow.children) {
           if (sibling !== labelElement) {
-            naturalLabelWidth += sibling.getBoundingClientRect().width + rowGap;
+            naturalLabelWidth += layoutWidth(sibling) + rowGap;
           }
         }
       }
@@ -112,11 +118,13 @@ export function useFormFieldLayout(
         setIsPopupOpen(false);
       }
       // A resize that leaves every fact equal, such as a sidebar move, keeps the field as it is.
+      // The computed width is rounded, so the scale and the label width jitter by ten-thousandths
+      // of a pixel as the field resizes; only a real change counts.
       setGeometry((before) =>
         before.isStacked === isStacked &&
         before.isCoarse === isCoarse &&
         before.isTruncated === isTruncated &&
-        before.naturalLabelWidth === naturalLabelWidth
+        Math.abs(before.naturalLabelWidth - naturalLabelWidth) < 0.01
           ? before
           : { isStacked, isCoarse, isTruncated, naturalLabelWidth },
       );
