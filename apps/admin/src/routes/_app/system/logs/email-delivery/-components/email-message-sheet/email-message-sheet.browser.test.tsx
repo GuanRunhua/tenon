@@ -21,7 +21,7 @@ const BOUNCED: EmailMessage = {
   recipient: "ada@example.test",
   userId: "019a17e4-3c4b-7000-8000-00000000a0a1",
   userName: "Ada",
-  userDeleted: true,
+  isUserDeleted: true,
   templateKey: "user.welcome",
   templateContentHash: "0123456789abcdef0123456789abcdef",
   locale: "zh-CN",

@@ -126,7 +126,7 @@ export function compileFilterTree(
 // Keywords match any declared field; an empty whitelist can never match a nonempty keyword.
 export function compileKeyword(
   keyword: string | undefined,
-  search: readonly string[],
+  keywordFields: readonly string[],
   fields: Readonly<Record<string, SearchField>>,
   columns: Readonly<Record<string, ListField>>,
 ): SQL {
@@ -136,7 +136,7 @@ export function compileKeyword(
   const pattern = `%${escapeLikePattern(keyword)}%`;
   return (
     or(
-      ...search.map((field) => {
+      ...keywordFields.map((field) => {
         const mapping = getKeywordMapping(columns, field);
         if ("related" in mapping) {
           return relatedExists(mapping.related, mapping.on, ilike(mapping.column, pattern));

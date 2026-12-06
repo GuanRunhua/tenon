@@ -21,7 +21,7 @@ it("keeps unconfirmed email outcomes retryable while retiring terminal and cance
   expect(
     isUnconfirmedWrite(
       new TenonRemoteException({
-        ...TENON_ERRORS.EMAIL_DELIVERY_FAILED,
+        ...TENON_ERRORS.EMAIL_SEND_FAILED,
         data: { kind: "quota" },
       }),
     ),
@@ -99,12 +99,12 @@ it.each([
   "translates email delivery failure $kind in both languages",
   async ({ kind, english, chinese }) => {
     const error = new TenonRemoteException({
-      ...TENON_ERRORS.EMAIL_DELIVERY_FAILED,
+      ...TENON_ERRORS.EMAIL_SEND_FAILED,
       data: { kind },
     });
     const i18n = createI18n();
     const key = getErrorMessageKey(error);
-    expect(key).toBe(`common:errors.emailDelivery.${kind}`);
+    expect(key).toBe(`common:errors.emailSend.${kind}`);
     expect(getErrorMessage(error, i18n.t, "write")).toBe(english);
     await i18n.changeLanguage("zh-CN");
     expect(getErrorMessage(error, i18n.t, "write")).toBe(chinese);
@@ -113,13 +113,11 @@ it.each([
 
 it("keeps generic copy for email failures without delivery metadata and code-only history", () => {
   const error = new TenonRemoteException({
-    ...TENON_ERRORS.EMAIL_DELIVERY_FAILED,
+    ...TENON_ERRORS.EMAIL_SEND_FAILED,
     data: undefined,
   });
   expect(getErrorMessageKey(error)).toBe("common:errors.generic");
-  expect(getErrorCodeMessageKey(TENON_ERRORS.EMAIL_DELIVERY_FAILED.code)).toBe(
-    "common:errors.generic",
-  );
+  expect(getErrorCodeMessageKey(TENON_ERRORS.EMAIL_SEND_FAILED.code)).toBe("common:errors.generic");
 });
 
 it("translates registered identity in the active language and never uses remote message text", async () => {

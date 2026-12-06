@@ -178,7 +178,7 @@ it("reports a delivery failure with its kind, and a new write key sends again", 
   await expect(
     failed.client.email.sendTestEmail({ recipient, locale: "en" }),
   ).rejects.toMatchObject({
-    code: "EMAIL_DELIVERY_FAILED",
+    code: "EMAIL_SEND_FAILED",
     data: { tenon: { data: { kind: "rejected" }, requestId: failed.requestId } },
   });
   expect(failed.statuses).toStrictEqual([502]);
@@ -206,7 +206,7 @@ it.each([
     where: { requestId: operation.requestId },
   });
   if (!message) {
-    throw new Error("Expected the first test send record");
+    throw new Error("Expected the first test delivery log entry");
   }
   expect(message.idempotencyKey).toBe(
     await createEmailIdempotencyKey(
@@ -235,7 +235,7 @@ it.each([
 
   const replay = await Promise.allSettled([operation.client.email.sendTestEmail(input)]);
   const failed = expect.objectContaining({
-    code: "EMAIL_DELIVERY_FAILED",
+    code: "EMAIL_SEND_FAILED",
     data: expect.objectContaining({
       tenon: expect.objectContaining({ data: { kind: "quota" } }),
     }),
@@ -263,7 +263,7 @@ it.each(["sending", "failed"] as const)(
       where: { requestId: operation.requestId },
     });
     if (!message) {
-      throw new Error("Expected the first test send record");
+      throw new Error("Expected the first test delivery log entry");
     }
     await runtime.db
       .update(emailMessages)

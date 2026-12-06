@@ -83,7 +83,7 @@ export async function renderDialogs(isSuperAdmin = false) {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
     Response.json({
       json:
-        url === "/api/rpc/account/signInOptions"
+        url === "/api/rpc/account/getSignInOptions"
           ? { canResetPassword: true, canUseEmailCode: true }
           : { userId: "019a17e4-3c4b-7000-8000-000000000002" },
     }),

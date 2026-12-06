@@ -9,8 +9,8 @@ import {
   TenonInternalException,
   TenonValidationException,
 } from "#/tenon-exception.base.ts";
-import { toTenonException } from "#/utils/normalize-exception.util.ts";
 import { toPublicError } from "#/utils/public-error.util.ts";
+import { toTenonException } from "#/utils/tenon-exception.util.ts";
 
 it("normalizes unknown throws and invalid public data into internal faults", () => {
   const cause = { secret: "not public" };

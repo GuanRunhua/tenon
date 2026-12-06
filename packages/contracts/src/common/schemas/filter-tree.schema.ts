@@ -8,7 +8,7 @@ import {
   NULL_OPERATORS,
 } from "#/common/constants/list-query.constants.ts";
 
-import { createListDateSchema, listDateTimeSchema } from "./list-date.schema.ts";
+import { createListDateSchema, dateTimeSchema } from "./list-date.schema.ts";
 import { uuidSetSchema } from "./uuid-set.schema.ts";
 
 // Declarations are trusted module configuration; request trees are validated by the schemas below.
@@ -162,7 +162,7 @@ export function createFilterTreeSchema<const Fields extends FilterFields>(
   filters: Fields,
   { dateValue }: { dateValue?: z.ZodType<string, string> } = {},
 ) {
-  const dateSchema = dateValue ? createListDateSchema(dateValue) : listDateTimeSchema;
+  const dateSchema = dateValue ? createListDateSchema(dateValue) : dateTimeSchema;
   const entries = Object.entries(filters).filter(
     (entry): entry is [Extract<keyof Fields, string>, Fields[Extract<keyof Fields, string>]] =>
       Object.hasOwn(filters, entry[0]),

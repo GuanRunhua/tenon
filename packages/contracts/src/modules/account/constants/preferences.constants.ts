@@ -1,9 +1,9 @@
 export const DEFAULT_BRAND_COLOR = "#245fd4";
 export const DEFAULT_THEME_MODE = "system";
 export const DEFAULT_LAYOUT_PREFERENCES = {
-  tabs: true,
+  isTabBarVisible: true,
   tabStyle: "browser",
-  breadcrumb: true,
+  isBreadcrumbVisible: true,
   pageTransition: "fade",
   tabMaxWidth: 200,
   contentSurface: "canvas",

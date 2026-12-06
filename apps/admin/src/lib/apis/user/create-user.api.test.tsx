@@ -107,9 +107,9 @@ function getListCases() {
       data: PAGE,
     },
     { options: getUserListQueryOptions({ pagination: "cursor" }), data: CURSOR_PAGE },
-    { options: getUserListQueryOptions({ roles: ROLE_ID }), data: PAGE },
+    { options: getUserListQueryOptions({ roleId: ROLE_ID }), data: PAGE },
     {
-      options: getUserListQueryOptions({ pagination: "cursor", roles: ROLE_ID }),
+      options: getUserListQueryOptions({ pagination: "cursor", roleId: ROLE_ID }),
       data: CURSOR_PAGE,
     },
     {
@@ -185,7 +185,7 @@ it("keeps raw create/reset credentials out of pending and settled MutationCache 
             {
               userId: USER_ID,
               newPassword: "AbcD2345EfgH6789",
-              sendPasswordResetEmail: false,
+              isPasswordResetEmailRequested: false,
             },
             crypto.randomUUID(),
           );
@@ -240,7 +240,7 @@ it("invalidates every list address for all eight acknowledged operations", async
         {
           userId: USER_ID,
           newPassword: "AbcD2345EfgH6789",
-          sendPasswordResetEmail: false,
+          isPasswordResetEmailRequested: false,
         },
         crypto.randomUUID(),
       ),
@@ -291,7 +291,7 @@ it("does not invalidate after any of the eight failed writes and never retries",
         {
           userId: USER_ID,
           newPassword: "AbcD2345EfgH6789",
-          sendPasswordResetEmail: false,
+          isPasswordResetEmailRequested: false,
         },
         crypto.randomUUID(),
       ),

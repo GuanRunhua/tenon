@@ -47,7 +47,7 @@ export function AuditTarget({ log }: AuditTargetProps) {
         <span className="truncate" title={`${name} (${identity})`}>
           {name}
         </span>
-        {target.deleted && <DeletedMarker />}
+        {target.isDeleted && <DeletedMarker />}
       </>
     );
   } else {

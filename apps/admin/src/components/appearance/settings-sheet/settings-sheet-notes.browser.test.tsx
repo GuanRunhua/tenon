@@ -85,7 +85,7 @@ it("associates existing Settings choice, switch and number descriptions without 
 });
 
 it("exposes notes with their info popup closed and shares one reason across consecutive disabled rows", async () => {
-  await mountSettings(preferencesSchema.parse({ layout: { tabs: false } }));
+  await mountSettings(preferencesSchema.parse({ layout: { isTabBarVisible: false } }));
   await group("General");
   const note = descriptions(entryGroup());
   expect(note).toContain("Plays on page changes");

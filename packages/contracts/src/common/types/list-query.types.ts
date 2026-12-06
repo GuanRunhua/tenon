@@ -32,7 +32,7 @@ export type ListQueryParameter =
 export type SearchField = {
   valueType: ValueType;
   keyword?: boolean | "localizedText";
-  search?: boolean;
+  filter?: boolean;
   sort?: boolean;
 };
 type ValueKind<Value> =
@@ -52,17 +52,17 @@ type IsLocalizedText<Value> = [Value] extends [{ en: string }]
 type ReferenceFieldFor<Value> = [NonNullable<Value>] extends [never]
   ? never
   : NonNullable<Value> extends string
-    ? { valueType: "reference"; keyword?: false; search?: boolean; sort?: false }
+    ? { valueType: "reference"; keyword?: false; filter?: boolean; sort?: false }
     : never;
 type FieldFor<Value> =
   IsLocalizedText<Value> extends true
-    ? { valueType: "text"; keyword?: false | "localizedText"; search?: false; sort?: false }
+    ? { valueType: "text"; keyword?: false | "localizedText"; filter?: false; sort?: false }
     :
         | ({ valueType: ValueKind<Value>; sort?: boolean } & ([NonNullable<Value>] extends [never]
             ? { keyword?: false }
             : NonNullable<Value> extends string
               ? { keyword?: boolean }
-              : { keyword?: false }) & { search?: boolean })
+              : { keyword?: false }) & { filter?: boolean })
         | ReferenceFieldFor<Value>;
 export type SearchFields<Item extends ListItemSchema = ListItemSchema> = {
   [Key in ListFieldKey<Item>]?: FieldFor<z.output<Item>[Key]>;
@@ -71,7 +71,7 @@ export type SearchSortKey<Fields> = Extract<
   { [Key in keyof Fields]: Fields[Key] extends { sort: true } ? Key : never }[keyof Fields],
   string
 >;
-export type SearchCapabilityKey<Fields, Capability extends "keyword" | "search" | "sort"> = Extract<
+export type SearchCapabilityKey<Fields, Capability extends "keyword" | "filter" | "sort"> = Extract<
   {
     [Key in keyof Fields]: Fields[Key] extends Record<
       Capability,
@@ -88,7 +88,7 @@ type QueryValueType<Kind> = Kind extends "date"
     ? "number"
     : Kind;
 export type SearchFilterFields<Fields> = {
-  [Key in keyof Fields as Fields[Key] extends { search: true } ? Key : never]: FilterField & {
+  [Key in keyof Fields as Fields[Key] extends { filter: true } ? Key : never]: FilterField & {
     type: Fields[Key] extends { valueType: infer Kind } ? QueryValueType<Kind> : never;
   };
 };
@@ -98,7 +98,7 @@ export type SearchConfig = {
   fields: Readonly<Record<string, SearchField>>;
   defaultSort: string;
   defaultPageSize?: ListPageSize;
-  search: readonly string[];
+  keywordFields: readonly string[];
   filters: FilterFields;
   sort: readonly string[];
   input: z.ZodType;

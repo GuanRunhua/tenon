@@ -4,7 +4,7 @@
 
 Every Admin RPC write sends its action's UUID through `TenonClientContext.idempotencyKey`; the RPC link sets `Idempotency-Key`. The 22 write hooks outside locale/preferences require `mutateAsync(input, idempotencyKey)`. `useUpdateLocale` and `useUpdatePreferences` keep `mutateAsync(input)` and generate a fresh key in `use-preference-mutation` when each queued request starts; these controls have no manual write retry. Profile queues `{ input, idempotencyKey }` through its existing account queue.
 
-Keep a key only after `isUnconfirmedWrite`: a communication outcome that cannot confirm the write, or `EMAIL_OUTCOME_UNCONFIRMED`. Success and every other rejection retire it, including terminal `EMAIL_DELIVERY_FAILED`; the next deliberate send can then create a new link/email. An observed edit, including edit then revert, a changed target or closing the action retires it too. Writes never retry automatically or on reconnect. This rule follows [ADR 0004](../adr/0004-request-idempotency.md); it does not replace native authentication or appearance recovery.
+Keep a key only after `isUnconfirmedWrite`: a communication outcome that cannot confirm the write, or `EMAIL_OUTCOME_UNCONFIRMED`. Success and every other rejection retire it, including terminal `EMAIL_SEND_FAILED`; the next deliberate send can then create a new link/email. An observed edit, including edit then revert, a changed target or closing the action retires it too. Writes never retry automatically or on reconnect. This rule follows [ADR 0004](../adr/0004-request-idempotency.md); it does not replace native authentication or appearance recovery.
 
 | Holder | Retry and retirement |
 | --- | --- |
@@ -33,4 +33,4 @@ Both unconfirmed rows, and locale or preference saves that lock until reload, sh
 
 ## Required tests
 
-- Preserve action-key regressions: one real hook proves header transport; managed forms keep an unchanged unconfirmed key and retire it on edits/reverts, rejection and success; a validation-blocked attempt sends nothing and retains the pending action key. ConfirmDialog and device confirmation cover retry, target and close lifetimes; table toast Retry and the Undo notification's Try again use the original key. Welcome email retries after `EMAIL_DELIVERY_FAILED` use a new key. Preference requests generate keys at queued dispatch; Profile preserves the caller's key through its queue.
+- Preserve action-key regressions: one real hook proves header transport; managed forms keep an unchanged unconfirmed key and retire it on edits/reverts, rejection and success; a validation-blocked attempt sends nothing and retains the pending action key. ConfirmDialog and device confirmation cover retry, target and close lifetimes; table toast Retry and the Undo notification's Try again use the original key. Welcome email retries after `EMAIL_SEND_FAILED` use a new key. Preference requests generate keys at queued dispatch; Profile preserves the caller's key through its queue.

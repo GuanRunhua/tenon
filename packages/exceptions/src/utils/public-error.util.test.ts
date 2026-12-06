@@ -7,8 +7,8 @@ import {
   TenonConflictException,
   TenonInternalException,
 } from "#/tenon-exception.base.ts";
-import { toTenonException } from "#/utils/normalize-exception.util.ts";
 import { toPublicError } from "#/utils/public-error.util.ts";
+import { toTenonException } from "#/utils/tenon-exception.util.ts";
 
 it("projects registered business identity while retaining diagnostics only in the exception", () => {
   const cause = new Error("database credential diagnostic");

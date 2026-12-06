@@ -116,7 +116,7 @@ const SOME_ID = "019a17e4-3c4b-7000-8000-000000000001";
 // One valid and one invalid input per procedure; the contract's keys must match this table.
 const ACCOUNT_CASES = {
   me: { input: undefined, invalid: { unexpected: true }, allowsPending: true },
-  signInOptions: { input: undefined, invalid: { unexpected: true }, isPublic: true },
+  getSignInOptions: { input: undefined, invalid: { unexpected: true }, isPublic: true },
   completePasswordSetup: {
     input: { newPassword: crypto.randomUUID() },
     invalid: { newPassword: "a".repeat(7) },
@@ -575,17 +575,17 @@ it("reports password reset as available only with an email provider, without a s
     }),
   });
   try {
-    await expect(createRpcClient(withEmail.request).account.signInOptions()).resolves.toStrictEqual(
-      {
-        canResetPassword: true,
-        canUseEmailCode: true,
-      },
-    );
+    await expect(
+      createRpcClient(withEmail.request).account.getSignInOptions(),
+    ).resolves.toStrictEqual({
+      canResetPassword: true,
+      canUseEmailCode: true,
+    });
   } finally {
     await withEmail.pool.end();
   }
 
-  await expect(createRpcClient(runtime.request).account.signInOptions()).resolves.toStrictEqual({
+  await expect(createRpcClient(runtime.request).account.getSignInOptions()).resolves.toStrictEqual({
     canResetPassword: false,
     canUseEmailCode: false,
   });
@@ -741,7 +741,9 @@ it("round-trips every page transition while reads and unrelated writes preserve 
     expect(
       await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } }),
     ).toStrictEqual(stored);
-    const unrelated = await client.account.updatePreferences({ layout: { tabs: false } });
+    const unrelated = await client.account.updatePreferences({
+      layout: { isTabBarVisible: false },
+    });
     expect(unrelated.preferences.layout.pageTransition).toBe(pageTransition);
     expect((await client.account.updateLocale({ locale: "zh-CN" })).preferences).toStrictEqual(
       unrelated.preferences,
@@ -760,9 +762,9 @@ it("merges concurrent appearance fields, returns the full account and preserves 
     await runtime.db.query.userPreferences.findMany({ where: { userId: user.id } }),
   ).toStrictEqual([]);
   await Promise.all([
-    client.account.updatePreferences({ themeMode: "dark", layout: { tabs: false } }),
+    client.account.updatePreferences({ themeMode: "dark", layout: { isTabBarVisible: false } }),
     client.account.updatePreferences({
-      layout: { breadcrumb: false },
+      layout: { isBreadcrumbVisible: false },
       tokens: { colors: { primary: "#d946ef" } },
     }),
     client.account.updatePreferences({
@@ -783,8 +785,8 @@ it("merges concurrent appearance fields, returns the full account and preserves 
       themeMode: "dark",
       layout: {
         ...defaults.preferences.layout,
-        tabs: false,
-        breadcrumb: false,
+        isTabBarVisible: false,
+        isBreadcrumbVisible: false,
         tabMaxWidth: 320,
         tabStyle: "solid",
         pageTransition: "none",
@@ -803,22 +805,22 @@ it("merges concurrent appearance fields, returns the full account and preserves 
     .update(userPreferences)
     .set({ updatedAt: new Date(0) })
     .where(eq(userPreferences.userId, user.id));
-  await expect(client.account.updatePreferences({ layout: { tabs: true } })).resolves.toStrictEqual(
-    {
-      ...expected,
-      preferences: {
-        ...expected.preferences,
-        layout: { ...expected.preferences.layout, tabs: true },
-      },
+  await expect(
+    client.account.updatePreferences({ layout: { isTabBarVisible: true } }),
+  ).resolves.toStrictEqual({
+    ...expected,
+    preferences: {
+      ...expected.preferences,
+      layout: { ...expected.preferences.layout, isTabBarVisible: true },
     },
-  );
+  });
   const updated = await runtime.db.query.userPreferences.findFirst({ where: { userId: user.id } });
   expect(updated?.updatedAt.getTime()).toBeGreaterThan(0);
   expect(updated?.createdAt).toStrictEqual(rows[0]?.createdAt);
   const saved = await client.account.updateLocale({ locale: "en" });
   expect(saved.preferences).toStrictEqual({
     ...expected.preferences,
-    layout: { ...expected.preferences.layout, tabs: true },
+    layout: { ...expected.preferences.layout, isTabBarVisible: true },
   });
   const secondSession = await requestSignIn(email, password);
   await expect(
@@ -1092,20 +1094,20 @@ it("projects unknown stored layout keys away while keeping subsequent preference
   const defaults = preferencesSchema.parse({});
   await runtime.db.insert(userPreferences).values({
     userId: user.id,
-    preferences: { ...defaults, layout: { tabs: false, retiredSidebarMode: "legacy" } },
+    preferences: { ...defaults, layout: { isTabBarVisible: false, retiredSidebarMode: "legacy" } },
   });
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const client = createRpcClient(runtime.request, { cookie });
   const initial = await client.account.me();
-  expect(initial.preferences.layout).toStrictEqual({ ...defaults.layout, tabs: false });
+  expect(initial.preferences.layout).toStrictEqual({ ...defaults.layout, isTabBarVisible: false });
   const changed = await client.account.updatePreferences({
     themeMode: "dark",
-    layout: { breadcrumb: false },
+    layout: { isBreadcrumbVisible: false },
   });
   expect(changed.preferences).toStrictEqual({
     ...initial.preferences,
     themeMode: "dark",
-    layout: { ...initial.preferences.layout, breadcrumb: false },
+    layout: { ...initial.preferences.layout, isBreadcrumbVisible: false },
   });
   const relocalized = await client.account.updateLocale({ locale: "zh-CN" });
   expect(relocalized.locale).toBe("zh-CN");
@@ -1115,7 +1117,7 @@ it("projects unknown stored layout keys away while keeping subsequent preference
   ).toStrictEqual({
     ...defaults,
     themeMode: "dark",
-    layout: { tabs: false, breadcrumb: false, retiredSidebarMode: "legacy" },
+    layout: { isTabBarVisible: false, isBreadcrumbVisible: false, retiredSidebarMode: "legacy" },
   });
   expect(log).not.toHaveBeenCalled();
 });
@@ -1639,7 +1641,7 @@ it("applies a complete nested preset and resets all current personal inputs with
       typography: { rootFontSizePx: 20, font: "figtree" },
       colorPolicy: { isGrayscaleEnabled: true },
     },
-    layout: { tabs: false },
+    layout: { isTabBarVisible: false },
     form: { size: "small", hasColon: false },
     components: { watermark: { text: "Independent" } },
   });

@@ -28,13 +28,13 @@ type FieldValue<
           ? readonly string[]
           : string;
 export type NormalFilterValues<Config extends SearchConfig> = {
-  [Key in SearchCapabilityKey<Config["fields"], "search">]?: FieldValue<Config, Key>;
+  [Key in SearchCapabilityKey<Config["fields"], "filter">]?: FieldValue<Config, Key>;
 };
 type FlatFields<Config extends SearchConfig> = {
   [
     Key in SearchCapabilityKey<
       Config["fields"],
-      "search"
+      "filter"
     > as Config["filters"][Key]["type"] extends typeof VALUE_TYPES.DATE_TIME ? never : Key
   ]?: Config["filters"][Key]["type"] extends typeof VALUE_TYPES.ENUM
     ?
@@ -53,7 +53,7 @@ type FlatFields<Config extends SearchConfig> = {
   [
     Key in SearchCapabilityKey<
       Config["fields"],
-      "search"
+      "filter"
     > as Config["filters"][Key]["type"] extends typeof VALUE_TYPES.DATE_TIME
       ? `${Key}.from` | `${Key}.to`
       : never

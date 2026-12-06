@@ -18,7 +18,7 @@ In the current [account contract](../../../packages/contracts/src/modules/accoun
 | Preference response under interleaving | Both language and appearance writes return the complete preference columns from their own write, preserving the other fields and authentication user records |
 | Stored layout projection | Unknown stored keys are omitted from responses without blocking reads or later language/appearance saves; valid known fields and stored unknown keys survive patches. Invalid known fields still fail validation |
 | No session | `UNAUTHORIZED`; Admin resolves the absent session to `me: null` |
-| Unexpected `me` or `signInOptions` input | `BAD_REQUEST` |
+| Unexpected `me` or `getSignInOptions` input | `BAD_REQUEST` |
 | `completePasswordSetup` on a pending account | No longer pending; the calling session stays, other sessions and outstanding welcome or reset links are revoked; the new password signs in and the initial one fails |
 | Concurrent `completePasswordSetup` calls | Exactly one succeeds and its password is stored; a completion after setup ended changes nothing |
 | Rejected `completePasswordSetup` | Account unchanged. Current password: 422 `PASSWORD_REUSED`; not pending: 409 `PASSWORD_SETUP_NOT_REQUIRED`; no session: 401; outside 8–128 characters: 400 `BAD_REQUEST`, with both limits accepted |
@@ -66,11 +66,11 @@ Invalidating the static `account.me` query alone leaves stale language data. Aft
 
 ### 1. Scope and trigger
 
-Account preference schemas/read/patch, canonical JSONB, complete ACK, locale interleaving and client raw/config application all follow this contract. Current implementation uses `AccountMe.preferences`; locale remains separate. No legacy flat protocol/data compatibility or backfill is required.
+Account preference schemas/read/patch, canonical JSONB, complete ACK, locale interleaving and client raw/config application all follow this contract. Current implementation uses `currentAccountSchema.shape.preferences`; locale remains separate. No legacy flat protocol/data compatibility or backfill is required.
 
 ### 2. Signatures
 
-`account.updatePreferences(UpdatePreferencesInput): AccountMe` returns a complete account, as do locale/profile writes. `preferencesSchema` owns completed reads and strict default-free patches use matching config paths. The editor's `preview`, `commit`, `update` and `applyThemePreset` preserve existing queued writes, ACK booleans, flush settlement and recovery.
+`account.updatePreferences(UpdatePreferencesInput)` returns a complete `currentAccountSchema` account, as do locale/profile writes. `preferencesSchema` owns completed reads and strict default-free patches use matching config paths. The editor's `preview`, `commit`, `update` and `applyThemePreset` preserve existing queued writes, ACK booleans, flush settlement and recovery.
 
 ### 3. Read and write contracts
 

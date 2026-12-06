@@ -22,14 +22,14 @@ it("resolves page-transition aliases only in rendering copies and keeps direct c
   ] as const;
   expect(aliases).toHaveLength(2);
   for (const [pageTransition, effective] of aliases) {
-    const raw = preferencesSchema.parse({ layout: { pageTransition, tabs: false } });
+    const raw = preferencesSchema.parse({ layout: { pageTransition, isTabBarVisible: false } });
     const before = structuredClone(raw);
     const config = resolveTenonConfig({}, { layout: raw.layout });
     const canonical: Exclude<LayoutPreferences["pageTransition"], "fade-up" | "fade-scale"> =
       config.layout.pageTransition;
     expect(canonical).toBe(effective);
     expect(config.layout.pageTransition).toBe(effective);
-    expect(config.layout.tabs).toBe(false);
+    expect(config.layout.isTabBarVisible).toBe(false);
     expect(raw).toStrictEqual(before);
     const direct = { layout: { pageTransition } } satisfies TenonConfigInput;
     expect(resolveTenonConfig({}, direct).layout.pageTransition).toBe(effective);
@@ -130,7 +130,7 @@ it("merges defined leaves, preserves raw intent and derives changed actual mater
       typography: { rootFontSizePx: null, fontFamily: undefined },
       colorPolicy: { isInfoFollowingPrimary: false },
     },
-    layout: { tabs: false },
+    layout: { isTabBarVisible: false },
     form: {
       hasColon: false,
       labelWidth: 0,
@@ -140,7 +140,7 @@ it("merges defined leaves, preserves raw intent and derives changed actual mater
   });
   expect(config.tokens.typography.fontFamily).toBe('"Mona Sans VF"');
   expect(config.tokens.radius.basePx).toBe(0);
-  expect(config.layout.tabs).toBe(false);
+  expect(config.layout.isTabBarVisible).toBe(false);
   expect(config.form).toMatchObject({
     hasColon: false,
     labelWidth: 0,

@@ -78,7 +78,7 @@ it("preserves a wrapped 502 email delivery failure and its kind through the actu
     new RPCLink({ url: "/api/rpc", fetch: fetchRpc, interceptors: [mapRpcException] }),
   );
   const dto = {
-    ...TENON_ERRORS.EMAIL_DELIVERY_FAILED,
+    ...TENON_ERRORS.EMAIL_SEND_FAILED,
     data: { kind: "quota" },
     requestId: "email-delivery-failure",
   };
@@ -98,7 +98,7 @@ it("preserves a wrapped 502 email delivery failure and its kind through the actu
   const result = client.user.sendWelcomeEmail({ userId: crypto.randomUUID() });
   await expect(result).rejects.toBeInstanceOf(TenonRemoteException);
   await expect(result).rejects.toMatchObject({
-    code: "EMAIL_DELIVERY_FAILED",
+    code: "EMAIL_SEND_FAILED",
     data: { kind: "quota" },
     requestId: "email-delivery-failure",
   });

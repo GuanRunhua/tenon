@@ -4,7 +4,7 @@ import { createAuditRequest } from "#/modules/audit-log/utils/audit-request.util
 import { listEmailMessages } from "./services/email-message-list.service.ts";
 import {
   getEmailTemplate,
-  getEmailTemplateContent,
+  getEmailTemplatePreview,
   listEmailTemplates,
 } from "./services/email-template.service.ts";
 import { sendTestEmail } from "./services/email-test.service.ts";
@@ -21,8 +21,8 @@ export const emailRouter = {
   getTemplate: os.email.getTemplate.handler(({ context, input }) =>
     getEmailTemplate(context.db, input),
   ),
-  getTemplateContent: os.email.getTemplateContent.handler(({ context, input }) =>
-    getEmailTemplateContent(context.db, context.config, input),
+  getTemplatePreview: os.email.getTemplatePreview.handler(({ context, input }) =>
+    getEmailTemplatePreview(context.db, context.config, input),
   ),
   sendTestEmail: os.email.sendTestEmail.handler(({ context, input }) =>
     sendTestEmail(

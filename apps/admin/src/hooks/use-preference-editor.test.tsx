@@ -122,13 +122,13 @@ it.each(APPEARANCE_SAVE_PATHS)(
           ...account.preferences,
           layout: {
             ...account.preferences.layout,
-            ...(path === "immediate" ? { breadcrumb: false } : { tabMaxWidth: 248 }),
+            ...(path === "immediate" ? { isBreadcrumbVisible: false } : { tabMaxWidth: 248 }),
           },
         },
       };
       const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ json: saved }));
       if (path === "immediate") {
-        await update({ layout: { breadcrumb: false } }, { kind: "immediate" });
+        await update({ layout: { isBreadcrumbVisible: false } }, { kind: "immediate" });
       } else {
         preview({ layout: { tabMaxWidth: 248 } });
         await commit();

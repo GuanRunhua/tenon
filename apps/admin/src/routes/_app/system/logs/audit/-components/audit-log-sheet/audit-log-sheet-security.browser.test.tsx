@@ -18,13 +18,13 @@ const DISABLE: AuditLog = {
   action: "user.disable",
   targetType: "user",
   targetId: ADA,
-  target: { type: "user", name: "Ada", email: "ada@example.test", deleted: true },
+  target: { type: "user", name: "Ada", email: "ada@example.test", isDeleted: true },
   outcome: "success",
   errorCode: null,
   actorId: GRACE,
   actorName: "Grace",
   actorEmail: "grace@example.test",
-  actorDeleted: true,
+  isActorDeleted: true,
   requestId: "request-disable",
   ipAddress: null,
   userAgent: CHROME,
@@ -70,7 +70,7 @@ it("shows anonymous security failure without empty Changes or Actor ID, and keep
           actorId: null,
           actorName: null,
           actorEmail: null,
-          actorDeleted: false,
+          isActorDeleted: false,
           outcome: "failure",
           errorCode: "INVALID_EMAIL_OR_PASSWORD",
           details: {},
@@ -155,7 +155,11 @@ it("reads credential-reset 2FA impact as true, false or historically absent in b
     await render(
       <I18nextProvider i18n={await createCatalog(language)}>
         <AuditLogSheet
-          log={{ ...DISABLE, action: "user.resetPassword", details: { twoFactorCleared: cleared } }}
+          log={{
+            ...DISABLE,
+            action: "user.resetPassword",
+            details: { isTwoFactorCleared: cleared },
+          }}
           open
           onOpenChange={() => {}}
           finalFocus={() => null}
@@ -254,13 +258,13 @@ it("names the passkey of add and remove records, and the reset's removed count i
       entry: ["通行密钥", "Safari · iOS"],
     },
     {
-      log: { ...DISABLE, action: "user.resetPassword", details: { passkeysRemoved: 0 } },
+      log: { ...DISABLE, action: "user.resetPassword", details: { removedPasskeyCount: 0 } },
       language: "en",
       title: "Reset sign-in methods",
       entry: ["Passkeys removed", "0"],
     },
     {
-      log: { ...DISABLE, action: "user.resetPassword", details: { passkeysRemoved: 2 } },
+      log: { ...DISABLE, action: "user.resetPassword", details: { removedPasskeyCount: 2 } },
       language: "zh-CN",
       title: "重设登录方式",
       entry: ["删除的通行密钥数", "2"],

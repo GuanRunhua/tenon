@@ -20,5 +20,5 @@ export type ListColumns<Config extends SearchConfig, Table> = (
   table: Table,
 ) => Record<"id", PgColumn> &
   Record<Config["sort"][number], ListSortField> &
-  Record<Config["search"][number], ListSortField | RelatedListField> &
+  Record<Config["keywordFields"][number], ListSortField | RelatedListField> &
   Record<Extract<keyof Config["filters"], string>, ListSortField | DerivedListField>;

@@ -136,7 +136,7 @@ function hasFilterFields<Fields extends Readonly<Record<string, SearchField>>>(
     Object.keys(fields).every((key) => {
       const field = fields[key];
       const filter = filters[key];
-      return field?.search
+      return field?.filter
         ? filter !== undefined && filter.type === getFilterType(field.valueType)
         : filter === undefined;
     }) && Object.keys(filters).every((key) => Object.hasOwn(fields, key))
@@ -176,7 +176,7 @@ export function createSearchConfig<
       NonNullable<Fields[Extract<keyof Fields, string>]>,
     ] => Object.hasOwn(config.fields, entry[0]),
   );
-  const search: SearchCapabilityKey<Fields, "keyword">[] = entries
+  const keywordFields: SearchCapabilityKey<Fields, "keyword">[] = entries
     .filter(
       (
         entry,
@@ -200,7 +200,7 @@ export function createSearchConfig<
     if (
       field.keyword === "localizedText" &&
       (field.valueType !== VALUE_TYPES.TEXT ||
-        field.search ||
+        field.filter ||
         field.sort ||
         !isLocalizedTextSchema(schema))
     ) {
@@ -224,7 +224,7 @@ export function createSearchConfig<
         }
       }
     }
-    if (!field.search) {
+    if (!field.filter) {
       continue;
     }
     const nullable = schema.safeParse(null);
@@ -308,7 +308,7 @@ export function createSearchConfig<
   const cursorOutput = createCursorPageSchema(config.item);
   return {
     ...config,
-    search,
+    keywordFields,
     filters,
     sort,
     input,

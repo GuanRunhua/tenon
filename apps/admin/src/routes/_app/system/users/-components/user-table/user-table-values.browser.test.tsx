@@ -93,7 +93,7 @@ it("derives nullable last-sign-in column metadata and localized Never from the p
   expect(page.getByRole("row").last().query()?.textContent).toContain("Never");
   expect(userSearchConfig.fields.lastSignInAt).toMatchObject({
     sort: true,
-    search: true,
+    filter: true,
     valueType: "dateTime",
   });
   await i18n.changeLanguage("zh-CN");

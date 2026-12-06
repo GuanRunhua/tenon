@@ -88,12 +88,12 @@ function resolveTarget(
   if (log.targetType === "user") {
     const user = userSummaries.get(log.targetId);
     return user
-      ? { type: "user" as const, name: user.name, email: user.email, deleted: user.deleted }
+      ? { type: "user" as const, name: user.name, email: user.email, isDeleted: user.isDeleted }
       : null;
   }
   const role = roleSummaries.byId.get(log.targetId);
   return role
-    ? { type: "role" as const, key: role.key, name: role.name, deleted: role.deleted }
+    ? { type: "role" as const, key: role.key, name: role.name, isDeleted: role.isDeleted }
     : null;
 }
 
@@ -115,7 +115,7 @@ function projectAuditLog(
     actorId: log.actorId,
     actorName: log.actor?.name ?? null,
     actorEmail: log.actor?.email ?? null,
-    actorDeleted: log.actor !== null && log.actor.deletedAt !== null,
+    isActorDeleted: log.actor !== null && log.actor.deletedAt !== null,
     requestId: log.requestId,
     ipAddress: log.ipAddress,
     userAgent: log.userAgent,
@@ -124,7 +124,7 @@ function projectAuditLog(
       users: getMemberIds(log.details).flatMap((id) => userSummaries.get(id) ?? []),
       roles: getRoleKeys(log).flatMap((key) => {
         const role = roleSummaries.byKey.get(key);
-        return role ? [{ key: role.key, name: role.name, deleted: role.deleted }] : [];
+        return role ? [{ key: role.key, name: role.name, isDeleted: role.isDeleted }] : [];
       }),
     },
   };

@@ -123,7 +123,7 @@ it("reactively applies direct config and local Form defaults while retaining nat
             typography: { fontFamily: '"Mona Sans VF"' },
             radius: { basePx: 0 },
           },
-          layout: { tabs: false },
+          layout: { isTabBarVisible: false },
           form: {
             size: "large",
             labelWidth: 113,

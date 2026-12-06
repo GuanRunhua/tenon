@@ -9,7 +9,7 @@ import {
 import { emailMessageSearchConfig } from "./email-message-search.factory.ts";
 
 it("declares time, status and template filters with a recipient keyword and newest-first order", () => {
-  expect(emailMessageSearchConfig.search).toStrictEqual(["recipient"]);
+  expect(emailMessageSearchConfig.keywordFields).toStrictEqual(["recipient"]);
   expect(emailMessageSearchConfig.filters).toStrictEqual({
     createdAt: { type: "dateTime" },
     status: { type: "enum", values: EMAIL_MESSAGE_STATUSES },

@@ -9,7 +9,7 @@ export const roleSearchConfig = createSearchConfig({
   fields: {
     key: { valueType: VALUE_TYPES.TEXT, keyword: true, sort: true },
     name: { valueType: VALUE_TYPES.TEXT, keyword: "localizedText" },
-    status: { valueType: VALUE_TYPES.ENUM, search: true },
+    status: { valueType: VALUE_TYPES.ENUM, filter: true },
     createdAt: { valueType: VALUE_TYPES.DATE_TIME, sort: true },
   },
   defaultSort: "-createdAt",

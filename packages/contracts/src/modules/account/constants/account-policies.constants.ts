@@ -6,7 +6,7 @@ export const ACCOUNT_POLICIES = {
   updateLocale: { authorization: AUTHORIZATION.NONE },
   updatePreferences: { authorization: AUTHORIZATION.NONE },
   completePasswordSetup: { allowPendingPasswordSetup: true, authorization: AUTHORIZATION.NONE },
-  signInOptions: { public: true },
+  getSignInOptions: { public: true },
   getTwoFactorStatus: { authorization: AUTHORIZATION.NONE },
   updateProfile: { authorization: AUTHORIZATION.NONE },
   listSecurityActivity: { authorization: AUTHORIZATION.NONE },

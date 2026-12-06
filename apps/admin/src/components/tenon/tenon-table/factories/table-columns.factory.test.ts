@@ -22,10 +22,10 @@ const CONFIG = createSearchConfig({
     verified: z.boolean(),
   }),
   fields: {
-    name: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true, sort: true },
-    status: { valueType: VALUE_TYPES.ENUM, search: true },
+    name: { valueType: VALUE_TYPES.TEXT, keyword: true, filter: true, sort: true },
+    status: { valueType: VALUE_TYPES.ENUM, filter: true },
     amount: { valueType: VALUE_TYPES.MONEY },
-    createdAt: { valueType: VALUE_TYPES.DATE_TIME, search: true },
+    createdAt: { valueType: VALUE_TYPES.DATE_TIME, filter: true },
     enabled: { valueType: VALUE_TYPES.BOOLEAN },
     verified: { valueType: VALUE_TYPES.BOOLEAN },
   },
@@ -162,6 +162,6 @@ it("keeps localized map inference and the raw accessor on the Role name column",
   };
   const settings = reconcileTableSettings(getTableSettingsDefaults(columns), saved);
   expect(settings).toMatchObject(saved);
-  expect(roleSearchConfig.search).toStrictEqual(["key", "name"]);
+  expect(roleSearchConfig.keywordFields).toStrictEqual(["key", "name"]);
   expect(roleSearchConfig.filters).not.toHaveProperty("name");
 });

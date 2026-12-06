@@ -8,9 +8,9 @@ import { emailMessageSchema } from "#/modules/email/schemas/email-message.schema
 export const emailMessageSearchConfig = createSearchConfig({
   item: emailMessageSchema,
   fields: {
-    createdAt: { valueType: VALUE_TYPES.DATE_TIME, search: true, sort: true },
-    status: { valueType: VALUE_TYPES.ENUM, search: true },
-    templateKey: { valueType: VALUE_TYPES.ENUM, search: true },
+    createdAt: { valueType: VALUE_TYPES.DATE_TIME, filter: true, sort: true },
+    status: { valueType: VALUE_TYPES.ENUM, filter: true },
+    templateKey: { valueType: VALUE_TYPES.ENUM, filter: true },
     recipient: { valueType: VALUE_TYPES.TEXT, keyword: true },
   },
   defaultSort: "-createdAt",

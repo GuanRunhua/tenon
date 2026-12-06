@@ -1,4 +1,5 @@
-// Every audited management write names one of these actions; writers cannot record an unlisted one.
+// Every audited management write, self-service security event and test send names one of these
+// actions; writers cannot record an unlisted one.
 // Append-only, like the target types: stored records keep their keys and reads reject unknown
 // ones, so a rename adds the new key and keeps the old.
 export const AUDIT_ACTIONS = [
@@ -10,7 +11,6 @@ export const AUDIT_ACTIONS = [
   "user.restore",
   "user.resetPassword",
   "user.setRoles",
-  "user.sendSetupEmail",
   "role.create",
   "role.update",
   "role.delete",

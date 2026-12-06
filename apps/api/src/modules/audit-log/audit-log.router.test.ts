@@ -220,13 +220,13 @@ it("reads the scoped user or role by ID, deleted rows included, and null for any
     type: "user",
     name: "Scoped member",
     email: user.email,
-    deleted: true,
+    isDeleted: true,
   });
   expect(await client.auditLog.getTarget({ targetId: role.id })).toStrictEqual({
     type: "role",
     key: role.key,
     name: { en: "Scoped role" },
-    deleted: false,
+    isDeleted: false,
   });
   expect(await client.auditLog.getTarget({ targetId: crypto.randomUUID() })).toBeNull();
 });
@@ -627,22 +627,25 @@ it("resolves actors, targets and detail references to current names, including d
     type: "user",
     name: `${token} Renamed`,
     email: memberEmail,
-    deleted: false,
+    isDeleted: false,
   } as const;
-  const otherTarget = { type: "user", name: `${token} Other`, email: otherEmail, deleted: true };
+  const otherTarget = { type: "user", name: `${token} Other`, email: otherEmail, isDeleted: true };
   const roleTarget = {
     type: "role",
     key: token,
     name: { en: `${token} Renamed role` },
-    deleted: true,
+    isDeleted: true,
   } as const;
   const removedUserIds = [member.userId, other.userId].sort();
   const userReferences = new Map([
     [
       member.userId,
-      { id: member.userId, name: `${token} Renamed`, email: memberEmail, deleted: false },
+      { id: member.userId, name: `${token} Renamed`, email: memberEmail, isDeleted: false },
     ],
-    [other.userId, { id: other.userId, name: `${token} Other`, email: otherEmail, deleted: true }],
+    [
+      other.userId,
+      { id: other.userId, name: `${token} Other`, email: otherEmail, isDeleted: true },
+    ],
   ]);
   const noReferences = { users: [], roles: [] };
   expect(
@@ -705,7 +708,7 @@ it("resolves actors, targets and detail references to current names, including d
       details: { changes: { roles: { from: [], to: [token] } } },
       references: {
         users: [],
-        roles: [{ key: token, name: { en: `${token} Renamed role` }, deleted: true }],
+        roles: [{ key: token, name: { en: `${token} Renamed role` }, isDeleted: true }],
       },
     },
     {
@@ -785,7 +788,7 @@ it("resolves actors, targets and detail references to current names, including d
     expect(item).toMatchObject({
       actorId: actor.id,
       actorName: `${token} Actor renamed`,
-      actorDeleted: true,
+      isActorDeleted: true,
       ipAddress: "198.51.100.28",
       userAgent: "Operation log regression",
     });
@@ -806,7 +809,7 @@ it("resolves actors, targets and detail references to current names, including d
       "actorId",
       "actorName",
       "actorEmail",
-      "actorDeleted",
+      "isActorDeleted",
       "requestId",
       "ipAddress",
       "userAgent",
@@ -816,32 +819,26 @@ it("resolves actors, targets and detail references to current names, including d
   );
 });
 
-it("reads historical setup and current welcome and reset email audit details", async () => {
+it("reads welcome and reset email audit details", async () => {
   const actor = await seedUser();
   await seedRecords([
     {
       actorId: actor.id,
-      action: "user.sendSetupEmail",
-      details: { setupEmailRequested: true },
-    },
-    {
-      actorId: actor.id,
       action: "user.sendWelcomeEmail",
-      details: { welcomeEmailRequested: true },
+      details: { isWelcomeEmailRequested: true },
     },
     {
       actorId: actor.id,
       action: "user.resetPassword",
-      details: { passwordResetEmailRequested: true },
+      details: { isPasswordResetEmailRequested: true },
     },
   ]);
   const page = await list({ filter: byActors([actor.id]) });
-  expect(page.items).toHaveLength(3);
+  expect(page.items).toHaveLength(2);
   expect(page.items.map(({ action, details }) => ({ action, details }))).toEqual(
     expect.arrayContaining([
-      { action: "user.sendSetupEmail", details: { setupEmailRequested: true } },
-      { action: "user.sendWelcomeEmail", details: { welcomeEmailRequested: true } },
-      { action: "user.resetPassword", details: { passwordResetEmailRequested: true } },
+      { action: "user.sendWelcomeEmail", details: { isWelcomeEmailRequested: true } },
+      { action: "user.resetPassword", details: { isPasswordResetEmailRequested: true } },
     ]),
   );
 });
@@ -887,7 +884,7 @@ it("returns historical change keys generically, drops unknown extras and tolerat
     },
     {
       id: legacy.id,
-      target: { type: "role", key: role.key, name: { en: "Legacy role" }, deleted: false },
+      target: { type: "role", key: role.key, name: { en: "Legacy role" }, isDeleted: false },
       details: {
         changes: {
           key: { from: null, to: role.key },

@@ -10,7 +10,7 @@ const OTHER_ID = "019a17e4-3c4b-7000-8000-000000000002";
 it("declares user-list search, filters and sorting with caller-selected pagination", () => {
   const definition = userSearchConfig;
   expect(definition).toBeDefined();
-  expect(definition.search).toStrictEqual(["name", "email"]);
+  expect(definition.keywordFields).toStrictEqual(["name", "email"]);
   expect(definition.filters).toStrictEqual({
     name: { type: "text" },
     email: { type: "text" },
@@ -98,27 +98,22 @@ it("returns public user rows with full pagination metadata", () => {
 it("retains the UUID member scope across common and checked pagination inputs", () => {
   const roleId = "019a17e4-3c4b-7000-8000-000000000003";
   for (const schema of [userSearchConfig.input, userSearchConfig.offsetInput]) {
-    expect(schema.parse({ roles: roleId, page: 3 }).roles).toBe(roleId);
-    expect(schema.safeParse({ roles: [roleId] }).success).toBe(false);
-    const invalid = schema.safeParse({ roles: "invalid" });
+    expect(schema.parse({ roleId, page: 3 }).roleId).toBe(roleId);
+    expect(schema.safeParse({ roleId: [roleId] }).success).toBe(false);
+    const invalid = schema.safeParse({ roleId: "invalid" });
     expect(invalid.success).toBe(false);
-    expect(invalid.error?.issues[0]?.path).toStrictEqual(["roles"]);
+    expect(invalid.error?.issues[0]?.path).toStrictEqual(["roleId"]);
   }
-  expect(userSearchConfig.cursorInput.parse({ pagination: "cursor", roles: roleId }).roles).toBe(
-    roleId,
-  );
+  expect(userSearchConfig.cursorInput.parse({ pagination: "cursor", roleId }).roleId).toBe(roleId);
   expect(
-    userSearchConfig.cursorInput.safeParse({ pagination: "cursor", roles: roleId, page: 1 })
-      .success,
+    userSearchConfig.cursorInput.safeParse({ pagination: "cursor", roleId, page: 1 }).success,
   ).toBe(false);
-  expect(userSearchConfig.offsetInput.safeParse({ roles: roleId, after: "cursor" }).success).toBe(
-    false,
-  );
-  expect(userSearchConfig.input.parse({}).roles).toBeUndefined();
-  expectTypeOf<z.output<typeof userSearchConfig.offsetInput>["roles"]>().toEqualTypeOf<
+  expect(userSearchConfig.offsetInput.safeParse({ roleId, after: "cursor" }).success).toBe(false);
+  expect(userSearchConfig.input.parse({}).roleId).toBeUndefined();
+  expectTypeOf<z.output<typeof userSearchConfig.offsetInput>["roleId"]>().toEqualTypeOf<
     string | undefined
   >();
-  expectTypeOf<z.output<typeof userSearchConfig.cursorInput>["roles"]>().toEqualTypeOf<
+  expectTypeOf<z.output<typeof userSearchConfig.cursorInput>["roleId"]>().toEqualTypeOf<
     string | undefined
   >();
   expectTypeOf<

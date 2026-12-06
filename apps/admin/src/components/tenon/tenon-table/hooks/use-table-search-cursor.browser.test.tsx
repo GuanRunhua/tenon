@@ -22,7 +22,7 @@ import type { TableSearchController } from "./use-table-search.ts";
 
 const CONFIG = createSearchConfig({
   item: z.object({ id: z.string(), name: z.string() }),
-  fields: { name: { valueType: VALUE_TYPES.TEXT, search: true, keyword: true, sort: true } },
+  fields: { name: { valueType: VALUE_TYPES.TEXT, filter: true, keyword: true, sort: true } },
   defaultSort: "name",
 });
 type Input = z.output<typeof CONFIG.cursorInput>;

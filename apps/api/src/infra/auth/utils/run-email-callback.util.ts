@@ -1,10 +1,10 @@
 import { tryGetContext } from "hono/context-storage";
 
 import type { TenonRequestVariables } from "#/infra/orpc/types/request-variables.types.ts";
-import type { EmailTemplateKey } from "@tenon/email-templates";
+import type { CurrentEmailTemplateKey } from "@tenon/email-templates";
 
 export async function runEmailCallback(
-  templateKey: EmailTemplateKey,
+  templateKey: CurrentEmailTemplateKey,
   userId: string,
   callback: (requestId: string | undefined, traceId: string | undefined) => Promise<unknown>,
 ) {

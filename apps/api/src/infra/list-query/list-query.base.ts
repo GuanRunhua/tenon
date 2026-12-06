@@ -48,7 +48,7 @@ export function createListQuery<Definition extends SearchConfig, Table extends P
     }
   }
   // Reject incompatible mappings before either pagination mode can generate invalid SQL.
-  for (const field of definition.search) {
+  for (const field of definition.keywordFields) {
     const mapping = getKeywordMapping(originalFields, field);
     // A related keyword column must satisfy the same text rule; localized maps stay physical.
     const column = "related" in mapping ? mapping.column : mapping;
@@ -147,7 +147,7 @@ export function createListQuery<Definition extends SearchConfig, Table extends P
       where: (table: Table) =>
         and(
           compileFilterTree(input.filter, definition.filters, columns(table)),
-          compileKeyword(input.q, definition.search, definition.fields, columns(table)),
+          compileKeyword(input.q, definition.keywordFields, definition.fields, columns(table)),
         ) ?? sql`true`,
       orderBy: (table: Table) => orderBy(table, input.sort),
     };

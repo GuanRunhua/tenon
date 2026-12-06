@@ -51,7 +51,7 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
   const canRemoveMembers = isAuthorized(actor, ROLE_POLICIES.removeMember.authorization);
   const localize = useLocalizedText();
   const { t } = useTranslation(["role", "user", "common"]);
-  const table = useTableSearch(userTableConfig, { syncToUrl: false, scope: { roles: role.id } });
+  const table = useTableSearch(userTableConfig, { syncToUrl: false, scope: { roleId: role.id } });
   const { query } = table;
   const actions = useTableActions({ query });
   const pagination = query.data?.pagination;

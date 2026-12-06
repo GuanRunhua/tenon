@@ -34,7 +34,7 @@ it("exports module policies and permissions without loading a transport runtime"
     listMessages: { authorization: permissions.PERMISSION.EMAIL.READ },
     listTemplates: { authorization: permissions.PERMISSION.EMAIL.READ },
     getTemplate: { authorization: permissions.PERMISSION.EMAIL.READ },
-    getTemplateContent: { authorization: permissions.PERMISSION.EMAIL.READ },
+    getTemplatePreview: { authorization: permissions.PERMISSION.EMAIL.READ },
     sendTestEmail: { authorization: permissions.AUTHORIZATION.SUPER_ADMIN },
   });
 });

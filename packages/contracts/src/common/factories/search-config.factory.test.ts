@@ -20,19 +20,19 @@ const item = z.object({
 const declaration = {
   item,
   fields: {
-    name: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true, sort: true },
-    email: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true },
-    status: { valueType: VALUE_TYPES.ENUM, search: true },
-    createdAt: { valueType: VALUE_TYPES.DATE_TIME, search: true, sort: true },
-    count: { valueType: VALUE_TYPES.NUMBER, search: true },
-    enabled: { valueType: VALUE_TYPES.BOOLEAN, search: true },
+    name: { valueType: VALUE_TYPES.TEXT, keyword: true, filter: true, sort: true },
+    email: { valueType: VALUE_TYPES.TEXT, keyword: true, filter: true },
+    status: { valueType: VALUE_TYPES.ENUM, filter: true },
+    createdAt: { valueType: VALUE_TYPES.DATE_TIME, filter: true, sort: true },
+    count: { valueType: VALUE_TYPES.NUMBER, filter: true },
+    enabled: { valueType: VALUE_TYPES.BOOLEAN, filter: true },
   },
   defaultSort: "-createdAt",
 } as const;
 
 it("derives field capabilities and mode schemas from the row-owned declaration", () => {
   const config = createSearchConfig(declaration);
-  expect(config.search).toStrictEqual(["name", "email"]);
+  expect(config.keywordFields).toStrictEqual(["name", "email"]);
   expect(config.sort).toStrictEqual(["name", "createdAt"]);
   expect(config.filters.status.values).toStrictEqual(["active", "disabled"]);
   expect(config.filters.enabled.nullable).toBe(true);
@@ -154,7 +154,7 @@ it("rejects reserved and generated date-key collisions at declaration creation",
       item: item.extend({ "createdAt.from": z.string() }),
       fields: {
         ...declaration.fields,
-        "createdAt.from": { valueType: VALUE_TYPES.TEXT, search: true },
+        "createdAt.from": { valueType: VALUE_TYPES.TEXT, filter: true },
       },
       defaultSort: "name",
     }),
@@ -169,8 +169,8 @@ it("retains date-only and money presentation with existing timestamp and raw num
       amount: z.string(),
     }),
     fields: {
-      createdAt: { valueType: VALUE_TYPES.DATE, search: true, sort: true },
-      amount: { valueType: VALUE_TYPES.MONEY, search: true },
+      createdAt: { valueType: VALUE_TYPES.DATE, filter: true, sort: true },
+      amount: { valueType: VALUE_TYPES.MONEY, filter: true },
     },
     defaultSort: "createdAt",
   });
@@ -233,7 +233,7 @@ it("enables value-only localized keywords without filter or sort capabilities", 
     name: { valueType: "text", keyword: "localizedText" },
   } as const;
   const config = createSearchConfig({ item, fields, defaultSort: "key" });
-  expect(config.search).toStrictEqual(["key", "name"]);
+  expect(config.keywordFields).toStrictEqual(["key", "name"]);
   expect(config.filters).toStrictEqual({});
   expect(config.sort).toStrictEqual(["key"]);
   expectTypeOf<SearchCapabilityKey<typeof fields, "keyword">>().toEqualTypeOf<"key" | "name">();
@@ -253,7 +253,7 @@ it("enables value-only localized keywords without filter or sort capabilities", 
   };
   const badSearch: SearchFields<typeof item> = {
     // @ts-expect-error Localized maps do not enable scalar filters.
-    name: { valueType: "text", keyword: "localizedText", search: true },
+    name: { valueType: "text", keyword: "localizedText", filter: true },
   };
   const incompatible = z.object({
     id: z.uuid(),
@@ -294,7 +294,7 @@ it("rejects untyped incompatible localized declarations before exposing query me
       ]),
     ).toThrow("Invalid localized-text keyword field: name");
   }
-  for (const claims of [{ sort: true }, { search: true }, { valueType: "enum" }]) {
+  for (const claims of [{ sort: true }, { filter: true }, { valueType: "enum" }]) {
     expect(() =>
       Reflect.apply(createSearchConfig, undefined, [
         {
@@ -323,7 +323,7 @@ it("keeps flat string catchall maps eligible for localized keywords", () => {
     },
     defaultSort: "key",
   });
-  expect(config.search).toStrictEqual(["name"]);
+  expect(config.keywordFields).toStrictEqual(["name"]);
 });
 
 it("accepts reference filters only on UUID fields without keyword or sort", () => {
@@ -337,8 +337,8 @@ it("accepts reference filters only on UUID fields without keyword or sort", () =
   const config = createSearchConfig({
     item: referenceItem,
     fields: {
-      actorId: { valueType: VALUE_TYPES.REFERENCE, search: true },
-      targetId: { valueType: VALUE_TYPES.REFERENCE, search: true },
+      actorId: { valueType: VALUE_TYPES.REFERENCE, filter: true },
+      targetId: { valueType: VALUE_TYPES.REFERENCE, filter: true },
       name: { valueType: VALUE_TYPES.TEXT, sort: true },
     },
     defaultSort: "name",
@@ -347,7 +347,7 @@ it("accepts reference filters only on UUID fields without keyword or sort", () =
     actorId: { type: "reference" },
     targetId: { type: "reference", nullable: true },
   });
-  expect(config.search).toStrictEqual([]);
+  expect(config.keywordFields).toStrictEqual([]);
   expectTypeOf(config.filters.actorId.type).toEqualTypeOf<"reference">();
   const filter = {
     combinator: "and",
@@ -364,7 +364,7 @@ it("accepts reference filters only on UUID fields without keyword or sort", () =
   ).toBe(false);
   const badSort: SearchFields<typeof referenceItem> = {
     // @ts-expect-error References are never sort keys.
-    actorId: { valueType: VALUE_TYPES.REFERENCE, search: true, sort: true },
+    actorId: { valueType: VALUE_TYPES.REFERENCE, filter: true, sort: true },
   };
   const badKeyword: SearchFields<typeof referenceItem> = {
     // @ts-expect-error References are never keyword fields.
@@ -372,7 +372,7 @@ it("accepts reference filters only on UUID fields without keyword or sort", () =
   };
   const badNumber: SearchFields<typeof referenceItem> = {
     // @ts-expect-error References name rows by string identifiers.
-    count: { valueType: VALUE_TYPES.REFERENCE, search: true },
+    count: { valueType: VALUE_TYPES.REFERENCE, filter: true },
   };
   void badSort;
   void badKeyword;
@@ -395,7 +395,7 @@ it("rejects untyped reference declarations on non-UUID fields or with keyword an
           item: z.object({ id: z.uuid(), key: z.string(), actorId }),
           fields: {
             key: { valueType: VALUE_TYPES.TEXT, sort: true },
-            actorId: { valueType: VALUE_TYPES.REFERENCE, search: true, ...claims },
+            actorId: { valueType: VALUE_TYPES.REFERENCE, filter: true, ...claims },
           },
           defaultSort: "key",
         },
@@ -408,7 +408,7 @@ it("rejects untyped reference declarations on non-UUID fields or with keyword an
         item: z.object({ id: z.uuid(), actorId }),
         fields: {
           id: { valueType: VALUE_TYPES.TEXT, sort: true },
-          actorId: { valueType: VALUE_TYPES.REFERENCE, search: true },
+          actorId: { valueType: VALUE_TYPES.REFERENCE, filter: true },
         },
         defaultSort: "id",
       }).filters.actorId.type,

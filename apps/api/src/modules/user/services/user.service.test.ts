@@ -91,7 +91,7 @@ it.each(HASHING_OPERATIONS)(
           : resetUserPassword(db, runtime.auth, runtime.config, undefined, request, {
               userId: target.id,
               newPassword,
-              sendPasswordResetEmail: false,
+              isPasswordResetEmailRequested: false,
             }),
       ]);
       try {

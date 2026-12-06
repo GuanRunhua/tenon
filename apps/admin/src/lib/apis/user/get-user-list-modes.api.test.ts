@@ -10,19 +10,19 @@ afterEach(() => vi.restoreAllMocks());
 it("keeps default/explicit offset keys equal and cursor addresses separate with concrete checked result types", () => {
   const offset = getUserListQueryOptions({});
   const cursor = getUserListQueryOptions({ pagination: "cursor" });
-  const roles = "019a17e4-3c4b-7000-8000-000000000010";
-  const scopedOffset = getUserListQueryOptions({ roles });
-  const scopedCursor = getUserListQueryOptions({ pagination: "cursor", roles });
+  const roleId = "019a17e4-3c4b-7000-8000-000000000010";
+  const scopedOffset = getUserListQueryOptions({ roleId });
+  const scopedCursor = getUserListQueryOptions({ pagination: "cursor", roleId });
   expectTypeOf(scopedOffset.queryFn).returns.resolves.toEqualTypeOf<
     z.output<typeof userSearchConfig.offsetOutput>
   >();
   expectTypeOf(scopedCursor.queryFn).returns.resolves.toEqualTypeOf<
     z.output<typeof userSearchConfig.cursorOutput>
   >();
-  expectTypeOf<z.input<typeof userSearchConfig.offsetInput>["roles"]>().toEqualTypeOf<
+  expectTypeOf<z.input<typeof userSearchConfig.offsetInput>["roleId"]>().toEqualTypeOf<
     string | undefined
   >();
-  expectTypeOf<z.input<typeof userSearchConfig.cursorInput>["roles"]>().toEqualTypeOf<
+  expectTypeOf<z.input<typeof userSearchConfig.cursorInput>["roleId"]>().toEqualTypeOf<
     string | undefined
   >();
   expectTypeOf(offset.queryFn).returns.resolves.toEqualTypeOf<

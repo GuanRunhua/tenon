@@ -4,7 +4,7 @@ import type { z } from "zod";
 import { emailTemplateSearchConfig } from "./email-template-search.factory.ts";
 
 it("sorts by template key only and declares no keyword or filter", () => {
-  expect(emailTemplateSearchConfig.search).toStrictEqual([]);
+  expect(emailTemplateSearchConfig.keywordFields).toStrictEqual([]);
   expect(emailTemplateSearchConfig.filters).toStrictEqual({});
   expect(emailTemplateSearchConfig.sort).toStrictEqual(["templateKey"]);
   expect(emailTemplateSearchConfig.offsetInput.parse({})).toStrictEqual({

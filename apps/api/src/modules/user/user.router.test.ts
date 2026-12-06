@@ -611,7 +611,7 @@ it.each(ALLOWED_CASES)(
     });
     expect(entries[0]?.details).toStrictEqual({
       changes: expectedChanges(operation, state.isPasswordSetupRequired),
-      ...(operation === "resetPassword" && { twoFactorCleared: false, passkeysRemoved: 0 }),
+      ...(operation === "resetPassword" && { isTwoFactorCleared: false, removedPasskeyCount: 0 }),
     });
     expect(JSON.stringify(entries).includes(NEW_PASSWORD)).toBe(false);
   },
@@ -849,14 +849,14 @@ it("sends one usable password-reset email after resetting an existing account", 
     client.user.resetPassword({
       userId: target.id,
       newPassword: NEW_PASSWORD,
-      sendPasswordResetEmail: true,
+      isPasswordResetEmailRequested: true,
     }),
-  ).resolves.toStrictEqual({ userId: target.id, passwordResetEmail: "sent" });
+  ).resolves.toStrictEqual({ userId: target.id, passwordResetEmailStatus: "sent" });
   expect(await readAudit(requestId)).toMatchObject([
     {
       action: "user.resetPassword",
       outcome: "success",
-      details: { passwordResetEmailRequested: true },
+      details: { isPasswordResetEmailRequested: true },
     },
   ]);
   await resetFromMessage(target.email, requestId, "user.password-reset");
@@ -875,7 +875,7 @@ it("audits unavailable password reset email requests without changing users, cre
       operation.client.user.resetPassword({
         userId: target.id,
         newPassword: NEW_PASSWORD,
-        sendPasswordResetEmail: true,
+        isPasswordResetEmailRequested: true,
       }),
     ).rejects.toMatchObject({ code: "SETUP_EMAIL_UNAVAILABLE" });
     expect(await runtime.db.query.users.findFirst({ where: { id: target.id } })).toStrictEqual(
@@ -1385,8 +1385,8 @@ it("keeps unchanged rename and pending reset fields out of audit changes", async
   await reset.client.user.resetPassword({ userId: target.id, newPassword: NEW_PASSWORD });
   expect((await readAudit(reset.requestId))[0]?.details).toStrictEqual({
     changes: {},
-    twoFactorCleared: false,
-    passkeysRemoved: 0,
+    isTwoFactorCleared: false,
+    removedPasskeyCount: 0,
   });
 });
 
@@ -1409,7 +1409,7 @@ it("removes every passkey of the reset target in the reset transaction and recor
   await reset.client.user.resetPassword({ userId: target.id, newPassword: NEW_PASSWORD });
   expect(await runtime.db.$count(passkeys, eq(passkeys.userId, target.id))).toBe(0);
   expect(await runtime.db.$count(passkeys, eq(passkeys.userId, bystander.id))).toBe(1);
-  expect((await readAudit(reset.requestId))[0]?.details).toMatchObject({ passkeysRemoved: 2 });
+  expect((await readAudit(reset.requestId))[0]?.details).toMatchObject({ removedPasskeyCount: 2 });
 });
 
 it("combines advanced text/date filters with the same unified condition scope in count and corrected rows", async () => {
@@ -1643,7 +1643,7 @@ it("replaces sorted role sets, refreshes grants and list members, and preserves 
   );
   const rolePage = userSearchConfig.offsetOutput.parse(
     await rpc().client.user.list({
-      roles: first.id,
+      roleId: first.id,
       page: 99,
       pageSize: 1,
       q: member.email,
@@ -1983,7 +1983,7 @@ it("creates without email, then sends one usable welcome link through a user.cre
   ]);
   expect(records.find(({ action }) => action === "user.sendWelcomeEmail")?.details).toStrictEqual({
     changes: {},
-    welcomeEmailRequested: true,
+    isWelcomeEmailRequested: true,
   });
   await resetFromMessage(email, requestId, "user.welcome");
   const pending = await createTarget({ isPasswordSetupRequired: true });
@@ -2101,7 +2101,7 @@ it("preserves member scope through offset recovery and both cursor directions", 
     { userId: deleted.id, roleId: role.id },
   ]);
   const { client } = rpc();
-  const common = { q: prefix, roles: role.id, sort: "name", pageSize: 1 } as const;
+  const common = { q: prefix, roleId: role.id, sort: "name", pageSize: 1 } as const;
   const corrected = userSearchConfig.offsetOutput.parse(
     await client.user.list({ ...common, page: 99 }),
   );
@@ -2169,7 +2169,7 @@ it("preserves member scope through offset recovery and both cursor directions", 
   for (const pagination of ["offset", "cursor"] as const) {
     const scoped = await client.user.list({
       q: prefix,
-      roles: role.id,
+      roleId: role.id,
       pagination,
       filter: {
         combinator: "and",
@@ -2179,15 +2179,15 @@ it("preserves member scope through offset recovery and both cursor directions", 
     expect(scoped.items).toStrictEqual([]);
     expect(scoped.pagination.hasPreviousPage).toBe(false);
     expect(
-      (await client.user.list({ q: prefix, roles: crypto.randomUUID(), pagination })).items,
+      (await client.user.list({ q: prefix, roleId: crypto.randomUUID(), pagination })).items,
     ).toStrictEqual([]);
   }
   const onlyOther = userSearchConfig.offsetOutput.parse(
-    await client.user.list({ ...common, roles: otherRole.id }),
+    await client.user.list({ ...common, roleId: otherRole.id }),
   );
   expect(onlyOther.items.map((item) => item.id)).toStrictEqual([first.id]);
   expect(onlyOther.pagination.total).toBe(1);
-  const invalid = await rawUserRequest("list", { roles: "invalid" }, actors.admin.cookie);
+  const invalid = await rawUserRequest("list", { roleId: "invalid" }, actors.admin.cookie);
   expect(invalid.response.status).toBe(400);
   expect(await readAudit(invalid.requestId)).toStrictEqual([]);
   await client.role.delete({ roleId: role.id });
@@ -2204,11 +2204,11 @@ it("keeps reverse input orders safe and applies the role filter to corrected pag
     rpc().client.role.addMembers({ roleId: a.id, userIds: [second.id, first.id] }),
     rpc().client.role.addMembers({ roleId: b.id, userIds: [first.id, second.id] }),
   ]);
-  const members = await rpc().client.user.list({ roles: a.id, page: 99, pageSize: 1 });
+  const members = await rpc().client.user.list({ roleId: a.id, page: 99, pageSize: 1 });
   expect(members.pagination).toMatchObject({ total: 2, page: 2, pageCount: 2 });
   expect(members.items).toHaveLength(1);
   await rpc().client.role.delete({ roleId: a.id });
-  expect(await rpc().client.user.list({ roles: a.id, page: 99, pageSize: 1 })).toStrictEqual({
+  expect(await rpc().client.user.list({ roleId: a.id, page: 99, pageSize: 1 })).toStrictEqual({
     items: [],
     pagination: {
       page: 1,

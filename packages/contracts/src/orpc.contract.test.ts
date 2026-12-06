@@ -97,6 +97,6 @@ it("covers all forty-one operations with valid module policies and only two setu
     }
   }
   expect(operationCount).toBe(41);
-  expect(publicOperations).toStrictEqual(["account.signInOptions"]);
+  expect(publicOperations).toStrictEqual(["account.getSignInOptions"]);
   expect(setupOperations).toStrictEqual(["account.me", "account.completePasswordSetup"]);
 });

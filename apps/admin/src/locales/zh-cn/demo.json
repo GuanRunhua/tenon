@@ -731,8 +731,8 @@
       "ipAddress": "IP 地址",
       "device": "发起设备",
       "notRecorded": "未记录",
-      "twoFactorCleared": "已清除两步验证",
-      "passkeysRemoved": "删除的通行密钥数",
+      "isTwoFactorCleared": "已清除两步验证",
+      "removedPasskeyCount": "删除的通行密钥数",
       "revokedSessionCount": "退出会话数"
     },
     "descriptions": {

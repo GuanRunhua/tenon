@@ -12,14 +12,14 @@ it("limits initial-password resets to the target, new password and password rese
   const input = { userId: USER_ID, newPassword: "replacement-password" };
   expect(resetUserPasswordInputSchema.parse(input)).toStrictEqual({
     ...input,
-    sendPasswordResetEmail: false,
+    isPasswordResetEmailRequested: false,
   });
   const invalid = [
     { ...input, userId: "invalid" },
     { ...input, newPassword: "x".repeat(7) },
     { ...input, newPassword: "x".repeat(129) },
     { ...input, newPassword: undefined },
-    { ...input, sendPasswordResetEmail: "true" },
+    { ...input, isPasswordResetEmailRequested: "true" },
     { ...input, sendSetupEmail: true },
     { ...input, disabledAt: null },
   ];
@@ -32,11 +32,12 @@ it("limits initial-password resets to the target, new password and password rese
 it("allows a reset result to omit the email outcome or report sent or failed", () => {
   const result = { userId: USER_ID };
   expect(resetUserPasswordOutputSchema.parse(result)).toStrictEqual(result);
-  for (const passwordResetEmail of ["sent", "failed"]) {
-    const output = { ...result, passwordResetEmail };
+  for (const passwordResetEmailStatus of ["sent", "failed"]) {
+    const output = { ...result, passwordResetEmailStatus };
     expect(resetUserPasswordOutputSchema.parse(output)).toStrictEqual(output);
   }
   expect(
-    resetUserPasswordOutputSchema.safeParse({ ...result, passwordResetEmail: "requested" }).success,
+    resetUserPasswordOutputSchema.safeParse({ ...result, passwordResetEmailStatus: "requested" })
+      .success,
   ).toBe(false);
 });

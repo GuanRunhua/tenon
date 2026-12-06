@@ -34,7 +34,7 @@ it.each(["roles", "email"] as const)(
       const path = requestPath(url);
       const key = new Headers(options?.headers).get("idempotency-key");
       calls.push(path);
-      if (path.endsWith("signInOptions")) {
+      if (path.endsWith("getSignInOptions")) {
         return Response.json({ json: { canResetPassword: true, canUseEmailCode: true } });
       }
       if (path.endsWith("role/list")) {
@@ -71,14 +71,14 @@ it.each(["roles", "email"] as const)(
           {
             json: {
               defined: true,
-              code: stage === "roles" ? "USER_STATE_CONFLICT" : "EMAIL_DELIVERY_FAILED",
+              code: stage === "roles" ? "USER_STATE_CONFLICT" : "EMAIL_SEND_FAILED",
               message: "Refused",
               data: {
                 tenon:
                   stage === "roles"
                     ? TENON_ERRORS.USER_STATE_CONFLICT
                     : {
-                        ...TENON_ERRORS.EMAIL_DELIVERY_FAILED,
+                        ...TENON_ERRORS.EMAIL_SEND_FAILED,
                         data: { kind: "quota" },
                       },
               },
@@ -105,7 +105,7 @@ it.each(["roles", "email"] as const)(
     await expect.poll(() => document.body.textContent).toContain("Retry remaining steps");
     expect(acknowledge).not.toHaveBeenCalled();
     const failureKey =
-      stage === "roles" ? "common:errors.userStateConflict" : "common:errors.emailDelivery.quota";
+      stage === "roles" ? "common:errors.userStateConflict" : "common:errors.emailSend.quota";
     await expect.element(page.getByText(i18n.t(failureKey))).toBeVisible();
     // The identity locks, Generate included; only what stays unfinished keeps its skip.
     for (const control of [nameInput, emailInput, passwordInput]) {
@@ -194,7 +194,7 @@ it("skips an unfinished role stage on request, finishing without another write o
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
     const path = requestPath(url);
     calls.push(path);
-    if (path.endsWith("signInOptions")) {
+    if (path.endsWith("getSignInOptions")) {
       return Response.json({ json: { canResetPassword: true, canUseEmailCode: true } });
     }
     if (path.endsWith("role/list")) {
@@ -268,7 +268,7 @@ it("can explicitly finish without an unavailable email and cannot create twice s
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
     const path = requestPath(url);
     calls.push(path);
-    if (path.endsWith("signInOptions")) {
+    if (path.endsWith("getSignInOptions")) {
       return Response.json({ json: { canResetPassword: true, canUseEmailCode: true } });
     }
     if (path.endsWith("sendWelcomeEmail")) {
@@ -315,7 +315,7 @@ it("says the email service is slow once the welcome stage has waited 9 seconds, 
   const created = Response.json({ json: { userId: "019a17e4-3c4b-7000-8000-000000000002" } });
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
     const path = requestPath(url);
-    if (path.endsWith("signInOptions")) {
+    if (path.endsWith("getSignInOptions")) {
       return Response.json({ json: { canResetPassword: true, canUseEmailCode: true } });
     }
     if (path.endsWith("sendWelcomeEmail")) {

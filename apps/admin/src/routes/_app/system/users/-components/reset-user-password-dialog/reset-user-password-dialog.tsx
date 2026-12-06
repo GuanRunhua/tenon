@@ -21,7 +21,8 @@ import {
 } from "@tenon/contracts/schemas";
 
 const resetUserFormSchema = resetUserPasswordInputSchema.extend({
-  sendPasswordResetEmail: resetUserPasswordInputSchema.shape.sendPasswordResetEmail.unwrap(),
+  isPasswordResetEmailRequested:
+    resetUserPasswordInputSchema.shape.isPasswordResetEmailRequested.unwrap(),
 });
 // The notice's rows, which name everything a reset replaces or removes.
 const RESET_CONSEQUENCES = ["password", "twoFactor", "passkeys", "sessions"] as const;
@@ -38,21 +39,22 @@ export function ResetUserPasswordDialog({
   const emailOption = useUserEmailOption(user.status);
   const [issued, setIssued] = useState<{
     password: string;
-    passwordResetEmail?: "sent" | "failed";
+    passwordResetEmailStatus?: "sent" | "failed";
   }>();
   // Only a reset that sends the email waits on the provider, so only it can turn slow.
   const [isSendingEmail, setIsSendingEmail] = useState(false);
   const isEmailSlow = useIsSendSlow(isSendingEmail);
   const form = useTenonDialogForm({
-    defaultValues: { userId: user.id, newPassword: "", sendPasswordResetEmail: false },
+    defaultValues: { userId: user.id, newPassword: "", isPasswordResetEmailRequested: false },
     validationLogic: revalidateLogic(),
     validators: { onDynamic: resetUserFormSchema },
     onSubmit: async ({ value, formApi, idempotencyKey }) => {
-      const sendPasswordResetEmail = emailOption.canSendEmail && value.sendPasswordResetEmail;
+      const isPasswordResetEmailRequested =
+        emailOption.canSendEmail && value.isPasswordResetEmailRequested;
       try {
-        setIsSendingEmail(sendPasswordResetEmail);
+        setIsSendingEmail(isPasswordResetEmailRequested);
         const output = await runWithCleanupAsync(
-          () => reset.mutateAsync({ ...value, sendPasswordResetEmail }, idempotencyKey),
+          () => reset.mutateAsync({ ...value, isPasswordResetEmailRequested }, idempotencyKey),
           () => setIsSendingEmail(false),
         );
         onAcknowledged?.({
@@ -61,11 +63,14 @@ export function ResetUserPasswordDialog({
             <Trans ns="user" i18nKey="feedback.resetPassword" values={{ name: user.name }} />
           ),
         });
-        setIssued({ password: value.newPassword, passwordResetEmail: output.passwordResetEmail });
+        setIssued({
+          password: value.newPassword,
+          passwordResetEmailStatus: output.passwordResetEmailStatus,
+        });
         return false;
       } catch (error) {
         if (await emailOption.handleError(error)) {
-          formApi.setFieldValue("sendPasswordResetEmail", false);
+          formApi.setFieldValue("isPasswordResetEmailRequested", false);
         }
         throw error;
       }
@@ -83,7 +88,7 @@ export function ResetUserPasswordDialog({
         issued && (
           <CredentialSlip
             password={issued.password}
-            emailOutcome={issued.passwordResetEmail}
+            emailOutcome={issued.passwordResetEmailStatus}
             email={user.email}
           />
         )
@@ -116,7 +121,7 @@ export function ResetUserPasswordDialog({
         )}
       </form.Item>
       {emailOption.canSendEmail && (
-        <form.Checkbox name="sendPasswordResetEmail" label={t("passwordResetEmail.label")}>
+        <form.Checkbox name="isPasswordResetEmailRequested" label={t("passwordResetEmail.label")}>
           {t("passwordResetEmail.help")}
         </form.Checkbox>
       )}

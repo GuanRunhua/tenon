@@ -103,7 +103,7 @@ const OPERATIONS = [
   "listMessages",
   "listTemplates",
   "getTemplate",
-  "getTemplateContent",
+  "getTemplatePreview",
   "sendTestEmail",
 ] as const;
 // Valid input for each procedure, so a refusal can only come from access.
@@ -111,7 +111,7 @@ const INPUTS: Record<(typeof OPERATIONS)[number], unknown> = {
   listMessages: { pagination: "cursor" },
   listTemplates: {},
   getTemplate: { templateKey: "user.welcome" },
-  getTemplateContent: { templateKey: "user.welcome", contentHash: "unknown", locale: "en" },
+  getTemplatePreview: { templateKey: "user.welcome", contentHash: "unknown", locale: "en" },
   sendTestEmail: { recipient: "delivered@example.test", locale: "en" },
 };
 it("admits delivery-log readers to the reads and only super administrators to a test send", async () => {
@@ -255,7 +255,7 @@ it("returns the stored record, its user by current values and its events, withou
       recipient: `${token}@example.test`,
       userId: user.id,
       userName: "Removed recipient",
-      userDeleted: true,
+      isUserDeleted: true,
       templateKey: "auth.password-reset",
       templateContentHash: message.templateContentHash,
       locale: "zh-CN",

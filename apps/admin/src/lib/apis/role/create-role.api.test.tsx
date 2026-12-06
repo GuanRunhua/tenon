@@ -86,7 +86,7 @@ it("acknowledged relationship writes invalidate both private families; resend in
   const writes = mount(cache);
   expect(writes).toHaveLength(11);
   const role = getRoleListQueryOptions({ q: "catalog" });
-  const user = getUserListQueryOptions({ roles: ROLE_ID });
+  const user = getUserListQueryOptions({ roleId: ROLE_ID });
   const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
     Response.json({
       json: requestPath(url).includes("/role/") ? { roleId: ROLE_ID } : { userId: USER_ID },

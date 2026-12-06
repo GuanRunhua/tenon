@@ -475,7 +475,7 @@ export function useCreateAppFrame() {
         subpanelDimensions: !isMobile && projection.panelItems.length > 0,
         subpanelPin: isWide && projection.panelItems.length > 0,
         fixedTop: layout.scrollMode === "layout",
-        tabHeight: !isMobile && layout.tabs,
+        tabHeight: !isMobile && layout.isTabBarVisible,
         footerDimensions: layout.isFooterVisible,
         darkSidebar:
           !isDark && (isMobile || projection.hasSide || isPanelPinned || isPanelFloating),

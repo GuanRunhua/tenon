@@ -4,8 +4,8 @@ import type { QueryClient } from "@tanstack/react-query";
 import { clearAuditLogListCache } from "#/lib/apis/audit-log/get-audit-log-list.api.ts";
 import { clearAuditTargetCache } from "#/lib/apis/audit-log/get-audit-target.api.ts";
 import { clearEmailMessageListCache } from "#/lib/apis/email/get-email-message-list.api.ts";
-import { clearEmailTemplateContentCache } from "#/lib/apis/email/get-email-template-content.api.ts";
 import { clearEmailTemplateListCache } from "#/lib/apis/email/get-email-template-list.api.ts";
+import { clearEmailTemplatePreviewCache } from "#/lib/apis/email/get-email-template-preview.api.ts";
 import { clearEmailTemplateCache } from "#/lib/apis/email/get-email-template.api.ts";
 import { clearRoleListCache } from "#/lib/apis/role/get-role-list.api.ts";
 import { clearUserListCache } from "#/lib/apis/user/get-user-list.api.ts";
@@ -78,7 +78,7 @@ export function clearSessionState(queryClient: QueryClient) {
   clearEmailMessageListCache(queryClient);
   clearEmailTemplateListCache(queryClient);
   clearEmailTemplateCache(queryClient);
-  clearEmailTemplateContentCache(queryClient);
+  clearEmailTemplatePreviewCache(queryClient);
   queryClient.removeQueries({ queryKey: orpcQuery.account.me.queryKey() });
   clearTabsCache();
   applyAccountAppearance(null);

@@ -243,7 +243,7 @@ it("normalizes full name maps and patches without materializing absent translati
   expect(
     createRoleInputSchema.safeParse({ key: "ab", nameEn: "Editor", permissions: [] }).success,
   ).toBe(false);
-  expect(roleSearchConfig.search).toStrictEqual(["key", "name"]);
+  expect(roleSearchConfig.keywordFields).toStrictEqual(["key", "name"]);
   expect(roleSearchConfig.offsetInput.safeParse({ sort: "name" }).success).toBe(false);
 });
 

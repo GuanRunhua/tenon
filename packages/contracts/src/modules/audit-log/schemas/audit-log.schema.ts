@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { listDateTimeSchema } from "#/common/schemas/list-date.schema.ts";
+import { dateTimeSchema } from "#/common/schemas/list-date.schema.ts";
 import { localeSchema } from "#/common/schemas/locale.schema.ts";
 import {
   AUDIT_ACTIONS,
@@ -18,16 +18,15 @@ export const auditDetailsSchema = z.strictObject({
   changes: z.record(z.string(), z.strictObject({ from: z.json(), to: z.json() })).optional(),
   addedUserIds: z.array(z.uuid()).optional(),
   removedUserIds: z.array(z.uuid()).optional(),
-  setupEmailRequested: z.boolean().optional(),
-  welcomeEmailRequested: z.boolean().optional(),
-  passwordResetEmailRequested: z.boolean().optional(),
-  twoFactorCleared: z.boolean().optional(),
+  isWelcomeEmailRequested: z.boolean().optional(),
+  isPasswordResetEmailRequested: z.boolean().optional(),
+  isTwoFactorCleared: z.boolean().optional(),
   email: z.string().optional(),
   key: z.string().optional(),
   revokedSessionCount: z.int().min(0).optional(),
   affectedUserAgent: z.string().nullable().optional(),
   passkeyName: z.string().optional(),
-  passkeysRemoved: z.int().min(0).optional(),
+  removedPasskeyCount: z.int().min(0).optional(),
   recipient: z.string().optional(),
   locale: localeSchema.optional(),
 });
@@ -37,28 +36,28 @@ export const auditTargetSchema = z.discriminatedUnion("type", [
     type: z.literal("user"),
     name: z.string(),
     email: z.string(),
-    deleted: z.boolean(),
+    isDeleted: z.boolean(),
   }),
   z.strictObject({
     type: z.literal("role"),
     key: z.string(),
     name: roleSummarySchema.shape.name,
-    deleted: z.boolean(),
+    isDeleted: z.boolean(),
   }),
 ]);
 // Users and roles named inside details: member IDs by ID and assigned roles by their stable key.
 export const auditReferencesSchema = z.strictObject({
   users: z.array(
-    z.strictObject({ id: z.uuid(), name: z.string(), email: z.string(), deleted: z.boolean() }),
+    z.strictObject({ id: z.uuid(), name: z.string(), email: z.string(), isDeleted: z.boolean() }),
   ),
   roles: z.array(
-    z.strictObject({ key: z.string(), name: roleSummarySchema.shape.name, deleted: z.boolean() }),
+    z.strictObject({ key: z.string(), name: roleSummarySchema.shape.name, isDeleted: z.boolean() }),
   ),
 });
 // `target` is null when no target exists, such as a rejected creation named by `details`.
 export const auditLogSchema = z.strictObject({
   id: z.uuid(),
-  occurredAt: listDateTimeSchema,
+  occurredAt: dateTimeSchema,
   action: auditActionSchema,
   targetType: auditTargetTypeSchema,
   targetId: z.uuid().nullable(),
@@ -68,7 +67,7 @@ export const auditLogSchema = z.strictObject({
   actorId: z.uuid().nullable(),
   actorName: z.string().nullable(),
   actorEmail: z.string().nullable(),
-  actorDeleted: z.boolean(),
+  isActorDeleted: z.boolean(),
   requestId: z.string(),
   ipAddress: z.string().nullable(),
   userAgent: z.string().nullable(),

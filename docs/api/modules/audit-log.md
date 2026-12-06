@@ -25,7 +25,7 @@ Apply these checks to [auditLog.list and auditLog.getTarget](../../../packages/c
 ### Resolution and details
 
 - Anonymous failed sign-ins return null actor ID and actor; no attempted email is stored.
-- Names resolve at read time: actor name, email and deleted state come from the `actor` relation; user/role targets, `addedUserIds` / `removedUserIds` and the role keys of a user's `roles` change resolve through the user and role summary services, one batched query per kind, including soft-deleted rows marked `deleted`. A renamed actor or target shows its current name.
+- Names resolve at read time: actor name, email and deleted state come from the `actor` relation; user/role targets, `addedUserIds` / `removedUserIds` and the role keys of a user's `roles` change resolve through the user and role summary services, one batched query per kind, including soft-deleted rows marked `isDeleted`. A renamed actor or target shows its current name.
 - `target` is null when `targetId` is null, such as a rejected creation named by `details.email` or `details.key`, or when the stored ID no longer resolves; the record still returns.
 - `details.changes` passes through as a generic field → `{ from, to }` map, so historical keys such as pre-JSONB `nameEn` remain readable. Known extras keep their types, including nonnegative `revokedSessionCount` (zero retained) and nullable `affectedUserAgent`; unknown stored extras are dropped from the response and remain in storage.
 - `AUDIT_ACTIONS` and `AUDIT_TARGET_TYPES` are append-only. Reads parse each stored key against them, so removing or renaming a key in place turns every page holding an older record into an internal error; a rename adds the new key and keeps the old one with its labels.

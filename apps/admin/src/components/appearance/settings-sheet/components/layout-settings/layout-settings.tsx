@@ -49,10 +49,10 @@ export function LayoutSettings({ editor, isReloadRequired }: LayoutSettingsProps
   const choices = ["tabStyle", "contentSurface", "scrollMode"] as const;
   const toggles = [
     "isSubpanelPinned",
-    "tabs",
+    "isTabBarVisible",
     "isMiddleClickCloseEnabled",
     "isTabRestorationEnabled",
-    "breadcrumb",
+    "isBreadcrumbVisible",
     "hasBreadcrumbIcons",
     "isHeaderAndTabsFixed",
     "isFooterVisible",
@@ -91,7 +91,7 @@ export function LayoutSettings({ editor, isReloadRequired }: LayoutSettingsProps
       eligible: true,
       actual: frame ? measured?.headerHeight : undefined,
     },
-    { key: "tabMaxWidth", min: 120, max: 320, step: 8, eligible: layout.tabs },
+    { key: "tabMaxWidth", min: 120, max: 320, step: 8, eligible: layout.isTabBarVisible },
     {
       key: "tabHeight",
       min: 28,
@@ -114,7 +114,7 @@ export function LayoutSettings({ editor, isReloadRequired }: LayoutSettingsProps
       return Boolean(frame?.applicability.subpanelPin);
     }
     if (key === "hasBreadcrumbIcons") {
-      return layout.breadcrumb;
+      return layout.isBreadcrumbVisible;
     }
     if (key === "isHeaderAndTabsFixed") {
       return layout.scrollMode === "layout";
@@ -123,12 +123,12 @@ export function LayoutSettings({ editor, isReloadRequired }: LayoutSettingsProps
       return layout.isFooterVisible;
     }
     if (key === "isMiddleClickCloseEnabled" || key === "isTabRestorationEnabled") {
-      return layout.tabs;
+      return layout.isTabBarVisible;
     }
     return true;
   }
   function getChoiceReason(key: (typeof choices)[number]) {
-    if (key === "tabStyle" && !layout.tabs) {
+    if (key === "tabStyle" && !layout.isTabBarVisible) {
       return t("settings.tabsOffNote");
     }
     return undefined;
@@ -138,7 +138,7 @@ export function LayoutSettings({ editor, isReloadRequired }: LayoutSettingsProps
       if (key === "footerMinHeight") {
         return t("settings.footerHiddenNote");
       }
-      if (key === "tabMaxWidth" || (key === "tabHeight" && !layout.tabs)) {
+      if (key === "tabMaxWidth" || (key === "tabHeight" && !layout.isTabBarVisible)) {
         return t("settings.tabsOffNote");
       }
       if (key === "tabHeight" && frame?.isMobile) {
@@ -190,7 +190,7 @@ export function LayoutSettings({ editor, isReloadRequired }: LayoutSettingsProps
     },
     { headerHeight: dimensionReason("headerHeight") },
     {
-      tabs: getToggleReason("tabs"),
+      isTabBarVisible: getToggleReason("isTabBarVisible"),
       tabStyle: getChoiceReason("tabStyle"),
       tabMaxWidth: dimensionReason("tabMaxWidth"),
       tabHeight: dimensionReason("tabHeight"),
@@ -199,7 +199,7 @@ export function LayoutSettings({ editor, isReloadRequired }: LayoutSettingsProps
     },
     {
       contentSurface: getChoiceReason("contentSurface"),
-      breadcrumb: getToggleReason("breadcrumb"),
+      isBreadcrumbVisible: getToggleReason("isBreadcrumbVisible"),
       hasBreadcrumbIcons: getToggleReason("hasBreadcrumbIcons"),
       scrollMode: getChoiceReason("scrollMode"),
       isHeaderAndTabsFixed: getToggleReason("isHeaderAndTabsFixed"),
@@ -221,7 +221,7 @@ export function LayoutSettings({ editor, isReloadRequired }: LayoutSettingsProps
           value,
           label: t(`settings.options.${value}`),
         }))}
-        disabled={isReloadRequired || (key === "tabStyle" && !layout.tabs)}
+        disabled={isReloadRequired || (key === "tabStyle" && !layout.isTabBarVisible)}
         {...reasons[key]}
         onChange={(value) =>
           void editor.update(
@@ -290,7 +290,7 @@ export function LayoutSettings({ editor, isReloadRequired }: LayoutSettingsProps
         {renderNumber("headerHeight")}
       </SettingsSection>
       <SettingsSection title={t("settings.layoutBlocks.tabs")}>
-        {renderToggle("tabs")}
+        {renderToggle("isTabBarVisible")}
         {renderChoice("tabStyle")}
         {renderNumber("tabMaxWidth")}
         {renderNumber("tabHeight")}
@@ -299,7 +299,7 @@ export function LayoutSettings({ editor, isReloadRequired }: LayoutSettingsProps
       </SettingsSection>
       <SettingsSection title={t("settings.layoutBlocks.content")}>
         {renderChoice("contentSurface")}
-        {renderToggle("breadcrumb")}
+        {renderToggle("isBreadcrumbVisible")}
         {renderToggle("hasBreadcrumbIcons")}
         {renderChoice("scrollMode")}
         {renderToggle("isHeaderAndTabsFixed")}

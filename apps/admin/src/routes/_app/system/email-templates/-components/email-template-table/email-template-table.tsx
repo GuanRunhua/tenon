@@ -106,7 +106,7 @@ function CurrentVersion({ template }: { template: EmailTemplate }) {
   return (
     <span className="flex min-w-0 items-center gap-1.5">
       <span className="font-mono">{template.currentContentHash.slice(0, 8)}</span>
-      {!template.currentRegistered && (
+      {!template.isCurrentVersionRegistered && (
         <Badge variant="warning">{t("templatePages.markers.unregistered")}</Badge>
       )}
     </span>

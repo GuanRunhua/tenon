@@ -19,7 +19,7 @@ it("keeps registered keys, numbers and semantic domains unique", () => {
     PAYLOAD_TOO_LARGE: 10,
     ACCOUNT_DISABLED: 11,
     PASSWORD_SETUP_REQUIRED: 11,
-    EMAIL_DELIVERY_FAILED: 11,
+    EMAIL_SEND_FAILED: 11,
     EMAIL_OUTCOME_UNCONFIRMED: 11,
     EMAIL_UNAVAILABLE: 11,
     INVALID_EMAIL_OR_PASSWORD: 12,

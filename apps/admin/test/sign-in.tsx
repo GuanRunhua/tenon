@@ -109,7 +109,7 @@ export async function renderSignIn(
             { status: 401 },
           );
     }
-    if (path === "/api/rpc/account/signInOptions") {
+    if (path === "/api/rpc/account/getSignInOptions") {
       return Response.json({ json: { canResetPassword: false, canUseEmailCode: true } });
     }
     if (path === "/api/auth/sign-in/email") {

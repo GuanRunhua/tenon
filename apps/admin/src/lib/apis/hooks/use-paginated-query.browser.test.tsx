@@ -27,8 +27,8 @@ const DEFINITION = createSearchConfig({
   }),
   fields: {
     title: { valueType: VALUE_TYPES.TEXT, keyword: true, sort: true },
-    priority: { valueType: VALUE_TYPES.NUMBER, search: true, sort: true },
-    status: { valueType: VALUE_TYPES.ENUM, search: true },
+    priority: { valueType: VALUE_TYPES.NUMBER, filter: true, sort: true },
+    status: { valueType: VALUE_TYPES.ENUM, filter: true },
   },
   defaultSort: "title",
   defaultPageSize: 50,

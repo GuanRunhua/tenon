@@ -62,7 +62,7 @@ it("keeps every policy and appends one replay middleware after each leaf's schem
   expect(Object.keys(orpcRouter.auditLog)).toStrictEqual(["list", "getTarget"]);
   expect(Object.keys(orpcRouter.email).sort()).toStrictEqual([
     "getTemplate",
-    "getTemplateContent",
+    "getTemplatePreview",
     "listMessages",
     "listTemplates",
     "sendTestEmail",
@@ -100,9 +100,10 @@ it("keeps every policy and appends one replay middleware after each leaf's schem
     }
   });
   expect(setupPaths.sort()).toStrictEqual(["account.completePasswordSetup", "account.me"]);
-  expect(publicPaths).toStrictEqual(["account.signInOptions"]);
+  expect(publicPaths).toStrictEqual(["account.getSignInOptions"]);
   expect(paths.sort()).toStrictEqual([
     "account.completePasswordSetup",
+    "account.getSignInOptions",
     "account.getTwoFactorStatus",
     "account.listPasskeys",
     "account.listSecurityActivity",
@@ -112,14 +113,13 @@ it("keeps every policy and appends one replay middleware after each leaf's schem
     "account.renamePasskey",
     "account.revokeOtherSessions",
     "account.revokeSession",
-    "account.signInOptions",
     "account.updateLocale",
     "account.updatePreferences",
     "account.updateProfile",
     "auditLog.getTarget",
     "auditLog.list",
     "email.getTemplate",
-    "email.getTemplateContent",
+    "email.getTemplatePreview",
     "email.listMessages",
     "email.listTemplates",
     "email.sendTestEmail",

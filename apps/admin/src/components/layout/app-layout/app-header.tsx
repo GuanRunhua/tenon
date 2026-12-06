@@ -51,15 +51,17 @@ export function AppHeader() {
           </Link>
         </div>
         {!isMobile && projection.hasHeaderMenu && <HeaderNavigation />}
-        {!isMobile && config.layout.breadcrumb && projection.breadcrumbPlacement === "header" && (
-          <div className="flex min-w-0 items-center max-md:hidden">
-            <span
-              aria-hidden="true"
-              className="mr-2.5 h-4.5 w-px shrink-0 bg-border transition-[margin] duration-(--tn-duration-panel) ease-tn-panel in-data-[has-side=true]:in-data-[sidebar-state=expanded]:mr-5.75 motion-reduce:transition-none"
-            />
-            <AppBreadcrumb />
-          </div>
-        )}
+        {!isMobile &&
+          config.layout.isBreadcrumbVisible &&
+          projection.breadcrumbPlacement === "header" && (
+            <div className="flex min-w-0 items-center max-md:hidden">
+              <span
+                aria-hidden="true"
+                className="mr-2.5 h-4.5 w-px shrink-0 bg-border transition-[margin] duration-(--tn-duration-panel) ease-tn-panel in-data-[has-side=true]:in-data-[sidebar-state=expanded]:mr-5.75 motion-reduce:transition-none"
+              />
+              <AppBreadcrumb />
+            </div>
+          )}
         <div
           data-app-utilities=""
           className="ml-auto flex shrink-0 items-center gap-0.5 pointer-coarse:gap-[calc(var(--spacing-tn-touch)-2.25rem)]"

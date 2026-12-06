@@ -6,11 +6,11 @@ import { userTargetSchema } from "./user-target.schema.ts";
 
 export const resetUserPasswordInputSchema = userTargetSchema.extend({
   newPassword: passwordSchema,
-  sendPasswordResetEmail: z.boolean().default(false),
+  isPasswordResetEmailRequested: z.boolean().default(false),
 });
 
 export type ResetUserPasswordInput = z.infer<typeof resetUserPasswordInputSchema>;
 
 export const resetUserPasswordOutputSchema = userTargetSchema.extend({
-  passwordResetEmail: z.enum(["sent", "failed"]).optional(),
+  passwordResetEmailStatus: z.enum(["sent", "failed"]).optional(),
 });

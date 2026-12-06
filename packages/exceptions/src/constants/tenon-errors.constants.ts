@@ -72,11 +72,11 @@ export const TENON_ERRORS = {
     kind: "forbidden",
     message: "Password setup is required.",
   },
-  EMAIL_DELIVERY_FAILED: {
-    code: "EMAIL_DELIVERY_FAILED",
+  EMAIL_SEND_FAILED: {
+    code: "EMAIL_SEND_FAILED",
     codeNumber: 11003,
     kind: "business",
-    message: "Email delivery failed.",
+    message: "Email sending failed.",
     data: z.strictObject({ kind: z.enum(["transient", "rate-limited", "quota", "rejected"]) }),
   },
   EMAIL_OUTCOME_UNCONFIRMED: {

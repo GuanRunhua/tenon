@@ -125,8 +125,8 @@ export const userContract = {
         message: TENON_ERRORS.EMAIL_OUTCOME_UNCONFIRMED.message,
         data: rpcErrorDataSchema,
       },
-      [TENON_ERRORS.EMAIL_DELIVERY_FAILED.code]: {
-        message: TENON_ERRORS.EMAIL_DELIVERY_FAILED.message,
+      [TENON_ERRORS.EMAIL_SEND_FAILED.code]: {
+        message: TENON_ERRORS.EMAIL_SEND_FAILED.message,
         data: rpcErrorDataSchema,
       },
       [TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE.code]: {

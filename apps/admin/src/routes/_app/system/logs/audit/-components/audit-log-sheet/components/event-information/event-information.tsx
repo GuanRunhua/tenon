@@ -11,8 +11,8 @@ type EventInformationProps = { details: AuditDetails };
 export function EventInformation({ details }: EventInformationProps) {
   const { t } = useTranslation(["audit-log"]);
   const items: TenonDescriptionsItem<AuditDetails>[] = [
-    { key: "twoFactorCleared", label: t("extras.twoFactorCleared"), valueType: "boolean" },
-    { key: "passkeysRemoved", label: t("extras.passkeysRemoved"), valueType: "number" },
+    { key: "isTwoFactorCleared", label: t("extras.isTwoFactorCleared"), valueType: "boolean" },
+    { key: "removedPasskeyCount", label: t("extras.removedPasskeyCount"), valueType: "number" },
     { key: "passkeyName", label: t("extras.passkeyName") },
     { key: "revokedSessionCount", label: t("extras.revokedSessionCount"), valueType: "number" },
     {

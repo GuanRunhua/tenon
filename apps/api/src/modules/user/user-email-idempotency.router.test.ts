@@ -93,11 +93,11 @@ it.each([
     const input = {
       userId: target.id.toUpperCase(),
       newPassword: crypto.randomUUID(),
-      sendPasswordResetEmail: true,
+      isPasswordResetEmailRequested: true,
     };
     await expect(client.user.resetPassword(input)).resolves.toStrictEqual({
       userId: target.id,
-      passwordResetEmail: "sent",
+      passwordResetEmailStatus: "sent",
     });
     const message = await runtime.db.query.emailMessages.findFirst({
       columns: { id: true, idempotencyKey: true },
@@ -137,7 +137,7 @@ it.each([
     };
     const expected =
       state === "sent" || state === "failed"
-        ? { status: "fulfilled", value: { userId: target.id, passwordResetEmail: state } }
+        ? { status: "fulfilled", value: { userId: target.id, passwordResetEmailStatus: state } }
         : unconfirmed;
     expect(replay).toStrictEqual([expected]);
     expect(statuses).toStrictEqual([200, httpStatus]);
@@ -257,7 +257,7 @@ it.each([
 
     const replay = await Promise.allSettled([client.user.sendWelcomeEmail(input)]);
     const failed = expect.objectContaining({
-      code: "EMAIL_DELIVERY_FAILED",
+      code: "EMAIL_SEND_FAILED",
       data: expect.objectContaining({
         tenon: expect.objectContaining({ data: { kind: "quota" } }),
       }),
@@ -303,7 +303,7 @@ it.each(["sending", "failed"] as const)(
       const resetInput = {
         userId: target.id,
         newPassword: crypto.randomUUID(),
-        sendPasswordResetEmail: true,
+        isPasswordResetEmailRequested: true,
       };
       const send = async () =>
         procedure === "resetPassword"

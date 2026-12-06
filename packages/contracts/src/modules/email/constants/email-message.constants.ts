@@ -1,4 +1,4 @@
-// Append-only: a stored send record keeps its key after a template is removed.
+// Append-only: a stored delivery log entry keeps its key after a template is removed.
 export const EMAIL_TEMPLATE_KEYS = [
   "auth.password-reset",
   "auth.two-factor-code",

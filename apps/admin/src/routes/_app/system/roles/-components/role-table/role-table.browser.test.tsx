@@ -162,7 +162,7 @@ it.each([false, true])(
     expect(table?.getAttribute("data-density")).toBe("compact");
 
     expect(container.querySelector("strong")).toBeNull();
-    expect(roleSearchConfig.search).toStrictEqual(["key", "name"]);
+    expect(roleSearchConfig.keywordFields).toStrictEqual(["key", "name"]);
     expect(roleSearchConfig.sort).toStrictEqual(["key", "createdAt"]);
     expect(roleSearchConfig.filters).not.toHaveProperty("name");
     await i18n.changeLanguage("zh-CN");

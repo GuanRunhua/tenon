@@ -110,11 +110,11 @@ const userDefinition = createSearchConfig({
     emailVerified: z.boolean(),
   }),
   fields: {
-    name: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true, sort: true },
+    name: { valueType: VALUE_TYPES.TEXT, keyword: true, filter: true, sort: true },
     email: { valueType: VALUE_TYPES.TEXT, keyword: true },
-    image: { valueType: VALUE_TYPES.TEXT, search: true },
-    createdAt: { valueType: VALUE_TYPES.DATE, search: true, sort: true },
-    emailVerified: { valueType: VALUE_TYPES.BOOLEAN, search: true, sort: true },
+    image: { valueType: VALUE_TYPES.TEXT, filter: true },
+    createdAt: { valueType: VALUE_TYPES.DATE, filter: true, sort: true },
+    emailVerified: { valueType: VALUE_TYPES.BOOLEAN, filter: true, sort: true },
     id: { valueType: VALUE_TYPES.TEXT, sort: true },
   },
   defaultSort: "-createdAt",
@@ -158,7 +158,7 @@ function createMappedDeclaration({ column, search, filter }: DeclarationCase) {
     item: declarationItemSchema,
     fields: {
       ...fields,
-      candidate: { valueType: VALUE_TYPES.TEXT, keyword: search, search: filter !== undefined },
+      candidate: { valueType: VALUE_TYPES.TEXT, keyword: search, filter: filter !== undefined },
     },
     defaultSort: "id",
   });
@@ -166,12 +166,12 @@ function createMappedDeclaration({ column, search, filter }: DeclarationCase) {
     [VALUE_TYPES.TEXT]: text,
     [VALUE_TYPES.NUMBER]: createSearchConfig({
       item: z.object({ id: z.uuid(), candidate: z.number() }),
-      fields: { ...fields, candidate: { valueType: VALUE_TYPES.NUMBER, search: true } },
+      fields: { ...fields, candidate: { valueType: VALUE_TYPES.NUMBER, filter: true } },
       defaultSort: "id",
     }),
     [VALUE_TYPES.DATE_TIME]: createSearchConfig({
       item: declarationItemSchema,
-      fields: { ...fields, candidate: { valueType: VALUE_TYPES.DATE_TIME, search: true } },
+      fields: { ...fields, candidate: { valueType: VALUE_TYPES.DATE_TIME, filter: true } },
       defaultSort: "id",
     }),
     [VALUE_TYPES.ENUM]: createSearchConfig({
@@ -179,17 +179,17 @@ function createMappedDeclaration({ column, search, filter }: DeclarationCase) {
         id: z.uuid(),
         candidate: z.enum(filter?.type === VALUE_TYPES.ENUM ? filter.values : ["active"]),
       }),
-      fields: { ...fields, candidate: { valueType: VALUE_TYPES.ENUM, search: true } },
+      fields: { ...fields, candidate: { valueType: VALUE_TYPES.ENUM, filter: true } },
       defaultSort: "id",
     }),
     [VALUE_TYPES.BOOLEAN]: createSearchConfig({
       item: z.object({ id: z.uuid(), candidate: z.boolean() }),
-      fields: { ...fields, candidate: { valueType: VALUE_TYPES.BOOLEAN, search: true } },
+      fields: { ...fields, candidate: { valueType: VALUE_TYPES.BOOLEAN, filter: true } },
       defaultSort: "id",
     }),
     [VALUE_TYPES.REFERENCE]: createSearchConfig({
       item: z.object({ id: z.uuid(), candidate: z.uuid().nullable() }),
-      fields: { ...fields, candidate: { valueType: VALUE_TYPES.REFERENCE, search: true } },
+      fields: { ...fields, candidate: { valueType: VALUE_TYPES.REFERENCE, filter: true } },
       defaultSort: "id",
     }),
   };
@@ -413,7 +413,7 @@ it("rejects a derived condition whose query family differs from the configured f
     item: z.object({ id: z.uuid(), name: z.string(), status: z.enum(["active", "disabled"]) }),
     fields: {
       name: { valueType: VALUE_TYPES.TEXT, sort: true },
-      status: { valueType: VALUE_TYPES.ENUM, search: true },
+      status: { valueType: VALUE_TYPES.ENUM, filter: true },
     },
     defaultSort: "name",
   });
@@ -506,7 +506,7 @@ it.each(userFilterCases)(
 
 const numberDefinition = createSearchConfig({
   item: z.object({ id: z.uuid(), count: z.number() }),
-  fields: { count: { valueType: VALUE_TYPES.MONEY, search: true, sort: true } },
+  fields: { count: { valueType: VALUE_TYPES.MONEY, filter: true, sort: true } },
   defaultSort: "count",
 });
 it("preserves date/money presentation aliases through existing physical SQL query families", () => {
@@ -518,7 +518,7 @@ it("preserves date/money presentation aliases through existing physical SQL quer
     item: declarationItemSchema,
     fields: {
       id: { valueType: VALUE_TYPES.TEXT, sort: true },
-      candidate: { valueType: VALUE_TYPES.DATE, search: true },
+      candidate: { valueType: VALUE_TYPES.DATE, filter: true },
     },
     defaultSort: "id",
   });
@@ -563,7 +563,7 @@ it.each(numberCases)("compiles numeric $operator $value", async ({ operator, val
 const enumDefinition = createSearchConfig({
   item: z.object({ id: z.uuid(), locale: z.enum(["en", "zh-CN"]) }),
   fields: {
-    locale: { valueType: VALUE_TYPES.ENUM, search: true },
+    locale: { valueType: VALUE_TYPES.ENUM, filter: true },
     id: { valueType: VALUE_TYPES.TEXT, sort: true },
   },
   defaultSort: "id",
@@ -650,7 +650,7 @@ it("keeps NULL in negative enum membership", async () => {
   const definition = createSearchConfig({
     item: z.object({ id: z.uuid(), image: z.enum(["Alpha", "Beta", "Gamma"]).nullable() }),
     fields: {
-      image: { valueType: VALUE_TYPES.ENUM, search: true },
+      image: { valueType: VALUE_TYPES.ENUM, filter: true },
       id: { valueType: VALUE_TYPES.TEXT, sort: true },
     },
     defaultSort: "id",
@@ -677,7 +677,7 @@ it("keeps NULL in negative enum membership", async () => {
 const offsetDefinition = createSearchConfig({
   item: z.object({ id: z.uuid(), name: z.string() }),
   fields: {
-    name: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true },
+    name: { valueType: VALUE_TYPES.TEXT, keyword: true, filter: true },
     id: { valueType: VALUE_TYPES.TEXT, sort: true },
   },
   defaultSort: "id",
@@ -1468,8 +1468,8 @@ const auditDefinition = createSearchConfig({
   }),
   fields: {
     occurredAt: { valueType: VALUE_TYPES.DATE_TIME, sort: true },
-    actorId: { valueType: VALUE_TYPES.REFERENCE, search: true },
-    targetId: { valueType: VALUE_TYPES.REFERENCE, search: true },
+    actorId: { valueType: VALUE_TYPES.REFERENCE, filter: true },
+    targetId: { valueType: VALUE_TYPES.REFERENCE, filter: true },
     actorName: { valueType: VALUE_TYPES.TEXT, keyword: true },
     actorEmail: { valueType: VALUE_TYPES.TEXT, keyword: true },
   },
@@ -1715,7 +1715,7 @@ it("rejects a derived expression standing in for a reference filter", () => {
     item: z.object({ id: z.uuid(), actorId: z.uuid() }),
     fields: {
       id: { valueType: VALUE_TYPES.TEXT, sort: true },
-      actorId: { valueType: VALUE_TYPES.REFERENCE, search: true },
+      actorId: { valueType: VALUE_TYPES.REFERENCE, filter: true },
     },
     defaultSort: "id",
   });
@@ -1755,7 +1755,7 @@ it.each(referenceCases)(
 
 const nullableDateDefinition = createSearchConfig({
   item: z.object({ id: z.uuid(), lastSignInAt: z.iso.datetime({ offset: true }).nullable() }),
-  fields: { lastSignInAt: { valueType: VALUE_TYPES.DATE_TIME, search: true, sort: true } },
+  fields: { lastSignInAt: { valueType: VALUE_TYPES.DATE_TIME, filter: true, sort: true } },
   defaultSort: "lastSignInAt",
 });
 const nullableDateList = createListQuery(nullableDateDefinition, users, (table) => ({

@@ -60,7 +60,7 @@ export {
 } from "./common/constants/list-query.constants.ts";
 export { createSearchConfig } from "./common/factories/search-config.factory.ts";
 export { createFilterTreeSchema } from "./common/schemas/filter-tree.schema.ts";
-export { listDateTimeSchema } from "./common/schemas/list-date.schema.ts";
+export { dateTimeSchema } from "./common/schemas/list-date.schema.ts";
 export {
   offsetPaginationSchema,
   cursorPaginationSchema,
@@ -216,13 +216,13 @@ export type {
   EmailTemplateVersionCounts,
 } from "./modules/email/schemas/get-email-template.schema.ts";
 export {
-  getEmailTemplateContentInputSchema,
-  getEmailTemplateContentOutputSchema,
-} from "./modules/email/schemas/get-email-template-content.schema.ts";
+  getEmailTemplatePreviewInputSchema,
+  getEmailTemplatePreviewOutputSchema,
+} from "./modules/email/schemas/get-email-template-preview.schema.ts";
 export type {
-  GetEmailTemplateContentInput,
-  GetEmailTemplateContentOutput,
-} from "./modules/email/schemas/get-email-template-content.schema.ts";
+  GetEmailTemplatePreviewInput,
+  GetEmailTemplatePreviewOutput,
+} from "./modules/email/schemas/get-email-template-preview.schema.ts";
 export {
   sendTestEmailInputSchema,
   sendTestEmailOutputSchema,
@@ -273,8 +273,8 @@ export type {
 } from "./modules/account/schemas/security-activity.schema.ts";
 
 export {
-  twoFactorStatusInputSchema,
-  twoFactorStatusOutputSchema,
+  getTwoFactorStatusInputSchema,
+  getTwoFactorStatusOutputSchema,
 } from "./modules/account/schemas/two-factor-status.schema.ts";
 export type { TwoFactorStatus } from "./modules/account/schemas/two-factor-status.schema.ts";
 

@@ -67,9 +67,9 @@ const CONFIG = createSearchConfig({
     enabled: z.boolean(),
   }),
   fields: {
-    name: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true, sort: true },
-    budget: { valueType: VALUE_TYPES.NUMBER, search: true },
-    enabled: { valueType: VALUE_TYPES.BOOLEAN, search: true },
+    name: { valueType: VALUE_TYPES.TEXT, keyword: true, filter: true, sort: true },
+    budget: { valueType: VALUE_TYPES.NUMBER, filter: true },
+    enabled: { valueType: VALUE_TYPES.BOOLEAN, filter: true },
   },
   defaultSort: "name",
 });

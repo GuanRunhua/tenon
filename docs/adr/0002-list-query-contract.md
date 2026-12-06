@@ -7,7 +7,7 @@ updated: 2026-10-25
 
 # Lists declare fields once and use flat URLs or a Tenon condition tree
 
-Each list uses createSearchConfig to declare its public item schema and each field's valueType, keyword, search and sort capabilities once. The item owns keys/output types and enum choices; defaultSort selects an enabled sort key. Only returned fields can be queried, so conditions cannot expose hidden values. Admin derives URL validation, ordinary controls, RQB metadata and typed native data columns; page-owned options supply presentation. Quick and Normal share ordinary field values, while RQB identities stay at its editor edge. The config contains no selected pagination mode.
+Each list uses createSearchConfig to declare its public item schema and each field's valueType, keyword, filter and sort capabilities once. The item owns keys/output types and enum choices; defaultSort selects an enabled sort key. Only returned fields can be queried, so conditions cannot expose hidden values. Admin derives URL validation, ordinary controls, RQB metadata and typed native data columns; page-owned options supply presentation. Quick and Normal share ordinary field values, while RQB identities stay at its editor edge. The config contains no selected pagination mode.
 
 The [localized-text extension](0003-localized-business-text.md) adds the explicit keyword mode `"localizedText"` for flat string maps with required English. It keeps TEXT presentation and physical alias-aware JSONB mappings; EXISTS/jsonb_each_text tests only values with the existing escaped pattern. Ordinary keyword:true remains text-only. The map mode enables neither field filtering nor sorting and changes no pagination/query-locale ownership.
 

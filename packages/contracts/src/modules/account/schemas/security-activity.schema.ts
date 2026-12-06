@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { listDateTimeSchema } from "#/common/schemas/list-date.schema.ts";
+import { dateTimeSchema } from "#/common/schemas/list-date.schema.ts";
 import { createCursorPageSchema } from "#/common/schemas/page.schema.ts";
 import {
   auditActionSchema,
@@ -11,7 +11,7 @@ import {
 export const listSecurityActivityInputSchema = z.strictObject({ after: z.string().optional() });
 export const securityActivitySchema = z.strictObject({
   id: z.uuid(),
-  occurredAt: listDateTimeSchema,
+  occurredAt: dateTimeSchema,
   action: auditActionSchema,
   outcome: auditOutcomeSchema,
   errorCode: z.string().nullable(),

@@ -18,7 +18,7 @@ export function ContentColumn({ mainRef, children }: ContentColumnProps) {
   const { isMobile, config, contentRef } = useAppFrame();
   const { contentSurface } = config.layout;
   // Same breakpoint as the sidebar drawer, so no width shows neither layout.
-  const hasTabs = !isMobile && config.layout.tabs;
+  const hasTabs = !isMobile && config.layout.isTabBarVisible;
   const isPanel = contentSurface === "panel";
   return (
     <div

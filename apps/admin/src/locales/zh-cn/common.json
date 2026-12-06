@@ -257,7 +257,7 @@
     "passkeyChallengeExpired": "通行密钥请求已过期，请重试。",
     "emailOutcomeUnconfirmed": "邮件可能还没有发出，请稍后再试。",
     "emailUnavailable": "未配置邮件服务。",
-    "emailDelivery": {
+    "emailSend": {
       "transient": "邮件未能发送，请稍后重试。",
       "rate-limited": "发送过于频繁，请稍后重试。",
       "quota": "邮件未发送，发送额度已用完，请联系运维人员恢复发送。",
@@ -608,8 +608,8 @@
     "actualColor": "实际颜色",
     "adjusted": "已调整明度，确保文字清晰可读。",
     "layout": "布局",
-    "tabs": "显示页面标签",
-    "breadcrumb": "显示面包屑",
+    "isTabBarVisible": "显示页面标签",
+    "isBreadcrumbVisible": "显示面包屑",
     "tabStyle": "标签样式",
     "tabMaxWidth": "标签最大宽度",
     "widthValue": "{{width}}px",

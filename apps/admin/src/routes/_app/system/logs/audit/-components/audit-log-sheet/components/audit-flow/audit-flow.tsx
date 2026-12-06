@@ -51,7 +51,7 @@ export function AuditFlow({ log }: AuditFlowProps) {
     targetTitle = (
       <div className={cn(NAME_LINE, isFailure && "font-normal")}>
         <span className="min-w-0 wrap-break-word">{name}</span>
-        {target.deleted && <DeletedMarker />}
+        {target.isDeleted && <DeletedMarker />}
       </div>
     );
     targetDetail = (
@@ -105,7 +105,7 @@ export function AuditFlow({ log }: AuditFlowProps) {
               <span className="min-w-0 wrap-break-word">
                 {log.actorName ?? t("labels.notSignedIn")}
               </span>
-              {log.actorDeleted && <DeletedMarker />}
+              {log.isActorDeleted && <DeletedMarker />}
             </div>
           ),
           content: log.actorEmail ?? undefined,

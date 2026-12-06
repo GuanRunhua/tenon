@@ -94,7 +94,7 @@ it.each(["roles", "email"] as const)(
     const request = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
       const path = requestPath(url);
       calls.push(path);
-      if (path.endsWith("signInOptions")) {
+      if (path.endsWith("getSignInOptions")) {
         return Response.json({ json: { canResetPassword: true, canUseEmailCode: true } });
       }
       if (path.endsWith("role/list")) {

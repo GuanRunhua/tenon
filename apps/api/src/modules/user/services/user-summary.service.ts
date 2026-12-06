@@ -21,7 +21,7 @@ export async function loadUserSummaries(db: DbExecutor, userIds: readonly string
   return new Map(
     rows.map((row) => [
       row.id,
-      { id: row.id, name: row.name, email: row.email, deleted: row.deletedAt !== null },
+      { id: row.id, name: row.name, email: row.email, isDeleted: row.deletedAt !== null },
     ]),
   );
 }

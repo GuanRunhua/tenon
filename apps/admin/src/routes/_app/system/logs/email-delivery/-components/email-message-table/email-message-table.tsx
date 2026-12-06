@@ -63,7 +63,7 @@ export function EmailMessageTable({ table, actions, onOpen }: EmailMessageTableP
                   <span className="truncate" title={row.original.userName}>
                     {row.original.userName}
                   </span>
-                  {row.original.userDeleted && <DeletedMarker />}
+                  {row.original.isUserDeleted && <DeletedMarker />}
                 </span>
               ),
           },

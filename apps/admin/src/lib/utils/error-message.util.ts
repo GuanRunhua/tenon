@@ -19,7 +19,7 @@ const ERROR_KEYS = {
   [TENON_ERRORS.IDEMPOTENCY_KEY_REUSED.code]: "common:errors.generic",
   [TENON_ERRORS.EDIT_CONFLICT.code]: "common:errors.editConflict",
   [TENON_ERRORS.PAYLOAD_TOO_LARGE.code]: "common:errors.generic",
-  [TENON_ERRORS.EMAIL_DELIVERY_FAILED.code]: "common:errors.generic",
+  [TENON_ERRORS.EMAIL_SEND_FAILED.code]: "common:errors.generic",
   [TENON_ERRORS.EMAIL_OUTCOME_UNCONFIRMED.code]: "common:errors.emailOutcomeUnconfirmed",
   [TENON_ERRORS.EMAIL_UNAVAILABLE.code]: "common:errors.emailUnavailable",
   [TENON_ERRORS.ACCOUNT_DISABLED.code]: "common:errors.accountDisabled",
@@ -61,11 +61,11 @@ const ERROR_KEYS = {
   [TENON_ERRORS.ROLE_STATE_CONFLICT.code]: "common:errors.roleStateConflict",
 } as const satisfies Record<TenonErrorCode, string>;
 
-const EMAIL_DELIVERY_KEYS = {
-  transient: "common:errors.emailDelivery.transient",
-  "rate-limited": "common:errors.emailDelivery.rate-limited",
-  quota: "common:errors.emailDelivery.quota",
-  rejected: "common:errors.emailDelivery.rejected",
+const EMAIL_SEND_KEYS = {
+  transient: "common:errors.emailSend.transient",
+  "rate-limited": "common:errors.emailSend.rate-limited",
+  quota: "common:errors.emailSend.quota",
+  rejected: "common:errors.emailSend.rejected",
 } as const;
 
 const FIELD_KEYS = {
@@ -98,10 +98,10 @@ type TranslateField = (
 // Keep structured errors in state and translate during rendering so language switches update existing feedback.
 export function getErrorMessageKey(error: unknown, intent: "read" | "write" = "read") {
   if (error instanceof TenonRemoteException) {
-    if (error.code === TENON_ERRORS.EMAIL_DELIVERY_FAILED.code) {
-      const data = TENON_ERRORS.EMAIL_DELIVERY_FAILED.data.safeParse(error.data);
+    if (error.code === TENON_ERRORS.EMAIL_SEND_FAILED.code) {
+      const data = TENON_ERRORS.EMAIL_SEND_FAILED.data.safeParse(error.data);
       if (data.success) {
-        return EMAIL_DELIVERY_KEYS[data.data.kind];
+        return EMAIL_SEND_KEYS[data.data.kind];
       }
     }
     return ERROR_KEYS[error.code];

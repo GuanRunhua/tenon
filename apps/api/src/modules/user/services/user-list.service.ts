@@ -57,12 +57,12 @@ function projectUser(row: Pick<typeof users.$inferSelect, keyof typeof USER_COLU
 // Every count, retry, row and existence query shares the same module-owned scope and expression.
 export async function listUsers(db: DbExecutor, input: ListUsersInput) {
   const isDeletedIncluded =
-    input.roles === undefined && selectsFilterValue(input.filter, "status", USER_STATUS.DELETED);
+    input.roleId === undefined && selectsFilterValue(input.filter, "status", USER_STATUS.DELETED);
   // Members always exclude deleted users, even when an explicit status condition selects them.
   function getUserScope(table: typeof users) {
     return and(
       isDeletedIncluded ? undefined : isNull(table.deletedAt),
-      getUserRoleScope(table, input.roles),
+      getUserRoleScope(table, input.roleId),
     );
   }
   if (input.pagination === "cursor") {

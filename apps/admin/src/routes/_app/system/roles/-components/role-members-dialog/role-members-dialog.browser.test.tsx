@@ -138,7 +138,7 @@ it("reads members twenty at a time, retains disabled status and corrects a remov
   });
   void NiceModal.show(RoleMembersDialog, { role: { ...ROLE, permissions: [] } });
   await expect.poll(() => document.body.textContent).toContain("Disabled member");
-  expect(inputs[0]).toMatchObject({ roles: ROLE.id, pageSize: 20, page: 1 });
+  expect(inputs[0]).toMatchObject({ roleId: ROLE.id, pageSize: 20, page: 1 });
   expect(document.body.textContent).toContain("Disabled");
   // The dialog is a search list, not a form: its search and buttons keep the native 32px, settled
   // once the dialog's opening animation ends.

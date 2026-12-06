@@ -449,7 +449,7 @@ test("user and role management in the real workerd bundle share credentials, ses
     type: "user",
     name: "Worker-created member",
     email,
-    deleted: false,
+    isDeleted: false,
   });
 });
 

@@ -51,13 +51,13 @@ For the first send after commit, the request key and actor/procedure reach the e
 
 | Stored email outcome | Welcome replay | Reset replay when email was requested |
 | --- | --- | --- |
-| `sent`, or any record with a delivery event | Success ACK | `{ userId, passwordResetEmail: "sent" }` |
-| `failed` without a delivery event | `EMAIL_DELIVERY_FAILED` with stored failure kind | `{ userId, passwordResetEmail: "failed" }` |
+| `sent`, or any record with a delivery event | Success ACK | `{ userId, passwordResetEmailStatus: "sent" }` |
+| `failed` without a delivery event | `EMAIL_SEND_FAILED` with stored failure kind | `{ userId, passwordResetEmailStatus: "failed" }` |
 | `sending` without a delivery event, or absent | `EMAIL_OUTCOME_UNCONFIRMED` (409) | `EMAIL_OUTCOME_UNCONFIRMED` (409) |
 
 A [delivery event](../../CONTEXT.md) stored from the provider's webhook proves the provider accepted the message, so a `sending` or `failed` record that has one replays as `sent` (D-742, D-750). `findEmailMessageOutcome` reads the events in the same query; webhooks never change the stored status.
 
-A reset without email requested replays `{ userId }` without reading email records. A missing row or `sending` is unconfirmed, not proof of active work: sending can succeed while outcome recording fails. The nullable `email_messages.failure_kind` is checked once when welcome replay constructs error data with `TENON_ERRORS.EMAIL_DELIVERY_FAILED.data.parse({ kind })`. Its writer supplies a kind for `failed`; an invalid stored pairing raises an internal error rather than being cast or reported as unconfirmed. This accepted implementation ruling changes no table schema.
+A reset without email requested replays `{ userId }` without reading email records. A missing row or `sending` is unconfirmed, not proof of active work: sending can succeed while outcome recording fails. The nullable `email_messages.failure_kind` is checked once when welcome replay constructs error data with `TENON_ERRORS.EMAIL_SEND_FAILED.data.parse({ kind })`. Its writer supplies a kind for `failed`; an invalid stored pairing raises an internal error rather than being cast or reported as unconfirmed. This accepted implementation ruling changes no table schema.
 
 ## Admin action holders
 

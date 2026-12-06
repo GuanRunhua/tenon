@@ -517,7 +517,7 @@ it("rejects unconfirmed email setup, stale verification, trusted devices, and ab
     (await runtime.db.query.users.findFirst({ where: { id: owner.userId } }))?.twoFactorEnabled,
   ).toBe(false);
   await expect(
-    createRpcClient(withoutEmail.request).account.signInOptions(),
+    createRpcClient(withoutEmail.request).account.getSignInOptions(),
   ).resolves.toStrictEqual({ canResetPassword: false, canUseEmailCode: false });
 });
 
@@ -628,8 +628,8 @@ it("clears factors, sessions and pending challenge codes atomically during admin
   });
   expect(event?.details).toStrictEqual({
     changes: { passwordSetupRequired: { from: false, to: true } },
-    twoFactorCleared: true,
-    passkeysRemoved: 1,
+    isTwoFactorCleared: true,
+    removedPasskeyCount: 1,
   });
   expect(
     await runtime.db.query.passkeys.findMany({ where: { userId: owner.userId } }),

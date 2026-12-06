@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { editVersionSchema } from "#/common/schemas/edit-version.schema.ts";
-import { listDateTimeSchema } from "#/common/schemas/list-date.schema.ts";
+import { dateTimeSchema } from "#/common/schemas/list-date.schema.ts";
 import {
   localizedTextSchema,
   localizedTextPatchSchema,
@@ -60,7 +60,7 @@ export const roleSchema = roleSummarySchema.extend({
   status: roleStatusSchema,
   permissions: z.array(z.enum(PERMISSIONS)),
   memberCount: z.int().nonnegative(),
-  createdAt: listDateTimeSchema,
+  createdAt: dateTimeSchema,
   version: editVersionSchema,
 });
 export type Role = z.infer<typeof roleSchema>;

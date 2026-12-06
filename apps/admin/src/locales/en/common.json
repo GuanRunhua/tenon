@@ -257,7 +257,7 @@
     "passkeyChallengeExpired": "The passkey request has expired. Try again.",
     "emailOutcomeUnconfirmed": "The email may not have been sent yet. Try again in a moment.",
     "emailUnavailable": "Email delivery is not configured.",
-    "emailDelivery": {
+    "emailSend": {
       "transient": "The email could not be sent; try again later.",
       "rate-limited": "Too many emails are being sent; try again later.",
       "quota": "Email was not sent because the sending quota is used up; ask an operator to restore sending.",
@@ -608,8 +608,8 @@
     "actualColor": "Rendered colours",
     "adjusted": "Lightness is adjusted to keep text readable.",
     "layout": "Layout",
-    "tabs": "Show page tabs",
-    "breadcrumb": "Show breadcrumb",
+    "isTabBarVisible": "Show page tabs",
+    "isBreadcrumbVisible": "Show breadcrumb",
     "tabStyle": "Tab style",
     "tabMaxWidth": "Maximum tab width",
     "widthValue": "{{width}}px",

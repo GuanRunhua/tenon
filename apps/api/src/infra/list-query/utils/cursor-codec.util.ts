@@ -2,7 +2,7 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
 import type { ListSortField } from "#/infra/list-query/types/list-columns.types.ts";
-import { listDateTimeSchema } from "@tenon/contracts";
+import { dateTimeSchema } from "@tenon/contracts";
 import { TENON_ERRORS, TenonValidationException } from "@tenon/exceptions";
 
 // Only timezone-aware timestamps share the list's ISO instant and exact UTC cursor semantics.
@@ -19,8 +19,8 @@ function createCursorValueSchema(mapping: ListSortField): z.ZodType<string | num
   const column = "sortNulls" in mapping ? mapping.column : mapping;
   if (isTimestampColumn(column)) {
     return "sortNulls" in mapping
-      ? z.union([listDateTimeSchema, z.literal("-infinity")])
-      : listDateTimeSchema;
+      ? z.union([dateTimeSchema, z.literal("-infinity")])
+      : dateTimeSchema;
   }
   if ("sortNulls" in mapping) {
     throw new Error(`Lowest-null cursor sort requires a timezone timestamp: ${column.name}`);

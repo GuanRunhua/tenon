@@ -8,7 +8,7 @@ import { setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { routeTree } from "#/route-tree.gen.ts";
 import { getRouter } from "#/router.tsx";
-import type { GetEmailTemplateContentInput, GetEmailTemplateOutput } from "@tenon/contracts";
+import type { GetEmailTemplatePreviewInput, GetEmailTemplateOutput } from "@tenon/contracts";
 import { preferencesSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
@@ -86,7 +86,7 @@ afterEach(async () => {
 });
 
 // A version's email: the current one is taller than the older one, so switching shrinks the frame.
-function createContent({ contentHash, locale }: GetEmailTemplateContentInput) {
+function createContent({ contentHash, locale }: GetEmailTemplatePreviewInput) {
   const height = contentHash === CURRENT ? 600 : 200;
   const subject = `${locale === "en" ? "Welcome" : "欢迎"} ${contentHash.slice(0, 8)}`;
   if (contentHash === WRAPPING) {
@@ -106,14 +106,14 @@ function createContent({ contentHash, locale }: GetEmailTemplateContentInput) {
 // The actual template route inside the signed-in layout, its RPC answered here.
 async function renderTemplate(href: string, heading: string, template: unknown = TEMPLATE) {
   await page.viewport(1280, 900);
-  const contentRequests: GetEmailTemplateContentInput[] = [];
+  const contentRequests: GetEmailTemplatePreviewInput[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url, options) => {
     const path = new URL(url instanceof Request ? url.url : url, "http://localhost").pathname;
     const input = JSON.parse(typeof options?.body === "string" ? options.body : "null").json;
     if (path === "/api/rpc/email/getTemplate") {
       return template instanceof Response ? template : Response.json({ json: template });
     }
-    if (path === "/api/rpc/email/getTemplateContent") {
+    if (path === "/api/rpc/email/getTemplatePreview") {
       contentRequests.push(input);
       return Response.json({ json: createContent(input) });
     }

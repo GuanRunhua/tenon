@@ -32,10 +32,10 @@ const CONFIG = createSearchConfig({
     state: z.enum(["ready"]),
   }),
   fields: {
-    "customer.name": { valueType: VALUE_TYPES.TEXT, search: true, sort: true },
-    "count[0]": { valueType: VALUE_TYPES.NUMBER, search: true },
-    flag: { valueType: VALUE_TYPES.BOOLEAN, search: true },
-    state: { valueType: VALUE_TYPES.ENUM, search: true },
+    "customer.name": { valueType: VALUE_TYPES.TEXT, filter: true, sort: true },
+    "count[0]": { valueType: VALUE_TYPES.NUMBER, filter: true },
+    flag: { valueType: VALUE_TYPES.BOOLEAN, filter: true },
+    state: { valueType: VALUE_TYPES.ENUM, filter: true },
   },
   defaultSort: "customer.name",
 });
@@ -231,10 +231,10 @@ const REFERENCE_CONFIG = createSearchConfig({
     actor: z.uuid().nullable(),
   }),
   fields: {
-    text: { valueType: VALUE_TYPES.TEXT, search: true, sort: true },
-    count: { valueType: VALUE_TYPES.NUMBER, search: true },
-    flag: { valueType: VALUE_TYPES.BOOLEAN, search: true },
-    actor: { valueType: VALUE_TYPES.REFERENCE, search: true },
+    text: { valueType: VALUE_TYPES.TEXT, filter: true, sort: true },
+    count: { valueType: VALUE_TYPES.NUMBER, filter: true },
+    flag: { valueType: VALUE_TYPES.BOOLEAN, filter: true },
+    actor: { valueType: VALUE_TYPES.REFERENCE, filter: true },
   },
   defaultSort: "text",
 });

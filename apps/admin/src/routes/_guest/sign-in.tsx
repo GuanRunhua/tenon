@@ -73,7 +73,7 @@ function SignInPage() {
   const demoPassword = readDemoValue(import.meta.env.VITE_DEMO_SIGN_IN_PASSWORD);
   const { redirect: returnTo, reason } = Route.useSearch();
   const openNextPage = useOpenNextPage();
-  const signInOptions = useGetSignInOptions();
+  const capability = useGetSignInOptions();
   const isMounted = useRef(false);
   useEffect(() => {
     isMounted.current = true;
@@ -273,7 +273,7 @@ function SignInPage() {
                   placeholder={demoPassword}
                   labelAction={
                     <div className="flex min-h-5 items-center text-sm pointer-coarse:min-h-11">
-                      {signInOptions.data?.canResetPassword && (
+                      {capability.data?.canResetPassword && (
                         <Link
                           to="/forgot-password"
                           className="inline-flex items-center font-medium text-tn-brand-solid underline-offset-4 hover:underline pointer-coarse:min-h-11"
@@ -285,20 +285,20 @@ function SignInPage() {
                   }
                   slotProps={{ control: { enterKeyHint: "go" } }}
                 />
-                {signInOptions.data && !signInOptions.data.canResetPassword && (
+                {capability.data && !capability.data.canResetPassword && (
                   <p className="text-sm text-muted-foreground">
                     {t("signIn.contactAdministrator")}
                   </p>
                 )}
-                {signInOptions.isError && getErrorMessage(signInOptions.error, t) && (
+                {capability.isError && getErrorMessage(capability.error, t) && (
                   <ReadErrorAlert
-                    error={signInOptions.error}
+                    error={capability.error}
                     message={
-                      signInOptions.data
+                      capability.data
                         ? t("common:errors.backgroundRefresh")
-                        : getErrorMessage(signInOptions.error, t)
+                        : getErrorMessage(capability.error, t)
                     }
-                    onRetry={() => void signInOptions.refetch()}
+                    onRetry={() => void capability.refetch()}
                   />
                 )}
                 <form.Submit disabled={isLocked} className="w-full">

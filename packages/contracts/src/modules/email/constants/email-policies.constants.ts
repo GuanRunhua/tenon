@@ -6,6 +6,6 @@ export const EMAIL_POLICIES = {
   listMessages: { authorization: PERMISSION.EMAIL.READ },
   listTemplates: { authorization: PERMISSION.EMAIL.READ },
   getTemplate: { authorization: PERMISSION.EMAIL.READ },
-  getTemplateContent: { authorization: PERMISSION.EMAIL.READ },
+  getTemplatePreview: { authorization: PERMISSION.EMAIL.READ },
   sendTestEmail: { authorization: AUTHORIZATION.SUPER_ADMIN },
 } as const satisfies Record<string, AccessPolicy>;

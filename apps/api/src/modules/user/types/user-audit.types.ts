@@ -19,10 +19,10 @@ export type UserAuditedOperationResult<Result> = AuditedOperationResult<
   Result,
   UserAuditChanges,
   {
-    welcomeEmailRequested?: boolean;
-    passwordResetEmailRequested?: boolean;
-    twoFactorCleared?: boolean;
-    passkeysRemoved?: number;
+    isWelcomeEmailRequested?: boolean;
+    isPasswordResetEmailRequested?: boolean;
+    isTwoFactorCleared?: boolean;
+    removedPasskeyCount?: number;
     revokedSessionCount?: number;
     undoneAuditId?: string;
   }

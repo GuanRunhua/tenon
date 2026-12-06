@@ -6,7 +6,7 @@ import { TenonAlert } from "#/components/tenon/tenon-alert/tenon-alert.tsx";
 import { Skeleton } from "#/components/ui/skeleton.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "#/components/ui/tabs.tsx";
 import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
-import { useGetEmailTemplateContent } from "#/lib/apis/email/get-email-template-content.api.ts";
+import { useGetEmailTemplatePreview } from "#/lib/apis/email/get-email-template-preview.api.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { EMAIL_LOCALE_LABELS } from "#/routes/_app/system/-constants/email-options.constants.ts";
 import { localeSchema } from "@tenon/contracts";
@@ -31,7 +31,7 @@ export function EmailContentPreview({
   const headingId = useId();
   const [locale, setLocale] = useState(() => localeSchema.parse(i18n.language));
   const [format, setFormat] = useState("preview");
-  const content = useGetEmailTemplateContent({ templateKey, contentHash, locale });
+  const content = useGetEmailTemplatePreview({ templateKey, contentHash, locale });
   const pausedMessage = usePausedReadMessage(content.isPaused);
   const isOlder = currentContentHash !== null && contentHash !== currentContentHash;
   return (

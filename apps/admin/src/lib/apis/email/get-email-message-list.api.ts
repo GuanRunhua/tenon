@@ -28,7 +28,7 @@ export function getEmailMessageListQueryOptions(input: Input) {
   };
 }
 
-// Send records name recipients, so they are removed at the account's authentication boundary.
+// Delivery log entries name recipients, so they are removed at the account's authentication boundary.
 export function clearEmailMessageListCache(queryClient: QueryClient) {
   queryClient.removeQueries({ queryKey: orpcQuery.email.listMessages.key() });
 }

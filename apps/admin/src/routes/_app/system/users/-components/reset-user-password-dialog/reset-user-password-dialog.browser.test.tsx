@@ -94,7 +94,7 @@ const passwordInput = page.getByLabelText("Initial password", { exact: true });
 
 it("saves, acknowledges the real write and hands over the credentials", async () => {
   const { request } = await renderPage(() =>
-    Response.json({ json: { userId: USER.id, passwordResetEmail: "sent" } }),
+    Response.json({ json: { userId: USER.id, passwordResetEmailStatus: "sent" } }),
   );
   const acknowledged = vi.fn<(value: TableAcknowledgement) => void>();
   const opening = openResetDialog({ user: USER, onAcknowledged: acknowledged });
@@ -136,7 +136,7 @@ it("saves, acknowledges the real write and hands over the credentials", async ()
   expect(JSON.parse(body).json).toStrictEqual({
     userId: USER.id,
     newPassword: password,
-    sendPasswordResetEmail: true,
+    isPasswordResetEmailRequested: true,
   });
   expect(page.getByRole("textbox").query()).toBeNull();
   expect(passwordInput.query()).toBeNull();
@@ -315,7 +315,8 @@ it("drops the email option when email delivery is unavailable and resets without
     .filter(([url]) => url === RESET_PATH)
     .map(([, init]) => {
       const body = init?.body;
-      return JSON.parse(typeof body === "string" ? body : "null").json.sendPasswordResetEmail;
+      return JSON.parse(typeof body === "string" ? body : "null").json
+        .isPasswordResetEmailRequested;
     });
   expect(emailRequests).toStrictEqual([true, false]);
 });
@@ -332,7 +333,7 @@ it("keeps the reset credential and reports a failed requested email in both lang
   await userEvent.click(button("Reset sign-in methods"));
   await expect.element(button("Reset sign-in methods")).toHaveAttribute("aria-busy", "true");
   expect(acknowledged).not.toHaveBeenCalled();
-  answer.resolve(Response.json({ json: { userId: USER.id, passwordResetEmail: "failed" } }));
+  answer.resolve(Response.json({ json: { userId: USER.id, passwordResetEmailStatus: "failed" } }));
   await expect
     .element(page.getByRole("heading", { level: 2 }))
     .toMatchTextContent("Sign-in methods reset");

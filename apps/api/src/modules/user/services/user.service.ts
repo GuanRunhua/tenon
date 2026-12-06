@@ -363,16 +363,16 @@ export async function resetUserPassword(
         >
       > => {
         const target = await lockUser(tx, input.userId, request.actorId, "resetPassword");
-        const requestedSender = input.sendPasswordResetEmail ? sendEmail : undefined;
+        const requestedSender = input.isPasswordResetEmailRequested ? sendEmail : undefined;
         if (
-          input.sendPasswordResetEmail &&
+          input.isPasswordResetEmailRequested &&
           (requestedSender === undefined || target.disabledAt !== null)
         ) {
           throw new TenonConflictException(TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE);
         }
         await setInitialPassword(tx, target.id, passwordHash);
         await clearTwoFactorCredentials(tx, target.id);
-        const passkeysRemoved = await removeUserPasskeys(tx, target.id);
+        const removedPasskeyCount = await removeUserPasskeys(tx, target.id);
         await revokeAccountAccess(tx, target.id);
         return {
           ack: null,
@@ -393,9 +393,9 @@ export async function resetUserPassword(
                   },
           },
           details: {
-            twoFactorCleared: target.twoFactorEnabled,
-            passkeysRemoved,
-            ...(input.sendPasswordResetEmail && { passwordResetEmailRequested: true }),
+            isTwoFactorCleared: target.twoFactorEnabled,
+            removedPasskeyCount,
+            ...(input.isPasswordResetEmailRequested && { isPasswordResetEmailRequested: true }),
           },
           changes: target.isPasswordSetupRequired
             ? {}
@@ -416,14 +416,15 @@ export async function resetUserPassword(
       }),
       emailOptions,
     );
-    const passwordResetEmail: "sent" | "failed" = outcome.status === "failed" ? "failed" : "sent";
-    return { userId: completed.userId, passwordResetEmail };
+    const passwordResetEmailStatus: "sent" | "failed" =
+      outcome.status === "failed" ? "failed" : "sent";
+    return { userId: completed.userId, passwordResetEmailStatus };
   } catch (error) {
     if (!(error instanceof IdempotentReplay)) {
       throw error;
     }
     const userId = input.userId.toLowerCase();
-    if (!input.sendPasswordResetEmail) {
+    if (!input.isPasswordResetEmailRequested) {
       return { userId };
     }
     const idempotencyKey = await createEmailIdempotencyKey(
@@ -432,7 +433,7 @@ export async function resetUserPassword(
     );
     const outcome = await findEmailMessageOutcome(db, idempotencyKey);
     if (outcome?.status === "sent" || outcome?.status === "failed") {
-      return { userId, passwordResetEmail: outcome.status };
+      return { userId, passwordResetEmailStatus: outcome.status };
     }
     throw new TenonConflictException(TENON_ERRORS.EMAIL_OUTCOME_UNCONFIRMED);
   }
@@ -518,7 +519,7 @@ export async function sendUserWelcomeEmail(
             }),
           },
           changes: {},
-          details: { welcomeEmailRequested: true },
+          details: { isWelcomeEmailRequested: true },
         };
       },
     );
@@ -533,7 +534,7 @@ export async function sendUserWelcomeEmail(
       emailOptions,
     );
     if (outcome.status === "failed") {
-      throw new TenonBusinessException(TENON_ERRORS.EMAIL_DELIVERY_FAILED, {
+      throw new TenonBusinessException(TENON_ERRORS.EMAIL_SEND_FAILED, {
         data: { kind: outcome.kind },
       });
     }
@@ -553,8 +554,8 @@ export async function sendUserWelcomeEmail(
     }
     if (outcome?.status === "failed") {
       // Stored failure metadata enters the validated public error envelope here.
-      throw new TenonBusinessException(TENON_ERRORS.EMAIL_DELIVERY_FAILED, {
-        data: TENON_ERRORS.EMAIL_DELIVERY_FAILED.data.parse({ kind: outcome.failureKind }),
+      throw new TenonBusinessException(TENON_ERRORS.EMAIL_SEND_FAILED, {
+        data: TENON_ERRORS.EMAIL_SEND_FAILED.data.parse({ kind: outcome.failureKind }),
       });
     }
     throw new TenonConflictException(TENON_ERRORS.EMAIL_OUTCOME_UNCONFIRMED);

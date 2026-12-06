@@ -64,9 +64,9 @@ it("says the email service is slow while the send has waited 9 seconds, until it
       {
         json: {
           defined: true,
-          code: "EMAIL_DELIVERY_FAILED",
-          message: TENON_ERRORS.EMAIL_DELIVERY_FAILED.message,
-          data: { tenon: { ...TENON_ERRORS.EMAIL_DELIVERY_FAILED, data: { kind: "transient" } } },
+          code: "EMAIL_SEND_FAILED",
+          message: TENON_ERRORS.EMAIL_SEND_FAILED.message,
+          data: { tenon: { ...TENON_ERRORS.EMAIL_SEND_FAILED, data: { kind: "transient" } } },
         },
       },
       { status: 502 },
@@ -74,7 +74,7 @@ it("says the email service is slow while the send has waited 9 seconds, until it
   );
   await expect
     .element(page.getByRole("alertdialog"))
-    .toMatchTextContent(i18n.t("common:errors.emailDelivery.transient"));
+    .toMatchTextContent(i18n.t("common:errors.emailSend.transient"));
   expect(slow.query()).toBeNull();
 });
 
@@ -87,9 +87,9 @@ it.each(["transient", "rate-limited", "quota", "rejected"] as const)(
         {
           json: {
             defined: true,
-            code: "EMAIL_DELIVERY_FAILED",
+            code: "EMAIL_SEND_FAILED",
             message: "Provider diagnostics must not be shown",
-            data: { tenon: { ...TENON_ERRORS.EMAIL_DELIVERY_FAILED, data: { kind } } },
+            data: { tenon: { ...TENON_ERRORS.EMAIL_SEND_FAILED, data: { kind } } },
           },
         },
         { status: 502 },
@@ -102,14 +102,14 @@ it.each(["transient", "rate-limited", "quota", "rejected"] as const)(
     await userEvent.click(action);
     await expect
       .element(page.getByRole("alertdialog"))
-      .toMatchTextContent(i18n.t(`common:errors.emailDelivery.${kind}`));
+      .toMatchTextContent(i18n.t(`common:errors.emailSend.${kind}`));
     expect(acknowledged).not.toHaveBeenCalled();
     expect(document.body.textContent).not.toContain("Provider diagnostics must not be shown");
     await expect.element(action).toHaveAttribute("aria-busy", "false");
     await i18n.changeLanguage("zh-CN");
     await expect
       .element(page.getByRole("alertdialog"))
-      .toMatchTextContent(i18n.t(`common:errors.emailDelivery.${kind}`));
+      .toMatchTextContent(i18n.t(`common:errors.emailSend.${kind}`));
     expect(acknowledged).not.toHaveBeenCalled();
   },
 );

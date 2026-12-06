@@ -42,9 +42,9 @@ const ROLE: AuditHistoryTarget = {
   key: "editor",
 };
 const ROLES = [
-  { key: "editor", name: { en: "Editor", "zh-CN": "编辑" }, deleted: false },
-  { key: "auditor", name: { en: "Auditor", "zh-CN": "审计员" }, deleted: false },
-  { key: "viewer", name: { en: "Viewer", "zh-CN": "查看者" }, deleted: false },
+  { key: "editor", name: { en: "Editor", "zh-CN": "编辑" }, isDeleted: false },
+  { key: "auditor", name: { en: "Auditor", "zh-CN": "审计员" }, isDeleted: false },
+  { key: "viewer", name: { en: "Viewer", "zh-CN": "查看者" }, isDeleted: false },
 ];
 const BASE: AuditLog = {
   id: "019a17e4-3c4b-7000-8000-000000000c00",
@@ -52,13 +52,13 @@ const BASE: AuditLog = {
   action: "user.update",
   targetType: "user",
   targetId: ZHANG,
-  target: { type: "user", name: "Zhang San", email: "zhang@example.test", deleted: false },
+  target: { type: "user", name: "Zhang San", email: "zhang@example.test", isDeleted: false },
   outcome: "success",
   errorCode: null,
   actorId: ZHAO,
   actorName: "Li Si",
   actorEmail: "li@example.test",
-  actorDeleted: false,
+  isActorDeleted: false,
   requestId: "request",
   ipAddress: null,
   userAgent: null,
@@ -69,7 +69,7 @@ const EDITOR_TARGET = {
   type: "role",
   key: "editor",
   name: { en: "Editor", "zh-CN": "编辑" },
-  deleted: false,
+  isDeleted: false,
 } as const;
 // Zhang San's history: records stored on Zhang San and on the roles naming them, newest first.
 const USER_ITEMS: AuditLog[] = [
@@ -138,7 +138,7 @@ const ROLE_ITEMS: AuditLog[] = [
     id: "019a17e4-3c4b-7000-8000-000000000d01",
     action: "user.setRoles",
     targetId: ZHOU,
-    target: { type: "user", name: "Zhou Ba", email: "zhou@example.test", deleted: false },
+    target: { type: "user", name: "Zhou Ba", email: "zhou@example.test", isDeleted: false },
     details: { changes: { roles: { from: ["viewer"], to: ["viewer", "editor"] } } },
     references: { users: [], roles: ROLES },
   },
@@ -148,7 +148,7 @@ const ROLE_ITEMS: AuditLog[] = [
     occurredAt: at(3, 10, 0),
     action: "user.delete",
     targetId: WU,
-    target: { type: "user", name: "Wu Jiu", email: "wu@example.test", deleted: true },
+    target: { type: "user", name: "Wu Jiu", email: "wu@example.test", isDeleted: true },
     details: {
       changes: { deleted: { from: false, to: true }, roles: { from: ["editor"], to: [] } },
     },
@@ -165,8 +165,8 @@ const ROLE_ITEMS: AuditLog[] = [
     details: { addedUserIds: [ZHANG, ZHAO] },
     references: {
       users: [
-        { id: ZHANG, name: "Zhang San", email: "zhang@example.test", deleted: false },
-        { id: ZHAO, name: "Zhao Liu", email: "zhao@example.test", deleted: false },
+        { id: ZHANG, name: "Zhang San", email: "zhang@example.test", isDeleted: false },
+        { id: ZHAO, name: "Zhao Liu", email: "zhao@example.test", isDeleted: false },
       ],
       roles: [],
     },
@@ -468,7 +468,7 @@ it("keeps full member names in the expanded details of a bulk change", async () 
     id,
     name: `Member ${index + 1}`,
     email: `member${index + 1}@example.test`,
-    deleted: false,
+    isDeleted: false,
   }));
   const ids = users.map(({ id }) => id);
   const roleLog = { ...BASE, targetType: "role", targetId: EDITOR, target: EDITOR_TARGET } as const;

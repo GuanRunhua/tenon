@@ -43,8 +43,8 @@ export const DEFINITION = createSearchConfig({
   }),
   fields: {
     name: { valueType: VALUE_TYPES.TEXT, keyword: true, sort: true },
-    state: { valueType: VALUE_TYPES.ENUM, search: true },
-    phase: { valueType: VALUE_TYPES.ENUM, search: true },
+    state: { valueType: VALUE_TYPES.ENUM, filter: true },
+    phase: { valueType: VALUE_TYPES.ENUM, filter: true },
   },
   defaultSort: "name",
 });

@@ -9,7 +9,7 @@ import { getEmailMessageDisplayStatus } from "#/modules/email/services/email-mes
 import { EMAIL_TEMPLATE_KEYS } from "@tenon/contracts";
 import type {
   EmailTemplateKey,
-  GetEmailTemplateContentInput,
+  GetEmailTemplatePreviewInput,
   GetEmailTemplateInput,
   ListEmailTemplatesInput,
 } from "@tenon/contracts";
@@ -66,7 +66,7 @@ export async function listEmailTemplates(
   const items = EMAIL_TEMPLATE_KEYS.map((templateKey) => {
     const current = getCurrentVersion(templateKey);
     const stored = versions.filter((version) => version.templateKey === templateKey);
-    const currentRegistered = stored.some(
+    const isCurrentVersionRegistered = stored.some(
       (version) => version.contentHash === current?.contentHash,
     );
     const lastSentAt = sends.find((send) => send.templateKey === templateKey)?.lastSentAt;
@@ -75,8 +75,8 @@ export async function listEmailTemplates(
       templateKey,
       status: current ? ("active" as const) : ("retired" as const),
       currentContentHash: current?.contentHash ?? null,
-      currentRegistered,
-      versionCount: stored.length + (current && !currentRegistered ? 1 : 0),
+      isCurrentVersionRegistered,
+      versionCount: stored.length + (current && !isCurrentVersionRegistered ? 1 : 0),
       lastSentAt: lastSentAt?.toISOString() ?? null,
     };
   })
@@ -164,10 +164,10 @@ export async function getEmailTemplate(db: DbExecutor, input: GetEmailTemplateIn
 }
 
 // One version's content in one language, with today's asset base URL and sample values filled in.
-export async function getEmailTemplateContent(
+export async function getEmailTemplatePreview(
   db: DbExecutor,
   config: Config,
-  input: GetEmailTemplateContentInput,
+  input: GetEmailTemplatePreviewInput,
 ) {
   const templateKey = findTemplateKey(input.templateKey);
   if (templateKey === undefined) {

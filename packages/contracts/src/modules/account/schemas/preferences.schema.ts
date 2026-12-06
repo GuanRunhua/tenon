@@ -17,9 +17,9 @@ export const themePresetSchema = z.enum([
 ]);
 export const brandColorSchema = z.string().regex(/^#[0-9a-f]{6}$/);
 export const layoutPreferencesFieldsSchema = z.strictObject({
-  tabs: z.boolean(),
+  isTabBarVisible: z.boolean(),
   tabStyle: z.enum(["browser", "solid", "underline"]),
-  breadcrumb: z.boolean(),
+  isBreadcrumbVisible: z.boolean(),
   // Legacy IDs remain readable; rendering owns their effective aliases.
   pageTransition: z.enum([
     "none",
@@ -68,12 +68,14 @@ export const layoutPreferencesFieldsSchema = z.strictObject({
   isNavigationSearchVisible: z.boolean(),
 });
 export const layoutPreferencesSchema = z.strictObject({
-  tabs: layoutPreferencesFieldsSchema.shape.tabs.default(DEFAULT_LAYOUT_PREFERENCES.tabs),
+  isTabBarVisible: layoutPreferencesFieldsSchema.shape.isTabBarVisible.default(
+    DEFAULT_LAYOUT_PREFERENCES.isTabBarVisible,
+  ),
   tabStyle: layoutPreferencesFieldsSchema.shape.tabStyle.default(
     DEFAULT_LAYOUT_PREFERENCES.tabStyle,
   ),
-  breadcrumb: layoutPreferencesFieldsSchema.shape.breadcrumb.default(
-    DEFAULT_LAYOUT_PREFERENCES.breadcrumb,
+  isBreadcrumbVisible: layoutPreferencesFieldsSchema.shape.isBreadcrumbVisible.default(
+    DEFAULT_LAYOUT_PREFERENCES.isBreadcrumbVisible,
   ),
   pageTransition: layoutPreferencesFieldsSchema.shape.pageTransition.default(
     DEFAULT_LAYOUT_PREFERENCES.pageTransition,

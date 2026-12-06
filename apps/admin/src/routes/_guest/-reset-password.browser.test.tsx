@@ -46,7 +46,7 @@ async function renderResetPassword(
     if (path === RESET_PATH) {
       return respond(++requests);
     }
-    if (path === "/api/rpc/account/signInOptions") {
+    if (path === "/api/rpc/account/getSignInOptions") {
       return Response.json({ json: { canResetPassword: true, canUseEmailCode: true } });
     }
     throw new Error(`Unexpected request ${path}`);

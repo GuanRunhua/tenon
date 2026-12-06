@@ -15,7 +15,7 @@ import type { FilterMode } from "./advanced-filter.tsx";
 
 const CONFIG = createSearchConfig({
   item: z.object({ id: z.string(), name: z.string() }),
-  fields: { name: { valueType: VALUE_TYPES.TEXT, search: true, sort: true } },
+  fields: { name: { valueType: VALUE_TYPES.TEXT, filter: true, sort: true } },
   defaultSort: "name",
 });
 
@@ -76,8 +76,8 @@ it("keeps retained hidden enum conditions readable without offering them to new 
   const config = createSearchConfig({
     item: z.object({ id: z.string(), name: z.string(), status: z.enum(["active", "disabled"]) }),
     fields: {
-      name: { valueType: VALUE_TYPES.TEXT, search: true, sort: true },
-      status: { valueType: VALUE_TYPES.ENUM, search: true },
+      name: { valueType: VALUE_TYPES.TEXT, filter: true, sort: true },
+      status: { valueType: VALUE_TYPES.ENUM, filter: true },
     },
     defaultSort: "name",
   });

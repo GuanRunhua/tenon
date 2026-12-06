@@ -8,7 +8,7 @@ import type * as EmailTemplatesModule from "@tenon/email-templates";
 
 import {
   getEmailTemplate,
-  getEmailTemplateContent,
+  getEmailTemplatePreview,
   listEmailTemplates,
 } from "./email-template.service.ts";
 
@@ -74,7 +74,7 @@ it("lists a retired key with its stored versions and no current version", async 
     templateKey: "user.password-reset",
     status: "retired",
     currentContentHash: null,
-    currentRegistered: false,
+    isCurrentVersionRegistered: false,
     versionCount: 1,
     lastSentAt: null,
   });
@@ -100,13 +100,13 @@ it("lists a retired key with its stored versions and no current version", async 
   ).rejects.toMatchObject({ code: "NOT_FOUND" });
   const contentInput = { templateKey: "user.password-reset", locale: "en" } as const;
   await expect(
-    getEmailTemplateContent(runtime.db, runtime.config, {
+    getEmailTemplatePreview(runtime.db, runtime.config, {
       ...contentInput,
       contentHash: stored.contentHash,
     }),
   ).resolves.toMatchObject({ subject: retired.content.en.subject });
   await expect(
-    getEmailTemplateContent(runtime.db, runtime.config, {
+    getEmailTemplatePreview(runtime.db, runtime.config, {
       ...contentInput,
       contentHash: retired.contentHash,
     }),

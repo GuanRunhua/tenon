@@ -30,7 +30,7 @@ import { TableView } from "../table-view/table-view.tsx";
 
 const DEFINITION = createSearchConfig({
   item: z.object({ id: z.string(), name: z.string() }),
-  fields: { name: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true, sort: true } },
+  fields: { name: { valueType: VALUE_TYPES.TEXT, keyword: true, filter: true, sort: true } },
   defaultSort: "name",
 });
 type Page = z.output<typeof DEFINITION.offsetOutput>;
@@ -323,7 +323,7 @@ const LABELLED = createSearchConfig({
   item: z.object({ id: z.string(), name: z.string(), state: z.enum(["open", "closed"]) }),
   fields: {
     name: { valueType: VALUE_TYPES.TEXT, sort: true },
-    state: { valueType: VALUE_TYPES.ENUM, search: true },
+    state: { valueType: VALUE_TYPES.ENUM, filter: true },
   },
   defaultSort: "name",
 });

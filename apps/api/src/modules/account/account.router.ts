@@ -36,7 +36,7 @@ export const accountRouter = {
       input,
     ),
   ),
-  signInOptions: os.account.signInOptions.handler(({ context }) =>
+  getSignInOptions: os.account.getSignInOptions.handler(({ context }) =>
     getSignInOptions(context.config),
   ),
   getTwoFactorStatus: os.account.getTwoFactorStatus.handler(({ context }) =>

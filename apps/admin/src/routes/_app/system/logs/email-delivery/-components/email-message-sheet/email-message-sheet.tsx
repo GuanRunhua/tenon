@@ -39,7 +39,7 @@ type EmailMessageSheetProps = {
 // A send and its delivery events can be seconds apart, so every time reads to the second.
 const TIME = { type: "dateTime", format: { second: "2-digit" } } as const;
 
-// A read-only send record: its status first, then who received which template, what the sender
+// A read-only delivery log entry: its status first, then who received which template, what the sender
 // recorded, the provider's delivery events and the collapsed identifiers. The record arrives with
 // its list row, so opening it sends no request.
 export function EmailMessageSheet({
@@ -62,10 +62,10 @@ export function EmailMessageSheet({
     {
       key: "userId",
       label: t("fields.user"),
-      render: ({ userName, userDeleted }) => (
+      render: ({ userName, isUserDeleted }) => (
         <span className="flex flex-wrap items-center gap-1.5">
           {userName}
-          {userDeleted && <DeletedMarker />}
+          {isUserDeleted && <DeletedMarker />}
         </span>
       ),
     },

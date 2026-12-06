@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { listDateTimeSchema } from "#/common/schemas/list-date.schema.ts";
+import { dateTimeSchema } from "#/common/schemas/list-date.schema.ts";
 import { localeSchema } from "#/common/schemas/locale.schema.ts";
 import {
   EMAIL_EVENT_TYPES,
@@ -13,7 +13,7 @@ import { TENON_ERRORS } from "@tenon/exceptions";
 // The reason fields are the provider's own words for a bounce, failure or suppression.
 export const emailEventSchema = z.strictObject({
   type: z.enum(EMAIL_EVENT_TYPES),
-  occurredAt: listDateTimeSchema,
+  occurredAt: dateTimeSchema,
   reasonType: z.string().nullable(),
   reasonSubType: z.string().nullable(),
   reason: z.string().nullable(),
@@ -22,18 +22,18 @@ export const emailEventSchema = z.strictObject({
 // is named by current values, and the record never holds the message body.
 export const emailMessageSchema = z.strictObject({
   id: z.uuid(),
-  createdAt: listDateTimeSchema,
-  finishedAt: listDateTimeSchema.nullable(),
+  createdAt: dateTimeSchema,
+  finishedAt: dateTimeSchema.nullable(),
   recipient: z.string(),
   userId: z.uuid().nullable(),
   userName: z.string().nullable(),
-  userDeleted: z.boolean(),
+  isUserDeleted: z.boolean(),
   templateKey: z.enum(EMAIL_TEMPLATE_KEYS),
   templateContentHash: z.string(),
   locale: localeSchema,
   status: z.enum(EMAIL_MESSAGE_STATUSES),
   sendStatus: z.enum(EMAIL_SEND_STATUSES),
-  failureKind: TENON_ERRORS.EMAIL_DELIVERY_FAILED.data.shape.kind.nullable(),
+  failureKind: TENON_ERRORS.EMAIL_SEND_FAILED.data.shape.kind.nullable(),
   failureCode: z.string().nullable(),
   attempts: z.int().min(0),
   providerMessageId: z.string().nullable(),

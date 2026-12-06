@@ -14,4 +14,4 @@ export function createListDateSchema(dateValue: z.ZodType<string, string>) {
   return dateValue.pipe(listDateProfileSchema);
 }
 
-export const listDateTimeSchema = createListDateSchema(z.iso.datetime({ offset: true }));
+export const dateTimeSchema = createListDateSchema(z.iso.datetime({ offset: true }));

@@ -137,7 +137,7 @@ it("records authenticator additions and exposes them through management and safe
     action: "user.addAuthenticator",
     actorId: account.user.id,
     actorName: account.user.name,
-    target: { type: "user", name: account.user.name, email: account.user.email, deleted: false },
+    target: { type: "user", name: account.user.name, email: account.user.email, isDeleted: false },
     details: {},
   });
 });

@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-export const signInOptionsInputSchema = z.void();
+export const getSignInOptionsInputSchema = z.void();
 
-export const signInOptionsOutputSchema = z.object({
+export const getSignInOptionsOutputSchema = z.object({
   canResetPassword: z.boolean(),
   canUseEmailCode: z.boolean(),
 });

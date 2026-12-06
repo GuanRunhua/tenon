@@ -12,8 +12,8 @@ import {
 import { updatePreferencesInputSchema } from "./update-preferences.schema.ts";
 
 it("keeps patches sparse while completing account appearance defaults", () => {
-  expect(updatePreferencesInputSchema.parse({ layout: { tabs: false } })).toStrictEqual({
-    layout: { tabs: false },
+  expect(updatePreferencesInputSchema.parse({ layout: { isTabBarVisible: false } })).toStrictEqual({
+    layout: { isTabBarVisible: false },
   });
   expect(preferencesSchema.parse({})).toStrictEqual({
     themePreset: "tenon-original",
@@ -41,7 +41,7 @@ it("keeps patches sparse while completing account appearance defaults", () => {
     layout: DEFAULT_LAYOUT_PREFERENCES,
   });
   // Stored layouts from before a field existed read its default.
-  expect(layoutPreferencesSchema.parse({ tabs: false }).contentSurface).toBe("canvas");
+  expect(layoutPreferencesSchema.parse({ isTabBarVisible: false }).contentSurface).toBe("canvas");
   expect(layoutPreferencesSchema.parse({ tabMaxWidth: 120 }).tabMaxWidth).toBe(120);
   expect(layoutPreferencesSchema.parse({ tabMaxWidth: 320 }).tabMaxWidth).toBe(320);
 });
@@ -67,7 +67,7 @@ it("defaults page transitions to fade and preserves canonical and legacy IDs wit
   expect(layoutPreferencesFieldsSchema.shape.pageTransition.options).toStrictEqual(transitions);
   expect(DEFAULT_LAYOUT_PREFERENCES.pageTransition).toBe("fade");
   expect(preferencesSchema.parse({}).layout.pageTransition).toBe("fade");
-  expect(layoutPreferencesSchema.parse({ tabs: false }).pageTransition).toBe("fade");
+  expect(layoutPreferencesSchema.parse({ isTabBarVisible: false }).pageTransition).toBe("fade");
   for (const pageTransition of transitions) {
     const input = { layout: { pageTransition } };
     const before = structuredClone(input);

@@ -24,7 +24,6 @@ export const AUDIT_ACTION_OPTIONS = {
   "user.restore": { label: "audit-log:actions.user.restore" },
   "user.resetPassword": { label: "audit-log:actions.user.resetPassword" },
   "user.setRoles": { label: "audit-log:actions.user.setRoles" },
-  "user.sendSetupEmail": { label: "audit-log:actions.user.sendSetupEmail" },
   "role.create": { label: "audit-log:actions.role.create" },
   "role.update": { label: "audit-log:actions.role.update" },
   "role.delete": { label: "audit-log:actions.role.delete" },

@@ -23,7 +23,6 @@ export const HISTORY_ACTION_ICONS: Readonly<Record<AuditAction, RemixiconCompone
   "user.restore": RiArrowGoBackLine,
   "user.resetPassword": RiLockLine,
   "user.setRoles": RiTeamLine,
-  "user.sendSetupEmail": RiLockLine,
   "user.sendWelcomeEmail": RiLockLine,
   "user.revokeSessions": RiLockLine,
   "user.signIn": RiLockLine,

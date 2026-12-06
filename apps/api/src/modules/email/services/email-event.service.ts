@@ -4,7 +4,7 @@ import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { emailEvents, emailMessages } from "#/infra/db/schema/email.table.ts";
 import type { EmailEventInput } from "#/infra/email/types/email.types.ts";
 
-// Stores one delivery event under its send record and never touches the record itself. The
+// Stores one delivery event under its delivery log entry and never touches the entry itself. The
 // provider retries its webhooks, so a repeated event is answered without a second row.
 export async function recordEmailEvent(
   db: DbExecutor,

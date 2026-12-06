@@ -26,13 +26,13 @@ const DEFINITION = createSearchConfig({
     createdAt: z.string(),
   }),
   fields: {
-    title: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true, sort: true },
-    priority: { valueType: VALUE_TYPES.NUMBER, search: true, sort: true },
-    status: { valueType: VALUE_TYPES.ENUM, search: true },
-    enabled: { valueType: VALUE_TYPES.BOOLEAN, search: true },
-    rank: { valueType: VALUE_TYPES.NUMBER, search: true },
-    code: { valueType: VALUE_TYPES.ENUM, search: true },
-    createdAt: { valueType: VALUE_TYPES.DATE_TIME, search: true },
+    title: { valueType: VALUE_TYPES.TEXT, keyword: true, filter: true, sort: true },
+    priority: { valueType: VALUE_TYPES.NUMBER, filter: true, sort: true },
+    status: { valueType: VALUE_TYPES.ENUM, filter: true },
+    enabled: { valueType: VALUE_TYPES.BOOLEAN, filter: true },
+    rank: { valueType: VALUE_TYPES.NUMBER, filter: true },
+    code: { valueType: VALUE_TYPES.ENUM, filter: true },
+    createdAt: { valueType: VALUE_TYPES.DATE_TIME, filter: true },
   },
   defaultSort: "title",
   defaultPageSize: 50,
@@ -61,7 +61,7 @@ it("retains real list inference and accepts only a binding with its own scope", 
     const synthetic = useTableSearch(BINDING);
     expectTypeOf(synthetic.pagination).toEqualTypeOf<"offset">();
     const users = useTableSearch(userTableConfig, {
-      scope: { roles: "019a17e4-3c4b-7000-8000-000000000010" },
+      scope: { roleId: "019a17e4-3c4b-7000-8000-000000000010" },
     });
     expectTypeOf(users.input).toEqualTypeOf<z.output<typeof userSearchConfig.offsetInput>>();
     expectTypeOf(users.query.data).toEqualTypeOf<
@@ -77,7 +77,7 @@ it("retains real list inference and accepts only a binding with its own scope", 
     // @ts-expect-error A scope cannot write list-owned search.
     useTableSearch(userTableConfig, { scope: { page: 2 } });
     // @ts-expect-error A scope belongs to its own list's request.
-    useTableSearch(BINDING, { scope: { roles: "019a17e4-3c4b-7000-8000-000000000010" } });
+    useTableSearch(BINDING, { scope: { roleId: "019a17e4-3c4b-7000-8000-000000000010" } });
     // @ts-expect-error The controller discovers its rendering route rather than accepting it.
     useTableSearch(BINDING, { route: "records" });
     // @ts-expect-error Hooks are called by the consumer, never passed as values to this controller.

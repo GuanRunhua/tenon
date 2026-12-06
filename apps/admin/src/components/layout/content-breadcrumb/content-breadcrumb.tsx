@@ -8,7 +8,7 @@ export function ContentBreadcrumb() {
   if (
     !frame ||
     frame.isMobile ||
-    !frame.layout.breadcrumb ||
+    !frame.layout.isBreadcrumbVisible ||
     frame.projection.breadcrumbPlacement !== "content"
   ) {
     return null;

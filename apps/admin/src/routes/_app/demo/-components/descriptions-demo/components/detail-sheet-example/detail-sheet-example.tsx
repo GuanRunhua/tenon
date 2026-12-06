@@ -19,8 +19,8 @@ type SheetLog = {
   userAgent: string;
 };
 type SheetDetails = {
-  twoFactorCleared: boolean;
-  passkeysRemoved: number;
+  isTwoFactorCleared: boolean;
+  removedPasskeyCount: number;
   revokedSessionCount: number;
 };
 
@@ -36,8 +36,8 @@ const LOG: SheetLog = {
 };
 // Zero and false are recorded impacts, so they stay values rather than empty.
 const DETAILS: SheetDetails = {
-  twoFactorCleared: true,
-  passkeysRemoved: 2,
+  isTwoFactorCleared: true,
+  removedPasskeyCount: 2,
   revokedSessionCount: 0,
 };
 const OUTCOME_OPTIONS = {
@@ -56,11 +56,15 @@ export function DetailSheetExample() {
   );
   const eventItems: TenonDescriptionsItem<SheetDetails>[] = [
     {
-      key: "twoFactorCleared",
-      label: t("displayDemo.sheet.twoFactorCleared"),
+      key: "isTwoFactorCleared",
+      label: t("displayDemo.sheet.isTwoFactorCleared"),
       valueType: "boolean",
     },
-    { key: "passkeysRemoved", label: t("displayDemo.sheet.passkeysRemoved"), valueType: "number" },
+    {
+      key: "removedPasskeyCount",
+      label: t("displayDemo.sheet.removedPasskeyCount"),
+      valueType: "number",
+    },
     {
       key: "revokedSessionCount",
       label: t("displayDemo.sheet.revokedSessionCount"),

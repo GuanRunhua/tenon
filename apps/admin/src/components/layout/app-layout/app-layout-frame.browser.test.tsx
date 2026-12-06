@@ -203,7 +203,7 @@ it("moves breadcrumbs once and preserves the actual current cue while browsing a
   await expect
     .poll(() => fixture.container.querySelectorAll("main [data-slot=breadcrumb]"))
     .toHaveLength(1);
-  await fixture.setLayout({ breadcrumb: false });
+  await fixture.setLayout({ isBreadcrumbVisible: false });
   await expect.poll(() => fixture.container.querySelector("[data-slot=breadcrumb]")).toBeNull();
 });
 
@@ -382,10 +382,10 @@ it("publishes actual tab body separately from strip controls while retaining sav
     fixture.frame().geometryStore.getState().tabHeight,
   );
   expect(fixture.frame().layout.tabHeight).toBe(28);
-  await fixture.setLayout({ tabs: false });
+  await fixture.setLayout({ isTabBarVisible: false });
   await expect.poll(() => fixture.frame().geometryStore.getState().tabHeight).toBe(0);
   expect(fixture.frame().layout.tabHeight).toBe(28);
-  await fixture.setLayout({ tabs: true, tabHeight: null });
+  await fixture.setLayout({ isTabBarVisible: true, tabHeight: null });
   expect(fixture.frame().layout.tabHeight).toBeNull();
   await expect.poll(() => fixture.stripTabs()).toStrictEqual(["/", "/system/users"]);
 });

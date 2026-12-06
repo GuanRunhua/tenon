@@ -16,15 +16,14 @@ it("accepts unknown change fields with any JSON values and every typed extra", (
     },
     addedUserIds: [USER_ID],
     removedUserIds: [],
-    setupEmailRequested: true,
-    welcomeEmailRequested: true,
-    passwordResetEmailRequested: false,
+    isWelcomeEmailRequested: true,
+    isPasswordResetEmailRequested: false,
     email: "attempt@example.test",
     key: "editor",
     revokedSessionCount: 0,
     affectedUserAgent: null,
     passkeyName: "Safari · iOS",
-    passkeysRemoved: 0,
+    removedPasskeyCount: 0,
   };
   expect(auditDetailsSchema.parse(details)).toStrictEqual(details);
   expect(auditDetailsSchema.parse({})).toStrictEqual({});
@@ -35,7 +34,7 @@ const invalidDetails = [
   { name: "change without to", details: { changes: { name: { from: "a" } } } },
   { name: "change with extra key", details: { changes: { name: { from: "a", to: "b", at: 1 } } } },
   { name: "non-UUID member", details: { addedUserIds: ["user-1"] } },
-  { name: "negative passkey count", details: { passkeysRemoved: -1 } },
+  { name: "negative passkey count", details: { removedPasskeyCount: -1 } },
 ];
 it("retains five rejected detail shapes", () => {
   expect(invalidDetails).toHaveLength(5);
@@ -45,8 +44,8 @@ it.each(invalidDetails)("rejects details with $name", ({ details }) => {
 });
 
 it("discriminates user and role targets with their own name shapes", () => {
-  const user = { type: "user", name: "Ada", email: "ada@example.test", deleted: true };
-  const role = { type: "role", key: "editor", name: { en: "Editor" }, deleted: false };
+  const user = { type: "user", name: "Ada", email: "ada@example.test", isDeleted: true };
+  const role = { type: "role", key: "editor", name: { en: "Editor" }, isDeleted: false };
   expect(auditTargetSchema.parse(user)).toStrictEqual(user);
   expect(auditTargetSchema.parse(role)).toStrictEqual(role);
   expect(auditTargetSchema.safeParse({ ...user, type: "role" }).success).toBe(false);
@@ -67,7 +66,7 @@ it("lists every public record field and rejects unlisted actions", () => {
     actorId: ACTOR_ID,
     actorName: "Admin",
     actorEmail: "admin@example.test",
-    actorDeleted: false,
+    isActorDeleted: false,
     requestId: "request-1",
     ipAddress: null,
     userAgent: null,
@@ -89,9 +88,9 @@ it("groups every append-only action exactly once and retains a fixed security hi
   const { AUDIT_ACTION_GROUPS, SECURITY_ACTIVITY_ACTIONS } =
     await import("#/modules/audit-log/constants/audit-action-groups.constants.ts");
   const grouped = Object.values(AUDIT_ACTION_GROUPS).flat();
-  expect(grouped).toHaveLength(32);
+  expect(grouped).toHaveLength(31);
   expect([...grouped].sort()).toStrictEqual([...AUDIT_ACTIONS].sort());
-  expect(new Set(grouped).size).toBe(32);
+  expect(new Set(grouped).size).toBe(31);
   expect(AUDIT_ACTIONS.slice(-7)).toStrictEqual([
     "user.addAuthenticator",
     "user.addPasskey",

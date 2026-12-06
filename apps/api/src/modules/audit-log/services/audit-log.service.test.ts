@@ -31,10 +31,10 @@ it("preserves explicit changes, success details and failure details through the 
     UserTarget,
     UserAuditChanges,
     {
-      welcomeEmailRequested?: boolean;
-      passwordResetEmailRequested?: boolean;
-      twoFactorCleared?: boolean;
-      passkeysRemoved?: number;
+      isWelcomeEmailRequested?: boolean;
+      isPasswordResetEmailRequested?: boolean;
+      isTwoFactorCleared?: boolean;
+      removedPasskeyCount?: number;
       revokedSessionCount?: number;
       undoneAuditId?: string;
     },
@@ -160,7 +160,7 @@ it("records a newly generated target ID and only success details supplied after 
         result: { userId: created.id },
         targetId: created.id,
         changes: { name: { from: null, to: "Created" }, email: { from: null, to: email } },
-        details: { welcomeEmailRequested: true },
+        details: { isWelcomeEmailRequested: true },
       };
     },
   );
@@ -173,7 +173,7 @@ it("records a newly generated target ID and only success details supplied after 
       targetId: result.userId,
       details: {
         changes: { name: { from: null, to: "Created" }, email: { from: null, to: email } },
-        welcomeEmailRequested: true,
+        isWelcomeEmailRequested: true,
       },
     },
   ]);

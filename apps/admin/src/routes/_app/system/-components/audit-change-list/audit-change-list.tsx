@@ -252,7 +252,7 @@ export function AuditChangeList({ log }: AuditChangeListProps) {
             {label}
           </span>
         </Badge>
-        {role?.deleted && <DeletedMarker />}
+        {role?.isDeleted && <DeletedMarker />}
       </li>
     );
   }
@@ -277,7 +277,7 @@ export function AuditChangeList({ log }: AuditChangeListProps) {
                 <>
                   <span className="min-w-0 wrap-break-word">{user.name}</span>
                   <span className="min-w-0 break-all text-muted-foreground">{user.email}</span>
-                  {user.deleted && <DeletedMarker />}
+                  {user.isDeleted && <DeletedMarker />}
                 </>
               ) : (
                 <code className="font-mono text-xs break-all">{id}</code>
@@ -330,7 +330,7 @@ export function AuditChangeList({ log }: AuditChangeListProps) {
       render: () => renderChange(name, field, change.from, change.to),
     };
   });
-  const { addedUserIds, removedUserIds, setupEmailRequested } = log.details;
+  const { addedUserIds, removedUserIds } = log.details;
   if (addedUserIds?.length) {
     items.push({
       key: "addedUserIds",
@@ -345,25 +345,18 @@ export function AuditChangeList({ log }: AuditChangeListProps) {
       render: () => renderUsers(removedUserIds),
     });
   }
-  if (setupEmailRequested !== undefined) {
+  if (log.details.isWelcomeEmailRequested !== undefined) {
     items.push({
-      key: "setupEmailRequested",
-      label: t("extras.setupEmailRequested"),
-      render: () => renderScalar(setupEmailRequested, "boolean"),
+      key: "isWelcomeEmailRequested",
+      label: t("extras.isWelcomeEmailRequested"),
+      render: () => renderScalar(log.details.isWelcomeEmailRequested, "boolean"),
     });
   }
-  if (log.details.welcomeEmailRequested !== undefined) {
+  if (log.details.isPasswordResetEmailRequested !== undefined) {
     items.push({
-      key: "welcomeEmailRequested",
-      label: t("extras.welcomeEmailRequested"),
-      render: () => renderScalar(log.details.welcomeEmailRequested, "boolean"),
-    });
-  }
-  if (log.details.passwordResetEmailRequested !== undefined) {
-    items.push({
-      key: "passwordResetEmailRequested",
-      label: t("extras.passwordResetEmailRequested"),
-      render: () => renderScalar(log.details.passwordResetEmailRequested, "boolean"),
+      key: "isPasswordResetEmailRequested",
+      label: t("extras.isPasswordResetEmailRequested"),
+      render: () => renderScalar(log.details.isPasswordResetEmailRequested, "boolean"),
     });
   }
   if (log.details.recipient !== undefined) {

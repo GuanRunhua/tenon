@@ -4,9 +4,9 @@ import { emailTemplates } from "#/constants/email-templates.constants.ts";
 import type { emailTemplateVariablesSchemas } from "#/schemas/email-template-variables.schema.ts";
 import type { Locale } from "@tenon/contracts/schemas";
 
-export type EmailTemplateKey = keyof typeof emailTemplateVariablesSchemas;
+export type CurrentEmailTemplateKey = keyof typeof emailTemplateVariablesSchemas;
 
-export function renderEmail<Key extends EmailTemplateKey>(
+export function renderEmail<Key extends CurrentEmailTemplateKey>(
   key: Key,
   input: { locale: Locale; assetBaseUrl: string } & z.infer<
     (typeof emailTemplateVariablesSchemas)[Key]

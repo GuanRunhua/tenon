@@ -172,7 +172,7 @@ export async function renderAccount(
         json: { twoFactorEnabled: false, hasAuthenticator: false, backupCodesRemaining: 0 },
       });
     }
-    if (getRequestPath(url) === "/api/rpc/account/signInOptions") {
+    if (getRequestPath(url) === "/api/rpc/account/getSignInOptions") {
       return Response.json({ json: { canResetPassword: false, canUseEmailCode: true } });
     }
     if (getRequestPath(url) === "/api/rpc/account/listPasskeys") {

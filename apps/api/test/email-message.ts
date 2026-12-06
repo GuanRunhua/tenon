@@ -4,7 +4,7 @@ import { ensureEmailTemplateVersion } from "#/modules/email/services/email-templ
 import type { EmailTemplateKey } from "@tenon/contracts";
 import { emailTemplates } from "@tenon/email-templates";
 
-// Inserts one send record under a template version of its own, so test files that run in parallel
+// Inserts one delivery log entry under a template version of its own, so test files that run in parallel
 // never share a version row. `values` replace the defaults of a message the provider accepted.
 export async function seedEmailMessage(
   db: DbExecutor,

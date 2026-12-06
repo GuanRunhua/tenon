@@ -2,7 +2,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 
 import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
-import { twoFactorStatusOutputSchema } from "@tenon/contracts/schemas";
+import { getTwoFactorStatusOutputSchema } from "@tenon/contracts/schemas";
 
 // Only the protected safe status DTO enters Query; secrets remain native dialog results.
 export function getTwoFactorStatusQueryOptions() {
@@ -10,7 +10,7 @@ export function getTwoFactorStatusQueryOptions() {
   return queryOptions({
     ...original,
     queryFn: async (context: Parameters<typeof original.queryFn>[0]) =>
-      twoFactorStatusOutputSchema.parse(await original.queryFn(context)),
+      getTwoFactorStatusOutputSchema.parse(await original.queryFn(context)),
   });
 }
 

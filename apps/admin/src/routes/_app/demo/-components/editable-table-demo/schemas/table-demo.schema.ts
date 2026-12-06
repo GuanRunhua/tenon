@@ -29,10 +29,10 @@ export const tableDemoWriteSchema = z.strictObject({
 export const tableDemoSearchConfig = createSearchConfig({
   item: tableDemoRecordSchema,
   fields: {
-    name: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true, sort: true },
-    budget: { valueType: VALUE_TYPES.NUMBER, search: true, sort: true },
-    enabled: { valueType: VALUE_TYPES.BOOLEAN, search: true },
-    memo: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true },
+    name: { valueType: VALUE_TYPES.TEXT, keyword: true, filter: true, sort: true },
+    budget: { valueType: VALUE_TYPES.NUMBER, filter: true, sort: true },
+    enabled: { valueType: VALUE_TYPES.BOOLEAN, filter: true },
+    memo: { valueType: VALUE_TYPES.TEXT, keyword: true, filter: true },
   },
   defaultSort: "name",
   defaultPageSize: 20,

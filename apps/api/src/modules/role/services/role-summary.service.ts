@@ -21,7 +21,7 @@ export async function loadRoleSummaries(
     id: row.id,
     key: row.key,
     name: row.name,
-    deleted: row.deletedAt !== null,
+    isDeleted: row.deletedAt !== null,
   }));
   return {
     byId: new Map(summaries.map((summary) => [summary.id, summary])),

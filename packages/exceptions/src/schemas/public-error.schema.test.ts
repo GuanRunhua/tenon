@@ -22,17 +22,17 @@ it("accepts only positive whole retry delays in rate-limit public data", () => {
 
 it("accepts only the four email delivery failure kinds in public data", () => {
   const dto = {
-    code: "EMAIL_DELIVERY_FAILED",
+    code: "EMAIL_SEND_FAILED",
     codeNumber: 11003,
     kind: "business",
-    message: "Email delivery failed.",
+    message: "Email sending failed.",
   };
   const kinds = ["transient", "rate-limited", "quota", "rejected"];
   for (const kind of kinds) {
     const input = { ...dto, data: { kind } };
     expect(publicErrorSchema.parse(input)).toStrictEqual(input);
   }
-  expect(TENON_ERRORS.EMAIL_DELIVERY_FAILED.data.safeParse(undefined).success).toBe(false);
+  expect(TENON_ERRORS.EMAIL_SEND_FAILED.data.safeParse(undefined).success).toBe(false);
   expect(publicErrorSchema.safeParse({ ...dto, data: { kind: "unknown" } }).success).toBe(false);
   expect(
     publicErrorSchema.safeParse({

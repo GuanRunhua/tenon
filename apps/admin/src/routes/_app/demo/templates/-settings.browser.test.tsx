@@ -31,7 +31,7 @@ const ACCOUNT: Awaited<ReturnType<typeof orpcClient.account.me>> = {
 // Without page tabs, every departure that drops unsaved input asks, as before tab drafts.
 const ACCOUNT_WITHOUT_TABS = {
   ...ACCOUNT,
-  preferences: preferencesSchema.parse({ layout: { tabs: false } }),
+  preferences: preferencesSchema.parse({ layout: { isTabBarVisible: false } }),
 };
 
 beforeEach(async () => {

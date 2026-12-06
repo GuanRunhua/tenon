@@ -4,7 +4,7 @@ import { rpcErrorDataSchema } from "#/errors/schemas/rpc-error.schema.ts";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { ACCOUNT_POLICIES } from "./constants/account-policies.constants.ts";
-import { accountMeInputSchema, accountMeOutputSchema } from "./schemas/account-me.schema.ts";
+import { accountMeInputSchema, currentAccountSchema } from "./schemas/account-me.schema.ts";
 import {
   listPasskeysInputSchema,
   listPasskeysOutputSchema,
@@ -30,12 +30,12 @@ import {
   listSecurityActivityOutputSchema,
 } from "./schemas/security-activity.schema.ts";
 import {
-  signInOptionsInputSchema,
-  signInOptionsOutputSchema,
+  getSignInOptionsInputSchema,
+  getSignInOptionsOutputSchema,
 } from "./schemas/sign-in-options.schema.ts";
 import {
-  twoFactorStatusInputSchema,
-  twoFactorStatusOutputSchema,
+  getTwoFactorStatusInputSchema,
+  getTwoFactorStatusOutputSchema,
 } from "./schemas/two-factor-status.schema.ts";
 import { updateLocaleInputSchema } from "./schemas/update-locale.schema.ts";
 import { updatePreferencesInputSchema } from "./schemas/update-preferences.schema.ts";
@@ -45,15 +45,15 @@ export const accountContract = {
   me: base
     .meta(access(ACCOUNT_POLICIES.me))
     .input(accountMeInputSchema)
-    .output(accountMeOutputSchema),
+    .output(currentAccountSchema),
   updateLocale: base
     .meta(access(ACCOUNT_POLICIES.updateLocale))
     .input(updateLocaleInputSchema)
-    .output(accountMeOutputSchema),
+    .output(currentAccountSchema),
   updatePreferences: base
     .meta(access(ACCOUNT_POLICIES.updatePreferences))
     .input(updatePreferencesInputSchema)
-    .output(accountMeOutputSchema),
+    .output(currentAccountSchema),
   completePasswordSetup: base
     .meta(access(ACCOUNT_POLICIES.completePasswordSetup))
     .errors({
@@ -68,18 +68,18 @@ export const accountContract = {
     })
     .input(completePasswordSetupInputSchema)
     .output(completePasswordSetupOutputSchema),
-  signInOptions: base
-    .meta(access(ACCOUNT_POLICIES.signInOptions))
-    .input(signInOptionsInputSchema)
-    .output(signInOptionsOutputSchema),
+  getSignInOptions: base
+    .meta(access(ACCOUNT_POLICIES.getSignInOptions))
+    .input(getSignInOptionsInputSchema)
+    .output(getSignInOptionsOutputSchema),
   getTwoFactorStatus: base
     .meta(access(ACCOUNT_POLICIES.getTwoFactorStatus))
-    .input(twoFactorStatusInputSchema)
-    .output(twoFactorStatusOutputSchema),
+    .input(getTwoFactorStatusInputSchema)
+    .output(getTwoFactorStatusOutputSchema),
   updateProfile: base
     .meta(access(ACCOUNT_POLICIES.updateProfile))
     .input(updateProfileInputSchema)
-    .output(accountMeOutputSchema),
+    .output(currentAccountSchema),
   listSecurityActivity: base
     .meta(access(ACCOUNT_POLICIES.listSecurityActivity))
     .input(listSecurityActivityInputSchema)

@@ -43,9 +43,9 @@ const DEFINITION = createSearchConfig({
     reviewerId: z.uuid().nullable(),
   }),
   fields: {
-    title: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true, sort: true },
-    actorId: { valueType: VALUE_TYPES.REFERENCE, search: true },
-    reviewerId: { valueType: VALUE_TYPES.REFERENCE, search: true },
+    title: { valueType: VALUE_TYPES.TEXT, keyword: true, filter: true, sort: true },
+    actorId: { valueType: VALUE_TYPES.REFERENCE, filter: true },
+    reviewerId: { valueType: VALUE_TYPES.REFERENCE, filter: true },
   },
   defaultSort: "title",
 });

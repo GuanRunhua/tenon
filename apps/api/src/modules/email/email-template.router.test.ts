@@ -18,7 +18,7 @@ import { emailTemplateSearchConfig } from "@tenon/contracts";
 import type { EmailTemplateKey } from "@tenon/contracts";
 import { emailTemplates } from "@tenon/email-templates";
 
-import { getEmailTemplateContent, listEmailTemplates } from "./services/email-template.service.ts";
+import { getEmailTemplatePreview, listEmailTemplates } from "./services/email-template.service.ts";
 
 // Version counts and the unregistered state read whole tables, so this file owns its database and
 // its tests run in order on it: the first one sees no registered version.
@@ -149,7 +149,7 @@ it("lists every current version as unregistered before registration and previews
       templateKey: key,
       status: "active",
       currentContentHash: emailTemplates[key].contentHash,
-      currentRegistered: false,
+      isCurrentVersionRegistered: false,
       versionCount: 1,
       lastSentAt: null,
     })),
@@ -173,7 +173,7 @@ it("lists every current version as unregistered before registration and previews
       { contentHash, registeredAt: null, commitHash: null, isCurrent: true, counts: NO_SENDS },
     ],
   });
-  const content = await rpc().getTemplateContent({
+  const content = await rpc().getTemplatePreview({
     templateKey: "auth.two-factor-code",
     contentHash,
     locale: "zh-CN",
@@ -315,7 +315,7 @@ it("counts each version's sends by the delivery log's status and lists versions 
     templateKey: "user.welcome",
     status: "active",
     currentContentHash: current.contentHash,
-    currentRegistered: true,
+    isCurrentVersionRegistered: true,
     versionCount: 2,
     lastSentAt,
   });
@@ -336,12 +336,12 @@ it("previews a stored version with sample values, today's asset base URL and esc
     locale: "en",
   } as const;
   const assetBaseUrl = runtime.config.EMAIL_ASSET_BASE_URL;
-  await expect(rpc().getTemplateContent(input)).resolves.toStrictEqual({
+  await expect(rpc().getTemplatePreview(input)).resolves.toStrictEqual({
     subject: "Old https://example.com/link",
     html: `<img src="${assetBaseUrl}/logo.png"><a href="https://example.com/link">123456</a> {{unknownName}}`,
     text: `Old https://example.com/link 123456 ${assetBaseUrl} {{unknownName}}`,
   });
-  const escaped = await getEmailTemplateContent(
+  const escaped = await getEmailTemplatePreview(
     runtime.db,
     { ...runtime.config, EMAIL_ASSET_BASE_URL: "https://cdn.example.test/a&b" },
     input,
@@ -349,7 +349,7 @@ it("previews a stored version with sample values, today's asset base URL and esc
   expect(escaped.html).toContain('src="https://cdn.example.test/a&amp;b/logo.png"');
   expect(escaped.text).toContain("https://cdn.example.test/a&b {{unknownName}}");
 
-  const testEmail = await rpc().getTemplateContent({
+  const testEmail = await rpc().getTemplatePreview({
     templateKey: "email.test",
     contentHash: emailTemplates["email.test"].contentHash,
     locale: "en",
@@ -364,7 +364,7 @@ it("previews a stored version with sample values, today's asset base URL and esc
   ];
   expect(missing).toHaveLength(3);
   for (const item of missing) {
-    const response = await raw("getTemplateContent", item);
+    const response = await raw("getTemplatePreview", item);
     expect(response.status).toBe(404);
     expect(response.body).toMatchObject({ json: { code: "NOT_FOUND" } });
   }
@@ -372,7 +372,7 @@ it("previews a stored version with sample values, today's asset base URL and esc
     status: 404,
     body: { json: { code: "NOT_FOUND" } },
   });
-  expect(await raw("getTemplateContent", { ...input, locale: "fr" })).toMatchObject({
+  expect(await raw("getTemplatePreview", { ...input, locale: "fr" })).toMatchObject({
     status: 400,
     body: { json: { code: "BAD_REQUEST" } },
   });

@@ -8,11 +8,11 @@ const auditTargetScopeSchema = z.object({ targetId: z.uuid().optional() });
 const baseAuditLogSearchConfig = createSearchConfig({
   item: auditLogSchema,
   fields: {
-    occurredAt: { valueType: VALUE_TYPES.DATE_TIME, search: true, sort: true },
-    action: { valueType: VALUE_TYPES.ENUM, search: true },
-    targetType: { valueType: VALUE_TYPES.ENUM, search: true },
-    outcome: { valueType: VALUE_TYPES.ENUM, search: true },
-    actorId: { valueType: VALUE_TYPES.REFERENCE, search: true },
+    occurredAt: { valueType: VALUE_TYPES.DATE_TIME, filter: true, sort: true },
+    action: { valueType: VALUE_TYPES.ENUM, filter: true },
+    targetType: { valueType: VALUE_TYPES.ENUM, filter: true },
+    outcome: { valueType: VALUE_TYPES.ENUM, filter: true },
+    actorId: { valueType: VALUE_TYPES.REFERENCE, filter: true },
     actorName: { valueType: VALUE_TYPES.TEXT, keyword: true },
     actorEmail: { valueType: VALUE_TYPES.TEXT, keyword: true },
   },

@@ -76,7 +76,7 @@ export async function sendTestEmail(
       emailOptions,
     );
     if (outcome.status === "failed") {
-      throw new TenonBusinessException(TENON_ERRORS.EMAIL_DELIVERY_FAILED, {
+      throw new TenonBusinessException(TENON_ERRORS.EMAIL_SEND_FAILED, {
         data: { kind: outcome.kind },
       });
     }
@@ -94,8 +94,8 @@ export async function sendTestEmail(
     }
     if (outcome?.status === "failed") {
       // Stored failure metadata enters the validated public error envelope here.
-      throw new TenonBusinessException(TENON_ERRORS.EMAIL_DELIVERY_FAILED, {
-        data: TENON_ERRORS.EMAIL_DELIVERY_FAILED.data.parse({ kind: outcome.failureKind }),
+      throw new TenonBusinessException(TENON_ERRORS.EMAIL_SEND_FAILED, {
+        data: TENON_ERRORS.EMAIL_SEND_FAILED.data.parse({ kind: outcome.failureKind }),
       });
     }
     throw new TenonConflictException(TENON_ERRORS.EMAIL_OUTCOME_UNCONFIRMED);

@@ -116,7 +116,7 @@ it("delivers a localized welcome email with a committed 72-hour link and accepte
       action: "user.sendWelcomeEmail",
       outcome: "success",
       errorCode: null,
-      details: { welcomeEmailRequested: true, changes: {} },
+      details: { isWelcomeEmailRequested: true, changes: {} },
     },
   ]);
 });
@@ -144,7 +144,7 @@ it.each(["transient", "rate-limited", "quota", "rejected"] as const)(
     await expect(
       operation.client.user.sendWelcomeEmail({ userId: target.id }),
     ).rejects.toMatchObject({
-      code: "EMAIL_DELIVERY_FAILED",
+      code: "EMAIL_SEND_FAILED",
       data: { tenon: { data: { kind }, requestId: operation.requestId } },
     });
     expect(operation.statuses).toStrictEqual([502]);
@@ -164,7 +164,7 @@ it.each(["transient", "rate-limited", "quota", "rejected"] as const)(
         action: "user.sendWelcomeEmail",
         outcome: "success",
         errorCode: null,
-        details: { welcomeEmailRequested: true, changes: {} },
+        details: { isWelcomeEmailRequested: true, changes: {} },
       },
     ]);
   },
@@ -199,9 +199,9 @@ it.each(["sent", "failed"] as const)(
       operation.client.user.resetPassword({
         userId: target.id,
         newPassword,
-        sendPasswordResetEmail: true,
+        isPasswordResetEmailRequested: true,
       }),
-    ).resolves.toStrictEqual({ userId: target.id, passwordResetEmail: status });
+    ).resolves.toStrictEqual({ userId: target.id, passwordResetEmailStatus: status });
     const after = Date.now();
     const credential = await runtime.db.query.accounts.findFirst({
       columns: { password: true },
@@ -240,9 +240,9 @@ it.each(["sent", "failed"] as const)(
         errorCode: null,
         details: {
           changes: { passwordSetupRequired: { from: false, to: true } },
-          twoFactorCleared: false,
-          passkeysRemoved: 0,
-          passwordResetEmailRequested: true,
+          isTwoFactorCleared: false,
+          removedPasskeyCount: 0,
+          isPasswordResetEmailRequested: true,
         },
       },
     ]);
@@ -365,7 +365,7 @@ it.each(["welcome", "reset"] as const)(
         : operation.client.user.resetPassword({
             userId: target.id,
             newPassword: crypto.randomUUID(),
-            sendPasswordResetEmail: true,
+            isPasswordResetEmailRequested: true,
           }));
       const message = lines.find(
         (line) => line.requestId === operation.requestId && typeof line.text === "string",

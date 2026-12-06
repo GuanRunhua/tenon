@@ -205,8 +205,8 @@ export function TableView<
   } = table;
   const { refetch } = query;
   const highlightContext = useMemo(
-    () => ({ keyword: search.q ?? "", searchKeys: definition.search }),
-    [search.q, definition.search],
+    () => ({ keyword: search.q ?? "", searchKeys: definition.keywordFields }),
+    [search.q, definition.keywordFields],
   );
   // Generated controls cross from runtime declaration keys to the controller's inferred search type.
   function commit(patch: Record<string, unknown>) {
@@ -548,7 +548,7 @@ export function TableView<
                     placeholder={
                       typeof toolbar?.search === "object" ? toolbar.search.placeholder : undefined
                     }
-                    showSearch={toolbar?.search !== false && definition.search.length > 0}
+                    showSearch={toolbar?.search !== false && definition.keywordFields.length > 0}
                     searchState={{ syncToUrl, search }}
                     isAdvancedFilterOpen={isAdvancedFilterOpen}
                     conditionCount={conditionCount}

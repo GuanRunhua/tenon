@@ -10,7 +10,7 @@ const item = z.object({
 });
 const fields = {
   name: { valueType: VALUE_TYPES.TEXT, sort: true },
-  state: { valueType: VALUE_TYPES.ENUM, search: true },
+  state: { valueType: VALUE_TYPES.ENUM, filter: true },
 } as const;
 const invalidFields = { ...fields, secret: { valueType: VALUE_TYPES.TEXT } } as const;
 createSearchConfig({
@@ -32,7 +32,7 @@ createSearchConfig({
 }); // invalid
 createSearchConfig({
   item,
-  fields: { ...fields, q: { valueType: VALUE_TYPES.TEXT, search: true } },
+  fields: { ...fields, q: { valueType: VALUE_TYPES.TEXT, filter: true } },
   defaultSort: "name",
 }); // invalid
 createSearchConfig({
@@ -44,6 +44,6 @@ createSearchConfig({ item: z.object({ name: z.string() }), fields, defaultSort: 
 createSearchConfig({ item, fields, defaultSort: "name", defaultPageSize: 10 }); // invalid
 createSearchConfig({
   item,
-  fields: { ...fields, count: { valueType: VALUE_TYPES.BOOLEAN, search: true } },
+  fields: { ...fields, count: { valueType: VALUE_TYPES.BOOLEAN, filter: true } },
   defaultSort: "name",
 }); // invalid

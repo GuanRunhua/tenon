@@ -22,11 +22,11 @@ const CONFIG = createSearchConfig({
     hidden: z.string(),
   }),
   fields: {
-    name: { valueType: VALUE_TYPES.TEXT, search: true, keyword: true, sort: true },
-    status: { valueType: VALUE_TYPES.ENUM, search: true },
-    count: { valueType: VALUE_TYPES.NUMBER, search: true },
-    enabled: { valueType: VALUE_TYPES.BOOLEAN, search: true },
-    createdAt: { valueType: VALUE_TYPES.DATE_TIME, search: true },
+    name: { valueType: VALUE_TYPES.TEXT, filter: true, keyword: true, sort: true },
+    status: { valueType: VALUE_TYPES.ENUM, filter: true },
+    count: { valueType: VALUE_TYPES.NUMBER, filter: true },
+    enabled: { valueType: VALUE_TYPES.BOOLEAN, filter: true },
+    createdAt: { valueType: VALUE_TYPES.DATE_TIME, filter: true },
   },
   defaultSort: "name",
 });
@@ -109,7 +109,7 @@ const REFERENCE_CONFIG = createSearchConfig({
   item: z.object({ id: z.uuid(), name: z.string(), actorId: z.uuid() }),
   fields: {
     name: { valueType: VALUE_TYPES.TEXT, sort: true },
-    actorId: { valueType: VALUE_TYPES.REFERENCE, search: true },
+    actorId: { valueType: VALUE_TYPES.REFERENCE, filter: true },
   },
   defaultSort: "name",
 });

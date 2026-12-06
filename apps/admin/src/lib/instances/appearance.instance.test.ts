@@ -84,7 +84,7 @@ it("isolates guest/pending/account sources and retains only mode/primary on sess
       radius: { basePx: 0 },
       colorPolicy: { isGrayscaleEnabled: true },
     },
-    layout: { tabs: false },
+    layout: { isTabBarVisible: false },
     form: { hasColon: false },
   });
   store.applyAccountAppearance({

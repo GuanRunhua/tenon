@@ -127,7 +127,7 @@ Email templates have a distinct build-time React boundary: one `vp pack` stages 
 
 ### Artifact contract
 
-Public exports resolve to `dist` JavaScript and declarations in every environment; packed `files` contains `dist`. Exceptions and email templates keep their root entries; contracts keeps root, errors, permissions, policies and schemas. Email templates export typed `renderEmail`, the `emailTemplates` registry and `EmailTemplateKey`; its JavaScript and declarations have no React, React DOM, React Email or preview UI import. Runtime dependencies stay external, preserving one exception implementation and schemas/permissions/policies runtime graphs without oRPC. The root owns metadata adaptation. The private source import map is for source tooling; emitted files must not contain `#/` imports.
+Public exports resolve to `dist` JavaScript and declarations in every environment; packed `files` contains `dist`. Exceptions and email templates keep their root entries; contracts keeps root, errors, permissions, policies and schemas. Email templates export typed `renderEmail`, the `emailTemplates` registry and `CurrentEmailTemplateKey`; its JavaScript and declarations have no React, React DOM, React Email or preview UI import. Runtime dependencies stay external, preserving one exception implementation and schemas/permissions/policies runtime graphs without oRPC. The root owns metadata adaptation. The private source import map is for source tooling; emitted files must not contain `#/` imports.
 
 ### Validation and failures
 

@@ -2,13 +2,13 @@ import type { z } from "zod";
 
 import type { EmailEventType } from "@tenon/contracts";
 import type { Locale } from "@tenon/contracts/schemas";
-import type { EmailTemplateKey } from "@tenon/email-templates";
+import type { CurrentEmailTemplateKey } from "@tenon/email-templates";
 import type { TENON_ERRORS } from "@tenon/exceptions";
 
-export type EmailFailureKind = z.infer<typeof TENON_ERRORS.EMAIL_DELIVERY_FAILED.data>["kind"];
+export type EmailFailureKind = z.infer<typeof TENON_ERRORS.EMAIL_SEND_FAILED.data>["kind"];
 
 export type EmailMessage = {
-  templateKey: EmailTemplateKey;
+  templateKey: CurrentEmailTemplateKey;
   templateContentHash: string;
   locale: Locale;
   to: string;
@@ -72,7 +72,7 @@ export type EmailSendRecorder = {
   ) => Promise<void>;
 };
 
-// One delivery event as a provider reported it. `emailMessageId` is the send record the provider
+// One delivery event as a provider reported it. `emailMessageId` is the delivery log entry the provider
 // was told about; `providerMessageId` is the provider's own ID for the same message.
 export type EmailEventInput = {
   providerEventId: string;

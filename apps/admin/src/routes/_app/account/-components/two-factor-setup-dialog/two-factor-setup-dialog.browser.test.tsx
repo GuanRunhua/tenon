@@ -77,7 +77,7 @@ async function renderPage(answerNative: (path: string) => Response) {
         json: { twoFactorEnabled: false, hasAuthenticator: false, backupCodesRemaining: 0 },
       });
     }
-    if (path === "/api/rpc/account/signInOptions") {
+    if (path === "/api/rpc/account/getSignInOptions") {
       return Response.json({ json: { canResetPassword: false, canUseEmailCode: true } });
     }
     if (path.startsWith("/api/auth/two-factor/")) {

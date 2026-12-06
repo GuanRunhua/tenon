@@ -62,7 +62,7 @@ export async function listEmailMessages(db: DbExecutor, input: ListEmailMessages
           recipient: row.recipient,
           userId: row.userId,
           userName: row.user?.name ?? null,
-          userDeleted: row.user !== null && row.user.deletedAt !== null,
+          isUserDeleted: row.user !== null && row.user.deletedAt !== null,
           // Stored text is validated once, so an unknown key or status is an internal error.
           templateKey: emailMessageSchema.shape.templateKey.parse(row.templateKey),
           templateContentHash: row.templateContentHash,

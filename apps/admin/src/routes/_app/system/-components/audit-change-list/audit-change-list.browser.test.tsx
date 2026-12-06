@@ -32,13 +32,13 @@ const BASE: AuditLog = {
   action: "user.update",
   targetType: "user",
   targetId: TARGET,
-  target: { type: "user", name: "Ada", email: "ada@example.test", deleted: false },
+  target: { type: "user", name: "Ada", email: "ada@example.test", isDeleted: false },
   outcome: "success",
   errorCode: null,
   actorId: GRACE,
   actorName: "Grace",
   actorEmail: "grace@example.test",
-  actorDeleted: false,
+  isActorDeleted: false,
   requestId: "request-1",
   ipAddress: null,
   userAgent: null,
@@ -49,7 +49,7 @@ const ROLE_TARGET = {
   type: "role",
   key: "editors",
   name: { en: "Editors", "zh-CN": "编辑" },
-  deleted: false,
+  isDeleted: false,
 } as const;
 // Catalog setup stays separate from rendering so every test uses the browser renderer directly.
 async function createCatalog(language = "en") {
@@ -308,8 +308,8 @@ it("lists permission and role changes as neutral kept, added and removed tags", 
     references: {
       users: [],
       roles: [
-        { key: "editors", name: { en: "Editors", "zh-CN": "编辑" }, deleted: false },
-        { key: "viewers", name: { en: "Viewers", "zh-CN": "查看者" }, deleted: true },
+        { key: "editors", name: { en: "Editors", "zh-CN": "编辑" }, isDeleted: false },
+        { key: "viewers", name: { en: "Viewers", "zh-CN": "查看者" }, isDeleted: true },
       ],
     },
   };
@@ -352,14 +352,14 @@ it("resolves member extras to current users, keeps an unresolved ID and omits em
           ...BASE,
           action: "role.delete",
           targetType: "role",
-          target: { ...ROLE_TARGET, deleted: true },
+          target: { ...ROLE_TARGET, isDeleted: true },
           details: {
             changes: { deleted: { from: false, to: true } },
             addedUserIds: [],
             removedUserIds: [ADA, GRACE],
           },
           references: {
-            users: [{ id: ADA, name: "Ada", email: "ada@example.test", deleted: true }],
+            users: [{ id: ADA, name: "Ada", email: "ada@example.test", isDeleted: true }],
             roles: [],
           },
         }}
@@ -380,7 +380,7 @@ it("resolves member extras to current users, keeps an unresolved ID and omits em
           ...BASE,
           action: "role.delete",
           targetType: "role",
-          target: { ...ROLE_TARGET, deleted: true },
+          target: { ...ROLE_TARGET, isDeleted: true },
           details: { changes: { deleted: { from: false, to: true } }, removedUserIds: [] },
         }}
       />
@@ -391,7 +391,7 @@ it("resolves member extras to current users, keeps an unresolved ID and omits em
   ]);
 });
 
-it("says no field changed for an empty successful record and names a requested setup email", async () => {
+it("says no field changed for an empty successful record", async () => {
   const cases: AuditLog["details"][] = [{}, { changes: {} }];
   expect(cases).toHaveLength(2);
   for (const details of cases) {
@@ -404,33 +404,18 @@ it("says no field changed for an empty successful record and names a requested s
     expect(empty.textContent).toBe("No field changed");
     await cleanup();
   }
-
-  const { container: setup } = await render(
-    <I18nextProvider i18n={await createCatalog("en")}>
-      <AuditChangeList
-        log={{
-          ...BASE,
-          action: "user.sendSetupEmail",
-          details: { changes: {}, setupEmailRequested: true },
-        }}
-      />
-    </I18nextProvider>,
-  );
-  expect(readEntries(setup)).toStrictEqual([
-    { label: "Setup email requested", value: "Yes", isRaw: false },
-  ]);
 });
 
 it("names welcome and password-reset email requests in both languages", async () => {
   const cases = [
     {
       action: "user.sendWelcomeEmail",
-      details: { changes: {}, welcomeEmailRequested: true },
+      details: { changes: {}, isWelcomeEmailRequested: true },
       labels: { en: "Welcome email requested", "zh-CN": "已请求欢迎邮件" },
     },
     {
       action: "user.resetPassword",
-      details: { changes: {}, passwordResetEmailRequested: true },
+      details: { changes: {}, isPasswordResetEmailRequested: true },
       labels: { en: "Password reset email requested", "zh-CN": "已请求密码重置邮件" },
     },
   ] satisfies {

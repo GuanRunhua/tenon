@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { listDateTimeSchema } from "#/common/schemas/list-date.schema.ts";
+import { dateTimeSchema } from "#/common/schemas/list-date.schema.ts";
 
 // One label rule for registration, rename and the Admin forms.
 export const passkeyNameSchema = z.string().trim().min(1).max(64);
@@ -9,7 +9,7 @@ export const listPasskeysInputSchema = z.void();
 export const accountPasskeySchema = z.object({
   id: z.uuid(),
   name: z.string().nullable(),
-  createdAt: listDateTimeSchema,
+  createdAt: dateTimeSchema,
 });
 export const listPasskeysOutputSchema = z.object({ items: z.array(accountPasskeySchema) });
 export const renamePasskeyInputSchema = z.strictObject({

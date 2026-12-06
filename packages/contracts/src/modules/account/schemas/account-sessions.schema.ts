@@ -1,14 +1,14 @@
 import { z } from "zod";
 
-import { listDateTimeSchema } from "#/common/schemas/list-date.schema.ts";
+import { dateTimeSchema } from "#/common/schemas/list-date.schema.ts";
 
 export const listSessionsInputSchema = z.void();
 export const accountSessionSchema = z.object({
   id: z.uuid(),
   ipAddress: z.string().nullable(),
   userAgent: z.string().nullable(),
-  createdAt: listDateTimeSchema,
-  lastActiveAt: listDateTimeSchema,
+  createdAt: dateTimeSchema,
+  lastActiveAt: dateTimeSchema,
   isCurrent: z.boolean(),
 });
 export const listSessionsOutputSchema = z.object({ items: z.array(accountSessionSchema) });

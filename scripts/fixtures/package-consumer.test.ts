@@ -22,7 +22,7 @@ import type {
 import type { Authorization, Permission } from "@tenon/contracts/permissions";
 import type { AccessPolicy } from "@tenon/contracts/policies";
 import type { CompletePasswordSetupInput, UpdatePreferencesInput } from "@tenon/contracts/schemas";
-import type { EmailTemplateKey } from "@tenon/email-templates";
+import type { CurrentEmailTemplateKey } from "@tenon/email-templates";
 import type {
   TENON_ERRORS,
   TenonBusinessException,
@@ -50,9 +50,12 @@ const exceptions = await import("@tenon/exceptions");
 
 assert.equal(schemas.passwordSchema.safeParse("short").success, false);
 assert.equal(schemas.localeSchema.parse("zh-CN"), "zh-CN");
-assert.deepEqual(schemas.updatePreferencesInputSchema.parse({ layout: { tabs: false } }), {
-  layout: { tabs: false },
-});
+assert.deepEqual(
+  schemas.updatePreferencesInputSchema.parse({ layout: { isTabBarVisible: false } }),
+  {
+    layout: { isTabBarVisible: false },
+  },
+);
 assert.equal(schemas.preferencesSchema.parse({}).layout.tabMaxWidth, 200);
 assert.deepEqual(schemas.preferencesSchema.parse({}).form, {});
 assert.deepEqual(
@@ -225,9 +228,9 @@ type _AccountOutput = Assert<
           hasColon?: boolean;
         };
         layout: {
-          tabs: boolean;
+          isTabBarVisible: boolean;
           tabStyle: "browser" | "solid" | "underline";
-          breadcrumb: boolean;
+          isBreadcrumbVisible: boolean;
           pageTransition:
             | "none"
             | "fade"
@@ -425,13 +428,13 @@ type _RemovedCreateMailFlag = Assert<
 type _UserResetInput = Assert<
   Equal<
     Inputs["user"]["resetPassword"],
-    { userId: string; newPassword: string; sendPasswordResetEmail?: boolean }
+    { userId: string; newPassword: string; isPasswordResetEmailRequested?: boolean }
   >
 >;
 type _UserResetOutput = Assert<
   Equal<
     Outputs["user"]["resetPassword"],
-    { userId: string; passwordResetEmail?: "sent" | "failed" }
+    { userId: string; passwordResetEmailStatus?: "sent" | "failed" }
   >
 >;
 type _RemovedSetupEmailProcedure = Assert<
@@ -547,9 +550,9 @@ const listItemSchema = z.object({
 const listDeclaration = {
   item: listItemSchema,
   fields: {
-    name: { valueType: contracts.VALUE_TYPES.TEXT, keyword: true, search: true, sort: true },
-    status: { valueType: contracts.VALUE_TYPES.ENUM, search: true },
-    count: { valueType: contracts.VALUE_TYPES.NUMBER, search: true },
+    name: { valueType: contracts.VALUE_TYPES.TEXT, keyword: true, filter: true, sort: true },
+    status: { valueType: contracts.VALUE_TYPES.ENUM, filter: true },
+    count: { valueType: contracts.VALUE_TYPES.NUMBER, filter: true },
   },
   defaultSort: "name",
 } as const;
@@ -630,9 +633,9 @@ assert.equal(
   false,
 );
 const supportedListDate = "2026-10-04T15:59:00.123456+15:59";
-assert.equal(contracts.listDateTimeSchema.parse(supportedListDate), supportedListDate);
-assert.equal(contracts.listDateTimeSchema.safeParse("0000-01-01T00:00:00Z").success, false);
-assert.equal(contracts.listDateTimeSchema.safeParse("2026-10-04T00:00:00+16:00").success, false);
+assert.equal(contracts.dateTimeSchema.parse(supportedListDate), supportedListDate);
+assert.equal(contracts.dateTimeSchema.safeParse("0000-01-01T00:00:00Z").success, false);
+assert.equal(contracts.dateTimeSchema.safeParse("2026-10-04T00:00:00+16:00").success, false);
 
 // Calendar filters retain closed day bounds; the default instant schema retains half-open bounds.
 const calendarFilterSchema = contracts.createFilterTreeSchema(contracts.userSearchConfig.filters, {
@@ -667,8 +670,8 @@ assert.equal(
 const formattedConfig = contracts.createSearchConfig({
   item: z.object({ id: z.uuid(), instant: z.iso.datetime({ offset: true }), amount: z.string() }),
   fields: {
-    instant: { valueType: contracts.VALUE_TYPES.DATE, search: true, sort: true },
-    amount: { valueType: contracts.VALUE_TYPES.MONEY, search: true },
+    instant: { valueType: contracts.VALUE_TYPES.DATE, filter: true, sort: true },
+    amount: { valueType: contracts.VALUE_TYPES.MONEY, filter: true },
   },
   defaultSort: "instant",
 });
@@ -698,7 +701,7 @@ assert.deepEqual(
   }),
   { userId, roleIds: [], version: 0 },
 );
-type _RoleMemberScope = Assert<Equal<Inputs["user"]["list"]["roles"], string | undefined>>;
+type _RoleMemberScope = Assert<Equal<Inputs["user"]["list"]["roleId"], string | undefined>>;
 type _RoleOutput = Assert<Equal<Outputs["role"]["create"], { roleId: string }>>;
 type _RoleDeleteOutput = Assert<
   Equal<Outputs["role"]["delete"], { roleId: string; version: number }>
@@ -707,32 +710,32 @@ type _SetRolesInput = Assert<
   Equal<Inputs["user"]["setRoles"], { userId: string; roleIds: string[]; version: number }>
 >;
 
-assert.equal(contracts.userSearchConfig.input.parse({ roles: userId }).roles, userId);
-assert.equal(contracts.userSearchConfig.offsetInput.parse({ roles: userId }).roles, userId);
+assert.equal(contracts.userSearchConfig.input.parse({ roleId: userId }).roleId, userId);
+assert.equal(contracts.userSearchConfig.offsetInput.parse({ roleId: userId }).roleId, userId);
 assert.equal(
-  contracts.userSearchConfig.cursorInput.parse({ pagination: "cursor", roles: userId }).roles,
+  contracts.userSearchConfig.cursorInput.parse({ pagination: "cursor", roleId: userId }).roleId,
   userId,
 );
-assert.equal(contracts.userSearchConfig.input.safeParse({ roles: "invalid" }).success, false);
+assert.equal(contracts.userSearchConfig.input.safeParse({ roleId: "invalid" }).success, false);
 assert.equal(
   contracts.roleSearchConfig.offsetInput.safeParse({ pagination: "cursor" }).success,
   false,
 );
 type _MemberOffsetScope = Assert<
-  Equal<z.output<typeof contracts.userSearchConfig.offsetInput>["roles"], string | undefined>
+  Equal<z.output<typeof contracts.userSearchConfig.offsetInput>["roleId"], string | undefined>
 >;
 type _MemberCursorScope = Assert<
-  Equal<z.output<typeof contracts.userSearchConfig.cursorInput>["roles"], string | undefined>
+  Equal<z.output<typeof contracts.userSearchConfig.cursorInput>["roleId"], string | undefined>
 >;
 type _RolesOffsetMode = Assert<Equal<Inputs["role"]["list"]["pagination"], "offset" | undefined>>;
 
 // Checked mode schemas keep their member scope without accepting positions from another mode.
 function checkPackedMemberScope() {
   // @ts-expect-error The member scope is one UUID, not the returned summary array.
-  const invalidScope: z.input<typeof contracts.userSearchConfig.input> = { roles: [] };
+  const invalidScope: z.input<typeof contracts.userSearchConfig.input> = { roleId: [] };
   const invalidCursor: z.input<typeof contracts.userSearchConfig.cursorInput> = {
     pagination: "cursor",
-    roles: userId,
+    roleId: userId,
     // @ts-expect-error Cursor requests do not accept an offset page.
     page: 1,
   };
@@ -746,7 +749,7 @@ void checkPackedMemberScope;
 
 assert.deepEqual(schemas.roleNameMapSchema.parse({ en: " Editor " }), { en: "Editor" });
 assert.deepEqual(schemas.roleNamePatchSchema.parse({ "zh-CN": null }), { "zh-CN": null });
-assert.deepEqual(contracts.roleSearchConfig.search, ["key", "name"]);
+assert.deepEqual(contracts.roleSearchConfig.keywordFields, ["key", "name"]);
 assert.throws(
   () =>
     Reflect.apply(contracts.createSearchConfig, undefined, [
@@ -775,7 +778,7 @@ type _RoleNameOutput = Assert<
   Equal<Outputs["role"]["list"]["items"][number]["name"], { en: string; "zh-CN"?: string }>
 >;
 type _RoleKeywordKeys = Assert<
-  Equal<(typeof contracts.roleSearchConfig.search)[number], "key" | "name">
+  Equal<(typeof contracts.roleSearchConfig.keywordFields)[number], "key" | "name">
 >;
 function checkPackedLocalizedFields() {
   const item = z.object({
@@ -792,7 +795,7 @@ function checkPackedLocalizedFields() {
     },
     defaultSort: "key",
   });
-  type _PackedKeyword = Assert<Equal<(typeof config.search)[number], "name">>;
+  type _PackedKeyword = Assert<Equal<(typeof config.keywordFields)[number], "name">>;
   type _PackedSort = Assert<Equal<(typeof config.sort)[number], "key">>;
   const invalid: SearchFields<typeof item> = {
     // @ts-expect-error Flat multilingual maps cannot enable scalar sorting.
@@ -821,14 +824,14 @@ assert.deepEqual(contracts.auditLogSearchConfig.filters.actorId, {
   type: "reference",
   nullable: true,
 });
-assert.deepEqual(contracts.auditLogSearchConfig.search, ["actorName", "actorEmail"]);
+assert.deepEqual(contracts.auditLogSearchConfig.keywordFields, ["actorName", "actorEmail"]);
 assert.equal(schemas.auditDetailsSchema.safeParse({ legacy: true }).success, false);
 assert.equal(
   schemas.auditDetailsSchema.safeParse({ changes: { nameEn: { from: null, to: "Editor" } } })
     .success,
   true,
 );
-assert.equal(schemas.AUDIT_ACTIONS.length, 32);
+assert.equal(schemas.AUDIT_ACTIONS.length, 31);
 type _AuditListMode = Assert<Equal<Inputs["auditLog"]["list"]["pagination"], "cursor">>;
 type _AuditTargetScope = Assert<Equal<Inputs["auditLog"]["list"]["targetId"], string | undefined>>;
 type _AuditListItems = Assert<Equal<Outputs["auditLog"]["list"]["items"][number], AuditLog>>;
@@ -855,7 +858,7 @@ assert.deepEqual(policies.EMAIL_POLICIES.listMessages, {
   authorization: permissions.PERMISSION.EMAIL.READ,
 });
 assert.equal(contracts.emailMessageSearchConfig.cursorInput.safeParse({}).success, false);
-assert.deepEqual(contracts.emailMessageSearchConfig.search, ["recipient"]);
+assert.deepEqual(contracts.emailMessageSearchConfig.keywordFields, ["recipient"]);
 type _EmailListMode = Assert<Equal<Inputs["email"]["listMessages"]["pagination"], "cursor">>;
 type _EmailListItems = Assert<
   Equal<Outputs["email"]["listMessages"]["items"][number], EmailMessage>
@@ -903,7 +906,7 @@ type _ActivityItem = Assert<
 >;
 
 assert.deepEqual(
-  schemas.twoFactorStatusOutputSchema.parse({
+  schemas.getTwoFactorStatusOutputSchema.parse({
     twoFactorEnabled: true,
     hasAuthenticator: false,
     backupCodesRemaining: 10,
@@ -927,7 +930,7 @@ type _PasskeyRow = Assert<
 >;
 type _RemovedPasskey = Assert<Equal<Outputs["account"]["removePasskey"], { passkeyId: string }>>;
 type _EmailCodeCapability = Assert<
-  Equal<Outputs["account"]["signInOptions"]["canUseEmailCode"], boolean>
+  Equal<Outputs["account"]["getSignInOptions"]["canUseEmailCode"], boolean>
 >;
 
 const packedResetEmail = email.renderEmail("auth.password-reset", {
@@ -947,7 +950,7 @@ assert.deepEqual(Object.keys(email.emailTemplates).sort(), [
 ]);
 type _EmailTemplateKeys = Assert<
   Equal<
-    EmailTemplateKey,
+    CurrentEmailTemplateKey,
     | "auth.password-reset"
     | "auth.two-factor-code"
     | "email.test"

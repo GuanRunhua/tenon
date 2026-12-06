@@ -1,9 +1,9 @@
 import { z } from "zod";
 
-export const twoFactorStatusInputSchema = z.void();
-export const twoFactorStatusOutputSchema = z.strictObject({
+export const getTwoFactorStatusInputSchema = z.void();
+export const getTwoFactorStatusOutputSchema = z.strictObject({
   twoFactorEnabled: z.boolean(),
   hasAuthenticator: z.boolean(),
   backupCodesRemaining: z.int().min(0),
 });
-export type TwoFactorStatus = z.infer<typeof twoFactorStatusOutputSchema>;
+export type TwoFactorStatus = z.infer<typeof getTwoFactorStatusOutputSchema>;

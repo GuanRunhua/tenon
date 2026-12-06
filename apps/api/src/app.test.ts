@@ -198,7 +198,7 @@ it("normalizes non-Error HTTP throws without losing request correlation", async 
 it("returns a correlated public error for malformed RPC bodies and HTTP boundaries", async () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const response = await runtime.request(
-    new Request(`${TEST_ORIGIN}/api/rpc/account/signInOptions`, {
+    new Request(`${TEST_ORIGIN}/api/rpc/account/getSignInOptions`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-request-id": "decode-error" },
       body: '{"json":',

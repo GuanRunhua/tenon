@@ -45,12 +45,12 @@ const DEFINITION = createSearchConfig({
     lastSeenAt: z.string(),
   }),
   fields: {
-    name: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true, sort: true },
-    status: { valueType: VALUE_TYPES.ENUM, search: true },
-    phase: { valueType: VALUE_TYPES.ENUM, search: true },
-    "contact.email": { valueType: VALUE_TYPES.TEXT, keyword: true, search: true },
+    name: { valueType: VALUE_TYPES.TEXT, keyword: true, filter: true, sort: true },
+    status: { valueType: VALUE_TYPES.ENUM, filter: true },
+    phase: { valueType: VALUE_TYPES.ENUM, filter: true },
+    "contact.email": { valueType: VALUE_TYPES.TEXT, keyword: true, filter: true },
     quantity: { valueType: VALUE_TYPES.NUMBER, sort: true },
-    verified: { valueType: VALUE_TYPES.BOOLEAN, search: true },
+    verified: { valueType: VALUE_TYPES.BOOLEAN, filter: true },
   },
   defaultSort: "name",
 });

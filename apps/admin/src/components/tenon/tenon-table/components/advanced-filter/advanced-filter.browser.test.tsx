@@ -26,11 +26,11 @@ const CONFIG = createSearchConfig({
     createdAt: z.string(),
   }),
   fields: {
-    name: { valueType: VALUE_TYPES.TEXT, search: true, sort: true },
-    amount: { valueType: VALUE_TYPES.NUMBER, search: true },
-    enabled: { valueType: VALUE_TYPES.BOOLEAN, search: true },
-    state: { valueType: VALUE_TYPES.ENUM, search: true },
-    createdAt: { valueType: VALUE_TYPES.DATE_TIME, search: true },
+    name: { valueType: VALUE_TYPES.TEXT, filter: true, sort: true },
+    amount: { valueType: VALUE_TYPES.NUMBER, filter: true },
+    enabled: { valueType: VALUE_TYPES.BOOLEAN, filter: true },
+    state: { valueType: VALUE_TYPES.ENUM, filter: true },
+    createdAt: { valueType: VALUE_TYPES.DATE_TIME, filter: true },
   },
   defaultSort: "name",
 });

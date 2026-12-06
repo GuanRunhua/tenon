@@ -15,8 +15,8 @@ import type {
   TenonForbiddenException,
   TenonNotFoundException,
 } from "./tenon-exception.base.ts";
-import { toTenonException } from "./utils/normalize-exception.util.ts";
 import { toPublicError } from "./utils/public-error.util.ts";
+import { toTenonException } from "./utils/tenon-exception.util.ts";
 
 it("keeps semantic messages registered when a reused options object contains diagnostic text", () => {
   const options = { cause: new Error("original cause"), message: "internal override" };

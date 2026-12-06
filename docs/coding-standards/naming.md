@@ -32,7 +32,7 @@
 | Item | Rule | Example |
 | --- | --- | --- |
 | Variables and functions | camelCase; functions start with a verb | `parseDate`, `disableUser` |
-| Booleans | Start with `is`, `has` or `can` | `hasSelection` |
+| Booleans, contract fields included | Start with `is`, `has` or `can`; a contract field that mirrors a Better Auth column keeps that column's name, such as `twoFactorEnabled` | `hasSelection`, `isDeleted` |
 | Types | PascalCase, without an `I` or `T` prefix | `DateRange`, `User` |
 | Generic parameters | Descriptive PascalCase names; conventional `T`, `K` and `V` are sufficient for short utilities with obvious roles | `Row`, `Input`, `Output`, `T` |
 | Schema values | camelCase with a `Schema` suffix; the derived type drops the suffix | `dateRangeSchema` and `DateRange` |

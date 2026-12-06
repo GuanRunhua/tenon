@@ -30,7 +30,7 @@ it("matches native deep-accessor column ids and retains explicit ids", () => {
 it("retains generated dotted field capabilities and presentation under the native column id", () => {
   const config = createSearchConfig({
     item: z.object({ id: z.string(), "legacy.phase": z.enum(["ready"]) }),
-    fields: { "legacy.phase": { valueType: VALUE_TYPES.ENUM, search: true, sort: true } },
+    fields: { "legacy.phase": { valueType: VALUE_TYPES.ENUM, filter: true, sort: true } },
     defaultSort: "legacy.phase",
   });
   const columns = createTableColumns(config, {

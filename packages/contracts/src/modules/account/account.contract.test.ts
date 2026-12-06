@@ -4,7 +4,7 @@ import { getAccess } from "#/common/utils/access.util.ts";
 import { AUTHORIZATION } from "#/permissions/constants/authorization.constants.ts";
 
 import { accountContract } from "./account.contract.ts";
-import { accountMeOutputSchema } from "./schemas/account-me.schema.ts";
+import { currentAccountSchema } from "./schemas/account-me.schema.ts";
 import {
   listPasskeysOutputSchema,
   passkeyNameSchema,
@@ -17,7 +17,7 @@ import {
   revokeSessionInputSchema,
   revokeOtherSessionsOutputSchema,
 } from "./schemas/account-sessions.schema.ts";
-import { twoFactorStatusOutputSchema } from "./schemas/two-factor-status.schema.ts";
+import { getTwoFactorStatusOutputSchema } from "./schemas/two-factor-status.schema.ts";
 import { updateProfileInputSchema } from "./schemas/update-profile.schema.ts";
 
 it("exposes nine full-authentication self-service operations beside the existing five", () => {
@@ -40,10 +40,10 @@ it("exposes nine full-authentication self-service operations beside the existing
     });
   }
   expect(accountContract.updateProfile["~orpc"].outputSchemas).toStrictEqual([
-    accountMeOutputSchema,
+    currentAccountSchema,
   ]);
   expect(accountContract.getTwoFactorStatus["~orpc"].outputSchemas).toStrictEqual([
-    twoFactorStatusOutputSchema,
+    getTwoFactorStatusOutputSchema,
   ]);
 });
 

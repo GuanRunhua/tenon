@@ -9,7 +9,7 @@ const TARGET_ID = "019a17e4-3c4b-7000-8000-000000000001";
 const ACTOR_ID = "019a17e4-3c4b-7000-8000-000000000002";
 
 it("declares occurrence, enum and actor filters with actor keywords and newest-first order", () => {
-  expect(auditLogSearchConfig.search).toStrictEqual(["actorName", "actorEmail"]);
+  expect(auditLogSearchConfig.keywordFields).toStrictEqual(["actorName", "actorEmail"]);
   expect(auditLogSearchConfig.filters).toStrictEqual({
     occurredAt: { type: "dateTime" },
     action: { type: "enum", values: AUDIT_ACTIONS },

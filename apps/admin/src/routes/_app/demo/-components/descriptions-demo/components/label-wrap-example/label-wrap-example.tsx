@@ -9,14 +9,14 @@ import { WidthFrame } from "#/routes/_app/demo/-components/width-frame/width-fra
 
 type SessionImpact = {
   revokedSessionCount: number;
-  passkeysRemoved: number;
-  twoFactorCleared: boolean;
+  removedPasskeyCount: number;
+  isTwoFactorCleared: boolean;
 };
 
 const IMPACT: SessionImpact = {
   revokedSessionCount: 3,
-  passkeysRemoved: 2,
-  twoFactorCleared: true,
+  removedPasskeyCount: 2,
+  isTwoFactorCleared: true,
 };
 // At 280px every cell is narrower than 20rem and stacks; the wider frames show where each mode
 // keeps labels beside their values.
@@ -32,10 +32,14 @@ export function LabelWrapExample() {
       label: t("displayDemo.descriptions.otherSessions"),
       valueType: "number",
     },
-    { key: "passkeysRemoved", label: t("displayDemo.sheet.passkeysRemoved"), valueType: "number" },
     {
-      key: "twoFactorCleared",
-      label: t("displayDemo.sheet.twoFactorCleared"),
+      key: "removedPasskeyCount",
+      label: t("displayDemo.sheet.removedPasskeyCount"),
+      valueType: "number",
+    },
+    {
+      key: "isTwoFactorCleared",
+      label: t("displayDemo.sheet.isTwoFactorCleared"),
       valueType: "boolean",
     },
   ];

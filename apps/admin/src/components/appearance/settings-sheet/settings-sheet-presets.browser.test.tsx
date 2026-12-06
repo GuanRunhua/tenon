@@ -97,7 +97,7 @@ it("reapplies the same selected profile after a real hex edit and restores only 
   const before = preferencesSchema.parse({
     themeMode: "dark",
     form: { size: "large" },
-    layout: { tabs: false },
+    layout: { isTabBarVisible: false },
     tokens: { typography: { rootFontSizePx: 14 } },
   });
   const { account, cache } = await mountSettings(before);

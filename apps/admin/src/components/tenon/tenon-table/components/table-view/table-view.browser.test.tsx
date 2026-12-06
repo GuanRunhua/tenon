@@ -33,7 +33,7 @@ import { TableView } from "./table-view.tsx";
 
 const CONFIG = createSearchConfig({
   item: z.object({ id: z.string(), name: z.string(), budget: z.number().nullable() }),
-  fields: { name: { valueType: VALUE_TYPES.TEXT, keyword: true, search: true, sort: true } },
+  fields: { name: { valueType: VALUE_TYPES.TEXT, keyword: true, filter: true, sort: true } },
   defaultSort: "name",
 });
 type Row = z.output<typeof CONFIG.item>;

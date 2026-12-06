@@ -8,9 +8,9 @@ import { EMAIL_POLICIES } from "./constants/email-policies.constants.ts";
 import { emailMessageSearchConfig } from "./factories/email-message-search.factory.ts";
 import { emailTemplateSearchConfig } from "./factories/email-template-search.factory.ts";
 import {
-  getEmailTemplateContentInputSchema,
-  getEmailTemplateContentOutputSchema,
-} from "./schemas/get-email-template-content.schema.ts";
+  getEmailTemplatePreviewInputSchema,
+  getEmailTemplatePreviewOutputSchema,
+} from "./schemas/get-email-template-preview.schema.ts";
 import {
   getEmailTemplateInputSchema,
   getEmailTemplateOutputSchema,
@@ -35,10 +35,10 @@ export const emailContract = {
     .meta(access(EMAIL_POLICIES.getTemplate))
     .input(getEmailTemplateInputSchema)
     .output(getEmailTemplateOutputSchema),
-  getTemplateContent: base
-    .meta(access(EMAIL_POLICIES.getTemplateContent))
-    .input(getEmailTemplateContentInputSchema)
-    .output(getEmailTemplateContentOutputSchema),
+  getTemplatePreview: base
+    .meta(access(EMAIL_POLICIES.getTemplatePreview))
+    .input(getEmailTemplatePreviewInputSchema)
+    .output(getEmailTemplatePreviewOutputSchema),
   sendTestEmail: base
     .meta(access(EMAIL_POLICIES.sendTestEmail), idempotency("required"))
     .errors({
@@ -46,8 +46,8 @@ export const emailContract = {
         message: TENON_ERRORS.EMAIL_UNAVAILABLE.message,
         data: rpcErrorDataSchema,
       },
-      [TENON_ERRORS.EMAIL_DELIVERY_FAILED.code]: {
-        message: TENON_ERRORS.EMAIL_DELIVERY_FAILED.message,
+      [TENON_ERRORS.EMAIL_SEND_FAILED.code]: {
+        message: TENON_ERRORS.EMAIL_SEND_FAILED.message,
         data: rpcErrorDataSchema,
       },
       [TENON_ERRORS.EMAIL_OUTCOME_UNCONFIRMED.code]: {

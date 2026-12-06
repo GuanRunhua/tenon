@@ -731,8 +731,8 @@
       "ipAddress": "IP address",
       "device": "Initiating device",
       "notRecorded": "Not recorded",
-      "twoFactorCleared": "Two-factor authentication cleared",
-      "passkeysRemoved": "Passkeys removed",
+      "isTwoFactorCleared": "Two-factor authentication cleared",
+      "removedPasskeyCount": "Passkeys removed",
       "revokedSessionCount": "Sessions signed out"
     },
     "descriptions": {

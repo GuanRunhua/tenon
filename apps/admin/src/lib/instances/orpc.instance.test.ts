@@ -74,7 +74,7 @@ it("preserves the user list public contract output and query cache types", async
     { id: string; key: string; name: { en: string; "zh-CN"?: string } }[]
   >();
   expectTypeOf<Parameters<typeof orpcClient.user.list>[0]>()
-    .toHaveProperty("roles")
+    .toHaveProperty("roleId")
     .toEqualTypeOf<string | undefined>();
   type CursorInput = Extract<Parameters<typeof orpcClient.user.list>[0], { pagination: "cursor" }>;
   expectTypeOf<CursorInput["pagination"]>().toEqualTypeOf<"cursor">();

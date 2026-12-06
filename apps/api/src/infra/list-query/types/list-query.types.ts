@@ -6,7 +6,7 @@ import type { createSearchConfig, ListItemSchema, ListPagination } from "@tenon/
 type SharedConfig = ReturnType<
   typeof createSearchConfig<
     ListItemSchema,
-    Record<string, { valueType: "text"; search: true; sort: true }>
+    Record<string, { valueType: "text"; filter: true; sort: true }>
   >
 >;
 // Reuse the normalized schema boundary while callers retain their concrete config's narrower keys.

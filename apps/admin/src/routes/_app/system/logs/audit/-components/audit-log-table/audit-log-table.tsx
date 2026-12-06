@@ -69,7 +69,7 @@ export function AuditLogTable({ table, actions, scope, onOpen }: AuditLogTablePr
         id: log.actorId,
         label: log.actorName,
         description: log.actorEmail,
-        deleted: log.actorDeleted,
+        deleted: log.isActorDeleted,
       });
     }
     return {
@@ -100,7 +100,7 @@ export function AuditLogTable({ table, actions, scope, onOpen }: AuditLogTablePr
                       text={row.original.actorName ?? t("labels.notSignedIn")}
                     />
                   </span>
-                  {row.original.actorDeleted && <DeletedMarker />}
+                  {row.original.isActorDeleted && <DeletedMarker />}
                 </span>
                 {row.original.actorEmail !== null && (
                   <span

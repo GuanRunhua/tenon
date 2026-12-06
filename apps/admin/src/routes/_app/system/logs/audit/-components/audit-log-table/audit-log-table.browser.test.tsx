@@ -41,13 +41,13 @@ const DISABLE: AuditLog = {
   action: "user.disable",
   targetType: "user",
   targetId: ADA,
-  target: { type: "user", name: "Ada", email: "ada@example.test", deleted: true },
+  target: { type: "user", name: "Ada", email: "ada@example.test", isDeleted: true },
   outcome: "success",
   errorCode: null,
   actorId: GRACE,
   actorName: "Grace",
   actorEmail: "grace@example.test",
-  actorDeleted: true,
+  isActorDeleted: true,
   requestId: "request-disable",
   ipAddress: "203.0.113.7",
   userAgent: "Mozilla/5.0 Fixture",
@@ -65,7 +65,7 @@ const FAILED_CREATE: AuditLog = {
   actorId: LIN,
   actorName: "Lin",
   actorEmail: "lin@example.test",
-  actorDeleted: false,
+  isActorDeleted: false,
   requestId: "request-create",
   details: { email: "taken@example.test" },
 };
@@ -75,8 +75,8 @@ const ROLE_UPDATE: AuditLog = {
   action: "role.update",
   targetType: "role",
   targetId: ROLE,
-  target: { type: "role", key: "editors", name: { en: "Editors" }, deleted: false },
-  actorDeleted: false,
+  target: { type: "role", key: "editors", name: { en: "Editors" }, isDeleted: false },
+  isActorDeleted: false,
   requestId: "request-role",
   details: { changes: { "name.en": { from: "Writers", to: "Editors" } } },
 };
@@ -426,7 +426,7 @@ it("names a test email's recipient as its target", async () => {
     targetType: "email",
     targetId: null,
     target: null,
-    actorDeleted: false,
+    isActorDeleted: false,
     details: { recipient: "delivered@resend.dev", locale: "en" },
   };
   await renderPage({ items: [...PAGE.items, testSend] });
@@ -493,7 +493,7 @@ it("groups every action choice by Sign-in & security, User management, Role mana
   await expect.element(menu).toMatchTextContent("User management");
   await expect.element(menu).toMatchTextContent("Role management");
   await expect.element(menu).toMatchTextContent("Send test email");
-  expect(menu.getByRole("menuitemcheckbox").elements()).toHaveLength(32);
+  expect(menu.getByRole("menuitemcheckbox").elements()).toHaveLength(31);
   await expect.element(menu).toMatchTextContent("Undo user deletion");
   await expect.element(menu).toMatchTextContent("Undo role deletion");
   await expect.element(menu).toMatchTextContent("Send welcome email");
