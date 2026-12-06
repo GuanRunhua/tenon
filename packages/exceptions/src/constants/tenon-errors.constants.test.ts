@@ -4,8 +4,8 @@ import { TENON_ERRORS } from "./tenon-errors.constants.ts";
 
 it("keeps registered keys, numbers and semantic domains unique", () => {
   const entries = Object.entries(TENON_ERRORS);
-  expect(entries).toHaveLength(49);
-  expect(new Set(entries.map(([, definition]) => definition.codeNumber)).size).toBe(49);
+  expect(entries).toHaveLength(48);
+  expect(new Set(entries.map(([, definition]) => definition.codeNumber)).size).toBe(48);
   const domains = {
     UNAUTHORIZED: 10,
     FORBIDDEN: 10,
@@ -50,7 +50,6 @@ it("keeps registered keys, numbers and semantic domains unique", () => {
     USER_STATE_CONFLICT: 21,
     EMAIL_TAKEN: 21,
     EMAIL_BELONGS_TO_DELETED_USER: 21,
-    SETUP_EMAIL_UNAVAILABLE: 21,
     ROLE_KEY_TAKEN: 22,
     ROLE_KEY_BELONGS_TO_DELETED_ROLE: 22,
     ROLE_NAME_TAKEN: 22,
@@ -100,16 +99,10 @@ const USER_ERROR_IDENTITIES = [
     kind: "conflict",
     message: "This email address belongs to a deleted user.",
   },
-  {
-    code: "SETUP_EMAIL_UNAVAILABLE",
-    codeNumber: 21005,
-    kind: "conflict",
-    message: "Password setup email is unavailable.",
-  },
 ];
 
-it("covers all five user-management business errors", () => {
-  expect(USER_ERROR_IDENTITIES).toHaveLength(5);
+it("covers all four user-management business errors", () => {
+  expect(USER_ERROR_IDENTITIES).toHaveLength(4);
 });
 
 it.each(USER_ERROR_IDENTITIES)("registers the stable user error $code", (identity) => {

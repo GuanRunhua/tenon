@@ -52,7 +52,6 @@ const ERROR_KEYS = {
   [TENON_ERRORS.USER_STATE_CONFLICT.code]: "common:errors.userStateConflict",
   [TENON_ERRORS.EMAIL_TAKEN.code]: "common:errors.emailTaken",
   [TENON_ERRORS.EMAIL_BELONGS_TO_DELETED_USER.code]: "common:errors.emailBelongsToDeletedUser",
-  [TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE.code]: "common:errors.setupEmailUnavailable",
   [TENON_ERRORS.ROLE_KEY_TAKEN.code]: "common:errors.roleKeyTaken",
   [TENON_ERRORS.ROLE_KEY_BELONGS_TO_DELETED_ROLE.code]: "common:errors.roleKeyBelongsToDeletedRole",
   [TENON_ERRORS.ROLE_NAME_TAKEN.code]: "common:errors.roleNameTaken",

@@ -354,7 +354,7 @@ type _AllowedUserOperations = Assert<
 type _UserOperationRejection = Assert<
   Equal<
     Exclude<ReturnType<typeof contracts.getUserOperationRejection>, null>,
-    (typeof TENON_ERRORS)["USER_PROTECTED" | "USER_STATE_CONFLICT" | "SETUP_EMAIL_UNAVAILABLE"]
+    (typeof TENON_ERRORS)["USER_PROTECTED" | "USER_STATE_CONFLICT"]
   >
 >;
 type _UserOperationAllowance = Assert<
@@ -525,7 +525,7 @@ assert.equal(
     "actor",
     "sendWelcomeEmail",
   ),
-  exceptions.TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE,
+  exceptions.TENON_ERRORS.USER_STATE_CONFLICT,
 );
 const deletedUserError = new exceptions.TenonConflictException(
   exceptions.TENON_ERRORS.EMAIL_BELONGS_TO_DELETED_USER,

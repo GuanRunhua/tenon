@@ -98,8 +98,8 @@ export const userContract = {
         message: TENON_ERRORS.EMAIL_OUTCOME_UNCONFIRMED.message,
         data: rpcErrorDataSchema,
       },
-      [TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE.code]: {
-        message: TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE.message,
+      [TENON_ERRORS.EMAIL_UNAVAILABLE.code]: {
+        message: TENON_ERRORS.EMAIL_UNAVAILABLE.message,
         data: rpcErrorDataSchema,
       },
     })
@@ -129,8 +129,8 @@ export const userContract = {
         message: TENON_ERRORS.EMAIL_SEND_FAILED.message,
         data: rpcErrorDataSchema,
       },
-      [TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE.code]: {
-        message: TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE.message,
+      [TENON_ERRORS.EMAIL_UNAVAILABLE.code]: {
+        message: TENON_ERRORS.EMAIL_UNAVAILABLE.message,
         data: rpcErrorDataSchema,
       },
     })

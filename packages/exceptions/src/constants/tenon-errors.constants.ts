@@ -261,12 +261,6 @@ export const TENON_ERRORS = {
     message: "This email address belongs to a deleted user.",
     data: z.strictObject({ userId: z.uuid() }),
   },
-  SETUP_EMAIL_UNAVAILABLE: {
-    code: "SETUP_EMAIL_UNAVAILABLE",
-    codeNumber: 21005,
-    kind: "conflict",
-    message: "Password setup email is unavailable.",
-  },
   ROLE_KEY_TAKEN: {
     code: "ROLE_KEY_TAKEN",
     codeNumber: 22001,

@@ -277,9 +277,9 @@ it("can explicitly finish without an unavailable email and cannot create twice s
         {
           json: {
             defined: true,
-            code: "SETUP_EMAIL_UNAVAILABLE",
+            code: "EMAIL_UNAVAILABLE",
             message: "Unavailable",
-            data: { tenon: TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE },
+            data: { tenon: TENON_ERRORS.EMAIL_UNAVAILABLE },
           },
         },
         { status: 409 },

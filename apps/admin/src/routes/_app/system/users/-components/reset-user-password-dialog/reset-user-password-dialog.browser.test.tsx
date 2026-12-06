@@ -286,9 +286,9 @@ it("drops the email option when email delivery is unavailable and resets without
         {
           json: {
             defined: true,
-            code: "SETUP_EMAIL_UNAVAILABLE",
-            message: TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE.message,
-            data: { tenon: TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE },
+            code: "EMAIL_UNAVAILABLE",
+            message: TENON_ERRORS.EMAIL_UNAVAILABLE.message,
+            data: { tenon: TENON_ERRORS.EMAIL_UNAVAILABLE },
           },
         },
         { status: 409 },
@@ -304,7 +304,7 @@ it("drops the email option when email delivery is unavailable and resets without
   await userEvent.click(button("Reset sign-in methods"));
   await expect
     .element(page.getByRole("dialog"))
-    .toMatchTextContent("Email delivery is unavailable.");
+    .toMatchTextContent("Email delivery is not configured.");
   await expect.element(emailOption).not.toBeInTheDocument();
   await userEvent.click(button("Reset sign-in methods"));
   await expect
@@ -319,6 +319,33 @@ it("drops the email option when email delivery is unavailable and resets without
         .isPasswordResetEmailRequested;
     });
   expect(emailRequests).toStrictEqual([true, false]);
+});
+
+it("keeps the email option when the user's state refuses the reset", async () => {
+  const answerReset = vi.fn<() => Response>(() =>
+    Response.json(
+      {
+        json: {
+          defined: true,
+          code: "USER_STATE_CONFLICT",
+          message: TENON_ERRORS.USER_STATE_CONFLICT.message,
+          data: { tenon: TENON_ERRORS.USER_STATE_CONFLICT },
+        },
+      },
+      { status: 409 },
+    ),
+  );
+  await renderPage(answerReset);
+  void openResetDialog({ user: USER });
+  await expect.element(page.getByRole("dialog")).toBeVisible();
+  await userEvent.fill(passwordInput, "AbcD2345EfgH6789");
+  const emailOption = page.getByRole("checkbox", { name: /^Send a password reset email/ });
+  await userEvent.click(emailOption);
+  await userEvent.click(button("Reset sign-in methods"));
+  await expect
+    .element(page.getByRole("dialog"))
+    .toMatchTextContent("The user's current state does not allow this operation.");
+  await expect.element(emailOption).toBeChecked();
 });
 
 it("keeps the reset credential and reports a failed requested email in both languages", async () => {

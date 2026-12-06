@@ -227,7 +227,6 @@
     "userStateConflict": "用户当前状态不允许此操作。",
     "emailTaken": "此邮箱已被使用。",
     "emailBelongsToDeletedUser": "此邮箱属于已删除的用户，可恢复该用户。",
-    "setupEmailUnavailable": "当前无法发送邮件。",
     "timeout": "请求超时，请重试。",
     "invalidResponse": "服务器返回了异常响应，请重试。",
     "writeUnconfirmed": "未能确认操作结果。",

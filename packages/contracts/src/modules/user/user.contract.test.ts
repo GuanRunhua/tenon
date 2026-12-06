@@ -55,7 +55,7 @@ const USER_PROCEDURES = [
     errors: [
       "USER_PROTECTED",
       "USER_STATE_CONFLICT",
-      "SETUP_EMAIL_UNAVAILABLE",
+      "EMAIL_UNAVAILABLE",
       "EMAIL_OUTCOME_UNCONFIRMED",
     ],
   },
@@ -70,7 +70,7 @@ const USER_PROCEDURES = [
     errors: [
       "USER_PROTECTED",
       "USER_STATE_CONFLICT",
-      "SETUP_EMAIL_UNAVAILABLE",
+      "EMAIL_UNAVAILABLE",
       "EMAIL_SEND_FAILED",
       "EMAIL_OUTCOME_UNCONFIRMED",
     ],

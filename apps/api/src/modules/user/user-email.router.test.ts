@@ -266,10 +266,10 @@ it.each(["sent", "failed"] as const)(
 );
 
 it.each([
-  { fields: { disabledAt: new Date() }, code: "SETUP_EMAIL_UNAVAILABLE" },
-  { fields: { isSuperAdmin: true }, code: "USER_PROTECTED" },
-  { fields: { lastSignInAt: new Date() }, code: "USER_STATE_CONFLICT" },
-])("audits welcome target rejection $code before issuing a link", async (item) => {
+  { target: "disabled", fields: { disabledAt: new Date() }, code: "USER_STATE_CONFLICT" },
+  { target: "protected", fields: { isSuperAdmin: true }, code: "USER_PROTECTED" },
+  { target: "signed-in", fields: { lastSignInAt: new Date() }, code: "USER_STATE_CONFLICT" },
+])("audits welcome rejection $code for a $target target before issuing a link", async (item) => {
   const target = await createTarget();
   await runtime.db.update(users).set(item.fields).where(eq(users.id, target.id));
   const operation = rpc();
@@ -305,7 +305,7 @@ it("audits missing welcome delivery capability before issuing a link", async () 
     const operation = rpc(withoutEmail);
     await expect(
       operation.client.user.sendWelcomeEmail({ userId: target.id }),
-    ).rejects.toMatchObject({ code: "SETUP_EMAIL_UNAVAILABLE" });
+    ).rejects.toMatchObject({ code: "EMAIL_UNAVAILABLE" });
     expect(
       await runtime.db.query.verifications.findMany({
         columns: { id: true },
@@ -317,7 +317,7 @@ it("audits missing welcome delivery capability before issuing a link", async () 
         columns: { outcome: true, errorCode: true },
         where: { requestId: operation.requestId },
       }),
-    ).toStrictEqual([{ outcome: "failure", errorCode: "SETUP_EMAIL_UNAVAILABLE" }]);
+    ).toStrictEqual([{ outcome: "failure", errorCode: "EMAIL_UNAVAILABLE" }]);
   } finally {
     await withoutEmail.pool.end();
   }

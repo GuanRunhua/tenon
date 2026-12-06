@@ -49,11 +49,6 @@ const USER_ERROR_CASES = [
     english: TENON_ERRORS.EMAIL_BELONGS_TO_DELETED_USER.message,
     chinese: "此邮箱属于已删除的用户，可恢复该用户。",
   },
-  {
-    definition: TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE,
-    english: "Email delivery is unavailable.",
-    chinese: "当前无法发送邮件。",
-  },
 ];
 
 it.each(USER_ERROR_CASES)("translates $definition.code in English", ({ definition, english }) => {

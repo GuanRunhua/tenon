@@ -19,7 +19,7 @@ export function useUserEmailOption(status?: User["status"]) {
     async handleError(error: unknown) {
       if (
         error instanceof TenonRemoteException &&
-        error.code === TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE.code
+        error.code === TENON_ERRORS.EMAIL_UNAVAILABLE.code
       ) {
         setIsUnavailable(true);
         await invalidateSignInOptions(queryClient);

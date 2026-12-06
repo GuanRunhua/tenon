@@ -279,9 +279,9 @@ it("resend cancellation makes no request and unavailable delivery stays retryabl
         {
           json: {
             defined: true,
-            code: "SETUP_EMAIL_UNAVAILABLE",
+            code: "EMAIL_UNAVAILABLE",
             message: "Unavailable",
-            data: { tenon: TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE },
+            data: { tenon: TENON_ERRORS.EMAIL_UNAVAILABLE },
           },
         },
         { status: 409 },
@@ -302,7 +302,7 @@ it("resend cancellation makes no request and unavailable delivery stays retryabl
   // The rejection must have reached the dialog before its absence of acknowledgement means anything.
   await expect
     .element(page.getByRole("alertdialog"))
-    .toMatchTextContent("Email delivery is unavailable.");
+    .toMatchTextContent("Email delivery is not configured.");
   expect(acknowledge).not.toHaveBeenCalled();
   expect(page.getByRole("alertdialog").query()).not.toBeNull();
   await userEvent.click(button("Resend welcome email"));

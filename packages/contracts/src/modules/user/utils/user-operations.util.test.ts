@@ -79,13 +79,9 @@ const OPERATION_CASES = [
   { status: USER_STATUS.DELETED, isSuperAdmin: true, isSelf: true, allowed: [] },
 ] as const;
 
-const {
-  USER_PROTECTED: PROTECTED,
-  USER_STATE_CONFLICT: STATE_CONFLICT,
-  SETUP_EMAIL_UNAVAILABLE: EMAIL_UNAVAILABLE,
-} = TENON_ERRORS;
+const { USER_PROTECTED: PROTECTED, USER_STATE_CONFLICT: STATE_CONFLICT } = TENON_ERRORS;
 // Columns follow the separately asserted public operation order; expected reasons are not derived
-// from the allow-list, so protection/state overlap and disabled welcome email stay independently observable.
+// from the allow-list, so protection/state overlap stays independently observable.
 const REJECTIONS_BY_STATUS = {
   [USER_STATUS.ACTIVE]: {
     other: [null, null, STATE_CONFLICT, null, STATE_CONFLICT, null, null, STATE_CONFLICT, null],
@@ -124,7 +120,7 @@ const REJECTIONS_BY_STATUS = {
       STATE_CONFLICT,
       null,
       null,
-      EMAIL_UNAVAILABLE,
+      STATE_CONFLICT,
       STATE_CONFLICT,
     ],
     self: [
@@ -135,7 +131,7 @@ const REJECTIONS_BY_STATUS = {
       STATE_CONFLICT,
       PROTECTED,
       null,
-      EMAIL_UNAVAILABLE,
+      STATE_CONFLICT,
       PROTECTED,
     ],
   },
@@ -222,10 +218,7 @@ it.each(OPERATION_CASES)(
 
 it("retains the concrete nullable rejection type and mutable allow-list type", () => {
   expectTypeOf<ReturnType<typeof getUserOperationRejection>>().toEqualTypeOf<
-    | null
-    | typeof TENON_ERRORS.USER_PROTECTED
-    | typeof TENON_ERRORS.USER_STATE_CONFLICT
-    | typeof TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE
+    null | typeof TENON_ERRORS.USER_PROTECTED | typeof TENON_ERRORS.USER_STATE_CONFLICT
   >();
   expectTypeOf<ReturnType<typeof getAllowedUserOperations>>().toEqualTypeOf<
     (typeof USER_OPERATIONS)[number][]

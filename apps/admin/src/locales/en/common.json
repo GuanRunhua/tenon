@@ -227,7 +227,6 @@
     "userStateConflict": "The user's current state does not allow this operation.",
     "emailTaken": "This email address is already in use.",
     "emailBelongsToDeletedUser": "This email address belongs to a deleted user.",
-    "setupEmailUnavailable": "Email delivery is unavailable.",
     "timeout": "The request timed out. Try again.",
     "invalidResponse": "The server returned an unexpected response. Try again.",
     "writeUnconfirmed": "We could not confirm the result.",

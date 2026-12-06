@@ -37,7 +37,7 @@ The existing `user.resetPassword` action is labelled **Reset sign-in methods** /
 | --- | --- |
 | `USER_STATE_CONFLICT`, `USER_PROTECTED`, `NOT_FOUND` | Ordinary registry message with the remote reference inside the dialog; submission remains available. |
 | `EDIT_CONFLICT` | `common:errors.editConflict` in the same form-level position, with the draft kept and no new control; the related lists refresh. Submission stays available, but the same dialog conflicts again until it is closed and reopened. In Create user it is the assignment stage's error; the created user stays. A role deletion shows it in its confirmation, where confirming again repeats the deletion with the current members. |
-| `SETUP_EMAIL_UNAVAILABLE` | Create/reset forms refetch sign-in options, clear and hide the email option; a disabled reset target never offers it. Welcome confirmation shows the availability message. |
+| `EMAIL_UNAVAILABLE` | Create/reset forms refetch sign-in options, clear and hide the email option; a disabled reset target never offers it, and its `USER_STATE_CONFLICT` retires nothing. Welcome confirmation shows the availability message. |
 | `EMAIL_SEND_FAILED` | Show the localized failure-kind message: try later for transient/rate-limited delivery, ask an operator to restore an exhausted quota, or ask an operator to check a refused message. Keep create's acknowledged stages and its welcome-email retry path. |
 
 ### Base, good and bad cases

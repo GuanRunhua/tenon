@@ -364,11 +364,12 @@ export async function resetUserPassword(
       > => {
         const target = await lockUser(tx, input.userId, request.actorId, "resetPassword");
         const requestedSender = input.isPasswordResetEmailRequested ? sendEmail : undefined;
-        if (
-          input.isPasswordResetEmailRequested &&
-          (requestedSender === undefined || target.disabledAt !== null)
-        ) {
-          throw new TenonConflictException(TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE);
+        // Target state precedes provider readiness, as in the welcome email's shared decision.
+        if (input.isPasswordResetEmailRequested && target.disabledAt !== null) {
+          throw new TenonConflictException(TENON_ERRORS.USER_STATE_CONFLICT);
+        }
+        if (input.isPasswordResetEmailRequested && requestedSender === undefined) {
+          throw new TenonConflictException(TENON_ERRORS.EMAIL_UNAVAILABLE);
         }
         await setInitialPassword(tx, target.id, passwordHash);
         await clearTwoFactorCredentials(tx, target.id);
@@ -503,7 +504,7 @@ export async function sendUserWelcomeEmail(
       > => {
         const target = await lockUser(tx, input.userId, request.actorId, "sendWelcomeEmail");
         if (sendEmail === undefined) {
-          throw new TenonConflictException(TENON_ERRORS.SETUP_EMAIL_UNAVAILABLE);
+          throw new TenonConflictException(TENON_ERRORS.EMAIL_UNAVAILABLE);
         }
         return {
           ack: null,

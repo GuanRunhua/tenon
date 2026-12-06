@@ -864,6 +864,8 @@ it("sends one usable password-reset email after resetting an existing account", 
 
 it("audits unavailable password reset email requests without changing users, credentials or verifications", async () => {
   for (const isDisabled of [false, true]) {
+    // Without a provider the email is unavailable; a disabled target receives no email even with one.
+    const code = isDisabled ? "USER_STATE_CONFLICT" : "EMAIL_UNAVAILABLE";
     const target = await createTarget({ disabledAt: isDisabled ? new Date() : null });
     const before = await runtime.db.query.users.findFirst({ where: { id: target.id } });
     const credential = await runtime.db.query.accounts.findFirst({
@@ -877,7 +879,7 @@ it("audits unavailable password reset email requests without changing users, cre
         newPassword: NEW_PASSWORD,
         isPasswordResetEmailRequested: true,
       }),
-    ).rejects.toMatchObject({ code: "SETUP_EMAIL_UNAVAILABLE" });
+    ).rejects.toMatchObject({ code });
     expect(await runtime.db.query.users.findFirst({ where: { id: target.id } })).toStrictEqual(
       before,
     );
@@ -898,7 +900,7 @@ it("audits unavailable password reset email requests without changing users, cre
       ),
     ).toStrictEqual([]);
     expect(await readAudit(operation.requestId)).toMatchObject([
-      { outcome: "failure", errorCode: "SETUP_EMAIL_UNAVAILABLE", details: {} },
+      { outcome: "failure", errorCode: code, details: {} },
     ]);
   }
 });
@@ -1766,8 +1768,8 @@ it("checks replacement and welcome email state precedence for every target statu
     {
       fields: { disabledAt: new Date(), isPasswordSetupRequired: true },
       setCode: null,
-      welcomeCode: "SETUP_EMAIL_UNAVAILABLE",
-      welcomeNumber: 21005,
+      welcomeCode: "USER_STATE_CONFLICT",
+      welcomeNumber: 21002,
     },
     {
       fields: { deletedAt: new Date(), disabledAt: new Date(), isPasswordSetupRequired: true },
@@ -1915,14 +1917,14 @@ it("keeps welcome email target rejection ahead of provider readiness without wri
     },
     {
       fields: { disabledAt: new Date(), isPasswordSetupRequired: true },
-      code: "SETUP_EMAIL_UNAVAILABLE",
-      codeNumber: 21005,
+      code: "USER_STATE_CONFLICT",
+      codeNumber: 21002,
       status: 409,
     },
     {
       fields: { isPasswordSetupRequired: true },
-      code: "SETUP_EMAIL_UNAVAILABLE",
-      codeNumber: 21005,
+      code: "EMAIL_UNAVAILABLE",
+      codeNumber: 11005,
       status: 409,
     },
   ];
@@ -1994,7 +1996,7 @@ it("creates without email, then sends one usable welcome link through a user.cre
   );
   expect(unavailable.response.status).toBe(409);
   expect((await readAudit(unavailable.requestId))[0]).toMatchObject({
-    errorCode: "SETUP_EMAIL_UNAVAILABLE",
+    errorCode: "EMAIL_UNAVAILABLE",
     outcome: "failure",
   });
 });
