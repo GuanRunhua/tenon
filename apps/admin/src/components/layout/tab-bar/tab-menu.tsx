@@ -9,6 +9,7 @@ import {
 import { PageGuardContext } from "#/hooks/use-page-guard.ts";
 import { usePageTabs, usePageTabsStore } from "#/hooks/use-page-tabs.ts";
 import type { PageTabView, TabCloseMode } from "#/lib/types/tabs.types.ts";
+import { focusMenuOnMount } from "#/lib/utils/focus-menu-on-mount.util.ts";
 import { getTabActivateSelector } from "#/lib/utils/tabs-router.util.ts";
 import { getTabsToClose } from "#/lib/utils/tabs.util.ts";
 
@@ -30,11 +31,6 @@ const CLOSE_ITEMS: readonly {
   { mode: "right", label: "closeRight" },
   { mode: "all", label: "closeAll" },
 ];
-
-// Base UI defers initial focus to a frame; move into the modal before it hides the focused trigger.
-function focusMenuOnMount(element: HTMLDivElement | null) {
-  element?.focus({ preventScroll: true });
-}
 
 // Every input method invokes the same guarded operations; Home remains available in all menu scopes.
 export function TabMenu({ tab, anchor, opener }: TabMenuProps) {

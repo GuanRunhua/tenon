@@ -1,13 +1,11 @@
+import { isRecord } from "#/lib/utils/is-record.util.ts";
+
 // One changed path of a recorded `{ from, to }`; `items` lists a scalar list's added and removed items.
 export type JsonDiffEntry =
   | { path: string[]; kind: "changed"; from: unknown; to: unknown }
   | { path: string[]; kind: "added"; to: unknown }
   | { path: string[]; kind: "removed"; from: unknown }
   | { path: string[]; kind: "items"; added: unknown[]; removed: unknown[] };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function isScalarList(value: unknown): value is unknown[] {
   return Array.isArray(value) && value.every((item) => item === null || typeof item !== "object");

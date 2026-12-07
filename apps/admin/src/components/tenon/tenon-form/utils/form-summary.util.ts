@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
+import { isRecord } from "#/lib/utils/is-record.util.ts";
 import { TenonRemoteException } from "@tenon/exceptions";
 
 import type { FieldPresentation } from "../hooks/use-tenon-form-scope.ts";
@@ -154,9 +155,4 @@ function isSchemaIssueMap(value: unknown): value is Record<string, unknown[]> {
         issues.every((issue: unknown) => isRecord(issue) && typeof issue.message === "string"),
     )
   );
-}
-
-// Runtime shape checks let unknown remote/root paths remain feedback rather than unsafe model writes.
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

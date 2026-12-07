@@ -15,6 +15,7 @@ import {
   ContextMenuRadioItem,
   ContextMenuSeparator,
 } from "#/components/ui/context-menu.tsx";
+import { focusMenuOnMount } from "#/lib/utils/focus-menu-on-mount.util.ts";
 
 type Direction = "ascending" | "descending";
 type HeaderMenuProps = {
@@ -132,9 +133,4 @@ export function HeaderMenu({
       )}
     </ContextMenuContent>
   );
-}
-
-// Base UI defers initial focus to a frame; move into the modal before it hides the focused header.
-function focusMenuOnMount(element: HTMLDivElement | null) {
-  element?.focus({ preventScroll: true });
 }
