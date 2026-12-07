@@ -6,7 +6,6 @@ import type { UserStatus } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 export const ACCESS_ALLOWED = "allow" as const;
-export type AccessDecision = ReturnType<typeof checkAccess>;
 
 // Only a validated policy can allow public/setup access; account failures precede authorization.
 export function checkAccess(

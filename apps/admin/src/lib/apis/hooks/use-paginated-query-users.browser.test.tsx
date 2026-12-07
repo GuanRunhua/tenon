@@ -4,7 +4,8 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import { renderHook } from "vitest-browser-react";
 
 import { clearSessionState, setCachedAccount } from "#/lib/apis/account/me.api.ts";
-import { getUserListQueryOptions, useGetUserList } from "#/lib/apis/user/get-user-list.api.ts";
+import { usePaginatedQuery } from "#/lib/apis/hooks/use-paginated-query.ts";
+import { getUserListQueryOptions } from "#/lib/apis/user/get-user-list.api.ts";
 import { DEFAULT_APPEARANCE } from "#/lib/constants/appearance.constants.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
 import { userSearchConfig } from "@tenon/contracts";
@@ -108,8 +109,8 @@ it.each(USER_REQUEST_CASES)(
           });
     const pending = Promise.withResolvers<Response>();
     const fetch = vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
-    // Observe the public module hook after commit, retaining its actual transport and cache ownership.
-    const { result } = await renderHook(() => useGetUserList(input), {
+    // Observe the table's query after commit, retaining its actual transport and cache ownership.
+    const { result } = await renderHook(() => usePaginatedQuery(getUserListQueryOptions, input), {
       wrapper: ({ children }: { children: ReactNode }) => (
         <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
       ),

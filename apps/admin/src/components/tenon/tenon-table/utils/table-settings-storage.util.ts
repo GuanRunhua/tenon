@@ -99,15 +99,6 @@ export function writeTableSettings(
   }
 }
 
-// Reset retires just this account's table entry.
-export function removeTableSettings(accountId: string, persistenceKey: string) {
-  try {
-    localStorage.removeItem(getTableSettingsKey(accountId, persistenceKey));
-  } catch {
-    // Storage is optional; the hook still resets its memory.
-  }
-}
-
 // Snapshot keys before removing any, since Storage indices shift after removal.
 export function sweepTableSettings(now = Date.now()) {
   try {

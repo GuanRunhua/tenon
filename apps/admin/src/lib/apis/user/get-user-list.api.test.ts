@@ -1,5 +1,5 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
-import type { QueryFunction, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
+import type { QueryFunction, UseQueryOptions } from "@tanstack/react-query";
 import { afterEach, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import type { z } from "zod";
 
@@ -8,7 +8,7 @@ import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
 import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
 import { userSearchConfig } from "@tenon/contracts";
 
-import { getUserListQueryOptions, useGetUserList } from "./get-user-list.api.ts";
+import { getUserListQueryOptions } from "./get-user-list.api.ts";
 const FIRST_INPUT = { page: 1, pageSize: 20, sort: "-createdAt" } as const;
 const FIRST_PAGE: z.output<typeof userSearchConfig.offsetOutput> = {
   items: [
@@ -55,14 +55,6 @@ it("supplies a callable query function with concrete public options and result t
   expectTypeOf(options.queryFn).returns.resolves.toEqualTypeOf<Page>();
   expectTypeOf(options.queryFn).parameter(0).toHaveProperty("signal").toEqualTypeOf<AbortSignal>();
   expectTypeOf(options.queryFn).parameter(0).toHaveProperty("client").toEqualTypeOf<QueryClient>();
-  const useOffsetList = (input: z.input<typeof userSearchConfig.offsetInput>) =>
-    useGetUserList(input);
-  const useCursorList = (input: z.input<typeof userSearchConfig.cursorInput>) =>
-    useGetUserList(input);
-  expectTypeOf(useOffsetList).returns.toEqualTypeOf<UseQueryResult<Page, TenonClientError>>();
-  expectTypeOf(useCursorList).returns.toEqualTypeOf<
-    UseQueryResult<z.output<typeof userSearchConfig.cursorOutput>, TenonClientError>
-  >();
 });
 it("does not lend another address's cached rows to a failed request", async () => {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });

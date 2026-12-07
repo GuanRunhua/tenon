@@ -1,8 +1,7 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
-import type { QueryClient, UseQueryResult } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import type { z } from "zod";
 
-import { usePaginatedQuery } from "#/lib/apis/hooks/use-paginated-query.ts";
 import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
 import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
 import { userSearchConfig } from "@tenon/contracts";
@@ -10,8 +9,6 @@ import { userSearchConfig } from "@tenon/contracts";
 type OffsetInput = z.input<typeof userSearchConfig.offsetInput>;
 type CursorInput = z.input<typeof userSearchConfig.cursorInput>;
 type UserListInput = z.input<typeof userSearchConfig.input>;
-type OffsetPage = z.output<typeof userSearchConfig.offsetOutput>;
-type CursorPage = z.output<typeof userSearchConfig.cursorOutput>;
 type UserPage = z.output<typeof userSearchConfig.output>;
 
 // Preserve the SDK's key and entire function context while validating the requested response mode.
@@ -68,14 +65,6 @@ export function getUserListQueryOptions(
 // Authentication retires the entire private family, including every offset and cursor address.
 export function clearUserListCache(queryClient: QueryClient) {
   queryClient.removeQueries({ queryKey: orpcQuery.user.list.key() });
-}
-
-export function useGetUserList(input: OffsetInput): UseQueryResult<OffsetPage, TenonClientError>;
-export function useGetUserList(input: CursorInput): UseQueryResult<CursorPage, TenonClientError>;
-export function useGetUserList(input: UserListInput): UseQueryResult<UserPage, TenonClientError>;
-// One native Query observer keeps cancellation/cache ownership while seeding only real offset pages.
-export function useGetUserList(input: UserListInput) {
-  return usePaginatedQuery(getSelectedUserListOptions, input);
 }
 
 // Management changes refresh every address without changing its committed query or position.

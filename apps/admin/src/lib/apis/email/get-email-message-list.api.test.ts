@@ -1,17 +1,12 @@
 import { QueryClient } from "@tanstack/react-query";
-import type { UseQueryResult } from "@tanstack/react-query";
-import { afterEach, expect, expectTypeOf, it, vi } from "vite-plus/test";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 import type { z } from "zod";
 
 import { clearSessionState } from "#/lib/apis/account/me.api.ts";
 import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
-import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
 import { emailMessageSearchConfig } from "@tenon/contracts";
 
-import {
-  getEmailMessageListQueryOptions,
-  useGetEmailMessageList,
-} from "./get-email-message-list.api.ts";
+import { getEmailMessageListQueryOptions } from "./get-email-message-list.api.ts";
 
 type Input = z.input<typeof emailMessageSearchConfig.cursorInput>;
 type Page = z.output<typeof emailMessageSearchConfig.cursorOutput>;
@@ -74,8 +69,6 @@ it("sends the normalized cursor input to the delivery-log procedure and returns 
     throw new Error("Expected the native SDK serialized request body");
   }
   expect(JSON.parse(body)).toStrictEqual({ json: normalized });
-  const useList = (hookInput: Input) => useGetEmailMessageList(hookInput);
-  expectTypeOf(useList).returns.toEqualTypeOf<UseQueryResult<Page, TenonClientError>>();
   cache.clear();
 });
 
