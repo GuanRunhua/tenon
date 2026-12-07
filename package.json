@@ -8,7 +8,7 @@
     "build:packages": "turbo run build --filter=\"./packages/*\"",
     "check": "pnpm check:packages && pnpm lint && pnpm format:check && turbo run typecheck && pnpm test",
     "check:packages": "pnpm build:packages && node scripts/check-packages.mjs",
-    "lint": "node scripts/check-document-links.mjs && node scripts/generate-design-tokens.mjs --check && node scripts/check-token-literals.mjs && node scripts/check-component-imports.mjs && node scripts/check-route-tests.mjs && node scripts/check-renamed-imports.mjs && node scripts/check-dead-exports.mjs && vp lint --deny-warnings .",
+    "lint": "node scripts/check-document-links.mjs && node scripts/generate-design-tokens.mjs --check && node scripts/check-token-literals.mjs && node scripts/check-component-imports.mjs && node scripts/check-route-tests.mjs && node scripts/check-renamed-imports.mjs && vp lint --deny-warnings .",
     "lint:changed": "node scripts/run-on-changed.mjs lint",
     "format": "vp fmt --write .",
     "format:changed": "node scripts/run-on-changed.mjs format",

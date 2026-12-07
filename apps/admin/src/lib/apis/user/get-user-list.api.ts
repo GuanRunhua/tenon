@@ -32,13 +32,8 @@ function getOffsetUserListOptions(input: OffsetInput) {
 function getCursorUserListOptions(input: CursorInput) {
   return createCheckedUserListOptions(input, userSearchConfig.cursorOutput);
 }
-function getSelectedUserListOptions(input: UserListInput) {
-  const parsed = userSearchConfig.input.parse(input);
-  return createCheckedUserListOptions<UserPage>(
-    parsed,
-    parsed.pagination === "cursor" ? userSearchConfig.cursorOutput : userSearchConfig.offsetOutput,
-  );
-}
+// A caller whose pagination mode is known only at run time gets either page shape.
+type SelectedUserListOptions = ReturnType<typeof createCheckedUserListOptions<UserPage>>;
 
 export function getUserListQueryOptions(
   input: OffsetInput,
@@ -46,16 +41,14 @@ export function getUserListQueryOptions(
 export function getUserListQueryOptions(
   input: CursorInput,
 ): ReturnType<typeof getCursorUserListOptions>;
-export function getUserListQueryOptions(
-  input: UserListInput,
-): ReturnType<typeof getSelectedUserListOptions>;
+export function getUserListQueryOptions(input: UserListInput): SelectedUserListOptions;
 // Normalize before key creation; explicit cursor first-page requests have a distinct address.
 export function getUserListQueryOptions(
   input: UserListInput,
 ):
   | ReturnType<typeof getOffsetUserListOptions>
   | ReturnType<typeof getCursorUserListOptions>
-  | ReturnType<typeof getSelectedUserListOptions> {
+  | SelectedUserListOptions {
   const parsed = userSearchConfig.input.parse(input);
   return parsed.pagination === "cursor"
     ? getCursorUserListOptions(parsed)
