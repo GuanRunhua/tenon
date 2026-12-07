@@ -9,6 +9,7 @@ import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { routeTree } from "#/route-tree.gen.ts";
 import { getRouter } from "#/router.tsx";
+import { setReducedMotion } from "#test/emulated-media.ts";
 import { preferencesSchema } from "@tenon/contracts/schemas";
 
 // Render the generated route inside the test page instead of replacing its document shell.
@@ -51,18 +52,13 @@ afterEach(async () => {
   applyAccountAppearance(null);
   sessionStorage.clear();
   localStorage.clear();
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
-  });
   await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
   vi.restoreAllMocks();
 });
 
 // The actual generated route inside the signed-in app layout.
 async function renderTemplate(href: string, account = ACCOUNT) {
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
-  });
+  await setReducedMotion("no-preference");
   const instance = getRouter();
   router = instance;
   instance.history.destroy();

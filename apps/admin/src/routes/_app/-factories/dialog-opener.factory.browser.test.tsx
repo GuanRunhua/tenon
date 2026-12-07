@@ -14,7 +14,7 @@ import { StrictMode, useEffect, useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, expectTypeOf, it, vi } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
@@ -24,6 +24,7 @@ import { TenonDrawerForm } from "#/components/tenon/tenon-drawer-form/tenon-draw
 import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { DialogProvider } from "#/routes/_app/-components/dialog-provider/dialog-provider.tsx";
+import { setReducedMotion } from "#test/emulated-media.ts";
 
 import { createDialogOpener } from "./dialog-opener.factory.tsx";
 import type { DialogOpenerProps, DialogOpeningOutcome } from "./dialog-opener.factory.tsx";
@@ -106,12 +107,6 @@ afterEach(async () => {
   mountedEditors.clear();
   autoOpenings.length = 0;
   exitObservers.splice(0).forEach((observer) => observer.disconnect());
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value: "reduce" },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -178,12 +173,7 @@ function button(label: string) {
 
 // Pause the browser's real exit animations before Base UI waits for their completion.
 async function holdExits() {
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value: "no-preference" },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
+  await setReducedMotion("no-preference");
   const animations: Animation[] = [];
   const observer = new MutationObserver(() => {
     page

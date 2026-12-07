@@ -1,7 +1,7 @@
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { setCachedAccount } from "#/lib/apis/account/me.api.ts";
@@ -154,8 +154,6 @@ async function renderSetup(
   });
   setCachedAccount(router.options.context.queryClient, { ...PENDING, locale });
   await router.load();
-  // The guest and application headers open their language menus on hover.
-  await cdp().send("Input.dispatchMouseEvent", { type: "mouseMoved", x: -1, y: -1 });
   screen = await render(
     <StrictMode>
       <RouterProvider router={router} />

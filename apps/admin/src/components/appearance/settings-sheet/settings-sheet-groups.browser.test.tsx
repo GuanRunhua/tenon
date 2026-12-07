@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { getCachedAccount, setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import {
@@ -18,12 +18,6 @@ import { preferencesSchema } from "@tenon/contracts/schemas";
 
 afterEach(async () => {
   vi.useRealTimers();
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value: "reduce" },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
   cleanupSettings();
 });
 it("keeps all five group nodes, independent browse positions and invalid drafts", async () => {

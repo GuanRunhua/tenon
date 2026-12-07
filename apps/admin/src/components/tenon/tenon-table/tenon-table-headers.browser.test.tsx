@@ -74,8 +74,6 @@ it("isolates header actions when resizing is disabled", async () => {
 });
 
 it("shows idle sort and filter icons only while their header is hovered or focused, and always when active or on touch", async () => {
-  // The icons react to hover, so the pointer starts off the page.
-  await cdp().send("Input.dispatchMouseEvent", { type: "mouseMoved", x: -1, y: -1 });
   onTestFinished(stopTouchEmulation);
   const fixture = await mountCard({
     columns: COLUMN_HELPER.columns([

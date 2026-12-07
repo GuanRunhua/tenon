@@ -8,12 +8,13 @@ import {
 } from "@tanstack/react-router";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { TenonConfigProvider } from "#/components/tenon/tenon-config-provider/tenon-config-provider.tsx";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
+import { setReducedMotion } from "#test/emulated-media.ts";
 import {
   cleanupCard,
   COLUMN_HELPER,
@@ -58,11 +59,6 @@ function animation(element: Element | null | undefined, name: string) {
     ?.getAnimations({ subtree: true })
     .find((entry) => entry instanceof CSSAnimation && entry.animationName === name);
 }
-async function emulateMotion(value: "reduce" | "no-preference") {
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-reduced-motion", value }],
-  });
-}
 
 it("keeps first-load pending distinct from an empty response", async () => {
   const pending = Promise.withResolvers<Page>();
@@ -100,26 +96,22 @@ it("forwards an explicit zero delay through the public table for skeletons and r
   const refresh = Promise.withResolvers<Page>();
   fixture.request.mockReturnValueOnce(refresh.promise);
   // Motion allowed, so the busy Refresh icon's spin is observable.
-  await emulateMotion("no-preference");
-  try {
-    const button = refreshButton.element();
-    await userEvent.click(refreshButton);
-    await expect.poll(() => fixture.result().query.isFetching).toBe(true);
-    expect(button).toBeDisabled();
-    await expect.poll(() => animation(button, "spin")).toBeDefined();
-    await emulateMotion("reduce");
-    await expect.poll(() => animation(button, "spin")).toBeUndefined();
-    expect(animation(progress(), "loading-reveal")?.effect?.getTiming().delay).toBe(0);
-    expect(skeletons()).toHaveLength(0);
-    expect(group.element().querySelectorAll("output")).toHaveLength(1);
-    expect(group.element().querySelector('[role="status"]')).toBeNull();
-    refresh.resolve(PAGE);
-    await expect.poll(() => fixture.result().query.isFetching).toBe(false);
-    expect(button).toBeEnabled();
-    expect(progress()).toBeNull();
-  } finally {
-    await emulateMotion("reduce");
-  }
+  await setReducedMotion("no-preference");
+  const button = refreshButton.element();
+  await userEvent.click(refreshButton);
+  await expect.poll(() => fixture.result().query.isFetching).toBe(true);
+  expect(button).toBeDisabled();
+  await expect.poll(() => animation(button, "spin")).toBeDefined();
+  await setReducedMotion("reduce");
+  await expect.poll(() => animation(button, "spin")).toBeUndefined();
+  expect(animation(progress(), "loading-reveal")?.effect?.getTiming().delay).toBe(0);
+  expect(skeletons()).toHaveLength(0);
+  expect(group.element().querySelectorAll("output")).toHaveLength(1);
+  expect(group.element().querySelector('[role="status"]')).toBeNull();
+  refresh.resolve(PAGE);
+  await expect.poll(() => fixture.result().query.isFetching).toBe(false);
+  expect(button).toBeEnabled();
+  expect(progress()).toBeNull();
 });
 
 const INVALID_DELAYS = [-1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
@@ -373,12 +365,9 @@ it.each(CHANGES)(
     // The indeterminate bar moves only while motion is allowed.
     await expect.poll(() => progress()).not.toBeNull();
     expect(animation(progress(), "navigation-progress")).toBeUndefined();
-    await emulateMotion("no-preference");
-    try {
-      await expect.poll(() => animation(progress(), "navigation-progress")).toBeDefined();
-    } finally {
-      await emulateMotion("reduce");
-    }
+    await setReducedMotion("no-preference");
+    await expect.poll(() => animation(progress(), "navigation-progress")).toBeDefined();
+    await setReducedMotion("reduce");
     pending.resolve({
       ...PAGE,
       pagination: {

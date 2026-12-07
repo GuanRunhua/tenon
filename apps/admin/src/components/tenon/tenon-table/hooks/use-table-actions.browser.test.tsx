@@ -2,7 +2,7 @@ import NiceModal from "@ebay/nice-modal-react";
 import { useEffect } from "react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, onTestFinished, vi } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover.tsx";
@@ -359,8 +359,6 @@ async function renderUndoToast(
   write: (key: string) => Promise<void>,
   name: string | LocalizedText = "One",
 ) {
-  // Hovering a toast pauses its timer, so the pointer starts off the page.
-  await cdp().send("Input.dispatchMouseEvent", { type: "mouseMoved", x: -1, y: -1 });
   const fixture = await mountActions();
   await render(
     <I18nextProvider i18n={i18n}>

@@ -15,6 +15,7 @@ import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
 import { DialogProvider } from "#/routes/_app/-components/dialog-provider/dialog-provider.tsx";
 import { AccountPasskeys } from "#/routes/_app/account/-components/account-passkeys/account-passkeys.tsx";
+import { setReducedMotion } from "#test/emulated-media.ts";
 
 export const SAFARI = {
   id: "019a17e4-3c4b-7000-8000-000000000031",
@@ -43,12 +44,7 @@ let authenticatorId: string;
 let screen: Awaited<ReturnType<typeof render>> | undefined;
 export async function setupPasskeys() {
   await page.viewport(900, 800);
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value: "no-preference" },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
+  await setReducedMotion("no-preference");
   await cdp().send("WebAuthn.enable");
   const authenticator = await cdp().send("WebAuthn.addVirtualAuthenticator", {
     options: {
@@ -66,12 +62,6 @@ export async function setupPasskeys() {
 export async function resetPasskeys() {
   await screen?.unmount();
   screen = undefined;
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value: "reduce" },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
   vi.restoreAllMocks();
   await cdp().send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
   await cdp().send("Emulation.setUserAgentOverride", { userAgent: originalUserAgent });

@@ -23,8 +23,6 @@ beforeEach(async () => {
     value,
   }));
   await setUpCard();
-  // Header cells take the muted fill on hover, so the pointer stays off the page.
-  await pointerOff();
 });
 afterEach(async () => {
   await stopTouchEmulation();

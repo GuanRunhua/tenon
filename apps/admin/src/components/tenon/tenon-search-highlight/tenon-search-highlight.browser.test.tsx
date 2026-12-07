@@ -1,5 +1,5 @@
 import { I18nextProvider } from "react-i18next";
-import { afterEach, expect, it } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 import { cdp } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
@@ -8,10 +8,6 @@ import { createI18n } from "#/lib/factories/i18n.factory.ts";
 
 import { SearchHighlightContext } from "./hooks/use-search-highlight.ts";
 import { TenonSearchHighlight } from "./tenon-search-highlight.tsx";
-
-afterEach(async () => {
-  await cdp().send("Emulation.setEmulatedMedia", { features: [] });
-});
 
 // The colour a system colour keyword resolves to, painted by an element that opts out of forced
 // colours.

@@ -16,12 +16,6 @@ import { preferencesSchema } from "@tenon/contracts/schemas";
 
 afterEach(async () => {
   vi.useRealTimers();
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value: "reduce" },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
   cleanupSettings();
 });
 it("coalesces rapid NumberField steps once and respects both radius bounds", async () => {
