@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { TenonCopyButton } from "#/components/tenon/tenon-copy-button/tenon-copy-button.tsx";
 import { TenonMaskedText } from "#/components/tenon/tenon-masked-text/tenon-masked-text.tsx";
-import { groupInFours } from "#/lib/utils/group-in-fours.util.ts";
+import { groupInFours } from "#/routes/_app/-utils/group-in-fours.util.ts";
 import { formatSignInDetails } from "#/routes/_app/system/users/-utils/sign-in-details.util.ts";
 
 type CredentialSlipProps = {

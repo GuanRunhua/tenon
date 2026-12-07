@@ -29,6 +29,7 @@ export function getSummaryContent(
     { label: ReactNode; errorMap: unknown; serverErrors?: readonly unknown[] }
   >();
   const rootErrorMap: Record<string, unknown[]> = {};
+  // Runtime shape checks let unknown remote/root paths remain feedback rather than unsafe model writes.
   const isSubmitted = state.submissionAttempts > 0;
   if (isSubmitted || revealed.size > 0) {
     if (isRecord(state.fieldMeta)) {

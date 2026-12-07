@@ -9,7 +9,7 @@ import {
 import { PageGuardContext } from "#/hooks/use-page-guard.ts";
 import { usePageTabs, usePageTabsStore } from "#/hooks/use-page-tabs.ts";
 import type { PageTabView, TabCloseMode } from "#/lib/types/tabs.types.ts";
-import { focusMenuOnMount } from "#/lib/utils/focus-menu-on-mount.util.ts";
+import { focusPopupOnMount } from "#/lib/utils/focus-popup-on-mount.util.ts";
 import { getTabActivateSelector } from "#/lib/utils/tabs-router.util.ts";
 import { getTabsToClose } from "#/lib/utils/tabs.util.ts";
 
@@ -61,7 +61,7 @@ export function TabMenu({ tab, anchor, opener }: TabMenuProps) {
 
   return (
     <ContextMenuContent
-      render={<div ref={focusMenuOnMount} tabIndex={-1} />}
+      render={<div ref={focusPopupOnMount} tabIndex={-1} />}
       anchor={anchor}
       side={anchor ? "bottom" : "right"}
       align="start"

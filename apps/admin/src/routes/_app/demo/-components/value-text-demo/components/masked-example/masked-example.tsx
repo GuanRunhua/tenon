@@ -6,7 +6,7 @@ import { TenonDescriptions } from "#/components/tenon/tenon-descriptions/tenon-d
 import type { TenonDescriptionsItem } from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
 import { TenonMaskedText } from "#/components/tenon/tenon-masked-text/tenon-masked-text.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
-import { groupInFours } from "#/lib/utils/group-in-fours.util.ts";
+import { groupInFours } from "#/routes/_app/-utils/group-in-fours.util.ts";
 import { DemoBlock } from "#/routes/_app/demo/-components/demo-block/demo-block.tsx";
 
 type SignInRecord = { url: string; email: string; password: string };
