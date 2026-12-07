@@ -2,7 +2,7 @@ import { useForm } from "@tanstack/react-form";
 import { useLayoutEffect } from "react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { TenonFormConfigProvider } from "#/components/tenon/tenon-form/components/tenon-form-config-provider/tenon-form-config-provider.tsx";
@@ -10,6 +10,7 @@ import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-teno
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { DEFAULT_TENON_CONFIG, resolveTenonConfig } from "#/lib/utils/tenon-config.util.ts";
+import { setReducedMotion } from "#test/emulated-media.ts";
 
 import { useTenonConfig } from "./hooks/use-tenon-config.ts";
 import { TenonConfigProvider } from "./tenon-config-provider.tsx";
@@ -29,10 +30,6 @@ afterEach(async () => {
   for (const { name, value } of rootAttributes) {
     document.documentElement.setAttribute(name, value);
   }
-  // An empty list would drop the project's reduced motion along with this file's override.
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
-  });
   vi.restoreAllMocks();
 });
 
@@ -53,9 +50,7 @@ it("returns defaults without a Provider or DOM write", async () => {
 it("reactively applies direct config and local Form defaults while retaining native state/focus/submission", async () => {
   // The old media stub answered every query false: a wide, fine-pointer screen with motion allowed.
   await page.viewport(1280, 800);
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
-  });
+  await setReducedMotion("no-preference");
   const submitted = vi.fn<(value: { name: string }) => void>();
   function useBusinessForm() {
     return useForm({ defaultValues: { name: "" }, onSubmit: ({ value }) => submitted(value) });

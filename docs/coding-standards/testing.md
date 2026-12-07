@@ -26,8 +26,7 @@
 
 - Use isolated test resources and leave development and production data untouched.
 - Each test creates the data it needs, uses unique values to avoid collisions, and asserts only on its own records. Clean up resources after the run.
-- A browser session keeps the real pointer where the previous test left it, across test files. A fixture that mounts hover-sensitive UI moves the pointer out of the page before it renders.
-- A test that emulates a media feature restores the project's value afterwards, such as `prefers-reduced-motion: reduce`, in `afterEach` or `finally`, for the later tests in its file. An empty feature list leaves a feature the file set at the system's setting instead. Each Admin browser test file starts from the project's values, which the setup file `apps/admin/test/emulated-media.ts` sets before it runs.
+- Emulated media and the real pointer belong to the page, which the files of one worker share. Before every Admin browser test, the setup file `apps/admin/test/browser-session.ts` sets the project's media and moves the pointer off the page; switch reduced motion with `setReducedMotion` from `#test/emulated-media.ts`, which keeps the other project values.
 - An Admin test that copies, cuts or pastes through the real clipboard is named `*.clipboard.browser.test.tsx`, which runs those files one at a time: every page shares one clipboard. Elsewhere those calls fail ([Admin test projects](../tooling.md#admin-test-projects)).
 
 ## Assertions

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
+import { setReducedMotion } from "#test/emulated-media.ts";
 import {
   button,
   chips,
@@ -21,15 +22,6 @@ import {
   writes,
 } from "#test/tag-input-form.tsx";
 
-// Replaces every emulated media feature, so the colour scheme keeps Playwright's default.
-async function setReducedMotion(value: "reduce" | "no-preference") {
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
-}
 // A chip found by its index among the rendered chips, as a locator.
 function chip(index: number) {
   const element = chips()[index];
@@ -61,7 +53,6 @@ beforeEach(() => {
 afterEach(async () => {
   stopRecording();
   vi.useRealTimers();
-  await setReducedMotion("reduce");
 });
 
 it("appends trimmed exact-unique tags with one native registration and no redundant writes", async () => {

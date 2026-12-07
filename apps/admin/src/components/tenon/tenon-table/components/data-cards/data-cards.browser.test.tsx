@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import type { Locator } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { TenonConfigProvider } from "#/components/tenon/tenon-config-provider/tenon-config-provider.tsx";
 import { TENON_THEME_PRESETS } from "#/lib/theme/constants/theme-preset.constants.ts";
 import { resolveTenonConfig } from "#/lib/utils/tenon-config.util.ts";
+import { setReducedMotion } from "#test/emulated-media.ts";
 import {
   card,
   cleanupCard,
@@ -290,28 +291,20 @@ it("tints an openable card's chevron on card hover as a table row's hover tints 
 });
 
 it("flashes the card a write acknowledges", async () => {
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
-  });
-  try {
-    const fixture = await mountCard({ layout: "cards" });
-    await expect.element(firstCard).toBeVisible();
-    fixture.result().actions.onAcknowledged({ rowId: "one" });
-    await expect.element(firstCard).toHaveClass("table-row-flash");
-    expect(
-      firstCard
-        .element()
-        .getAnimations()
-        .some(
-          (animation) =>
-            animation instanceof CSSAnimation && animation.animationName === "table-row-flash",
-        ),
-    ).toBe(true);
-  } finally {
-    await cdp().send("Emulation.setEmulatedMedia", {
-      features: [{ name: "prefers-reduced-motion", value: "reduce" }],
-    });
-  }
+  await setReducedMotion("no-preference");
+  const fixture = await mountCard({ layout: "cards" });
+  await expect.element(firstCard).toBeVisible();
+  fixture.result().actions.onAcknowledged({ rowId: "one" });
+  await expect.element(firstCard).toHaveClass("table-row-flash");
+  expect(
+    firstCard
+      .element()
+      .getAnimations()
+      .some(
+        (animation) =>
+          animation instanceof CSSAnimation && animation.animationName === "table-row-flash",
+      ),
+  ).toBe(true);
 });
 
 it("disables only the busy card's row menu while its write runs", async () => {

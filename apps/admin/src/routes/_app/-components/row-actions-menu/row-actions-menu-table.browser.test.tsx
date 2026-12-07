@@ -12,7 +12,7 @@ import { createColumnHelper } from "@tanstack/react-table";
 import { useEffect } from "react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 import { z } from "zod";
 
@@ -31,6 +31,7 @@ import { Toaster, toast } from "#/components/ui/toast.tsx";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
 import { ConfirmDialog } from "#/routes/_app/-components/confirm-dialog/confirm-dialog.tsx";
+import { setReducedMotion } from "#test/emulated-media.ts";
 import { createSearchConfig, VALUE_TYPES } from "@tenon/contracts";
 import { TenonCommunicationException } from "@tenon/exceptions";
 
@@ -117,12 +118,6 @@ afterEach(async () => {
   onlineManager.setOnline(true);
   vi.useRealTimers();
   vi.restoreAllMocks();
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value: "reduce" },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
   vi.unstubAllGlobals();
 });
 // The mounted consumer uses the public card, real controller and options factory together.
@@ -417,12 +412,7 @@ it("keeps the named table focused when a real menu popup finishes its exit after
       ),
     }),
   ]);
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value: "no-preference" },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
+  await setReducedMotion("no-preference");
   const fixture = await renderCard({ columns });
   const returnFocus = vi.spyOn(fixture.result().actions, "returnFocus");
   await expect.poll(() => fixture.result().query.isSuccess).toBe(true);
