@@ -56,7 +56,7 @@ const OPERATION_GRANTS = {
   resetPassword: null,
   setRoles: null,
   sendWelcomeEmail: PERMISSION.USER.CREATE,
-  revokeSessions: PERMISSION.USER.DISABLE,
+  revokeSessions: PERMISSION.USER.REVOKE_SESSIONS,
   undoDelete: PERMISSION.USER.DELETE,
 } satisfies Record<(typeof OPERATIONS)[number], string | null>;
 let runtime: ReturnType<typeof createTestRuntime>;
@@ -2304,7 +2304,7 @@ it("keeps administrative session-only sign-out behind locked target rules", asyn
   }
 });
 
-it("protects a granted ordinary actor's own sessions and accepts that same disable grant for another user", async () => {
+it("protects a granted ordinary actor's own sessions and accepts that same revoke-sessions grant for another user", async () => {
   const actor = await createTarget();
   const access = await createAccess(actor);
   const [role] = await runtime.db
@@ -2316,7 +2316,7 @@ it("protects a granted ordinary actor's own sessions and accepts that same disab
   }
   await runtime.db.insert(rolePermissions).values([
     { roleId: role.id, permission: PERMISSION.USER.READ },
-    { roleId: role.id, permission: PERMISSION.USER.DISABLE },
+    { roleId: role.id, permission: PERMISSION.USER.REVOKE_SESSIONS },
   ]);
   await runtime.db.insert(userRoles).values({ roleId: role.id, userId: actor.id });
   const self = rpc(access.cookie);
@@ -2335,6 +2335,16 @@ it("protects a granted ordinary actor's own sessions and accepts that same disab
   await expect(rpc(targetAccess.cookie).client.account.me()).rejects.toMatchObject({
     code: "UNAUTHORIZED",
   });
+});
+
+it("refuses session-only sign-out to an actor holding only the disable grant", async () => {
+  const actor = await signInGrantedActor([PERMISSION.USER.READ, PERMISSION.USER.DISABLE]);
+  const target = await createTarget();
+  const operation = rpc(actor.cookie);
+  await expect(operation.client.user.revokeSessions({ userId: target.id })).rejects.toMatchObject({
+    code: "FORBIDDEN",
+  });
+  expect(await readAudit(operation.requestId)).toStrictEqual([]);
 });
 
 it("filters the required 2FA boolean in both list modes while retaining deleted scope", async () => {

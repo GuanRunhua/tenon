@@ -82,12 +82,13 @@ assert.deepEqual(permissions.PERMISSIONS, [
   "user.create",
   "user.update",
   "user.disable",
+  "user.revokeSessions",
   "user.delete",
   "role.read",
   "auditLog.read",
   "email.read",
 ]);
-assert.equal(new Set(permissions.PERMISSIONS).size, 8);
+assert.equal(new Set(permissions.PERMISSIONS).size, 9);
 assert.deepEqual(schemas.USER_STATUSES, Object.values(schemas.USER_STATUS));
 assert.equal(
   permissions.hasPermission(
@@ -136,6 +137,7 @@ type _Authorization = Assert<
     | "user.create"
     | "user.update"
     | "user.disable"
+    | "user.revokeSessions"
     | "user.delete"
     | "role.read"
     | "auditLog.read"

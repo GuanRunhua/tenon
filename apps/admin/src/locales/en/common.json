@@ -890,6 +890,7 @@
       "create": "Create users",
       "update": "Rename users",
       "disable": "Disable or enable users",
+      "revokeSessions": "Sign out users",
       "delete": "Delete or restore users"
     },
     "role": {

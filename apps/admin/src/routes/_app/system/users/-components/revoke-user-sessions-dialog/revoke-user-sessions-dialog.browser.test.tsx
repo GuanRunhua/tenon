@@ -49,7 +49,7 @@ it("confirms administrative sign-out, keeps a rejected write retryable, and ackn
     preferences: preferencesSchema.parse({}),
     isSuperAdmin: false,
     isPasswordSetupRequired: false,
-    permissions: ["user.read", "user.disable"],
+    permissions: ["user.read", "user.revokeSessions"],
   });
   const i18n = createI18n();
   await i18n.loadNamespaces("user");

@@ -12,27 +12,29 @@ it("denies access when the actor has no permission grants", () => {
   expect(ability.can("manage", "all")).toBe(false);
 });
 
-it("exposes exactly the eight catalog permissions", () => {
+it("exposes exactly the nine catalog permissions", () => {
   expect(PERMISSIONS).toStrictEqual([
     "user.read",
     "user.create",
     "user.update",
     "user.disable",
+    "user.revokeSessions",
     "user.delete",
     "role.read",
     "auditLog.read",
     "email.read",
   ]);
-  expect(new Set(PERMISSIONS).size).toBe(8);
-  expect(Object.values(PERMISSION.USER)).toStrictEqual(PERMISSIONS.slice(0, 5));
-  expect(Object.values(PERMISSION.ROLE)).toStrictEqual(PERMISSIONS.slice(5, 6));
-  expect(Object.values(PERMISSION.AUDIT_LOG)).toStrictEqual(PERMISSIONS.slice(6, 7));
-  expect(Object.values(PERMISSION.EMAIL)).toStrictEqual(PERMISSIONS.slice(7));
+  expect(new Set(PERMISSIONS).size).toBe(9);
+  expect(Object.values(PERMISSION.USER)).toStrictEqual(PERMISSIONS.slice(0, 6));
+  expect(Object.values(PERMISSION.ROLE)).toStrictEqual(PERMISSIONS.slice(6, 7));
+  expect(Object.values(PERMISSION.AUDIT_LOG)).toStrictEqual(PERMISSIONS.slice(7, 8));
+  expect(Object.values(PERMISSION.EMAIL)).toStrictEqual(PERMISSIONS.slice(8));
   expectTypeOf<Permission>().toEqualTypeOf<
     | "user.read"
     | "user.create"
     | "user.update"
     | "user.disable"
+    | "user.revokeSessions"
     | "user.delete"
     | "role.read"
     | "auditLog.read"
@@ -43,8 +45,8 @@ it("exposes exactly the eight catalog permissions", () => {
 
 it("grants only each named operation without a wildcard or another module", () => {
   const ability = defineAbilityFor(PERMISSIONS);
-  const actions = ["read", "create", "update", "disable", "delete"];
-  expect(actions).toHaveLength(5);
+  const actions = ["read", "create", "update", "disable", "revokeSessions", "delete"];
+  expect(actions).toHaveLength(6);
   for (const action of actions) {
     expect(ability.can(action, "user")).toBe(true);
     expect(ability.can(action, "role")).toBe(action === "read");

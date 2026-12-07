@@ -21,7 +21,7 @@ Apply these checks to `user.*`, the shared object-operation matrix, administrati
 | `user.create`                  | `user.create`        | `{ name, email, password }`                |
 | `user.update`                  | `user.update`        | `{ userId, name, version }`                |
 | `user.disable` / `user.enable` | `user.disable`       | `{ userId }`                               |
-| `user.revokeSessions`          | `user.disable`       | `{ userId }`                               |
+| `user.revokeSessions`          | `user.revokeSessions` | `{ userId }`                              |
 | `user.delete` / `user.restore` | `user.delete`        | `{ userId }`                               |
 | `user.undoDelete`              | `user.delete`        | `{ userId, version }`                      |
 | `user.resetPassword`           | `super-admin`        | `{ userId, newPassword, isPasswordResetEmailRequested? }` |
@@ -105,7 +105,7 @@ Send administrator welcome/password reset emails only after that promise succeed
 
 | RPC | Access | Input | Output |
 | --- | --- | --- | --- |
-| user.revokeSessions | Existing USER.DISABLE permission | Strict { userId: UUID } | { userId } |
+| user.revokeSessions | USER.REVOKE_SESSIONS permission | Strict { userId: UUID } | { userId } |
 
 ### 3. Contracts
 

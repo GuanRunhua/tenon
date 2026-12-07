@@ -77,7 +77,7 @@ const USER_PROCEDURES = [
   },
   {
     operation: "revokeSessions",
-    permission: PERMISSION.USER.DISABLE,
+    permission: PERMISSION.USER.REVOKE_SESSIONS,
     errors: ["USER_PROTECTED", "USER_STATE_CONFLICT"],
   },
 ] as const;

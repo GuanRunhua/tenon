@@ -88,14 +88,14 @@ it("shows partial module selection, supports selected-only empty recovery and ne
   await userEvent.click(button("Clear current results"));
   await expect.element(page.getByText("No selected permissions", { exact: true })).toBeVisible();
   await userEvent.click(button("Show all permissions"));
-  await expect.poll(() => document.querySelectorAll("[data-permission-key]").length).toBe(5);
-  await expect.element(page.getByText("0 of 8 selected", { exact: true }).first()).toBeVisible();
+  await expect.poll(() => document.querySelectorAll("[data-permission-key]").length).toBe(6);
+  await expect.element(page.getByText("0 of 9 selected", { exact: true }).first()).toBeVisible();
   await userEvent.fill(search, "not-a-permission");
   await expect.element(page.getByText("No matching permissions", { exact: true })).toBeVisible();
   // The shared compact empty-state marker has no role.
   expect(document.querySelector('[data-slot="empty"]')?.getAttribute("data-size")).toBe("compact");
   await userEvent.click(button("Clear search and filters"));
-  await expect.poll(() => document.querySelectorAll("[data-permission-key]").length).toBe(5);
+  await expect.poll(() => document.querySelectorAll("[data-permission-key]").length).toBe(6);
 });
 it("editing another module preserves a historical write-only grant without normalizing its missing Read", async () => {
   await renderEditor(["user.create"]);
@@ -117,6 +117,7 @@ it("module checkbox selects and clears the whole current module while retaining 
         "user.create",
         "user.update",
         "user.disable",
+        "user.revokeSessions",
         "user.delete",
         "role.read",
       ]),
@@ -148,13 +149,17 @@ it("labels checkboxes with only their visible title while retaining descriptions
     expect(label?.contains(element)).toBe(false);
     await expect.element(control).toHaveAccessibleName(title);
   }
-  await expect.element(write).toHaveAccessibleDescription("Create an ordinary user account.");
+  await expect
+    .element(write)
+    .toHaveAccessibleDescription("Create an ordinary user account and send its welcome email.");
   await expect
     .element(read)
     .toHaveAccessibleDescription(
       "View users and their assigned roles. Required by selected write permissions",
     );
-  await userEvent.click(page.getByText("Create an ordinary user account.", { exact: true }));
+  await userEvent.click(
+    page.getByText("Create an ordinary user account and send its welcome email.", { exact: true }),
+  );
   await expect.element(write).toHaveAttribute("aria-checked", "false");
   await expect.element(read).toHaveAttribute("aria-checked", "true");
   await userEvent.click(page.getByText("Show selected only", { exact: true }));

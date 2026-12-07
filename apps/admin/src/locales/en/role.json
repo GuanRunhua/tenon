@@ -112,9 +112,10 @@
   "permissionDescriptions": {
     "user": {
       "read": "View users and their assigned roles.",
-      "create": "Create an ordinary user account.",
+      "create": "Create an ordinary user account and send its welcome email.",
       "update": "Change a user’s name only.",
-      "disable": "Disable or enable an ordinary user’s access.",
+      "disable": "Disable or enable an ordinary user’s access. Disabling also signs the user out everywhere.",
+      "revokeSessions": "Sign an ordinary user out of every device without disabling the account.",
       "delete": "Delete or restore an ordinary user account."
     },
     "role": {

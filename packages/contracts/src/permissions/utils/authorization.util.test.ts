@@ -13,7 +13,7 @@ it("checks named permission keys through the shared CASL ability", () => {
   expect(hasPermission(reader, PERMISSION.USER.CREATE)).toBe(false);
   expect(hasPermission(reader, PERMISSION.ROLE.READ)).toBe(false);
   expect(hasPermission(defineAbilityFor([]), PERMISSION.USER.READ)).toBe(false);
-  expect(PERMISSIONS).toHaveLength(8);
+  expect(PERMISSIONS).toHaveLength(9);
   for (const permission of PERMISSIONS) {
     expect(hasPermission(defineAbilityFor([permission]), permission)).toBe(true);
   }
