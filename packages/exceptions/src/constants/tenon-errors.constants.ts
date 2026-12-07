@@ -261,6 +261,7 @@ export const TENON_ERRORS = {
     message: "This email address belongs to a deleted user.",
     data: z.strictObject({ userId: z.uuid() }),
   },
+  // 21005 is retired (it was SETUP_EMAIL_UNAVAILABLE); the next user error takes 21006.
   ROLE_KEY_TAKEN: {
     code: "ROLE_KEY_TAKEN",
     codeNumber: 22001,

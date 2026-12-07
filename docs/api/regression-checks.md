@@ -126,7 +126,7 @@ Shared policies govern all implemented RPC operations. The oRPC adapter resolves
 
 Explicit public policies contain only `public: true`. Protected policies require `authorization` and may set `public: false` / `allowPendingPasswordSetup`. The strict schema rejects unknown fields, unknown authorization and public/protected mixtures, including own undefined protected fields on public objects. Missing policy is never the default protected policy.
 
-Only account.me and completePasswordSetup permit pending setup; preferences/locale require a completed account with authorization NONE. USER_STATUS preserves the four wire states. The catalog holds eight keys, including `auditLog.read`; sentinel requirements are not grantable role permissions. Pure permissions/policies/schema entries load without oRPC/Hono. No payload, error number, environment key or DB migration is added.
+Only account.me and completePasswordSetup permit pending setup; preferences/locale require a completed account with authorization NONE. USER_STATUS preserves the four wire states. The catalog holds nine keys, including `auditLog.read`; sentinel requirements are not grantable role permissions. Pure permissions/policies/schema entries load without oRPC/Hono. No payload, error number, environment key or DB migration is added.
 
 ### 4. Validation and error matrix
 
