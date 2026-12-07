@@ -36,7 +36,7 @@ Before creating, moving or renaming a file, look at the files beside it; a new f
 
 - Source files and directories use kebab-case (`unicorn/filename-case`). TanStack route files in `apps/admin/src/routes/` follow TanStack's naming instead. Test/spec files there need a `-`-prefixed filename or ancestor directory, such as `account/-index.test.tsx`, so the route generator ignores them; lint enforces this placement.
 - In Admin, `.client.*` and `.server.*` are TanStack Start's client-only and server-only markers, enforced by its import protection; never use `client` or `server` as a kind.
-- Files in a module, an infrastructure area or a contracts directory are named `<name>.<kind>.ts`; tests sit beside their file as `<name>.<kind>.test.ts`. An Admin test that runs in Vitest Browser Mode puts `browser` before `test`, such as `tenon-form-select.browser.test.tsx`; the Admin test config selects its environment by that name.
+- Files in a module, an infrastructure area or a contracts directory are named `<name>.<kind>.ts`; tests sit beside their file as `<name>.<kind>.test.ts`. An Admin test that runs in Vitest Browser Mode puts `browser` before `test`, such as `tenon-form-select.browser.test.tsx`, and one that copies, cuts or pastes through the real clipboard also puts `clipboard` before `browser`, such as `settings-sheet-numbers.clipboard.browser.test.tsx`; the Admin test config selects its project by that name.
 
 | Kind | Holds |
 | --- | --- |

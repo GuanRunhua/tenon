@@ -103,7 +103,7 @@ Admin compiles components with React Compiler (`oxc-transform-react` 0.156.0, [t
 - Use the subscribed value itself (`useSyncExternalStore` snapshot, `useSelector`, `field.state.value`), or pass the value as a prop.
 - When the source must be asked at render, after the re-render, because its notification can precede its new state, read it in a hook marked `"use no memo"` that returns a plain value, as `useTenonFormHasDraft` and `useUploadField` do. Subscribing to the answer as a snapshot instead reads it at notification time and misses the update.
 - A component that renders from instances mutated in place opts out with `"use no memo"`: headless-tree's tree and items (`TreeView`, `TreeRow`; its `/react-compiler` entry changes the hook to return a getter instead), TanStack Table's rows and cells (`TableRows`), and a render that measures from the clock on purpose (`RelativeDate`).
-- Lint does not find these: `react/purity`, `react/refs` and `react/immutability` report nothing for them. The whole browser project is the check, and `"use no memo"` restores a stale component at once.
+- Lint does not find these: `react/purity`, `react/refs` and `react/immutability` report nothing for them. The whole browser suite (`--project 'browser*'`) is the check, and `"use no memo"` restores a stale component at once.
 
 ## React Compiler skips some functions without a warning
 

@@ -308,7 +308,9 @@ it("flashes the card a write acknowledges", async () => {
         ),
     ).toBe(true);
   } finally {
-    await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+    await cdp().send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+    });
   }
 });
 
