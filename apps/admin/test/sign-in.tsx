@@ -1,12 +1,13 @@
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { expect, vi } from "vite-plus/test";
-import { cdp, page } from "vite-plus/test/browser";
+import { page } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { routeTree } from "#/route-tree.gen.ts";
 import { getRouter } from "#/router.tsx";
+import { setReducedMotion } from "#test/emulated-media.ts";
 import { preferencesSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
@@ -43,7 +44,6 @@ export async function setUpSignIn() {
 
 // Run after each test.
 export async function resetSignIn() {
-  await setReducedMotion("reduce");
   vi.unstubAllGlobals();
   router?.history.destroy();
   router?.options.context.queryClient.clear();
@@ -56,16 +56,6 @@ export async function resetSignIn() {
   for (const { name, value } of ROOT_ATTRIBUTES) {
     document.documentElement.setAttribute(name, value);
   }
-}
-
-// Replaces every emulated media feature, so the colour scheme keeps Playwright's default.
-async function setReducedMotion(value: "reduce" | "no-preference") {
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
 }
 
 export function getPath(url: RequestInfo | URL) {

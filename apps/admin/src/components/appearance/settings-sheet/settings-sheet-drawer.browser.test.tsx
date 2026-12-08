@@ -1,30 +1,20 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { getAppearanceSnapshot } from "#/lib/instances/appearance.instance.ts";
 import { applyAppearancePatch } from "#/lib/utils/appearance-patch.util.ts";
+import { setReducedMotion } from "#test/emulated-media.ts";
 import { cleanupSettings, mountSettings, requestPatch } from "#test/settings-sheet.tsx";
 import { preferencesSchema } from "@tenon/contracts/schemas";
 
 afterEach(async () => {
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value: "reduce" },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
   cleanupSettings();
 });
 
 it("changes Drawer Mode immediately without snapshots or visual completion waits and keeps a repeated Dark press open", async () => {
   const { account } = await mountSettings(preferencesSchema.parse({ themeMode: "light" }));
   await userEvent.keyboard("{Escape}");
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value: "no-preference" },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
+  await setReducedMotion("no-preference");
   const start = vi.spyOn(document, "startViewTransition");
   const pending = Promise.withResolvers<Response>();
   const request = vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);

@@ -7,23 +7,16 @@ import {
 } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import { cdp } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
+
+import { setReducedMotion } from "#test/emulated-media.ts";
 
 import { useOpenNextPage } from "./use-open-next-page.ts";
 
 afterEach(async () => {
   vi.useRealTimers();
   vi.restoreAllMocks();
-  // The browser project emulates reduced motion.
-  await setReducedMotion("reduce");
 });
-
-async function setReducedMotion(value: "reduce" | "no-preference") {
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-reduced-motion", value }],
-  });
-}
 
 async function renderOpener() {
   const opener: { open?: ReturnType<typeof useOpenNextPage> } = {};

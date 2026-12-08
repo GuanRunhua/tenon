@@ -1,9 +1,10 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { getCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { getAppearanceSnapshot } from "#/lib/instances/appearance.instance.ts";
 import { applyAppearancePatch } from "#/lib/utils/appearance-patch.util.ts";
+import { setReducedMotion } from "#test/emulated-media.ts";
 import {
   cleanupSettings,
   group,
@@ -18,12 +19,6 @@ import { preferencesSchema } from "@tenon/contracts/schemas";
 
 afterEach(async () => {
   vi.useRealTimers();
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value: "reduce" },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
   cleanupSettings();
 });
 it("selects all six navigation thumbnails with one immediate patch and preserves radio keyboard selection", async () => {
@@ -159,21 +154,11 @@ it("updates the device reduced-motion note from actual media changes without cha
 
   await expect.poll(() => descriptions(radioGroup)).toContain("Your device reduces motion");
 
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value: "no-preference" },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
+  await setReducedMotion("no-preference");
 
   await expect.poll(() => descriptions(radioGroup)).not.toContain("Your device reduces motion");
 
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value: "reduce" },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
+  await setReducedMotion("reduce");
 
   await expect.poll(() => descriptions(radioGroup)).toContain("Your device reduces motion");
   expect(entryGroup()).toBe(radioGroup);
@@ -224,12 +209,7 @@ it("plays one local preview, retires replacement and inactive/reduced playback, 
   await userEvent.click(page.getByRole("button", { name: "Play effect", exact: true }).element());
   expect(animations).toHaveLength(0);
 
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value: "no-preference" },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
+  await setReducedMotion("no-preference");
 
   await userEvent.click(page.getByRole("button", { name: "Play effect", exact: true }).element());
   expect(animations).toHaveLength(2);
@@ -246,24 +226,14 @@ it("plays one local preview, retires replacement and inactive/reduced playback, 
   await userEvent.click(page.getByRole("button", { name: "Play effect", exact: true }).element());
   expect(animations).toHaveLength(6);
 
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value: "reduce" },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
+  await setReducedMotion("reduce");
 
   await expect
     .poll(() => animations.slice(4).every((animation) => animation.playState === "idle"))
     .toBe(true);
   await expect.poll(() => previous?.hidden).toBe(true);
 
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value: "no-preference" },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
+  await setReducedMotion("no-preference");
 
   await userEvent.click(page.getByRole("button", { name: "Play effect", exact: true }).element());
   expect(animations).toHaveLength(8);

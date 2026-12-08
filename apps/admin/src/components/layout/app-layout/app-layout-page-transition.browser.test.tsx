@@ -2,7 +2,8 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { getAppearanceSnapshot } from "#/lib/instances/appearance.instance.ts";
-import { mountFrame, resetFrame, setReducedMotion } from "#test/app-frame.tsx";
+import { mountFrame, resetFrame } from "#test/app-frame.tsx";
+import { setReducedMotion } from "#test/emulated-media.ts";
 
 import { getPageScrollElement } from "./hooks/use-app-frame.ts";
 

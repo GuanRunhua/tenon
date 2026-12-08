@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { centre, stopTouchEmulation, touch } from "#test/pointer.ts";
 import {
@@ -84,7 +84,6 @@ function recordContextMenus() {
 }
 
 it("shows the menu icon after the filter while its header is hovered, except on narrow non-fill headers", async () => {
-  await cdp().send("Input.dispatchMouseEvent", { type: "mouseMoved", x: -1, y: -1 });
   await mountCard({
     columns: COLUMN_HELPER.columns([
       COLUMN_HELPER.accessor("title", { header: "Record title", size: 100, meta: { fill: true } }),

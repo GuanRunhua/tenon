@@ -1,13 +1,8 @@
 import { afterEach, expect, it } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
-import {
-  isSidebarExpanded,
-  mountFrame,
-  resetFrame,
-  resizeTo,
-  setReducedMotion,
-} from "#test/app-frame.tsx";
+import { isSidebarExpanded, mountFrame, resetFrame, resizeTo } from "#test/app-frame.tsx";
+import { setReducedMotion } from "#test/emulated-media.ts";
 
 afterEach(resetFrame);
 

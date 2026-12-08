@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, expect, it } from "vite-plus/test";
-import { cdp, userEvent } from "vite-plus/test/browser";
+import { userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { TenonConfigProvider } from "#/components/tenon/tenon-config-provider/tenon-config-provider.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import type { TenonConfigInput } from "#/lib/types/tenon-config.types.ts";
+import { setReducedMotion } from "#test/emulated-media.ts";
 
 import { TenonAlert } from "./tenon-alert.tsx";
 
@@ -17,9 +18,7 @@ beforeEach(async () => {
     name,
     value,
   }));
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
-  });
+  await setReducedMotion("no-preference");
 });
 afterEach(async () => {
   for (const attribute of Array.from(document.documentElement.attributes)) {
@@ -28,9 +27,6 @@ afterEach(async () => {
   for (const attribute of attributes) {
     document.documentElement.setAttribute(attribute.name, attribute.value);
   }
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
-  });
 });
 
 function readEntry(alert: HTMLElement | null | undefined) {

@@ -1,15 +1,10 @@
-import { afterEach, beforeEach, expect, it } from "vite-plus/test";
+import { afterEach, expect, it } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { Button } from "./button.tsx";
 import { DropdownMenu, DropdownMenuTrigger } from "./dropdown-menu.tsx";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip.tsx";
-
-// The real pointer carries over between tests and would hover what mounts beneath it.
-beforeEach(async () => {
-  await cdp().send("Input.dispatchMouseEvent", { type: "mouseMoved", x: -1, y: -1 });
-});
 
 afterEach(async () => {
   await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });

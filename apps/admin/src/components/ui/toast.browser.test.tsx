@@ -1,6 +1,6 @@
 import { I18nextProvider } from "react-i18next";
 import { beforeEach, expect, it } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { MessageViewport } from "#/components/layout/message-viewport/message-viewport.tsx";
@@ -12,9 +12,7 @@ import { Toaster, toast } from "./toast.tsx";
 
 const i18n = createI18n();
 
-// The real pointer carries over between files and would hover a toast that mounts beneath it.
 beforeEach(async () => {
-  await cdp().send("Input.dispatchMouseEvent", { type: "mouseMoved", x: -1, y: -1 });
   await render(
     <I18nextProvider i18n={i18n}>
       <Toaster />
