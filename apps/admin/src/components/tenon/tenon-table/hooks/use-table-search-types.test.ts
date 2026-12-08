@@ -2,7 +2,8 @@ import { expectTypeOf, it } from "vite-plus/test";
 import { z } from "zod";
 
 import { getAuditLogListQueryOptions } from "#/lib/apis/audit-log/get-audit-log-list.api.ts";
-import { getUserListQueryOptions, useGetUserList } from "#/lib/apis/user/get-user-list.api.ts";
+import { usePaginatedQuery } from "#/lib/apis/hooks/use-paginated-query.ts";
+import { getUserListQueryOptions } from "#/lib/apis/user/get-user-list.api.ts";
 import {
   auditLogSearchConfig,
   createSearchConfig,
@@ -81,7 +82,7 @@ it("retains real list inference and accepts only a binding with its own scope", 
     // @ts-expect-error The controller discovers its rendering route rather than accepting it.
     useTableSearch(BINDING, { route: "records" });
     // @ts-expect-error Hooks are called by the consumer, never passed as values to this controller.
-    useTableSearch(BINDING, useGetUserList);
+    useTableSearch(BINDING, usePaginatedQuery);
     // @ts-expect-error Undeclared quick values cannot be committed.
     void synthetic.setSearch({ status: "deleted" });
     // @ts-expect-error Sort keys come from the declaration.
