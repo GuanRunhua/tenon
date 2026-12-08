@@ -15,6 +15,7 @@ import {
   ContextMenuRadioItem,
   ContextMenuSeparator,
 } from "#/components/ui/context-menu.tsx";
+import { focusPopupOnMount } from "#/lib/utils/focus-popup-on-mount.util.ts";
 
 type Direction = "ascending" | "descending";
 type HeaderMenuProps = {
@@ -66,7 +67,7 @@ export function HeaderMenu({
   }
   return (
     <ContextMenuContent
-      render={<div ref={focusMenuOnMount} tabIndex={-1} />}
+      render={<div ref={focusPopupOnMount} tabIndex={-1} />}
       // Base UI names the menu by the header cell's whole text; the label names just the column.
       aria-labelledby={undefined}
       aria-label={label}
@@ -132,9 +133,4 @@ export function HeaderMenu({
       )}
     </ContextMenuContent>
   );
-}
-
-// Base UI defers initial focus to a frame; move into the modal before it hides the focused header.
-function focusMenuOnMount(element: HTMLDivElement | null) {
-  element?.focus({ preventScroll: true });
 }

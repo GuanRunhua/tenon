@@ -6,6 +6,7 @@ import { TenonDescriptions } from "#/components/tenon/tenon-descriptions/tenon-d
 import type { TenonDescriptionsItem } from "#/components/tenon/tenon-descriptions/tenon-descriptions.tsx";
 import { TenonMaskedText } from "#/components/tenon/tenon-masked-text/tenon-masked-text.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
+import { groupInFours } from "#/routes/_app/-utils/group-in-fours.util.ts";
 import { DemoBlock } from "#/routes/_app/demo/-components/demo-block/demo-block.tsx";
 
 type SignInRecord = { url: string; email: string; password: string };
@@ -24,11 +25,6 @@ const CONTACT: ContactRecord = {
 };
 // Long enough to see the inline loading state.
 const REVEAL_DELAY_MS = 900;
-
-// Groups of four keep a generated password readable while it is typed elsewhere.
-function groupInFours(value: string) {
-  return value.match(/.{1,4}/g)?.join(" ") ?? value;
-}
 
 // Local reveal of a value already on the page, and a caller's reveal function that loads it.
 export function MaskedExample() {

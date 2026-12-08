@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { FormMessage } from "#/components/form/form-message/form-message.tsx";
 import { TenonCopyButton } from "#/components/tenon/tenon-copy-button/tenon-copy-button.tsx";
 import { TenonMaskedText } from "#/components/tenon/tenon-masked-text/tenon-masked-text.tsx";
+import { groupInFours } from "#/routes/_app/-utils/group-in-fours.util.ts";
 import { formatSignInDetails } from "#/routes/_app/system/users/-utils/sign-in-details.util.ts";
 
 type CredentialSlipProps = {
@@ -12,15 +13,6 @@ type CredentialSlipProps = {
   password: string;
   emailOutcome?: "welcome-sent" | "sent" | "failed";
 };
-
-// Groups of four keep a generated password readable while it is typed elsewhere. An administrator
-// can type any password, so grouping counts graphemes and never splits an emoji or a flag.
-function groupInFours(value: string) {
-  const graphemes = Array.from(new Intl.Segmenter().segment(value), ({ segment }) => segment);
-  return graphemes
-    .map((grapheme, index) => (index > 0 && index % 4 === 0 ? ` ${grapheme}` : grapheme))
-    .join("");
-}
 
 // The dialog owns credentials until close and its footer owns closing. Escape and the backdrop close
 // it too, so focus starts on Copy; a clipboard failure opens selected text above it for manual

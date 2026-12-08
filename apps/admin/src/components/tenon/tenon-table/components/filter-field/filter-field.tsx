@@ -13,6 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "#/components/ui/select.tsx";
+import { isRecord } from "#/lib/utils/is-record.util.ts";
 import { FILTER_TEXT_MAX_LENGTH, VALUE_TYPES } from "@tenon/contracts";
 import type { FilterField as FieldDefinition } from "@tenon/contracts";
 
@@ -76,7 +77,7 @@ export function FilterField({
       />
     );
   } else if (field.type === VALUE_TYPES.DATE_TIME) {
-    const range = typeof value === "object" && value !== null && !Array.isArray(value) ? value : {};
+    const range = isRecord(value) ? value : {};
     const from: unknown = Reflect.get(range, "from");
     const to: unknown = Reflect.get(range, "to");
     control = (

@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { TenonCopyButton } from "#/components/tenon/tenon-copy-button/tenon-copy-button.tsx";
 import { TenonValue } from "#/components/tenon/tenon-value/tenon-value.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { isRecord } from "#/lib/utils/is-record.util.ts";
 
 type TenonJsonViewerProps = (
   | { value: unknown; text?: never }
@@ -28,10 +29,6 @@ type FoldState = { base: "default" | "all" | "none"; toggled: ReadonlyMap<string
 
 const INLINE_MAX_LENGTH = 48;
 const INLINE_CODE = "rounded-sm bg-muted px-1.5 py-px font-mono text-xs wrap-anywhere";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 // The entries a container shows: array items by index, object members by key.
 function getEntries(value: unknown): [string | number, unknown][] | undefined {
