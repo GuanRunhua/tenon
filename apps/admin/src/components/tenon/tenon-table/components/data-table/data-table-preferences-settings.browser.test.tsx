@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vite-plus/test";
-import { cdp, userEvent } from "vite-plus/test/browser";
+import { userEvent } from "vite-plus/test/browser";
 
 import {
   budgetCheckbox,
@@ -14,19 +14,10 @@ import {
   tearDownPreferences,
   waitForColumnsClosed,
 } from "#test/data-table-preferences.tsx";
+import { setReducedMotion } from "#test/emulated-media.ts";
 
 beforeEach(setUpPreferences);
-afterEach(async () => {
-  tearDownPreferences();
-  await setReducedMotion("reduce");
-});
-
-// The project runs under reduced motion, where the popup closes without an exit transition.
-async function setReducedMotion(value: "reduce" | "no-preference") {
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-reduced-motion", value }],
-  });
-}
+afterEach(tearDownPreferences);
 
 it.each(MODES)(
   "the actual Columns popover closes without a write on an active edit and writes after restoration (%s)",

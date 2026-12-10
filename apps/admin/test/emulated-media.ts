@@ -1,17 +1,18 @@
-import { beforeAll } from "vite-plus/test";
+import { expect } from "vite-plus/test";
 import { cdp } from "vite-plus/test/browser";
 
-// Setup for both browser projects. Emulated media belongs to the page, which the files of one
-// worker use in turn, so a file that changes it without restoring would change every later file:
-// an animation it turns back on breaks timing and visibility checks there. Each file starts from
-// the project's values instead (Playwright's `reducedMotion: "reduce"` and its defaults).
-beforeAll(async () => {
+// The project's media: Playwright's `reducedMotion: "reduce"` and its defaults. Setting features
+// replaces every earlier override, so each call names all of them.
+export async function setReducedMotion(value: "reduce" | "no-preference") {
   await cdp().send("Emulation.setEmulatedMedia", {
     features: [
-      { name: "prefers-reduced-motion", value: "reduce" },
+      { name: "prefers-reduced-motion", value },
       { name: "prefers-color-scheme", value: "light" },
       { name: "forced-colors", value: "none" },
       { name: "prefers-contrast", value: "no-preference" },
     ],
   });
-});
+  await expect
+    .poll(() => matchMedia("(prefers-reduced-motion: reduce)").matches)
+    .toBe(value === "reduce");
+}

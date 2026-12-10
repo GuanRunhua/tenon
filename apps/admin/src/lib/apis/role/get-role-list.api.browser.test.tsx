@@ -4,9 +4,10 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import { renderHook } from "vitest-browser-react";
 
 import { clearSessionState } from "#/lib/apis/account/me.api.ts";
+import { usePaginatedQuery } from "#/lib/apis/hooks/use-paginated-query.ts";
 import { roleSearchConfig } from "@tenon/contracts";
 
-import { getRoleListQueryOptions, useGetRoleList } from "./get-role-list.api.ts";
+import { getRoleListQueryOptions } from "./get-role-list.api.ts";
 
 const PAGE = {
   items: [],
@@ -32,8 +33,10 @@ function Providers({ children }: { children: ReactNode }) {
 // The mounted hook owns signal consumption and correction seeding, beyond raw fetchQuery. Its
 // caller asks for page 99 and later moves to the page the reply names.
 function renderRoleList() {
-  return renderHook<{ page: number }, ReturnType<typeof useGetRoleList>>(
-    (props) => useGetRoleList({ page: props?.page ?? 99, q: "role" }),
+  const useRoleList = (page: number) =>
+    usePaginatedQuery(getRoleListQueryOptions, { page, q: "role" });
+  return renderHook<{ page: number }, ReturnType<typeof useRoleList>>(
+    (props) => useRoleList(props?.page ?? 99),
     { initialProps: { page: 99 }, wrapper: Providers },
   );
 }

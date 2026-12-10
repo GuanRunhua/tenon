@@ -35,8 +35,6 @@ type AppearanceEditorOptions = {
   setPreviewOperation: (update: SetStateAction<AppearanceOperation | undefined>) => void;
 };
 
-export type AppearanceEditor = ReturnType<typeof createAppearanceEditor>;
-
 // Cancellation is quiet; a failure after acknowledgement must never invite the write again.
 function toAppearanceFailure(error: unknown, hasSaved: boolean): AppearanceFailure | undefined {
   if (error instanceof TenonCommunicationException && error.reason === "cancelled") {

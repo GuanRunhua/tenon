@@ -2,7 +2,8 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { TAB_REVEAL_MARGIN, TAB_WIDTH_DURATION_S } from "#/lib/constants/tabs.constants.ts";
-import { mountFrame, resetFrame, setReducedMotion } from "#test/app-frame.tsx";
+import { mountFrame, resetFrame } from "#test/app-frame.tsx";
+import { setReducedMotion } from "#test/emulated-media.ts";
 
 afterEach(async () => {
   vi.useRealTimers();

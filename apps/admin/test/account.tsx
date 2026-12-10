@@ -1,7 +1,7 @@
 import { createBrowserHistory, createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect } from "react";
 import { expect, vi } from "vite-plus/test";
-import { cdp, page } from "vite-plus/test/browser";
+import { page } from "vite-plus/test/browser";
 import { cleanup, render } from "vitest-browser-react";
 
 import { usePageGuardScope } from "#/hooks/use-page-guard.ts";
@@ -12,6 +12,7 @@ import { startPageLoad } from "#/lib/utils/page-load.util.ts";
 import { routeTree } from "#/route-tree.gen.ts";
 import { getRouter } from "#/router.tsx";
 import { Route } from "#/routes/_app/account/index.tsx";
+import { setReducedMotion } from "#test/emulated-media.ts";
 import { preferencesSchema } from "@tenon/contracts/schemas";
 
 // Session-end loads are observed without navigating away from Vitest.
@@ -54,12 +55,6 @@ export async function resetAccount() {
   localStorage.clear();
   sessionStorage.clear();
   window.history.replaceState(null, "", originalHref);
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value: "reduce" },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
   for (const attribute of document.documentElement.getAttributeNames()) {
     document.documentElement.removeAttribute(attribute);
   }
@@ -96,12 +91,7 @@ export async function renderAccount(
   activity?: (options?: RequestInit) => Promise<Response>,
 ) {
   await page.viewport(width === 900 ? 1280 : width, 896);
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value: "no-preference" },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
+  await setReducedMotion("no-preference");
   const Component = Route.options.component;
   if (!Component) {
     throw new Error("Expected account route component");

@@ -2,7 +2,6 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 import type { z } from "zod";
 
-import { usePaginatedQuery } from "#/lib/apis/hooks/use-paginated-query.ts";
 import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
 import type { TenonClientError } from "#/lib/types/orpc-client.types.ts";
 import { emailMessageSearchConfig } from "@tenon/contracts";
@@ -31,9 +30,4 @@ export function getEmailMessageListQueryOptions(input: Input) {
 // Delivery log entries name recipients, so they are removed at the account's authentication boundary.
 export function clearEmailMessageListCache(queryClient: QueryClient) {
   queryClient.removeQueries({ queryKey: orpcQuery.email.listMessages.key() });
-}
-
-// The shared observer keeps the native signal; cursor responses never seed a corrected address.
-export function useGetEmailMessageList(input: Input) {
-  return usePaginatedQuery(getEmailMessageListQueryOptions, input);
 }

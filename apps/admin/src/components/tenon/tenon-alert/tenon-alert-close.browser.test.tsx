@@ -1,25 +1,18 @@
 import { createRef, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
-import { afterEach, expect, it } from "vite-plus/test";
-import { cdp, userEvent } from "vite-plus/test/browser";
+import { expect, it } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { Button } from "#/components/ui/button.tsx";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
+import { setReducedMotion } from "#test/emulated-media.ts";
 
 import { TenonAlert } from "./tenon-alert.tsx";
 
-afterEach(async () => {
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
-  });
-});
-
-async function mount(children: ReactNode, motion = "no-preference") {
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-reduced-motion", value: motion }],
-  });
+async function mount(children: ReactNode, motion: "reduce" | "no-preference" = "no-preference") {
+  await setReducedMotion(motion);
   return render(<I18nextProvider i18n={createI18n()}>{children}</I18nextProvider>);
 }
 

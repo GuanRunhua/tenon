@@ -4,9 +4,11 @@ import { Tabs } from "@base-ui/react/tabs";
 import { MotionConfigContext } from "motion/react";
 import { createRef, useContext, useState } from "react";
 import type { ContextType } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { cdp, userEvent } from "vite-plus/test/browser";
+import { beforeEach, expect, it, vi } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
+
+import { setReducedMotion } from "#test/emulated-media.ts";
 
 import { SegmentItem } from "./components/segment-item/segment-item.tsx";
 import { Segment } from "./segment.tsx";
@@ -24,19 +26,6 @@ beforeEach(async () => {
   configRead.mockClear();
   await setReducedMotion("no-preference");
 });
-afterEach(async () => {
-  await setReducedMotion("reduce");
-});
-
-// Replaces every emulated media feature, so the colour scheme keeps Playwright's default.
-async function setReducedMotion(value: "reduce" | "no-preference") {
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
-}
 
 function ReadMotionConfig() {
   configRead(useContext(MotionConfigContext));

@@ -1,7 +1,7 @@
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { useTenonFormFeedback } from "#/components/tenon/tenon-form/hooks/use-tenon-form-feedback.ts";
@@ -9,6 +9,7 @@ import { getCachedAccount, setCachedAccount } from "#/lib/apis/account/me.api.ts
 import { startPageLoad } from "#/lib/utils/page-load.util.ts";
 import { routeTree } from "#/route-tree.gen.ts";
 import { getRouter } from "#/router.tsx";
+import { setReducedMotion } from "#test/emulated-media.ts";
 import { preferencesSchema } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 import type { TenonErrorCode } from "@tenon/exceptions";
@@ -43,12 +44,7 @@ const rootAttributes = [...document.documentElement.attributes].map(({ name, val
 Reflect.deleteProperty(routeTree.options, "shellComponent");
 beforeEach(async () => {
   await page.viewport(900, 800);
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value: "no-preference" },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
+  await setReducedMotion("no-preference");
 });
 afterEach(async () => {
   await screen?.unmount();
@@ -56,12 +52,6 @@ afterEach(async () => {
     router.history.destroy();
     router.options.context.queryClient.clear();
   }
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value: "reduce" },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
   localStorage.clear();
   sessionStorage.clear();
   for (const name of document.documentElement.getAttributeNames()) {

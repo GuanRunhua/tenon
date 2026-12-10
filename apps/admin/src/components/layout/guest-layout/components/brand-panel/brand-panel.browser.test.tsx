@@ -8,10 +8,11 @@ import {
 } from "@tanstack/react-router";
 import { createContext, StrictMode, useContext } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { cdp, page } from "vite-plus/test/browser";
+import { page } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import type { GuestCompletion } from "#/hooks/use-guest-completion.ts";
+import { setReducedMotion } from "#test/emulated-media.ts";
 
 import { BrandPanel } from "./brand-panel.tsx";
 
@@ -27,8 +28,7 @@ beforeEach(async () => {
   await page.viewport(1280, 800);
   await setReducedMotion("no-preference");
 });
-afterEach(async () => {
-  await setReducedMotion("reduce");
+afterEach(() => {
   for (const router of routers.splice(0)) {
     router.history.destroy();
   }
@@ -37,16 +37,6 @@ afterEach(async () => {
   }
   vi.restoreAllMocks();
 });
-
-// Replaces every emulated media feature, so the colour scheme keeps Playwright's default.
-async function setReducedMotion(value: "reduce" | "no-preference") {
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
-}
 
 // Records the native animation boundary while the real Web Animations still play, and counts the
 // media listeners that stay subscribed.

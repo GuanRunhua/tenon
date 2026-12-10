@@ -7,6 +7,7 @@ import { setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { routeTree } from "#/route-tree.gen.ts";
 import { getRouter } from "#/router.tsx";
+import { setReducedMotion } from "#test/emulated-media.ts";
 import { preferencesSchema } from "@tenon/contracts/schemas";
 
 // Render the generated route inside the test page instead of replacing its document shell.
@@ -38,9 +39,6 @@ afterEach(async () => {
   router = undefined;
   sessionStorage.clear();
   localStorage.clear();
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
-  });
   await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
   vi.restoreAllMocks();
 });
@@ -48,9 +46,7 @@ afterEach(async () => {
 // The actual generated route inside the signed-in app layout, with its tab strip.
 async function renderTemplate(href: string, heading: string) {
   await page.viewport(900, 900);
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
-  });
+  await setReducedMotion("no-preference");
   const instance = getRouter();
   router = instance;
   instance.history.destroy();
@@ -74,9 +70,7 @@ it("renders More through the shared actions menu, which returns focus after a co
   await userEvent.click(more);
   await expect.poll(() => page.getByRole("menu").query()).not.toBeNull();
   // Actual reduced motion and coarse-pointer sizing replace the old utility-name checks.
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
-  });
+  await setReducedMotion("reduce");
   await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true });
   const menu = page.getByRole("menu");
   // The shared menu moves through transitions, so reduced motion shows as no transition at all.

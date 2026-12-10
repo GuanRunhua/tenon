@@ -1,7 +1,8 @@
 import { afterEach, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
-import { mountFrame, resetFrame, setReducedMotion } from "#test/app-frame.tsx";
+import { mountFrame, resetFrame } from "#test/app-frame.tsx";
+import { setReducedMotion } from "#test/emulated-media.ts";
 
 afterEach(resetFrame);
 

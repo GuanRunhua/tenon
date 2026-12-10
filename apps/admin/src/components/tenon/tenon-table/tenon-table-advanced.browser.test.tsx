@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import {
   card,
@@ -63,8 +63,6 @@ it("keeps a hidden applied enum readable in the builder without exposing it to n
 });
 
 it("lights no header funnel while a builder query is applied and opens the builder from it", async () => {
-  // Funnels show on hover, so the pointer starts off the page.
-  await cdp().send("Input.dispatchMouseEvent", { type: "mouseMoved", x: -1, y: -1 });
   const fixture = await mountCard({
     search: {
       filter: { combinator: "and", rules: [{ field: "status", operator: "in", value: ["ready"] }] },

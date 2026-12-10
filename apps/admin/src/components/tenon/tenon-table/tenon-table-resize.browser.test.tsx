@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
+import { setReducedMotion } from "#test/emulated-media.ts";
 import { centre, stopTouchEmulation, touch } from "#test/pointer.ts";
 import {
   cleanupCard,
@@ -284,56 +285,48 @@ it("releases a pin that a later resize stops fitting into a width observed witho
 it("caps phone pins from the actual scrollport observer, restores wide pins and persists only the completed native width gesture", async () => {
   // The old stub answered every media query with no match: a phone with motion allowed.
   await page.viewport(414, 896);
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
+  await setReducedMotion("no-preference");
+  const saved: TenonTableSettings = {
+    sizes: { title: 240, status: 200 },
+    order: ["title", "status"],
+    pinning: { start: ["title"], end: ["status"] },
+  };
+  const bytes = JSON.stringify(saved);
+  const onChange = vi.fn<(next: TenonTableSettings | null) => void>();
+  const fixture = await mountCard({
+    width: 900,
+    settings: { value: saved, onChange },
+    layout: "table",
   });
-  try {
-    const saved: TenonTableSettings = {
-      sizes: { title: 240, status: 200 },
-      order: ["title", "status"],
-      pinning: { start: ["title"], end: ["status"] },
-    };
-    const bytes = JSON.stringify(saved);
-    const onChange = vi.fn<(next: TenonTableSettings | null) => void>();
-    const fixture = await mountCard({
-      width: 900,
-      settings: { value: saved, onChange },
-      layout: "table",
-    });
-    await expect.element(firstRecord).toBeVisible();
-    function positions() {
-      return [...table().querySelectorAll<HTMLElement>("tbody tr:first-child td")].map(
-        (cell) => getComputedStyle(cell).position,
-      );
-    }
-    expect(positions()).toStrictEqual(["sticky", "sticky"]);
-    await fixture.setWidth(300);
-    await expect.poll(positions).toStrictEqual(["static", "sticky"]);
-    expect(table().style.getPropertyValue("--col-1-size")).toBe("200px");
-    // The pins keep definition order, so the rendered tracks follow the saved sizes.
-    expect(colWidths()).toStrictEqual([240, 200]);
-    await fixture.setWidth(180);
-    await expect.poll(positions).toStrictEqual(["static", "static"]);
-    await fixture.setWidth(900);
-    await expect.poll(positions).toStrictEqual(["sticky", "sticky"]);
-    expect(onChange).not.toHaveBeenCalled();
-    expect(JSON.stringify(saved)).toBe(bytes);
-    await dragHandle(titleHandle, 32, {
-      beforeRelease: async () => {
-        await fixture.setWidth(300);
-        await expect.poll(positions).toStrictEqual(["static", "sticky"]);
-        expect(onChange).not.toHaveBeenCalled();
-      },
-    });
-    expect(onChange).toHaveBeenCalledOnce();
-    expect(onChange.mock.calls[0]?.[0]?.sizes).toStrictEqual({ title: 272, status: 200 });
-    expect(onChange.mock.calls[0]?.[0]?.pinning).toStrictEqual(saved.pinning);
-    expect(onChange.mock.calls[0]?.[0]?.order).toStrictEqual(saved.order);
-    expect(JSON.stringify(saved)).toBe(bytes);
-    expect(fixture.request).toHaveBeenCalledOnce();
-  } finally {
-    await cdp().send("Emulation.setEmulatedMedia", {
-      features: [{ name: "prefers-reduced-motion", value: "reduce" }],
-    });
+  await expect.element(firstRecord).toBeVisible();
+  function positions() {
+    return [...table().querySelectorAll<HTMLElement>("tbody tr:first-child td")].map(
+      (cell) => getComputedStyle(cell).position,
+    );
   }
+  expect(positions()).toStrictEqual(["sticky", "sticky"]);
+  await fixture.setWidth(300);
+  await expect.poll(positions).toStrictEqual(["static", "sticky"]);
+  expect(table().style.getPropertyValue("--col-1-size")).toBe("200px");
+  // The pins keep definition order, so the rendered tracks follow the saved sizes.
+  expect(colWidths()).toStrictEqual([240, 200]);
+  await fixture.setWidth(180);
+  await expect.poll(positions).toStrictEqual(["static", "static"]);
+  await fixture.setWidth(900);
+  await expect.poll(positions).toStrictEqual(["sticky", "sticky"]);
+  expect(onChange).not.toHaveBeenCalled();
+  expect(JSON.stringify(saved)).toBe(bytes);
+  await dragHandle(titleHandle, 32, {
+    beforeRelease: async () => {
+      await fixture.setWidth(300);
+      await expect.poll(positions).toStrictEqual(["static", "sticky"]);
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  });
+  expect(onChange).toHaveBeenCalledOnce();
+  expect(onChange.mock.calls[0]?.[0]?.sizes).toStrictEqual({ title: 272, status: 200 });
+  expect(onChange.mock.calls[0]?.[0]?.pinning).toStrictEqual(saved.pinning);
+  expect(onChange.mock.calls[0]?.[0]?.order).toStrictEqual(saved.order);
+  expect(JSON.stringify(saved)).toBe(bytes);
+  expect(fixture.request).toHaveBeenCalledOnce();
 });

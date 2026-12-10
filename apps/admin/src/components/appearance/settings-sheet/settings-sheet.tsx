@@ -31,6 +31,7 @@ import { usePreferenceEditor } from "#/hooks/use-preference-editor.ts";
 import { usePreferences } from "#/hooks/use-preferences.ts";
 import type { AppearanceFailure } from "#/lib/instances/appearance.instance.ts";
 import { getPreferencesResetPatch } from "#/lib/utils/appearance-patch.util.ts";
+import { focusPopupOnMount } from "#/lib/utils/focus-popup-on-mount.util.ts";
 
 import { AppearanceSettings } from "./components/appearance-settings/appearance-settings.tsx";
 import { FormSettings } from "./components/form-settings/form-settings.tsx";
@@ -39,11 +40,6 @@ import { LayoutSettings } from "./components/layout-settings/layout-settings.tsx
 import { PresetSettings } from "./components/preset-settings/preset-settings.tsx";
 import { SETTINGS_SHEET_PRESENTATION } from "./constants/settings-sheet.constants.ts";
 import { SettingsPanelContext } from "./hooks/use-settings-panel.ts";
-
-// Enter the modal before Base UI hides the focused gear; its deferred initial focus then selects Close.
-function focusSettingsOnMount(element: HTMLDivElement | null) {
-  element?.focus({ preventScroll: true });
-}
 
 // A completion failure follows an acknowledged write: the value is saved, only the page update failed.
 function getSaveStatus(isChanging: boolean, failure: AppearanceFailure | undefined) {
@@ -146,9 +142,7 @@ export function SettingsSheet() {
         <TooltipContent>{t("settings.title")}</TooltipContent>
       </Tooltip>
       <SheetContent
-        render={
-          <div ref={isOpen ? focusSettingsOnMount : undefined} tabIndex={-1} inert={!isOpen} />
-        }
+        render={<div ref={isOpen ? focusPopupOnMount : undefined} tabIndex={-1} inert={!isOpen} />}
         keepMounted
         showCloseButton={false}
         initialFocus={closeRef}

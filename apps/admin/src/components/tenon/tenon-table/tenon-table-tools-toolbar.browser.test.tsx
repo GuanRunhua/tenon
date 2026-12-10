@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
+import { setReducedMotion } from "#test/emulated-media.ts";
 import { CHOICES, cleanupTools, DEFINITION, renderTools } from "#test/table-tools.tsx";
 import type { Page } from "#test/table-tools.tsx";
 import { TenonCommunicationException } from "@tenon/exceptions";
@@ -17,9 +18,6 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   cleanupTools();
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
-  });
 });
 
 // The aria-labels of a tool group's buttons, in order.
@@ -35,9 +33,7 @@ it.each([false, true])(
   "refreshes once, preserves rows/state after failure and exposes pending in memory=%s",
   async (memory) => {
     // The pending spinner turns only where motion is allowed.
-    await cdp().send("Emulation.setEmulatedMedia", {
-      features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
-    });
+    await setReducedMotion("no-preference");
     const fixture = await renderTools({ memory });
     const before = fixture.result().table.search;
     const href = fixture.router.state.location.href;

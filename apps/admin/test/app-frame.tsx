@@ -116,7 +116,6 @@ let mounts = 0;
 
 // Each split file calls this after every test.
 export async function resetFrame() {
-  await setReducedMotion("reduce");
   await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
   for (const router of routers.splice(0)) {
     router.history.destroy();
@@ -135,19 +134,6 @@ export async function resetFrame() {
   for (const { name, value } of ROOT_ATTRIBUTES) {
     document.documentElement.setAttribute(name, value);
   }
-}
-
-// Replaces every emulated media feature, so the colour scheme keeps Playwright's default.
-export async function setReducedMotion(value: "reduce" | "no-preference") {
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
-  await expect
-    .poll(() => matchMedia("(prefers-reduced-motion: reduce)").matches)
-    .toBe(value === "reduce");
 }
 
 // Resizes the page and waits until the media queries that pick the frame band follow.
@@ -171,9 +157,6 @@ export async function mountFrame(
 ) {
   const { hasTable = false, extraMenus = 0, hasLongMenu = false } = options;
   await resizeTo(options.width ?? 1440, options.height ?? 800);
-  // The real pointer stays where the previous test left it, another file's included, and would
-  // hover whatever mounts under it.
-  await cdp().send("Input.dispatchMouseEvent", { type: "mouseMoved", x: -1, y: -1 });
   const i18n = createI18n();
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   caches.push(queryClient);

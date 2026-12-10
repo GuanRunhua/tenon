@@ -3,6 +3,7 @@ import { cdp, page, userEvent } from "vite-plus/test/browser";
 
 import { getAppearanceSnapshot } from "#/lib/instances/appearance.instance.ts";
 import { applyAppearancePatch } from "#/lib/utils/appearance-patch.util.ts";
+import { setReducedMotion } from "#test/emulated-media.ts";
 import {
   cleanupSettings,
   group,
@@ -13,12 +14,6 @@ import {
 import { preferencesSchema } from "@tenon/contracts/schemas";
 
 afterEach(async () => {
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value: "reduce" },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
   cleanupSettings();
 });
 
@@ -27,12 +22,7 @@ it.each(["direct", "platform-retargeted"])(
   async (name) => {
     const { account } = await mountSettings(preferencesSchema.parse({ themeMode: "light" }));
     await group("Presets");
-    await cdp().send("Emulation.setEmulatedMedia", {
-      features: [
-        { name: "prefers-reduced-motion", value: "no-preference" },
-        { name: "prefers-color-scheme", value: "light" },
-      ],
-    });
+    await setReducedMotion("no-preference");
     const sheet = page.getByRole("dialog", { name: "Interface settings", exact: true }).element();
     const action = presetAction("Native Desk");
     const transitions: ViewTransition[] = [];

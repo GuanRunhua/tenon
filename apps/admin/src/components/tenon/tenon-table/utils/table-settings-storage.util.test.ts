@@ -7,7 +7,6 @@ import {
 import {
   getTableSettingsKey,
   readTableSettings,
-  removeTableSettings,
   sweepTableSettings,
   writeTableSettings,
 } from "./table-settings-storage.util.ts";
@@ -30,7 +29,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("isolates accounts and tables, round-trips settings and removes on reset", () => {
+it("isolates accounts and tables and round-trips settings", () => {
   const value = {
     order: ["title"],
     hidden: ["secret"],
@@ -43,8 +42,6 @@ it("isolates accounts and tables, round-trips settings and removes on reset", ()
   expect(readTableSettings("account", "records")).toStrictEqual(value);
   expect(readTableSettings("other", "records")).toBeUndefined();
   expect(readTableSettings("account", "other")).toBeUndefined();
-  removeTableSettings("account", "records");
-  expect(ENTRIES.size).toBe(0);
 });
 
 it.each([
@@ -128,7 +125,7 @@ it("returns and keeps an entry whose renewal hits a storage quota", () => {
   expect(ENTRIES.get(getTableSettingsKey("account", "records"))).toBe(stored);
 });
 
-it("treats blocked reads, quota writes and blocked removal as optional storage", () => {
+it("treats blocked reads, quota writes and blocked sweeps as optional storage", () => {
   vi.stubGlobal("localStorage", {
     getItem() {
       throw new DOMException("blocked", "SecurityError");
@@ -145,6 +142,5 @@ it("treats blocked reads, quota writes and blocked removal as optional storage",
   });
   expect(readTableSettings("account", "records")).toBeUndefined();
   expect(() => writeTableSettings("account", "records", { hidden: [] })).not.toThrow();
-  expect(() => removeTableSettings("account", "records")).not.toThrow();
   expect(() => sweepTableSettings()).not.toThrow();
 });

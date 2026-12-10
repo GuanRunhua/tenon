@@ -54,7 +54,7 @@ function browserProject({
     },
     test: {
       ...files,
-      setupFiles: ["src/styles.css", "test/emulated-media.ts", ...setupFiles],
+      setupFiles: ["src/styles.css", "test/browser-session.ts", ...setupFiles],
       // `expect.poll` and `expect.element` wait up to 5s, like a user action: a first render
       // on a loaded machine can exceed the 1s default.
       expect: { poll: { timeout: 5000 } },

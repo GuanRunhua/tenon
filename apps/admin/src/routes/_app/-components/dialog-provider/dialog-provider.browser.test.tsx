@@ -12,7 +12,7 @@ import {
 import { StrictMode, useEffect } from "react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import { AppLayout } from "#/components/layout/app-layout/app-layout.tsx";
@@ -21,6 +21,7 @@ import { setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { ConfirmDialog } from "#/routes/_app/-components/confirm-dialog/confirm-dialog.tsx";
+import { setReducedMotion } from "#test/emulated-media.ts";
 import { defineAbilityFor } from "@tenon/contracts/permissions";
 import { preferencesSchema } from "@tenon/contracts/schemas";
 
@@ -34,24 +35,13 @@ afterEach(async () => {
   queryClient?.clear();
   localStorage.clear();
   sessionStorage.clear();
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value: "reduce" },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
 it("preserves tablet sidebar state across pages while retiring dialogs without StrictMode leaks", async () => {
   await page.viewport(900, 800);
-  await cdp().send("Emulation.setEmulatedMedia", {
-    features: [
-      { name: "prefers-reduced-motion", value: "no-preference" },
-      { name: "prefers-color-scheme", value: "light" },
-    ],
-  });
+  await setReducedMotion("no-preference");
   const i18n = createI18n();
   const cache = new QueryClient();
   queryClient = cache;

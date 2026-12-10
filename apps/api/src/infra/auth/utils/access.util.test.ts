@@ -6,7 +6,6 @@ import { USER_STATUS } from "@tenon/contracts/schemas";
 import { TENON_ERRORS } from "@tenon/exceptions";
 
 import { ACCESS_ALLOWED, checkAccess } from "./access.util.ts";
-import type { AccessDecision } from "./access.util.ts";
 
 const STATES = [
   null,
@@ -25,6 +24,8 @@ const DENIED_PERMISSION = [
 const GRANTED_PERMISSION = [...DENIED_PERMISSION.slice(0, 4), ACCESS_ALLOWED];
 
 // Columns follow STATES; invalid metadata retains account-state error precedence.
+type AccessDecision = ReturnType<typeof checkAccess>;
+
 const TABLE: [unknown, readonly AccessDecision[]][] = [
   [{ public: true }, STATES.map(() => ACCESS_ALLOWED)],
   [
