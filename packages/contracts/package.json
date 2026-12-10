@@ -34,7 +34,7 @@
   "scripts": {
     "build": "vp pack",
     "typecheck": "tsc --noEmit",
-    "test": "vp test run --maxWorkers=4"
+    "test": "vp test run"
   },
   "dependencies": {
     "@casl/ability": "7.0.1",

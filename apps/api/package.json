@@ -18,7 +18,7 @@
     "db:seed": "node --env-file-if-exists=.env.local src/seed-super-admin.ts",
     "email:register": "node --env-file-if-exists=.env.local src/register-email-templates.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vp test run --maxWorkers=4",
+    "test": "vp test run",
     "build:node": "vp pack",
     "build:worker": "vp build",
     "build:worker:check": "wrangler deploy --config dist/worker/wrangler.json --dry-run --outdir dist/worker-dry-run"

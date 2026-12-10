@@ -65,8 +65,8 @@ Route test/spec placement uses the dependency-free [route-tests lint plugin](../
 ## Tests
 
 - Follow [test execution](coding-standards/testing.md#execution) for focused fixes and final validation; root `pnpm check` already includes the full suite.
-- Keep runner defaults in each root or workspace `vite.config.ts`: `test.maxWorkers: 4` and `test.watch: false`. File-based test projects do not inherit the root configuration, and direct workspace commands load their own configuration.
-- Use the project-local Vite+ Vitest entry point, `vp test run --maxWorkers=4`, as the workspace test script and for changed tests or selected files through the root [commands](../AGENTS.md#commands).
+- Keep runner defaults in each root or workspace `vite.config.ts`: `test.maxWorkers` resolves `TENON_TEST_WORKERS`, defaulting to 4, and `test.watch: false`. File-based test projects do not inherit the root configuration, and direct workspace commands load their own configuration. Raising the count is a one-machine choice through the variable; the committed default stays 4.
+- Use the project-local Vite+ Vitest entry point, `vp test run`, as the workspace test script and for changed tests or selected files through the root [commands](../AGENTS.md#commands).
 - Run root tests through `turbo run test --concurrency=1` so only one workspace test task runs at a time. Root `check` completes its parallel type checks before invoking this test stage; multiple simultaneous runners would multiply the worker limit.
 - Root lint makes `vitest/no-focused-tests` and `vitest/no-disabled-tests` errors in every workspace: a failing test is fixed, or deleted with its reason, as [behavior and regressions](coding-standards/testing.md#behavior-and-regressions) requires.
 
@@ -80,7 +80,7 @@ Route test/spec placement uses the dependency-free [route-tests lint plugin](../
 | `browser-clipboard` | The same, one file at a time | its name ends in `.clipboard.browser.test.ts` or `.clipboard.browser.test.tsx`: it copies, cuts or pastes through the real clipboard |
 | `logic` | Node | every other `*.test.ts` or `*.test.tsx` file |
 
-Select one project with `--project <name>`, or both browser projects with `--project 'browser*'`. To debug a browser test with Chromium visible, run `pnpm --filter admin exec vp test run --maxWorkers=4 --project 'browser*' --browser.headless=false <path-inside-package>`.
+Select one project with `--project <name>`, or both browser projects with `--project 'browser*'`. To debug a browser test with Chromium visible, run `pnpm --filter admin exec vp test run --project 'browser*' --browser.headless=false <path-inside-package>`.
 
 - Every page in the browser shares one clipboard, so a copy in one file can change what a parallel file pastes. A browser test that copies, cuts or pastes through the real clipboard (`userEvent.copy`, `cut` or `paste`, including through a harness in `apps/admin/test/`) is named `*.clipboard.browser.test.tsx`, and the `browser-clipboard` project runs those files one at a time beside the parallel `browser` project. The `browser` project's setup file `test/clipboard-guard.ts` makes those three calls fail in every other file, so a missing name fails each run instead of flaking. Application writes through `navigator.clipboard` need no entry: the test page has no clipboard permission, so tests stub them.
 - Admin tests, and therefore root `pnpm check`, need Playwright's Chromium: run `pnpm --filter admin exec playwright install chromium` once per machine and after a `playwright` upgrade. It downloads about 300 MB (Chrome for Testing and its headless shell) into Playwright's per-user cache.
@@ -95,7 +95,7 @@ Select one project with `--project <name>`, or both browser projects with `--pro
 Coverage locates untested code; no script, gate or threshold uses it. Run it per workspace, with a report directory outside Git (API runs also need `DATABASE_URL`):
 
 ```sh
-pnpm --filter <admin|api> exec vp test run --maxWorkers=4 \
+pnpm --filter <admin|api> exec vp test run \
   --coverage.enabled --coverage.provider=v8 --coverage.include='src/**' \
   --coverage.reporter=json-summary --coverage.reporter=text-summary \
   --coverage.reportsDirectory=<directory>

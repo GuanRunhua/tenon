@@ -134,8 +134,8 @@ Run from the repository root, using Node from `.node-version` and pnpm from `pac
 | Verify packed package consumers | `pnpm check:packages` |
 | Typecheck only | `pnpm exec turbo run typecheck` |
 | Lint or format the files changed since `main` | `pnpm lint:changed`, `pnpm format:changed` |
-| Changed tests | `pnpm --filter <admin\|api\|@tenon/contracts\|@tenon/exceptions> exec vp test run --maxWorkers=4 --changed` |
-| Selected test files | `pnpm --filter <admin\|api\|@tenon/contracts\|@tenon/exceptions> exec vp test run --maxWorkers=4 <path-inside-package> [more-paths]` |
+| Changed tests | `pnpm --filter <admin\|api\|@tenon/contracts\|@tenon/exceptions> exec vp test run --changed` |
+| Selected test files | `pnpm --filter <admin\|api\|@tenon/contracts\|@tenon/exceptions> exec vp test run <path-inside-package> [more-paths]` |
 | Generate a migration | `pnpm --filter api db:generate` |
 
 Follow [test execution](docs/coding-standards/testing.md#execution) when running tests; [test tooling](docs/tooling.md#tests) explains runner defaults, workspace scheduling, coverage and the Admin test projects, whose Browser Mode needs Playwright's Chromium installed. API tests, and therefore `pnpm check`, need `DATABASE_URL` exported in the shell. It must point at a PostgreSQL 18 server whose role can create and drop databases; each run creates and removes its own temporary database. Tests do not load `.env` files.

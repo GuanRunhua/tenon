@@ -50,8 +50,8 @@
 
 ## Execution
 
-- Run Vitest with `run --maxWorkers=4`; never use watch mode.
-- During implementation, fixes and incremental UI refinements, run `vp test run --maxWorkers=4 --changed` in each affected workspace; it selects the tests whose imports reach uncommitted changes. Add explicitly named files for affected callers' regressions, even when their test files have not been edited, and widen the scope when shared code affects more consumers.
+- Run Vitest with `run`; never use watch mode. The worker count defaults to 4; set `TENON_TEST_WORKERS` for one machine instead of editing the configs, as in `export TENON_TEST_WORKERS=8`. Root `pnpm check` honours it because Turbo passes the variable through; a value that is not a number, or zero, keeps the default.
+- During implementation, fixes and incremental UI refinements, run `vp test run --changed` in each affected workspace; it selects the tests whose imports reach uncommitted changes. Add explicitly named files for affected callers' regressions, even when their test files have not been edited, and widen the scope when shared code affects more consumers.
 - After a change in `packages/contracts` or `packages/exceptions`, run `pnpm build:packages`, then the Admin and API tests that use the changed exports. Both apps import the built `dist`, so `--changed` selects none of their tests.
 - After a stylesheet change, select the Admin browser tests by what the change styles. The browser projects load `src/styles.css` as a setup file, outside any test's imports, so `--changed` selects no Admin test. Search the test files and `apps/admin/test/` harnesses for the changed selectors, `data-*` attributes, class names and token names, and run the matching files together with the tests of the components whose elements the changed rules match.
 - Run the whole Admin browser suite (`--project 'browser*'`) after a change to a test setup file, to rules that match elements of many components (the base layer in `src/styles.css`, shared utilities in `src/styles/foundation.css`, element-wide rules such as `src/styles/forms.css`), or to a token that several component families read.

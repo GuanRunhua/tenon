@@ -19,7 +19,7 @@
   "scripts": {
     "build": "vp pack scripts/generate-email-templates.ts --no-config --out-dir .staging --platform node && node .staging/generate-email-templates.mjs && vp pack",
     "typecheck": "tsc --noEmit",
-    "test": "vp test run --maxWorkers=4",
+    "test": "vp test run",
     "preview": "email dev --dir src/templates"
   },
   "dependencies": {

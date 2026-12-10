@@ -54,7 +54,7 @@ pnpm --filter api build:worker:check
 pnpm --filter admin exec wrangler deploy --dry-run --outdir dist/worker
 ```
 
-API `build:worker` uses Vite+ and the Cloudflare plugin to write `apps/api/dist/worker/index.js`, its chunks and `wrangler.json`. The output config disables rebundling; `build:worker:check` runs Wrangler against it. Node pack writes `dist/node` separately, so rebuilding either target preserves the other. Local builds can also emit an ignored `.dev.vars` for preview; it is never a source of deployment secrets and must remain outside version control.
+API `build:worker` uses Vite+ and the Cloudflare plugin to write `apps/api/dist/worker/index.js`, its chunks and `wrangler.json`. The output config disables rebundling; `build:worker:check` runs Wrangler against it. Node pack writes `dist/node` separately, so rebuilding either target preserves the other. Local builds can also emit an ignored `.dev.vars` for preview; it is never a source of deployment secrets and must remain outside version control. Turbo's `build` outputs exclude it, so a cache archive reused by another checkout or CI never carries the local values.
 
 Admin is an assets-only Worker with no `main`; its SPA fallback reads the generated `dist/client/index.html`. Before a real release, configure the public hostname and routing so same-origin `/api` and `/api/*` requests reach the separate API Worker before any asset fallback. The assets-only configuration does not forward API requests by itself.
 

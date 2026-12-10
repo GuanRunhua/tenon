@@ -16,11 +16,11 @@
     "test": {
       "dependsOn": ["^build", "^test"],
       "cache": false,
-      "passThroughEnv": ["DATABASE_URL"]
+      "passThroughEnv": ["DATABASE_URL", "TENON_TEST_WORKERS"]
     },
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**"]
+      "outputs": ["dist/**", "!dist/**/.dev.vars"]
     },
     "dev": {
       "dependsOn": ["^build"],

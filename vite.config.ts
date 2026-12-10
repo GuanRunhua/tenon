@@ -463,7 +463,7 @@ export default defineConfig({
     "*": "vp check --fix --no-error-on-unmatched-pattern",
   },
   test: {
-    maxWorkers: 4,
+    maxWorkers: Math.max(1, Number(process.env.TENON_TEST_WORKERS) || 4),
     watch: false,
     projects: [
       "apps/admin/vite.config.ts",

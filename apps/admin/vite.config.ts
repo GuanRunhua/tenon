@@ -79,7 +79,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   return {
     test: {
-      maxWorkers: 4,
+      maxWorkers: Math.max(1, Number(process.env.TENON_TEST_WORKERS) || 4),
       watch: false,
       restoreMocks: true,
       projects: [

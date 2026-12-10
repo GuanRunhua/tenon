@@ -12,7 +12,7 @@
     "build": "vp build",
     "preview": "vp preview",
     "typecheck": "tsc --noEmit",
-    "test": "vp test run --maxWorkers=4"
+    "test": "vp test run"
   },
   "dependencies": {
     "@base-ui/react": "1.8.0",
