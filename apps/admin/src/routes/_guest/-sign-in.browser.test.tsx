@@ -14,6 +14,7 @@ import {
   setUpSignIn,
   textContaining,
 } from "#test/sign-in.tsx";
+import { TENON_ERRORS } from "@tenon/exceptions";
 
 beforeEach(setUpSignIn);
 afterEach(resetSignIn);
@@ -137,6 +138,43 @@ it.each(BACKUP_INPUTS)(
     expect(verifies).toBe(1);
   },
 );
+
+it.each([
+  {
+    error: TENON_ERRORS.INVALID_EMAIL_OR_PASSWORD,
+    status: 401,
+    message: "Incorrect email or password.",
+    referenceCount: 0,
+  },
+  {
+    error: TENON_ERRORS.INTERNAL_SERVER_ERROR,
+    status: 500,
+    message: "Something went wrong. Please try again.",
+    referenceCount: 1,
+  },
+])("shows password sign-in feedback for $error.code", async (testCase) => {
+  const { fetch } = await renderSignIn([], () => Response.json({}));
+  const originalFetch = fetch.getMockImplementation();
+  if (!originalFetch) {
+    throw new Error("Expected existing sign-in transport");
+  }
+  fetch.mockImplementation(async (url, options) =>
+    getPath(url) === "/api/auth/sign-in/email"
+      ? Response.json(
+          { code: testCase.error.code, message: "Native diagnostic text" },
+          { status: testCase.status, headers: { "x-request-id": "password-request-id" } },
+        )
+      : originalFetch(url, options),
+  );
+  await userEvent.fill(email, ACCOUNT.email);
+  await userEvent.fill(password, "secret-password");
+  await userEvent.click(button("Sign in"));
+  await expect.element(page.getByText(testCase.message, { exact: true })).toBeVisible();
+  const errorCode = page.getByText(`Error ${testCase.error.codeNumber}`, { exact: true });
+  const requestId = page.getByText("password-request-id", { exact: true });
+  expect(errorCode.elements()).toHaveLength(testCase.referenceCount);
+  expect(requestId.elements()).toHaveLength(testCase.referenceCount);
+});
 
 it("keeps a malformed password ACK unconfirmed and does not navigate, retry or cache native secrets", async () => {
   const { router, fetch } = await renderSignIn(["totp"], () => {

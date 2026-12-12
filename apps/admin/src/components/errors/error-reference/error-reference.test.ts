@@ -8,7 +8,7 @@ import { TENON_ERRORS, TenonCommunicationException, TenonRemoteException } from 
 
 import { ErrorReference } from "./error-reference.tsx";
 
-it("renders selectable server references and translates existing identity after a language change", async () => {
+it("renders server references and translates existing identity after a language change", async () => {
   const i18n = createI18n();
   const error = new TenonRemoteException({
     ...TENON_ERRORS.INTERNAL_SERVER_ERROR,
@@ -22,7 +22,6 @@ it("renders selectable server references and translates existing identity after 
   // Text content, as a reader or a selection sees it.
   const text = (markup: string) => markup.replaceAll(/<[^>]+>/g, "");
   expect(text(render())).toBe("Error 10007 · Request server-id");
-  expect(render()).toContain("select-all");
   // Labels stay on one line with the start of their value; only the request ID may break.
   expect(render()).toContain('<span class="whitespace-nowrap">Error 10007</span>');
   expect(render()).toContain(

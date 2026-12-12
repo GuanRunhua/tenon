@@ -25,6 +25,7 @@ import {
   isPasskeySupported,
 } from "#/lib/utils/passkey-support.util.ts";
 import { getSafeReturnPath } from "#/lib/utils/return-path.util.ts";
+import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 
 import { SignInTwoFactor } from "./-components/sign-in-two-factor/sign-in-two-factor.tsx";
 import { useOpenNextPage } from "./-hooks/use-open-next-page.ts";
@@ -123,6 +124,9 @@ function SignInPage() {
   const hasCompleted = completion !== undefined;
   // The latest attempt's failure shows; starting another method clears the settled ones.
   const error = signIn.error ?? passkeySignIn.error ?? passkeyAutofill.error;
+  const hasInvalidCredentials =
+    signIn.error instanceof TenonRemoteException &&
+    signIn.error.code === TENON_ERRORS.INVALID_EMAIL_OR_PASSWORD.code;
   const isLocked = isUnconfirmedWrite(error);
   const isPending = signIn.isPending || passkeySignIn.isPending;
   function clearSettledFailures() {
@@ -234,7 +238,8 @@ function SignInPage() {
           <>
             <FormMessage
               tone={error !== null || reason === "disabled" ? "error" : "info"}
-              error={error}
+              error={hasInvalidCredentials ? undefined : error}
+              message={hasInvalidCredentials ? getErrorMessage(error, t, "write") : undefined}
             >
               {reason && t(REASON_KEYS[reason])}
             </FormMessage>

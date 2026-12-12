@@ -14,7 +14,7 @@ export function ErrorReference({ error }: ErrorReferenceProps) {
     return null;
   }
   return (
-    <span className="mt-1 block text-xs text-muted-foreground select-all in-data-[slot=alert-description]:text-current">
+    <span className="mt-1 block text-xs text-muted-foreground in-data-[slot=alert-description]:text-current">
       <span className="whitespace-nowrap">
         {t("errorReference.code", { codeNumber: error.codeNumber })}
       </span>
