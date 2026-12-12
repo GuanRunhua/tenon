@@ -15,7 +15,8 @@ export async function createTestDatabase(serverUrl: string) {
   async function drop() {
     try {
       if (created) {
-        await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
+        // FORCE can require permission to signal a backend the test role does not own.
+        await admin.query(`DROP DATABASE "${name}"`);
       }
     } finally {
       await admin.end();
